@@ -374,7 +374,7 @@ describe('what a visitor sees locked', () => {
   });
 
   it('comes with the demo Marketer’s agent on the visitors’ path, though its app names only the chat', () => {
-    const app = AGENT_CATALOGUE['marketer-anonymous-shared'];
+    const app = AGENT_CATALOGUE['marketer-demo'];
     expect(app.extends).toMatch(/^marketer/);
     expect(agentPreset(app, { visitor: true }).plugins.map(nameOf)).toContain(
       LOCKED,

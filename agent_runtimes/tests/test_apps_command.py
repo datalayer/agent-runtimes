@@ -143,10 +143,10 @@ def test_every_agent_of_the_catalogue_is_valid_and_says_its_setup() -> None:
         "accountant",
         "traveller",
         "terra",
-        "aws-steward",
+        "clouder",
         "data-analyst",
     ):
-        assert setup(f"{demo}-anonymous-shared") == [], demo
+        assert setup(f"{demo}-demo") == [], demo
     # The team over A2A: sales-pipeline-board-report is enabled.
     assert setup("sales") == []
     # odoo-accounting is enabled: it is no setup step.

@@ -40,13 +40,13 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
     presentation:
       'Work with Odoo accounting data to reconcile invoices and payments, analyze\njournal balances, and prepare close-ready summaries.\n\n- Reads your Odoo books: invoices, payments, journals and ledgers\n- Lists unpaid invoices and the customers behind them\n- Matches payments against open invoices and flags what does not reconcile\n- Prepares a close summary with the balances that moved\n- Changes nothing in the books without a person\n\n[Watch it in the Sales and Accounting Stage](/stages?stage=sales-and-accounting)',
   },
-  'accountant-anonymous-shared': {
-    id: 'accountant-anonymous-shared',
-    version: '0.0.11',
-    name: 'Anonymous Accountant',
+  'accountant-demo': {
+    id: 'accountant-demo',
+    version: '0.0.12',
+    name: 'Accountant Demo',
     emoji: '🧮',
     description:
-      "The anonymous shared Accountant, open to visitors without an account: answers questions on a set of books, such as open invoices, aged receivables, payments to match or a trial balance: a demo that reads Datalayer's demo Odoo books and changes nothing.",
+      "The demo of the Accountant, open to visitors without an account: answers questions on a set of books, such as open invoices, aged receivables, payments to match or a trial balance: a demo that reads Datalayer's demo Odoo books and changes nothing.",
     tagline: 'Matches payments, checks balances',
     presentation:
       "Work with Odoo accounting data to reconcile invoices and payments, analyze\njournal balances, and prepare close-ready summaries.\n\n- Reads your Odoo books: invoices, payments, journals and ledgers\n- Lists unpaid invoices and the customers behind them\n- Matches payments against open invoices and flags what does not reconcile\n- Prepares a close summary with the balances that moved\n- Changes nothing in the books without a person\n\n*Try it here: it reads Datalayer's demo Odoo books and changes nothing.*\n\n**[Start building](/signin)**\n[Watch it in the Sales and Accounting Stage](/stages?stage=sales-and-accounting)",
@@ -61,17 +61,6 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
     tagline: 'Matches payments, checks balances',
     presentation:
       'Work with Odoo accounting data to reconcile invoices and payments, analyze\njournal balances, and prepare close-ready summaries.\n\n- Reads your Odoo books: invoices, payments, journals and ledgers\n- Lists unpaid invoices and the customers behind them\n- Matches payments against open invoices and flags what does not reconcile\n- Prepares a close summary with the balances that moved\n- Changes nothing in the books without a person\n\n[Watch it in the Sales and Accounting Stage](/stages?stage=sales-and-accounting)',
-  },
-  'aws-steward-anonymous-shared': {
-    id: 'aws-steward-anonymous-shared',
-    version: '0.0.14',
-    name: 'Anonymous Clouder',
-    emoji: '☁️',
-    description:
-      'The anonymous shared Clouder, open to visitors without an account: recommends savings on an AWS account, each with the evidence it read, the estimated monthly saving and the fix to review: a demo over findings recorded from an example account, reading no AWS.',
-    tagline: 'Reads costs and findings',
-    presentation:
-      "Reads your AWS account's cost recommendations, right-sizing findings and spend\nwith a read-only role, and recommends savings, each with the evidence it read,\nthe estimated monthly saving and the fix to review.\n\n- Runs in your own Amazon Bedrock AgentCore, launched from Datalayer\n- Reads Cost Optimization Hub, Compute Optimizer and Cost Explorer with a read-only role\n- Recommends each saving with the evidence it read\n- Estimates the monthly saving and says how\n- Hands you the fix to review: it changes nothing in the account\n\n*Try it here: it reads no AWS account, only findings recorded from an example\naccount.*\n\n**[Start building](/signin)**\n[How the Steward works](/docs/integration-aws-agentcore)",
   },
   'belgian-federal': {
     id: 'belgian-federal',
@@ -95,6 +84,17 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
     presentation:
       "Reads your AWS account's cost recommendations, right-sizing findings and spend\nwith a read-only role, and recommends savings, each with the evidence it read,\nthe estimated monthly saving and the fix to review.\n\n- Runs in your own Amazon Bedrock AgentCore, launched from Datalayer\n- Reads Cost Optimization Hub, Compute Optimizer and Cost Explorer with a read-only role\n- Recommends each saving with the evidence it read\n- Estimates the monthly saving and says how\n- Hands you the fix to review: it changes nothing in the account\n\n[How the Steward works](/docs/integration-aws-agentcore)",
   },
+  'clouder-demo': {
+    id: 'clouder-demo',
+    version: '0.0.15',
+    name: 'Clouder Demo',
+    emoji: '☁️',
+    description:
+      'The demo of Clouder, open to visitors without an account: recommends savings on an AWS account, each with the evidence it read, the estimated monthly saving and the fix to review: a demo over findings recorded from an example account, reading no AWS.',
+    tagline: 'Reads costs and findings',
+    presentation:
+      "Reads your AWS account's cost recommendations, right-sizing findings and spend\nwith a read-only role, and recommends savings, each with the evidence it read,\nthe estimated monthly saving and the fix to review.\n\n- Runs in your own Amazon Bedrock AgentCore, launched from Datalayer\n- Reads Cost Optimization Hub, Compute Optimizer and Cost Explorer with a read-only role\n- Recommends each saving with the evidence it read\n- Estimates the monthly saving and says how\n- Hands you the fix to review: it changes nothing in the account\n\n*Try it here: it reads no AWS account, only findings recorded from an example\naccount.*\n\n**[Start building](/signin)**\n[How the Steward works](/docs/integration-aws-agentcore)",
+  },
   'data-analyst': {
     id: 'data-analyst',
     version: '0.0.2',
@@ -106,13 +106,13 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
     presentation:
       'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)',
   },
-  'data-analyst-anonymous-shared': {
-    id: 'data-analyst-anonymous-shared',
-    version: '0.0.10',
-    name: 'Anonymous Data Analyst',
+  'data-analyst-demo': {
+    id: 'data-analyst-demo',
+    version: '0.0.11',
+    name: 'Data Analyst Demo',
     emoji: '📊',
     description:
-      "The anonymous shared Data Analyst, open to visitors without an account: creates and runs a reproducible Jupyter notebook for a dataset, with quality checks, transformations, charts and conclusions, and can build a companion spreadsheet from the notebook's results.",
+      "The demo of the Data Analyst, open to visitors without an account: creates and runs a reproducible Jupyter notebook for a dataset, with quality checks, transformations, charts and conclusions, and can build a companion spreadsheet from the notebook's results.",
     tagline: 'Explores, charts and checks your data',
     presentation:
       "Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n*Try it here: ask it to build the analysis notebook from the data already on\nthe page, or turn the notebook's profile into a spreadsheet.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
@@ -139,13 +139,13 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
     presentation:
       "Works out how a system, a process or a plan fits together and draws it —\nMermaid diagrams checked by Mermaid's own parser, and Excalidraw drawings\nyou can draw on with it — then says what the picture shows and what it\nleaves open.\n\n- Asks what the parts are before it draws them\n- Writes flowcharts, sequences, class and entity models, states and timelines in Mermaid\n- Checks every diagram with Mermaid's parser, and fixes the line it names\n- Sketches freer pictures on an Excalidraw canvas, arrows bound to their shapes\n- Says what the diagram leaves out, and where it guessed\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
   },
-  'functional-analyst-anonymous-shared': {
-    id: 'functional-analyst-anonymous-shared',
-    version: '0.0.5',
-    name: 'Anonymous Functional Analyst',
+  'functional-analyst-demo': {
+    id: 'functional-analyst-demo',
+    version: '0.0.6',
+    name: 'Functional Analyst Demo',
     emoji: '🔀',
     description:
-      'The anonymous shared Functional Analyst, open to visitors without an account: works out how a system, a process or a plan fits together and draws it, as Mermaid diagrams and on an Excalidraw canvas in the page: a demo on an example system or one the visitor describes.',
+      'The demo of the Functional Analyst, open to visitors without an account: works out how a system, a process or a plan fits together and draws it, as Mermaid diagrams and on an Excalidraw canvas in the page: a demo on an example system or one the visitor describes.',
     tagline: 'Works out how it fits, and draws it',
     presentation:
       "Works out how a system, a process or a plan fits together and draws it —\nMermaid diagrams checked by Mermaid's own parser, and Excalidraw drawings\nyou can draw on with it — then says what the picture shows and what it\nleaves open.\n\n- Asks what the parts are before it draws them\n- Writes flowcharts, sequences, class and entity models, states and timelines in Mermaid\n- Checks every diagram with Mermaid's parser, and fixes the line it names\n- Sketches freer pictures on an Excalidraw canvas, arrows bound to their shapes\n- Says what the diagram leaves out, and where it guessed\n\n*Try it here: describe a system, or ask for the example coffee shop's order\nflow. Everything is drawn in your page.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
@@ -161,17 +161,6 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
     presentation:
       "Plans and drafts social posts for X, Bluesky, LinkedIn and Discord in the\nbrand's voice, reads what comes back (on LinkedIn once signed in there from\nthe chat), remembers what worked, and publishes only with approval.\n\n- Plans a campaign around the goal you give it\n- Drafts each post for its network, in your brand’s voice\n- Reads what the audience says back\n- Remembers the voice, what was posted and what worked\n- Publishes nothing until you approve the exact text\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
   },
-  'marketer-anonymous-shared': {
-    id: 'marketer-anonymous-shared',
-    version: '0.0.10',
-    name: 'Anonymous Marketer',
-    emoji: '📣',
-    description:
-      "The anonymous shared Marketer, open to visitors without an account: plans a campaign and drafts the posts for X, Bluesky, LinkedIn and Discord in a brand's voice, and reads what came back: a demo on an example brand that posts nothing.",
-    tagline: 'Plans, drafts, reads the replies',
-    presentation:
-      "Plans and drafts social posts for X, Bluesky, LinkedIn and Discord in the\nbrand's voice, reads what comes back (on LinkedIn once signed in there from\nthe chat), remembers what worked, and publishes only with approval.\n\n- Plans a campaign around the goal you give it\n- Drafts each post for its network, in your brand’s voice\n- Reads what the audience says back\n- Remembers the voice, what was posted and what worked\n- Publishes nothing until you approve the exact text\n\n*Try it here: it plans and drafts for an example coffee roaster, or for your\nbrand, and posts nothing.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
-  },
   'marketer-campaigns': {
     id: 'marketer-campaigns',
     version: '0.0.1',
@@ -182,6 +171,17 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
     tagline: 'Plans, drafts, reads the replies',
     presentation:
       "Plans and drafts social posts for X, Bluesky, LinkedIn and Discord in the\nbrand's voice, reads what comes back (on LinkedIn once signed in there from\nthe chat), remembers what worked, and publishes only with approval.\n\n- Plans a campaign around the goal you give it\n- Drafts each post for its network, in your brand’s voice\n- Reads what the audience says back\n- Remembers the voice, what was posted and what worked\n- Publishes nothing until you approve the exact text\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+  },
+  'marketer-demo': {
+    id: 'marketer-demo',
+    version: '0.0.11',
+    name: 'Marketer Demo',
+    emoji: '📣',
+    description:
+      "The demo of the Marketer, open to visitors without an account: plans a campaign and drafts the posts for X, Bluesky, LinkedIn and Discord in a brand's voice, and reads what came back: a demo on an example brand that posts nothing.",
+    tagline: 'Plans, drafts, reads the replies',
+    presentation:
+      "Plans and drafts social posts for X, Bluesky, LinkedIn and Discord in the\nbrand's voice, reads what comes back (on LinkedIn once signed in there from\nthe chat), remembers what worked, and publishes only with approval.\n\n- Plans a campaign around the goal you give it\n- Drafts each post for its network, in your brand’s voice\n- Reads what the audience says back\n- Remembers the voice, what was posted and what worked\n- Publishes nothing until you approve the exact text\n\n*Try it here: it plans and drafts for an example coffee roaster, or for your\nbrand, and posts nothing.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
   },
   'model-choice': {
     id: 'model-choice',
@@ -249,13 +249,13 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
     presentation:
       'Finds products on Shopify stores, compares prices, variants and sellers,\nbuilds the basket, and buys for you through the Personal Agent Protocol only\nonce you approve the exact purchase.\n\n- Searches products across Shopify stores\n- Compares price, shipping, rating and seller, and says which it would pick\n- Builds the basket and shows its total\n- Remembers your sizes, budgets and the stores you like\n- Buys through the Personal Agent Protocol only once you approve the exact purchase\n\n[How a personal agent acts for you](/docs/agents/personal-agent-protocol)',
   },
-  'shopper-anonymous-shared': {
-    id: 'shopper-anonymous-shared',
-    version: '0.0.15',
-    name: 'Anonymous Shopper',
+  'shopper-demo': {
+    id: 'shopper-demo',
+    version: '0.0.16',
+    name: 'Shopper Demo',
     emoji: '🛍️',
     description:
-      "The anonymous shared Shopper, open to visitors without an account: finds products with their photos, compares them, builds a basket with its total and places a test order at Datalayer's Online Shop: nothing is charged and nothing ships.",
+      "The demo of the Shopper, open to visitors without an account: finds products with their photos, compares them, builds a basket with its total and places a test order at Datalayer's Online Shop: nothing is charged and nothing ships.",
     tagline: 'Searches, compares, builds the basket',
     presentation:
       "Finds products on Shopify stores, compares prices, variants and sellers,\nbuilds the basket, and buys for you through the Personal Agent Protocol only\nonce you approve the exact purchase.\n\n- Searches products across Shopify stores\n- Compares price, shipping, rating and seller, and says which it would pick\n- Builds the basket and shows its total\n- Remembers your sizes, budgets and the stores you like\n- Buys through the Personal Agent Protocol only once you approve the exact purchase\n\n*Try it here: it searches Shopify's stores, and shops at the Online Shop, an\nexample shop of real products with their photos, where it quotes the basket\nand places a test order: nothing is charged and nothing ships.*\n\n**[Start building](/signin)**\n[How a personal agent acts for you](/docs/agents/personal-agent-protocol)",
@@ -293,13 +293,13 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
     presentation:
       'Analyses satellite images and Earth observation data: finds the scenes in NASA\nEarthdata, computes indices such as NDVI and change between dates in a\nnotebook, and reports what the pixels show with their dates and cloud cover.\n\n- Finds satellite scenes in NASA Earthdata by place, date and cloud cover\n- Downloads the images and analyses them in a notebook\n- Computes indices such as NDVI and the change between two dates\n- Names each scene by its sensor, date and cloud cover\n- Says what the images cannot tell\n\n[The Earthdata connection it uses](/docs/mcp/toolsets)',
   },
-  'terra-anonymous-shared': {
-    id: 'terra-anonymous-shared',
-    version: '0.0.11',
-    name: 'Anonymous Terra',
+  'terra-demo': {
+    id: 'terra-demo',
+    version: '0.0.12',
+    name: 'Terra Demo',
     emoji: '🌏',
     description:
-      'The anonymous shared Terra, open to visitors without an account: finds satellite scenes in NASA Earthdata, compares them and explains what their figures show: a demo that searches the live catalogue and reads its figures from an example, downloading no imagery.',
+      'The demo of Terra, open to visitors without an account: finds satellite scenes in NASA Earthdata, compares them and explains what their figures show: a demo that searches the live catalogue and reads its figures from an example, downloading no imagery.',
     tagline: 'Finds scenes, computes indices, reports',
     presentation:
       "Analyses satellite images and Earth observation data: finds the scenes in NASA\nEarthdata, computes indices such as NDVI and change between dates in a\nnotebook, and reports what the pixels show with their dates and cloud cover.\n\n- Finds satellite scenes in NASA Earthdata by place, date and cloud cover\n- Downloads the images and analyses them in a notebook\n- Computes indices such as NDVI and the change between two dates\n- Names each scene by its sensor, date and cloud cover\n- Says what the images cannot tell\n\n*Try it here: it searches NASA Earthdata's live catalogue, reasons over the\nfigures of an example near Lleida and downloads no imagery.*\n\n**[Start building](/signin)**\n[The Earthdata connection it uses](/docs/mcp/toolsets)",
@@ -315,13 +315,13 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
     presentation:
       "A travel companion: finds flights, stays, restaurants and things to do, and\nputs them together into three practical trip options, each with a map, a daily\nschedule, a budget with its total and the booking links. It books nothing: you\nbook on the provider's site.\n\n- Asks your dates, places, travellers, preferences and budget\n- Compares flights on Kiwi.com by fare, baggage, connections and travel time\n- Finds restaurants, cafés and sights in Overture Maps' open data, travel times with Google Maps, and stays on Booking.com with your partner access\n- Plans three options, each with a map, a daily schedule and a budget with its total\n- Hands you the booking links: it books and pays nothing\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
   },
-  'traveller-anonymous-shared': {
-    id: 'traveller-anonymous-shared',
-    version: '0.0.11',
-    name: 'Anonymous Traveller',
+  'traveller-demo': {
+    id: 'traveller-demo',
+    version: '0.0.12',
+    name: 'Traveller Demo',
     emoji: '🧭',
     description:
-      "The anonymous shared Traveller, open to visitors without an account: plans a trip in three options with flights, a stay, a day-by-day plan and the budget: a demo that searches real flights on Kiwi.com and real restaurants and sights in Overture Maps' open data, takes its stays from an example, and books nothing.",
+      "The demo of the Traveller, open to visitors without an account: plans a trip in three options with flights, a stay, a day-by-day plan and the budget: a demo that searches real flights on Kiwi.com and real restaurants and sights in Overture Maps' open data, takes its stays from an example, and books nothing.",
     tagline: 'Finds flights, stays and places, plans three options',
     presentation:
       "A travel companion: finds flights, stays, restaurants and things to do, and\nputs them together into three practical trip options, each with a map, a daily\nschedule, a budget with its total and the booking links. It books nothing: you\nbook on the provider's site.\n\n- Asks your dates, places, travellers, preferences and budget\n- Compares flights on Kiwi.com by fare, baggage, connections and travel time\n- Finds restaurants, cafés and sights in Overture Maps' open data, travel times with Google Maps, and stays on Booking.com with your partner access\n- Plans three options, each with a map, a daily schedule and a budget with its total\n- Hands you the booking links: it books and pays nothing\n\n*Try it here: it plans a weekend in Lisbon with real flights from Kiwi.com,\nreal restaurants and sights from Overture Maps on a map, and example stays,\nand books nothing.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",

@@ -69,7 +69,7 @@ const element = (
 const link = (label: string, href: string) =>
   element('a', [text(label)], { href });
 
-const marketer = AGENT_CATALOGUE['marketer-anonymous-shared'];
+const marketer = AGENT_CATALOGUE['marketer-demo'];
 
 beforeEach(() => navigate.mockClear());
 afterEach(() => cleanup());
@@ -125,7 +125,7 @@ describe('the Marketer’s presentation, from its spec', () => {
       />,
     );
     expect((await screen.findByRole('heading', { level: 3 })).textContent).toBe(
-      'Marketer',
+      'Marketer Demo',
     );
     expect(document.querySelector('[data-emoji]')?.textContent).toBe('📣');
     const list = document.querySelector(
@@ -243,7 +243,7 @@ describe('the plugin', () => {
       ]).listPlugins(),
     ).toContain(AGENT_PRESENTATION_PLUGIN_NAME);
     expect(AGENT_PRESENTATION_COMPONENT.slot).toBe(AgentSlots.leftPanel);
-    expect(presentationLabel(marketer)).toBe('Marketer: what it does');
+    expect(presentationLabel(marketer)).toBe('Marketer Demo: what it does');
     expect(AGENT_PRESENTATION_COMPONENT.panel?.when?.(marketer)).toBe(true);
     expect(
       AGENT_PRESENTATION_COMPONENT.panel?.when?.({
@@ -277,7 +277,7 @@ describe('the plugin', () => {
     expect(close).toHaveBeenCalledTimes(1);
     expect(AGENT_PRESENTATION_COMPONENT.panel?.closes).toBe(true);
     expect((await screen.findByRole('heading', { level: 3 })).textContent).toBe(
-      'Marketer',
+      'Marketer Demo',
     );
   });
 

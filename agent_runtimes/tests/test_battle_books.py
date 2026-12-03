@@ -223,7 +223,7 @@ def test_a_visitor_is_told_by_the_battle_ai_inference_says() -> None:
 # account, with it. Nobody else's deployment does.
 
 DEMO_ACCOUNT = "u-datalayer-platform"
-DEMO_AGENT = "at-accountant-anonymous-shared"
+DEMO_AGENT = "at-accountant-demo"
 
 
 def _connection(server: str, access: str = "read", acts_as: str = "owner") -> Any:
@@ -250,7 +250,7 @@ def demo(monkeypatch: pytest.MonkeyPatch):
         "agentspec_uid": "01ACCOUNTANT",
         "deployment_uid": "dep-accountant",
         "version": 7,
-        "visitor_app": "at:accountant-anonymous-shared",
+        "visitor_app": "at:accountant-demo",
         "owner_uid": DEMO_ACCOUNT,
     }
     remember_agentspec_instance(DEMO_AGENT, instance)

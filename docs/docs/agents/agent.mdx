@@ -31,7 +31,7 @@ Marketer demo at its address, with ten turns in the preview:
 ```tsx
 <div style={{ height: 560 }}>
   <Agent
-    app="marketer-anonymous-shared"
+    app="marketer-demo"
     runsOn={{ kind: 'anonymous-shared', maxTurns: 10, onSignIn: () => goToSignIn() }}
   />
 </div>
@@ -61,7 +61,7 @@ import {
 
 | Prop | What it is |
 | --- | --- |
-| `app` | An Agentspec, or a name: a catalogue example (`web-research`), an agent at its address on Datalayer (`marketer-anonymous-shared`), or a decision's id. A name is read before anything is drawn. |
+| `app` | An Agentspec, or a name: a catalogue example (`web-research`), an agent at its address on Datalayer (`marketer-demo`), or a decision's id. A name is read before anything is drawn. |
 | `runsOn` | Where it runs: `anonymous-shared`, `runtime`, `server` or `datalayer` (see below). |
 | `theme` | `host` (the default) uses the page's primer-addons theme. `own` uses the agent's own theme, `agent` unless the Agentspec names one, as the element does. |
 | `height` | The height of an inline agent. By default it fills its container (`100%`). |

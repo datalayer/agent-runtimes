@@ -88,7 +88,7 @@ describe('the UI plugins an agent is drawn with, over its agent', () => {
   });
 
   it("replaces its agent's entry for the same plugin in place", () => {
-    const app = getCatalogueAgent('aws-steward-anonymous-shared')!;
+    const app = getCatalogueAgent('clouder-demo')!;
     const agentUi = getAgentspecs('steward-aws')?.ui ?? [];
     const drawn = effectiveUiOf(app);
     expect(plugins(drawn)).toEqual(
@@ -161,7 +161,7 @@ describe('null resets, left out inherits', () => {
   });
 
   it('resets its agent memory in a public demo', () => {
-    const app = getCatalogueAgent('marketer-anonymous-shared')!;
+    const app = getCatalogueAgent('marketer-demo')!;
     expect(app.resets).toContain('memory');
     expect(resolveAgentOf(app).memory).toBe('');
   });

@@ -117,11 +117,11 @@ describe('a visitor’s agent', () => {
     });
   });
 
-  it('runs an example the Anonymous Shared Runtime does not keep at the address of its name, drawn from the bundle’s Agentspec, never the deployment’s copy (the landing’s marketer-anonymous-shared)', async () => {
+  it('runs an example the Anonymous Shared Runtime does not keep at the address of its name, drawn from the bundle’s Agentspec, never the deployment’s copy (the landing’s marketer-demo)', async () => {
     // The deployment's copy: an older version, without the title bar's items.
     const deployed = {
       schema: 'agent/v1',
-      id: 'marketer-anonymous-shared',
+      id: 'marketer-demo',
       version: '0.0.3',
       name: 'Marketer (deployed copy)',
       kind: 'chat',
@@ -130,7 +130,7 @@ describe('a visitor’s agent', () => {
       presentation: 'The deployed words.',
     };
     const bundled = emptyAgentspec('chat');
-    bundled.id = 'marketer-anonymous-shared';
+    bundled.id = 'marketer-demo';
     bundled.name = 'Marketer';
     bundled.version = '0.0.5';
     bundled.agent = 'marketer:0.0.1';
@@ -138,18 +138,17 @@ describe('a visitor’s agent', () => {
     bundled.presentation = 'The bundled words.';
     const fetcher = answer(200, opened(deployed));
     const read = await readVisitorAgent({
-      app: 'marketer-anonymous-shared',
+      app: 'marketer-demo',
       fetcher,
-      catalogue: id =>
-        id === 'marketer-anonymous-shared' ? bundled : undefined,
+      catalogue: id => (id === 'marketer-demo' ? bundled : undefined),
     });
     // Asked only where it runs and whether a visitor may talk to it.
     expect(calledWith(fetcher)).toBe(
-      `${DEFAULT_API}/api/ai-agents/v1/agents/deployments/at/marketer-anonymous-shared`,
+      `${DEFAULT_API}/api/ai-agents/v1/agents/deployments/at/marketer-demo`,
     );
     expect(read.kind).toBe('visitors');
     if (read.kind !== 'visitors') return;
-    expect(read.visitors.app).toBe('at:marketer-anonymous-shared');
+    expect(read.visitors.app).toBe('at:marketer-demo');
     expect(read.app.version).toBe('0.0.5');
     expect(read.app.name).toBe('Marketer');
     expect(read.app.presentation).toBe('The bundled words.');
@@ -158,14 +157,14 @@ describe('a visitor’s agent', () => {
 
   it('draws each anonymous shared agent of the landing from this bundle’s catalogue, whatever its deployment says', async () => {
     const demos = [
-      'marketer-anonymous-shared',
-      'shopper-anonymous-shared',
-      'accountant-anonymous-shared',
-      'traveller-anonymous-shared',
-      'terra-anonymous-shared',
-      'aws-steward-anonymous-shared',
-      'data-analyst-anonymous-shared',
-      'functional-analyst-anonymous-shared',
+      'marketer-demo',
+      'shopper-demo',
+      'accountant-demo',
+      'traveller-demo',
+      'terra-demo',
+      'clouder-demo',
+      'data-analyst-demo',
+      'functional-analyst-demo',
     ];
     for (const id of demos) {
       const bundled = getCatalogueAgent(id);
@@ -206,7 +205,7 @@ describe('a visitor’s agent', () => {
 
   it('still refuses a bundled example its deployment does not open to visitors, or runs elsewhere', async () => {
     const closed = await readVisitorAgent({
-      app: 'marketer-anonymous-shared',
+      app: 'marketer-demo',
       fetcher: answer(200, {
         success: true,
         runs_code: false,
@@ -219,7 +218,7 @@ describe('a visitor’s agent', () => {
     });
     expect(closed.kind).toBe('said');
     const kept = await readVisitorAgent({
-      app: 'marketer-anonymous-shared',
+      app: 'marketer-demo',
       fetcher: answer(200, {
         success: true,
         runs_code: true,
@@ -231,7 +230,7 @@ describe('a visitor’s agent', () => {
     expect(kept.kind).toBe('visitors');
     if (kept.kind !== 'visitors') return;
     expect(kept.visitors.url).toBe('https://run1.example/kept/demo');
-    expect(kept.app.id).toBe('marketer-anonymous-shared');
+    expect(kept.app.id).toBe('marketer-demo');
   });
 
   it('finds nothing for an example the Anonymous Shared Runtime does not keep when no address of its name is deployed, naming the ones it keeps to the developer', async () => {

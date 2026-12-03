@@ -8,7 +8,7 @@
  * in the page itself — no custom element, no script of its own to load —
  * and what the element is a thin wrapper around.
  *
- *   <Agent agent="marketer-anonymous-shared" runsOn={{ kind: 'anonymous-shared', maxTurns: 10 }} />
+ *   <Agent agent="marketer-demo" runsOn={{ kind: 'anonymous-shared', maxTurns: 10 }} />
  *
  *   <Agent
  *     agent={specOfAgent(spec)}
@@ -17,7 +17,7 @@
  *
  * **What** it shows (`agent`): an Agentspec, or a name — an example of the
  * catalogue (`web-research`), an agent at its address on Datalayer
- * (`marketer-anonymous-shared`), or a decision's id, framed from Datalayer's run page. A
+ * (`marketer-demo`), or a decision's id, framed from Datalayer's run page. A
  * name is read as the element reads one (`readVisitorAgent`), a skeleton in its
  * place meanwhile, never a sentence that says it loads; what cannot be run
  * is said in one sentence, in place (fail fast).

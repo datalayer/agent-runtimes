@@ -542,7 +542,7 @@ class TestTheMarketersNetworks:
         APPS_DIR = Path(agentspecs.__file__).parent / "agents"
 
         _linked(monkeypatch)
-        demo = yaml.safe_load((APPS_DIR / "marketer-anonymous-shared.yaml").read_text())
+        demo = yaml.safe_load((APPS_DIR / "marketer-demo.yaml").read_text())
         declared = declared_secrets(
             self.marketer,
             agentspec=demo,

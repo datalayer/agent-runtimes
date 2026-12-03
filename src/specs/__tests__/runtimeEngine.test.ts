@@ -48,8 +48,8 @@ describe('runtimeEngine', () => {
       spec => spec.runtimeEngine === 'agentcore',
     );
     expect(onAgentCore.map(spec => spec.id).sort()).toEqual([
-      'aws-steward-anonymous-shared',
       'clouder',
+      'clouder-demo',
       'steward-aws',
     ]);
     for (const spec of onAgentCore) {

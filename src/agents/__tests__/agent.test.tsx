@@ -5,7 +5,7 @@
 
 /**
  * `Agent`, the React component of the host's own page: in visitor mode it reads a name as the element does —
- * `marketer-anonymous-shared` at its address — and draws it on the Anonymous Shared Runtime in
+ * `marketer-demo` at its address — and draws it on the Anonymous Shared Runtime in
  * the anonymous preview, the Marketer's connections locked in its title
  * bar; in runtime mode it speaks to the agent already on the person's
  * runtime and makes nothing there; and `<datalayer-agent>` draws through it.
@@ -81,16 +81,16 @@ const pluginNamed = (plugins: unknown[], name: string): any =>
     )
     .find((plugin: any) => plugin?.name === name);
 
-/** ai-agents' answer for `marketer-anonymous-shared` at its address, as a visitor reads it. */
+/** ai-agents' answer for `marketer-demo` at its address, as a visitor reads it. */
 const atDemoMarketer = () =>
   vi.fn(async (url: string) => {
     expect(url).toBe(
-      'https://run1.example/api/ai-agents/v1/agents/deployments/at/marketer-anonymous-shared',
+      'https://run1.example/api/ai-agents/v1/agents/deployments/at/marketer-demo',
     );
     return new Response(
       JSON.stringify({
         success: true,
-        spec: dumpAgentspec(getCatalogueAgent('marketer-anonymous-shared')!),
+        spec: dumpAgentspec(getCatalogueAgent('marketer-demo')!),
         deployment: { agentspec_name: 'Marketer' },
         session: { opens: true },
         runs_code: false,
@@ -111,7 +111,7 @@ afterEach(() => {
 });
 
 describe('Agent in visitor mode', () => {
-  it('reads marketer-anonymous-shared at its address, a skeleton meanwhile, and runs it on the Anonymous Shared Runtime in the anonymous preview, its connections locked', async () => {
+  it('reads marketer-demo at its address, a skeleton meanwhile, and runs it on the Anonymous Shared Runtime in the anonymous preview, its connections locked', async () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>(resolve => {
       release = resolve;
@@ -127,7 +127,7 @@ describe('Agent in visitor mode', () => {
     const onSignIn = vi.fn();
     const { container, root } = await render(
       <Agent
-        agent="marketer-anonymous-shared"
+        agent="marketer-demo"
         runsOn={{
           kind: 'anonymous-shared',
           api: 'https://run1.example/',
@@ -144,12 +144,12 @@ describe('Agent in visitor mode', () => {
     expect(container.querySelector('[data-agent-skeleton]')).toBeNull();
     const agentProps = seen.agent.at(-1)!;
     expect(agentProps).toMatchObject({
-      agentId: 'at-marketer-anonymous-shared',
+      agentId: 'at-marketer-demo',
       runAsAnonymous: true,
       maxTurns: 10,
       datalayerVisitors: {
         url: 'https://run1.example/api/anonymous-shared/v1/runtime',
-        app: 'at:marketer-anonymous-shared',
+        app: 'at:marketer-demo',
         inferenceUrl: 'https://run1.example',
       },
     });
@@ -168,7 +168,7 @@ describe('Agent in visitor mode', () => {
     const onAction = vi.fn();
     const { root } = await render(
       <Agent
-        agent="marketer-anonymous-shared"
+        agent="marketer-demo"
         runsOn={{
           kind: 'anonymous-shared',
           api: 'https://run1.example/',
@@ -267,8 +267,8 @@ describe('Agent in runtime mode', () => {
       }),
     );
 
-    const demo = getCatalogueAgent('data-analyst-anonymous-shared');
-    expect(demo?.version).toBe('0.0.8');
+    const demo = getCatalogueAgent('data-analyst-demo');
+    expect(demo?.version).toBe('0.0.11');
     expect(demo?.extends).toBe('data-analyst:0.0.2');
     expect(demo?.systemPrompt).toContain(
       'They require no account and no filesystem.',

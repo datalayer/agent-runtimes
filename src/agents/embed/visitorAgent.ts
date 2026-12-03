@@ -21,7 +21,7 @@
  *   or, for a version with code of its own (`runs_code`), its deployment's
  *   always-on runtime (`always_on_runtime.url`), which runs that code;
  * - **an example of this bundle deployed at the address of its name** (the
- *   landing's anonymous shared agents, `marketer-anonymous-shared`): drawn from the Agentspec this
+ *   landing's anonymous shared agents, `marketer-demo`): drawn from the Agentspec this
  *   bundle carries — its UI, its title bar's items, its presentation, its
  *   starters, its frontend tools — never from the deployment's copy. The deployment says
  *   only what the runtime decides: whether a visitor may talk to it, and
@@ -203,7 +203,7 @@ export async function readVisitorAgent({
       };
     }
     // An example the Anonymous Shared Runtime does not keep may be deployed at an
-    // address of the same name (the landing's marketer-anonymous-shared and the like,
+    // address of the same name (the landing's marketer-demo and the like,
     // whose specs the catalogue carries): read it there.
     if (!SLUG.test(named)) {
       return { kind: 'said', text: notKeptSentence(named) };

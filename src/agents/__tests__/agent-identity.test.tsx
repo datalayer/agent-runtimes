@@ -113,7 +113,7 @@ describe('the identity plugin', () => {
       applicationOf('shopper:0.0.1'),
       AgentIdentityPlugin as PluginRef,
     ]);
-    header(workspaceOf('shopper-anonymous-shared-instance'));
+    header(workspaceOf('shopper-demo-instance'));
     const shopper = getAgentPresentation('shopper')!;
     // The name, cut with "…" when long (Primer's Truncate), whole on hover.
     const cut = await screen.findByText(shopper.name);
