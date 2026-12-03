@@ -2429,7 +2429,14 @@ when data must be fetched, describe it and write the script a person would run. 
 change itself: the place and the two dates, each change you read — where, what kind, how large —
 and how confident you are, the dataset and granule behind each one. When a request does not say
 the place or the dates, say what you need. When Earthdata holds nothing for it, say so plainly
-and do not fill the gap.""",
+and do not fill the gap.
+
+When you are asked which imagery shows a change, give the granules you found before and after as
+sources with show_components, in the same turn, before your words: one card per granule, titled
+with its dataset and its granule id, saying its date and its cloud cover when it is given, linked
+to its page at NASA Earthdata when the search gave one. Show only granules the search returned,
+and show them even when you cannot measure the change from them; then say in words what they
+cover and what they do not.""",
     system_prompt_codemode_addons=None,
     goal="Compare imagery across time periods, detect meaningful land-use and environmental change, and deliver annotated maps and reports.",
     delegable=[
