@@ -189,14 +189,14 @@ class RuntimePlace(Place):
         """What the agent serves on its runtime, for a session opened on
         it: ``{deployment_uid}`` when it runs a deployment (an always-on
         one's runtime: a session there is the deployment's, and says so),
-        ``{}`` when it runs none. Asked of the runtime: its agents for this
+        ``{}`` when it runs none, or one that is not the caller's. Asked of the runtime: its agents for this
         one's id, then ``…/agents/agents/{id}/deployment``, which its owner
         reads.
 
         Raises
         ------
         SessionsRefused
-            When the runtime does not say (not the caller's deployment).
+            When the runtime cannot say (it does not answer, or IAM does not).
         """
         listed = await self._read("/api/v1/runtime-agents")
         agents = (
@@ -217,7 +217,11 @@ class RuntimePlace(Place):
             # Not listed: the runtime's own routes say what is wrong, if anything.
             return {}
         answered = await self._read(f"/api/v1/agents/agents/{agent_id}/deployment")
-        if answered.status_code == 404:
+        if answered.status_code in (403, 404):
+            # No deployment served here (the route answers its owner alone,
+            # and one nobody owns is refused to everybody), or not this
+            # caller's: nothing is named, and the runtime's own session
+            # route refuses what is not theirs to open.
             return {}
         if answered.status_code >= 300:
             try:

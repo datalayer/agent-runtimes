@@ -208,9 +208,13 @@ class FakeRuntime:
             return refused
         agent = request.path_params["agent"]
         if agent not in self.deployments:
+            # As the runtime answers it: a deployment nobody owns is refused
+            # to everybody, so an agent that serves none is a 403.
             return JSONResponse(
-                {"detail": f"No agent {agent} on this runtime serves a deployment."},
-                status_code=404,
+                {
+                    "detail": "Only the owner of the deployment an agent here serves keeps it on this runtime."
+                },
+                status_code=403,
             )
         return JSONResponse(
             {"agent": agent, "deployment_uid": self.deployments[agent], "version": 1}
