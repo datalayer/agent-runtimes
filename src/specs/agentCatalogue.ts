@@ -182,11 +182,11 @@ export const ACCOUNTANT_AGENT_0_0_1: AgentSpec = {
   resets: ['welcome_document', 'welcome_notebook'],
 };
 
-export const ACCOUNTANT_ANONYMOUS_SHARED_AGENT_0_0_10: AgentSpec = {
+export const ACCOUNTANT_ANONYMOUS_SHARED_AGENT_0_0_11: AgentSpec = {
   schema: 'agent/v1',
   id: 'accountant-anonymous-shared',
-  version: '0.0.10',
-  name: 'Accountant (Anonymous Shared)',
+  version: '0.0.11',
+  name: 'Anonymous Accountant',
   kind: 'chat',
   description:
     "The anonymous shared Accountant, open to visitors without an account: answers questions on a set of books, such as open invoices, aged receivables, payments to match or a trial balance: a demo that reads Datalayer's demo Odoo books and changes nothing.",
@@ -2094,11 +2094,11 @@ export const AUTOMATE_REGULATORY_REPORTING_AGENT_0_0_1: AgentSpec = {
   ],
 };
 
-export const AWS_STEWARD_ANONYMOUS_SHARED_AGENT_0_0_13: AgentSpec = {
+export const AWS_STEWARD_ANONYMOUS_SHARED_AGENT_0_0_14: AgentSpec = {
   schema: 'agent/v1',
   id: 'aws-steward-anonymous-shared',
-  version: '0.0.13',
-  name: 'Clouder (Anonymous Shared)',
+  version: '0.0.14',
+  name: 'Anonymous Clouder',
   kind: 'chat',
   description:
     'The anonymous shared Clouder, open to visitors without an account: recommends savings on an AWS account, each with the evidence it read, the estimated monthly saving and the fix to review: a demo over findings recorded from an example account, reading no AWS.',
@@ -7977,11 +7977,11 @@ export const DATA_ANALYST_AGENT_0_0_2: AgentSpec = {
   setup: ["The memory 'ephemeral' is not enabled."],
 };
 
-export const DATA_ANALYST_ANONYMOUS_SHARED_AGENT_0_0_9: AgentSpec = {
+export const DATA_ANALYST_ANONYMOUS_SHARED_AGENT_0_0_10: AgentSpec = {
   schema: 'agent/v1',
   id: 'data-analyst-anonymous-shared',
-  version: '0.0.9',
-  name: 'Data Analyst (Anonymous Shared)',
+  version: '0.0.10',
+  name: 'Anonymous Data Analyst',
   kind: 'chat',
   description:
     "The anonymous shared Data Analyst, open to visitors without an account: creates and runs a reproducible Jupyter notebook for a dataset, with quality checks, transformations, charts and conclusions, and can build a companion spreadsheet from the notebook's results.",
@@ -11634,11 +11634,11 @@ export const FUNCTIONAL_ANALYST_AGENT_0_0_1: AgentSpec = {
   setup: ["The memory 'ephemeral' is not enabled."],
 };
 
-export const FUNCTIONAL_ANALYST_ANONYMOUS_SHARED_AGENT_0_0_4: AgentSpec = {
+export const FUNCTIONAL_ANALYST_ANONYMOUS_SHARED_AGENT_0_0_5: AgentSpec = {
   schema: 'agent/v1',
   id: 'functional-analyst-anonymous-shared',
-  version: '0.0.4',
-  name: 'Functional Analyst (Anonymous Shared)',
+  version: '0.0.5',
+  name: 'Anonymous Functional Analyst',
   kind: 'chat',
   description:
     'The anonymous shared Functional Analyst, open to visitors without an account: works out how a system, a process or a plan fits together and draws it, as Mermaid diagrams and on an Excalidraw canvas in the page: a demo on an example system or one the visitor describes.',
@@ -15274,11 +15274,11 @@ export const MARKETER_AGENT_0_0_1: AgentSpec = {
   setup: [],
 };
 
-export const MARKETER_ANONYMOUS_SHARED_AGENT_0_0_9: AgentSpec = {
+export const MARKETER_ANONYMOUS_SHARED_AGENT_0_0_10: AgentSpec = {
   schema: 'agent/v1',
   id: 'marketer-anonymous-shared',
-  version: '0.0.9',
-  name: 'Marketer (Anonymous Shared)',
+  version: '0.0.10',
+  name: 'Anonymous Marketer',
   kind: 'chat',
   description:
     "The anonymous shared Marketer, open to visitors without an account: plans a campaign and drafts the posts for X, Bluesky, LinkedIn and Discord in a brand's voice, and reads what came back: a demo on an example brand that posts nothing.",
@@ -26342,11 +26342,11 @@ export const SHOPPER_AGENT_0_0_1: AgentSpec = {
   setup: [],
 };
 
-export const SHOPPER_ANONYMOUS_SHARED_AGENT_0_0_14: AgentSpec = {
+export const SHOPPER_ANONYMOUS_SHARED_AGENT_0_0_15: AgentSpec = {
   schema: 'agent/v1',
   id: 'shopper-anonymous-shared',
-  version: '0.0.14',
-  name: 'Shopper (Anonymous Shared)',
+  version: '0.0.15',
+  name: 'Anonymous Shopper',
   kind: 'chat',
   description:
     "The anonymous shared Shopper, open to visitors without an account: finds products with their photos, compares them, builds a basket with its total and places a test order at Datalayer's Online Shop: nothing is charged and nothing ships.",
@@ -29699,11 +29699,11 @@ export const TERRA_AGENT_0_0_1: AgentSpec = {
   setup: [],
 };
 
-export const TERRA_ANONYMOUS_SHARED_AGENT_0_0_10: AgentSpec = {
+export const TERRA_ANONYMOUS_SHARED_AGENT_0_0_11: AgentSpec = {
   schema: 'agent/v1',
   id: 'terra-anonymous-shared',
-  version: '0.0.10',
-  name: 'Terra (Anonymous Shared)',
+  version: '0.0.11',
+  name: 'Anonymous Terra',
   kind: 'chat',
   description:
     'The anonymous shared Terra, open to visitors without an account: finds satellite scenes in NASA Earthdata, compares them and explains what their figures show: a demo that searches the live catalogue and reads its figures from an example, downloading no imagery.',
@@ -30717,11 +30717,11 @@ export const TRAVELLER_AGENT_0_0_1: AgentSpec = {
   setup: [],
 };
 
-export const TRAVELLER_ANONYMOUS_SHARED_AGENT_0_0_10: AgentSpec = {
+export const TRAVELLER_ANONYMOUS_SHARED_AGENT_0_0_11: AgentSpec = {
   schema: 'agent/v1',
   id: 'traveller-anonymous-shared',
-  version: '0.0.10',
-  name: 'Traveller (Anonymous Shared)',
+  version: '0.0.11',
+  name: 'Anonymous Traveller',
   kind: 'chat',
   description:
     "The anonymous shared Traveller, open to visitors without an account: plans a trip in three options with flights, a stay, a day-by-day plan and the budget: a demo that searches real flights on Kiwi.com and real restaurants and sights in Overture Maps' open data, takes its stays from an example, and books nothing.",
@@ -32286,7 +32286,7 @@ export const WRITER_A2A_AGENT_0_0_1: AgentSpec = {
 
 export const AGENT_CATALOGUE: Record<string, AgentSpec> = {
   accountant: ACCOUNTANT_AGENT_0_0_1,
-  'accountant-anonymous-shared': ACCOUNTANT_ANONYMOUS_SHARED_AGENT_0_0_10,
+  'accountant-anonymous-shared': ACCOUNTANT_ANONYMOUS_SHARED_AGENT_0_0_11,
   accounting: ACCOUNTING_AGENT_0_0_2,
   'agent-shell': AGENT_SHELL_AGENT_0_0_1,
   'ai-analyst': AI_ANALYST_AGENT_0_0_1,
@@ -32299,7 +32299,7 @@ export const AGENT_CATALOGUE: Record<string, AgentSpec> = {
   'audit-inventory-levels': AUDIT_INVENTORY_LEVELS_AGENT_0_0_1,
   'audit-pack-builder': AUDIT_PACK_BUILDER_AGENT_0_0_1,
   'automate-regulatory-reporting': AUTOMATE_REGULATORY_REPORTING_AGENT_0_0_1,
-  'aws-steward-anonymous-shared': AWS_STEWARD_ANONYMOUS_SHARED_AGENT_0_0_13,
+  'aws-steward-anonymous-shared': AWS_STEWARD_ANONYMOUS_SHARED_AGENT_0_0_14,
   'backtest-auditor': BACKTEST_AUDITOR_AGENT_0_0_1,
   'bank-reconciliation': BANK_RECONCILIATION_AGENT_0_0_1,
   'belgian-federal': BELGIAN_FEDERAL_AGENT_0_0_1,
@@ -32343,7 +32343,7 @@ export const AGENT_CATALOGUE: Record<string, AgentSpec> = {
   'dashboard-builder': DASHBOARD_BUILDER_AGENT_0_0_1,
   'data-acquisition': DATA_ACQUISITION_AGENT_0_0_1,
   'data-analyst': DATA_ANALYST_AGENT_0_0_2,
-  'data-analyst-anonymous-shared': DATA_ANALYST_ANONYMOUS_SHARED_AGENT_0_0_9,
+  'data-analyst-anonymous-shared': DATA_ANALYST_ANONYMOUS_SHARED_AGENT_0_0_10,
   'data-cleaning': DATA_CLEANING_AGENT_0_0_1,
   'data-quality': DATA_QUALITY_AGENT_0_0_3,
   decide: DECIDE_AGENT_0_0_2,
@@ -32369,7 +32369,7 @@ export const AGENT_CATALOGUE: Record<string, AgentSpec> = {
   'form-builder': FORM_BUILDER_AGENT_0_0_1,
   'functional-analyst': FUNCTIONAL_ANALYST_AGENT_0_0_1,
   'functional-analyst-anonymous-shared':
-    FUNCTIONAL_ANALYST_ANONYMOUS_SHARED_AGENT_0_0_4,
+    FUNCTIONAL_ANALYST_ANONYMOUS_SHARED_AGENT_0_0_5,
   'generate-weekly-reports': GENERATE_WEEKLY_REPORTS_AGENT_0_0_1,
   'github-agent': GITHUB_AGENT_AGENT_0_0_1,
   'github-repositories': GITHUB_REPOSITORIES_AGENT_0_0_1,
@@ -32395,7 +32395,7 @@ export const AGENT_CATALOGUE: Record<string, AgentSpec> = {
   'live-shop-chat': LIVE_SHOP_CHAT_AGENT_0_0_2,
   'mail-triage': MAIL_TRIAGE_AGENT_0_0_1,
   marketer: MARKETER_AGENT_0_0_1,
-  'marketer-anonymous-shared': MARKETER_ANONYMOUS_SHARED_AGENT_0_0_9,
+  'marketer-anonymous-shared': MARKETER_ANONYMOUS_SHARED_AGENT_0_0_10,
   'marketer-campaigns': MARKETER_CAMPAIGNS_AGENT_0_0_1,
   'marketing-analytics': MARKETING_ANALYTICS_AGENT_0_0_1,
   'medical-research-review': MEDICAL_RESEARCH_REVIEW_AGENT_0_0_1,
@@ -32468,7 +32468,7 @@ export const AGENT_CATALOGUE: Record<string, AgentSpec> = {
   'shop-at-online-shop': SHOP_AT_ONLINE_SHOP_AGENT_0_0_2,
   'shop-concierge': SHOP_CONCIERGE_AGENT_0_0_2,
   shopper: SHOPPER_AGENT_0_0_1,
-  'shopper-anonymous-shared': SHOPPER_ANONYMOUS_SHARED_AGENT_0_0_14,
+  'shopper-anonymous-shared': SHOPPER_ANONYMOUS_SHARED_AGENT_0_0_15,
   'shopping-desk': SHOPPING_DESK_AGENT_0_0_2,
   'sign-in-desk': SIGN_IN_DESK_AGENT_0_0_2,
   'signed-reader': SIGNED_READER_AGENT_0_0_2,
@@ -32488,14 +32488,14 @@ export const AGENT_CATALOGUE: Record<string, AgentSpec> = {
   'task-planner': TASK_PLANNER_AGENT_0_0_1,
   'telemetry-explorer': TELEMETRY_EXPLORER_AGENT_0_0_1,
   terra: TERRA_AGENT_0_0_1,
-  'terra-anonymous-shared': TERRA_ANONYMOUS_SHARED_AGENT_0_0_10,
+  'terra-anonymous-shared': TERRA_ANONYMOUS_SHARED_AGENT_0_0_11,
   'text-normalizer': TEXT_NORMALIZER_AGENT_0_0_1,
   'text-normalizer-direct': TEXT_NORMALIZER_DIRECT_AGENT_0_0_1,
   'thematic-analysis': THEMATIC_ANALYSIS_AGENT_0_0_1,
   'travel-desk': TRAVEL_DESK_AGENT_0_0_2,
   'travel-recommender': TRAVEL_RECOMMENDER_AGENT_0_0_1,
   traveller: TRAVELLER_AGENT_0_0_1,
-  'traveller-anonymous-shared': TRAVELLER_ANONYMOUS_SHARED_AGENT_0_0_10,
+  'traveller-anonymous-shared': TRAVELLER_ANONYMOUS_SHARED_AGENT_0_0_11,
   'trends-seeker': TRENDS_SEEKER_AGENT_0_0_1,
   'ui-surface-designer': UI_SURFACE_DESIGNER_AGENT_0_0_1,
   'usage-monitor': USAGE_MONITOR_AGENT_0_0_1,

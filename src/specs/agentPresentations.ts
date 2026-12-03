@@ -42,8 +42,8 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   'accountant-anonymous-shared': {
     id: 'accountant-anonymous-shared',
-    version: '0.0.10',
-    name: 'Accountant (Anonymous Shared)',
+    version: '0.0.11',
+    name: 'Anonymous Accountant',
     emoji: '🧮',
     description:
       "The anonymous shared Accountant, open to visitors without an account: answers questions on a set of books, such as open invoices, aged receivables, payments to match or a trial balance: a demo that reads Datalayer's demo Odoo books and changes nothing.",
@@ -64,8 +64,8 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   'aws-steward-anonymous-shared': {
     id: 'aws-steward-anonymous-shared',
-    version: '0.0.13',
-    name: 'Clouder (Anonymous Shared)',
+    version: '0.0.14',
+    name: 'Anonymous Clouder',
     emoji: '☁️',
     description:
       'The anonymous shared Clouder, open to visitors without an account: recommends savings on an AWS account, each with the evidence it read, the estimated monthly saving and the fix to review: a demo over findings recorded from an example account, reading no AWS.',
@@ -108,8 +108,8 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   'data-analyst-anonymous-shared': {
     id: 'data-analyst-anonymous-shared',
-    version: '0.0.9',
-    name: 'Data Analyst (Anonymous Shared)',
+    version: '0.0.10',
+    name: 'Anonymous Data Analyst',
     emoji: '📊',
     description:
       "The anonymous shared Data Analyst, open to visitors without an account: creates and runs a reproducible Jupyter notebook for a dataset, with quality checks, transformations, charts and conclusions, and can build a companion spreadsheet from the notebook's results.",
@@ -141,8 +141,8 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   'functional-analyst-anonymous-shared': {
     id: 'functional-analyst-anonymous-shared',
-    version: '0.0.4',
-    name: 'Functional Analyst (Anonymous Shared)',
+    version: '0.0.5',
+    name: 'Anonymous Functional Analyst',
     emoji: '🔀',
     description:
       'The anonymous shared Functional Analyst, open to visitors without an account: works out how a system, a process or a plan fits together and draws it, as Mermaid diagrams and on an Excalidraw canvas in the page: a demo on an example system or one the visitor describes.',
@@ -163,8 +163,8 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   'marketer-anonymous-shared': {
     id: 'marketer-anonymous-shared',
-    version: '0.0.9',
-    name: 'Marketer (Anonymous Shared)',
+    version: '0.0.10',
+    name: 'Anonymous Marketer',
     emoji: '📣',
     description:
       "The anonymous shared Marketer, open to visitors without an account: plans a campaign and drafts the posts for X, Bluesky, LinkedIn and Discord in a brand's voice, and reads what came back: a demo on an example brand that posts nothing.",
@@ -251,8 +251,8 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   'shopper-anonymous-shared': {
     id: 'shopper-anonymous-shared',
-    version: '0.0.14',
-    name: 'Shopper (Anonymous Shared)',
+    version: '0.0.15',
+    name: 'Anonymous Shopper',
     emoji: '🛍️',
     description:
       "The anonymous shared Shopper, open to visitors without an account: finds products with their photos, compares them, builds a basket with its total and places a test order at Datalayer's Online Shop: nothing is charged and nothing ships.",
@@ -295,8 +295,8 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   'terra-anonymous-shared': {
     id: 'terra-anonymous-shared',
-    version: '0.0.10',
-    name: 'Terra (Anonymous Shared)',
+    version: '0.0.11',
+    name: 'Anonymous Terra',
     emoji: '🌏',
     description:
       'The anonymous shared Terra, open to visitors without an account: finds satellite scenes in NASA Earthdata, compares them and explains what their figures show: a demo that searches the live catalogue and reads its figures from an example, downloading no imagery.',
@@ -317,8 +317,8 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   'traveller-anonymous-shared': {
     id: 'traveller-anonymous-shared',
-    version: '0.0.10',
-    name: 'Traveller (Anonymous Shared)',
+    version: '0.0.11',
+    name: 'Anonymous Traveller',
     emoji: '🧭',
     description:
       "The anonymous shared Traveller, open to visitors without an account: plans a trip in three options with flights, a stay, a day-by-day plan and the budget: a demo that searches real flights on Kiwi.com and real restaurants and sights in Overture Maps' open data, takes its stays from an example, and books nothing.",
