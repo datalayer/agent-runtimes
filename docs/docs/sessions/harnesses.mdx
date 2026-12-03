@@ -25,8 +25,8 @@ An agent on a harness has a ULID and sessions as any agent has
 ([an agent on a harness](./index.mdx#an-agent-on-a-harness)): `resume` is
 about the harness's **own** session, never about whether the session of the
 runtime resumes — that one always does, its conversation given back; a
-harness that cannot bring its own back starts over and says so in its next
-turn.
+harness that cannot bring its own back opens a new one, is given the
+conversation so far as text with its first prompt, and says so in that turn.
 
 The four the catalogue offers:
 

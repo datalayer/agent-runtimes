@@ -10,7 +10,8 @@ is a session, opened by its first message; the session routes list, show,
 say, pause, resume, export and end it; its turns are kept in the session's
 conversation by the harness's AG-UI stream (`transports.agui_stream`), the
 words only; and a session given back to a runtime whose harness no longer
-holds its own (a new pod) goes on, the harness saying it starts over.
+holds its own (a new pod) goes on, the harness given the conversation so far
+as text with its first prompt, and saying so.
 """
 
 from __future__ import annotations
@@ -24,7 +25,12 @@ from fastapi.testclient import TestClient
 from pydantic_ai.conversation import Conversation
 from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, UserPromptPart
 
-from agent_runtimes.adapters.acp_agent import WORKSPACE_VARIABLE, ACPAgent
+from agent_runtimes.adapters.acp_agent import (
+    GIVEN_BACK_LIMIT,
+    WORKSPACE_VARIABLE,
+    ACPAgent,
+    GivenBack,
+)
 from agent_runtimes.adapters.base import AgentContext, StreamEvent
 from agent_runtimes.agents import sessions as live_sessions
 from agent_runtimes.guardrails.shield_policy import policies_of
@@ -35,7 +41,15 @@ from agent_runtimes.sessions import (
     agent_uid_of,
     sessions_of,
 )
-from agent_runtimes.tests.test_acp_agent import FAKE, catalogued_fake, fake_harness
+from agent_runtimes.tests.test_acp_agent import (
+    FAKE,
+    Store,
+    an_agent,
+    catalogued_fake,
+    fake_harness,
+    texts,
+    turn,
+)
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     Runtime,
     answer_of,
@@ -48,6 +62,7 @@ from agent_runtimes.transports.agui_stream import (
     NoKeptConversation,
     agui_events,
 )
+from agent_runtimes.types import HarnessAcpSpec, HarnessCapabilitiesSpec
 from agent_runtimes.utils.ulid import is_ulid, new_ulid
 
 AGENT = "chat"
@@ -204,13 +219,13 @@ def test_a_chat_with_a_harness_is_a_session_listed_shown_said_paused_resumed_and
     assert client.get(S()).json()["sessions"] == []
 
 
-def test_a_session_given_back_to_a_new_harness_process_goes_on_and_says_it_starts_over(
+def test_a_session_given_back_to_a_new_harness_process_goes_on_told_the_conversation_as_text(
     harness_runtime: TestClient,
 ) -> None:
     """A runtime resumed on a new pod: the agent made under its recorded
     ULID, its conversations given back; the harness's own session went with
-    its process, so its next turn says it starts over — the session is
-    resumed all the same, its conversation, address and turns kept.
+    its process, so its next turn is given the conversation as text and says
+    so — the session is resumed, its conversation, address and turns kept.
     """
     client = harness_runtime
     assert _create(client).status_code == 200
@@ -243,7 +258,10 @@ def test_a_session_given_back_to_a_new_harness_process_goes_on_and_says_it_start
     said = answer_of(
         events_of(client.post(f"{S()}/{thread}/messages", json={"text": "again"}))
     )
-    assert "it starts over; the earlier turns of this conversation were not" in said
+    assert (
+        "it starts a new one, given back the 2 earlier message(s) of this "
+        "conversation as text." in said
+    )
     assert said.endswith("done")
     assert client.get(f"{S()}/{thread}").json()["turns"] == 2
 
@@ -395,6 +413,84 @@ async def test_a_turn_the_harness_stopped_is_kept_with_its_sentence_and_one_with
 async def test_a_turn_of_a_session_the_store_does_not_keep_is_refused() -> None:
     with pytest.raises(NoKeptConversation, match="is kept here"):
         await KeptConversation.of((MemoryConversationStore(), "ada"), new_ulid())
+
+
+# --- a session the harness cannot bring back is given the conversation as text ------
+
+
+@pytest.mark.asyncio
+async def test_a_harness_that_cannot_load_its_session_is_told_the_conversation_once(
+    tmp_path: Path,
+) -> None:
+    """A new session of a harness, where its own could not be brought back
+    (no `loadSession`: OpenCode's shape): its first prompt carries the
+    conversation so far as text, the next one does not; a harness that loads
+    its own session is told nothing.
+    """
+    store = Store()
+    forgetful = fake_harness(
+        id="forgetful",
+        acp=HarnessAcpSpec(command="x", args=[], mcp="lend", load_session=False),
+        capabilities=HarnessCapabilitiesSpec(
+            resume="none",
+            fork_history="replay",
+            interrupt=True,
+            steering=False,
+            images=False,
+            compaction="own",
+        ),
+    )
+    first = an_agent(tmp_path, state_store=store, harness=forgetful, spec_id="spec-f")
+    try:
+        await turn(first, "hello", session="s")
+    finally:
+        await first.cleanup()
+    second = an_agent(tmp_path, state_store=store, harness=forgetful, spec_id="spec-f")
+    prompts: List[str] = []
+    told = second._prompt_blocks
+
+    def heard(prompt: str, acp_session: str) -> List[Any]:
+        blocks = told(prompt, acp_session)
+        prompts.append(blocks[-1].text)
+        return blocks
+
+    second._prompt_blocks = heard
+    history = [
+        {"role": "user", "content": "hello"},
+        {"role": "assistant", "content": [{"type": "text", "text": "done"}]},
+        {"role": "system", "content": "never told"},
+    ]
+    try:
+        events = await turn(second, "again", session="s", conversation_history=history)
+        await turn(second, "more", session="s", conversation_history=history)
+    finally:
+        await second.cleanup()
+    assert (
+        "cannot be loaded: it starts a new one, given back the 2 earlier message(s) "
+        "of this conversation as text." in texts(events)
+    )
+    assert prompts == [
+        "This conversation went on before this session of yours began; you hold "
+        "none of it but what follows, given back to you as text:\n"
+        "The person: hello\nThe agent: done\n\nThe person goes on:\n\nagain",
+        "more",
+    ]
+
+
+def test_what_is_given_back_is_the_latest_that_fits_and_says_what_it_left_out() -> None:
+    assert GivenBack.of([]) == GivenBack()
+    assert GivenBack.of([{"role": "user", "content": "  "}]).text == ""
+    long = "x" * (GIVEN_BACK_LIMIT - 10)
+    given = GivenBack.of(
+        [
+            {"role": "user", "content": "first"},
+            {"role": "assistant", "content": long},
+            {"role": "user", "content": "last"},
+        ]
+    )
+    assert (given.messages, given.left_out) == (1, 2)
+    assert "(its 2 earliest message(s) left out for length):" in given.text
+    assert given.text.endswith("The person: last\n\nThe person goes on:")
 
 
 def test_the_fake_harness_is_what_these_tests_run() -> None:

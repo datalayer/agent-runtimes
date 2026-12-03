@@ -183,13 +183,17 @@ Pydantic AI agent's session:
   and the harness loads its own session when it can (`resume: load` in its
   [capabilities](./harnesses.mdx), and its files still there). When it
   cannot — OpenCode's `resume` is `none`; a new pod has none of its files
-  — its next turn **starts over and says so first** ("… it starts over; the
-  earlier turns of this conversation were not replayed to it."): the
-  earlier turns are in the session for you to read, and not in the
-  harness's context. Nothing is replayed to it silently;
+  — it opens a new session of its own and is **given the conversation so
+  far as text** with its first prompt, once: what the person and the agent
+  said, in order (the words the session keeps; the latest 60 000
+  characters when it is longer, the earliest messages said left out). The
+  turn **says so first** ("… it starts a new one, given back the 4 earlier
+  message(s) of this conversation as text."): the harness goes on knowing
+  what was said, not what it had read, run or changed beyond what its
+  workspace still holds. Nothing is given to it silently;
 - a **fork** copies the session's conversation; the harness opens a new
-  session of its own for the fork, and its first turn says it starts over,
-  in the same sentence.
+  session of its own for the fork and is given the conversation as text
+  the same way ("… session is new: it was given back …").
 
 ## Where sessions are kept
 

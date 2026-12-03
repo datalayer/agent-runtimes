@@ -1093,7 +1093,11 @@ class TestSessionsAndTheRecord:
         finally:
             await second.cleanup()
         assert "could not load its session fake_1" in texts(events)
-        assert "it starts over" in texts(events)
+        # Given the conversation so far as text, and said so: never silently.
+        assert (
+            "it starts a new one, given back the 1 earlier message(s) of this "
+            "conversation as text." in texts(events)
+        )
         # The same process: the session loads, and the fake replays no user
         # turn while the record holds one — said.
         third = an_agent(workspace, state_store=store)
@@ -1128,7 +1132,8 @@ class TestSessionsAndTheRecord:
         finally:
             await agent.cleanup()
         assert texts(events).startswith(
-            "[Shield] Fake agent's session is new: it starts over"
+            "[Shield] Fake agent's session is new: it was given back the 1 earlier "
+            "message(s) of this conversation as text."
         )
 
     async def test_the_turn_its_decisions_and_actions_reach_the_record(

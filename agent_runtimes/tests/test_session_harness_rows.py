@@ -140,8 +140,8 @@ async def test_a_resume_none_harness_starts_over_said_and_its_row_is_kept(
     finally:
         await second.cleanup()
     assert (
-        "cannot be loaded: it starts over; the earlier turns of this conversation were not replayed to it"
-        in texts(events)
+        "cannot be loaded: it starts a new one, given back the 1 earlier message(s) "
+        "of this conversation as text." in texts(events)
     )
     assert "harness_session:spec-f:s" in store.kept
 
