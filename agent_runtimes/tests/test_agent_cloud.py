@@ -374,7 +374,7 @@ def test_a_new_runtime_asks_for_an_environment_and_runs_the_default_agentspec(
     try:
         # No agentspec asked for: the person's default runs, and is said.
         assert asked == [
-            "In which environment? (only those that can launch an agent can be picked)",
+            "In which environment?",
         ]
         assert datalayer.created == {
             "environment": "ai-agents-env",

@@ -796,7 +796,7 @@ def choose_environment(
             )
         return default
     answer = (ask or _select)(
-        "In which environment? (only those that can launch an agent can be picked)",
+        "In which environment?",
         environment_choices(environments),
         default.name,
     )
