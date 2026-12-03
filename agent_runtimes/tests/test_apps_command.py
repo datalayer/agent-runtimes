@@ -114,7 +114,7 @@ def test_every_agent_of_the_catalogue_is_valid_and_says_its_setup() -> None:
         "customer-interview",
         "exchange-desk",
         "inbox-triage",
-        "marketer-campaigns",
+        "marketer",
         "shop-at-online-shop",
         "online-shop",
         "web-research",
