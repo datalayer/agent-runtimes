@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""`pools ls`: the pools, then the runtimes assigned from them, the always-on first."""
+"""`pools ls`: the pools, then the runtimes assigned from them, the agents kept always on first."""
 
 from rich.console import Console
 
@@ -39,9 +39,22 @@ def _text(table) -> str:
 
 def test_the_assigned_runtimes_are_said_the_always_on_first() -> None:
     text = _text(assigned_table(ROWS, now=1000.0))
-    assert "Assigned runtimes (2, 1 always-on)" in text
+    assert "Assigned runtimes (2, 1 always on)" in text
     assert text.index("disaster-assessment-stage") < text.index("a-notebook")
-    assert "always-on" in text and "sandbox" in text
+    # Always on is an attribute with a column of its own, never a kind: the
+    # kind of an agent's runtime is agent, always on or not.
+    assert "always-on" not in text
+    header, always, on_demand = (
+        next(line for line in text.splitlines() if word in line)
+        for word in ("Deployment", "disaster-assessment-stage", "a-notebook")
+    )
+
+    def cells(line: str) -> list[str]:
+        return [cell.strip() for cell in line.strip("│┃ ").replace("┃", "│").split("│")]
+
+    assert cells(header)[2:4] == ["Kind", "Always on"]
+    assert cells(always)[2:4] == ["agent", "yes"]
+    assert cells(on_demand)[2:4] == ["sandbox", ""]
     assert "1,395 / 1,200" in text  # spent today against its limit
     assert "10m" in text and "1m" in text  # up since
 

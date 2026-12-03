@@ -407,7 +407,7 @@ agent agentspecs deploy <id> --no-a2a                                      # sto
 | `--slug` | Its address, `/agents/<slug>`, on a first deploy. |
 | `--site` | The site its address is on (`DATALAYER_SITE_URL`). |
 | `--visibility` | Who may open it: `private`, `link` or `public`, as the Ship tab says it. |
-| `--always-on` / `--not-always-on` | Keep it on a runtime of its own, paid by you, within `--spend-limit`. |
+| `--always-on` / `--not-always-on` | Set, or unset, the agent's always-on attribute (the Ship tab's *Always on*): kept on a runtime of its own, paid by you, within `--spend-limit`. |
 | `--spend-limit` | The most it may spend in a day, in credits (from midnight UTC). Required with `--always-on`; a public deployment without one has 50. |
 | `--a2a` / `--no-a2a` | Always on, serve it over A2A at its stable address. |
 | `--visitors` / `--no-visitors` | Served over A2A and open to anyone with the link: visitors without an account may ask it too — their runs only read, a few a day each. |
@@ -415,7 +415,7 @@ agent agentspecs deploy <id> --no-a2a                                      # sto
 It prints the address, the `A2A:` line when it is served, and the embed
 snippet for the site. Pause, resume, roll back and take down stay on the Ship
 tab and on `/studio/deployments`. See
-[A team of agents over A2A, An always-on deployment at a stable address](/agents/teams-over-a2a).
+[A team of agents over A2A, At a stable address: an agent kept always on](/agents/teams-over-a2a#at-a-stable-address-an-agent-kept-always-on).
 
 ### Eject: an agent into Python
 
@@ -1067,7 +1067,7 @@ The CLI includes server/control commands plus runtime-management command groups.
 | `envs` | Environment management commands |
 | `evals` | Benchmarks: `evals run <spec\|evalset_id> --agent-spec-ids … [--models …] [--budget …]` imports, validates, launches and follows a benchmark on the platform — a line per change, a heartbeat while nothing changes, and a launch still `queued` with no task after 3 minutes is given up on naming the executor rather than waited on for an hour; `evals launches ls\|get\|cancel`, `evals subjects`, and the evalset, experiment, run and report commands |
 | `sandboxes exec` | Execute Python files or notebooks on a sandbox |
-| `pools` | Runtime pool administration commands |
+| `pools` | Runtime pool administration commands. `pools ls` lists the pools, then the assigned runtimes: deployment, agent, kind (`agent` or `sandbox`), always on (`yes` for an agent whose owner keeps it always on, an attribute and never a kind), state, runtime, how long it has been up, and what it spent today of its limit |
 | `sandboxes` | Code sandboxes: `providers`, `environments`, `ls`, `get`, `create`, `update`, `rm` (see below) |
 | `sandbox-snapshots` | Runtime snapshot commands |
 | `ray` | Ray cluster and Ray job commands |

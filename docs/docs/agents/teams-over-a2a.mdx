@@ -325,20 +325,31 @@ live in the runtime's process: a restart starts them again. The visitor's
 own model calls (Sales, in the browser) are ai-inference's to limit: its
 anonymous rate and its ceiling for the day.
 
-## At a stable address: an always-on deployment
+## At a stable address: an agent kept always on
+
+An agent is an agent however it was launched; **always on** is an attribute
+you set on its Ship tab, with a budget (its spend limit, in credits a day).
+It is not a kind of agent: the same agent, deployed at its address, is kept
+on a runtime of its own for as long as the attribute is on, and stays an
+agent when you turn it off. The Operator keeps it: it launches the runtime,
+relaunches it when it ends, stops it at its limit and resumes it. The
+platform's own always-on agents are declared in the platform configuration
+and managed by the Operator in every case (ensured, launched, kept,
+relaunched, stopped and resumed); the ones you turn always on under Ship are
+kept by the Operator in the same way.
 
 `agent agentspecs run --cloud --a2a` serves an agent from a runtime, at that
 runtime's address. When the runtime is launched again, the address changes,
-and every caller has to be told the new one. An always-on **deployment**
-answers over A2A at an address that names its slug, not a runtime:
+and every caller has to be told the new one. An agent kept always on
+answers over A2A at an address that names its deployment's slug, not a runtime:
 
 ```text
 https://run1.datalayer.run/api/ai-agents/v1/agents/deployments/at/<slug>/a2a/
 ```
 
-ai-agents keeps the deployment on a runtime of its own. Each
-time it launches that runtime, it makes the deployment's agent there and
-then asks the runtime to serve it over A2A, with a card that names the
+The platform keeps the agent on a runtime of its own. Each
+time that runtime is launched, the deployment's agent is made there and
+ai-agents then asks the runtime to serve it over A2A, with a card that names the
 stable address (`PUT /api/v1/agents/a2a`, below). What is asked at the stable
 address — the card at `.well-known/agent-card.json`, and the JSON-RPC
 requests — is forwarded to whichever runtime keeps the deployment now. A
@@ -373,7 +384,7 @@ it, `--version` picks the version and `--site` the site of its address (see
 
 | Field | What it is |
 | --- | --- |
-| `a2a` | Served over A2A at its stable address. Only a hosted always-on deployment (`always_on`, with a spend limit). |
+| `a2a` | Served over A2A at its stable address. Only an agent deployed at its address and kept always on (`always_on`, with a spend limit). |
 | `a2a_visitors` | Open there to visitors without an account too, as `--visitors` opens a runtime (above). Only with `a2a`, and only when anyone with the link may open it (`visibility` `link` or `public`). Making it private while visitors are let in is refused. |
 
 A change of either is sent to the runtime already running.

@@ -176,9 +176,13 @@ def _age(started_at: Any, now: float) -> str:
 
 
 def assigned_table(rows: list[dict[str, Any]], now: Optional[float] = None) -> Table:
-    """The assigned runtimes, the always-on first: each one's deployment, agent,
+    """The assigned runtimes, those of the agents kept always on first: each
+    one's deployment, agent, kind (agent or sandbox), whether it is always on,
     state (and why, when its record says one), runtime, age and spend today
     against its limit.
+
+    Always on is an attribute of an agent, set on its Ship tab with a budget:
+    it has a column of its own, and is never a runtime's kind.
     """
     import time
 
@@ -189,12 +193,13 @@ def assigned_table(rows: list[dict[str, Any]], now: Optional[float] = None) -> T
 
     always = sum(1 for row in rows if always_on(row))
     table = Table(
-        title=f"Assigned runtimes ({len(rows)}, {always} always-on)",
+        title=f"Assigned runtimes ({len(rows)}, {always} always on)",
         show_lines=False,
     )
     table.add_column("Deployment", style="bold")
     table.add_column("Agent")
     table.add_column("Kind")
+    table.add_column("Always on")
     table.add_column("State")
     table.add_column("Runtime", no_wrap=True)
     table.add_column("Up", justify="right")
@@ -209,7 +214,7 @@ def assigned_table(rows: list[dict[str, Any]], now: Optional[float] = None) -> T
         deployment = row.get("deployment") or {}
         record = deployment.get("record") or {}
         name = deployment.get("slug") or row.get("given_name") or "-"
-        kind = "always-on" if always_on(row) else (row.get("kind") or "-")
+        kind = str(row.get("kind") or "-")
         state = str(record.get("state") or deployment.get("state") or "-")
         why = str(record.get("why") or "")
         if why:
@@ -228,6 +233,7 @@ def assigned_table(rows: list[dict[str, Any]], now: Optional[float] = None) -> T
             str(name),
             str(row.get("agent_spec_id") or "-"),
             kind,
+            "yes" if always_on(row) else "",
             state,
             str(row.get("runtime_uid") or row.get("runtime_name") or "-"),
             _age(row.get("started_at"), now),

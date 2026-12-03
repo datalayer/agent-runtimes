@@ -604,14 +604,14 @@ bounded amount of credits for its runtime — the deployment's spend limit
 when its owner set one, else the platform's own small reservation — never
 a share of what the owner has left.
 
-An **always-on** deployment runs your code too. Its version's `app.py`
+An agent kept **always on** runs your code too. Its version's `app.py`
 is kept with the deployment as it is deployed or moved to another version,
 beside its spec, and its always-on runtime reads it from the
 deployment each time its agent is made there (`deployment_runtime_payload` carries none),
 with the key it was started with — also when the platform starts it again
 with nobody present, which reads no Spacer item; the runtime of a version
 it moves to, made before the move is written, reads that version's. Every session of that agent — a
-visitor's at the address, a tick's — runs with it. An always-on deployment
+visitor's at the address, a tick's — runs with it. A deployment kept always on
 from before its code was kept with it is not guessed to have none: it stops
 being always on, saying it is to be deployed again.
 
