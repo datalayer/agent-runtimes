@@ -588,7 +588,21 @@ def declares_capabilities(environment: Any) -> bool:
 
 
 def is_agent_runtime(runtime: Any) -> bool:
-    """Whether a running runtime is an agent runtime, as against a kernel."""
+    """Whether a running runtime runs an agent: the kind the Operator gave it
+    (``agent``, as against ``sandbox``: a code runtime launched in an agent
+    environment is no agent). A runtime read without a kind — one this
+    client launched — is judged by its environment.
+    """
+    kind = str(getattr(runtime, "kind", "") or "")
+    if kind:
+        return kind == "agent"
+    return in_agent_environment(runtime)
+
+
+def in_agent_environment(runtime: Any) -> bool:
+    """Whether a runtime runs in an environment that can hold an agent: a
+    sandbox there can be named with ``--runtime`` and given one.
+    """
     return str(getattr(runtime, "environment", "")).endswith("agents-env")
 
 
@@ -1111,7 +1125,7 @@ def find_running(offer: CloudOffer, name: str) -> Any:
             for attr in ("runtime_name", "uid", "name")
         }
         if name in names:
-            if not is_agent_runtime(runtime):
+            if not in_agent_environment(runtime):
                 raise CloudRefused(
                     f"{name} runs {runtime.environment}, which holds no agent."
                 )

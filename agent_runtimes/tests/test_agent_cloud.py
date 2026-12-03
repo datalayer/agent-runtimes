@@ -1075,3 +1075,14 @@ def test_a_running_runtime_is_named_with_its_agents_and_sessions() -> None:
     assert launch.runtime_line(named) == (
         "open-check (01m8v7d506phdfrsdy379djrgp) — data-analyst, 1 session, ai-agents-env"
     )
+
+
+def test_a_sandbox_in_an_agent_environment_is_not_a_running_agent() -> None:
+    """A code runtime launched in ai-agents-env (a test's, a notebook's) runs
+    no agent: it is not offered under "Running agents", though --runtime may
+    still name it and give it one."""
+    sandbox = Running("test_runtime-1", "ai-agents-env", uid="01sbx", kind="sandbox")
+    agent = Running("runtime-9", "ai-agents-env", uid="01agt", kind="agent")
+    offer = launch.CloudOffer(ENVIRONMENTS, [sandbox, agent])
+    assert [r.runtime_name for r in offer.agent_runtimes] == ["runtime-9"]
+    assert launch.find_running(offer, "test_runtime-1") is sandbox
