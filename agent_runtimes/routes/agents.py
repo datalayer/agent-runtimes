@@ -1657,6 +1657,24 @@ async def _harness_agent_of(
     return agent
 
 
+def _sessions_of_new_agent(agent_id: str, request: "CreateAgentRequest") -> Any:
+    """The sessions capability of an agent being made, whatever runs it — a
+    Pydantic AI agent or a harness: under the ULID the create names (a
+    resume), else its agentspec's kept on this machine, else a new one (a
+    cloud runtime). A ULID that is none is a 422 in a sentence.
+    """
+    from agent_runtimes.sessions import NotAnAddress, new_sessions
+
+    try:
+        return new_sessions(
+            agent_id,
+            str(request.agent_spec_id or agent_id),
+            agent_uid=str(request.agent_uid or ""),
+        )
+    except NotAnAddress as wrong:
+        raise HTTPException(status_code=422, detail=str(wrong)) from None
+
+
 async def _under_its_recorded_uid(
     agent_id: str, request: "CreateAgentRequest"
 ) -> CreateAgentResponse | None:
@@ -2972,6 +2990,12 @@ async def create_agent(
                 )
             usage_limits = None
             approval_tool_ids: list[str] = []
+            # Its sessions, as any agent's: its ULID and its store, made
+            # before its process is launched (a ULID that is none refuses
+            # the create with nothing started). Its turns are saved to
+            # them by its AG-UI stream (`transports.agui_stream`).
+            _sessions_of_new_agent(agent_id, request)
+            sessions_made = True
             agent = await _harness_agent_of(
                 agent_id, harness_id, request, running_app, http_request
             )
@@ -3122,16 +3146,7 @@ async def create_agent(
             # Its sessions: a Pydantic AI capability of its own, under its
             # ULID — the one the create names (a resume), else its agentspec's
             # kept on this machine, else a new one (a cloud runtime).
-            from agent_runtimes.sessions import NotAnAddress, new_sessions
-
-            try:
-                sessions = new_sessions(
-                    agent_id,
-                    str(request.agent_spec_id or agent_id),
-                    agent_uid=str(request.agent_uid or ""),
-                )
-            except NotAnAddress as wrong:
-                raise HTTPException(status_code=422, detail=str(wrong)) from None
+            sessions = _sessions_of_new_agent(agent_id, request)
             sessions_made = True
             capabilities = [*(capabilities or []), sessions]
 

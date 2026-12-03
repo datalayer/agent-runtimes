@@ -149,6 +149,48 @@ A2A's contexts and ACP's own sessions are not sessions of this model: an
 A2A context is kept by the A2A task store (a team's seat is a session,
 through its seat), and ACP opens its sessions with `session/new`.
 
+## An agent on a harness
+
+An agent that runs on a harness (OpenCode, Claude Code, Codex, Pi — an
+agentspec whose `harness` is not `pydantic-ai`) has sessions as a Pydantic AI
+agent has. The create route gives it its sessions capability and its ULID
+before the harness's process is launched: `POST /api/v1/runtime-agents`
+answers its `agent_uid` (a new one, or the one the body names — a ULID that
+is none is refused, 422, with nothing started),
+`GET /api/v1/runtime-agents` lists it, and the session routes answer under
+it: list, show, new, say, pause, resume, rename, export, import, end.
+
+A chat with it over AG-UI is a session, opened by its first message and
+told to the platform as any other ([a chat is a session](#a-chat-is-a-session));
+a harness is not served over Vercel AI. Each turn is saved to the session's
+conversation by the harness's AG-UI stream, before the run's last event:
+what was asked, and each message the harness said. What differs from a
+Pydantic AI agent's session:
+
+- **the conversation keeps the words only.** A harness's tool calls,
+  thoughts, plans and diffs are streamed to the page and kept in the
+  agent's record; the session's conversation — what `show` reads, what a
+  pause exports, what a resume gives back — is what was asked and what was
+  answered. A turn the harness stopped ("… refused the turn: …") is a turn,
+  answered with that sentence;
+- **`usage` stays at zero**: a harness does not report its tokens per turn
+  to the runtime (its model calls are metered where they are served);
+- **the harness holds its own session**, one per session of the runtime,
+  beside the conversation. While its process lives, a paused session
+  resumed goes on in it, with everything the harness remembers. After its
+  runtime was paused and resumed (a new process), the session is resumed
+  all the same — its address, title, turns and conversation given back —
+  and the harness loads its own session when it can (`resume: load` in its
+  [capabilities](./harnesses.mdx), and its files still there). When it
+  cannot — OpenCode's `resume` is `none`; a new pod has none of its files
+  — its next turn **starts over and says so first** ("… it starts over; the
+  earlier turns of this conversation were not replayed to it."): the
+  earlier turns are in the session for you to read, and not in the
+  harness's context. Nothing is replayed to it silently;
+- a **fork** copies the session's conversation; the harness opens a new
+  session of its own for the fork, and its first turn says it starts over,
+  in the same sentence.
+
 ## Where sessions are kept
 
 **On this machine.** `~/.datalayer/agent-runtimes/sessions/` (or
