@@ -232,7 +232,7 @@ def specs_search(
     print_specs(specs, words)
 
 
-@app.command(name="get-default")
+@app.command(name="get-default", help="Print your default agentspec and its details.")
 def agentspecs_get_default() -> None:
     """Print your default agentspec: what `agent`, `agent serve` and `agents`
     start when no agentspec is named (the shipped one, chat-agent, until you
@@ -276,7 +276,7 @@ def _ids(items: Any) -> List[str]:
     return [each for each in found if each]
 
 
-@app.command(name="set-default")
+@app.command(name="set-default", help="Set your default agentspec, by its id.")
 def agentspecs_set_default(
     spec_id: str = typer.Argument(..., help="The agentspec to make your default, by its id."),
 ) -> None:
