@@ -39,7 +39,6 @@ from agent_runtimes.agent.launch import (
     offer_lines,
     read_offer,
 )
-from agent_runtimes.agent.paused import SEPARATOR
 
 _T = TypeVar("_T")
 
@@ -202,28 +201,43 @@ def test_credits_are_checked_before_anything_is_reserved() -> None:
 
 
 def test_the_cloud_environments_are_offered_with_what_they_cost() -> None:
-    choices = environment_choices(ENVIRONMENTS)
-    # The SDK's environments that say what they can do; agent-capable first.
-    assert choices == [
-        (
-            "ai-agents-env — AI Agents Environment, 0.048 credits a minute",
-            "ai-agents-env",
-            "",
-        ),
-        (
-            "kaggle-cpu — Kaggle notebook sessions, not priced",
-            "kaggle-cpu",
-            launch.NO_AGENT,
-        ),
-        # Under the list: how many say nothing of their capabilities.
-        (
-            "1 other environment hidden: --env <name> to use one.",
-            SEPARATOR,
-            "",
-        ),
+    agents = (
+        "ai-agents-env — AI Agents Environment, 0.048 credits a minute",
+        "ai-agents-env",
+        "",
+    )
+    # At first: those that can launch an agent, then a line to show the
+    # disabled ones and a line to show the hidden ones.
+    assert environment_choices(ENVIRONMENTS) == [
+        agents,
+        ("Show disabled environments (1)", launch.SHOW_DISABLED, ""),
+        ("Show hidden environments (1)", launch.SHOW_HIDDEN, ""),
     ]
-    # A user environment says nothing about agents: left out of the list.
-    assert "eric/geospatial-analysis" not in [value for _, value, _ in choices]
+    # Shown: the disabled greyed with why; the hidden to be tried.
+    disabled = environment_choices(ENVIRONMENTS, show_disabled=True)
+    assert (
+        "kaggle-cpu — Kaggle notebook sessions, not priced",
+        "kaggle-cpu",
+        launch.NO_AGENT,
+    ) in disabled
+    assert ("Show disabled environments (1)", launch.SHOW_DISABLED, "") not in disabled
+    hidden = environment_choices(ENVIRONMENTS, show_hidden=True)
+    assert "eric/geospatial-analysis" in [value for _, value, _ in hidden]
+    assert launch.SHOW_HIDDEN not in [value for _, value, _ in hidden]
+
+
+def test_the_picker_opens_what_its_lines_show() -> None:
+    asked: list[list[str]] = []
+    answers = iter([launch.SHOW_HIDDEN, "eric/geospatial-analysis"])
+
+    def ask(question: str, choices: list, default: str) -> str:
+        asked.append([value for _, value, _ in choices])
+        return next(answers)
+
+    picked = choose_environment(ENVIRONMENTS, can_ask=True, ask=ask)
+    assert picked.name == "eric/geospatial-analysis"
+    assert launch.SHOW_HIDDEN in asked[0] and "eric/geospatial-analysis" not in asked[0]
+    assert "eric/geospatial-analysis" in asked[1]
 
 
 def test_an_environment_that_cannot_hold_an_agent_is_refused() -> None:

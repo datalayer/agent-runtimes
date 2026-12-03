@@ -75,17 +75,17 @@ Models: the runtime's own, through Datalayer — not this machine's keys; /model
 
 ? In which environment?
   ❯ ai-agents-env — AI Agents Environment, 0.048 credits a minute
-    kaggle-cpu — Kaggle notebook sessions, interactively against..., not priced (cannot launch an agent (no agent capability))
-    modal-gpu — Containers on Modal, with or without a GPU atta..., not priced (cannot launch an agent (no agent capability))
-    …
-      31 other environments hidden: --env <name> to use one.
+    harbor-env — Harbor Environment Runs benchmarks defined with..., 0.048 credits a minute
+    inspect-ai-env — Inspect AI Environment Runs benchmarks defined..., 0.048 credits a minute
+    Show disabled environments (8)
+    Show hidden environments (31)
 The runtime's agent is chat-agent, your default agentspec (`agent specs default <id>` sets another); -a <agentspec> for this launch.
 ? For how many minutes? (0.05 credits a minute; stopped when you leave, if you say so) [30]
 Launching chat-agent on Datalayer (ai-agents-env, 30 min, at most 1.44 credits)…
 ● Runtime 01k… on Datalayer — ai-agents-env, reserved 30 min (at most 1.44 credits)
 ```
 
-- **Environments**: every environment that declares its capabilities is listed, with its description and its cost per minute. Only those with the `agent` capability (`ai-agents-env` today) can be picked; the others are greyed out with the reason. The default is the first that can launch an agent. Without anybody to ask, `ai-agents-env` is taken, or the only environment that can hold an agent; when several others could, `agent` asks you to name one with `--env`. Your own environments declare no capabilities, so they are not listed, but you can still name one with `--env`. Naming one that says it cannot hold an agent is refused.
+- **Environments**: those that can launch an agent are listed first; *Show disabled environments* adds the ones that say they cannot (greyed, with why) and *Show hidden environments* the ones that say nothing of their capabilities (a user environment, tried when picked). Every environment that declares its capabilities is listed, with its description and its cost per minute. Only those with the `agent` capability (`ai-agents-env` today) can be picked; the others are greyed out with the reason. The default is the first that can launch an agent. Without anybody to ask, `ai-agents-env` is taken, or the only environment that can hold an agent; when several others could, `agent` asks you to name one with `--env`. Your own environments declare no capabilities, so they are not listed, but you can still name one with `--env`. Naming one that says it cannot hold an agent is refused.
 - **The agent**: the platform configures a runtime's agent only from an agentspec. Without `-a`, it is your default agentspec (`chat-agent` until you set another), and one grey line says so. `-a <agentspec>` picks another; your local API keys never filter it.
 - **Running agents**: if you already have an agent running, `agent` offers to go back to it before launching a new one, so you do not pay twice. `--runtime <name>` attaches without asking. If you also pass `-a`, the runtime's agent is reconfigured from that agentspec.
 - **Cost**: a minute costs the environment's burning rate. The reservation (`--minutes`, 30 by default) caps what the runtime can cost, and it is checked against the credits you have left before the launch.

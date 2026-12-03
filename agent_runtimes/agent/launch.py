@@ -735,36 +735,56 @@ def describe(environment: Any) -> str:
 NO_AGENT = "cannot launch an agent (no agent capability)"
 
 
-def environment_choices(environments: list[Any]) -> list[tuple[str, str, str]]:
-    """The environments as offered: the agent-capable first, the others greyed with why.
+#: The picker's lines that open the environments it does not show at first.
+SHOW_DISABLED = "__show_disabled__"
+SHOW_HIDDEN = "__show_hidden__"
 
-    Only environments that declare their capabilities are listed — the
-    platform's. One that declares none (a user environment) says nothing
-    about agents, so it is left out, and can still be named (``--env``).
+
+def _environment_title(env: Any) -> str:
+    per_minute = credits_for(env, 1)
+    rate = f"{per_minute:.3f} credits a minute" if per_minute else "not priced"
+    about = describe(env)
+    return f"{env.name} — {about}, {rate}" if about else f"{env.name} — {rate}"
+
+
+def environment_choices(
+    environments: list[Any],
+    *,
+    show_disabled: bool = False,
+    show_hidden: bool = False,
+) -> list[tuple[str, str, str]]:
+    """The environments as offered: those that can launch an agent, then a
+    line to show the disabled ones (they say they cannot hold an agent:
+    shown greyed, with why) and a line to show the hidden ones (they say
+    nothing of their capabilities, as a user environment: shown, to be
+    tried). A line is gone once what it shows is shown.
     """
-    listed = [env for env in environments if declares_capabilities(env)]
-    listed.sort(key=lambda env: (not agent_capable(env), env.name))
-    choices = []
-    for env in listed:
-        per_minute = credits_for(env, 1)
-        rate = f"{per_minute:.3f} credits a minute" if per_minute else "not priced"
-        about = describe(env)
-        title = f"{env.name} — {about}, {rate}" if about else f"{env.name} — {rate}"
-        choices.append((title, env.name, "" if agent_capable(env) else NO_AGENT))
-    silent = len(environments) - len(listed)
-    if silent:
-        # Under the list: they declare no capabilities, so whether they run
-        # an agent is not known; they can still be named.
-        from agent_runtimes.agent.paused import SEPARATOR
-
-        choices.append(
-            (
-                f"{silent} other environment{'' if silent == 1 else 's'} hidden: "
-                "--env <name> to use one.",
-                SEPARATOR,
-                "",
-            )
+    declared = [env for env in environments if declares_capabilities(env)]
+    capable = sorted(
+        (env for env in declared if agent_capable(env)), key=lambda e: e.name
+    )
+    disabled = sorted(
+        (env for env in declared if not agent_capable(env)), key=lambda e: e.name
+    )
+    hidden = sorted(
+        (env for env in environments if not declares_capabilities(env)),
+        key=lambda e: e.name,
+    )
+    choices: list[tuple[str, str, str]] = [
+        (_environment_title(env), env.name, "") for env in capable
+    ]
+    if show_hidden:
+        choices.extend((_environment_title(env), env.name, "") for env in hidden)
+    if show_disabled:
+        choices.extend(
+            (_environment_title(env), env.name, NO_AGENT) for env in disabled
         )
+    if disabled and not show_disabled:
+        choices.append(
+            (f"Show disabled environments ({len(disabled)})", SHOW_DISABLED, "")
+        )
+    if hidden and not show_hidden:
+        choices.append((f"Show hidden environments ({len(hidden)})", SHOW_HIDDEN, ""))
     return choices
 
 
@@ -816,14 +836,21 @@ def choose_environment(
                 "is not one of them: name one with --env."
             )
         return default
-    answer = (ask or _select)(
-        "In which environment?",
-        environment_choices(environments),
-        default.name,
-    )
-    if answer is None:
-        raise KeyboardInterrupt
-    return by_name[answer]
+    shown = {"show_disabled": False, "show_hidden": False}
+    while True:
+        answer = (ask or _select)(
+            "In which environment?",
+            environment_choices(environments, **shown),
+            default.name,
+        )
+        if answer is None:
+            raise KeyboardInterrupt
+        if answer == SHOW_DISABLED:
+            shown["show_disabled"] = True
+        elif answer == SHOW_HIDDEN:
+            shown["show_hidden"] = True
+        else:
+            return by_name[answer]
 
 
 def credits_for(environment: Any, minutes: int) -> float:

@@ -176,10 +176,10 @@ def test_the_environment_and_the_minutes() -> None:
         return default
 
     assert choose_environment(envs, can_ask=True, ask=pick).name == "ai-agents-env"
-    # Shown both, the agent-capable first; the other greyed with why.
+    # The agent-capable first; the other behind "Show disabled environments".
     assert [(c[1], c[2]) for c in offered[0]] == [
         ("ai-agents-env", ""),
-        ("python-cpu-env", launch.NO_AGENT),
+        (launch.SHOW_DISABLED, ""),
     ]
 
     assert choose_minutes(envs[1], can_ask=False) == DEFAULT_MINUTES
