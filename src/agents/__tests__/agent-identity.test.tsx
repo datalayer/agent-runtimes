@@ -170,7 +170,12 @@ describe('the identity plugin', () => {
       "import { Heading, Truncate as NameTruncate } from '@primer/react';",
     );
     expect(view).toMatch(
-      /<NameTruncate title=\{agent\.name\} maxWidth=\{IDENTITY_NAME_MAX_WIDTH\}>/,
+      /<NameTruncate title=\{agent\.name\} maxWidth="100%">/,
+    );
+    // The name and the description share the row half and half (the user, 3 December 2026).
+    expect(view.match(/flex: '1 1 0'/g)?.length).toBe(2);
+    expect(view).not.toContain(
+      "flex: '1 1 auto',\n          minWidth: 0,\n          fontSize: 1",
     );
     // primer-addons' Truncate, whose sx keeps the container query that leaves the description out of a short row.
     expect(view).toContain(

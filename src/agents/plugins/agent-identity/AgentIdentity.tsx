@@ -24,9 +24,6 @@ import { presentationOrFail, useWorkspaceAgentId } from './agentOfWorkspace';
 /** Under this width of the header's row, in pixels, the description is left out; the name and the (i) keep the room. */
 export const IDENTITY_DESCRIPTION_NARROW = 480;
 
-/** The most of the row the agent's name takes; a longer one is cut with "…". */
-export const IDENTITY_NAME_MAX_WIDTH = '24ch';
-
 export function AgentIdentity({
   workspace,
 }: {
@@ -58,15 +55,16 @@ export function AgentIdentity({
           fontSize: 2,
           fontWeight: 'semibold',
           lineHeight: '20px',
-          // A long name gives way: Primer's Truncate cuts it with "…", the
-          // whole name in its tooltip, so it never takes the whole row.
-          flexShrink: 1,
+          // Half the row, the description the other half (both `1 1 0`): each
+          // seen, each cut with "…" by its Truncate, its whole in the tooltip.
+          // The description hidden in a short row, the name takes it all.
+          flex: '1 1 0',
           minWidth: 0,
           whiteSpace: 'nowrap',
         }}
         data-agent-identity-name=""
       >
-        <NameTruncate title={agent.name} maxWidth={IDENTITY_NAME_MAX_WIDTH}>
+        <NameTruncate title={agent.name} maxWidth="100%">
           {agent.name}
         </NameTruncate>
       </Heading>
@@ -79,7 +77,7 @@ export function AgentIdentity({
           // A block, not Truncate's `display: inherit`: inherited, it is the row's flex, where text-overflow does not
           // apply, and the description was cut with no trailing "…".
           display: 'block',
-          flex: '1 1 auto',
+          flex: '1 1 0',
           minWidth: 0,
           fontSize: 1,
           color: 'fg.muted',
