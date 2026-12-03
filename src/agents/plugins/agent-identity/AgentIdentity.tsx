@@ -16,13 +16,16 @@
  */
 
 import type { JSX } from 'react';
-import { Heading } from '@primer/react';
+import { Heading, Truncate as NameTruncate } from '@primer/react';
 import { Box, FluentEmoji, Truncate } from '@datalayer/primer-addons';
 import type { AgentWorkspaceContext } from '../../core';
 import { presentationOrFail, useWorkspaceAgentId } from './agentOfWorkspace';
 
 /** Under this width of the header's row, in pixels, the description is left out; the name and the (i) keep the room. */
 export const IDENTITY_DESCRIPTION_NARROW = 480;
+
+/** The most of the row the agent's name takes; a longer one is cut with "…". */
+export const IDENTITY_NAME_MAX_WIDTH = '24ch';
 
 export function AgentIdentity({
   workspace,
@@ -55,12 +58,17 @@ export function AgentIdentity({
           fontSize: 2,
           fontWeight: 'semibold',
           lineHeight: '20px',
-          flexShrink: 0,
+          // A long name gives way: Primer's Truncate cuts it with "…", the
+          // whole name in its tooltip, so it never takes the whole row.
+          flexShrink: 1,
+          minWidth: 0,
           whiteSpace: 'nowrap',
         }}
         data-agent-identity-name=""
       >
-        {agent.name}
+        <NameTruncate title={agent.name} maxWidth={IDENTITY_NAME_MAX_WIDTH}>
+          {agent.name}
+        </NameTruncate>
       </Heading>
       {/* A row too short to say it leaves it out, rather than show its first letter ("W…"): primer-addons' Truncate keeps
           the container query in its sx. */}

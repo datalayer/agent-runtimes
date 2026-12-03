@@ -115,8 +115,10 @@ describe('the identity plugin', () => {
     ]);
     header(workspaceOf('shopper-anonymous-shared-instance'));
     const shopper = getAgentPresentation('shopper')!;
-    const name = await screen.findByText(shopper.name);
-    expect(name.hasAttribute('data-agent-identity-name')).toBe(true);
+    // The name, cut with "…" when long (Primer's Truncate), whole on hover.
+    const cut = await screen.findByText(shopper.name);
+    expect(cut.getAttribute('title')).toBe(shopper.name);
+    const name = cut.closest('[data-agent-identity-name]') as HTMLElement;
     expect(name.tagName).toBe('H3');
     const identity = document.querySelector(
       '[data-agent-identity]',
@@ -146,10 +148,10 @@ describe('the identity plugin', () => {
     withPlatform([AgentIdentityPlugin as PluginRef]);
     header(workspaceOf('marketer:0.0.1'));
     expect(
-      (await screen.findByText('Marketer')).hasAttribute(
-        'data-agent-identity-name',
+      (await screen.findByText('Marketer')).closest(
+        '[data-agent-identity-name]',
       ),
-    ).toBe(true);
+    ).toBeTruthy();
   });
 
   it('refuses an agent that says no presentation', () => {
@@ -163,7 +165,13 @@ describe('the identity plugin', () => {
 
   it('draws the name and the description on one line, the description cut by Truncate to the room', () => {
     const view = source('plugins/agent-identity/AgentIdentity.tsx');
-    expect(view).toContain("import { Heading } from '@primer/react';");
+    // Primer React's Truncate cuts a long name, its whole in the tooltip.
+    expect(view).toContain(
+      "import { Heading, Truncate as NameTruncate } from '@primer/react';",
+    );
+    expect(view).toMatch(
+      /<NameTruncate title=\{agent\.name\} maxWidth=\{IDENTITY_NAME_MAX_WIDTH\}>/,
+    );
     // primer-addons' Truncate, whose sx keeps the container query that leaves the description out of a short row.
     expect(view).toContain(
       "import { Box, FluentEmoji, Truncate } from '@datalayer/primer-addons';",
