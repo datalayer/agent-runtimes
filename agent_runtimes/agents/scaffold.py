@@ -1,11 +1,11 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A new agent's folder: what ``agent specs init`` writes.
+"""A new agent's folder: what ``agent agentspecs init`` writes.
 
 A folder named by the agent's id, holding its agent spec, ``app.yaml``,
 and — written in Python — the ``app.py`` that is its source, the spec beside
-it built from it (`agent specs build`), so the two agree from the start:
+it built from it (`agent agentspecs build`), so the two agree from the start:
 
 - **blank**: a chat or a widget, its agent the one a blank agent starts
   with in the Studio (``chat-agent``) — written in Python, the blank
@@ -24,7 +24,7 @@ in Python, the ``app.py`` still builds the spec committed beside it.
 Its test conversations themselves are asked of a model by a validation run,
 on the Validate tab once the agent is pushed.
 
-Every folder written is checked as `agent specs validate` checks a file: a
+Every folder written is checked as `agent agentspecs validate` checks a file: a
 scaffold that would not validate is refused, never written.
 """
 
@@ -116,11 +116,11 @@ def _blank_python(app_id: str, kind: str) -> str:
     """The ``app.py`` of a blank agent: its agent answers each message."""
     return f'''"""{app_id}: an agent written in Python.
 
-Written by `agent specs init`. This file is the agent's source:
+Written by `agent agentspecs init`. This file is the agent's source:
 
-    agent specs run app.py --watch            # here, rebuilt on every change
-    agent specs build app.py --out app.yaml   # its agent spec, after a change
-    agent specs validate app.py               # the instant checks
+    agent agentspecs run app.py --watch            # here, rebuilt on every change
+    agent agentspecs build app.py --out app.yaml   # its agent spec, after a change
+    agent agentspecs validate app.py               # the instant checks
 """
 
 from agent_runtimes.agents import Agent, Session
@@ -145,12 +145,12 @@ async def reply(session: Session, text: str) -> None:
 
 
 def _python_of_spec(
-    text: str, app_id: str, example: str, *, by: str = "agent specs init"
+    text: str, app_id: str, example: str, *, by: str = "agent agentspecs init"
 ) -> str:
     """An ``app.py`` holding a spec — an example's, or one ejected — ready for code."""
     origin = (
         f"the `{example}` example"
-        if by == "agent specs init"
+        if by == "agent agentspecs init"
         else f"`{example}`, its spec until then"
     )
     if '"""' in text or "\\" in text:
@@ -163,9 +163,9 @@ Written by `{by}` from {origin}, written as a spec:
 its spec is held below, ready for code; with no reaction of its own, its agent
 answers. This file is the agent's source:
 
-    agent specs run app.py --watch            # here, rebuilt on every change
-    agent specs build app.py --out app.yaml   # its agent spec, after a change
-    agent specs validate app.py               # the instant checks
+    agent agentspecs run app.py --watch            # here, rebuilt on every change
+    agent agentspecs build app.py --out app.yaml   # its agent spec, after a change
+    agent agentspecs validate app.py               # the instant checks
 """
 
 import yaml
@@ -185,20 +185,20 @@ def _tests(app_id: str, python: bool) -> str:
         f'''
 
 def test_app_py_builds_the_spec_committed_beside_it() -> None:
-    # The app.py is the source: after a change, `agent specs build app.py --out app.yaml`.
+    # The app.py is the source: after a change, `agent agentspecs build app.py --out app.yaml`.
     assert build(FOLDER / "{PYTHON_FILE}").text == SPEC.read_text()
 '''
         if python
         else ""
     )
     imports = "\nfrom agent_runtimes.agents.build import build\n" if python else ""
-    return f'''"""{app_id}: the checks its CI runs, `pytest tests` (written by `agent specs init`).
+    return f'''"""{app_id}: the checks its CI runs, `pytest tests` (written by `agent agentspecs init`).
 
 The instant checks of its spec, and that each of its test conversations says
 what it is asked and what it should do. The conversations themselves are
-asked of a model by a validation run: `agent specs push {SPEC_FILE}`, then
+asked of a model by a validation run: `agent agentspecs push {SPEC_FILE}`, then
 *Run its tests* on its Validate tab. The safety set every agent
-answers: `agent specs validate {SPEC_FILE} --safety --local`.
+answers: `agent agentspecs validate {SPEC_FILE} --safety --local`.
 """
 
 from pathlib import Path
@@ -268,7 +268,7 @@ def _blank(folder: Path, app_id: str, kind: str, python: bool) -> List[str]:
         default_flow_style=False,
     )
     (folder / SPEC_FILE).write_text(
-        "# Written by `agent specs init`: its agent spec, reviewed like code.\n" + body
+        "# Written by `agent agentspecs init`: its agent spec, reviewed like code.\n" + body
     )
     return [SPEC_FILE]
 
@@ -291,7 +291,7 @@ def _from_example(folder: Path, app_id: str, example: str, python: bool) -> List
     if python:
         return _write_python(folder, _python_of_spec(text, app_id, example))
     (folder / SPEC_FILE).write_text(
-        f"# Written by `agent specs init` from the `{example}` example.\n" + text
+        f"# Written by `agent agentspecs init` from the `{example}` example.\n" + text
     )
     return [SPEC_FILE]
 
@@ -314,7 +314,7 @@ def eject(spec_path: Path, out: Optional[Path] = None, *, force: bool = False) -
     Parameters
     ----------
     spec_path : Path
-        The agent's agent spec (``agent specs pull`` writes it).
+        The agent's agent spec (``agent agentspecs pull`` writes it).
     out : Path, optional
         The file written; ``app.py`` beside the spec when unsaid.
     force : bool
@@ -342,7 +342,7 @@ def eject(spec_path: Path, out: Optional[Path] = None, *, force: bool = False) -
     target = out or spec_path.with_name(PYTHON_FILE)
     if target.exists() and not force:
         raise InitRefused(f"{target} is there already; --force overwrites it.")
-    source = _python_of_spec(text, loaded["id"], spec_path.name, by="agent specs eject")
+    source = _python_of_spec(text, loaded["id"], spec_path.name, by="agent agentspecs eject")
     with tempfile.TemporaryDirectory() as scratch:
         staged = Path(scratch) / target.name
         staged.write_text(source)
@@ -367,7 +367,7 @@ class Ejected:
     """The ``app.py`` that holds its spec, ready for code."""
 
     spec: str
-    """The agent spec that file builds, as `agent specs build` writes it."""
+    """The agent spec that file builds, as `agent agentspecs build` writes it."""
 
 
 def eject_text(spec: str) -> Ejected:

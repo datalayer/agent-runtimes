@@ -589,7 +589,7 @@ export function agentPreset(
  * What an agent's base agent is created with on a Datalayer runtime: under
  * the agent's id, over AG-UI, with the agent's own document —
  * so that the runtime registers it and decides every tool call by its rules,
- * as `agent specs run --cloud` does. One payload for every
+ * as `agent agentspecs run --cloud` does. One payload for every
  * place it runs, all of them the workspace (`AgentRenderer`): the Studio's
  * Preview, the hosted page, and the embed inline and floating.
  */
@@ -774,7 +774,7 @@ export function AgentRenderer({
   /*
    * On Datalayer, the agent runs on a runtime: allocated with a plain
    * agentspec, its agent created there with the agent's spec — so that
-   * the runtime registers it and decides every tool call by its rules, as `agent specs run --cloud` does.
+   * the runtime registers it and decides every tool call by its rules, as `agent agentspecs run --cloud` does.
    */
   const conversation =
     !('problem' in preset) && preset.workspace.conversation !== false;

@@ -23,7 +23,7 @@ from what happened, and the two compared here:
 Each beat gets a verdict in the words of the Validate tab (as `agent
 apps validate --tests` says them): **passed**, **failed** with what
 differed, or **not run** with why. The scene's verdict counts them, and
-its exit code is `agent specs validate`'s: 1 when a beat failed, 3 when one
+its exit code is `agent agentspecs validate`'s: 1 when a beat failed, 3 when one
 was not run, 0 when every beat passed.
 """
 
@@ -338,7 +338,7 @@ class RehearsalVerdict:
 
     @property
     def exit_code(self) -> int:
-        """`agent specs validate`'s: 1 when a beat failed, 3 when one was not run, else 0."""
+        """`agent agentspecs validate`'s: 1 when a beat failed, 3 when one was not run, else 0."""
         if self.failed:
             return 1
         if self.not_run or not self.beats:

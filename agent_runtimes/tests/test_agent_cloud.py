@@ -998,7 +998,7 @@ def test_agent_forwards_where_to_the_chat(monkeypatch: pytest.MonkeyPatch) -> No
     assert result.exit_code == 0, result.output
     assert forwarded == [
         [
-            "--agentspec-id",
+            "--agentspec",
             "crawler",
             "--runtime",
             "runtime-9",

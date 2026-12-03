@@ -449,7 +449,7 @@ caller's token. Nothing falls back to the catalogue's: when they cannot be
 read — nobody signed in, IAM unreachable or refusing — the agent is not made,
 and the answer (422) says why; so is an agent naming a context of an
 organization's own that its organization does not have, or one with no
-organization said. `agent specs validate --organization <uid>` checks an
+organization said. `agent agentspecs validate --organization <uid>` checks an
 `org-…` context against the organization's; without it, the agent is
 *Not ready*. The instant checks in a page do the same with
 `checkAgent(app, [], { pluginsOff, organizationFrames })`.
@@ -619,7 +619,7 @@ declares Guards and Gates; this runtime executes them. Three moments:
 - **On the answer** (`post_run`): a credential in it has the model answer
   again without it; what streams is withheld as it streams.
 
-A Guard judged by a Cog or a person is not run: `agent specs validate` and the
+A Guard judged by a Cog or a person is not run: `agent agentspecs validate` and the
 Studio's instant checks say so (*Needs attention*), and `AgentChecks.unexecuted`
 is logged at each run's start — never passed in silence.
 
@@ -746,7 +746,7 @@ work yet.
 **An agent's runtime is launched with its agent spec.** Whoever launches
 one for an agent sends its agent spec with the launch —
 `RuntimesClient.create(agentspec=…)` refuses `agentspec_uid` without it, and so does
-the Operator (`422`); `agent specs run --cloud`, an always-on deployment's
+the Operator (`422`); `agent agentspecs run --cloud`, an always-on deployment's
 runtime and a scheduled or event session all send it. The Operator hands it
 to the companion's start hooks, the companion declares it with the spec and
 hands it on (`launch_agentspec`) to `configure-from-spec` or
@@ -766,14 +766,14 @@ before asking anything. A preview of an agent not saved yet sends its
 agent spec alone. An agent's runtime is always its own: the hook never
 looks for a running one to reuse for it.
 
-**A runtime you attach to** (`agent specs run … --cloud -r <runtime>`) was not
+**A runtime you attach to** (`agent agentspecs run … --cloud -r <runtime>`) was not
 launched for the agent, and secrets reach a runtime only when it is
 launched, from its companion. The agent is still configured there: if
 the runtime holds every secret its connections need, it runs. If not, the
 configure refuses in the sentence above, and `agent` adds *runtime-9 was not
 launched for Web research: a runtime is given an agent's secrets when
 it is launched for it. Run it without --runtime to launch one for it.* Without
-`-r`, `agent specs run --cloud` does not offer you a running runtime first, as
+`-r`, `agent agentspecs run --cloud` does not offer you a running runtime first, as
 `agent --cloud` does for an agent: it launches one for the agent.
 
 Before it gives anything, the pod companion asks
@@ -786,7 +786,7 @@ declares is unset, and `mcp-servers/start` keeps to what its running agents
 declare. **Fail fast:** a spec whose server or skill needs a secret that is
 not there is refused with `422`, a sentence per secret — *Crop monitoring is
 not set up: the MCP server earthdata needs DATALAYER_API_KEY, which this
-runtime was not given…* — and `agent specs run --cloud` says that sentence and
+runtime was not given…* — and `agent agentspecs run --cloud` says that sentence and
 stops the runtime instead of waiting; nothing falls back to all the secrets.
 A runtime with no agentspec and no agent is a person's notebook: its
 kernel keeps the account's secrets. A configure that takes a name away also

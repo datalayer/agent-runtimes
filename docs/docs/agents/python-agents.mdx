@@ -29,7 +29,7 @@ with its rules, checks and record on. It is tested (see the end of the
 page).
 
 **A Python agent of your own runs on a deployment's runtime** (since
-1.3.9x): pushed with `agent specs push app.py --agent <id>`, the
+1.3.9x): pushed with `agent agentspecs push app.py --agent <id>`, the
 file is kept with the version, and the runtime of a deployment — its
 scheduled ticks, its always-on runtime, the hosted page's sessions — is
 handed the code when its agent is made, and runs its `start`, `message` and
@@ -54,7 +54,7 @@ What does **not** exist yet:
 agent code runs on a runtime only — the sandbox a person's agent runs
 in, through the [Session API](./session-api) — never inside ai-agents or
 durable. An `app.py` of your own is built on your machine into the spec it
-amounts to (`agent specs build`, `push`); the platform keeps the file beside
+amounts to (`agent agentspecs build`, `push`); the platform keeps the file beside
 the spec, versioned with it, and with each deployment of that version. The
 runtime reads it from the deployment when the deployment's agent is made
 (`GET /api/ai-agents/v1/agents/deployments/{uid}/code?version=N` on
@@ -292,7 +292,7 @@ What an agent declares is its agent spec. Each call adds to it:
 An agent works with companies for each person, is a company itself,
 or both — the way two companies work together. The
 calls write the `pap` block the Spec and the Canvas write, checked by
-agentspecs' own models; `agent specs build` writes the same agent spec:
+agentspecs' own models; `agent agentspecs build` writes the same agent spec:
 
 ```python
 app = Agent("books", "chat", extends="blank:0.0.1")
@@ -437,7 +437,7 @@ session always first:
 | `@app.interrupted` | `(session)` | The person spoke over the agent: what was running is cancelled, the page told to stop the voice, then this runs. The conversation stays open for what they say next. |
 | `@app.end` | `(session)` | The conversation closes for good, after what was running is cancelled: the person left the terminal, or a client ended the session. The last thing it runs; nobody reads what it sends. |
 | `@app.logout` | `(session)` | The person signed out. The session then ends: `end` runs after it. |
-| `@app.command(name, description)` | `(session, words)` | The person sends `/<name> words`: the code answers in place of `message`. Declared in the agent spec with the prompt `/<name> {input}`, and marked as code by `agent specs build` (`command <name>`); in the terminal, `/<name>` runs it too. |
+| `@app.command(name, description)` | `(session, words)` | The person sends `/<name> words`: the code answers in place of `message`. Declared in the agent spec with the prompt `/<name> {input}`, and marked as code by `agent agentspecs build` (`command <name>`); in the terminal, `/<name>` runs it too. |
 | `@app.schedule(cron, *, name="", description="", prompt="")` | `(session)` | On a schedule, in a session of its own, known by `name` (the handler's when unsaid): `host.tick(name)`. Also adds the schedule to the agent spec's triggers. Refused at the call on anything but a `worker` — a chat starts when somebody opens it. |
 | `@app.page` / `@app.page(live=False)` | `([session], **inputs)` | A widget's page: its inputs changed on the page, or Run pressed with `live=False`. Returns its outputs. See [A widget's page](#a-widgets-page). |
 
@@ -501,7 +501,7 @@ build` marks the function as code (`# agent:code page: quote (app.py:9)`).
 `AgentspecHost.page(session, inputs)` runs it in process and returns its outputs;
 the page sends its inputs as the `page` action of its session
 (`{"inputs": {...}}`), and the outputs come back as a `agent.page` event. The
-terminal says them. `agent specs validate app.py --tests --local` runs the page
+terminal says them. `agent agentspecs validate app.py --tests --local` runs the page
 on its inputs' defaults — *It shows each of its outputs for its inputs'
 defaults.* — and fails when the function raises, returns what its page does
 not show, or an input it requires has no default (a page shows its outputs
@@ -554,21 +554,21 @@ def gives_the_status(conversation: Conversation) -> bool | str:
 | --- | --- | --- |
 | `@app.tool(does=…, description="")` | `tools`: its name (the function's), its description (the docstring's when unsaid), its `parameters` — the JSON Schema of its arguments, from their types — and what it `does`, by class of action. | Its agent is given it beside its own tools; sync or async, called with its arguments, what it returns is what the agent reads. Every call is decided by the rules, as any tool's: by a rule that names it by its name alone (`applies_to="refund"`), else by what it does — reading needs no rule, anything that acts asks first. |
 | `@app.check(on, description="")` | `checks.code`: its name, its stage, what it checks in words (the docstring's first line when unsaid). | At its stage, after the built-in checks and before the record: `answer`, `handler(text)` before the answer is given — refused, the agent is asked again with why; `tool_call`, `handler(tool, arguments)` once the rules let the call through — refused, the call is stopped (`AgentCheckBlockedError`). `None` or `True` lets it pass, `False` or a sentence refuses; anything else raises. Each refusal is a `check` entry of the record. |
-| `@app.test(expect, *, ask)` | A case of `tests.cases`, its `code` the function's name. | `agent specs validate app.py --tests --local`: the case asked of the agent in this process, a session of its own, and its `Conversation` — `ask`, `answer` (its messages, one after the other), `messages`, `steps`, `asked` (what it stopped to ask the person, when it did) — handed to the function, which returns `True`, `False` or a sentence saying why it failed. `None` is not a pass: it is said, and the test is not run. Without the file — on Datalayer, through the Evals engine — the case is judged by its words. |
+| `@app.test(expect, *, ask)` | A case of `tests.cases`, its `code` the function's name. | `agent agentspecs validate app.py --tests --local`: the case asked of the agent in this process, a session of its own, and its `Conversation` — `ask`, `answer` (its messages, one after the other), `messages`, `steps`, `asked` (what it stopped to ask the person, when it did) — handed to the function, which returns `True`, `False` or a sentence saying why it failed. `None` is not a pass: it is said, and the test is not run. Without the file — on Datalayer, through the Evals engine — the case is judged by its words. |
 
 `@app.tool` without `does` raises `TypeError`; a tool or a check that says
 nothing of itself, a stage that is neither `answer` nor `tool_call`, or a
 name used twice raise `ValueError`; what agentspecs refuses — a class of
 action that is none — raises `AgentNotRunnable` from `app.spec`.
 
-`agent specs build` marks each as code, `# agent:code tool lookup_order:
+`agent agentspecs build` marks each as code, `# agent:code tool lookup_order:
 lookup_order (app.py:7)`, `check …`, `test …`. A spec validated alone — its
 `app.yaml` without the file — *needs attention* for each: its tools are not
 given, its checks check nothing, its tests are judged by their words.
 
 ```bash
-agent specs validate app.py --tests           # lists them
-agent specs validate app.py --tests --local   # runs them here; exit 1 when one fails, 3 when one could not run
+agent agentspecs validate app.py --tests           # lists them
+agent agentspecs validate app.py --tests --local   # runs them here; exit 1 when one fails, 3 when one could not run
 ```
 
 ### Schedules on the platform
@@ -586,12 +586,12 @@ resuming starts them again, taking it down removes them; deploying another
 version registers that version's schedules. Every tick is a run of the
 schedule, which says whether it answered.
 
-Your code is the deployment's. The `app.py` that `agent specs push` kept
+Your code is the deployment's. The `app.py` that `agent agentspecs push` kept
 beside the version's spec is kept with the deployment, and the runtime of
 each tick reads it from there as the agent is made (the payload that
 creates the agent carries none), then runs the session with it — its
 `start`, `message` and `schedule` handlers, its tools and checks — under
-the agent's rules, as `agent specs run` does. The runtime reads code
+the agent's rules, as `agent agentspecs run` does. The runtime reads code
 for a deployment's agent only, once it holds the deployment's principal
 token, with the same caller's token. A version written as a spec has no
 code, and its agent is asked the prompt. The stream of a woken
@@ -798,7 +798,7 @@ identity (name, version, description, emoji, kind) — the name its page's
 plugin has too, which the manifest names as what it cannot be used without
 (`frontend_dependencies`), both delivered as one extension of that name
 ([one agent, two plugins](./agent-renderer#one-agent-two-plugins-of-one-name)).
-`agent specs eject` changes nothing of it: the `app.py` it writes is the same
+`agent agentspecs eject` changes nothing of it: the `app.py` it writes is the same
 pair as the spec it was written from. Each decorator is a
 contribution of that plugin to a point of its own — `agent.app.start`,
 `agent.app.message`, `agent.app.settings`, `agent.app.stop`, `agent.app.resume`,
@@ -814,7 +814,7 @@ and is gone when that plugin is unregistered. The platform's switches are
 Reactor's: a disabled agent's reactions are not read. `host.dispose()`
 takes the agent's extension away (`unregister_extension`) — its spec,
 every reaction and contribution, the plugins it delivered; an action then
-raises `KeyError`. `agent specs run` and a runtime's [session](./session-api)
+raises `KeyError`. `agent agentspecs run` and a runtime's [session](./session-api)
 load it the same way, each session's host with a platform of its own; the
 runtime's own platform (`plugins.PLATFORM`) holds agent-runtimes' plugin, the
 catalogue, and the plugin of each agent it is configured with.
@@ -848,14 +848,14 @@ that runs it honours it.
 | Call | Is, in Reactor | Honoured by |
 | --- | --- | --- |
 | `app.manifest` | Its `PluginManifest`: `agent-app-<id>`, the plugins it uses as its `dependencies`, its own points as its `contribution_points`. | Every host: listed, switched, drawn on the graph. |
-| `app.extension(frontend=None)` | Its `ReactorExtension`: the plugins it composes and its own plugin; its frontend half, its page side when packaged ([below](#its-page-side-as-a-package)). | `register_extension_object`; the entry point `agent specs package` writes. |
+| `app.extension(frontend=None)` | Its `ReactorExtension`: the plugins it composes and its own plugin; its frontend half, its page side when packaged ([below](#its-page-side-as-a-package)). | `register_extension_object`; the entry point `agent agentspecs package` writes. |
 | `app.contribute(point, value, id=None, order=0)` | A contribution to any point — one of agent-runtimes' (`agent.app.start`…), one of a plugin it uses, one of its own. | Whoever reads the point, on the host's platform. |
 | `app.extend(point, target, value, id=None)` | An extension of one contribution of a point (`PluginContributions.extend`). | `get_contribution_extensions`. |
 | `app.contribution_point(id)` | A point of its own (`define_contribution_point`), said in its manifest, that other plugins contribute to. | Its code: `session.contributions(point)`. |
 | `app.uses(plugin, tools={...})` | A plugin it composes — a `(PluginManifest, implementation)` pair, delivered in its extension and gone with it, or a `ReactorExtension`, registered on the host when it is not there yet and kept — a dependency, activated first. `tools` gives its agent the plugin's agent tools (`provide_agent_tools`) by name, each with what it does. | The host's platform; its agent's tools, decided by its rules. |
 | `@app.reactor_command(id, name)` | A Reactor `Command` of its plugin (`provide_slash_commands`). | `platform.list_commands()`, `execute_command`, `session.execute_command`. |
 | `app.command(name, description, run=id)` | A command of its composer that a Reactor command answers — its own or a used plugin's — with the words typed after it; what it returns is the answer. | The composer (`/name words`), the terminal. |
-| `@app.route(path, methods=["GET"])` | A route of its plugin (`provide_routes`), with its endpoint. | `app.mount` and `agent specs run --web`, under the agent's path (Reactor's `include_plugin_routes`). |
+| `@app.route(path, methods=["GET"])` | A route of its plugin (`provide_routes`), with its endpoint. | `app.mount` and `agent agentspecs run --web`, under the agent's path (Reactor's `include_plugin_routes`). |
 
 ```python
 from agent_runtimes.agents import Agent, Session
@@ -889,7 +889,7 @@ What a used plugin's agent tool does is said by the agent, as for
 and a rule can name it, and every call is decided by its rules; it runs the
 Reactor command the plugin's bundle names, on the host's platform. A tool the
 plugin does not offer is refused (*support-crm offers support-desk-plus no
-agent tool 'nothing': it offers lookup_customer.*). `agent specs build` marks a
+agent tool 'nothing': it offers lookup_customer.*). `agent agentspecs build` marks a
 command or a tool a Reactor command answers as such (*tool lookup_customer:
 the Reactor command crm.lookup*). A hook a plugin implements for Reactor's
 lifecycle (`@hookimpl def on_reactor_start`) runs when the host's platform
@@ -1165,12 +1165,12 @@ dial-desk/
 ```
 
 ```bash
-agent specs package app.py                  # writes dist/agent-app-dial-desk/ and builds its wheel
+agent agentspecs package app.py                  # writes dist/agent-app-dial-desk/ and builds its wheel
 pip install dist/agent_app_dial_desk-0.0.1-py3-none-any.whl
-agent specs run app.py --web                # or app.mount(api) in your own FastAPI
+agent agentspecs run app.py --web                # or app.mount(api) in your own FastAPI
 ```
 
-- `agent specs package` writes the distribution `agent-app-<id>`: the
+- `agent agentspecs package` writes the distribution `agent-app-<id>`: the
   agent's module (`agent_app_<id>.app`, so `from agent_app_dial_desk.app
   import app` mounts it), and the files its components name under
   `share/datalayer/reactor/extensions/agent-app-<id>/`, beside a generated
@@ -1512,7 +1512,7 @@ MCP servers, no skills, no tools. So `local_agent` builds it in your
 process, and what the agent is told is the agent's instructions alone:
 `Agent(id="echo-desk", extends="blank:0.0.1", system_prompt_append="You
 are Echo Desk…")` answers as Echo Desk. Its tools are the agent's own
-(`@app.tool`). `agent specs init --python` starts a blank `app.py` with it. The
+(`@app.tool`). `agent agentspecs init --python` starts a blank `app.py` with it. The
 Studio's blank agent keeps `chat-agent`, which has a decide tool
 and the events skill — so it runs on a runtime, not in your process.
 
@@ -1531,7 +1531,7 @@ place of its agent's: a plain function, a LangGraph graph or a
 LangChain runnable, a LlamaIndex agent or workflow. `session.agent` is then
 that agent, with the same `run` and `stream`, so an agent with no
 `@app.message` is answered by it, and code that calls `session.agent` does
-not change. Wherever the agent runs — `agent specs run`, a runtime, a
+not change. Wherever the agent runs — `agent agentspecs run`, a runtime, a
 mount — its sessions get it: it is the agent plugin's contribution to
 `agent.app.agent`.
 
@@ -1542,7 +1542,7 @@ chat shows, kept in the record with the tool calls, the decisions, the
 person's approvals and the turn.
 
 The spec still names an agent of the catalogue (`agent=`): what answers where
-the file does not run. `agent specs build` marks the agent of the code —
+the file does not run. `agent agentspecs build` marks the agent of the code —
 `# agent:code agent langgraph: research (app.py:12)` — and the Studio's Canvas
 shows it, locked, as the rest of what the code decides.
 
@@ -1872,31 +1872,31 @@ patterns find e-mails, phone numbers and cards only. Chainlit's
 
 ## From the command line
 
-`agent specs init` starts one: a folder named by its id, with an `app.py`, the
+`agent agentspecs init` starts one: a folder named by its id, with an `app.py`, the
 spec it builds and `tests/test_app.py` — its CI's checks, the build among
 them — blank or from an example of the catalogue:
 
 ```bash
-agent specs init my-app --python
-agent specs init interview --from customer-interview
+agent agentspecs init my-app --python
+agent agentspecs init interview --from customer-interview
 ```
 
 See [A new agent](/cli#a-new-agent) for every option.
 
-`agent specs build` writes the agent spec an `app.py` amounts to — its
+`agent agentspecs build` writes the agent spec an `app.py` amounts to — its
 `Agent.spec`, as YAML — printed, or to a file with `--out`
 (`--force` to overwrite):
 
 ```bash
-agent specs build app.py
-agent specs build app.py --out app.yaml
+agent agentspecs build app.py
+agent agentspecs build app.py --out app.yaml
 ```
 
 What the code decides is marked as code at the top of the spec, in comments,
 one line per handler, with where it is:
 
 ```yaml
-# Built from app.py by `agent specs build`: the file is the source; edit it there.
+# Built from app.py by `agent agentspecs build`: the file is the source; edit it there.
 # What its code decides; without the file, its agent answers:
 # agent:code start: opening (app.py:7)
 # agent:code message: reply (app.py:12)
@@ -1911,15 +1911,15 @@ is refused, with a sentence and exit code 1, when the file does not load,
 defines no `Agent` or more than one, or its spec does not validate (the
 reasons of `AgentNotRunnable`).
 
-`agent specs validate`, `agent specs run` and `agent specs push` take an `app.py`
+`agent agentspecs validate`, `agent agentspecs run` and `agent agentspecs push` take an `app.py`
 as they take a spec: they build it first. `deploy` deploys a saved version
 by its id, so a Python agent reaches it through `push`.
 
-**Where the file lives.** `agent specs push app.py --agent <id>` keeps the file
+**Where the file lives.** `agent agentspecs push app.py --agent <id>` keeps the file
 itself in the agent's item, beside the spec it builds — `code`,
 `{"file": "app.py", "text": …}` in the item's content — and versions it with
 the spec: a changed file is the next version, even when the spec it builds
-is the same, and the version left behind keeps its own file. `agent specs pull
+is the same, and the version left behind keeps its own file. `agent agentspecs pull
 <id>` writes it back, `app.py` beside `app.yaml` (neither overwritten without
 `--force`). An agent kept with its file is refused a spec pushed
 without it (*… is written in Python: push its app.py, which builds this
@@ -1940,7 +1940,7 @@ the next version once the one it was at has run or shipped. Nothing is kept
 on the runtime. The route answers a person, never a visitor or an embed.
 
 **From a spec.** An agent built by spec or on the Canvas becomes one
-written in Python with `agent specs eject app.yaml`: an `app.py` holding its
+written in Python with `agent agentspecs eject app.yaml`: an `app.py` holding its
 spec, ready for code, which builds it the same. One way, said before it is
 done; see the [CLI](../cli#eject-an-agent-into-python). The Studio's
 Python tab has the same *Eject*: `POST /api/v1/agents/eject` with `{"spec": …}`
@@ -1951,7 +1951,7 @@ version, the ones before it kept. The `SPEC` an ejected `app.py` holds says no
 version is the one the code runs as (see *Its version* under `Agent`).
 Write a `version` into it only to pin the file to one version.
 
-`agent specs run app.py` runs it as it runs a spec — a runtime here
+`agent agentspecs run app.py` runs it as it runs a spec — a runtime here
 (`--local`) or on Datalayer (`--cloud`), configured with the built agent spec,
 in the terminal's renderer, the starters as its suggestions — and the
 terminal is also the agent's `AgentspecHost`:
@@ -1978,7 +1978,7 @@ builds is said, and the agent as it was goes on. For a spec,
 
 ### In a browser page, with hot reload
 
-`agent specs run app.py --web` serves the agent on this machine in a
+`agent agentspecs run app.py --web` serves the agent on this machine in a
 browser page instead of the terminal — drawn by the embed, the same renderer
 as its hosted page, the Studio's Preview and a host's page — at
 `http://127.0.0.1:8000/app` (`--host`, `--port`), and opens it (`--headless`
@@ -1988,7 +1988,7 @@ code under `/app`, its agent made on a runtime in the same process, with your
 own model keys.
 
 ```bash
-agent specs run app.py --web --watch
+agent agentspecs run app.py --web --watch
 ```
 
 With `--watch`, the files of its folder (`.py`, `.yaml`, `.yml`, `.json`) are
@@ -2031,7 +2031,7 @@ above was run as printed. `agent_runtimes/tests/test_apps_build.py` covers
 `build`, its refusals and its marks, `validate` and `push` of an `app.py`,
 `run` serving one, the terminal routing to the code — an author, an edit and
 a removal printed, `end` when the person leaves — and `--watch` rebuilding
-with the session's state kept; `agent specs run app.py --local --ask` was run
+with the session's state kept; `agent agentspecs run app.py --local --ask` was run
 against a local server. `agent_runtimes/tests/test_app_own_code.py` covers
 `@app.tool`, `@app.check` and `@app.test`: declared in the spec, refused in
 sentences, marked by `build`, said by `validate` of a spec alone; a tool
@@ -2078,7 +2078,7 @@ review, its palette entry, its frame, its module fetched and checked, what it
 sends — is tested with vitest (`app-custom-components`). No custom component
 has been drawn in a browser by the page's own code yet.
 `agent_runtimes/tests/test_app_packaging.py` covers a page side packaged:
-the project and the wheel `agent specs package` writes, a file it names that
+the project and the wheel `agent agentspecs package` writes, a file it names that
 is missing refused, and the wheel laid out as pip installs it served beside
 the agent's plugin state — its record, its files, nothing outside its
 directory and nothing for another agent; the page reading it with

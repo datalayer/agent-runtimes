@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""`agent specs build` and `agent specs run app.py`."""
+"""`agent agentspecs build` and `agent agentspecs run app.py`."""
 
 import asyncio
 import os

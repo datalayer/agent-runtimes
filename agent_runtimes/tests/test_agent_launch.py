@@ -120,7 +120,7 @@ def test_whoami_says_who_and_where_the_key_comes_from() -> None:
 def test_an_application_is_asked_where_and_nothing_is_remembered(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`agent specs run` asks, this machine proposed each time; no `where` kept."""
+    """`agent agentspecs run` asks, this machine proposed each time; no `where` kept."""
     prefs = tmp_path / "agent.json"
     monkeypatch.setattr(launch, "PREFERENCES", prefs)
     assert choose_where(local=True) == LOCAL

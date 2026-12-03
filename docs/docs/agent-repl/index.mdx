@@ -44,17 +44,17 @@ Launch without arguments to start a session with the terminal UX (TUX):
 agent-runtimes chat
 ```
 
-When started without `--agentspec-id`, the CLI lists available agent specs and lets you choose one interactively.
+When started without `--agentspec`, the CLI lists available agent specs and lets you choose one interactively.
 
 ```bash
 # Pick interactively
 agent-runtimes chat
 
 # Specify an agent spec
-agent-runtimes chat --agentspec-id data-acquisition
+agent-runtimes chat --agentspec data-acquisition
 
 # Disable codemode
-agent-runtimes chat --agentspec-id data-acquisition --no-codemode
+agent-runtimes chat --agentspec data-acquisition --no-codemode
 ```
 
 ### Single-Query Mode
@@ -122,7 +122,7 @@ agent-runtimes chat --eggs
 
 | Option | Short | Default | Description |
 |--------|-------|---------|-------------|
-| `--agentspec-id` | `-a` | interactive picker | Agent spec ID to start |
+| `--agentspec` | `-a` | interactive picker | Agent spec ID to start |
 | `--port` | `-p` | `0` | Runtime port (`0` means random free port) |
 | `--matrix` | | off | Play the Matrix rain under the welcome panel |
 | `--gif` | | off | Play the black hole animation under the welcome panel |

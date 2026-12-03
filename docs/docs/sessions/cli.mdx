@@ -95,7 +95,7 @@ Two shortcuts, as you start `agent`:
 | | On this machine | On Datalayer |
 | --- | --- | --- |
 | What it is | A conversation in the files of its agent: `~/.datalayer/agent-runtimes/sessions/<agent_uid>/` (`records.json`, `entries.jsonl`), the agent's ULID kept in `agents.json` beside the folders | A conversation in the process of a runtime there; paused, kept by the platform |
-| Made by | A runtime on this machine: `agent --local`, `agent --local -a <agent>`, `agent specs run`; or `agent sessions new <agent>`, which opens one with no runtime | A runtime on Datalayer: `agent`, `agent -a <agent>`, `agent runtimes say <uid> "…"` from a script, an agent opened on the web |
+| Made by | A runtime on this machine: `agent --local`, `agent --local -a <agent>`, `agent agentspecs run`; or `agent sessions new <agent>`, which opens one with no runtime | A runtime on Datalayer: `agent`, `agent -a <agent>`, `agent runtimes say <uid> "…"` from a script, an agent opened on the web |
 | Seen from | This machine only | The web (`/sessions`), the desktop app, any machine signed in |
 | Resumed by | A runtime on this machine | A runtime Datalayer launches |
 | Kept | Until you delete it (`agent sessions delete <address>`, Ctrl-D in the picker) | Until you delete it: the same command and key, or on its page |
@@ -246,7 +246,7 @@ the platform kept.
 screen `agent sessions` opens — the same groups, the same sentences under
 their titles, the same table, filter and keys — with its **launch rows**
 first, above the sessions: *Start a new session on Datalayer* with your
-default agentspec (`agent specs default`), highlighted, and *Start a new
+default agentspec (`agent agentspecs get-default`), highlighted, and *Start a new
 session on this machine*. Signed out, Datalayer is not offered.
 
 - **Enter on a session** resumes it where it lives, as `agent --resume

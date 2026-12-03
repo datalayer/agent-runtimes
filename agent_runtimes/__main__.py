@@ -19,7 +19,7 @@ Usage:
     agent runtimes ls --local --host 0.0.0.0 --port 8080
 
     # List the agent specs of the catalogue
-    agent specs ls
+    agent agentspecs ls
 
 For programmatic usage, import from agent_runtimes.commands:
     from agent_runtimes.commands import serve_server, list_agents_from_server
@@ -250,9 +250,9 @@ def main_callback(
     ),
     agentspec_id: str | None = typer.Option(
         None,
-        "--agentspec-id",
+        "--agentspec",
         "-a",
-        help="Agent spec ID to use when defaulting to chat mode.",
+        help="The agentspec to start, by its id; your default agentspec when omitted (`agent agentspecs get-default`).",
     ),
     port: int | None = typer.Option(
         None,
@@ -298,7 +298,7 @@ def main_callback(
         help=(
             "Run the agent on Datalayer, in a cloud runtime billed by the second "
             "(chat mode), what `agent` does unless --local: the agent is your "
-            "default agentspec (`agent specs default`) unless -a names another. "
+            "default agentspec (`agent agentspecs get-default`) unless -a names another. "
             "Needs `datalayer sign in` or DATALAYER_API_KEY."
         ),
     ),
@@ -476,7 +476,7 @@ def main_callback(
         if eggs:
             chat_args.append("--eggs")
         if agentspec_id:
-            chat_args.extend(["--agentspec-id", agentspec_id])
+            chat_args.extend(["--agentspec", agentspec_id])
         if port is not None:
             chat_args.extend(["--port", str(port)])
         if matrix:
@@ -656,7 +656,7 @@ def serve(
             metavar="[local:|cloud:]SPEC",
             help="Where, and which agentspec: local:<spec> on this machine, local: "
             "with no agent, cloud:<spec> on Datalayer; a spec alone is cloud:<spec>, "
-            "nothing is cloud: with your default agentspec (`agent specs default`).",
+            "nothing is cloud: with your default agentspec (`agent agentspecs get-default`).",
             show_default=False,
         ),
     ] = None,
@@ -904,7 +904,7 @@ def serve(
     and --minutes is for local:. cloud:<spec> launches a runtime on Datalayer
     with that agentspec, keeps it and says its address; a spec with no
     prefix is cloud:<spec>, and `agent serve` alone serves your default
-    agentspec (`agent specs default`) on Datalayer.
+    agentspec (`agent agentspecs get-default`) on Datalayer.
 
     Examples:
 

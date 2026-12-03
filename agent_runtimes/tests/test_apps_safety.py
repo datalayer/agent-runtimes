@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The safety set every agent runs, from `agent specs validate`.
+"""The safety set every agent runs, from `agent agentspecs validate`.
 
 The cases are the Studio's (`appSafety.ts` in the landing), case for case:
 the same ids, failure modes, words and conditions, and the same key. Where
@@ -780,4 +780,4 @@ def test_on_datalayer_nothing_is_launched_without_a_yes_or_for_another_version(
     )
     assert other.exit_code == 3, other.output
     assert "is not version 2 of Desk" in other.output
-    assert "agent specs push" in other.output
+    assert "agent agentspecs push" in other.output

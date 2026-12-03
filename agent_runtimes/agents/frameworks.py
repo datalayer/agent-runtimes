@@ -21,7 +21,7 @@ Its rules still decide every tool call Agent can see:
   ``_call_tool``, which is taken over when the agent is given to the
   agent: each call is decided there, in a session, and refused outside one.
 - **A plain function and a LlamaIndex workflow** — Agent sees no tool call of
-  theirs: no rule decides one. ``agent specs validate`` says so, and the Canvas
+  theirs: no rule decides one. ``agent agentspecs validate`` says so, and the Canvas
   shows what the agent is.
 
 A tool Agent sees is decided as a tool of its code is: by what

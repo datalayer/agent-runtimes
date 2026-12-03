@@ -1360,9 +1360,9 @@ def main_callback(
     ),
     agentspec_id: Optional[str] = typer.Option(
         None,
-        "--agentspec-id",
+        "--agentspec",
         "-a",
-        help="Agent spec ID to start from the agent-runtimes library",
+        help="The agentspec to start, by its id; your default agentspec when omitted (`agent agentspecs get-default`).",
     ),
     port: int = typer.Option(
         0,
@@ -1446,7 +1446,7 @@ def main_callback(
         "-r",
         help=(
             "Attach to an agent already running on Datalayer, by its name "
-            "(implies --cloud; nothing is launched). With --agentspec-id, its agent "
+            "(implies --cloud; nothing is launched). With --agentspec, its agent "
             "is made that agentspec's."
         ),
     ),
@@ -1500,8 +1500,8 @@ def main_callback(
     Run without arguments to start interactive chat mode with slash commands.
     Provide a query as arguments for single-shot mode.
 
-    Without --agentspec-id, the agent is your default agentspec
-    (`agent specs default`) on Datalayer; with --local, the agent specs your
+    Without --agentspec, the agent is your default agentspec
+    (`agent agentspecs get-default`) on Datalayer; with --local, the agent specs your
     keys allow are listed to pick one.
 
     Examples:
@@ -1510,7 +1510,7 @@ def main_callback(
 
         agent --local                # On this machine, the agent spec picked
 
-        agent --agentspec-id crawler # Use specific agent spec
+        agent --agentspec crawler # Use specific agent spec
 
         agent "What is Python?"      # Single query mode
 
@@ -1542,7 +1542,7 @@ def main_callback(
         if cloud or runtime or agentspec_id:
             raise typer.BadParameter(
                 "--harness runs on this machine, in this directory: "
-                "drop --cloud, --runtime and --agentspec-id."
+                "drop --cloud, --runtime and --agentspec."
             )
         try:
             _prepare_harness(harness)
@@ -1669,7 +1669,7 @@ def main_callback(
                 raise typer.Exit(1)
         if plan.agentspec_uid:
             # An agent's session: its agent is started, as
-            # `agent specs run` starts it, and the session resumed on it.
+            # `agent agentspecs run` starts it, and the session resumed on it.
             from agent_runtimes.commands.agentspecs import (
                 ResumeRefused,
                 resume_agent_session,

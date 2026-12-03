@@ -446,7 +446,7 @@ def test_what_resumes_and_what_starts_over() -> None:
     ) == ["-a", "chat-agent", "--local"]
     assert start_over_command(
         Paused("u", "agent", "decide", "T", "cloud", "", agentspec_uid="decide")
-    ) == ["specs", "run", "decide", "--cloud"]
+    ) == ["agentspecs", "run", "decide", "--cloud"]
 
 
 def test_resume_alone_opens_the_picker_and_a_uid_names_a_session() -> None:

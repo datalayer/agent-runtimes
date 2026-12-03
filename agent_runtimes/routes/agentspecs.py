@@ -43,7 +43,7 @@ decides their tool calls with what extends their contribution
 (`agent_runtimes.agents.plugins`).
 
 An agent that its builder's checks would refuse is refused here too,
-with the same sentences (422): a runtime never runs what `agent specs validate`
+with the same sentences (422): a runtime never runs what `agent agentspecs validate`
 calls not ready.
 """
 
@@ -1030,7 +1030,7 @@ async def build_file(
 ) -> Dict[str, Any]:
     """Build an ``app.py`` in a process of its own: the Studio's *Run*.
 
-    What ``agent specs build`` does, on this runtime: the file is run apart from
+    What ``agent agentspecs build`` does, on this runtime: the file is run apart from
     the server, for at most a minute, and its agent spec is answered — what its
     code decides marked at the top — or, 422, why it does not build. Nothing
     is kept here: the Studio keeps the file and its spec as the next draft.
@@ -1052,7 +1052,7 @@ async def eject_spec(
 ) -> Dict[str, Any]:
     """Write an agent built by spec as an ``app.py``.
 
-    `agent specs eject` on a spec's text: the ``app.py`` that holds it, ready
+    `agent agentspecs eject` on a spec's text: the ``app.py`` that holds it, ready
     for code, and the spec that file builds — checked to be the same, else
     refused (422) with why. Nothing is kept here: the Studio saves both as the
     agent's next version.

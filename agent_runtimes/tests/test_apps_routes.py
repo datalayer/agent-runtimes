@@ -442,7 +442,7 @@ def test_build_runs_the_file_apart_and_answers_its_spec(client: Any) -> None:
     built = client.post("/api/v1/agents/build", json={"file": "app.py", "text": APP_PY})
     assert built.status_code == 200, built.text
     spec = built.json()["spec"]
-    assert spec.startswith("# Built from app.py by `agent specs build`")
+    assert spec.startswith("# Built from app.py by `agent agentspecs build`")
     assert "# agent:code start: opening (app.py:6)" in spec
     assert "\nid: hello\n" in spec
     broken = client.post(
@@ -478,8 +478,8 @@ def test_eject_answers_an_app_py_that_builds_the_same_spec(client: Any) -> None:
     assert ejected.status_code == 200, ejected.text
     body = ejected.json()
     assert body["code"]["file"] == "app.py"
-    assert "Written by `agent specs eject`" in body["code"]["text"]
-    assert body["spec"].startswith("# Built from app.py by `agent specs build`")
+    assert "Written by `agent agentspecs eject`" in body["code"]["text"]
+    assert body["spec"].startswith("# Built from app.py by `agent agentspecs build`")
     assert yaml.safe_load(body["spec"]) == WEB_RESEARCH
     refused = client.post("/api/v1/agents/eject", json={"spec": "- a list\n"})
     assert refused.status_code == 422

@@ -59,7 +59,7 @@ export const CUSTOM_SOURCE =
 /**
  * Or a file of the agent's folder, by its path in it: a
  * `.js` or `.mjs` file inside the folder — no absolute path, no `..`.
- * Packaged with the agent (`agent specs package`), it is served by the
+ * Packaged with the agent (`agent agentspecs package`), it is served by the
  * server its package is installed beside (`AgentAgentFiles`).
  */
 export const CUSTOM_FILE =

@@ -713,7 +713,7 @@ def generate_sources_typescript_code(
         "",
         "/**",
         " * Each agent in Python: its own `app.py` when it was built in",
-        " * Python, otherwise the file `agent specs eject` writes from its spec.",
+        " * Python, otherwise the file `agent agentspecs eject` writes from its spec.",
         " */",
         "export const AGENT_PYTHON: Record<string, string> = "
         + json.dumps(python, indent=2, ensure_ascii=False)

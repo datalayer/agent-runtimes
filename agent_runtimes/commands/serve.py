@@ -13,7 +13,7 @@ which:
 - ``cloud:<spec>`` launches a runtime on Datalayer with that agentspec, keeps
   it, and says its address;
 - ``<spec>`` with no prefix is ``cloud:<spec>``; nothing at all is
-  ``cloud:`` with your default agentspec (``agent specs default``).
+  ``cloud:`` with your default agentspec (``agent agentspecs get-default``).
 
 `parse_place` reads the word, `serve_cloud` launches on Datalayer,
 `serve_server` runs the local server.

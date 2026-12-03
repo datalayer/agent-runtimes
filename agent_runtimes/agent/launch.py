@@ -87,7 +87,7 @@ def _write_preferences(updates: dict[str, Any], path: Optional[Path] = None) -> 
 
 
 def default_agentspec(preferences: Optional[Path] = None) -> str:
-    """The person's default agentspec: the one set with ``agent specs default
+    """The person's default agentspec: the one set with ``agent agentspecs get-default
     <id>``, else `SHIPPED_AGENTSPEC`.
     """
     said = str(_read_preferences(preferences).get(DEFAULT_AGENTSPEC_KEY) or "").strip()
@@ -150,7 +150,7 @@ def choose_where(
     can_ask: Optional[bool] = None,
     cloud_offered: bool = True,
 ) -> str:
-    """Where an agent runs (`agent specs run`): what the flags say,
+    """Where an agent runs (`agent agentspecs run`): what the flags say,
     else what the person answers, this machine proposed.
 
     Without a person to ask, on this machine — a script never starts
@@ -484,7 +484,7 @@ class CloudLaunch:
     attached: bool = False
     #: The agentspec the runtime's agent was created from, when known.
     agent_spec_id: Optional[str] = None
-    #: Whether it runs an agent (`agent specs run --cloud`, an
+    #: Whether it runs an agent (`agent agentspecs run --cloud`, an
     #: agent's session resumed, a deployment's) rather than an agent.
     app: bool = False
     #: Whether it is not billed: an unmetered launch.
@@ -1257,7 +1257,7 @@ def launch_cloud(
     agentspec (`default_agentspec`), said through ``note``.
 
     ``agentspec`` is the agent spec of the agent the runtime is launched
-    for (`agent specs run --cloud`): sent with the launch, so the runtime is
+    for (`agent agentspecs run --cloud`): sent with the launch, so the runtime is
     given the secrets its connections declare and a missing one is said
     before the agent is configured. A running runtime is
     not offered for it: one not launched for the agent was not given
@@ -1309,7 +1309,7 @@ def launch_cloud(
         agent_id = default_agentspec()
         note(
             f"The runtime's agent is {agent_id}, your default agentspec "
-            "(`agent specs default <id>` sets another); -a <agentspec> for this launch."
+            "(`agent agentspecs set-default <id>` sets another); -a <agentspec> for this launch."
         )
     unmetered = unmetered_launch()
     if unmetered:

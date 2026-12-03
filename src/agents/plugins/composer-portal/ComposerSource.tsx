@@ -10,7 +10,7 @@
  * picture: the agent and its parts on their graph, a part selected shows its
  * properties, nothing dropped is kept), its **YAML** (the Agentspec written out,
  * `writeAgentspecYaml`, in `AgentYamlEditor`) and its **Python** (its own
- * `app.py` when it was built in Python, otherwise the file `agent specs eject`
+ * `app.py` when it was built in Python, otherwise the file `agent agentspecs eject`
  * writes from its spec, as the catalogue generates it: `AGENT_PYTHON`, in
  * `AgentPythonEditor`). Read only. Each editor loads when its view is first
  * chosen.

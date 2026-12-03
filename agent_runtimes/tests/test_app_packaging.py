@@ -3,7 +3,7 @@
 
 """An agent's page side packaged as a Reactor extension.
 
-`agent specs package` writes the distribution of an app.py whose component is a
+`agent agentspecs package` writes the distribution of an app.py whose component is a
 file of its folder and builds its wheel; installed, the wheel is found by the
 agent's name and its page side is served beside the agent's
 plugin state, as Reactor's routes serve an extension's.

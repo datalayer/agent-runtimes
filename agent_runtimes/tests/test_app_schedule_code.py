@@ -341,7 +341,7 @@ TICK_DEPLOYMENT = {"agentspec_uid": "app-14", "deployment_uid": "dep-14", "versi
 
 
 def tick_spec() -> Dict[str, Any]:
-    """The agent spec `agent specs push` builds from the code: its schedule at position 1."""
+    """The agent spec `agent agentspecs push` builds from the code: its schedule at position 1."""
     from agent_runtimes.agents.application import load_agent_source
 
     return load_agent_source(TICK_SOURCE, "app.py").document

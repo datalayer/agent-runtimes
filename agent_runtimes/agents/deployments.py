@@ -399,7 +399,7 @@ def event_prompt(trigger: EventTrigger, details: Mapping[str, str]) -> str:
 
 def code_carried(code: Optional[Mapping[str, Any]]) -> Optional[dict[str, str]]:
     """The ``app.py`` of the version a deployment runs, ``{file, text}``,
-    checked: what `agent specs push` kept in the item (``model.code``), as
+    checked: what `agent agentspecs push` kept in the item (``model.code``), as
     `store.code_of` reads it, and as the runtime reads it from the deployment
     (`GET /agents/deployments/{uid}/code`). ``None`` for a version written as a
     spec. `DeployRefused` for a shape that is not one.

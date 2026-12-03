@@ -7,7 +7,7 @@ versions. Operational endpoint URLs and response bodies do not enter model
 context.
 
 ```bash
-agent specs run examples/personal-agent-protocol/company-discovery/app.py
+agent agentspecs run examples/personal-agent-protocol/company-discovery/app.py
 ```
 
 See the canonical

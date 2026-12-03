@@ -908,7 +908,7 @@ def test_what_the_runtime_says_is_to_set_up_is_the_member_s_notes(
 ) -> None:
     # The catalogue's own notes come back from the configure (an agent or a
     # server not offered by default); the member is served all the same, as
-    # `agent specs run` serves it. A secret not given is a refusal, not a note.
+    # `agent agentspecs run` serves it. A secret not given is a refusal, not a note.
     _cloud(
         monkeypatch,
         configured={
