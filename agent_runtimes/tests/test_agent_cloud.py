@@ -39,6 +39,7 @@ from agent_runtimes.agent.launch import (
     offer_lines,
     read_offer,
 )
+from agent_runtimes.agent.paused import SEPARATOR
 
 _T = TypeVar("_T")
 
@@ -174,7 +175,8 @@ def test_only_environments_that_hold_an_agent_are_offered(
 
     lines = offer_lines(offer)
     assert lines[0] == "Credits: 100.00 left."
-    assert "1 other environment hidden: --env <name> to use one." in lines
+    # The hidden ones are said under the picker's list, not here.
+    assert not any("hidden" in line for line in lines)
     # The environments are offered in the picker, not here.
     assert not any("ai-agents-env —" in line for line in lines)
     assert any(
@@ -212,6 +214,12 @@ def test_the_cloud_environments_are_offered_with_what_they_cost() -> None:
             "kaggle-cpu — Kaggle notebook sessions, not priced",
             "kaggle-cpu",
             launch.NO_AGENT,
+        ),
+        # Under the list: how many say nothing of their capabilities.
+        (
+            "1 other environment hidden: --env <name> to use one.",
+            SEPARATOR,
+            "",
         ),
     ]
     # A user environment says nothing about agents: left out of the list.

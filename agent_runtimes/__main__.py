@@ -260,17 +260,15 @@ def main_callback(
         "-p",
         help="Port for chat runtime server when defaulting to chat mode.",
     ),
-    banner: bool = typer.Option(
+    matrix: bool = typer.Option(
         False,
-        "--banner",
-        "-b",
-        help="Show chat banner when defaulting to chat mode.",
+        "--matrix",
+        help="Play the Matrix rain under the welcome panel.",
     ),
-    banner_all: bool = typer.Option(
+    gif: bool = typer.Option(
         False,
-        "--banner-all",
-        "-B",
-        help="Show full chat banner animations when defaulting to chat mode.",
+        "--gif",
+        help="Play the black hole animation under the welcome panel.",
     ),
     debug: bool = typer.Option(
         False,
@@ -481,10 +479,10 @@ def main_callback(
             chat_args.extend(["--agentspec-id", agentspec_id])
         if port is not None:
             chat_args.extend(["--port", str(port)])
-        if banner:
-            chat_args.append("--banner")
-        if banner_all:
-            chat_args.append("--banner-all")
+        if matrix:
+            chat_args.append("--matrix")
+        if gif:
+            chat_args.append("--gif")
         if debug:
             chat_args.append("--debug")
         if codemode_disabled:

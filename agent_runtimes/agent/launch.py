@@ -680,13 +680,6 @@ def offer_lines(offer: CloudOffer) -> list[str]:
         lines.append("Credits: not known (the usage service did not say).")
     else:
         lines.append(f"Credits: {offer.credits:,.2f} left.")
-    silent = [env for env in offer.environments if not declares_capabilities(env)]
-    if silent:
-        # Hidden: they declare no capabilities, so whether they run an agent is not known.
-        lines.append(
-            f"{len(silent)} other environment{'' if len(silent) == 1 else 's'} hidden: "
-            "--env <name> to use one."
-        )
     running = offer.agent_runtimes
     if running:
         lines.append("Running agents:")
@@ -744,6 +737,20 @@ def environment_choices(environments: list[Any]) -> list[tuple[str, str, str]]:
         about = describe(env)
         title = f"{env.name} — {about}, {rate}" if about else f"{env.name} — {rate}"
         choices.append((title, env.name, "" if agent_capable(env) else NO_AGENT))
+    silent = len(environments) - len(listed)
+    if silent:
+        # Under the list: they declare no capabilities, so whether they run
+        # an agent is not known; they can still be named.
+        from agent_runtimes.agent.paused import SEPARATOR
+
+        choices.append(
+            (
+                f"{silent} other environment{'' if silent == 1 else 's'} hidden: "
+                "--env <name> to use one.",
+                SEPARATOR,
+                "",
+            )
+        )
     return choices
 
 

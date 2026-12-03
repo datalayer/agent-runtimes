@@ -547,6 +547,38 @@ class CliTux:
             return
         CliTux._welcome_drawn = True
         self._draw_welcome()
+        self._play_welcome_animations()
+
+    #: The animations asked for at the start (``--matrix``, ``--gif``), by
+    #: name, played once under the welcome panel.
+    welcome_animations: tuple[str, ...] = ()
+
+    def _play_welcome_animations(self) -> None:
+        """Play what the start asked for, under the welcome panel: the Matrix
+        rain (``--matrix``), the black hole (``--gif``). Nothing where no
+        terminal draws them; an animation that fails is skipped.
+        """
+        if not CliTux.welcome_animations or not sys.stdout.isatty():
+            return
+        import asyncio
+        import threading
+
+        from .animations import gif_animation, rain_animation
+
+        known = {"matrix": rain_animation, "gif": gif_animation}
+
+        def play() -> None:
+            for name in CliTux.welcome_animations:
+                try:
+                    asyncio.run(known[name](self.console))
+                except Exception:  # noqa: BLE001 - an easter egg never stops the start
+                    pass
+
+        # Its own thread and loop: the welcome is drawn from inside a running
+        # loop as well as outside one.
+        player = threading.Thread(target=play, daemon=True)
+        player.start()
+        player.join()
 
     def _draw_welcome(self) -> None:
         """Draw the welcome banner."""

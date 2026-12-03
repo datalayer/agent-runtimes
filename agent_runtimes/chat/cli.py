@@ -124,7 +124,6 @@ from .banner import (
     RESET,
     WHITE,
     print_goodbye,
-    show_banner,
 )
 from .runtime_auth import runtime_headers
 
@@ -1371,14 +1370,11 @@ def main_callback(
         "-p",
         help="Port for the agent-runtimes server (0 = auto-select random free port)",
     ),
-    banner: bool = typer.Option(
-        False, "--banner", "-b", help="Show animated banner with Matrix rain animation"
+    matrix: bool = typer.Option(
+        False, "--matrix", help="Play the Matrix rain under the welcome panel."
     ),
-    banner_all: bool = typer.Option(
-        False,
-        "--banner-all",
-        "-B",
-        help="Show animated banner with Matrix rain and black hole animations",
+    gif: bool = typer.Option(
+        False, "--gif", help="Play the black hole animation under the welcome panel."
     ),
     debug: bool = typer.Option(
         False,
@@ -1600,13 +1596,12 @@ def main_callback(
 
     global _subprocess_ref
 
-    # Optional animated splash (default startup uses the rich welcome panel only)
-    from .banner import show_banner
+    # What plays under the welcome panel, once it is drawn.
+    from .tux import CliTux
 
-    if banner or banner_all:
-        show_banner(splash=banner, splash_all=banner_all)
-    else:
-        pass
+    CliTux.welcome_animations = tuple(
+        name for name, asked in (("matrix", matrix), ("gif", gif)) if asked
+    )
 
     extra_suggestions = (
         [s.strip() for s in suggestions.split(",") if s.strip()] if suggestions else []
@@ -2121,9 +2116,6 @@ def connect(
         "-t",
         help="Transport protocol (ag-ui: HTTP/SSE, acp: WebSocket)",
     ),
-    splash: bool = typer.Option(
-        False, "--splash", "-s", help="Show animated splash screen"
-    ),
 ) -> None:
     """Connect to a remote agent server.
 
@@ -2158,8 +2150,6 @@ def connect(
             file=sys.stderr,
         )
         raise typer.Exit(1)
-
-    show_banner(splash=splash)
 
     if transport == Transport.acp:
         print(f"{GREEN_MEDIUM}Connecting via ACP:{RESET} {url}")

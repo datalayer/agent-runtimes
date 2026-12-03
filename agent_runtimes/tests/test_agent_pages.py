@@ -143,11 +143,11 @@ def test_agent_connect_to_a_datalayer_runtime_goes_back_as_runtime_does(
     # slash commands and the pages of the attached case above.
     invoked: List[Any] = []
     monkeypatch.setattr(cli, "app", lambda args: invoked.append(args))
-    cli.connect(printed, transport=cli.Transport.ag_ui, splash=False)
+    cli.connect(printed, transport=cli.Transport.ag_ui)
     assert invoked == [["--runtime", uid]]
 
     with pytest.raises(typer.BadParameter, match="over AG-UI"):
-        cli.connect(printed, transport=cli.Transport.acp, splash=False)
+        cli.connect(printed, transport=cli.Transport.acp)
 
     # The runtime's Jupyter server, as the browser reaches it.
     assert kept.jupyter_url == (
