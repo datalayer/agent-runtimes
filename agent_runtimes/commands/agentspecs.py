@@ -1393,7 +1393,7 @@ def apps_run(
         False, "--cloud", help="Run it on Datalayer, without asking where."
     ),
     environment: str = typer.Option(
-        None, "--environment", "-e", help="The Datalayer environment (with --cloud)."
+        None, "--env", "-e", help="The Datalayer environment (with --cloud)."
     ),
     minutes: int = typer.Option(
         None,

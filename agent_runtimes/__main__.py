@@ -280,7 +280,6 @@ def main_callback(
     ),
     codemode_disabled: bool = typer.Option(
         False,
-        "--codemode-disabled",
         "--no-codemode",
         help="Disable codemode when defaulting to chat mode.",
     ),
@@ -330,7 +329,7 @@ def main_callback(
     ),
     environment: str | None = typer.Option(
         None,
-        "--environment",
+        "--env",
         "-e",
         help=(
             "The Datalayer environment of a new cloud runtime, without asking "
@@ -350,12 +349,12 @@ def main_callback(
     ),
     without_mcp_servers: bool = typer.Option(
         False,
-        "--without-mcp-servers",
+        "--no-mcp-servers",
         help="Configure the cloud agent with none of its MCP servers (with --cloud and --prompt).",
     ),
     without_skills: list[str] | None = typer.Option(
         None,
-        "--without-skill",
+        "--no-skills",
         help="Leave this skill of the agent out, by id; repeat for each (with --cloud and --prompt).",
     ),
     prompts: list[str] | None = typer.Option(
@@ -504,7 +503,7 @@ def main_callback(
         if resume is not None:
             chat_args.extend(["--resume", resume])
         if environment:
-            chat_args.extend(["--environment", environment])
+            chat_args.extend(["--env", environment])
         if minutes is not None:
             chat_args.extend(["--minutes", str(minutes)])
         if keep:
@@ -512,9 +511,9 @@ def main_callback(
         # Declared here and handed on: an option the group does not know is
         # read as the name of a command.
         if without_mcp_servers:
-            chat_args.append("--without-mcp-servers")
+            chat_args.append("--no-mcp-servers")
         for skill in without_skills or []:
-            chat_args.extend(["--without-skill", skill])
+            chat_args.extend(["--no-skills", skill])
         for prompt in prompts or []:
             chat_args.extend(["--prompt", prompt])
         if harness:
@@ -666,7 +665,7 @@ def serve(
     environment: Annotated[
         Optional[str],
         typer.Option(
-            "--environment",
+            "--env",
             help="cloud: the Datalayer environment of the runtime "
             "(default: the first that can launch an agent, ai-agents-env).",
         ),
@@ -903,7 +902,7 @@ def serve(
     Serve an agent: on this machine (local:) or on Datalayer (cloud:).
 
     local:<spec> starts the agent-runtimes server here hosting that
-    agentspec, local: alone hosts no agent; every option but --environment
+    agentspec, local: alone hosts no agent; every option but --env
     and --minutes is for local:. cloud:<spec> launches a runtime on Datalayer
     with that agentspec, keeps it and says its address; a spec with no
     prefix is cloud:<spec>, and `agent serve` alone serves your default

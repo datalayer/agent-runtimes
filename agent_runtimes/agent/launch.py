@@ -14,7 +14,7 @@ relay exactly as they talk to a local server — nothing in them knows, or
 needs to know, where the agent runs.
 
 Nothing here asks a question when standard input is not a terminal, or when
-the flags answer it: ``--local``, ``--cloud``, ``--environment``,
+the flags answer it: ``--local``, ``--cloud``, ``--env``,
 ``--minutes``, ``--keep``.
 """
 
@@ -568,7 +568,7 @@ def agent_capable(environment: Any) -> bool:
     The platform's environments declare their capabilities, and only those
     with ``agent`` can (``ai-agents-env`` today). An environment that declares
     none — a user environment — is not ruled out: it is offered only when
-    named (``--environment``).
+    named (``--env``).
     """
     capabilities = (getattr(environment, "metadata", None) or {}).get("capabilities")
     if not isinstance(capabilities, list) or not capabilities:
@@ -685,7 +685,7 @@ def offer_lines(offer: CloudOffer) -> list[str]:
         # Hidden: they declare no capabilities, so whether they run an agent is not known.
         lines.append(
             f"{len(silent)} other environment{'' if len(silent) == 1 else 's'} hidden: "
-            "--environment <name> to use one."
+            "--env <name> to use one."
         )
     running = offer.agent_runtimes
     if running:
@@ -733,7 +733,7 @@ def environment_choices(environments: list[Any]) -> list[tuple[str, str, str]]:
 
     Only environments that declare their capabilities are listed — the
     platform's. One that declares none (a user environment) says nothing
-    about agents, so it is left out, and can still be named (``--environment``).
+    about agents, so it is left out, and can still be named (``--env``).
     """
     listed = [env for env in environments if declares_capabilities(env)]
     listed.sort(key=lambda env: (not agent_capable(env), env.name))
@@ -761,7 +761,7 @@ def choose_environment(
     agent can be picked. The default is the first of those
     (``ai-agents-env`` when offered). Without somebody to ask, the default
     is taken only when it is ``ai-agents-env`` or the one that fits: several
-    others are refused, to be named. Named with ``--environment``, an
+    others are refused, to be named. Named with ``--env``, an
     environment that says it cannot hold an agent is refused; one that says
     nothing is tried.
     """
@@ -792,7 +792,7 @@ def choose_environment(
             raise CloudRefused(
                 f"Several environments can launch an agent "
                 f"({', '.join(e.name for e in supported)}) and {DEFAULT_ENVIRONMENT} "
-                "is not one of them: name one with --environment."
+                "is not one of them: name one with --env."
             )
         return default
     answer = (ask or _select)(
@@ -1220,7 +1220,7 @@ def launch_cloud(
     ``agent_setup`` is how the runtime's agent is configured, at its launch
     as when it is attached to: ``without_mcp_servers`` and ``without_skills``
     leave the spec's MCP servers, or those skills, out, their secrets not
-    asked for (``agent --without-mcp-servers --without-skill github``).
+    asked for (``agent --no-mcp-servers --no-skills github``).
     """
     from agent_runtimes.client.agent_client import build_agent_runtimes_base_url
 

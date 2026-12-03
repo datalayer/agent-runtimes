@@ -491,7 +491,7 @@ def scenes_rehearse(
         help="With --cloud: where a member is already served over A2A, as member=URL (or the variable the scene's deployment names); no runtime is launched for it.",
     ),
     environment: str = typer.Option(
-        None, "--environment", "-e", help="The Datalayer environment (with --cloud)."
+        None, "--env", "-e", help="The Datalayer environment (with --cloud)."
     ),
     minutes: int = typer.Option(
         None,

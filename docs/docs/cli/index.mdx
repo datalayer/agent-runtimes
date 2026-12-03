@@ -70,7 +70,7 @@ The default agentspec is `chat-agent`, the shipped one, until you set another wi
 $ agent
 
 Credits: 12,808.98 left.
-31 other environments hidden: --environment <name> to use one.
+31 other environments hidden: --env <name> to use one.
 Running agents: none.
 Models: the runtime's own, through Datalayer — not this machine's keys; /models lists them once connected.
 
@@ -85,7 +85,7 @@ Launching chat-agent on Datalayer (ai-agents-env, 30 min, at most 1.44 credits)�
 ● Runtime 01k… on Datalayer — ai-agents-env, reserved 30 min (at most 1.44 credits)
 ```
 
-- **Environments**: every environment that declares its capabilities is listed, with its description and its cost per minute. Only those with the `agent` capability (`ai-agents-env` today) can be picked; the others are greyed out with the reason. The default is the first that can launch an agent. Without anybody to ask, `ai-agents-env` is taken, or the only environment that can hold an agent; when several others could, `agent` asks you to name one with `--environment`. Your own environments declare no capabilities, so they are not listed, but you can still name one with `--environment`. Naming one that says it cannot hold an agent is refused.
+- **Environments**: every environment that declares its capabilities is listed, with its description and its cost per minute. Only those with the `agent` capability (`ai-agents-env` today) can be picked; the others are greyed out with the reason. The default is the first that can launch an agent. Without anybody to ask, `ai-agents-env` is taken, or the only environment that can hold an agent; when several others could, `agent` asks you to name one with `--env`. Your own environments declare no capabilities, so they are not listed, but you can still name one with `--env`. Naming one that says it cannot hold an agent is refused.
 - **The agent**: the platform configures a runtime's agent only from an agentspec. Without `-a`, it is your default agentspec (`chat-agent` until you set another), and one grey line says so. `-a <agentspec>` picks another; your local API keys never filter it.
 - **Running agents**: if you already have an agent running, `agent` offers to go back to it before launching a new one, so you do not pay twice. `--runtime <name>` attaches without asking. If you also pass `-a`, the runtime's agent is reconfigured from that agentspec.
 - **Cost**: a minute costs the environment's burning rate. The reservation (`--minutes`, 30 by default) caps what the runtime can cost, and it is checked against the credits you have left before the launch.
@@ -942,7 +942,7 @@ agent-runtimes chat --eggs
 | `--continue` | `-c` | | Go on with your most recent session that is not ended, without asking |
 | `--resume` | | | Go on with the session of the uid given, where it lives; alone, pick one (`agent sessions`) |
 | `--runtime` | `-r` | | Attach to an agent running on Datalayer, by name (implies `--cloud`) |
-| `--environment` | `-e` | first agent-capable | Environment of a new cloud runtime, without asking |
+| `--env` | `-e` | first agent-capable | Environment of a new cloud runtime, without asking |
 | `--minutes` | `-m` | `30` | How long to reserve a new cloud runtime for |
 | `--keep` | | off | Leave the cloud agent running when the session ends |
 | `--prompt` | `-q` | | Run this line (a slash command or a message) without interaction, then stop; repeatable, see [Run without interaction](#run-without-interaction) |
@@ -1241,7 +1241,7 @@ Chat with it: `agent --runtime 01k…`.
 Stop it: `agent runtimes terminate 01k…`.
 ```
 
-On Datalayer the runtime is launched through the Datalayer runtimes API, as `agent` launches one, never a running one gone back to; `--environment` (default: the first that can launch an agent, `ai-agents-env`) and `--minutes` (default 30) are its options. It runs until its reservation ends or `agent runtimes terminate` stops it. Every other option is for `local:`: given on the command line for a place on Datalayer, it is refused in a sentence, and `--environment` or `--minutes` for `local:` too. `-a/--agent-id` and `AGENT_RUNTIMES_DEFAULT_AGENT` are no input of `serve`: `local:<spec>` names the agent.
+On Datalayer the runtime is launched through the Datalayer runtimes API, as `agent` launches one, never a running one gone back to; `--env` (default: the first that can launch an agent, `ai-agents-env`) and `--minutes` (default 30) are its options. It runs until its reservation ends or `agent runtimes terminate` stops it. Every other option is for `local:`: given on the command line for a place on Datalayer, it is refused in a sentence, and `--env` or `--minutes` for `local:` too. `-a/--agent-id` and `AGENT_RUNTIMES_DEFAULT_AGENT` are no input of `serve`: `local:<spec>` names the agent.
 
 ### Options of `local:`
 

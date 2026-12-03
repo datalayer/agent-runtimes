@@ -94,7 +94,7 @@ def test_cloud_forms_launch_on_datalayer(served: Dict[str, List[Any]]) -> None:
     assert runner.invoke(app, ["serve", "crawler", "--minutes", "60"]).exit_code == 0
     assert (
         runner.invoke(
-            app, ["serve", "cloud:terra", "--environment", "ai-agents-env"]
+            app, ["serve", "cloud:terra", "--env", "ai-agents-env"]
         ).exit_code
         == 0
     )

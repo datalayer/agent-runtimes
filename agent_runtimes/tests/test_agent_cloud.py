@@ -174,7 +174,7 @@ def test_only_environments_that_hold_an_agent_are_offered(
 
     lines = offer_lines(offer)
     assert lines[0] == "Credits: 100.00 left."
-    assert "1 other environment hidden: --environment <name> to use one." in lines
+    assert "1 other environment hidden: --env <name> to use one." in lines
     # The environments are offered in the picker, not here.
     assert not any("ai-agents-env —" in line for line in lines)
     assert any(

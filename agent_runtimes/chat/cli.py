@@ -1190,7 +1190,7 @@ def run_prompts(
     runtime : str or None
         A running Datalayer runtime to attach to (``--runtime``).
     environment : str or None
-        The environment of a new cloud runtime (``--environment``).
+        The environment of a new cloud runtime (``--env``).
     minutes : int or None
         How long to reserve a new cloud runtime for (``--minutes``).
     keep : bool
@@ -1204,8 +1204,8 @@ def run_prompts(
     eggs : bool
         Whether the Easter egg commands are registered.
     agent_setup : dict or None
-        How a cloud runtime's agent is configured (``--without-mcp-servers``,
-        ``--without-skill``).
+        How a cloud runtime's agent is configured (``--no-mcp-servers``,
+        ``--no-skills``).
     resume : str or None
         A session to go on with (``--resume <uid>``, ``--continue``): resumed
         first, as ``/resume <uid>`` would be, so the lines continue its
@@ -1388,7 +1388,6 @@ def main_callback(
     ),
     codemode_disabled: bool = typer.Option(
         False,
-        "--codemode-disabled",
         "--no-codemode",
         help="Disable codemode (MCP tools as programmatic tools)",
     ),
@@ -1411,7 +1410,7 @@ def main_callback(
     ),
     environment: Optional[str] = typer.Option(
         None,
-        "--environment",
+        "--env",
         "-e",
         help=(
             "The Datalayer environment of a new cloud runtime, without asking "
@@ -1431,7 +1430,7 @@ def main_callback(
     ),
     without_mcp_servers: bool = typer.Option(
         False,
-        "--without-mcp-servers",
+        "--no-mcp-servers",
         help=(
             "Configure the cloud agent with none of its MCP servers: "
             "their secrets are not asked for (with --cloud and --prompt)."
@@ -1439,7 +1438,7 @@ def main_callback(
     ),
     without_skills: Optional[List[str]] = typer.Option(
         None,
-        "--without-skill",
+        "--no-skills",
         help=(
             "Leave this skill of the agent out, by id, its secrets not asked for; "
             "repeat it for each (with --cloud and --prompt)."
@@ -1595,7 +1594,7 @@ def main_callback(
         )
     if without_mcp_servers or without_skills:
         raise typer.BadParameter(
-            "--without-mcp-servers and --without-skill configure a cloud runtime "
+            "--no-mcp-servers and --no-skills configure a cloud runtime "
             "with --prompt: give the lines with --prompt."
         )
 

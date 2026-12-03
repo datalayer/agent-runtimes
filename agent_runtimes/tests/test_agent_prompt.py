@@ -370,7 +370,7 @@ def test_a_refused_launch_exits_non_zero_and_runs_nothing(
 def test_a_choice_that_would_need_asking_is_refused() -> None:
     other = Env("gpu-agents-env", "GPU agents", 0.001, AGENTS)
     third = Env("big-agents-env", "Big agents", 0.002, AGENTS)
-    with pytest.raises(launch.CloudRefused, match="name one with --environment"):
+    with pytest.raises(launch.CloudRefused, match="name one with --env"):
         launch.choose_environment([other, third], can_ask=False)
     # One that fits, or the default among several, is taken.
     assert launch.choose_environment([other], can_ask=False).name == "gpu-agents-env"

@@ -333,7 +333,7 @@ def create_sandbox(
     provider: str = typer.Argument(..., help="Provider to create the sandbox in."),
     environment: Optional[str] = typer.Option(
         None,
-        "--environment",
+        "--env",
         "-e",
         help="Environment the provider ships, e.g. `kaggle-gpu`.",
     ),

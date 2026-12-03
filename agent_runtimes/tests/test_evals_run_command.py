@@ -239,7 +239,7 @@ def test_run_imports_the_spec_makes_the_experiments_validates_launches_and_watch
             "2",
             "--budget",
             "12",
-            "--environment",
+            "--env",
             "gpu-env",
         ],
     )

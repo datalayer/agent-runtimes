@@ -1164,7 +1164,7 @@ class AgentClient(
             as `agent specs run --cloud` launches one.
         agent_setup : Optional[dict[str, Any]], optional
             How its agent is configured at launch: ``without_mcp_servers``,
-            ``without_skills`` (``agent --without-mcp-servers``).
+            ``without_skills`` (``agent --no-mcp-servers``).
         client_id : Optional[str], optional
             What asked for the runtime, and ``agent_uid`` the agent it runs
             for in that client's naming (``kagent`` and
