@@ -1591,6 +1591,11 @@ async def _as_deployed(
     payload["agentspec_instance"].update(
         {key: instance[key] for key in _INSTANCE_THE_CALLER_SAYS if key in instance}
     )
+    # The ULID the create names is the agent's address, nothing it runs: the
+    # Operator relaunching an always-on deployment names the recorded one,
+    # so the agent keeps it and its sessions their addresses.
+    if str(request.agent_uid or "").strip():
+        payload["agent_uid"] = str(request.agent_uid).strip()
     return CreateAgentRequest(**payload), answer
 
 
@@ -1719,8 +1724,37 @@ async def _under_its_recorded_uid(
     )
 
 
+#: One creation at a time per agent's name: a caller that asks again while
+#: its first create still runs (a harness takes a minute to launch; a client
+#: gives up before) waits for it, then is answered about the agent made —
+#: never a second agent made over the first, whose process nobody would end.
+_CREATING: dict[str, asyncio.Lock] = {}
+
+
 @router.post("", response_model=CreateAgentResponse)
 async def create_agent(
+    request: CreateAgentRequest, http_request: Request
+) -> CreateAgentResponse:
+    """
+    Create and register a new agent, one creation at a time per name
+    (`_CREATING`): see `_create_agent`.
+
+    Args:
+        request: Agent creation parameters.
+        http_request: The HTTP request object (to access the FastAPI app).
+
+    Returns:
+        Information about the created agent.
+
+    Raises:
+        HTTPException: If agent creation fails.
+    """
+    name = str(request.name or "").lower().replace(" ", "-")
+    async with _CREATING.setdefault(name, asyncio.Lock()):
+        return await _create_agent(request, http_request)
+
+
+async def _create_agent(
     request: CreateAgentRequest, http_request: Request
 ) -> CreateAgentResponse:
     """

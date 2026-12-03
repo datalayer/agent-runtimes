@@ -266,6 +266,80 @@ def test_a_session_given_back_to_a_new_harness_process_goes_on_told_the_conversa
     assert client.get(f"{S()}/{thread}").json()["turns"] == 2
 
 
+@pytest.mark.asyncio
+async def test_a_create_asked_again_while_the_first_runs_makes_one_agent(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A harness takes a while to launch; a caller that gives up and asks
+    again (the Operator's retry) waits for the first create, then is answered
+    about the agent it made: the same ULID when it names it, a conflict when
+    it names none — never a second process started over the first.
+    """
+    import asyncio
+
+    from fastapi import FastAPI, HTTPException
+    from starlette.requests import Request
+
+    from agent_runtimes.routes.agents import CreateAgentRequest, create_agent
+
+    catalogued_fake(monkeypatch)
+    (tmp_path / "README.md").write_text("# A readme\n", encoding="utf-8")
+    monkeypatch.setenv(WORKSPACE_VARIABLE, str(tmp_path))
+    monkeypatch.setenv(SESSIONS_PATH_VARIABLE, str(tmp_path / "sessions"))
+    app = FastAPI()
+    app.state.codemode_workspace_path = str(tmp_path)
+    app.state.codemode_generated_path = str(tmp_path / "generated")
+    app.state.codemode_skills_path = str(tmp_path / "skills")
+    app.state.durable_lifecycle = None
+    scope = {
+        "type": "http",
+        "app": app,
+        "method": "POST",
+        "path": CREATE,
+        "headers": [],
+        "query_string": b"",
+        "scheme": "http",
+        "server": ("127.0.0.1", 0),
+    }
+    recorded = new_ulid()
+
+    def asked(**more: Any) -> Any:
+        return create_agent(
+            CreateAgentRequest(
+                name=AGENT,
+                agent_spec={"id": "fake", "name": "fake", "harness": "fake"},
+                transport="ag-ui",
+                **more,
+            ),
+            Request(scope),
+        )
+
+    started: List[Any] = []
+    initialize = ACPAgent.initialize
+
+    async def counted(self: ACPAgent) -> None:
+        started.append(self)
+        await initialize(self)
+
+    monkeypatch.setattr(ACPAgent, "initialize", counted)
+    try:
+        answers: List[Any] = list(
+            await asyncio.gather(
+                asked(agent_uid=recorded),
+                asked(agent_uid=recorded),
+                asked(),
+                return_exceptions=True,
+            )
+        )
+        assert [answers[0].agent_uid, answers[1].agent_uid] == [recorded, recorded]
+        assert isinstance(answers[2], HTTPException) and answers[2].status_code == 409
+        assert len(started) == 1 and agents_route._agents[AGENT][0] is started[0]
+    finally:
+        if AGENT in agents_route._agents:
+            await agents_route.delete_agent(AGENT)
+        agents_route._agentspecs.pop(AGENT, None)
+
+
 # --- the stream keeps the turn -----------------------------------------------------
 
 

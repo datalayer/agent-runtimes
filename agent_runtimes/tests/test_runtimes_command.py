@@ -191,6 +191,8 @@ class FakeRuntime:
         ]
         self.sessions: Dict[str, List[str]] = {}
         self.asked: List[tuple] = []
+        #: The deployment each agent serves, by the agent's id: none unless a test says.
+        self.deployments: Dict[str, str] = {}
 
     def _signed(self, request: Request) -> Optional[JSONResponse]:
         if request.headers.get("authorization") != f"Bearer {TOKEN}":
@@ -199,6 +201,20 @@ class FakeRuntime:
 
     async def list_agents(self, request: Request) -> Any:
         return self._signed(request) or JSONResponse({"agents": self.agents})
+
+    async def deployment(self, request: Request) -> Any:
+        refused = self._signed(request)
+        if refused:
+            return refused
+        agent = request.path_params["agent"]
+        if agent not in self.deployments:
+            return JSONResponse(
+                {"detail": f"No agent {agent} on this runtime serves a deployment."},
+                status_code=404,
+            )
+        return JSONResponse(
+            {"agent": agent, "deployment_uid": self.deployments[agent], "version": 1}
+        )
 
     async def open_session(self, request: Request) -> Any:
         refused = self._signed(request)
@@ -246,6 +262,7 @@ class FakeRuntime:
         return Starlette(
             routes=[
                 Route("/api/v1/runtime-agents", self.list_agents),
+                Route("/api/v1/agents/agents/{agent}/deployment", self.deployment),
                 Route(
                     "/api/v1/agents/{agent_uid}/sessions",
                     self.open_session,
@@ -624,6 +641,31 @@ def test_say_opens_a_session_then_goes_on_with_it(fakes: Dict[str, Any]) -> None
     titled = runner.invoke(command.app, ["say", RUNTIME, "Hello", "--title", "Tea"])
     assert titled.exit_code == 0, titled.output
     assert runtime.asked[-1] == ("open", AGENT, {"opener": "Hello", "title": "Tea"})
+
+
+def test_say_on_a_deployments_runtime_opens_a_session_of_the_deployment(
+    fakes: Dict[str, Any],
+) -> None:
+    """An always-on deployment's runtime: its agent serves the deployment,
+    and a session opened on it says which (the runtime refuses one that
+    does not: a Preview runs on an agent of its own).
+    """
+    runtime: FakeRuntime = fakes["runtime"]
+    runtime.deployments["default"] = "dep-7"
+    opened = runner.invoke(command.app, ["say", RUNTIME, "Hello"])
+    assert opened.exit_code == 0, opened.output
+    assert runtime.asked[-1] == (
+        "open",
+        AGENT,
+        {"opener": "Hello", "deployment_uid": "dep-7"},
+    )
+    # The next turn of the session names nothing: the session is the deployment's already.
+    (session_uid,) = runtime.sessions
+    again = runner.invoke(
+        command.app, ["say", RUNTIME, "More", "--session", session_uid]
+    )
+    assert again.exit_code == 0, again.output
+    assert runtime.asked[-1] == ("message", AGENT, session_uid, "More")
 
 
 def test_say_refuses_what_cannot_be_said(fakes: Dict[str, Any]) -> None:

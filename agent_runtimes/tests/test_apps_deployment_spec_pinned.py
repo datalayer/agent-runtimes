@@ -193,6 +193,31 @@ def test_nothing_else_the_visitor_sends_makes_the_agent(
     assert made.get("enable_codemode") is False
 
 
+def test_the_ulid_the_create_names_is_kept_it_is_an_address_not_what_runs(
+    ai_agents: List[httpx.Request],
+    creation_spy: Dict[str, Any],  # noqa: F811 - the fixture
+) -> None:
+    """The Operator relaunching an always-on deployment names its agent's
+    recorded ULID: the agent is made under it, so its sessions keep their
+    addresses; asked again (its first answer lost), it is answered the same.
+    """
+    from agent_runtimes.sessions import forget_sessions
+    from agent_runtimes.utils.ulid import new_ulid
+
+    principal.give_runtime_proof(_proof(), SECRET)
+    recorded = new_ulid()
+    try:
+        made = _made(_visitors_request(agent_uid=recorded))
+        assert made["agent_uid"] == recorded
+        assert made["agentspec"] == PINNED
+        http = _DummyRequest()
+        http.headers = {"Authorization": "Bearer the-visitors"}
+        again = asyncio.run(create_agent(_visitors_request(agent_uid=recorded), http))
+        assert (again.id, again.agent_uid) == ("the-deployed", recorded)
+    finally:
+        forget_sessions("the-deployed")
+
+
 def test_what_makes_its_record_is_the_deployments_too(
     ai_agents: List[httpx.Request],
     creation_spy: Dict[str, Any],  # noqa: F811 - the fixture
