@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import socket
 import sys
 import threading
@@ -109,12 +110,36 @@ def set_default_agentspec(spec_id: str, preferences: Optional[Path] = None) -> N
 
 def where_of_agent(*, local: bool = False, cloud: bool = False) -> str:
     """Where ``agent`` runs its agent: on this machine with ``--local``, on
-    Datalayer otherwise. Nothing is asked: ``agent`` alone is the default
-    agentspec in the cloud.
+    Datalayer with ``--cloud``; without either, on Datalayer when signed in
+    (a key from a sign-in or the environment), on this machine when not.
+    Nothing is asked.
     """
     if local and cloud:
         raise ValueError("Use only one of --local or --cloud.")
-    return LOCAL if local else CLOUD
+    if local:
+        return LOCAL
+    if cloud:
+        return CLOUD
+    return CLOUD if signed_in() else LOCAL
+
+
+#: The environment variables a Datalayer client reads its key from, in its order.
+KEY_ENVIRONMENT = (
+    "DATALAYER_API_KEY",
+    "TEST_DATALAYER_API_KEY",
+    "DATALAYER_EXTERNAL_TOKEN",
+)
+
+
+def key_source() -> Optional[str]:
+    """Where the key the Datalayer client would use comes from: the name of
+    the environment variable that holds it, ``"sign-in"`` for the one kept
+    from ``datalayer sign in``, or None when there is none. Nothing is called.
+    """
+    for name in KEY_ENVIRONMENT:
+        if os.environ.get(name):
+            return name
+    return "sign-in" if signed_in() else None
 
 
 def choose_where(

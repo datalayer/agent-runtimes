@@ -417,7 +417,7 @@ def stage_in_cloud(
                 agentspec=member.document,
             )
         except NotSignedIn:
-            member.reason = "Not signed in to Datalayer: run `datalayer signin`, or set DATALAYER_API_KEY."
+            member.reason = "Not signed in to Datalayer: run `datalayer sign in`, or set DATALAYER_API_KEY."
             continue
         except (CloudRefused, RuntimeError) as refused:
             member.reason = str(refused)
@@ -814,7 +814,7 @@ def scenes_push(
     try:
         client, token = make_client()
     except NotSignedIn as refused:
-        console.print(f"[red]✗[/red] {refused} Sign in with `datalayer signin`.")
+        console.print(f"[red]✗[/red] {refused} Sign in with `datalayer sign in`.")
         raise typer.Exit(1)
     store = SceneStore(client.urls.spacer_url, token)
     try:

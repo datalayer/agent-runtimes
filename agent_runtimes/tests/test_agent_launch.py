@@ -44,13 +44,52 @@ class Env:
     metadata: Any = None
 
 
-def test_agent_runs_on_datalayer_unless_local() -> None:
-    """`agent` alone is the cloud; --local is this machine; nothing is asked."""
+def test_agent_runs_on_datalayer_unless_local(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Signed in, `agent` alone is the cloud; --local is this machine; nothing is asked."""
+    monkeypatch.setattr(launch, "signed_in", lambda: True)
     assert where_of_agent() == CLOUD
     assert where_of_agent(cloud=True) == CLOUD
     assert where_of_agent(local=True) == LOCAL
     with pytest.raises(ValueError):
         where_of_agent(local=True, cloud=True)
+
+
+def test_signed_out_agent_runs_on_this_machine(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Signed out, `agent` alone runs here; --cloud still asks for Datalayer (and says to sign in)."""
+    monkeypatch.setattr(launch, "signed_in", lambda: False)
+    assert where_of_agent() == LOCAL
+    assert where_of_agent(cloud=True) == CLOUD
+
+
+def test_the_key_source_names_the_environment_variable_or_the_sign_in(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in launch.KEY_ENVIRONMENT:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(launch, "signed_in", lambda: False)
+    assert launch.key_source() is None
+    monkeypatch.setattr(launch, "signed_in", lambda: True)
+    assert launch.key_source() == "sign-in"
+    monkeypatch.setenv("DATALAYER_API_KEY", "k")
+    assert launch.key_source() == "DATALAYER_API_KEY"
+
+
+def test_the_welcome_says_who_and_with_which_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from agent_runtimes.chat.tux import CliTux
+
+    monkeypatch.setattr(launch, "key_source", lambda: None)
+    out = CliTux._welcome_lines("Eric Charles")
+    assert out[0] == "Welcome!" and "datalayer sign in" in out[1]
+    assert not any("Eric" in line for line in out)
+    monkeypatch.setattr(launch, "key_source", lambda: "sign-in")
+    assert CliTux._welcome_lines("Eric Charles") == ["Welcome back Eric Charles!"]
+    monkeypatch.setattr(launch, "key_source", lambda: "DATALAYER_API_KEY")
+    assert CliTux._welcome_lines("Eric Charles") == [
+        "Welcome back Eric Charles!",
+        "(key from DATALAYER_API_KEY)",
+    ]
 
 
 def test_an_application_is_asked_where_and_nothing_is_remembered(

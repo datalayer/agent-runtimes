@@ -234,7 +234,7 @@ def place_of_address(
     if not token:
         raise SessionsRefused(
             f"Agent {parsed.agent_uid} is not on this machine, and you are not signed in: "
-            "`datalayer signin` reaches your sessions on Datalayer."
+            "`datalayer sign in` reaches your sessions on Datalayer."
         )
     runtime_uid, found = _runtime_of_cloud_session(token, parsed.session_uid)
     if not runtime_uid or found.get("state") != "open":

@@ -302,7 +302,7 @@ def main_callback(
             "Run the agent on Datalayer, in a cloud runtime billed by the second "
             "(chat mode), what `agent` does unless --local: the agent is your "
             "default agentspec (`agent specs default`) unless -a names another. "
-            "Needs `datalayer signin` or DATALAYER_API_KEY."
+            "Needs `datalayer sign in` or DATALAYER_API_KEY."
         ),
     ),
     runtime: str | None = typer.Option(
@@ -440,7 +440,7 @@ def main_callback(
         if not resolved_token:
             raise typer.BadParameter(
                 "Cannot resolve --billing-entity-handle without authentication. "
-                "Pass --api-key, set DATALAYER_API_KEY, or run `datalayer signin` first."
+                "Pass --api-key, set DATALAYER_API_KEY, or run `datalayer sign in` first."
             )
 
         resolved_from_handle = _lookup_billing_entity_uid_by_handle(

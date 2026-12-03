@@ -158,7 +158,7 @@ def serve_cloud(
         )
     except NotSignedIn:
         raise ServeError(
-            "Not signed in to Datalayer: run `datalayer signin`, or set "
+            "Not signed in to Datalayer: run `datalayer sign in`, or set "
             "DATALAYER_API_KEY; `agent serve local:<spec>` serves on this machine."
         ) from None
     except (CloudRefused, RuntimeError, ValueError) as refused:

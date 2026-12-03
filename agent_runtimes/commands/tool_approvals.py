@@ -74,7 +74,7 @@ class ApprovalsClient:
     ) -> None:
         if not token:
             raise ApprovalsError(
-                "Not signed in: pass --api-key, set DATALAYER_API_KEY, or run 'datalayer signin'."
+                "Not signed in: pass --api-key, set DATALAYER_API_KEY, or run 'datalayer sign in'."
             )
         self._client = httpx.Client(
             base_url=base_url,
@@ -188,7 +188,7 @@ def _client(api_key: Optional[str], ai_agents_url: Optional[str]) -> ApprovalsCl
 API_KEY_OPTION = typer.Option(
     None,
     "--api-key",
-    help="Your Datalayer token (default: DATALAYER_API_KEY, then the token `datalayer signin` keeps).",
+    help="Your Datalayer token (default: DATALAYER_API_KEY, then the token `datalayer sign in` keeps).",
 )
 AI_AGENTS_URL_OPTION = typer.Option(
     None,

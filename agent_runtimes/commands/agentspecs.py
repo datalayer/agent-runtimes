@@ -974,7 +974,7 @@ def _safety_in_cloud(
         client, _token = make_client()
     except NotSignedIn as refused:
         report.safety_says = (
-            f"Safety: not asked. {refused} Sign in with `datalayer signin`."
+            f"Safety: not asked. {refused} Sign in with `datalayer sign in`."
         )
         return True
     store = _store()
@@ -1581,7 +1581,7 @@ def apps_run(
             )
         except NotSignedIn:
             console.print(
-                "[yellow]Not signed in to Datalayer: run `datalayer signin`, or set DATALAYER_API_KEY.[/yellow]"
+                "[yellow]Not signed in to Datalayer: run `datalayer sign in`, or set DATALAYER_API_KEY.[/yellow]"
             )
             raise typer.Exit(1)
         except CloudRefused as refused:
@@ -1911,7 +1911,7 @@ def apps_deploy(
     try:
         client, token = make_client()
     except NotSignedIn as refused:
-        console.print(f"[red]✗[/red] {refused} Sign in with `datalayer signin`.")
+        console.print(f"[red]✗[/red] {refused} Sign in with `datalayer sign in`.")
         raise typer.Exit(1)
     if visibility is not None and visibility not in ("private", "link", "public"):
         console.print(
@@ -2357,7 +2357,7 @@ def resume_agent_session(
                 )
         except NotSignedIn:
             raise ResumeRefused(
-                "Not signed in to Datalayer: run `datalayer signin`, or set DATALAYER_API_KEY."
+                "Not signed in to Datalayer: run `datalayer sign in`, or set DATALAYER_API_KEY."
             ) from None
         except CloudRefused as refused:
             raise ResumeRefused(str(refused)) from None
@@ -2439,7 +2439,7 @@ def _store() -> Any:
     try:
         client, token = make_client()
     except NotSignedIn as refused:
-        console.print(f"[red]✗[/red] {refused} Sign in with `datalayer signin`.")
+        console.print(f"[red]✗[/red] {refused} Sign in with `datalayer sign in`.")
         raise typer.Exit(1)
     # Its deployments are ai-agents', which does not live where the Spacer does.
     return AgentStore(

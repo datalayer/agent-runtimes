@@ -469,6 +469,25 @@ class CliTux:
             return _from_dict(payload)
         return None, None
 
+    @staticmethod
+    def _welcome_lines(display_name: str) -> list[str]:
+        """Who the terminal greets, and with which key: signed out, a sign-in
+        to run agents on Datalayer (this machine's alone run until then); a
+        key from the environment says so, since a sign-out leaves it in use.
+        """
+        from agent_runtimes.agent.launch import key_source
+
+        source = key_source()
+        if source is None:
+            return [
+                "Welcome!",
+                "Run `datalayer sign in` to authenticate;",
+                "until then, agents run on this machine.",
+            ]
+        if source == "sign-in":
+            return [f"Welcome back {display_name}!"]
+        return [f"Welcome back {display_name}!", f"(key from {source})"]
+
     def _get_display_name(self) -> str:
         """Resolve a friendly display name for the welcome banner.
 
@@ -556,7 +575,8 @@ class CliTux:
         left_content = Text()
         left_content.append(logo)
         left_content.append("\n", style=STYLE_MUTED)
-        left_content.append(f"  Welcome back {display_name}!\n", style=STYLE_WHITE)
+        for line in self._welcome_lines(display_name):
+            left_content.append(f"  {line}\n", style=STYLE_WHITE)
         left_content.append("\n", style=STYLE_MUTED)
         left_content.append("  ", style=STYLE_MUTED)
         left_content.append(

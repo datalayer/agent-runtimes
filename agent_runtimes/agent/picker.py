@@ -93,7 +93,7 @@ NOT_LISTED = (
 )
 
 NOT_SIGNED_IN = (
-    "Not signed in: only the sessions on this machine are listed. `datalayer signin` "
+    "Not signed in: only the sessions on this machine are listed. `datalayer sign in` "
     "lists those on Datalayer too."
 )
 
@@ -126,7 +126,7 @@ def why_not(action: str, row: Paused, *, signed_in: bool = True) -> str:
         if not here and not signed_in:
             return (
                 f"Session {row.session_address} is on Datalayer: it is deleted signed in. "
-                "Sign in with `datalayer signin`."
+                "Sign in with `datalayer sign in`."
             )
         if row.state == "open" and here:
             return f"Session {row.session_address} is open in a prompt on this machine: pause it there first (/pause)."
