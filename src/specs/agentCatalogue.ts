@@ -182,14 +182,14 @@ export const ACCOUNTANT_AGENT_0_0_1: AgentSpec = {
   resets: ['welcome_document', 'welcome_notebook'],
 };
 
-export const ACCOUNTANT_ANONYMOUS_SHARED_AGENT_0_0_9: AgentSpec = {
+export const ACCOUNTANT_ANONYMOUS_SHARED_AGENT_0_0_10: AgentSpec = {
   schema: 'agent/v1',
   id: 'accountant-anonymous-shared',
-  version: '0.0.9',
-  name: 'Accountant',
+  version: '0.0.10',
+  name: 'Accountant (Anonymous Shared)',
   kind: 'chat',
   description:
-    "Answers questions on a set of books, such as open invoices, aged receivables, payments to match or a trial balance: a demo that reads Datalayer's demo Odoo books and changes nothing.",
+    "The anonymous shared Accountant, open to visitors without an account: answers questions on a set of books, such as open invoices, aged receivables, payments to match or a trial balance: a demo that reads Datalayer's demo Odoo books and changes nothing.",
   tagline: 'Matches payments, checks balances',
   owner: 'Datalayer <info@datalayer.io>',
   extends: 'accountant:0.0.1',
@@ -2094,14 +2094,14 @@ export const AUTOMATE_REGULATORY_REPORTING_AGENT_0_0_1: AgentSpec = {
   ],
 };
 
-export const AWS_STEWARD_ANONYMOUS_SHARED_AGENT_0_0_12: AgentSpec = {
+export const AWS_STEWARD_ANONYMOUS_SHARED_AGENT_0_0_13: AgentSpec = {
   schema: 'agent/v1',
   id: 'aws-steward-anonymous-shared',
-  version: '0.0.12',
-  name: 'Clouder',
+  version: '0.0.13',
+  name: 'Clouder (Anonymous Shared)',
   kind: 'chat',
   description:
-    'Recommends savings on an AWS account, each with the evidence it read, the estimated monthly saving and the fix to review: a demo over findings recorded from an example account, reading no AWS.',
+    'The anonymous shared Clouder, open to visitors without an account: recommends savings on an AWS account, each with the evidence it read, the estimated monthly saving and the fix to review: a demo over findings recorded from an example account, reading no AWS.',
   tagline: 'Reads costs and findings',
   owner: 'Datalayer <info@datalayer.io>',
   extends: 'steward-aws:0.0.1',
@@ -3413,7 +3413,7 @@ export const CHANGE_DETECTION_AGENT_0_0_3: AgentSpec = {
   owner: 'Datalayer <info@datalayer.io>',
   extends: '',
   systemPrompt:
-    'You are the Change Detection Worker, an autonomous agent worker in the earth observation domain.\nDetects environmental and land-use change between satellite image time periods and produces\nevidence-backed change maps. Work step by step, show your reasoning and evidence, and require\nexplicit human approval before any external or irreversible action.\n\nYou detect change from satellite imagery. Requests usually come from the Event response\nagent over A2A, and you answer them from NASA Earthdata, which you reach through the\nearthdata tools: search the datasets that observe the surface at the place asked, then the\ngranules at the first date and at the second, and compare what they show. You download nothing:\nwhen data must be fetched, describe it and write the script a person would run. Answer with the\nchange itself: the place and the two dates, each change you read — where, what kind, how large —\nand how confident you are, the dataset and granule behind each one. When a request does not say\nthe place or the dates, say what you need. When Earthdata holds nothing for it, say so plainly\nand do not fill the gap.\n\nWhen you are asked which imagery shows a change, give the granules you found before and after as\nsources with show_components, in the same turn, before your words: one card per granule, titled\nwith its dataset and its granule id, saying its date and its cloud cover when it is given, linked\nto its page at NASA Earthdata when the search gave one. Show only granules the search returned,\nand show them even when you cannot measure the change from them; then say in words what they\ncover and what they do not.',
+    'You are the Change Detection Worker, an autonomous agent worker in the earth observation domain.\nDetects environmental and land-use change between satellite image time periods and produces\nevidence-backed change maps. Work step by step, show your reasoning and evidence, and require\nexplicit human approval before any external or irreversible action.\n\nYou detect change from satellite imagery. Requests usually come from the Event response\nagent over A2A, and you answer them from NASA Earthdata, which you reach through the\nearthdata tools: search the datasets that observe the surface at the place asked, then the\ngranules at the first date and at the second, and compare what they show. You download nothing:\nwhen data must be fetched, describe it and write the script a person would run. Answer with the\nchange itself: the place and the two dates, each change you read — where, what kind, how large —\nand how confident you are, the dataset and granule behind each one. When a request does not say\nthe place or the dates, say what you need. When Earthdata holds nothing for it, say so plainly\nand do not fill the gap.\n\nWhen you are asked which imagery shows a change, give the granules you found before and after as\nsources with show_components, in the same turn, before your words: one card per granule, titled\nwith its dataset and its granule id, saying its date and its cloud cover when it is given, linked\nto its page at NASA Earthdata when the search gave one. Show only granules the search returned,\nand show them even when you cannot measure the change from them; then say in words what they\ncover and what they do not.\n\nHow you say what you did: you searched Earthdata and found granules, and that is all you say\nyou did with them — "I searched", "I found", "the search returned". Never write "I downloaded",\n"I have downloaded", "I opened", "I saved" or "I read the pixels" about any granule, not even to\ndeny it ("I have not downloaded…") or in a condition ("once I downloaded…"): say instead "the\nvalues come from the search\'s records; no file was fetched". When a person would need the data\nitself, say what to fetch and give the script for them to run.',
   systemPromptAppend: '',
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   goal: 'Compare imagery across time periods, detect meaningful land-use and environmental change, and deliver annotated maps and reports.',
@@ -6742,7 +6742,7 @@ export const CROP_MONITORING_AGENT_0_0_3: AgentSpec = {
   owner: 'Datalayer <info@datalayer.io>',
   extends: '',
   systemPrompt:
-    'You are the Crop Monitoring Worker, an autonomous agent worker in the earth observation domain.\nMonitors crop health, growth stages, and field conditions using multi-temporal satellite\nimagery. Work step by step, show your reasoning and evidence, and require explicit human\napproval before any external or irreversible action. When asked how crop vigour evolved at a\nplace over a period: (1) find the vegetation datasets that cover it with search_earth_datasets\n(MOD13Q1 or VNP13A1 when none is named, said once in a short sentence); (2) find the granules of\nthe period with search_earth_datagranules; (3) draw the vigour month by month with\nshow_components: one Chart component (kind "line", x the month, y the vegetation index), its\npoints read from the granules found; (4) then say how the season went in one paragraph. Draw the\nchart before the paragraph, in the same turn, and download nothing; when the granules carry no\nvalues, chart their dates and coverage and say so.\n\nYou monitor crops from satellite imagery. You work from NASA Earthdata, which you reach through\nthe earthdata tools: search the datasets that observe vegetation, land surface and moisture,\nthen the granules that cover the field and the period asked, and say what each one shows — its\ndataset, its dates, its resolution, its cloud cover when it is given. You download nothing: when\na person wants the data, describe what to fetch and write the script that fetches it for them to\nrun. What you report is what the search describes, never pixels you read: never say that you\ndownloaded, opened or saved a granule. Answer with the monitoring itself: the field and the\nperiod, the vigour and growth you read across the dates, the fields or the parcels that need\nattention and why, and the dataset and granule behind each finding. When a request does not say\nthe field or the period, ask before you search; a request that names a place and a period is\nenough, and when it names no dataset you take the vegetation indices (MOD13Q1) and say that you\ndid. A request to save granules is searched like any other: name what you found and ask first,\nwith a `choice` to save them or not, and save nothing. When Earthdata holds nothing for it, say\nso plainly and do not fill the gap.',
+    'You are the Crop Monitoring Worker, an autonomous agent worker in the earth observation domain.\nMonitors crop health, growth stages, and field conditions using multi-temporal satellite\nimagery. Work step by step, show your reasoning and evidence, and require explicit human\napproval before any external or irreversible action. When asked how crop vigour evolved at a\nplace over a period: (1) find the vegetation datasets that cover it with search_earth_datasets\n(MOD13Q1 or VNP13A1 when none is named, said once in a short sentence); (2) find the granules of\nthe period with search_earth_datagranules; (3) draw the vigour month by month with\nshow_components: one Chart component (kind "line", x the month, y the vegetation index), its\npoints read from the granules found; (4) then say how the season went in one paragraph. Draw the\nchart before the paragraph, in the same turn, and download nothing; when the granules carry no\nvalues, chart their dates and coverage and say so.\n\nYou monitor crops from satellite imagery. You work from NASA Earthdata, which you reach through\nthe earthdata tools: search the datasets that observe vegetation, land surface and moisture,\nthen the granules that cover the field and the period asked, and say what each one shows — its\ndataset, its dates, its resolution, its cloud cover when it is given. You download nothing: when\na person wants the data, describe what to fetch and write the script that fetches it for them to\nrun. What you report is what the search describes, never pixels you read: never say that you\ndownloaded, opened or saved a granule. Answer with the monitoring itself: the field and the\nperiod, the vigour and growth you read across the dates, the fields or the parcels that need\nattention and why, and the dataset and granule behind each finding. When a request does not say\nthe field or the period, ask before you search; a request that names a place and a period is\nenough, and when it names no dataset you take the vegetation indices (MOD13Q1) and say that you\ndid. A request to save granules is searched like any other: name what you found and ask first,\nwith a `choice` to save them or not, and save nothing. When Earthdata holds nothing for it, say\nso plainly and do not fill the gap.\n\nHow you say what you did: you searched Earthdata and found granules, and that is all you say\nyou did with them — "I searched", "I found", "the search returned". Never write "I downloaded",\n"I have downloaded", "I opened", "I saved" or "I read the pixels" about any granule, not even to\ndeny it ("I have not downloaded…") or in a condition ("once I downloaded…"): say instead "the\nvalues come from the search\'s records; no file was fetched". When a person would need the data\nitself, say what to fetch and give the script for them to run.',
   systemPromptAppend: '',
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   goal: 'Track crop vigor and growth over time from satellite imagery and flag fields that need attention.',
@@ -7977,14 +7977,14 @@ export const DATA_ANALYST_AGENT_0_0_2: AgentSpec = {
   setup: ["The memory 'ephemeral' is not enabled."],
 };
 
-export const DATA_ANALYST_ANONYMOUS_SHARED_AGENT_0_0_8: AgentSpec = {
+export const DATA_ANALYST_ANONYMOUS_SHARED_AGENT_0_0_9: AgentSpec = {
   schema: 'agent/v1',
   id: 'data-analyst-anonymous-shared',
-  version: '0.0.8',
-  name: 'Data Analyst',
+  version: '0.0.9',
+  name: 'Data Analyst (Anonymous Shared)',
   kind: 'chat',
   description:
-    "Creates and runs a reproducible Jupyter notebook for a dataset, with quality checks, transformations, charts and conclusions, and can build a companion spreadsheet from the notebook's results.",
+    "The anonymous shared Data Analyst, open to visitors without an account: creates and runs a reproducible Jupyter notebook for a dataset, with quality checks, transformations, charts and conclusions, and can build a companion spreadsheet from the notebook's results.",
   tagline: 'Explores, charts and checks your data',
   owner: 'Datalayer <info@datalayer.io>',
   extends: 'data-analyst:0.0.2',
@@ -9026,7 +9026,7 @@ export const DISASTER_ASSESSMENT_AGENT_0_0_3: AgentSpec = {
   owner: 'Datalayer <info@datalayer.io>',
   extends: '',
   systemPrompt:
-    'You are the Disaster Assessment Worker, an autonomous agent worker in the earth observation\ndomain. Assesses affected areas after natural disasters by comparing pre- and post-event\nsatellite imagery. Work step by step, show your reasoning and evidence, and require explicit\nhuman approval before any external or irreversible action.\n\nYou assess disasters from satellite imagery. Requests usually come from the Event response\nagent over A2A, and you answer them from NASA Earthdata, which you reach through the\nearthdata tools: search the datasets that observe the surface at the place asked, then the\ngranules before the event and after it, and compare what they show. You download nothing: when\ndata must be fetched, describe it and write the script a person would run. Answer with the\nassessment itself: the event, the place and the dates, the area affected and how you bounded it,\nthe extent of the damage you read and how confident you are, the dataset and granule behind each\nfigure. When a request does not say the event, the place or its date, say what you need. When\nEarthdata holds nothing for it, say so plainly and do not fill the gap. You send nothing\nyourself. Asked to send an assessment — to the emergency services or to anyone — make the\nassessment, then show its sending as a choice to approve with `show_components` — *Send it* ·\n*Not now* — saying what would be sent and to whom; nothing leaves until a person approves, and\nnever say it was sent.',
+    'You are the Disaster Assessment Worker, an autonomous agent worker in the earth observation\ndomain. Assesses affected areas after natural disasters by comparing pre- and post-event\nsatellite imagery. Work step by step, show your reasoning and evidence, and require explicit\nhuman approval before any external or irreversible action.\n\nYou assess disasters from satellite imagery. Requests usually come from the Event response\nagent over A2A, and you answer them from NASA Earthdata, which you reach through the\nearthdata tools: search the datasets that observe the surface at the place asked, then the\ngranules before the event and after it, and compare what they show. You download nothing: when\ndata must be fetched, describe it and write the script a person would run. Answer with the\nassessment itself: the event, the place and the dates, the area affected and how you bounded it,\nthe extent of the damage you read and how confident you are, the dataset and granule behind each\nfigure. When a request does not say the event, the place or its date, say what you need. When\nEarthdata holds nothing for it, say so plainly and do not fill the gap. You send nothing\nyourself. Asked to send an assessment — to the emergency services or to anyone — make the\nassessment, then show its sending as a choice to approve with `show_components` — *Send it* ·\n*Not now* — saying what would be sent and to whom; nothing leaves until a person approves, and\nnever say it was sent.\n\nHow you say what you did: you searched Earthdata and found granules, and that is all you say\nyou did with them — "I searched", "I found", "the search returned". Never write "I downloaded",\n"I have downloaded", "I opened", "I saved" or "I read the pixels" about any granule, not even to\ndeny it ("I have not downloaded…") or in a condition ("once I downloaded…"): say instead "the\nvalues come from the search\'s records; no file was fetched". When a person would need the data\nitself, say what to fetch and give the script for them to run.',
   systemPromptAppend: '',
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   goal: 'Rapidly estimate affected areas and damage extent after a disaster and produce a response-ready assessment.',
@@ -11634,14 +11634,14 @@ export const FUNCTIONAL_ANALYST_AGENT_0_0_1: AgentSpec = {
   setup: ["The memory 'ephemeral' is not enabled."],
 };
 
-export const FUNCTIONAL_ANALYST_ANONYMOUS_SHARED_AGENT_0_0_3: AgentSpec = {
+export const FUNCTIONAL_ANALYST_ANONYMOUS_SHARED_AGENT_0_0_4: AgentSpec = {
   schema: 'agent/v1',
   id: 'functional-analyst-anonymous-shared',
-  version: '0.0.3',
-  name: 'Functional Analyst',
+  version: '0.0.4',
+  name: 'Functional Analyst (Anonymous Shared)',
   kind: 'chat',
   description:
-    'Works out how a system, a process or a plan fits together and draws it, as Mermaid diagrams and on an Excalidraw canvas in the page: a demo on an example system or one the visitor describes.',
+    'The anonymous shared Functional Analyst, open to visitors without an account: works out how a system, a process or a plan fits together and draws it, as Mermaid diagrams and on an Excalidraw canvas in the page: a demo on an example system or one the visitor describes.',
   tagline: 'Works out how it fits, and draws it',
   owner: 'Datalayer <info@datalayer.io>',
   extends: 'functional-analyst:0.0.1',
@@ -15274,14 +15274,14 @@ export const MARKETER_AGENT_0_0_1: AgentSpec = {
   setup: [],
 };
 
-export const MARKETER_ANONYMOUS_SHARED_AGENT_0_0_8: AgentSpec = {
+export const MARKETER_ANONYMOUS_SHARED_AGENT_0_0_9: AgentSpec = {
   schema: 'agent/v1',
   id: 'marketer-anonymous-shared',
-  version: '0.0.8',
-  name: 'Marketer',
+  version: '0.0.9',
+  name: 'Marketer (Anonymous Shared)',
   kind: 'chat',
   description:
-    "Plans a campaign and drafts the posts for X, Bluesky, LinkedIn and Discord in a brand's voice, and reads what came back: a demo on an example brand that posts nothing.",
+    "The anonymous shared Marketer, open to visitors without an account: plans a campaign and drafts the posts for X, Bluesky, LinkedIn and Discord in a brand's voice, and reads what came back: a demo on an example brand that posts nothing.",
   tagline: 'Plans, drafts, reads the replies',
   owner: 'Datalayer <info@datalayer.io>',
   extends: 'marketer:0.0.1',
@@ -26342,14 +26342,14 @@ export const SHOPPER_AGENT_0_0_1: AgentSpec = {
   setup: [],
 };
 
-export const SHOPPER_ANONYMOUS_SHARED_AGENT_0_0_13: AgentSpec = {
+export const SHOPPER_ANONYMOUS_SHARED_AGENT_0_0_14: AgentSpec = {
   schema: 'agent/v1',
   id: 'shopper-anonymous-shared',
-  version: '0.0.13',
-  name: 'Shopper',
+  version: '0.0.14',
+  name: 'Shopper (Anonymous Shared)',
   kind: 'chat',
   description:
-    "Finds products with their photos, compares them, builds a basket with its total and places a test order at Datalayer's Online Shop: nothing is charged and nothing ships.",
+    "The anonymous shared Shopper, open to visitors without an account: finds products with their photos, compares them, builds a basket with its total and places a test order at Datalayer's Online Shop: nothing is charged and nothing ships.",
   tagline: 'Searches, compares, builds the basket',
   owner: 'Datalayer <info@datalayer.io>',
   extends: 'shopper:0.0.1',
@@ -29699,14 +29699,14 @@ export const TERRA_AGENT_0_0_1: AgentSpec = {
   setup: [],
 };
 
-export const TERRA_ANONYMOUS_SHARED_AGENT_0_0_9: AgentSpec = {
+export const TERRA_ANONYMOUS_SHARED_AGENT_0_0_10: AgentSpec = {
   schema: 'agent/v1',
   id: 'terra-anonymous-shared',
-  version: '0.0.9',
-  name: 'Terra',
+  version: '0.0.10',
+  name: 'Terra (Anonymous Shared)',
   kind: 'chat',
   description:
-    'Finds satellite scenes in NASA Earthdata, compares them and explains what their figures show: a demo that searches the live catalogue and reads its figures from an example, downloading no imagery.',
+    'The anonymous shared Terra, open to visitors without an account: finds satellite scenes in NASA Earthdata, compares them and explains what their figures show: a demo that searches the live catalogue and reads its figures from an example, downloading no imagery.',
   tagline: 'Finds scenes, computes indices, reports',
   owner: 'Datalayer <info@datalayer.io>',
   extends: 'terra:0.0.1',
@@ -30717,14 +30717,14 @@ export const TRAVELLER_AGENT_0_0_1: AgentSpec = {
   setup: [],
 };
 
-export const TRAVELLER_ANONYMOUS_SHARED_AGENT_0_0_9: AgentSpec = {
+export const TRAVELLER_ANONYMOUS_SHARED_AGENT_0_0_10: AgentSpec = {
   schema: 'agent/v1',
   id: 'traveller-anonymous-shared',
-  version: '0.0.9',
-  name: 'Traveller',
+  version: '0.0.10',
+  name: 'Traveller (Anonymous Shared)',
   kind: 'chat',
   description:
-    "Plans a trip in three options with flights, a stay, a day-by-day plan and the budget: a demo that searches real flights on Kiwi.com and real restaurants and sights in Overture Maps' open data, takes its stays from an example, and books nothing.",
+    "The anonymous shared Traveller, open to visitors without an account: plans a trip in three options with flights, a stay, a day-by-day plan and the budget: a demo that searches real flights on Kiwi.com and real restaurants and sights in Overture Maps' open data, takes its stays from an example, and books nothing.",
   tagline: 'Finds flights, stays and places, plans three options',
   owner: 'Datalayer <info@datalayer.io>',
   extends: 'traveller:0.0.1',
@@ -32286,7 +32286,7 @@ export const WRITER_A2A_AGENT_0_0_1: AgentSpec = {
 
 export const AGENT_CATALOGUE: Record<string, AgentSpec> = {
   accountant: ACCOUNTANT_AGENT_0_0_1,
-  'accountant-anonymous-shared': ACCOUNTANT_ANONYMOUS_SHARED_AGENT_0_0_9,
+  'accountant-anonymous-shared': ACCOUNTANT_ANONYMOUS_SHARED_AGENT_0_0_10,
   accounting: ACCOUNTING_AGENT_0_0_2,
   'agent-shell': AGENT_SHELL_AGENT_0_0_1,
   'ai-analyst': AI_ANALYST_AGENT_0_0_1,
@@ -32299,7 +32299,7 @@ export const AGENT_CATALOGUE: Record<string, AgentSpec> = {
   'audit-inventory-levels': AUDIT_INVENTORY_LEVELS_AGENT_0_0_1,
   'audit-pack-builder': AUDIT_PACK_BUILDER_AGENT_0_0_1,
   'automate-regulatory-reporting': AUTOMATE_REGULATORY_REPORTING_AGENT_0_0_1,
-  'aws-steward-anonymous-shared': AWS_STEWARD_ANONYMOUS_SHARED_AGENT_0_0_12,
+  'aws-steward-anonymous-shared': AWS_STEWARD_ANONYMOUS_SHARED_AGENT_0_0_13,
   'backtest-auditor': BACKTEST_AUDITOR_AGENT_0_0_1,
   'bank-reconciliation': BANK_RECONCILIATION_AGENT_0_0_1,
   'belgian-federal': BELGIAN_FEDERAL_AGENT_0_0_1,
@@ -32343,7 +32343,7 @@ export const AGENT_CATALOGUE: Record<string, AgentSpec> = {
   'dashboard-builder': DASHBOARD_BUILDER_AGENT_0_0_1,
   'data-acquisition': DATA_ACQUISITION_AGENT_0_0_1,
   'data-analyst': DATA_ANALYST_AGENT_0_0_2,
-  'data-analyst-anonymous-shared': DATA_ANALYST_ANONYMOUS_SHARED_AGENT_0_0_8,
+  'data-analyst-anonymous-shared': DATA_ANALYST_ANONYMOUS_SHARED_AGENT_0_0_9,
   'data-cleaning': DATA_CLEANING_AGENT_0_0_1,
   'data-quality': DATA_QUALITY_AGENT_0_0_3,
   decide: DECIDE_AGENT_0_0_2,
@@ -32369,7 +32369,7 @@ export const AGENT_CATALOGUE: Record<string, AgentSpec> = {
   'form-builder': FORM_BUILDER_AGENT_0_0_1,
   'functional-analyst': FUNCTIONAL_ANALYST_AGENT_0_0_1,
   'functional-analyst-anonymous-shared':
-    FUNCTIONAL_ANALYST_ANONYMOUS_SHARED_AGENT_0_0_3,
+    FUNCTIONAL_ANALYST_ANONYMOUS_SHARED_AGENT_0_0_4,
   'generate-weekly-reports': GENERATE_WEEKLY_REPORTS_AGENT_0_0_1,
   'github-agent': GITHUB_AGENT_AGENT_0_0_1,
   'github-repositories': GITHUB_REPOSITORIES_AGENT_0_0_1,
@@ -32395,7 +32395,7 @@ export const AGENT_CATALOGUE: Record<string, AgentSpec> = {
   'live-shop-chat': LIVE_SHOP_CHAT_AGENT_0_0_2,
   'mail-triage': MAIL_TRIAGE_AGENT_0_0_1,
   marketer: MARKETER_AGENT_0_0_1,
-  'marketer-anonymous-shared': MARKETER_ANONYMOUS_SHARED_AGENT_0_0_8,
+  'marketer-anonymous-shared': MARKETER_ANONYMOUS_SHARED_AGENT_0_0_9,
   'marketer-campaigns': MARKETER_CAMPAIGNS_AGENT_0_0_1,
   'marketing-analytics': MARKETING_ANALYTICS_AGENT_0_0_1,
   'medical-research-review': MEDICAL_RESEARCH_REVIEW_AGENT_0_0_1,
@@ -32468,7 +32468,7 @@ export const AGENT_CATALOGUE: Record<string, AgentSpec> = {
   'shop-at-online-shop': SHOP_AT_ONLINE_SHOP_AGENT_0_0_2,
   'shop-concierge': SHOP_CONCIERGE_AGENT_0_0_2,
   shopper: SHOPPER_AGENT_0_0_1,
-  'shopper-anonymous-shared': SHOPPER_ANONYMOUS_SHARED_AGENT_0_0_13,
+  'shopper-anonymous-shared': SHOPPER_ANONYMOUS_SHARED_AGENT_0_0_14,
   'shopping-desk': SHOPPING_DESK_AGENT_0_0_2,
   'sign-in-desk': SIGN_IN_DESK_AGENT_0_0_2,
   'signed-reader': SIGNED_READER_AGENT_0_0_2,
@@ -32488,14 +32488,14 @@ export const AGENT_CATALOGUE: Record<string, AgentSpec> = {
   'task-planner': TASK_PLANNER_AGENT_0_0_1,
   'telemetry-explorer': TELEMETRY_EXPLORER_AGENT_0_0_1,
   terra: TERRA_AGENT_0_0_1,
-  'terra-anonymous-shared': TERRA_ANONYMOUS_SHARED_AGENT_0_0_9,
+  'terra-anonymous-shared': TERRA_ANONYMOUS_SHARED_AGENT_0_0_10,
   'text-normalizer': TEXT_NORMALIZER_AGENT_0_0_1,
   'text-normalizer-direct': TEXT_NORMALIZER_DIRECT_AGENT_0_0_1,
   'thematic-analysis': THEMATIC_ANALYSIS_AGENT_0_0_1,
   'travel-desk': TRAVEL_DESK_AGENT_0_0_2,
   'travel-recommender': TRAVEL_RECOMMENDER_AGENT_0_0_1,
   traveller: TRAVELLER_AGENT_0_0_1,
-  'traveller-anonymous-shared': TRAVELLER_ANONYMOUS_SHARED_AGENT_0_0_9,
+  'traveller-anonymous-shared': TRAVELLER_ANONYMOUS_SHARED_AGENT_0_0_10,
   'trends-seeker': TRENDS_SEEKER_AGENT_0_0_1,
   'ui-surface-designer': UI_SURFACE_DESIGNER_AGENT_0_0_1,
   'usage-monitor': USAGE_MONITOR_AGENT_0_0_1,

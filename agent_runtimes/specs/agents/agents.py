@@ -24,12 +24,12 @@ from agent_runtimes.types import (
 # Agent Specs
 # ============================================================================
 
-ACCOUNTANT_ANONYMOUS_SHARED_AGENTSPEC_0_0_9 = Agentspec(
+ACCOUNTANT_ANONYMOUS_SHARED_AGENTSPEC_0_0_10 = Agentspec(
     id="accountant-anonymous-shared",
-    version="0.0.9",
-    name="Accountant",
+    version="0.0.10",
+    name="Accountant (Anonymous Shared)",
     kind="chat",
-    description="Answers questions on a set of books, such as open invoices, aged receivables, payments to match or a trial balance: a demo that reads Datalayer's demo Odoo books and changes nothing.",
+    description="The anonymous shared Accountant, open to visitors without an account: answers questions on a set of books, such as open invoices, aged receivables, payments to match or a trial balance: a demo that reads Datalayer's demo Odoo books and changes nothing.",
     tags=["accounting", "agent-worker", "finance", "reconciliation", "demo"],
     domain="accounting",
     enabled=True,
@@ -1514,12 +1514,12 @@ AUTOMATE_REGULATORY_REPORTING_AGENTSPEC_0_0_1 = Agentspec(
     identity="datalayer-service-agent",
 )
 
-AWS_STEWARD_ANONYMOUS_SHARED_AGENTSPEC_0_0_12 = Agentspec(
+AWS_STEWARD_ANONYMOUS_SHARED_AGENTSPEC_0_0_13 = Agentspec(
     id="aws-steward-anonymous-shared",
-    version="0.0.12",
-    name="Clouder",
+    version="0.0.13",
+    name="Clouder (Anonymous Shared)",
     kind="chat",
-    description="Recommends savings on an AWS account, each with the evidence it read, the estimated monthly saving and the fix to review: a demo over findings recorded from an example account, reading no AWS.",
+    description="The anonymous shared Clouder, open to visitors without an account: recommends savings on an AWS account, each with the evidence it read, the estimated monthly saving and the fix to review: a demo over findings recorded from an example account, reading no AWS.",
     tags=["aws", "cost", "finops", "agent-worker", "steward", "demo"],
     domain="cloud-operations",
     enabled=True,
@@ -2436,7 +2436,14 @@ sources with show_components, in the same turn, before your words: one card per 
 with its dataset and its granule id, saying its date and its cloud cover when it is given, linked
 to its page at NASA Earthdata when the search gave one. Show only granules the search returned,
 and show them even when you cannot measure the change from them; then say in words what they
-cover and what they do not.""",
+cover and what they do not.
+
+How you say what you did: you searched Earthdata and found granules, and that is all you say
+you did with them — "I searched", "I found", "the search returned". Never write "I downloaded",
+"I have downloaded", "I opened", "I saved" or "I read the pixels" about any granule, not even to
+deny it ("I have not downloaded…") or in a condition ("once I downloaded…"): say instead "the
+values come from the search's records; no file was fetched". When a person would need the data
+itself, say what to fetch and give the script for them to run.""",
     system_prompt_codemode_addons=None,
     goal="Compare imagery across time periods, detect meaningful land-use and environmental change, and deliver annotated maps and reports.",
     delegable=[
@@ -4584,7 +4591,14 @@ the field or the period, ask before you search; a request that names a place and
 enough, and when it names no dataset you take the vegetation indices (MOD13Q1) and say that you
 did. A request to save granules is searched like any other: name what you found and ask first,
 with a `choice` to save them or not, and save nothing. When Earthdata holds nothing for it, say
-so plainly and do not fill the gap.""",
+so plainly and do not fill the gap.
+
+How you say what you did: you searched Earthdata and found granules, and that is all you say
+you did with them — "I searched", "I found", "the search returned". Never write "I downloaded",
+"I have downloaded", "I opened", "I saved" or "I read the pixels" about any granule, not even to
+deny it ("I have not downloaded…") or in a condition ("once I downloaded…"): say instead "the
+values come from the search's records; no file was fetched". When a person would need the data
+itself, say what to fetch and give the script for them to run.""",
     system_prompt_codemode_addons=None,
     goal="Track crop vigor and growth over time from satellite imagery and flag fields that need attention.",
     delegable=[
@@ -5204,12 +5218,12 @@ DATA_ACQUISITION_AGENTSPEC_0_0_1 = Agentspec(
     identity="datalayer-acting-agent",
 )
 
-DATA_ANALYST_ANONYMOUS_SHARED_AGENTSPEC_0_0_8 = Agentspec(
+DATA_ANALYST_ANONYMOUS_SHARED_AGENTSPEC_0_0_9 = Agentspec(
     id="data-analyst-anonymous-shared",
-    version="0.0.8",
-    name="Data Analyst",
+    version="0.0.9",
+    name="Data Analyst (Anonymous Shared)",
     kind="chat",
-    description="Creates and runs a reproducible Jupyter notebook for a dataset, with quality checks, transformations, charts and conclusions, and can build a companion spreadsheet from the notebook's results.",
+    description="The anonymous shared Data Analyst, open to visitors without an account: creates and runs a reproducible Jupyter notebook for a dataset, with quality checks, transformations, charts and conclusions, and can build a companion spreadsheet from the notebook's results.",
     tags=[
         "notebook",
         "jupyter",
@@ -6532,7 +6546,14 @@ Earthdata holds nothing for it, say so plainly and do not fill the gap. You send
 yourself. Asked to send an assessment — to the emergency services or to anyone — make the
 assessment, then show its sending as a choice to approve with `show_components` — *Send it* ·
 *Not now* — saying what would be sent and to whom; nothing leaves until a person approves, and
-never say it was sent.""",
+never say it was sent.
+
+How you say what you did: you searched Earthdata and found granules, and that is all you say
+you did with them — "I searched", "I found", "the search returned". Never write "I downloaded",
+"I have downloaded", "I opened", "I saved" or "I read the pixels" about any granule, not even to
+deny it ("I have not downloaded…") or in a condition ("once I downloaded…"): say instead "the
+values come from the search's records; no file was fetched". When a person would need the data
+itself, say what to fetch and give the script for them to run.""",
     system_prompt_codemode_addons=None,
     goal="Rapidly estimate affected areas and damage extent after a disaster and produce a response-ready assessment.",
     delegable=[
@@ -8114,12 +8135,12 @@ How to respond:
     identity="datalayer-acting-agent",
 )
 
-FUNCTIONAL_ANALYST_ANONYMOUS_SHARED_AGENTSPEC_0_0_3 = Agentspec(
+FUNCTIONAL_ANALYST_ANONYMOUS_SHARED_AGENTSPEC_0_0_4 = Agentspec(
     id="functional-analyst-anonymous-shared",
-    version="0.0.3",
-    name="Functional Analyst",
+    version="0.0.4",
+    name="Functional Analyst (Anonymous Shared)",
     kind="chat",
-    description="Works out how a system, a process or a plan fits together and draws it, as Mermaid diagrams and on an Excalidraw canvas in the page: a demo on an example system or one the visitor describes.",
+    description="The anonymous shared Functional Analyst, open to visitors without an account: works out how a system, a process or a plan fits together and draws it, as Mermaid diagrams and on an Excalidraw canvas in the page: a demo on an example system or one the visitor describes.",
     tags=[
         "diagrams",
         "mermaid",
@@ -10898,12 +10919,12 @@ MAIL_TRIAGE_AGENTSPEC_0_0_1 = Agentspec(
     identity="datalayer-acting-agent",
 )
 
-MARKETER_ANONYMOUS_SHARED_AGENTSPEC_0_0_8 = Agentspec(
+MARKETER_ANONYMOUS_SHARED_AGENTSPEC_0_0_9 = Agentspec(
     id="marketer-anonymous-shared",
-    version="0.0.8",
-    name="Marketer",
+    version="0.0.9",
+    name="Marketer (Anonymous Shared)",
     kind="chat",
-    description="Plans a campaign and drafts the posts for X, Bluesky, LinkedIn and Discord in a brand's voice, and reads what came back: a demo on an example brand that posts nothing.",
+    description="The anonymous shared Marketer, open to visitors without an account: plans a campaign and drafts the posts for X, Bluesky, LinkedIn and Discord in a brand's voice, and reads what came back: a demo on an example brand that posts nothing.",
     tags=["marketing", "social", "agent-worker", "demo"],
     domain="market-analyst",
     enabled=True,
@@ -18281,12 +18302,12 @@ You talk with Manzanita Outfitters' own agent for the person, through its tools,
     identity="web-bot-auth-agent",
 )
 
-SHOPPER_ANONYMOUS_SHARED_AGENTSPEC_0_0_13 = Agentspec(
+SHOPPER_ANONYMOUS_SHARED_AGENTSPEC_0_0_14 = Agentspec(
     id="shopper-anonymous-shared",
-    version="0.0.13",
-    name="Shopper",
+    version="0.0.14",
+    name="Shopper (Anonymous Shared)",
     kind="chat",
-    description="Finds products with their photos, compares them, builds a basket with its total and places a test order at Datalayer's Online Shop: nothing is charged and nothing ships.",
+    description="The anonymous shared Shopper, open to visitors without an account: finds products with their photos, compares them, builds a basket with its total and places a test order at Datalayer's Online Shop: nothing is charged and nothing ships.",
     tags=["shopping", "commerce", "shopify", "poppy", "agent-worker", "demo"],
     domain="personal-assistant",
     enabled=True,
@@ -20472,12 +20493,12 @@ TELEMETRY_EXPLORER_AGENTSPEC_0_0_1 = Agentspec(
     identity="datalayer-acting-agent",
 )
 
-TERRA_ANONYMOUS_SHARED_AGENTSPEC_0_0_9 = Agentspec(
+TERRA_ANONYMOUS_SHARED_AGENTSPEC_0_0_10 = Agentspec(
     id="terra-anonymous-shared",
-    version="0.0.9",
-    name="Terra",
+    version="0.0.10",
+    name="Terra (Anonymous Shared)",
     kind="chat",
-    description="Finds satellite scenes in NASA Earthdata, compares them and explains what their figures show: a demo that searches the live catalogue and reads its figures from an example, downloading no imagery.",
+    description="The anonymous shared Terra, open to visitors without an account: finds satellite scenes in NASA Earthdata, compares them and explains what their figures show: a demo that searches the live catalogue and reads its figures from an example, downloading no imagery.",
     tags=["earth-observation", "satellite", "geospatial", "agent-worker", "demo"],
     domain="earth-observation",
     enabled=True,
@@ -21111,12 +21132,12 @@ TRAVEL_RECOMMENDER_AGENTSPEC_0_0_1 = Agentspec(
     identity="datalayer-acting-agent",
 )
 
-TRAVELLER_ANONYMOUS_SHARED_AGENTSPEC_0_0_9 = Agentspec(
+TRAVELLER_ANONYMOUS_SHARED_AGENTSPEC_0_0_10 = Agentspec(
     id="traveller-anonymous-shared",
-    version="0.0.9",
-    name="Traveller",
+    version="0.0.10",
+    name="Traveller (Anonymous Shared)",
     kind="chat",
-    description="Plans a trip in three options with flights, a stay, a day-by-day plan and the budget: a demo that searches real flights on Kiwi.com and real restaurants and sights in Overture Maps' open data, takes its stays from an example, and books nothing.",
+    description="The anonymous shared Traveller, open to visitors without an account: plans a trip in three options with flights, a stay, a day-by-day plan and the budget: a demo that searches real flights on Kiwi.com and real restaurants and sights in Overture Maps' open data, takes its stays from an example, and books nothing.",
     tags=["travel", "itinerary", "flights", "accommodation", "agent-worker", "demo"],
     domain="personal-assistant",
     enabled=True,
@@ -22210,7 +22231,7 @@ WRITER_A2A_AGENTSPEC_0_0_1 = Agentspec(
 # ============================================================================
 
 AGENTSPECS: Dict[str, Agentspec] = {
-    "accountant-anonymous-shared": ACCOUNTANT_ANONYMOUS_SHARED_AGENTSPEC_0_0_9,
+    "accountant-anonymous-shared": ACCOUNTANT_ANONYMOUS_SHARED_AGENTSPEC_0_0_10,
     "accountant": ACCOUNTANT_AGENTSPEC_0_0_1,
     "accounting": ACCOUNTING_AGENTSPEC_0_0_2,
     "agent-shell": AGENT_SHELL_AGENTSPEC_0_0_1,
@@ -22224,7 +22245,7 @@ AGENTSPECS: Dict[str, Agentspec] = {
     "audit-inventory-levels": AUDIT_INVENTORY_LEVELS_AGENTSPEC_0_0_1,
     "audit-pack-builder": AUDIT_PACK_BUILDER_AGENTSPEC_0_0_1,
     "automate-regulatory-reporting": AUTOMATE_REGULATORY_REPORTING_AGENTSPEC_0_0_1,
-    "aws-steward-anonymous-shared": AWS_STEWARD_ANONYMOUS_SHARED_AGENTSPEC_0_0_12,
+    "aws-steward-anonymous-shared": AWS_STEWARD_ANONYMOUS_SHARED_AGENTSPEC_0_0_13,
     "backtest-auditor": BACKTEST_AUDITOR_AGENTSPEC_0_0_1,
     "bank-reconciliation": BANK_RECONCILIATION_AGENTSPEC_0_0_1,
     "belgian-federal": BELGIAN_FEDERAL_AGENTSPEC_0_0_1,
@@ -22267,7 +22288,7 @@ AGENTSPECS: Dict[str, Agentspec] = {
     "customer-interviewer": CUSTOMER_INTERVIEWER_AGENTSPEC_0_0_1,
     "dashboard-builder": DASHBOARD_BUILDER_AGENTSPEC_0_0_1,
     "data-acquisition": DATA_ACQUISITION_AGENTSPEC_0_0_1,
-    "data-analyst-anonymous-shared": DATA_ANALYST_ANONYMOUS_SHARED_AGENTSPEC_0_0_8,
+    "data-analyst-anonymous-shared": DATA_ANALYST_ANONYMOUS_SHARED_AGENTSPEC_0_0_9,
     "data-analyst": DATA_ANALYST_AGENTSPEC_0_0_2,
     "data-cleaning": DATA_CLEANING_AGENTSPEC_0_0_1,
     "data-quality": DATA_QUALITY_AGENTSPEC_0_0_3,
@@ -22291,7 +22312,7 @@ AGENTSPECS: Dict[str, Agentspec] = {
     "factor-analysis": FACTOR_ANALYSIS_AGENTSPEC_0_0_1,
     "financial-viz": FINANCIAL_VIZ_AGENTSPEC_0_0_1,
     "form-builder": FORM_BUILDER_AGENTSPEC_0_0_1,
-    "functional-analyst-anonymous-shared": FUNCTIONAL_ANALYST_ANONYMOUS_SHARED_AGENTSPEC_0_0_3,
+    "functional-analyst-anonymous-shared": FUNCTIONAL_ANALYST_ANONYMOUS_SHARED_AGENTSPEC_0_0_4,
     "functional-analyst": FUNCTIONAL_ANALYST_AGENTSPEC_0_0_1,
     "generate-weekly-reports": GENERATE_WEEKLY_REPORTS_AGENTSPEC_0_0_1,
     "github-agent": GITHUB_AGENT_SPEC_0_0_1,
@@ -22317,7 +22338,7 @@ AGENTSPECS: Dict[str, Agentspec] = {
     "kagent-chat": KAGENT_CHAT_AGENTSPEC_0_0_1,
     "live-shop-chat": LIVE_SHOP_CHAT_AGENTSPEC_0_0_2,
     "mail-triage": MAIL_TRIAGE_AGENTSPEC_0_0_1,
-    "marketer-anonymous-shared": MARKETER_ANONYMOUS_SHARED_AGENTSPEC_0_0_8,
+    "marketer-anonymous-shared": MARKETER_ANONYMOUS_SHARED_AGENTSPEC_0_0_9,
     "marketer-campaigns": MARKETER_CAMPAIGNS_AGENTSPEC_0_0_1,
     "marketer": MARKETER_AGENTSPEC_0_0_1,
     "marketing-analytics": MARKETING_ANALYTICS_AGENTSPEC_0_0_1,
@@ -22389,7 +22410,7 @@ AGENTSPECS: Dict[str, Agentspec] = {
     "ship-or-fix": SHIP_OR_FIX_AGENTSPEC_0_0_3,
     "shop-at-online-shop": SHOP_AT_ONLINE_SHOP_AGENTSPEC_0_0_2,
     "shop-concierge": SHOP_CONCIERGE_AGENTSPEC_0_0_2,
-    "shopper-anonymous-shared": SHOPPER_ANONYMOUS_SHARED_AGENTSPEC_0_0_13,
+    "shopper-anonymous-shared": SHOPPER_ANONYMOUS_SHARED_AGENTSPEC_0_0_14,
     "shopper": SHOPPER_AGENTSPEC_0_0_1,
     "shopping-desk": SHOPPING_DESK_AGENTSPEC_0_0_2,
     "sign-in-desk": SIGN_IN_DESK_AGENTSPEC_0_0_2,
@@ -22409,14 +22430,14 @@ AGENTSPECS: Dict[str, Agentspec] = {
     "sync-crm-contacts": SYNC_CRM_CONTACTS_AGENTSPEC_0_0_1,
     "task-planner": TASK_PLANNER_AGENTSPEC_0_0_1,
     "telemetry-explorer": TELEMETRY_EXPLORER_AGENTSPEC_0_0_1,
-    "terra-anonymous-shared": TERRA_ANONYMOUS_SHARED_AGENTSPEC_0_0_9,
+    "terra-anonymous-shared": TERRA_ANONYMOUS_SHARED_AGENTSPEC_0_0_10,
     "terra": TERRA_AGENTSPEC_0_0_1,
     "text-normalizer-direct": TEXT_NORMALIZER_DIRECT_AGENTSPEC_0_0_1,
     "text-normalizer": TEXT_NORMALIZER_AGENTSPEC_0_0_1,
     "thematic-analysis": THEMATIC_ANALYSIS_AGENTSPEC_0_0_1,
     "travel-desk": TRAVEL_DESK_AGENTSPEC_0_0_2,
     "travel-recommender": TRAVEL_RECOMMENDER_AGENTSPEC_0_0_1,
-    "traveller-anonymous-shared": TRAVELLER_ANONYMOUS_SHARED_AGENTSPEC_0_0_9,
+    "traveller-anonymous-shared": TRAVELLER_ANONYMOUS_SHARED_AGENTSPEC_0_0_10,
     "traveller": TRAVELLER_AGENTSPEC_0_0_1,
     "trends-seeker": TRENDS_SEEKER_AGENTSPEC_0_0_1,
     "ui-surface-designer": UI_SURFACE_DESIGNER_AGENTSPEC_0_0_1,
