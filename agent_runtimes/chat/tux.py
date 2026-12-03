@@ -623,8 +623,7 @@ class CliTux:
         )
 
         # Footer row beneath the two inner panels.
-        footer_left = Text(" AI-Powered Data Assistant", style=STYLE_MUTED)
-        footer_right = Text(" Cheaper • Faster • Collaborative", style=STYLE_MUTED)
+        footer = Text(" Cheaper • Faster • Collaborative", style=STYLE_MUTED)
 
         # Create the main panel
         # The mark is measured as this terminal draws it: where the tables
@@ -638,7 +637,7 @@ class CliTux:
 
         content = Group(
             Columns([left_panel, right_panel], equal=False, expand=True),
-            Columns([footer_left, footer_right], equal=False, expand=True),
+            footer,
         )
 
         main_panel = Panel(

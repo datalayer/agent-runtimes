@@ -161,8 +161,6 @@ BANNER = f"""
 ║                                                               ║
 ║   {GREEN_LIGHT}{BOLD}{AGENT_WORDMARK}{WHITE}                                              {GREEN_MEDIUM}║
 ║                                                               ║
-║   {GREEN_MEDIUM}AI-Powered Data Assistant                                   {GREEN_MEDIUM}║
-║                                                               ║
 ║   {GREEN_TEXT}Cheaper • Faster • Collaborative                            {GREEN_MEDIUM}║
 ║                                                               ║
 ║   {GRAY}Type {GREEN_LIGHT}/{GRAY} for commands  •  {GREEN_LIGHT}/exit{GRAY} to quit                       {GREEN_MEDIUM}║
