@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Any, Dict, Iterator, List
+from typing import Any, AsyncIterator, Dict, Iterator, List
 
 import pytest
 from fastapi.testclient import TestClient
@@ -31,7 +31,13 @@ from agent_runtimes.adapters.acp_agent import (
     ACPAgent,
     GivenBack,
 )
-from agent_runtimes.adapters.base import AgentContext, StreamEvent
+from agent_runtimes.adapters.base import (
+    AgentContext,
+    AgentResponse,
+    BaseAgent,
+    StreamEvent,
+    ToolDefinition,
+)
 from agent_runtimes.agents import sessions as live_sessions
 from agent_runtimes.guardrails.shield_policy import policies_of
 from agent_runtimes.routes import agents as agents_route
@@ -343,7 +349,7 @@ async def test_a_create_asked_again_while_the_first_runs_makes_one_agent(
 # --- the stream keeps the turn -----------------------------------------------------
 
 
-class _Told:
+class _Told(BaseAgent):
     """An agent that is not pydantic-ai's, answering what a test says."""
 
     spec_id = "coder"
@@ -352,10 +358,22 @@ class _Told:
         self.events = events
         self.history: List[Dict[str, Any]] = []
 
-    async def stream(self, prompt: str, context: AgentContext) -> Any:
+    async def run(self, prompt: str, context: AgentContext) -> AgentResponse:
+        raise NotImplementedError("It is only streamed.")
+
+    async def stream(
+        self, prompt: str, context: AgentContext
+    ) -> AsyncIterator[StreamEvent]:
         self.history = list(context.conversation_history)
         for event in self.events:
             yield event
+
+    def get_tools(self) -> List[ToolDefinition]:
+        return []
+
+    @property
+    def name(self) -> str:
+        return "told"
 
 
 async def _kept_with(messages: List[Any]) -> KeptConversation:
@@ -494,7 +512,7 @@ async def test_a_turn_of_a_session_the_store_does_not_keep_is_refused() -> None:
 
 @pytest.mark.asyncio
 async def test_a_harness_that_cannot_load_its_session_is_told_the_conversation_once(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A new session of a harness, where its own could not be brought back
     (no `loadSession`: OpenCode's shape): its first prompt carries the
@@ -528,7 +546,7 @@ async def test_a_harness_that_cannot_load_its_session_is_told_the_conversation_o
         prompts.append(blocks[-1].text)
         return blocks
 
-    second._prompt_blocks = heard
+    monkeypatch.setattr(second, "_prompt_blocks", heard)
     history = [
         {"role": "user", "content": "hello"},
         {"role": "assistant", "content": [{"type": "text", "text": "done"}]},

@@ -978,11 +978,12 @@ def test_a_visitors_turn_on_a_deployment_calls_its_models_as_its_principal(
         "datalayer",
         agentspec_instance={"agentspec_uid": "app-1", "deployment_uid": "dep-1"},
     )
-    client = model.client
+    # The provider the client asks its key of is private to it.
+    client: Any = model.client
 
     async def a_visitor() -> str:
         use_turn_token("visitor-token")
-        return await client._api_key_provider()  # type: ignore[attr-defined]
+        return await client._api_key_provider()
 
     assert asyncio.run(a_visitor()) == "principal-token"
     assert asked == ["dep-1"]
