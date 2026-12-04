@@ -623,6 +623,26 @@ A Guard judged by a Cog or a person is not run: `agent agentspecs validate` and 
 Studio's instant checks say so (*Needs attention*), and `AgentChecks.unexecuted`
 is logged at each run's start — never passed in silence.
 
+### Tool results the model reads
+
+A tool result stays in the conversation: every later request of the turn, and
+of the turns after, sends it again. No tool result the model reads is larger
+than 10,000 tokens (about 40,000 characters of JSON;
+`AGENT_CONTEXT_EVICTION_LIMIT` sets another number of tokens). A larger one is
+cut as the tool returns, its shape kept: a text keeps its start and its end, a
+mapping every key with its small values whole, a list its first items with
+the others counted. Each cut says so to the model —
+`…[tool result cut: 112,000 of 149,000 characters not shown. Ask for less: fewer items, a narrower filter, or print only the fields you need.]…` —
+and the runtime logs the tool's name and both sizes. The conversation keeps
+the cut result, never the full one. Each agent the runtime makes carries
+`ToolResultsBoundedCapability` (`agent_runtimes.context.eviction`), just
+before `CredentialsWithheldCapability`, so what it cuts is already redacted.
+
+A tool should still answer what its agent needs: the cut is a ceiling, not a
+summary. Earthdata's granule search answered NASA's full records, ~5,500 tokens
+a granule, and a Stage specialist's turn cost hundreds of credits; it answers
+each granule in ~350.
+
 ### Credentials
 
 A credential is never shown to the model. A connection uses a stored secret
