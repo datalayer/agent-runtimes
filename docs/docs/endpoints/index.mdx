@@ -808,7 +808,12 @@ contexts and owed runs in the same store: `tasks/get` answers for a task issued
 before a restart, and a task left submitted or working is run again when the
 runtime starts. A message's `metadata` may carry the same `datalayer.budget` as
 an ACP prompt's `_meta`; a run it stops ends the task `failed`, and the failed
-status message's `metadata` carries the same `datalayer.error`. It may carry
+status message's `metadata` carries the same `datalayer.error`. It may name
+the model its run is asked on, `{"datalayer": {"model": "alibaba:qwen-max"}}`
+(a Battle's contestant that plays the agent with its model overridden): the run
+is on that model when the agent offers it (its `model` or one of its
+`model_additionals`), and the task fails with the refusal otherwise; a message
+that names none runs on the agent's own. It may carry
 the same `datalayer.credential` too. The store takes it out of the message
 before the task, its context or the owed run is written, keeps `withheld` in
 its place, and holds the credential in process memory for the run it came

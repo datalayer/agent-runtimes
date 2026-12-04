@@ -783,6 +783,47 @@ class TestWorker:
         assert final["message"]["metadata"] == refusal_meta(said)
 
     @pytest.mark.asyncio
+    async def test_the_model_a_message_asks_reaches_the_run(self) -> None:
+        """A Battle's contestant playing an agent on a runtime with its model
+        overridden (report-challenge's Red, on alibaba:qwen-max) asks each
+        turn on it: the run's context names it, for the adapter to run it
+        when the agent offers it. A message that asks none leaves the agent's own."""
+        from agent_runtimes.adapters.base import StreamEvent
+
+        seen: list = []
+        agent = self._fake_agent(lambda: [StreamEvent(type="text", data="Ok")], seen)
+        asked = {
+            "role": "user",
+            "parts": [{"text": "Write the summary."}],
+            "message_id": "m-model",
+            "context_id": "c-red",
+            "metadata": {"datalayer": {"model": "alibaba:qwen-max"}},
+        }
+        await self._run_through_the_broker(agent, asked)
+        plain = {
+            "role": "user",
+            "parts": [{"text": "Write the summary."}],
+            "message_id": "m-plain",
+            "context_id": "c-blue",
+        }
+        await self._run_through_the_broker(agent, plain)
+
+        assert seen[0][1].metadata["model"] == "alibaba:qwen-max"
+        assert "model" not in seen[1][1].metadata
+
+    def test_the_model_a_message_asks_is_read_from_the_envelope_alone(self) -> None:
+        from agent_runtimes.context.delegation import delegated_model
+
+        assert (
+            delegated_model({"datalayer": {"model": " alibaba:qwen-max "}})
+            == "alibaba:qwen-max"
+        )
+        assert delegated_model({"model": "alibaba:qwen-max"}) is None
+        assert delegated_model({"datalayer": {"model": ""}}) is None
+        assert delegated_model({"datalayer": {"model": 3}}) is None
+        assert delegated_model(None) is None
+
+    @pytest.mark.asyncio
     async def test_a_terminated_task_ends_canceled(self) -> None:
         from fasta2a.broker import InMemoryBroker
         from fasta2a.storage import InMemoryStorage

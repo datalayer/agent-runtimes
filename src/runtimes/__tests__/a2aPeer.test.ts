@@ -28,6 +28,7 @@ import {
   offeredFormats,
   peerRefusalOf,
   peerToolDescription,
+  textMessage,
   type A2APeerEvent,
 } from '../browser/a2aPeer';
 
@@ -234,6 +235,22 @@ describe('Sales asks Bookkeeper over A2A', () => {
     expect(request.body.params.message.metadata).toEqual({
       agent: { action: { name: 'Send them', payload: { does: 'send' } } },
     });
+  });
+
+  it('asks each run on the model the peer is played with, in the message', async () => {
+    // A Battle's contestant playing an agent on a runtime with its model overridden.
+    const { fetch, seen } = accounting();
+    const peer = await connectA2APeer({ url: URL, key: KEY, fetch });
+    await askA2APeer({ ...peer, model: 'alibaba:qwen-max' }, 'Open invoices?', {
+      action: { name: 'Send them', payload: { does: 'send' } },
+    });
+    const [asked] = seen.filter(entry => entry.method === 'POST');
+    expect(asked.body.params.message.metadata).toEqual({
+      agent: { action: { name: 'Send them', payload: { does: 'send' } } },
+      datalayer: { model: 'alibaba:qwen-max' },
+    });
+    // Played with its agent's own model, a message names none.
+    expect(textMessage('Open invoices?').metadata).toBeUndefined();
   });
 
   it('accepts a notebook, and is answered with one beside the words', async () => {

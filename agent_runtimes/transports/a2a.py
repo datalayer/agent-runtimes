@@ -946,6 +946,7 @@ class A2AWorker(_FastA2AWorker):
             checkpoint_of,
             close_steering,
             delegated_budget,
+            delegated_model,
             enter_execution,
             execution_of,
             forget_pause,
@@ -978,6 +979,9 @@ class A2AWorker(_FastA2AWorker):
         # The model budget the delegation set on this run, when it set one:
         # the adapter applies it as the run's usage limits.
         budget = delegated_budget(meta)
+        # The model the message asks the run on (a Battle's contestant with its
+        # model overridden); the adapter refuses one the agent does not offer.
+        model = delegated_model(meta)
         # The execution's token, taken out of the message when the task was
         # submitted: the run's identity, which its approvals, its telemetry and
         # its Datalayer MCP toolset use instead of the process's.
@@ -1051,6 +1055,7 @@ class A2AWorker(_FastA2AWorker):
                     "activated_extensions": activated_extensions_of(params),
                 },
                 **({"budget": budget} if budget else {}),
+                **({"model": model} if model else {}),
                 **({"user_token": credential} if credential else {}),
                 # Said apart, so a harness lends its MCP with it.
                 **({DELEGATED_CREDENTIAL: credential} if credential else {}),
