@@ -35,7 +35,7 @@ export const AWS_AGENTCORE_GATEWAY_IDENTITY_0_0_1: IdentitySpec = {
     audiences: [
       'arn:aws:bedrock-agentcore:<region>:<account>:gateway/<gateway-id>',
     ],
-    clients: ['datalayer-platform'],
+    clients: ['datalayer-demo'],
     scopes: [],
     claims: {},
     lifetimeSeconds: 0,
@@ -94,7 +94,7 @@ export const AWS_AGENTCORE_RUNTIME_IDENTITY_0_0_1: IdentitySpec = {
     audiences: [
       'arn:aws:bedrock-agentcore:<region>:<account>:runtime/<runtime-id>',
     ],
-    clients: ['datalayer-platform'],
+    clients: ['datalayer-demo'],
     scopes: [],
     claims: {
       org_uid: '<organization>',
@@ -159,7 +159,7 @@ export const AWS_AGENTCORE_VAULT_IDENTITY_0_0_1: IdentitySpec = {
       'https://core1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration',
     algorithms: ['RS256'],
     audiences: [],
-    clients: ['datalayer-platform'],
+    clients: ['datalayer-demo'],
     scopes: [],
     claims: {},
     lifetimeSeconds: 0,

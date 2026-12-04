@@ -37,7 +37,7 @@ AWS_AGENTCORE_GATEWAY_IDENTITY_0_0_1 = IdentitySpec.model_validate(
             "audiences": [
                 "arn:aws:bedrock-agentcore:<region>:<account>:gateway/<gateway-id>"
             ],
-            "clients": ["datalayer-platform"],
+            "clients": ["datalayer-demo"],
             "scopes": [],
             "claims": {},
             "lifetime_seconds": 0,
@@ -82,7 +82,7 @@ AWS_AGENTCORE_RUNTIME_IDENTITY_0_0_1 = IdentitySpec.model_validate(
             "audiences": [
                 "arn:aws:bedrock-agentcore:<region>:<account>:runtime/<runtime-id>"
             ],
-            "clients": ["datalayer-platform"],
+            "clients": ["datalayer-demo"],
             "scopes": [],
             "claims": {"org_uid": "<organization>"},
             "lifetime_seconds": 900,
@@ -138,7 +138,7 @@ AWS_AGENTCORE_VAULT_IDENTITY_0_0_1 = IdentitySpec.model_validate(
             "discovery_url": "https://core1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration",
             "algorithms": ["RS256"],
             "audiences": [],
-            "clients": ["datalayer-platform"],
+            "clients": ["datalayer-demo"],
             "scopes": [],
             "claims": {},
             "lifetime_seconds": 0,
