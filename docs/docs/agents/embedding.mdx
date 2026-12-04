@@ -89,7 +89,7 @@ The element looks in three places and uses the first one it finds:
    The element reads it the way Datalayer's own pages read it for somebody
    signed out — the address from
    ai-agents (`GET …/agents/deployments/at/<slug>`, no credentials), which
-   says whether it runs now and where (`running`, `always_on_runtime.url`) —
+   says whether it runs now and where (`running`, `runtime.url`) —
    then draws it in its mode and talks to it on **its own runtime**: the
    conversation mints a visitor's token from ai-inference for that one
    agent (`POST …/anonymous/token {agent}`), minted again before it

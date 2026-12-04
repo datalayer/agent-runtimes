@@ -68,7 +68,7 @@ function opened(
     spec,
     session: { opens: true, reason: '' },
     running: true,
-    always_on_runtime: { url: `${KEPT}/`, agent_id: 'research' },
+    runtime: { url: `${KEPT}/`, agent_id: 'research' },
     ...extra,
   };
 }
@@ -220,7 +220,7 @@ describe('a visitor’s agent', () => {
       fetcher: answer(200, {
         success: true,
         running: true,
-        always_on_runtime: { url: KEPT },
+        runtime: { url: KEPT },
         session: {
           opens: false,
           reason: 'It acts through its owner’s connections.',
@@ -309,7 +309,7 @@ describe('a visitor’s agent', () => {
       200,
       opened(spec, {
         running: false,
-        always_on_runtime: undefined,
+        runtime: undefined,
         session: {
           opens: false,
           reason: 'Research desk is not running: only its owner starts it.',
@@ -336,7 +336,7 @@ describe('a visitor’s agent', () => {
     // Said to open, and no runtime named.
     const none = await readVisitorAgent({
       app: 'research',
-      fetcher: answer(200, opened(spec, { always_on_runtime: undefined })),
+      fetcher: answer(200, opened(spec, { runtime: undefined })),
       catalogue: () => undefined,
     });
     expect(none).toEqual({

@@ -70,8 +70,8 @@ deployed before the file was kept — is refused (409): deploy it again.
 
 **Signed out, on its always-on runtime**. A visitor without an account talks to a
 public agent, written in Python or as a spec, on its own runtime, while it
-runs. ai-agents points them at the deployment's
-always-on runtime (`running` and `always_on_runtime.url` in what
+runs. ai-agents points them at the runtime its owner runs it on
+(`running` and `runtime.url` in what
 `/agents/deployments/at/{slug}` answers somebody signed out); that runtime takes
 their visitor's token for its own address only, holds the address's agent
 with the deployment's code (read as nobody, which ai-agents answers only for a

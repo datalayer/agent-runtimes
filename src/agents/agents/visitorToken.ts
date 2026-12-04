@@ -37,7 +37,7 @@ export { isVisitorId, keptVisitorId };
 
 /** Where a conversation without an account runs: the agent's own runtime, and what it is for. */
 export type DatalayerVisitors = {
-  /** The agent's own runtime, as ai-agents says it while it runs (`always_on_runtime.url`). */
+  /** The agent's own runtime, as ai-agents says it while it runs (`runtime.url`). */
   url: string;
   /** The agent the visitor's token is for: `at:<slug>`. */
   app: string;

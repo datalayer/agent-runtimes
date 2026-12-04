@@ -84,7 +84,7 @@ import {
 The visitor is not signed in. They talk to a public agent at its address, on
 the agent's own runtime, and only while it runs: its owner keeps it running
 (always on), and nothing here starts it. ai-agents says where it runs
-(`GET /agents/deployments/at/<slug>`: `running`, `always_on_runtime.url`); one
+(`GET /agents/deployments/at/<slug>`: `running`, `runtime.url`); one
 that is not running is said in a sentence (*… is not running: only its owner
 starts it.*). The chat mints a visitor's token from ai-inference for that
 one agent (`at:<slug>`), and mints it again before it runs out. The token

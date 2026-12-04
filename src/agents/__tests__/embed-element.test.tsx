@@ -682,7 +682,7 @@ deployment:
           deployment: { agentspec_name: 'Marketer' },
           session: { opens: true },
           running: true,
-          always_on_runtime: { url: `${KEPT}/`, agent_id: 'marketer-demo' },
+          runtime: { url: `${KEPT}/`, agent_id: 'marketer-demo' },
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       );

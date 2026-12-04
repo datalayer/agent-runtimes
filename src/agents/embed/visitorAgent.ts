@@ -14,8 +14,8 @@
  *   `GET /agents/deployments/at/<slug>` without a token says what its page is
  *   drawn from — the Agentspec of the version it runs — whether somebody
  *   signed out may talk to it (`session.opens`), and where it runs now
- *   (`running`, `always_on_runtime.url`): its own runtime, which its owner
- *   keeps running. One that is not running is not reached, and nothing here
+ *   (`running`, `runtime.url`): the runtime its owner runs it on, always on
+ *   or not. One that is not running is not reached, and nothing here
  *   starts it: ai-agents' sentence is said (*… is not running: only its
  *   owner starts it.*);
  * - **an example of this bundle deployed at the address of its name** (the
@@ -272,15 +272,15 @@ export const NOT_RUNNING_SENTENCE =
 
 /**
  * Where somebody who is not its owner talks to an address, as ai-agents says
- * it: on its own runtime, while it runs (`running`,
- * `always_on_runtime.url`). An answer that does not say it runs, or names
+ * it: on the runtime its owner runs it on, while it runs (`running`,
+ * `runtime.url`). An answer that does not say it runs, or names
  * no runtime, is not run — and nothing is launched in its place.
  */
 export function runningRuntime(
   body: Record<string, unknown>,
 ): { url: string } | { said: string } {
-  const alwaysOn = (body.always_on_runtime ?? {}) as { url?: unknown };
-  const url = typeof alwaysOn.url === 'string' ? alwaysOn.url.trim() : '';
+  const runtime = (body.runtime ?? {}) as { url?: unknown };
+  const url = typeof runtime.url === 'string' ? runtime.url.trim() : '';
   if (body.running !== true || !url) {
     const session = (body.session ?? {}) as { reason?: unknown };
     return {
