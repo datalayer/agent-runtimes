@@ -52,8 +52,6 @@ def _local_path(user_id: str, agent_id: str | None) -> str:
     if configured:
         return configured
 
-    safe_user = user_id.replace("/", "_") or "default"
-    safe_agent = (agent_id or "shared").replace("/", "_")
     # Overridable default; the temp dir is only where an unconfigured dev run lands.
     base_dir = Path(os.environ.get("AGENT_RUNTIMES_MEM0_DIR", "/tmp/mem0"))  # nosec B108
     base_dir.mkdir(parents=True, exist_ok=True)

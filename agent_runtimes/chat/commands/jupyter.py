@@ -21,7 +21,6 @@ async def execute(tux: "CliTux") -> Optional[str]:
     """Open the Jupyter server API page in the default browser."""
     if tux.jupyter_url:
         # Append /api so the browser lands on the Jupyter REST API root
-        sep = "&" if "?" in tux.jupyter_url else "?"
         base = tux.jupyter_url.split("?")[0].rstrip("/") + "/api"
         query = tux.jupyter_url.split("?")[1] if "?" in tux.jupyter_url else None
         url = f"{base}?{query}" if query else base

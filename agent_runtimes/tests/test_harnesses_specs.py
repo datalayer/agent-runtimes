@@ -16,7 +16,6 @@ import sys
 from pathlib import Path
 
 import pytest
-from fastapi import HTTPException
 from pydantic import ValidationError
 
 from agent_runtimes.specs.agents import list_agentspecs

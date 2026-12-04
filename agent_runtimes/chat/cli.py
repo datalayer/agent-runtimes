@@ -18,6 +18,21 @@ from typing import TYPE_CHECKING, Any, List, Optional
 import typer
 from pydantic_ai import Agent
 
+from agent_runtimes.specs.models import DEFAULT_MODEL
+
+from .banner import (
+    BOLD,
+    GRAY,
+    GREEN_DARK,
+    GREEN_LIGHT,
+    GREEN_MEDIUM,
+    RED,
+    RESET,
+    WHITE,
+    print_goodbye,
+)
+from .runtime_auth import runtime_headers
+
 if TYPE_CHECKING:
     from agent_runtimes.commands.serve import Protocol
 
@@ -114,19 +129,6 @@ class Transport(str, Enum):
     acp = "acp"
 
 
-from .banner import (
-    BOLD,
-    GRAY,
-    GREEN_DARK,
-    GREEN_LIGHT,
-    GREEN_MEDIUM,
-    RED,
-    RESET,
-    WHITE,
-    print_goodbye,
-)
-from .runtime_auth import runtime_headers
-
 # Spinner frames - various styles
 SPINNER_DOTS = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
 SPINNER_CIRCLE = ["◐", "◓", "◑", "◒"]
@@ -197,8 +199,6 @@ class Spinner:
         """Context manager exit."""
         self.stop()
 
-
-from agent_runtimes.specs.models import DEFAULT_MODEL
 
 # Define the embedded assistant agent used when no remote runtime is selected.
 agent = Agent(
@@ -2143,7 +2143,11 @@ def connect(
         app(args=["--runtime", on_datalayer])
         return
     try:
-        from agent_runtimes.transports.clients import ACPClient, AGUIClient
+        # Imported only to learn whether the transports' dependencies are installed.
+        from agent_runtimes.transports.clients import (  # noqa: F401
+            ACPClient,
+            AGUIClient,
+        )
     except ImportError:
         print(
             f"{GREEN_DARK}[ERROR]{RESET} agent-runtimes package required: pip install agent-runtimes",

@@ -3,7 +3,6 @@
 
 import csv
 from pathlib import Path
-from typing import Any
 
 from agent_runtimes.evals.report import _report_appendix_lines, _write_report_csv
 

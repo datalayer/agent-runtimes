@@ -21,8 +21,6 @@ from typing import Any, Dict, Mapping, Optional
 
 import jsonschema
 
-from agent_runtimes.types import AgentSpec
-
 
 def form_fields(schema: Optional[Mapping[str, Any]]) -> Dict[str, Mapping[str, Any]]:
     """A form's fields by name, in the order its schema says them; none without one."""

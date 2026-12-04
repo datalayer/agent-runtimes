@@ -181,4 +181,6 @@ __all__ = [
     "get_tracer",
     "get_meter",
     "create_otel_middleware",
+    # Jupyter server extension
+    "AgentRuntimesExtensionApp",
 ]

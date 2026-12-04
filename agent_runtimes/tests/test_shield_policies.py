@@ -67,7 +67,7 @@ from agent_runtimes.guardrails.shield_policy import (
 from agent_runtimes.routes import agents
 from agent_runtimes.routes import agentspecs as routes
 from agent_runtimes.routes.agui import unregister_agui_agent
-from agent_runtimes.tests.test_acp_agent import an_agent, catalogued_fake, fake_harness
+from agent_runtimes.tests.test_acp_agent import an_agent, catalogued_fake
 from agent_runtimes.tests.test_app_sessions import (
     ASSISTANT,
     Runtime,

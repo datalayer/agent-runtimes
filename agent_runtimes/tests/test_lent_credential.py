@@ -341,7 +341,6 @@ def a_gateway() -> Iterator[str]:
     """
     import uvicorn
     from mcp.server import MCPServer
-    from starlette.applications import Starlette
     from starlette.requests import Request
     from starlette.responses import JSONResponse
 

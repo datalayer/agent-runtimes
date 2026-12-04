@@ -28,17 +28,17 @@ from datalayer_core.utils.types import (
 )
 from datalayer_core.utils.urls import DEFAULT_DATALAYER_RUNTIMES_URL, DatalayerURLs
 
-from agent_runtimes.runtimes.client import RuntimesMixin
-
-logger = logging.getLogger(__name__)
 from agent_runtimes.mixins.sandbox_snapshots import SandboxSnapshotsMixin
 from agent_runtimes.models.runtime import RuntimeModel
 from agent_runtimes.models.sandbox_snapshot import SandboxSnapshotModel
+from agent_runtimes.runtimes.client import RuntimesMixin
 from agent_runtimes.sandboxes.code_sandbox_snapshots import (
     as_code_sandbox_snapshots,
     create_snapshot,
 )
 from agent_runtimes.utils.notebook_utils import get_cells
+
+logger = logging.getLogger(__name__)
 
 
 class RuntimeService(AuthnMixin, RuntimesMixin, SandboxSnapshotsMixin):

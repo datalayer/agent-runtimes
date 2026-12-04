@@ -542,7 +542,6 @@ def update_init_file(specs: list[dict[str, Any]], init_file: Path) -> None:
     if all_start != -1:
         # Find the end of this section (next closing bracket or end of __all__)
         all_section_start = all_start
-        all_end = new_content.find("]", all_section_start)
 
         # Generate new __all__ entries for MCP servers
         all_entries = [

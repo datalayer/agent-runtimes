@@ -255,13 +255,13 @@ def test_a_turn_running_in_a_killed_process_is_answered_failed_by_the_next(
 ) -> None:
     """A real process claims a turn, keeps it, and is killed mid-run."""
     child = textwrap.dedent(
-        f"""
+        """
         import asyncio, os, signal
         from agent_runtimes.agents import external_turns
 
         async def main():
             turn, _ = external_turns.claim(
-                "k-killed", request={{"text": "Hello"}}, session_uid="s",
+                "k-killed", request={"text": "Hello"}, session_uid="s",
                 external_event_id="Ev-killed",
             )
             await external_turns.keep("k-killed", turn)

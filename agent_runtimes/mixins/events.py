@@ -3,7 +3,6 @@
 
 """Events management mixin for Datalayer Core."""
 
-import json
 import logging
 from typing import Any, Optional
 

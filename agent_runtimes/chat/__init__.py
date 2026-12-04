@@ -11,9 +11,16 @@ This package provides:
 - Terminal UX (TUX)
 """
 
+__all__ = [
+    "agent",
+    "main",
+    "CliTux",
+    "run_tux",
+]
+
 # ACP client for remote agent connections (from agent-runtimes)
 try:
-    # Re-export SDK types for convenience
+    # Re-exported: the client and the SDK types, listed in __all__ when acp is installed.
     from acp import (
         InitializeRequest,
         InitializeResponse,
@@ -35,16 +42,25 @@ try:
         connect_acp,
     )
 
+    __all__ += [
+        "ACPClient",
+        "ACPClientError",
+        "connect_acp",
+        # SDK types
+        "InitializeRequest",
+        "InitializeResponse",
+        "NewSessionRequest",
+        "NewSessionResponse",
+        "PromptRequest",
+        "PromptResponse",
+        "SessionNotification",
+        "AgentCapabilities",
+        "ClientCapabilities",
+        "Implementation",
+    ]
     _has_acp = True
 except ImportError:
     _has_acp = False
-
-__all__ = [
-    "agent",
-    "main",
-    "CliTux",
-    "run_tux",
-]
 
 
 def __getattr__(name: str) -> object:
@@ -58,24 +74,3 @@ def __getattr__(name: str) -> object:
 
         return {"CliTux": CliTux, "run_tux": run_tux}[name]
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-
-
-if _has_acp:
-    __all__.extend(
-        [
-            "ACPClient",
-            "ACPClientError",
-            "connect_acp",
-            # SDK types
-            "InitializeRequest",
-            "InitializeResponse",
-            "NewSessionRequest",
-            "NewSessionResponse",
-            "PromptRequest",
-            "PromptResponse",
-            "SessionNotification",
-            "AgentCapabilities",
-            "ClientCapabilities",
-            "Implementation",
-        ]
-    )

@@ -1338,7 +1338,6 @@ class TestMcpLentThroughTheGateway:
         """Read-only against the gateway: the lent toolset lists its tools, and a tool outside it is refused."""
         import mcp.types as types
         from mcp.client.session import ClientSession
-        from mcp.client.stdio import StdioServerParameters, stdio_client
         from mcp.client.streamable_http import streamable_http_client
         from mcp.shared._httpx_utils import create_mcp_http_client
 
