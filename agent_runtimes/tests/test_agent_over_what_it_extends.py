@@ -29,7 +29,7 @@ compose = pytest.importorskip("agentspecs.compose")
 agentspecs = pytest.importorskip("agentspecs")
 
 FIXTURE = Path(__file__).parent / "fixtures" / "app_over_agent.json"
-ONLINE_SHOP = Path(agentspecs.__file__).parent / "agents" / "online-shop.yaml"
+ONLINE_SHOP = Path(agentspecs.__file__).parent / "agents" / "online-shop-demo.yaml"
 
 
 def _cases() -> list:
@@ -50,7 +50,7 @@ async def test_the_runtime_gives_the_agent_the_run_views_skills_then_its_own(
     spec["skills"] = ["pdf:0.0.2", "events:0.0.1"]
     spec["backend_tools"] = ["runtime-echo:0.0.1"]
     request = CreateAgentRequest(
-        name="online-shop",
+        name="online-shop-demo",
         agent_spec_id="blank",
         agentspec=spec,
         skills=["crawl:0.0.1", "pdf:0.0.1"],

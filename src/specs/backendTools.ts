@@ -431,7 +431,7 @@ export const ONLINE_SHOP_FIND_PRODUCTS_BACKEND_TOOL_SPEC_0_0_1: BackendToolSpec 
     name: 'Find Online Shop Products',
     description:
       "Find the online shop's products by words, category and price range, the cheapest first, each with its photo, price, rating and stock. Drawn as a grid of product cards.",
-    tags: ['shopping', 'demo', 'online-shop'],
+    tags: ['shopping', 'demo', 'online-shop-demo'],
     enabled: true,
     ui: [{ plugin: 'product-cards' }],
     approval: 'auto',
@@ -453,7 +453,7 @@ export const ONLINE_SHOP_GET_PRODUCT_BACKEND_TOOL_SPEC_0_0_1: BackendToolSpec =
     name: 'Get an Online Shop Product',
     description:
       'One product of the online shop with its photo, price, rating, stock and description. Drawn as a product card.',
-    tags: ['shopping', 'demo', 'online-shop'],
+    tags: ['shopping', 'demo', 'online-shop-demo'],
     enabled: true,
     ui: [{ plugin: 'product-cards' }],
     approval: 'auto',
@@ -475,7 +475,7 @@ export const ONLINE_SHOP_LIST_PRODUCTS_BACKEND_TOOL_SPEC_0_0_1: BackendToolSpec 
     name: 'List Online Shop Products',
     description:
       "List the online shop's products, all or one category's, each with its photo, price, rating and stock. Drawn as a grid of product cards.",
-    tags: ['shopping', 'demo', 'online-shop'],
+    tags: ['shopping', 'demo', 'online-shop-demo'],
     enabled: true,
     ui: [{ plugin: 'product-cards' }],
     approval: 'auto',
@@ -497,7 +497,7 @@ export const ONLINE_SHOP_PLACE_TEST_ORDER_BACKEND_TOOL_SPEC_0_0_1: BackendToolSp
     name: 'Place an Online Shop Test Order',
     description:
       "Place a test order of a basket at the online shop: answered with a test order number, and nothing is charged, nothing ships and nothing is kept. Placed only once the person said to. Drawn with each product's photo.",
-    tags: ['shopping', 'demo', 'online-shop'],
+    tags: ['shopping', 'demo', 'online-shop-demo'],
     enabled: true,
     ui: [{ plugin: 'product-cards' }],
     approval: 'auto',
@@ -519,7 +519,7 @@ export const ONLINE_SHOP_QUOTE_BASKET_BACKEND_TOOL_SPEC_0_0_1: BackendToolSpec =
     name: 'Quote an Online Shop Basket',
     description:
       "Price a basket of the online shop's products from its catalogue: each line and the total, summed by the tool. A quote, not an order: nothing is reserved. Drawn with each product's photo.",
-    tags: ['shopping', 'demo', 'online-shop'],
+    tags: ['shopping', 'demo', 'online-shop-demo'],
     enabled: true,
     ui: [{ plugin: 'product-cards' }],
     approval: 'auto',

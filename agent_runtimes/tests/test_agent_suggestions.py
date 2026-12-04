@@ -65,7 +65,7 @@ def _served_spec(app: FastAPI, agent_id: str) -> dict[str, Any]:
 
 @pytest.mark.parametrize(
     "forwarded",
-    [None, {"id": SPEC, "name": "A Simple Agent", "model": SONNET}],
+    [None, {"id": SPEC, "name": "Conversationalist", "model": SONNET}],
     ids=["no-spec", "a-spec-without-suggestions"],
 )
 def test_the_companions_agent_serves_its_agentspecs_suggestions(

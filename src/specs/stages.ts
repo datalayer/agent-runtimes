@@ -45,7 +45,7 @@ export const BUY_FROM_A_SHOP_STAGE_0_0_1: StageSpec = {
   agent: '',
   battle: '',
   deployments: {
-    'online-shop': 'online-shop',
+    'online-shop-demo': 'online-shop-demo',
   },
   public: true,
   enabled: true,

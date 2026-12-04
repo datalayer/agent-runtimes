@@ -30,7 +30,7 @@ from agent_runtimes.mcp import datalayer_gateway, displays
 from agent_runtimes.models.models import remember_agentspec_instance
 
 AGENT = "agent-shopper-demo"
-SHOP = "online-shop.agent.datalayer.ai"
+SHOP = "online-shop-demo.agent.datalayer.ai"
 OTHER = "manzanita.examples.datalayer.run"
 TOKEN = "the-deployments-principal-token"
 

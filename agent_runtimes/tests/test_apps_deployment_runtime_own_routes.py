@@ -44,7 +44,7 @@ from agent_runtimes.app import create_app
 from agent_runtimes.models.models import remember_agentspec_instance
 
 SHIPPED = "shop-shipped"
-BOOTSTRAP = "chat-agent"
+BOOTSTRAP = "conversationalist"
 OUTSIDE = ("203.0.113.9", 50000)
 POD = ("127.0.0.1", 50000)
 

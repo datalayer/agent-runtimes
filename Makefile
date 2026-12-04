@@ -408,11 +408,11 @@ agents: # agents
 
 agent-full: # agent-full
 	@$(BEDROCK_ENV) \
-		agent --eggs --agentspec-id skills-agent
+		agent --eggs --agentspec-id skill-runner
 
 agent-simple: # agent-simple
 	@$(BEDROCK_ENV) \
-		agent --eggs --agentspec-id chat-agent
+		agent --eggs --agentspec-id conversationalist
 
 agent-demo-codemode: # agent-demo-codemode
 	@$(BEDROCK_ENV) \

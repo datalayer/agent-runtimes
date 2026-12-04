@@ -240,7 +240,7 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   'shopper-demo': {
     id: 'shopper-demo',
-    version: '0.0.16',
+    version: '0.0.17',
     name: 'Shopper Demo',
     emoji: '🛍️',
     description:

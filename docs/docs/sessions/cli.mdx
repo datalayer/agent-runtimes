@@ -19,7 +19,7 @@ On this machine (1)
    A session is kept in the files of its agent on this machine, under its address <agent>:<session>, until you delete it, seen only here and resumed by a runtime on this machine.
   |   # | Agent UID                  | Session UID                | State         | Agent      | Turns | Age | Title                          |
   | --: | -------------------------- | -------------------------- | ------------- | ---------- | ----: | --- | ------------------------------ |
-❯ |   1 | 01M8TC4K0Q6V0Z3S7F6YQ4W1AH | 01M74VPWT51K7HF7VMJW0N8APT | paused, local | chat-agent |     2 | 2h  | My name is Ada and I sell tea. |
+❯ |   1 | 01M8TC4K0Q6V0Z3S7F6YQ4W1AH | 01M74VPWT51K7HF7VMJW0N8APT | paused, local | conversationalist |     2 | 2h  | My name is Ada and I sell tea. |
 On Datalayer (1)
    A session is kept by its runtime on Datalayer (paused, by the platform), seen on the web, in the desktop app and from any machine signed in, and resumed on a runtime Datalayer launches. Signed out, only the sessions on this machine are listed.
   |   # | Agent UID                  | Session UID                | State         | Agent      | Turns | Age | Title                          |
@@ -158,17 +158,17 @@ command exits 1.
 | `agent sessions import <agent> <file> [--replace]` | The conversation of an export, onto an agent (an agentspec id or a ULID), under its own session uid: into this machine's files, or onto the runtime `--server` names. `--replace` writes over one kept already. |
 
 ```text
-$ agent sessions ls --local --agent chat-agent
+$ agent sessions ls --local --agent conversationalist
 |   # | Agent UID                  | Session UID                | State         | Agent      | Turns | Age | Title                          |
 | --: | -------------------------- | -------------------------- | ------------- | ---------- | ----: | --- | ------------------------------ |
-|   1 | 01M8TC4K0Q6V0Z3S7F6YQ4W1AH | 01M74VPWT51K7HF7VMJW0N8APT | paused, local | chat-agent |     2 | 2h  | My name is Ada and I sell tea. |
+|   1 | 01M8TC4K0Q6V0Z3S7F6YQ4W1AH | 01M74VPWT51K7HF7VMJW0N8APT | paused, local | conversationalist |     2 | 2h  | My name is Ada and I sell tea. |
 $ agent sessions fork 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT --title "Another way"
 Forked as 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TD0Z8QW5R2N7K4P1V9B3HM (2 turns). Go on from it: agent --resume 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TD0Z8QW5R2N7K4P1V9B3HM
 $ agent sessions export 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT --to ~/tea.session.json
 Exported 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT: 4 messages → /home/ada/tea.session.json.
 $ agent sessions delete 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT --yes
 Deleted 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT: nothing of it is kept.
-$ agent sessions import chat-agent ~/tea.session.json
+$ agent sessions import conversationalist ~/tea.session.json
 Imported as 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT (2 turns, local). Go on with it: agent --resume 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT
 ```
 
@@ -181,7 +181,7 @@ pause: the platform keeps its conversation while the runtime has no pod,
 gives it back on resume, and its address never changes.
 
 ```bash
-UID=$(agent runtimes create -a chat-agent --wait --json | jq -r .uid)
+UID=$(agent runtimes create -a conversationalist --wait --json | jq -r .uid)
 AGENT=$(agent runtimes get "$UID" --json | jq -r '.agents[0].agent_uid')
 agent runtimes say "$UID" "My name is Ada and I sell tea." --json | tee turn.json
 ADDRESS=$(jq -r .address turn.json)

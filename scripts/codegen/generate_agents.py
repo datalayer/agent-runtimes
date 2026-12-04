@@ -677,7 +677,7 @@ from agent_runtimes.types import (
             # Prefix agent ID with folder name for uniqueness
             full_agent_id = f"{folder}/{agent_id}" if folder else agent_id
             # Create constant name: e.g., "data-acquisition" -> "DATA_ACQUISITION_AGENTSPEC"
-            # But if id already ends with "-agent", don't duplicate: "github-agent" -> "GITHUB_AGENTSPEC"
+            # But if id already ends with "-agent", don't duplicate: "x-agent" -> "X_AGENTSPEC"
             # NO folder prefix for Python constants
             base_name = agent_id.upper().replace("-", "_")
 
@@ -1320,7 +1320,7 @@ const FRONTEND_TOOL_MAP: Record<string, any> = {
             # Prefix agent ID with folder name for uniqueness
             full_agent_id = f"{folder}/{agent_id}" if folder else agent_id
             # Create constant name: e.g., "data-acquisition" -> "DATA_ACQUISITION_AGENTSPEC"
-            # But if id already ends with "-agent", don't duplicate: "github-agent" -> "GITHUB_AGENTSPEC"
+            # But if id already ends with "-agent", don't duplicate: "x-agent" -> "X_AGENTSPEC"
             # NO folder prefix for TypeScript constants
             base_name = agent_id.upper().replace("-", "_")
 

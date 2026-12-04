@@ -423,7 +423,7 @@ def test_a_new_runtime_asks_for_an_environment_and_runs_the_default_agentspec(
 def test_an_application_s_launch_carries_its_appspec(datalayer: FakeDatalayer) -> None:
     app = {"schema": "agent/v1", "id": "web-research"}
     started = launch.launch_cloud(
-        "chat-agent", reconnect=False, can_ask=False, minutes=5, agentspec=app
+        "conversationalist", reconnect=False, can_ask=False, minutes=5, agentspec=app
     )
     try:
         # Its connections' secrets given at launch.
@@ -449,7 +449,7 @@ def test_an_application_is_never_offered_a_running_runtime(
         lambda running, can_ask: _kept(offered, running, None),
     )
     app = {"schema": "agent/v1", "id": "web-research"}
-    started = launch.launch_cloud("chat-agent", can_ask=False, minutes=5, agentspec=app)
+    started = launch.launch_cloud("conversationalist", can_ask=False, minutes=5, agentspec=app)
     try:
         assert offered == [] and not started.attached
         assert datalayer.created["agentspec"] == app
@@ -538,7 +538,7 @@ class FakeRuntime:
     """
 
     def __init__(
-        self, spec_id: str = "chat-agent", library: tuple = (), sessions: bool = True
+        self, spec_id: str = "conversationalist", library: tuple = (), sessions: bool = True
     ):
         self.spec_id = spec_id
         self.library = set(library) | {spec_id}
@@ -786,7 +786,7 @@ def test_going_back_with_another_agentspec_reconfigures_the_runtimes_agent(
 ) -> None:
     runtime, relay = cloud_runtime
     assert not ensure_agentspec(
-        relay.url, "chat-agent", runtime_name="runtime-9", token="the-token"
+        relay.url, "conversationalist", runtime_name="runtime-9", token="the-token"
     )
     assert runtime.configured == []
     assert ensure_agentspec(
@@ -951,7 +951,7 @@ def test_a_refusal_is_one_sentence_and_the_exit(
     datalayer.credits = 0.0
     with pytest.raises(typer.Exit):
         cli._launch_on_datalayer(
-            "chat-agent", environment=None, minutes=None, runtime=None
+            "conversationalist", environment=None, minutes=None, runtime=None
         )
     out = capsys.readouterr().out
     assert "Credits: 0.00 left." in out
@@ -975,7 +975,7 @@ def test_on_datalayer_no_agentspec_list_is_shown(
     try:
         out = capsys.readouterr().out
         assert "Credits: 100.00 left." in out
-        assert "The runtime's agent is chat-agent" in out
+        assert "The runtime's agent is conversationalist" in out
         assert datalayer.created["environment"] == "ai-agents-env"
     finally:
         started.relay.stop()
@@ -1051,7 +1051,7 @@ def test_the_cli_says_the_setup_from_its_options() -> None:
 
 def test_agent_offers_the_seed_agents_the_catalogue_enables() -> None:
     """The local picker offers the agents the catalogue enables and lists,
-    the eight seed agents; chat-agent, enabled and not
+    the eight seed agents; conversationalist, enabled and not
     listed, is the shipped default agentspec (no picker on Datalayer)."""
     from agent_runtimes.chat import cli
     from agent_runtimes.specs.agents import get_agent_spec, list_agentspecs
@@ -1069,10 +1069,10 @@ def test_agent_offers_the_seed_agents_the_catalogue_enables() -> None:
         "traveller",
     ]
     assert cli.offered_agentspec_ids() == seed
-    simple = get_agent_spec("chat-agent")
+    simple = get_agent_spec("conversationalist")
     assert simple is not None and simple.enabled and not simple.listed
-    assert launch.SHIPPED_AGENTSPEC == "chat-agent"
-    assert "chat-agent" in {spec.id for spec in list_agentspecs()}
+    assert launch.SHIPPED_AGENTSPEC == "conversationalist"
+    assert "conversationalist" in {spec.id for spec in list_agentspecs()}
 
 
 def test_a_running_runtime_is_named_with_its_agents_and_sessions() -> None:

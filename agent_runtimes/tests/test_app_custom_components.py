@@ -34,7 +34,7 @@ GAUGE: Dict[str, Any] = {
 
 
 def gauge_app(kind: str = "chat") -> Agent:
-    app = Agent(id="load-desk", kind=kind, extends="chat-agent")
+    app = Agent(id="load-desk", kind=kind, extends="conversationalist")
     app.custom_component("Gauge", **GAUGE)
     return app
 
@@ -96,7 +96,7 @@ def test_it_is_of_its_application_only() -> None:
     with pytest.raises(ValueError, match="The catalog has no component 'Gauge'"):
         component_node("load", "Gauge", label="Load")
     with pytest.raises(ValueError, match="The catalog has no component 'Gauge'"):
-        Agent(id="other", kind="chat", extends="chat-agent").component(
+        Agent(id="other", kind="chat", extends="conversationalist").component(
             "load", "Gauge", label="Load"
         )
     with pytest.raises(AgentNotRunnable, match="There is no component named 'Gauge'"):
@@ -105,7 +105,7 @@ def test_it_is_of_its_application_only() -> None:
                 "id": "other",
                 "name": "Other",
                 "kind": "chat",
-                "extends": "chat-agent",
+                "extends": "conversationalist",
                 "interface": {"components": ["Gauge"]},
             }
         )
@@ -152,7 +152,7 @@ async def test_a_widgets_page_shows_an_output_with_it() -> None:
         app.output("bare", "Gauge")
     with pytest.raises(ValueError, match="a component of its own"):
         app.output("dial", "Dial")
-    blind = Agent(id="blind", kind="widget", extends="chat-agent")
+    blind = Agent(id="blind", kind="widget", extends="conversationalist")
     blind.custom_component("Badge", **{**GAUGE, "shows": [], "sends": []})
     with pytest.raises(ValueError, match="which shows nothing"):
         blind.output("badge", "Badge", label="x")

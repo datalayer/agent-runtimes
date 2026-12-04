@@ -3,9 +3,9 @@
 
 """The online shop's tools: its catalogue, a quote and a test order.
 
-Datalayer's online shop (the ``online-shop`` agent of agentspecs) sells
+Datalayer's online shop (the ``online-shop-demo`` agent of agentspecs) sells
 nothing: its catalogue is a snapshot bundled with the agent
-(``agentspecs/agents/online-shop/catalog.json``) — 24 products, their texts from
+(``agentspecs/agents/online-shop-demo/catalog.json``) — 24 products, their texts from
 DummyJSON and their photos from Shopify's Burst, served from
 ``images.datalayer.io`` — read here and never from the network. Every answer
 comes from that file:
@@ -70,7 +70,7 @@ def catalogue() -> Dict[str, Any]:
     """The snapshot, as the agent bundles it."""
     text = (
         files("agentspecs.agents")
-        .joinpath("online-shop/catalog.json")
+        .joinpath("online-shop-demo/catalog.json")
         .read_text(encoding="utf-8")
     )
     return json.loads(text)

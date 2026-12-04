@@ -59,9 +59,9 @@ function draw(props: Record<string, unknown>): HTMLElement {
 describe('Poppy tools', () => {
   it('reads a company’s tool and a visitor’s, ids kept', () => {
     expect(
-      poppyToolOf('pap_online_shop_agent_datalayer_ai_pap_propose'),
+      poppyToolOf('pap_online_shop_demo_agent_datalayer_ai_pap_propose'),
     ).toEqual({
-      company: 'online_shop_agent_datalayer_ai',
+      company: 'online_shop_demo_agent_datalayer_ai',
       action: 'propose',
     });
     expect(poppyToolOf('pap_read')).toEqual({ company: '', action: 'read' });
@@ -70,18 +70,18 @@ describe('Poppy tools', () => {
 
   it('is named Poppy in the chat, its action then its company', () => {
     const host = draw({
-      toolName: 'pap_online_shop_agent_datalayer_ai_pap_propose',
+      toolName: 'pap_online_shop_demo_agent_datalayer_ai_pap_propose',
       status: 'inProgress',
     });
     expect(host.textContent).toContain(
-      'Poppy Propose · Online Shop Agent Datalayer Ai',
+      'Poppy Propose · Online Shop Demo Agent Datalayer Ai',
     );
     expect(host.textContent).not.toMatch(/\bPap\b/);
   });
 
   it('draws the products a company answered, the row closed', () => {
     const host = draw({
-      toolName: 'pap_online_shop_agent_datalayer_ai_pap_propose',
+      toolName: 'pap_online_shop_demo_agent_datalayer_ai_pap_propose',
       status: 'complete',
       result: PRODUCTS,
     });

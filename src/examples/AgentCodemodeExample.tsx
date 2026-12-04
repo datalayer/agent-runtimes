@@ -116,7 +116,7 @@ const DEMO_AGENT_CONFIGS: DemoAgentConfig[] = [
     key: 'codemode',
     title: 'Codemode Tools',
     subtitle: 'MCP tools converted into programmatic tools',
-    specId: 'web-researcher-codemode',
+    specId: 'web-researcher-codemode-demo',
     color: '#8250DF',
     baseUrl: CODEMODE_BASE_URL,
   },

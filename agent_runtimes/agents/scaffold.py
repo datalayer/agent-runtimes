@@ -8,7 +8,7 @@ and — written in Python — the ``app.py`` that is its source, the spec beside
 it built from it (`agent agentspecs build`), so the two agree from the start:
 
 - **blank**: a chat or a widget, its agent the one a blank agent starts
-  with in the Studio (``chat-agent``) — written in Python, the blank
+  with in the Studio (``conversationalist``) — written in Python, the blank
   agent this process builds (``blank``); a worker or a decision says more
   than a name (what starts its work, what it decides), so it starts from an
   example;
@@ -46,7 +46,7 @@ from agent_runtimes.agents.build import build
 from agent_runtimes.agents.loading import AgentNotRunnable
 
 #: The agentspec a blank agent starts with, as in the Studio.
-BLANK_AGENT = "chat-agent:0.0.1"
+BLANK_AGENT = "conversationalist:0.0.1"
 
 #: The agentspec a blank ``app.py`` starts with: a model and
 #: nothing else — no prompt of its own over the agent's instructions,

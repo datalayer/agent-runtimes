@@ -230,7 +230,7 @@ async def test_a_window_message_is_what_json_writes() -> None:
     assert channel.events == [WindowMessage(session.uid, {"seen": "/cart"})]
     with pytest.raises(ValueError, match="what JSON writes"):
         await session.send_window_message({"when": object()})
-    plain = Agent(id="plain", kind="chat", extends="chat-agent")
+    plain = Agent(id="plain", kind="chat", extends="conversationalist")
     plain_host = AgentspecHost(
         plain, MemoryChannel(), recorder=AgentRecorder(app=plain.spec)
     )
@@ -243,12 +243,12 @@ def test_an_application_is_mounted_under_a_path_of_its_own() -> None:
         with pytest.raises(ValueError, match="a path of its own"):
             helpdesk().mount(FastAPI(), path=wrong)
     assert mounting.agent_spec_id("crawler:0.0.1") == "crawler"
-    assert mounting.agent_spec_id("chat-agent") == "chat-agent"
+    assert mounting.agent_spec_id("conversationalist") == "conversationalist"
     page = mounting.page_of(helpdesk(), "https://shop.example/assistant")
     assert "token=" not in page
     # What the spec says cannot end the element it is written in.
     tricky = Agent(
-        id="tricky", kind="chat", extends="chat-agent", description="</script><b>"
+        id="tricky", kind="chat", extends="conversationalist", description="</script><b>"
     )
     assert "</script><b>" not in mounting.page_of(tricky, "https://x")
 

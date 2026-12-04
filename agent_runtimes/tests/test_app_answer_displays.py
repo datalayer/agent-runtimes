@@ -39,7 +39,7 @@ class Row(BaseModel):
 
 
 async def hosted(name: str) -> tuple[sessions.LiveSession, List[Any]]:
-    application = Agent(id="notes-assistant", extends="chat-agent")
+    application = Agent(id="notes-assistant", extends="conversationalist")
     pressed: List[Any] = []
 
     @application.action("again", payload=Row)

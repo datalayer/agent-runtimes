@@ -46,7 +46,7 @@ BUY_FROM_A_SHOP_STAGE_0_0_1 = StageSpec.model_validate(
         "scene": "buy-from-a-shop:0.0.1",
         "agent": "",
         "battle": "",
-        "deployments": {"online-shop": "online-shop"},
+        "deployments": {"online-shop-demo": "online-shop-demo"},
         "public": True,
         "enabled": True,
         "tags": ["example", "demo", "scene"],

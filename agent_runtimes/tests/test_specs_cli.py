@@ -200,11 +200,11 @@ def test_get_default_shows_the_shipped_one_until_set_default_sets_another(
 ) -> None:
     from agent_runtimes.agent import launch
 
-    # This catalogue holds no chat-agent: the shipped default is said missing.
+    # This catalogue holds no conversationalist: the shipped default is said missing.
     result = runner.invoke(app, ["agentspecs", "get-default"])
     assert result.exit_code == 1
     assert (
-        "chat-agent (the shipped one), which the catalogue does not hold"
+        "conversationalist (the shipped one), which the catalogue does not hold"
         in result.output
     )
     result = runner.invoke(app, ["agentspecs", "set-default", "books"])

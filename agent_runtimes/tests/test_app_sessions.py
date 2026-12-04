@@ -867,7 +867,7 @@ async def test_the_codes_messages_change_and_its_end_runs_on_the_session() -> No
     from agent_runtimes.agents import Agent, AgentspecHost, Session
     from agent_runtimes.agents.callers import Caller
 
-    application = Agent(id="notes-assistant", extends="chat-agent")
+    application = Agent(id="notes-assistant", extends="conversationalist")
     said: List[str] = []
 
     @application.end
@@ -976,7 +976,7 @@ async def test_what_an_answer_shows_is_a_surface_under_its_message() -> None:
     from agent_runtimes.agents import Agent, AgentspecHost
     from agent_runtimes.agents.callers import Caller
 
-    application = Agent(id="notes-assistant", extends="chat-agent")
+    application = Agent(id="notes-assistant", extends="conversationalist")
     app = application.spec
     # What it shows is on the record with the answer, under `outputs`.
     recorded = app.model_copy(
@@ -1071,7 +1071,7 @@ async def test_a_step_is_said_whole_beside_ag_uis_step() -> None:
     from agent_runtimes.agents import Agent, AgentspecHost
     from agent_runtimes.agents.callers import Caller
 
-    application = Agent(id="notes-assistant", extends="chat-agent")
+    application = Agent(id="notes-assistant", extends="conversationalist")
     app = application.spec
     new_sessions("notes-assistant", app.id, store=MemoryConversationStore())
     live = await sessions.new_session(

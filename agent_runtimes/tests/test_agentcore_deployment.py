@@ -247,7 +247,7 @@ NEEDS_A_SECRET = {
     "name": "Scout",
     # Its github skill requires GITHUB_TOKEN (Tavily, which web-researcher names,
     # is optional: it would start without it).
-    "extends": "skills-agent:0.0.1",
+    "extends": "skill-runner:0.0.1",
 }
 
 STARTS_WITHOUT_TAVILY = {

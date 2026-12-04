@@ -49,7 +49,7 @@ PAUSED_IN_AGENTCORE = {
     "session_uid": PAUSED_UID,
     "agent_uid": AGENT_UID,
     "owner": OWNER,
-    "runs": {"kind": "agent", "agentSpecId": "chat-agent"},
+    "runs": {"kind": "agent", "agentSpecId": "conversationalist"},
     "placement": {
         "engine": "agentcore",
         "agentcore": {"arn": "arn:aws:bedrock:x", "region": "us-east-1"},
@@ -173,7 +173,7 @@ def test_the_pickers_cloud_group_is_the_operators(
     agentcore = by_uid[PAUSED_UID]
     assert (
         agentcore.kind == "runtime-agent"
-        and agentcore.agentspec_uid == "agent:chat-agent"
+        and agentcore.agentspec_uid == "agent:conversationalist"
     )
     assert (agentcore.runs_on, agentcore.runs_on_id) == (
         "agentcore",

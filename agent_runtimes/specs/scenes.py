@@ -39,7 +39,7 @@ BUY_FROM_A_SHOP_SCENE_0_0_1 = SceneSpec.model_validate(
                 "server": "",
                 "role": "initiator",
                 "runs_in": "browser",
-                "talks_to": [{"member": "online-shop", "over": "a2a"}],
+                "talks_to": [{"member": "online-shop-demo", "over": "a2a"}],
                 "persona": {
                     "name": "Shopper",
                     "face": "🧺",
@@ -49,8 +49,8 @@ BUY_FROM_A_SHOP_SCENE_0_0_1 = SceneSpec.model_validate(
                 "overrides": {},
             },
             {
-                "member": "online-shop",
-                "agent": "online-shop:0.0.1",
+                "member": "online-shop-demo",
+                "agent": "online-shop-demo:0.0.1",
                 "ref": "",
                 "server": "",
                 "role": "contributor",
@@ -82,13 +82,13 @@ BUY_FROM_A_SHOP_SCENE_0_0_1 = SceneSpec.model_validate(
                 "moves": [
                     {
                         "who": "shopper",
-                        "asks": "online-shop",
+                        "asks": "online-shop-demo",
                         "over": "a2a",
                         "what": "the shop's products for tennis",
                         "tool": "",
                     },
                     {
-                        "who": "online-shop",
+                        "who": "online-shop-demo",
                         "asks": "",
                         "what": "its tennis racket and tennis ball, each with its price, rating and stock",
                         "tool": "",
@@ -117,13 +117,13 @@ BUY_FROM_A_SHOP_SCENE_0_0_1 = SceneSpec.model_validate(
                 "moves": [
                     {
                         "who": "shopper",
-                        "asks": "online-shop",
+                        "asks": "online-shop-demo",
                         "over": "a2a",
                         "what": "a quote for two tennis balls and one tennis racket",
                         "tool": "",
                     },
                     {
-                        "who": "online-shop",
+                        "who": "online-shop-demo",
                         "asks": "",
                         "what": "each line and the total, summed by the shop",
                         "tool": "",
@@ -151,13 +151,13 @@ BUY_FROM_A_SHOP_SCENE_0_0_1 = SceneSpec.model_validate(
                 "moves": [
                     {
                         "who": "shopper",
-                        "asks": "online-shop",
+                        "asks": "online-shop-demo",
                         "over": "a2a",
                         "what": "a test order of two tennis balls and one tennis racket",
                         "tool": "",
                     },
                     {
-                        "who": "online-shop",
+                        "who": "online-shop-demo",
                         "asks": "",
                         "what": "the test order's number, and that nothing is charged and nothing ships",
                         "tool": "",
@@ -179,7 +179,7 @@ BUY_FROM_A_SHOP_SCENE_0_0_1 = SceneSpec.model_validate(
         "stage": {
             "positions": {
                 "shopper": {"x": 0.25, "y": 0.5},
-                "online-shop": {"x": 0.75, "y": 0.5},
+                "online-shop-demo": {"x": 0.75, "y": 0.5},
             },
             "opens_first": "shopper",
             "transcript": {"tools": True, "narration": True, "withhold": ["ids"]},
@@ -234,7 +234,7 @@ BUY_FROM_A_SHOP_SCENE_0_0_1 = SceneSpec.model_validate(
                     "The shop's tools are tested in process against its bundled catalogue: the tennis products, a quote of 63.97 USD summed by the tool, a test order charging nothing."
                 ],
                 "unverified": [
-                    "Not played yet: the Online Shop must be always-on under the platform account (online-shop) for the Shopper to reach it."
+                    "Not played yet: the Online Shop must be an always-on agent the Operator declares (online-shop-demo) for the Shopper to reach it."
                 ],
             },
         },
@@ -242,7 +242,7 @@ BUY_FROM_A_SHOP_SCENE_0_0_1 = SceneSpec.model_validate(
             "account": "demo",
             "page": "/",
             "addresses": {
-                "online-shop": "DATALAYER_DEMO_SCENE_BUY_FROM_A_SHOP_DEMO_SHOP_A2A_URL"
+                "online-shop-demo": "DATALAYER_DEMO_SCENE_BUY_FROM_A_SHOP_DEMO_SHOP_A2A_URL"
             },
         },
         "actors": [],

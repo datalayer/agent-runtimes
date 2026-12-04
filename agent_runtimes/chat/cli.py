@@ -641,7 +641,7 @@ def offered_agentspec_ids() -> list[str]:
     """The ids of the agents the catalogue offers, sorted: the ones `agent` offers.
 
     Enabled and listed: an enabled agent kept out of the pickers (``listed:
-    false``), as ``chat-agent``, runs by id only.
+    false``), as ``conversationalist``, runs by id only.
     """
     from agent_runtimes.specs.agents import list_agentspecs
 
@@ -1520,7 +1520,7 @@ def main_callback(
 
         agent --runtime <name>       # Back to an agent running on Datalayer
 
-        agent -a chat-agent --prompt "/models" --prompt "Hello"
+        agent -a conversationalist --prompt "/models" --prompt "Hello"
 
     The agent runs on Datalayer unless --local says this machine; nothing is
     asked. `agents` lists your sessions to go on with one.

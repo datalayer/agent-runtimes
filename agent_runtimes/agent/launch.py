@@ -50,7 +50,7 @@ DEFAULT_ENVIRONMENT = "ai-agents-env"
 
 #: The agentspec Agent Runtimes ships as the default: what ``agent``,
 #: ``agent serve`` and ``agents`` start when no default agentspec was set.
-SHIPPED_AGENTSPEC = "chat-agent"
+SHIPPED_AGENTSPEC = "conversationalist"
 
 #: The person's preferences for ``agent``: ``{"default_agentspec": "<id>"}``.
 PREFERENCES = Path.home() / ".datalayer" / "agent.json"

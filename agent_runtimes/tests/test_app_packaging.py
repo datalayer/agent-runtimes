@@ -38,7 +38,7 @@ pytest.importorskip("agentspecs.agents")
 APP_PY = """
 from agent_runtimes.agents import Agent
 
-app = Agent(id="dial-desk", name="Dial desk", kind="chat", extends="chat-agent")
+app = Agent(id="dial-desk", name="Dial desk", kind="chat", extends="conversationalist")
 app.custom_component(
     "Dial",
     description="A dial, from nothing to its most.",

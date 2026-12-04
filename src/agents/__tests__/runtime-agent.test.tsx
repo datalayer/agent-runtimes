@@ -71,7 +71,7 @@ const runtime = (
 const DEFAULT = {
   id: 'default',
   agent_uid: AGENT_UID,
-  agent_spec_id: 'chat-agent',
+  agent_spec_id: 'conversationalist',
 };
 const MARKETER = {
   id: 'marketer',
@@ -96,14 +96,14 @@ describe('the agent that answers on a runtime', () => {
           {
             id: 'default',
             agent_uid: AGENT_UID.toLowerCase(),
-            agent_spec_id: 'chat-agent',
+            agent_spec_id: 'conversationalist',
           },
           { agent_id: 'old' },
           'not an agent',
         ],
       }),
     ).toEqual([
-      { id: 'default', agentUid: AGENT_UID, agentSpecId: 'chat-agent' },
+      { id: 'default', agentUid: AGENT_UID, agentSpecId: 'conversationalist' },
       { id: 'old', agentUid: '', agentSpecId: '' },
     ]);
     expect(runtimeAgentsOf(null)).toEqual([]);
