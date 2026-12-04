@@ -136,7 +136,8 @@ def operator_signs_oauth(chosen: bool | None = None) -> bool:
 def company_terms(chosen: str | None = None) -> str | None:
     """The terms of service a company served at an agent's address links on each entry of its
     ``poppy.json`` (§3.1): ``chosen`` when the host said, else ``AGENT_RUNTIMES_PAP_COMPANY_TERMS``;
-    None, the default, for none. An HTTPS URL, with an SDK that links it, or refused."""
+    None, the default, for none. An HTTPS URL, with an SDK that links it, or refused.
+    """
     said = (os.environ.get(COMPANY_TERMS_ENV, "") if chosen is None else chosen).strip()
     if not said:
         return None
@@ -149,7 +150,8 @@ def company_terms(chosen: str | None = None) -> str | None:
 
 def company_terms_config(terms: str | None) -> dict[str, Any]:
     """What ``terms`` adds to a company's ``CompanyConfig``: ``tos_uris`` on its agent, its
-    OpenAPI API and its MCP server; nothing without terms, the stable SDK's configuration."""
+    OpenAPI API and its MCP server; nothing without terms, the stable SDK's configuration.
+    """
     if terms is None:
         return {}
     return {"tos_uris": {"agent": terms, "openapi": terms, "mcp": terms}}

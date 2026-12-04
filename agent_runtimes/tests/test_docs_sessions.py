@@ -116,5 +116,10 @@ def test_the_pages_are_in_the_sidebar_and_name_nothing_private() -> None:
     for path in PAGES.glob("*.mdx"):
         text = path.read_text(encoding="utf-8")
         assert "plans/" not in text and "datalayer/ui" not in text, path.name
-        for stale in ("session.store", "session.format", "datalayer-session/1", "clone"):
+        for stale in (
+            "session.store",
+            "session.format",
+            "datalayer-session/1",
+            "clone",
+        ):
             assert stale not in text, (path.name, stale)

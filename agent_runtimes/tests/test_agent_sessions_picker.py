@@ -317,10 +317,14 @@ def test_the_picker_in_a_terminal_answers_the_key_pressed(
 
 def _many(here: int, there: int) -> List[Paused]:
     return [
-        Paused(f"here-{n}", "runtime-agent", "conversationalist", "T", ON_THIS_MACHINE, "")
+        Paused(
+            f"here-{n}", "runtime-agent", "conversationalist", "T", ON_THIS_MACHINE, ""
+        )
         for n in range(here)
     ] + [
-        Paused(f"there-{n}", "runtime-agent", "conversationalist", "T", ON_DATALAYER, "")
+        Paused(
+            f"there-{n}", "runtime-agent", "conversationalist", "T", ON_DATALAYER, ""
+        )
         for n in range(there)
     ]
 
@@ -463,7 +467,9 @@ def test_resume_alone_opens_the_picker_and_a_uid_names_a_session() -> None:
 
 def _datalayer() -> LocalPlace:
     """The agent of the same agentspec on Datalayer: a place of its own."""
-    return LocalPlace(uid("the-cloud-agent"), agent_spec_id="conversationalist", where="cloud")
+    return LocalPlace(
+        uid("the-cloud-agent"), agent_spec_id="conversationalist", where="cloud"
+    )
 
 
 def _move(address: str, source: Any, destination: Any, **more: Any) -> Any:
@@ -476,7 +482,9 @@ def test_a_session_uid_stays_the_same_from_this_machine_to_datalayer_and_back(
     files: Path,
 ) -> None:
     address = _kept(files, "to-and-fro")
-    here = LocalPlace(kept_agent_uid("conversationalist", files), agent_spec_id="conversationalist")
+    here = LocalPlace(
+        kept_agent_uid("conversationalist", files), agent_spec_id="conversationalist"
+    )
     there = _datalayer()
     asked: List[str] = []
 
@@ -517,7 +525,9 @@ def test_a_session_uid_stays_the_same_from_this_machine_to_datalayer_and_back(
 
 
 def test_a_transfer_is_refused_in_a_sentence(files: Path) -> None:
-    here = LocalPlace(kept_agent_uid("conversationalist", files), agent_spec_id="conversationalist")
+    here = LocalPlace(
+        kept_agent_uid("conversationalist", files), agent_spec_id="conversationalist"
+    )
     there = _datalayer()
     with pytest.raises(TransferRefused, match="is kept here"):
         _move(f"{here.agent_uid}:{uid('nowhere')}", here, there)
@@ -650,10 +660,18 @@ def test_delete_without_an_address_goes_through_every_session_and_asks_each() ->
     from agent_runtimes.commands import sessions as command
 
     rows = [
-        Paused("01-a", "runtime-agent", "conversationalist", "A", ON_THIS_MACHINE, "", "AG"),
-        Paused("01-b", "runtime-agent", "conversationalist", "B", ON_DATALAYER, "", "AG"),
-        Paused("01-c", "runtime-agent", "conversationalist", "C", ON_DATALAYER, "", "AG"),
-        Paused("01-d", "runtime-agent", "conversationalist", "D", ON_THIS_MACHINE, "", "AG"),
+        Paused(
+            "01-a", "runtime-agent", "conversationalist", "A", ON_THIS_MACHINE, "", "AG"
+        ),
+        Paused(
+            "01-b", "runtime-agent", "conversationalist", "B", ON_DATALAYER, "", "AG"
+        ),
+        Paused(
+            "01-c", "runtime-agent", "conversationalist", "C", ON_DATALAYER, "", "AG"
+        ),
+        Paused(
+            "01-d", "runtime-agent", "conversationalist", "D", ON_THIS_MACHINE, "", "AG"
+        ),
     ]
     answers = {
         "01-a": command.DELETE_YES,
@@ -689,7 +707,9 @@ def test_stop_ends_the_walk_and_deletes_nothing_more() -> None:
     from agent_runtimes.commands import sessions as command
 
     rows = [
-        Paused(f"01-{n}", "runtime-agent", "conversationalist", "T", ON_THIS_MACHINE, "")
+        Paused(
+            f"01-{n}", "runtime-agent", "conversationalist", "T", ON_THIS_MACHINE, ""
+        )
         for n in range(3)
     ]
     replies = iter([command.DELETE_YES, command.DELETE_STOP, command.DELETE_YES])

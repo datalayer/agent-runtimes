@@ -248,7 +248,10 @@ def test_an_application_is_mounted_under_a_path_of_its_own() -> None:
     assert "token=" not in page
     # What the spec says cannot end the element it is written in.
     tricky = Agent(
-        id="tricky", kind="chat", extends="conversationalist", description="</script><b>"
+        id="tricky",
+        kind="chat",
+        extends="conversationalist",
+        description="</script><b>",
     )
     assert "</script><b>" not in mounting.page_of(tricky, "https://x")
 

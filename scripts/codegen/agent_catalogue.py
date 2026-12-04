@@ -373,7 +373,8 @@ ABOUT_ACTIONS = [
 def renamed_of(specs_dir: Path, identities: set[str]) -> dict[str, dict[str, str]]:
     """Each former agent id the catalogue no longer has, and the agent it is now
     (``{id, version}``), from agentspecs' ``renamed_from_apps.json`` (its
-    retired applications and Cogs): agentspecs' ``renamed_agents``."""
+    retired applications and Cogs): agentspecs' ``renamed_agents``.
+    """
     data = json.loads((specs_dir / "renamed_from_apps.json").read_text())
     return {
         old: {"id": new["id"], "version": new["version"]}

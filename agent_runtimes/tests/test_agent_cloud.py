@@ -449,7 +449,9 @@ def test_an_application_is_never_offered_a_running_runtime(
         lambda running, can_ask: _kept(offered, running, None),
     )
     app = {"schema": "agent/v1", "id": "web-research"}
-    started = launch.launch_cloud("conversationalist", can_ask=False, minutes=5, agentspec=app)
+    started = launch.launch_cloud(
+        "conversationalist", can_ask=False, minutes=5, agentspec=app
+    )
     try:
         assert offered == [] and not started.attached
         assert datalayer.created["agentspec"] == app
@@ -538,7 +540,10 @@ class FakeRuntime:
     """
 
     def __init__(
-        self, spec_id: str = "conversationalist", library: tuple = (), sessions: bool = True
+        self,
+        spec_id: str = "conversationalist",
+        library: tuple = (),
+        sessions: bool = True,
     ):
         self.spec_id = spec_id
         self.library = set(library) | {spec_id}

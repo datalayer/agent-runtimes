@@ -135,7 +135,7 @@ def migrate(
 
 
 class PostgresMemoryStore:
-    """mem0's pgvector store: ``table`` and, when mem0 made it, ``table_entities``."""
+    """The pgvector store of mem0: ``table`` and, when mem0 made it, ``table_entities``."""
 
     def __init__(self, connection: Any, table: str):
         self.connection = connection

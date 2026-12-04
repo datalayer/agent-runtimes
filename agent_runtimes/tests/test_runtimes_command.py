@@ -462,7 +462,10 @@ def test_create_asks_nothing_and_answers_the_uid_and_phase(
         "conversationalist",
     )
     answered = _json_of(result)
-    assert answered["phase"] == "pending" and answered["agent_spec_id"] == "conversationalist"
+    assert (
+        answered["phase"] == "pending"
+        and answered["agent_spec_id"] == "conversationalist"
+    )
     assert answered["uid"] in fakes["runtimes"].records and answered["agent_uid"] == ""
     assert "your default agentspec" in result.stderr
     named = runner.invoke(

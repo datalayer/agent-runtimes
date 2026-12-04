@@ -26,7 +26,7 @@ ENTITIES = "agent_memories_entities"
 
 
 class FakeStore:
-    """mem0's pgvector tables in memory: rows of id, vector and payload."""
+    """The pgvector tables of mem0, in memory: rows of id, vector and payload."""
 
     def __init__(self, rows: Dict[str, List[Dict[str, Any]]]):
         self.rows = rows
