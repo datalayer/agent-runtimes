@@ -202,9 +202,7 @@ def test_an_expired_session_is_said_expired(profile: Path) -> None:
 
 def test_a_visitor_never_gets_one(client, monkeypatch: pytest.MonkeyPatch) -> None:
     test_client, made = client
-    monkeypatch.setattr(
-        "agent_runtimes.agents.visitors.in_visitor_turn", lambda: True
-    )
+    monkeypatch.setattr("agent_runtimes.agents.visitors.in_visitor_turn", lambda: True)
     refused = test_client.post("/api/v1/configure/browser-sessions/linkedin/start")
     assert refused.status_code == 403
     assert made == []

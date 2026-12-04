@@ -609,9 +609,7 @@ def resolve_model_for_inference_provider(
     from agent_runtimes.agents.principal import api_key_for, deployment_of
 
     deployment = deployment_of(agentspec_instance)
-    principal_at_egress = bool(
-        deployment and egress_principal.at_egress()
-    )
+    principal_at_egress = bool(deployment and egress_principal.at_egress())
     if principal_at_egress:
         # This runtime holds no credential: its deployment's model calls go to
         # the address its principal's token is put in for, and only as its

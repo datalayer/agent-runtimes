@@ -162,7 +162,8 @@ _TURN_TOKEN: ContextVar[str] = ContextVar("agent_visitor_turn_token", default=""
 
 def use_turn_token(token: str) -> None:
     """Mark the turn under way as a visitor's, by their token ('' for none): it only
-    reads. Its models are called with its deployment's principal's token, never this one."""
+    reads. Its models are called with its deployment's principal's token, never this one.
+    """
     _TURN_TOKEN.set(token or "")
 
 

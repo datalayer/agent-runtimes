@@ -22,7 +22,7 @@ app = typer.Typer(
 
 @app.callback()
 def snapshots_callback(ctx: typer.Context) -> None:
-    """Snapshots of sandboxes and agents."""
+    """Show the snapshots of sandboxes and agents."""
     if ctx.invoked_subcommand is None:
         typer.echo(ctx.get_help())
 

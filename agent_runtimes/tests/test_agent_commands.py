@@ -350,7 +350,11 @@ class TestPrograms:
         assert "agent_runtimes.commands.checkpoints" not in COMMAND_GROUPS
         group = get_command(snapshots)
         assert sorted(group.commands) == ["agents", "sandboxes"]
-        assert sorted(group.commands["sandboxes"].commands) == ["create", "delete", "ls"]
+        assert sorted(group.commands["sandboxes"].commands) == [
+            "create",
+            "delete",
+            "ls",
+        ]
         assert sorted(group.commands["agents"].commands) == ["delete", "ls"]
 
     def test_the_datalayer_cli_carries_every_group_of_the_agent_cli(self) -> None:

@@ -5,7 +5,8 @@
 again, never returned: Pydantic AI takes a returned value as the tool's result,
 and the exception object itself, as a tool's return, failed the next model
 request with "Unable to serialize unknown type" (the Shopper's demo, run1,
-3 December 2026)."""
+3 December 2026).
+"""
 
 from __future__ import annotations
 

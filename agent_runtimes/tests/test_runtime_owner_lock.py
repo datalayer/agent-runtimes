@@ -272,9 +272,9 @@ def _classes(app: Any) -> dict[str, set[tuple[str, str]]]:
     for method, template in own_routes.route_templates(app):
         if method in ("HEAD", "OPTIONS"):
             continue
-        found.setdefault(
-            own_routes.route_class(method, _path_of(template)), set()
-        ).add((method, template))
+        found.setdefault(own_routes.route_class(method, _path_of(template)), set()).add(
+            (method, template)
+        )
     return found
 
 
@@ -367,8 +367,7 @@ def test_an_agent_served_over_a2a_is_an_applications_and_any_other_the_owners(
     assert own_routes.route_class("GET", "/api/v1/configure/models") == "agent"
     assert own_routes.route_class("GET", "/api/v1/configure") == "agent"
     assert (
-        own_routes.route_class("PUT", "/api/v1/configure/inference/provider")
-        == "owner"
+        own_routes.route_class("PUT", "/api/v1/configure/inference/provider") == "owner"
     )
 
 
@@ -378,14 +377,8 @@ def test_an_agent_served_over_a2a_is_an_applications_and_any_other_the_owners(
 def test_the_mode_is_log_unless_it_says_enforce() -> None:
     assert own_routes.access_mode({}) == "log"
     assert own_routes.access_mode({own_routes.ACCESS_MODE_ENV: ""}) == "log"
-    assert (
-        own_routes.access_mode({own_routes.ACCESS_MODE_ENV: " Log "})
-        == "log"
-    )
-    assert (
-        own_routes.access_mode({own_routes.ACCESS_MODE_ENV: "enforce"})
-        == "enforce"
-    )
+    assert own_routes.access_mode({own_routes.ACCESS_MODE_ENV: " Log "}) == "log"
+    assert own_routes.access_mode({own_routes.ACCESS_MODE_ENV: "enforce"}) == "enforce"
 
 
 @pytest.mark.parametrize("said", ["open", "off", "true", "enforced", "0", "none"])

@@ -299,30 +299,22 @@ def test_what_the_page_answers_is_part_of_the_visitors_turn(
     thread = uid("thread-basket")
     asked = UserMessage(id="u1", content="Put a pan and a knife in a basket.")
     first = events_of(
-        visitors_runtime.post(
-            AGUI, headers=ada, json=run_of(thread, "r1", [asked])
-        )
+        visitors_runtime.post(AGUI, headers=ada, json=run_of(thread, "r1", [asked]))
     )  # 1 of 3
     (call,) = asked_of_the_page(first)
     # The page answers its tool: the same turn, which takes none.
     history = [asked, *answered(call)]
     said = events_of(
-        visitors_runtime.post(
-            AGUI, headers=ada, json=run_of(thread, "r2", history)
-        )
+        visitors_runtime.post(AGUI, headers=ada, json=run_of(thread, "r2", history))
     )
     assert answer_of(said) == "The page said {'set': ['basket']}"
     # What the page answered once is not answered again for free.
     events_of(
-        visitors_runtime.post(
-            AGUI, headers=ada, json=run_of(thread, "r3", history)
-        )
+        visitors_runtime.post(AGUI, headers=ada, json=run_of(thread, "r3", history))
     )  # 2 of 3
     more = [*history, UserMessage(id="u2", content="And a fork.")]
     events_of(
-        visitors_runtime.post(
-            AGUI, headers=ada, json=run_of(thread, "r4", more)
-        )
+        visitors_runtime.post(AGUI, headers=ada, json=run_of(thread, "r4", more))
     )  # 3 of 3
     refused = visitors_runtime.post(
         AGUI,
@@ -341,9 +333,7 @@ def test_a_person_s_message_takes_a_turn_whatever_else_the_run_carries(
     asked = UserMessage(id="u1", content="A basket, please.")
     (first,) = asked_of_the_page(
         events_of(
-            visitors_runtime.post(
-                AGUI, headers=ada, json=run_of(thread, "r1", [asked])
-            )
+            visitors_runtime.post(AGUI, headers=ada, json=run_of(thread, "r1", [asked]))
         )
     )  # 1 of 3
     # What the page answered, and a message after it: a turn.
@@ -384,9 +374,7 @@ def _fails_twice(
 ) -> None:
     asked = UserMessage(id="u1", content="Show the basket in the title bar.")
     (first,) = asked_of_the_page(
-        events_of(
-            client.post(url, headers=headers, json=run_of(thread, "r1", [asked]))
-        )
+        events_of(client.post(url, headers=headers, json=run_of(thread, "r1", [asked])))
     )
     failed_once = [asked, *answered(first, error="Nothing to set: name basket.")]
     # Failed once: the agent is run again, and calls it again.
@@ -419,9 +407,7 @@ def test_the_same_page_tool_failing_twice_ends_a_visitors_turn(
     runtime: Runtime, visitors_runtime: TestClient
 ) -> None:
     model = make_page_agent(runtime, AT_NOTES)
-    _fails_twice(
-        visitors_runtime, as_visitor("tab-ada-0001"), uid("thread-fails-v")
-    )
+    _fails_twice(visitors_runtime, as_visitor("tab-ada-0001"), uid("thread-fails-v"))
     assert model.calls == 2
 
 
@@ -810,9 +796,7 @@ def test_a_ten_slide_deck_laid_out_in_one_call_takes_two_rounds(
             "tools": [tool.model_dump(mode="json", by_alias=True) for tool in tools],
         }
         return events_of(
-            visitors_runtime.post(
-                AGUI, headers=as_visitor("tab-ada-0001"), json=body
-            )
+            visitors_runtime.post(AGUI, headers=as_visitor("tab-ada-0001"), json=body)
         )
 
     history: List[Any] = [UserMessage(id="u1", content="A deck of our spring launch.")]
@@ -858,9 +842,7 @@ def test_the_eleventh_round_of_page_tools_ends_a_visitors_turn(
     runtime: Runtime, visitors_runtime: TestClient
 ) -> None:
     model = make_agent_on(runtime, LoopingModel(), AT_NOTES)
-    said = _rounds(
-        visitors_runtime, as_visitor("tab-ada-0001"), uid("thread-rounds-v")
-    )
+    said = _rounds(visitors_runtime, as_visitor("tab-ada-0001"), uid("thread-rounds-v"))
     # The person's run, then ten rounds that each ask the page again: the
     # sixth runs, the eleventh ends the turn.
     assert asked_of_the_page(said[6]) == ["loop-7"]

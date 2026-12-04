@@ -195,9 +195,7 @@ def test_a_visitors_run_naming_no_model_runs_on_the_agents_own(
         ("thread-empty", {**agui("thread-empty"), "model": ""}),
     ):
         events = events_of(
-            visitors_runtime.post(
-                AGUI, headers=as_visitor("tab-ada-0001"), json=run
-            )
+            visitors_runtime.post(AGUI, headers=as_visitor("tab-ada-0001"), json=run)
         )
         assert answer_of(events).startswith("Heard 1: Hello"), thread
     assert on_the_model_asked == []

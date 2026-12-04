@@ -166,7 +166,7 @@ def cut_marker(hidden: int, total: int) -> str:
 
 
 def _size(value: Any) -> int:
-    """Its size as the model reads it: JSON, a text's escapes counted."""
+    """Measure its size as the model reads it: JSON, a text's escapes counted."""
     try:
         return len(json.dumps(value, default=str))
     except (TypeError, ValueError):
