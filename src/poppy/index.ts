@@ -13,6 +13,8 @@ import {
   SUPPORTED_EXTENSIONS,
   offersDirect,
   organizationLabel,
+  organizationMonogram,
+  termsOfService,
   type DiscoveredCompany,
   type DiscoveryOptions,
   type JsonWebKeySet,
@@ -37,6 +39,18 @@ export interface PoppyCompanySummary {
    * the domain says about itself, unconfirmed (PAP 1.0 §10.3), never shown alone.
    */
   readonly label: string;
+  /**
+   * A placeholder drawn where the logo would be: the first letters of its name
+   * (`organizationMonogram`, PAP draft 1.1 guides). The logo itself is served from
+   * a copy of the host's own, never loaded from the company on a person's device.
+   */
+  readonly monogram: string;
+  /**
+   * The terms of service each interface links (`tos_uri`, PAP draft 1.1 §3.1), by
+   * the interface as `interfaces` names it: shown beside it, never the person's
+   * acceptance.
+   */
+  readonly terms: Readonly<Record<string, string>>;
   readonly protocolVersion: string;
   readonly issuer: string | null;
   /**
@@ -139,6 +153,22 @@ export class PoppyPersonalAgentCapability {
       organization: document.organization.name,
       domain: document.organization.domain,
       label: organizationLabel(document.organization),
+      monogram: organizationMonogram(document.organization),
+      terms: Object.freeze(
+        Object.fromEntries(
+          [
+            ...(document.agent?.protocols.map(
+              protocol => [`agent:${protocol.type}`, protocol.tos_uri] as const,
+            ) ?? []),
+            ...document.apis.map(
+              api => [`api:${api.type}`, termsOfService(api)] as const,
+            ),
+          ].filter(
+            (entry): entry is readonly [string, string] =>
+              entry[1] !== undefined,
+          ),
+        ),
+      ),
       protocolVersion: document.protocol_version,
       issuer: oauthMetadata?.issuer ?? null,
       signIn: Object.freeze(signIn),

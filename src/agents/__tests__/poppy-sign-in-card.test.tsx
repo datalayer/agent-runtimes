@@ -64,6 +64,39 @@ describe('the sign-in card', () => {
     expect(view.container.querySelector('svg[title]')).toBeNull();
   });
 
+  it('draws the company’s placeholder beside its name, and none without a company named', () => {
+    const view = render(
+      <PoppySignInCard
+        context={contextOf('pap_manzanita_example_pap_sign_in', {
+          status: 'waiting_for_the_person',
+          mode: 'mediated',
+          open: 'https://datalayer.app/pap/sign-in?ticket=t_1',
+          organization_name: 'Manzanita Outfitters',
+          organization_domain: 'manzanita.example',
+        })}
+        send={() => true}
+      />,
+    );
+    const drawn = view.container.querySelector('[data-poppy-company-monogram]');
+    expect(drawn?.getAttribute('data-poppy-company-monogram')).toBe('MO');
+    expect(drawn?.getAttribute('aria-hidden')).toBe('true');
+    expect(view.container.querySelector('img')).toBeNull();
+    cleanup();
+    const none = render(
+      <PoppySignInCard
+        context={contextOf('pap_manzanita_example_pap_sign_in', {
+          status: 'waiting_for_the_person',
+          mode: 'mediated',
+          open: 'https://datalayer.app/pap/sign-in?ticket=t_1',
+        })}
+        send={() => true}
+      />,
+    );
+    expect(
+      none.container.querySelector('[data-poppy-company-monogram]'),
+    ).toBeNull();
+  });
+
   it('names the company of a bound direct sign-in, and goes on by itself once the person is back', async () => {
     const sent: string[] = [];
     const view = render(
