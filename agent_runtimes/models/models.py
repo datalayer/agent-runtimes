@@ -607,7 +607,6 @@ def resolve_model_for_inference_provider(
     # principal's token, and only with it.
     from agent_runtimes.agents import egress_principal
     from agent_runtimes.agents.principal import api_key_for, deployment_of
-    from agent_runtimes.agents.visitors import or_visitors_key, principal_key_only
 
     deployment = deployment_of(agentspec_instance)
     principal_at_egress = bool(
@@ -616,22 +615,15 @@ def resolve_model_for_inference_provider(
     if principal_at_egress:
         # This runtime holds no credential: its deployment's model calls go to
         # the address its principal's token is put in for, and only as its
-        # principal. A visitor's turn, which pays with the visitor's own
-        # token, is refused there rather than made in the agent's name.
+        # principal.
         base_url = _normalize_ai_inference_base_url(
             egress_principal.inference_principal_url()
         )
-    # On a deployment's runtime, a visitor's turn calls with the visitor's own
-    # token, so that they are held to ai-inference's limits for visitors and
-    # nobody's account pays for their tokens, and every other turn with its
-    # principal's.
-    api_key = (
-        principal_key_only(api_key_for(deployment))
-        if principal_at_egress
-        else or_visitors_key(api_key_for(deployment))
-        if deployment
-        else inference_api_key
-    )
+    # On a deployment's runtime every turn calls with its principal's token, a
+    # visitor's included: its owner pays for whoever they let reach it, within
+    # the budget they keep it always on with, and it answers no visitor once
+    # that is spent for the day.
+    api_key = api_key_for(deployment) if deployment else inference_api_key
     provider = OpenAIProvider(
         openai_client=AsyncOpenAI(
             base_url=base_url,

@@ -1471,8 +1471,8 @@ class LiveSession:
 
         self._may_go_on()
         # A host's visitor is capped at ai-agents' exchange, and their
-        # turn calls the models as the deployment's principal: not as the
-        # visitor at its address, whose own token does.
+        # turn calls the models as the deployment's principal, as a
+        # visitor's at its address does.
         host_visitor = is_host_visitor(self.opened_by)
         visitor = self.opened_by.kind == "visitor" and not host_visitor
         if visitor and counts:
@@ -1508,8 +1508,8 @@ class LiveSession:
             # What this conversation switched, for its turn alone: never the
             # agent's, which every conversation with it shares.
             enter_conversation_switches(self.agent_id, self.switches)
-            # A visitor's turn calls its models with their own token, and
-            # reads only; anybody else's with what it always did.
+            # A visitor's turn is marked as one, and reads only; its models
+            # are called as the deployment's principal, its owner paying.
             use_turn_token(token if visitor else "")
             # A visitor's turn of a catalogue Battle reaches its books with
             # the Battle's key, its token naming the Battle.

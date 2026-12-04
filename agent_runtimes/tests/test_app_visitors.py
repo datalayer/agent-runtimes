@@ -952,24 +952,41 @@ def test_a_visitors_token_is_verified_where_a_deployment_is_served(
     assert (refused.value.status, refused.value.reason) == (403, NOT_HERE)
 
 
-def test_a_visitors_turn_on_a_deployment_calls_its_models_with_their_token() -> None:
-    """In a visitor's turn their own token (their limits, nobody's account);
-    in anybody else's, the principal's."""
+def test_a_visitors_turn_on_a_deployment_calls_its_models_as_its_principal(
+    monkeypatch,
+) -> None:
+    """Its owner pays for whoever they let reach it: a visitor's turn calls the
+    models with the deployment's principal's token, as every other turn, and
+    never with the visitor's own (which no model call is made with)."""
+    from agent_runtimes.agents import principal
+    from agent_runtimes.models import models
 
-    async def principal_key() -> str:
-        return "principal-token"
+    asked: list = []
 
-    key = visitors.or_visitors_key(principal_key)
+    def api_key_for(deployment):
+        async def key() -> str:
+            asked.append(deployment)
+            return "principal-token"
 
-    async def anybody() -> str:
-        return await key()
+        return key
+
+    monkeypatch.setattr(principal, "api_key_for", api_key_for)
+    monkeypatch.setattr(principal, "deployment_of", lambda instance: "dep-1")
+    monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://inference.example")
+    model = models.resolve_model_for_inference_provider(
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "datalayer",
+        agentspec_instance={"agentspec_uid": "app-1", "deployment_uid": "dep-1"},
+    )
+    client = model.client
 
     async def a_visitor() -> str:
         use_turn_token("visitor-token")
-        return await key()
+        return await client._api_key_provider()  # type: ignore[attr-defined]
 
-    assert asyncio.run(anybody()) == "principal-token"
-    assert asyncio.run(a_visitor()) == "visitor-token"
+    assert asyncio.run(a_visitor()) == "principal-token"
+    assert asked == ["dep-1"]
+    assert not hasattr(visitors, "or_visitors_key")
 
 
 def test_nothing_is_kept_of_the_agent_only_visitors_talk_to() -> None:

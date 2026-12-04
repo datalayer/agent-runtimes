@@ -1439,9 +1439,9 @@ async def _acts_as(
                 detail="An embed token runs its agent as it is deployed, not a Preview.",
             )
     if caller.kind == "visitor":
-        # A visitor nobody knows: their own token calls the models,
-        # and no principal acts for them — an agent at its address is
-        # opened to them by ai-agents, asked as nobody.
+        # A visitor nobody knows: an agent at its address is opened to
+        # them by ai-agents, asked as nobody — refused there once its
+        # owner's budget for the day is spent, which pays their turns.
         if deployment:
             try:
                 await ensure_may_open(deployment, caller, bearer)

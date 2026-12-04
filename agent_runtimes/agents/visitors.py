@@ -27,18 +27,24 @@ it to the visitor's page.
 else: somebody else's is not found, as for people. A token reaches the one
 agent it names.
 
-**What a visitor is given.** Model calls go to ai-inference with the visitor's
-own token, read as each call is made (:func:`or_visitors_key`), so
-ai-inference's anonymous limits and its ceiling for the day apply and nobody's
-account pays for them. A tool whose action class is not *read* is refused
+**Who pays.** The agent's owner. A visitor's turn calls its models as every
+turn of the agent does, with its deployment's principal's token
+(`principal.api_key_for`): the calls are metered on the deployment, to its
+owner's credits, within the budget its owner keeps it always on with (its
+spend limit a day). Once that budget is spent the agent answers no visitor
+until tomorrow (UTC): ai-agents says so when the runtime asks whether a
+visitor may talk to it, as each session opens. The visitor's own token names
+them and their agent and is never what a model is called with.
+
+**What a visitor is given.** A tool whose action class is not *read* is refused
 before it runs, whatever the agent's rules say (:func:`visitor_refusal`).
 Nothing is remembered and no record is sent (`AgentRecorder.kept`).
 
 **Limits.** Per visitor, a number of turns a day
 (``AGENT_RUNTIMES_VISITOR_TURNS``, 10) and a session's life from its start
 (``AGENT_RUNTIMES_VISITOR_SESSION_MINUTES``, 15), each said in a sentence when
-it is reached. The rate of model calls and the day's ceiling are
-ai-inference's. A visitor whose token ai-inference minted from an address on
+it is reached. How many new visitors one address may start in a day is
+ai-inference's, where their token is minted. A visitor whose token ai-inference minted from an address on
 its allowlist (``turns_unlimited``, said by ``/anonymous/whoami``) is not
 counted turns: their session's minutes still hold.
 
@@ -70,7 +76,6 @@ __all__ = [
     "leave_battle_run",
     "forget_turns",
     "is_anonymous_audience",
-    "or_visitors_key",
     "session_minutes",
     "turns_a_day",
     "use_turn_token",
@@ -156,7 +161,8 @@ _TURN_TOKEN: ContextVar[str] = ContextVar("agent_visitor_turn_token", default=""
 
 
 def use_turn_token(token: str) -> None:
-    """Make ``token`` what the turn under way calls its models with ('' for none)."""
+    """Mark the turn under way as a visitor's, by their token ('' for none): it only
+    reads. Its models are called with its deployment's principal's token, never this one."""
     _TURN_TOKEN.set(token or "")
 
 
@@ -223,47 +229,6 @@ def leave_visitor_run(token: Any) -> None:
 def in_visitor_turn() -> bool:
     """Whether the turn under way is a visitor's: at its agent's address, or over A2A."""
     return bool(_TURN_TOKEN.get()) or bool(_READ_ONLY_RUN.get())
-
-
-def or_visitors_key(otherwise: Any) -> Any:
-    """The key a deployment's model call is made with: in a visitor's turn on
-    the runtime it runs on, the visitor's own token; else ``otherwise()``, its
-    principal's. Read as each call is made.
-    """
-
-    async def key() -> str:
-        token = _TURN_TOKEN.get()
-        if token:
-            return token
-        return await otherwise()
-
-    return key
-
-
-#: Said to a visitor's turn on a runtime whose model calls all leave as its agent.
-VISITOR_PAYS_ITS_OWN = (
-    "A visitor's turn calls its models with the visitor's own token, and on this runtime every "
-    "model call leaves as the agent: the turn is not run. Sign in, or ask its owner to run "
-    "it where visitors are served."
-)
-
-
-def principal_key_only(otherwise: Any) -> Any:
-    """The key a deployment's model call is made with on a runtime that acts as its
-    principal without holding the token (`egress_principal`): ``otherwise()``, its
-    principal's, and never a visitor's. Every call there leaves as the agent,
-    so a visitor's turn, which pays with the visitor's own token, is refused in a
-    sentence instead of being charged to the agent's owner.
-    """
-
-    async def key() -> str:
-        if _TURN_TOKEN.get():
-            from agent_runtimes.models.offered import InferenceTokenMissing
-
-            raise InferenceTokenMissing(VISITOR_PAYS_ITS_OWN)
-        return await otherwise()
-
-    return key
 
 
 # --- read only --------------------------------------------------------------------
