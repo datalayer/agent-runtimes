@@ -329,7 +329,7 @@ def list_environments(
         console.print("\n[dim]Create an Agent with e.g.[/dim]")
         for env_dict in env_dicts:
             console.print(
-                f"[dim]datalayer agents create --given-name my-agent {env_dict['name']}[/dim]"
+                f"[dim]datalayer runtimes create --name my-agent --env {env_dict['name']}[/dim]"
             )
         console.print()
 
