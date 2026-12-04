@@ -311,7 +311,7 @@ describe('Agent in runtime mode', () => {
     );
 
     const demo = getCatalogueAgent('data-analyst-demo');
-    expect(demo?.version).toBe('0.0.11');
+    expect(demo?.version).toBe('0.0.12');
     expect(demo?.extends).toBe('data-analyst:0.0.2');
     expect(demo?.systemPrompt).toContain(
       'They require no account and no filesystem.',
