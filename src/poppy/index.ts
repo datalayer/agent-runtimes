@@ -112,6 +112,30 @@ export interface PoppyPersonalAgentCapabilityOptions {
 }
 
 /**
+ * The terms of service a company links, by entry (`agent:<type>`, `api:<type>`):
+ * an entry's own link first, then its API's (`termsOfService`). A missing or
+ * `null` link is no link, whichever the SDK's types say.
+ */
+function termsOf(
+  document: DiscoveredCompany['document'],
+): Record<string, string> {
+  const terms: Record<string, string> = {};
+  for (const protocol of document.agent?.protocols ?? []) {
+    const uri: unknown = protocol.tos_uri;
+    if (typeof uri === 'string') {
+      terms[`agent:${protocol.type}`] = uri;
+    }
+  }
+  for (const api of document.apis) {
+    const uri: unknown = termsOfService(api);
+    if (typeof uri === 'string') {
+      terms[`api:${api.type}`] = uri;
+    }
+  }
+  return terms;
+}
+
+/**
  * Use PAP clients while enforcing Agent Runtimes' public-summary boundary.
  *
  * Authorization URLs, callback state, assertions, proofs, and tokens are not
@@ -154,21 +178,7 @@ export class PoppyPersonalAgentCapability {
       domain: document.organization.domain,
       label: organizationLabel(document.organization),
       monogram: organizationMonogram(document.organization),
-      terms: Object.freeze(
-        Object.fromEntries(
-          [
-            ...(document.agent?.protocols.map(
-              protocol => [`agent:${protocol.type}`, protocol.tos_uri] as const,
-            ) ?? []),
-            ...document.apis.map(
-              api => [`api:${api.type}`, termsOfService(api)] as const,
-            ),
-          ].filter(
-            (entry): entry is readonly [string, string] =>
-              entry[1] !== undefined,
-          ),
-        ),
-      ),
+      terms: Object.freeze(termsOf(document)),
       protocolVersion: document.protocol_version,
       issuer: oauthMetadata?.issuer ?? null,
       signIn: Object.freeze(signIn),
