@@ -4327,6 +4327,13 @@ export const AGENT_BEHAVIOURS: Record<
     'tavily.tavily_research': 'do_it',
     'tavily.tavily_search': 'do_it',
   },
+  'web-research-demo': {
+    'tavily.tavily_crawl': 'do_it',
+    'tavily.tavily_extract': 'do_it',
+    'tavily.tavily_map': 'do_it',
+    'tavily.tavily_research': 'do_it',
+    'tavily.tavily_search': 'do_it',
+  },
   'web-researcher': {
     'tavily.tavily_crawl': 'do_it',
     'tavily.tavily_extract': 'do_it',
@@ -4599,6 +4606,7 @@ export const AGENT_ESCALATIONS: Record<
   'variant-analysis': {},
   'weather-agent': {},
   'web-research': {},
+  'web-research-demo': {},
   'web-researcher': {},
   'web-researcher-codemode': {},
   'weekly-executive-briefing': {},
