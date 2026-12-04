@@ -22,10 +22,11 @@ import {
   ClockIcon,
   AlertIcon,
 } from '@primer/octicons-react';
-import type {
-  CodeError,
-  ExecutionResult,
-  DisplayToolCallStatus,
+import {
+  printedOf,
+  type CodeError,
+  type ExecutionResult,
+  type DisplayToolCallStatus,
 } from '../../types';
 import { SpecMark, hasMark, type Marks } from '../marks';
 import { poppyToolOf } from './poppy';
@@ -307,17 +308,7 @@ export function ToolCallDisplay({
     executionError || executionResult?.execution_error || undefined;
   const effectiveError =
     error || executionResult?.error || effectiveExecutionError || undefined;
-  const exitOutput = executionResult?.output;
-  const effectiveExitOutput =
-    exitOutput ??
-    (typeof result === 'string'
-      ? result
-      : result != null && typeof result === 'object'
-        ? (((result as Record<string, unknown>).output as string) ??
-          ((result as Record<string, unknown>).stdout as string) ??
-          ((result as Record<string, unknown>).stderr as string) ??
-          undefined)
-        : undefined);
+  const effectiveExitOutput = printedOf(executionResult) ?? printedOf(result);
 
   return (
     <Box

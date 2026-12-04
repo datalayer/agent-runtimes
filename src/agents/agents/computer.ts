@@ -143,7 +143,7 @@ export function outputOf(value: unknown): string {
   if (found && typeof found === 'object' && !Array.isArray(found)) {
     const ran = found as Record<string, unknown>;
     const printed = [
-      typeof ran.stdout === 'string' ? ran.stdout : ran.output,
+      ran.stdout,
       ran.stderr,
       ran.error ?? ran.execution_error ?? ran.code_error,
     ].filter(
@@ -152,7 +152,7 @@ export function outputOf(value: unknown): string {
     text =
       printed.length > 0
         ? printed.join('\n')
-        : 'stdout' in ran || 'output' in ran
+        : 'stdout' in ran
           ? ''
           : JSON.stringify(found, null, 2);
   } else {
