@@ -87,9 +87,12 @@ the agent's own runtime, and only while it runs: its owner keeps it running
 (`GET /agents/deployments/at/<slug>`: `running`, `always_on_runtime.url`); one
 that is not running is said in a sentence (*… is not running: only its owner
 starts it.*). The chat mints a visitor's token from ai-inference for that
-one agent (`at:<slug>`), and mints it again before it runs out. The visitor's
-model calls are made with that token, under the visitors' limits; the runtime
-is its owner's.
+one agent (`at:<slug>`), and mints it again before it runs out. The token
+names the visitor and holds them to the visitors' limits (reading only, a few
+turns a day, one address starting only so many visitors a day); it pays for
+nothing. The agent's owner pays for its visitors' model calls as for its
+runtime, within the budget they keep it always on with: once that is spent
+for the day, it answers no visitor until tomorrow (UTC).
 
 An Agentspec given as `app` (not a name) is run for a visitor only when
 `visitors` names the runtime the host already read; otherwise it is not run.

@@ -458,8 +458,8 @@ the caller's token and again every half minute; the models from the chat's read 
 `GET /api/v1/configure/models`. Both are answered wherever an agent runs: a
 deployment's runtime included, to a visitor too. Until the runtime answers, the overlays list what the agent's
 spec declares, with no state, and say **Declared**; they stay so on a runtime that does not have
-the route, and for models when the runtime calls none of them usable (for a visitor it
-calls the model with the visitor's own token).
+the route, and for models when the runtime calls none of them usable (a visitor's turn
+calls them as the agent, its owner paying within its budget).
 
 Shown for an agent that runs on a runtime with its Agentspec; not for an agent turned in
 the page, which has no runtime to ask.
