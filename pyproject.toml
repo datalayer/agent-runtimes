@@ -37,9 +37,9 @@ dependencies = [
     # 1.0 protocol, the one version a runtime speaks, as a personal agent and as
     # a company; `personal_agent_protocol.ui.PapSignIn`, the gateway's sign-in
     # display, read back here for its model view (the `ui` extra).
-    # <1.2: the SDK's pre-release 1.1.0a1 (the draft 1.1, its additions off
+    # <1.2: the SDK's pre-release 1.1.0a2 (the draft 1.1, its additions off
     # until turned on; `agent_runtimes.poppy.draft`) installs beside a runtime
-    # when an installation names it (`personal-agent-protocol==1.1.0a1`). pip
+    # when an installation names it (`personal-agent-protocol==1.1.0a2`). pip
     # never chooses a pre-release otherwise, so a plain install keeps the
     # stable 1.0.x.
     "personal-agent-protocol[ui]>=1.0.0,<1.2",

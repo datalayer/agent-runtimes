@@ -18,9 +18,15 @@ and a 1.0 company accepts or ignores them. A host may turn each on:
     requests to a company's pushed authorization request, token, device authorization and
     revocation endpoints, over their content digest (:func:`operator_signer`).
 
-Both are off by default, and both need a Personal Agent Protocol SDK that has them: the SDK's
-pre-release ``personal-agent-protocol==1.1.0a1``, which an installation names itself, since
-``pip`` never takes a pre-release otherwise. The stable SDK (1.0.x) has neither: a setting
+``AGENT_RUNTIMES_PAP_COMPANY_TERMS``
+    An HTTPS URL of the terms of service for talking with a company served at an agent's
+    address and calling its APIs: linked as ``tos_uri`` on each entry of its ``poppy.json``
+    (§3.1). It informs a person, and is never their acceptance. A 1.0 personal agent
+    ignores the field.
+
+Each is off by default, and each needs a Personal Agent Protocol SDK that has it: the SDK's
+pre-release ``personal-agent-protocol==1.1.0a2``, which an installation names itself, since
+``pip`` never takes a pre-release otherwise. The stable SDK (1.0.x) has none: a setting
 turned on there is refused, saying which SDK it needs, instead of being silently off.
 """
 
@@ -34,10 +40,12 @@ from typing import Any
 OFFLINE_ACCESS_ENV = "AGENT_RUNTIMES_PAP_OFFLINE_ACCESS"
 #: The operator signature also signs the requests to the OAuth endpoints.
 OPERATOR_SIGNS_OAUTH_ENV = "AGENT_RUNTIMES_PAP_OPERATOR_SIGNS_OAUTH"
+#: The terms of service a company served at an agent's address links on each entry.
+COMPANY_TERMS_ENV = "AGENT_RUNTIMES_PAP_COMPANY_TERMS"
 #: The scope that asks an issuer for a refresh token (OpenID Connect Core 11).
 OFFLINE_ACCESS_SCOPE = "offline_access"
 #: The SDK release that first has the draft's additions.
-DRAFT_SDK = "1.1.0a1"
+DRAFT_SDK = "1.1.0a2"
 
 _ON = frozenset({"1", "true", "yes", "on"})
 _OFF = frozenset({"", "0", "false", "no", "off"})
@@ -72,9 +80,19 @@ def sdk_has_oauth_signatures() -> bool:
     return "oauth_endpoints" in inspect.signature(WebBotAuthSigner.__init__).parameters
 
 
+def sdk_has_terms() -> bool:
+    """Whether the installed SDK's company links terms of service (``CompanyConfig.tos_uris``)."""
+    import dataclasses
+
+    from personal_agent_protocol.company import CompanyConfig
+
+    return any(field.name == "tos_uris" for field in dataclasses.fields(CompanyConfig))
+
+
 _SDK_HAS = {
     OFFLINE_ACCESS_ENV: sdk_has_offline_access,
     OPERATOR_SIGNS_OAUTH_ENV: sdk_has_oauth_signatures,
+    COMPANY_TERMS_ENV: sdk_has_terms,
 }
 
 
@@ -115,6 +133,28 @@ def operator_signs_oauth(chosen: bool | None = None) -> bool:
     return enabled(OPERATOR_SIGNS_OAUTH_ENV, chosen)
 
 
+def company_terms(chosen: str | None = None) -> str | None:
+    """The terms of service a company served at an agent's address links on each entry of its
+    ``poppy.json`` (§3.1): ``chosen`` when the host said, else ``AGENT_RUNTIMES_PAP_COMPANY_TERMS``;
+    None, the default, for none. An HTTPS URL, with an SDK that links it, or refused."""
+    said = (os.environ.get(COMPANY_TERMS_ENV, "") if chosen is None else chosen).strip()
+    if not said:
+        return None
+    if not said.startswith("https://") or any(char.isspace() for char in said):
+        raise ValueError(f"{COMPANY_TERMS_ENV} is an HTTPS URL")
+    if not sdk_has_terms():
+        raise _unavailable(COMPANY_TERMS_ENV)
+    return said
+
+
+def company_terms_config(terms: str | None) -> dict[str, Any]:
+    """What ``terms`` adds to a company's ``CompanyConfig``: ``tos_uris`` on its agent, its
+    OpenAPI API and its MCP server; nothing without terms, the stable SDK's configuration."""
+    if terms is None:
+        return {}
+    return {"tos_uris": {"agent": terms, "openapi": terms, "mcp": terms}}
+
+
 def sign_in_scopes(metadata: Any, on: bool) -> dict[str, Any]:
     """What a sign-in is given so that it names ``offline_access`` when the issuer lists it.
 
@@ -149,16 +189,20 @@ def operator_signer(
 
 
 __all__ = [
+    "COMPANY_TERMS_ENV",
     "DRAFT_SDK",
     "OFFLINE_ACCESS_ENV",
     "OFFLINE_ACCESS_SCOPE",
     "OPERATOR_SIGNS_OAUTH_ENV",
     "PoppyDraftUnavailable",
+    "company_terms",
+    "company_terms_config",
     "enabled",
     "offline_access",
     "operator_signer",
     "operator_signs_oauth",
     "sdk_has_oauth_signatures",
     "sdk_has_offline_access",
+    "sdk_has_terms",
     "sign_in_scopes",
 ]
