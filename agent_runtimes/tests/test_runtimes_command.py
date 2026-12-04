@@ -294,6 +294,7 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> Iterator[Dict[str, Any]]:
             PAUSED: _record(
                 PAUSED,
                 "paused",
+                always_on=True,
                 given_name="analyst",
                 agent_spec_id="data-analyst",
                 agents=[
@@ -338,14 +339,29 @@ def test_ls_says_phase_kind_agentspec_and_sessions(fakes: Dict[str, Any]) -> Non
     assert "running" in result.stdout and "paused" in result.stdout
     assert "chat-agent" in result.stdout and "data-analyst" in result.stdout
     assert "never-printed" not in result.output
+    # Always on is a column of its own, never a kind: the always-on agent's kind is agent.
+    lines = result.stdout.splitlines()
+
+    def cells(line: str) -> list:
+        return [cell.strip() for cell in line.strip().strip("|").split("|")]
+
+    header = cells(next(line for line in lines if "UID" in line))
+    always = cells(next(line for line in lines if PAUSED in line))
+    plain = cells(next(line for line in lines if RUNTIME in line))
+    kind_at = header.index("Kind")
+    assert header[kind_at + 1] == "Always on"
+    assert always[kind_at : kind_at + 2] == ["agent", "yes"]
+    assert plain[kind_at : kind_at + 2] == ["agent", ""]
     as_json = _json_of(runner.invoke(command.app, ["ls", "--json"]))
     rows = {row["uid"]: row for row in as_json["runtimes"]}
     assert rows[RUNTIME]["phase"] == "running" and rows[RUNTIME]["sessions"] == 2
+    assert rows[RUNTIME]["always_on"] is False
     assert rows[PAUSED] == {
         "uid": PAUSED,
         "name": "analyst",
         "phase": "paused",
         "kind": "agent",
+        "always_on": True,
         "agent_spec_id": "data-analyst",
         "environment": "ai-agents-env",
         "sessions": 1,

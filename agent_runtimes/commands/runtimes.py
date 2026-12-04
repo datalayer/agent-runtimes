@@ -18,7 +18,9 @@ What each calls, through Runtimes (which proxies the Operator):
   ``running``, then the runtime's own ``GET /api/v1/runtime-agents`` for its
   agent's ULID.
 - ``ls``: ``GET /api/runtimes/v1/runtimes`` — each with its ``phase``, ``kind``,
-  ``agent_spec_id`` and how many ``sessions`` are on it.
+  whether it is kept ``always_on`` (the runtime of a deployment kept always on,
+  as the Operator says it: an attribute, never a kind), ``agent_spec_id`` and
+  how many ``sessions`` are on it.
 - ``get``: ``GET /api/runtimes/v1/runtimes/{uid}`` — its ``agents`` (ULIDs) and
   ``sessions`` as the Operator answers them (how many; whose is nobody's to
   know but theirs), and your own sessions on it from
@@ -253,6 +255,8 @@ def row_of(record: Mapping[str, Any]) -> Dict[str, Any]:
         "name": str(record.get("given_name") or ""),
         "phase": phase_of(record),
         "kind": str(record.get("kind") or ""),
+        # Kept always on, as the Operator says it: an attribute of the agent, never a kind.
+        "always_on": record.get("always_on") is True,
         "agent_spec_id": str(record.get("agent_spec_id") or ""),
         "environment": environment_of(record),
         "sessions": sessions_count_of(record),
@@ -463,10 +467,12 @@ def ls(
         help="With --local: the server's port.",
     ),
 ) -> None:
-    """Your runtimes on Datalayer: phase, kind, agentspec, sessions.
+    """Your runtimes on Datalayer: phase, kind, always on, agentspec, sessions.
 
     The phase is the Operator's (pending, starting, running, pausing, paused,
-    resuming, stopping), the sessions how many are on the runtime. With
+    resuming, stopping), the sessions how many are on the runtime. Always on
+    (yes) is a column of its own: the runtime of an agent kept always on,
+    set on its Ship tab with a budget, whose kind is agent like any other. With
     ``--local``, the agents running on a server on this machine instead.
     """
     if local:
@@ -514,6 +520,7 @@ def ls(
         "Name",
         "Phase",
         "Kind",
+        "Always on",
         "Agentspec",
         "Sessions",
         "Environment",
@@ -525,6 +532,7 @@ def ls(
             row["name"],
             row["phase"],
             row["kind"],
+            "yes" if row["always_on"] else "",
             row["agent_spec_id"],
             str(row["sessions"]),
             row["environment"],
@@ -686,6 +694,7 @@ def get(
         f"name         {row['name'] or '(none)'}",
         f"phase        {row['phase']}",
         f"kind         {row['kind'] or '(unsaid)'}",
+        f"always on    {'yes' if row['always_on'] else 'no'}",
         f"agentspec    {row['agent_spec_id'] or '(none)'}",
         f"environment  {row['environment'] or '(unsaid)'}",
         f"expires      {_expires(row['expired_at'])}",

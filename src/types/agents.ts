@@ -138,6 +138,12 @@ export type AgentRuntimeData = {
   deployment_slug?: string;
   /** For a preview deployment's runtime, the version previewed; `0` otherwise. */
   deployment_preview_version?: number;
+  /**
+   * Kept always on: the runtime of a deployment kept always on, as the
+   * Operator says it. An attribute of the agent, set on its Ship tab, never
+   * a kind (its kind is `agent`).
+   */
+  always_on?: boolean;
   /** Where it is in its life, as the Operator answers it (absent only on a remote service's row). */
   phase?: IRuntimePhase;
   /** `remote` on a row announced by a remote runtimes service. */
