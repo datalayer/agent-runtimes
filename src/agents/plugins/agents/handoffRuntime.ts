@@ -74,7 +74,7 @@ export function agentsConfigOf(
       targetFixed: true,
       // The agent is already on the runtime, reached through the relay —
       // this page's origin — which adds the person's token.
-      datalayerKept: {
+      datalayerOnRuntime: {
         url: serverUrl,
         name: runtime.name,
         jupyter: { url: runtime.jupyterUrl, token: runtime.jupyterToken },

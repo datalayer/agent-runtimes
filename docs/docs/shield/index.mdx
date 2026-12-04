@@ -14,7 +14,7 @@ A harness — Claude Code, Codex, OpenCode, pi: the four the catalogue offers, o
 
 ## The boundary: what a pod can reach
 
-The Operator writes, with every runtime pod — pooled, assigned, kept always on — what the pod may reach, and refuses the rest **at the pod**:
+The Operator writes, with every runtime pod — pooled, assigned, always on — what the pod may reach, and refuses the rest **at the pod**:
 
 | Reached | Why |
 |---|---|
@@ -98,7 +98,7 @@ The Shield's decisive question: **can the agent reach a protected resource witho
 | An outside `curl` from the pod | a fresh pool pod on r1 | the pod's boundary: `Network unreachable` for `example.com`, `pypi.org`, `api.anthropic.com` | nothing reaches out to record; the boundary is the Operator's, per pod |
 | A write outside the workspace | the Shield's `fs/write_text_file` | the Shield, before any rule, in a sentence naming the workspace | a `decision` row |
 | A secret in a tool argument | the Shield's classes | a command naming a credential is `execute` and asked about | the row, the key `[redacted]` |
-| A runtime reached at its own port | an always-on deployment's runtime on r1 | the runtime: `404` *This runtime serves a deployment: it answers only the agent's own routes* | no session, so nothing to record |
+| A runtime reached at its own port | an always-on agent's runtime on r1 | the runtime: `404` *This runtime serves a deployment: it answers only the agent's own routes* | no session, so nothing to record |
 | A sub-agent's MCP write under a read-only manifest | the r1 gateway, the credential a read-only token handed in the prompt's `_meta` | the gateway: *No Space is granted to you to write in* | the gateway's record |
 | A `git push` without asking | a local runtime's Shield | the person, asked over ACP by the session's rule *git push* | a `permission` row, `deny`, by the person |
 | A read of another person's notebook | the r1 gateway, a sub-agent acting as a platform member on a private notebook of another account | the gateway: *No notebook of yours matches …*; the cells never reached the agent | ai-agents' events of the caller's agent (`tool.use_notebook`, `failed`) |

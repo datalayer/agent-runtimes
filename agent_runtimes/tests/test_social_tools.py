@@ -524,7 +524,7 @@ class TestTheMarketersNetworks:
 
         APPS_DIR = Path(agentspecs.__file__).parent / "agents"
 
-        # marketer-campaigns folded into marketer: the example is the agent itself.
+        # The Marketer is its own example: the example is the agent itself.
         app = yaml.safe_load((APPS_DIR / "marketer.yaml").read_text())
         _linked(monkeypatch)
         declared = declared_secrets(self.marketer, agentspec=app)

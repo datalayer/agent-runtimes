@@ -22,7 +22,7 @@
  *    ai-agents' sentence, and nothing is asked of a model.
  *
  * What is not reachable — the landing's dev server, the rebuilt bundle, the
- * anonymous shared runtime, an address open to visitors — skips its cases with the
+ * example's public demo, an address open to visitors — skips its cases with the
  * sentence `global-setup.ts` wrote, and opens no browser for them.
  */
 
@@ -32,7 +32,7 @@ import {
   address,
   apiUrl,
   embedUrl,
-  exampleId,
+  demoAddress,
   hostPageUrl,
   landingUrl,
   refusedAddress,
@@ -91,10 +91,10 @@ const MOUNTS: Mount[] = [
     unreachable: notReachable(PROBES.bundle, PROBES.hostPage),
     // The same agent as the hosted page when an address is named
     // (an `at:` address's agent, made as the element opens);
-    // else an example the anonymous shared runtime keeps warm.
+    // else an example's public demo (`<example>-demo`), always on.
     openAnswering: page =>
       page
-        .goto(hostPage({ app: address() || exampleId() }))
+        .goto(hostPage({ app: address() || demoAddress() }))
         .then(() => undefined),
     notAnswering: address()
       ? notReachable(PROBES.address, PROBES.visitors)

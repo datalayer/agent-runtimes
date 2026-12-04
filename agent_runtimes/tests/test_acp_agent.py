@@ -2253,7 +2253,7 @@ class TestResolvingACatalogueHarness:
     async def test_a_routed_harness_waits_for_the_token_the_companion_is_giving_the_runtime(
         self, monkeypatch, tmp_path: Path
     ) -> None:
-        """An always-on deployment's first keep on a fresh runtime starts its
+        """An always-on agent's first keep on a fresh runtime starts its
         harness as the companion is still giving the runtime its token: the
         start waits, bounded, for the token."""
         from agent_runtimes.models import offered

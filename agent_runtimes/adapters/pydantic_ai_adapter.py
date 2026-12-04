@@ -534,7 +534,7 @@ class PydanticAIAdapter(BaseAgent):
         An agent's run reaches it as its AG-UI runs do
         (`gateway_toolsets_of_the_run`): a deployment as its principal, with
         the companies it works with — over A2A too, where a company's turn
-        reaches its always-on deployment. Any other
+        reaches its always-on agent. Any other
         run with an identity of its own reaches it with that identity, never
         with the process's key.
         """

@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An always-on deployment's agent served over A2A at its stable address.
+"""An always-on agent's agent served over A2A at its stable address.
 
 ai-agents makes a deployment's agent on the runtime it keeps it on, then asks
 the runtime to serve it over A2A (`PUT /api/v1/agents/a2a`): the route is the

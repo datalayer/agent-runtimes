@@ -666,7 +666,7 @@ def test_say_opens_a_session_then_goes_on_with_it(fakes: Dict[str, Any]) -> None
 def test_say_on_a_deployments_runtime_opens_a_session_of_the_deployment(
     fakes: Dict[str, Any],
 ) -> None:
-    """An always-on deployment's runtime: its agent serves the deployment,
+    """An always-on agent's runtime: its agent serves the deployment,
     and a session opened on it says which (the runtime refuses one that
     does not: a Preview runs on an agent of its own).
     """

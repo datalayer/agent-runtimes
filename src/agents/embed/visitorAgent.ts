@@ -20,7 +20,7 @@
  *   owner starts it.*);
  * - **an example of this bundle deployed at the address of its name** (the
  *   landing's demos, `marketer-demo`, public agents of Datalayer's demo
- *   account, kept always on): drawn from the Agentspec this
+ *   account, always on): drawn from the Agentspec this
  *   bundle carries — its UI, its title bar's items, its presentation, its
  *   starters, its frontend tools — never from the deployment's copy. The deployment says
  *   only what the platform decides: whether a visitor may talk to it, and
@@ -127,7 +127,7 @@ export const TOKEN_HINT =
   'Embedded for a visitor it refuses, it takes its embed token (the "token" attribute).';
 
 /** The sentence for an example of the catalogue that is at no address: signed out, only an agent that runs is talked to. */
-export const notKeptSentence = (app: string): string =>
+export const notAtAddressSentence = (app: string): string =>
   `datalayer-agent: "${app}" is an example, at no address: without an account an agent is talked to at its address, while it runs. ${TOKEN_HINT}`;
 
 /** The sentence for an agent a visitor may not talk to, in ai-agents' words. */
@@ -183,7 +183,7 @@ export async function readVisitorAgent({
     // address of the same name (the landing's marketer-demo and the like,
     // whose specs the catalogue carries): read it there.
     if (!SLUG.test(named)) {
-      return { kind: 'said', text: notKeptSentence(named) };
+      return { kind: 'said', text: notAtAddressSentence(named) };
     }
   }
   if (!SLUG.test(named)) {
@@ -217,7 +217,7 @@ export async function readVisitorAgent({
     if (response.status === 404) {
       return {
         kind: 'missing',
-        detail: example ? notKeptSentence(named) : refusedSentence(reason),
+        detail: example ? notAtAddressSentence(named) : refusedSentence(reason),
       };
     }
     return { kind: 'said', text: refusedSentence(reason) };

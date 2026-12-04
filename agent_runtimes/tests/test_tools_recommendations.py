@@ -383,7 +383,7 @@ def test_the_page_fixture_is_the_card_this_tool_draws() -> None:
 
 
 class _AppRecorder(_Recorder):
-    """A recorder of a deployed agent that names its notifications."""
+    """A recorder of an agent that names its notifications."""
 
     def __init__(self) -> None:
         super().__init__()

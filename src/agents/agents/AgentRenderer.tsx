@@ -356,7 +356,7 @@ export type AgentRendererProps = Omit<AgentEmbedProps, 'agentId'> & {
   speech?: Omit<ChatVoicePlace, 'consentKey' | 'language'>;
   /**
    * The agent that answers, by its name on the runtime it already runs on
-   * (`datalayerKept`): a person's own agent, launched from its agentspec
+   * (`datalayerOnRuntime`): a person's own agent, launched from its agentspec
    * (`Agent`'s runtime mode). Its page plugin then requires nothing of
    * that runtime, which holds no plugin of the agent. Unsaid, the
    * agent's own agent, made under its id.
@@ -728,7 +728,9 @@ export function AgentRenderer({
   const deployed = Boolean(instance?.deploymentUid);
   const visitor = Boolean(embed.datalayerVisitors);
   // A person's own agent on its runtime: not the agent's, nor a visitor's.
-  const agentOnRuntime = Boolean(agentId && embed.datalayerKept && !visitor);
+  const agentOnRuntime = Boolean(
+    agentId && embed.datalayerOnRuntime && !visitor,
+  );
   const preset = useMemo(
     (): AgentPreset | { problem: string } => {
       try {
@@ -861,7 +863,7 @@ export function AgentRenderer({
     embed.runAsAnonymous && !embed.datalayerVisitors
       ? 'Run as an anonymous visitor, an agent is talked to on its own runtime: its host names none (datalayerVisitors).'
       : agentId && !agentOnRuntime
-        ? 'An agent named on its runtime (agentId) answers there: its host names no runtime of a person’s (datalayerKept).'
+        ? 'An agent named on its runtime (agentId) answers there: its host names no runtime of a person’s (datalayerOnRuntime).'
         : undefined;
   const problem =
     anonymousProblem ??

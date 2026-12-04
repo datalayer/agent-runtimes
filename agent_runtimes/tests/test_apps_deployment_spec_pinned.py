@@ -197,7 +197,7 @@ def test_the_ulid_the_create_names_is_kept_it_is_an_address_not_what_runs(
     ai_agents: List[httpx.Request],
     creation_spy: Dict[str, Any],  # noqa: F811 - the fixture
 ) -> None:
-    """The Operator relaunching an always-on deployment names its agent's
+    """The Operator relaunching an always-on agent names its agent's
     recorded ULID: the agent is made under it, so its sessions keep their
     addresses; asked again (its first answer lost), it is answered the same.
     """

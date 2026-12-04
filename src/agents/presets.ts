@@ -203,7 +203,7 @@ export type AgentPresetOptions = {
   /** A conversation without an account, on the agent's own runtime. */
   datalayerVisitors?: AgentsConfig['datalayerVisitors'];
   /** A deployment's agent, already on its always-on runtime. */
-  datalayerKept?: AgentsConfig['datalayerKept'];
+  datalayerOnRuntime?: AgentsConfig['datalayerOnRuntime'];
   /** An embed token: the embedded agent's session, and nothing else. */
   embedToken?: string;
   /** The target is the host's to fix, even with the agent control hidden. */
@@ -387,7 +387,7 @@ export function agentPlugins(options: AgentPresetOptions = {}): PluginRef[] {
     datalayerAgentSpecId,
     datalayerCreatePayload,
     datalayerVisitors,
-    datalayerKept,
+    datalayerOnRuntime,
     embedToken,
     targetFixed,
     themeVariant,
@@ -526,7 +526,7 @@ export function agentPlugins(options: AgentPresetOptions = {}): PluginRef[] {
       datalayerAgentSpecId,
       datalayerCreatePayload,
       datalayerVisitors,
-      datalayerKept,
+      datalayerOnRuntime,
       embedToken,
       targetFixed,
       showAgentVariants,

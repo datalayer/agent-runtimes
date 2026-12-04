@@ -143,22 +143,21 @@ def test_an_agent_spec_is_given_back_as_it_is() -> None:
 def test_an_agent_spec_extending_a_former_id_extends_the_agent_it_is_now() -> None:
     stored = {
         "schema": "agent/v1",
-        "id": "my-steward",
-        "name": "My steward",
-        "extends": "steward-aws:0.0.9",
+        "id": "my-crawler",
+        "name": "My crawler",
+        "extends": "cog-crawler:0.0.9",
     }
     migrated = migrate_spec(stored)
-    assert migrated["extends"] == "clouder:0.0.2" and migrated["id"] == "my-steward"
+    assert migrated["extends"] == "crawler:0.0.1" and migrated["id"] == "my-crawler"
     assert migrate_spec(migrated) == migrated
     # A stored copy under a former id is the agent's id now.
-    assert migrate_spec({**stored, "id": "aws-steward-agent"})["id"] == "clouder"
-    # Its engine and egress are the new agent's.
-    agent, clouder = (
+    assert migrate_spec({**stored, "id": "cog-crawler"})["id"] == "crawler"
+    # Its engine is the new agent's.
+    agent, crawler = (
         resolve_agent(parse_agent(migrated)),
-        resolve_agent(get_agent("clouder")),
+        resolve_agent(get_agent("crawler")),
     )
-    assert agent.runtime_engine == clouder.runtime_engine == "agentcore"
-    assert agent.policy["shield"]["egress"] == clouder.policy["shield"]["egress"]
+    assert agent.runtime_engine == crawler.runtime_engine
 
 
 def test_an_agent_spec_extending_an_unknown_id_is_refused() -> None:

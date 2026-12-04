@@ -150,7 +150,7 @@ def gmail(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, Optional[str]]]:
         asked.append((agent_id, bearer))
         if agent_id == "preview":
             raise google_workspace.GmailRefused(
-                "Gmail is reached only by a deployed agent, in the name of whom it acts "
+                "Gmail is reached only by an agent its owner shipped, in the name of whom it acts "
                 "for: not in a Preview or a local run."
             )
         return "ya29.minted"

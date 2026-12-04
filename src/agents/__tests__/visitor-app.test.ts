@@ -300,7 +300,7 @@ describe('a visitor’s agent', () => {
       inferenceUrl: 'https://run1.datalayer.run',
     });
     // Never a host of its own making: only where ai-agents says it runs.
-    expect(read.visitors.url).not.toContain('anonymous-shared');
+    expect(read.visitors.url).toBe(KEPT);
   });
 
   it('does not reach, and never starts, a public address that is not running: ai-agents’ sentence is said', async () => {

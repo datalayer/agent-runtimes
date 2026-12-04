@@ -373,7 +373,7 @@ describe('Agent in runtime mode', () => {
     expect(agentProps).toMatchObject({
       agentId: 'default',
       target: 'datalayer',
-      datalayerKept: {
+      datalayerOnRuntime: {
         url: 'https://run1.example/agent-runtimes/pool/rt-1',
         name: 'rt-1',
       },
@@ -395,7 +395,7 @@ describe('Agent in runtime mode', () => {
 });
 
 describe('Agent at an agent’s address (/agents/<slug>)', () => {
-  it('hands its renderer the page’s plugins, the UI plugins turned off and its computer, and runs an always-on deployment as its own agent', async () => {
+  it('hands its renderer the page’s plugins, the UI plugins turned off and its computer, and runs an always-on agent as its own agent', async () => {
     iamStore.setState({ token: 'jwt' } as never);
     const own = { name: 'studio-cards-test', build: () => ({}) } as never;
     const app = getCatalogueAgent('month-end-close')!;
@@ -418,7 +418,9 @@ describe('Agent at an agent’s address (/agents/<slug>)', () => {
     const agentProps = seen.agent.at(-1)!;
     expect(agentProps).toMatchObject({
       agentId: 'month-end-close',
-      datalayerKept: { url: 'https://run1.example/agent-runtimes/pool/kept-1' },
+      datalayerOnRuntime: {
+        url: 'https://run1.example/agent-runtimes/pool/kept-1',
+      },
       // Never focused in someone else's page, whatever the renderer asks: the page would scroll to it.
       autoFocusPrompt: false,
     });

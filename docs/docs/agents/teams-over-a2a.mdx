@@ -325,7 +325,7 @@ live in the runtime's process: a restart starts them again. The visitor's
 own model calls (Sales, in the browser) are ai-inference's to limit: its
 anonymous rate and its ceiling for the day.
 
-## At a stable address: an agent kept always on
+## At a stable address: an always-on agent
 
 An agent is an agent however it was launched; **always on** is an attribute
 you set on its Ship tab, with a budget (its spend limit, in credits a day).
@@ -340,7 +340,7 @@ kept by the Operator in the same way.
 
 `agent agentspecs run --cloud --a2a` serves an agent from a runtime, at that
 runtime's address. When the runtime is launched again, the address changes,
-and every caller has to be told the new one. An agent kept always on
+and every caller has to be told the new one. An always-on agent
 answers over A2A at an address that names its deployment's slug, not a runtime:
 
 ```text
@@ -384,7 +384,7 @@ it, `--version` picks the version and `--site` the site of its address (see
 
 | Field | What it is |
 | --- | --- |
-| `a2a` | Served over A2A at its stable address. Only an agent deployed at its address and kept always on (`always_on`, with a spend limit). |
+| `a2a` | Served over A2A at its stable address. Only an agent deployed at its address and always on (`always_on`, with a spend limit). |
 | `a2a_visitors` | Open there to visitors without an account too, as `--visitors` opens a runtime (above). Only with `a2a`, and only when anyone with the link may open it (`visibility` `link` or `public`). Making it private while visitors are let in is refused. |
 
 A change of either is sent to the runtime already running.

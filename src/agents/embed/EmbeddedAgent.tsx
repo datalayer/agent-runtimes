@@ -640,7 +640,7 @@ export type AgentFloatingProps = {
       AgentRendererProps,
       | 'pluginsOff'
       | 'datalayerVisitors'
-      | 'datalayerKept'
+      | 'datalayerOnRuntime'
       | 'agentId'
       | 'thread'
       | 'speech'
@@ -885,7 +885,7 @@ export function EmbeddedAgent({
             ...(visitors ? { datalayerVisitors: visitors } : {}),
             // A person's own agent on its runtime: nothing launched.
             ...(kept && !visitors
-              ? { datalayerKept: kept, ...(agentId ? { agentId } : {}) }
+              ? { datalayerOnRuntime: kept, ...(agentId ? { agentId } : {}) }
               : {}),
             ...(thread ? { thread } : {}),
             ...(anonymous

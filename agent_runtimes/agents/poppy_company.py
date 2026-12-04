@@ -7,7 +7,7 @@
 
 """An agent that is a company personal agents work with.
 
-Datalayer's company service (ai-agents) asks the deployed agent over A2A,
+Datalayer's company service (ai-agents) asks the agent over A2A,
 marking the message ``metadata.pap``. Two kinds of turn come that way:
 
 - **A conversation turn.** The agent answers as it always does, a

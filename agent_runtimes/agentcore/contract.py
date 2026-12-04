@@ -33,7 +33,7 @@ wall time between (what the usage reads as invocation hours), and when this
 process, the microVM's, started.
 
 A runtime the platform deployed for an agent (``AGENTCORE_DEPLOYMENT_UID``)
-runs the deployment's agent, made as an always-on deployment's runtime makes it (`agents.deployments.deployment_runtime_payload`):
+runs the deployment's agent, made as an always-on agent's runtime makes it (`agents.deployments.deployment_runtime_payload`):
 its agent spec and the deployment as its instance, read from ai-agents with the first
 caller's token, once the secrets its MCP servers and skills declare were read
 at IAM as the caller and given to this process (`secrets`: never in the image,
@@ -485,7 +485,7 @@ def forget_deployment_agent() -> None:
 async def deployment_agent(server: Any, bearer: str) -> str:
     """The agent of the deployment this runtime runs, made at its first invocation.
 
-    Made as an always-on deployment's runtime makes it (`deployment_runtime_payload`): the version
+    Made as an always-on agent's runtime makes it (`deployment_runtime_payload`): the version
     ai-agents answers the caller (`principal.read_deployment`), its agent spec,
     the deployment as its instance. Never from what the invocation sends.
 

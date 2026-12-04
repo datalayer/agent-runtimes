@@ -18,7 +18,7 @@ What each calls, through Runtimes (which proxies the Operator):
   ``running``, then the runtime's own ``GET /api/v1/runtime-agents`` for its
   agent's ULID.
 - ``ls``: ``GET /api/runtimes/v1/runtimes`` — each with its ``phase``, ``kind``,
-  whether it is kept ``always_on`` (the runtime of a deployment kept always on,
+  whether it is ``always_on`` (the runtime of an always-on agent,
   as the Operator says it: an attribute, never a kind), ``agent_spec_id`` and
   how many ``sessions`` are on it.
 - ``get``: ``GET /api/runtimes/v1/runtimes/{uid}`` — its ``agents`` (ULIDs) and
@@ -255,7 +255,7 @@ def row_of(record: Mapping[str, Any]) -> Dict[str, Any]:
         "name": str(record.get("given_name") or ""),
         "phase": phase_of(record),
         "kind": str(record.get("kind") or ""),
-        # Kept always on, as the Operator says it: an attribute of the agent, never a kind.
+        # Always on, as the Operator says it: an attribute of the agent, never a kind.
         "always_on": record.get("always_on") is True,
         "agent_spec_id": str(record.get("agent_spec_id") or ""),
         "environment": environment_of(record),
@@ -471,7 +471,7 @@ def ls(
 
     The phase is the Operator's (pending, starting, running, pausing, paused,
     resuming, stopping), the sessions how many are on the runtime. Always on
-    (yes) is a column of its own: the runtime of an agent kept always on,
+    (yes) is a column of its own: the runtime of an always-on agent,
     set on its Ship tab with a budget, whose kind is agent like any other. With
     ``--local``, the agents running on a server on this machine instead.
     """

@@ -234,19 +234,19 @@ describe('the markers, in a list inside a block and in ui', () => {
 
 describe('a former id', () => {
   it('is the agent it is now', () => {
-    expect(currentAgentRef('steward-aws:0.0.9')).toBe('clouder:0.0.2');
+    expect(currentAgentRef('cog-crawler:0.0.9')).toBe('crawler:0.0.1');
     expect(currentAgentRef('clouder:0.0.1')).toBe('clouder:0.0.1');
-    expect(getCatalogueAgent('steward-aws')?.id).toBe('clouder');
-    expect(getAgentspecs('aws-steward-agent:0.0.3')?.id).toBe('clouder');
+    expect(getCatalogueAgent('cog-crawler')?.id).toBe('crawler');
+    expect(getAgentspecs('cog-crawler:0.0.3')?.id).toBe('crawler');
     const stored = parseAgentspec({
       schema: 'agent/v1',
       id: 'mine',
       name: 'Mine',
       kind: 'chat',
-      extends: 'steward-aws:0.0.9',
+      extends: 'cog-crawler:0.0.9',
     }).app;
     expect(plugins(resolveAgentOf(stored).ui)).toEqual(
-      plugins(getAgentspecs('clouder')?.ui ?? []),
+      plugins(getAgentspecs('crawler')?.ui ?? []),
     );
   });
 

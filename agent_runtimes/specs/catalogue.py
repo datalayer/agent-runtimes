@@ -31414,26 +31414,12 @@ AGENT_BUILT: Dict[str, Literal["python", "canvas", "written"]] = {
 #: Each former agent id and the agent it is now (agentspecs' renamed_from_apps.json,
 #: `agentspecs.agents.renamed_agents`).
 RENAMED_AGENTS: Dict[str, Dict[str, str]] = {
-    "accountant-anonymous-shared": {"id": "accountant-demo", "version": "0.0.12"},
-    "aws-steward-agent": {"id": "clouder", "version": "0.0.2"},
-    "aws-steward-anonymous-shared": {"id": "clouder-demo", "version": "0.0.17"},
     "cog-crawler": {"id": "crawler", "version": "0.0.1"},
     "cog-customer-interviewer": {"id": "customer-interviewer", "version": "0.0.1"},
     "cog-sales-pipeline-board-report": {
         "id": "sales-pipeline-board-report",
         "version": "0.0.2",
     },
-    "data-analyst-anonymous-shared": {"id": "data-analyst-demo", "version": "0.0.12"},
-    "functional-analyst-anonymous-shared": {
-        "id": "functional-analyst-demo",
-        "version": "0.0.6",
-    },
-    "marketer-anonymous-shared": {"id": "marketer-demo", "version": "0.0.13"},
-    "marketer-campaigns": {"id": "marketer", "version": "0.0.2"},
-    "shopper-anonymous-shared": {"id": "shopper-demo", "version": "0.0.16"},
-    "steward-aws": {"id": "clouder", "version": "0.0.2"},
-    "terra-anonymous-shared": {"id": "terra-demo", "version": "0.0.12"},
-    "traveller-anonymous-shared": {"id": "traveller-demo", "version": "0.0.12"},
 }
 
 

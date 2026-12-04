@@ -766,7 +766,7 @@ work yet.
 **An agent's runtime is launched with its agent spec.** Whoever launches
 one for an agent sends its agent spec with the launch —
 `RuntimesClient.create(agentspec=…)` refuses `agentspec_uid` without it, and so does
-the Operator (`422`); `agent agentspecs run --cloud`, an always-on deployment's
+the Operator (`422`); `agent agentspecs run --cloud`, an always-on agent's
 runtime and a scheduled or event session all send it. The Operator hands it
 to the companion's start hooks, the companion declares it with the spec and
 hands it on (`launch_agentspec`) to `configure-from-spec` or

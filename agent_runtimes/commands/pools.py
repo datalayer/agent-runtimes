@@ -176,7 +176,7 @@ def _age(started_at: Any, now: float) -> str:
 
 
 def assigned_table(rows: list[dict[str, Any]], now: Optional[float] = None) -> Table:
-    """The assigned runtimes, those of the agents kept always on first: each
+    """The assigned runtimes, those of the always-on agents first: each
     one's deployment, agent, kind (agent or sandbox), whether it is always on,
     state (and why, when its record says one), runtime, age and spend today
     against its limit.

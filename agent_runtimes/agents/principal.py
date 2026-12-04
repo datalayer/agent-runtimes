@@ -3,7 +3,7 @@
 
 """A deployment's agent acts as its agent's principal.
 
-A deployed agent is somebody of its own on the platform: a service
+An agent is somebody of its own on the platform: a service
 principal, whose token names it, its owner, the deployment it acts for, and
 exactly what that deployment was granted (`authorization_details`, checked
 live by every service reading it). Its agent on a runtime acts with that
@@ -722,7 +722,7 @@ def principal_uid_of(deployment_uid: str) -> str:
 def is_held_principal(claims: Mapping[str, Any]) -> bool:
     """Whether a token's claims are those of a principal this runtime acts as, for the
     same deployment: its `agent_uid` and the deployment's live grant (`task_grant_uid`)
-    those of a token held here. What ai-agents sends an always-on deployment's agent a
+    those of a token held here. What ai-agents sends an always-on agent's agent a
     company's turn with — never a person's, never another's.
     """
     agent = str(claims.get("agent_uid") or "")
@@ -1181,9 +1181,9 @@ async def ensure_principal_token(deployment_uid: str, bearer: Optional[str]) -> 
 async def renew_principal_token(deployment_uid: str, bearer: str) -> float:
     """
     Ask for a deployment's principal's token now, whatever is held: what keeps
-    an always-on deployment acting.
+    an always-on agent acting.
 
-    An always-on deployment is asked mostly by callers whose token is no reason to
+    An always-on agent is asked mostly by callers whose token is no reason to
     ask for its principal's — a visitor's over A2A, a key granted to its
     route — so the token its agent was made with runs out an hour later and
     nothing asks again. ai-agents, which keeps it on, renews it before then

@@ -624,7 +624,7 @@ async def configure_app(
 
 
 class ServeOverA2ARequest(BaseModel):
-    """What ai-agents sends to serve an always-on deployment's agent over A2A."""
+    """What ai-agents sends to serve an always-on agent's agent over A2A."""
 
     agent: str = Field(
         ...,
@@ -864,7 +864,7 @@ async def owner_secrets(request: Request) -> Dict[str, Any]:
 
 
 class RenewPrincipalRequest(BaseModel):
-    """What ai-agents sends to renew an always-on deployment's principal here."""
+    """What ai-agents sends to renew an always-on agent's principal here."""
 
     deployment: str = Field(
         ...,
@@ -1032,7 +1032,7 @@ async def current_app(authorized: Authorized = Depends(a_caller)) -> Dict[str, A
     its text when unsaid) and the message it sends (``text``).
 
     To a visitor without an account, the agent their token's address names
-    here: ``agent`` is the runtime agent they talk to (``at-<slug>``), ``id``
+    here: ``agent`` is the agent they talk to (``at-<slug>``), ``id``
     and ``app_id`` the agent it runs — what their page asks first, before it
     follows the agent's plugins and opens its conversation.
     """

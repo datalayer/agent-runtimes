@@ -1121,7 +1121,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
     async def _await_routed_token(self) -> float:
         """Wait, bounded, for the runtime's token when a routed harness has none yet.
 
-        An always-on deployment's first keep on a fresh runtime starts its harness
+        An always-on agent's first keep on a fresh runtime starts its harness
         as the companion is still giving the runtime its token: the start
         waits `INFERENCE_TOKEN_WAIT` for it rather than refusing. An expired
         token is not waited on — a new one is not coming.

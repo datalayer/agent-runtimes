@@ -1524,7 +1524,7 @@ async def _as_deployed(
     Whoever launched the runtime makes its agent, and it acts as the
     deployment's principal, so nothing they send makes it: not its agent spec, and
     no other field either, each of which would change what runs as the
-    principal. It is made as the keeper makes an always-on deployment's
+    principal. It is made as the keeper makes an always-on agent's
     (`deployment_runtime_payload`), from the version ai-agents answers, which it answers to
     whoever would be let open a session of the deployment.
 
@@ -1576,7 +1576,7 @@ async def _as_deployed(
         {key: instance[key] for key in _INSTANCE_THE_CALLER_SAYS if key in instance}
     )
     # The ULID the create names is the agent's address, nothing it runs: the
-    # Operator relaunching an always-on deployment names the recorded one,
+    # Operator relaunching an always-on agent names the recorded one,
     # so the agent keeps it and its sessions their addresses.
     if str(request.agent_uid or "").strip():
         payload["agent_uid"] = str(request.agent_uid).strip()

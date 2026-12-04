@@ -4,8 +4,8 @@
  */
 
 /**
- * What the suite can reach, probed once before any browser opens: the landing, the embed bundle it serves, the anonymous shared runtime and
- * each address. The answers go to the workers through the environment, so
+ * What the suite can reach, probed once before any browser opens: the landing, the embed bundle it serves, the demo
+ * agent's address and each address. The answers go to the workers through the environment, so
  * that a mount nothing serves skips at collection, with a sentence, and
  * opens no browser.
  *
@@ -38,8 +38,9 @@ export const apiUrl = (): string =>
     /\/+$/,
     '',
   );
-export const exampleId = (): string =>
-  process.env.E2E_EXAMPLE || 'web-research';
+/** An example's public demo, an always-on agent at its own address (`<example>-demo`). */
+export const demoAddress = (): string =>
+  process.env.E2E_DEMO_ADDRESS || 'web-research-demo';
 export const address = (): string => process.env.E2E_ADDRESS || '';
 export const refusedAddress = (): string =>
   process.env.E2E_REFUSED_ADDRESS || 'demo-accounting';
@@ -156,23 +157,13 @@ export default async function globalSetup(): Promise<void> {
       : '',
   );
 
-  // The anonymous shared runtime answers a visitor's token only: anything it says
-  // but a network error, or nothing at this path, means it is there.
-  const runtime = await reach(
-    `${apiUrl()}/api/anonymous-shared/v1/runtime/api/v1/agents/agents/${encodeURIComponent(exampleId())}/ag-ui/`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: '{}',
-    },
-  );
+  // An example's public demo answers visitors while it runs, at its own address.
+  const demo = await opens(demoAddress());
   set(
     PROBES.visitors,
-    'error' in runtime
-      ? `The anonymous shared runtime at ${apiUrl()} is not reachable (${runtime.error}).`
-      : runtime.status === 404
-        ? `The anonymous shared runtime at ${apiUrl()}/api/anonymous-shared/v1/runtime is not deployed, or keeps no ${exampleId()}.`
-        : '',
+    demo.opens
+      ? ''
+      : `${demoAddress()} is not open to a visitor: ${demo.reason}`,
   );
 
   if (address()) {

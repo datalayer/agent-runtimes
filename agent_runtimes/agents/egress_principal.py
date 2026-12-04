@@ -8,7 +8,7 @@ Substrate actor), nothing that is a secret enters this process: what it sends
 as a key is a public placeholder, and the platform's egress gateway replaces
 the header that carries it with the value it keeps for this runtime alone.
 
-A deployed agent's runtime sends two kinds of token to the same
+An agent's runtime sends two kinds of token to the same
 services: its agent's principal token, and each caller's own token, to
 check who is calling (`callers.CallerVerifier`). The egress gateway decides a
 request on the host it names, never on its path, and replaces a header

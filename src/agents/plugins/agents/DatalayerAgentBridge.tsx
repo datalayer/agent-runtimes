@@ -48,10 +48,10 @@ export function DatalayerAgentBridge(): JSX.Element | null {
   // A conversation without an account: the agent is already on
   // its own runtime, where it already runs; nothing is allocated or made.
   const visitors = agentsConfig?.datalayerVisitors;
-  // An always-on deployment, on a runtime of its own: its agent was made
+  // An always-on agent, on a runtime of its own: its agent was made
   // there from the deployment record as the runtime started; nothing is
   // allocated or made either.
-  const kept = agentsConfig?.datalayerKept;
+  const kept = agentsConfig?.datalayerOnRuntime;
   const already = visitors?.url ?? kept?.url;
 
   const service = useOptionalSandboxService();

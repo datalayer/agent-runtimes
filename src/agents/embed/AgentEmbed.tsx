@@ -175,7 +175,7 @@ export function AgentEmbed({
       // By its content: an agent's spec written inline is a new object each render.
       JSON.stringify(preset.datalayerCreatePayload ?? null),
       JSON.stringify(preset.datalayerVisitors ?? null),
-      preset.datalayerKept?.url,
+      preset.datalayerOnRuntime?.url,
       // The agent's own UI plugins, by their ids.
       JSON.stringify(preset.uiPlugins ?? []),
       // What the limited preview names as disabled, by content.
