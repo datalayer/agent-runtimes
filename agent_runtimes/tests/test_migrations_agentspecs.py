@@ -140,6 +140,43 @@ def test_an_agent_spec_is_given_back_as_it_is() -> None:
     assert migrate_spec(once) is not once
 
 
+def test_an_agent_spec_extending_a_former_id_extends_the_agent_it_is_now() -> None:
+    stored = {
+        "schema": "agent/v1",
+        "id": "my-steward",
+        "name": "My steward",
+        "extends": "steward-aws:0.0.9",
+    }
+    migrated = migrate_spec(stored)
+    assert migrated["extends"] == "clouder:0.0.2" and migrated["id"] == "my-steward"
+    assert migrate_spec(migrated) == migrated
+    # A stored copy under a former id is the agent's id now.
+    assert migrate_spec({**stored, "id": "aws-steward-agent"})["id"] == "clouder"
+    # Its engine and egress are the new agent's.
+    agent, clouder = (
+        resolve_agent(parse_agent(migrated)),
+        resolve_agent(get_agent("clouder")),
+    )
+    assert agent.runtime_engine == clouder.runtime_engine == "agentcore"
+    assert agent.policy["shield"]["egress"] == clouder.policy["shield"]["egress"]
+
+
+def test_an_agent_spec_extending_an_unknown_id_is_refused() -> None:
+    with pytest.raises(
+        MigrationError, match="no agent 'nobody-ever'.*renamed_from_apps.json"
+    ):
+        migrate_spec(
+            {
+                "schema": "agent/v1",
+                "id": "x",
+                "name": "X",
+                "extends": "nobody-ever:0.0.1",
+            }
+        )
+    with pytest.raises(MigrationError, match="no agent 'nobody-ever'"):
+        migrate_spec({**APP, "agent": "nobody-ever:0.0.1"})
+
+
 def test_one_that_extends_nothing_says_its_own_system_prompt() -> None:
     alone = {key: value for key, value in APP.items() if key != "agent"}
     migrated = migrate_spec(alone)

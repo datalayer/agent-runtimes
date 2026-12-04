@@ -375,16 +375,37 @@ const unsaid = (value: unknown): boolean =>
  */
 export function mergeOnto(base: unknown, over: unknown): unknown {
   if (Array.isArray(base) && Array.isArray(over)) {
+    // The markers a list opens with, at the top of a spec or inside a block
+    // (`evals.cases`): `!replace` starts from nothing, `!remove <ref>` drops
+    // one entry the base has. agentspecs' `merge_onto`.
+    const removed = new Set(
+      over
+        .filter(
+          (entry): entry is string =>
+            typeof entry === 'string' && entry.startsWith(REMOVE_PREFIX),
+        )
+        .map(entry => refIdOf(entry.slice(REMOVE_PREFIX.length))),
+    );
+    const kept = over.includes(REPLACE_MARKER)
+      ? []
+      : base.filter(entry => {
+          const identity = identityOf(entry);
+          return (
+            identity.startsWith('value:') ||
+            !removed.has(identity.slice(identity.indexOf(':') + 1))
+          );
+        });
+    const said = over.filter(entry => !isMarker(entry)).map(saidAlone);
     const merged: unknown[] = [];
     const where = new Map<string, number>();
-    for (const entry of base) {
+    for (const entry of kept) {
       const identity = identityOf(entry);
       if (!where.has(identity)) {
         where.set(identity, merged.length);
         merged.push(entry);
       }
     }
-    for (const entry of over) {
+    for (const entry of said) {
       const identity = identityOf(entry);
       const at = where.get(identity);
       if (at === undefined) {
@@ -405,12 +426,86 @@ export function mergeOnto(base: unknown, over: unknown): unknown {
       } else {
         merged[key] = Object.prototype.hasOwnProperty.call(base, key)
           ? mergeOnto(base[key], value)
-          : value;
+          : saidAlone(value);
       }
     }
     return merged;
   }
-  return unsaid(over) ? base : over;
+  return unsaid(over) ? base : saidAlone(over);
+}
+
+/** The marker that starts a list from nothing. agentspecs' `REPLACE_MARKER`. */
+export const REPLACE_MARKER = '!replace';
+/** The marker that drops one entry: `!remove <ref>`. agentspecs' `REMOVE_PREFIX`. */
+export const REMOVE_PREFIX = '!remove ';
+
+/** Whether a list entry is a marker of composition: `!replace`, or `!remove <ref>`. */
+const isMarker = (entry: unknown): entry is string =>
+  typeof entry === 'string' &&
+  (entry === REPLACE_MARKER || entry.startsWith(REMOVE_PREFIX));
+
+/**
+ * A value as it is when nothing is under it: its lists, at any depth of its
+ * mappings, without their markers (a marker says something of a base only).
+ */
+function saidAlone(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.filter(entry => !isMarker(entry)).map(saidAlone);
+  }
+  if (isRecord(value)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, inner]) => [key, saidAlone(inner)]),
+    );
+  }
+  return value;
+}
+
+/**
+ * A document without the directives of composition its lists open with,
+ * and those directives by where they are said: a field (`ui`), or the path of
+ * a list inside a block (`evals.cases`, `record.include`). agentspecs'
+ * `_split_directives`.
+ */
+export function splitDirectives(
+  document: Record<string, unknown>,
+  at = '',
+): { data: Record<string, unknown>; directives: Record<string, string[]> } {
+  const data: Record<string, unknown> = {};
+  const directives: Record<string, string[]> = {};
+  for (const [key, value] of Object.entries(document)) {
+    const where = `${at}${key}`;
+    if (Array.isArray(value) && value.some(isMarker)) {
+      directives[where] = value.filter(isMarker);
+      data[key] = value.filter(entry => !isMarker(entry));
+    } else if (isRecord(value)) {
+      const inner = splitDirectives(value, `${where}.`);
+      data[key] = inner.data;
+      Object.assign(directives, inner.directives);
+    } else {
+      data[key] = value;
+    }
+  }
+  return { data, directives };
+}
+
+/** A document with its directives written back, first in the list each is said of. */
+export function withDirectives(
+  document: Record<string, unknown>,
+  directives: Record<string, string[]>,
+): Record<string, unknown> {
+  for (const [where, said] of Object.entries(directives)) {
+    const path = where.split('.');
+    const key = path.pop() as string;
+    let node = document;
+    for (const block of path) {
+      const inner = node[block];
+      node[block] = isRecord(inner) ? { ...inner } : {};
+      node = node[block] as Record<string, unknown>;
+    }
+    const entries = Array.isArray(node[key]) ? (node[key] as unknown[]) : [];
+    node[key] = [...said, ...entries];
+  }
+  return document;
 }
 
 /**
@@ -787,10 +882,6 @@ const RUN_SETTINGS_KEYS = [
   'parameters',
   'color',
 ] as const;
-
-/** The lists that may open with a directive of composition: `!replace`, or `!remove <ref>`. */
-const isDirective = (entry: unknown): entry is string =>
-  typeof entry === 'string' && entry.startsWith('!');
 
 /** Where a check of its code runs. */
 const CHECK_STAGES = ['answer', 'tool_call'] as const;
@@ -1760,17 +1851,9 @@ export function parseAgentspec(document: unknown): ParsedAgentspec {
     };
   }
   // What its lists say of the lists of the agent it extends (`!replace`,
-  // `!remove <ref>`): kept apart, the entries read without them.
-  const directives: Record<string, string[]> = {};
-  const data: Data = {};
-  for (const [key, value] of Object.entries(document)) {
-    if (Array.isArray(value) && value.some(isDirective)) {
-      directives[key] = value.filter(isDirective);
-      data[key] = value.filter(entry => !isDirective(entry));
-    } else {
-      data[key] = value;
-    }
-  }
+  // `!remove <ref>`), at the top (`ui`) or inside a block (`evals.cases`):
+  // kept apart by where they are said, the entries read without them.
+  const { data, directives } = splitDirectives(document);
   const schema = text(data.schema, AGENT_SCHEMA);
   if (schema !== AGENT_SCHEMA) {
     problems.push(
@@ -2800,11 +2883,9 @@ export function dumpAgentspec(app: AgentSpec): Data {
     .text('presentation', app.presentation ?? '', '');
   // What it says of how it runs, as it was read.
   Object.assign(writer.data, app.runSettings ?? {});
-  // What its lists say of the agent it extends' lists, first in each.
-  for (const [key, said] of Object.entries(app.directives ?? {})) {
-    const entries = Array.isArray(writer.data[key]) ? writer.data[key] : [];
-    writer.data[key] = [...said, ...(entries as unknown[])];
-  }
+  // What its lists say of the agent it extends' lists, first in each, where
+  // each was said (a field, or a list inside a block).
+  withDirectives(writer.data, app.directives ?? {});
   // Said `null`, written `null`, where the spec declares it.
   const resets = new Set(app.resets ?? []);
   const keys = [...new Set([...Object.keys(writer.data), ...resets])].sort(

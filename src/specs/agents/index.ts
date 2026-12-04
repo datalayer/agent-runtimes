@@ -11,6 +11,7 @@
 
 import type { Agentspec } from '../../types';
 import { isAgentspecComponentOptional } from '../../types/agentspecs';
+import { renamedAgentRef } from '../renamedAgents';
 
 import { AGENTSPECS as ROOT_AGENTS } from './agents';
 
@@ -26,7 +27,9 @@ function resolveAgentId(agentId: string): string {
     const base = agentId.slice(0, idx);
     if (base in AGENTSPECS) return base;
   }
-  return agentId;
+  // A former id (agentspecs' renamed_from_apps.json): the agent it is now.
+  const renamed = renamedAgentRef(agentId);
+  return renamed ? renamed.slice(0, renamed.lastIndexOf(':')) : agentId;
 }
 
 /**

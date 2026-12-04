@@ -72,6 +72,26 @@ def renamed_ids() -> Dict[str, Dict[str, Dict[str, Any]]]:
     return of_agentspecs()
 
 
+def _renamed_agents() -> Dict[str, Dict[str, Any]]:
+    """Each former agent id the catalogue no longer has, and the agent it is now."""
+    from agentspecs.agents import renamed_agents
+
+    return renamed_agents()
+
+
+def current_ref(ref: str) -> str:
+    """An agent reference as the catalogue knows it now (agentspecs'
+    `current_agent_ref`): a former id is the agent it is now, at the version
+    ``renamed_from_apps.json`` names; one that is neither is refused.
+    """
+    from agentspecs.agents import AgentError, current_agent_ref
+
+    try:
+        return current_agent_ref(ref)
+    except AgentError as error:
+        raise MigrationError(str(error)) from None
+
+
 def _base(ref: str) -> str:
     """A reference's id, without its version."""
     head, _, version = str(ref).rpartition(":")
@@ -131,8 +151,10 @@ def _folded(agent_id: str) -> Dict[str, Any]:
 def migrate_spec(doc: Mapping[str, Any]) -> Dict[str, Any]:
     """A stored spec as an agent spec (``agent/v1``): pure, the input untouched.
 
-    An ``agent/v1`` document is given back as it is (a copy): the migration
-    runs once, and again changes nothing.
+    An ``agent/v1`` document is given back as it is (a copy), but for the
+    agent ids it names: an id renamed since (``renamed_from_apps.json``), its
+    own or the one it ``extends``, is the agent's id now (`current_ref`). The
+    migration runs once, and again changes nothing.
 
     Parameters
     ----------
@@ -147,13 +169,20 @@ def migrate_spec(doc: Mapping[str, Any]) -> Dict[str, Any]:
     Raises
     ------
     MigrationError
-        For a document of neither spec, or one run by a team.
+        For a document of neither spec, one run by a team, or one that extends
+        an agent the catalogue does not have under its id now or a former one.
     """
     if not isinstance(doc, Mapping):
         raise MigrationError(f"a spec is a mapping, not {type(doc).__name__}")
     schema = doc.get("schema")
     if schema == AGENT_SCHEMA:
-        return copy.deepcopy(dict(doc))
+        current = copy.deepcopy(dict(doc))
+        identity = str(current.get("id") or "")
+        if identity and _base(identity) in _renamed_agents():
+            current["id"] = _base(current_ref(identity))
+        if current.get("extends"):
+            current["extends"] = current_ref(str(current["extends"]))
+        return current
     if schema != APP_SCHEMA:
         raise MigrationError(
             f"{doc.get('id') or 'the document'} says schema {schema!r}: only {APP_SCHEMA} is rewritten "
@@ -196,7 +225,7 @@ def migrate_spec(doc: Mapping[str, Any]) -> Dict[str, Any]:
                 *[ref for ref in context if ref not in cog.get("frames", [])],
             ]
         else:
-            extends = agent_ref
+            extends = current_ref(agent_ref)
     if extends:
         new["extends"] = extends
     if context:
@@ -299,6 +328,7 @@ __all__ = [
     "AGENT_SCHEMA",
     "APP_SCHEMA",
     "MigrationError",
+    "current_ref",
     "main",
     "migrate_spec",
     "migrate_text",

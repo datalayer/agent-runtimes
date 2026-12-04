@@ -13,7 +13,7 @@
  * @module agents/agentUiChoices
  */
 
-import { AGENTSPECS } from '../specs/agents';
+import { getAgentspecs } from '../specs/agents';
 import { getSkillSpec } from '../specs/skills';
 import { UI_CATALOGUE } from '../specs/ui';
 import type { AgentSpec, UiChoice } from '../types/agentspecs';
@@ -59,10 +59,9 @@ export function agentUiChoicesOf(
   specId: string | undefined,
   components: AgentUiComponents = {},
 ): AgentUiChoice[] {
-  // By its id, with or without its version (`marketer:0.0.1`).
-  const spec = specId
-    ? (AGENTSPECS[specId] ?? AGENTSPECS[bare(specId)])
-    : undefined;
+  // By its id, with or without its version (`marketer:0.0.1`); a former id
+  // (renamed_from_apps.json) is the agent it is now.
+  const spec = specId ? getAgentspecs(specId) : undefined;
   if (!spec) {
     return [];
   }
@@ -141,7 +140,8 @@ export const SAID_OVER_AGENT = [
 
 /** The agent it extends, as the page knows it. */
 function agentOfSpec(ref: string): Record<string, unknown> | undefined {
-  const agent = ref ? (AGENTSPECS[ref] ?? AGENTSPECS[bare(ref)]) : undefined;
+  // A former id (renamed_from_apps.json) is the agent it is now.
+  const agent = ref ? getAgentspecs(ref) : undefined;
   return agent as unknown as Record<string, unknown> | undefined;
 }
 
@@ -151,8 +151,8 @@ function agentOfSpec(ref: string): Record<string, unknown> | undefined {
  * plugin once, its own entry replacing its agent's for the same plugin; its
  * agent's tags and protocols then its own; its agent's description,
  * presentation, goal, memory and model where it says nothing; what it says
- * `null` (`resets`) not inherited (`mergeAgentOntoExtended`, agentspecs'
- * `merge_spec`). As it is for an agent that extends none, or one this page does not know.
+ * `null` (`resets`) not inherited, a list it opens with `!replace` its own
+ * alone (`mergeAgentOntoExtended`, agentspecs' `merge_spec`). As it is for an agent that extends none, or one this page does not know.
  */
 export function resolveAgentOf<
   T extends Pick<AgentSpec, 'extends'> & Partial<AgentSpec>,
@@ -169,7 +169,14 @@ export function resolveAgentOf<
       continue;
     }
     base[key] = agent[key];
-    over[key] = (app.resets ?? []).includes(key) ? null : own[key];
+    // What its list says of its agent's (`!replace`, `!remove <ref>`) is
+    // said first in it, as it was written.
+    const said = app.directives?.[key];
+    over[key] = (app.resets ?? []).includes(key)
+      ? null
+      : said && Array.isArray(own[key])
+        ? [...said, ...(own[key] as unknown[])]
+        : own[key];
   }
   const merged = mergeAgentOntoExtended(base, over);
   const result: Record<string, unknown> = { ...own };

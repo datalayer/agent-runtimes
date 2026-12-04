@@ -56,7 +56,11 @@ def load_agent(
     if problems:
         raise AgentNotRunnable(problems)
     data = runtime_data(validated)
-    data["extends"] = written.extends
+    # A former id (renamed_from_apps.json) is the agent it is now: the run view
+    # it runs as is that one's.
+    data["extends"] = (
+        spec.current_agent_ref(written.extends) if written.extends else written.extends
+    )
     data["system_prompt_append"] = written.system_prompt_append
     if written.resets:
         data["resets"] = list(written.resets)

@@ -63,7 +63,10 @@ def test_what_is_wrong_makes_it_not_ready_and_fails_the_command(tmp_path: Path) 
     assert result.exit_code == 1
     reference = write(tmp_path, {**BASE, "extends": "no-such-agent"}, "ref.yaml")
     [problem] = validate_file(reference).problems
-    assert "Parent spec 'no-such-agent' is not defined" in problem
+    assert (
+        "There is no agent 'no-such-agent'" in problem
+        and "renamed_from_apps.json" in problem
+    )
 
 
 def test_what_it_can_do_without_a_rule_needs_attention(tmp_path: Path) -> None:

@@ -241,9 +241,18 @@ def refuse_tools_field(spec: Dict[str, Any], path: Path) -> None:
             f"Error: {path} says `ui_plugin`: the field is `ui`, one of agentspecs/ui"
         )
     ui = spec.get("ui")
+    # `!replace` and `!remove <plugin>` open the list of an agent that extends
+    # another: directives of composition (agentspecs.compose), not choices.
     if ui is not None and (
         not isinstance(ui, list)
-        or not all(isinstance(choice, dict) and "plugin" in choice for choice in ui)
+        or not all(
+            (isinstance(choice, dict) and "plugin" in choice)
+            or (
+                isinstance(choice, str)
+                and (choice == "!replace" or choice.startswith("!remove "))
+            )
+            for choice in ui
+        )
     ):
         raise SystemExit(
             f"Error: {path} says `ui: {ui!r}`: `ui` lists UI plugins, each "
@@ -1174,6 +1183,9 @@ import type { Agentspec } from '"""
 import { isAgentspecComponentOptional } from '"""
     code += types_import_path
     code += """/agentspecs';
+import { renamedAgentRef } from '"""
+    code += types_import_path.rsplit("types", 1)[0] + "specs/renamedAgents"
+    code += """';
 """
 
     # Only add MCP server imports if needed
@@ -1598,7 +1610,9 @@ function resolveAgentId(agentId: string): string {
     const base = agentId.slice(0, idx);
     if (base in AGENTSPECS) return base;
   }
-  return agentId;
+  // A former id (agentspecs' renamed_from_apps.json): the agent it is now.
+  const renamed = renamedAgentRef(agentId);
+  return renamed ? renamed.slice(0, renamed.lastIndexOf(':')) : agentId;
 }
 
 /**
@@ -1881,6 +1895,7 @@ __all__ = ["AGENTSPECS", "get_agent_spec", "list_agentspecs"]
 
 import type { Agentspec } from '../../types';
 import { isAgentspecComponentOptional } from '../../types/agentspecs';
+import { renamedAgentRef } from '../renamedAgents';
 
 """
 
@@ -1917,7 +1932,9 @@ function resolveAgentId(agentId: string): string {
     const base = agentId.slice(0, idx);
     if (base in AGENTSPECS) return base;
   }
-  return agentId;
+  // A former id (agentspecs' renamed_from_apps.json): the agent it is now.
+  const renamed = renamedAgentRef(agentId);
+  return renamed ? renamed.slice(0, renamed.lastIndexOf(':')) : agentId;
 }
 
 /**

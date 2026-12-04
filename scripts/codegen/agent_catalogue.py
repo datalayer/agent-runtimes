@@ -370,7 +370,63 @@ ABOUT_ACTIONS = [
 ]
 
 
-def generate_python_code(specs: list[dict[str, Any]], built: dict[str, str]) -> str:
+def renamed_of(specs_dir: Path, identities: set[str]) -> dict[str, dict[str, str]]:
+    """Each former agent id the catalogue no longer has, and the agent it is now
+    (``{id, version}``), from agentspecs' ``renamed_from_apps.json`` (its
+    retired applications and Cogs): agentspecs' ``renamed_agents``."""
+    data = json.loads((specs_dir / "renamed_from_apps.json").read_text())
+    return {
+        old: {"id": new["id"], "version": new["version"]}
+        for old, new in sorted({**data["apps"], **data["cogs"]}.items())
+        if old not in identities and new["id"] in identities
+    }
+
+
+def generate_renamed_typescript_code(renamed: dict[str, dict[str, str]]) -> str:
+    """The TypeScript map of former agent ids and what reads an id through it."""
+    return "\n".join(
+        [
+            "/*",
+            " * Copyright (c) 2025-2026 Datalayer, Inc.",
+            " * Distributed under the terms of the Modified BSD License.",
+            " */",
+            "",
+            "/**",
+            " * Former agent ids: each id of a retired application or Cog, or of an",
+            " * agent folded into another, and the agent it is now (agentspecs'",
+            " * `renamed_from_apps.json`, `renamed_agents`). A stored spec naming one",
+            " * resolves to the agent it is now (`renamedAgentRef`, `currentAgentRef`).",
+            " *",
+            *[f" * {line}" for line in HEADER],
+            " */",
+            "",
+            "/** Each former id, and the agent it is now. */",
+            "export const RENAMED_AGENTS: Readonly<",
+            "  Record<string, { id: string; version: string }>",
+            "> = " + json.dumps(renamed, indent=2) + ";",
+            "",
+            "/**",
+            " * The agent a former id is now, as `id:version` (`steward-aws:0.0.9` is",
+            " * `clouder:0.0.2`); undefined for an id that was never renamed.",
+            " */",
+            "export function renamedAgentRef(ref: string): string | undefined {",
+            "  const at = ref.lastIndexOf(':');",
+            "  const id = at > 0 && ref.slice(at + 1).includes('.') ? ref.slice(0, at) : ref;",
+            "  const renamed = Object.prototype.hasOwnProperty.call(RENAMED_AGENTS, id)",
+            "    ? RENAMED_AGENTS[id]",
+            "    : undefined;",
+            "  return renamed ? `${renamed.id}:${renamed.version}` : undefined;",
+            "}",
+            "",
+        ]
+    )
+
+
+def generate_python_code(
+    specs: list[dict[str, Any]],
+    built: dict[str, str],
+    renamed: dict[str, dict[str, str]] | None = None,
+) -> str:
     """Generate the Python agent catalogue."""
     lines = [
         "# Copyright (c) 2025-2026 Datalayer, Inc.",
@@ -419,14 +475,21 @@ def generate_python_code(specs: list[dict[str, Any]], built: dict[str, str]) -> 
             "#: page composed on the Canvas) or `written` (its spec written out).",
             f"AGENT_BUILT: Dict[str, Literal['python', 'canvas', 'written']] = {built!r}",
             "",
+            "#: Each former agent id and the agent it is now (agentspecs' renamed_from_apps.json,",
+            "#: `agentspecs.agents.renamed_agents`).",
+            f"RENAMED_AGENTS: Dict[str, Dict[str, str]] = {renamed or {}!r}",
+            "",
             "",
             "def get_catalogue_agent(agent_id: str) -> AgentSpec | None:",
-            '    """An agent, by `id` or `id:version`, or None."""',
+            '    """An agent, by `id` or `id:version`, or None; a former id is the agent it is now."""',
             "    found = AGENT_CATALOGUE.get(agent_id)",
             "    if found is not None:",
             "        return found",
             '    base, _, version = agent_id.rpartition(":")',
-            '    return AGENT_CATALOGUE.get(base) if base and "." in version else None',
+            '    identity = base if base and "." in version else agent_id',
+            "    if identity in RENAMED_AGENTS:",
+            '        identity = RENAMED_AGENTS[identity]["id"]',
+            "    return AGENT_CATALOGUE.get(identity)",
             "",
             "",
             "def list_catalogue_agents(kind: str | None = None) -> list[AgentSpec]:",
@@ -457,6 +520,10 @@ def generate_typescript_code(
         "",
         "import type { AgentBuilt, AgentKind, AgentSpec } from '../types/agentspecs';",
         "",
+        "import { renamedAgentRef } from './renamedAgents';",
+        "",
+        "export { RENAMED_AGENTS, renamedAgentRef } from './renamedAgents';",
+        "",
     ]
     for spec in specs:
         # What TypeScript reads only when it is said: an agent's presentation,
@@ -471,19 +538,40 @@ def generate_typescript_code(
         [
             "};",
             "",
-            "/** An agent, by `id` or `id:version`, or undefined. */",
-            "export function getCatalogueAgent(ref: string): AgentSpec | undefined {",
-            "  // Own entries only: `constructor` and `toString` are not agents.",
-            "  const own = (id: string): AgentSpec | undefined =>",
-            "    Object.prototype.hasOwnProperty.call(AGENT_CATALOGUE, id)",
-            "      ? AGENT_CATALOGUE[id]",
-            "      : undefined;",
+            "// Own entries only: `constructor` and `toString` are not agents.",
+            "const own = (id: string): AgentSpec | undefined =>",
+            "  Object.prototype.hasOwnProperty.call(AGENT_CATALOGUE, id)",
+            "    ? AGENT_CATALOGUE[id]",
+            "    : undefined;",
+            "",
+            "const idOf = (ref: string): string => {",
             "  const at = ref.lastIndexOf(':');",
-            "  return (",
-            "    own(ref) ??",
-            "    (at > 0 && ref.slice(at + 1).includes('.')",
-            "      ? own(ref.slice(0, at))",
-            "      : undefined)",
+            "  return at > 0 && ref.slice(at + 1).includes('.') ? ref.slice(0, at) : ref;",
+            "};",
+            "",
+            "/**",
+            " * An agent, by `id` or `id:version`, or undefined; a former id",
+            " * (`RENAMED_AGENTS`) is the agent it is now.",
+            " */",
+            "export function getCatalogueAgent(ref: string): AgentSpec | undefined {",
+            "  const renamed = own(idOf(ref)) ? undefined : renamedAgentRef(ref);",
+            "  return own(ref) ?? own(idOf(renamed ?? ref));",
+            "}",
+            "",
+            "/**",
+            " * An agent reference as the catalogue knows it now: an agent of the",
+            " * catalogue as given, a former id the agent it is now at the version",
+            " * agentspecs names (agentspecs' `current_agent_ref`).",
+            " *",
+            " * @throws {Error} For an id that is neither the catalogue's nor a former",
+            " * one: refused, never read as some default.",
+            " */",
+            "export function currentAgentRef(ref: string): string {",
+            "  if (own(idOf(ref))) return ref;",
+            "  const renamed = renamedAgentRef(ref);",
+            "  if (renamed) return renamed;",
+            "  throw new Error(",
+            "    `There is no agent '${idOf(ref)}': the catalogue does not have it, and it is not a former id of one (renamed_from_apps.json).`,",
             "  );",
             "}",
             "",
@@ -733,8 +821,13 @@ def write_catalogue(
 ) -> None:
     """Write the agent catalogue, the action classes and the spec's JSON Schema."""
     specs, actions = load_specs(specs_dir)
+    renamed = renamed_of(specs_dir, {str(spec["id"]) for spec in specs})
     outputs = [
-        (python_output, generate_python_code(specs, actions["built"])),
+        (python_output, generate_python_code(specs, actions["built"], renamed)),
+        (
+            typescript_output.with_name("renamedAgents.ts"),
+            generate_renamed_typescript_code(renamed),
+        ),
         (typescript_output, generate_typescript_code(specs, actions["built"])),
         (
             typescript_output.with_name("agentSources.ts"),

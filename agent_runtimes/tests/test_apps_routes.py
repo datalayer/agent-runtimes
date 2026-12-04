@@ -117,7 +117,7 @@ def test_an_application_is_read_validated_and_typed_for_the_runtime() -> None:
     assert rules[0].applies_to == ["delete"]
     with pytest.raises(AgentNotRunnable) as refused:
         load_agent({**WEB_RESEARCH, "extends": "no-such-agent"})
-    assert "Parent spec 'no-such-agent' is not defined" in refused.value.problems[0]
+    assert "There is no agent 'no-such-agent'" in refused.value.problems[0]
 
 
 def test_configure_runs_the_applications_agent_with_what_it_says(client: Any) -> None:

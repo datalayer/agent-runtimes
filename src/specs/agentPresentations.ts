@@ -86,7 +86,7 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   'clouder-demo': {
     id: 'clouder-demo',
-    version: '0.0.16',
+    version: '0.0.17',
     name: 'Clouder Demo',
     emoji: '☁️',
     description:
@@ -163,7 +163,7 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   'marketer-demo': {
     id: 'marketer-demo',
-    version: '0.0.12',
+    version: '0.0.13',
     name: 'Marketer Demo',
     emoji: '📣',
     description:

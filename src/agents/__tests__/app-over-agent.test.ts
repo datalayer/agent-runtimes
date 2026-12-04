@@ -22,7 +22,8 @@ import {
   parseAgentspec,
 } from '../agents/agentspec';
 import { resolveAgentOf, effectiveUiOf } from '../agentUiChoices';
-import { getCatalogueAgent } from '../../specs/agentCatalogue';
+import { documentShapeProblems } from '../agents/checks';
+import { currentAgentRef, getCatalogueAgent } from '../../specs/agentCatalogue';
 import { getAgentspecs } from '../../specs/agents';
 
 interface MergeCase {
@@ -173,5 +174,87 @@ describe('null resets, left out inherits', () => {
       ...plugins(getAgentspecs('data-analyst')?.ui ?? []),
       'app-page',
     ]);
+  });
+});
+
+describe('the markers, in a list inside a block and in ui', () => {
+  const demo = {
+    schema: 'agent/v1',
+    id: 'd',
+    name: 'D',
+    kind: 'chat',
+    extends: 'clouder:0.0.2',
+    ui: ['!replace', { plugin: 'chat' }],
+    evals: { cases: ['!replace', { ask: 'Hello?', expect: 'It greets.' }] },
+    record: { include: ['!replace', 'conversations'] },
+  };
+
+  it('keeps them by where they are said, and writes them back there', () => {
+    const { app, problems } = parseAgentspec(demo);
+    expect(problems).toEqual([]);
+    expect(app.directives).toEqual({
+      ui: ['!replace'],
+      'evals.cases': ['!replace'],
+      'record.include': ['!replace'],
+    });
+    expect(app.evals.cases.map(c => c.ask)).toEqual(['Hello?']);
+    const dumped = dumpAgentspec(app) as Record<string, any>;
+    expect(dumped.evals.cases[0]).toBe('!replace');
+    expect(dumped.record.include).toEqual(['!replace', 'conversations']);
+    expect(parseAgentspec(dumped).app.directives).toEqual(app.directives);
+  });
+
+  it('are no shape problem', () => {
+    expect(documentShapeProblems(demo)).toEqual([]);
+  });
+
+  it('draws an agent that replaces its UI with its own alone', () => {
+    const { app } = parseAgentspec(demo);
+    expect(plugins(resolveAgentOf(app).ui)).toEqual(['chat']);
+    const appended = parseAgentspec({ ...demo, ui: [{ plugin: 'chat' }] }).app;
+    // Without the marker its list appends: chat, which clouder lists, in its place.
+    expect(plugins(resolveAgentOf(appended).ui)).toEqual(
+      plugins(getAgentspecs('clouder')?.ui ?? []),
+    );
+  });
+
+  it('gives the public demos their own UI', () => {
+    for (const id of ['clouder-demo', 'marketer-demo']) {
+      const app = getCatalogueAgent(id)!;
+      const own = getAgentspecs(id)!;
+      expect(plugins(own.ui ?? [])[0]).toBe('chat');
+      expect(plugins(own.ui ?? [])).not.toContain('public-library');
+      expect(plugins(own.ui ?? [])).not.toContain('page-layout');
+      expect(
+        app.evals.cases.some(c => c.ask.startsWith('Scan the account')),
+      ).toBe(false);
+    }
+  });
+});
+
+describe('a former id', () => {
+  it('is the agent it is now', () => {
+    expect(currentAgentRef('steward-aws:0.0.9')).toBe('clouder:0.0.2');
+    expect(currentAgentRef('clouder:0.0.1')).toBe('clouder:0.0.1');
+    expect(getCatalogueAgent('steward-aws')?.id).toBe('clouder');
+    expect(getAgentspecs('aws-steward-agent:0.0.3')?.id).toBe('clouder');
+    const stored = parseAgentspec({
+      schema: 'agent/v1',
+      id: 'mine',
+      name: 'Mine',
+      kind: 'chat',
+      extends: 'steward-aws:0.0.9',
+    }).app;
+    expect(plugins(resolveAgentOf(stored).ui)).toEqual(
+      plugins(getAgentspecs('clouder')?.ui ?? []),
+    );
+  });
+
+  it("is refused when it is neither the catalogue's nor a former one", () => {
+    expect(() => currentAgentRef('nobody-ever:0.0.1')).toThrow(
+      /no agent 'nobody-ever'.*renamed_from_apps.json/,
+    );
+    expect(getCatalogueAgent('nobody-ever')).toBeUndefined();
+    expect(getAgentspecs('nobody-ever')).toBeUndefined();
   });
 });
