@@ -1708,6 +1708,39 @@ async def _under_its_recorded_uid(
     )
 
 
+def _the_runtimes_own_for_its_visitors(
+    request: "CreateAgentRequest", http_request: Request
+) -> bool:
+    """Whether a create is the runtime's own, of the agent its deployment's visitors talk to.
+
+    A deployment's runtime holds a second agent beside the deployment's own:
+    ``at-<slug>``, the one a visitor without an account talks to
+    (`visitors.ensure_address_agent`), made by the runtime itself through this
+    route from what ai-agents answered nobody. It is made as said, where every
+    other create here is made as the deployment's (:func:`_as_deployed`). Only
+    for the pod itself, told by the secret it holds (`callers.is_the_pod`, on a
+    runtime that holds one): anybody else naming a visitor's agent is answered
+    as anybody is, with the deployment's agent and nothing they sent.
+    """
+    from agent_runtimes.agents.callers import POD_SECRET_HEADER, is_the_pod
+    from agent_runtimes.agents.principal import holds_a_pod_secret
+    from agent_runtimes.agents.visitors import agent_of
+
+    app = str((request.agentspec_instance or {}).get("visitor_app") or "")
+    if not app or not holds_a_pod_secret():
+        return False
+    try:
+        named = agent_of(app)
+    except ValueError:
+        return False
+    if str(request.name or "") != named:
+        return False
+    client = getattr(http_request, "client", None)
+    host = getattr(client, "host", None)
+    headers = getattr(http_request, "headers", None) or {}
+    return is_the_pod(host, headers.get(POD_SECRET_HEADER))
+
+
 #: One creation at a time per agent's name: a caller that asks again while
 #: its first create still runs (a harness takes a minute to launch; a client
 #: gives up before) waits for it, then is answered about the agent made —
@@ -1773,7 +1806,8 @@ async def _create_agent(
         )
         if refused:
             raise HTTPException(status_code=403, detail=refused)
-        request, deployed = await _as_deployed(request, http_request)
+        if not _the_runtimes_own_for_its_visitors(request, http_request):
+            request, deployed = await _as_deployed(request, http_request)
 
     # Generate agent ID from name (lowercase, replace spaces with hyphens)
     agent_id = request.name.lower().replace(" ", "-")
