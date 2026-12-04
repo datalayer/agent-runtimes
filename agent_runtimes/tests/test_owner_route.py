@@ -50,10 +50,8 @@ def a_persons_runtime(
         What was asked of IAM and ai-agents, in order.
     """
     from agent_runtimes.agents import principal
-    from agent_runtimes.agents.anonymous_shared import ANONYMOUS_SHARED_ENV
 
     principal.forget_runtime_proof()
-    monkeypatch.delenv(ANONYMOUS_SHARED_ENV, raising=False)
     monkeypatch.delenv("DATALAYER_API_KEY", raising=False)
     monkeypatch.setenv("DATALAYER_USER_TOKEN", "the-persons-token")
     monkeypatch.setenv("DATALAYER_IAM_URL", "https://iam.example")
@@ -152,17 +150,6 @@ def test_an_identity_iam_no_longer_accepts_is_said(
     expired = jwt.encode({"exp": int(time.time()) - 60}, "k" * 32, algorithm="HS256")
     monkeypatch.setenv("DATALAYER_USER_TOKEN", expired)
     assert owner.identity_refusal("datalayer-whoami") == owner.EXPIRED
-
-
-def test_the_anonymous_shared_runtime_runs_for_nobody(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The Anonymous Shared Runtime answers no account."""
-    from agent_runtimes.agents.anonymous_shared import ANONYMOUS_SHARED_ENV
-
-    monkeypatch.setenv(ANONYMOUS_SHARED_ENV, "example")
-    answer = client().get("/api/v1/owner")
-    assert answer.status_code == 409 and answer.json()["detail"] == owner.VISITORS
 
 
 def _principal_token() -> str:
@@ -485,7 +472,6 @@ def test_the_sandbox_reaches_the_identity_and_the_events_only_while_code_runs(
 ) -> None:
     """Through OwnRoutesOnly: the identity at any time, the events while code runs."""
     from agent_runtimes.agents import enforcement
-    from agent_runtimes.agents.anonymous_shared import ANONYMOUS_SHARED_ENV
 
     sandbox = TestClient(runtime_app, client=POD)
     # Who it runs for is its owner's public face there: answered at any time.
@@ -506,10 +492,6 @@ def test_the_sandbox_reaches_the_identity_and_the_events_only_while_code_runs(
     assert outside.get("/api/v1/owner/events?agent_id=a").status_code == 404
     assert sandbox.get("/api/v1/runtime/status").status_code == 404
     assert sandbox.delete("/api/v1/owner/events/evt-1").status_code == 404
-    # The Anonymous Shared Runtime answers neither.
-    monkeypatch.setenv(ANONYMOUS_SHARED_ENV, "example")
-    assert sandbox.get("/api/v1/owner").status_code == 404
-    assert sandbox.get("/api/v1/owner/events?agent_id=a").status_code == 404
 
 
 # --- the address and the identity are never the caller's to choose ----
@@ -735,7 +717,6 @@ def test_an_events_request_keeps_its_read_flag_and_takes_no_unknown_field(
 RUNTIME_KINDS = (
     "person",
     "nobody",
-    "visitors",
     "served",
     "launched-by-owner",
     "launched",
@@ -754,7 +735,6 @@ def runtime_kind(
         The kind set up.
     """
     from agent_runtimes.agents import enforcement, principal
-    from agent_runtimes.agents.anonymous_shared import ANONYMOUS_SHARED_ENV
     from agent_runtimes.tools import social
 
     kind = request.param
@@ -764,8 +744,6 @@ def runtime_kind(
     if kind == "nobody":
         monkeypatch.delenv("DATALAYER_USER_TOKEN")
         social.give_social_token(None)
-    if kind == "visitors":
-        monkeypatch.setenv(ANONYMOUS_SHARED_ENV, "example")
     if kind in ("served", "launched-by-owner", "launched"):
         monkeypatch.setattr(principal, "deployments_served", lambda: ["dep-1"])
         monkeypatch.setattr(
@@ -854,7 +832,7 @@ def test_a_publication_is_not_ready_without_the_owners_launch(
 ) -> None:
     """Served with no launch proof: the gate answers no publication, readiness says so."""
     from agent_runtimes.agents import principal
-    from agent_runtimes.agents.anonymous_shared import sandbox_may_publish
+    from agent_runtimes.agents.own_routes import sandbox_may_publish
 
     monkeypatch.setattr(principal, "a_deployment_is_served", lambda: True)
     assert principal.kernel_holds_owner_secrets() is True

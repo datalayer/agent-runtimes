@@ -29,7 +29,10 @@ from pydantic_ai.tools import ToolDefinition
 
 from agent_runtimes.agents import browser as browsing
 from agent_runtimes.agents import computer, sessions
-from agent_runtimes.agents.anonymous_shared import enter_visitor_run, leave_visitor_run
+from agent_runtimes.agents.visitors import (
+    enter_visitor_run,
+    leave_visitor_run,
+)
 from agent_runtimes.agents.browser import PageSeen, refusal_of
 from agent_runtimes.agents.computer import (
     BROWSE_TOOLS,

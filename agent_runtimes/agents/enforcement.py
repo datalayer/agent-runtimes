@@ -86,7 +86,6 @@ from pydantic_ai.exceptions import SkipToolExecution
 from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.tools import ToolDefinition
 
-from agent_runtimes.agents.anonymous_shared import visitor_refusal
 from agent_runtimes.agents.computer import (
     COMPUTER_CLASSES,
     SHELL_TOOLS,
@@ -142,6 +141,7 @@ from agent_runtimes.agents.saving import (
     signed,
 )
 from agent_runtimes.agents.saving import signature as sentence_for
+from agent_runtimes.agents.visitors import visitor_refusal
 from agent_runtimes.guardrails.common import GuardrailBlockedError
 from agent_runtimes.memory.capability import MEMORY_TOOL_CLASSES
 from agent_runtimes.output.formats import OUTPUT_TOOLS, outputs_toolset, tool_given

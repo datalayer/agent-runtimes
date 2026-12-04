@@ -753,13 +753,7 @@ class MCPLifecycleManager:
             # runtime launched without one — a pool runtime a hosted page or
             # the keeper gave an agent — sends the principal's token,
             # which the gateway reads as a run with an identity of its own.
-            # On the Anonymous Shared Runtime, the gateway's Odoo servers start with
-            # the demo books' key, for a catalogue Battle's runs alone.
             principal = self._principal_key(server_id, config, env)
-            if not principal and self._asks_for_datalayer_key(config):
-                from agent_runtimes.agents.battle_books import books_start_key
-
-                principal = books_start_key(server_id, env)
             if principal:
                 env["DATALAYER_API_KEY"] = principal
 

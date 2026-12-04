@@ -1472,11 +1472,11 @@ class LiveSession:
         self._may_go_on()
         # A host's visitor is capped at ai-agents' exchange, and their
         # turn calls the models as the deployment's principal: not as the
-        # Anonymous Shared Runtime's visitor, whose own token does.
+        # visitor at its address, whose own token does.
         host_visitor = is_host_visitor(self.opened_by)
         visitor = self.opened_by.kind == "visitor" and not host_visitor
         if visitor and counts:
-            from agent_runtimes.agents.anonymous_shared import admit_turn
+            from agent_runtimes.agents.visitors import admit_turn
 
             refusal = admit_turn(
                 self.opened_by.uid,
@@ -1494,13 +1494,13 @@ class LiveSession:
 
         async def runner() -> None:
             """The turn, framed, its failure said on the stream."""
-            from agent_runtimes.agents.anonymous_shared import (
+            from agent_runtimes.agents.memory import remember_for
+            from agent_runtimes.agents.switches import enter_conversation_switches
+            from agent_runtimes.agents.visitors import (
                 enter_battle_run,
                 enter_visitor_run,
                 use_turn_token,
             )
-            from agent_runtimes.agents.memory import remember_for
-            from agent_runtimes.agents.switches import enter_conversation_switches
 
             # It remembers for whoever opened the session, each person apart,
             # a visitor not signed in nothing.

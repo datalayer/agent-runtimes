@@ -1,12 +1,13 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A public agent's own company connection, on the Anonymous Shared Runtime.
+"""A public agent's own company connection, for its visitors.
 
-ai-agents gives this runtime, with its own key, the principal's token of a
-deployment that lets its visitors use one company in its owner's account: the
-run reaches that company with it, and a visitor's turn may read, propose and
-confirm there. Every other company, tool and deployment still only reads.
+ai-agents says to the runtime a deployment runs on, with the key that runtime
+is given, the one company the deployment lets its visitors use in its owner's
+account: a visitor's run reaches that company as the deployment's principal,
+whose token the runtime holds already, and a visitor's turn may read, propose
+and confirm there. Every other company, tool and deployment still only reads.
 """
 
 from __future__ import annotations
@@ -18,9 +19,9 @@ import httpx
 import pytest
 
 from agent_runtimes.agents import (
-    anonymous_shared,
     poppy_connections,
     principal,
+    visitors,
     visitors_poppy,
 )
 from agent_runtimes.agents.principal import gateway_toolsets_of_the_run
@@ -31,7 +32,7 @@ from agent_runtimes.models.models import remember_agentspec_instance
 AGENT = "agent-shopper-demo"
 SHOP = "online-shop.agent.datalayer.ai"
 OTHER = "manzanita.examples.datalayer.run"
-TOKEN = "visitors-principal-token"
+TOKEN = "the-deployments-principal-token"
 
 
 def _app(*connections: dict[str, Any]) -> Any:
@@ -64,7 +65,13 @@ def world(monkeypatch: Any) -> Any:
 
     monkeypatch.setattr(datalayer_gateway, "tracing_client", client)
     monkeypatch.setattr(visitors_poppy, "_ask", ask)
-    monkeypatch.setenv(anonymous_shared.ANONYMOUS_SHARED_ENV, "chat-agent")
+    # The runtime dep-shopper runs on, always on: it serves it and holds its
+    # principal's token, as the keeper gave it; the turn under way is a visitor's.
+    monkeypatch.setattr(principal, "deployments_served", lambda: ["dep-shopper"])
+    monkeypatch.setattr(visitors, "in_visitor_turn", lambda: True)
+    principal.give_principal_token(
+        "dep-shopper", TOKEN, expires_in=3600, principal_uid="p-shopper"
+    )
     monkeypatch.setenv(visitors_poppy.KEY_ENV, "visitors-runtime-key")
     visitors_poppy.forget()
     poppy_connections.forget()
@@ -87,9 +94,6 @@ def world(monkeypatch: Any) -> Any:
 
 def _let_in(world: Any) -> None:
     world.answers["dep-shopper"] = {
-        "access_token": TOKEN,
-        "expires_in": 3600,
-        "principal_uid": "p-shopper",
         "companies": {SHOP: ["catalog:read", "orders:write"]},
     }
 
@@ -122,7 +126,10 @@ async def test_a_deployment_ai_agents_does_not_let_further_reaches_no_company(
     toolsets = await gateway_toolsets_of_the_run(
         AGENT, [SimpleNamespace(id="datalayer")], "visitors-token"
     )
-    assert world.seen == [] and len(toolsets) == 0
+    # The gateway alone, as the deployment's principal (its visitors only read
+    # there); no company's toolset beside it.
+    assert world.seen == [{"Authorization": f"Bearer {TOKEN}"}]
+    assert len(toolsets) == 1
     # Refused, it is not asked again at every turn.
     await gateway_toolsets_of_the_run(
         AGENT, [SimpleNamespace(id="datalayer")], "visitors-token"
@@ -131,16 +138,39 @@ async def test_a_deployment_ai_agents_does_not_let_further_reaches_no_company(
 
 
 @pytest.mark.asyncio
-async def test_without_its_key_or_off_the_anonymous_shared_runtime_nothing_is_asked(
+async def test_without_its_key_or_on_another_runtime_nothing_is_asked(
     world: Any, monkeypatch: Any
 ) -> None:
     _let_in(world)
     visitors_poppy.forget()
     monkeypatch.delenv(visitors_poppy.KEY_ENV)
     assert await visitors_poppy.ensure("dep-shopper") is False
-    monkeypatch.delenv(anonymous_shared.ANONYMOUS_SHARED_ENV)
+    # With its key, on a runtime that does not serve the deployment: not asked.
+    visitors_poppy.forget()
+    monkeypatch.setenv(visitors_poppy.KEY_ENV, "visitors-runtime-key")
+    monkeypatch.setattr(principal, "deployments_served", lambda: ["dep-other"])
+    assert await visitors_poppy.ensure("dep-shopper") is False
+    # Serving it, with no principal's token held for it: not asked either.
+    monkeypatch.setattr(principal, "deployments_served", lambda: ["dep-shopper"])
+    principal.forget_principal_token("dep-shopper")
     assert await visitors_poppy.ensure("dep-shopper") is False
     assert world.asked == []
+
+
+@pytest.mark.asyncio
+async def test_what_ai_agents_said_is_asked_again_after_a_while(
+    world: Any, monkeypatch: Any
+) -> None:
+    """Its owner no longer letting visitors use the company is heard: asked once,
+    believed for a while, then asked again."""
+    _let_in(world)
+    assert await visitors_poppy.ensure("dep-shopper") is True
+    assert await visitors_poppy.ensure("dep-shopper") is True
+    assert len(world.asked) == 1
+    world.answers["dep-shopper"] = {"companies": {}}
+    monkeypatch.setattr(visitors_poppy, "ASKED_SECONDS", 0.0)
+    assert await visitors_poppy.ensure("dep-shopper") is False
+    assert len(world.asked) == 2
 
 
 def _tool(domain: str, name: str) -> str:
@@ -151,41 +181,39 @@ def _tool(domain: str, name: str) -> str:
 async def test_a_visitor_proposes_and_confirms_there_and_nowhere_else(
     world: Any, monkeypatch: Any
 ) -> None:
-    monkeypatch.setattr(anonymous_shared, "in_visitor_turn", lambda: True)
+    monkeypatch.setattr(visitors, "in_visitor_turn", lambda: True)
     visitors_poppy._RUN_COMPANIES.set({SHOP: ("catalog:read", "orders:write")})
     propose, confirm = _tool(SHOP, "pap_propose"), _tool(SHOP, "pap_confirm")
-    assert anonymous_shared.visitor_refusal(propose, ["write"], DO_IT) == ""
-    assert anonymous_shared.visitor_refusal(confirm, ["write", "buy"], DO_IT) == ""
+    assert visitors.visitor_refusal(propose, ["write"], DO_IT) == ""
+    assert visitors.visitor_refusal(confirm, ["write", "buy"], DO_IT) == ""
     # Another company: still only reads.
-    assert "only reads" in anonymous_shared.visitor_refusal(
+    assert "only reads" in visitors.visitor_refusal(
         _tool(OTHER, "pap_propose"), ["write"], DO_IT
     )
     # Another tool of the same company: never a sign-in, a disconnect or a message.
-    assert "only reads" in anonymous_shared.visitor_refusal(
+    assert "only reads" in visitors.visitor_refusal(
         _tool(SHOP, "pap_sign_in"), ["write"], DO_IT
     )
-    assert "only reads" in anonymous_shared.visitor_refusal(
+    assert "only reads" in visitors.visitor_refusal(
         _tool(SHOP, "pap_ask"), ["send"], DO_IT
     )
     # A rule that waits for a person: nobody is there.
-    assert anonymous_shared.visitor_refusal(propose, ["write"], ASK_FIRST) != ""
+    assert visitors.visitor_refusal(propose, ["write"], ASK_FIRST) != ""
     # Any other tool that does more than read.
-    assert "only reads" in anonymous_shared.visitor_refusal(
-        "gmail.send", ["send"], DO_IT
-    )
+    assert "only reads" in visitors.visitor_refusal("gmail.send", ["send"], DO_IT)
 
 
 @pytest.mark.asyncio
 async def test_another_deployments_run_lets_no_visitor_further(
     world: Any, monkeypatch: Any
 ) -> None:
-    monkeypatch.setattr(anonymous_shared, "in_visitor_turn", lambda: True)
+    monkeypatch.setattr(visitors, "in_visitor_turn", lambda: True)
     visitors_poppy._RUN_COMPANIES.set({})
-    assert "only reads" in anonymous_shared.visitor_refusal(
+    assert "only reads" in visitors.visitor_refusal(
         _tool(SHOP, "pap_propose"), ["write"], DO_IT
     )
     visitors_poppy._RUN_COMPANIES.set(None)
-    assert "only reads" in anonymous_shared.visitor_refusal(
+    assert "only reads" in visitors.visitor_refusal(
         _tool(SHOP, "pap_confirm"), ["write", "buy"], DO_IT
     )
 
@@ -196,12 +224,7 @@ async def test_a_scope_the_company_does_not_let_in_is_never_let_in(
 ) -> None:
     # ai-agents names the company only when the deployment's grant asks no more than the
     # permissions it lets visitors use; a deployment asking another is answered nothing.
-    world.answers["dep-shopper"] = {
-        "access_token": TOKEN,
-        "expires_in": 3600,
-        "principal_uid": "p",
-        "companies": {},
-    }
+    world.answers["dep-shopper"] = {"companies": {}}
     assert await visitors_poppy.ensure("dep-shopper") is False
 
 
@@ -258,7 +281,7 @@ async def test_a_visitors_run_is_offered_read_propose_and_confirm_at_that_compan
     world: Any, monkeypatch: Any
 ) -> None:
     """`pap_mcp_call` and every company tool outside the three are
-    not offered to the model on the Anonymous Shared Runtime — it could reach the order operation
+    not offered to the model in a visitor's turn — it could reach the order operation
     around the approval the gateway records."""
     monkeypatch.setattr(displays, "DisplayMCPToolset", _GatewayTools)
     _let_in(world)
@@ -302,12 +325,7 @@ async def test_a_deployment_not_let_further_and_another_company_are_offered_no_c
     # Let in at another company than the one its agent names as its owner's: none either.
     visitors_poppy.forget()
     monkeypatch.setenv(visitors_poppy.KEY_ENV, "visitors-runtime-key")
-    world.answers["dep-shopper"] = {
-        "access_token": TOKEN,
-        "expires_in": 3600,
-        "principal_uid": "p-shopper",
-        "companies": {OTHER: ["catalog:read"]},
-    }
+    world.answers["dep-shopper"] = {"companies": {OTHER: ["catalog:read"]}}
     assert (
         _company_tools(await gateway_toolsets_of_the_run(AGENT, [], "visitors-token"))
         == []
@@ -318,7 +336,7 @@ async def test_a_deployment_not_let_further_and_another_company_are_offered_no_c
 async def test_a_signed_in_persons_run_keeps_every_company_tool(
     world: Any, monkeypatch: Any
 ) -> None:
-    """Only the Anonymous Shared Runtime narrows the list: elsewhere the company's toolset is whole."""
+    """Only a visitor's turn narrows the list: for anybody else the company's toolset is whole."""
     monkeypatch.setattr(displays, "DisplayMCPToolset", _GatewayTools)
     toolsets = datalayer_gateway.toolsets_for_the_run(
         [],
@@ -342,64 +360,36 @@ def test_the_filter_offers_the_names_given_and_no_other() -> None:
     ]
 
 
-# --- the execution its token was issued for has ended: renewed once --------
+# --- its token is the runtime's own, renewed by its keeper ----------------------
 
 
 @pytest.mark.asyncio
-async def test_an_ended_execution_drops_the_token_and_asks_ai_agents_once(
+async def test_the_principals_token_is_never_asked_for_with_a_visitors(
     world: Any, monkeypatch: Any
 ) -> None:
-    """After the deployment moved to a new spec version, the
-    gateway refused every call with the token held; the Anonymous Shared Runtime drops it,
-    asks for a new one once, and the call is asked again with it."""
+    """The token a visitor's run reaches the company with is the one the runtime
+    holds for its deployment: ai-agents is asked the companies with the runtime's
+    key, never a token with the visitor's, and what it answers is not held as one."""
     monkeypatch.setattr(displays, "DisplayMCPToolset", _GatewayTools)
     _GatewayTools.made.clear()
-    _let_in(world)
-    await gateway_toolsets_of_the_run(AGENT, [], "visitors-token")
-    (company,) = _GatewayTools.made
-    assert company.renew_token is not None
-    world.answers["dep-shopper"] = {
-        **world.answers["dep-shopper"],
-        "access_token": "renewed",
-    }
-    assert await company.renew_token(TOKEN) == "renewed"
-    assert principal.principal_token("dep-shopper") == "renewed"
-    # Another toolset of the run, still with the old token: given the new one, ai-agents not asked again.
-    assert await company.renew_token(TOKEN) == "renewed"
-    assert len(world.asked) == 2
+    renewals: list[tuple[str, str]] = []
 
+    async def principal_of(deployment: str, bearer: str) -> dict[str, Any]:
+        renewals.append((deployment, bearer))
+        return {"access_token": "another", "expires_in": 3600, "principal_uid": "p"}
 
-@pytest.mark.asyncio
-async def test_concurrent_ended_calls_ask_ai_agents_once(
-    world: Any, monkeypatch: Any
-) -> None:
-    import asyncio
-
-    monkeypatch.setattr(displays, "DisplayMCPToolset", _GatewayTools)
-    _GatewayTools.made.clear()
-    _let_in(world)
-    await gateway_toolsets_of_the_run(AGENT, [], "visitors-token")
-    (company,) = _GatewayTools.made
-    world.answers["dep-shopper"] = {
-        **world.answers["dep-shopper"],
-        "access_token": "renewed",
-    }
-    assert await asyncio.gather(
-        company.renew_token(TOKEN), company.renew_token(TOKEN)
-    ) == ["renewed", "renewed"]
-    assert len(world.asked) == 2
-
-
-@pytest.mark.asyncio
-async def test_an_ended_execution_ai_agents_will_not_renew_gives_no_token(
-    world: Any, monkeypatch: Any
-) -> None:
-    monkeypatch.setattr(displays, "DisplayMCPToolset", _GatewayTools)
-    _GatewayTools.made.clear()
-    _let_in(world)
-    await gateway_toolsets_of_the_run(AGENT, [], "visitors-token")
-    (company,) = _GatewayTools.made
-    del world.answers["dep-shopper"]
-    assert await company.renew_token(TOKEN) == ""
-    # The ended token is not kept: the next turn reaches no company with it.
-    assert principal.principal_token("dep-shopper") is None
+    principal.use_asker(principal_of)
+    try:
+        world.answers["dep-shopper"] = {
+            "access_token": "never-held",
+            "companies": {SHOP: ["catalog:read", "orders:write"]},
+        }
+        await gateway_toolsets_of_the_run(AGENT, [], "visitors-token")
+        (company,) = _GatewayTools.made
+        assert principal.principal_token("dep-shopper") == TOKEN
+        # An execution that ended: its keeper renews it; a visitor's token asks nothing.
+        if company.renew_token is not None:
+            await company.renew_token(TOKEN)
+        assert all(bearer != "visitors-token" for _, bearer in renewals)
+    finally:
+        principal.use_asker(None)

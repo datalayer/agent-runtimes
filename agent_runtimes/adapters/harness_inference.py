@@ -602,7 +602,7 @@ def inference_url(environment: Mapping[str, str] | None = None) -> str | None:
 
 def base_url(route: Route) -> str:
     """Where a harness calls for that route: the relay on the pod's loopback."""
-    from agent_runtimes.agents.anonymous_shared import loopback_url
+    from agent_runtimes.agents.visitors import loopback_url
 
     return f"{loopback_url()}/api/v1/inference/relay{route.path}"
 

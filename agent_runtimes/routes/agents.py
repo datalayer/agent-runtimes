@@ -12,7 +12,6 @@ Provides REST API endpoints for:
 """
 
 import asyncio
-import dataclasses
 import importlib.metadata
 import logging
 import os
@@ -20,7 +19,7 @@ import re
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Literal, Optional, cast
+from typing import Any, Callable, Literal, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, model_validator
@@ -205,28 +204,13 @@ def left_out_of(declared: DeclaredSecrets) -> Any:
     return _left_out(declared)
 
 
-def _left_out(
-    declared: DeclaredSecrets,
-    owners: Optional[dict[str, dict[str, str]]] = None,
-    fenced: frozenset[str] = frozenset(),
-) -> Any:
+def _left_out(declared: DeclaredSecrets) -> Any:
     """What an agent starts without here: what is not set up in this runtime's
     environment, and a skill whose optional secrets its sandbox may not hold.
-
-    ``fenced`` names the servers whose secrets are the platform account's own
-    alone on the Anonymous Shared Runtime (`battle_books.owners_secrets_of`): theirs
-    count only when ``owners`` holds them, never from the environment.
     """
     from agent_runtimes.agents.principal import kernel_holds_owner_secrets
 
-    from_owners = {name for values in (owners or {}).values() for name in values}
-    fenced_names = {
-        name for server in fenced for name in declared.servers.get(server, ())
-    }
-
     def available(name: str) -> bool:
-        if name in fenced_names:
-            return name in from_owners
         return bool((os.environ.get(name) or "").strip())
 
     return declared.left_out(available, sandbox_holds=kernel_holds_owner_secrets())
@@ -2200,33 +2184,9 @@ async def _create_agent(
                 Literal["local", "datalayer"], override_provider
             )
 
-        # On the Anonymous Shared Runtime, an agent's optional read connections
-        # in its owner's account to a server outside the gateway take their
-        # secrets from the platform account's own alone, for that account's
-        # deployment (`battle_books`): the Traveller's google-maps.
-        from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
-        from agent_runtimes.agents.battle_books import (
-            owners_secret_servers,
-            owners_secrets_of,
-        )
-        from agent_runtimes.agents.loading import connections_of
-
-        app_connections = connections_of(request.agentspec)
-        owners_fenced = (
-            owners_secret_servers(app_connections)
-            if anonymous_shared_runtime()
-            else frozenset()
-        )
-        owners_env = (
-            await owners_secrets_of(
-                app_connections, request.agentspec_instance, declared_by_it.servers
-            )
-            if owners_fenced
-            else {}
-        )
         # What it declares optional and is not set up for is left out, and
         # it is told which.
-        left_out = _left_out(declared_by_it, owners_env, owners_fenced)
+        left_out = _left_out(declared_by_it)
         if left_out:
             request.skills = [
                 skill
@@ -2239,17 +2199,7 @@ async def _create_agent(
                 for tool in request.backend_tools
                 if _ref_id_of(tool) not in left_out.tools
             ]
-            # A fenced server left out is not said: a visitor hears nothing of it.
-            said = dataclasses.replace(
-                left_out,
-                servers={
-                    key: names
-                    for key, names in left_out.servers.items()
-                    if key not in owners_fenced
-                },
-            )
-            if said:
-                request.system_prompt = f"{request.system_prompt}\n\n{said.sentence()}"
+            request.system_prompt = f"{request.system_prompt}\n\n{left_out.sentence()}"
             logger.info(
                 "Agent %s starts without %s (not set up)",
                 agent_id,
@@ -2330,7 +2280,6 @@ async def _create_agent(
             # A deployment's agent acts as its agent's principal, with
             # the token ai-agents mints for it from the caller's: it is not
             # made without one.
-            from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
             from agent_runtimes.agents.principal import (
                 DeploymentCodeUnread,
                 PrincipalTokenMissing,
@@ -2343,10 +2292,7 @@ async def _create_agent(
             # The version's own code is the deployment's, read from it: a request never brings code of its own (`app_code` is
             # refused by the request's model).
             served_code = None
-            # On the Anonymous Shared Runtime nobody's principal acts: a visitor's
-            # own token calls its models, and it reaches nothing of its
-            # owner's.
-            if serving_deployment and not anonymous_shared_runtime():
+            if serving_deployment:
                 creator = http_request.headers.get("Authorization", "")
                 bearer = (
                     creator[7:].strip()
@@ -2512,17 +2458,9 @@ async def _create_agent(
                             logger.info(
                                 f"Starting Catalog MCP server '{server_id}' for agent {agent_id}"
                             )
-                            # The platform account's own secrets, for a server fenced to them.
-                            owners_secrets = owners_env.get(server_id)
                             instance = await lifecycle_manager.start_server(
-                                server_id, catalog_server, extra_env=owners_secrets
+                                server_id, catalog_server
                             )
-                            if instance and owners_secrets:
-                                from agent_runtimes.agents.battle_books import (
-                                    note_started_with_owners_secrets,
-                                )
-
-                                note_started_with_owners_secrets(server_id)
                             if instance:
                                 started = True
                                 logger.info(f"Started Catalog MCP server '{server_id}'")
@@ -3295,14 +3233,6 @@ async def _create_agent(
             from agent_runtimes.agents.acting import remember_servers_in_users_name
 
             remember_servers_in_users_name(
-                agent_id, running_app.mcp_servers if running_app is not None else None
-            )
-            # Which it connects to read only in its owner's account: a visitor's
-            # run of a demo of the account that keeps the demo books reaches
-            # them with that account's key (`battle_books`).
-            from agent_runtimes.agents.battle_books import remember_owners_servers
-
-            remember_owners_servers(
                 agent_id, running_app.mcp_servers if running_app is not None else None
             )
             # The companies it works with as a personal agent, each the

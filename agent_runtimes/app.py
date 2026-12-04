@@ -1568,9 +1568,6 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         else:
             logger.info("Agent Node mode disabled (use --node to enable)")
 
-        # The Anonymous Shared Runtime makes no agent at start: the Operator makes the examples it
-        # keeps and the platform's anonymous shared agents before it serves, and keeps them.
-
         # AgentCore's A2A contract: the configured agent as a team seat, on
         # port 9000 at `/`, through the runtime's A2A transport. A runtime
         # that runs a deployment serves its agent's sessions, not a
@@ -1707,13 +1704,12 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         lifespan=lifespan,
     )
 
-    # One gate: the
-    # Anonymous Shared Runtime, and a runtime that serves a deployment —
-    # always-on, or launched by a hosted page — answer anybody but the
+    # One gate: a runtime that serves a deployment —
+    # always-on, or launched by a hosted page — answers anybody but the
     # pod itself only on the agent's own routes, websockets and the
     # dynamic AG-UI and A2A mounts included. Inside CORS, so that a page reads
     # the refusal's sentence.
-    from .agents.anonymous_shared import (
+    from .agents.own_routes import (
         OwnersOnly,
         OwnRoutesOnly,
         access_mode,

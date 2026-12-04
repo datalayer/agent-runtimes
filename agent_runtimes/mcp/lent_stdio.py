@@ -64,7 +64,7 @@ def hold(name: str, url: str, token: str) -> str:
 
 def lent_url(handle: str) -> str:
     """Where a harness reaches what a handle holds: the pod's loopback."""
-    from agent_runtimes.agents.anonymous_shared import loopback_url
+    from agent_runtimes.agents.visitors import loopback_url
 
     return f"{loopback_url()}/api/v1/mcp/lent/{handle}"
 

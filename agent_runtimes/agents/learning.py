@@ -156,13 +156,10 @@ class AgentLearningCapability(AbstractCapability[Any]):
             description: One line saying when the skill serves.
             instructions: What to do, step by step, in markdown.
         """
-        from agent_runtimes.agents.anonymous_shared import (
-            anonymous_shared_runtime,
-            in_visitor_turn,
-        )
         from agent_runtimes.agents.record import current_session
+        from agent_runtimes.agents.visitors import in_visitor_turn
 
-        if anonymous_shared_runtime() or in_visitor_turn():
+        if in_visitor_turn():
             return (
                 "Nothing is kept of a conversation without an account: no skill is "
                 "proposed from it. Go on without it."

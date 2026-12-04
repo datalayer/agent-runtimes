@@ -125,7 +125,7 @@ def asked_for_said(meta: Any) -> str:
     caller holding a key granted to the route marks it — the deployment's
     own principal, as ai-agents asks it.
     """
-    from agent_runtimes.agents.anonymous_shared import visitor_of_a2a
+    from agent_runtimes.agents.visitors import visitor_of_a2a
 
     if visitor_of_a2a(meta) or not isinstance(meta, Mapping):
         return ""

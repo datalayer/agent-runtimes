@@ -355,7 +355,7 @@ def launched_for() -> str:
     """The deployment this runtime was launched for, or ``""`` for a runtime launched for none.
 
     As its proof says, from the moment it holds one, before any agent is made
-    there: what `anonymous_shared.OwnRoutesOnly` holds it to, so that the time between
+    there: what `own_routes.OwnRoutesOnly` holds it to, so that the time between
     its launch and its first agent is not one in which its routes answer as a
     person's own runtime's do.
     """
@@ -497,7 +497,7 @@ def a_deployment_is_served() -> bool:
 
     Such a runtime — a deployment's always-on runtime, or the one a hosted page
     launched for it — then answers anybody but itself only on the
-    agent's own routes (`agent_runtimes.agents.anonymous_shared.path_answered`):
+    agent's own routes (`agent_runtimes.agents.own_routes.path_answered`):
     configuring it, making, changing or listing its agents, its MCP servers,
     its sandbox and its monitoring stream are nobody's to reach from outside.
     """
@@ -1305,23 +1305,6 @@ def renewer_after_execution_ended(
     return renew
 
 
-def _visitors_renewal(deployment_uid: str) -> Callable[[], Awaitable[None]]:
-    """The Anonymous Shared Runtime's: the ended token dropped, then asked for once."""
-
-    async def ask_fresh() -> None:
-        from agent_runtimes.agents import visitors_poppy
-
-        forget_principal_token(deployment_uid)
-        await visitors_poppy.ensure(deployment_uid)
-        logger.info(
-            "Deployment %s's execution ended: its visitors' principal token %s.",
-            deployment_uid,
-            "renewed" if principal_token(deployment_uid) else "could not be renewed",
-        )
-
-    return ask_fresh
-
-
 def _deployment_renewal(
     deployment_uid: str, bearer: Optional[str]
 ) -> Callable[[], Awaitable[None]]:
@@ -1392,21 +1375,9 @@ async def gateway_toolsets_of_the_run(
     from agent_runtimes.models.models import agentspec_instance_of
 
     instance = agentspec_instance_of(agent_id)
-    # A server started with the platform account's own secrets (the Traveller's
-    # google-maps) is kept by a run of that account's demo alone (`battle_books`).
-    from agent_runtimes.agents.battle_books import (
-        owners_secret_servers_of_the_run,
-        owners_secrets_left_out,
-    )
-
-    toolsets = owners_secrets_left_out(
-        toolsets, await owners_secret_servers_of_the_run(agent_id, instance)
-    )
     if not instance or not str(instance.get("agentspec_uid") or "").strip():
-        # As the process holds them, but the books only for a Battle's run.
-        from agent_runtimes.agents.battle_books import books_left_out
-
-        return books_left_out(toolsets)
+        # As the process holds them.
+        return toolsets
     deployment = deployment_of(instance)
     if not deployment:
         # A Preview: its session's run carries the person's token narrowed to
@@ -1418,32 +1389,31 @@ async def gateway_toolsets_of_the_run(
             users_token=bearer or "",
             companies=companies_of_agent(agent_id),
         )
-    from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
+    from agent_runtimes.agents.visitors import in_visitor_turn
 
-    if anonymous_shared_runtime():
-        # A visitor acts in nobody's name: only a company the deployment lets its
-        # visitors use, in its owner's account, with the principal's token ai-agents
-        # gave this runtime for it (`visitors_poppy`); every other one is left out.
-        # Of that company's tools the run is offered three — read, propose, confirm —
-        # and no other: `pap_mcp_call` could reach the company's order operation
-        # around the approval the gateway records, so the model never sees it.
+    if in_visitor_turn():
+        # A visitor acts in nobody's name. The gateway's servers the agent
+        # connects to in its owner's account are reached as its principal, with
+        # its owner's grants, and only read (`visitors.visitor_refusal`); none
+        # in each user's name, for there is no user. Of the companies it works
+        # with, only one the deployment lets its visitors use, in its owner's
+        # account, as ai-agents says it to this runtime (`visitors_poppy`);
+        # every other one is left out. Of that company's tools the run is
+        # offered three — read, propose, confirm — and no other:
+        # `pap_mcp_call` could reach the company's order operation around the
+        # approval the gateway records, so the model never sees it.
         from agent_runtimes.agents import visitors_poppy
+        from agent_runtimes.agents.acting import servers_in_users_name
         from agent_runtimes.agents.poppy_connections import domain_of
 
         let_in: dict[str, tuple[str, ...]] = {}
         if await visitors_poppy.ensure(deployment):
             visitors_poppy.enter_run(deployment)
             let_in = dict(visitors_poppy.companies_of(deployment))
-        # A public demo of the account that keeps the demo books reaches the
-        # gateway's servers it connects to read only in its owner's account
-        # with that account's own key (`battle_books`): the Accountant's demo
-        # reads the books the Stages' Accounting reads.
-        from agent_runtimes.agents.battle_books import owners_servers_of_the_run
-
-        owners_books = await owners_servers_of_the_run(agent_id, instance)
         return toolsets_for_the_run(
             toolsets,
-            principal_token(deployment) or "" if let_in else "",
+            principal_token(deployment) or "",
+            in_users_name=servers_in_users_name(agent_id),
             users_token="",
             companies=tuple(
                 (sid, acting)
@@ -1451,10 +1421,10 @@ async def gateway_toolsets_of_the_run(
                 if acting == "owner" and domain_of(sid) in let_in
             ),
             company_tools=visitors_poppy.VISITOR_COMPANY_TOOLS,
+            # Renewed by the keeper, never asked with a visitor's token.
             renew=renewer_after_execution_ended(
-                deployment, _visitors_renewal(deployment)
+                deployment, _deployment_renewal(deployment, None)
             ),
-            owners_books=owners_books,
         )
     from agent_runtimes.agents.acting import acting_token, servers_in_users_name
 

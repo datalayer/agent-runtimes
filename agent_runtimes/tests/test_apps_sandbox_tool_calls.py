@@ -36,8 +36,8 @@ from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from agent_runtimes.agents import principal
-from agent_runtimes.agents.anonymous_shared import (
-    OwnRoutesOnly,
+from agent_runtimes.agents.own_routes import OwnRoutesOnly
+from agent_runtimes.agents.visitors import (
     enter_visitor_run,
     leave_visitor_run,
 )

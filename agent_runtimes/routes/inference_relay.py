@@ -12,7 +12,7 @@ to ai-inference, under its v1 root, and nowhere else. A command that finds the
 handle can call a model, metered as the harness is; it cannot read the token.
 
 Answered on loopback alone, on a runtime that calls its models through
-ai-inference; `agents.anonymous_shared.OwnRoutesOnly` lets it by on a deployment's.
+ai-inference; `agents.own_routes.OwnRoutesOnly` lets it by on a deployment's.
 """
 
 import hmac

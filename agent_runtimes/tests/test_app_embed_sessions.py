@@ -17,7 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from agent_runtimes.agents import opening, principal
-from agent_runtimes.agents.anonymous_shared import in_visitor_turn
+from agent_runtimes.agents.visitors import in_visitor_turn
 from agent_runtimes.agents.callers import Caller, CallerRefused
 from agent_runtimes.routes import agentspecs as routes
 from agent_runtimes.tests import test_app_sessions as base

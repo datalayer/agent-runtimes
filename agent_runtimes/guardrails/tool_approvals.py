@@ -1125,7 +1125,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
         # is refused in the visitor's sentence and the run goes on — deferred,
         # it ended an A2A task whose run takes no `DeferredToolRequests`
         # (Disaster Assessment's *Storm* on the home page).
-        from agent_runtimes.agents.anonymous_shared import (
+        from agent_runtimes.agents.visitors import (
             in_visitor_turn,
             visitor_refusal,
         )

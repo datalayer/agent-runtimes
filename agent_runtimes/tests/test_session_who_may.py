@@ -17,10 +17,10 @@ from fastapi.testclient import TestClient
 from reactor.ui import UiAction
 
 from agent_runtimes.agents import sessions
-from agent_runtimes.agents.anonymous_shared import NOTHING_KEPT
 from agent_runtimes.agents.callers import Caller, CallerRefused
 from agent_runtimes.agents.loading import load_agent
 from agent_runtimes.agents.session import TextQuestion
+from agent_runtimes.agents.visitors import NOTHING_KEPT
 from agent_runtimes.routes import agentspecs as routes
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     ASSISTANT,
@@ -32,6 +32,11 @@ from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     runtime,
     uid,
 )
+
+
+async def _no_address(caller: Any, *, fresh: bool = False) -> str:
+    """A visitor's address, not asked of ai-agents in these tests."""
+    return ""
 
 
 class KindsVerifier:
@@ -63,6 +68,8 @@ def kinds(runtime: Runtime, monkeypatch: pytest.MonkeyPatch) -> Iterator[Runtime
     # A visitor's token reaches the one agent it names, checked
     # elsewhere: here every caller reaches the test's agent.
     monkeypatch.setattr(routes, "_reaches", lambda caller, agent: None)
+    # Nor is their address asked of ai-agents (`_address_held`), checked elsewhere too.
+    monkeypatch.setattr(routes, "_address_held", _no_address)
     runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     yield runtime
 

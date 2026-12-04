@@ -11,8 +11,7 @@ it with, the agent an agent extends over A2A, the chat's reads of its models,
 health). Every other route — configuring it, its inference token, codemode,
 its sandbox and its websocket, making, changing, listing or deleting agents,
 MCP servers, skills, history, the monitoring stream — answers 404 in a
-sentence, whichever agent it names: one gate (`OwnRoutesOnly`), the one the
-Anonymous Shared Runtime is held by.
+sentence, whichever agent it names: one gate (`OwnRoutesOnly`).
 
 Every route the app mounts is walked, so a route added later is refused on
 such a runtime until it is said to be the agent's own here.
@@ -36,7 +35,10 @@ from fastapi.testclient import TestClient
 from starlette.routing import Mount, WebSocketRoute
 from starlette.testclient import WebSocketDenialResponse
 
-from agent_runtimes.agents.anonymous_shared import OwnRoutesOnly, path_answered
+from agent_runtimes.agents.own_routes import (
+    OwnRoutesOnly,
+    path_answered,
+)
 from agent_runtimes.agents.principal import OWN_ROUTES_ONLY
 from agent_runtimes.app import create_app
 from agent_runtimes.models.models import remember_agentspec_instance
@@ -63,8 +65,6 @@ OWN = {
     ("GET", "/api/v1/agents/{app_id}/plugins/frontend-extensions"),
     ("GET", "/api/v1/agents/{app_id}/reactor-extensions/{extension}/{asset_path:path}"),
     ("GET", "/api/v1/agents/{app_id}/events/stream"),
-    # A visitor's page on the Anonymous Shared Runtime (refused anywhere else, by itself).
-    ("POST", "/api/v1/agents/visitors/agent"),
     # What ai-agents keeps a deployment with.
     ("PUT", "/api/v1/agents/a2a"),
     ("DELETE", "/api/v1/agents/a2a"),

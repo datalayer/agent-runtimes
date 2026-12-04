@@ -867,7 +867,7 @@ class A2AWorker(_FastA2AWorker):
         params: "TaskSendParams",
         turn: "TurnSpend",
     ) -> None:
-        from ..agents.anonymous_shared import (
+        from ..agents.visitors import (
             battle_of_a2a,
             enter_battle_run,
             enter_visitor_run,

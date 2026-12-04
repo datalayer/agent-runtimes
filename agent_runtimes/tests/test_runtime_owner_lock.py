@@ -7,7 +7,7 @@ Every route of the runtime that is not public, an agent's own or
 self-proving answers a caller that proved the runtime is theirs
 (`callers.proves_the_runtime`): the runtime's own token or its owner's
 Datalayer token, from the machine itself as from anywhere else, but for the
-few routes a skill's script calls from the sandbox. `agents.anonymous_shared.OwnersOnly` holds them to it,
+few routes a skill's script calls from the sandbox. `agents.own_routes.OwnersOnly` holds them to it,
 served and logged in ``log`` mode, refused in ``enforce`` mode; and the
 sandbox's own credentials are said to such a caller alone.
 
@@ -25,7 +25,7 @@ from typing import Any
 import pytest
 from starlette.testclient import TestClient, WebSocketDenialResponse
 
-from agent_runtimes.agents import anonymous_shared, callers
+from agent_runtimes.agents import callers, own_routes
 from agent_runtimes.agents.callers import Caller, CallerRefused
 from agent_runtimes.utils.ulid import new_ulid
 
@@ -47,7 +47,7 @@ TOKENS: dict[str, Any] = {
     "iam-is-down": CallerRefused(503, "The platform could not be reached."),
 }
 
-#: Answered with no credential: what `anonymous_shared.PUBLIC_ROUTES` lists, said again.
+#: Answered with no credential: what `own_routes.PUBLIC_ROUTES` lists, said again.
 PUBLIC = {
     ("GET", "/health"),
     ("GET", "/health/live"),
@@ -62,7 +62,7 @@ PUBLIC = {
     ("GET", "/api/v1/agents/{app_id}/reactor-extensions/{extension}/{asset_path:path}"),
 }
 
-#: Self-proving: what `anonymous_shared.OWN_PROOF_ROUTES` lists, said again.
+#: Self-proving: what `own_routes.OWN_PROOF_ROUTES` lists, said again.
 OWN_PROOF = {
     ("POST", "/api/v1/agent/handoff/exchange"),
     ("GET", "/api/v1/mcp/auth/callback"),
@@ -122,7 +122,6 @@ AGENT_ROUTES = {
     ("POST", "/api/v1/agents/feedback"),
     ("POST", "/api/v1/agents/owner-secrets"),
     ("POST", "/api/v1/agents/principal"),
-    ("POST", "/api/v1/agents/visitors/agent"),
     ("POST", "/api/v1/agents/{agent_uid}/sessions"),
     ("POST", "/api/v1/agents/{agent_uid}/sessions/logout"),
     ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/agent"),
@@ -225,9 +224,9 @@ def _app(monkeypatch: pytest.MonkeyPatch, mode: str | None) -> Any:
     from agent_runtimes.app import create_app
 
     if mode is None:
-        monkeypatch.delenv(anonymous_shared.ACCESS_MODE_ENV, raising=False)
+        monkeypatch.delenv(own_routes.ACCESS_MODE_ENV, raising=False)
     else:
-        monkeypatch.setenv(anonymous_shared.ACCESS_MODE_ENV, mode)
+        monkeypatch.setenv(own_routes.ACCESS_MODE_ENV, mode)
     return create_app()
 
 
@@ -254,10 +253,9 @@ def a_runtime_of_the_owner(monkeypatch: pytest.MonkeyPatch) -> _Verifier:
     monkeypatch.setenv("DATALAYER_USER_UID", OWNER)
     monkeypatch.delenv("DATALAYER_USER_TOKEN", raising=False)
     monkeypatch.setitem(offered._given, "token", None)
-    monkeypatch.delenv(anonymous_shared.ANONYMOUS_SHARED_ENV, raising=False)
     callers.forget_proofs()
     callers.forget_reservation_owner()
-    anonymous_shared._ACCESS_LOGGED.clear()
+    own_routes._ACCESS_LOGGED.clear()
     return verifier
 
 
@@ -271,11 +269,11 @@ def _bearer(token: str) -> dict[str, str]:
 
 def _classes(app: Any) -> dict[str, set[tuple[str, str]]]:
     found: dict[str, set[tuple[str, str]]] = {}
-    for method, template in anonymous_shared.route_templates(app):
+    for method, template in own_routes.route_templates(app):
         if method in ("HEAD", "OPTIONS"):
             continue
         found.setdefault(
-            anonymous_shared.route_class(method, _path_of(template)), set()
+            own_routes.route_class(method, _path_of(template)), set()
         ).add((method, template))
     return found
 
@@ -284,8 +282,8 @@ def _classes(app: Any) -> dict[str, set[tuple[str, str]]]:
 
 
 def test_the_declared_lists_are_these_and_no_others() -> None:
-    assert set(anonymous_shared.PUBLIC_ROUTES) == PUBLIC
-    assert set(anonymous_shared.OWN_PROOF_ROUTES) == OWN_PROOF
+    assert set(own_routes.PUBLIC_ROUTES) == PUBLIC
+    assert set(own_routes.OWN_PROOF_ROUTES) == OWN_PROOF
 
 
 def test_every_route_of_the_application_is_the_owners_unless_it_is_listed(
@@ -329,7 +327,7 @@ def test_a_route_nobody_listed_is_the_owners() -> None:
         ("POST", "/invocations"),
         ("WS", "/ws"),
     ):
-        assert anonymous_shared.route_class(method, path) == "owner", (method, path)
+        assert own_routes.route_class(method, path) == "owner", (method, path)
 
 
 def test_the_platforms_contracts_are_self_proving_only_where_the_runtime_was_started_for_them(
@@ -339,12 +337,12 @@ def test_the_platforms_contracts_are_self_proving_only_where_the_runtime_was_sta
     from agent_runtimes.ate import settings as ate
 
     monkeypatch.setenv(ate.TARGET_VARIABLE, ate.TARGET)
-    assert anonymous_shared.route_class("GET", "/ate/wakeup") == "own-proof"
-    assert anonymous_shared.route_class("POST", "/invocations") == "owner"
+    assert own_routes.route_class("GET", "/ate/wakeup") == "own-proof"
+    assert own_routes.route_class("POST", "/invocations") == "owner"
     monkeypatch.setenv(agentcore.TARGET_VARIABLE, agentcore.TARGET)
-    assert anonymous_shared.route_class("POST", "/invocations") == "own-proof"
-    assert anonymous_shared.route_class("WS", "/ws") == "own-proof"
-    assert anonymous_shared.route_class("GET", "/ate/wakeup") == "owner"
+    assert own_routes.route_class("POST", "/invocations") == "own-proof"
+    assert own_routes.route_class("WS", "/ws") == "own-proof"
+    assert own_routes.route_class("GET", "/ate/wakeup") == "owner"
 
 
 def test_an_agent_served_over_a2a_is_an_applications_and_any_other_the_owners(
@@ -353,23 +351,23 @@ def test_an_agent_served_over_a2a_is_an_applications_and_any_other_the_owners(
     from agent_runtimes.models import models
 
     card = "/api/v1/a2a/agents/{}/.well-known/agent-card.json"
-    assert anonymous_shared.route_class("GET", card.format("shop")) == "owner"
+    assert own_routes.route_class("GET", card.format("shop")) == "owner"
     # The chat's reads of its models are the owner's on a runtime of their own.
-    assert anonymous_shared.route_class("GET", "/api/v1/configure/models") == "owner"
+    assert own_routes.route_class("GET", "/api/v1/configure/models") == "owner"
     monkeypatch.setattr(
         models,
         "_AGENTSPEC_INSTANCES",
         {"shop": {"agentspec_uid": "a", "deployment_uid": "d"}},
     )
-    assert anonymous_shared.route_class("GET", card.format("shop")) == "agent"
-    assert anonymous_shared.route_class("POST", "/api/v1/a2a/agents/shop/") == "agent"
-    assert anonymous_shared.route_class("GET", card.format("default")) == "owner"
+    assert own_routes.route_class("GET", card.format("shop")) == "agent"
+    assert own_routes.route_class("POST", "/api/v1/a2a/agents/shop/") == "agent"
+    assert own_routes.route_class("GET", card.format("default")) == "owner"
     # On a runtime that serves an agent they are its page's (`path_answered`).
-    assert anonymous_shared.held_to_own_routes()
-    assert anonymous_shared.route_class("GET", "/api/v1/configure/models") == "agent"
-    assert anonymous_shared.route_class("GET", "/api/v1/configure") == "agent"
+    assert own_routes.held_to_own_routes()
+    assert own_routes.route_class("GET", "/api/v1/configure/models") == "agent"
+    assert own_routes.route_class("GET", "/api/v1/configure") == "agent"
     assert (
-        anonymous_shared.route_class("PUT", "/api/v1/configure/inference/provider")
+        own_routes.route_class("PUT", "/api/v1/configure/inference/provider")
         == "owner"
     )
 
@@ -378,14 +376,14 @@ def test_an_agent_served_over_a2a_is_an_applications_and_any_other_the_owners(
 
 
 def test_the_mode_is_log_unless_it_says_enforce() -> None:
-    assert anonymous_shared.access_mode({}) == "log"
-    assert anonymous_shared.access_mode({anonymous_shared.ACCESS_MODE_ENV: ""}) == "log"
+    assert own_routes.access_mode({}) == "log"
+    assert own_routes.access_mode({own_routes.ACCESS_MODE_ENV: ""}) == "log"
     assert (
-        anonymous_shared.access_mode({anonymous_shared.ACCESS_MODE_ENV: " Log "})
+        own_routes.access_mode({own_routes.ACCESS_MODE_ENV: " Log "})
         == "log"
     )
     assert (
-        anonymous_shared.access_mode({anonymous_shared.ACCESS_MODE_ENV: "enforce"})
+        own_routes.access_mode({own_routes.ACCESS_MODE_ENV: "enforce"})
         == "enforce"
     )
 
@@ -395,11 +393,11 @@ def test_a_mode_it_cannot_read_stops_the_runtime_from_starting(
     said: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     with pytest.raises(ValueError, match="'log'.*'enforce'"):
-        anonymous_shared.access_mode({anonymous_shared.ACCESS_MODE_ENV: said})
+        own_routes.access_mode({own_routes.ACCESS_MODE_ENV: said})
     with pytest.raises(ValueError):
         _app(monkeypatch, said)
     with pytest.raises(ValueError):
-        anonymous_shared.OwnersOnly(app=None, mode=said)
+        own_routes.OwnersOnly(app=None, mode=said)
 
 
 # --- enforce: refused unless proven -----------------------------------------------------
@@ -415,7 +413,7 @@ def test_enforce_refuses_every_route_of_the_owner_to_a_call_with_no_credential(
     for method, template in http:
         answer = client.request(method, _path_of(template))
         assert answer.status_code == 401, (method, template, answer.status_code)
-        assert answer.json() == {"detail": anonymous_shared.NOT_PROVEN}
+        assert answer.json() == {"detail": own_routes.NOT_PROVEN}
         assert answer.headers["www-authenticate"] == "Bearer"
 
 
@@ -430,7 +428,7 @@ def test_enforce_denies_every_websocket_of_the_owner_at_its_handshake(
             with client.websocket_connect(_path_of(template)):
                 pass
         assert denied.value.status_code == 401, template
-        assert denied.value.json() == {"detail": anonymous_shared.NOT_PROVEN}
+        assert denied.value.json() == {"detail": own_routes.NOT_PROVEN}
 
 
 def test_enforce_lets_the_public_and_the_applications_routes_answer_for_themselves(
@@ -448,7 +446,7 @@ def test_enforce_lets_the_public_and_the_applications_routes_answer_for_themselv
         "principal-token",
     ):
         answer = client.get(SESSIONS, headers=_bearer(token) if token else {})
-        assert answer.json() != {"detail": anonymous_shared.NOT_PROVEN}, token
+        assert answer.json() != {"detail": own_routes.NOT_PROVEN}, token
     assert client.get(SESSIONS).json() == {
         "detail": f"No agent {SESSIONS.split('/')[4]} is on this runtime."
     }
@@ -495,7 +493,7 @@ def test_each_kind_of_token_is_taken_where_it_should_be_and_nowhere_else(
     ):
         answer = client.request(method, path, headers=headers)
         assert (answer.status_code != 401) is let_through, (path, answer.status_code)
-        assert (answer.json() != {"detail": anonymous_shared.NOT_PROVEN}) is let_through
+        assert (answer.json() != {"detail": own_routes.NOT_PROVEN}) is let_through
 
 
 def test_the_machine_itself_sends_a_token_as_anybody_does(
@@ -558,7 +556,7 @@ def test_a_skills_script_in_the_sandbox_reaches_its_routes_without_a_token(
     method: str, path: str, apps: dict[str, Any], counter: _Counter
 ) -> None:
     answer = _client(apps["enforce"], LOOPBACK).request(method, path, json={})
-    assert answer.json() != {"detail": anonymous_shared.NOT_PROVEN}, answer.text
+    assert answer.json() != {"detail": own_routes.NOT_PROVEN}, answer.text
     assert counter.added == []
 
 
@@ -588,7 +586,7 @@ def test_a_harness_reaches_its_handles_routes_whatever_its_client_says(
         "/api/v1/inference/relay/a-handle/v1/messages",
     ):
         answer = local.post(path, headers=node, json={})
-        assert answer.json() != {"detail": anonymous_shared.NOT_PROVEN}, (
+        assert answer.json() != {"detail": own_routes.NOT_PROVEN}, (
             path,
             answer.text,
         )
@@ -860,7 +858,7 @@ class _Counter:
 @pytest.fixture
 def counter(monkeypatch: pytest.MonkeyPatch) -> _Counter:
     counting = _Counter()
-    monkeypatch.setitem(anonymous_shared._ACCESS_COUNTER, "counter", counting)
+    monkeypatch.setitem(own_routes._ACCESS_COUNTER, "counter", counting)
     return counting
 
 
@@ -990,10 +988,10 @@ def test_enforce_says_what_it_refused(
 def test_a_route_that_is_no_route_is_named_by_its_first_segments(
     apps: dict[str, Any],
 ) -> None:
-    lock = anonymous_shared.OwnersOnly(
+    lock = own_routes.OwnersOnly(
         app=None,
         mode="log",
-        templates=lambda: anonymous_shared.route_templates(apps["log"]),
+        templates=lambda: own_routes.route_templates(apps["log"]),
     )
     assert (
         lock.template_of("GET", "/api/v1/runtime-agents/01m89/memory")

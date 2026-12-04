@@ -557,10 +557,7 @@ class PydanticAIAdapter(BaseAgent):
             from ..mcp.datalayer_gateway import toolsets_for_the_run
 
             return toolsets_for_the_run(toolsets, user_token)
-        # As the process holds them, but the books only for a Battle's run.
-        from ..agents.battle_books import books_left_out
-
-        return books_left_out(toolsets)
+        return toolsets
 
     def _get_runtime_toolsets(self) -> list[Any]:
         """
