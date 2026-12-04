@@ -222,7 +222,7 @@ def test_a_visitor_is_told_by_the_battle_ai_inference_says() -> None:
 # gateway's servers its agent connects to, read only and in its owner's
 # account, with it. Nobody else's deployment does.
 
-DEMO_ACCOUNT = "u-datalayer-platform"
+DEMO_ACCOUNT = "u-datalayer-demo"
 DEMO_AGENT = "at-accountant-demo"
 
 

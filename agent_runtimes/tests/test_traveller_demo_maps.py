@@ -45,7 +45,7 @@ DEMO_TRAVELLER = (
     / "traveller-demo.yaml"
 )
 BOOKS = "books-key-of-the-demo-account"
-DEMO_ACCOUNT = "u-datalayer-platform"
+DEMO_ACCOUNT = "u-datalayer-demo"
 MAPS = "maps-secret-of-the-demo-account"
 
 
