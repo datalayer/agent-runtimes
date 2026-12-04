@@ -203,3 +203,71 @@ def test_a_harnesss_handle_is_the_relays_to_ask() -> None:
     assert not _proof(_scope(relay, handle, client=OUTSIDE, method="POST")).sufficient
     passed_on = {**handle, "X-Forwarded-For": "198.51.100.7"}
     assert not _proof(_scope(relay, passed_on, method="POST")).sufficient
+
+
+def test_the_runtime_makes_its_visitors_agent_as_the_pod(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A deployment's runtime makes the agent a visitor of its address talks to through its own API:
+    that call says the pod's secret, or the gate that holds the runtime to its agent's routes
+    refuses it (404), as it did on run1 on 4 December 2026 (every demo answered a visitor 503)."""
+    from agent_runtimes.agents import visitors
+    from agent_runtimes.agents.own_routes import OwnRoutesOnly
+    from agent_runtimes.models.models import remember_agentspec_instance
+
+    sent: dict[str, Any] = {}
+
+    class _Client:
+        def __init__(self, **kwargs: Any) -> None:
+            sent.update(kwargs.get("headers") or {})
+
+        async def __aenter__(self) -> "_Client":
+            return self
+
+        async def __aexit__(self, *_: Any) -> None:
+            return None
+
+        async def post(self, *_: Any, **__: Any) -> Any:
+            return type("R", (), {"status_code": 200, "text": ""})()
+
+    import httpx
+
+    monkeypatch.setattr(httpx, "AsyncClient", _Client)
+    principal.give_pod_secret(SECRET)
+    remember_agentspec_instance(
+        "shop-shipped",
+        {"agentspec_uid": "01APP", "deployment_uid": "dep-7", "version": 1},
+    )
+    try:
+        assert asyncio.run(visitors._make_agent("at-shop", {"name": "at-shop"})) == (
+            200,
+            "",
+        )
+        assert sent[POD_SECRET_HEADER] == SECRET
+
+        def through(headers: dict[str, str]) -> bool:
+            reached: list[str] = []
+
+            async def inner(scope: Any, receive: Any, send: Any) -> None:
+                reached.append(scope["path"])
+
+            async def receive() -> dict[str, Any]:
+                return {"type": "http.request", "body": b""}
+
+            async def send(message: dict[str, Any]) -> None:
+                return None
+
+            scope = _scope("/api/v1/runtime-agents", headers, method="POST")
+            asyncio.run(OwnRoutesOnly(inner)(scope, receive, send))
+            return bool(reached)
+
+        assert through(sent)
+        # Without the pod's secret the loopback is anybody in the pod: refused.
+        assert not through({k: v for k, v in sent.items() if k != POD_SECRET_HEADER})
+        assert not through({POD_SECRET_HEADER: "a-guess"})
+    finally:
+        remember_agentspec_instance("shop-shipped", None)
+
+
+def test_a_runtime_with_no_pod_secret_says_none() -> None:
+    assert principal.pod_secret_headers() == {}

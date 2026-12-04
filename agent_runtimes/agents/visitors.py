@@ -411,10 +411,16 @@ async def _make_agent(name: str, body: Optional[Dict[str, Any]]) -> Tuple[int, s
     import httpx
 
     from agent_runtimes.agents.callers import runtime_auth_headers
+    from agent_runtimes.agents.principal import pod_secret_headers
 
-    # Signed as the runtime itself: the loopback is no proof of anybody.
+    # Signed as the runtime itself: the loopback is no proof of anybody. On a
+    # runtime that serves a deployment, making an agent is not one of the
+    # agent's own routes: the pod alone is answered there, told by its secret
+    # (`own_routes.OwnRoutesOnly`), which this process holds as its companion does.
     async with httpx.AsyncClient(
-        base_url=loopback_url(), timeout=120.0, headers=runtime_auth_headers()
+        base_url=loopback_url(),
+        timeout=120.0,
+        headers={**runtime_auth_headers(), **pod_secret_headers()},
     ) as client:
         if body is None:
             response = await client.delete(f"/api/v1/runtime-agents/{name}")

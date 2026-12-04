@@ -122,6 +122,7 @@ __all__ = [
     "runtime_proof_for_sessions",
     "holds_principal_token",
     "holds_a_pod_secret",
+    "pod_secret_headers",
     "pod_secret_is",
     "is_held_principal",
     "kernel_holds_owner_secrets",
@@ -259,6 +260,20 @@ def pod_secret_is(given: Optional[str]) -> bool:
     if held is None:
         return True
     return hmac.compare_digest((given or "").encode("utf-8"), held.encode("utf-8"))
+
+
+def pod_secret_headers() -> dict[str, str]:
+    """The header of this runtime's own calls to itself, on a runtime that holds the pod's secret.
+
+    The runtime is of the pod, as its companion is: a call it makes to its own
+    API from the loopback is told from the sandbox's, or a harness's, by the
+    secret those two alone hold (`callers.is_the_pod`). Nothing on a runtime
+    that holds none, where the loopback is the machine itself.
+    """
+    from agent_runtimes.agents.callers import POD_SECRET_HEADER
+
+    held = _PROOF.get("pod_secret")
+    return {POD_SECRET_HEADER: held} if held else {}
 
 
 def give_pod_secret(pod_secret: str) -> None:
