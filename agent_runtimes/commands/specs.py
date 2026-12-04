@@ -22,7 +22,7 @@ Its lifecycle, from `agent_runtimes.commands.agentspecs`: ``validate``,
 
 - ``agent agentspecs get-default`` shows your default agentspec: the one ``agent``,
   ``agent serve`` and ``agents`` start when none is named, and says when it
-  is the shipped one (``conversationalist``). ``agent agentspecs set-default <id>`` sets it,
+  is the shipped one (``assistant``). ``agent agentspecs set-default <id>`` sets it,
   checked against the catalogue. It is kept in ``~/.datalayer/agent.json``
   as ``{"default_agentspec": "<id>"}``.
 """
@@ -235,7 +235,7 @@ def specs_search(
 @app.command(name="get-default", help="Print your default agentspec and its details.")
 def agentspecs_get_default() -> None:
     """Print your default agentspec: what `agent`, `agent serve` and `agents`
-    start when no agentspec is named (the shipped one, conversationalist, until you
+    start when no agentspec is named (the shipped one, assistant, until you
     set another with `set-default`).
     """
     from agent_runtimes.agent.launch import default_agentspec, default_agentspec_is_set

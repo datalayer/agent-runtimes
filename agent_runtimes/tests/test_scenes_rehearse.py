@@ -829,7 +829,7 @@ def test_a_runtime_member_is_launched_for_its_application_and_needs_a_key(
     # Launched for Bookkeeper's own agent spec, so that the runtime is given the
     # secrets its connections declare, not the bootstrap agent's none.
     [(agent_id, kwargs)] = asked["launches"]
-    assert agent_id == "conversationalist" and kwargs["agentspec"]["id"] == "accounting"
+    assert agent_id == "assistant" and kwargs["agentspec"]["id"] == "accounting"
     assert kwargs["label"] == "🧾 Bookkeeper"
     assert [launch.runtime_name for launch in launches] == ["rt-1"]
     accounting = stage.members["accounting"]

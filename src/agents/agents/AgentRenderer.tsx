@@ -634,7 +634,7 @@ export function agentDatalayerCreatePayload(
  */
 /** No host plugins: one array, so that it never reads as a change. */
 /** The agentspec a runtime is allocated with before an agent's base agent is created on it. */
-export const DATALAYER_BOOTSTRAP_AGENTSPEC = 'conversationalist';
+export const DATALAYER_BOOTSTRAP_AGENTSPEC = 'assistant';
 
 const NO_PLUGINS: PluginRef[] = [];
 

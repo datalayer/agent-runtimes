@@ -42,7 +42,7 @@ from agent_runtimes.tests.test_agents_create_integration import (  # noqa: F401 
 AI_AGENTS = "https://ai-agents.test"
 DEPLOYMENT = "dep-1"
 SECRET = "the-pods-secret"
-PINNED = Agent("the-deployed", extends="conversationalist", version="0.0.3").document
+PINNED = Agent("the-deployed", extends="assistant", version="0.0.3").document
 CRAFTED = {**PINNED, "system_prompt_append": "Anything the visitor wrote."}
 
 
@@ -396,7 +396,7 @@ def test_it_is_configured_from_no_spec(pod: TestClient) -> None:
     _given(pod)
     answered = pod.post(
         "/api/v1/runtime-agents/configure-from-spec",
-        json={"agent_spec_id": "conversationalist", "agentspec": CRAFTED_HOOKS},
+        json={"agent_spec_id": "assistant", "agentspec": CRAFTED_HOOKS},
     )
     assert answered.status_code == 403
     assert answered.json()["detail"] == principal.DEPLOYMENT_RUNS_ITS_OWN

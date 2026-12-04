@@ -1469,6 +1469,7 @@ AGENT_BEHAVIOURS: Dict[str, Dict[str, str]] = {
     },
     "approved-automation": {},
     "arena-player": {},
+    "assistant": {},
     "audit-inventory-levels": {
         "filesystem.create_directory": "leave_to_me",
         "filesystem.directory_tree": "do_it",
@@ -2081,7 +2082,6 @@ AGENT_BEHAVIOURS: Dict[str, Dict[str, str]] = {
         "tavily.tavily_research": "do_it",
         "tavily.tavily_search": "do_it",
     },
-    "conversationalist": {},
     "cost-comparison": {},
     "crawler": {
         "tavily.tavily_crawl": "do_it",
@@ -4273,6 +4273,7 @@ AGENT_ESCALATIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
     "ap-invoice": {},
     "approved-automation": {},
     "arena-player": {},
+    "assistant": {},
     "audit-inventory-levels": {},
     "audit-pack-builder": {},
     "automate-regulatory-reporting": {},
@@ -4309,7 +4310,6 @@ AGENT_ESCALATIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
     "comprehensive-sales-analytics": {},
     "compute-cost-optimizer": {},
     "content-repurposing": {},
-    "conversationalist": {},
     "cost-comparison": {},
     "crawler": {},
     "crop-monitoring": {},

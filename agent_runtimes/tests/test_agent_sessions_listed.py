@@ -77,13 +77,13 @@ def _described() -> List[Dict[str, Any]]:
             **base,
             "uid": "agent-paused",
             "state": "paused",
-            "agentspec_uid": "agent:conversationalist",
+            "agentspec_uid": "agent:assistant",
         },
         {
             **base,
             "uid": "agent-open",
             "state": "open",
-            "agentspec_uid": "agent:conversationalist",
+            "agentspec_uid": "agent:assistant",
         },
         {**base, "uid": "preview-paused", "state": "paused", "agentspec_uid": "app-1"},
         {

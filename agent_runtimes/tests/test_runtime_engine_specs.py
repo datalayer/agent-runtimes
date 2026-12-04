@@ -94,7 +94,7 @@ class TestTheCatalogue:
         ]
 
     def test_the_agent_it_is_modelled_on_runs_on_datalayer(self) -> None:
-        spec = get_agent_spec("conversationalist")
+        spec = get_agent_spec("assistant")
         assert spec is not None and spec.runtime_engine == "datalayer"
 
     def test_an_agent_that_extends_another_keeps_its_engine(self) -> None:

@@ -31,7 +31,7 @@ pytest.importorskip("agentspecs.agents")
 
 
 def runs_app() -> Agent:
-    return Agent(id="runs-desk", kind="chat", extends="conversationalist")
+    return Agent(id="runs-desk", kind="chat", extends="assistant")
 
 
 async def opened(channel: Any) -> Any:

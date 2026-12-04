@@ -412,7 +412,7 @@ agent-full: # agent-full
 
 agent-simple: # agent-simple
 	@$(BEDROCK_ENV) \
-		agent --eggs --agentspec-id conversationalist
+		agent --eggs --agentspec-id assistant
 
 agent-demo-codemode: # agent-demo-codemode
 	@$(BEDROCK_ENV) \

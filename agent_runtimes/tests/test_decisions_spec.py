@@ -75,7 +75,7 @@ def test_an_agent_has_decide_exactly_when_its_spec_names_decisions() -> None:
         if agent.decider:
             assert decisions_spec(agent.decider).enabled, agent.id
             deciders.append(agent.id)
-    assert "conversationalist" in deciders
+    assert "assistant" in deciders
     # Not every agent decides.
     assert len(deciders) < len(list_agentspecs())
 

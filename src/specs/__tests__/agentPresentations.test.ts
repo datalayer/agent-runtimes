@@ -56,6 +56,6 @@ describe('the agents’ presentations', () => {
     expect(getAgentPresentation('marketer:0.0.1')?.tagline).toBe(
       'Plans, drafts, reads the replies',
     );
-    expect(getAgentPresentation('conversationalist')).toBeUndefined();
+    expect(getAgentPresentation('assistant')).toBeUndefined();
   });
 });

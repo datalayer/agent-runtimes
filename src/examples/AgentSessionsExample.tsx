@@ -6,7 +6,7 @@
 /**
  * Sessions: one agent, several conversations, the pane beside its chat.
  *
- * The *Chat* agent of the catalogue (`conversationalist`) is created on the local
+ * The *Chat* agent of the catalogue (`assistant`) is created on the local
  * agent-runtimes server under its id, and its sessions are read under the
  * agent's ULID (`agent_uid`, what `GET /api/v1/runtime-agents` answers):
  * `GET /api/v1/agents/{agent_uid}/sessions`. The pane on the left lists
@@ -112,7 +112,7 @@ function useCreatedAgent(
 }
 
 const AgentSessionsExample: React.FC = () => {
-  const app = AGENT_CATALOGUE['conversationalist'];
+  const app = AGENT_CATALOGUE['assistant'];
   const serverUrl = useMemo(serverUrlOf, []);
   const made = useCreatedAgent(serverUrl, app);
   // The agent as the server lists it: its ULID, and its most recent session.

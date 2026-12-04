@@ -122,7 +122,7 @@ def test_every_agent_of_the_catalogue_is_valid_and_says_its_setup() -> None:
         "online-shop-demo",
         "web-research",
         "crawler",
-        "conversationalist",
+        "assistant",
     } <= set(reports)
     assert all(report.verdict != NOT_READY for report in reports.values()), [
         (name, report.problems)

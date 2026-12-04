@@ -11,7 +11,7 @@ The lifecycle, written in Python::
 
     from agent_runtimes import agent
 
-    desk = agent.Agent(id="echo-desk", name="Echo Desk", kind="chat", extends="conversationalist:0.0.1")
+    desk = agent.Agent(id="echo-desk", name="Echo Desk", kind="chat", extends="assistant:0.0.1")
     scene = agent.scene("desk-and-sales", "Desk & Sales")
     agent.stage(scene, runs_in={"desk": "browser"})
 

@@ -146,7 +146,7 @@ def test_an_application_is_asked_where_and_nothing_is_remembered(
 
 def test_the_default_agentspec_is_kept_in_the_preferences(tmp_path: Path) -> None:
     prefs = tmp_path / "agent.json"
-    assert launch.default_agentspec(prefs) == SHIPPED_AGENTSPEC == "conversationalist"
+    assert launch.default_agentspec(prefs) == SHIPPED_AGENTSPEC == "assistant"
     assert not launch.default_agentspec_is_set(prefs)
     # An old `where` is dropped as the file is written again.
     prefs.write_text(json.dumps({"where": "cloud", "other": 1}))
@@ -492,7 +492,7 @@ def test_the_record_datalayer_sets_a_runtime_up_with_is_told_from_the_pools() ->
 
     # What configure-from-spec records: the request the agent was created from.
     configured = CreateAgentRequest(
-        name="default", agent_spec_id="conversationalist"
+        name="default", agent_spec_id="assistant"
     ).model_dump()
     configured.pop("jupyter_sandbox", None)
     assert launch.set_up_by_datalayer(configured)
@@ -503,8 +503,8 @@ def test_the_record_datalayer_sets_a_runtime_up_with_is_told_from_the_pools() ->
     assert '"id": getattr(agent_spec, "id", agent_id)' in booted_source
     assert '"selected_mcp_servers"' not in booted_source
     booted = {
-        "id": "conversationalist",
-        "agent_spec_id": "conversationalist",
+        "id": "assistant",
+        "agent_spec_id": "assistant",
         "mcp_servers": [],
     }
     assert not launch.set_up_by_datalayer(booted)

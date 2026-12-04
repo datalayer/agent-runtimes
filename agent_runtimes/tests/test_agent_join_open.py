@@ -99,8 +99,8 @@ def test_the_operator_says_where_it_runs() -> None:
             {
                 "uid": "01M78A0000000000000000000C",
                 "state": "open",
-                "agentspec_uid": "agent:conversationalist",
-                "agent": "conversationalist",
+                "agentspec_uid": "agent:assistant",
+                "agent": "assistant",
                 "runs_on": {"kind": "agentcore", "arn": "arn:aws:x"},
             }
         ],
@@ -194,7 +194,7 @@ def test_an_applications_open_session_is_joined_with_no_launch(
                 "id": "decide",
                 "name": "Decide",
                 "kind": "chat",
-                "extends": "conversationalist",
+                "extends": "assistant",
             },
             "",
         ),

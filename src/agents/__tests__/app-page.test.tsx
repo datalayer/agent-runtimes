@@ -62,7 +62,7 @@ function appOf(
     ...app,
     id: `a-${kind}`,
     name: `A ${kind}`,
-    extends: 'conversationalist:0.0.1',
+    extends: 'assistant:0.0.1',
     goal: kind === 'worker' ? 'Keep the inbox sorted.' : '',
     interface: { ...app.interface, ...overrides },
   };

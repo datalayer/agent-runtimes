@@ -406,7 +406,7 @@ describe('moving the sandbox', () => {
           localAgent: {
             createPayload: {
               agent_library: 'pydantic-ai',
-              agent_spec_id: 'conversationalist',
+              agent_spec_id: 'assistant',
             },
           },
         }),
@@ -441,7 +441,7 @@ describe('moving the sandbox', () => {
     expect(asked[1].body).toMatchObject({
       name: 'agent-workspace',
       transport: 'ag-ui',
-      agent_spec_id: 'conversationalist',
+      agent_spec_id: 'assistant',
       sandbox_variant: 'jupyter-server',
     });
     // Empty, not absent: the one spelling that means "no server named".
@@ -477,7 +477,7 @@ describe('moving the sandbox', () => {
           localAgent: {
             createPayload: {
               agent_library: 'pydantic-ai',
-              agent_spec_id: 'conversationalist',
+              agent_spec_id: 'assistant',
             },
           },
         }),
@@ -506,7 +506,7 @@ describe('moving the sandbox', () => {
     expect(asked[1].body).toMatchObject({
       name: 'agent-workspace',
       transport: 'ag-ui',
-      agent_spec_id: 'conversationalist',
+      agent_spec_id: 'assistant',
     });
   });
 

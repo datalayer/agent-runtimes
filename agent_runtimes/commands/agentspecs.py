@@ -1310,7 +1310,7 @@ def _application_of(path: Path) -> Any:
 
 #: The agentspec a local server is started with before an agent is
 #: configured on it; the agent's own agent replaces it.
-BOOTSTRAP_AGENT_SPEC_ID = "conversationalist"
+BOOTSTRAP_AGENT_SPEC_ID = "assistant"
 
 
 def configure_on(

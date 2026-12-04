@@ -1558,6 +1558,7 @@ export const AGENT_BEHAVIOURS: Record<
   },
   'approved-automation': {},
   'arena-player': {},
+  assistant: {},
   'audit-inventory-levels': {
     'filesystem.create_directory': 'leave_to_me',
     'filesystem.directory_tree': 'do_it',
@@ -2173,7 +2174,6 @@ export const AGENT_BEHAVIOURS: Record<
     'tavily.tavily_research': 'do_it',
     'tavily.tavily_search': 'do_it',
   },
-  conversationalist: {},
   'cost-comparison': {},
   crawler: {
     'tavily.tavily_crawl': 'do_it',
@@ -4372,6 +4372,7 @@ export const AGENT_ESCALATIONS: Record<
   'ap-invoice': {},
   'approved-automation': {},
   'arena-player': {},
+  assistant: {},
   'audit-inventory-levels': {},
   'audit-pack-builder': {},
   'automate-regulatory-reporting': {},
@@ -4408,7 +4409,6 @@ export const AGENT_ESCALATIONS: Record<
   'comprehensive-sales-analytics': {},
   'compute-cost-optimizer': {},
   'content-repurposing': {},
-  conversationalist: {},
   'cost-comparison': {},
   crawler: {},
   'crop-monitoring': {},

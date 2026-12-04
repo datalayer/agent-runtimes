@@ -79,7 +79,7 @@ class HereHearing:
 
 
 def talker(voice: bool = True) -> Agent:
-    application = Agent(id="talker", kind="chat", extends="conversationalist")
+    application = Agent(id="talker", kind="chat", extends="assistant")
     if voice:
         application.spec.voice = application.spec.voice.model_copy(
             update={"enabled": True, "output": "always", "voice": "kokoro-af-heart"}

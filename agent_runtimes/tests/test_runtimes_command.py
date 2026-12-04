@@ -47,7 +47,7 @@ def _record(uid: str, phase: str, **more: Any) -> Dict[str, Any]:
         "ingress": INGRESS if phase == "running" else "",
         "token": "never-printed",
         "kind": "agent",
-        "agent_spec_id": "conversationalist",
+        "agent_spec_id": "assistant",
         "phase": phase,
         "agents": [],
         "sessions": 0,
@@ -185,7 +185,7 @@ class FakeRuntime:
             {
                 "id": "default",
                 "agent_uid": AGENT,
-                "agent_spec_id": "conversationalist",
+                "agent_spec_id": "assistant",
                 "transport": "ag-ui",
             }
         ]
@@ -337,7 +337,7 @@ def test_ls_says_phase_kind_agentspec_and_sessions(fakes: Dict[str, Any]) -> Non
     result = runner.invoke(command.app, ["ls"])
     assert result.exit_code == 0, result.output
     assert "running" in result.stdout and "paused" in result.stdout
-    assert "conversationalist" in result.stdout and "data-analyst" in result.stdout
+    assert "assistant" in result.stdout and "data-analyst" in result.stdout
     assert "never-printed" not in result.output
     # Always on is a column of its own, never a kind: the always-on agent's kind is agent.
     lines = result.stdout.splitlines()
@@ -400,7 +400,7 @@ def test_get_shows_the_agents_the_sessions_count_and_your_sessions(
                         "state": "open",
                         "turns": 1,
                         "placement": {"engine": "datalayer", "runtimeUid": RUNTIME},
-                        "runs": {"kind": "agent", "agentSpecId": "conversationalist"},
+                        "runs": {"kind": "agent", "agentSpecId": "assistant"},
                         "last_activity_at": 1794470500,
                     },
                 ]
@@ -447,7 +447,7 @@ def test_create_asks_nothing_and_answers_the_uid_and_phase(
     fakes: Dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        "agent_runtimes.agent.launch.default_agentspec", lambda: "conversationalist"
+        "agent_runtimes.agent.launch.default_agentspec", lambda: "assistant"
     )
     result = runner.invoke(command.app, ["create", "--json"])
     assert result.exit_code == 0, result.output
@@ -459,12 +459,12 @@ def test_create_asks_nothing_and_answers_the_uid_and_phase(
     ) == (
         "ai-agents-env",
         30,
-        "conversationalist",
+        "assistant",
     )
     answered = _json_of(result)
     assert (
         answered["phase"] == "pending"
-        and answered["agent_spec_id"] == "conversationalist"
+        and answered["agent_spec_id"] == "assistant"
     )
     assert answered["uid"] in fakes["runtimes"].records and answered["agent_uid"] == ""
     assert "your default agentspec" in result.stderr
@@ -507,7 +507,7 @@ def test_create_wait_polls_until_running_and_names_the_agent(
 
     datalayer.create_runtime = create_then_queue  # type: ignore[method-assign]
     result = runner.invoke(
-        command.app, ["create", "-a", "conversationalist", "--wait", "--json"]
+        command.app, ["create", "-a", "assistant", "--wait", "--json"]
     )
     assert result.exit_code == 0, result.output
     answered = _json_of(result)
@@ -527,7 +527,7 @@ def test_create_refused_by_datalayer_is_a_sentence(fakes: Dict[str, Any]) -> Non
         raise RuntimeError("Runtime creation failed (environment='x'): no credits")
 
     fakes["datalayer"].create_runtime = refuse
-    result = runner.invoke(command.app, ["create", "-a", "conversationalist"])
+    result = runner.invoke(command.app, ["create", "-a", "assistant"])
     assert result.exit_code == 1
     assert "Datalayer refused the runtime: Runtime creation failed" in result.output
 
@@ -718,7 +718,7 @@ def test_say_on_a_runtime_with_several_agents_needs_agent(
 ) -> None:
     runtime: FakeRuntime = fakes["runtime"]
     runtime.agents = [
-        {"id": "default", "agent_uid": AGENT, "agent_spec_id": "conversationalist"},
+        {"id": "default", "agent_uid": AGENT, "agent_spec_id": "assistant"},
         {"id": "shopper", "agent_uid": OTHER_AGENT, "agent_spec_id": "shopper"},
     ]
     # The runtime's agentspec picks among them.

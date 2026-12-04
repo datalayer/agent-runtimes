@@ -27,12 +27,12 @@ from agent_runtimes.sessions import (
 async def main() -> None:
     # The agent's ULID: the one this machine keeps for the agentspec, so the
     # same local agent keeps its addresses across restarts.
-    agent_uid = kept_agent_uid("conversationalist")
+    agent_uid = kept_agent_uid("assistant")
     sessions = SessionsCapability(
         agent_uid,
         store=FileConversationStore(Path.home() / ".datalayer" / "agent-runtimes" / "sessions" / agent_uid),
         locality="local",
-        agent_spec_id="conversationalist",
+        agent_spec_id="assistant",
     )
     agent = Agent(TestModel(custom_output_text="Tea it is."), capabilities=[sessions])
 

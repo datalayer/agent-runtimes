@@ -291,7 +291,7 @@ def test_feedback_is_heard_by_its_code(
         client.post("/api/v1/agents/configure", json={"agentspec": keeps}).status_code
         == 200
     )
-    application = Agent(id="web-research", extends="conversationalist")
+    application = Agent(id="web-research", extends="assistant")
     heard: list = []
 
     @application.feedback
@@ -428,7 +428,7 @@ def test_configure_with_no_organization_takes_none_off_and_says_so(client: Any) 
 
 APP_PY = """from agent_runtimes.agents import Agent, Session
 
-app = Agent(id="hello", kind="chat", extends="conversationalist:0.0.1", name="Hello")
+app = Agent(id="hello", kind="chat", extends="assistant:0.0.1", name="Hello")
 
 
 @app.start

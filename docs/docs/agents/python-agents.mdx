@@ -1511,7 +1511,7 @@ process, and what the agent is told is the agent's instructions alone:
 `Agent(id="echo-desk", extends="blank:0.0.1", system_prompt_append="You
 are Echo Desk…")` answers as Echo Desk. Its tools are the agent's own
 (`@app.tool`). `agent agentspecs init --python` starts a blank `app.py` with it. The
-Studio's blank agent keeps `conversationalist`, which has a decide tool
+Studio's blank agent keeps `assistant`, which has a decide tool
 and the events skill — so it runs on a runtime, not in your process.
 
 On a Datalayer runtime the agent's model is called through ai-inference,

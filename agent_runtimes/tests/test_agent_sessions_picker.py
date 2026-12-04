@@ -48,7 +48,7 @@ def _kept(
     root: Path,
     name: str,
     state: str = "paused",
-    agent: str = "conversationalist",
+    agent: str = "assistant",
     **details: Any,
 ) -> str:
     """A session of a local agent in its files, one turn said; its address."""
@@ -318,12 +318,12 @@ def test_the_picker_in_a_terminal_answers_the_key_pressed(
 def _many(here: int, there: int) -> List[Paused]:
     return [
         Paused(
-            f"here-{n}", "runtime-agent", "conversationalist", "T", ON_THIS_MACHINE, ""
+            f"here-{n}", "runtime-agent", "assistant", "T", ON_THIS_MACHINE, ""
         )
         for n in range(here)
     ] + [
         Paused(
-            f"there-{n}", "runtime-agent", "conversationalist", "T", ON_DATALAYER, ""
+            f"there-{n}", "runtime-agent", "assistant", "T", ON_DATALAYER, ""
         )
         for n in range(there)
     ]
@@ -446,8 +446,8 @@ def test_what_resumes_and_what_starts_over() -> None:
         f"{uid('an-agent')}:{uid('a-session')}",
     ]
     assert start_over_command(
-        Paused("u", "runtime-agent", "conversationalist", "T", "local", "")
-    ) == ["-a", "conversationalist", "--local"]
+        Paused("u", "runtime-agent", "assistant", "T", "local", "")
+    ) == ["-a", "assistant", "--local"]
     assert start_over_command(
         Paused("u", "agent", "decide", "T", "cloud", "", agentspec_uid="decide")
     ) == ["agentspecs", "run", "decide", "--cloud"]
@@ -468,7 +468,7 @@ def test_resume_alone_opens_the_picker_and_a_uid_names_a_session() -> None:
 def _datalayer() -> LocalPlace:
     """The agent of the same agentspec on Datalayer: a place of its own."""
     return LocalPlace(
-        uid("the-cloud-agent"), agent_spec_id="conversationalist", where="cloud"
+        uid("the-cloud-agent"), agent_spec_id="assistant", where="cloud"
     )
 
 
@@ -483,7 +483,7 @@ def test_a_session_uid_stays_the_same_from_this_machine_to_datalayer_and_back(
 ) -> None:
     address = _kept(files, "to-and-fro")
     here = LocalPlace(
-        kept_agent_uid("conversationalist", files), agent_spec_id="conversationalist"
+        kept_agent_uid("assistant", files), agent_spec_id="assistant"
     )
     there = _datalayer()
     asked: List[str] = []
@@ -526,7 +526,7 @@ def test_a_session_uid_stays_the_same_from_this_machine_to_datalayer_and_back(
 
 def test_a_transfer_is_refused_in_a_sentence(files: Path) -> None:
     here = LocalPlace(
-        kept_agent_uid("conversationalist", files), agent_spec_id="conversationalist"
+        kept_agent_uid("assistant", files), agent_spec_id="assistant"
     )
     there = _datalayer()
     with pytest.raises(TransferRefused, match="is kept here"):
@@ -626,7 +626,7 @@ def test_a_session_is_deleted_where_it_is_kept(
         said = command.delete_session(address, "the-token")
         assert said == f"Deleted {address}: nothing of it is kept."
         assert not list(
-            local_store(kept_agent_uid("conversationalist", files)).folder.glob(
+            local_store(kept_agent_uid("assistant", files)).folder.glob(
                 f"*{uid('here-1')}*"
             )
         )
@@ -661,16 +661,16 @@ def test_delete_without_an_address_goes_through_every_session_and_asks_each() ->
 
     rows = [
         Paused(
-            "01-a", "runtime-agent", "conversationalist", "A", ON_THIS_MACHINE, "", "AG"
+            "01-a", "runtime-agent", "assistant", "A", ON_THIS_MACHINE, "", "AG"
         ),
         Paused(
-            "01-b", "runtime-agent", "conversationalist", "B", ON_DATALAYER, "", "AG"
+            "01-b", "runtime-agent", "assistant", "B", ON_DATALAYER, "", "AG"
         ),
         Paused(
-            "01-c", "runtime-agent", "conversationalist", "C", ON_DATALAYER, "", "AG"
+            "01-c", "runtime-agent", "assistant", "C", ON_DATALAYER, "", "AG"
         ),
         Paused(
-            "01-d", "runtime-agent", "conversationalist", "D", ON_THIS_MACHINE, "", "AG"
+            "01-d", "runtime-agent", "assistant", "D", ON_THIS_MACHINE, "", "AG"
         ),
     ]
     answers = {
@@ -708,7 +708,7 @@ def test_stop_ends_the_walk_and_deletes_nothing_more() -> None:
 
     rows = [
         Paused(
-            f"01-{n}", "runtime-agent", "conversationalist", "T", ON_THIS_MACHINE, ""
+            f"01-{n}", "runtime-agent", "assistant", "T", ON_THIS_MACHINE, ""
         )
         for n in range(3)
     ]
