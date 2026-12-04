@@ -99,7 +99,7 @@ export interface ProtocolConfig {
   /**
    * The runtime answers only the agent's own routes (OwnRoutesOnly,
    * the release gates): it serves a deployment — always-on,
-   * launched by a hosted page for it — or is the Anonymous Shared Runtime. Nothing
+   * launched by a hosted page for it. Nothing
    * outside them is opened: not the monitoring stream (an agent's
    * session asks its approvals in the conversation, over `uiSocket`), not
    * the sandbox's socket, nor any runtime-wide setting. Needs `agentSessions`.

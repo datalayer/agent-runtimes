@@ -4,7 +4,7 @@
  */
 
 /**
- * A visitor's token for the Anonymous Shared Runtime: asked of
+ * A visitor's token for an agent's own runtime: asked of
  * ai-inference for one agent, the tab's visitor kept so that a new
  * token is the same visitor, and a refusal said in ai-inference's sentence.
  */
@@ -40,8 +40,8 @@ afterEach(() => {
 
 describe('a visitor token', () => {
   it('names the agent, and the visitor once there is one', () => {
-    expect(visitorTokenRequest('web-research', '')).toEqual({
-      agent: 'web-research',
+    expect(visitorTokenRequest('at:desk', '')).toEqual({
+      agent: 'at:desk',
     });
     expect(visitorTokenRequest('at:desk', 'tab-0001-visitor')).toEqual({
       agent: 'at:desk',
@@ -59,7 +59,7 @@ describe('a visitor token', () => {
     });
     const minted = await fetchVisitorToken(
       'https://core1.datalayer.run/',
-      'web-research',
+      'at:desk',
       '',
       fetcher,
     );
@@ -71,7 +71,7 @@ describe('a visitor token', () => {
     expect(url).toBe(
       'https://core1.datalayer.run/api/ai-inference/v1/anonymous/token',
     );
-    expect(JSON.parse(String(init.body))).toEqual({ agent: 'web-research' });
+    expect(JSON.parse(String(init.body))).toEqual({ agent: 'at:desk' });
     // Renewed before it runs out.
     expect(minted.renewAt - Date.now()).toBeLessThan(300_000);
   });
@@ -80,7 +80,7 @@ describe('a visitor token', () => {
     await expect(
       fetchVisitorToken(
         'https://core1.datalayer.run',
-        'web-research',
+        'at:desk',
         'no',
         answer(422, {
           detail: "A visitor's id is 8 to 64 letters, digits or dashes.",
@@ -188,23 +188,23 @@ function answers(
 }
 
 const VISITORS = {
-  url: 'https://run1.datalayer.run/api/anonymous-shared/v1/runtime/',
+  url: 'https://run1.datalayer.run/jupyter/server/pool/kept-1/',
   app: 'at:desk',
   inferenceUrl: 'https://run1.datalayer.run',
 };
 const TOKEN_URL =
   'https://run1.datalayer.run/api/ai-inference/v1/anonymous/token';
 const AGENT_URL =
-  'https://run1.datalayer.run/api/anonymous-shared/v1/runtime/api/v1/agents/visitors/agent';
+  'https://run1.datalayer.run/jupyter/server/pool/kept-1/api/v1/agents/current';
 
 describe("a visitor's agent", () => {
-  it('is the one the runtime names: an example by its id, an address by at-<slug>', () => {
-    expect(visitorAgentOf('web-research')).toBe('web-research');
+  it('is the one the runtime names: an address by at-<slug>', () => {
+    expect(visitorAgentOf('at:desk')).toBe('at-desk');
     expect(visitorAgentOf('at:d15-visitors')).toBe('at-d15-visitors');
     expect(() => visitorAgentOf('at:')).toThrow('is no agent’s address');
   });
 
-  it('is asked of the Anonymous Shared Runtime with the visitor’s token', async () => {
+  it('is read from the agent’s own runtime with the visitor’s token: a read, nothing is made or started', async () => {
     const fetcher = answers({
       [AGENT_URL]: [200, { agent: 'at-desk', app_id: 'helpdesk' }],
     });
@@ -213,8 +213,19 @@ describe("a visitor's agent", () => {
     ).toEqual({ agent: 'at-desk', appId: 'helpdesk' });
     const [url, init] = fetcher.mock.calls[0] as [string, RequestInit];
     expect(url).toBe(AGENT_URL);
-    expect(init.method).toBe('POST');
+    expect(init.method).toBe('GET');
     expect(init.headers).toEqual({ Authorization: 'Bearer visitor-token' });
+    // The one call: no route that makes an agent is asked.
+    expect(fetcher.mock.calls).toHaveLength(1);
+    expect(String(url)).not.toContain('visitors/agent');
+    // The runtime's `id` stands for `app_id` when it says no other.
+    expect(
+      await fetchVisitorAgent(
+        VISITORS.url,
+        'visitor-token',
+        answers({ [AGENT_URL]: [200, { agent: 'at-desk', id: 'helpdesk' }] }),
+      ),
+    ).toEqual({ agent: 'at-desk', appId: 'helpdesk' });
   });
 
   it("says the runtime's sentence when it refuses", async () => {
@@ -236,7 +247,7 @@ describe("a visitor's agent", () => {
     const network = fetchVisitorAgent(VISITORS.url, 'visitor-token', failed);
     await expect(network).rejects.toBeInstanceOf(VisitorRuntimeUnreachable);
     await expect(network).rejects.toThrow(
-      'The Anonymous Shared Runtime could not be reached (Failed to fetch).',
+      "The agent's runtime could not be reached (Failed to fetch).",
     );
     await expect(
       fetchVisitorAgent(

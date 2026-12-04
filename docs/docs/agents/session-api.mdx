@@ -56,8 +56,8 @@ routes, said `kind: runtime-agent` wherever a session is described.
   grants: the token its runs carry is theirs, narrowed to the Spaces and the
   companies the agent spec grants; without one it runs nothing.
 - **An embed's visitor** holds an embed token for one agent, and drives their
-  own visit's session alone. **A visitor not signed in** (the Anonymous
-  Shared Runtime) likewise. Neither forks, exports or imports anything:
+  own visit's session alone. **A visitor not signed in** (on a public
+  agent's own runtime) likewise. Neither forks, exports or imports anything:
   nothing is kept of them.
 - **The machine itself** (a call from the loopback with the pod's secret, or
   with the runtime's own token) reaches every session of the runtime: it is

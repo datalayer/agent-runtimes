@@ -5,7 +5,7 @@
 
 /**
  * `Agent`, the React component of the host's own page: in visitor mode it reads a name as the element does —
- * `marketer-demo` at its address — and draws it on the Anonymous Shared Runtime in
+ * `marketer-demo` at its address — and draws it on that agent's own runtime in
  * the anonymous preview, the Marketer's connections locked in its title
  * bar; in runtime mode it speaks to the agent already on the person's
  * runtime and makes nothing there; and `<datalayer-agent>` draws through it.
@@ -45,7 +45,7 @@ vi.mock('../Agent', async importOriginal => {
   };
 });
 
-import { Agent, specOfAgent, resolveAgent } from '../Agent';
+import { Agent, NO_VISITOR_RUNTIME, specOfAgent, resolveAgent } from '../Agent';
 import { defineDatalayerAgentElement } from '../embed/element';
 
 const settle = async () => {
@@ -81,6 +81,9 @@ const pluginNamed = (plugins: unknown[], name: string): any =>
     )
     .find((plugin: any) => plugin?.name === name);
 
+/** The demo's own runtime, as ai-agents names it while it runs. */
+const KEPT = 'https://run1.example/jupyter/server/pool/kept-1';
+
 /** ai-agents' answer for `marketer-demo` at its address, as a visitor reads it. */
 const atDemoMarketer = () =>
   vi.fn(async (url: string) => {
@@ -93,7 +96,8 @@ const atDemoMarketer = () =>
         spec: dumpAgentspec(getCatalogueAgent('marketer-demo')!),
         deployment: { agentspec_name: 'Marketer' },
         session: { opens: true },
-        runs_code: false,
+        running: true,
+        always_on_runtime: { url: `${KEPT}/`, agent_id: 'marketer-demo' },
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } },
     );
@@ -111,7 +115,7 @@ afterEach(() => {
 });
 
 describe('Agent in visitor mode', () => {
-  it('reads marketer-demo at its address, a skeleton meanwhile, and runs it on the Anonymous Shared Runtime in the anonymous preview, its connections locked', async () => {
+  it('reads marketer-demo at its address, a skeleton meanwhile, and talks to it on its own runtime in the anonymous preview, its connections locked', async () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>(resolve => {
       release = resolve;
@@ -129,7 +133,7 @@ describe('Agent in visitor mode', () => {
       <Agent
         agent="marketer-demo"
         runsOn={{
-          kind: 'anonymous-shared',
+          kind: 'visitor',
           api: 'https://run1.example/',
           maxTurns: 10,
           onSignIn,
@@ -148,7 +152,7 @@ describe('Agent in visitor mode', () => {
       runAsAnonymous: true,
       maxTurns: 10,
       datalayerVisitors: {
-        url: 'https://run1.example/api/anonymous-shared/v1/runtime',
+        url: KEPT,
         app: 'at:marketer-demo',
         inferenceUrl: 'https://run1.example',
       },
@@ -170,7 +174,7 @@ describe('Agent in visitor mode', () => {
       <Agent
         agent="marketer-demo"
         runsOn={{
-          kind: 'anonymous-shared',
+          kind: 'visitor',
           api: 'https://run1.example/',
           maxTurns: 10,
           callToAction: {
@@ -182,7 +186,7 @@ describe('Agent in visitor mode', () => {
       />,
     );
     const agentProps = seen.agent.at(-1)!;
-    // Still the Anonymous Shared Runtime and its turns: only the words and the action change.
+    // Still a visitor on its runtime, and its turns: only the words and the action change.
     expect(agentProps).toMatchObject({
       runAsAnonymous: true,
       maxTurns: 10,
@@ -213,7 +217,7 @@ describe('Agent in visitor mode', () => {
     const { container, root } = await render(
       <Agent
         agent="private-desk"
-        runsOn={{ kind: 'anonymous-shared', api: 'https://run1.example' }}
+        runsOn={{ kind: 'visitor', api: 'https://run1.example' }}
       />,
     );
     const said = container.querySelector<HTMLElement>('[data-agent-missing]')!;
@@ -228,10 +232,49 @@ describe('Agent in visitor mode', () => {
     await act(async () => root.unmount());
   });
 
+  it('never starts an agent for a visitor: one that is not running is said, an Agentspec with no runtime read is not run', async () => {
+    const fetcher = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            success: true,
+            spec: dumpAgentspec(getCatalogueAgent('marketer-demo')!),
+            deployment: { agentspec_name: 'Marketer' },
+            running: false,
+            session: {
+              opens: false,
+              reason: 'Marketer is not running: only its owner starts it.',
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+    );
+    const stopped = await resolveAgent({
+      app: 'marketer-demo',
+      runsOn: { kind: 'visitor', api: 'https://run1.example' },
+      fetcher: fetcher as unknown as typeof fetch,
+    });
+    expect(stopped.kind).toBe('said');
+    expect(stopped.kind === 'said' && stopped.text).toContain(
+      'Marketer is not running: only its owner starts it.',
+    );
+    // Its address was read, and nothing else was asked of anybody.
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    // An Agentspec handed over with no runtime read for it: not run, nowhere to fall back to.
+    expect(
+      await resolveAgent({
+        app: getCatalogueAgent('marketer-demo')!,
+        runsOn: { kind: 'visitor', api: 'https://run1.example' },
+        fetcher: fetcher as unknown as typeof fetch,
+      }),
+    ).toEqual({ kind: 'said', text: NO_VISITOR_RUNTIME });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
   it('frames a decision named by its id', async () => {
     const resolved = await resolveAgent({
       app: '01M4DF584YAF36ACJRTYG341E5',
-      runsOn: { kind: 'anonymous-shared', origin: 'https://datalayer.ai' },
+      runsOn: { kind: 'visitor', origin: 'https://datalayer.ai' },
     });
     expect(resolved).toEqual({
       kind: 'frame',
@@ -423,7 +466,8 @@ describe('the element', () => {
 
   it('hands a public name to Agent’s visitor mode, the preview on', async () => {
     const element = document.createElement('datalayer-agent');
-    element.setAttribute('agent', 'web-research');
+    vi.stubGlobal('fetch', atDemoMarketer());
+    element.setAttribute('agent', 'marketer-demo');
     element.setAttribute('api', 'https://run1.example');
     element.setAttribute('max-turns', '10');
     await act(async () => {
@@ -431,12 +475,12 @@ describe('the element', () => {
     });
     await settle();
     expect(seen.application.at(-1)!.runsOn).toMatchObject({
-      kind: 'anonymous-shared',
+      kind: 'visitor',
       anonymous: true,
       maxTurns: 10,
       visitors: {
-        app: 'web-research',
-        url: 'https://run1.example/api/anonymous-shared/v1/runtime',
+        app: 'at:marketer-demo',
+        url: KEPT,
       },
     });
     await act(async () => element.remove());

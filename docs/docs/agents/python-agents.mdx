@@ -68,23 +68,20 @@ code that cannot be read stops its agent from being made, in a sentence. A
 deployment whose record does not say whether its version has code — one
 deployed before the file was kept — is refused (409): deploy it again.
 
-**Signed out, on its always-on runtime**. A visitor without an account never talks to a
-Python agent on the shared Anonymous Shared Runtime, whose plain agent would
-answer in your code's place. ai-agents points them at the deployment's
-always-on runtime (`runs_code` and `always_on_runtime.url` in what
+**Signed out, on its always-on runtime**. A visitor without an account talks to a
+public agent, written in Python or as a spec, on its own runtime, while it
+runs. ai-agents points them at the deployment's
+always-on runtime (`running` and `always_on_runtime.url` in what
 `/agents/deployments/at/{slug}` answers somebody signed out); that runtime takes
-their visitor's token for its own address only, makes the address's agent
+their visitor's token for its own address only, holds the address's agent
 with the deployment's code (read as nobody, which ai-agents answers only for a
-deployment such a visitor may talk to), and holds them to what the anonymous shared
-runtime does: their own token for its models, so ai-inference's limits for
+deployment such a visitor may talk to), and holds them to a visitor's
+limits: their own token for its models, so ai-inference's limits for
 visitors apply and nobody's account pays; reading only; their turns a day and
-minutes a conversation; nothing remembered and nothing recorded. So a Python
-agent open to `link` or `public` must be always on: opening it to
-them, turning always on off while it is, or moving an open address to a
-Python version not always on is refused (409, *A Python agent open to
-people without an account must be always on*). One not always on, or whose
-runtime is not running now, is refused to a visitor in a sentence, never run
-as the plain agent; the Anonymous Shared Runtime refuses such an address too.
+minutes a conversation; nothing remembered and nothing recorded. One not
+always on, or whose runtime is not running now, is refused to a visitor in a
+sentence (*… is not running: only its owner starts it.*): a visitor never
+starts an agent, and it is never run elsewhere in its place.
 
 The services — ai-agents, durable — import only what reads a spec:
 `load_agent`, `schedule_triggers`, `session_payload`; the scheduler starts a

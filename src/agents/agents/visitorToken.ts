@@ -4,13 +4,13 @@
  */
 
 /**
- * A visitor's token, for a conversation without an account on the anonymous shared
- * runtime.
+ * A visitor's token, for a conversation without an account with a public
+ * agent, on the agent's own runtime while it runs.
  *
  * ai-inference mints it (`POST /anonymous/token`) naming the visitor — the id
  * this tab keeps for them, so that a new token is the same visitor, whose
  * session, turns and rate it does not reset — and the one agent it is
- * for: an example's id, or `at:<slug>` for an agent at its address.
+ * for: `at:<slug>`, an agent at its address.
  * It lives minutes, so it is minted again before it runs out: what limits a
  * visitor is on the servers (turns a day, a session's minutes, a rate and a
  * ceiling for the day), not the life of a key.
@@ -35,11 +35,11 @@ import {
 
 export { isVisitorId, keptVisitorId };
 
-/** Where a conversation without an account runs: the Anonymous Shared Runtime, and what it is for. */
+/** Where a conversation without an account runs: the agent's own runtime, and what it is for. */
 export type DatalayerVisitors = {
-  /** The Anonymous Shared Runtime, as the chat addresses it. */
+  /** The agent's own runtime, as ai-agents says it while it runs (`always_on_runtime.url`). */
   url: string;
-  /** The agent the visitor's token is for: an example's id, or `at:<slug>`. */
+  /** The agent the visitor's token is for: `at:<slug>`. */
   app: string;
   /** ai-inference, which mints the visitor's token. */
   inferenceUrl: string;
@@ -248,9 +248,9 @@ const AT_PREFIX = 'at:';
 const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
 
 /**
- * The agent of the Anonymous Shared Runtime a visitor's token reaches, as the
- * runtime names it (`agent_of` in `agent_runtimes.agents.anonymous_shared`): an
- * example's by its id, an agent at its address by `at-<slug>`. The
+ * The agent of the agent's own runtime a visitor's token reaches, as the
+ * runtime names it (`agent_of` in `agent_runtimes.agents.visitors`): an agent at its
+ * address, `at-<slug>`. The
  * chat speaks to that agent and to no other: the token reaches no other.
  *
  * @throws When `app` is an address with no valid slug.
@@ -267,7 +267,7 @@ export function visitorAgentOf(app: string): string {
 }
 
 /**
- * The Anonymous Shared Runtime, or ai-inference beside it, could not be reached —
+ * The agent's own runtime, or ai-inference beside it, could not be reached —
  * the network failed (a CORS preflight refused while the runtime rolls) or
  * it answered 5xx: worth trying again, unlike a refusal in its sentence.
  */
@@ -278,7 +278,7 @@ export class VisitorRuntimeUnreachable extends Error {
   }
 }
 
-/** Seconds before the Anonymous Shared Runtime is asked again, after `attempt` failures: 2, 4, 8, 16, then every 30. */
+/** Seconds before the agent's own runtime is asked again, after `attempt` failures: 2, 4, 8, 16, then every 30. */
 export function visitorRetrySeconds(attempt: number): number {
   return Math.min(30, 2 ** Math.max(1, attempt));
 }
@@ -308,14 +308,14 @@ async function reached(
   return response;
 }
 
-/** The agent the Anonymous Shared Runtime holds for a visitor, and the agent it runs. */
+/** The agent its runtime holds for a visitor, and the agent it runs. */
 export type VisitorAgent = { agent: string; appId: string };
 
 /**
- * Ask the Anonymous Shared Runtime for the agent a visitor's token names, made
- * there if it is not (`POST /api/v1/agents/visitors/agent`): an
- * agent at its address has its agent made as it is first opened, so
- * that the runtime holds the agent before the page follows it.
+ * Ask the agent's runtime which agent a visitor's token reaches there
+ * (`GET /api/v1/agents/current`): `at-<slug>`, and the agent spec it runs,
+ * which the page names its chat's agent and follows by. A read: it starts
+ * nothing, and a runtime that does not run that address refuses it.
  * Throws with the runtime's sentence when it refuses.
  */
 export async function fetchVisitorAgent(
@@ -326,27 +326,29 @@ export async function fetchVisitorAgent(
   const base = runtimeUrl.replace(/\/+$/, '');
   const response = await reached(
     fetcher,
-    'The Anonymous Shared Runtime',
-    `${base}/api/v1/agents/visitors/agent`,
-    { method: 'POST', headers: { Authorization: `Bearer ${token}` } },
+    "The agent's runtime",
+    `${base}/api/v1/agents/current`,
+    { method: 'GET', headers: { Authorization: `Bearer ${token}` } },
   );
   const body = (await response.json().catch(() => ({}))) as {
     agent?: string;
     app_id?: string;
+    id?: string;
     detail?: string;
   };
-  if (!response.ok || !body.agent || !body.app_id) {
+  const appId = body.app_id || body.id;
+  if (!response.ok || !body.agent || !appId) {
     throw new Error(
       body.detail ||
-        `The Anonymous Shared Runtime at ${base} did not make the agent (HTTP ${response.status}).`,
+        `The agent's runtime at ${base} does not hold the agent (HTTP ${response.status}).`,
     );
   }
-  return { agent: body.agent, appId: body.app_id };
+  return { agent: body.agent, appId };
 }
 
 /**
- * The agent's base agent made on the Anonymous Shared Runtime for this visitor,
- * and checked to be the one the page runs: the agent the token reaches
+ * The agent its runtime holds for this visitor,
+ * checked to be the one the page runs: the agent the token reaches
  * (`visitorAgentOf`) running the agent of `appId`. Throws with the
  * sentence a visitor is told otherwise.
  */
@@ -365,7 +367,7 @@ export async function ensureVisitorAgent(
   const expected = visitorAgentOf(visitors.app);
   if (held.agent !== expected || held.appId !== appId) {
     throw new Error(
-      `The Anonymous Shared Runtime holds ${held.appId} as ${held.agent} for “${visitors.app}”, not ${appId} as ${expected}: reload the page.`,
+      `Its runtime holds ${held.appId} as ${held.agent} for “${visitors.app}”, not ${appId} as ${expected}: reload the page.`,
     );
   }
   return held;

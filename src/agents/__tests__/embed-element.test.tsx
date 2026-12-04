@@ -9,8 +9,8 @@
  * its theme; the floating modes as `ChatFloating`'s chrome holding the
  * agent as `AgentRenderer` draws it, the assistant with the
  * agent's character; a decision framed as before; a public chat or
- * widget named without a token run as a visitor without an account on the
- * Anonymous Shared Runtime, in every mode, one a visitor may not talk to
+ * widget named without a token run as a visitor without an account on its
+ * own runtime while it runs, in every mode, one a visitor may not talk to
  * said in place.
  *
  * `ChatFloating`, `AgentRenderer` and the runtime hook are stood in for: what
@@ -298,7 +298,7 @@ describe('EmbeddedAgent, the React component', () => {
     await act(async () => root.unmount());
   });
 
-  it('floats as the character alone for an agent’s address, on the Anonymous Shared Runtime too', async () => {
+  it('floats as the character alone for an agent’s address, as a visitor on its own runtime too', async () => {
     const app = chatAgent();
     const visitors = { url: 'https://run1.example/visitors', token: 'v' };
     const { root } = await render(
@@ -315,7 +315,7 @@ describe('EmbeddedAgent, the React component', () => {
       />,
     );
     expect(seen.floating.at(-1)!.defaultViewMode).toBe('assistant');
-    // Signed out, a visitor runs on the Anonymous Shared Runtime: not refused.
+    // Signed out, a visitor talks to it on its own runtime: not refused.
     expect(held()).toMatchObject({
       app,
       target: 'datalayer',
@@ -668,13 +668,35 @@ deployment:
     await act(async () => element.remove());
   });
 
-  it('runs a public example without a token as a visitor, on the Anonymous Shared Runtime, in every mode', async () => {
+  /** ai-agents' answer for a public address that runs now, whoever's ai-agents is asked. */
+  const KEPT = 'https://run1.datalayer.run/jupyter/server/pool/kept-1';
+  const runningAt = () =>
+    vi.fn(async (url: string) => {
+      expect(url).toMatch(
+        /\/api\/ai-agents\/v1\/agents\/deployments\/at\/marketer-demo$/,
+      );
+      return new Response(
+        JSON.stringify({
+          success: true,
+          spec: {},
+          deployment: { agentspec_name: 'Marketer' },
+          session: { opens: true },
+          running: true,
+          always_on_runtime: { url: `${KEPT}/`, agent_id: 'marketer-demo' },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    });
+
+  it('talks to a public agent without a token as a visitor, on its own runtime, in every mode', async () => {
     // Nobody signed in: the visitor's token is the chat's to mint.
     for (const mode of ['inline', 'bubble', 'panel', 'assistant'] as const) {
       seen.renderer.length = 0;
       seen.floating.length = 0;
+      const asked = runningAt();
+      vi.stubGlobal('fetch', asked);
       const element = document.createElement('datalayer-agent');
-      element.setAttribute('agent', 'web-research');
+      element.setAttribute('agent', 'marketer-demo');
       element.setAttribute('api', 'https://run1.datalayer.run');
       element.setAttribute('mode', mode);
       await act(async () => {
@@ -687,26 +709,62 @@ deployment:
       expect(props).toMatchObject({
         target: 'datalayer',
         datalayerVisitors: {
-          url: 'https://run1.datalayer.run/api/anonymous-shared/v1/runtime',
-          app: 'web-research',
+          url: KEPT,
+          app: 'at:marketer-demo',
           inferenceUrl: 'https://run1.datalayer.run',
         },
       });
-      expect(props.app.id).toBe('web-research');
+      expect(props.app.id).toBe('marketer-demo');
+      // Nothing launched: no runtime asked of anybody.
       expect(seen.runtimes).toHaveLength(0);
       await act(async () => element.remove());
     }
   });
 
-  it('asks the AI plane for a visitor’s token when the snippet names no api, the platform’s configuration over it, api over both', async () => {
-    // A bare <datalayer-agent agent="…">: ai-inference is on the AI plane with
-    // the agents that call it (run1); a bundle that asked prod1 for the
-    // visitor's token got "Failed to fetch".
+  it('does not draw, and starts nothing for, a public agent that is not running: its sentence is said', async () => {
+    const asked = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            success: true,
+            spec: {},
+            running: false,
+            session: {
+              opens: false,
+              reason: 'Marketer is not running: only its owner starts it.',
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+    );
+    vi.stubGlobal('fetch', asked);
+    seen.renderer.length = 0;
+    const element = document.createElement('datalayer-agent');
+    element.setAttribute('agent', 'marketer-demo');
+    await act(async () => {
+      document.body.appendChild(element);
+    });
+    await settle();
+    expect(element.shadowRoot!.textContent).toContain(
+      'Marketer is not running: only its owner starts it.',
+    );
+    expect(seen.renderer).toHaveLength(0);
+    expect(seen.runtimes).toHaveLength(0);
+    expect(asked).toHaveBeenCalledTimes(1);
+    await act(async () => element.remove());
+  });
+
+  it('asks the AI plane for a visitor’s address and token when the snippet names no api, the platform’s configuration over it, api over both', async () => {
+    // A bare <datalayer-agent agent="…">: ai-agents and ai-inference are on the
+    // AI plane (run1); a bundle that asked prod1 for the visitor's token got
+    // "Failed to fetch".
     const configuration = coreStore.getState().configuration;
     const visitorsOf = async (attributes: Record<string, string>) => {
       seen.renderer.length = 0;
+      const asked = runningAt();
+      vi.stubGlobal('fetch', asked);
       const element = document.createElement('datalayer-agent');
-      element.setAttribute('agent', 'web-research');
+      element.setAttribute('agent', 'marketer-demo');
       for (const [name, value] of Object.entries(attributes)) {
         element.setAttribute(name, value);
       }
@@ -716,12 +774,16 @@ deployment:
       await settle();
       const props = seen.renderer.at(-1)!;
       await act(async () => element.remove());
-      return props.datalayerVisitors;
+      return {
+        asked: String(asked.mock.calls[0][0]).split('/api/ai-agents')[0],
+        ...props.datalayerVisitors,
+      };
     };
     try {
       expect(await visitorsOf({})).toEqual({
-        url: 'https://run1.datalayer.run/api/anonymous-shared/v1/runtime',
-        app: 'web-research',
+        asked: 'https://run1.datalayer.run',
+        url: KEPT,
+        app: 'at:marketer-demo',
         inferenceUrl: 'https://run1.datalayer.run',
       });
       // The platform's configuration, when the page says it.
@@ -733,14 +795,16 @@ deployment:
         },
       } as never);
       expect(await visitorsOf({})).toEqual({
-        url: 'https://agents.example/api/anonymous-shared/v1/runtime',
-        app: 'web-research',
+        asked: 'https://agents.example',
+        url: KEPT,
+        app: 'at:marketer-demo',
         inferenceUrl: 'https://inference.example',
       });
       // `api` over both.
       expect(await visitorsOf({ api: 'https://own.example/' })).toEqual({
-        url: 'https://own.example/api/anonymous-shared/v1/runtime',
-        app: 'web-research',
+        asked: 'https://own.example',
+        url: KEPT,
+        app: 'at:marketer-demo',
         inferenceUrl: 'https://own.example',
       });
     } finally {

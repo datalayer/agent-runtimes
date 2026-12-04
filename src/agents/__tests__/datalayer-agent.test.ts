@@ -97,7 +97,7 @@ describe('the Datalayer target', () => {
   });
 
   it('has a visitor’s agent made before the page follows the runtime', () => {
-    // An agent at its address has no agent on the Anonymous Shared Runtime
+    // An agent at its address has no agent on its runtime
     // until a visitor opens it, and the runtime holds no plugin of it until
     // then: the runtime is reported only once the agent is made, and its
     // refusal is said with its reason.

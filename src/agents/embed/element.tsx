@@ -22,7 +22,7 @@
  *    without an account reads it (`visitorAgent`): an
  *    example Datalayer keeps warm for visitors, or an agent at its
  *    address that its owner lets anybody talk to. The conversation then
- *    runs on the Anonymous Shared Runtime with a visitor's token the chat mints
+ *    runs on the agent's own runtime with a visitor's token the chat mints
  *    from ai-inference itself (`api`), in every mode; one a visitor may not
  *    talk to says so in a sentence, with the embed token as what it takes.
  *    A decision is framed as before: Datalayer's run page in an iframe,
@@ -122,7 +122,7 @@ export const EMBED_MESSAGES = {
 
 /** Where an agent comes from, once read. */
 export type EmbedSource =
-  /** An Agentspec to draw; with `visitors`, run as a visitor without an account on the Anonymous Shared Runtime. */
+  /** An Agentspec to draw; with `visitors`, run as a visitor without an account on the agent's own runtime. */
   | { kind: 'spec'; app: AgentSpec; visitors?: DatalayerVisitors }
   | { kind: 'frame'; src: string }
   | { kind: 'said'; text: string; expired?: boolean }
@@ -512,13 +512,13 @@ export function defineDatalayerAgentElement(
       const token = this.token;
       if (!token) {
         // A public agent, as a visitor without an account:
-        // an example kept warm or an address open to visitors, run on the
-        // Anonymous Shared Runtime; a decision framed; a refusal said.
+        // a public address, reached on its own runtime while it runs;
+        // a decision framed; a refusal said.
         // Read as `Agent` reads a name (one way, `resolveAgent`).
         return resolveAgent({
           app,
           runsOn: {
-            kind: 'anonymous-shared',
+            kind: 'visitor',
             api: this.agents(),
             inference: this.inference(),
             origin: this.originUrl(),
@@ -545,8 +545,8 @@ export function defineDatalayerAgentElement(
     }
 
     /**
-     * ai-agents, where a visitor's address is read and beside which the
-     * Anonymous Shared Runtime answers: the `api` attribute, else the platform's,
+     * ai-agents, where a visitor's address is read and which says where its
+     * agent runs: the `api` attribute, else the platform's,
      * else the AI plane's (`DEFAULT_API`). Not Spacer's address (`spacerUrl()`),
      * which lives on another plane.
      */
@@ -718,14 +718,14 @@ export function defineDatalayerAgentElement(
       shadow.appendChild(mount);
       this.root = createRoot(mount);
       const server = this.getAttribute('server') || undefined;
-      // Where it runs: for a visitor without an account, on the anonymous shared
+      // Where it runs: for a visitor without an account, on the agent's own
       // runtime with a visitor's token, the limited preview unless the host
       // says not; on the host's server, the visit's embed
       // token going with the conversation; else on Datalayer, with
       // the signed-in person's credentials.
       const runsOn: AgentRunsOn = source.visitors
         ? {
-            kind: 'anonymous-shared',
+            kind: 'visitor',
             visitors: source.visitors,
             anonymous: Boolean(preview),
             ...(preview?.maxTurns ? { maxTurns: preview.maxTurns } : {}),

@@ -264,8 +264,8 @@ gateway with some of its toolsets, such as `odoo-accounting`, which keeps its
 ## Open to visitors
 
 A signed-out visitor holds no key of the owner's. An agent served over
-A2A can also answer visitors, the way Agent's Anonymous Shared Runtime answers
-an `at:<slug>` address. Its owner says so when it is configured, as
+A2A can also answer visitors, the way a public agent's runtime answers
+its `at:<slug>` address. Its owner says so when it is configured, as
 `agent-teams demo deploy` does:
 
 ```json
@@ -304,8 +304,8 @@ gets 403.
 
 **What a visitor's run does.** It never acts with the visitor's token. The
 gate marks the run a visitor's (`datalayer.visitor` in the message's
-metadata, whatever the message said), and the run then only reads, as on the
-Anonymous Shared Runtime: a tool that does more than read, or that the
+metadata, whatever the message said), and the run then only reads, as any
+visitor's does: a tool that does more than read, or that the
 agent's rules would ask about, is refused before it runs. It acts with
 `visitors_key` when one was given, else with the runtime's own credential,
 the owner's. Either way the agent's connection reads only:

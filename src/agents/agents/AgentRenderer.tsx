@@ -661,9 +661,9 @@ export function agentThemeOverrides(
 /**
  * The agent an agent's chat speaks to: its own, made
  * under its id — or, for a visitor without an account, the one of the
- * Anonymous Shared Runtime their token reaches (`visitorAgentOf`): an example's by
- * its id, an agent at its address by `at-<slug>`. A token for another
- * example than the one drawn is a problem said in place, never spoken with.
+ * agent's own runtime their token reaches (`visitorAgentOf`): an agent at
+ * its address, `at-<slug>`. A token for another
+ * agent than the one drawn is a problem said in place, never spoken with.
  */
 export function agentToSpeakToOf(
   app: Pick<AgentSpec, 'id'>,
@@ -853,13 +853,13 @@ export function AgentRenderer({
     speech?.modelsUrl,
   ]);
   /*
-   * Run as an anonymous visitor: on the
-   * Anonymous Shared Runtime, where the chat mints the temporary key itself — a host
-   * that says anonymous and names no Anonymous Shared Runtime is told, not run.
+   * Run as an anonymous visitor: on the agent's own
+   * runtime, where the chat mints the temporary key itself — a host
+   * that says anonymous and names no runtime is told, not run.
    */
   const anonymousProblem =
     embed.runAsAnonymous && !embed.datalayerVisitors
-      ? 'Run as an anonymous visitor, an agent runs on the Anonymous Shared Runtime: its host names none (datalayerVisitors).'
+      ? 'Run as an anonymous visitor, an agent is talked to on its own runtime: its host names none (datalayerVisitors).'
       : agentId && !agentOnRuntime
         ? 'An agent named on its runtime (agentId) answers there: its host names no runtime of a person’s (datalayerKept).'
         : undefined;

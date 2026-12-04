@@ -5,10 +5,10 @@
 
 /**
  * A public agent in the element, for a visitor without an account:
- * an example kept warm or an address open to visitors
- * run on the Anonymous Shared Runtime with a visitor's token for it; a decision
- * framed; a private address, one that reaches its owner's connections, or
- * an example not kept, said in one sentence naming the embed token.
+ * a public address reached on its own runtime while it runs, with a visitor's
+ * token for it; a decision framed; a private address, one that reaches its
+ * owner's connections, one that is not running or an example at no address,
+ * said in one sentence naming the embed token. Nothing is ever started.
  */
 
 import { describe, expect, it, vi } from 'vitest';
@@ -24,8 +24,7 @@ import {
   DEFAULT_INFERENCE,
   MISSING_SENTENCE,
   TOKEN_HINT,
-  ANONYMOUS_SHARED_PATH,
-  ANONYMOUS_SHARED_EXAMPLES,
+  NOT_RUNNING_SENTENCE,
   isAgentUid,
   notBundledSentence,
   readVisitorAgent,
@@ -33,6 +32,9 @@ import {
 } from '../embed/visitorAgent';
 
 const ULID = '01M4DF584YAF36ACJRTYG341E5';
+
+/** The agent's own runtime, as ai-agents names it while it runs. */
+const KEPT = 'https://run1.datalayer.run/jupyter/server/pool/kept-1';
 
 function answer(status: number, body: unknown): typeof fetch {
   return vi.fn(
@@ -65,7 +67,8 @@ function opened(
     },
     spec,
     session: { opens: true, reason: '' },
-    runs_code: false,
+    running: true,
+    always_on_runtime: { url: `${KEPT}/`, agent_id: 'research' },
     ...extra,
   };
 }
@@ -78,46 +81,53 @@ describe('a visitor’s agent', () => {
     expect(DEFAULT_API).toBe(RUNTIMES_PLANE_URL);
     expect(DEFAULT_INFERENCE).toBe(RUNTIMES_PLANE_URL);
     expect(DEFAULT_API).not.toBe(CONTROL_PLANE_URL);
-    expect(visitorsAt(DEFAULT_API, 'web-research')).toEqual({
-      url: `${RUNTIMES_PLANE_URL}${ANONYMOUS_SHARED_PATH}`,
-      app: 'web-research',
+    expect(visitorsAt(DEFAULT_API, 'at:research', `${KEPT}/`)).toEqual({
+      url: KEPT,
+      app: 'at:research',
       inferenceUrl: RUNTIMES_PLANE_URL,
     });
+    const spec = { schema: 'agent/v1', id: 'research', kind: 'chat' };
     // `api` names both; `inference` names the minting alone.
+    const ownFetcher = answer(200, opened(spec));
     const own = await readVisitorAgent({
-      app: 'web-research',
+      app: 'research',
       api: 'https://own.example/',
+      fetcher: ownFetcher,
+      catalogue: () => undefined,
     });
+    expect(calledWith(ownFetcher)).toBe(
+      'https://own.example/api/ai-agents/v1/agents/deployments/at/research',
+    );
     expect(own.kind === 'visitors' && own.visitors).toEqual({
-      url: 'https://own.example/api/anonymous-shared/v1/runtime',
-      app: 'web-research',
+      url: KEPT,
+      app: 'at:research',
       inferenceUrl: 'https://own.example',
     });
     const minted = await readVisitorAgent({
-      app: 'web-research',
+      app: 'research',
       inference: 'https://mint.example/',
+      fetcher: answer(200, opened(spec)),
+      catalogue: () => undefined,
     });
     expect(minted.kind === 'visitors' && minted.visitors).toEqual({
-      url: `${DEFAULT_API}${ANONYMOUS_SHARED_PATH}`,
-      app: 'web-research',
+      url: KEPT,
+      app: 'at:research',
       inferenceUrl: 'https://mint.example',
     });
   });
 
-  it('runs an example the Anonymous Shared Runtime keeps warm, with a token for its id', async () => {
-    const read = await readVisitorAgent({ app: 'web-research' });
-    expect(read.kind).toBe('visitors');
-    if (read.kind !== 'visitors') return;
-    expect(read.app.id).toBe('web-research');
-    expect(read.app.id).toBeTruthy();
-    expect(read.visitors).toEqual({
-      url: `${DEFAULT_API}${ANONYMOUS_SHARED_PATH}`,
-      app: 'web-research',
-      inferenceUrl: DEFAULT_API,
-    });
+  it('never talks to an example of the catalogue that is at no address: nothing is kept warm for visitors', async () => {
+    // web-research was kept warm on a runtime visitors shared: it is an
+    // example like any other now, talked to signed out only where it is deployed.
+    const fetcher = answer(404, { detail: 'No agent is at this address.' });
+    const read = await readVisitorAgent({ app: 'web-research', fetcher });
+    expect(calledWith(fetcher)).toBe(
+      `${DEFAULT_API}/api/ai-agents/v1/agents/deployments/at/web-research`,
+    );
+    expect(read.kind).toBe('missing');
   });
 
-  it('runs an example the Anonymous Shared Runtime does not keep at the address of its name, drawn from the bundle’s Agentspec, never the deployment’s copy (the landing’s marketer-demo)', async () => {
+  it('runs an example at the address of its name, on that address’s own runtime, drawn from the bundle’s Agentspec, never the deployment’s copy (the landing’s marketer-demo)', async () => {
     // The deployment's copy: an older version, without the title bar's items.
     const deployed = {
       schema: 'agent/v1',
@@ -149,13 +159,14 @@ describe('a visitor’s agent', () => {
     expect(read.kind).toBe('visitors');
     if (read.kind !== 'visitors') return;
     expect(read.visitors.app).toBe('at:marketer-demo');
+    expect(read.visitors.url).toBe(KEPT);
     expect(read.app.version).toBe('0.0.5');
     expect(read.app.name).toBe('Marketer');
     expect(read.app.presentation).toBe('The bundled words.');
     expect(read.app.ui.map(choice => choice.plugin)).toContain('social-header');
   });
 
-  it('draws each anonymous shared agent of the landing from this bundle’s catalogue, whatever its deployment says', async () => {
+  it('draws each demo of the landing from this bundle’s catalogue, whatever its deployment says', async () => {
     const demos = [
       'marketer-demo',
       'shopper-demo',
@@ -203,12 +214,13 @@ describe('a visitor’s agent', () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
-  it('still refuses a bundled example its deployment does not open to visitors, or runs elsewhere', async () => {
+  it('still refuses a bundled example its deployment does not open to visitors', async () => {
     const closed = await readVisitorAgent({
       app: 'marketer-demo',
       fetcher: answer(200, {
         success: true,
-        runs_code: false,
+        running: true,
+        always_on_runtime: { url: KEPT },
         session: {
           opens: false,
           reason: 'It acts through its owner’s connections.',
@@ -217,23 +229,9 @@ describe('a visitor’s agent', () => {
       }),
     });
     expect(closed.kind).toBe('said');
-    const kept = await readVisitorAgent({
-      app: 'marketer-demo',
-      fetcher: answer(200, {
-        success: true,
-        runs_code: true,
-        always_on_runtime: { url: 'https://run1.example/kept/demo' },
-        session: { opens: true },
-        spec: {},
-      }),
-    });
-    expect(kept.kind).toBe('visitors');
-    if (kept.kind !== 'visitors') return;
-    expect(kept.visitors.url).toBe('https://run1.example/kept/demo');
-    expect(kept.app.id).toBe('marketer-demo');
   });
 
-  it('finds nothing for an example the Anonymous Shared Runtime does not keep when no address of its name is deployed, naming the ones it keeps to the developer', async () => {
+  it('finds nothing for an example when no address of its name is deployed, saying so to the developer', async () => {
     const read = await readVisitorAgent({
       app: 'accounting',
       fetcher: answer(404, {
@@ -246,12 +244,7 @@ describe('a visitor’s agent', () => {
     expect(read.kind).toBe('missing');
     if (read.kind !== 'missing') return;
     // The detail is the developer's, in the console; the person reads MISSING_SENTENCE.
-    expect(read.detail).toContain(
-      '"accounting" is an example Datalayer does not keep ready for visitors',
-    );
-    for (const kept of ANONYMOUS_SHARED_EXAMPLES) {
-      expect(read.detail).toContain(kept);
-    }
+    expect(read.detail).toContain('"accounting" is an example, at no address');
     expect(read.detail).toContain(TOKEN_HINT);
     expect(MISSING_SENTENCE).toBe('No agent is at this address.');
   });
@@ -273,7 +266,7 @@ describe('a visitor’s agent', () => {
     ).toEqual({ kind: 'decision', app: 'pick-a-laptop' });
   });
 
-  it('reads an address from ai-agents without a token, and runs it on the Anonymous Shared Runtime as at:<slug>', async () => {
+  it('reads an address from ai-agents without a token, and talks to it on its own runtime as at:<slug>', async () => {
     const spec = {
       schema: 'agent/v1',
       id: 'research',
@@ -291,73 +284,74 @@ describe('a visitor’s agent', () => {
     expect(calledWith(fetcher)).toBe(
       'https://run1.datalayer.run/api/ai-agents/v1/agents/deployments/at/research',
     );
-    // No credentials: a visitor nobody knows.
-    const init = (fetcher as unknown as { mock: { calls: unknown[][] } }).mock
-      .calls[0][1];
-    expect(init).toBeUndefined();
+    // No credentials: a visitor nobody knows. One read, and nothing else asked.
+    const calls = (fetcher as unknown as { mock: { calls: unknown[][] } }).mock
+      .calls;
+    expect(calls).toHaveLength(1);
+    expect(calls[0][1]).toBeUndefined();
     expect(read.kind).toBe('visitors');
     if (read.kind !== 'visitors') return;
     // The deployment's name, as the hosted page shows it.
     expect(read.app.name).toBe('Research desk');
     expect(read.app.extends).toBe('research-agent');
-    expect(read.visitors).toEqual(
-      visitorsAt('https://run1.datalayer.run', `${AT_PREFIX}research`),
-    );
-    expect(read.visitors.app).toBe('at:research');
-  });
-
-  it('runs an address with code of its own on its always-on runtime, never the visitors’', async () => {
-    const spec = {
-      schema: 'agent/v1',
-      id: 'research',
-      name: 'Research',
-      kind: 'chat',
-      extends: 'research-agent',
-    };
-    const read = await readVisitorAgent({
-      api: 'https://run1.datalayer.run/',
-      app: 'research',
-      fetcher: answer(
-        200,
-        opened(spec, {
-          runs_code: true,
-          always_on_runtime: {
-            url: 'https://run1.datalayer.run/jupyter/server/pool/kept-1/',
-          },
-        }),
-      ),
-      catalogue: () => undefined,
-    });
-    expect(read.kind).toBe('visitors');
-    if (read.kind !== 'visitors') return;
     expect(read.visitors).toEqual({
-      url: 'https://run1.datalayer.run/jupyter/server/pool/kept-1',
-      app: 'at:research',
+      url: KEPT,
+      app: `${AT_PREFIX}research`,
       inferenceUrl: 'https://run1.datalayer.run',
     });
-    expect(read.visitors.url).not.toContain(ANONYMOUS_SHARED_PATH);
+    // Never a host of its own making: only where ai-agents says it runs.
+    expect(read.visitors.url).not.toContain('anonymous-shared');
   });
 
-  it('does not run an address with code and no runtime, or one that does not say (fail fast)', async () => {
+  it('does not reach, and never starts, a public address that is not running: ai-agents’ sentence is said', async () => {
     const spec = { schema: 'agent/v1', id: 'r', kind: 'chat', agent: 'a' };
-    const none = await readVisitorAgent({
+    const fetcher = answer(
+      200,
+      opened(spec, {
+        running: false,
+        always_on_runtime: undefined,
+        session: {
+          opens: false,
+          reason: 'Research desk is not running: only its owner starts it.',
+        },
+      }),
+    );
+    const stopped = await readVisitorAgent({
       app: 'research',
-      fetcher: answer(200, opened(spec, { runs_code: true })),
+      fetcher,
       catalogue: () => undefined,
     });
-    expect(none.kind).toBe('said');
-    if (none.kind !== 'said') return;
-    expect(none.text).toContain('none is running now');
+    expect(stopped).toEqual({
+      kind: 'said',
+      text: `datalayer-agent: Research desk is not running: only its owner starts it. ${TOKEN_HINT}`,
+    });
+    // The one read of its address: no launch, no other host asked.
+    expect(
+      (fetcher as unknown as { mock: { calls: unknown[][] } }).mock.calls,
+    ).toHaveLength(1);
+  });
+
+  it('does not run an address whose answer names no running runtime, whatever else it says (fail closed)', async () => {
+    const spec = { schema: 'agent/v1', id: 'r', kind: 'chat', agent: 'a' };
+    // Said to open, and no runtime named.
+    const none = await readVisitorAgent({
+      app: 'research',
+      fetcher: answer(200, opened(spec, { always_on_runtime: undefined })),
+      catalogue: () => undefined,
+    });
+    expect(none).toEqual({
+      kind: 'said',
+      text: `datalayer-agent: ${NOT_RUNNING_SENTENCE} ${TOKEN_HINT}`,
+    });
+    // A runtime named, and not said to run (an answer from before this rule).
     const unsaid = opened(spec) as Record<string, unknown>;
-    delete unsaid.runs_code;
+    delete unsaid.running;
     const silent = await readVisitorAgent({
       app: 'research',
       fetcher: answer(200, unsaid),
       catalogue: () => undefined,
     });
     expect(silent.kind).toBe('said');
-    if (silent.kind !== 'said') return;
-    expect(silent.text).toContain('code of its own');
   });
 
   it('says, in ai-agents’ words, an address a visitor may not talk to, and the token it takes', async () => {

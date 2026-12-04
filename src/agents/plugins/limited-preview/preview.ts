@@ -10,7 +10,7 @@
  * What it holds comes from the chat's anonymous state (`useAnonymousChat`):
  * the turns the visitor has taken today as the chat counts them, the day's
  * turns the host gives (`maxTurns`), the refusal once none is left, and what
- * a visitor does not get of the agent's UI. The Anonymous Shared Runtime keeps the
+ * a visitor does not get of the agent's UI. The agent's own runtime keeps the
  * real count and refuses past it: nothing here changes it.
  *
  * Two frontend tools of the page, offered to the visitor's agent like any
@@ -75,7 +75,7 @@ export const LIMITED_PREVIEW_WORDS = {
   notLimited:
     'This chat is not a limited preview: there is no indicator to update.',
   noCount:
-    'The turns are counted by the Anonymous Shared Runtime: this tool sets a note or a flash, never the count.',
+    'The turns are counted by the runtime the agent runs on: this tool sets a note or a flash, never the count.',
   noteTooLong: `"note" is a string of at most ${PREVIEW_NOTE_MAX} characters.`,
   nothing: 'Say what to do: a "note", "flash": true, or "clear": true.',
   unknown: (key: string) =>
@@ -233,7 +233,7 @@ export function limitedPreviewTools(
     },
     {
       name: PREVIEW_INDICATOR_UPDATE,
-      description: `Sets a short note (at most ${PREVIEW_NOTE_MAX} characters) on the limited-preview indicator beside the composer, or flashes it to draw the person's eye to it — for example when you tell them how many turns are left, or that signing in keeps their work. "clear": true takes the note away. It runs in the page; it never changes the turns, which the Anonymous Shared Runtime counts. Only in a limited preview.`,
+      description: `Sets a short note (at most ${PREVIEW_NOTE_MAX} characters) on the limited-preview indicator beside the composer, or flashes it to draw the person's eye to it — for example when you tell them how many turns are left, or that signing in keeps their work. "clear": true takes the note away. It runs in the page; it never changes the turns, which the agent's own runtime counts. Only in a limited preview.`,
       parameters: {
         type: 'object',
         properties: {

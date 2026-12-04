@@ -6,7 +6,7 @@
 /**
  * The limited preview's state and its two page tools: what the indicator says of a visitor's turns, and what the agent
  * reads and sets through `preview_status` and `preview_indicator_update` —
- * never the count, which the Anonymous Shared Runtime keeps.
+ * never the count, which the runtime the agent runs on keeps.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -163,7 +163,7 @@ describe('preview_indicator_update', () => {
     expect(board.mark.note).toBe('');
   });
 
-  it('cannot change the count: the Anonymous Shared Runtime keeps it', async () => {
+  it('cannot change the count: the runtime the agent runs on keeps it', async () => {
     const board = limited();
     for (const key of ['turnsLeft', 'turnsPerDay', 'taken', 'maxTurns']) {
       await expect(toolsOf(board).update({ [key]: 99 })).rejects.toThrow(

@@ -8,7 +8,7 @@
  * in the page itself — no custom element, no script of its own to load —
  * and what the element is a thin wrapper around.
  *
- *   <Agent agent="marketer-demo" runsOn={{ kind: 'anonymous-shared', maxTurns: 10 }} />
+ *   <Agent agent="marketer-demo" runsOn={{ kind: 'visitor', maxTurns: 10 }} />
  *
  *   <Agent
  *     agent={specOfAgent(spec)}
@@ -24,9 +24,11 @@
  *
  * **Where** it runs (`runsOn`):
  *
- * - `anonymous-shared` — signed out, on the Anonymous Shared Runtime beside ai-agents, with
- *   a visitor's token the chat mints from ai-inference for that one
- *   agent; in agent-runtimes' anonymous mode unless
+ * - `visitor` — signed out, on the agent's own runtime, where its owner
+ *   keeps it running: a public agent at its address, reached only while it
+ *   runs and never started from here (ai-agents says where it runs, or in a
+ *   sentence that it does not), with a visitor's token the chat mints from
+ *   ai-inference for that one agent; in agent-runtimes' anonymous mode unless
  *   `anonymous: false`: the limited preview, the turns left (`maxTurns`),
  *   the temporary key's clock, *Sign in* (`signInUrl` or `onSignIn`, or the
  *   host's own words and action in its place, `callToAction`), and
@@ -77,15 +79,14 @@ import {
   DEFAULT_INFERENCE,
   MISSING_SENTENCE,
   readVisitorAgent,
-  visitorsAt,
 } from './embed/visitorAgent';
 
-/** Signed out, on the Anonymous Shared Runtime. */
-export type AgentAnonymousShared = {
-  kind: 'anonymous-shared';
+/** Signed out, as a visitor on the agent's own runtime, while it runs. */
+export type AgentAsVisitor = {
+  kind: 'visitor';
   /**
-   * ai-agents, where an address is read and beside which the anonymous shared
-   * runtime answers: the platform's configuration unless given, else the AI
+   * ai-agents, where an address is read and which says where its agent runs
+   * now: the platform's configuration unless given, else the AI
    * plane. Given, it is ai-inference's too unless `inference` says it.
    */
   api?: string;
@@ -108,12 +109,12 @@ export type AgentAnonymousShared = {
   onSignIn?: () => void;
   /**
    * The preview's call to action in the host's words, in place of *Sign in*:
-   * for a viewer the host knows is signed in, who tries the demo on the
-   * Anonymous Shared Runtime all the same (*Open your own Shopper*).
+   * for a viewer the host knows is signed in, who tries the demo as a
+   * visitor all the same (*Open your own Shopper*).
    */
   callToAction?: ChatCallToAction;
   /**
-   * The agent is one of this bundle's (one of the landing's anonymous shared agents):
+   * The agent is one of this bundle's (one of the landing's demos):
    * drawn from the catalogue this bundle carries, never from a deployment's
    * copy — one the bundle does not carry is refused in a sentence rather
    * than read from elsewhere (`readVisitorAgent`'s `bundled`).
@@ -154,11 +155,11 @@ export type AgentOnDatalayer = {
 };
 
 export type AgentRunsOn =
-  AgentAnonymousShared | AgentOnRuntime | AgentOnServer | AgentOnDatalayer;
+  AgentAsVisitor | AgentOnRuntime | AgentOnServer | AgentOnDatalayer;
 
 /** What a name, or an Agentspec, comes to where it runs. */
 export type ResolvedAgent =
-  /** An Agentspec to draw; with `visitors`, on the Anonymous Shared Runtime. */
+  /** An Agentspec to draw; with `visitors`, as a visitor on its own runtime. */
   | { kind: 'spec'; app: AgentSpec; visitors?: DatalayerVisitors }
   /** A decision: Datalayer's run page, framed. */
   | { kind: 'frame'; src: string }
@@ -168,9 +169,7 @@ export type ResolvedAgent =
   | { kind: 'missing'; detail: string };
 
 /** ai-agents for a visitor: the host's, else the platform's, else the AI plane's. */
-export function visitorApiOf(
-  runsOn: Pick<AgentAnonymousShared, 'api'>,
-): string {
+export function visitorApiOf(runsOn: Pick<AgentAsVisitor, 'api'>): string {
   return (
     runsOn.api ||
     coreStore.getState().configuration?.aiAgentsUrl ||
@@ -184,7 +183,7 @@ export function visitorApiOf(
  * the control plane, where none answers.
  */
 export function visitorInferenceOf(
-  runsOn: Pick<AgentAnonymousShared, 'api' | 'inference'>,
+  runsOn: Pick<AgentAsVisitor, 'api' | 'inference'>,
 ): string {
   return (
     runsOn.inference ||
@@ -197,35 +196,32 @@ export function visitorInferenceOf(
 const pageOrigin = (): string =>
   typeof window === 'undefined' ? '' : window.location.origin;
 
+/** Said of an Agentspec given for a visitor with no runtime read for it. */
+export const NO_VISITOR_RUNTIME =
+  'Signed out, an agent is talked to where it runs: name it by its address, so that Datalayer says where that is.';
+
 /**
  * What an Agentspec comes to where it runs, at once: for a visitor, on the
- * Anonymous Shared Runtime — the one the host read, else the example's of its id.
+ * agent's own runtime, which the host read (`visitors`) — none read, it is
+ * not run, and nothing is started for it.
  */
 export function resolvedSpec(
   app: AgentSpec,
   runsOn: AgentRunsOn,
 ): ResolvedAgent {
-  if (runsOn.kind !== 'anonymous-shared') {
+  if (runsOn.kind !== 'visitor') {
     return { kind: 'spec', app };
   }
-  return {
-    kind: 'spec',
-    app,
-    visitors:
-      runsOn.visitors ??
-      visitorsAt(
-        visitorApiOf(runsOn),
-        app.id,
-        undefined,
-        visitorInferenceOf(runsOn),
-      ),
-  };
+  if (!runsOn.visitors) {
+    return { kind: 'said', text: NO_VISITOR_RUNTIME };
+  }
+  return { kind: 'spec', app, visitors: runsOn.visitors };
 }
 
 /**
  * Read what a named agent is where it runs: for a visitor, as the
- * element reads one (`readVisitorAgent`: an example kept warm, an address open
- * to visitors, a decision framed, a refusal said); elsewhere, an
+ * element reads one (`readVisitorAgent`: a public address that runs now, a
+ * decision framed, a refusal said); elsewhere, an
  * agent of the catalogue by its id.
  */
 export async function resolveAgent({
@@ -240,7 +236,7 @@ export async function resolveAgent({
   if (typeof app !== 'string') {
     return resolvedSpec(app, runsOn);
   }
-  if (runsOn.kind === 'anonymous-shared') {
+  if (runsOn.kind === 'visitor') {
     const visitor = await readVisitorAgent({
       api: visitorApiOf(runsOn),
       inference: visitorInferenceOf(runsOn),
@@ -388,7 +384,7 @@ export function AgentSkeleton({
 /**
  * Where no agent is at the address: one sentence, centred in the
  * agent's frame in the theme's muted ink — no internal name, no
- * prefix. The detail (which examples are kept for visitors, the embed
+ * prefix. The detail (why it is not reached, the embed
  * token) goes to the developer, in the console.
  */
 export function AgentMissing({
@@ -490,7 +486,7 @@ export function Agent({
       />
     );
   }
-  const visitor = runsOn.kind === 'anonymous-shared' ? runsOn : undefined;
+  const visitor = runsOn.kind === 'visitor' ? runsOn : undefined;
   const anonymous = Boolean(visitor && visitor.anonymous !== false);
   return (
     <EmbeddedAgent

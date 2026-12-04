@@ -144,7 +144,7 @@ export type EmbeddedAgentProps = {
   embedToken?: string;
   /**
    * A conversation without an account: a public
-   * agent run on the Anonymous Shared Runtime, which the chat speaks to with
+   * agent run on the agent's own runtime, which the chat speaks to with
    * a visitor's token it mints from ai-inference for that one agent —
    * what the element gives a public `app` with no token. Nothing is launched
    * and nothing is kept; the visitor's limits are the runtime's.
@@ -633,7 +633,7 @@ export type AgentFloatingProps = {
   /**
    * What else the host gives the agent's `AgentRenderer`: Datalayer's
    * own page at an agent's address passes the UI plugins its
-   * organization turned off, the Anonymous Shared Runtime and the always-on one.
+   * organization turned off, the agent's own runtime and the always-on one.
    */
   renderer?: Partial<
     Pick<
@@ -708,7 +708,7 @@ export function AgentFloating({
   // A runtime is somebody's to pay for: on Datalayer, only for a visitor
   // Datalayer knows — said, and nothing launched, for one it does not.
   const token = useIAMStore(state => state.token);
-  // Signed out on the Anonymous Shared Runtime is somebody's too.
+  // Signed out on the agent's own runtime is somebody's too.
   const signedOut = !serverUrl && !token && !renderer?.datalayerVisitors;
   return (
     <ChatFloating
@@ -990,7 +990,7 @@ export function EmbeddedAgent({
         // Only on the host's server: a Datalayer runtime is launched with
         // a person's credentials, which an embed token never stands for.
         {...(serverUrl && embedToken ? { embedToken } : {})}
-        // A visitor without an account, on the Anonymous Shared Runtime; a
+        // A visitor without an account, on the agent's own runtime; a
         // person's own agent on its runtime.
         {...(renderer ?? {})}
         instance={instance}

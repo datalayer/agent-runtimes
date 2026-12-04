@@ -1463,7 +1463,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
       ? noRuntimeSaid(workspace.sandbox, chatText)
       : undefined;
   /*
-   * Without an account the agent runs on the anonymous shared
+   * Without an account the agent runs on the agent's own
    * runtime, which answers a visitor's token for it and nobody signed in.
    */
   const visitors =
@@ -1472,7 +1472,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   /*
    * Run as an anonymous visitor: the prompt
    * closed while the temporary key is asked for and checked — minted, and
-   * the agent's base agent made on the Anonymous Shared Runtime — then open until
+   * the agent's base agent made on the agent's own runtime — then open until
    * the turns the host counts or the conversation's minutes are spent.
    */
   const anonymousConfig = config?.anonymous;
@@ -1687,7 +1687,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
    * Whether its host runs an agent here, said by the host — not by
    * whether the agent's plugin is up: while its runtime does not hold
    * it, its page plugin stands down, and its chat is then never sent
-   * to the runtime's bare agent route — on the Anonymous Shared Runtime one that is
+   * to the runtime's bare agent route — on the agent's own runtime one that is
    * not published. It speaks to the agent's session API,
    * whose refusal says why.
    */
@@ -1700,7 +1700,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   const deploymentUid = deploymentOfPayload(hostCreatePayload);
   const memberToken = useIAMStore(state => state.token);
   /*
-   * Without an account the agent runs on the anonymous shared
+   * Without an account the agent runs on the agent's own
    * runtime, which answers a visitor's token for it and nobody signed in.
    */
   // `visitors` and `visitor` are read above, with the anonymous visitor's state.
@@ -1925,7 +1925,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   const [factsTick, setFactsTick] = useState(0);
   // The thread a turn was sent on here: the runtime holds its session from
   // then on. Before it — a visit before its first message — the runtime
-  // holds none, and asking answered an error (a 502 on the anonymous shared
+  // holds none, and asking answered an error (a 502 on the agent's own
   // runtime).
   const sentOn = useRef('');
   useEffect(() => {
@@ -2288,7 +2288,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
     [skillsQuery.data],
   );
   /*
-   * An agent's switches through its session API, where no monitoring stream is open — the anonymous shared
+   * An agent's switches through its session API, where no monitoring stream is open — the agent's own
    * runtime, a deployment's: for this conversation alone, read once its
    * session is held and again after each turn, a refused one said.
    */
