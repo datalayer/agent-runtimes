@@ -150,7 +150,7 @@ def _authorizer(audience: list[str] | None) -> dict[str, Any]:
     }
     if audience is not None:
         authorizer["allowedAudience"] = audience
-    authorizer["allowedClients"] = ["datalayer-platform"]
+    authorizer["allowedClients"] = ["datalayer-demo"]
     authorizer["customClaims"] = [
         {
             "inboundTokenClaimName": "org_uid",
@@ -223,7 +223,7 @@ def test_deploy_creates_an_agui_runtime_then_tells_it_its_arn_and_audience(
         environment={"LOG_LEVEL": "INFO"},
         authorizer=JwtAuthorizer(
             discovery_url="https://core1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration",
-            allowed_clients=("datalayer-platform",),
+            allowed_clients=("datalayer-demo",),
             custom_claims={"org_uid": "org-1"},
         ),
         client_token="deploy-crawler-0000000000000000000000",
