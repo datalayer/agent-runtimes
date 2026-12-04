@@ -206,20 +206,20 @@ class TestTheGenerator:
 
 
 class TestTheStewardOnAgentCore:
-    def test_the_aws_steward_is_the_one_agent_on_agentcore(self) -> None:
+    def test_clouder_is_the_one_agent_on_agentcore(self) -> None:
         from agentspecs.agents import load_raw_agents
 
         on_agentcore = [
             s.id for s in list_agentspecs() if s.runtime_engine == "agentcore"
         ]
-        # The steward, and the agents that extend it.
+        # Clouder, and the agents that extend it.
         raw = load_raw_agents()
-        assert "steward-aws" in on_agentcore
+        assert "clouder" in on_agentcore
         for agent_id in on_agentcore:
-            assert agent_id == "steward-aws" or str(
+            assert agent_id == "clouder" or str(
                 raw[agent_id].get("extends") or ""
-            ).startswith("steward-aws"), agent_id
-        spec = get_agent_spec("steward-aws")
+            ).startswith("clouder:"), agent_id
+        spec = get_agent_spec("clouder")
         assert spec is not None and spec.harness == "pydantic-ai"
 
 

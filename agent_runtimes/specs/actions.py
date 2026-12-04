@@ -3872,7 +3872,6 @@ AGENT_BEHAVIOURS: Dict[str, Dict[str, str]] = {
     "spreadsheet-analyst": {},
     "sql-explorer": {},
     "sql-reviewer": {},
-    "steward-aws": {},
     "story-writer": {},
     "summarize-documents": {
         "filesystem.create_directory": "leave_to_me",
@@ -4479,7 +4478,6 @@ AGENT_ESCALATIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
     "spreadsheet-analyst": {},
     "sql-explorer": {},
     "sql-reviewer": {},
-    "steward-aws": {},
     "story-writer": {},
     "summarize-documents": {},
     "supplier-comparison": {},

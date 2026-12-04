@@ -1032,7 +1032,7 @@ export const DISASTER_ASSESSMENT_TEAM_SPEC_0_0_2: TeamSpec = {
       id: 'disaster-assessment',
       name: '',
       ref: '',
-      agent: 'disaster-assessment:0.0.4',
+      agent: 'disaster-assessment:0.0.5',
       runsIn: 'runtime',
       role: 'contributor',
       goal: `Estimate the area the event affected and the extent of the damage from the imagery before and after it, over A2A.`,

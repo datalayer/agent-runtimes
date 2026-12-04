@@ -39,7 +39,7 @@ describe('the agents the catalogue offers', () => {
   });
 
   it('leave out an enabled agent that is not listed', () => {
-    for (const id of ['chat-agent', 'steward-aws', 'online-shop']) {
+    for (const id of ['chat-agent', 'online-shop']) {
       const spec = getAgentspecs(id);
       expect(spec?.enabled).toBe(true);
       expect(spec?.listed).toBe(false);

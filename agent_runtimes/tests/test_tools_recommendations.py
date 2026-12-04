@@ -338,14 +338,14 @@ async def test_the_record_keeps_the_press_before_the_agent_reads_the_turn(
     session.added.clear()
 
     class Recorder(_Recorder):
-        app = SimpleNamespace(id="clouder", agent="steward-aws:0.0.1")
+        app = SimpleNamespace(id="clouder", agent="clouder:0.0.2")
 
         def start(self, uid: str, **_: object) -> None:
             pass
 
         def facts_of(self, uid: str) -> Dict[str, Any]:
             # What a session's start names when nothing said it (its agent).
-            return {"agent": "steward-aws"}
+            return {"agent": "clouder"}
 
         def ran(self, uid: str) -> None:
             pass
@@ -394,7 +394,6 @@ class _AppRecorder(_Recorder):
                 "id": "clouder",
                 "name": "Clouder",
                 "kind": "worker",
-                "extends": "steward-aws:0.0.1",
                 "emoji": "☁️",
                 "notifications": ["email"],
             }
@@ -1024,7 +1023,7 @@ def test_writing_the_report_is_what_the_tool_says_it_does_and_its_rule_decides()
                 "id": "another",
                 "name": "Another",
                 "kind": "worker",
-                "extends": "steward-aws:0.0.1",
+                "extends": "clouder:0.0.2",
                 "permissions": {"spaces": [{"space": "sp-1", "access": "write"}]},
                 "rules": rules,
             }

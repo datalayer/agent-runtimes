@@ -85,7 +85,7 @@ const SEED: Record<string, [string, string]> = {
   accountant: ['accountant-demo', 'books-header'],
   traveller: ['traveller-demo', 'trip-header'],
   terra: ['terra-demo', 'earth-header'],
-  'steward-aws': ['clouder-demo', 'aws-header'],
+  clouder: ['clouder-demo', 'aws-header'],
   'data-analyst': ['data-analyst-demo', 'notebook-header'],
   'functional-analyst': ['functional-analyst-demo', 'analysis-header'],
 };
@@ -202,7 +202,7 @@ describe('a header UI in the catalogue', () => {
         plugin => (plugin as { name: string }).name,
       );
     // An Agent workspace mounts the header, and not the chip it stands in for.
-    for (const agent of ['shopper', 'traveller', 'steward-aws']) {
+    for (const agent of ['shopper', 'traveller', 'clouder']) {
       const ui = SEED[agent][1];
       const chip = UI_CATALOGUE[ui].supersedes![0];
       const brought = agentUiChoicesOf(agent).map(choice => choice.plugin);

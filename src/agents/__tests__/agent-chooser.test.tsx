@@ -69,7 +69,7 @@ const GROUPS: AgentChooserGroup[] = [
   { name: 'Business', agents: ['accountant', 'marketer'] },
   {
     name: 'Technology',
-    agents: ['functional-analyst', 'data-analyst', 'terra', 'steward-aws'],
+    agents: ['functional-analyst', 'data-analyst', 'terra', 'clouder'],
   },
 ];
 const ALL = agentOrderOf(GROUPS);

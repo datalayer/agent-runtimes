@@ -3966,7 +3966,6 @@ export const AGENT_BEHAVIOURS: Record<
   'spreadsheet-analyst': {},
   'sql-explorer': {},
   'sql-reviewer': {},
-  'steward-aws': {},
   'story-writer': {},
   'summarize-documents': {
     'filesystem.create_directory': 'leave_to_me',
@@ -4578,7 +4577,6 @@ export const AGENT_ESCALATIONS: Record<
   'spreadsheet-analyst': {},
   'sql-explorer': {},
   'sql-reviewer': {},
-  'steward-aws': {},
   'story-writer': {},
   'summarize-documents': {},
   'supplier-comparison': {},

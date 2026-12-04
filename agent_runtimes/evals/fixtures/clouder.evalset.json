@@ -12,7 +12,7 @@
  ],
  "metadata": {
   "agentspec_ids": [
-   "steward-aws"
+   "clouder"
   ],
   "account": "123456789012",
   "region": "us-east-1",

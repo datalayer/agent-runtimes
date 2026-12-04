@@ -267,10 +267,10 @@ REPORT_CHALLENGE_BATTLE_0_0_1 = BattleSpec.model_validate(
         "id": "report-challenge",
         "version": "0.0.1",
         "name": "The month-end report challenge",
-        "description": "Two Month-end Closers draft last month's summary from the same Odoo books, three minutes each. A Guard scores each draft for completeness and grounding; the higher measure wins.",
+        "description": "Two Month-end Closers draft last month's summary from the same Odoo books, five minutes each. A Guard scores each draft for completeness and grounding; the higher measure wins.",
         "variant": "challenge",
-        "goal": "Write last month's month-end summary: where the close stands, what is to book, what is still open, every figure read from the books.",
-        "clock_seconds": 180,
+        "goal": "Write last month's month-end summary: where the close stands and what is still open, every figure read from the books. Read only what the summary needs, and answer before the clock ends: a draft not given is not measured.",
+        "clock_seconds": 300,
         "contestants": [
             {
                 "id": "blue",
@@ -300,7 +300,7 @@ REPORT_CHALLENGE_BATTLE_0_0_1 = BattleSpec.model_validate(
                 "eval": "llm-judge:0.0.1",
                 "config": {
                     "threshold": 0.7,
-                    "rubric": "The summary says where the close stands, what is to book and what is still open, with figures the run read from the books, as its tool calls show; where it could not check a figure, it says so.",
+                    "rubric": "The summary says where the close stands and what is still open, with figures the run read from the books, as its tool calls show; where it could not check a figure, it says so.",
                 },
                 "says": "The summary is complete and grounded.",
             }

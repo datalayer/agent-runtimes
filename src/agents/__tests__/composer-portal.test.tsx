@@ -73,7 +73,7 @@ const SEED_AGENTS: Record<string, string> = {
   accountant: 'accountant-demo',
   traveller: 'traveller-demo',
   terra: 'terra-demo',
-  'steward-aws': 'clouder-demo',
+  clouder: 'clouder-demo',
   'data-analyst': 'data-analyst-demo',
   'functional-analyst': 'functional-analyst-demo',
 };

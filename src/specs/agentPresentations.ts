@@ -75,25 +75,25 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   clouder: {
     id: 'clouder',
-    version: '0.0.1',
+    version: '0.0.2',
     name: 'Clouder',
     emoji: '☁️',
     description:
       "Every morning, reads your AWS account's cost recommendations, right-sizing findings and spend with a read-only role, and recommends savings — each with the evidence it read, the estimated monthly saving and the fix for you to review. It changes nothing in the account.",
     tagline: 'Reads costs and findings',
     presentation:
-      "Reads your AWS account's cost recommendations, right-sizing findings and spend\nwith a read-only role, and recommends savings, each with the evidence it read,\nthe estimated monthly saving and the fix to review.\n\n- Runs in your own Amazon Bedrock AgentCore, launched from Datalayer\n- Reads Cost Optimization Hub, Compute Optimizer and Cost Explorer with a read-only role\n- Recommends each saving with the evidence it read\n- Estimates the monthly saving and says how\n- Hands you the fix to review: it changes nothing in the account\n\n[How the Steward works](/docs/integration-aws-agentcore)",
+      "Every morning, reads your AWS account's cost recommendations, right-sizing\nfindings and spend with a read-only role, and recommends savings — each with\nthe evidence it read, the estimated monthly saving and the fix for you to\nreview. It changes nothing in the account.\n\n- Runs in your own Amazon Bedrock AgentCore, launched from Datalayer\n- Reads Cost Optimization Hub, Compute Optimizer and Cost Explorer with a read-only role\n- Recommends each saving with the evidence it read\n- Estimates the monthly saving and says how\n- Hands you the fix to review: it changes nothing in the account\n\n[How the Steward works](/docs/integration-aws-agentcore)",
   },
   'clouder-demo': {
     id: 'clouder-demo',
-    version: '0.0.15',
+    version: '0.0.16',
     name: 'Clouder Demo',
     emoji: '☁️',
     description:
       'The demo of Clouder, open to visitors without an account: recommends savings on an AWS account, each with the evidence it read, the estimated monthly saving and the fix to review: a demo over findings recorded from an example account, reading no AWS.',
     tagline: 'Reads costs and findings',
     presentation:
-      "Reads your AWS account's cost recommendations, right-sizing findings and spend\nwith a read-only role, and recommends savings, each with the evidence it read,\nthe estimated monthly saving and the fix to review.\n\n- Runs in your own Amazon Bedrock AgentCore, launched from Datalayer\n- Reads Cost Optimization Hub, Compute Optimizer and Cost Explorer with a read-only role\n- Recommends each saving with the evidence it read\n- Estimates the monthly saving and says how\n- Hands you the fix to review: it changes nothing in the account\n\n*Try it here: it reads no AWS account, only findings recorded from an example\naccount.*\n\n**[Start building](/signin)**\n[How the Steward works](/docs/integration-aws-agentcore)",
+      "Every morning, reads your AWS account's cost recommendations, right-sizing\nfindings and spend with a read-only role, and recommends savings — each with\nthe evidence it read, the estimated monthly saving and the fix for you to\nreview. It changes nothing in the account.\n\n- Runs in your own Amazon Bedrock AgentCore, launched from Datalayer\n- Reads Cost Optimization Hub, Compute Optimizer and Cost Explorer with a read-only role\n- Recommends each saving with the evidence it read\n- Estimates the monthly saving and says how\n- Hands you the fix to review: it changes nothing in the account\n\n*Try it here: it reads no AWS account, only findings recorded from an example\naccount.*\n\n**[Start building](/signin)**\n[How the Steward works](/docs/integration-aws-agentcore)",
   },
   'data-analyst': {
     id: 'data-analyst',
@@ -108,7 +108,7 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   'data-analyst-demo': {
     id: 'data-analyst-demo',
-    version: '0.0.11',
+    version: '0.0.12',
     name: 'Data Analyst Demo',
     emoji: '📊',
     description:
@@ -248,17 +248,6 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
     tagline: 'Searches, compares, builds the basket',
     presentation:
       "Finds products on Shopify stores, compares prices, variants and sellers,\nbuilds the basket, and buys for you through the Personal Agent Protocol only\nonce you approve the exact purchase.\n\n- Searches products across Shopify stores\n- Compares price, shipping, rating and seller, and says which it would pick\n- Builds the basket and shows its total\n- Remembers your sizes, budgets and the stores you like\n- Buys through the Personal Agent Protocol only once you approve the exact purchase\n\n*Try it here: it searches Shopify's stores, and shops at the Online Shop, an\nexample shop of real products with their photos, where it quotes the basket\nand places a test order: nothing is charged and nothing ships.*\n\n**[Start building](/signin)**\n[How a personal agent acts for you](/docs/agents/personal-agent-protocol)",
-  },
-  'steward-aws': {
-    id: 'steward-aws',
-    version: '0.0.1',
-    name: 'Clouder',
-    emoji: '☁️',
-    description:
-      "Reads your AWS account's cost recommendations, right-sizing findings and spend with a read-only role, and recommends savings, each with the evidence it read, the estimated monthly saving and the fix to review.",
-    tagline: 'Reads costs and findings',
-    presentation:
-      "Reads your AWS account's cost recommendations, right-sizing findings and spend\nwith a read-only role, and recommends savings, each with the evidence it read,\nthe estimated monthly saving and the fix to review.\n\n- Runs in your own Amazon Bedrock AgentCore, launched from Datalayer\n- Reads Cost Optimization Hub, Compute Optimizer and Cost Explorer with a read-only role\n- Recommends each saving with the evidence it read\n- Estimates the monthly saving and says how\n- Hands you the fix to review: it changes nothing in the account\n\n[How the Steward works](/docs/integration-aws-agentcore)",
   },
   'supplier-comparison': {
     id: 'supplier-comparison',

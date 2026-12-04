@@ -6,7 +6,7 @@
 The agent reads an account through AWS's own recommenders (Cost Optimization
 Hub, Compute Optimizer, Cost Explorer) and records each saving it finds. Here
 the account is a recording: each case of
-``fixtures/steward-aws.evalset.json`` says what each read operation
+``fixtures/clouder.evalset.json`` says what each read operation
 answers — planted findings (an idle instance, an unattached volume, an
 over-provisioned RDS instance) beside resources that are fine — and the agent
 runs its real tools against it, with its own system prompt, on the model it
@@ -42,7 +42,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
-EVALSET = Path(__file__).parent / "fixtures" / "steward-aws.evalset.json"
+EVALSET = Path(__file__).parent / "fixtures" / "clouder.evalset.json"
 
 #: The tools the agent may call in a scan: its readers and its recording.
 ALLOWED_TOOLS = (
@@ -260,9 +260,9 @@ def steward(model: Any) -> Any:
     from agent_runtimes.specs.agents import get_agent_spec
     from agent_runtimes.tools import aws_account, recommendations
 
-    spec = get_agent_spec("steward-aws")
+    spec = get_agent_spec("clouder")
     if spec is None:
-        raise LookupError("The catalogue has no steward-aws agentspec.")
+        raise LookupError("The catalogue has no clouder agentspec.")
     return Agent(
         model,
         instructions=spec.system_prompt,
@@ -328,9 +328,9 @@ def _model(name: Optional[str] = None) -> Any:
     from agent_runtimes.models.models import resolve_model_for_inference_provider
     from agent_runtimes.specs.agents import get_agent_spec
 
-    spec = get_agent_spec("steward-aws")
+    spec = get_agent_spec("clouder")
     if spec is None:
-        raise LookupError("The catalogue has no steward-aws agentspec.")
+        raise LookupError("The catalogue has no clouder agentspec.")
     return resolve_model_for_inference_provider(
         name or str(spec.model), "datalayer", timeout=300.0
     )

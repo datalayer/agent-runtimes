@@ -20,11 +20,11 @@ describe('the agents’ presentations', () => {
     const seeds = [
       'accountant',
       'belgian-federal',
+      'clouder',
       'data-analyst',
       'functional-analyst',
       'marketer',
       'shopper',
-      'steward-aws',
       'terra',
       'traveller',
     ];

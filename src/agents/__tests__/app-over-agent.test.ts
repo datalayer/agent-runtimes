@@ -89,7 +89,7 @@ describe('the UI plugins an agent is drawn with, over its agent', () => {
 
   it("replaces its agent's entry for the same plugin in place", () => {
     const app = getCatalogueAgent('clouder-demo')!;
-    const agentUi = getAgentspecs('steward-aws')?.ui ?? [];
+    const agentUi = getAgentspecs('clouder')?.ui ?? [];
     const drawn = effectiveUiOf(app);
     expect(plugins(drawn)).toEqual(
       plugins(mergeOnto(agentUi, app.ui) as { plugin: string }[]),
