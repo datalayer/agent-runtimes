@@ -5,7 +5,11 @@
 
 from rich.console import Console
 
-from agent_runtimes.commands.pools import assigned_table, warnings_of
+from agent_runtimes.commands.pools import (
+    anonymous_shared_rows,
+    assigned_table,
+    warnings_of,
+)
 
 ROWS = [
     {
@@ -52,9 +56,9 @@ def test_the_assigned_runtimes_are_said_the_always_on_first() -> None:
     def cells(line: str) -> list[str]:
         return [cell.strip() for cell in line.strip("│┃ ").replace("┃", "│").split("│")]
 
-    assert cells(header)[2:4] == ["Kind", "Always on"]
-    assert cells(always)[2:4] == ["agent", "yes"]
-    assert cells(on_demand)[2:4] == ["sandbox", ""]
+    assert cells(header)[2:5] == ["Kind", "Always on", "Anonymous shared"]
+    assert cells(always)[2:5] == ["agent", "yes", ""]
+    assert cells(on_demand)[2:5] == ["sandbox", "", ""]
     assert "1,395 / 1,200" in text  # spent today against its limit
     assert "10m" in text and "1m" in text  # up since
 
@@ -64,3 +68,28 @@ def test_a_record_s_warning_is_marked_and_said_under_the_table() -> None:
     assert warnings_of(ROWS) == [
         "[yellow]⚠ disaster-assessment-stage[/yellow]: Its sessions were not given back."
     ]
+
+
+def test_the_anonymous_shared_runtimes_are_rows_like_the_others_with_both_attributes() -> (
+    None
+):
+    shared = anonymous_shared_rows(
+        {
+            "anonymous_shared_runtimes": [
+                {
+                    "name": "anonymous-shared-0",
+                    "display_name": "Demos 1",
+                    "runtime_uid": "01shared",
+                    "phase": "running",
+                    "since": 700.0,
+                }
+            ]
+        }
+    )
+    text = _text(assigned_table([*ROWS, *shared], now=1000.0))
+    assert "Assigned runtimes (3, 2 always on)" in text
+    line = next(line for line in text.splitlines() if "Demos 1" in line)
+    cells = [cell.strip() for cell in line.strip("│┃ ").split("│")]
+    assert cells[2:6] == ["agent", "yes", "yes", "running"]
+    assert "01shared" in line and "anonymous-shared-0" not in text
+    assert anonymous_shared_rows({"runtimes": []}) == []

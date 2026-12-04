@@ -34,6 +34,12 @@ export type AgentRuntime = {
    * the agent, set on its Ship tab, never a kind.
    */
   alwaysOn: boolean;
+  /**
+   * Anonymous shared, as the Operator says it (`anonymous_shared`): one of
+   * the runtimes signed-out visitors share, always on too. An attribute
+   * beside always on, never a kind.
+   */
+  anonymousShared: boolean;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -62,6 +68,7 @@ export function runtimeOf(raw: Record<string, unknown>): AgentRuntime {
     ingress: text(raw.ingress),
     deploymentUid: text(raw.deployment_uid),
     alwaysOn: raw.always_on === true,
+    anonymousShared: raw.anonymous_shared === true,
   };
 }
 
@@ -74,9 +81,10 @@ export function agentRuntimesOf(body: Record<string, unknown>): AgentRuntime[] {
     .filter(runtime => runtime.runtimeName && isAgentRuntime(runtime));
 }
 
-/** An agent runtime, not a notebook's or a terminal's. */
+/** An agent runtime, not a notebook's or a terminal's: an Anonymous Shared Runtime is one. */
 export const isAgentRuntime = (runtime: AgentRuntime): boolean =>
   runtime.type === 'agent' ||
+  runtime.anonymousShared ||
   Boolean(runtime.agentSpecId) ||
   /agent/i.test(runtime.environment);
 

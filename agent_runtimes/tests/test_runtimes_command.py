@@ -349,19 +349,21 @@ def test_ls_says_phase_kind_agentspec_and_sessions(fakes: Dict[str, Any]) -> Non
     always = cells(next(line for line in lines if PAUSED in line))
     plain = cells(next(line for line in lines if RUNTIME in line))
     kind_at = header.index("Kind")
-    assert header[kind_at + 1] == "Always on"
-    assert always[kind_at : kind_at + 2] == ["agent", "yes"]
-    assert plain[kind_at : kind_at + 2] == ["agent", ""]
+    assert header[kind_at + 1 : kind_at + 3] == ["Always on", "Anonymous shared"]
+    assert always[kind_at : kind_at + 3] == ["agent", "yes", ""]
+    assert plain[kind_at : kind_at + 3] == ["agent", "", ""]
     as_json = _json_of(runner.invoke(command.app, ["ls", "--json"]))
     rows = {row["uid"]: row for row in as_json["runtimes"]}
     assert rows[RUNTIME]["phase"] == "running" and rows[RUNTIME]["sessions"] == 2
     assert rows[RUNTIME]["always_on"] is False
+    assert rows[RUNTIME]["anonymous_shared"] is False
     assert rows[PAUSED] == {
         "uid": PAUSED,
         "name": "analyst",
         "phase": "paused",
         "kind": "agent",
         "always_on": True,
+        "anonymous_shared": False,
         "agent_spec_id": "data-analyst",
         "environment": "ai-agents-env",
         "sessions": 1,

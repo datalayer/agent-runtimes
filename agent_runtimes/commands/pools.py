@@ -138,9 +138,32 @@ def show_pools(
         )
         return
     rows = assigned.get("runtimes", []) if isinstance(assigned, dict) else []
+    rows = [*rows, *anonymous_shared_rows(assigned)]
     console.print(assigned_table(rows))
     for line in warnings_of(rows):
         console.print(line)
+
+
+def anonymous_shared_rows(assigned: Any) -> list[dict[str, Any]]:
+    """The Anonymous Shared Runtimes of the admin listing (`anonymous_shared_runtimes`)
+    as rows of the assigned runtimes' table: agents' runtimes like the others,
+    under their display name, always on and anonymous shared."""
+    listed = (
+        assigned.get("anonymous_shared_runtimes") if isinstance(assigned, dict) else []
+    )
+    return [
+        {
+            "given_name": str(one.get("display_name") or one.get("name") or ""),
+            "runtime_uid": str(one.get("runtime_uid") or ""),
+            "kind": "agent",
+            "always_on": True,
+            "anonymous_shared": True,
+            "state": str(one.get("phase") or ""),
+            "started_at": one.get("since"),
+        }
+        for one in listed or []
+        if isinstance(one, dict)
+    ]
 
 
 def warnings_of(rows: list[dict[str, Any]]) -> list[str]:
@@ -178,18 +201,22 @@ def _age(started_at: Any, now: float) -> str:
 def assigned_table(rows: list[dict[str, Any]], now: Optional[float] = None) -> Table:
     """The assigned runtimes, those of the agents kept always on first: each
     one's deployment, agent, kind (agent or sandbox), whether it is always on,
+    whether it is anonymous shared (an Anonymous Shared Runtime: always on too),
     state (and why, when its record says one), runtime, age and spend today
     against its limit.
 
     Always on is an attribute of an agent, set on its Ship tab with a budget:
-    it has a column of its own, and is never a runtime's kind.
+    it has a column of its own, and is never a runtime's kind. Anonymous
+    shared is a second attribute, in a column of its own beside it.
     """
     import time
 
     now = time.time() if now is None else now
 
     def always_on(row: dict[str, Any]) -> bool:
-        return bool((row.get("deployment") or {}).get("always_on"))
+        return bool((row.get("deployment") or {}).get("always_on")) or (
+            row.get("always_on") is True
+        )
 
     always = sum(1 for row in rows if always_on(row))
     table = Table(
@@ -200,6 +227,7 @@ def assigned_table(rows: list[dict[str, Any]], now: Optional[float] = None) -> T
     table.add_column("Agent")
     table.add_column("Kind")
     table.add_column("Always on")
+    table.add_column("Anonymous shared")
     table.add_column("State")
     table.add_column("Runtime", no_wrap=True)
     table.add_column("Up", justify="right")
@@ -215,7 +243,9 @@ def assigned_table(rows: list[dict[str, Any]], now: Optional[float] = None) -> T
         record = deployment.get("record") or {}
         name = deployment.get("slug") or row.get("given_name") or "-"
         kind = str(row.get("kind") or "-")
-        state = str(record.get("state") or deployment.get("state") or "-")
+        state = str(
+            record.get("state") or deployment.get("state") or row.get("state") or "-"
+        )
         why = str(record.get("why") or "")
         if why:
             state = f"{state} [yellow]⚠[/yellow]"
@@ -234,6 +264,7 @@ def assigned_table(rows: list[dict[str, Any]], now: Optional[float] = None) -> T
             str(row.get("agent_spec_id") or "-"),
             kind,
             "yes" if always_on(row) else "",
+            "yes" if row.get("anonymous_shared") is True else "",
             state,
             str(row.get("runtime_uid") or row.get("runtime_name") or "-"),
             _age(row.get("started_at"), now),

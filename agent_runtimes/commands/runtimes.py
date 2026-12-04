@@ -19,7 +19,9 @@ What each calls, through Runtimes (which proxies the Operator):
   agent's ULID.
 - ``ls``: ``GET /api/runtimes/v1/runtimes`` — each with its ``phase``, ``kind``,
   whether it is kept ``always_on`` (the runtime of a deployment kept always on,
-  as the Operator says it: an attribute, never a kind), ``agent_spec_id`` and
+  as the Operator says it: an attribute, never a kind), whether it is
+  ``anonymous_shared`` (one of the runtimes signed-out visitors share, which
+  the Operator keeps always on too: a second attribute), ``agent_spec_id`` and
   how many ``sessions`` are on it.
 - ``get``: ``GET /api/runtimes/v1/runtimes/{uid}`` — its ``agents`` (ULIDs) and
   ``sessions`` as the Operator answers them (how many; whose is nobody's to
@@ -257,6 +259,8 @@ def row_of(record: Mapping[str, Any]) -> Dict[str, Any]:
         "kind": str(record.get("kind") or ""),
         # Kept always on, as the Operator says it: an attribute of the agent, never a kind.
         "always_on": record.get("always_on") is True,
+        # One of the runtimes signed-out visitors share, as the Operator says it: an attribute too.
+        "anonymous_shared": record.get("anonymous_shared") is True,
         "agent_spec_id": str(record.get("agent_spec_id") or ""),
         "environment": environment_of(record),
         "sessions": sessions_count_of(record),
@@ -467,12 +471,14 @@ def ls(
         help="With --local: the server's port.",
     ),
 ) -> None:
-    """Your runtimes on Datalayer: phase, kind, always on, agentspec, sessions.
+    """Your runtimes on Datalayer: phase, kind, always on, anonymous shared, agentspec, sessions.
 
     The phase is the Operator's (pending, starting, running, pausing, paused,
     resuming, stopping), the sessions how many are on the runtime. Always on
     (yes) is a column of its own: the runtime of an agent kept always on,
-    set on its Ship tab with a budget, whose kind is agent like any other. With
+    set on its Ship tab with a budget, whose kind is agent like any other.
+    Anonymous shared (yes) is one too: a runtime signed-out visitors share,
+    which the Operator launches and keeps always on from its configuration. With
     ``--local``, the agents running on a server on this machine instead.
     """
     if local:
@@ -521,6 +527,7 @@ def ls(
         "Phase",
         "Kind",
         "Always on",
+        "Anonymous shared",
         "Agentspec",
         "Sessions",
         "Environment",
@@ -533,6 +540,7 @@ def ls(
             row["phase"],
             row["kind"],
             "yes" if row["always_on"] else "",
+            "yes" if row["anonymous_shared"] else "",
             row["agent_spec_id"],
             str(row["sessions"]),
             row["environment"],
@@ -695,6 +703,7 @@ def get(
         f"phase        {row['phase']}",
         f"kind         {row['kind'] or '(unsaid)'}",
         f"always on    {'yes' if row['always_on'] else 'no'}",
+        f"anonymous shared  {'yes' if row['anonymous_shared'] else 'no'}",
         f"agentspec    {row['agent_spec_id'] or '(none)'}",
         f"environment  {row['environment'] or '(unsaid)'}",
         f"expires      {_expires(row['expired_at'])}",

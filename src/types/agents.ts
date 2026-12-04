@@ -144,6 +144,12 @@ export type AgentRuntimeData = {
    * a kind (its kind is `agent`).
    */
   always_on?: boolean;
+  /**
+   * Anonymous shared: one of the runtimes signed-out visitors share, which
+   * the Operator launches and keeps from its configuration (it is always on
+   * too). An attribute of the agent beside always on, never a kind.
+   */
+  anonymous_shared?: boolean;
   /** Where it is in its life, as the Operator answers it (absent only on a remote service's row). */
   phase?: IRuntimePhase;
   /** `remote` on a row announced by a remote runtimes service. */

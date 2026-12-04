@@ -220,6 +220,21 @@ describe('runtimes', () => {
     expect(
       agentRuntimesOf({ runtimes: [{ runtime_name: 'r3', type: 'agent' }] })[0],
     ).toMatchObject({ deploymentUid: '', alwaysOn: false });
+    // Anonymous shared is a second attribute: such a runtime is always on too.
+    expect(runtimes[0].anonymousShared).toBe(false);
+    expect(
+      agentRuntimesOf({
+        runtimes: [
+          {
+            runtime_name: 'r4',
+            kind: 'agent',
+            given_name: 'Demos 1',
+            always_on: true,
+            anonymous_shared: true,
+          },
+        ],
+      })[0],
+    ).toMatchObject({ alwaysOn: true, anonymousShared: true });
     const summary = agentSummaryOfRuntime(runtimes[0]);
     expect(summary).toMatchObject({ agentName: 'Triage', status: 'starting' });
     expect(isCreatingAgent(summary)).toBe(true);
