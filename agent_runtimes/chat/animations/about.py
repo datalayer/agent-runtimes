@@ -28,9 +28,9 @@ async def about_animation(console: Console) -> None:
     # Simple Datalayer logo animation frames with tagline
     tagline = (
         "[bold white]AI Agents for Data Analysis[/bold white]\n"
-        "[dim]────────────────────────────────────[/dim]\n"
+        "[dim]─────────────────────────────────────[/dim]\n"
         "[dim]Always-on AI Agents for your Business[/dim]\n"
-        "[dim]────────────────────────────────────[/dim]\n"
+        "[dim]─────────────────────────────────────[/dim]\n"
         "[link=https://datalayer.ai][cyan]https://datalayer.ai[/cyan][/link]"
     )
     frames = [
