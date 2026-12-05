@@ -1068,12 +1068,12 @@ def test_without_a_default_agent_asks_for_the_agentspec(
     assert result.exit_code == 0, result.output
     assert order == ["welcome", "pick cloud=True", "launch books"]
 
-    # A default set: launched with it, nothing asked.
+    # A default set: launched with it, nothing asked, here or on Datalayer.
     order.clear()
     launch.set_default_agentspec("crawler")
     result = CliRunner().invoke(cli.app, [])
     assert result.exit_code == 0, result.output
-    assert order == ["welcome", "launch None"]
+    assert order == ["welcome", "launch crawler"]
 
     # `agent specs no-default`: asked again.
     order.clear()
@@ -1259,3 +1259,75 @@ def test_a_sandbox_in_an_agent_environment_is_not_a_running_agent() -> None:
     offer = launch.CloudOffer(ENVIRONMENTS, [sandbox, agent])
     assert [r.runtime_name for r in offer.agent_runtimes] == ["runtime-9"]
     assert launch.find_running(offer, "test_runtime-1") is sandbox
+
+
+def test_the_picker_leads_each_spec_with_its_emoji_and_says_each_variable_once(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    from types import SimpleNamespace
+
+    from agent_runtimes.chat import cli
+    from agent_runtimes.specs import agents
+
+    def server(server_id: str, *names: str) -> Any:
+        return SimpleNamespace(id=server_id, required_env_vars=list(names))
+
+    accountant = SimpleNamespace(
+        id="accountant",
+        description="Books.",
+        enabled=True,
+        emoji="🧾",
+        model="",
+        mcp_servers=[
+            server("odoo", "DATALAYER_API_KEY:0.0.1"),
+            server("mail", "DATALAYER_API_KEY", "SMTP_HOST"),
+        ],
+        optional=SimpleNamespace(mcp_servers=["mail"]),
+    )
+    plain = SimpleNamespace(
+        id="plain",
+        description="",
+        enabled=True,
+        emoji="",
+        model="",
+        mcp_servers=[],
+        optional=None,
+    )
+    monkeypatch.setattr(agents, "list_agentspecs", lambda: [accountant, plain])
+    monkeypatch.setenv("AGENT_AGENTSPEC_CONTEXT_IDS", "accountant,plain")
+    monkeypatch.setenv("NO_COLOR", "1")
+    # The question and the Enter that answers it, as a terminal shows them.
+    monkeypatch.setattr("builtins.input", lambda prompt="": print(prompt) or "")
+    assert cli._pick_agentspec_interactive(cloud=True) == "accountant"
+    out = capsys.readouterr().out
+    # The house word, first, with nothing blank before it (the welcome
+    # ends with its own blank line), and never two blank lines in a row.
+    assert out.startswith(f"{cli.GREEN_LIGHT}Agent specs:")
+    assert "\n\n\n" not in out
+    assert "🧾" in out and "●" in out  # plain has no emoji: the dot
+    # Required by one server, optional for another: said once, required.
+    assert out.count("DATALAYER_API_KEY") == 1
+    assert "DATALAYER_API_KEY (optional)" not in out
+    assert "SMTP_HOST (optional)" in out
+    assert cli.spec_env_vars(accountant) == (["DATALAYER_API_KEY"], ["SMTP_HOST"])
+
+
+def test_a_person_behind_the_start_s_pulse_is_still_asked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import io
+    import sys
+
+    from rich.console import Console
+    from rich.file_proxy import FileProxy
+
+    class Terminal(io.StringIO):
+        def isatty(self) -> bool:
+            return True
+
+    terminal = Terminal()
+    monkeypatch.setattr(sys, "stdin", terminal)
+    # A rich Live (the start's pulse) puts a FileProxy in sys.stdout, which
+    # says it is no terminal: the file it proxies is asked.
+    monkeypatch.setattr(sys, "stdout", FileProxy(Console(file=terminal), terminal))
+    assert launch.interactive()

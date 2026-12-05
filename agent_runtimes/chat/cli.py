@@ -687,6 +687,52 @@ def _parse_agentspec_context_ids() -> list[str]:
     return [part.strip() for part in raw.split(",") if part.strip()]
 
 
+def spec_mark(spec: Any, selectable: bool = True) -> str:
+    """What leads a spec's row in the picker: its own emoji, else a dot.
+
+    Parameters
+    ----------
+    spec : Any
+        The agent spec.
+    selectable : bool
+        Whether it can be picked: a spec without an emoji gets a green dot
+        then, a grey ring otherwise.
+
+    Returns
+    -------
+    str
+        The emoji, or the dot (with its colors).
+    """
+    emoji = str(getattr(spec, "emoji", "") or "").strip()
+    if emoji:
+        return emoji
+    return f"{GREEN_MEDIUM}●{RESET}" if selectable else f"{GRAY}○{RESET}"
+
+
+def spec_env_vars(spec: Any) -> tuple[list[str], list[str]]:
+    """The env vars a spec's MCP servers read, each said once: the required,
+    then the optional (those of the servers it starts without), a variable
+    both required and optional said as required only.
+
+    Parameters
+    ----------
+    spec : Any
+        The agent spec.
+
+    Returns
+    -------
+    tuple[list[str], list[str]]
+        The required names and the optional names, each sorted.
+    """
+    optional_servers = set(spec.optional.mcp_servers if spec.optional else [])
+    required: set[str] = set()
+    optional: set[str] = set()
+    for mcp in spec.mcp_servers:
+        names = {_env_var_name(v) for v in mcp.required_env_vars}
+        (optional if mcp.id in optional_servers else required).update(names)
+    return sorted(required), sorted(optional - required)
+
+
 def _pick_agentspec_interactive(cloud: bool = False) -> str:
     """Show available agent specs and let the user pick one interactively.
 
@@ -735,7 +781,8 @@ def _pick_agentspec_interactive(cloud: bool = False) -> str:
         )
         reachable: Optional[set[str]] = None if cloud else available_model_ids
 
-        print()
+        # The welcome above ends with its own blank line: nothing more before
+        # the first line, and one blank line between the blocks.
         if total_models > 0 and not cloud:
             print(
                 f"{GREEN_LIGHT}Model specs available by env vars:{RESET} "
@@ -749,6 +796,7 @@ def _pick_agentspec_interactive(cloud: bool = False) -> str:
             print(
                 f"{GRAY}Only agents whose model requirements are available are selectable.{RESET}"
             )
+            print()
 
         # Partition into valid (enabled, its model reachable) and the rest, each sorted by id.
         # Display invalid first, then valid, while keeping selection restricted to valid.
@@ -772,10 +820,10 @@ def _pick_agentspec_interactive(cloud: bool = False) -> str:
         # The first valid spec is proposed.
         default_idx: Optional[int] = invalid_count
 
-        print(f"\n{GREEN_LIGHT}Selected Agentspecs:{RESET}\n")
+        print(f"{GREEN_LIGHT}Agent specs:{RESET}\n")
         for i, spec in enumerate(ordered, 1):
             is_valid = (i - 1) >= invalid_count
-            bullet = f" {GREEN_MEDIUM}●{RESET}" if is_valid else f" {GRAY}○{RESET}"
+            bullet = f" {spec_mark(spec, is_valid)}"
             default_marker = (
                 f" {GREEN_LIGHT}(default){RESET}" if (i - 1) == default_idx else ""
             )
@@ -790,21 +838,15 @@ def _pick_agentspec_interactive(cloud: bool = False) -> str:
                 print(f"       {GRAY}{desc_line}{RESET}")
             # Show required env vars with availability status; those of the
             # servers it starts without (`optional`) are said so, never red.
-            optional_servers = set(spec.optional.mcp_servers if spec.optional else [])
-            env_vars: set[str] = set()
-            optional_vars: set[str] = set()
-            for mcp in spec.mcp_servers:
-                (optional_vars if mcp.id in optional_servers else env_vars).update(
-                    mcp.required_env_vars
-                )
+            env_vars, optional_vars = spec_env_vars(spec)
             if env_vars or optional_vars:
                 env_parts: list[str] = []
-                for var in sorted({_env_var_name(v) for v in env_vars}):
+                for var in env_vars:
                     if os.environ.get(var):
                         env_parts.append(f"{GREEN_LIGHT}{var}{RESET}")
                     else:
                         env_parts.append(f"{RED}{var}{RESET}")
-                for var in sorted({_env_var_name(v) for v in optional_vars}):
+                for var in optional_vars:
                     color = GREEN_LIGHT if os.environ.get(var) else GRAY
                     env_parts.append(f"{color}{var} (optional){RESET}")
                 print(f"       {' '.join(env_parts)}")
@@ -1798,12 +1840,21 @@ def main_callback(
             runtime, agent_id = joined, None
 
     where = _choose_where_at_start(local=local, cloud=cloud)
-    if where == CLOUD and _asks_for_the_agent(
-        agent_id, runtime=runtime, resumed=paused is not None, query=bool(query)
-    ):
-        # No default agentspec (`agent specs no-default`): asked, as on
-        # this machine, rather than launched with the shipped one.
-        agent_id = _pick_agentspec_interactive(cloud=True)
+    if agent_id is None and not runtime and paused is None:
+        from agent_runtimes.agent.launch import (
+            default_agentspec,
+            default_agentspec_is_set,
+        )
+
+        if default_agentspec_is_set():
+            # A default set (`agent specs set-default`): started, nothing asked.
+            agent_id = default_agentspec()
+        elif where == CLOUD and _asks_for_the_agent(
+            agent_id, runtime=runtime, resumed=False, query=bool(query)
+        ):
+            # No default agentspec (`agent specs no-default`): asked, as on
+            # this machine, rather than launched with the shipped one.
+            agent_id = _pick_agentspec_interactive(cloud=True)
     cloud_launch = None
     if where == CLOUD:
         cloud_launch = _launch_on_datalayer(

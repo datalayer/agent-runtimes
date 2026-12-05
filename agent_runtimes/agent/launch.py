@@ -64,9 +64,16 @@ DEFAULT_AGENTSPEC_KEY = "default_agentspec"
 
 
 def interactive() -> bool:
-    """Whether a person is at the terminal to answer."""
+    """Whether a person is at the terminal to answer.
+
+    Read through a rich ``Live`` (the start's pulse, `chat.activity`), which
+    puts a ``FileProxy`` in ``sys.stdout`` that says it is no terminal: the
+    file it proxies is the one asked, or every question of the start (the
+    agentspec, the environment, a running agent) went unasked.
+    """
+    out = getattr(sys.stdout, "rich_proxied_file", sys.stdout)
     try:
-        return sys.stdin.isatty() and sys.stdout.isatty()
+        return sys.stdin.isatty() and out.isatty()
     except (AttributeError, ValueError):
         return False
 

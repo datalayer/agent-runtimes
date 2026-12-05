@@ -828,3 +828,39 @@ def test_a_launch_whose_agent_failed_stops_and_deletes_its_runtime(
     with pytest.raises(launch.CloudRefused, match="HTTP 422.*deleted"):
         launch.launch_cloud("crawler", can_ask=False)
     assert client.stopped == ["runtime-1"]
+
+
+def test_the_environment_is_always_asked_unless_named_or_nobody_is_there(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = FakeClient()
+    asked: List[Any] = []
+    monkeypatch.setattr(launch, "make_client", lambda: (client, "the-token"))
+    monkeypatch.setattr(launch, "wait_until_ready", lambda url, timeout=180.0: True)
+    monkeypatch.setattr(
+        launch, "wait_until_set_up", lambda url, timeout=180.0, failed=None: True
+    )
+    monkeypatch.setattr(launch, "speak_ag_ui", lambda url, timeout=120.0: True)
+    monkeypatch.setattr(launch, "choose_minutes", lambda env, **kwargs: 30)
+
+    def select(question: str, choices: list, default: str) -> str:
+        asked.append((question, [choice[1] for choice in choices], default))
+        return default
+
+    monkeypatch.setattr(launch, "_select", select)
+    monkeypatch.setattr(launch, "interactive", lambda: True)
+    # The agent from the default, from --spec or picked: the environment asked,
+    # every one listed, the default selected.
+    started = launch.launch_cloud("crawler")
+    started.relay.stop()
+    assert asked == [("In which environment?", ["ai-agents-env"], "ai-agents-env")]
+    # Named with -e: not asked.
+    asked.clear()
+    started = launch.launch_cloud("crawler", environment="ai-agents-env")
+    started.relay.stop()
+    assert asked == []
+    # Nobody at the terminal: not asked.
+    monkeypatch.setattr(launch, "interactive", lambda: False)
+    started = launch.launch_cloud("crawler")
+    started.relay.stop()
+    assert asked == []
