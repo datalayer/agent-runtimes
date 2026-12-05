@@ -33,7 +33,6 @@ from importlib import import_module
 from typing import Annotated, Optional
 
 import typer
-from datalayer_core.authn import AuthenticationManager
 from reactor.cli import Typer
 
 from agent_runtimes._version import __version__
@@ -45,30 +44,9 @@ from agent_runtimes.commands.serve import (
     serve_server,
 )
 from agent_runtimes.reactor_extension import COMMAND_GROUPS
-from agent_runtimes.utils.logs import AWS_LOGGERS, asked_verbose, quiet_loggers
+from agent_runtimes.utils.logs import configure_cli_logging
 
-
-def _log_level(argv: list[str]) -> int:
-    """INFO, but WARNING for `agent-runtimes mcp …` without `-v`.
-
-    `mcp` prints a result meant for `| jq`; the libraries imported below
-    (botocore at the chat import) log at INFO before any command runs.
-    """
-    words = [word for word in argv[1:] if not word.startswith("-")]
-    if words[:1] == ["mcp"] and not {"-v", "--verbose"} & set(argv[1:]):
-        return logging.WARNING
-    return logging.INFO
-
-
-logging.basicConfig(
-    level=_log_level(sys.argv),
-    stream=sys.stderr,
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-)
-# AWS's SDK says at INFO where it found its credentials, over whatever the
-# command prints (`agent sessions`): shown when asked for, its warnings always.
-if not asked_verbose(sys.argv[1:], os.environ):
-    quiet_loggers(AWS_LOGGERS)
+configure_cli_logging(sys.argv, os.environ)
 logger = logging.getLogger(__name__)
 
 # The reactor's Typer: its commands and options list alphabetically, at every level.
@@ -431,6 +409,8 @@ def main_callback(
 
         resolved_token = str(os.environ.get("DATALAYER_API_KEY") or "").strip()
         if not resolved_token:
+            from datalayer_core.authn import AuthenticationManager
+
             auth = AuthenticationManager(iam_url=effective_iam_url)
             resolved_token = str(auth.get_stored_token() or "").strip()
 

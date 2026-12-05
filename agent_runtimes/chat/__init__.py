@@ -16,37 +16,28 @@ __all__ = [
     "main",
     "CliTux",
     "run_tux",
+    "ACPClient",
+    "ACPClientError",
+    "connect_acp",
+    # SDK types
+    "InitializeRequest",
+    "InitializeResponse",
+    "NewSessionRequest",
+    "NewSessionResponse",
+    "PromptRequest",
+    "PromptResponse",
+    "SessionNotification",
+    "AgentCapabilities",
+    "ClientCapabilities",
+    "Implementation",
 ]
 
-# ACP client for remote agent connections (from agent-runtimes)
-try:
-    # Re-exported: the client and the SDK types, listed in __all__ when acp is installed.
-    from acp import (
-        InitializeRequest,
-        InitializeResponse,
-        NewSessionRequest,
-        NewSessionResponse,
-        PromptRequest,
-        PromptResponse,
-        SessionNotification,
-    )
-    from acp.schema import (
-        AgentCapabilities,
-        ClientCapabilities,
-        Implementation,
-    )
-
-    from agent_runtimes.transports.clients import (
-        ACPClient,
-        ACPClientError,
-        connect_acp,
-    )
-
-    __all__ += [
-        "ACPClient",
-        "ACPClientError",
-        "connect_acp",
-        # SDK types
+#: Re-exported from the ACP client (the transports, over a second to import),
+#: loaded when asked for: `agent` draws its first line before any of it.
+_ACP_CLIENT = frozenset({"ACPClient", "ACPClientError", "connect_acp"})
+_ACP_SCHEMA = frozenset({"AgentCapabilities", "ClientCapabilities", "Implementation"})
+_ACP_TYPES = frozenset(
+    {
         "InitializeRequest",
         "InitializeResponse",
         "NewSessionRequest",
@@ -54,13 +45,8 @@ try:
         "PromptRequest",
         "PromptResponse",
         "SessionNotification",
-        "AgentCapabilities",
-        "ClientCapabilities",
-        "Implementation",
-    ]
-    _has_acp = True
-except ImportError:
-    _has_acp = False
+    }
+)
 
 
 def __getattr__(name: str) -> object:
@@ -73,4 +59,16 @@ def __getattr__(name: str) -> object:
         from agent_runtimes.chat.tux import CliTux, run_tux
 
         return {"CliTux": CliTux, "run_tux": run_tux}[name]
+    if name in _ACP_CLIENT:
+        from agent_runtimes.transports import clients
+
+        return getattr(clients, name)
+    if name in _ACP_SCHEMA:
+        import acp.schema
+
+        return getattr(acp.schema, name)
+    if name in _ACP_TYPES:
+        import acp
+
+        return getattr(acp, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

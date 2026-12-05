@@ -9,7 +9,6 @@ import json
 import sys
 import time
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, Dict, Optional
 
 from prompt_toolkit import PromptSession
@@ -17,10 +16,7 @@ from prompt_toolkit.cursor_shapes import CursorShape
 from prompt_toolkit.formatted_text import HTML
 from prompt_toolkit.styles import Style as PTStyle
 from reactor.repl import build_completer, build_key_bindings
-from rich.box import ROUNDED
-from rich.columns import Columns
-from rich.console import Console, Group
-from rich.panel import Panel
+from rich.console import Console
 from rich.style import Style
 from rich.text import Text
 
@@ -28,13 +24,8 @@ from agent_runtimes.agent import AgentSession, SessionSync, SlashCommandRegistry
 from agent_runtimes.agent.session import is_session_agui_url
 
 from .banner import (
-    AGENT_VERSION,
-    AGENT_WORDMARK,
-    DATALAYER_MARK,
-    DATALAYER_MARK_STAND_IN,
     TOKENS_DOWN,
     TOKENS_UP,
-    drawn_cells,
 )
 from .commands import SlashCommandSpec, build_registry
 from .execution import TuxExecutionGateway
@@ -377,22 +368,16 @@ class CliTux:
 
     def _get_cwd(self) -> str:
         """Get current working directory, shortened if needed."""
-        cwd = Path.cwd()
-        home = Path.home()
-        try:
-            return f"~/{cwd.relative_to(home)}"
-        except ValueError:
-            return str(cwd)
+        from .welcome import short_cwd
+
+        return short_cwd()
 
     @staticmethod
     def _truncate_middle(text: str, max_len: int) -> str:
         """Truncate ``text`` to ``max_len`` chars, keeping both ends."""
-        if max_len <= 1 or len(text) <= max_len:
-            return text
-        keep = max_len - 1  # room for the ellipsis
-        head = (keep + 1) // 2
-        tail = keep - head
-        return f"{text[:head]}…{text[-tail:]}" if tail else f"{text[:keep]}…"
+        from .welcome import truncate_middle
+
+        return truncate_middle(text, max_len)
 
     @staticmethod
     def _extract_tokens_from_payload(
@@ -465,59 +450,39 @@ class CliTux:
         """
         from agent_runtimes.agent.launch import key_source
 
-        source = key_source()
-        if source is None:
-            return [
-                "Welcome!",
-                "Run `datalayer sign in` to authenticate;",
-                "until then, agents run on this machine.",
-            ]
-        # Where the key comes from is /whoami's to say.
-        return [f"Welcome back {display_name}!"]
+        from .welcome import welcome_lines
+
+        return welcome_lines(key_source() is not None, display_name)
 
     def _get_display_name(self) -> str:
         """Resolve a friendly display name for the welcome banner.
 
-        Best-effort: prefers the authenticated Datalayer profile's full name,
-        otherwise falls back to a friendly form of the OS username. The lookup
-        is time-bounded so it never noticeably blocks startup.
+        The name greeted at the last start with this key, else the
+        authenticated Datalayer profile's full name (looked up, time-bounded,
+        and remembered for the next start), else a friendly form of the OS
+        username.
         """
         from datalayer_core.utils.handles import format_friendly_handle
 
+        from . import welcome
+
+        token = welcome.key()
+        name = welcome.remembered_name(token) if token else None
+        if name:
+            welcome.refresh_name_later(token)
+            return name
         name = self._resolve_datalayer_name()
+        if name and token:
+            welcome.remember_name(token, name)
         if name:
             return name
         return format_friendly_handle(self._get_username())
 
     def _resolve_datalayer_name(self) -> Optional[str]:
         """Look up the logged-in Datalayer user's display name (best-effort)."""
-        import concurrent.futures
+        from .welcome import look_up_name
 
-        def _lookup() -> Optional[str]:
-            try:
-                from datalayer_core.client.client import DatalayerClient
-                from datalayer_core.utils.handles import format_display_name
-
-                profile = DatalayerClient()._get_profile()
-                if not isinstance(profile, dict):
-                    return None
-                user = profile.get("profile")
-                if not isinstance(user, dict):
-                    user = profile
-                name = format_display_name(
-                    user.get("first_name_t") or user.get("first_name"),
-                    user.get("last_name_t") or user.get("last_name"),
-                    user.get("handle_s") or user.get("handle"),
-                )
-                return name if name and name != "unknown" else None
-            except Exception:
-                return None
-
-        try:
-            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
-                return executor.submit(_lookup).result(timeout=1.5)
-        except Exception:
-            return None
+        return look_up_name()
 
     #: Whether the welcome was drawn in this process: the start draws it
     #: before its questions, and neither the launch nor the prompt draws it
@@ -530,7 +495,9 @@ class CliTux:
         The start draws it before its questions, again before a launch and
         again as the prompt opens: only the first is drawn.
         """
-        if CliTux._welcome_drawn:
+        from . import welcome
+
+        if CliTux._welcome_drawn or welcome.drawn:
             return
         CliTux._welcome_drawn = True
         self._draw_welcome()
@@ -569,118 +536,13 @@ class CliTux:
 
     def _draw_welcome(self) -> None:
         """Draw the welcome banner."""
-        display_name = self._get_display_name()
-        cwd = self._get_cwd()
+        from .welcome import draw
 
-        version = AGENT_VERSION
-
-        # ASCII art logo - Datalayer inspired (3 horizontal bars + feet)
-        # Compact version: 6 chars wide
-        # Row 1: short (2) + long (4) = 6 total
-        # Row 2: equal (3 + 3) = 6 total
-        # Row 3: long (4) + short (2) = 6 total
-        # Row 4: feet - one char on each side
-        logo = Text()
-        logo.append("   ▄▄", style=STYLE_ACCENT)
-        logo.append("▄▄▄▄\n", style=STYLE_SECONDARY)
-        logo.append("   ▄▄▄", style=STYLE_ACCENT)
-        logo.append("▄▄▄\n", style=STYLE_SECONDARY)
-        logo.append("   ▄▄▄▄", style=STYLE_ACCENT)
-        logo.append("▄▄\n", style=STYLE_SECONDARY)
-        logo.append("   ▀", style=STYLE_ACCENT)
-        logo.append("    ▀\n", style=STYLE_SECONDARY)
-
-        # Left panel content
-        left_content = Text()
-        left_content.append(logo)
-        left_content.append("\n", style=STYLE_MUTED)
-        for line in self._welcome_lines(display_name):
-            left_content.append(f"  {line}\n", style=STYLE_WHITE)
-        left_content.append("\n", style=STYLE_MUTED)
-        left_content.append("  ", style=STYLE_MUTED)
-        left_content.append(
-            "https://datalayer.ai\n",
-            style=Style(
-                color="rgb(26,188,156)", underline=True, link="https://datalayer.ai"
-            ),
+        draw(
+            self.console,
+            self._welcome_lines(self._get_display_name()),
+            self._get_cwd(),
         )
-
-        # Right panel content - tips
-        right_content = Text()
-        right_content.append("Tips for getting started\n", style=STYLE_WHITE)
-        right_content.append("Type ", style=STYLE_MUTED)
-        right_content.append("/", style=STYLE_PRIMARY)
-        right_content.append(" to see all commands\n", style=STYLE_MUTED)
-        right_content.append("─" * 40 + "\n", style=STYLE_MUTED)
-        right_content.append("\n", style=STYLE_MUTED)
-
-        def _append_tip(command: str, description: str, is_last: bool = False) -> None:
-            right_content.append(f"{command:<9}", style=STYLE_PRIMARY)
-            if is_last:
-                right_content.append(f"- {description}", style=STYLE_MUTED)
-            else:
-                right_content.append(f"- {description}\n", style=STYLE_MUTED)
-
-        _append_tip("/context", "View context usage")
-        _append_tip("/status", "Check connection status")
-        _append_tip("/clear", "Start fresh conversation")
-        _append_tip("/exit", "Exit from agent", is_last=True)
-
-        # Create side-by-side layout
-        inner_panel_height = 11
-        left_panel = Panel(
-            left_content,
-            border_style=STYLE_SECONDARY,
-            width=40,
-            height=inner_panel_height,
-        )
-        right_panel = Panel(
-            right_content,
-            border_style=STYLE_SECONDARY,
-            width=50,
-            height=inner_panel_height,
-        )
-
-        # Footer row beneath the two inner panels.
-        footer = Text(" Always-on AI Agents for your Business", style=STYLE_MUTED)
-
-        # Create the main panel
-        # The mark is measured as this terminal draws it: where the tables
-        # say two cells and the terminal draws one, the line is laid out with
-        # a one-cell stand-in and the mark put back, so the corner is in line.
-        from rich.cells import cell_len
-
-        stands_in = drawn_cells(DATALAYER_MARK) != cell_len(DATALAYER_MARK)
-        mark = DATALAYER_MARK_STAND_IN if stands_in else DATALAYER_MARK
-        title = f" {mark} {AGENT_WORDMARK} {version} by Datalayer "
-
-        content = Group(
-            Columns([left_panel, right_panel], equal=False, expand=True),
-            footer,
-        )
-
-        main_panel = Panel(
-            content,
-            title=title,
-            title_align="left",
-            border_style=STYLE_PRIMARY,
-            box=ROUNDED,
-        )
-
-        if stands_in and self.console.is_terminal:
-            with self.console.capture() as drawn:
-                self.console.print(main_panel)
-            self.console.file.write(
-                drawn.get().replace(DATALAYER_MARK_STAND_IN, DATALAYER_MARK, 1)
-            )
-            self.console.file.flush()
-        else:
-            self.console.print(main_panel)
-        # Current working directory, shown full-width beneath the box and
-        # truncated (keeping both ends) only if it overflows the terminal.
-        path_line = self._truncate_middle(cwd, max(10, self.console.width - 2))
-        self.console.print(f" {path_line}", style=STYLE_MUTED)
-        self.console.print()
 
     async def _show_foreign_turns(self) -> None:
         """Print anything the browser did since we last looked.

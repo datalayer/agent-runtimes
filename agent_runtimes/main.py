@@ -2,9 +2,75 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Main entry point for agent-runtimes."""
+"""Main entry point for agent-runtimes.
 
-from agent_runtimes.__main__ import app
+Light on purpose: `agent` draws its welcome before the command line (pydantic-ai,
+the transports, every command group) is imported (`agent_runtimes.chat.welcome`).
+"""
+
+import os
+import sys
+
+from agent_runtimes.utils.logs import configure_cli_logging
+
+# Set as the entry point is imported, as `agent_runtimes.__main__` sets it.
+configure_cli_logging(sys.argv, os.environ)
+
+#: What `agent` may be given and still draw its welcome first: the options of
+#: the interactive start that change nothing drawn before the panel. Anything
+#: else (a command, a query, --help, --prompt, --agentspec, …) goes the long way.
+BANNER_FIRST_FLAGS = frozenset(
+    {
+        "--local",
+        "--cloud",
+        "--keep",
+        "--continue",
+        "-c",
+        "--debug",
+        "-d",
+        "--no-codemode",
+        "--eggs",
+        "--voice",
+        "--speak",
+    }
+)
+#: The same, for the options that take a value.
+BANNER_FIRST_OPTIONS = frozenset(
+    {
+        "--env",
+        "-e",
+        "--minutes",
+        "-m",
+        "--runtime",
+        "-r",
+        "--port",
+        "-p",
+        "--suggestions",
+        "-s",
+        "--resume",
+    }
+)
+
+
+def draws_banner_first(arguments: list[str]) -> bool:
+    """Whether `agent` with these arguments opens the interactive start, whose
+    first line is the welcome panel, with nothing said before it.
+    """
+    from agent_runtimes.agent.entrypoint import opens_workspace
+
+    if not opens_workspace():
+        return False
+    words = iter(arguments)
+    for word in words:
+        name = word.split("=", 1)[0]
+        if name in BANNER_FIRST_FLAGS and "=" not in word:
+            continue
+        if name in BANNER_FIRST_OPTIONS:
+            if "=" not in word and next(words, None) is None:
+                return False
+            continue
+        return False
+    return True
 
 
 def resume_alone(arguments: list[str]) -> list[str]:
@@ -22,9 +88,15 @@ def resume_alone(arguments: list[str]) -> list[str]:
 
 def main() -> None:
     """Entry point for the agent-runtimes CLI."""
-    import sys
-
     sys.argv[1:] = resume_alone(sys.argv[1:])
+    if draws_banner_first(sys.argv[1:]):
+        # The welcome first, then the seconds of imports behind it.
+        from agent_runtimes.chat.welcome import draw_first
+
+        draw_first()
+
+    from agent_runtimes.__main__ import app
+
     app()
 
 
