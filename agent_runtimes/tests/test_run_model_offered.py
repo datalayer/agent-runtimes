@@ -54,12 +54,15 @@ SONNET = "bedrock:us.anthropic.claude-sonnet-5-5"
 #: Another Sonnet, which an agent may be switched to.
 FORMER = "bedrock:us.anthropic.claude-sonnet-4-6"
 QWEN = "alibaba:qwen-max"
+#: The two Bedrock models every enabled agent may be switched to as well.
+ERGO = "bedrock:us.amazon.ergo-1.0"
+HAIKU = "bedrock:us.anthropic.claude-haiku-5-5"
 #: Another model of the catalogue: not one crawler offers.
 OPUS = "bedrock:us.anthropic.claude-opus-5"
 
 
 #: What a library agent offers: its model and the two it may be switched to.
-LIBRARY = [SONNET, FORMER, QWEN]
+LIBRARY = [SONNET, FORMER, QWEN, ERGO, HAIKU]
 
 
 def refusal(model: str, models: List[str] = [SONNET, QWEN]) -> str:
@@ -583,13 +586,13 @@ def test_a_mode_or_a_profile_naming_a_model_its_agent_does_not_offer_is_not_load
         load_agent(moded(OPUS))
     assert refused.value.problems == [
         f"The option Deep of the mode Depth runs on {OPUS}, which is not one of "
-        f"the models its agent offers ({SONNET}, {FORMER}, {QWEN})."
+        f"the models its agent offers ({SONNET}, {FORMER}, {QWEN}, {ERGO}, {HAIKU})."
     ]
     with pytest.raises(AgentNotRunnable) as refused:
         load_agent(profiled(OPUS))
     assert refused.value.problems == [
         f"The profile Sales runs on {OPUS}, which is not one of the models its "
-        f"agent offers ({SONNET}, {FORMER}, {QWEN})."
+        f"agent offers ({SONNET}, {FORMER}, {QWEN}, {ERGO}, {HAIKU})."
     ]
     # The agent's own model is one its agent offers too.
     assert load_agent({**moded(OPUS), "model": OPUS}).model == OPUS

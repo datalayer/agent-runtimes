@@ -47,6 +47,8 @@ SONNET = "bedrock:us.anthropic.claude-sonnet-5-5"
 #: Another Sonnet, which the agent may be switched to.
 FORMER = "bedrock:us.anthropic.claude-sonnet-4-6"
 QWEN = "alibaba:qwen-max"
+ERGO = "bedrock:us.amazon.ergo-1.0"
+HAIKU = "bedrock:us.anthropic.claude-haiku-5-5"
 OPUS = "bedrock:us.anthropic.claude-opus-5"
 SPEC = "assistant"
 AGENT = "chat"
@@ -156,7 +158,7 @@ def test_a_switch_recreates_the_agent_on_the_model_asked_for(
     )
     _configure(runtime, agent_id=AGENT, agent_spec=THROUGH_AI_INFERENCE)
     assert agents_route._agentspecs[AGENT]["model"] == SONNET
-    assert offered.offered_model_ids(AGENT) == [SONNET, FORMER, QWEN]
+    assert offered.offered_model_ids(AGENT) == [SONNET, FORMER, QWEN, ERGO, HAIKU]
 
     tux = _tux(runtime, monkeypatch)
     listing = _models(tux)
@@ -171,7 +173,7 @@ def test_a_switch_recreates_the_agent_on_the_model_asked_for(
     assert agents_route._agentspecs[AGENT]["model"] == QWEN
     assert creation_spy["pydantic_model"] == QWEN
     # It may be switched back: its models are the same.
-    assert offered.offered_model_ids(AGENT) == [SONNET, FORMER, QWEN]
+    assert offered.offered_model_ids(AGENT) == [SONNET, FORMER, QWEN, ERGO, HAIKU]
     _models(tux, SONNET)
     assert agents_route._agentspecs[AGENT]["model"] == SONNET
 
