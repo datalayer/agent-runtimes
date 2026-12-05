@@ -79,7 +79,7 @@ Models: the runtime's own, through Datalayer — not this machine's keys; /model
     Show disabled environments (8)
     Show hidden environments (31)
 The runtime's agent is assistant, your default agentspec (`agent specs set-default <id>` sets another); -a <agentspec> for this launch.
-? For how many minutes? (0.05 credits a minute; stopped when you leave, if you say so) [30]
+? For how many minutes? (0.05 credits a minute; paused when you leave, if you say so) [30]
 ✓ Launching Assistant on Datalayer (ai-agents-env; 30 min, at most 1.44 credits)…
 ✓ Agent Assistant created; starting it…
 ✓ Starting Assistant…
@@ -87,24 +87,24 @@ The runtime's agent is assistant, your default agentspec (`agent specs set-defau
 ● Assistant is running on Datalayer — ai-agents-env, reserved 30 min (at most 1.44 credits) · 01k…
 ```
 
-Every line names the agent (its agentspec's name, `Assistant` for `assistant`); the runtime's uid is said once, dimmed, on the last line, for `agent --runtime <uid>` and `agent runtimes terminate <uid>`.
+Every line names the agent (its agentspec's name, `Assistant` for `assistant`); the runtime's uid is said once, dimmed, on the last line, for `agent --runtime <uid>` and `agent runtimes pause <uid>`.
 
 - **Environments**: those that can launch an agent are listed first; *Show disabled environments* adds the ones that say they cannot (greyed, with why) and *Show hidden environments* the ones that say nothing of their capabilities (a user environment, tried when picked). Every environment that declares its capabilities is listed, with its description and its cost per minute. Only those with the `agent` capability (`ai-agents-env` today) can be picked; the others are greyed out with the reason. The default is the first that can launch an agent. Without anybody to ask, `ai-agents-env` is taken, or the only environment that can hold an agent; when several others could, `agent` asks you to name one with `--env`. Your own environments declare no capabilities, so they are not listed, but you can still name one with `--env`. Naming one that says it cannot hold an agent is refused.
 - **The agent**: the platform configures a runtime's agent only from an agentspec. Without `-a`, it is your default agentspec (`assistant` until you set another), and one grey line says so. `-a <agentspec>` picks another; your local API keys never filter it.
 - **Running agents**: if you already have an agent running, `agent` offers to go back to it before launching a new one, so you do not pay twice. The picker names each by its agent, then its sessions, environment and minutes left, then its uid (`Reconnect to Assistant — 0 sessions, ai-agents-env, 25 min left · 01k…`); they are not listed above it as well. `--runtime <name>` attaches without asking. If you also pass `-a`, the runtime's agent is reconfigured from that agentspec.
 - **Cost**: a minute costs the environment's burning rate. The reservation (`--minutes`, 30 by default) caps what the runtime can cost, and it is checked against the credits you have left before the launch.
 - **Unmetered**: with `DATALAYER_MAGIC_API_KEY` set in the environment (the platform's magic key, a secret), every runtime the client creates is sent it (`magic_api_key` on `POST /runtimes`), and the platform starts it unmetered: it consumes no credits and never expires. No minutes are asked and no credit is checked; `--minutes` is still validated and sent, and ignored. The launch says so: `Launching Assistant on Datalayer (ai-agents-env; unmetered: no credits used, no time limit)…`, and `● Assistant is running on Datalayer — ai-agents-env (unmetered: no credits used, no time limit) · 01k…`, never a cap of 0.00 credits. Unset, nothing is sent. The key is never printed or logged.
-- **At the end**: `agent` asks whether to stop the agent, because its runtime is billed until it is stopped or its reservation ends. `--keep` (or answering No) leaves it running, and `agent` prints, each on its own line, how to go on with the session the prompt was in (`agent --resume <session>`, however the prompt ended; the picker, `agent --resume` alone, only when no message was sent), how to reach it again (`agent --runtime <uid>`, whatever its agent speaks) and how to stop it (`agent runtimes terminate <uid>`):
+- **At the end**: `agent` asks whether to pause the agent, because its runtime is billed until it is paused or its reservation ends. Every stop is a pause: the runtime is paused as `agent runtimes pause` pauses it, its conversations kept, and `agent runtimes resume <uid>` or the Datalayer UI carries on with it. `--keep` (or answering No) leaves it running, and `agent` prints, each on its own line, how to go on with the session the prompt was in (`agent --resume <session>`, however the prompt ended; the picker, `agent --resume` alone, only when no message was sent), how to reach it again (`agent --runtime <uid>`, whatever its agent speaks) and how to pause it (`agent runtimes pause <uid>`):
 
 ```text
-? Stop the cloud agent Assistant? It is billed until you do. No
-Left running until its reservation ends. Go on with its session, reach it, or stop it:
+? Pause the cloud agent Assistant? It is billed until you do. No
+Left running until its reservation ends. Go on with its session, reach it, or pause it:
     agent --resume 01K…
     agent --runtime 01k…
-    agent runtimes terminate 01k…
+    agent runtimes pause 01k…
 ```
 
-A one-shot query (`agent -a crawler "…"`) stops the agent it launched once the query is answered. An agent you attached to without a terminal is left as it was found. Every such line says where it runs and what it is, and names the agent: `Stop the cloud agent <name>? It is billed until you do.`, then `Stopped cloud agent <name>.`; `cloud app` when it runs an app (`agent specs run --cloud`, a deployment); an unmetered runtime is said not billed (`It is unmetered and runs until you stop it.`). An agent on this machine says `Stopped local agent.`, or `Stopped local app.` for an app.
+A one-shot query (`agent -a crawler "…"`) pauses the agent it launched once the query is answered. An agent you attached to without a terminal is left as it was found. Every such line says where it runs and what it is, and names the agent: `Pause the cloud agent <name>? It is billed until you do.`, then `Paused cloud agent <name>: its conversations are kept; `agent runtimes resume <uid>` or the Datalayer UI carries on.`; `cloud app` when it runs an app (`agent specs run --cloud`, a deployment); an unmetered runtime is said not billed (`It is unmetered and runs until you pause it.`). A launch whose agent never came up is deleted, with nothing to keep, and says so. An agent on this machine is stopped, its process ended: `Stopped local agent.`, or `Stopped local app.` for an app.
 
 Each refusal is one sentence, and nothing is launched: not signed in, no credits (or not enough for the reservation), an environment that cannot hold an agent, a runtime that is not running, the launch refused by the platform, or an agentspec the runtime's library does not have.
 
@@ -114,7 +114,7 @@ agent --local                          # on this machine: the agentspec picked a
 agent -a crawler                       # on Datalayer, a new runtime for the crawler agent
 agent -a crawler -m 15 --keep          # reserved for 15 minutes, left running at the end
 agent --runtime 01k…                   # back to a running agent
-agent -a crawler "Summarize the news"  # one query, then the runtime is stopped
+agent -a crawler "Summarize the news"  # one query, then the runtime is paused
 ```
 
 #### Models on a cloud runtime
@@ -194,7 +194,7 @@ It runs **on Datalayer**, as `agent` alone does, unless you say `--local`:
 
 - **On Datalayer** (the default), a new cloud runtime is launched for the run, as interactive `agent` launches one. `-a` names its agent (your default agentspec when you leave it out), `-e` its environment (`ai-agents-env` by default) and `-m` how many minutes to reserve (30 by default). `-r <name>` runs the lines on a runtime that is already running instead, and nothing is launched.
 - **On this machine** (`--local`), name the agent with `-a <agentspec>`. The local server `agent` starts is stopped at the end.
-- **At the end** the cloud runtime is stopped, also when a line fails or you press Ctrl-C. `--keep` leaves it running, and `agent` prints how to stop it (`agent runtimes terminate <name>`). A runtime you attached to with `-r` was running before, so it is left running.
+- **At the end** the cloud runtime is paused, also when a line fails or you press Ctrl-C. `--keep` leaves it running, and `agent` prints how to pause it (`agent runtimes pause <name>`). A runtime you attached to with `-r` was running before, so it is left running.
 
 **Nothing is asked.** Every choice comes from the options or their defaults. When a choice would need a person, the run stops before anything starts and says why in one sentence: no `-a` on this machine, several environments that could hold the agent and none named, or a number of minutes out of range.
 
@@ -207,7 +207,7 @@ It runs **on Datalayer**, as `agent` alone does, unless you say `--local`:
 | `0` | Every line ran. |
 | `1` | The launch was refused (not signed in, no credits, an environment that cannot hold an agent), the runtime did not start or did not answer, or a line failed: an unknown slash command, or an answer from the agent that was an error. The run stops at the first line that fails. |
 | `2` | A choice would need asking, such as no `-a` on this machine. |
-| `130` | You pressed Ctrl-C. The runtime is still stopped, unless `--keep`. |
+| `130` | You pressed Ctrl-C. The runtime is still paused, unless `--keep`. |
 
 A slash command that **refuses** what it is asked has not failed: it did its job. `/models <id>` with a model the runtime does not offer, or with a typed-decision model such as `cloudflare:wrk/typesafe/jev`, prints its refusal (`… nothing was switched.`) and the run goes on to the next line, with exit code `0` at the end.
 
@@ -256,7 +256,7 @@ I am Qwen, a large language model created by Alibaba Cloud.
 RUNTIME on Datalayer (ai-agents-env) does not offer bedrock:us.anthropic.claude-opus-5 to this agent: nothing was switched. ai-inference at … serves bedrock:us.anthropic.claude-sonnet-5-5, bedrock:us.anthropic.claude-sonnet-4-6, alibaba:qwen-max.
 ```
 
-Only what ai-inference serves is listed: no local models, no `Not running: …` line for local runtimes. Standard error has the launch, `[1/5] /suggestions` to `[5/5] /models bedrock:us.anthropic.claude-opus-5`, and `Stopped RUNTIME.` at the end. The exit code is `0`.
+Only what ai-inference serves is listed: no local models, no `Not running: …` line for local runtimes. Standard error has the launch, `[1/5] /suggestions` to `[5/5] /models bedrock:us.anthropic.claude-opus-5`, and `Paused cloud agent RUNTIME: …` at the end. The exit code is `0`.
 
 In CI, keep the output and fail the job when a line fails:
 
@@ -791,7 +791,7 @@ An agent is paused through its session. Runtime checkpoints are switched off on 
 
 ### Agent runtimes on Datalayer: `agent runtimes`
 
-`agent runtimes` drives an agent's runtime on Datalayer from a script or CI, without a person at the keyboard: launch it, talk to its agent, pause it, resume it, read its sessions, stop it. Nothing is asked — every input is a flag or an argument, and a missing one is a one-sentence refusal, never a prompt. `--json` prints the answer as data. Progress goes to standard error, the answers to standard output; every refusal is a sentence and the command exits 1. Each command takes `--api-key`, `--iam-url` and `--runtimes-url` (`DATALAYER_API_KEY` and the Datalayer URLs of the environment otherwise). A runtime is named by its **uid**, the one `create` answers and `ls` lists, and keeps across a pause and a resume.
+`agent runtimes` drives an agent's runtime on Datalayer from a script or CI, without a person at the keyboard: launch it, talk to its agent, pause it, resume it, read its sessions, delete it. Nothing is asked — every input is a flag or an argument, and a missing one is a one-sentence refusal, never a prompt. `--json` prints the answer as data. Progress goes to standard error, the answers to standard output; every refusal is a sentence and the command exits 1. Each command takes `--api-key`, `--iam-url` and `--runtimes-url` (`DATALAYER_API_KEY` and the Datalayer URLs of the environment otherwise). A runtime is named by its **uid**, the one `create` answers and `ls` lists, and keeps across a pause and a resume.
 
 | Command | What it does |
 | --- | --- |
@@ -801,7 +801,7 @@ An agent is paused through its session. Runtime checkpoints are switched off on 
 | `agent runtimes say <uid> "<line>" [--session <ULID\|address>] [--agent <ULID\|id>] [--title <t>] [--timeout <s>] [--json]` | One turn with the agent of a running runtime. Without `--session`, a new session opens on the line and its address is said; with it, the line is the next turn of that session. The answer goes to standard output; `--json` gives `{runtime, agent_uid, address, session_uid, status, answer, failure_cause}`, `status` being `completed`, `waiting` (the agent asked something and nobody is there to answer) or `failed`. The agent is the runtime's one agent with sessions, or the one made from the runtime's agentspec; several left, `--agent` names one. A paused runtime is refused with the resume to run first. On the runtime of an always-on agent (yours), the new session is the deployment's: the runtime says which deployment its agent serves, and the session is opened as one of it. |
 | `agent runtimes pause <uid> [--criu] [--why <w>] [--wait] [--timeout <s>] [--json]` | Pause it: mode `light` (`--criu` a checkpoint of the pod, when the platform allows it). Accepted at once, the phase `pausing`; `--wait` says each phase change until `paused`. |
 | `agent runtimes resume <uid> [--wait] [--timeout <s>] [--json]` | Resume it on the same uid: accepted at once, `resuming`; `--wait` says each phase change (`resuming`, `starting`, `running`) until it runs. Its agents are made again under their ULIDs and their conversations given back: every session address is what it was. |
-| `agent runtimes terminate <uid> [--json]` (also `delete`) | Stop it, running or paused. |
+| `agent runtimes delete <uid> [--json]` | The only real end, running or paused: each open session ends first, its conversation kept as ended history (readable 30 days, never resumed), then the runtime is removed. Every other stop is a pause (`agent runtimes pause`). |
 | `agent runtimes update <uid> --capability <c> [--json]` | Replace its capabilities. |
 | `agent runtimes inspect [-a <uid>]`, `agent runtimes health [-a <uid>]` | Its sandbox: the kernels it runs, a probe of it. |
 
@@ -817,11 +817,11 @@ What each command calls:
 | `say` | the runtime's `GET /api/v1/runtime-agents`, then `POST /api/v1/agents/{agent_uid}/sessions` `{opener, title?}` or `POST /api/v1/agents/{agent_uid}/sessions/{session_uid}/messages` `{text}`, the AG-UI stream read whole |
 | `pause` | `POST /api/runtimes/v1/runtimes/{uid}/pause` `{mode, why?}` → 202; `--wait`: `GET /api/runtimes/v1/runtimes/{uid}` |
 | `resume` | `POST /api/runtimes/v1/runtimes/{uid}/resume` → 202; `--wait`: the same read |
-| `terminate` | `DELETE /api/runtimes/v1/runtimes/{uid}` |
+| `delete` | `DELETE /api/runtimes/v1/runtimes/{uid}` |
 
 #### A conversation across a pause
 
-Create a runtime and wait for its agent, say something, pause the runtime, resume it, go on with the same session, read it, stop the runtime:
+Create a runtime and wait for its agent, say something, pause the runtime, resume it, go on with the same session, read it, delete the runtime:
 
 ```text
 $ agent runtimes create -a assistant --wait
@@ -831,7 +831,7 @@ Runtime 01M8TQXC4MGN9QDBV5NWE6WCPS is starting.
 Runtime 01M8TQXC4MGN9QDBV5NWE6WCPS is running.
 Runtime 01M8TQXC4MGN9QDBV5NWE6WCPS (running) runs assistant on ai-agents-env, reserved 30 min.
 Agent 01M8TC4K0Q6V0Z3S7F6YQ4W1AH.
-Talk to it: agent runtimes say 01M8TQXC4MGN9QDBV5NWE6WCPS "…"  Pause: agent runtimes pause 01M8TQXC4MGN9QDBV5NWE6WCPS --wait  Stop: agent runtimes terminate 01M8TQXC4MGN9QDBV5NWE6WCPS
+Talk to it: agent runtimes say 01M8TQXC4MGN9QDBV5NWE6WCPS "…"  Pause: agent runtimes pause 01M8TQXC4MGN9QDBV5NWE6WCPS --wait
 
 $ agent runtimes say 01M8TQXC4MGN9QDBV5NWE6WCPS "My name is Ada and I sell tea."
 Session 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ opened.
@@ -879,8 +879,8 @@ agent        01M8TC4K0Q6V0Z3S7F6YQ4W1AH  assistant  as default
 sessions     1 on the runtime
              01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ  open  2 turns  — My name is Ada and I sell tea.
 
-$ agent runtimes terminate 01M8TQXC4MGN9QDBV5NWE6WCPS
-Stopped runtime 01M8TQXC4MGN9QDBV5NWE6WCPS.
+$ agent runtimes delete 01M8TQXC4MGN9QDBV5NWE6WCPS
+Deleted runtime 01M8TQXC4MGN9QDBV5NWE6WCPS: its conversations are kept as ended history (readable, never resumed).
 ```
 
 The same from a script, every answer read as data:
@@ -892,7 +892,7 @@ agent runtimes pause "$UID" --wait --json
 agent runtimes resume "$UID" --wait --json
 agent runtimes say "$UID" "What do I sell?" --session "$ADDRESS" --json | jq -r .answer
 agent sessions export "$ADDRESS" --to tea.session.json
-agent runtimes terminate "$UID" --json
+agent runtimes delete "$UID" --json
 ```
 
 Standard error has the sentences (`Runtime … is pausing.`, `Session … opened.`), standard output the data. A pause that did not go through ends `agent runtimes pause … --wait` with `✗ Runtime … is running: it did not go through. <why>` and exit code 1; a resume the same way with `paused`.
@@ -1076,7 +1076,8 @@ The CLI includes server/control commands plus runtime-management command groups.
 | `apps` | Agents: `init`, `build`, `eject`, `validate`, `run`, `deploy`, `pull`, `push`, `threads`, `feedback` (see above) |
 | `scenes` | Scenes: `ls` the catalogue, `rehearse` a scene (see above) |
 | `specs` | Agent specs: `ls` the catalogue, the enabled first, `search` it for every word given, or show and set your `default` (see above) |
-| `runtimes` | Agent runtimes: `ls`, `create`, `get`, `update`, `terminate` (`delete`), `inspect`, `health` |
+| `ls` | Your agents on Datalayer (yours only, never those shared with you nor the demos): uid (a link to its run page), name, phase (`draft`, `starting`, `running`, `pausing`, `paused`, `resuming`, `failed`), engine, billed to. An agent has no Stopped phase: every stop is a pause, and a paused agent resumes its runtime, or is launched again when it has none. Under an agent paused with no runtime, or failed, the Operator's reason (`Its runtime ended (expired) without a pause: its conversation could not be kept.`). `--phase draft\|running\|paused\|failed` lists one: `running` holds starting and resuming, `paused` holds pausing. `--json` gives each with its `reason` |
+| `runtimes` | Agent runtimes: `ls`, `create`, `get`, `say`, `pause`, `resume`, `delete`, `update`, `inspect`, `health` |
 | `nodes` | Agent Node commands |
 | `benchmarks` | Benchmarking commands |
 | `sessions` | Alone, `ls`: your sessions, newest first. A session's verbs, each by its address: `ls`, `show`, `new`, `rename`, `delete`, `fork`, `export`, `import`; `--server` for a runtime to act on directly. See [`agent sessions`](../sessions/cli.mdx) |
@@ -1256,10 +1257,10 @@ Starting Crawler…
 crawler is served on Datalayer by runtime 01k… (ai-agents-env, reserved 60 min, at most 2.88 credits).
 Its address: https://run1.datalayer.run/agent-runtimes/ai-agents-pool/01k…/api/v1/ag-ui/default/
 Chat with it: `agent --runtime 01k…`.
-Stop it: `agent runtimes terminate 01k…`.
+Pause it: `agent runtimes pause 01k…`.
 ```
 
-On Datalayer the runtime is launched through the Datalayer runtimes API, as `agent` launches one, never a running one gone back to; `--env` (default: the first that can launch an agent, `ai-agents-env`) and `--minutes` (default 30) are its options. It runs until its reservation ends or `agent runtimes terminate` stops it. Every other option is for `local:`: given on the command line for a place on Datalayer, it is refused in a sentence, and `--env` or `--minutes` for `local:` too. `-a/--agent-id` and `AGENT_RUNTIMES_DEFAULT_AGENT` are no input of `serve`: `local:<spec>` names the agent.
+On Datalayer the runtime is launched through the Datalayer runtimes API, as `agent` launches one, never a running one gone back to; `--env` (default: the first that can launch an agent, `ai-agents-env`) and `--minutes` (default 30) are its options. It runs until its reservation ends or `agent runtimes pause` pauses it. Every other option is for `local:`: given on the command line for a place on Datalayer, it is refused in a sentence, and `--env` or `--minutes` for `local:` too. `-a/--agent-id` and `AGENT_RUNTIMES_DEFAULT_AGENT` are no input of `serve`: `local:<spec>` names the agent.
 
 ### Options of `local:`
 

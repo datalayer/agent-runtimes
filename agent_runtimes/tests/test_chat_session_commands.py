@@ -343,8 +343,8 @@ def test_on_datalayer_pause_gives_the_runtime_back_without_asking(
     launch.finish_cloud(
         _launched(client), keep=True, can_ask=True, ask=never, say=told.append
     )
-    assert client.stopped == ["runtime-1"]
-    assert told == ["Cloud agent runtime-1 given back: its session is paused."]
+    assert client.paused == ["runtime-1"] and client.stopped == []
+    assert told == ["Cloud agent runtime-1 given back: it is paused, its session too."]
     assert launch._GIVEN_BACK == set()
 
 

@@ -100,6 +100,7 @@ class FakeDatalayer:
     refuse: Optional[str] = None
     created: dict = field(default_factory=dict)
     stopped: List[str] = field(default_factory=list)
+    paused: List[str] = field(default_factory=list)
     #: The Agents made before each launch (`POST /agents`), and those deleted.
     agents_made: List[dict] = field(default_factory=list)
     agents_deleted: List[str] = field(default_factory=list)
@@ -133,6 +134,10 @@ class FakeDatalayer:
 
     def stop_runtime(self, name: str) -> bool:
         self.stopped.append(name)
+        return True
+
+    def pause_runtime(self, name: str) -> bool:
+        self.paused.append(name)
         return True
 
 
@@ -506,12 +511,12 @@ def test_refusals_launch_nothing(datalayer: FakeDatalayer) -> None:
         launch.launch_cloud("crawler", can_ask=False)
 
 
-def test_an_agentspec_the_runtime_lacks_stops_the_runtime_in_a_sentence(
+def test_an_agentspec_the_runtime_lacks_deletes_the_runtime_in_a_sentence(
     datalayer: FakeDatalayer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(launch, "speak_ag_ui", lambda url, timeout=120.0: False)
     monkeypatch.setattr(launch, "library_has", lambda url, spec: False)
-    with pytest.raises(CloudRefused, match="not available on runtime-1.*was stopped"):
+    with pytest.raises(CloudRefused, match="not available on runtime-1.*was deleted"):
         launch.launch_cloud("crawler", can_ask=False)
     assert datalayer.stopped == ["runtime-1"]
 
@@ -584,7 +589,7 @@ def test_a_runtime_gone_back_to_is_left_running_without_somebody_to_ask() -> Non
     )
     said: List[str] = []
     finish_cloud(attached, can_ask=False, say=said.append)
-    assert client.stopped == [] and "agent runtimes terminate runtime-9" in said[-1]
+    assert client.paused == [] and "agent runtimes pause runtime-9" in said[-1]
 
 
 # --- a cloud runtime, behind the relay --------------------------------------------

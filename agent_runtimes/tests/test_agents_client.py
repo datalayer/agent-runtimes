@@ -167,7 +167,7 @@ def test_list_get_and_delete(calls: _Calls) -> None:
     )
     calls.answers.append(_Response(200, {"success": True, "agents": []}))
     assert client.list_agents() == [] and calls[1]["params"] is None
-    with pytest.raises(ValueError, match="draft, running, paused, stopped"):
+    with pytest.raises(ValueError, match="draft, running, paused, failed"):
         client.list_agents(phase="kept")
     calls.answers.append(_Response(200, {"success": True, "agent": AGENT}))
     assert client.get_agent("01KAGENT") == AGENT
@@ -260,7 +260,8 @@ def test_agent_list_refusals_are_sentences(lister: Any) -> None:
     lister(_Lister([]))
     assert _invoke("--phase", "draft").stdout.strip() == "No agent of yours is draft."
     wrong = _invoke("--phase", "kept")
-    assert wrong.exit_code == 1 and "draft, running, paused, stopped" in wrong.output
+    assert wrong.exit_code == 1 and "draft, running, paused, failed" in wrong.output
+    assert _invoke("--phase", "stopped").exit_code == 1
     lister(_Lister([], refuse="The Operator does not answer."))
     down = _invoke()
     assert down.exit_code == 1

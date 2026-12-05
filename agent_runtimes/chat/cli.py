@@ -1122,11 +1122,11 @@ def _launch_on_datalayer(
         console.print(f"[red]✗[/red] {refused}")
         raise typer.Exit(1)
     # The agent's name leads; the runtime's uid is said once, dimmed, for
-    # `agent --runtime` and `agent runtimes terminate`.
+    # `agent --runtime` and `agent runtimes pause`.
     if launch.unmetered:
         terms = "unmetered: no credits used, no time limit"
     elif launch.attached:
-        terms = "billed until it is stopped or its reservation ends"
+        terms = "billed until it is paused or its reservation ends"
     else:
         terms = f"at most {launch.credits:.2f} credits"
     if launch.attached:
@@ -1217,7 +1217,7 @@ def run_prompts(
     agent_setup: Optional[dict] = None,
     resume: Optional[str] = None,
 ) -> int:
-    """``agent --prompt``: launch the agent, run each line in one session, stop it.
+    """``agent --prompt``: launch the agent, run each line in one session, pause it.
 
     The session starts as interactive ``agent`` starts it — on this machine,
     or on Datalayer through `launch_cloud` — but asks nothing: every choice
@@ -1225,8 +1225,8 @@ def run_prompts(
     asking is refused in a sentence. Each prompt then runs through
     `CliTux.run_line`, as if typed: ``/command`` is that slash command,
     anything else a message whose answer is printed. The cloud runtime is
-    stopped at the end unless ``keep``, on an error or an interrupt too, and
-    a local server always is.
+    paused at the end unless ``keep``, on an error or an interrupt too, and
+    a local server is always stopped.
 
     Parameters
     ----------
@@ -1783,7 +1783,7 @@ def main_callback(
                 raise typer.Exit(0)
 
             # Non-interactive mode, on Datalayer: the query through the relay,
-            # then the runtime stopped unless it is kept.
+            # then the runtime paused unless it is kept running.
             if cloud_launch is not None:
                 from agent_runtimes.agent.launch import finish_cloud
 

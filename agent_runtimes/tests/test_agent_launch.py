@@ -264,9 +264,17 @@ def test_the_relay_reaches_the_runtime_as_the_person_and_streams() -> None:
         server.should_exit = True
 
 
+#: What `agent` says once it paused the cloud agent runtime-1 it leaves.
+PAUSED_RUNTIME_1 = (
+    "Paused cloud agent runtime-1: its conversations are kept; "
+    "`agent runtimes resume runtime-1` or the Datalayer UI carries on."
+)
+
+
 class FakeClient:
     def __init__(self, stops: bool = True):
         self.stopped: List[str] = []
+        self.paused: List[str] = []
         self.created: dict = {}
         self.stops = stops
         #: The Agents made before each launch (`POST /agents`), and those deleted.
@@ -302,6 +310,10 @@ class FakeClient:
         self.stopped.append(name)
         return self.stops
 
+    def pause_runtime(self, name: str) -> bool:
+        self.paused.append(name)
+        return self.stops
+
 
 def test_launch_reserves_what_was_chosen_and_reaches_it_through_a_relay(
     monkeypatch: pytest.MonkeyPatch,
@@ -329,7 +341,7 @@ def test_launch_reserves_what_was_chosen_and_reaches_it_through_a_relay(
         started.relay.stop()
 
 
-def test_a_runtime_that_never_answers_is_stopped(
+def test_a_runtime_that_never_answers_is_deleted(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     client = FakeClient()
@@ -379,15 +391,15 @@ def test_a_session_left_open_is_said_right_above_the_stop_question() -> None:
     leave_session("runtime-1", "S1")
     finish_cloud(_launched(FakeClient()), can_ask=True, ask=ask, say=events.append)
     assert events == [
-        "Session S1 pauses as its runtime stops: `agent` lists it as it starts, "
+        "Session S1 pauses as its runtime pauses: `agent` lists it as it starts, "
         "and `/resume S1` goes on with it.",
-        "? Stop the cloud agent runtime-1? It is billed until you do.",
-        "Stopped cloud agent runtime-1.",
+        "? Pause the cloud agent runtime-1? It is billed until you do.",
+        PAUSED_RUNTIME_1,
     ]
     # Said once: the next finish of the same runtime has no session to say.
     events.clear()
     finish_cloud(_launched(FakeClient()), can_ask=True, ask=ask, say=events.append)
-    assert events[0].startswith("? Stop the cloud agent runtime-1?")
+    assert events[0].startswith("? Pause the cloud agent runtime-1?")
 
 
 def test_exit_says_goodbye_first_and_leaves_the_session_to_the_stop_question() -> None:
@@ -478,13 +490,13 @@ def test_left_running_names_the_agent_and_puts_each_command_on_its_line() -> Non
         return False
 
     finish_cloud(launch, can_ask=True, ask=ask, say=said.append)
-    assert asked == ["Stop the cloud agent Assistant? It is billed until you do."]
+    assert asked == ["Pause the cloud agent Assistant? It is billed until you do."]
     assert said[-1].splitlines() == [
         "Left running until its reservation ends. "
-        "Go on with its session, reach it, or stop it:",
+        "Go on with its session, reach it, or pause it:",
         "    agent --resume 01AGENT:01SESSION",
         "    agent --runtime runtime-1",
-        "    agent runtimes terminate runtime-1",
+        "    agent runtimes pause runtime-1",
     ]
     # No session known: the picker.
     said.clear()
@@ -492,22 +504,23 @@ def test_left_running_names_the_agent_and_puts_each_command_on_its_line() -> Non
     assert "    agent --resume" in said[-1].splitlines()
 
 
-def test_the_end_of_a_session_stops_the_runtime_unless_it_is_kept() -> None:
+def test_the_end_of_a_session_pauses_the_runtime_unless_it_is_kept_running() -> None:
     said: List[str] = []
     client = FakeClient()
     finish_cloud(_launched(client), can_ask=False, say=said.append)
-    assert client.stopped == ["runtime-1"]
-    assert said[-1] == "Stopped cloud agent runtime-1."
+    # Every stop is a pause: never the delete.
+    assert client.paused == ["runtime-1"] and client.stopped == []
+    assert said[-1] == PAUSED_RUNTIME_1
 
     client = FakeClient()
     finish_cloud(_launched(client), keep=True, say=said.append)
-    assert client.stopped == [] and "agent runtimes terminate runtime-1" in said[-1]
+    assert client.paused == [] and "agent runtimes pause runtime-1" in said[-1]
 
     client = FakeClient()
     finish_cloud(
         _launched(client), can_ask=True, ask=lambda q, d: False, say=said.append
     )
-    assert client.stopped == []
+    assert client.paused == []
     # Reached by its uid, whatever its agent speaks: no protocol's address.
     assert "    agent --runtime runtime-1" in said[-1].splitlines()
     assert "/ag-ui/" not in said[-1]
@@ -516,7 +529,10 @@ def test_the_end_of_a_session_stops_the_runtime_unless_it_is_kept() -> None:
     finish_cloud(
         _launched(client), can_ask=True, ask=lambda q, d: True, say=said.append
     )
-    assert said[-1].startswith("Could not stop cloud agent runtime-1")
+    assert said[-1] == (
+        "Could not pause cloud agent runtime-1: pause it with "
+        "`agent runtimes pause runtime-1`."
+    )
 
 
 def test_an_application_is_configured_on_the_runtime_or_refused_in_sentences(
@@ -672,14 +688,14 @@ def test_nothing_is_configured_before_datalayer_set_the_runtime_up(
         started.relay.stop()
 
 
-def test_a_runtime_datalayer_never_sets_up_is_stopped_in_a_sentence(
+def test_a_runtime_datalayer_never_sets_up_is_deleted_in_a_sentence(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     client = FakeClient()
     monkeypatch.setattr(launch, "make_client", lambda: (client, "the-token"))
     monkeypatch.setattr(launch, "wait_until_ready", lambda url, timeout=180.0: True)
     monkeypatch.setattr(launch, "wait_until_set_up", lambda url, timeout=180.0: False)
-    with pytest.raises(RuntimeError, match="did not set up runtime-1 in time.*stopped"):
+    with pytest.raises(RuntimeError, match="did not set up runtime-1 in time.*deleted"):
         launch.launch_cloud("crawler", can_ask=False)
     assert client.stopped == ["runtime-1"]
 
@@ -702,7 +718,7 @@ def test_a_stop_says_where_and_what_it_stops() -> None:
     assert stopped_said(cloud=False, app=False) == "Stopped local agent."
     assert stopped_said(cloud=True, app=True, name="r-1") == "Stopped cloud app r-1."
 
-    # Asked before a cloud runtime is stopped: an agent's, billed.
+    # Asked before a cloud runtime is paused: an agent's, billed.
     asked: List[str] = []
 
     def ask(question: str, default: bool) -> bool:
@@ -711,8 +727,8 @@ def test_a_stop_says_where_and_what_it_stops() -> None:
 
     said: List[str] = []
     finish_cloud(_launched(FakeClient()), can_ask=True, ask=ask, say=said.append)
-    assert asked == ["Stop the cloud agent runtime-1? It is billed until you do."]
-    assert said == ["Stopped cloud agent runtime-1."]
+    assert asked == ["Pause the cloud agent runtime-1? It is billed until you do."]
+    assert said == [PAUSED_RUNTIME_1]
     # An app's, unmetered: no credits used, never culled for time.
     launch = _launched(FakeClient())
     launch.app, launch.unmetered = True, True
@@ -720,12 +736,15 @@ def test_a_stop_says_where_and_what_it_stops() -> None:
     said.clear()
     finish_cloud(launch, can_ask=True, ask=ask, say=said.append)
     assert asked == [
-        "Stop the cloud app runtime-1? It is unmetered and runs until you stop it."
+        "Pause the cloud app runtime-1? It is unmetered and runs until you pause it."
     ]
-    assert said == ["Stopped cloud app runtime-1."]
+    assert said == [
+        "Paused cloud app runtime-1: its conversations are kept; "
+        "`agent runtimes resume runtime-1` or the Datalayer UI carries on."
+    ]
     # Kept, and given back after a pause: the same words.
     kept: List[str] = []
     finish_cloud(launch, keep=True, say=kept.append)
     assert kept[0].startswith(
-        "The cloud app runtime-1 keeps running until you stop it (unmetered, it uses no credits)."
+        "The cloud app runtime-1 keeps running until you pause it (unmetered, it uses no credits)."
     )

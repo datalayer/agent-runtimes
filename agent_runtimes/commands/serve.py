@@ -167,7 +167,7 @@ def serve_cloud(
     # runtime is kept, reached at its own address.
     launch.relay.stop()
     reserved = (
-        "not billed, it runs until stopped"
+        "not billed, it runs until paused"
         if launch.unmetered
         else f"reserved {launch.minutes} min, at most {launch.credits:.2f} credits"
     )
@@ -177,7 +177,7 @@ def serve_cloud(
     )
     say(f"Its address: {build_url(launch)}")
     say(f"Chat with it: `agent --runtime {launch.runtime_name}`.")
-    say(f"Stop it: `agent runtimes terminate {launch.runtime_name}`.")
+    say(f"Pause it: `agent runtimes pause {launch.runtime_name}`.")
     return launch
 
 

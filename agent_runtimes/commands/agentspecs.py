@@ -2267,7 +2267,7 @@ def stop_or_finish(
 ) -> None:
     """Let go of the runtime a resume launched. One the agent ran on
     is finished as any session's (the person is asked, `finish_cloud`). One
-    this command launched and the agent never came up on is stopped
+    this command launched and the agent never came up on is deleted
     without asking — billed or not, it can do nothing for anybody — unless
     the person asked to keep it (``--keep``) or it was running before
     (attached): then it is finished as usual.
@@ -2278,12 +2278,12 @@ def stop_or_finish(
     if started or keep or getattr(launch, "attached", False):
         finish_cloud(launch, keep=keep)
         return
-    if launch.stop():
-        say(f"Stopped {launch.said} {launch.runtime_name}: the agent never ran on it.")
+    if launch.end():
+        say(f"Deleted {launch.said} {launch.runtime_name}: the agent never ran on it.")
     else:
         say(
-            f"Could not stop {launch.said} {launch.runtime_name}: stop it with "
-            f"`agent runtimes terminate {launch.runtime_name}`."
+            f"Could not delete {launch.said} {launch.runtime_name}: delete it with "
+            f"`agent runtimes delete {launch.runtime_name}`."
         )
 
 

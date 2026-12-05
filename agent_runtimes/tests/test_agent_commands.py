@@ -309,7 +309,7 @@ class TestPrograms:
         runner = CliRunner(env={"NO_COLOR": "1", "TERM": "dumb"})
         runtimes = runner.invoke(app, ["runtimes", "--help"])
         assert runtimes.exit_code == 0
-        for verb in ("ls", "create", "terminate", "inspect"):
+        for verb in ("ls", "create", "pause", "delete", "inspect"):
             assert verb in runtimes.output
         # No alias: `agent agents` is no command.
         assert runner.invoke(app, ["agents", "--help"]).exit_code != 0

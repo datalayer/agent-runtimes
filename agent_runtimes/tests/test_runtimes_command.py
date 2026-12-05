@@ -2,7 +2,7 @@
 # Distributed under the terms of the Modified BSD License.
 
 """`agent runtimes …` drives an agent's runtime on Datalayer without a prompt:
-create, ls, get, say, pause, resume, terminate — each against a fake
+create, ls, get, say, pause, resume, delete — each against a fake
 Runtimes (the Operator's records, their phase advancing as they are read)
 and a fake runtime (its agents listing and its session API, streaming AG-UI).
 """
@@ -778,22 +778,34 @@ def test_say_on_a_runtime_with_several_agents_needs_agent(
     )
 
 
-# --- terminate -----------------------------------------------------------------------------------
+# --- delete --------------------------------------------------------------------------------------
 
 
-def test_terminate_without_a_uid_is_a_sentence_not_a_prompt(
+def test_delete_without_a_uid_is_a_sentence_not_a_prompt(
     fakes: Dict[str, Any],
 ) -> None:
-    missing = runner.invoke(command.app, ["terminate"])
+    missing = runner.invoke(command.app, ["delete"])
     assert missing.exit_code == 1
-    assert "Name the runtime: agent runtimes terminate <uid>" in missing.output
+    assert "Name the runtime: agent runtimes delete <uid>" in missing.output
     assert fakes["runtimes"].stopped == []
-    stopped = runner.invoke(command.app, ["terminate", PAUSED, "--json"])
-    assert stopped.exit_code == 0, stopped.output
-    assert _json_of(stopped) == {"uid": PAUSED, "stopped": True}
+    deleted = runner.invoke(command.app, ["delete", PAUSED, "--json"])
+    assert deleted.exit_code == 0, deleted.output
+    assert _json_of(deleted) == {"uid": PAUSED, "deleted": True}
     assert fakes["runtimes"].stopped == [PAUSED]
+    said = runner.invoke(command.app, ["delete", RUNTIME])
+    assert said.exit_code == 0, said.output
+    assert (
+        f"Deleted runtime {RUNTIME}: its conversations are kept as ended history "
+        "(readable, never resumed)."
+    ) in said.output
     gone = runner.invoke(command.app, ["delete", "01NOBODY"])
-    assert gone.exit_code == 1 and "Runtime 01NOBODY was not stopped" in gone.output
+    assert gone.exit_code == 1 and "Runtime 01NOBODY was not deleted" in gone.output
+
+
+def test_terminate_is_no_command(fakes: Dict[str, Any]) -> None:
+    # Every stop is a pause (`agent runtimes pause`); no alias.
+    assert runner.invoke(command.app, ["terminate", PAUSED]).exit_code != 0
+    assert fakes["runtimes"].stopped == []
 
 
 def test_the_group_has_every_verb_and_no_questionary(fakes: Dict[str, Any]) -> None:
@@ -808,7 +820,6 @@ def test_the_group_has_every_verb_and_no_questionary(fakes: Dict[str, Any]) -> N
         "say",
         "pause",
         "resume",
-        "terminate",
         "delete",
         "update",
         "inspect",

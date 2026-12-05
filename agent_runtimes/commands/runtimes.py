@@ -3,8 +3,8 @@
 
 """Agent runtimes on Datalayer: `agent runtimes …`.
 
-``create``, ``ls``, ``get``, ``say``, ``pause``, ``resume``, ``terminate``
-(``delete``), ``update``, ``inspect`` and ``health`` drive an agent's runtime
+``create``, ``ls``, ``get``, ``say``, ``pause``, ``resume``, ``delete``,
+``update``, ``inspect`` and ``health`` drive an agent's runtime
 end to end without a person at the keyboard: every input is a flag or an
 argument, a missing one is a one-sentence refusal (never a prompt), and
 ``--json`` prints the answer as data. Progress goes to standard error, the
@@ -38,7 +38,10 @@ What each calls, through Runtimes (which proxies the Operator):
   /api/v1/agents/{agent_uid}/sessions`` ``{opener}`` opens a session with its
   first turn, ``POST …/sessions/{session_uid}/messages`` ``{text}`` is the next
   turn of one (`RuntimePlace.say`).
-- ``terminate``: ``DELETE /api/runtimes/v1/runtimes/{uid}``, running or paused.
+- ``delete``: ``DELETE /api/runtimes/v1/runtimes/{uid}``, running or paused:
+  the only real end. Every stop is a pause; a delete ends each open session
+  with its export first, so its conversation is kept as ended history
+  (readable, never resumed), then removes the runtime.
 """
 
 from __future__ import annotations
@@ -85,7 +88,7 @@ IN_TRANSITION = ("pending", "starting", "pausing", "resuming")
 
 app = typer.Typer(
     name="runtimes",
-    help="Agent runtimes on Datalayer: create, drive, pause, resume and terminate them.",
+    help="Agent runtimes on Datalayer: create, drive, pause, resume and delete them.",
     invoke_without_command=True,
     pretty_exceptions_show_locals=False,
 )
@@ -100,7 +103,7 @@ class RuntimesRefused(RuntimeError):
 
 @app.callback()
 def runtimes_callback(ctx: typer.Context) -> None:
-    """Agent runtimes on Datalayer: create, list, drive, pause, resume and terminate them."""
+    """Agent runtimes on Datalayer: create, list, drive, pause, resume and delete them."""
     if ctx.invoked_subcommand is None:
         typer.echo(ctx.get_help())
 
@@ -676,8 +679,7 @@ def create(
     if agent_uid:
         console.print(f"Agent {agent_uid}.", markup=False)
     _say(
-        f'Talk to it: agent runtimes say {uid} "…"  Pause: agent runtimes pause {uid} --wait  '
-        f"Stop: agent runtimes terminate {uid}"
+        f'Talk to it: agent runtimes say {uid} "…"  Pause: agent runtimes pause {uid} --wait'
     )
 
 
@@ -829,7 +831,9 @@ def pause(
     """Pause a runtime: its conversations kept, its pod removed, the uid kept.
 
     The platform keeps its sessions' conversations while it has no pod; it
-    is listed paused under the same uid until it is resumed or stopped.
+    is listed paused under the same uid until it is resumed or deleted.
+    Every stop is a pause: leaving `agent`, the reservation running out,
+    idleness and spent credits pause it too.
     """
     body: Dict[str, Any] = {"mode": "criu" if criu else "light"}
     if why:
@@ -990,8 +994,7 @@ def say(
 
 
 @app.command(name="delete")
-@app.command(name="terminate")
-def terminate(
+def delete(
     uid: Optional[str] = typer.Argument(
         None, help="The runtime's uid, running or paused."
     ),
@@ -1000,13 +1003,15 @@ def terminate(
     iam_url: Optional[str] = _IAM_URL,
     runtimes_url: Optional[str] = _RUNTIMES_URL,
 ) -> None:
-    """Stop a runtime, running or paused.
+    """Delete a runtime, running or paused: the only real end.
 
-    Its sessions end; the platform keeps their conversations 30 days.
+    Each open session ends first, its conversation kept as ended history
+    (readable 30 days, never resumed), then the runtime is removed. To keep
+    going later, pause it instead: agent runtimes pause.
     """
     if not uid:
         _refuse(
-            "Name the runtime: agent runtimes terminate <uid> (`agent runtimes ls` lists them)."
+            "Name the runtime: agent runtimes delete <uid> (`agent runtimes ls` lists them)."
         )
         return
     try:
@@ -1014,15 +1019,19 @@ def terminate(
         answer = client.runtimes.stop(uid)
         if not isinstance(answer, Mapping) or not answer.get("success", False):
             raise RuntimesRefused(
-                f"Runtime {uid} was not stopped: {(answer or {}).get('message') or 'no answer'}."
+                f"Runtime {uid} was not deleted: {(answer or {}).get('message') or 'no answer'}."
             )
     except RuntimesRefused as refused:
         _refuse(refused)
         return
     if as_json:
-        _print_json({"uid": uid, "stopped": True})
+        _print_json({"uid": uid, "deleted": True})
         return
-    console.print(f"Stopped runtime {uid}.", markup=False)
+    console.print(
+        f"Deleted runtime {uid}: its conversations are kept as ended history "
+        "(readable, never resumed).",
+        markup=False,
+    )
 
 
 @app.command(name="update")

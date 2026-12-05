@@ -50,3 +50,28 @@ def test_piped_the_table_is_plain_text(monkeypatch) -> None:
     printed = _printed(monkeypatch, terminal=False)
     assert "\x1b" not in printed
     assert f"| {UID} | Assistant | paused" in printed
+
+
+def test_the_reason_is_under_its_row(monkeypatch) -> None:
+    why = "Its runtime ended (expired) without a pause: its conversation could not be kept."
+    out = io.StringIO()
+    monkeypatch.setattr(agent_list, "console", Console(file=out, width=200))
+    agent_list.print_rows(
+        [
+            {**ROWS[0], "reason": why},
+            {**ROWS[0], "uid": "U2", "phase": "running", "reason": ""},
+        ]
+    )
+    lines = out.getvalue().splitlines()
+    assert lines[2].startswith(f"| {UID} | Assistant | paused")
+    assert lines[3] == f"  {why}"
+    assert lines[4].startswith("| U2 ")
+    assert len(lines) == 5
+
+
+def test_a_row_carries_the_operators_reason() -> None:
+    row = agent_list.row_of(
+        {"uid": "U1", "phase": "failed", "reason": "Its image could not be pulled."}
+    )
+    assert (row["phase"], row["reason"]) == ("failed", "Its image could not be pulled.")
+    assert agent_list.row_of({"uid": "U2", "phase": "running"})["reason"] == ""

@@ -146,12 +146,12 @@ class Launch:
         self.stopped = 0
         self.stops = stops
 
-    def stop(self) -> bool:
+    def end(self) -> bool:
         self.stopped += 1
         return self.stops
 
 
-def test_a_runtime_the_application_never_ran_on_is_stopped_without_asking(
+def test_a_runtime_the_application_never_ran_on_is_deleted_without_asking(
     monkeypatch: Any,
 ) -> None:
     import agent_runtimes.agent.launch as launch_module
@@ -167,7 +167,7 @@ def test_a_runtime_the_application_never_ran_on_is_stopped_without_asking(
     command.stop_or_finish(launch, started=False, say=said.append)
     assert launch.stopped == 1 and finished == []
     assert said == [
-        "Stopped cloud app 01m77xgtbjr5t8q8647ehnpeh4: the agent never ran on it."
+        "Deleted cloud app 01m77xgtbjr5t8q8647ehnpeh4: the agent never ran on it."
     ]
     # One the agent ran on, one asked to be kept, one that was running before: finished as usual, asked.
     for facts in ({"started": True}, {"started": False, "keep": True}):
@@ -178,9 +178,9 @@ def test_a_runtime_the_application_never_ran_on_is_stopped_without_asking(
     attached.attached = True
     command.stop_or_finish(attached, started=False, say=said.append)
     assert attached.stopped == 0 and len(finished) == 3
-    # Not stopped: said, with the command that does.
+    # Not deleted: said, with the command that does.
     command.stop_or_finish(Launch(stops=False), started=False, say=said.append)
-    assert "agent runtimes terminate 01m77xgtbjr5t8q8647ehnpeh4" in said[-1]
+    assert "agent runtimes delete 01m77xgtbjr5t8q8647ehnpeh4" in said[-1]
 
 
 # --- the list -------------------------------------------------------------------------

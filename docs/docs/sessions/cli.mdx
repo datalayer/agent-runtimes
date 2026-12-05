@@ -192,7 +192,7 @@ agent runtimes resume "$UID" --wait
 agent runtimes say "$UID" "What do I sell?" --session "$ADDRESS"
 agent sessions show "$ADDRESS" --cloud            # 2 turns, open, on the same runtime uid
 agent sessions export "$ADDRESS" --to tea.session.json
-agent runtimes terminate "$UID"
+agent runtimes delete "$UID"                       # the conversation kept as ended history
 ```
 
 ## In the REPL

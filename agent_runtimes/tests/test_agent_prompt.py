@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""``agent --prompt``: one session, its lines run in order, then stopped.
+"""``agent --prompt``: one session, its lines run in order, then paused.
 
 The lines run in the real ``CliTux`` through ``run_line``, the function the
 interactive prompt runs its lines through. On this machine the session talks
@@ -250,7 +250,7 @@ def on_datalayer(
     return datalayer
 
 
-def test_a_cloud_run_stops_the_runtime_unless_kept(
+def test_a_cloud_run_pauses_the_runtime_unless_kept(
     on_datalayer: FakeDatalayer, capsys: pytest.CaptureFixture
 ) -> None:
     code = cli.run_prompts(["/models", "/help"], agent_id=None, cloud=True, minutes=5)
@@ -262,28 +262,28 @@ def test_a_cloud_run_stops_the_runtime_unless_kept(
         # The Agent made first; the runtime is launched for it by its uid.
         "agent_uid": "01AGENT",
     }
-    assert on_datalayer.stopped == ["runtime-1"]
+    assert on_datalayer.paused == ["runtime-1"]
     captured = capsys.readouterr()
     # What the commands print is on standard output, plain.
     assert "Models on Assistant on Datalayer (ai-agents-env) (2)" in captured.out
     assert "Launching" not in captured.out
-    # The launch, the steps and the stop are on standard error.
+    # The launch, the steps and the pause are on standard error.
     assert "The runtime's agent is assistant" in captured.err
     assert "[2/2] /help" in captured.err
-    assert "Stopped cloud agent Assistant." in captured.err
+    assert "Paused cloud agent Assistant: its conversations are kept;" in captured.err
     assert not ANSI.search(captured.out) and not ANSI.search(captured.err)
 
-    on_datalayer.stopped.clear()
+    on_datalayer.paused.clear()
     assert cli.run_prompts(["/help"], agent_id=None, cloud=True, keep=True) == 0
-    assert on_datalayer.stopped == []
+    assert on_datalayer.paused == []
     assert "keeps running until its reservation ends" in capsys.readouterr().err
 
     # No flag at all: on Datalayer too, as `agent` alone.
     assert cli.run_prompts(["/help"], agent_id=None) == 0
-    assert len(on_datalayer.stopped) == 1
+    assert len(on_datalayer.paused) == 1
 
 
-def test_a_failed_line_or_an_interrupt_still_stops_the_runtime(
+def test_a_failed_line_or_an_interrupt_still_pauses_the_runtime(
     on_datalayer: FakeDatalayer,
     cloud_runtime: Any,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
@@ -293,7 +293,7 @@ def test_a_failed_line_or_an_interrupt_still_stops_the_runtime(
     # The messages are the turns of one session of the runtime's agent, opened
     # at the first; the agent's error at the second stops the run.
     assert cli.run_prompts(["Hello", "fail"], agent_id=None, cloud=True) == 1
-    assert on_datalayer.stopped == ["runtime-1"]
+    assert on_datalayer.paused == ["runtime-1"]
     err = capsys.readouterr().err
     assert "Stopped at step 2 of 2: Error: model down" in err
     assert [kept["turns"] for kept in fake.sessions.values()] == [["Hello", "fail"]]
@@ -306,18 +306,18 @@ def test_a_failed_line_or_an_interrupt_still_stops_the_runtime(
         raise KeyboardInterrupt
 
     monkeypatch.setattr(cli, "_run_lines", interrupted)
-    on_datalayer.stopped.clear()
+    on_datalayer.paused.clear()
     assert cli.run_prompts(["/help"], agent_id=None, cloud=True) == 130
-    assert on_datalayer.stopped == ["runtime-1"]
+    assert on_datalayer.paused == ["runtime-1"]
 
 
-def test_a_runtime_that_keeps_no_sessions_is_refused_and_stopped(
+def test_a_runtime_that_keeps_no_sessions_is_refused_and_paused(
     datalayer: FakeDatalayer,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture,
 ) -> None:
     """A runtime from before agent sessions says it keeps none: no line runs
-    on it, the sentence says which version it is, and it is stopped.
+    on it, the sentence says which version it is, and it is paused.
     """
     from agent_runtimes.agent.launch import Relay
 
@@ -340,7 +340,7 @@ def test_a_runtime_that_keeps_no_sessions_is_refused_and_stopped(
         "of an agent."
     ) in err
     assert "[1/1]" not in err
-    assert datalayer.stopped == ["runtime-1"]
+    assert datalayer.paused == ["runtime-1"]
     assert ("GET", "/api/v1/runtime/status") in {
         (method, path) for method, path, _ in fake.seen
     }

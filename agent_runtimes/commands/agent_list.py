@@ -7,8 +7,11 @@ Reads ``GET /api/runtimes/v1/agents`` (`AgentClient.list_agents`), the
 Operator's `Agent` objects, and keeps yours (the Operator says `access:
 owner`): never an agent shared with you, nor another account's public one
 such as the Operator's always-on demos (the user, 5 December 2026). Each with its
-uid, name, phase (draft, running, paused, stopped), where it runs and who it
-is billed to. ``--phase`` lists one phase only. A refusal is a sentence on
+uid, name, phase (draft, starting, running, pausing, paused, resuming,
+failed), where it runs and who it is billed to, and, under its row, the
+Operator's reason when it gives one: why an agent is paused with no runtime
+(its runtime ended without a pause, its conversation not kept) or why it
+failed. ``--phase`` lists one phase only (draft, running, paused, failed). A refusal is a sentence on
 standard error and the command exits 1.
 """
 
@@ -63,6 +66,7 @@ def row_of(agent: Mapping[str, Any]) -> Dict[str, Any]:
         "billed_to": billed_to(agent),
         "always_on": bool(agent.get("always_on")),
         "access": str(agent.get("access") or ""),
+        "reason": str(agent.get("reason") or ""),
     }
 
 
@@ -72,7 +76,11 @@ def own_agents(agents: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
 
 
 def print_rows(rows: list[Dict[str, Any]]) -> None:
-    """The agents as a table; each UID opens the agent's page, where a terminal draws links."""
+    """The agents as a table; each UID opens the agent's page, where a terminal draws links.
+
+    An agent the Operator gives a reason for (paused with no runtime, or
+    failed) has it on the line under its row.
+    """
     from rich.text import Text
 
     names = ("UID", "Name", "Phase", "Engine", "Billed to")
@@ -88,13 +96,15 @@ def print_rows(rows: list[Dict[str, Any]]) -> None:
         start = line.index(row["uid"])
         text.stylize(f"link {page_of(row['uid'])}", start, start + len(row["uid"]))
         console.print(text, highlight=False)
+        if row.get("reason"):
+            console.print(f"  {row['reason']}", markup=False, highlight=False)
 
 
 def list_agents_command(
     phase: Optional[str] = typer.Option(
         None,
         "--phase",
-        help="Only the agents in this phase: draft, running, paused or stopped.",
+        help="Only the agents in this phase: draft, running (starting and resuming too), paused (pausing too) or failed.",
     ),
     as_json: bool = _json_option("the agents"),
     token: Optional[str] = _API_KEY,
@@ -103,9 +113,12 @@ def list_agents_command(
 ) -> None:
     """Your agents on Datalayer: uid, name, phase, engine, billed to.
 
-    Yours only: not those shared with you, nor the demos. The phase is the Operator's: draft
-    (never launched), running, paused or stopped. With --phase, one phase
-    only.
+    Yours only: not those shared with you, nor the demos. The phase is the
+    Operator's: draft (never launched), starting, running, pausing, paused,
+    resuming or failed. Every stop is a pause: a paused agent resumes its
+    runtime, or is launched again when it has none. Under an agent paused
+    with no runtime, or failed, the Operator's reason. With --phase, one
+    phase only: draft, running, paused or failed.
     """
     said = str(phase or "").strip().lower()
     if said and said not in AGENT_PHASES:

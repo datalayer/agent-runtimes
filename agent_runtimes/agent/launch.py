@@ -5,7 +5,9 @@
 
 Launching ``agent`` asks *where?* and, for Datalayer, the few a cloud runtime needs: the environment, how long to
 reserve it for and what that costs at most. When the conversation ends it
-asks whether to stop the runtime, which is billed until its reservation ends.
+asks whether to pause the runtime, which is billed until its reservation
+ends: every stop is a pause, its conversations kept for `agent runtimes
+resume` or the Datalayer UI.
 
 A cloud runtime is reached through a **relay** on this machine: a local
 address that forwards every request to the runtime's ingress with the
@@ -468,7 +470,8 @@ class CloudRefused(Exception):
 def runtime_said(*, cloud: bool, app: bool) -> str:
     """What `agent` runs, said with where and what: ``cloud agent``,
     ``cloud app``, ``local agent``, ``local app``.
-    Every message about stopping it, or having stopped it, says it so.
+    Every message about stopping it (a local one), pausing it (a cloud
+    one), or having done so, says it so.
     """
     return f"{'cloud' if cloud else 'local'} {'app' if app else 'agent'}"
 
@@ -481,6 +484,14 @@ def stopping_said(*, cloud: bool, app: bool) -> str:
 def stopped_said(*, cloud: bool, app: bool, name: str = "") -> str:
     """Said once it is stopped."""
     return f"Stopped {runtime_said(cloud=cloud, app=app)}{' ' + name if name else ''}."
+
+
+def paused_said(*, app: bool, name: str, uid: str) -> str:
+    """Said once a cloud runtime left is paused: how to carry on with it."""
+    return (
+        f"Paused {runtime_said(cloud=True, app=app)} {name}: its conversations are kept; "
+        f"`agent runtimes resume {uid}` or the Datalayer UI carries on."
+    )
 
 
 @dataclass
@@ -554,8 +565,22 @@ class CloudLaunch:
 
         return f"{self.ingress.rstrip('/')}?token={quote(self.jupyter_token, safe='')}"
 
-    def stop(self) -> bool:
-        """Stop the runtime and the relay. Whether the runtime said it stopped."""
+    def pause(self) -> bool:
+        """Stop the relay and pause the runtime, as `agent runtimes pause`
+        does (the Operator's pause route): its conversations are kept and it
+        resumes on the same uid. Whether the pause was accepted.
+        """
+        self.relay.stop()
+        try:
+            return bool(self.client.pause_runtime(self.runtime_name))
+        except Exception:  # noqa: BLE001 - said to the person by the caller
+            return False
+
+    def end(self) -> bool:
+        """Stop the relay and delete the runtime (`agent runtimes delete`):
+        for a launch whose agent never came up, with nothing to keep.
+        Whether the runtime said it was deleted.
+        """
         self.relay.stop()
         try:
             return bool(self.client.stop_runtime(self.runtime_name))
@@ -922,7 +947,7 @@ def choose_minutes(
         return DEFAULT_MINUTES
     rate = credits_for(environment, 1)
     answer = (ask or _text)(
-        f"For how many minutes? ({rate:.2f} credits a minute; stopped when you leave, if you say so)",
+        f"For how many minutes? ({rate:.2f} credits a minute; paused when you leave, if you say so)",
         str(DEFAULT_MINUTES),
         lambda text: minutes_problem(text) or True,
     )
@@ -1496,30 +1521,30 @@ def launch_cloud(
     )
     status(f"Starting {name}…")
     if not wait_until_ready(relay.url):
-        launch.stop()
+        launch.end()
         raise RuntimeError(
-            f"The cloud runtime {launch.runtime_name} did not answer in time; it was stopped."
+            f"The cloud runtime {launch.runtime_name} did not answer in time; it was deleted."
         )
     status(f"Setting up {name}…")
     try:
         set_up = wait_until_set_up(relay.url)
     except CloudRefused as refused:
-        launch.stop()
-        raise CloudRefused(f"{refused} The runtime was stopped.") from None
+        launch.end()
+        raise CloudRefused(f"{refused} The runtime was deleted.") from None
     if not set_up:
-        launch.stop()
+        launch.end()
         raise RuntimeError(
             f"Datalayer did not set up {launch.runtime_name} in time (the account's "
-            "secrets and model token are given then); it was stopped."
+            "secrets and model token are given then); it was deleted."
         )
     if not speak_ag_ui(relay.url):
         missing = library_has(relay.url, agent_id) is False
-        launch.stop()
+        launch.end()
         if missing:
             why = unavailable(agent_id, launch.runtime_name)
-            raise CloudRefused(f"{why} The runtime was stopped.")
+            raise CloudRefused(f"{why} The runtime was deleted.")
         raise RuntimeError(
-            f"The agent of {launch.runtime_name} did not come up; the runtime was stopped."
+            f"The agent of {launch.runtime_name} did not come up; the runtime was deleted."
         )
     return launch
 
@@ -1530,21 +1555,21 @@ _GIVEN_BACK: set[str] = set()
 
 
 def give_back(runtime_name: str) -> None:
-    """Have a runtime stopped as its prompt ends, without asking: its session
+    """Have a runtime paused as its prompt ends, without asking: its session
     is paused, kept in the record, and resumed on another runtime.
     """
     _GIVEN_BACK.add(runtime_name)
 
 
 #: The session open on each runtime as its prompt left (`/exit`): said with
-#: the question whether to stop the runtime, as the two belong together.
+#: the question whether to pause the runtime, as the two belong together.
 _LEFT_SESSIONS: dict[str, str] = {}
 
 
 def session_paused_said(uid: str) -> str:
     """What becomes of a session open as the prompt leaves."""
     return (
-        f"Session {uid} pauses as its runtime stops: `agent` lists it as it "
+        f"Session {uid} pauses as its runtime pauses: `agent` lists it as it "
         f"starts, and `/resume {uid}` goes on with it."
     )
 
@@ -1566,7 +1591,7 @@ def leave_session(runtime_name: str, uid: str) -> None:
 
 
 #: What leads the commands said for a cloud agent left running.
-TO_GO_ON = "Go on with its session, reach it, or stop it:"
+TO_GO_ON = "Go on with its session, reach it, or pause it:"
 
 
 def command_line(command: str) -> str:
@@ -1579,11 +1604,11 @@ def command_line(command: str) -> str:
 def left_running_said(
     launch: CloudLaunch, lead: str, session: Optional[str] = None
 ) -> str:
-    """How to go back to a cloud agent left running, and how to stop it: the
+    """How to go back to a cloud agent left running, and how to pause it: the
     ``lead`` sentence, then each command on its own line — the session gone on with
     (`agent --resume`, the picker when no session is known), the runtime
-    reached (`agent --runtime`, whatever its agent speaks), the runtime stopped
-    (`agent runtimes terminate`).
+    reached (`agent --runtime`, whatever its agent speaks), the runtime paused
+    (`agent runtimes pause`).
     """
     resume = f"agent --resume {session}" if session else "agent --resume"
     return "\n".join(
@@ -1591,7 +1616,7 @@ def left_running_said(
             lead,
             command_line(resume),
             command_line(f"agent --runtime {launch.runtime_name}"),
-            command_line(f"agent runtimes terminate {launch.runtime_name}"),
+            command_line(f"agent runtimes pause {launch.runtime_name}"),
         ]
     )
 
@@ -1604,12 +1629,14 @@ def finish_cloud(
     ask: Optional[Callable[..., Optional[bool]]] = None,
     say: Callable[[str], None] = print,
 ) -> None:
-    """At the end of a session: stop the runtime, unless the person keeps it.
+    """At the end of a session: pause the runtime, unless the person keeps it
+    running. Every stop is a pause: its conversations are kept, and
+    `agent runtimes resume` or the Datalayer UI carries on with it.
 
     A runtime whose session was paused from the prompt (`give_back`) is
-    stopped without asking: the session is in the record. A session left
+    paused without asking: the session is in the record. A session left
     open on it (`leave_session`) is said first, right above the question
-    whether to stop it.
+    whether to pause it.
     """
     left = _LEFT_SESSIONS.pop(launch.runtime_name, None)
     opened = _OPEN_SESSIONS.pop(launch.runtime_name, None)
@@ -1619,7 +1646,7 @@ def finish_cloud(
     # /exit, else the one the prompt was in.
     session = left or opened
     if launch.joined and launch.runtime_name not in _GIVEN_BACK:
-        # Joined for a session it was running: not this prompt's to stop.
+        # Joined for a session it was running: not this prompt's to pause.
         launch.relay.stop()
         say(
             f"Left {launch.named}: it keeps running its session, as it was "
@@ -1628,20 +1655,20 @@ def finish_cloud(
         return
     if launch.runtime_name in _GIVEN_BACK:
         _GIVEN_BACK.discard(launch.runtime_name)
-        if launch.stop():
+        if launch.pause():
             say(
-                f"{launch.said.capitalize()} {launch.named} given back: its session is paused."
+                f"{launch.said.capitalize()} {launch.named} given back: it is paused, its session too."
             )
         else:
             say(
-                f"Could not stop {launch.said} {launch.named}: stop it with `agent runtimes terminate {launch.runtime_name}`."
+                f"Could not pause {launch.said} {launch.named}: pause it with `agent runtimes pause {launch.runtime_name}`."
             )
         return
     asking = interactive() if can_ask is None else can_ask
     # An unmetered runtime consumes no credits and is never culled for time;
-    # a metered one is billed until it is stopped or its reservation ends.
+    # a metered one is billed until it is paused or its reservation ends.
     until = (
-        "until you stop it (unmetered, it uses no credits)"
+        "until you pause it (unmetered, it uses no credits)"
         if launch.unmetered
         else "until its reservation ends"
     )
@@ -1657,27 +1684,27 @@ def finish_cloud(
             )
         )
         return
-    stop = True
+    pause = True
     if asking:
         answer = (ask or _confirm)(
-            f"Stop the {launch.said} {launch.named}? "
+            f"Pause the {launch.said} {launch.named}? "
             + (
-                "It is unmetered and runs until you stop it."
+                "It is unmetered and runs until you pause it."
                 if launch.unmetered
                 else "It is billed until you do."
             ),
             True,
         )
-        stop = answer is not False
-    if not stop:
+        pause = answer is not False
+    if not pause:
         launch.relay.stop()
         say(left_running_said(launch, f"Left running {until}. {TO_GO_ON}", session))
         return
-    if launch.stop():
-        say(stopped_said(cloud=True, app=launch.app, name=launch.named))
+    if launch.pause():
+        say(paused_said(app=launch.app, name=launch.named, uid=launch.runtime_name))
     else:
         say(
-            f"Could not stop {launch.said} {launch.named}: stop it with `agent runtimes terminate {launch.runtime_name}`."
+            f"Could not pause {launch.said} {launch.named}: pause it with `agent runtimes pause {launch.runtime_name}`."
         )
 
 
