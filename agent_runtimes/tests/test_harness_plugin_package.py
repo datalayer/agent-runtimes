@@ -6,7 +6,7 @@
 The worked example as a test: ``examples/plugins/aider-harness`` installed
 with pip into a folder of its own (no dependencies: agent-runtimes is the
 one running), put on the path, discovered by its entry point under the
-reactor's group, listed by `agent harnesses`, resolved by `harness_agent`,
+reactor's group, listed by `agent harness`, resolved by `harness_agent`,
 and refused — naming the plugin — when its yaml lacks `terms`.
 """
 
@@ -89,7 +89,7 @@ def test_the_package_is_discovered_listed_and_resolved(
 ) -> None:
     from agent_runtimes.adapters.acp_agent import harness_agent
     from agent_runtimes.agents import plugins as runtime_plugins
-    from agent_runtimes.chat.cli import harnesses
+    from agent_runtimes.chat.cli import harness
 
     monkeypatch.delenv("AIDER_HARNESS_YAML", raising=False)
     platform = _platform()
@@ -103,7 +103,7 @@ def test_the_package_is_discovered_listed_and_resolved(
         and aider.value.spec.capabilities.resume == "load"
     )
     monkeypatch.setattr(runtime_plugins, "PLATFORM", platform)
-    harnesses()
+    harness()
     out = re.sub(r"\x1b\[[0-9;]*m", "", capsys.readouterr().out)
     assert (
         "Aider" in out

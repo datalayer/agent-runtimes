@@ -371,7 +371,7 @@ def main_callback(
         help=(
             "Run a harness of the catalogue (claude-code, codex, …) on this machine "
             "over ACP, in the directory you run from; "
-            "`agent harnesses` lists them."
+            "`agent harness` lists them."
         ),
     ),
     voice: bool = typer.Option(
@@ -559,8 +559,8 @@ except Exception as exc:  # noqa: BLE001
         raise typer.Exit(1)
 
 
-@app.command("harnesses")
-def harnesses_command() -> None:
+@app.command("harness")
+def harness_command() -> None:
     """List the harnesses of the catalogue, each with its terms.
 
     A harness — Claude Code, Codex, OpenCode, Gemini CLI, or any program
@@ -568,9 +568,9 @@ def harnesses_command() -> None:
     `agent --harness <id>`, in the directory you run from; one the catalogue
     describes and does not offer is listed with why.
     """
-    from agent_runtimes.chat.cli import harnesses
+    from agent_runtimes.chat.cli import harness
 
-    harnesses()
+    harness()
 
 
 # Register the command groups: the plugin's list, so the Datalayer CLI

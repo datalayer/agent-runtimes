@@ -21,7 +21,7 @@ its own.
 `datalayer.reactor.extensions`; its plugin contributes the harness read from
 `aider.yaml` — the catalogue's schema: `acp.command`, `requires`, `terms`,
 `capabilities` — with the ACP adapter every ACP harness is driven by. Once
-installed, `agent harnesses` lists _Aider_ with its terms and capabilities,
+installed, `agent harness` lists _Aider_ with its terms and capabilities,
 and an agent spec may say `harness: aider`. The yaml launches the ACP SDK's
 fake agent of the tests, so the example needs no key.
 

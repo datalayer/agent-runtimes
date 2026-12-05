@@ -336,14 +336,14 @@ def test_a_contribution_is_its_extension_s_when_registered_through_it() -> None:
 # --- the catalogue behind the point ------------------------------------------
 
 
-def test_a_plugins_harness_is_listed_by_agent_harnesses_and_resolved_by_harness_agent(
+def test_a_plugins_harness_is_listed_by_agent_harness_and_resolved_by_harness_agent(
     platform: PluginPlatform,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     from agent_runtimes.adapters.acp_agent import HarnessRefused, harness_agent
     from agent_runtimes.agents import plugins as runtime_plugins
-    from agent_runtimes.chat.cli import harnesses
+    from agent_runtimes.chat.cli import harness
 
     monkeypatch.setattr(runtime_plugins, "PLATFORM", platform)
     made: list[Any] = []
@@ -373,7 +373,7 @@ def test_a_plugins_harness_is_listed_by_agent_harnesses_and_resolved_by_harness_
             "claude-code",
         ),
     )
-    harnesses()
+    harness()
     import re
 
     out = re.sub(r"\x1b\[[0-9;]*m", "", capsys.readouterr().out)
@@ -382,13 +382,9 @@ def test_a_plugins_harness_is_listed_by_agent_harnesses_and_resolved_by_harness_
         and "agent --harness aider" in out
         and "Contributed by: aider-harness" in out
     )
-    assert (
-        "Capabilities: resume none, fork history replay, interrupt yes, steering no, images false".replace(
-            "images false", "images no"
-        )
-        in out
-    )
-    assert "vendor session id none" in out
+    assert "Capabilities: resume none · fork history replay" in out
+    assert "Supports: ✓ interrupt · ✗ steering · ✗ images" in out
+    assert "Vendor session id: none" in out
     # Resolved through the registry: the contribution's adapter makes the agent.
     assert harness_agent("a1", "aider", workspace=Path("/tmp")) == "an agent on aider"
     assert made == [("a1", "aider", "")]

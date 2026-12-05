@@ -1780,7 +1780,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     # page's plugin of the same name.
     app.include_router(agentspec_plugins_router, prefix=config.api_prefix)
     app.include_router(agentspecs_router, prefix=config.api_prefix)
-    # The harness catalogue, as `agent harnesses` prints it.
+    # The harness catalogue, as `agent harness` prints it.
     app.include_router(harnesses_router, prefix=config.api_prefix)
     # An agent's computer, shown where the person is.
     app.include_router(computer_router, prefix=config.api_prefix)

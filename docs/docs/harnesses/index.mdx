@@ -83,7 +83,7 @@ describes four it does not offer, `gemini-cli`, `fast-agent`, `goose` and
 (a harness that is not offered says why, and an offered one says nothing: the
 spec is refused at load otherwise). Naming one of the three is refused with
 that sentence by the runtime (`harness_agent`), by `agent --harness`, by
-`GET /api/v1/harnesses/{id}` and by the Studio's checks; `agent harnesses` and
+`GET /api/v1/harnesses/{id}` and by the Studio's checks; `agent harness` and
 the reference page list them apart. **`custom`** is the one harness with no
 `acp` block, whose command an organization's own harness spec names; the
 shared catalogue refuses it to any agent. The reference page of every harness,
@@ -254,7 +254,7 @@ what needs the runtime.
   and so is a harness the catalogue does not offer (*The harness 'goose'
   (goose) is not offered: …*). The adapter is installed into the Shield's
   prefix by `agent-shield setup --harness <id>` (an `npm install --prefix`,
-  pinned), never fetched by `npx -y` at first run. **`agent harnesses`** lists
+  pinned), never fetched by `npx -y` at first run. **`agent harness`** lists
   the offered harnesses with each one's adapter, credential, third-party
   serving, licence and capabilities, then the ones not offered with why.
 - **The orchestrator's channel** (the agent-runtimes part):

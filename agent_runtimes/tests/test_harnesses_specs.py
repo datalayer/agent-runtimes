@@ -100,7 +100,7 @@ class TestTheHarnessCatalogue:
             _prepare_harness("openhands")
         with pytest.raises(
             ValueError,
-            match="one of claude-code, codex, opencode, pi \\(`agent harnesses`\\)",
+            match="one of claude-code, codex, opencode, pi \\(`agent harness`\\)",
         ):
             _prepare_harness("nope")
 

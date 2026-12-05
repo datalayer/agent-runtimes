@@ -135,7 +135,7 @@ async def main(argv: list[str] | None = None) -> int:
     spec = harnesses.HARNESS_CATALOGUE.get(arguments.harness)
     if spec is None:
         print(
-            f"There is no harness named {arguments.harness!r}: `agent harnesses` lists them."
+            f"There is no harness named {arguments.harness!r}: `agent harness` lists them."
         )
         return 2
     try:

@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any, List, Optional
 
 import typer
 from pydantic_ai import Agent
+from rich.markup import escape
 
 from agent_runtimes.specs.models import DEFAULT_MODEL
 
@@ -1490,7 +1491,7 @@ def main_callback(
         help=(
             "Run a harness of the catalogue (claude-code, codex, …) on this machine "
             "over ACP, in the directory you run from, with the platform's default policy and "
-            "the record in the terminal; `agent harnesses` lists them."
+            "the record in the terminal; `agent harness` lists them."
         ),
     ),
     voice: bool = typer.Option(
@@ -2342,7 +2343,7 @@ def _prepare_harness(harness_id: str) -> None:
         raise ValueError(
             listed_refusal(harness_id)
             or f"There is no harness named {harness_id!r}: one of "
-            f"{', '.join(offered)} (`agent harnesses`)."
+            f"{', '.join(offered)} (`agent harness`)."
         )
     if not spec.enabled:
         from agentspecs.harnesses import offered_refusal
@@ -2350,7 +2351,7 @@ def _prepare_harness(harness_id: str) -> None:
         # Described, not offered: its own sentence, never a launch.
         raise ValueError(
             offered_refusal(harness_id)
-            or f"The harness {harness_id!r} is not offered (`agent harnesses`)."
+            or f"The harness {harness_id!r} is not offered (`agent harness`)."
         )
     os.environ.setdefault(WORKSPACE_VARIABLE, os.getcwd())
     try:
@@ -2362,8 +2363,39 @@ def _prepare_harness(harness_id: str) -> None:
     os.environ["AGENT_RUNTIMES_HARNESS"] = harness_id
 
 
+#: Each harness's emoji in `agent harness`; one not named here has the toolbox.
+HARNESS_EMOJI = {
+    "claude-code": "🟧",
+    "codex": "📜",
+    "opencode": "🔓",
+    "pi": "🥧",
+    "gemini-cli": "💎",
+    "goose": "🦢",
+    "openhands": "🙌",
+    "fast-agent": "⚡",
+    "custom": "🧩",
+}
+HARNESS_EMOJI_DEFAULT = "🧰"
+#: The house colors (chat/tux.py): the name, the command, the labels.
+_NAME = "bold rgb(26,188,156)"
+_CODE = "rgb(46,204,113)"
+_LABEL = "rgb(89,89,92)"
+_OFFERED = "bold green"
+_NOT_OFFERED = "bold yellow"
+
+
+def _flag(on: bool, label: str) -> str:
+    """A yes-or-no capability: a green tick, else a dim cross."""
+    return f"[green]✓[/green] {label}" if on else f"[{_LABEL}]✗ {label}[/{_LABEL}]"
+
+
+def _valued(label: str, value: object) -> str:
+    """A capability with a value: the label dim, the value plain."""
+    return f"[{_LABEL}]{label}[/{_LABEL}] {escape(str(value))}"
+
+
 @app.command()
-def harnesses() -> None:
+def harness() -> None:
     """List the harnesses of the catalogue, each with its terms.
 
     A harness is a coding agent — Claude Code, Codex, OpenCode, pi
@@ -2371,10 +2403,18 @@ def harnesses() -> None:
     `agent --harness <id>` in the directory you run from. A harness the
     catalogue describes and does not offer is listed last, with why.
     """
+    from rich.console import Console
+
     from agent_runtimes.plugins.host import accepted, session_platform
     from agent_runtimes.plugins.points import HARNESSES
 
+    console = Console(highlight=False, soft_wrap=True)
+
+    def field(label: str, value: str) -> None:
+        console.print(f"     [{_LABEL}]{label}:[/{_LABEL}] {value}")
+
     not_offered = []
+    console.print()
     for contribution in accepted(session_platform(), HARNESSES):
         spec = contribution.value.spec
         if spec.acp is None or contribution.value.organization:
@@ -2383,32 +2423,61 @@ def harnesses() -> None:
             not_offered.append(spec)
             continue
         entry = spec.registered
-        print(
-            f"  {GREEN_MEDIUM}•{RESET} {BOLD}{spec.name}{RESET}  {GRAY}agent --harness {spec.id}{RESET}"
+        emoji = HARNESS_EMOJI.get(spec.id, HARNESS_EMOJI_DEFAULT)
+        console.print(
+            f"  {emoji} [{_NAME}]{escape(spec.name)}[/{_NAME}]  "
+            f"[{_OFFERED}]offered[/{_OFFERED}]  "
+            f"[{_CODE}]agent --harness {escape(spec.id)}[/{_CODE}]"
         )
-        print(f"    {GRAY}Adapter:{RESET} {entry.adapter} {entry.version}")
-        print(f"    {GRAY}Credential:{RESET} {entry.credential}")
+        field("Adapter", escape(f"{entry.adapter} {entry.version}"))
+        field("Credential", escape(str(entry.credential)))
         served = spec.terms.served_to_third_parties.replace("_", " ")
         tiers = (
             f" — {spec.terms.tier_restrictions}" if spec.terms.tier_restrictions else ""
         )
-        print(f"    {GRAY}Serving others:{RESET} {served}{tiers}")
-        print(f"    {GRAY}Licence:{RESET} {spec.terms.licence}")
+        field("Serving others", escape(f"{served}{tiers}"))
+        field("Licence", escape(str(spec.terms.licence)))
         table = spec.capabilities
-        print(
-            f"    {GRAY}Capabilities:{RESET} resume {table.resume}, fork history {table.fork_history}, "
-            f"interrupt {'yes' if table.interrupt else 'no'}, steering {'yes' if table.steering else 'no'}, "
-            f"images {'yes' if table.images else 'no'}, compaction {table.compaction}, "
-            f"vendor session id {spec.acp.native_session}, "
-            f"runs unasked {len(table.auto_run)} command families"
+        dot = f" [{_LABEL}]·[/{_LABEL}] "
+        field(
+            "Capabilities",
+            dot.join(
+                [
+                    _valued("resume", table.resume),
+                    _valued("fork history", table.fork_history),
+                    _valued("compaction", table.compaction),
+                ]
+            ),
+        )
+        field(
+            "Supports",
+            dot.join(
+                [
+                    _flag(table.interrupt, "interrupt"),
+                    _flag(table.steering, "steering"),
+                    _flag(table.images, "images"),
+                ]
+            ),
+        )
+        field(
+            "Vendor session id",
+            escape(str(spec.acp.native_session)),
+        )
+        field(
+            "Runs unasked",
+            f"{len(table.auto_run)} command families",
         )
         if contribution.plugin != f"agent-runtimes.harnesses.{spec.id}":
-            print(f"    {GRAY}Contributed by:{RESET} {contribution.plugin}")
-        print()
+            field("Contributed by", escape(contribution.plugin))
+        console.print()
     for spec in not_offered:
-        print(f"  {GRAY}•{RESET} {BOLD}{spec.name}{RESET}  {GRAY}not offered{RESET}")
-        print(f"    {GRAY}Why:{RESET} {spec.unavailable_because}")
-        print()
+        emoji = HARNESS_EMOJI.get(spec.id, HARNESS_EMOJI_DEFAULT)
+        console.print(
+            f"  {emoji} [{_NAME}]{escape(spec.name)}[/{_NAME}]  "
+            f"[{_NOT_OFFERED}]not offered[/{_NOT_OFFERED}]"
+        )
+        field("Why", escape(str(spec.unavailable_because)))
+        console.print()
 
 
 @app.command()
