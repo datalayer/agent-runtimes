@@ -679,12 +679,16 @@ def runtime_line(runtime: Any) -> str:
             if agent.get("agent_spec_id")
         }
     )
-    agents = ", ".join(specs) if specs else "no agent yet"
     count = int(getattr(runtime, "sessions", 0) or 0)
     sessions = f"{count} session" + ("" if count == 1 else "s")
     left = minutes_left(getattr(runtime, "expired_at", None))
-    remaining = f", {left} min left" if left is not None else ""
-    return f"{named} — {agents}, {sessions}, {runtime.environment}{remaining}"
+    # Its agentspecs when it names any; nothing said when none (a Blank agent),
+    # never "no agent yet", which read as no session (the user, 5 December 2026).
+    parts = [", ".join(specs)] if specs else []
+    parts += [sessions, str(runtime.environment)]
+    if left is not None:
+        parts.append(f"{left} min left")
+    return f"{named} — {', '.join(parts)}"
 
 
 def offer_lines(offer: CloudOffer) -> list[str]:

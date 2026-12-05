@@ -189,7 +189,7 @@ def test_only_environments_that_hold_an_agent_are_offered(
     # The environments are offered in the picker, not here.
     assert not any("ai-agents-env —" in line for line in lines)
     assert any(
-        line.startswith("  ● runtime-9 — no agent yet, 0 sessions, ai-agents-env, 1")
+        line.startswith("  ● runtime-9 — 0 sessions, ai-agents-env, 1")
         for line in lines
     )
     # The cloud's models are listed once connected.
