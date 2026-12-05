@@ -253,7 +253,7 @@ def test_sessions_pause_a_new_prompt_and_resume_go_on_with_the_conversation(
 
     managed, line = _run(sessions_command, tux)
     assert managed.startswith(
-        "On this machine: a session is kept in the files of its agent on this machine"
+        "On this machine: a session is kept in its agent's files here"
     )
     assert line.startswith(f"❯ 1  {address}  local  open    {SPEC}  2 turns")
 

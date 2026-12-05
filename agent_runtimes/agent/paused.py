@@ -249,12 +249,10 @@ PLACE_TITLES = {ON_THIS_MACHINE: "On this machine", ON_DATALAYER: "On Datalayer"
 #: How the sessions of each place are kept, in a sentence: said under the
 #: place's title by the picker and by `agent sessions` printed.
 MANAGED_BY_PLACE = {
-    ON_THIS_MACHINE: "A session is kept in the files of its agent on this machine, under its "
-    "address <agent>:<session>, until you delete it, seen only here and resumed by a runtime "
-    "on this machine.",
-    ON_DATALAYER: "A session is kept by its runtime on Datalayer (paused, by the platform), seen "
-    "on the web, in the desktop app and from any machine signed in, and resumed on a runtime "
-    "Datalayer launches. Signed out, only the sessions on this machine are listed.",
+    ON_THIS_MACHINE: "A session is kept in its agent's files here, as <agent>:<session>, "
+    "until you delete it; only this machine sees and resumes it.",
+    ON_DATALAYER: "A session is kept paused by Datalayer, seen and resumed from the web, the "
+    "desktop app and any signed-in machine. Signed out, only this machine's are listed.",
 }
 
 #: The same, each sentence naming its place: said by `/sessions` and by

@@ -72,7 +72,15 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Context", ("context", "context_export")),
     (
         "Agents",
-        ("agents", "models", "decisions", "tools", "tools_last", "codemode_toggle"),
+        (
+            "agents",
+            "agentspec",
+            "models",
+            "decisions",
+            "tools",
+            "tools_last",
+            "codemode_toggle",
+        ),
     ),
     ("Capabilities", ("mcp_servers", "skills", "code_sandbox")),
     (
