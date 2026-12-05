@@ -429,6 +429,69 @@ def test_exit_says_goodbye_first_and_leaves_the_session_to_the_stop_question() -
     assert goodbye < paused
 
 
+def test_exit_from_a_cloud_agent_left_running_says_resume_with_its_session() -> None:
+    import asyncio
+    from types import SimpleNamespace
+
+    from agent_runtimes.chat.commands import exit as exit_command
+
+    cloud = SimpleNamespace(
+        console=SimpleNamespace(print=lambda *args, **kwargs: None),
+        session=SimpleNamespace(session_uid="01SESSION"),
+        cloud_runtime="runtime-1",
+        _agui_client=None,
+        running=True,
+    )
+    asyncio.run(exit_command.execute(cloud))
+    said: List[str] = []
+    finish_cloud(
+        _launched(FakeClient()), can_ask=True, ask=lambda q, d: False, say=said.append
+    )
+    assert "    agent --resume 01SESSION" in said[-1].splitlines()
+
+
+def test_a_prompt_ended_otherwise_still_says_its_session() -> None:
+    """Ctrl-C, Ctrl-D: the session the prompt was in (`session_open`)."""
+    from agent_runtimes.agent.launch import session_open
+
+    session_open("runtime-1", "01OPEN")
+    said: List[str] = []
+    finish_cloud(_launched(FakeClient()), keep=True, say=said.append)
+    assert "    agent --resume 01OPEN" in said[-1].splitlines()
+    # Said once: the next finish knows no session, and says the picker.
+    said.clear()
+    finish_cloud(_launched(FakeClient()), keep=True, say=said.append)
+    assert "    agent --resume" in said[-1].splitlines()
+
+
+def test_left_running_names_the_agent_and_puts_each_command_on_its_line() -> None:
+    from agent_runtimes.agent.launch import leave_session
+
+    asked: List[str] = []
+    said: List[str] = []
+    launch = _launched(FakeClient())
+    launch.agent_name = "Assistant"
+    leave_session("runtime-1", "01AGENT:01SESSION")
+
+    def ask(question: str, default: bool) -> bool:
+        asked.append(question)
+        return False
+
+    finish_cloud(launch, can_ask=True, ask=ask, say=said.append)
+    assert asked == ["Stop the cloud agent Assistant? It is billed until you do."]
+    assert said[-1].splitlines() == [
+        "Left running until its reservation ends. "
+        "Go on with its session, reach it, or stop it:",
+        "    agent --resume 01AGENT:01SESSION",
+        "    agent --runtime runtime-1",
+        "    agent runtimes terminate runtime-1",
+    ]
+    # No session known: the picker.
+    said.clear()
+    finish_cloud(_launched(FakeClient()), keep=True, say=said.append)
+    assert "    agent --resume" in said[-1].splitlines()
+
+
 def test_the_end_of_a_session_stops_the_runtime_unless_it_is_kept() -> None:
     said: List[str] = []
     client = FakeClient()
@@ -445,10 +508,9 @@ def test_the_end_of_a_session_stops_the_runtime_unless_it_is_kept() -> None:
         _launched(client), can_ask=True, ask=lambda q, d: False, say=said.append
     )
     assert client.stopped == []
-    assert (
-        "agent connect https://run1.example/agent-runtimes/p/runtime-1/api/v1/ag-ui/default/"
-        in said[-1]
-    )
+    # Reached by its uid, whatever its agent speaks: no protocol's address.
+    assert "    agent --runtime runtime-1" in said[-1].splitlines()
+    assert "/ag-ui/" not in said[-1]
 
     client = FakeClient(stops=False)
     finish_cloud(
@@ -651,19 +713,19 @@ def test_a_stop_says_where_and_what_it_stops() -> None:
     finish_cloud(_launched(FakeClient()), can_ask=True, ask=ask, say=said.append)
     assert asked == ["Stop the cloud agent runtime-1? It is billed until you do."]
     assert said == ["Stopped cloud agent runtime-1."]
-    # An agent's, unmetered: billed until its reservation ends.
+    # An app's, unmetered: no credits used, never culled for time.
     launch = _launched(FakeClient())
     launch.app, launch.unmetered = True, True
     asked.clear()
     said.clear()
     finish_cloud(launch, can_ask=True, ask=ask, say=said.append)
     assert asked == [
-        "Stop the cloud app runtime-1? It is billed and runs until its reservation ends."
+        "Stop the cloud app runtime-1? It is unmetered and runs until you stop it."
     ]
     assert said == ["Stopped cloud app runtime-1."]
     # Kept, and given back after a pause: the same words.
     kept: List[str] = []
     finish_cloud(launch, keep=True, say=kept.append)
     assert kept[0].startswith(
-        "The cloud app runtime-1 keeps running until its reservation ends."
+        "The cloud app runtime-1 keeps running until you stop it (unmetered, it uses no credits)."
     )

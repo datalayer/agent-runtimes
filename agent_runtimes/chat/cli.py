@@ -16,10 +16,7 @@ from enum import Enum
 from typing import TYPE_CHECKING, Any, List, NoReturn, Optional
 
 import typer
-from pydantic_ai import Agent
 from rich.markup import escape
-
-from agent_runtimes.specs.models import DEFAULT_MODEL
 
 from .banner import (
     BOLD,
@@ -35,6 +32,8 @@ from .banner import (
 from .runtime_auth import runtime_headers
 
 if TYPE_CHECKING:
+    from pydantic_ai import Agent
+
     from agent_runtimes.commands.serve import Protocol
 
 
@@ -201,10 +200,23 @@ class Spinner:
         self.stop()
 
 
-# Define the embedded assistant agent used when no remote runtime is selected.
-agent = Agent(
-    DEFAULT_MODEL.value,
-    instructions="""You are the Agent assistant, a helpful AI specialized in code analysis,
+# The embedded assistant agent used when no remote runtime is selected: made
+# when first used, not at import — pydantic-ai and the default model's provider
+# (boto3 for Bedrock) take seconds, and `agent` draws its first line before.
+_embedded_agent: Optional["Agent"] = None
+
+
+def embedded_agent() -> "Agent":
+    """The embedded assistant agent, made once."""
+    global _embedded_agent
+    if _embedded_agent is None:
+        from pydantic_ai import Agent
+
+        from agent_runtimes.specs.models import DEFAULT_MODEL
+
+        _embedded_agent = Agent(
+            DEFAULT_MODEL.value,
+            instructions="""You are the Agent assistant, a helpful AI specialized in code analysis,
     Jupyter notebooks, and data science workflows. You help users with:
     - Writing and debugging code
     - Analyzing Jupyter notebooks
@@ -213,8 +225,16 @@ agent = Agent(
     - Python programming and related tools
 
     Always provide clear, concise, and actionable responses.""",
-    name="Agent Runtimes Chat Assistant",
-)
+            name="Agent Runtimes Chat Assistant",
+        )
+    return _embedded_agent
+
+
+def __getattr__(name: str) -> Any:
+    """``agent``: the embedded assistant agent, made when first asked for."""
+    if name == "agent":
+        return embedded_agent()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 async def run_query_with_spinner(query: str) -> str:
@@ -223,7 +243,7 @@ async def run_query_with_spinner(query: str) -> str:
 
     try:
         spinner.start()
-        result = await agent.run(query)
+        result = await embedded_agent().run(query)
         spinner.stop()
         return result.output
     except Exception as e:
@@ -1040,6 +1060,7 @@ def _launch_on_datalayer(
     from agent_runtimes.agent.launch import (
         CloudRefused,
         NotSignedIn,
+        asking_quiets,
         interactive,
         launch_cloud,
         make_client,
@@ -1047,27 +1068,41 @@ def _launch_on_datalayer(
         read_offer,
     )
     from agent_runtimes.chat.activity import Activity
+    from agent_runtimes.chat.welcome import stop_waiting
 
     console = Console()
     activity = Activity(console)
+    # The start's own pulse, drawn under the welcome while the command line
+    # was imported (`chat.welcome`), hands over to this one.
+    stop_waiting()
     try:
+        # Each wait pulses until what it waited for is printed, or a question
+        # asked (`asking_quiets`).
+        activity.wait("Reading your credits…")
         client, _ = make_client()
         offer = read_offer(client)
+        activity.clear()
         # The welcome above ends with its own blank line: one line between.
         for line in offer_lines(offer):
             console.print(f"[dim]{line}[/dim]")
         console.print()
-        launch = launch_cloud(
-            agent_id,
-            environment=environment,
-            minutes=minutes,
-            runtime=runtime,
-            offer=offer,
-            # Each step pulses while it is under way, as the wait for an
-            # answer does, and is checked once done (`chat.activity`).
-            status=activity.step,
-            note=activity.note,
+        activity.wait(
+            "Looking for your running agents…"
+            if not runtime
+            else f"Reaching {runtime}…"
         )
+        with asking_quiets(activity.clear):
+            launch = launch_cloud(
+                agent_id,
+                environment=environment,
+                minutes=minutes,
+                runtime=runtime,
+                offer=offer,
+                # Each step pulses while it is under way, as the wait for an
+                # answer does, and is checked once done (`chat.activity`).
+                status=activity.step,
+                note=activity.note,
+            )
         activity.stop()
     except NotSignedIn:
         activity.stop(failed=True)
@@ -1086,17 +1121,26 @@ def _launch_on_datalayer(
         activity.stop(failed=True)
         console.print(f"[red]✗[/red] {refused}")
         raise typer.Exit(1)
+    # The agent's name leads; the runtime's uid is said once, dimmed, for
+    # `agent --runtime` and `agent runtimes terminate`.
+    if launch.unmetered:
+        terms = "unmetered: no credits used, no time limit"
+    elif launch.attached:
+        terms = "billed until it is stopped or its reservation ends"
+    else:
+        terms = f"at most {launch.credits:.2f} credits"
     if launch.attached:
         console.print(
-            f"[green]●[/green] Back on runtime [bold]{launch.runtime_name}[/bold] on Datalayer — "
+            f"[green]●[/green] Back on [bold]{escape(launch.named)}[/bold] on Datalayer — "
             f"{launch.environment}, {launch.minutes} min left "
-            "[dim](billed until it is stopped or its reservation ends)[/dim]"
+            f"[dim]({terms}) · {launch.runtime_name}[/dim]"
         )
     else:
+        reserved = "" if launch.unmetered else f", reserved {launch.minutes} min"
         console.print(
-            f"[green]●[/green] Runtime [bold]{launch.runtime_name}[/bold] on Datalayer — "
-            f"{launch.environment}, reserved {launch.minutes} min "
-            f"[dim](at most {launch.credits:.2f} credits)[/dim]"
+            f"[green]●[/green] [bold]{escape(launch.named)}[/bold] is running on Datalayer — "
+            f"{launch.environment}{reserved} "
+            f"[dim]({terms}) · {launch.runtime_name}[/dim]"
         )
     return launch
 
@@ -1273,8 +1317,13 @@ def run_prompts(
                 _say(str(refused))
                 return 1
             _say(
-                f"Runtime {cloud_launch.runtime_name} on Datalayer ({cloud_launch.environment}, "
-                f"{cloud_launch.minutes} min) runs {cloud_launch.agent_spec_id or CLOUD_AGENT_NAME}."
+                f"{cloud_launch.named} is running on Datalayer ({cloud_launch.environment}, "
+                + (
+                    "unmetered"
+                    if cloud_launch.unmetered
+                    else f"{cloud_launch.minutes} min"
+                )
+                + f") · {cloud_launch.runtime_name}."
             )
             server_url = cloud_launch.server_url
             agent_name = CLOUD_AGENT_NAME
@@ -2013,7 +2062,7 @@ def main_callback(
                         _cleanup_subprocess_with_spinner()
             else:
                 # Fall back to local agent
-                agent.to_cli_sync(prog_name="agent-runtimes chat")
+                embedded_agent().to_cli_sync(prog_name="agent-runtimes chat")
 
     except typer.Exit:
         _cleanup_subprocess()

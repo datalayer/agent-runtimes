@@ -95,6 +95,26 @@ class Activity:
         """Check the step under way, and pulse beside this one."""
         self._settle("✓", STYLE_DONE)
         self._current = message
+        self._pulse_beside(message)
+
+    def wait(self, message: str) -> None:
+        """Pulse beside what is waited on, a line that leaves nothing once
+        what follows is printed (`clear`, a step, a note): reading the
+        credits, looking for the running agents.
+        """
+        self._settle("✓", STYLE_DONE)
+        self._pulse_beside(message)
+
+    def clear(self) -> None:
+        """Stop the animation, leaving no line: before a question, which an
+        animation redrawing the line would garble, or before what was waited for
+        is printed. A step under way is checked by the next one.
+        """
+        if self._live is not None:
+            self._live.stop()
+            self._live = None
+
+    def _pulse_beside(self, message: str) -> None:
         if not self.console.is_terminal:
             return
         self._pulse.message = message

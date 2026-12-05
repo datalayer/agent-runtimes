@@ -188,10 +188,9 @@ def test_only_environments_that_hold_an_agent_are_offered(
     assert not any("hidden" in line for line in lines)
     # The environments are offered in the picker, not here.
     assert not any("ai-agents-env —" in line for line in lines)
-    assert any(
-        line.startswith("  ● runtime-9 — 0 sessions, ai-agents-env, 1")
-        for line in lines
-    )
+    # The running agents are listed by the picker right below, not here.
+    assert not any("runtime-9" in line for line in lines)
+    assert not any(line.startswith("Running agents") for line in lines)
     # The cloud's models are listed once connected.
     assert lines[-1] == "Models: /models lists them once connected."
 
@@ -301,7 +300,9 @@ def test_attaching_launches_nothing_and_makes_the_agent_the_chosen_one(
         assert datalayer.created == {}
         assert back.attached and back.agent_spec_id == "crawler"
         assert asked == [("crawler", "the-token")]
-        assert back.label == "runtime-9 on Datalayer (ai-agents-env)"
+        # Its agent's name leads, not the runtime's uid.
+        assert back.agent_name == "Crawler"
+        assert back.label == "Crawler on Datalayer (ai-agents-env)"
     finally:
         back.relay.stop()
 
@@ -1148,7 +1149,7 @@ def test_agent_offers_the_seed_agents_the_catalogue_enables() -> None:
     assert "assistant" in {spec.id for spec in list_agentspecs()}
 
 
-def test_a_running_runtime_is_named_with_its_agents_and_sessions() -> None:
+def test_a_running_runtime_is_named_by_its_agent_then_its_uid_once() -> None:
     named = Running(
         "01m8v7d506phdfrsdy379djrgp",
         "ai-agents-env",
@@ -1159,9 +1160,21 @@ def test_a_running_runtime_is_named_with_its_agents_and_sessions() -> None:
         ],
         sessions=1,
     )
+    data_analyst = launch.agentspec_name("data-analyst")
     assert launch.runtime_line(named) == (
-        "open-check (01m8v7d506phdfrsdy379djrgp) — data-analyst, 1 session, ai-agents-env"
+        f"{data_analyst} — 1 session, ai-agents-env · 01m8v7d506phdfrsdy379djrgp"
     )
+    # The Operator's own keys (agentSpecId) name it too; none: "An agent",
+    # never the runtime's generated name.
+    camel = Running(
+        "01m93a5hs49zspzka30pnvs4mx",
+        "ai-agents-env",
+        name="runtime-ai-agents-env-08a5",
+        agents=[{"agentUid": "01A", "agentSpecId": "assistant", "id": "default"}],
+    )
+    assert launch.runtime_line(camel).startswith("Assistant — 0 sessions")
+    blank = Running("01m93", "ai-agents-env", name="runtime-ai-agents-env-08a5")
+    assert launch.runtime_line(blank) == "An agent — 0 sessions, ai-agents-env · 01m93"
 
 
 def test_a_sandbox_in_an_agent_environment_is_not_a_running_agent() -> None:

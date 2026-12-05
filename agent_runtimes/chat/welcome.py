@@ -28,6 +28,10 @@ from typing import Any, Optional
 #: Whether the panel was drawn in this process, here or by ``CliTux``.
 drawn = False
 
+#: The pulse under the panel while the command line is imported (`wait_under`),
+#: stopped by whatever prints next (`stop_waiting`).
+_waiting: Any = None
+
 #: The environment variables a Datalayer key is read from, in the client's
 #: order (``agent_runtimes.agent.launch.KEY_ENVIRONMENT``).
 KEY_ENVIRONMENT = (
@@ -291,6 +295,37 @@ def draw(console: Any, lines: list[str], cwd: str) -> None:
     console.print()
 
 
+def wait_under(console: Any) -> None:
+    """Pulse under the panel while the command line is imported: the pulse
+    of every wait (`chat.activity`), on a terminal only, gone without a line.
+    """
+    global _waiting
+    if not console.is_terminal or _waiting is not None:
+        return
+    import atexit
+
+    from rich.live import Live
+
+    from .activity import FRAME_SECONDS, Pulse
+
+    _waiting = Live(
+        Pulse("Starting…"),
+        console=console,
+        refresh_per_second=1 / FRAME_SECONDS,
+        transient=True,
+    )
+    _waiting.start()
+    atexit.register(stop_waiting)
+
+
+def stop_waiting() -> None:
+    """Stop the pulse under the panel, if it runs; before anything is printed."""
+    global _waiting
+    if _waiting is not None:
+        waiting, _waiting = _waiting, None
+        waiting.stop()
+
+
 def draw_first() -> bool:
     """Draw the panel now, before the heavy imports, when nothing has to be
     asked of the network for it; say whether it was drawn.
@@ -305,8 +340,10 @@ def draw_first() -> bool:
             return False
     from rich.console import Console
 
-    draw(Console(), welcome_lines(bool(token), name or getpass.getuser()), short_cwd())
+    console = Console()
+    draw(console, welcome_lines(bool(token), name or getpass.getuser()), short_cwd())
     drawn = True
+    wait_under(console)
     if token:
         refresh_name_later(token)
     return True

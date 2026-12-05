@@ -265,12 +265,12 @@ def test_a_cloud_run_stops_the_runtime_unless_kept(
     assert on_datalayer.stopped == ["runtime-1"]
     captured = capsys.readouterr()
     # What the commands print is on standard output, plain.
-    assert "Models on runtime-1 on Datalayer (ai-agents-env) (2)" in captured.out
+    assert "Models on Assistant on Datalayer (ai-agents-env) (2)" in captured.out
     assert "Launching" not in captured.out
     # The launch, the steps and the stop are on standard error.
     assert "The runtime's agent is assistant" in captured.err
     assert "[2/2] /help" in captured.err
-    assert "Stopped cloud agent runtime-1." in captured.err
+    assert "Stopped cloud agent Assistant." in captured.err
     assert not ANSI.search(captured.out) and not ANSI.search(captured.err)
 
     on_datalayer.stopped.clear()

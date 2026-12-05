@@ -243,6 +243,21 @@ def select_choices(choices: list[tuple]) -> list[Any]:
     return rows
 
 
+#: Called before a question is asked: what animates the terminal stops
+#: (`asking_quiets`), as an animation redrawing the line would garble it.
+_BEFORE_ASKING: list[Callable[[], None]] = []
+
+
+@contextlib.contextmanager
+def asking_quiets(quiet: Callable[[], None]) -> Any:
+    """While inside, ``quiet`` is called before each question is asked."""
+    _BEFORE_ASKING.append(quiet)
+    try:
+        yield
+    finally:
+        _BEFORE_ASKING.remove(quiet)
+
+
 def _asked(question: Any) -> Any:
     """The answer to a questionary ``question``; Ctrl-C and Ctrl-Z leave ``agent``.
 
@@ -258,6 +273,8 @@ def _asked(question: Any) -> Any:
     def _(event: Any) -> None:
         event.app.exit(exception=KeyboardInterrupt())
 
+    for quiet in list(_BEFORE_ASKING):
+        quiet()
     application = question.application
     application.key_bindings = merge_key_bindings(
         [application.key_bindings or KeyBindings(), leave]
@@ -492,6 +509,14 @@ class CloudLaunch:
     #: Whether it was joined to go on with an open session it runs: left
     #: running as it was found when the prompt ends, nobody asked.
     joined: bool = False
+    #: The name of the agent it runs (``Assistant``), when known: what every
+    #: line about it says, the runtime's uid said once, where needed.
+    agent_name: str = ""
+
+    @property
+    def named(self) -> str:
+        """What the lines about it call it: its agent's name, else its uid."""
+        return self.agent_name or self.runtime_name
 
     @property
     def said(self) -> str:
@@ -504,8 +529,9 @@ class CloudLaunch:
 
     @property
     def label(self) -> str:
-        """Where the session's agent runs, in words: for `/status` and the banner."""
-        return f"{self.runtime_name} on Datalayer ({self.environment})"
+        """Where the session's agent runs, in words, its name leading: for
+        `/status` and the banner (the uid when its agent's name is not known)."""
+        return f"{self.named} on Datalayer ({self.environment})"
 
     @property
     def port(self) -> int:
@@ -664,46 +690,63 @@ def read_offer(client: Any) -> CloudOffer:
     return CloudOffer(environments, running, read_credits(client))
 
 
-def runtime_line(runtime: Any) -> str:
-    """A running runtime as the workspace names it: its name and uid, the
-    agents on it and its sessions (as the Operator records them), its
-    environment and the minutes it has left.
-    """
-    uid = str(getattr(runtime, "runtime_name", "") or "")
-    name = str(getattr(runtime, "name", "") or "")
-    named = f"{name} ({uid})" if name and name != uid else uid
-    specs = sorted(
+def agentspec_name(agent_spec_id: str) -> str:
+    """An agentspec's name as the catalogue says it (``Assistant``), else its id."""
+    try:
+        from agent_runtimes.specs.agents import get_agent_spec
+
+        found = get_agent_spec(agent_spec_id)
+    except Exception:  # noqa: BLE001 - a catalogue that cannot be read: the id
+        found = None
+    return str(getattr(found, "name", "") or "").strip() or agent_spec_id
+
+
+def runtime_agentspecs(runtime: Any) -> list[str]:
+    """The agentspecs of the agents on a running runtime, as the Operator
+    records them (``agentSpecId``, or ``agent_spec_id``)."""
+    return sorted(
         {
-            str(agent.get("agent_spec_id") or "")
+            str(agent.get("agent_spec_id") or agent.get("agentSpecId") or "")
             for agent in getattr(runtime, "agents", None) or []
-            if agent.get("agent_spec_id")
+            if agent.get("agent_spec_id") or agent.get("agentSpecId")
         }
     )
+
+
+def runtime_agent_name(runtime: Any) -> str:
+    """The name of the agents on a running runtime (``Assistant``), or ""."""
+    return ", ".join(agentspec_name(spec) for spec in runtime_agentspecs(runtime))
+
+
+def runtime_line(runtime: Any) -> str:
+    """A running runtime as the workspace names it: its agent's name, its
+    sessions (as the Operator records them), its environment and the minutes
+    it has left, then its uid, once.
+    """
+    uid = str(getattr(runtime, "runtime_name", "") or "")
     count = int(getattr(runtime, "sessions", 0) or 0)
     sessions = f"{count} session" + ("" if count == 1 else "s")
     left = minutes_left(getattr(runtime, "expired_at", None))
-    # Its agentspecs when it names any; nothing said when none (a Blank agent),
-    # never "no agent yet", which read as no session (the user, 5 December 2026).
-    parts = [", ".join(specs)] if specs else []
-    parts += [sessions, str(runtime.environment)]
+    # Its agent's name when it names one; "An agent" when none (a Blank
+    # agent), never "no agent yet", which read as no session (the user,
+    # 5 December 2026), nor the runtime's generated name.
+    parts = [sessions, str(runtime.environment)]
     if left is not None:
         parts.append(f"{left} min left")
-    return f"{named} — {', '.join(parts)}"
+    return f"{runtime_agent_name(runtime) or 'An agent'} — {', '.join(parts)} · {uid}"
 
 
 def offer_lines(offer: CloudOffer) -> list[str]:
-    """What Datalayer offers, as the lines shown before anything is chosen."""
+    """What Datalayer offers, as the lines shown before anything is chosen.
+
+    The running agents are not listed: the picker right below lists them
+    (`choose_running`), and `agent runtimes ls` does without a terminal.
+    """
     lines: list[str] = []
     if offer.credits is None:
         lines.append("Credits: not known (the usage service did not say).")
     else:
         lines.append(f"Credits: {offer.credits:,.2f} left.")
-    running = offer.agent_runtimes
-    if running:
-        lines.append("Running agents:")
-        lines.extend(f"  ● {runtime_line(runtime)}" for runtime in running)
-    else:
-        lines.append("Running agents: none.")
     lines.append("Models: /models lists them once connected.")
     return lines
 
@@ -1191,8 +1234,10 @@ def _attach(
         client=client,
         jupyter_token=str(runtime.jupyter_token),
         attached=True,
+        unmetered=bool(getattr(runtime, "unmetered", False)),
+        agent_name=runtime_agent_name(runtime),
     )
-    status(f"Reconnecting to {back.runtime_name}…")
+    status(f"Reconnecting to {back.named}…")
     if not wait_until_ready(relay.url, timeout=30.0):
         relay.stop()
         return None
@@ -1204,7 +1249,8 @@ def _attach(
             token=token,
             agent_setup=agent_setup,
         ):
-            status(f"{back.runtime_name} now runs {agent_spec_id}.")
+            back.agent_name = agentspec_name(agent_spec_id)
+            status(f"{back.runtime_name} now runs {back.agent_name}.")
     except CloudRefused:
         relay.stop()
         raise
@@ -1212,6 +1258,8 @@ def _attach(
         relay.stop()
         return None
     back.agent_spec_id = agent_spec_id or runtime_agentspec(relay.url)
+    if back.agent_spec_id and not back.agent_name:
+        back.agent_name = agentspec_name(back.agent_spec_id)
     if back.agent_spec_id:
         try:
             label_agent(client, token, runtime, back.agent_spec_id)
@@ -1256,6 +1304,11 @@ def agent_definition(
     return "catalogue", found.model_dump(mode="json", exclude_none=True)
 
 
+def agent_name_of(spec: dict[str, Any], agent_id: str, label: Optional[str]) -> str:
+    """The name the Agent of a launch is made with: its spec's, else the label, else the id."""
+    return str(spec.get("name") or label or agent_id).strip()
+
+
 def make_agent(
     client: Any,
     agent_id: str,
@@ -1272,7 +1325,7 @@ def make_agent(
     from agent_runtimes.client.agent_client import AgentRefusedError
 
     made_by, spec = agent_definition(agent_id, agentspec)
-    name = str(spec.get("name") or label or agent_id).strip()
+    name = agent_name_of(spec, agent_id, label)
     tags = [str(t) for t in spec.get("tags") or [] if isinstance(t, str)]
     try:
         agent = client.create_agent(
@@ -1384,6 +1437,7 @@ def launch_cloud(
             f"The runtime's agent is {agent_id}, your default agentspec "
             "(`agent specs set-default <id>` sets another); -a <agentspec> for this launch."
         )
+    name = agent_name_of(agent_definition(agent_id, agentspec)[1], agent_id, label)
     unmetered = unmetered_launch()
     if unmetered:
         # DATALAYER_MAGIC_API_KEY is set: the runtime is sent it, consumes no
@@ -1392,14 +1446,14 @@ def launch_cloud(
         # platform ignores it for an unmetered runtime.
         reserved = choose_minutes(chosen, minutes=minutes, can_ask=False)
         status(
-            f"Launching {label or agent_id} on Datalayer ({chosen.name}, billed: "
-            "it runs until its reservation ends)…"
+            f"Launching {name} on Datalayer ({chosen.name}; unmetered: "
+            "no credits used, no time limit)…"
         )
     else:
         reserved = choose_minutes(chosen, minutes=minutes, can_ask=asking)
         check_credits(offer.credits, chosen, reserved)
         status(
-            f"Launching {label or agent_id} on Datalayer ({chosen.name}, {reserved} min, "
+            f"Launching {name} on Datalayer ({chosen.name}; {reserved} min, "
             f"at most {credits_for(chosen, reserved):.2f} credits)…"
         )
     agent_uid = make_agent(
@@ -1409,7 +1463,7 @@ def launch_cloud(
         agentspec=agentspec,
         label=label,
     )
-    status(f"Agent {agent_uid} made; launching its runtime…")
+    status(f"Agent {name} created; starting it…")
     try:
         created = client.create_runtime(
             environment=chosen.name,
@@ -1438,14 +1492,15 @@ def launch_cloud(
         agent_spec_id=agent_id,
         app=bool(agentspec),
         unmetered=bool(unmetered),
+        agent_name=name,
     )
-    status(f"Waiting for runtime {launch.runtime_name}…")
+    status(f"Starting {name}…")
     if not wait_until_ready(relay.url):
         launch.stop()
         raise RuntimeError(
             f"The cloud runtime {launch.runtime_name} did not answer in time; it was stopped."
         )
-    status(f"Waiting for Datalayer to set up {launch.runtime_name} for the account…")
+    status(f"Setting up {name}…")
     try:
         set_up = wait_until_set_up(relay.url)
     except CloudRefused as refused:
@@ -1494,9 +1549,51 @@ def session_paused_said(uid: str) -> str:
     )
 
 
+#: The session each runtime's prompt is in, from its first message: the one
+#: `agent --resume <uid>` goes on with when the runtime is left running,
+#: however the prompt ended (/exit, Ctrl-C, Ctrl-D).
+_OPEN_SESSIONS: dict[str, str] = {}
+
+
+def session_open(runtime_name: str, uid: str) -> None:
+    """Note the session a runtime's prompt is in."""
+    _OPEN_SESSIONS[runtime_name] = uid
+
+
 def leave_session(runtime_name: str, uid: str) -> None:
     """Have the session open on a runtime said as the runtime is finished."""
     _LEFT_SESSIONS[runtime_name] = uid
+
+
+#: What leads the commands said for a cloud agent left running.
+TO_GO_ON = "Go on with its session, reach it, or stop it:"
+
+
+def command_line(command: str) -> str:
+    """A command to type, on its own indented line: bold on a terminal."""
+    if sys.stdout.isatty() and not os.environ.get("NO_COLOR"):
+        return f"    \033[1m{command}\033[0m"
+    return f"    {command}"
+
+
+def left_running_said(
+    launch: CloudLaunch, lead: str, session: Optional[str] = None
+) -> str:
+    """How to go back to a cloud agent left running, and how to stop it: the
+    ``lead`` sentence, then each command on its own line — the session gone on with
+    (`agent --resume`, the picker when no session is known), the runtime
+    reached (`agent --runtime`, whatever its agent speaks), the runtime stopped
+    (`agent runtimes terminate`).
+    """
+    resume = f"agent --resume {session}" if session else "agent --resume"
+    return "\n".join(
+        [
+            lead,
+            command_line(resume),
+            command_line(f"agent --runtime {launch.runtime_name}"),
+            command_line(f"agent runtimes terminate {launch.runtime_name}"),
+        ]
+    )
 
 
 def finish_cloud(
@@ -1515,13 +1612,17 @@ def finish_cloud(
     whether to stop it.
     """
     left = _LEFT_SESSIONS.pop(launch.runtime_name, None)
+    opened = _OPEN_SESSIONS.pop(launch.runtime_name, None)
     if left:
         say(session_paused_said(left))
+    # The session gone on with when it is left running: the one left at
+    # /exit, else the one the prompt was in.
+    session = left or opened
     if launch.joined and launch.runtime_name not in _GIVEN_BACK:
         # Joined for a session it was running: not this prompt's to stop.
         launch.relay.stop()
         say(
-            f"Left {launch.runtime_name}: it keeps running its session, as it was "
+            f"Left {launch.named}: it keeps running its session, as it was "
             "before you joined."
         )
         return
@@ -1529,28 +1630,39 @@ def finish_cloud(
         _GIVEN_BACK.discard(launch.runtime_name)
         if launch.stop():
             say(
-                f"{launch.said.capitalize()} {launch.runtime_name} given back: its session is paused."
+                f"{launch.said.capitalize()} {launch.named} given back: its session is paused."
             )
         else:
             say(
-                f"Could not stop {launch.said} {launch.runtime_name}: stop it with `agent runtimes terminate {launch.runtime_name}`."
+                f"Could not stop {launch.said} {launch.named}: stop it with `agent runtimes terminate {launch.runtime_name}`."
             )
         return
     asking = interactive() if can_ask is None else can_ask
+    # An unmetered runtime consumes no credits and is never culled for time;
+    # a metered one is billed until it is stopped or its reservation ends.
+    until = (
+        "until you stop it (unmetered, it uses no credits)"
+        if launch.unmetered
+        else "until its reservation ends"
+    )
     # A runtime this session went back to was running before it: without
     # somebody to ask, it is left as it was found.
     if keep or (launch.attached and not asking):
         launch.relay.stop()
         say(
-            f"The {launch.said} {launch.runtime_name} keeps running until its reservation ends. Stop it with `agent runtimes terminate {launch.runtime_name}`."
+            left_running_said(
+                launch,
+                f"The {launch.said} {launch.named} keeps running {until}. {TO_GO_ON}",
+                session,
+            )
         )
         return
     stop = True
     if asking:
         answer = (ask or _confirm)(
-            f"Stop the {launch.said} {launch.runtime_name}? "
+            f"Stop the {launch.said} {launch.named}? "
             + (
-                "It is billed and runs until its reservation ends."
+                "It is unmetered and runs until you stop it."
                 if launch.unmetered
                 else "It is billed until you do."
             ),
@@ -1559,15 +1671,13 @@ def finish_cloud(
         stop = answer is not False
     if not stop:
         launch.relay.stop()
-        say(
-            f"Left running: reach it again with `agent connect {build_url(launch)}`; stop it with `agent runtimes terminate {launch.runtime_name}`."
-        )
+        say(left_running_said(launch, f"Left running {until}. {TO_GO_ON}", session))
         return
     if launch.stop():
-        say(stopped_said(cloud=True, app=launch.app, name=launch.runtime_name))
+        say(stopped_said(cloud=True, app=launch.app, name=launch.named))
     else:
         say(
-            f"Could not stop {launch.said} {launch.runtime_name}: stop it with `agent runtimes terminate {launch.runtime_name}`."
+            f"Could not stop {launch.said} {launch.named}: stop it with `agent runtimes terminate {launch.runtime_name}`."
         )
 
 

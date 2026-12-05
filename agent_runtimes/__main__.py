@@ -368,6 +368,11 @@ def main_callback(
     ),
 ) -> None:
     """Main callback to handle global options."""
+    # The pulse `agent` drew under its welcome while this was imported
+    # (`chat.welcome`) stops before anything else is said.
+    from agent_runtimes.chat.welcome import stop_waiting
+
+    stop_waiting()
     overrides = {
         "DATALAYER_IAM_URL": iam_url,
         "DATALAYER_RUNTIMES_URL": runtimes_url,
