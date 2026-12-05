@@ -106,7 +106,9 @@ def configure_cli_logging(argv: Sequence[str], environ: Mapping[str, str]) -> No
     `logging.basicConfig` leaves a configured root as it is).
 
     AWS's SDK says at INFO where it found its credentials, over whatever the
-    command prints (`agent sessions`): shown when asked for, its warnings always.
+    command prints (`agent sessions`), and httpx a line per request (`agent
+    runtimes get`): every library of `QUIET_LOGGERS` is shown when asked for,
+    its warnings always.
     """
     import sys
 
@@ -116,4 +118,4 @@ def configure_cli_logging(argv: Sequence[str], environ: Mapping[str, str]) -> No
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     )
     if not asked_verbose(argv[1:], environ):
-        quiet_loggers(AWS_LOGGERS)
+        quiet_loggers(QUIET_LOGGERS)
