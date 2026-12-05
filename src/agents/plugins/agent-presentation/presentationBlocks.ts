@@ -8,7 +8,8 @@
  * (`presentation`, one Markdown document): a paragraph holding only links is
  * its actions, the link in bold the main one; a paragraph wholly in emphasis
  * is a note; any other is a paragraph. Read off the paragraph's node as the
- * Markdown renderer hands it over. Pure.
+ * Markdown renderer hands it over. The first block, the lead, is drawn on one
+ * line (`splitLead`). Pure.
  *
  * @module agents/plugins/agent-presentation/presentationBlocks
  */
@@ -87,3 +88,23 @@ export function isNote(paragraph: MarkdownNode | undefined): boolean {
  */
 export const isSiteLink = (href: string): boolean =>
   href.startsWith('/') && !href.startsWith('//');
+
+/** What a paragraph says, its words alone, its line breaks spaces: the whole lead in its tooltip. */
+export const textOf = (node: MarkdownNode | undefined): string =>
+  node ? said(node).replace(/\s+/g, ' ').trim() : '';
+
+/**
+ * The presentation's lead, its first block (the agent's description, as
+ * agentspecs writes it), apart from the rest: drawn on one line, cut, its
+ * whole words on hover. A presentation of one block is all lead.
+ */
+export function splitLead(presentation: string): {
+  lead: string;
+  rest: string;
+} {
+  const text = presentation.trim();
+  const end = text.search(/\n[ \t]*\n/);
+  return end < 0
+    ? { lead: text, rest: '' }
+    : { lead: text.slice(0, end).trim(), rest: text.slice(end).trim() };
+}

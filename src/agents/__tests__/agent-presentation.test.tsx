@@ -52,6 +52,8 @@ import {
   actionsOf,
   isNote,
   isSiteLink,
+  splitLead,
+  textOf,
   type MarkdownNode,
 } from '../plugins/agent-presentation/presentationBlocks';
 import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
@@ -197,6 +199,73 @@ describe('the Marketer’s presentation, from its spec', () => {
     // Not the host's: navigated to.
     fireEvent.click(screen.getByRole('button', { name: /Start building/ }));
     expect(navigate).toHaveBeenLastCalledWith('/signin');
+  });
+});
+
+describe('the lead of a presentation', () => {
+  it('is its first block, apart from the rest', () => {
+    expect(
+      splitLead('  One line\nwrapped.\n\n- An item\n\n*A note.*  '),
+    ).toEqual({
+      lead: 'One line\nwrapped.',
+      rest: '- An item\n\n*A note.*',
+    });
+    expect(splitLead('Only a lead.')).toEqual({
+      lead: 'Only a lead.',
+      rest: '',
+    });
+    expect(
+      textOf(
+        element('p', [
+          text('Every morning,\nreads '),
+          element('strong', [text('costs')]),
+        ]),
+      ),
+    ).toBe('Every morning, reads costs');
+  });
+
+  it('draws the Clouder’s description on one line, cut, the whole of it on hover', async () => {
+    const clouder = AGENT_CATALOGUE['clouder-demo'];
+    render(
+      <AgentPresentation
+        emoji={clouder.emoji}
+        name={clouder.name}
+        presentation={clouder.presentation ?? ''}
+      />,
+    );
+    await screen.findByRole('heading', { level: 3 });
+    const leads = document.querySelectorAll('[data-agent-presentation-lead]');
+    expect(leads).toHaveLength(1);
+    const lead = leads[0] as HTMLElement;
+    expect(lead.tagName).toBe('P');
+    const whole = textOf({
+      type: 'root',
+      children: [
+        { type: 'text', value: splitLead(clouder.presentation ?? '').lead },
+      ],
+    });
+    expect(whole).toMatch(
+      /^Every morning, reads your AWS account.*It changes nothing in the account\.$/,
+    );
+    expect(lead.getAttribute('title')).toBe(whole);
+    const style = getComputedStyle(lead);
+    expect([style.whiteSpace, style.overflow, style.textOverflow]).toEqual([
+      'nowrap',
+      'hidden',
+      'ellipsis',
+    ]);
+    // The rest as it was: the checked lines, the note and the actions, none of them cut.
+    expect(
+      document.querySelectorAll('[data-agent-presentation-list] li'),
+    ).toHaveLength(5);
+    expect(
+      document
+        .querySelector('[data-agent-presentation-note]')
+        ?.hasAttribute('title'),
+    ).toBe(false);
+    expect(
+      document.querySelector('[data-agent-presentation-actions]'),
+    ).not.toBeNull();
   });
 });
 
