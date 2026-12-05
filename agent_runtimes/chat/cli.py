@@ -1045,8 +1045,10 @@ def _launch_on_datalayer(
         offer_lines,
         read_offer,
     )
+    from agent_runtimes.chat.activity import Activity
 
     console = Console()
+    activity = Activity(console)
     try:
         client, _ = make_client()
         offer = read_offer(client)
@@ -1060,10 +1062,14 @@ def _launch_on_datalayer(
             minutes=minutes,
             runtime=runtime,
             offer=offer,
-            status=lambda message: console.print(f"[cyan]{message}[/cyan]"),
-            note=lambda message: console.print(f"[dim]{message}[/dim]"),
+            # Each step pulses while it is under way, as the wait for an
+            # answer does, and is checked once done (`chat.activity`).
+            status=activity.step,
+            note=activity.note,
         )
+        activity.stop()
     except NotSignedIn:
+        activity.stop(failed=True)
         console.print(
             "[yellow]Not signed in to Datalayer: run `datalayer sign in`, or set DATALAYER_API_KEY.[/yellow]"
         )
@@ -1076,6 +1082,7 @@ def _launch_on_datalayer(
                 return None
         raise typer.Exit(1)
     except CloudRefused as refused:
+        activity.stop(failed=True)
         console.print(f"[red]✗[/red] {refused}")
         raise typer.Exit(1)
     if launch.attached:

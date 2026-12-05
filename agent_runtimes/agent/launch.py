@@ -1373,7 +1373,8 @@ def launch_cloud(
             )
             if back is not None:
                 return back
-            status(f"{again.runtime_name} does not answer: launching a new agent.")
+            # A note, not a step: the environment may be asked next.
+            note(f"{again.runtime_name} does not answer: launching a new agent.")
     chosen = choose_environment(
         offer.environments, environment=environment, can_ask=asking
     )

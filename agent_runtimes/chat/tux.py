@@ -306,30 +306,18 @@ class CliTux:
         render as plain text on light backgrounds).
         """
         from rich.live import Live
-        from rich.text import Text
 
-        # Glyph size + brightness pulse for a clear fade in/out. Kept on the
-        # bright end of the palette so it stays visible on light themes.
-        frames: list[tuple[str, str]] = [
-            ("·", "rgb(22,160,133)"),
-            ("•", "rgb(26,188,156)"),
-            ("●", "rgb(46,204,113)"),
-            ("⬤", "bold rgb(46,204,113)"),
-            ("●", "rgb(46,204,113)"),
-            ("•", "rgb(26,188,156)"),
-        ]
-        frame_idx = 0
+        from agent_runtimes.chat.activity import FRAME_SECONDS, Pulse
+
+        # The shared dot (`chat.activity`): every wait of the terminal pulses alike.
         try:
             with Live(
+                Pulse(),
                 console=self.console,
-                refresh_per_second=16,
+                refresh_per_second=1 / FRAME_SECONDS,
                 transient=True,
-            ) as live:
-                while not stop_event.is_set():
-                    glyph, style = frames[frame_idx]
-                    live.update(Text(glyph, style=style))
-                    frame_idx = (frame_idx + 1) % len(frames)
-                    await asyncio.sleep(0.12)
+            ):
+                await stop_event.wait()
         except Exception:
             # Never let the indicator break the response flow.
             pass
