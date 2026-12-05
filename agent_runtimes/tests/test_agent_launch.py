@@ -367,6 +367,68 @@ def _launched(client: FakeClient) -> CloudLaunch:
     )
 
 
+def test_a_session_left_open_is_said_right_above_the_stop_question() -> None:
+    from agent_runtimes.agent.launch import leave_session
+
+    events: List[str] = []
+
+    def ask(question: str, default: bool) -> bool:
+        events.append(f"? {question}")
+        return True
+
+    leave_session("runtime-1", "S1")
+    finish_cloud(_launched(FakeClient()), can_ask=True, ask=ask, say=events.append)
+    assert events == [
+        "Session S1 pauses as its runtime stops: `agent` lists it as it starts, "
+        "and `/resume S1` goes on with it.",
+        "? Stop the cloud agent runtime-1? It is billed until you do.",
+        "Stopped cloud agent runtime-1.",
+    ]
+    # Said once: the next finish of the same runtime has no session to say.
+    events.clear()
+    finish_cloud(_launched(FakeClient()), can_ask=True, ask=ask, say=events.append)
+    assert events[0].startswith("? Stop the cloud agent runtime-1?")
+
+
+def test_exit_says_goodbye_first_and_leaves_the_session_to_the_stop_question() -> None:
+    import asyncio
+    from types import SimpleNamespace
+
+    from agent_runtimes.agent import launch
+    from agent_runtimes.chat.banner import GOODBYE_MESSAGE
+    from agent_runtimes.chat.commands import exit as exit_command
+
+    printed: List[str] = []
+    console = SimpleNamespace(
+        print=lambda *args, **kwargs: printed.append(" ".join(map(str, args)))
+    )
+    session = SimpleNamespace(session_uid="S2")
+    cloud = SimpleNamespace(
+        console=console,
+        session=session,
+        cloud_runtime="runtime-2",
+        _agui_client=None,
+        running=True,
+    )
+    asyncio.run(exit_command.execute(cloud))
+    assert any(GOODBYE_MESSAGE in line for line in printed)
+    assert not any("S2" in line for line in printed)
+    assert launch._LEFT_SESSIONS.pop("runtime-2") == "S2"
+
+    printed.clear()
+    local = SimpleNamespace(
+        console=console,
+        session=session,
+        cloud_runtime=None,
+        _agui_client=None,
+        running=True,
+    )
+    asyncio.run(exit_command.execute(local))
+    goodbye = next(i for i, line in enumerate(printed) if GOODBYE_MESSAGE in line)
+    paused = next(i for i, line in enumerate(printed) if "Session S2 pauses" in line)
+    assert goodbye < paused
+
+
 def test_the_end_of_a_session_stops_the_runtime_unless_it_is_kept() -> None:
     said: List[str] = []
     client = FakeClient()

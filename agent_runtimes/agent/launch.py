@@ -1481,6 +1481,24 @@ def give_back(runtime_name: str) -> None:
     _GIVEN_BACK.add(runtime_name)
 
 
+#: The session open on each runtime as its prompt left (`/exit`): said with
+#: the question whether to stop the runtime, as the two belong together.
+_LEFT_SESSIONS: dict[str, str] = {}
+
+
+def session_paused_said(uid: str) -> str:
+    """What becomes of a session open as the prompt leaves."""
+    return (
+        f"Session {uid} pauses as its runtime stops: `agent` lists it as it "
+        f"starts, and `/resume {uid}` goes on with it."
+    )
+
+
+def leave_session(runtime_name: str, uid: str) -> None:
+    """Have the session open on a runtime said as the runtime is finished."""
+    _LEFT_SESSIONS[runtime_name] = uid
+
+
 def finish_cloud(
     launch: CloudLaunch,
     *,
@@ -1492,8 +1510,13 @@ def finish_cloud(
     """At the end of a session: stop the runtime, unless the person keeps it.
 
     A runtime whose session was paused from the prompt (`give_back`) is
-    stopped without asking: the session is in the record.
+    stopped without asking: the session is in the record. A session left
+    open on it (`leave_session`) is said first, right above the question
+    whether to stop it.
     """
+    left = _LEFT_SESSIONS.pop(launch.runtime_name, None)
+    if left:
+        say(session_paused_said(left))
     if launch.joined and launch.runtime_name not in _GIVEN_BACK:
         # Joined for a session it was running: not this prompt's to stop.
         launch.relay.stop()

@@ -18,17 +18,9 @@ SHORTCUT = "escape q"
 
 async def execute(tux: "CliTux") -> Optional[str]:
     """Exit the agent."""
+    from ...agent.launch import leave_session, session_paused_said
     from ..banner import print_goodbye
 
-    # A session open as the prompt leaves is not lost: its runtime pauses it
-    # as it stops, and it is listed, and resumed, from there.
-    uid = getattr(getattr(tux, "session", None), "session_uid", None)
-    if uid:
-        tux.console.print(
-            f"Session {uid} is kept: paused as its runtime stops. `agent` lists it as it "
-            f"starts, and `/resume {uid}` goes on with it.",
-            markup=False,
-        )
     tux.running = False
 
     # Clean up AG-UI client
@@ -36,5 +28,16 @@ async def execute(tux: "CliTux") -> Optional[str]:
         await tux._agui_client.disconnect()
         tux._agui_client = None
 
+    # The farewell first; then what becomes of the open session.
     print_goodbye(tux.console)
+    # A session open as the prompt leaves is not lost: its runtime pauses it
+    # as it stops, and it is listed, and resumed, from there. On a cloud
+    # agent it is said with the question whether to stop it (`finish_cloud`).
+    uid = getattr(getattr(tux, "session", None), "session_uid", None)
+    if uid:
+        cloud_runtime = getattr(tux, "cloud_runtime", None)
+        if cloud_runtime:
+            leave_session(cloud_runtime, uid)
+        else:
+            tux.console.print(session_paused_said(uid), markup=False)
     return None
