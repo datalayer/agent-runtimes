@@ -864,3 +864,203 @@ def test_the_environment_is_always_asked_unless_named_or_nobody_is_there(
     started = launch.launch_cloud("crawler")
     started.relay.stop()
     assert asked == []
+
+
+@dataclass
+class HeldRuntime:
+    runtime_name: str
+    environment: str
+    agents: list
+    kind: str = "agent"
+    ingress: str = "https://run1.example/jupyter/server/p/x"
+    expired_at: Any = None
+    jupyter_token: str = "the-jupyter-token"
+
+
+def test_the_agents_of_the_spec_are_offered_with_their_phase_and_a_new_one() -> None:
+    blank = [{"agentSpecId": "blank"}]
+    runtimes = [
+        HeldRuntime("01aa", "ai-agents-env", blank),
+        HeldRuntime("01bb", "ai-agents-env", blank),
+        HeldRuntime("01cc", "ai-agents-env", [{"agentSpecId": "crawler"}]),
+    ]
+    client = FakeClient()
+    client.list_agents = lambda phase=None: [
+        {
+            "phase": "paused",
+            "runtimes": [{"object": "runtime-01bb", "phase": "paused"}],
+        },
+        {
+            "phase": "running",
+            "runtimes": [{"object": "runtime-01aa", "phase": "running"}],
+        },
+    ]
+    phases = launch.runtime_phases(client)
+    assert phases == {"01aa": "running", "01bb": "paused"}
+    offered: List[list] = []
+
+    def ask(question: str, choices: list, default: str) -> str:
+        offered.append(choices)
+        return "01bb"
+
+    picked = launch.choose_running(
+        runtimes, can_ask=True, ask=ask, agent_id="blank", phases=phases
+    )
+    assert picked is runtimes[1]
+    # Only that spec's, each with its environment, phase and uid, and a new one.
+    labels = [label for label, _ in offered[0]]
+    assert [value for _, value in offered[0]] == ["01aa", "01bb", "__new__"]
+    assert (
+        labels[0].startswith("Reconnect to ") and "ai-agents-env, running" in labels[0]
+    )
+    assert labels[0].endswith("· 01aa")
+    assert labels[1].startswith("Resume ") and "paused" in labels[1]
+    # None of that spec: nothing asked, the environment is next.
+    assert (
+        launch.choose_running(
+            runtimes, can_ask=True, ask=ask, agent_id="terra", phases=phases
+        )
+        is None
+    )
+    assert len(offered) == 1
+
+
+def test_no_pulse_draws_while_a_question_is_built_and_asked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import io
+    import sys
+
+    import questionary
+    from rich.console import Console
+    from rich.file_proxy import FileProxy
+
+    from agent_runtimes.chat.activity import Activity
+
+    activity = Activity(Console(file=io.StringIO(), force_terminal=True))
+    activity.wait("Looking for your running agents…")
+    assert activity._live is not None
+    seen: List[Any] = []
+
+    class Question:
+        application = type("App", (), {"key_bindings": None})()
+
+        def unsafe_ask(self) -> str:
+            seen.append(("asked", activity._live, isinstance(sys.stdout, FileProxy)))
+            return "ai-agents-env"
+
+    def select(*args: Any, **kwargs: Any) -> Question:
+        # Built once the terminal is quiet: never on the Live's FileProxy.
+        seen.append(("built", activity._live, isinstance(sys.stdout, FileProxy)))
+        return Question()
+
+    monkeypatch.setattr(questionary, "select", select)
+    with launch.asking_quiets(activity.clear):
+        answer = launch._select("In which environment?", [("A", "a", "")], "a")
+    assert answer == "ai-agents-env"
+    assert seen == [("built", None, False), ("asked", None, False)]
+
+
+def _kept(store: List[Any], item: Any, result: str) -> str:
+    """Keep ``item`` in ``store`` and answer ``result``, as a stub recording its calls."""
+    store.append(item)
+    return result
+
+
+def _start_recorded(
+    monkeypatch: pytest.MonkeyPatch, answers: dict, runtimes: list
+) -> tuple[FakeClient, List[Any]]:
+    """A launch whose every question is recorded and answered from ``answers``."""
+    client = FakeClient()
+    client.list_runtimes = lambda: runtimes
+    asked: List[Any] = []
+    monkeypatch.setattr(launch, "make_client", lambda: (client, "the-token"))
+    monkeypatch.setattr(launch, "wait_until_ready", lambda url, timeout=180.0: True)
+    monkeypatch.setattr(
+        launch, "wait_until_set_up", lambda url, timeout=180.0, failed=None: True
+    )
+    monkeypatch.setattr(launch, "speak_ag_ui", lambda url, timeout=120.0: True)
+    monkeypatch.setattr(launch, "ensure_agentspec", lambda *args, **kwargs: False)
+    monkeypatch.setattr(launch, "choose_minutes", lambda env, **kwargs: 30)
+    monkeypatch.setattr(launch, "interactive", lambda: True)
+
+    def select(question: str, choices: list, default: str) -> str:
+        asked.append((question, [label for label, *_ in choices]))
+        return answers[question]
+
+    monkeypatch.setattr(launch, "_select", select)
+    return client, asked
+
+
+def test_a_default_set_is_offered_and_a_new_agent_lists_the_specs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    launch.set_default_agentspec("crawler")
+    picked: List[str] = []
+    first = "Which agent do you launch?"
+    env = "In which environment?"
+    # The default: straight to the environment, no spec list.
+    client, asked = _start_recorded(
+        monkeypatch, {first: launch.LAUNCH_DEFAULT, env: "ai-agents-env"}, []
+    )
+    started = launch.launch_cloud(
+        None, pick_agent=lambda: _kept(picked, "list", "terra")
+    )
+    started.relay.stop()
+    label = launch.default_agent_label("crawler")
+    assert [q for q, _ in asked] == [first, env]
+    assert asked[0][1] == [f"Launch default agent ({label})", "Launch a new agent"]
+    assert picked == [] and client.created["agent_spec_id"] == "crawler"
+    # A new agent: the spec list, then the environment.
+    client, asked = _start_recorded(
+        monkeypatch, {first: launch.LAUNCH_NEW, env: "ai-agents-env"}, []
+    )
+    started = launch.launch_cloud(
+        None, pick_agent=lambda: _kept(picked, "list", "terra")
+    )
+    started.relay.stop()
+    assert [q for q, _ in asked] == [first, env]
+    assert picked == ["list"] and client.created["agent_spec_id"] == "terra"
+
+
+def test_without_a_default_or_running_agents_the_specs_are_listed_first(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    picked: List[str] = []
+    env = "In which environment?"
+    client, asked = _start_recorded(monkeypatch, {env: "ai-agents-env"}, [])
+    started = launch.launch_cloud(
+        None, pick_agent=lambda: _kept(picked, "list", "terra")
+    )
+    started.relay.stop()
+    # No first question: the list, then the environment.
+    assert picked == ["list"] and [q for q, _ in asked] == [env]
+    assert client.created["agent_spec_id"] == "terra"
+
+
+def test_running_agents_are_asked_before_any_spec_and_go_back_without_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    picked: List[str] = []
+    runtimes = [
+        HeldRuntime("01aa", "ai-agents-env", [{"agentSpecId": "blank"}]),
+        HeldRuntime("01cc", "ai-agents-env", [{"agentSpecId": "crawler"}]),
+    ]
+    first = "You have agents on Datalayer."
+    client, asked = _start_recorded(monkeypatch, {first: "01aa"}, runtimes)
+    back = launch.launch_cloud(None, pick_agent=lambda: _kept(picked, "list", "terra"))
+    back.relay.stop()
+    # Every agent, of any spec, then a new one; back to one: no spec, no environment.
+    assert [q for q, _ in asked] == [first]
+    assert len(asked[0][1]) == 3 and asked[0][1][-1] == "Launch a new agent"
+    assert picked == [] and back.runtime_name == "01aa" and client.created == {}
+    # --spec: only that spec's agents are offered.
+    client, asked = _start_recorded(
+        monkeypatch,
+        {first: launch.LAUNCH_NEW, "In which environment?": "ai-agents-env"},
+        runtimes,
+    )
+    started = launch.launch_cloud("crawler")
+    started.relay.stop()
+    assert asked[0][0] == first and len(asked[0][1]) == 2
+    assert "01cc" in asked[0][1][0]

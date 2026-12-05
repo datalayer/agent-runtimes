@@ -5,6 +5,7 @@
 
 import asyncio
 import atexit
+import functools
 import itertools
 import multiprocessing
 import os
@@ -13,7 +14,7 @@ import sys
 import threading
 import time
 from enum import Enum
-from typing import TYPE_CHECKING, Any, List, NoReturn, Optional
+from typing import TYPE_CHECKING, Any, Callable, List, NoReturn, Optional
 
 import typer
 from rich.markup import escape
@@ -1078,11 +1079,12 @@ def _prompt_session(
 def _asks_for_the_agent(
     agent_id: Optional[str], *, runtime: Optional[str], resumed: bool, query: bool
 ) -> bool:
-    """Whether `agent` on Datalayer asks which agentspec to launch.
+    """Whether `agent` on Datalayer may ask which agentspec to launch.
 
-    Asked when none is named (``--spec``), nothing is attached to or resumed,
-    no query is given, a person is at the terminal, and no default agentspec
-    is set: `agent specs no-default` brings the picker back.
+    When none is named (``--spec``), nothing is attached to or resumed, no
+    query is given and a person is at the terminal: the start then offers
+    the default agentspec, when one is set, beside ``Launch a new agent``,
+    which lists the agentspecs (`launch.choose_start`).
 
     Parameters
     ----------
@@ -1100,11 +1102,11 @@ def _asks_for_the_agent(
     bool
         True when the picker is shown.
     """
-    from agent_runtimes.agent.launch import default_agentspec_is_set, interactive
+    from agent_runtimes.agent.launch import interactive
 
     if agent_id or runtime or resumed or query:
         return False
-    return interactive() and not default_agentspec_is_set()
+    return interactive()
 
 
 def _choose_where_at_start(*, local: bool, cloud: bool) -> str:
@@ -1127,6 +1129,7 @@ def _launch_on_datalayer(
     environment: Optional[str],
     minutes: Optional[int],
     runtime: Optional[str] = None,
+    pick_agent: Optional[Callable[[], str]] = None,
 ) -> Any:
     """A cloud runtime for the agent, or None to run it on this machine instead.
 
@@ -1134,9 +1137,10 @@ def _launch_on_datalayer(
     credits left and the agents already running — then a running
     one is attached to (``runtime``, or chosen) or a new one is launched in
     an environment picked from the SDK's list, only those that can launch an
-    agent selectable. No agentspec list: the runtime's agent is ``agent_id``
-    (``-a``), else the one `agent` starts with, said in one line. Every refusal
-    is one sentence and the exit.
+    agent selectable. The runtime's agent is ``agent_id`` (``--spec``), else
+    the default agentspec, said in one line, else ``pick_agent``'s, asked only
+    once a new agent is to be launched. Every refusal is one sentence and the
+    exit.
     """
     from rich.console import Console
 
@@ -1181,6 +1185,7 @@ def _launch_on_datalayer(
                 minutes=minutes,
                 runtime=runtime,
                 offer=offer,
+                pick_agent=pick_agent,
                 # Each step pulses while it is under way, as the wait for an
                 # answer does, and is checked once done (`chat.activity`).
                 status=activity.step,
@@ -1840,25 +1845,32 @@ def main_callback(
             runtime, agent_id = joined, None
 
     where = _choose_where_at_start(local=local, cloud=cloud)
+    pick_agent: Optional[Callable[[], str]] = None
     if agent_id is None and not runtime and paused is None:
         from agent_runtimes.agent.launch import (
             default_agentspec,
             default_agentspec_is_set,
         )
 
-        if default_agentspec_is_set():
+        if where == CLOUD:
+            # On Datalayer the agents to go back to are asked first, of any
+            # agentspec, with the default offered and a new one; only for a
+            # new one are the agentspecs listed (`launch.choose_start`).
+            if _asks_for_the_agent(
+                agent_id, runtime=runtime, resumed=False, query=bool(query)
+            ):
+                pick_agent = functools.partial(_pick_agentspec_interactive, cloud=True)
+        elif default_agentspec_is_set():
             # A default set (`agent specs set-default`): started, nothing asked.
             agent_id = default_agentspec()
-        elif where == CLOUD and _asks_for_the_agent(
-            agent_id, runtime=runtime, resumed=False, query=bool(query)
-        ):
-            # No default agentspec (`agent specs no-default`): asked, as on
-            # this machine, rather than launched with the shipped one.
-            agent_id = _pick_agentspec_interactive(cloud=True)
     cloud_launch = None
     if where == CLOUD:
         cloud_launch = _launch_on_datalayer(
-            agent_id, environment=environment, minutes=minutes, runtime=runtime
+            agent_id,
+            environment=environment,
+            minutes=minutes,
+            runtime=runtime,
+            pick_agent=pick_agent,
         )
         if cloud_launch is None:
             where = "local"

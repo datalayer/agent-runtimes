@@ -284,8 +284,25 @@ def asking_quiets(quiet: Callable[[], None]) -> Any:
         _BEFORE_ASKING.remove(quiet)
 
 
-def _asked(question: Any) -> Any:
-    """The answer to a questionary ``question``; Ctrl-C and Ctrl-Z leave ``agent``.
+def quiet_the_terminal() -> None:
+    """Stop whatever draws on the terminal (each pulse, `asking_quiets`, and
+    the welcome's own) and flush it, before a question takes the terminal.
+    """
+    from agent_runtimes.chat.welcome import stop_waiting
+
+    for quiet in list(_BEFORE_ASKING):
+        quiet()
+    stop_waiting()
+    sys.stdout.flush()
+
+
+def _asked(make: Callable[[], Any]) -> Any:
+    """The answer to the questionary question ``make`` builds; Ctrl-C and Ctrl-Z leave ``agent``.
+
+    Built once the terminal is quiet (`quiet_the_terminal`): a question
+    built while a rich ``Live`` runs writes to the ``FileProxy`` the Live put
+    in ``sys.stdout``, which holds each line until Enter, so the question was
+    not seen until Enter was pressed, and drawn garbled after.
 
     Both raise a KeyboardInterrupt, which ``agent`` answers with its goodbye:
     ``unsafe_ask`` does not swallow Ctrl-C as "Cancelled by user", and in the
@@ -299,8 +316,8 @@ def _asked(question: Any) -> Any:
     def _(event: Any) -> None:
         event.app.exit(exception=KeyboardInterrupt())
 
-    for quiet in list(_BEFORE_ASKING):
-        quiet()
+    quiet_the_terminal()
+    question = make()
     application = question.application
     application.key_bindings = merge_key_bindings(
         [application.key_bindings or KeyBindings(), leave]
@@ -313,7 +330,7 @@ def _select(question: str, choices: list[tuple], default: str) -> Optional[str]:
     import questionary
 
     return _asked(
-        questionary.select(
+        lambda: questionary.select(
             question,
             choices=select_choices(choices),
             default=default,
@@ -325,13 +342,15 @@ def _select(question: str, choices: list[tuple], default: str) -> Optional[str]:
 def _text(question: str, default: str, validate: Callable[[str], Any]) -> Optional[str]:
     import questionary
 
-    return _asked(questionary.text(question, default=default, validate=validate))
+    return _asked(
+        lambda: questionary.text(question, default=default, validate=validate)
+    )
 
 
 def _confirm(question: str, default: bool) -> Optional[bool]:
     import questionary
 
-    return _asked(questionary.confirm(question, default=default))
+    return _asked(lambda: questionary.confirm(question, default=default))
 
 
 def minutes_problem(text: str) -> Optional[str]:
@@ -769,10 +788,10 @@ def runtime_agent_name(runtime: Any) -> str:
     return ", ".join(agentspec_name(spec) for spec in runtime_agentspecs(runtime))
 
 
-def runtime_line(runtime: Any) -> str:
+def runtime_line(runtime: Any, phase: str = "") -> str:
     """A running runtime as the workspace names it: its agent's name, its
-    sessions (as the Operator records them), its environment and the minutes
-    it has left, then its uid, once.
+    sessions (as the Operator records them), its environment, its phase when
+    known, and the minutes it has left, then its uid, once.
     """
     uid = str(getattr(runtime, "runtime_name", "") or "")
     count = int(getattr(runtime, "sessions", 0) or 0)
@@ -782,6 +801,8 @@ def runtime_line(runtime: Any) -> str:
     # agent), never "no agent yet", which read as no session (the user,
     # 5 December 2026), nor the runtime's generated name.
     parts = [sessions, str(runtime.environment)]
+    if phase:
+        parts.append(phase)
     if left is not None:
         parts.append(f"{left} min left")
     return f"{runtime_agent_name(runtime) or 'An agent'} — {', '.join(parts)} · {uid}"
@@ -1086,27 +1107,142 @@ def minutes_left(expired_at: Any, now: Optional[float] = None) -> Optional[int]:
     return max(0, int((end - now) // 60))
 
 
+def runtime_phases(client: Any) -> dict[str, str]:
+    """The phase of each of the person's runtimes, by uid, as their Agents
+    say it (``GET /agents``: running, paused…); empty when they cannot be read.
+    The runtimes' own listing holds a paused runtime too, without its phase.
+    """
+    try:
+        agents = client.list_agents()
+    except Exception:  # noqa: BLE001 - unread: no phase is said
+        return {}
+    phases: dict[str, str] = {}
+    for agent in agents or []:
+        for held in agent.get("runtimes") or []:
+            uid = str(held.get("object") or "").removeprefix("runtime-").lower()
+            if uid:
+                phases[uid] = str(held.get("phase") or agent.get("phase") or "")
+    return phases
+
+
+#: The answers of the start's first question that launch rather than go back.
+LAUNCH_DEFAULT = "__default__"
+LAUNCH_NEW = "__new__"
+
+
+def default_agent_label(spec_id: str) -> str:
+    """The default agentspec as the start offers it: ``🧾 Accountant``."""
+    try:
+        from agent_runtimes.specs.agents import get_agent_spec
+
+        found = get_agent_spec(spec_id)
+    except Exception:  # noqa: BLE001 - a catalogue that cannot be read: the id
+        found = None
+    emoji = str(getattr(found, "emoji", "") or "").strip()
+    name = str(getattr(found, "name", "") or "").strip() or spec_id
+    return f"{emoji} {name}".strip()
+
+
+def choose_start(
+    runtimes: list[Any],
+    *,
+    can_ask: bool,
+    ask: Optional[Callable[..., Optional[str]]] = None,
+    agent_id: Optional[str] = None,
+    phases: Optional[dict[str, str]] = None,
+    default: Optional[str] = None,
+) -> Any:
+    """The start's first question: an agent to go back to, or a launch.
+
+    Each running or paused agent runtime (of ``agent_id`` when named, or
+    of none yet), said by its agent's name, sessions, environment, phase
+    (``phases``) and uid; then ``Launch default agent (<default>)`` when a
+    default is offered, and ``Launch a new agent``. Asked when there is an
+    agent to go back to or a default to offer, and somebody to ask.
+
+    Returns
+    -------
+    Any
+        The runtime picked (a paused one is resumed by the caller),
+        `LAUNCH_DEFAULT`, `LAUNCH_NEW`, or None when nothing was asked.
+    """
+    phases = phases or {}
+    agents = [r for r in runtimes if is_agent_runtime(r)]
+    if agent_id:
+        # Those of another agentspec are left out; one that names none yet is
+        # given this one when picked (`ensure_agentspec`).
+        agents = [
+            r for r in agents if agent_id in (runtime_agentspecs(r) or [agent_id])
+        ]
+    if not can_ask or not (agents or default):
+        return None
+    choices = []
+    for runtime in agents:
+        phase = phases.get(str(runtime.runtime_name).lower(), "")
+        verb = "Resume" if phase == "paused" else "Reconnect to"
+        choices.append((f"{verb} {runtime_line(runtime, phase)}", runtime.runtime_name))
+    if default:
+        choices.append((f"Launch default agent ({default})", LAUNCH_DEFAULT))
+    choices.append(("Launch a new agent", LAUNCH_NEW))
+    question = (
+        "You have agents on Datalayer." if agents else "Which agent do you launch?"
+    )
+    answer = (ask or _select)(question, choices, choices[0][1])
+    if answer is None:
+        raise KeyboardInterrupt
+    if answer in (LAUNCH_DEFAULT, LAUNCH_NEW):
+        return answer
+    return next((r for r in agents if r.runtime_name == answer), None)
+
+
 def choose_running(
     runtimes: list[Any],
     *,
     can_ask: bool,
     ask: Optional[Callable[..., Optional[str]]] = None,
+    agent_id: Optional[str] = None,
+    phases: Optional[dict[str, str]] = None,
 ) -> Optional[Any]:
-    """A running agent runtime to go back to, or None to launch a new one."""
-    agents = [r for r in runtimes if is_agent_runtime(r)]
-    if not agents or not can_ask:
-        return None
-    new = "__new__"
-    choices = []
-    for runtime in agents:
-        choices.append((f"Reconnect to {runtime_line(runtime)}", runtime.runtime_name))
-    choices.append(("Launch a new agent", new))
-    answer = (ask or _select)(
-        "You have agents running on Datalayer.", choices, choices[0][1]
+    """A running or paused agent runtime to go back to, or None to launch a
+    new one (`choose_start` without a default offered).
+    """
+    picked = choose_start(
+        runtimes, can_ask=can_ask, ask=ask, agent_id=agent_id, phases=phases
     )
-    if answer is None:
-        raise KeyboardInterrupt
-    return next((r for r in agents if r.runtime_name == answer), None)
+    return None if picked in (None, LAUNCH_DEFAULT, LAUNCH_NEW) else picked
+
+
+def resume_running(
+    client: Any, runtime: Any, status: Callable[[str], None], timeout: float = 300.0
+) -> Any:
+    """Resume a paused runtime picked to go back to, and its row once it runs
+    again: a new pod, so a new address. Refused (`CloudRefused`) in a sentence.
+    """
+    from agent_runtimes.commands.runtimes import RuntimesRefused, wait_for_phase
+
+    uid = str(runtime.runtime_name)
+    status(f"Resuming {runtime_agent_name(runtime) or uid}…")
+    try:
+        answer = client.runtimes.resume(uid)
+        if isinstance(answer, dict) and not answer.get("success", True):
+            raise RuntimesRefused(
+                f"Runtime {uid} was not resumed: {answer.get('message') or 'no answer'}."
+            )
+        wait_for_phase(
+            client,
+            uid,
+            "running",
+            undone="paused",
+            timeout=timeout,
+            say=lambda sentence: None,
+            said="resuming",
+        )
+    except RuntimesRefused as refused:
+        raise CloudRefused(str(refused)) from None
+    for row in client.list_runtimes():
+        if str(row.runtime_name).lower() == uid.lower():
+            return row
+    raise CloudRefused(f"Runtime {uid} was resumed and is not listed.")
 
 
 def speak_ag_ui(relay_url: str, timeout: float = 120.0) -> bool:
@@ -1459,6 +1595,7 @@ def launch_cloud(
     note: Callable[[str], None] = lambda message: None,
     agentspec: Optional[dict[str, Any]] = None,
     agent_setup: Optional[dict[str, Any]] = None,
+    pick_agent: Optional[Callable[[], str]] = None,
 ) -> CloudLaunch:
     """Launch a cloud runtime for an agent, or go back to one, and the relay that reaches it.
 
@@ -1501,8 +1638,28 @@ def launch_cloud(
         if back is None:
             raise CloudRefused(f"{named.runtime_name} is running but does not answer.")
         return back
+    # A bare `agent` (``pick_agent``) offers the default agentspec as a
+    # shortcut, not forced: ``Launch a new agent`` lists the agentspecs.
+    offered_default = (
+        default_agentspec()
+        if pick_agent is not None and not agent_id and default_agentspec_is_set()
+        else None
+    )
+    started = None
     if reconnect and not agentspec:
-        again = choose_running(offer.running, can_ask=asking)
+        phases = runtime_phases(client) if asking else {}
+        started = choose_start(
+            offer.running,
+            can_ask=asking,
+            agent_id=agent_id,
+            phases=phases,
+            default=default_agent_label(offered_default) if offered_default else None,
+        )
+        again = None if started in (None, LAUNCH_DEFAULT, LAUNCH_NEW) else started
+        if again is not None and phases.get(str(again.runtime_name).lower()) == (
+            "paused"
+        ):
+            again = resume_running(client, again, status)
         if again is not None:
             back = _attach(
                 again,
@@ -1516,15 +1673,26 @@ def launch_cloud(
                 return back
             # A note, not a step: the environment may be asked next.
             note(f"{again.runtime_name} does not answer: launching a new agent.")
+    if not agent_id and started == LAUNCH_DEFAULT and offered_default:
+        agent_id = offered_default
+    elif not agent_id and started == LAUNCH_NEW and pick_agent is not None:
+        quiet_the_terminal()
+        agent_id = pick_agent()
+    if not agent_id:
+        if pick_agent is not None and not default_agentspec_is_set():
+            # A new agent, no default set: its agentspec asked now, after the
+            # agents to go back to and before the environment.
+            quiet_the_terminal()
+            agent_id = pick_agent()
+        else:
+            agent_id = default_agentspec()
+            note(
+                f"The runtime's agent is {agent_id}, your default agentspec "
+                "(`agent specs set-default <id>` sets another); -a <agentspec> for this launch."
+            )
     chosen = choose_environment(
         offer.environments, environment=environment, can_ask=asking
     )
-    if not agent_id:
-        agent_id = default_agentspec()
-        note(
-            f"The runtime's agent is {agent_id}, your default agentspec "
-            "(`agent specs set-default <id>` sets another); -a <agentspec> for this launch."
-        )
     name = agent_name_of(agent_definition(agent_id, agentspec)[1], agent_id, label)
     unmetered = unmetered_launch()
     if unmetered:
