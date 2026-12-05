@@ -709,19 +709,18 @@ def set_api_prefix(prefix: str) -> None:
     _api_prefix = prefix
 
 
-def _extract_trigger_config(spec_obj: Any) -> dict[str, Any]:
-    """Extract a trigger config dict from a spec-like object."""
-    trigger_raw: Any | None = None
+def _extract_trigger_config(spec_obj: Any, trigger_type: str) -> dict[str, Any]:
+    """The first of a spec's ``triggers`` of ``trigger_type``; ``{}`` when it has none."""
     if isinstance(spec_obj, dict):
-        trigger_raw = spec_obj.get("trigger")
+        triggers_raw = spec_obj.get("triggers")
     elif hasattr(spec_obj, "model_dump"):
-        try:
-            trigger_raw = spec_obj.model_dump(by_alias=True).get("trigger")
-        except Exception:
-            trigger_raw = None
-    if trigger_raw is None:
-        trigger_raw = getattr(spec_obj, "trigger", None)
-    return trigger_raw if isinstance(trigger_raw, dict) else {}
+        triggers_raw = spec_obj.model_dump(by_alias=True).get("triggers")
+    else:
+        triggers_raw = getattr(spec_obj, "triggers", None)
+    for trigger in triggers_raw or []:
+        if isinstance(trigger, dict) and trigger.get("type") == trigger_type:
+            return trigger
+    return {}
 
 
 # ============================================================================
@@ -3560,7 +3559,7 @@ async def _create_agent(
                     has_spec_frontend_tools=has_spec_frontend_tools,
                     approval_tool_ids=approval_tool_ids or [],
                     is_triggered=bool(
-                        _lib_spec and getattr(_lib_spec, "trigger", None)
+                        _lib_spec and getattr(_lib_spec, "triggers", None)
                     ),
                 )
                 register_vercel_agent(agent_id, vercel_adapter)
@@ -4346,7 +4345,7 @@ async def update_agent_transport(
                 agent_id=agent_id,
                 has_spec_frontend_tools=_has_ft,
                 has_approval_tools=_has_approval,
-                is_triggered=bool(stored_spec.get("trigger")),
+                is_triggered=bool(stored_spec.get("triggers")),
             )
             register_vercel_agent(agent_id, vercel_adapter)
             logger.info(f"Registered agent with Vercel AI: {agent_id}")
@@ -6649,15 +6648,16 @@ async def trigger_run(
     if pair is None:
         raise HTTPException(status_code=404, detail=f"Agent '{agent_id}' not found")
 
-    # Resolve trigger config from agent spec
+    # Resolve the trigger of the run's type from the agent spec's triggers
     _agent_adapter, agent_info = pair
+    trigger_type = body.source or "once"
     trigger_config: dict[str, Any] = {}
     agent_spec_id: str = agent_id  # fallback
 
     # Preferred source: stored creation spec for this concrete agent.
     stored_spec = get_stored_agent_spec(agent_id) or {}
     if stored_spec:
-        trigger_config = _extract_trigger_config(stored_spec)
+        trigger_config = _extract_trigger_config(stored_spec, trigger_type)
         agent_spec_id = str(
             stored_spec.get("agent_spec_id")
             or stored_spec.get("agentSpecId")
@@ -6668,7 +6668,7 @@ async def trigger_run(
     if not trigger_config and agent_spec_id and agent_spec_id != agent_id:
         lib_spec = get_library_agent_spec(agent_spec_id)
         if lib_spec is not None:
-            trigger_config = _extract_trigger_config(lib_spec)
+            trigger_config = _extract_trigger_config(lib_spec, trigger_type)
 
     # Extract user token from Authorization header
     auth_header = request.headers.get("Authorization", "")
@@ -6687,7 +6687,6 @@ async def trigger_run(
     from agent_runtimes.context.identities import IdentityContextManager
     from agent_runtimes.invoker import get_invoker
 
-    trigger_type = body.source or "once"
     invoker = get_invoker(
         trigger_type=trigger_type,
         agent_id=agent_id,
