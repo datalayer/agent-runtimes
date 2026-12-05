@@ -1296,7 +1296,7 @@ def draft_left(client: Any, agent_uid: str) -> str:
     try:
         client.delete_agent(agent_uid)
     except AgentRefusedError as refused:
-        return f"Its agent {agent_uid} is left as a draft ({refused.reason}): `agent list --phase draft`."
+        return f"Its agent {agent_uid} is left as a draft ({refused.reason}): `agent ls --phase draft`."
     return f"Its agent {agent_uid} was deleted."
 
 

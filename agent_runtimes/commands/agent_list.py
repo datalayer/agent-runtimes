@@ -1,10 +1,12 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Your agents on Datalayer: `agent list`.
+"""Your agents on Datalayer: `agent ls`.
 
 Reads ``GET /api/runtimes/v1/agents`` (`AgentClient.list_agents`), the
-Operator's `Agent` objects: yours, then those shared with you, each with its
+Operator's `Agent` objects, and keeps yours (the Operator says `access:
+owner`): never an agent shared with you, nor another account's public one
+such as the Operator's always-on demos (the user, 5 December 2026). Each with its
 uid, name, phase (draft, running, paused, stopped), where it runs and who it
 is billed to. ``--phase`` lists one phase only. A refusal is a sentence on
 standard error and the command exits 1.
@@ -52,6 +54,11 @@ def row_of(agent: Mapping[str, Any]) -> Dict[str, Any]:
     }
 
 
+def own_agents(agents: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """The agents the caller owns, as the Operator says it (`access: owner`)."""
+    return [agent for agent in agents if agent.get("access") == "owner"]
+
+
 def list_agents_command(
     phase: Optional[str] = typer.Option(
         None,
@@ -65,7 +72,7 @@ def list_agents_command(
 ) -> None:
     """Your agents on Datalayer: uid, name, phase, engine, billed to.
 
-    Yours, then those shared with you. The phase is the Operator's: draft
+    Yours only: not those shared with you, nor the demos. The phase is the Operator's: draft
     (never launched), running, paused or stopped. With --phase, one phase
     only.
     """
@@ -79,7 +86,7 @@ def list_agents_command(
     except AgentRefusedError as refused:
         _refuse(f"Your agents could not be listed: {refused.reason}")
         return
-    rows = [row_of(agent) for agent in agents]
+    rows = [row_of(agent) for agent in own_agents(agents)]
     if as_json:
         _print_json({"agents": rows})
         return
