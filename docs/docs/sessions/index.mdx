@@ -223,6 +223,18 @@ export (`DELETE …/sessions/{session_uid}`, the runtime's own token) and keeps
 it as an ended conversation; the person is answered what the Operator
 answered.
 
+What the Operator keeps is in Solr's `sessions` collection, one document per
+session, its id the session's address `<AGENT_ULID>:<SESSION_ULID>`:
+
+- `paused_conversation`: written as the runtime pauses, read back and deleted
+  as it resumes; never swept by age.
+- `ended_conversation`: written as the session ends; readable, never resumed;
+  deleted with the session or after `DATALAYER_ENDED_CONVERSATIONS_KEEP_DAYS`
+  (30 days).
+
+A runtime that goes without a pause (its pod lost) has nothing exported: the
+conversations it held in memory are gone.
+
 A save that lost a race — the same session saved by somebody else meanwhile
 — is Pydantic AI's `ConversationConflict`, answered as a 409 in a sentence:
 nothing is lost, the session is loaded again before it is saved.
