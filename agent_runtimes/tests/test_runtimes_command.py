@@ -124,9 +124,22 @@ class FakeDatalayer:
     def __init__(self, runtimes: FakeRuntimes) -> None:
         self.runtimes = runtimes
         self.created: List[Dict[str, Any]] = []
+        #: The Agents made before each launch (`POST /agents`), and those deleted.
+        self.agents_made: List[Dict[str, Any]] = []
+        self.agents_deleted: List[str] = []
 
     def _get_api_key(self) -> str:
         return TOKEN
+
+    def launch_credits(self, environment: str, minutes: float) -> float:
+        return 0.01 * 60 * minutes
+
+    def create_agent(self, **asked: Any) -> Dict[str, Any]:
+        self.agents_made.append(asked)
+        return {"uid": f"01AGENT{len(self.agents_made)}", "name": asked["name"]}
+
+    def delete_agent(self, uid: str) -> None:
+        self.agents_deleted.append(uid)
 
     def create_runtime(self, **asked: Any) -> Any:
         self.created.append(asked)
@@ -461,9 +474,16 @@ def test_create_asks_nothing_and_answers_the_uid_and_phase(
         30,
         "assistant",
     )
+    # The Agent is made first, from the catalogue's spec, with its launch
+    # choices; the runtime is launched for it by its uid.
+    [made] = fakes["datalayer"].agents_made
+    assert (made["made_by"], made["spec"]["id"]) == ("catalogue", "assistant")
+    assert made["max_credits"] == pytest.approx(0.01 * 60 * 30)
+    assert asked["agent_uid"] == "01AGENT1"
     answered = _json_of(result)
     assert answered["phase"] == "pending" and answered["agent_spec_id"] == "assistant"
     assert answered["uid"] in fakes["runtimes"].records and answered["agent_uid"] == ""
+    assert answered["agent"] == "01AGENT1"
     assert "your default agentspec" in result.stderr
     named = runner.invoke(
         command.app,
@@ -527,6 +547,25 @@ def test_create_refused_by_datalayer_is_a_sentence(fakes: Dict[str, Any]) -> Non
     result = runner.invoke(command.app, ["create", "-a", "assistant"])
     assert result.exit_code == 1
     assert "Datalayer refused the runtime: Runtime creation failed" in result.output
+    assert "Its agent 01AGENT1 was deleted." in result.output
+    assert fakes["datalayer"].agents_deleted == ["01AGENT1"]
+
+
+def test_create_without_an_agent_launches_nothing(fakes: Dict[str, Any]) -> None:
+    from agent_runtimes.client.agent_client import AgentRefusedError
+
+    def refuse(**asked: Any) -> Any:
+        raise AgentRefusedError(409, "You hold 5 drafts, the most you may.")
+
+    fakes["datalayer"].create_agent = refuse
+    result = runner.invoke(command.app, ["create", "-a", "assistant"])
+    assert result.exit_code == 1
+    assert "did not make the agent" in result.output
+    assert "You hold 5 drafts, the most you may." in result.output
+    assert fakes["datalayer"].created == []
+    unknown = runner.invoke(command.app, ["create", "-a", "no-such-spec-anywhere"])
+    assert unknown.exit_code == 1
+    assert "No agentspec no-such-spec-anywhere in the catalogue" in unknown.output
 
 
 # --- pause and resume ----------------------------------------------------------------------------

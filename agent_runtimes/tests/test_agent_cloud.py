@@ -100,9 +100,19 @@ class FakeDatalayer:
     refuse: Optional[str] = None
     created: dict = field(default_factory=dict)
     stopped: List[str] = field(default_factory=list)
+    #: The Agents made before each launch (`POST /agents`), and those deleted.
+    agents_made: List[dict] = field(default_factory=list)
+    agents_deleted: List[str] = field(default_factory=list)
 
     def _get_api_key(self) -> str:
         return "the-token"
+
+    def create_agent(self, **asked: Any) -> dict:
+        self.agents_made.append(asked)
+        return {"uid": "01AGENT", "name": asked["name"]}
+
+    def delete_agent(self, uid: str) -> None:
+        self.agents_deleted.append(uid)
 
     def list_environments(self) -> list:
         return list(ENVIRONMENTS)
@@ -398,11 +408,18 @@ def test_a_new_runtime_asks_for_an_environment_and_runs_the_default_agentspec(
         assert asked == [
             "In which environment?",
         ]
+        # The Agent is made first, from the catalogue's spec, with its launch
+        # choices; the runtime is launched for it by its uid.
         assert datalayer.created == {
             "environment": "ai-agents-env",
             "time_reservation": 10,
             "agent_spec_id": "accountant",
+            "agent_uid": "01AGENT",
         }
+        [made] = datalayer.agents_made
+        assert made["made_by"] == "catalogue"
+        assert made["spec"]["id"] == "accountant"
+        assert made["max_credits"] == pytest.approx(0.0008 * 60 * 10)
         assert any("accountant, your default agentspec" in line for line in notes)
         assert started.agent_spec_id == "accountant"
         assert started.credits == pytest.approx(0.0008 * 60 * 10)
@@ -494,8 +511,61 @@ def test_an_agentspec_the_runtime_lacks_stops_the_runtime_in_a_sentence(
     monkeypatch.setattr(launch, "speak_ag_ui", lambda url, timeout=120.0: False)
     monkeypatch.setattr(launch, "library_has", lambda url, spec: False)
     with pytest.raises(CloudRefused, match="not available on runtime-1.*was stopped"):
-        launch.launch_cloud("brand-new-spec", can_ask=False)
+        launch.launch_cloud("crawler", can_ask=False)
     assert datalayer.stopped == ["runtime-1"]
+
+
+def test_an_agentspec_the_catalogue_lacks_makes_no_agent_and_launches_nothing(
+    datalayer: FakeDatalayer,
+) -> None:
+    with pytest.raises(
+        CloudRefused, match="No agentspec brand-new-spec in the catalogue"
+    ):
+        launch.launch_cloud("brand-new-spec", can_ask=False)
+    assert datalayer.agents_made == [] and datalayer.created == {}
+
+
+def test_an_agent_datalayer_refuses_to_make_launches_nothing(
+    datalayer: FakeDatalayer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from agent_runtimes.client.agent_client import AgentRefusedError
+
+    def refuse(**asked: Any) -> dict:
+        raise AgentRefusedError(409, "You hold 5 drafts, the most you may.")
+
+    monkeypatch.setattr(datalayer, "create_agent", refuse)
+    with pytest.raises(
+        CloudRefused, match="did not make the agent Crawler: You hold 5 drafts"
+    ):
+        launch.launch_cloud("crawler", can_ask=False)
+    assert datalayer.created == {}
+
+
+def test_a_refused_launch_deletes_the_agent_made_for_it(
+    datalayer: FakeDatalayer,
+) -> None:
+    datalayer.refuse = "pool empty"
+    with pytest.raises(CloudRefused, match="pool empty Its agent 01AGENT was deleted"):
+        launch.launch_cloud("crawler", can_ask=False)
+    assert datalayer.agents_deleted == ["01AGENT"]
+
+
+def test_an_application_s_agent_is_made_from_its_spec(datalayer: FakeDatalayer) -> None:
+    document = {"id": "my-app", "name": "My app", "tags": ["x"], "description": "Mine."}
+    started = launch.launch_cloud(
+        "assistant", can_ask=False, agentspec=document, label="My app"
+    )
+    try:
+        [made] = datalayer.agents_made
+        assert (made["made_by"], made["name"], made["spec"]) == (
+            "spec",
+            "My app",
+            document,
+        )
+        assert (made["tags"], made["description"]) == (["x"], "Mine.")
+        assert datalayer.created["agent_uid"] == "01AGENT"
+    finally:
+        started.relay.stop()
 
 
 def test_a_runtime_gone_back_to_is_left_running_without_somebody_to_ask() -> None:

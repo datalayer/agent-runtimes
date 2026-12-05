@@ -578,6 +578,11 @@ def harnesses_command() -> None:
 for _group in COMMAND_GROUPS:
     app.add_typer(import_module(_group).app)
 
+# `agent list`: your agents on Datalayer (the Operator's `Agent` objects).
+app.command("list")(
+    import_module("agent_runtimes.commands.agent_list").list_agents_command
+)
+
 
 @app.command()
 def about() -> None:

@@ -12,8 +12,10 @@ answers to standard output; every refusal is a sentence and the command exits 1.
 
 What each calls, through Runtimes (which proxies the Operator):
 
-- ``create``: ``POST /api/runtimes/v1/runtimes`` (`AgentClient.create_runtime`,
-  the body ``{environment: {name}, given_name, credits_limit, agent_spec_id}``);
+- ``create``: ``POST /api/runtimes/v1/agents`` makes the agent with its
+  launch choices (`AgentClient.create_agent`), then ``POST
+  /api/runtimes/v1/runtimes`` (`AgentClient.create_runtime`, the body
+  ``{environment: {name}, given_name, credits_limit, agent_spec_id, agent_uid}``);
   ``--wait`` reads ``GET /api/runtimes/v1/runtimes/{uid}`` until the phase is
   ``running``, then the runtime's own ``GET /api/v1/runtime-agents`` for its
   agent's ULID.
@@ -578,9 +580,17 @@ def create(
 ) -> None:
     """Create a runtime on Datalayer for an agent, asking nothing.
 
-    Its uid and phase are answered, and with --wait its agent's ULID once it runs.
+    The agent is made first with its launch choices (billed to the account
+    the CLI bills, at most what the reservation costs, on Datalayer), then
+    its runtime is launched for it. Its uid and phase are answered, and with
+    --wait its agent's ULID once it runs.
     """
-    from agent_runtimes.agent.launch import default_agentspec
+    from agent_runtimes.agent.launch import (
+        CloudRefused,
+        default_agentspec,
+        draft_left,
+        make_agent,
+    )
 
     agent_id = str(agent or "").strip()
     if not agent_id:
@@ -590,8 +600,16 @@ def create(
         )
     try:
         client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
+        try:
+            max_credits = client.launch_credits(environment, minutes)
+            made = make_agent(client, agent_id, max_credits=max_credits)
+        except ValueError as refused:
+            raise RuntimesRefused(f"Datalayer refused the runtime: {refused}") from None
+        except CloudRefused as refused:
+            raise RuntimesRefused(str(refused)) from None
         _say(
-            f"Creating a runtime for {agent_id} on {environment}, reserved {minutes} min…"
+            f"Agent {made} made; creating its runtime for {agent_id} on {environment}, "
+            f"reserved {minutes} min…"
         )
         try:
             created = client.create_runtime(
@@ -599,9 +617,12 @@ def create(
                 environment=environment,
                 time_reservation=minutes,
                 agent_spec_id=agent_id,
+                agent_uid=made,
             )
         except (RuntimeError, ValueError) as refused:
-            raise RuntimesRefused(f"Datalayer refused the runtime: {refused}") from None
+            raise RuntimesRefused(
+                f"Datalayer refused the runtime: {refused} {draft_left(client, made)}"
+            ) from None
         uid = str(
             getattr(created, "uid", "") or getattr(created, "runtime_name", "") or ""
         )
@@ -641,6 +662,7 @@ def create(
             "environment": row["environment"] or environment,
             "minutes": minutes,
             "agent_uid": agent_uid,
+            "agent": made,
         }
     )
     if as_json:

@@ -269,9 +269,19 @@ class FakeClient:
         self.stopped: List[str] = []
         self.created: dict = {}
         self.stops = stops
+        #: The Agents made before each launch (`POST /agents`), and those deleted.
+        self.agents_made: List[dict] = []
+        self.agents_deleted: List[str] = []
 
     def _get_api_key(self) -> str:
         return "the-token"
+
+    def create_agent(self, **asked: Any) -> dict:
+        self.agents_made.append(asked)
+        return {"uid": "01AGENT", "name": asked["name"]}
+
+    def delete_agent(self, uid: str) -> None:
+        self.agents_deleted.append(uid)
 
     def list_environments(self) -> list:
         return [Env("ai-agents-env", "Agents", 0.02, AGENT_CAPABILITIES)]
@@ -307,7 +317,9 @@ def test_launch_reserves_what_was_chosen_and_reaches_it_through_a_relay(
             "environment": "ai-agents-env",
             "time_reservation": 15,
             "agent_spec_id": "crawler",
+            "agent_uid": "01AGENT",
         }
+        assert client.agents_made[0]["made_by"] == "catalogue"
         assert (
             started.relay.target == "https://run1.example/agent-runtimes/pool/runtime-1"
         )

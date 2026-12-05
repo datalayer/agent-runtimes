@@ -1232,6 +1232,72 @@ def attached_refusal(runtime_name: str, agentspec_name: str) -> str:
     )
 
 
+def agent_definition(
+    agent_id: str, agentspec: Optional[dict[str, Any]] = None
+) -> tuple[str, dict[str, Any]]:
+    """How the Agent of a launch is made and its spec: ``spec`` for an agent
+    spec given whole (a file, the Studio's, a deployment's), else ``catalogue``
+    for the catalogue's agentspec ``agent_id``; refused (`CloudRefused`) when
+    the catalogue has no such agentspec."""
+    if agentspec:
+        return "spec", dict(agentspec)
+    from agent_runtimes.specs.agents import get_agent_spec
+
+    found = get_agent_spec(agent_id)
+    if found is None:
+        raise CloudRefused(
+            f"No agentspec {agent_id} in the catalogue: `agent agentspecs ls` lists them."
+        )
+    return "catalogue", found.model_dump(mode="json")
+
+
+def make_agent(
+    client: Any,
+    agent_id: str,
+    *,
+    max_credits: float,
+    agentspec: Optional[dict[str, Any]] = None,
+    label: Optional[str] = None,
+) -> str:
+    """Make the Agent a launch runs, with its launch choices (billed to the
+    account the CLI bills, `AgentClient.billing_entity`, at most ``max_credits`` a launch, on Datalayer, no
+    mounts); its uid. Refused in the server's sentence (`CloudRefused`): a
+    limit reached, a choice refused. Nothing is launched without one."""
+    from agent_runtimes.client.agent_client import AgentRefusedError
+
+    made_by, spec = agent_definition(agent_id, agentspec)
+    name = str(spec.get("name") or label or agent_id).strip()
+    tags = [str(t) for t in spec.get("tags") or [] if isinstance(t, str)]
+    try:
+        agent = client.create_agent(
+            made_by=made_by,
+            name=name,
+            description=str(spec.get("description") or ""),
+            tags=tags,
+            spec=spec,
+            max_credits=max_credits,
+        )
+    except AgentRefusedError as refused:
+        raise CloudRefused(
+            f"Datalayer did not make the agent {name}: {refused.reason}"
+        ) from None
+    uid = str(agent.get("uid") or "")
+    if not uid:
+        raise CloudRefused(f"Datalayer made the agent {name} but named no uid.")
+    return uid
+
+
+def draft_left(client: Any, agent_uid: str) -> str:
+    """The Agent of a refused launch, deleted so it holds no draft; said in a sentence."""
+    from agent_runtimes.client.agent_client import AgentRefusedError
+
+    try:
+        client.delete_agent(agent_uid)
+    except AgentRefusedError as refused:
+        return f"Its agent {agent_uid} is left as a draft ({refused.reason}): `agent list --phase draft`."
+    return f"Its agent {agent_uid} was deleted."
+
+
 def launch_cloud(
     agent_id: Optional[str],
     *,
@@ -1329,16 +1395,27 @@ def launch_cloud(
             f"Launching {label or agent_id} on Datalayer ({chosen.name}, {reserved} min, "
             f"at most {credits_for(chosen, reserved):.2f} credits)…"
         )
+    agent_uid = make_agent(
+        client,
+        agent_id,
+        max_credits=credits_for(chosen, reserved),
+        agentspec=agentspec,
+        label=label,
+    )
+    status(f"Agent {agent_uid} made; launching its runtime…")
     try:
         created = client.create_runtime(
             environment=chosen.name,
             time_reservation=reserved,
             agent_spec_id=agent_id,
+            agent_uid=agent_uid,
             **({"agentspec": dict(agentspec)} if agentspec else {}),
             **({"agent_setup": dict(agent_setup)} if agent_setup else {}),
         )
     except (RuntimeError, ValueError) as error:
-        raise CloudRefused(f"Datalayer refused the launch: {error}") from None
+        raise CloudRefused(
+            f"Datalayer refused the launch: {error} {draft_left(client, agent_uid)}"
+        ) from None
     relay = Relay(
         target=build_agent_runtimes_base_url(created.ingress), token=token
     ).start()
