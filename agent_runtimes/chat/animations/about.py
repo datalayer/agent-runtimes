@@ -6,17 +6,23 @@
 import asyncio
 import time
 
-from rich.console import Console
+from rich.console import Console, Group
 from rich.live import Live
 from rich.panel import Panel
 from rich.style import Style
 from rich.text import Text
 
-from ..banner import AGENT_VERSION, AGENT_WORDMARK
+from ..banner import agent_heading
 from .utils import check_escape_pressed, raw_terminal
 
 # Primary accent color (matches tux.py)
 STYLE_PRIMARY = Style(color="rgb(26,188,156)")
+
+
+def _about_panel(content: Text) -> Panel:
+    """The about box: its title the first line inside, never in its border."""
+    heading = Text(f" {agent_heading()}", style=STYLE_PRIMARY + Style(bold=True))
+    return Panel(Group(heading, content), border_style=STYLE_PRIMARY)
 
 
 async def about_animation(console: Console) -> None:
@@ -102,12 +108,7 @@ async def about_animation(console: Console) -> None:
 
 {tagline}
 """)
-        return Panel(
-            initial,
-            border_style=STYLE_PRIMARY,
-            title=f" ☰ {AGENT_WORDMARK} {AGENT_VERSION} ",
-            subtitle="",
-        )
+        return _about_panel(initial)
 
     escaped = False
 
@@ -130,14 +131,7 @@ async def about_animation(console: Console) -> None:
                         break
                     if time.time() - start_time >= duration:
                         break
-                    live.update(
-                        Panel(
-                            frame,
-                            border_style=STYLE_PRIMARY,
-                            title=f" ☰ {AGENT_WORDMARK} {AGENT_VERSION} ",
-                            subtitle="",
-                        )
-                    )
+                    live.update(_about_panel(frame))
                     await asyncio.sleep(0.15)
                 if escaped:
                     break
@@ -168,14 +162,7 @@ async def about_animation(console: Console) -> None:
 
 {tagline}
 """)
-                    live.update(
-                        Panel(
-                            frame,
-                            border_style=STYLE_PRIMARY,
-                            title=f" ☰ {AGENT_WORDMARK} {AGENT_VERSION} ",
-                            subtitle="",
-                        )
-                    )
+                    live.update(_about_panel(frame))
                     await asyncio.sleep(0.08)
 
                     if check_escape_pressed():
@@ -191,14 +178,7 @@ async def about_animation(console: Console) -> None:
 
 {tagline}
 """)
-                    live.update(
-                        Panel(
-                            frame,
-                            border_style=STYLE_PRIMARY,
-                            title=f" ☰ {AGENT_WORDMARK} {AGENT_VERSION} ",
-                            subtitle="",
-                        )
-                    )
+                    live.update(_about_panel(frame))
                     await asyncio.sleep(0.08)
 
                     if check_escape_pressed():
@@ -214,14 +194,7 @@ async def about_animation(console: Console) -> None:
 
 {tagline}
 """)
-                    live.update(
-                        Panel(
-                            frame,
-                            border_style=STYLE_PRIMARY,
-                            title=f" ☰ {AGENT_WORDMARK} {AGENT_VERSION} ",
-                            subtitle="",
-                        )
-                    )
+                    live.update(_about_panel(frame))
                     await asyncio.sleep(0.08)
 
                     if check_escape_pressed():
@@ -237,14 +210,7 @@ async def about_animation(console: Console) -> None:
 
 {tagline}
 """)
-                    live.update(
-                        Panel(
-                            frame,
-                            border_style=STYLE_PRIMARY,
-                            title=f" ☰ {AGENT_WORDMARK} {AGENT_VERSION} ",
-                            subtitle="",
-                        )
-                    )
+                    live.update(_about_panel(frame))
                     await asyncio.sleep(0.08)
 
             # Phase 3: Blinking for 2 seconds at final position
@@ -315,14 +281,7 @@ async def about_animation(console: Console) -> None:
                             break
                         if time.time() - start_time >= duration:
                             break
-                        live.update(
-                            Panel(
-                                frame,
-                                border_style=STYLE_PRIMARY,
-                                title=f" ☰ {AGENT_WORDMARK} {AGENT_VERSION} ",
-                                subtitle="",
-                            )
-                        )
+                        live.update(_about_panel(frame))
                         await asyncio.sleep(0.15)
                     if escaped:
                         break

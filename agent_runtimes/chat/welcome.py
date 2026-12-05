@@ -197,10 +197,9 @@ def draw(console: Any, lines: list[str], cwd: str) -> None:
     from rich.text import Text
 
     from .banner import (
-        AGENT_VERSION,
-        AGENT_WORDMARK,
         DATALAYER_MARK,
         DATALAYER_MARK_STAND_IN,
+        agent_heading,
         drawn_cells,
     )
 
@@ -270,12 +269,15 @@ def draw(console: Any, lines: list[str], cwd: str) -> None:
     # one-cell stand-in and the mark put back, so the corner is in line.
     stands_in = drawn_cells(DATALAYER_MARK) != cell_len(DATALAYER_MARK)
     mark = DATALAYER_MARK_STAND_IN if stands_in else DATALAYER_MARK
-    title = f" {mark} {AGENT_WORDMARK} {AGENT_VERSION} by Datalayer "
+    # The title is the box's first line, not its border's.
+    heading = Text(f" {agent_heading(mark, by=True)}", style=primary + Style(bold=True))
 
     main_panel = Panel(
-        Group(Columns([left_panel, right_panel], equal=False, expand=True), footer),
-        title=title,
-        title_align="left",
+        Group(
+            heading,
+            Columns([left_panel, right_panel], equal=False, expand=True),
+            footer,
+        ),
         border_style=primary,
         box=ROUNDED,
     )

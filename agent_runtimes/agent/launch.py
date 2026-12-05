@@ -1215,10 +1215,20 @@ def choose_running(
 def resume_running(
     client: Any, runtime: Any, status: Callable[[str], None], timeout: float = 300.0
 ) -> Any:
-    """Resume a paused runtime picked to go back to, and its row once it runs
-    again: a new pod, so a new address. Refused (`CloudRefused`) in a sentence.
+    """Resume a paused runtime picked to go back to, and the runtime it runs
+    on once it runs again: refused (`CloudRefused`) in a sentence.
+
+    A resume places the agent on a runtime of the pool, under a new uid and
+    address: ``GET /runtimes/{uid}`` on the paused uid answers that runtime,
+    which is the one reached, never a listing searched for the old uid.
     """
-    from agent_runtimes.commands.runtimes import RuntimesRefused, wait_for_phase
+    from types import SimpleNamespace
+
+    from agent_runtimes.commands.runtimes import (
+        RuntimesRefused,
+        environment_of,
+        wait_for_phase,
+    )
 
     uid = str(runtime.runtime_name)
     status(f"Resuming {runtime_agent_name(runtime) or uid}…")
@@ -1228,7 +1238,7 @@ def resume_running(
             raise RuntimesRefused(
                 f"Runtime {uid} was not resumed: {answer.get('message') or 'no answer'}."
             )
-        wait_for_phase(
+        record = wait_for_phase(
             client,
             uid,
             "running",
@@ -1239,10 +1249,20 @@ def resume_running(
         )
     except RuntimesRefused as refused:
         raise CloudRefused(str(refused)) from None
-    for row in client.list_runtimes():
-        if str(row.runtime_name).lower() == uid.lower():
-            return row
-    raise CloudRefused(f"Runtime {uid} was resumed and is not listed.")
+    ingress = str(record.get("ingress") or "")
+    if not ingress:
+        raise CloudRefused(f"Runtime {uid} was resumed and says no address.")
+    return SimpleNamespace(
+        runtime_name=str(record.get("runtime_name") or record.get("uid") or uid),
+        environment=environment_of(record) or str(runtime.environment),
+        ingress=ingress,
+        jupyter_token=str(record.get("token") or ""),
+        expired_at=record.get("expired_at"),
+        unmetered=bool(record.get("unmetered", False)),
+        agents=list(record.get("agents") or getattr(runtime, "agents", None) or []),
+        kind="agent",
+        sessions=int(getattr(runtime, "sessions", 0) or 0),
+    )
 
 
 def speak_ag_ui(relay_url: str, timeout: float = 120.0) -> bool:

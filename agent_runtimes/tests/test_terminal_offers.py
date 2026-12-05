@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from rich.text import Text
+
 import agent_runtimes
 from agent_runtimes.chat.banner import (
     AGENT_VERSION,
@@ -103,7 +105,32 @@ class TestTerminalConstruction:
 
 class TestWordmark:
     def test_the_terminal_writes_the_librarys_name(self) -> None:
-        assert AGENT_WORDMARK == "AGENT RUNTIMES"
+        assert AGENT_WORDMARK == "Agent Runtimes"
+
+    def test_the_title_is_the_box_s_first_line_never_its_border(self) -> None:
+        from io import StringIO
+
+        from rich.console import Console
+
+        from agent_runtimes.chat.animations.about import _about_panel
+        from agent_runtimes.chat.welcome import draw
+
+        out = StringIO()
+        console = Console(file=out, width=120, color_system=None)
+        draw(console, ["Welcome!"], "~/here")
+        lines = out.getvalue().splitlines()
+        # A plain top border, the title inside, written as the library's name.
+        assert set(lines[0][1:-1]) == {"─"}
+        assert f"Agent Runtimes {AGENT_VERSION} by Datalayer" in lines[1]
+        assert "AGENT RUNTIMES" not in out.getvalue()
+
+        out = StringIO()
+        Console(file=out, width=80, color_system=None).print(
+            _about_panel(Text("tagline"))
+        )
+        lines = out.getvalue().splitlines()
+        assert set(lines[0][1:-1]) == {"─"}
+        assert f"☰ Agent Runtimes {AGENT_VERSION}" in lines[1]
 
     def test_the_wordmark_is_written_in_one_place(self) -> None:
         for path in CHAT_DIR.rglob("*.py"):

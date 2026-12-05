@@ -42,16 +42,23 @@ RESET = "\033[0m"
 # via ``print_goodbye`` so the message stays consistent.
 GOODBYE_URL = "https://datalayer.ai"
 
-#: The wordmark the terminal writes: the library's name, AGENT RUNTIMES; one
-#: string so the banner, the panel title and the about screen cannot drift
-#: apart.
-AGENT_WORDMARK = "AGENT RUNTIMES"
+#: The wordmark the terminal writes: the library's name, Agent Runtimes; one
+#: string so the welcome and the about screen cannot drift apart.
+AGENT_WORDMARK = "Agent Runtimes"
 #: What the goodbye line wishes, for a line that reads as a sentence.
 AGENT_WORDMARK_VERB = "GOING"
 #: The version the terminal shows: the library's own, so it cannot drift from
 #: what is installed. (`agent_runtimes.__init__` does not import this package,
 #: so reading it here is no cycle.)
 AGENT_VERSION = __import__("agent_runtimes").__version__
+
+
+def agent_heading(mark: str = "\u2630", by: bool = False) -> str:
+    """The first line inside the welcome and the about box, never in its border:
+    ``☰ Agent Runtimes 1.13.26``, with ``by Datalayer`` on the welcome.
+    """
+    return f"{mark} {AGENT_WORDMARK} {AGENT_VERSION}" + (" by Datalayer" if by else "")
+
 
 #: Datalayer's mark, before the wordmark in the prompt's header.
 DATALAYER_MARK = "\u2630"

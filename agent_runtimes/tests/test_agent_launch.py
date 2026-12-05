@@ -961,7 +961,7 @@ def test_no_pulse_draws_while_a_question_is_built_and_asked(
     assert seen == [("built", None, False), ("asked", None, False)]
 
 
-def _kept(store: List[Any], item: Any, result: str) -> str:
+def _kept(store: List[Any], item: Any, result: Any) -> Any:
     """Keep ``item`` in ``store`` and answer ``result``, as a stub recording its calls."""
     store.append(item)
     return result
@@ -1064,3 +1064,42 @@ def test_running_agents_are_asked_before_any_spec_and_go_back_without_one(
     started.relay.stop()
     assert asked[0][0] == first and len(asked[0][1]) == 2
     assert "01cc" in asked[0][1][0]
+
+
+def test_a_paused_agent_picked_is_resumed_and_reached_on_its_new_runtime(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    paused = HeldRuntime("01old", "ai-agents-env", [{"agentSpecId": "blank"}])
+    client, asked = _start_recorded(
+        monkeypatch, {"You have agents on Datalayer.": "01old"}, [paused]
+    )
+    client.list_agents = lambda phase=None: [
+        {
+            "phase": "paused",
+            "runtimes": [{"object": "runtime-01old", "phase": "paused"}],
+        }
+    ]
+    resumed: List[str] = []
+    # Resumed on a runtime of the pool: a new uid and address, read on the old uid.
+    new = {
+        "uid": "01new",
+        "runtime_name": "01new",
+        "phase": "running",
+        "environment": {"name": "ai-agents-env"},
+        "ingress": "https://run1.example/jupyter/server/p/01new",
+        "token": "new-token",
+        "agents": [{"agentSpecId": "blank"}],
+    }
+    client.runtimes = SimpleNamespace(
+        resume=lambda uid: _kept(resumed, uid, {"success": True}),
+        get=lambda uid: {"success": True, "runtime": new},
+    )
+    back = launch.launch_cloud(None, pick_agent=lambda: "terra")
+    try:
+        assert resumed == ["01old"]
+        assert back.runtime_name == "01new" and client.created == {}
+        assert back.relay.target == "https://run1.example/agent-runtimes/p/01new"
+    finally:
+        back.relay.stop()
