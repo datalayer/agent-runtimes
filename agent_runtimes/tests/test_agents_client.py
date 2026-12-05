@@ -78,8 +78,8 @@ def a_client() -> AgentClient:
     client = AgentClient.__new__(AgentClient)
     client._urls = SimpleNamespace(runtimes_url=RUNTIMES_URL, iam_url=RUNTIMES_URL)
     client._external_token = None
-    client._get_api_key = lambda: "the-token"  # type: ignore[method-assign]
-    client.get_profile = lambda: SimpleNamespace(uid="01KME", handle_s="eric")  # type: ignore[method-assign]
+    client._get_api_key = lambda: "the-token"
+    client.get_profile = lambda: SimpleNamespace(uid="01KME", handle_s="eric")
     return client
 
 

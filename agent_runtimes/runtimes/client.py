@@ -80,7 +80,6 @@ def _is_transient_runtime_create_error(message: str) -> bool:
     )
 
 
-
 #: What a launch of an Operator Agent never sends: Runtimes reads them from the
 #: Agent (its launch choices and its definition) and refuses a body naming one.
 AGENT_CHOICE_FIELDS = (
@@ -97,6 +96,7 @@ AGENT_CHOICE_FIELDS = (
     "agent_spec_id",
     "home_folder_mounts",
 )
+
 
 class _Response(Protocol):
     """What the client reads of an HTTP response."""

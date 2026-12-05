@@ -1122,7 +1122,8 @@ class AgentClient(
     ) -> tuple[str, float, bool]:
         """The environment launched, what a second of it costs, and whether
         that was remembered from a listing of the last hour; refused
-        (`ValueError`) when it is not found or cannot be priced."""
+        (`ValueError`) when it is not found or cannot be priced.
+        """
         recalled = environment_prices.recall(self._urls.runtimes_url, environment)
         entry = None
         if recalled is None:
@@ -1162,7 +1163,8 @@ class AgentClient(
     ) -> float:
         """The most a launch of ``time_reservation`` minutes in ``environment``
         reserves, in credits: what `create_runtime` sends as its limit, and an
-        Agent's ``max_credits``."""
+        Agent's ``max_credits``.
+        """
         _, burning_rate, _ = self._priced(environment, version)
         return burning_rate * 60.0 * time_reservation
 
@@ -1932,7 +1934,8 @@ class AgentClient(
         bills (``--billing-entity-uid``/``--billing-entity-handle``, read from
         ``DATALAYER_ACCOUNT_UID`` and ``DATALAYER_ACCOUNT_HANDLE``), an
         organization when it is not the caller's own; else the caller's own
-        account (``{type: user, uid, handle}``)."""
+        account (``{type: user, uid, handle}``).
+        """
         profile = self.get_profile()
         said = str(
             os.environ.get("DATALAYER_ACCOUNT_UID")

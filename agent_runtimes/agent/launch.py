@@ -1238,7 +1238,8 @@ def agent_definition(
     """How the Agent of a launch is made and its spec: ``spec`` for an agent
     spec given whole (a file, the Studio's, a deployment's), else ``catalogue``
     for the catalogue's agentspec ``agent_id``; refused (`CloudRefused`) when
-    the catalogue has no such agentspec."""
+    the catalogue has no such agentspec.
+    """
     if agentspec:
         return "spec", dict(agentspec)
     from agent_runtimes.specs.agents import get_agent_spec
@@ -1262,7 +1263,8 @@ def make_agent(
     """Make the Agent a launch runs, with its launch choices (billed to the
     account the CLI bills, `AgentClient.billing_entity`, at most ``max_credits`` a launch, on Datalayer, no
     mounts); its uid. Refused in the server's sentence (`CloudRefused`): a
-    limit reached, a choice refused. Nothing is launched without one."""
+    limit reached, a choice refused. Nothing is launched without one.
+    """
     from agent_runtimes.client.agent_client import AgentRefusedError
 
     made_by, spec = agent_definition(agent_id, agentspec)

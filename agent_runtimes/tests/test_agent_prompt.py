@@ -259,6 +259,8 @@ def test_a_cloud_run_stops_the_runtime_unless_kept(
         "environment": "ai-agents-env",
         "time_reservation": 5,
         "agent_spec_id": "assistant",
+        # The Agent made first; the runtime is launched for it by its uid.
+        "agent_uid": "01AGENT",
     }
     assert on_datalayer.stopped == ["runtime-1"]
     captured = capsys.readouterr()

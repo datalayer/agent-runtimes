@@ -28,7 +28,9 @@ def test_the_launch_s_edits_win_as_new_agent_sends_them(library) -> None:
         **library.model_dump(by_alias=True, exclude_none=True),
         "systemPrompt": "Edited goal",
         "goal": "Edited goal",
-        "triggers": [{"type": "once", "at": "launch", "prompt": "Reply with the word fired."}],
+        "triggers": [
+            {"type": "once", "at": "launch", "prompt": "Reply with the word fired."}
+        ],
         # What New Agent sends in its own form is not read here, never refused for it.
         "evals": [],
         "codemode": {"enabled": True},
@@ -36,7 +38,9 @@ def test_the_launch_s_edits_win_as_new_agent_sends_them(library) -> None:
     }
     made = launch_over_library(library, launch)
     assert made.system_prompt == "Edited goal" and made.goal == "Edited goal"
-    assert _extract_trigger_config(made, "once")["prompt"] == "Reply with the word fired."
+    assert (
+        _extract_trigger_config(made, "once")["prompt"] == "Reply with the word fired."
+    )
     # What it reaches stays the library's, which its secrets were declared for.
     assert made.skills == library.skills and made.id == library.id
 
