@@ -4,7 +4,7 @@
  */
 
 /**
- * The Agent Inspector over the page: a large dialog, the inspector loaded
+ * The Agent Inspector over the page: a dialog of nearly the whole window, the inspector loaded
  * only when it opens, drawing the spans the agent's chat or team records
  * into its tracer. Esc closes it.
  *
@@ -18,6 +18,20 @@ import { Text } from '@primer/react';
 import type { OtelLiveTracer } from '@datalayer/core/lib/otel/live';
 
 const AgentInspector = lazy(() => import('./AgentInspector'));
+
+/**
+ * Nearly the whole window, as the browser session's dialog: up to 1400px
+ * wide and 90% of the window's height, past Primer's xlarge (960px) (the
+ * user, 5 December 2026). `&&&` outweighs Primer's own width and height.
+ */
+export const AGENT_INSPECTOR_DIALOG_SX = {
+  '&&&': {
+    width: 'min(1400px, calc(100vw - 32px))',
+    maxWidth: 'calc(100vw - 32px)',
+    height: 'calc(90vh)',
+    maxHeight: 'calc(100vh - 32px)',
+  },
+} as const;
 
 export type AgentInspectorDialogProps = {
   tracer: OtelLiveTracer | null;
@@ -40,6 +54,7 @@ export function AgentInspectorDialog({
       onClose={onClose}
       width="xlarge"
       height="large"
+      sx={AGENT_INSPECTOR_DIALOG_SX}
       data-agent-inspector-dialog=""
     >
       <Suspense
@@ -50,7 +65,7 @@ export function AgentInspectorDialog({
         <AgentInspector
           tracer={tracer}
           agent={agent}
-          maxHeight="calc(80vh - 140px)"
+          maxHeight="calc(90vh - 140px)"
           emptyText="Nothing recorded yet: what the agent does shows here as it does it."
         />
       </Suspense>
