@@ -9,11 +9,12 @@ Every command names a session by its **address**, `<agent_uid>:<session_uid>`.
 
 ## Pick a session
 
-`agent sessions`, with nothing else, lists your sessions to pick one from, in
-two groups:
+`agent sessions`, with nothing else, is `agent sessions ls`: your sessions,
+newest first, each by its address. `agent --resume` alone lists them to pick
+one from, in two groups:
 
 ```text
-$ agent sessions
+$ agent --resume
 Type to filter.
 On this machine (1)
    A session is kept in the files of its agent on this machine, under its address <agent>:<session>, until you delete it, seen only here and resumed by a runtime on this machine.
@@ -87,7 +88,7 @@ Two shortcuts, as you start `agent`:
 | --- | --- |
 | `agent --continue`, `agent -c` | Go on with your most recent session that is not ended, without asking. With `-a <agent>`, that agent's; with `--local` or `--cloud`, in that place. |
 | `agent --resume <address>` | Go on with that session, where it lives. |
-| `agent --resume` | Pick one: the same as `agent sessions`. |
+| `agent --resume` | Pick one, from your sessions in two groups. |
 | `agent --resume <address> --prompt "…"`, `agent -c --prompt "…"` | Go on with that session (or the most recent) for the lines given, then stop: the session is resumed first, where it lives, and each line is its next turn. Add `--prompt /pause` to pause it again, its runtime given back. |
 
 ## Where a session lives
@@ -243,7 +244,7 @@ the platform kept.
 ## `agents`: join a session, or start one
 
 `agents` is a program of its own, installed with `agent`. It opens the
-screen `agent sessions` opens — the same groups, the same sentences under
+screen `agent --resume` opens — the same groups, the same sentences under
 their titles, the same table, filter and keys — with its **launch rows**
 first, above the sessions: *Start a new session on Datalayer* with your
 default agentspec (`agent agentspecs get-default`), highlighted, and *Start a new

@@ -765,7 +765,7 @@ machine and on Datalayer (`--cloud`) alike. The whole of it is on the
 - **`/resume <n or address>`** goes on with a session, by its number in the last `/sessions` or by its address: its conversation is loaded and your next message is its next turn.
 - **`/sessions <n or address>`** switches the prompt to that session, as `/resume` does; the one it was on is left as it is.
 - **`/transfer`** moves this session to the other place — from this machine to Datalayer, or back — under the same session uid, and goes on with it there.
-- **`agent sessions`**, alone, is the picker of `agents`: your sessions in two groups, *On this machine* and *On Datalayer*, one to choose and resume, fork, export, delete or start over, or a new one to start. **`agent --continue`** (`-c`) goes on with the most recent one without asking, **`agent --resume <address>`** with the one named, and `agent --resume` alone opens the picker.
+- **`agent sessions`**, alone, is `agent sessions ls`: your sessions, newest first, each by its address. The picker of `agents` — your sessions in two groups, *On this machine* and *On Datalayer*, one to choose and resume, fork, export, delete or start over, or a new one to start — is `agent --resume` alone. **`agent --continue`** (`-c`) goes on with the most recent one without asking, **`agent --resume <address>`** with the one named, and `agent --resume` alone opens the picker.
 - **Outside the prompt**: `agent sessions ls`, `show`, `new`, `rename`, `delete`, `fork`, `export` and `import` act on a session by its address — in this machine's files for a local agent, through its runtime on Datalayer for a cloud one, or on the runtime `--server` names.
 
 A session on this machine is kept in the files of its agent under `~/.datalayer/agent-runtimes/sessions/<agent_uid>/`, until you delete it, seen only here. A session on Datalayer is kept by its runtime, and by the platform while paused; it is seen on the web, in the desktop app and from any machine signed in. Signed out, only those on this machine are listed. A session keeps its session uid for its whole life; its address changes with its agent when it moves.
@@ -1061,7 +1061,7 @@ The CLI includes server/control commands plus runtime-management command groups.
 | `runtimes` | Agent runtimes: `ls`, `create`, `get`, `update`, `terminate` (`delete`), `inspect`, `health` |
 | `nodes` | Agent Node commands |
 | `benchmarks` | Benchmarking commands |
-| `sessions` | Alone, the picker of `agents`: your sessions on this machine and on Datalayer, or a new one. A session's verbs, each by its address: `ls`, `show`, `new`, `rename`, `delete`, `fork`, `export`, `import`; `--server` for a runtime to act on directly. See [`agent sessions`](../sessions/cli.mdx) |
+| `sessions` | Alone, `ls`: your sessions, newest first. A session's verbs, each by its address: `ls`, `show`, `new`, `rename`, `delete`, `fork`, `export`, `import`; `--server` for a runtime to act on directly. See [`agent sessions`](../sessions/cli.mdx) |
 | `checkpoints` | Runtime checkpoint commands. Checkpoints are switched off on Datalayer: an agent is paused and resumed through its session (`sessions pause`, `sessions resume`) |
 | `console` | Runtime console commands |
 | `envs` | Environment management commands |

@@ -40,8 +40,8 @@ app = typer.Typer(
     name="sessions",
     help=(
         "Your agent sessions, on this machine and on Datalayer, by address.\n\n"
-        "With nothing else: the picker of `agents`, your sessions on this machine and "
-        "on Datalayer to resume, export, delete, fork or start over, or a new one. "
+        "With nothing else: `ls`, your sessions newest first, each by its address "
+        "(`agent --resume` alone opens the picker). "
         "Else: ls, show, new, rename, delete, fork, export, import, each by a session's "
         "address <agent>:<session>."
     ),
@@ -677,21 +677,16 @@ def run_picker(
 def sessions(
     ctx: typer.Context,
     as_json: bool = typer.Option(
-        False, "--json", help="Print the two groups as JSON, and pick nothing."
+        False, "--json", help="With nothing else: print them as JSON."
     ),
 ) -> None:
-    """Your sessions. With nothing else: the picker of `agents`.
+    """Your sessions. With nothing else: `agent sessions ls` (the user, 5 December 2026).
 
-    Two groups, each a table: a session's address, state, kind, agent,
-    turns, age and title. Enter resumes one where it lives; the keys for
-    export, delete, fork and start over are said under the list. Above the
-    sessions, a new session on Datalayer with your default agentspec, or on
-    this machine. The verbs below act on a session by its address.
+    The picker is `agent --resume` alone, or `agents`. The verbs below act
+    on a session by its address.
     """
     if ctx.invoked_subcommand is None:
-        from agent_runtimes.commands.agents import pick_or_start
-
-        pick_or_start(as_json, False)
+        ls(local=False, cloud=False, agent="", as_json=as_json, server=None)
 
 
 # --- the verbs ---------------------------------------------------------------------
