@@ -443,7 +443,7 @@ export const ACCOUNTANT_DEMO_AGENTSPEC_0_0_12: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [MCP_SERVER_MAP['odoo-accounting:0.0.1']],
@@ -585,6 +585,8 @@ export const ACCOUNTANT_AGENTSPEC_0_0_1: Agentspec = {
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [
     MCP_SERVER_MAP['odoo:0.0.1'],
@@ -709,7 +711,7 @@ export const ACCOUNTING_AGENTSPEC_0_0_3: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [MCP_SERVER_MAP['odoo-accounting:0.0.1']],
@@ -1722,6 +1724,8 @@ export const ASSISTANT_AGENTSPEC_0_0_1: Agentspec = {
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -2324,6 +2328,8 @@ export const BELGIAN_FEDERAL_AGENTSPEC_0_0_1: Agentspec = {
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [
     MCP_SERVER_MAP['belgium-minfin:0.0.1'],
@@ -2455,6 +2461,8 @@ export const BLANK_AGENTSPEC_0_0_1: Agentspec = {
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [].filter(Boolean) as SkillSpec[],
@@ -2521,7 +2529,7 @@ export const BOOKKEEPING_DESK_AGENTSPEC_0_0_3: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -2942,6 +2950,8 @@ export const CHANGE_DETECTION_AGENTSPEC_0_0_4: Agentspec = {
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [MCP_SERVER_MAP['earthdata:0.0.1']],
   skills: [
@@ -3364,7 +3374,7 @@ export const CLOUDER_DEMO_AGENTSPEC_0_0_17: Agentspec = {
   listed: false,
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -3555,6 +3565,8 @@ export const CLOUDER_AGENTSPEC_0_0_2: Agentspec = {
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -5249,6 +5261,8 @@ export const CRAWLER_AGENTSPEC_0_0_1: Agentspec = {
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [MCP_SERVER_MAP['tavily:0.0.1']],
   skills: [
@@ -5380,6 +5394,8 @@ export const CROP_MONITORING_AGENTSPEC_0_0_4: Agentspec = {
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [MCP_SERVER_MAP['earthdata:0.0.1']],
   skills: [
@@ -6175,7 +6191,7 @@ export const DATA_ANALYST_DEMO_AGENTSPEC_0_0_12: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -6476,7 +6492,7 @@ export const DATA_ANALYST_AGENTSPEC_0_0_2: Agentspec = {
   },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [
@@ -6817,7 +6833,7 @@ export const DATA_QUALITY_AGENTSPEC_0_0_4: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -7075,7 +7091,7 @@ export const DECIDE_AGENTSPEC_0_0_3: Agentspec = {
   listed: false,
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -7496,6 +7512,8 @@ export const DISASTER_ASSESSMENT_AGENTSPEC_0_0_5: Agentspec = {
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [MCP_SERVER_MAP['earthdata:0.0.1']],
   skills: [
@@ -8190,7 +8208,7 @@ export const ERRAND_RUNNER_AGENTSPEC_0_0_2: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -8337,6 +8355,8 @@ export const EVENT_RESPONSE_AGENTSPEC_0_0_5: Agentspec = {
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -8567,7 +8587,7 @@ export const EXCHANGE_DESK_AGENTSPEC_0_0_3: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -9358,7 +9378,7 @@ export const FUNCTIONAL_ANALYST_DEMO_AGENTSPEC_0_0_6: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -9607,6 +9627,8 @@ export const FUNCTIONAL_ANALYST_AGENTSPEC_0_0_1: Agentspec = {
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [
     MCP_SERVER_MAP['belgium-open-data:0.0.1'],
@@ -10204,7 +10226,7 @@ export const GUEST_DESK_AGENTSPEC_0_0_2: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -11275,7 +11297,7 @@ export const JUPYTER_NOTEBOOK_COMPACTOR_AGENTSPEC_0_0_1: Agentspec = {
   listed: false,
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -11998,6 +12020,8 @@ export const KAGENT_CHAT_AGENTSPEC_0_0_1: Agentspec = {
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [].filter(Boolean) as SkillSpec[],
@@ -12076,7 +12100,7 @@ export const LIVE_SHOP_CHAT_AGENTSPEC_0_0_3: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -12298,7 +12322,7 @@ export const MARKETER_DEMO_AGENTSPEC_0_0_13: Agentspec = {
   },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -12549,6 +12573,8 @@ export const MARKETER_AGENTSPEC_0_0_2: Agentspec = {
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [
     MCP_SERVER_MAP['discord:0.0.1'],
@@ -13000,7 +13026,7 @@ export const MODEL_CHOICE_AGENTSPEC_0_0_4: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -13496,6 +13522,8 @@ export const MONTH_END_CLOSE_AGENTSPEC_0_0_4: Agentspec = {
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [MCP_SERVER_MAP['odoo-accounting:0.0.1']],
   skills: [
@@ -14061,6 +14089,8 @@ export const ONE_SHOT_TASK_AGENTSPEC_0_0_2: Agentspec = {
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -14147,7 +14177,7 @@ export const ONLINE_SHOP_DEMO_AGENTSPEC_0_0_1: Agentspec = {
   listed: false,
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -14584,7 +14614,7 @@ export const ORDER_DESK_AGENTSPEC_0_0_2: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -14737,7 +14767,7 @@ export const ORDER_TRACKER_AGENTSPEC_0_0_2: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -15269,7 +15299,7 @@ export const PIPELINE_REPORT_AGENTSPEC_0_0_3: Agentspec = {
   listed: false,
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -17366,7 +17396,7 @@ export const QUOTE_CALCULATOR_AGENTSPEC_0_0_6: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -17790,7 +17820,7 @@ export const REPORT_FROM_A_FILE_AGENTSPEC_0_0_6: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -18546,7 +18576,7 @@ export const RETURNS_DESK_AGENTSPEC_0_0_2: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -18902,6 +18932,8 @@ export const SALES_PIPELINE_BOARD_REPORT_AGENTSPEC_0_0_2: Agentspec = {
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -18987,7 +19019,7 @@ export const SALES_AGENTSPEC_0_0_4: Agentspec = {
   listed: false,
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -19445,7 +19477,7 @@ export const SHIP_OR_FIX_AGENTSPEC_0_0_4: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -19712,7 +19744,7 @@ export const SHOP_AT_ONLINE_SHOP_AGENTSPEC_0_0_2: Agentspec = {
   listed: false,
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -19857,7 +19889,7 @@ export const SHOP_CONCIERGE_AGENTSPEC_0_0_2: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -20004,7 +20036,7 @@ export const SHOPPER_DEMO_AGENTSPEC_0_0_17: Agentspec = {
   listed: false,
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [MCP_SERVER_MAP['shopify:0.0.1']],
@@ -20140,6 +20172,8 @@ export const SHOPPER_AGENTSPEC_0_0_1: Agentspec = {
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [MCP_SERVER_MAP['shopify:0.0.1']],
   skills: [
@@ -20255,7 +20289,7 @@ export const SHOPPING_DESK_AGENTSPEC_0_0_2: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -20410,7 +20444,7 @@ export const SIGN_IN_DESK_AGENTSPEC_0_0_2: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -20562,7 +20596,7 @@ export const SIGNED_READER_AGENTSPEC_0_0_2: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -21590,7 +21624,7 @@ export const SUPPLIER_COMPARISON_AGENTSPEC_0_0_4: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -22268,7 +22302,7 @@ export const TERRA_DEMO_AGENTSPEC_0_0_12: Agentspec = {
   listed: false,
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [MCP_SERVER_MAP['earthdata:0.0.1']],
@@ -22439,6 +22473,8 @@ export const TERRA_AGENTSPEC_0_0_1: Agentspec = {
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [MCP_SERVER_MAP['earthdata:0.0.1']],
   skills: [
@@ -22795,7 +22831,7 @@ export const TRAVEL_DESK_AGENTSPEC_0_0_2: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [],
@@ -23023,7 +23059,7 @@ export const TRAVELLER_DEMO_AGENTSPEC_0_0_12: Agentspec = {
   },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [
@@ -23179,6 +23215,8 @@ export const TRAVELLER_AGENTSPEC_0_0_1: Agentspec = {
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [
     MCP_SERVER_MAP['kiwi:0.0.1'],
@@ -23718,7 +23756,7 @@ export const WEB_RESEARCH_DEMO_AGENTSPEC_0_0_2: Agentspec = {
   optional: { mcpServers: ['tavily'], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [MCP_SERVER_MAP['tavily:0.0.1']],
@@ -23873,7 +23911,7 @@ export const WEB_RESEARCH_AGENTSPEC_0_0_3: Agentspec = {
   optional: { mcpServers: ['tavily'], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-sonnet-4-6',
+    'bedrock:us.anthropic.claude-haiku-5-5',
     'alibaba:qwen-max',
   ],
   mcpServers: [MCP_SERVER_MAP['tavily:0.0.1']],
