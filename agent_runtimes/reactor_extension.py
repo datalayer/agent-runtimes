@@ -57,6 +57,7 @@ COMMAND_GROUPS: tuple[str, ...] = (
     "agent_runtimes.commands.evals",
     "agent_runtimes.commands.events",
     "agent_runtimes.commands.executions",
+    "agent_runtimes.commands.harness",
     "agent_runtimes.commands.kagent",
     "agent_runtimes.commands.mcp",
     "agent_runtimes.commands.memory",

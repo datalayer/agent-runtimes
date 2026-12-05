@@ -1052,6 +1052,7 @@ The CLI includes server/control commands plus runtime-management command groups.
 | `serve` | Serve an agent: `local:<spec>` (or `local:`, no agent) on this machine, `cloud:<spec>` or a spec alone on Datalayer, nothing at all your default agentspec on Datalayer (see [`serve` Command](#serve-command)) |
 | `runtimes ls --local` | Query running agents from a server on this machine |
 | `specs ls` | List the agent specs of the catalogue |
+| `harness` | The harnesses of the catalogue (Claude Code, Codex, OpenCode, pi): alone, the list with each one's terms (`--json` as `GET /api/v1/harnesses` answers it); `harness setup <id>` installs its adapter at the pinned version into `~/.datalayer/harnesses/<id>@<version>`, where `agent --harness <id>` launches it from. See [Harnesses](../harnesses/index.mdx) |
 | `mcp servers catalog` | Display MCP servers from the catalog |
 | `mcp servers config` | Display MCP servers from the user's config |
 | `mcp servers start` | Start MCP servers for a running agent |

@@ -559,20 +559,6 @@ except Exception as exc:  # noqa: BLE001
         raise typer.Exit(1)
 
 
-@app.command("harness")
-def harness_command() -> None:
-    """List the harnesses of the catalogue, each with its terms.
-
-    A harness — Claude Code, Codex, OpenCode, Gemini CLI, or any program
-    speaking the Agent Client Protocol — runs on this machine with
-    `agent --harness <id>`, in the directory you run from; one the catalogue
-    describes and does not offer is listed with why.
-    """
-    from agent_runtimes.chat.cli import harness
-
-    harness()
-
-
 # Register the command groups: the plugin's list, so the Datalayer CLI
 # carries every one of them (`datalayer sessions` is `agent sessions`).
 for _group in COMMAND_GROUPS:

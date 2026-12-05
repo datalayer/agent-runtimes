@@ -64,13 +64,13 @@ key — without them it is refused in the runtime's sentence, before anything
 starts:
 
 ```bash
-agent-shield setup --harness claude-code        # the pinned adapter, in ~/.agent-shield
+agent harness setup claude-code                 # the pinned adapter, in ~/.datalayer/harnesses
 export ANTHROPIC_API_KEY=...                    # a key with credit
 python harness_on_the_runtime.py --harness claude-code --prompt "Add a line to README.md saying hello"
 ```
 
 ```text
-Claude Code's adapter @agentclientprotocol/claude-agent-acp@0.91.0 is not installed: neither /home/you/.agent-shield/harnesses/claude-code@0.91.0/node_modules/.bin/claude-agent-acp (`agent-shield setup --harness claude-code`) nor 'claude-agent-acp' on the PATH (the runtime image installs it at build).
+Claude Code's adapter @agentclientprotocol/claude-agent-acp@0.91.0 is not installed: neither /home/you/.datalayer/harnesses/claude-code@0.91.0/node_modules/.bin/claude-agent-acp (`agent harness setup claude-code`) nor 'claude-agent-acp' on the PATH.
 ```
 
 Not run with Claude Code itself here: the only Anthropic key at hand has no

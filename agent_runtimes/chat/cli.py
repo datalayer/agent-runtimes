@@ -13,7 +13,7 @@ import sys
 import threading
 import time
 from enum import Enum
-from typing import TYPE_CHECKING, Any, List, Optional
+from typing import TYPE_CHECKING, Any, List, NoReturn, Optional
 
 import typer
 from pydantic_ai import Agent
@@ -2332,6 +2332,20 @@ def _prepare_harness(harness_id: str) -> None:
         harness_workspace,
         launch_command,
     )
+
+    spec = _offered_harness(harness_id)
+    os.environ.setdefault(WORKSPACE_VARIABLE, os.getcwd())
+    try:
+        launch_command(spec)
+        harness_environment(spec)
+        harness_workspace()
+    except HarnessRefused as refused:
+        raise ValueError(str(refused)) from None
+    os.environ["AGENT_RUNTIMES_HARNESS"] = harness_id
+
+
+def _offered_harness(harness_id: str) -> Any:
+    """The catalogue's spec of an offered harness, or a ``ValueError`` saying why not."""
     from agent_runtimes.specs.harnesses import HARNESS_CATALOGUE
 
     spec = HARNESS_CATALOGUE.get(harness_id)
@@ -2353,14 +2367,7 @@ def _prepare_harness(harness_id: str) -> None:
             offered_refusal(harness_id)
             or f"The harness {harness_id!r} is not offered (`agent harness`)."
         )
-    os.environ.setdefault(WORKSPACE_VARIABLE, os.getcwd())
-    try:
-        launch_command(spec)
-        harness_environment(spec)
-        harness_workspace()
-    except HarnessRefused as refused:
-        raise ValueError(str(refused)) from None
-    os.environ["AGENT_RUNTIMES_HARNESS"] = harness_id
+    return spec
 
 
 #: Each harness's emoji in `agent harness`; one not named here has the toolbox.
@@ -2395,14 +2402,23 @@ def _valued(label: str, value: object) -> str:
 
 
 @app.command()
-def harness() -> None:
+def harness(as_json: bool = False) -> None:
     """List the harnesses of the catalogue, each with its terms.
 
     A harness is a coding agent — Claude Code, Codex, OpenCode, pi
     — or any program speaking the Agent Client Protocol, run with
     `agent --harness <id>` in the directory you run from. A harness the
     catalogue describes and does not offer is listed last, with why.
+    With ``as_json``, the offered ones as ``GET /api/v1/harnesses`` answers
+    them, for a program to read.
     """
+    if as_json:
+        import json
+
+        from agent_runtimes.routes.harnesses import served_harnesses
+
+        typer.echo(json.dumps({"harnesses": served_harnesses()}, indent=2))
+        return
     from rich.console import Console
 
     from agent_runtimes.plugins.host import accepted, session_platform
@@ -2478,6 +2494,90 @@ def harness() -> None:
         )
         field("Why", escape(str(spec.unavailable_because)))
         console.print()
+
+
+def harness_setup(harness_id: str) -> None:
+    """Install a harness's adapter at the catalogue's pinned version.
+
+    The adapter goes into the harness home (``~/.datalayer/harnesses/<id>@<version>``,
+    ``agent_runtimes.adapters.acp_agent.harness_home``), with
+    ``npm install --prefix`` — where `agent --harness <id>` and a local
+    runtime launch it from, never fetched by ``npx -y`` at first run. One
+    already there is said and left. A harness that is its own program, not
+    an npm adapter, is looked for on the PATH.
+    """
+    import shutil
+
+    from agent_shield.cli import install_adapter
+    from agent_shield.config import harness_prefix
+    from agent_shield.register import RegisterRefused
+    from agent_shield.register import harness as registered_harness
+    from rich.console import Console
+
+    from agent_runtimes.adapters.acp_agent import harness_home, installed_bin
+    from agent_runtimes.chat.activity import Activity
+
+    console = Console(highlight=False, soft_wrap=True)
+
+    def refuse(sentence: str) -> NoReturn:
+        console.print(f"[red]{escape(sentence)}[/red]")
+        raise typer.Exit(1)
+
+    try:
+        spec = _offered_harness(harness_id)
+        entry = registered_harness(harness_id)
+    except (ValueError, RegisterRefused) as refused:
+        refuse(str(refused))
+    emoji = HARNESS_EMOJI.get(spec.id, HARNESS_EMOJI_DEFAULT)
+    console.print()
+    console.print(
+        f"  {emoji} [{_NAME}]{escape(spec.name)}[/{_NAME}]  "
+        f"[{_LABEL}]{escape(f'{entry.adapter} {entry.version}')}[/{_LABEL}]"
+    )
+    package = entry.npm_package
+    if package is None:
+        found = shutil.which(entry.command)
+        if found is None:
+            refuse(
+                f"{spec.name} is its own program, not an npm adapter: install "
+                f"{entry.adapter} {entry.version} yourself, on the PATH."
+            )
+        console.print(f"     [{_LABEL}]On the PATH:[/{_LABEL}] {escape(str(found))}")
+        console.print()
+        return
+    home = harness_home()
+    prefix = harness_prefix(entry.id, entry.version, home)
+    installed = installed_bin(spec, home=home)
+    if installed is not None:
+        console.print(
+            f"     [{_LABEL}]Already installed:[/{_LABEL}] {escape(str(installed / entry.command))}"
+        )
+    else:
+        if shutil.which("npm") is None:
+            needs = f" {entry.node_requirement}" if entry.node_requirement else ""
+            refuse(
+                f"{spec.name}'s adapter is an npm package: install Node{needs} with npm "
+                f"(nodejs.org), then run `agent harness setup {spec.id}` again."
+            )
+        activity = Activity(console)
+        activity.step(f"Installing {package}@{entry.version} into {prefix}…")
+        try:
+            executable = install_adapter(entry, home)
+        except RuntimeError as failed:
+            activity.stop(failed=True)
+            refuse(str(failed))
+        activity.stop()
+        if installed_bin(spec, home=home) is None:
+            refuse(
+                f"{package}@{entry.version} is installed at {executable}, and "
+                f"{spec.name} does not launch from it."
+            )
+        console.print(f"     [{_LABEL}]Installed:[/{_LABEL}] {escape(str(executable))}")
+    console.print(
+        f"     [{_LABEL}]Run it:[/{_LABEL}] "
+        f"[{_CODE}]agent --harness {escape(spec.id)}[/{_CODE}]"
+    )
+    console.print()
 
 
 @app.command()

@@ -21,8 +21,8 @@
  *   store second), the folder as the harness's workspace, the file session
  *   store, and the person's token and IAM when signed in.
  * - **The harness on the machine.** Before a coding agent starts in a folder,
- *   what `agent-shield setup --harness <id>` checks is checked here: the
- *   binaries the register names, the pinned adapter in the Shield's prefix,
+ *   what `agent harness setup <id>` needs is checked here: the
+ *   binaries the register names, the pinned adapter in the harness home,
  *   the credential the harness declares — each missing part a sentence, and
  *   `setup` offered for the part it fixes. A harness whose terms refuse the
  *   person's credential is refused in the register's words.
@@ -590,7 +590,7 @@ export function nodeMajorOf(output: string): number | null {
 }
 
 /**
- * Where `agent-shield setup` pins an adapter: `~/.agent-shield/harnesses/<id>@<version>`.
+ * Where `agent harness setup` installs an adapter: `~/.datalayer/harnesses/<id>@<version>`.
  *
  * @param home - The person's home folder.
  * @param facts - The harness.
@@ -598,7 +598,7 @@ export function nodeMajorOf(output: string): number | null {
  * @returns The prefix path.
  */
 export function shieldPrefixOf(home: string, facts: HarnessFacts): string {
-  return `${home.replace(/[\\/]+$/, '')}/.agent-shield/harnesses/${facts.id}@${facts.adapterVersion}`;
+  return `${home.replace(/[\\/]+$/, '')}/.datalayer/harnesses/${facts.id}@${facts.adapterVersion}`;
 }
 
 /**
@@ -606,10 +606,10 @@ export function shieldPrefixOf(home: string, facts: HarnessFacts): string {
  *
  * @param id - The harness.
  *
- * @returns `agent-shield setup --harness <id>`.
+ * @returns `agent harness setup <id>`.
  */
 export function setupCommandOf(id: string): string {
-  return `agent-shield setup --harness ${id}`;
+  return `agent harness setup ${id}`;
 }
 
 /** What the machine has, read by the host, judged here. */
@@ -620,7 +620,7 @@ export interface HarnessMachine {
   environment: Record<string, string | undefined>;
   /** What the host's secret store holds. */
   secrets: Record<string, string | undefined>;
-  /** Whether the pinned adapter is in the Shield's prefix. */
+  /** Whether the pinned adapter is in the harness home. */
   adapterInstalled: boolean;
   /** Whether a subscription login of the vendor's is what the machine has (no API key). */
   subscriptionLogin: boolean;
@@ -630,7 +630,7 @@ export interface HarnessMachine {
 export interface HarnessCheckPart {
   part: 'binary' | 'node' | 'adapter' | 'credential' | 'terms';
   sentence: string;
-  /** Whether `agent-shield setup` fixes it. */
+  /** Whether `agent harness setup` fixes it. */
   setup: boolean;
   /** Whether it stops the start. */
   blocking: boolean;
@@ -676,7 +676,7 @@ export function termsRefusal(
 
 /**
  * Checks a harness against the machine: binaries and Node's version, the
- * adapter in the Shield's prefix, the credential, the terms.
+ * adapter in the harness home, the credential, the terms.
  *
  * @param facts - The harness.
  * @param machine - What the machine has.
@@ -729,7 +729,7 @@ export function harnessCheck(
     parts.push({
       part: 'adapter',
       sentence: fetched
-        ? `${facts.name}'s adapter ${facts.adapter}@${facts.adapterVersion} is not pinned in the Shield's prefix: the first start fetches it with npx, or run \`${setupCommand}\` to pin it first.`
+        ? `${facts.name}'s adapter ${facts.adapter}@${facts.adapterVersion} is not installed in the harness home: run \`${setupCommand}\` in a terminal, unless it is on the PATH.`
         : `${facts.name}'s adapter ${facts.adapter} ${facts.adapterVersion} is not installed: run \`${setupCommand}\` in a terminal.`,
       setup: true,
       blocking: !fetched,

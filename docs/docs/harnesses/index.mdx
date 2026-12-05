@@ -190,8 +190,8 @@ so the proxy's own interception — tool calls classed and decided, `fs/*` and
 what needs the runtime.
 
 - **Launch and negotiate.** `initialize` resolves the harness's command from
-  its spec — an `npx` adapter is taken from `~/.agent-shield/harnesses/<id>@<version>`
-  (`agent-shield setup --harness <id>`) or from the PATH (the image's install),
+  its spec — an `npx` adapter is taken from `~/.datalayer/harnesses/<id>@<version>`
+  (`agent harness setup <id>`) or from the PATH,
   **never fetched at first run** — gives the process its spec's plain
   variables and its declared secrets by name (a missing one is refused in a
   sentence), launches it over stdio in the workspace (`AGENT_RUNTIMES_WORKSPACE_ROOT`,
@@ -249,14 +249,33 @@ what needs the runtime.
   directory `agent` runs from as its workspace, the platform's default policy, the record
   in the terminal; a missing adapter, secret or workspace is refused before
   anything starts, each in a sentence — *OpenCode's adapter opencode-ai@1.19.0
-  is not installed: neither ~/.agent-shield/harnesses/opencode@1.19.0/node_modules/.bin/opencode
-  (`agent-shield setup --harness opencode`) nor 'opencode' on the PATH …* —
+  is not installed: neither ~/.datalayer/harnesses/opencode@1.19.0/node_modules/.bin/opencode
+  (`agent harness setup opencode`) nor 'opencode' on the PATH.* —
   and so is a harness the catalogue does not offer (*The harness 'goose'
-  (goose) is not offered: …*). The adapter is installed into the Shield's
-  prefix by `agent-shield setup --harness <id>` (an `npm install --prefix`,
-  pinned), never fetched by `npx -y` at first run. **`agent harness`** lists
+  (goose) is not offered: …*). **`agent harness setup <id>`** installs the
+  adapter at the catalogue's pinned version, with `npm install --prefix`,
+  into the harness home: `~/.datalayer/harnesses/<id>@<version>`, or
+  `$AGENT_RUNTIMES_HARNESS_HOME/harnesses/<id>@<version>` when that variable
+  names another home. It is never fetched by `npx -y` at first run. One
+  already installed is said and left; one the catalogue does not offer is
+  refused with the same sentence as `agent --harness`; it needs `npm` (Node 22
+  for the Zed adapters).
+
+  ```text
+  $ agent harness setup codex
+
+    📜 Codex  @agentclientprotocol/codex-acp 2.2.2
+  ✓ Installing @agentclientprotocol/codex-acp@2.2.2 into ~/.datalayer/harnesses/codex@2.2.2…
+       Installed: ~/.datalayer/harnesses/codex@2.2.2/node_modules/.bin/codex-acp
+       Run it: agent --harness codex
+  ```
+
+  **`agent harness`** lists
   the offered harnesses with each one's adapter, credential, third-party
-  serving, licence and capabilities, then the ones not offered with why.
+  serving, licence and capabilities, then the ones not offered with why;
+  `agent harness --json` prints the offered ones as `GET /api/v1/harnesses`
+  answers them, for a program to read (the VS Code extension does, before a
+  local runtime runs).
 - **The orchestrator's channel** (the agent-runtimes part):
   `orchestration/adapters/acp.py` takes the package's channels as its
   `ShieldChannel` — `stdio:<command line>` launches a local agent, `ws://`
@@ -372,14 +391,16 @@ environment, as above. The route is `adapters/harness_inference.py`.
 
 The runtime image (`plane/etc/dockerfiles/agent-runtimes`) carries the four
 offered harnesses' adapters at the versions the register pins, installed at
-build with `npm install --prefix` into the Shield's own prefix,
-`AGENT_SHIELD_HOME=/opt/datalayer/agent-shield` —
+build with `npm install --prefix` into `/opt/datalayer/agent-shield`, the
+harness home the runtime launches them from when
+`AGENT_RUNTIMES_HARNESS_HOME` names it (the image has to set the variable:
+the runtime does not read `AGENT_SHIELD_HOME` for its adapters) —
 `harnesses/claude-code@0.91.0/node_modules/.bin/claude-agent-acp`,
 `harnesses/codex@2.2.2/node_modules/.bin/codex-acp`,
 `harnesses/opencode@1.19.0/node_modules/.bin/opencode` (its musl build) and
 `harnesses/pi@0.0.34/node_modules/.bin/pi-acp` with `pi` beside it (image
 0.0.67; 0.0.66 carried Gemini CLI in its place) — owned by the runtime's
-user (`nobody`, whose `HOME` is `/tmp`, which is why the Shield's home is
+user (`nobody`, whose `HOME` is `/tmp`, which is why the harness home is
 named rather than found under `~`), and never fetched by `npx -y` from the
 pod: **a pod reaches no package index** (the boundary refuses npm and PyPI),
 so an adapter that is not in the image cannot be installed at run time, and

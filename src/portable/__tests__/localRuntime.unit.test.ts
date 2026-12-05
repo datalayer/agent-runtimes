@@ -375,7 +375,7 @@ describe("each check's sentence", () => {
     expect(check.ok).toBe(true);
     expect(check.parts).toEqual([]);
     expect(check.credentialSource).toBe('environment');
-    expect(check.setupCommand).toBe('agent-shield setup --harness claude-code');
+    expect(check.setupCommand).toBe('agent harness setup claude-code');
   });
 
   it('says a missing binary and offers setup', () => {
@@ -393,7 +393,7 @@ describe("each check's sentence", () => {
     });
     expect(check.parts[0]?.sentence).toContain('`git`');
     expect(check.parts[0]?.sentence).toContain(
-      'agent-shield setup --harness claude-code',
+      'agent harness setup claude-code',
     );
   });
 
@@ -418,7 +418,7 @@ describe("each check's sentence", () => {
     expect(check.parts[0]?.sentence).toContain('v20.18.0');
   });
 
-  it('says an adapter not pinned, fetched by npx on the first start, and offers setup without blocking', () => {
+  it('says an adapter not in the harness home and offers setup without blocking (it may be on the PATH)', () => {
     const check = harnessCheck(
       claudeCode(),
       machine({ adapterInstalled: false }),
@@ -434,7 +434,7 @@ describe("each check's sentence", () => {
       '@agentclientprotocol/claude-agent-acp@0.91.0',
     );
     expect(shieldPrefixOf('/home/ada/', claudeCode())).toBe(
-      '/home/ada/.agent-shield/harnesses/claude-code@0.91.0',
+      '/home/ada/.datalayer/harnesses/claude-code@0.91.0',
     );
   });
 
@@ -521,6 +521,6 @@ describe("each check's sentence", () => {
   });
 
   it('shows setup whole', () => {
-    expect(setupCommandOf('codex')).toBe('agent-shield setup --harness codex');
+    expect(setupCommandOf('codex')).toBe('agent harness setup codex');
   });
 });

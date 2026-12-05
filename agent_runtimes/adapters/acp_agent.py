@@ -146,21 +146,38 @@ class HarnessRefused(RuntimeError):
 # -- launching -----------------------------------------------------------------------
 
 
+#: Names the harness home in place of ``~/.datalayer`` (the runtime image's,
+#: whose user has no home of its own).
+HARNESS_HOME_VARIABLE = "AGENT_RUNTIMES_HARNESS_HOME"
+
+
+def harness_home() -> Path:
+    """Where ``agent harness setup`` installs adapters and a harness launches them from.
+
+    Each adapter is in ``<home>/harnesses/<id>@<version>``, installed with
+    ``npm install --prefix`` at the catalogue's pinned version. The home is
+    ``$AGENT_RUNTIMES_HARNESS_HOME``, else ``~/.datalayer``, where the
+    runtime keeps its other local state.
+    """
+    named = os.environ.get(HARNESS_HOME_VARIABLE, "").strip()
+    return Path(named) if named else Path.home() / ".datalayer"
+
+
 def launch_command(harness: HarnessSpec, *, home: Path | None = None) -> list[str]:
     """The command that launches ``harness`` here, resolved; a refusal when nothing can.
 
     An adapter the spec launches through ``npx -y <package>@<version>`` is
     never fetched at first run: it is looked for where
-    ``agent-shield setup --harness <id>`` installs it
-    (``~/.agent-shield/harnesses/<id>@<version>/node_modules/.bin``) and
-    then on the PATH, where the runtime image installs it at build.
+    ``agent harness setup <id>`` installs it
+    (``~/.datalayer/harnesses/<id>@<version>/node_modules/.bin``, see
+    :func:`harness_home`) and then on the PATH.
 
     Parameters
     ----------
     harness : HarnessSpec
         The catalogue's spec.
     home : Path, optional
-        The Shield's home, for a test; ``$AGENT_SHIELD_HOME`` or ``~/.agent-shield``.
+        The harness home, for a test; :func:`harness_home` by default.
 
     Returns
     -------
@@ -189,7 +206,9 @@ def launch_command(harness: HarnessSpec, *, home: Path | None = None) -> list[st
     if not name:
         name, version = package, harness.registered.version
     executable = EXECUTABLES.get(name, name.rpartition("/")[2])
-    installed = harness_bin(harness_prefix(harness.id, version, home), executable)
+    installed = harness_bin(
+        harness_prefix(harness.id, version, home or harness_home()), executable
+    )
     on_path = shutil.which(executable)
     rest = [arg for arg in acp.args if arg not in ("-y", package)]
     if installed.is_file():
@@ -198,8 +217,8 @@ def launch_command(harness: HarnessSpec, *, home: Path | None = None) -> list[st
         return [on_path, *rest]
     raise HarnessRefused(
         f"{harness.name}'s adapter {name}@{version} is not installed: neither "
-        f"{installed} (`agent-shield setup --harness {harness.id}`) nor "
-        f"{executable!r} on the PATH (the runtime image installs it at build, SH-05)."
+        f"{installed} (`agent harness setup {harness.id}`) nor "
+        f"{executable!r} on the PATH."
     )
 
 
@@ -252,7 +271,7 @@ def harness_environment(
             )
     installed = installed_bin(harness)
     if installed is not None:
-        # An adapter installed in the Shield's prefix finds the program it
+        # An adapter installed in the harness home finds the program it
         # spawns beside itself: pi-acp runs `pi` from the PATH.
         given["PATH"] = os.pathsep.join(
             [
@@ -264,7 +283,7 @@ def harness_environment(
 
 
 def installed_bin(harness: HarnessSpec, *, home: Path | None = None) -> Path | None:
-    """The Shield-prefix ``bin`` directory the harness launches from, or ``None``
+    """The harness home's ``bin`` directory the harness launches from, or ``None``
     when it launches from the PATH, or cannot launch here.
     """
     try:
@@ -274,7 +293,9 @@ def installed_bin(harness: HarnessSpec, *, home: Path | None = None) -> Path | N
     executable = Path(command[0])
     if harness.acp is None or harness.acp.command != "npx":
         return None
-    prefix = harness_prefix(harness.id, harness.registered.version, home)
+    prefix = harness_prefix(
+        harness.id, harness.registered.version, home or harness_home()
+    )
     return executable.parent if prefix in executable.parents else None
 
 
@@ -2521,6 +2542,7 @@ def acp_harness_agent(
 
 
 __all__ = [
+    "HARNESS_HOME_VARIABLE",
     "HARNESS_SESSION_KIND",
     "MCP_MODES",
     "REFUSED",
@@ -2536,6 +2558,7 @@ __all__ = [
     "advertised_problems",
     "harness_agent",
     "harness_environment",
+    "harness_home",
     "harness_workspace",
     "launch_command",
     "lent_toolsets",

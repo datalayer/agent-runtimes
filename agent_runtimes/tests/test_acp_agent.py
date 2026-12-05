@@ -1547,7 +1547,7 @@ class TestSkillsLentInTheHarnessFormat:
 
 
 class TestResolvingACatalogueHarness:
-    def test_an_npx_adapter_is_taken_from_the_shields_prefix_or_the_path_never_fetched(
+    def test_an_npx_adapter_is_taken_from_the_harness_home_or_the_path_never_fetched(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         from agent_runtimes.specs.harnesses import get_harness
@@ -1555,9 +1555,7 @@ class TestResolvingACatalogueHarness:
         claude = get_harness("claude-code")
         assert claude is not None
         monkeypatch.setattr(shutil, "which", lambda name: None)
-        with pytest.raises(
-            HarnessRefused, match="agent-shield setup --harness claude-code"
-        ):
+        with pytest.raises(HarnessRefused, match="agent harness setup claude-code"):
             launch_command(claude, home=tmp_path)
         installed = (
             tmp_path
@@ -1586,8 +1584,8 @@ class TestResolvingACatalogueHarness:
     ) -> None:
         from agent_runtimes.specs.harnesses import get_harness
 
-        # No adapter installed in this Shield home: nothing adds a PATH of its own.
-        monkeypatch.setenv("AGENT_SHIELD_HOME", str(tmp_path))
+        # No adapter installed in this harness home: nothing adds a PATH of its own.
+        monkeypatch.setenv("AGENT_RUNTIMES_HARNESS_HOME", str(tmp_path))
 
         claude = get_harness("claude-code")
         assert claude is not None
@@ -1624,7 +1622,7 @@ class TestResolvingACatalogueHarness:
             offered, "_given", {"token": "the-inference-token", "expires_at": None}
         )
         given = harness_environment(claude, datalayer)
-        given.pop("PATH", None)  # the Shield's prefix, on a machine that has it
+        given.pop("PATH", None)  # the harness home, on a machine that has it
         fixed = harness_inference.claude_code_environment()
         assert given == {
             **fixed,
@@ -1911,9 +1909,14 @@ class TestResolvingACatalogueHarness:
         assert harness_inference.asked_tool_call("codex", malformed) is malformed
 
     def test_off_datalayer_codex_takes_the_persons_key_and_writes_nothing(
-        self, tmp_path: Path
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         from agent_runtimes.specs.harnesses import get_harness
+
+        # No adapter in this harness home: nothing adds a PATH of its own.
+        monkeypatch.setenv(
+            "AGENT_RUNTIMES_HARNESS_HOME", str(tmp_path / "harness-home")
+        )
 
         codex = get_harness("codex")
         assert codex is not None
@@ -2170,7 +2173,7 @@ class TestResolvingACatalogueHarness:
     def test_an_adapter_installed_in_the_prefix_has_its_bin_first_on_the_path(
         self, tmp_path, monkeypatch
     ) -> None:
-        """pi-acp spawns the `pi` executable from the PATH: installed beside it in the Shield's prefix."""
+        """pi-acp spawns the `pi` executable from the PATH: installed beside it in the harness home."""
         from agent_runtimes.specs.harnesses import get_harness
 
         pi = get_harness("pi")
@@ -2186,14 +2189,14 @@ class TestResolvingACatalogueHarness:
         for name in ("pi-acp", "pi"):
             (prefix_bin / name).write_text("#!/bin/sh\n")
             (prefix_bin / name).chmod(0o755)
-        monkeypatch.setenv("AGENT_SHIELD_HOME", str(tmp_path))
+        monkeypatch.setenv("AGENT_RUNTIMES_HARNESS_HOME", str(tmp_path))
         given = harness_environment(
             pi, {"ANTHROPIC_API_KEY": "sk-ant-own", "PATH": "/usr/bin:/bin"}
         )
         assert given["PATH"] == f"{prefix_bin}:/usr/bin:/bin"
         assert launch_command(pi)[0] == str(prefix_bin / "pi-acp")
         # One launched from the PATH is given no PATH of its own.
-        monkeypatch.setenv("AGENT_SHIELD_HOME", str(tmp_path / "elsewhere"))
+        monkeypatch.setenv("AGENT_RUNTIMES_HARNESS_HOME", str(tmp_path / "elsewhere"))
         monkeypatch.setattr("shutil.which", lambda name: f"/usr/local/bin/{name}")
         assert "PATH" not in harness_environment(
             pi, {"ANTHROPIC_API_KEY": "sk-ant-own", "PATH": "/usr/bin"}
@@ -2334,7 +2337,7 @@ async def test_claude_code_live(tmp_path: Path) -> None:
     """The spike's harness, live: Claude Code through its pinned adapter.
 
     Runs when a funded ``ANTHROPIC_API_KEY`` is set and the adapter is installed
-    (``agent-shield setup --harness claude-code``, or the image's install).
+    (``agent harness setup claude-code``, or the image's install).
     """
     if not os.environ.get("ANTHROPIC_API_KEY") or not os.environ.get(
         "DATALAYER_LIVE_HARNESS"
