@@ -322,14 +322,14 @@ class CliTux:
             # Never let the indicator break the response flow.
             pass
 
-    async def _handle_local_shell(self, command: str) -> None:
-        """Execute a local shell command (prefix ``!``) and print output."""
+    async def _handle_sandbox_shell(self, command: str) -> None:
+        """Run a shell command (prefix ``!``) in the agent's sandbox and print its output."""
         if not command.strip():
             self._failed("Empty shell command.")
             return
 
         self.console.print(f"$ {command}", style=STYLE_PRIMARY)
-        result = await self._executor.run_local_shell(command)
+        result = await self._executor.run_sandbox_shell(command)
 
         if result.stdout:
             self.console.print(result.stdout.rstrip("\n"), markup=False)
@@ -1515,7 +1515,7 @@ class CliTux:
     async def run_line(self, line: str) -> bool:
         """Run one line as typed at the prompt: whether it ran without error.
 
-        ``!!code`` runs in the sandbox, ``!command`` in a local shell,
+        ``!!code`` runs as Python in the sandbox, ``!command`` in its shell,
         ``/command`` is that slash command (and a prompt it answers is sent),
         and anything else is a message to the agent, whose answer streams to
         the console. The interactive prompt and ``agent --prompt`` both run
@@ -1539,7 +1539,7 @@ class CliTux:
         if line.startswith("!!"):
             await self._handle_sandbox_code(line[2:].lstrip())
         elif line.startswith("!"):
-            await self._handle_local_shell(line[1:].lstrip())
+            await self._handle_sandbox_shell(line[1:].lstrip())
         elif line.startswith("/"):
             result = await self.handle_command(line)
             # If a command returned a prompt string, send it to the agent

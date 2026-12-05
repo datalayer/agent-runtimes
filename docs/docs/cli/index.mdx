@@ -172,6 +172,7 @@ To check a runtime's models from a script or CI, without typing them in, see [Ru
 
 - **Repeat it** for several lines. They run in the order given, in **one session**, so a model switched by one line is the model the next line talks to, and the conversation carries over.
 - A line that starts with `/` runs that **slash command**, the same as at the prompt: `/models`, `/models <id>`, `/skills`, `/tools`, `/status` and the others. A command that would ask something does not: `/suggestions` lists the suggestions and sends none, and the next line runs next.
+- A line that starts with `!` runs in the **agent's sandbox shell**, as at the prompt: `!ls` lists the sandbox's working directory, not your machine's, and prints the command's output, its errors and its exit code. `!!` runs the rest of the line as **Python** in the same sandbox.
 - Any other line is a **message** to the agent, and its answer is printed.
 
 It runs **on Datalayer**, as `agent` alone does, unless you say `--local`:
