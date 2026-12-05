@@ -268,8 +268,7 @@ def _blank(folder: Path, app_id: str, kind: str, python: bool) -> List[str]:
         default_flow_style=False,
     )
     (folder / SPEC_FILE).write_text(
-        "# Written by `agent specs init`: its agent spec, reviewed like code.\n"
-        + body
+        "# Written by `agent specs init`: its agent spec, reviewed like code.\n" + body
     )
     return [SPEC_FILE]
 
@@ -343,9 +342,7 @@ def eject(spec_path: Path, out: Optional[Path] = None, *, force: bool = False) -
     target = out or spec_path.with_name(PYTHON_FILE)
     if target.exists() and not force:
         raise InitRefused(f"{target} is there already; --force overwrites it.")
-    source = _python_of_spec(
-        text, loaded["id"], spec_path.name, by="agent specs eject"
-    )
+    source = _python_of_spec(text, loaded["id"], spec_path.name, by="agent specs eject")
     with tempfile.TemporaryDirectory() as scratch:
         staged = Path(scratch) / target.name
         staged.write_text(source)
