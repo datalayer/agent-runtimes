@@ -99,7 +99,7 @@ export interface ProtocolConfig {
   /**
    * The runtime answers only the agent's own routes (OwnRoutesOnly,
    * the release gates): it serves a deployment — always-on,
-   * launched by a hosted page for it — or is the Anonymous Shared Runtime. Nothing
+   * launched by a hosted page for it. Nothing
    * outside them is opened: not the monitoring stream (an agent's
    * session asks its approvals in the conversation, over `uiSocket`), not
    * the sandbox's socket, nor any runtime-wide setting. Needs `agentSessions`.
@@ -258,6 +258,14 @@ export interface ProtocolAdapter {
    * Get agent card (for A2A protocol)
    */
   getAgentCard?(): Promise<AgentCard | null>;
+
+  /**
+   * The chat was cleared: what the adapter holds of the conversation is let
+   * go of, the id it named it with included, so the next message opens a new
+   * conversation — a new session of the agent — where the old id would go
+   * on with the one the runtime keeps, behind an empty chat.
+   */
+  resetConversation?(): void;
 
   /**
    * Check if protocol supports a specific feature

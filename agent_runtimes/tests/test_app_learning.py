@@ -131,10 +131,10 @@ def test_only_approved_skills_are_listed_and_followed(learning) -> None:
 def test_a_visitor_without_an_account_proposes_nothing(
     learning, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_runtimes.agents import anonymous_shared
+    from agent_runtimes.agents import visitors
 
     capability, service = learning
-    monkeypatch.setattr(anonymous_shared, "anonymous_shared_runtime", lambda: True)
+    monkeypatch.setattr(visitors, "in_visitor_turn", lambda: True)
     said = asyncio.run(capability.propose_skill("x", "y", "z"))
     assert said.startswith("Nothing is kept of a conversation without an account")
     assert service.asked == []

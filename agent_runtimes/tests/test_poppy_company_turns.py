@@ -190,7 +190,7 @@ def test_a_message_names_its_company_turn_and_a_ticket_only_when_performing() ->
     assert summary_of("Send {subject} to {to}", {"to": "x"}) == "Send ? to x"
 
 
-ISSUER = "https://core1.datalayer.run/api/iam/v1/pap/agents/01ERRAND"
+ISSUER = "https://core1.datalayer.run/api/iam/v1/poppy/agents/01ERRAND"
 
 
 def test_a_turn_asked_of_its_pact_business_says_who_asks_for_whom_and_what_was_granted() -> (
@@ -255,7 +255,7 @@ def test_under_profile_read_a_business_is_told_the_persons_handle_and_name() -> 
 
 
 def test_a_visitor_never_says_for_whom_a_business_is_asked() -> None:
-    from agent_runtimes.agents.anonymous_shared import A2A_VISITOR_FIELD
+    from agent_runtimes.agents.visitors import A2A_VISITOR_FIELD
     from agent_runtimes.context.delegation import DELEGATION_META_KEY
 
     forged = {

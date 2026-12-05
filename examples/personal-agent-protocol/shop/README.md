@@ -1,7 +1,7 @@
 # PAP Shop
 
 A shop and a person's own agent, both in a local runtime: the Online Shop
-(the catalogue's `online-shop` agent) published as a PAP company by
+(the catalogue's `online-shop-demo` agent) published as a PAP company by
 `PoppyCompanyCapability`, and Ada's personal agent buying from it with
 `PoppyPersonalAgentCapability`.
 
@@ -25,7 +25,7 @@ A local company offers its `agent` interface alone. On Datalayer the same
 shop also answers at its MCP, API and web addresses.
 
 ```bash
-agent specs run examples/personal-agent-protocol/shop/app.py
+agent agentspecs run examples/personal-agent-protocol/shop/app.py
 ```
 
 Read the [Operations guide](https://personalagentprotocol.org/docs/guides/operations).

@@ -1237,7 +1237,7 @@ export const AgentCommand =
  * The agent a workspace draws, as its renderer says it: its Agentspec in
  * the words the person reads. What a host's plugin reads of the agent
  * it was added to — its name, its face, its `presentation` — without the
- * host having read the spec itself (`<Agent agent="marketer-anonymous-shared">`
+ * host having read the spec itself (`<Agent agent="marketer-demo">`
  * reads a name). One per workspace, contributed by `AgentRenderer`; none in a
  * workspace that draws no agent.
  */

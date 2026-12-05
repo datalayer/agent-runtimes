@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An always-on deployment's agent served over A2A at its stable address.
+"""An always-on agent's agent served over A2A at its stable address.
 
 ai-agents makes a deployment's agent on the runtime it keeps it on, then asks
 the runtime to serve it over A2A (`PUT /api/v1/agents/a2a`): the route is the
@@ -115,7 +115,7 @@ async def test_an_agent_not_made_here_or_not_an_application_is_refused(
 
 
 def test_agent_apps_deploy_changes_the_deployment_as_the_ship_tab_would() -> None:
-    """`agent specs deploy` changes the deployment as the Ship tab would, and reads where it answers."""
+    """`agent agentspecs deploy` changes the deployment as the Ship tab would, and reads where it answers."""
     asked: list[httpx.Request] = []
 
     def ai_agents(request: httpx.Request) -> httpx.Response:

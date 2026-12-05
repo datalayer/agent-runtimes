@@ -15,7 +15,6 @@ shim per call); a request's ``traceparent`` becomes the request's span.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
 import pytest

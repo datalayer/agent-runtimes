@@ -6,7 +6,7 @@
 /**
  * A chat whose runtime answers only the agent's own routes
  * (OwnRoutesOnly, the release gates, round 19) — a deployment's,
- * always-on or launched by its hosted page, or an anonymous shared one — opens
+ * always-on or launched by its hosted page — opens
  * neither the monitoring stream (`/tool-approvals/ws`: an agent's
  * session asks its approvals in the conversation, over its ui socket) nor
  * the sandbox's socket (`/configure/sandbox/ws`, the header's indicator).

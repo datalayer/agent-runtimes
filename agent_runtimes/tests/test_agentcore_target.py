@@ -150,7 +150,7 @@ def _authorizer(audience: list[str] | None) -> dict[str, Any]:
     }
     if audience is not None:
         authorizer["allowedAudience"] = audience
-    authorizer["allowedClients"] = ["datalayer-platform"]
+    authorizer["allowedClients"] = ["datalayer-demo"]
     authorizer["customClaims"] = [
         {
             "inboundTokenClaimName": "org_uid",
@@ -223,7 +223,7 @@ def test_deploy_creates_an_agui_runtime_then_tells_it_its_arn_and_audience(
         environment={"LOG_LEVEL": "INFO"},
         authorizer=JwtAuthorizer(
             discovery_url="https://core1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration",
-            allowed_clients=("datalayer-platform",),
+            allowed_clients=("datalayer-demo",),
             custom_claims={"org_uid": "org-1"},
         ),
         client_token="deploy-crawler-0000000000000000000000",
@@ -557,12 +557,12 @@ def test_agent_agentcore_deploy_status_invoke_sessions_destroy(cli) -> None:
     from agent_runtimes.__main__ import app
 
     runner, control_stub, data_stub, state = cli
-    spec = "chat-agent"
+    spec = "assistant"
     control_stub.add_response(
         "create_agent_runtime",
         _created(),
         {
-            "agentRuntimeName": "datalayer_chat_agent",
+            "agentRuntimeName": "datalayer_assistant",
             "agentRuntimeArtifact": {"containerConfiguration": {"containerUri": IMAGE}},
             "roleArn": ROLE,
             "networkConfiguration": {"networkMode": "PUBLIC"},
@@ -575,7 +575,7 @@ def test_agent_agentcore_deploy_status_invoke_sessions_destroy(cli) -> None:
     )
     control_stub.add_response(
         "get_agent_runtime",
-        _got("READY", "datalayer_chat_agent"),
+        _got("READY", "datalayer_assistant"),
         {"agentRuntimeId": RUNTIME_ID},
     )
     control_stub.add_response(
@@ -610,7 +610,7 @@ def test_agent_agentcore_deploy_status_invoke_sessions_destroy(cli) -> None:
         ],
     )
     assert deployed.exit_code == 0, deployed.output
-    assert f"chat-agent deployed as {ARN} (UPDATING)." in deployed.output
+    assert f"assistant deployed as {ARN} (UPDATING)." in deployed.output
     assert (
         json.loads(state.read_text())["deployments"][spec]["deployment"]["arn"] == ARN
     )
@@ -635,7 +635,7 @@ def test_agent_agentcore_deploy_status_invoke_sessions_destroy(cli) -> None:
         "get_agent_runtime",
         {
             "agentRuntimeArn": ARN,
-            "agentRuntimeName": "datalayer_chat_agent",
+            "agentRuntimeName": "datalayer_assistant",
             "agentRuntimeId": RUNTIME_ID,
             "agentRuntimeVersion": "1",
             "createdAt": NOW,
@@ -648,7 +648,7 @@ def test_agent_agentcore_deploy_status_invoke_sessions_destroy(cli) -> None:
     )
     status = runner.invoke(app, ["agentcore", "status", spec])
     assert status.exit_code == 0, status.output
-    assert f"chat-agent: READY — {ARN} (version 1)" in status.output
+    assert f"assistant: READY — {ARN} (version 1)" in status.output
 
     from botocore.stub import ANY
 
@@ -699,7 +699,7 @@ def test_agent_agentcore_deploy_status_invoke_sessions_destroy(cli) -> None:
     )
     destroyed = runner.invoke(app, ["agentcore", "destroy", spec])
     assert (
-        destroyed.exit_code == 0 and f"chat-agent: {ARN} DELETING." in destroyed.output
+        destroyed.exit_code == 0 and f"assistant: {ARN} DELETING." in destroyed.output
     )
     assert json.loads(state.read_text())["deployments"] == {}
     gone = runner.invoke(app, ["agentcore", "status", spec])
@@ -719,7 +719,7 @@ def test_agent_agentcore_refuses_an_unknown_agentspec_and_a_lone_audience(cli) -
         and "is not an agentspec of the catalogue" in unknown.output
     )
     lone = runner.invoke(
-        app, ["agentcore", "deploy", "chat-agent", *base, "--audience", ARN]
+        app, ["agentcore", "deploy", "assistant", *base, "--audience", ARN]
     )
     assert lone.exit_code == 1 and "give its --discovery-url" in lone.output
 

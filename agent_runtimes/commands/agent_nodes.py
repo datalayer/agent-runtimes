@@ -14,7 +14,7 @@ from rich.console import Console
 from agent_runtimes.displays.agent_nodes import display_agent_nodes
 
 app = typer.Typer(
-    name="agent-nodes",
+    name="nodes",
     help="Manage agent nodes.",
     invoke_without_command=True,
     pretty_exceptions_show_locals=False,
@@ -48,7 +48,7 @@ def _fetch_api(
     resolved_token = _resolve_token(token)
     if not resolved_token:
         raise RuntimeError(
-            "No authentication token found. Pass --api-key, set DATALAYER_API_KEY, or run 'datalayer login'."
+            "No authentication token found. Pass --api-key, set DATALAYER_API_KEY, or run 'datalayer sign in'."
         )
     urls = DatalayerURLs.from_environment(runtimes_url=runtimes_url)
     url = f"{urls.runtimes_url}/api/runtimes/v1{path}"

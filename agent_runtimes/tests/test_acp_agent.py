@@ -1093,7 +1093,11 @@ class TestSessionsAndTheRecord:
         finally:
             await second.cleanup()
         assert "could not load its session fake_1" in texts(events)
-        assert "it starts over" in texts(events)
+        # Given the conversation so far as text, and said so: never silently.
+        assert (
+            "it starts a new one, given back the 1 earlier message(s) of this "
+            "conversation as text." in texts(events)
+        )
         # The same process: the session loads, and the fake replays no user
         # turn while the record holds one — said.
         third = an_agent(workspace, state_store=store)
@@ -1128,7 +1132,8 @@ class TestSessionsAndTheRecord:
         finally:
             await agent.cleanup()
         assert texts(events).startswith(
-            "[Shield] Fake agent's session is new: it starts over"
+            "[Shield] Fake agent's session is new: it was given back the 1 earlier "
+            "message(s) of this conversation as text."
         )
 
     async def test_the_turn_its_decisions_and_actions_reach_the_record(
@@ -1333,7 +1338,6 @@ class TestMcpLentThroughTheGateway:
         """Read-only against the gateway: the lent toolset lists its tools, and a tool outside it is refused."""
         import mcp.types as types
         from mcp.client.session import ClientSession
-        from mcp.client.stdio import StdioServerParameters, stdio_client
         from mcp.client.streamable_http import streamable_http_client
         from mcp.shared._httpx_utils import create_mcp_http_client
 
@@ -1577,8 +1581,13 @@ class TestResolvingACatalogueHarness:
             "--experimental-acp",
         ]
 
-    def test_a_declared_secret_missing_is_a_sentence(self) -> None:
+    def test_a_declared_secret_missing_is_a_sentence(
+        self, monkeypatch, tmp_path: Path
+    ) -> None:
         from agent_runtimes.specs.harnesses import get_harness
+
+        # No adapter installed in this Shield home: nothing adds a PATH of its own.
+        monkeypatch.setenv("AGENT_SHIELD_HOME", str(tmp_path))
 
         claude = get_harness("claude-code")
         assert claude is not None
@@ -2243,7 +2252,7 @@ class TestResolvingACatalogueHarness:
     async def test_a_routed_harness_waits_for_the_token_the_companion_is_giving_the_runtime(
         self, monkeypatch, tmp_path: Path
     ) -> None:
-        """An always-on deployment's first keep on a fresh runtime starts its
+        """An always-on agent's first keep on a fresh runtime starts its
         harness as the companion is still giving the runtime its token: the
         start waits, bounded, for the token."""
         from agent_runtimes.models import offered

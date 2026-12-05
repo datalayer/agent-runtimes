@@ -63,6 +63,7 @@ from personal_agent_protocol.reactor import resolve_addresses
 from reactor import PluginManifest
 
 from agent_runtimes.agents.poppy_company import POPPY_META_KEY, summary_of
+from agent_runtimes.poppy import draft
 from agent_runtimes.protocols.poppy import OPERATION_TICKETS, poppy_protocol_version
 
 #: How long a perform turn's ticket can be redeemed.
@@ -591,6 +592,7 @@ def company_config(
     resource_servers: Sequence[str] = (),
     mcp_clients: bool = False,
     consent_page: str | None = None,
+    terms: str | None = None,
 ) -> CompanyConfig:
     """What a company publishes at ``domain``, from its agent spec's ``pap.company``:
     what :class:`PoppyCompanyCapability` serves and the ``poppy.json`` of an agent
@@ -612,6 +614,11 @@ def company_config(
     ``/oauth/register``. They get tokens for ``resource_servers`` alone, with the
     company's own scopes, for 30 days, and nothing of the protocol: no Session, no
     default token. Off, nothing of this is offered.
+
+    ``terms``: the HTTPS URL of the terms of service for talking with its agent and calling
+    its APIs (PAP draft 1.1 §3.1), linked as ``tos_uri`` on each entry; the host's
+    ``AGENT_RUNTIMES_PAP_COMPANY_TERMS`` when not given (:func:`draft.company_terms`), none by
+    default.
     """
     if mcp_clients and not (consent_page and resource_servers):
         raise ValueError(
@@ -659,6 +666,7 @@ def company_config(
         operations="operations" in company.extensions,
         device_page=device_page,
         resource_servers=tuple(resource_servers),
+        **draft.company_terms_config(draft.company_terms(terms)),
     )
 
 

@@ -509,6 +509,206 @@
           }
         ]
       }
+    },
+    {
+      "name": "a list inside a block appends, the rest of the block merged",
+      "agent": {
+        "evals": {
+          "ready_at": 0.9,
+          "cases": [
+            {
+              "ask": "a"
+            },
+            {
+              "ask": "b"
+            }
+          ]
+        },
+        "record": {
+          "keep_for": "1_years",
+          "include": [
+            "conversations"
+          ]
+        }
+      },
+      "app": {
+        "evals": {
+          "cases": [
+            {
+              "ask": "c"
+            }
+          ]
+        },
+        "record": {
+          "include": [
+            "outputs"
+          ]
+        }
+      },
+      "merged": {
+        "evals": {
+          "ready_at": 0.9,
+          "cases": [
+            {
+              "ask": "a"
+            },
+            {
+              "ask": "b"
+            },
+            {
+              "ask": "c"
+            }
+          ]
+        },
+        "record": {
+          "keep_for": "1_years",
+          "include": [
+            "conversations",
+            "outputs"
+          ]
+        }
+      }
+    },
+    {
+      "name": "!replace and !remove inside a block, the rest of the block merged",
+      "agent": {
+        "evals": {
+          "ready_at": 0.9,
+          "cases": [
+            {
+              "ask": "a"
+            },
+            {
+              "ask": "b"
+            }
+          ]
+        },
+        "record": {
+          "keep_for": "1_years",
+          "include": [
+            "conversations",
+            "outputs",
+            "approvals"
+          ]
+        }
+      },
+      "app": {
+        "evals": {
+          "cases": [
+            "!replace",
+            {
+              "ask": "c"
+            }
+          ]
+        },
+        "record": {
+          "include": [
+            "!remove approvals"
+          ]
+        }
+      },
+      "merged": {
+        "evals": {
+          "ready_at": 0.9,
+          "cases": [
+            {
+              "ask": "c"
+            }
+          ]
+        },
+        "record": {
+          "keep_for": "1_years",
+          "include": [
+            "conversations",
+            "outputs"
+          ]
+        }
+      }
+    },
+    {
+      "name": "ui replaced: its own plugins alone",
+      "agent": {
+        "ui": [
+          {
+            "plugin": "aws-header"
+          },
+          {
+            "plugin": "notices"
+          },
+          {
+            "plugin": "page-layout"
+          }
+        ]
+      },
+      "app": {
+        "ui": [
+          "!replace",
+          {
+            "plugin": "chat"
+          },
+          {
+            "plugin": "aws-header"
+          }
+        ]
+      },
+      "merged": {
+        "ui": [
+          {
+            "plugin": "chat"
+          },
+          {
+            "plugin": "aws-header"
+          }
+        ]
+      }
+    },
+    {
+      "name": "!remove drops a plugin by the name a ref gives it",
+      "agent": {
+        "ui": [
+          {
+            "plugin": "chat"
+          },
+          {
+            "plugin": "notices"
+          }
+        ]
+      },
+      "app": {
+        "ui": [
+          "!remove notices"
+        ]
+      },
+      "merged": {
+        "ui": [
+          {
+            "plugin": "chat"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a marker under no base is consumed",
+      "agent": {},
+      "app": {
+        "evals": {
+          "cases": [
+            "!replace",
+            {
+              "ask": "c"
+            }
+          ]
+        }
+      },
+      "merged": {
+        "evals": {
+          "cases": [
+            {
+              "ask": "c"
+            }
+          ]
+        }
+      }
     }
   ]
 }

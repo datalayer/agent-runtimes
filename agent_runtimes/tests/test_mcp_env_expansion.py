@@ -9,8 +9,6 @@ Codemode's registry handed the placeholder to node as it was.
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-
 from agent_runtimes.mcp.env_expansion import expand_env_vars
 
 ARG = "${BLUESKY_MCP_SERVER_DIR:-/opt/mcp-servers/bsky-mcp-server}/build/src/index.js"

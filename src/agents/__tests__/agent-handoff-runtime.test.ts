@@ -75,7 +75,7 @@ describe('a session on Datalayer', () => {
       serverUrl: RELAY,
       target: 'datalayer',
       targetFixed: true,
-      datalayerKept: {
+      datalayerOnRuntime: {
         url: RELAY,
         name: 'abc',
         jupyter: { url: RUNTIME.jupyter_url, token: 'runtime-token' },

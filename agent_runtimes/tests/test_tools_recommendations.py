@@ -338,14 +338,14 @@ async def test_the_record_keeps_the_press_before_the_agent_reads_the_turn(
     session.added.clear()
 
     class Recorder(_Recorder):
-        app = SimpleNamespace(id="aws-steward-agent", agent="steward-aws:0.0.1")
+        app = SimpleNamespace(id="clouder", agent="clouder:0.0.2")
 
         def start(self, uid: str, **_: object) -> None:
             pass
 
         def facts_of(self, uid: str) -> Dict[str, Any]:
             # What a session's start names when nothing said it (its agent).
-            return {"agent": "steward-aws"}
+            return {"agent": "clouder"}
 
         def ran(self, uid: str) -> None:
             pass
@@ -383,7 +383,7 @@ def test_the_page_fixture_is_the_card_this_tool_draws() -> None:
 
 
 class _AppRecorder(_Recorder):
-    """A recorder of a deployed agent that names its notifications."""
+    """A recorder of an agent that names its notifications."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -391,10 +391,9 @@ class _AppRecorder(_Recorder):
 
         self.app = AgentSpec.model_validate(
             {
-                "id": "aws-steward-agent",
+                "id": "clouder",
                 "name": "Clouder",
                 "kind": "worker",
-                "extends": "steward-aws:0.0.1",
                 "emoji": "☁️",
                 "notifications": ["email"],
             }
@@ -893,9 +892,7 @@ async def test_the_weeks_report_is_written_as_a_page_of_the_space_it_may_write(
     assert written["state"] == _example()["document"]
     # Who wrote it: the agent, on its own, for nobody — and which report.
     about = written["about"]
-    assert (
-        about["saved_by"] == "agent" and about["agentspec"]["id"] == "aws-steward-agent"
-    )
+    assert about["saved_by"] == "agent" and about["agentspec"]["id"] == "clouder"
     assert (about["deployment"], about["on_its_own"], about["for"]) == (
         "dep-1",
         True,
@@ -1014,7 +1011,7 @@ def test_writing_the_report_is_what_the_tool_says_it_does_and_its_rule_decides()
 
     assert classes_of("recommendations-report") == ["read", "write"]
     # The Steward's own rule names the tool: done alone, by that rule.
-    steward = get_catalogue_agent("aws-steward-agent")
+    steward = get_catalogue_agent("clouder")
     assert steward is not None
     decided = rules_for(steward).decide("recommendations_report", {}).decision
     assert (decided.behaviour, decided.because) == (DO_IT, RULE_ON_TOOL)
@@ -1026,7 +1023,7 @@ def test_writing_the_report_is_what_the_tool_says_it_does_and_its_rule_decides()
                 "id": "another",
                 "name": "Another",
                 "kind": "worker",
-                "extends": "steward-aws:0.0.1",
+                "extends": "clouder:0.0.2",
                 "permissions": {"spaces": [{"space": "sp-1", "access": "write"}]},
                 "rules": rules,
             }

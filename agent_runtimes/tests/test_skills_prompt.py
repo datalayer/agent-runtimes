@@ -118,6 +118,9 @@ class TestGenerateSkillsPromptSection:
         assert "### Example" in result
         assert 'await run_skill("github", "list_repos"' in result
         assert 'result["success"]' in result
+        # A skill's run answers what it printed once, as stdout: no output twin.
+        assert 'print(result["stdout"])' in result
+        assert 'result["output"]' not in result
 
     def test_multiple_skills(self) -> None:
         metadata = [

@@ -19,11 +19,11 @@ import type { StageSpec } from '../types/agentspecs';
 export const ACCOUNTING_STAGE_0_0_1: StageSpec = {
   id: 'accounting',
   version: '0.0.1',
-  name: 'Accounting, on its own',
+  name: 'Bookkeeper, on its own',
   description:
-    'Accounting alone on stage, answering from the demo books at its address: a Stage made from one agent.',
+    'The Bookkeeper alone on stage, answering from the demo books at its address: a Stage made from one agent.',
   scene: '',
-  agent: 'accounting:0.0.2',
+  agent: 'accounting:0.0.3',
   battle: '',
   deployments: {
     accounting: 'accounting-stage',
@@ -45,7 +45,7 @@ export const BUY_FROM_A_SHOP_STAGE_0_0_1: StageSpec = {
   agent: '',
   battle: '',
   deployments: {
-    'online-shop': 'online-shop',
+    'online-shop-demo': 'online-shop-demo',
   },
   public: true,
   enabled: true,
@@ -238,7 +238,7 @@ export const SALES_AND_ACCOUNTING_STAGE_0_0_1: StageSpec = {
   version: '0.0.1',
   name: 'Sales & Accounting',
   description:
-    'A sales desk asks Accounting for the figures and hands them over; Accounting reads the Odoo books and answers, and changes nothing.',
+    'A sales desk asks the Bookkeeper for the figures and hands them over; the Bookkeeper reads the Odoo books and answers, and changes nothing.',
   scene: 'sales-and-accounting:0.0.1',
   agent: '',
   battle: '',

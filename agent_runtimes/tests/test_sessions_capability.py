@@ -3,7 +3,7 @@
 
 """Sessions as a capability on one Agent: addresses, the file and memory
 stores (a fork shares history, a lost race is a conflict, a delete leaves
-nothing), `sessions.run` and the save hook, export and import, the agents'
+nothing, a local session is written from its first turn), `sessions.run` and the save hook, export and import, the agents'
 ULIDs kept on the machine.
 """
 
@@ -16,6 +16,7 @@ from typing import Any, List
 
 import pytest
 from pydantic_ai import Agent
+from pydantic_ai.conversation_store import ConversationConflict
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, UserPromptPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
@@ -123,6 +124,113 @@ def test_the_file_store_keeps_each_message_once_and_a_fork_shares_them(
         forked.session_uid,
     }
     assert listed[0].session_uid == forked.session_uid  # the most recently active first
+
+
+def test_a_local_session_is_written_from_its_first_turn_not_as_it_opens(
+    folder: Path,
+) -> None:
+    # A runtime's store; another over the same folder is what `agent sessions ls` reads.
+    sessions = SessionsCapability(
+        AGENT,
+        store=FileConversationStore(folder, from_first_message=True),
+        locality=LOCAL,
+    )
+    agent, _ = _agent(sessions)
+    another = SessionsCapability(AGENT, store=FileConversationStore(folder))
+    # Opened, renamed, given details, paused: the process that opened it reads it as any
+    # other, and nothing of it is on the machine (what `agent sessions ls` reads).
+    opened = _run(sessions.open(scope="ada", title="Session 1"))
+    left = _run(sessions.open(scope="ada"))
+    assert _run(sessions.rename(opened.address, "Billing")).title == "Billing"
+    assert _run(sessions.set_details(opened.address, state="paused")).state == "paused"
+    assert _run(sessions.set_details(opened.address, state="open")).state == "open"
+    assert len(_run(sessions.conversation(opened.address)).messages) == 0
+    assert {one.session_uid for one in _run(sessions.list(scope="ada"))} == {
+        opened.session_uid,
+        left.session_uid,
+    }
+    assert not (folder / RECORDS_FILE).exists() and not (folder / ENTRIES_FILE).exists()
+    assert _run(another.list()) == []
+    assert _run(another.find(opened.address)) is None
+    # The same uid cannot be opened twice meanwhile.
+    with pytest.raises(SessionsRefused) as refused:
+        _run(sessions.open(scope="ada", session_uid=opened.session_uid))
+    assert refused.value.status == 409
+    # Its first turn writes it, with the title and the details it was given before.
+    _run(sessions.run(opened.address, "One"))
+    [kept] = _run(another.list())
+    assert (kept.session_uid, kept.title, kept.turns, kept.state) == (
+        opened.session_uid,
+        "Billing",
+        1,
+        "open",
+    )
+    assert kept.opened_at == opened.opened_at and kept.scope == "ada"
+    assert len(_run(another.conversation(opened.address)).messages) == 2
+    # One opened and left is deleted as any other, and never reached the files.
+    assert _run(sessions.delete(left.address))["messages"] == []
+    assert [one.session_uid for one in _run(sessions.list())] == [opened.session_uid]
+    assert list(json.loads((folder / RECORDS_FILE).read_text())) != []
+    assert left.session_uid not in (folder / RECORDS_FILE).read_text()
+    # The CLI's own store writes what it is asked to open at once (`agent sessions new`).
+    asked = _run(another.open(scope="local", title="Asked for"))
+    assert asked.session_uid in (folder / RECORDS_FILE).read_text()
+
+
+def test_a_session_two_stores_opened_unsaid_is_whose_wrote_it_first(
+    folder: Path,
+) -> None:
+    # Two runtimes over one folder: neither writes a session before its first turn, so
+    # both can open the same one. What the files hold is the truth from then on.
+    one = SessionsCapability(
+        AGENT,
+        store=FileConversationStore(folder, from_first_message=True),
+        locality=LOCAL,
+    )
+    two = SessionsCapability(
+        AGENT,
+        store=FileConversationStore(folder, from_first_message=True),
+        locality=LOCAL,
+    )
+    agent_one, _ = _agent(one)
+    agent_two, _ = _agent(two)
+    opened = _run(one.open(scope="ada", title="Mine"))
+    _run(two.open(scope="ada", session_uid=opened.session_uid, title="Theirs"))
+    unsaid = _run(two.conversation(opened.address))
+    _run(one.run(opened.address, "One"))
+    # A save from the copy the other still held is a conflict, not the head's overwrite.
+    with pytest.raises(SessionsRefused) as refused:
+        _run(two.save(_run(agent_two.run("Two", conversation=unsaid))))
+    assert refused.value.status == 409
+    for sessions in (one, two):
+        kept = _run(sessions.get(opened.address))
+        assert (kept.turns, kept.title) == (1, "Mine")
+        said = _run(sessions.conversation(opened.address)).messages
+        assert len(said) == 2 and said[0].parts[0].content == "One"
+        assert [s.session_uid for s in _run(sessions.list())] == [opened.session_uid]
+    # Its copy is gone from every read and change: the other goes on from what is written,
+    # and neither a rename nor a delete acts on what it held.
+    assert two.store._unsaid == {}
+    _run(two.run(opened.address, "Two"))
+    assert _run(one.get(opened.address)).turns == 2
+    assert len(_run(one.conversation(opened.address)).messages) == 4
+    # Opened unsaid again in a third, written meanwhile: its details and its delete conflict.
+    three = FileConversationStore(folder, from_first_message=True)
+    other = new_ulid()
+    stale = SessionsCapability(AGENT, store=three, locality=LOCAL)
+    held = _run(stale.open(scope="ada", session_uid=other))
+    _run(one.open(scope="ada", session_uid=other))
+    _run(one.run(held.address, "First"))
+    record = three._unsaid[other]
+    for change in (
+        three.write_details(
+            other, {"title": "Stale"}, expected_revision=record.revision
+        ),
+        three.delete_record(other, expected_revision=record.revision),
+    ):
+        with pytest.raises(ConversationConflict):
+            _run(change)
+    assert _run(one.get(held.address)).turns == 1
 
 
 def test_a_save_that_lost_a_race_is_a_conflict_in_a_sentence(folder: Path) -> None:
@@ -349,6 +457,8 @@ def test_a_local_agent_keeps_its_ulid_across_starts(
     try:
         assert made.agent_uid == first and made.locality == LOCAL
         assert isinstance(made.store, FileConversationStore)
+        # A runtime's: its sessions are written from their first turn.
+        assert made.store.from_first_message
         assert made.store.folder == tmp_path / "kept" / first
         assert agents.sessions_of("notes") is made
         assert agents.agent_id_of(first.lower()) == "notes"
@@ -379,3 +489,56 @@ def test_a_cloud_agent_is_minted_unless_the_create_names_it(
         agents.forget_sessions("a")
         agents.forget_sessions("b")
     assert not (tmp_path / "kept").exists()
+
+
+def test_a_runtime_on_this_machine_keeps_a_session_from_its_first_turn(
+    tmp_path: Path,
+) -> None:
+    """Through the session API of a runtime whose agent's store is the machine's:
+    a session opened, paused and left writes nothing; one with a turn is kept.
+    """
+    from fastapi.testclient import TestClient
+
+    from agent_runtimes.tests import test_app_sessions as apps
+
+    folder = tmp_path / "sessions" / AGENT
+    listed = SessionsCapability(AGENT, store=FileConversationStore(folder))
+    made = apps.Runtime()
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(apps.plugins, "PLATFORM", apps.PluginPlatform())
+    monkeypatch.setattr(apps.routes, "VERIFIER", apps.Verifier())
+    apps.opening.use_opener(apps._lets_everybody_in)
+    try:
+        made.make(
+            "notes-assistant",
+            apps.ASSISTANT,
+            {"agentspec_uid": "app-1"},
+            store=FileConversationStore(folder, from_first_message=True),
+        )
+        from agent_runtimes.app import create_app
+
+        with TestClient(create_app(), client=("127.0.0.1", 50000)) as local:
+            base = apps.S()
+            left, said = apps.uid("left-0001"), apps.uid("said-0001")
+            # Opened with nothing to say, renamed, paused: held by the runtime, not on the machine.
+            apps.events_of(local.post(base, json={"session_uid": left}))
+            assert local.post(f"{base}/{left}/stop").status_code == 200
+            assert [one["uid"] for one in local.get(base).json()["sessions"]] == [left]
+            assert not (folder / RECORDS_FILE).exists()
+            assert _run(listed.list()) == []
+            # A turn: written, and listed by another reader of the machine's files.
+            apps.events_of(
+                local.post(base, json={"session_uid": said, "opener": "Hello"})
+            )
+            assert [one.session_uid for one in _run(listed.list())] == [said]
+            assert _run(listed.get(said)).turns == 1
+    finally:
+        for agent_id in list(made.models):
+            apps.unregister_agui_agent(agent_id)
+            apps.agents._agentspecs.pop(agent_id, None)
+            apps.keep_agent_recorder(agent_id, None)
+            apps.forget_sessions(agent_id)
+        apps.sessions.forget_sessions()
+        apps.opening.use_opener(None)
+        monkeypatch.undo()

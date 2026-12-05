@@ -35,7 +35,7 @@ export const AWS_AGENTCORE_GATEWAY_IDENTITY_0_0_1: IdentitySpec = {
     audiences: [
       'arn:aws:bedrock-agentcore:<region>:<account>:gateway/<gateway-id>',
     ],
-    clients: ['datalayer-platform'],
+    clients: ['datalayer-demo'],
     scopes: [],
     claims: {},
     lifetimeSeconds: 0,
@@ -79,7 +79,7 @@ export const AWS_AGENTCORE_GATEWAY_IDENTITY_0_0_1: IdentitySpec = {
 export const AWS_AGENTCORE_RUNTIME_IDENTITY_0_0_1: IdentitySpec = {
   id: 'aws-agentcore-runtime',
   version: '0.0.1',
-  name: 'AgentCore Runtime agent',
+  name: 'Agent on AgentCore Runtime',
   description:
     "A Datalayer agent in AgentCore Runtime, in the customer's AWS account. Its JWT authorizer trusts Datalayer IAM's discovery document; Runtime hands the agent a workload access token for the person, and third-party tokens come from AgentCore's token vault, consent bound by Datalayer.",
   subject: 'agent',
@@ -94,7 +94,7 @@ export const AWS_AGENTCORE_RUNTIME_IDENTITY_0_0_1: IdentitySpec = {
     audiences: [
       'arn:aws:bedrock-agentcore:<region>:<account>:runtime/<runtime-id>',
     ],
-    clients: ['datalayer-platform'],
+    clients: ['datalayer-demo'],
     scopes: [],
     claims: {
       org_uid: '<organization>',
@@ -159,7 +159,7 @@ export const AWS_AGENTCORE_VAULT_IDENTITY_0_0_1: IdentitySpec = {
       'https://core1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration',
     algorithms: ['RS256'],
     audiences: [],
-    clients: ['datalayer-platform'],
+    clients: ['datalayer-demo'],
     scopes: [],
     claims: {},
     lifetimeSeconds: 0,
@@ -199,7 +199,7 @@ export const DATALAYER_ACTING_AGENT_IDENTITY_0_0_1: IdentitySpec = {
   version: '0.0.1',
   name: 'Agent acting for a person',
   description:
-    'A deployed agent acting for the person it answers to: a 15-minute acting token whose subject is the person, carrying the application and the agent. Every tool call is checked by the Shield against the person, the agent and the call.',
+    'An agent acting for the person it answers to: a 15-minute acting token whose subject is the person, carrying the application and the agent. Every tool call is checked by the Shield against the person, the agent and the call.',
   subject: 'agent',
   provider: 'datalayer',
   protocols: [],

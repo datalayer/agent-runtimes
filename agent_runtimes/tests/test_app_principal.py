@@ -163,7 +163,7 @@ def test_a_deployments_agent_is_not_made_without_its_principals_token():
 
 
 def test_its_keeper_renews_it_whatever_is_held(asked):
-    """An always-on deployment asked only over A2A is renewed by ai-agents."""
+    """An always-on agent asked only over A2A is renewed by ai-agents."""
     from agent_runtimes.agents.principal import renew_principal_token
 
     # Its agent made an hour ago: the token still holds, and is asked again anyway.

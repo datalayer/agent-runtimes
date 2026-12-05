@@ -61,6 +61,13 @@ export type A2APeer = {
   skill: AgentSkill;
   /** Its face, when its card carries one (`A2A_FACE_EXTENSION_URI`). */
   face?: A2APeerFace;
+  /**
+   * The model each run it is asked is asked on (`datalayer.model` in the
+   * message's metadata), one its agent offers: a Battle's contestant that
+   * plays it with its model overridden. Unsaid, its agent's own. The runtime
+   * refuses a model its agent does not offer.
+   */
+  model?: string;
 };
 
 /** The extension an agent card carries its face in: its name stays plain. */
@@ -267,8 +274,26 @@ export function artifactsOf(
   return found;
 }
 
-/** A user's message of one text part, as the SDK's 1.x types write it; a pressed button's action in its metadata. */
-export function textMessage(text: string, action?: A2APeerAction): Message {
+/** What a message's metadata says besides its words: a pressed button's action, the model its run is asked on. */
+function messageMetadata(
+  action: A2APeerAction | undefined,
+  model: string | undefined,
+): Message['metadata'] {
+  if (!action && !model) {
+    return undefined;
+  }
+  return {
+    ...(action ? { agent: { action } } : {}),
+    ...(model ? { datalayer: { model } } : {}),
+  };
+}
+
+/** A user's message of one text part, as the SDK's 1.x types write it; a pressed button's action, and the model its run is asked on, in its metadata. */
+export function textMessage(
+  text: string,
+  action?: A2APeerAction,
+  model?: string,
+): Message {
   return {
     messageId: globalThis.crypto.randomUUID(),
     contextId: '',
@@ -282,7 +307,7 @@ export function textMessage(text: string, action?: A2APeerAction): Message {
         mediaType: '',
       },
     ],
-    metadata: action ? { agent: { action } } : undefined,
+    metadata: messageMetadata(action, model),
     extensions: [],
     referenceTaskIds: [],
   };
@@ -433,7 +458,7 @@ async function streamTask(
   const stream = peer.client.sendMessageStream(
     {
       tenant: '',
-      message: textMessage(request, action),
+      message: textMessage(request, action, peer.model),
       configuration: accept?.length
         ? {
             acceptedOutputModes: [...accept],

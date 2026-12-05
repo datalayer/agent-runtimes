@@ -203,6 +203,8 @@ describe('runtimes', () => {
           type: 'agent',
           given_name: 'Triage',
           state: 'starting',
+          deployment_uid: 'd1',
+          always_on: true,
         },
         {
           runtime_name: 'r2',
@@ -213,6 +215,11 @@ describe('runtimes', () => {
       ],
     });
     expect(runtimes.map(runtime => runtime.runtimeName)).toEqual(['r1']);
+    // Always on is the Operator's word on the runtime, an attribute, never a kind.
+    expect(runtimes[0]).toMatchObject({ deploymentUid: 'd1', alwaysOn: true });
+    expect(
+      agentRuntimesOf({ runtimes: [{ runtime_name: 'r3', type: 'agent' }] })[0],
+    ).toMatchObject({ deploymentUid: '', alwaysOn: false });
     const summary = agentSummaryOfRuntime(runtimes[0]);
     expect(summary).toMatchObject({ agentName: 'Triage', status: 'starting' });
     expect(isCreatingAgent(summary)).toBe(true);

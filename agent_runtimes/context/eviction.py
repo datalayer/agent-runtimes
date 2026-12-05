@@ -7,16 +7,26 @@ Large tool output eviction.
 Saves oversized tool results to files in the agent's workspace,
 replacing them with a compact preview + file reference. The agent
 can still access the full content via ``read_file``.
+
+:class:`ToolResultsBoundedCapability`, given to every agent, cuts any tool
+result over :func:`tool_result_limit` as it returns, with a marker the model
+reads.
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import os
 import tempfile
+from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Awaitable, Callable
+
+from pydantic_ai import RunContext, ToolReturn
+from pydantic_ai.capabilities import AbstractCapability
+from pydantic_ai.tools import ToolDefinition
 
 logger = logging.getLogger(__name__)
 
@@ -121,3 +131,149 @@ class ToolOutputEviction:
         if self.should_evict(result_str):
             return self.evict(tool_name, result_str)
         return result
+
+
+# --- Every tool result the model reads is bounded ---------------------------------
+
+#: The most tokens of one tool result the model reads, unless
+#: ``AGENT_CONTEXT_EVICTION_LIMIT`` says otherwise. A result stays in the
+#: conversation for every later request of the turn and of the turns after:
+#: an Earthdata search that answered full CMR records (~100k tokens) cost each
+#: specialist turn of the Stage rehearsals 100 to 400 credits.
+DEFAULT_TOOL_RESULT_TOKENS = 10_000
+
+#: Characters per token, as :meth:`ToolOutputEviction.should_evict` estimates.
+CHARS_PER_TOKEN = 4
+
+#: Below this, a list shows no more items: the others are said as a count.
+_MIN_ITEM_CHARS = 200
+
+
+def tool_result_limit() -> int:
+    """The most characters of one tool result the model reads."""
+    raw = os.environ.get("AGENT_CONTEXT_EVICTION_LIMIT", "").strip()
+    tokens = int(raw) if raw else DEFAULT_TOOL_RESULT_TOKENS
+    return tokens * CHARS_PER_TOKEN
+
+
+def cut_marker(hidden: int, total: int) -> str:
+    """What stands where a tool result was cut, said to the model."""
+    return (
+        f"\n…[tool result cut: {hidden:,} of {total:,} characters not shown. "
+        "Ask for less: fewer items, a narrower filter, or print only the fields "
+        "you need.]…\n"
+    )
+
+
+def _size(value: Any) -> int:
+    """Measure its size as the model reads it: JSON, a text's escapes counted."""
+    try:
+        return len(json.dumps(value, default=str))
+    except (TypeError, ValueError):
+        return len(str(value))
+
+
+def _cut(text: str, budget: int) -> str:
+    total = len(text)
+    marker = cut_marker(total, total)
+    # A budget in JSON characters: a text full of escapes keeps fewer of its own.
+    keep = max((budget - _size(marker)) * total // max(_size(text), 1), 0)
+    head = text[: (keep * 2) // 3]
+    tail = text[total - (keep - len(head)) :] if keep > len(head) else ""
+    return head + cut_marker(total - len(head) - len(tail), total) + tail
+
+
+def _shares(sizes: list[int], available: int) -> list[int]:
+    """Each part's share of ``available``: the small ones whole, the rest evenly."""
+    shares = [0] * len(sizes)
+    remaining = max(available, 0)
+    for done, index in enumerate(sorted(range(len(sizes)), key=sizes.__getitem__)):
+        share = remaining // (len(sizes) - done)
+        shares[index] = min(sizes[index], share)
+        remaining -= shares[index]
+    return shares
+
+
+def bound(value: Any, budget: int) -> Any:
+    """``value`` in at most ``budget`` characters of JSON, its shape kept.
+
+    A text is cut in its middle, its start and end kept; a mapping keeps
+    every key, its small values whole and its large ones cut; a list keeps
+    its first items, the others said as a count. Each cut says so
+    (:func:`cut_marker`). Any other value is kept.
+    """
+    target = budget
+    bounded = _bound(value, target)
+    # What the cuts' own markers add is paid for by a smaller budget.
+    for _ in range(4):
+        size = _size(bounded)
+        if size <= budget:
+            break
+        target = max(target * budget // size - 64, 0)
+        bounded = _bound(value, target)
+    return bounded
+
+
+def _bound(value: Any, budget: int) -> Any:
+    if _size(value) <= budget:
+        return value
+    if isinstance(value, str):
+        return _cut(value, budget)
+    if isinstance(value, dict):
+        keys = list(value)
+        overhead = sum(len(str(key)) + 6 for key in keys)
+        shares = _shares([_size(value[key]) for key in keys], budget - overhead)
+        return {key: _bound(value[key], share) for key, share in zip(keys, shares)}
+    if isinstance(value, (list, tuple)):
+        items = list(value)
+        shown = len(items)
+        while shown > 1 and budget // shown < _MIN_ITEM_CHARS:
+            shown //= 2
+        shares = _shares([_size(item) for item in items[:shown]], budget - 2 * shown)
+        kept = [_bound(item, share) for item, share in zip(items[:shown], shares)]
+        if shown < len(items):
+            kept.append(
+                f"…[tool result cut: {len(items) - shown} more items not shown. "
+                "Ask for fewer.]…"
+            )
+        return kept
+    return value
+
+
+class ToolResultsBoundedCapability(AbstractCapability[Any]):
+    """No tool result the model reads is larger than :func:`tool_result_limit`.
+
+    A result over it is cut as the tool returns (:func:`bound`), with a marker
+    the model reads, so what the conversation keeps, and sends again with
+    every later request, is the bounded result. The cut is logged with the
+    tool's name and both sizes.
+    """
+
+    async def wrap_tool_execute(
+        self,
+        ctx: RunContext[Any],
+        *,
+        call: Any,
+        tool_def: ToolDefinition,
+        args: dict[str, Any],
+        handler: Callable[[dict[str, Any]], Awaitable[Any]],
+    ) -> Any:
+        result = await handler(args)
+        limit = tool_result_limit()
+        size = _size(result)
+        if size <= limit:
+            return result
+        if isinstance(result, ToolReturn):
+            bounded: Any = replace(
+                result, return_value=bound(result.return_value, limit)
+            )
+        else:
+            bounded = bound(result, limit)
+        logger.warning(
+            "Tool '%s' answered %d characters (~%d tokens): the model reads %d.",
+            tool_def.name,
+            size,
+            size // CHARS_PER_TOKEN,
+            _size(bounded.return_value if isinstance(bounded, ToolReturn) else bounded),
+        )
+        return bounded

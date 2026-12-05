@@ -32,7 +32,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from agent_runtimes.agents import principal
-from agent_runtimes.agents.anonymous_shared import OwnRoutesOnly
+from agent_runtimes.agents.own_routes import OwnRoutesOnly
 from agent_runtimes.agents.principal import OWN_ROUTES_ONLY
 from agent_runtimes.guardrails.shield_policy import policies_of
 from agent_runtimes.mcp import lent_stdio
@@ -341,7 +341,6 @@ def a_gateway() -> Iterator[str]:
     """
     import uvicorn
     from mcp.server import MCPServer
-    from starlette.applications import Starlette
     from starlette.requests import Request
     from starlette.responses import JSONResponse
 

@@ -341,7 +341,7 @@ TICK_DEPLOYMENT = {"agentspec_uid": "app-14", "deployment_uid": "dep-14", "versi
 
 
 def tick_spec() -> Dict[str, Any]:
-    """The agent spec `agent specs push` builds from the code: its schedule at position 1."""
+    """The agent spec `agent agentspecs push` builds from the code: its schedule at position 1."""
     from agent_runtimes.agents.application import load_agent_source
 
     return load_agent_source(TICK_SOURCE, "app.py").document
@@ -619,7 +619,7 @@ def test_ai_agents_is_asked_for_the_version_the_agent_runs(
 def test_the_deployed_version_is_the_authority_over_a_code_that_says_none(
     creation_spy: Dict[str, Any],  # noqa: F811 - the fixture
 ) -> None:
-    """The Studio stamps the deployed agent spec
+    """The Studio stamps the agent spec
     `version: 0.0.4` while the version's ejected `app.py` holds a `SPEC`
     with no version — the always-on runtime refused it 422 three times. A code
     that says no version is of the version deployed; one that says another
@@ -691,7 +691,7 @@ def test_the_deployed_version_is_the_authority_over_a_code_that_says_none(
 def test_the_agent_a_kept_runtime_is_made_with_runs_the_deployments_code(
     creation_spy: Dict[str, Any],  # noqa: F811 - the fixture
 ) -> None:
-    """The keeper of an always-on deployment makes its agent from
+    """The keeper of an always-on agent makes its agent from
     `deployment_runtime_payload`, and the create route reads the version's `app.py` from
     the deployment as for a tick, and every session of that agent — a visitor's at the
     address, not only a woken one — runs with the code; without it, none."""
@@ -826,7 +826,7 @@ def test_a_woken_session_running_code_keeps_its_run_turn_and_output(
 
 
 def _kept_answering(answers_itself: bool) -> Agent:
-    """An always-on deployment's code: it answers by itself, or its agent does."""
+    """An always-on agent's code: it answers by itself, or its agent does."""
     application = Agent.from_spec(
         {
             "schema": "agent/v1",

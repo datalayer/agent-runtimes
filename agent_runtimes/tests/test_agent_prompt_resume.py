@@ -33,7 +33,7 @@ def _row(session_uid: str, **fields: Any) -> Paused:
         "title": "A conversation",
         "where": ON_DATALAYER,
         "started_at": "2026-11-11T09:00:00+00:00",
-        "agentspec_uid": "agent:chat-agent",
+        "agentspec_uid": "agent:assistant",
         "state": "paused",
     }
     said.update(fields)
@@ -87,7 +87,7 @@ def test_resume_with_prompt_goes_on_with_the_session_where_it_lives(
     assert options["resume"] == CLOUD
     # On Datalayer, where it ran, with its agentspec: nobody is asked.
     assert options["cloud"] and not options["local"]
-    assert options["agent_id"] == "chat-agent"
+    assert options["agent_id"] == "assistant"
 
 
 def test_continue_with_prompt_takes_the_most_recent_where_it_lives(

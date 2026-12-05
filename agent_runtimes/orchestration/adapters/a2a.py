@@ -63,7 +63,7 @@ import logging
 import uuid
 from dataclasses import dataclass
 from typing import Any, AsyncIterator, Mapping, Sequence
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from datalayer_core.orchestration import (
     AcknowledgementKind,
@@ -121,7 +121,13 @@ from agent_runtimes.subagents.a2a import (
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["A2A_CAPABILITIES", "A2A_EXTENDED_CAPABILITIES", "A2AWorkerAdapter"]
+__all__ = [
+    "A2A_CAPABILITIES",
+    "A2A_EXTENDED_CAPABILITIES",
+    "A2AWorkerAdapter",
+    "SESSION_ENDPOINT_SEGMENT",
+    "a2a_context_of",
+]
 
 
 #: What an A2A task state is evidence of, in canonical terms. A2A's states
@@ -147,6 +153,37 @@ A2A_ENDINGS: Mapping[str, tuple[LifecycleEvent, ErrorCode | None, bool]] = {
     "failed": (LifecycleEvent.FAIL, ErrorCode.INTERNAL, True),
     "rejected": (LifecycleEvent.FAIL, ErrorCode.WORKER_REJECTED, False),
 }
+
+
+#: What the endpoint of a worker reached on one session names before the
+#: session's uid: a seat on AWS AgentCore, through ai-agents' relay
+#: (``…/agents/deployments/<uid>/agentcore/a2a/sessions/<session uid>``).
+SESSION_ENDPOINT_SEGMENT = "/agentcore/a2a/sessions/"
+
+
+def a2a_context_of(execution: Execution, endpoint: str | None) -> str:
+    """
+    The A2A context an execution's task is sent in.
+
+    Parameters
+    ----------
+    execution : Execution
+        The execution being dispatched.
+    endpoint : str | None
+        Where its worker answers.
+
+    Returns
+    -------
+    str
+        The session the endpoint names, when the worker is reached on one
+        (the relay refuses a message of another context); else the tree's
+        root execution.
+    """
+    path = urlsplit(endpoint or "").path.rstrip("/")
+    _, found, session = path.rpartition(SESSION_ENDPOINT_SEGMENT)
+    if found and session and "/" not in session:
+        return unquote(session)
+    return execution.root_execution_id
 
 
 def _refused(operation: WorkerOperation, reason: str) -> Unsupported:
@@ -1022,8 +1059,10 @@ class A2AWorkerAdapter(WorkerAdapter):
                 remote,
                 objective_prompt(execution, attempt),
                 # One tree, one A2A context: the mapping table maps context
-                # references onto A2A, and the root is what groups a tree.
-                context_id=execution.root_execution_id,
+                # references onto A2A, and the root is what groups a tree —
+                # unless the worker is reached on one session (a seat on AWS
+                # AgentCore), whose context is that session.
+                context_id=a2a_context_of(execution, remote.url),
                 emit=emit,
                 # The model budget the worker's run is held to, the
                 # execution's token it reaches Datalayer with, and, to

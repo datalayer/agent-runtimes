@@ -18,10 +18,10 @@ import { useDocsSidebar } from '@docusaurus/plugin-content-docs/client';
 ```bash
 pip install agent-runtimes              # Python 3.11 or later: the server and the `agent` CLI
 npm install @datalayer/agent-runtimes   # the React components
-agent --local -a chat-agent             # a local server and a chat in the terminal, on your own model keys
+agent --local -a assistant              # a local server and a chat in the terminal, on your own model keys
 ```
 
-`agent --local -a chat-agent` needs a model key in the environment (for example `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or AWS Bedrock credentials). `agent` alone starts your default agentspec on Datalayer (`agent specs default` shows and sets it), and `agents` lists your sessions to join one or start one. `agent-runtimes serve local: --port 8765` starts the server on its own, for the web components. See the [CLI](/cli/).
+`agent --local -a assistant` needs a model key in the environment (for example `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or AWS Bedrock credentials). `agent` alone starts your default agentspec on Datalayer (`agent agentspecs get-default` shows and sets it), and `agents` lists your sessions to join one or start one. `agent-runtimes serve local: --port 8765` starts the server on its own, for the web components. See the [CLI](/cli/).
 
 ![The agent CLI: a question, a code execution, the answer](https://images.datalayer.io/products/agent-runtimes/agent-runtimes-agent-cli.gif)
 
@@ -29,7 +29,7 @@ agent --local -a chat-agent             # a local server and a chat in the termi
 
 1. **The meta-harness**: coding agents run as harnesses, driven over the Agent Client Protocol (ACP): Claude Code, Codex, OpenCode and pi. The runtime lends them tools, skills and models, and serves them like its own agents; the [Shield](/shield/) keeps the boundary, the rules, the audit and the trace. See [Harnesses](/harnesses/).
 2. **Protocols**: AG-UI, the Vercel AI SDK, ACP and A2A to reach an agent; A2UI and MCP-UI for generative UI; MCP for tools (local and remote servers); and the agent protocols Web Bot Auth, PAP, PACT, UCP and the Agentic Commerce Protocol, each a Reactor plugin. See [Protocols](/protocols/).
-3. **Agents**: an agent spec or a Python `app.py` becomes a chat, a widget, a worker or a decision. You run it with `agent specs run`, deploy it at its own address and embed it anywhere with `<datalayer-agent>`. See [Agent Web](/agents/).
+3. **Agents**: an agent spec or a Python `app.py` becomes a chat, a widget, a worker or a decision. You run it with `agent agentspecs run`, deploy it at its own address and embed it anywhere with `<datalayer-agent>`. See [Agent Web](/agents/).
 4. **Identity and controls**: guardrails, tool approvals, budgets, hooks, monitoring and OpenTelemetry.
 5. **Programmatic tooling**: MCP and skills composed in a sandbox with Codemode.
 6. **Sessions and collaboration**: sessions you resume, swap, fork, export and import, each addressed `<agent>:<session>`; subagents; teams over A2A.

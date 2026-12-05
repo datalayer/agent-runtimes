@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""``agent tool-approvals``: list, approve and reject against ai-agents (mocked)."""
+"""``agent approvals``: list, approve and reject against ai-agents (mocked)."""
 
 from __future__ import annotations
 
@@ -90,7 +90,7 @@ runner = CliRunner()
 
 
 def test_list_shows_the_pending_approvals(ai_agents: FakeAiAgents) -> None:
-    result = runner.invoke(command.app, ["list", "--json"])
+    result = runner.invoke(command.app, ["ls", "--json"])
 
     assert result.exit_code == 0, result.output
     assert [r["id"] for r in json.loads(result.output)] == [r["id"] for r in PENDING]
@@ -98,7 +98,7 @@ def test_list_shows_the_pending_approvals(ai_agents: FakeAiAgents) -> None:
 
 
 def test_list_all_asks_for_every_status(ai_agents: FakeAiAgents) -> None:
-    runner.invoke(command.app, ["list", "--status", "all", "--tool", "tavily_search"])
+    runner.invoke(command.app, ["ls", "--status", "all", "--tool", "tavily_search"])
 
     params = ai_agents.requests[0].url.params
     assert "status" not in params

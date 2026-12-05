@@ -27,12 +27,12 @@ def _host() -> typer.Typer:
 
 
 def test_every_contributed_description_keeps_the_house_style() -> None:
-    # `executions` is datalayer-core's own group, mirrored here: its
+    # `works` is datalayer-core's own group, mirrored here: its
     # descriptions are core's to keep, and are those of the core installed.
     violations = [
         violation
         for violation in help_style_violations(_host())
-        if not violation.startswith("`datalayer executions")
+        if not violation.startswith("`datalayer works")
     ]
     assert violations == []
 

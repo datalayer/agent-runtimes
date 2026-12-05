@@ -34,7 +34,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       ],
       "description": "Anthropic's coding agent, driven over ACP through the Agent Client Protocol project's adapter on the Claude Agent SDK. On Datalayer its model calls go through Datalayer's ai-inference, answered from AWS Bedrock on the platform's models and paid in credits, with no key of the account's.",
       "display_name": "Claude Code",
-      "emoji": "",
+      "emoji": "🧰",
       "extension": "agent-runtimes",
       "frontend_dependencies": [],
       "metadata": {
@@ -154,7 +154,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       ],
       "description": "OpenAI's coding agent, driven over ACP through the Agent Client Protocol project's adapter, which ships the Codex binary it drives. On Datalayer its model calls go through Datalayer's ai-inference, answered from AWS Bedrock on the platform's models and paid in credits, with no key of the account's.",
       "display_name": "Codex",
-      "emoji": "",
+      "emoji": "🧰",
       "extension": "agent-runtimes",
       "frontend_dependencies": [],
       "metadata": {
@@ -267,7 +267,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       ],
       "description": "An organization's own ACP agent, its command named by the organization's own harness spec and never typed into a form.",
       "display_name": "Custom harness",
-      "emoji": "",
+      "emoji": "🧰",
       "extension": "agent-runtimes",
       "frontend_dependencies": [],
       "metadata": {
@@ -351,7 +351,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       ],
       "description": "llmindset's agent framework served over ACP; each agent it defines is a session mode, with any model provider it is configured with.",
       "display_name": "fast-agent",
-      "emoji": "",
+      "emoji": "🧰",
       "extension": "agent-runtimes",
       "frontend_dependencies": [],
       "metadata": {
@@ -452,7 +452,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       ],
       "description": "Google's coding agent, which speaks ACP itself when started with --experimental-acp.",
       "display_name": "Gemini CLI",
-      "emoji": "",
+      "emoji": "🧰",
       "extension": "agent-runtimes",
       "frontend_dependencies": [],
       "metadata": {
@@ -564,7 +564,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       ],
       "description": "Block's open agent, under the Agentic AI Foundation, which speaks ACP itself with goose acp; any model provider it is configured with.",
       "display_name": "goose",
-      "emoji": "",
+      "emoji": "🧰",
       "extension": "agent-runtimes",
       "frontend_dependencies": [],
       "metadata": {
@@ -666,7 +666,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       ],
       "description": "Anomaly's open coding agent, which speaks ACP itself with opencode acp; any model provider it is configured with. On Datalayer its model calls go through Datalayer's ai-inference, on the platform's models and paid in credits, with no key of the account's.",
       "display_name": "OpenCode",
-      "emoji": "",
+      "emoji": "🧰",
       "extension": "agent-runtimes",
       "frontend_dependencies": [],
       "metadata": {
@@ -768,7 +768,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       ],
       "description": "The OpenHands CLI, which speaks ACP itself with openhands acp; any model provider it is configured with.",
       "display_name": "OpenHands",
-      "emoji": "",
+      "emoji": "🧰",
       "extension": "agent-runtimes",
       "frontend_dependencies": [],
       "metadata": {
@@ -880,7 +880,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       ],
       "description": "Earendil's pi coding agent, driven over ACP through the pi-acp adapter, which spawns the published pi executable; any model provider pi is configured with. On Datalayer its model calls go through Datalayer's ai-inference, answered from AWS Bedrock on the platform's models and paid in credits, with no key of the account's.",
       "display_name": "pi",
-      "emoji": "",
+      "emoji": "🧰",
       "extension": "agent-runtimes",
       "frontend_dependencies": [],
       "metadata": {
@@ -985,7 +985,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       "dependencies": [],
       "description": "How agents talk to agents: teams and scenes talk over it, an application's route serves it, and its Agent Card advertises its extensions.",
       "display_name": "Agent2Agent",
-      "emoji": "",
+      "emoji": "🤝",
       "extension": "agent-protocols",
       "frontend_dependencies": [],
       "metadata": {
@@ -1063,7 +1063,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       "dependencies": [],
       "description": "How an agent's answer becomes an interface: components the host renders from a declarative surface.",
       "display_name": "A2UI",
-      "emoji": "",
+      "emoji": "🖼️",
       "extension": "agent-protocols",
       "frontend_dependencies": [],
       "metadata": {
@@ -1130,7 +1130,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       "dependencies": [],
       "description": "Checkout sessions at a seller, completed with a payment the model never sees. In applications at test merchants only, with no real payment token: each purchase asked of the person first, made at most once.",
       "display_name": "Agentic Commerce Protocol",
-      "emoji": "",
+      "emoji": "💳",
       "extension": "agent-protocols",
       "frontend_dependencies": [],
       "metadata": {
@@ -1221,7 +1221,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       "dependencies": [],
       "description": "How an agent streams its run to a page: messages, tool calls and state as events.",
       "display_name": "AG-UI",
-      "emoji": "",
+      "emoji": "🖥️",
       "extension": "agent-protocols",
       "frontend_dependencies": [],
       "metadata": {
@@ -1281,7 +1281,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       "dependencies": [],
       "description": "How an agent calls tools and reads resources: clients and servers in both languages, and the MCP gateway every connection goes through.",
       "display_name": "Model Context Protocol",
-      "emoji": "",
+      "emoji": "🔧",
       "extension": "agent-protocols",
       "frontend_dependencies": [],
       "metadata": {
@@ -1346,7 +1346,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       "dependencies": [],
       "description": "A personal agent asking a business's agent over A2A, first as itself, then for a person who delegated some of their permissions.",
       "display_name": "Personal Agent Consent & Trust",
-      "emoji": "",
+      "emoji": "📜",
       "extension": "agent-protocols",
       "frontend_dependencies": [],
       "metadata": {
@@ -1430,7 +1430,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       "dependencies": [],
       "description": "A person's agent working with a company for them — signed out, then signed in at the company, its changes confirmed by the person — and an application being a company personal agents reach.",
       "display_name": "Poppy",
-      "emoji": "",
+      "emoji": "🌸",
       "extension": "agent-protocols",
       "frontend_dependencies": [],
       "metadata": {
@@ -1497,7 +1497,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       "dependencies": [],
       "description": "An agent-recognition profile over Web Bot Auth for merchants: a signature tagged agent-browser-auth to browse or agent-payer-auth to pay. Still a draft profile, built from Visa's public Merchant Specifications until Visa confirms it. In applications at test merchants only: the MCP gateway signs each UCP or ACP purchase with agent-payer-auth under the application's own key, and the test merchants verify it; browsing stays Web Bot Auth.",
       "display_name": "Trusted Agent Protocol",
-      "emoji": "",
+      "emoji": "🛡️",
       "extension": "agent-protocols",
       "frontend_dependencies": [],
       "metadata": {
@@ -1564,7 +1564,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       "dependencies": [],
       "description": "Shopping at a merchant: catalogue, checkout and orders, every purchase an exact proposal the person approves. In applications at test merchants only, with no real payment: each purchase asked of the person first, made at most once.",
       "display_name": "Universal Commerce Protocol",
-      "emoji": "",
+      "emoji": "🛒",
       "extension": "agent-protocols",
       "frontend_dependencies": [],
       "metadata": {
@@ -1663,7 +1663,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       "dependencies": [],
       "description": "Signed outbound requests (RFC 9421) and the key directory a website checks them against. In applications, every request to a company, business or merchant is signed, and a signed fetch reads pages at the sites an application names, GET only.",
       "display_name": "Web Bot Auth",
-      "emoji": "",
+      "emoji": "🪪",
       "extension": "agent-protocols",
       "frontend_dependencies": [],
       "metadata": {

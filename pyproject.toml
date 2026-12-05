@@ -29,7 +29,7 @@ dependencies = [
     # model view for the model and its wire for the page, and the ui channel's
     # WebSocket (`reactor.ui.ws`). A manifest's `package`, `config_schema` and
     # `metadata`, which the protocol and harness plugins fill from their specs.
-    "datalayer_reactor>=1.4.0",
+    "datalayer_reactor>=1.5.1",
     # An agent's MCP server at its address (`agent_runtimes.addresses.mcp`): one tool
     # per operation of its openapi, contributed to Reactor's MCP server.
     "reactor_mcp_server>=1.3.9",
@@ -37,18 +37,18 @@ dependencies = [
     # 1.0 protocol, the one version a runtime speaks, as a personal agent and as
     # a company; `personal_agent_protocol.ui.PapSignIn`, the gateway's sign-in
     # display, read back here for its model view (the `ui` extra).
-    # <1.2: the SDK's pre-release 1.1.0a1 (the draft 1.1, its additions off
+    # <1.2: the SDK's pre-release 1.1.0a2 (the draft 1.1, its additions off
     # until turned on; `agent_runtimes.poppy.draft`) installs beside a runtime
-    # when an installation names it (`personal-agent-protocol==1.1.0a1`). pip
+    # when an installation names it (`personal-agent-protocol==1.1.0a2`). pip
     # never chooses a pre-release otherwise, so a plain install keeps the
     # stable 1.0.x.
     "personal-agent-protocol[ui]>=1.0.0,<1.2",
     # On mcp 2.
-    "agent-codemode>=1.1.0",
+    "agent-codemode>=1.2.0",
     # The skills framework: a skill says the environment it reads (SKILL.md env:
     # required, optional, any_of) and the toolset keeps one without it out: not
     # listed, not loaded, not run.
-    "agent-skills>=1.5.0",
+    "agent-skills>=1.6.0",
     # The catalogue's skills, which the skill specs name as
     # `datalayer_skills.skills.<name>`. Each skill's own dependencies are the
     # extras `datalayer-skills[skills-<name>]`, installed where the skills'
@@ -58,7 +58,7 @@ dependencies = [
     # The specs and their checks (`agent specs validate`): one Agent spec,
     # agent/v1, its scenes, policies, standards, sessions and harnesses, and the
     # catalogue an agent is validated against.
-    "agentspecs>=0.5.2",
+    "agentspecs>=0.5.20",
     # The Datalayer orchestration extension`s wire-level constants
     # (`EXECUTION_FIELD`, `ENVELOPE_KEY`, ...), imported by
     # `context/delegation.py` and `guardrails/model_budget.py` rather than
@@ -454,6 +454,11 @@ disable_error_code = ["import-untyped"]
 
 [tool.ruff.lint]
 extend-select = ["I"]
+
+[tool.ruff.lint.per-file-ignores]
+# A test takes a fixture another test module defines by importing it and naming it as an
+# argument: pytest injects it, and pyflakes reads the argument as redefining the import.
+"agent_runtimes/tests/*" = ["F811"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["agent_runtimes"]

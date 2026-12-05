@@ -6,7 +6,7 @@
 `app.company_connection`, `app.as_company` and `@app.company_operation` write
 the `pap` block the Spec and the Canvas write: the catalogue's *Order Desk*
 and *Exchange Desk* are rebuilt here from Python, field for field, and
-`agent specs build` writes the same agent spec back.
+`agent agentspecs build` writes the same agent spec back.
 """
 
 from __future__ import annotations

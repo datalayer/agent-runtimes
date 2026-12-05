@@ -17,7 +17,7 @@ with — and opens a session of it with `start_session`, on the session API,
 said to be woken: the handler the agent's code declared for that
 schedule runs, or its agent is asked the trigger's prompt.
 
-And an always-on deployment's runtime: a live deployment its owner
+And an always-on agent's runtime: a live deployment its owner
 keeps always on has one runtime of its own, launched as its owner, whose
 agent is made from the deployment record every time that runtime starts —
 `deployment_runtime_payload`, created with `create_agent` — so that a visitor waits for
@@ -229,7 +229,7 @@ class Deployments:
         return dict(body.get("deployment") or {})
 
     def always_on(self, uid: str) -> dict[str, Any]:
-        """What an always-on deployment says now: its computer, its
+        """What an always-on agent says now: its computer, its
         limit, and where it answers over A2A (`a2a.url`).
         """
         return self._answer(
@@ -399,7 +399,7 @@ def event_prompt(trigger: EventTrigger, details: Mapping[str, str]) -> str:
 
 def code_carried(code: Optional[Mapping[str, Any]]) -> Optional[dict[str, str]]:
     """The ``app.py`` of the version a deployment runs, ``{file, text}``,
-    checked: what `agent specs push` kept in the item (``model.code``), as
+    checked: what `agent agentspecs push` kept in the item (``model.code``), as
     `store.code_of` reads it, and as the runtime reads it from the deployment
     (`GET /agents/deployments/{uid}/code`). ``None`` for a version written as a
     spec. `DeployRefused` for a shape that is not one.
@@ -475,7 +475,7 @@ def deployment_runtime_payload(
     spend_limit: float = 0.0,
     runs: str = "on its always-on runtime",
 ) -> dict[str, Any]:
-    """What creates an always-on deployment's agent on its own runtime:
+    """What creates an always-on agent's agent on its own runtime:
     the payload the hosted page sends (`AgentRenderer`'s
     `appDatalayerCreatePayload`) — under the agent's id, over AG-UI,
     with its agent spec and the deployment as its instance — so that the page's

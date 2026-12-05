@@ -10,7 +10,7 @@ of whichever Google access token each request carries.
 
 Where the token comes from: the person connected Gmail in Google's own consent
 screen, at *can read* or *can read and send*, and Datalayer's IAM keeps the
-refresh token as their secret. For each run of a deployed agent's agent
+refresh token as their secret. For each run of an agent's agent
 the runtime makes a toolset of its own, bound to who the run is for, whose
 every HTTP request to the server carries an access token IAM minted
 (``POST /api/iam/v1/oauth2/google-workspace/token``) — asked with
@@ -173,7 +173,7 @@ async def gmail_access_token(agent_id: str, bearer: Optional[str]) -> str:
     Parameters
     ----------
     agent_id : str
-        The deployed agent's agent.
+        The agent's agent.
     bearer : str | None
         The token of the person talking to it, as their request carries it.
 
@@ -193,7 +193,7 @@ async def gmail_access_token(agent_id: str, bearer: Optional[str]) -> str:
     deployment_uid = deployment_of(agentspec_instance_of(agent_id))
     if not deployment_uid:
         raise GmailRefused(
-            "Gmail is reached only by a deployed agent, in the name of whom it acts for: "
+            "Gmail is reached only by an agent its owner shipped, in the name of whom it acts for: "
             "not in a Preview or a local run."
         )
     iam_bearer, who = await _iam_bearer(agent_id, deployment_uid, bearer)

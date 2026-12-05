@@ -20,7 +20,7 @@ from agent_runtimes.guardrails.tool_approvals import (
 )
 
 try:
-    import agent_sudo
+    import agent_sudo  # noqa: F401 - imported only to learn whether it is installed
 
     has_agent_sudo = True
 except ImportError:

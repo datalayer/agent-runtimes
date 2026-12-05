@@ -28,17 +28,17 @@ from datalayer_core.utils.types import (
 )
 from datalayer_core.utils.urls import DEFAULT_DATALAYER_RUNTIMES_URL, DatalayerURLs
 
-from agent_runtimes.runtimes.client import RuntimesMixin
-
-logger = logging.getLogger(__name__)
 from agent_runtimes.mixins.sandbox_snapshots import SandboxSnapshotsMixin
 from agent_runtimes.models.runtime import RuntimeModel
 from agent_runtimes.models.sandbox_snapshot import SandboxSnapshotModel
+from agent_runtimes.runtimes.client import RuntimesMixin
 from agent_runtimes.sandboxes.code_sandbox_snapshots import (
     as_code_sandbox_snapshots,
     create_snapshot,
 )
 from agent_runtimes.utils.notebook_utils import get_cells
+
+logger = logging.getLogger(__name__)
 
 
 class RuntimeService(AuthnMixin, RuntimesMixin, SandboxSnapshotsMixin):
@@ -75,6 +75,8 @@ class RuntimeService(AuthnMixin, RuntimesMixin, SandboxSnapshotsMixin):
         deployment_uid: str = "",
         egress: Optional[list[str]] = None,
         kind: str = "",
+        agents: Optional[list[dict[str, Any]]] = None,
+        sessions: int = 0,
     ):
         """
         Initialize a runtime service.
@@ -119,6 +121,11 @@ class RuntimeService(AuthnMixin, RuntimesMixin, SandboxSnapshotsMixin):
             What it runs, as the Operator decided it at launch:
             ``agent`` or ``sandbox``; ``''`` for a runtime
             not read from a listing (one this client launches).
+        agents : Optional[list[dict[str, Any]]]
+            The agents on it, as the Operator records them once a session
+            opens on one (``agent_uid``, ``agent_spec_id``).
+        sessions : int
+            How many sessions it holds, as the Operator counts them.
         """
         # Initialize the runtime model with all the data fields
         self._model = RuntimeModel(
@@ -151,6 +158,9 @@ class RuntimeService(AuthnMixin, RuntimesMixin, SandboxSnapshotsMixin):
         #: The extra ``host:port`` its launch allowed the sandbox beyond the
         #: web (any public host on ports 80 and 443); empty for none.
         self.egress: list[str] = list(egress or [])
+        #: The agents on it and how many sessions it holds, as the Operator says.
+        self.agents: list[dict[str, Any]] = list(agents or [])
+        self.sessions = int(sessions or 0)
 
     @property
     def model(self) -> RuntimeModel:

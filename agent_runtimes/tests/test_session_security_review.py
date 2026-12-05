@@ -21,7 +21,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from agent_runtimes.agents import sessions
-from agent_runtimes.agents.anonymous_shared import NOTHING_KEPT
+from agent_runtimes.agents.visitors import NOTHING_KEPT
 from agent_runtimes.routes import agentspecs as routes
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     ASSISTANT,
@@ -35,6 +35,11 @@ from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
 )
 from agent_runtimes.tests.test_session_who_may import KindsVerifier
 from agent_runtimes.utils.ulid import new_ulid
+
+
+async def _no_address(caller: Any, *, fresh: bool = False) -> str:
+    """A visitor's address, not asked of ai-agents in these tests."""
+    return ""
 
 
 @pytest.fixture()
@@ -131,6 +136,8 @@ def test_an_embeds_visitor_cannot_import(
 ) -> None:
     monkeypatch.setattr(routes, "VERIFIER", KindsVerifier())
     monkeypatch.setattr(routes, "_reaches", lambda caller, agent: None)
+    # Nor is their address asked of ai-agents (`_address_held`), checked elsewhere too.
+    monkeypatch.setattr(routes, "_address_held", _no_address)
     for who in ("embed-1", "visitor-1"):
         target = new_ulid()
         answer = _import(

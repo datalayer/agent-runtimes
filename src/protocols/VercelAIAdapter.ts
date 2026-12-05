@@ -15,7 +15,11 @@
 import type { ProtocolAdapterConfig } from '../types/protocol';
 import type { ChatMessage } from '../types/messages';
 import type { ToolDefinition, ToolExecutionResult } from '../types/tools';
-import { generateMessageId, createAssistantMessage } from '../types/messages';
+import {
+  generateMessageId,
+  generateSessionUid,
+  createAssistantMessage,
+} from '../types/messages';
 import { BaseProtocolAdapter } from './BaseProtocolAdapter';
 
 /**
@@ -224,8 +228,12 @@ export class VercelAIAdapter extends BaseProtocolAdapter {
     this.abortController = controller;
     this.inFlight.add(controller);
 
-    // Generate request ID for tracking
-    const requestId = options?.threadId || generateMessageId();
+    // The chat's id: the conversation this adapter holds, which on the
+    // runtime is one session of the agent — the thread its host names (a
+    // ULID, the session's uid), else one ULID minted with its first message
+    // and kept for the next. A new id per message would be a new session each.
+    const requestId =
+      options?.threadId || this.currentRequestId || generateSessionUid();
     this.currentRequestId = requestId;
 
     // Store tools for potential continuation
@@ -1054,6 +1062,23 @@ export class VercelAIAdapter extends BaseProtocolAdapter {
       'backend-tools',
     ];
     return supportedFeatures.includes(feature);
+  }
+
+  /**
+   * The chat was cleared: a new conversation. The id kept for the one
+   * before is let go of — the next message mints a new ULID, a new session
+   * of the agent — with what was held for its continuations; a host that
+   * names its thread names the new one itself.
+   */
+  resetConversation(): void {
+    this.stopGeneration();
+    this.currentRequestId = null;
+    this.messageHistory = [];
+    this.pendingToolCalls.clear();
+    this.collectedToolResults.clear();
+    this.deferredToolMeta.clear();
+    this.lastAssistantText = '';
+    this.isContinuation = false;
   }
 
   /**

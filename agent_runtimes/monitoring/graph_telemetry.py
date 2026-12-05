@@ -388,7 +388,6 @@ def _extract_topology_beta(graph: Any) -> tuple[list[dict], list[dict]]:
 
 def _classify_node(node_cls: Any) -> str:
     """Return a category string for a classic graph node class."""
-    name = getattr(node_cls, "__name__", "")
     # Check if it returns End
     run_method = getattr(node_cls, "run", None)
     if run_method:

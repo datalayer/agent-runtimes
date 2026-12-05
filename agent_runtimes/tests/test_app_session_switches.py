@@ -46,6 +46,11 @@ OFFERED = Offered(
 )
 
 
+async def _no_address(caller: Any, *, fresh: bool = False) -> str:
+    """A visitor's address, not asked of ai-agents in these tests."""
+    return ""
+
+
 def _switched(*said: Dict[str, Any]) -> ConversationSwitches:
     switches_ = ConversationSwitches()
     for each in said:
@@ -403,6 +408,8 @@ def test_a_visitors_switches_are_their_conversations_alone(
 
     monkeypatch.setattr(routes, "VERIFIER", KindsVerifier())
     monkeypatch.setattr(routes, "_reaches", lambda caller, agent: None)
+    # Nor is their address asked of ai-agents (`_address_held`), checked elsewhere too.
+    monkeypatch.setattr(routes, "_address_held", _no_address)
     runtime.make(
         "notes-assistant",
         ASSISTANT,

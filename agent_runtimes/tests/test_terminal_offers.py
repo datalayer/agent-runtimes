@@ -17,7 +17,6 @@ from agent_runtimes.chat.banner import (
     AGENT_VERSION,
     AGENT_WORDMARK,
     AGENT_WORDMARK_VERB,
-    BANNER,
     GOODBYE_MESSAGE,
     TOKENS_DOWN,
     TOKENS_UP,
@@ -103,23 +102,72 @@ class TestTerminalConstruction:
 
 
 class TestWordmark:
-    def test_the_terminal_writes_the_agent_with_eyes(self) -> None:
-        assert AGENT_WORDMARK == "AGENT \U0001f440"
-        assert AGENT_WORDMARK in BANNER
+    def test_the_terminal_writes_the_librarys_name(self) -> None:
+        assert AGENT_WORDMARK == "AGENT RUNTIMES"
 
     def test_the_wordmark_is_written_in_one_place(self) -> None:
         for path in CHAT_DIR.rglob("*.py"):
             assert "AGENT ⟳" not in path.read_text(), path
 
-    def test_the_banner_box_stays_square(self) -> None:
-        # The eyes take two terminal columns; the padding beside them counts
-        # on it, so a box that lines up is the proof the count is right.
-        def columns(line: str) -> int:
-            bare = re.sub(r"\x1b\[[0-9;]*m", "", line)
-            return sum(2 if ord(char) > 0x1F000 else 1 for char in bare)
+    def test_no_boxed_banner_is_left(self) -> None:
+        # The start draws the welcome panel alone: the boxed banner, its
+        # "Powered by" line and its flags are gone.
+        from agent_runtimes.chat import banner
 
-        widths = {columns(line) for line in BANNER.strip("\n").splitlines()}
-        assert len(widths) == 1, widths
+        for gone in (
+            "BANNER",
+            "show_banner",
+            "matrix_rain_banner",
+            "spinning_animation",
+        ):
+            assert not hasattr(banner, gone), gone
+        assert "Powered by Datalayer" not in (CHAT_DIR / "banner.py").read_text()
+        for path in CHAT_DIR.rglob("*.py"):
+            source = path.read_text()
+            assert '"--banner' not in source and '"--splash"' not in source, path
+
+
+class TestWelcomeAnimations:
+    def test_matrix_and_gif_play_under_the_welcome_panel(self, monkeypatch) -> None:
+        import sys
+
+        from agent_runtimes.chat import animations
+        from agent_runtimes.chat.tux import CliTux
+
+        played: list[str] = []
+
+        async def rain(console) -> None:
+            played.append("matrix")
+
+        async def hole(console) -> None:
+            played.append("gif")
+
+        monkeypatch.setattr(animations, "rain_animation", rain)
+        monkeypatch.setattr(animations, "gif_animation", hole)
+        monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+        monkeypatch.setattr(CliTux, "_welcome_drawn", False)
+        monkeypatch.setattr(CliTux, "welcome_animations", ("matrix", "gif"))
+        tux = CliTux.__new__(CliTux)
+        tux.console = None
+        drawn: list[str] = []
+        monkeypatch.setattr(CliTux, "_draw_welcome", lambda self: drawn.append("panel"))
+        tux.show_welcome()
+        assert drawn == ["panel"] and played == ["matrix", "gif"]
+        # Once: a second welcome draws and plays nothing.
+        tux.show_welcome()
+        assert drawn == ["panel"] and played == ["matrix", "gif"]
+
+    def test_nothing_plays_unasked(self, monkeypatch) -> None:
+        from agent_runtimes.chat.tux import CliTux
+
+        assert CliTux.welcome_animations == ()
+
+    def test_the_flags_are_preamble_matrix_and_preamble_gif(self) -> None:
+        # --preamble-matrix and --preamble-gif, not --matrix and --gif (the user, 5 December 2026).
+        for path in (CHAT_DIR / "cli.py", CHAT_DIR.parent / "__main__.py"):
+            source = path.read_text()
+            assert '"--preamble-matrix"' in source and '"--preamble-gif"' in source
+            assert '"--matrix"' not in source and '"--gif"' not in source
 
 
 class TestVersionShown:
@@ -199,3 +247,11 @@ class TestNoEchoOfItsOwnTurn:
         # printed would otherwise be announced again as news from the browser.
         source = (CHAT_DIR / "tux.py").read_text()
         assert "self.sync.note_local(response_text)" in source
+
+
+def test_the_matrix_command_is_matrix_not_rain() -> None:
+    """/matrix plays the Matrix rain; /rain is gone (the user, 5 December 2026)."""
+    from agent_runtimes.chat.commands import matrix
+
+    assert matrix.NAME == "matrix" and matrix.ALIASES == []
+    assert not (CHAT_DIR / "commands" / "rain.py").exists()

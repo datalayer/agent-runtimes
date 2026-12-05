@@ -12,13 +12,17 @@ answers to standard output; every refusal is a sentence and the command exits 1.
 
 What each calls, through Runtimes (which proxies the Operator):
 
-- ``create``: ``POST /api/runtimes/v1/runtimes`` (`AgentClient.create_runtime`,
-  the body ``{environment: {name}, given_name, credits_limit, agent_spec_id}``);
+- ``create``: ``POST /api/runtimes/v1/agents`` makes the agent with its
+  launch choices (`AgentClient.create_agent`), then ``POST
+  /api/runtimes/v1/runtimes`` (`AgentClient.create_runtime`, the body
+  ``{environment: {name}, given_name, credits_limit, agent_spec_id, agent_uid}``);
   ``--wait`` reads ``GET /api/runtimes/v1/runtimes/{uid}`` until the phase is
   ``running``, then the runtime's own ``GET /api/v1/runtime-agents`` for its
   agent's ULID.
 - ``ls``: ``GET /api/runtimes/v1/runtimes`` — each with its ``phase``, ``kind``,
-  ``agent_spec_id`` and how many ``sessions`` are on it.
+  whether it is ``always_on`` (the runtime of an always-on agent,
+  as the Operator says it: an attribute, never a kind), ``agent_spec_id`` and
+  how many ``sessions`` are on it.
 - ``get``: ``GET /api/runtimes/v1/runtimes/{uid}`` — its ``agents`` (ULIDs) and
   ``sessions`` as the Operator answers them (how many; whose is nobody's to
   know but theirs), and your own sessions on it from
@@ -253,6 +257,8 @@ def row_of(record: Mapping[str, Any]) -> Dict[str, Any]:
         "name": str(record.get("given_name") or ""),
         "phase": phase_of(record),
         "kind": str(record.get("kind") or ""),
+        # Always on, as the Operator says it: an attribute of the agent, never a kind.
+        "always_on": record.get("always_on") is True,
         "agent_spec_id": str(record.get("agent_spec_id") or ""),
         "environment": environment_of(record),
         "sessions": sessions_count_of(record),
@@ -445,12 +451,48 @@ def ls(
     token: Optional[str] = _API_KEY,
     iam_url: Optional[str] = _IAM_URL,
     runtimes_url: Optional[str] = _RUNTIMES_URL,
+    local: bool = typer.Option(
+        False,
+        "--local",
+        help="List the agents of a server on this machine (--host, --port) instead.",
+    ),
+    host: str = typer.Option(
+        "127.0.0.1",
+        "--host",
+        envvar="AGENT_RUNTIMES_HOST",
+        help="With --local: the server's host.",
+    ),
+    port: int = typer.Option(
+        8000,
+        "--port",
+        envvar="AGENT_RUNTIMES_PORT",
+        help="With --local: the server's port.",
+    ),
 ) -> None:
-    """Your runtimes on Datalayer: phase, kind, agentspec, sessions.
+    """Your runtimes on Datalayer: phase, kind, always on, agentspec, sessions.
 
     The phase is the Operator's (pending, starting, running, pausing, paused,
-    resuming, stopping), the sessions how many are on the runtime.
+    resuming, stopping), the sessions how many are on the runtime. Always on
+    (yes) is a column of its own: the runtime of an always-on agent,
+    set on its Ship tab with a budget, whose kind is agent like any other. With
+    ``--local``, the agents running on a server on this machine instead.
     """
+    if local:
+        from agent_runtimes.commands.list_agents import (
+            ListAgentsError,
+            OutputFormat,
+            list_agents_from_server,
+        )
+
+        try:
+            list_agents_from_server(
+                host=host,
+                port=port,
+                output=OutputFormat.json if as_json else OutputFormat.table,
+            )
+        except ListAgentsError as error:
+            _refuse(str(error))
+        return
     try:
         client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
         answer = client.runtimes.list()
@@ -480,6 +522,7 @@ def ls(
         "Name",
         "Phase",
         "Kind",
+        "Always on",
         "Agentspec",
         "Sessions",
         "Environment",
@@ -491,6 +534,7 @@ def ls(
             row["name"],
             row["phase"],
             row["kind"],
+            "yes" if row["always_on"] else "",
             row["agent_spec_id"],
             str(row["sessions"]),
             row["environment"],
@@ -508,13 +552,13 @@ def create(
         None,
         "--agent",
         "-a",
-        help="The agentspec the runtime's agent is made from; your default agentspec unsaid (`agent specs default`).",
+        help="The agentspec the runtime's agent is made from; your default agentspec unsaid (`agent agentspecs get-default`).",
     ),
     name: Optional[str] = typer.Option(
         None, "--name", help="The runtime's given name."
     ),
     environment: str = typer.Option(
-        DEFAULT_ENVIRONMENT, "--environment", "-e", help="The environment it runs in."
+        DEFAULT_ENVIRONMENT, "--env", "-e", help="The environment it runs in."
     ),
     minutes: int = typer.Option(
         DEFAULT_MINUTES, "--minutes", "-m", min=1, help="How long it is reserved for."
@@ -536,9 +580,17 @@ def create(
 ) -> None:
     """Create a runtime on Datalayer for an agent, asking nothing.
 
-    Its uid and phase are answered, and with --wait its agent's ULID once it runs.
+    The agent is made first with its launch choices (billed to the account
+    the CLI bills, at most what the reservation costs, on Datalayer), then
+    its runtime is launched for it. Its uid and phase are answered, and with
+    --wait its agent's ULID once it runs.
     """
-    from agent_runtimes.agent.launch import default_agentspec
+    from agent_runtimes.agent.launch import (
+        CloudRefused,
+        default_agentspec,
+        draft_left,
+        make_agent,
+    )
 
     agent_id = str(agent or "").strip()
     if not agent_id:
@@ -548,8 +600,16 @@ def create(
         )
     try:
         client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
+        try:
+            max_credits = client.launch_credits(environment, minutes)
+            made = make_agent(client, agent_id, max_credits=max_credits)
+        except ValueError as refused:
+            raise RuntimesRefused(f"Datalayer refused the runtime: {refused}") from None
+        except CloudRefused as refused:
+            raise RuntimesRefused(str(refused)) from None
         _say(
-            f"Creating a runtime for {agent_id} on {environment}, reserved {minutes} min…"
+            f"Agent {made} made; creating its runtime for {agent_id} on {environment}, "
+            f"reserved {minutes} min…"
         )
         try:
             created = client.create_runtime(
@@ -557,9 +617,12 @@ def create(
                 environment=environment,
                 time_reservation=minutes,
                 agent_spec_id=agent_id,
+                agent_uid=made,
             )
         except (RuntimeError, ValueError) as refused:
-            raise RuntimesRefused(f"Datalayer refused the runtime: {refused}") from None
+            raise RuntimesRefused(
+                f"Datalayer refused the runtime: {refused} {draft_left(client, made)}"
+            ) from None
         uid = str(
             getattr(created, "uid", "") or getattr(created, "runtime_name", "") or ""
         )
@@ -599,6 +662,7 @@ def create(
             "environment": row["environment"] or environment,
             "minutes": minutes,
             "agent_uid": agent_uid,
+            "agent": made,
         }
     )
     if as_json:
@@ -652,6 +716,7 @@ def get(
         f"name         {row['name'] or '(none)'}",
         f"phase        {row['phase']}",
         f"kind         {row['kind'] or '(unsaid)'}",
+        f"always on    {'yes' if row['always_on'] else 'no'}",
         f"agentspec    {row['agent_spec_id'] or '(none)'}",
         f"environment  {row['environment'] or '(unsaid)'}",
         f"expires      {_expires(row['expired_at'])}",
@@ -665,7 +730,7 @@ def get(
             )
     else:
         lines.append(
-            "agents       none recorded (the Operator records them at a pause)"
+            "agents       none recorded yet (an agent is recorded once a session opens on it)"
         )
     lines.append(f"sessions     {row['sessions']} on the runtime")
     for session in row["your_sessions"]:

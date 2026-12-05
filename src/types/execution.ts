@@ -50,8 +50,11 @@ export interface ExecutionResult {
   /** Execution results (display outputs, return values) */
   result?: unknown[];
 
-  /** Standard output text */
-  output?: string;
+  /** What the code printed: Codemode answers it once, as stdout. */
+  stdout?: string;
+
+  /** What the code wrote to stderr */
+  stderr?: string;
 
   /** The error message, derived from execution_error or code_error */
   error?: string | null;
@@ -61,6 +64,21 @@ export interface ExecutionResult {
 
   /** Whether execution was interrupted/cancelled */
   interrupted?: boolean;
+}
+
+/**
+ * What a tool's run printed, as its card shows it: a text result as it came,
+ * else the stdout and stderr of a result (Codemode's execute_code answers its
+ * printed output once, as stdout), joined; undefined when nothing was printed.
+ */
+export function printedOf(result: unknown): string | undefined {
+  if (typeof result === 'string') return result;
+  if (result == null || typeof result !== 'object') return undefined;
+  const ran = result as Record<string, unknown>;
+  const printed = [ran.stdout, ran.stderr].filter(
+    (part): part is string => typeof part === 'string' && part !== '',
+  );
+  return printed.length > 0 ? printed.join('\n') : undefined;
 }
 
 /**

@@ -66,12 +66,18 @@ def test_a_harness_on_the_local_runtime() -> None:
     assert "finished" in out
 
 
-def test_claude_code_is_refused_in_a_sentence_without_its_adapter() -> None:
+def test_claude_code_is_refused_in_a_sentence_without_its_adapter(
+    tmp_path: Path,
+) -> None:
     if shutil.which("claude-agent-acp"):
         pytest.skip("Claude Code's adapter is installed here")
+    # A Shield home with no adapter installed (`agent-shield setup --harness`
+    # installs one in the person's own).
+    environment = {**os.environ, "AGENT_SHIELD_HOME": str(tmp_path)}
     done = subprocess.run(
         [sys.executable, "harness_on_the_runtime.py", "--harness", "claude-code"],
         cwd=EXAMPLES,
+        env=environment,
         capture_output=True,
         text=True,
         timeout=120,

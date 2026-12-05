@@ -255,7 +255,7 @@ def test_sessions_pause_a_new_prompt_and_resume_go_on_with_the_conversation(
     assert managed.startswith(
         "On this machine: a session is kept in the files of its agent on this machine"
     )
-    assert line.startswith(f"❯ 1  {address}  local  open    runtime  {SPEC}  2 turns")
+    assert line.startswith(f"❯ 1  {address}  local  open    {SPEC}  2 turns")
 
     said = _run(pause, tux)
     assert said == [
@@ -344,7 +344,7 @@ def test_on_datalayer_pause_gives_the_runtime_back_without_asking(
         _launched(client), keep=True, can_ask=True, ask=never, say=told.append
     )
     assert client.stopped == ["runtime-1"]
-    assert told == ["Cloud agent runtime runtime-1 given back: its session is paused."]
+    assert told == ["Cloud agent runtime-1 given back: its session is paused."]
     assert launch._GIVEN_BACK == set()
 
 
@@ -526,7 +526,7 @@ def test_transfer_pauses_moves_and_goes_on_where_it_was_sent(
     asyncio.run(transfer_command.execute(other, "--yes", token=""))
     assert other.console.lines[-2] == (
         "[red]Not signed in: a session is transferred to Datalayer with your token "
-        "(`datalayer login`).[/red]"
+        "(`datalayer sign in`).[/red]"
     )
     assert other.console.lines[-1].startswith(
         "The session is paused where it was: `/resume "

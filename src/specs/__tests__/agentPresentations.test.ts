@@ -20,11 +20,11 @@ describe('the agents’ presentations', () => {
     const seeds = [
       'accountant',
       'belgian-federal',
+      'clouder',
       'data-analyst',
       'functional-analyst',
       'marketer',
       'shopper',
-      'steward-aws',
       'terra',
       'traveller',
     ];
@@ -56,6 +56,6 @@ describe('the agents’ presentations', () => {
     expect(getAgentPresentation('marketer:0.0.1')?.tagline).toBe(
       'Plans, drafts, reads the replies',
     );
-    expect(getAgentPresentation('chat-agent')).toBeUndefined();
+    expect(getAgentPresentation('assistant')).toBeUndefined();
   });
 });

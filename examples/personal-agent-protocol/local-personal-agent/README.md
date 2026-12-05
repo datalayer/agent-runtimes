@@ -20,5 +20,5 @@ Every answer is a summary (`PoppyAnswer`, `PoppySignInSummary`,
 id. In Datalayer the same journey runs through the gateway's `pap` toolset.
 
 ```bash
-agent specs run examples/personal-agent-protocol/local-personal-agent/app.py
+agent agentspecs run examples/personal-agent-protocol/local-personal-agent/app.py
 ```

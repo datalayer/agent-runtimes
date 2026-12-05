@@ -15,7 +15,7 @@ import type { ToolUIPart } from 'ai';
 import { Text, Button } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import { ChevronDownIcon, AlertIcon } from '@primer/octicons-react';
-import type { ExecutionResult } from '../../types/execution';
+import { printedOf, type ExecutionResult } from '../../types/execution';
 import { SpecMark, hasMark, marksOfToolCall } from '../marks';
 
 export interface ToolPartProps {
@@ -123,16 +123,7 @@ export function ToolPart({ part }: ToolPartProps) {
       ? (part.input as Record<string, unknown>)
       : undefined,
   );
-  const effectiveExitOutput =
-    executionResult?.output ??
-    (typeof part.output === 'string'
-      ? part.output
-      : part.output != null && typeof part.output === 'object'
-        ? (((part.output as Record<string, unknown>).output as string) ??
-          ((part.output as Record<string, unknown>).stdout as string) ??
-          ((part.output as Record<string, unknown>).stderr as string) ??
-          undefined)
-        : undefined);
+  const effectiveExitOutput = printedOf(part.output);
 
   return (
     <Box

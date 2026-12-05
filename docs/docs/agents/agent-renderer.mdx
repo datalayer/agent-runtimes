@@ -57,8 +57,8 @@ From the agent, `AgentRenderer` sets on `AgentEmbed`:
 | `teamPicker`, `showAgentVariants`, `pluginsPanel` | `false`. The plugin graph is not among the preset's plugins: a host that shows it adds `GraphViewPlugin` itself.   |
 | `editors`, `showViewSelector`, `pageLayout`, `pageLayoutArrangement`, … | What its layout asks for (`agentLayoutOptions(app)`): see [An agent's layout](./index.mdx#an-agents-layout). |
 | `datalayerAgentSpecId`, `datalayerCreatePayload`   | On Datalayer, a runtime allocated with a plain agentspec and the agent's agent created on it with the agent's spec, so that the runtime enforces its rules. |
-| `datalayerVisitors`                                | `{url, app, inferenceUrl}`: without an account, the agent already runs on the Anonymous Shared Runtime at `url`; nothing is allocated or made, and the chat speaks to it with a visitor's token for `app` (an example's id, or `at:<slug>`), minted by ai-inference and minted again before it runs out (`useVisitorToken`). See *Visitors without an account* in [Session API](./session-api). |
-| `datalayerKept`                                    | `{url}`: an always-on deployment already has its agent on a runtime of its own, at `url`, made from its deployment record (`deployment_runtime_payload`; the runtime reads its version's `app.py` from the deployment when it is written in Python, which that agent's sessions run) as that runtime started; nothing is allocated or made, and the chat speaks to it with the person's own token. ai-agents names `url` at the deployment's address for a person it lets talk to it. |
+| `datalayerVisitors`                                | `{url, app, inferenceUrl}`: without an account, the agent already runs on its own runtime at `url` (as ai-agents names it while it runs); nothing is allocated, made or started, and the chat speaks to it with a visitor's token for `app` (`at:<slug>`), minted by ai-inference and minted again before it runs out (`useVisitorToken`). See *Visitors without an account* in [Session API](./session-api). |
+| `datalayerOnRuntime`                                    | `{url}`: an always-on agent already has its agent on a runtime of its own, at `url`, made from its deployment record (`deployment_runtime_payload`; the runtime reads its version's `app.py` from the deployment when it is written in Python, which that agent's sessions run) as that runtime started; nothing is allocated or made, and the chat speaks to it with the person's own token. ai-agents names `url` at the deployment's address for a person it lets talk to it. |
 
 **A host wins over the agent.** Every `AgentEmbed` prop a host passes is
 applied after these, and replaces them: `showTokenUsage` brings the counters
@@ -148,7 +148,7 @@ plugin of its own, never stood down, that tells the page what its runtime
 holds.
 
 - **On a runtime** — Datalayer's, where its agent was made (its address, an
-  embed, the Anonymous Shared Runtime), or the workspace's server once the agent was
+  embed, a visitor's conversation), or the workspace's server once the agent was
   made there — it follows the runtime with Reactor's `useBackendPluginStream`,
   on `GET /api/v1/agents/<id>/plugins/state` and its stream,
   `GET /api/v1/agents/<id>/events/stream`.
@@ -442,7 +442,7 @@ What is said of a secret is the *name* of its variable, never its value.
 approval, and **Codemode** where the chat offers it. A tool the catalogue classes as only reading
 is approved from the start (*Reads only: runs without asking*); unticking **Approved** makes it ask
 first. Over the runtime's monitoring stream where
-it is open; otherwise — the Anonymous Shared Runtime, a deployment's — through the session API,
+it is open; otherwise — a deployment's runtime, for its visitors too — through the session API,
 `PUT /api/v1/agents/{agent_uid}/sessions/{uid}/switches` ([the session API](./session-api.mdx)), for that
 conversation alone, with the visitor's token or the person's: never the deployment's agent nor
 anybody else's conversation. They can be used once the conversation has started (its first
@@ -455,11 +455,11 @@ is read, never chosen, and no model is sent with a run.
 **Where it is read.** The servers and the skills come from the runtime the agent runs on,
 `GET /api/v1/agents/agents/{agent}/equipment` ([the session API](./session-api.mdx)), asked with
 the caller's token and again every half minute; the models from the chat's read of them,
-`GET /api/v1/configure/models`. Both are answered wherever an agent runs: the anonymous shared
-runtime and a deployment's included. Until the runtime answers, the overlays list what the agent's
+`GET /api/v1/configure/models`. Both are answered wherever an agent runs: a
+deployment's runtime included, to a visitor too. Until the runtime answers, the overlays list what the agent's
 spec declares, with no state, and say **Declared**; they stay so on a runtime that does not have
-the route, and for models when the runtime calls none of them usable (the Anonymous Shared Runtime
-calls the model with each visitor's own token).
+the route, and for models when the runtime calls none of them usable (a visitor's turn
+calls them as the agent, its owner paying within its budget).
 
 Shown for an agent that runs on a runtime with its Agentspec; not for an agent turned in
 the page, which has no runtime to ask.
@@ -644,7 +644,7 @@ const about: AgentLeftPanelComponent = {
 
 The agent is said to the host's plugins by `AgentRenderer` itself, as
 the `WorkspaceAgent` contribution (`{ app }`, the Agentspec in the words the
-person reads): a host that names an agent (`app="marketer-anonymous-shared"`)
+person reads): a host that names an agent (`app="marketer-demo"`)
 has not read its spec, and its plugin reads it there
 (`useContributions(WorkspaceAgent)`), or takes the `agent` prop the
 left panel renders its components with.
@@ -795,8 +795,8 @@ it (`writeAgentspecYaml`), with how it was built (`AGENT_BUILT`). The page's own
 documentation is on the site, at
 [/docs/agents/home-chat](https://datalayer.ai/docs/agents/home-chat).
 
-**On the Anonymous Shared Runtime.** Given `target="datalayer"` and
-`datalayerVisitors`, it runs on the Anonymous Shared Runtime: with its
+**As a visitor.** Given `target="datalayer"` and
+`datalayerVisitors`, it runs on the agent's own runtime: with its
 search, reading only, nothing kept, under a visitor's limits. In the browser
 target the model answers alone: no runtime, no tool, no search.
 

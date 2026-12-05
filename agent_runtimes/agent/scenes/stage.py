@@ -257,7 +257,7 @@ class StageMember:
     notes: List[str] = field(default_factory=list)
     """What its runtime says is to set up — an agent or a server the catalogue
     does not offer by default — kept as the verdict's notes; it plays all the
-    same, as ``agent specs run`` serves it."""
+    same, as ``agent agentspecs run`` serves it."""
     accepts: Tuple[str, ...] = ACCEPTED_OUTPUT_MODES
     """The formats it is asked for over A2A (``acceptedOutputModes``): the
     scene's own (`accepted_of`)."""

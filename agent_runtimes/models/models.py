@@ -606,40 +606,22 @@ def resolve_model_for_inference_provider(
     # with another key. A deployment's agent calls with its agent's
     # principal's token, and only with it.
     from agent_runtimes.agents import egress_principal
-    from agent_runtimes.agents.anonymous_shared import (
-        anonymous_shared_runtime,
-        or_visitors_key,
-        principal_key_only,
-        turn_api_key,
-    )
     from agent_runtimes.agents.principal import api_key_for, deployment_of
 
     deployment = deployment_of(agentspec_instance)
-    principal_at_egress = bool(
-        deployment and not anonymous_shared_runtime() and egress_principal.at_egress()
-    )
+    principal_at_egress = bool(deployment and egress_principal.at_egress())
     if principal_at_egress:
         # This runtime holds no credential: its deployment's model calls go to
         # the address its principal's token is put in for, and only as its
-        # principal. A visitor's turn, which pays with the visitor's own
-        # token, is refused there rather than made in the agent's name.
+        # principal.
         base_url = _normalize_ai_inference_base_url(
             egress_principal.inference_principal_url()
         )
-    # On the Anonymous Shared Runtime, every call is a visitor's, with their token
-    # and nothing else; on a deployment's runtime, a visitor's
-    # turn calls with their token too, so that they are held to the limits
-    # they would be on the Anonymous Shared Runtime and nobody's account pays, and
-    # every other turn with its principal's.
-    api_key = (
-        turn_api_key
-        if anonymous_shared_runtime()
-        else principal_key_only(api_key_for(deployment))
-        if principal_at_egress
-        else or_visitors_key(api_key_for(deployment))
-        if deployment
-        else inference_api_key
-    )
+    # On a deployment's runtime every turn calls with its principal's token, a
+    # visitor's included: its owner pays for whoever they let reach it, within
+    # the budget they keep it always on with, and it answers no visitor once
+    # that is spent for the day.
+    api_key = api_key_for(deployment) if deployment else inference_api_key
     provider = OpenAIProvider(
         openai_client=AsyncOpenAI(
             base_url=base_url,

@@ -108,7 +108,7 @@ def egress_hosts(regions: Sequence[str] = ACCOUNT_REGIONS) -> List[str]:
 
     Cost Explorer and Cost Optimization Hub in us-east-1; STS and Compute
     Optimizer in each region of ``regions``. The agentspec
-    ``steward-aws`` lists exactly these (and the platform's own hosts);
+    ``clouder`` lists exactly these (and the platform's own hosts);
     a test holds the two together.
     """
     hosts = [

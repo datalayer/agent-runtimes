@@ -41,7 +41,6 @@ from agent_runtimes.agent.paused import (
     grouped,
 )
 from agent_runtimes.agent.session_table import cells_of_row, table_lines
-from agent_runtimes.agents.record import session_kind_label
 
 
 @dataclass(frozen=True)
@@ -94,7 +93,7 @@ NOT_LISTED = (
 )
 
 NOT_SIGNED_IN = (
-    "Not signed in: only the sessions on this machine are listed. `datalayer login` "
+    "Not signed in: only the sessions on this machine are listed. `datalayer sign in` "
     "lists those on Datalayer too."
 )
 
@@ -127,7 +126,7 @@ def why_not(action: str, row: Paused, *, signed_in: bool = True) -> str:
         if not here and not signed_in:
             return (
                 f"Session {row.session_address} is on Datalayer: it is deleted signed in. "
-                "Sign in with `datalayer login`."
+                "Sign in with `datalayer sign in`."
             )
         if row.state == "open" and here:
             return f"Session {row.session_address} is open in a prompt on this machine: pause it there first (/pause)."
@@ -157,7 +156,6 @@ def row_line(row: Paused, now: Optional[datetime] = None) -> str:
         for part in (
             row.session_address,
             f"{row.state:<6}",
-            f"{session_kind_label(row.kind):<7}",
             row.agent
             if row.kind == "runtime-agent"
             else (row.agentspec_name or row.agentspec_uid),

@@ -41,8 +41,8 @@ runtime).
 What keeps it the person's: the files are the runtime's own, mode 0600 in a
 0700 directory of its home, on the pod's own disk — a runtime is one person's,
 never shared, and its disk is gone when it ends; nothing is logged but the
-session's state, never a cookie; an Anonymous Shared Runtime refuses it outright, and
-so does a deployment's (its routes are its agent's alone). The platform
+session's state, never a cookie; a visitor's turn is refused it outright, and
+so is a deployment's runtime (its routes are its agent's alone). The platform
 keeps no browser profile per person, so a new runtime asks again.
 
 On a cloud runtime the server, the sign-in browser and the session are all in the Pod's
@@ -416,10 +416,10 @@ def forget(provider: SessionProvider, environ: Optional[Dict[str, str]] = None) 
 
 
 def refuse_here() -> None:
-    """Refuse a browser session on a runtime that is nobody's own."""
-    from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
+    """Refuse a browser session in a turn that is nobody's own: a visitor's."""
+    from agent_runtimes.agents.visitors import in_visitor_turn
 
-    if anonymous_shared_runtime():
+    if in_visitor_turn():
         raise SessionRefused(
             403, "Without an account there is no browser session: sign in to use it."
         )
@@ -562,16 +562,15 @@ def settings_cookie(provider: SessionProvider) -> str:
     """
     The person's session pasted in Settings, as this runtime was given it; ``""`` when none here.
 
-    Never on an Anonymous Shared Runtime nor a deployment's (the catalogue gives it to
-    neither: a person's own runtime alone), nor once the person signed out here.
+    Never on a deployment's runtime (the catalogue does not give it there: a
+    person's own runtime alone), nor once the person signed out here.
     """
     if not provider.settings_secret or provider.id in _SIGNED_OUT:
         return ""
-    from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
     from agent_runtimes.guardrails.declared_secrets import on_a_deployment
 
     try:
-        if anonymous_shared_runtime() or on_a_deployment():
+        if on_a_deployment():
             return ""
     except Exception:
         return ""

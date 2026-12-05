@@ -526,7 +526,7 @@ def test_nobody_signed_out_holds_a_session_of_a_deployment(
 ) -> None:
     """Whatever the level, a caller with no token holds no session on a
     person's runtime, and ai-agents is not asked: a visitor without an
-    account talks to it on the Anonymous Shared Runtime."""
+    account talks to it on the runtime its owner keeps running, with a visitor's token."""
     asked: List[str] = []
 
     async def opens(deployment: str, bearer: str) -> Tuple[int, str]:
@@ -867,7 +867,7 @@ async def test_the_codes_messages_change_and_its_end_runs_on_the_session() -> No
     from agent_runtimes.agents import Agent, AgentspecHost, Session
     from agent_runtimes.agents.callers import Caller
 
-    application = Agent(id="notes-assistant", extends="chat-agent")
+    application = Agent(id="notes-assistant", extends="assistant")
     said: List[str] = []
 
     @application.end
@@ -976,7 +976,7 @@ async def test_what_an_answer_shows_is_a_surface_under_its_message() -> None:
     from agent_runtimes.agents import Agent, AgentspecHost
     from agent_runtimes.agents.callers import Caller
 
-    application = Agent(id="notes-assistant", extends="chat-agent")
+    application = Agent(id="notes-assistant", extends="assistant")
     app = application.spec
     # What it shows is on the record with the answer, under `outputs`.
     recorded = app.model_copy(
@@ -1071,7 +1071,7 @@ async def test_a_step_is_said_whole_beside_ag_uis_step() -> None:
     from agent_runtimes.agents import Agent, AgentspecHost
     from agent_runtimes.agents.callers import Caller
 
-    application = Agent(id="notes-assistant", extends="chat-agent")
+    application = Agent(id="notes-assistant", extends="assistant")
     app = application.spec
     new_sessions("notes-assistant", app.id, store=MemoryConversationStore())
     live = await sessions.new_session(
@@ -1292,7 +1292,7 @@ def test_report_from_a_file_takes_its_file_from_the_page(
     assert local.post(
         f"{S('report-from-a-file')}/{uid('session-0007')}/messages", json={"text": "hm"}
     ).json()["detail"] == (
-        "Report from a File is waiting for an answer: Which file? (a file: .csv)"
+        "File Reporter is waiting for an answer: Which file? (a file: .csv)"
     )
     [ref] = uploaded(local, "report-from-a-file", uid("session-0007"), [file])
     # Attached to a run, it answers nothing: the question is pressed.
@@ -1354,7 +1354,7 @@ def test_report_from_a_file_takes_its_file_from_the_page(
     )
     assert (refused.status_code, refused.json()["detail"]) == (
         422,
-        "a.pdf is not a kind of file Report from a File's page asks for: it asks for .csv.",
+        "a.pdf is not a kind of file File Reporter's page asks for: it asks for .csv.",
     )
 
 

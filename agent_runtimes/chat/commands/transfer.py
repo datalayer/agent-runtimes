@@ -112,7 +112,7 @@ def _destination(tux: "CliTux", to: str, token: str) -> Any:
         return LocalPlace(kept_agent_uid(spec_id), agent_spec_id=spec_id)
     if not token:
         raise TransferRefused(
-            "Not signed in: a session is transferred to Datalayer with your token (`datalayer login`)."
+            "Not signed in: a session is transferred to Datalayer with your token (`datalayer sign in`)."
         )
     from agent_runtimes.agent.launch import CLOUD_AGENT_NAME, CloudRefused, launch_cloud
     from agent_runtimes.sessions.places import RuntimePlace

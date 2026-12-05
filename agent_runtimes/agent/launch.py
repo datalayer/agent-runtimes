@@ -14,7 +14,7 @@ relay exactly as they talk to a local server — nothing in them knows, or
 needs to know, where the agent runs.
 
 Nothing here asks a question when standard input is not a terminal, or when
-the flags answer it: ``--local``, ``--cloud``, ``--environment``,
+the flags answer it: ``--local``, ``--cloud``, ``--env``,
 ``--minutes``, ``--keep``.
 """
 
@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import socket
 import sys
 import threading
@@ -49,7 +50,7 @@ DEFAULT_ENVIRONMENT = "ai-agents-env"
 
 #: The agentspec Agent Runtimes ships as the default: what ``agent``,
 #: ``agent serve`` and ``agents`` start when no default agentspec was set.
-SHIPPED_AGENTSPEC = "chat-agent"
+SHIPPED_AGENTSPEC = "assistant"
 
 #: The person's preferences for ``agent``: ``{"default_agentspec": "<id>"}``.
 PREFERENCES = Path.home() / ".datalayer" / "agent.json"
@@ -86,7 +87,7 @@ def _write_preferences(updates: dict[str, Any], path: Optional[Path] = None) -> 
 
 
 def default_agentspec(preferences: Optional[Path] = None) -> str:
-    """The person's default agentspec: the one set with ``agent specs default
+    """The person's default agentspec: the one set with ``agent agentspecs get-default
     <id>``, else `SHIPPED_AGENTSPEC`.
     """
     said = str(_read_preferences(preferences).get(DEFAULT_AGENTSPEC_KEY) or "").strip()
@@ -109,12 +110,36 @@ def set_default_agentspec(spec_id: str, preferences: Optional[Path] = None) -> N
 
 def where_of_agent(*, local: bool = False, cloud: bool = False) -> str:
     """Where ``agent`` runs its agent: on this machine with ``--local``, on
-    Datalayer otherwise. Nothing is asked: ``agent`` alone is the default
-    agentspec in the cloud.
+    Datalayer with ``--cloud``; without either, on Datalayer when signed in
+    (a key from a sign-in or the environment), on this machine when not.
+    Nothing is asked.
     """
     if local and cloud:
         raise ValueError("Use only one of --local or --cloud.")
-    return LOCAL if local else CLOUD
+    if local:
+        return LOCAL
+    if cloud:
+        return CLOUD
+    return CLOUD if signed_in() else LOCAL
+
+
+#: The environment variables a Datalayer client reads its key from, in its order.
+KEY_ENVIRONMENT = (
+    "DATALAYER_API_KEY",
+    "TEST_DATALAYER_API_KEY",
+    "DATALAYER_EXTERNAL_TOKEN",
+)
+
+
+def key_source() -> Optional[str]:
+    """Where the key the Datalayer client would use comes from: the name of
+    the environment variable that holds it, ``"sign-in"`` for the one kept
+    from ``datalayer sign in``, or None when there is none. Nothing is called.
+    """
+    for name in KEY_ENVIRONMENT:
+        if os.environ.get(name):
+            return name
+    return "sign-in" if signed_in() else None
 
 
 def choose_where(
@@ -125,7 +150,7 @@ def choose_where(
     can_ask: Optional[bool] = None,
     cloud_offered: bool = True,
 ) -> str:
-    """Where an agent runs (`agent specs run`): what the flags say,
+    """Where an agent runs (`agent agentspecs run`): what the flags say,
     else what the person answers, this machine proposed.
 
     Without a person to ask, on this machine — a script never starts
@@ -424,11 +449,11 @@ class CloudRefused(Exception):
 
 
 def runtime_said(*, cloud: bool, app: bool) -> str:
-    """What `agent` runs, said with where and what: ``cloud agent runtime``,
-    ``cloud app runtime``, ``local agent runtime``, ``local app runtime``.
+    """What `agent` runs, said with where and what: ``cloud agent``,
+    ``cloud app``, ``local agent``, ``local app``.
     Every message about stopping it, or having stopped it, says it so.
     """
-    return f"{'cloud' if cloud else 'local'} {'app' if app else 'agent'} runtime"
+    return f"{'cloud' if cloud else 'local'} {'app' if app else 'agent'}"
 
 
 def stopping_said(*, cloud: bool, app: bool) -> str:
@@ -459,7 +484,7 @@ class CloudLaunch:
     attached: bool = False
     #: The agentspec the runtime's agent was created from, when known.
     agent_spec_id: Optional[str] = None
-    #: Whether it runs an agent (`agent specs run --cloud`, an
+    #: Whether it runs an agent (`agent agentspecs run --cloud`, an
     #: agent's session resumed, a deployment's) rather than an agent.
     app: bool = False
     #: Whether it is not billed: an unmetered launch.
@@ -470,7 +495,7 @@ class CloudLaunch:
 
     @property
     def said(self) -> str:
-        """What it is, in words: ``cloud agent runtime`` or ``cloud app runtime``."""
+        """What it is, in words: ``cloud agent`` or ``cloud app``."""
         return runtime_said(cloud=True, app=self.app)
 
     @property
@@ -543,7 +568,7 @@ def agent_capable(environment: Any) -> bool:
     The platform's environments declare their capabilities, and only those
     with ``agent`` can (``ai-agents-env`` today). An environment that declares
     none — a user environment — is not ruled out: it is offered only when
-    named (``--environment``).
+    named (``--env``).
     """
     capabilities = (getattr(environment, "metadata", None) or {}).get("capabilities")
     if not isinstance(capabilities, list) or not capabilities:
@@ -563,7 +588,21 @@ def declares_capabilities(environment: Any) -> bool:
 
 
 def is_agent_runtime(runtime: Any) -> bool:
-    """Whether a running runtime is an agent runtime, as against a kernel."""
+    """Whether a running runtime runs an agent: the kind the Operator gave it
+    (``agent``, as against ``sandbox``: a code runtime launched in an agent
+    environment is no agent). A runtime read without a kind — one this
+    client launched — is judged by its environment.
+    """
+    kind = str(getattr(runtime, "kind", "") or "")
+    if kind:
+        return kind == "agent"
+    return in_agent_environment(runtime)
+
+
+def in_agent_environment(runtime: Any) -> bool:
+    """Whether a runtime runs in an environment that can hold an agent: a
+    sandbox there can be named with ``--runtime`` and given one.
+    """
     return str(getattr(runtime, "environment", "")).endswith("agents-env")
 
 
@@ -625,6 +664,33 @@ def read_offer(client: Any) -> CloudOffer:
     return CloudOffer(environments, running, read_credits(client))
 
 
+def runtime_line(runtime: Any) -> str:
+    """A running runtime as the workspace names it: its name and uid, the
+    agents on it and its sessions (as the Operator records them), its
+    environment and the minutes it has left.
+    """
+    uid = str(getattr(runtime, "runtime_name", "") or "")
+    name = str(getattr(runtime, "name", "") or "")
+    named = f"{name} ({uid})" if name and name != uid else uid
+    specs = sorted(
+        {
+            str(agent.get("agent_spec_id") or "")
+            for agent in getattr(runtime, "agents", None) or []
+            if agent.get("agent_spec_id")
+        }
+    )
+    count = int(getattr(runtime, "sessions", 0) or 0)
+    sessions = f"{count} session" + ("" if count == 1 else "s")
+    left = minutes_left(getattr(runtime, "expired_at", None))
+    # Its agentspecs when it names any; nothing said when none (a Blank agent),
+    # never "no agent yet", which read as no session (the user, 5 December 2026).
+    parts = [", ".join(specs)] if specs else []
+    parts += [sessions, str(runtime.environment)]
+    if left is not None:
+        parts.append(f"{left} min left")
+    return f"{named} — {', '.join(parts)}"
+
+
 def offer_lines(offer: CloudOffer) -> list[str]:
     """What Datalayer offers, as the lines shown before anything is chosen."""
     lines: list[str] = []
@@ -632,23 +698,12 @@ def offer_lines(offer: CloudOffer) -> list[str]:
         lines.append("Credits: not known (the usage service did not say).")
     else:
         lines.append(f"Credits: {offer.credits:,.2f} left.")
-    silent = [env for env in offer.environments if not declares_capabilities(env)]
-    if silent:
-        lines.append(
-            f"{len(silent)} of your environments say nothing about agents and are not "
-            "listed: --environment <name> to try one."
-        )
     running = offer.agent_runtimes
     if running:
-        lines.append("Running agent runtimes:")
-        for runtime in running:
-            left = minutes_left(getattr(runtime, "expired_at", None))
-            remaining = f", {left} min left" if left is not None else ""
-            lines.append(
-                f"  ● {runtime.runtime_name} — {runtime.environment}{remaining}"
-            )
+        lines.append("Running agents:")
+        lines.extend(f"  ● {runtime_line(runtime)}" for runtime in running)
     else:
-        lines.append("Running agent runtimes: none.")
+        lines.append("Running agents: none.")
     lines.append("Models: /models lists them once connected.")
     return lines
 
@@ -684,22 +739,56 @@ def describe(environment: Any) -> str:
 NO_AGENT = "cannot launch an agent (no agent capability)"
 
 
-def environment_choices(environments: list[Any]) -> list[tuple[str, str, str]]:
-    """The environments as offered: the agent-capable first, the others greyed with why.
+#: The picker's lines that open the environments it does not show at first.
+SHOW_DISABLED = "__show_disabled__"
+SHOW_HIDDEN = "__show_hidden__"
 
-    Only environments that declare their capabilities are listed — the
-    platform's. One that declares none (a user environment) says nothing
-    about agents, so it is left out, and can still be named (``--environment``).
+
+def _environment_title(env: Any) -> str:
+    per_minute = credits_for(env, 1)
+    rate = f"{per_minute:.3f} credits a minute" if per_minute else "not priced"
+    about = describe(env)
+    return f"{env.name} — {about}, {rate}" if about else f"{env.name} — {rate}"
+
+
+def environment_choices(
+    environments: list[Any],
+    *,
+    show_disabled: bool = False,
+    show_hidden: bool = False,
+) -> list[tuple[str, str, str]]:
+    """The environments as offered: those that can launch an agent, then a
+    line to show the disabled ones (they say they cannot hold an agent:
+    shown greyed, with why) and a line to show the hidden ones (they say
+    nothing of their capabilities, as a user environment: shown, to be
+    tried). A line is gone once what it shows is shown.
     """
-    listed = [env for env in environments if declares_capabilities(env)]
-    listed.sort(key=lambda env: (not agent_capable(env), env.name))
-    choices = []
-    for env in listed:
-        per_minute = credits_for(env, 1)
-        rate = f"{per_minute:.3f} credits a minute" if per_minute else "not priced"
-        about = describe(env)
-        title = f"{env.name} — {about}, {rate}" if about else f"{env.name} — {rate}"
-        choices.append((title, env.name, "" if agent_capable(env) else NO_AGENT))
+    declared = [env for env in environments if declares_capabilities(env)]
+    capable = sorted(
+        (env for env in declared if agent_capable(env)), key=lambda e: e.name
+    )
+    disabled = sorted(
+        (env for env in declared if not agent_capable(env)), key=lambda e: e.name
+    )
+    hidden = sorted(
+        (env for env in environments if not declares_capabilities(env)),
+        key=lambda e: e.name,
+    )
+    choices: list[tuple[str, str, str]] = [
+        (_environment_title(env), env.name, "") for env in capable
+    ]
+    if show_hidden:
+        choices.extend((_environment_title(env), env.name, "") for env in hidden)
+    if show_disabled:
+        choices.extend(
+            (_environment_title(env), env.name, NO_AGENT) for env in disabled
+        )
+    if disabled and not show_disabled:
+        choices.append(
+            (f"Show disabled environments ({len(disabled)})", SHOW_DISABLED, "")
+        )
+    if hidden and not show_hidden:
+        choices.append((f"Show hidden environments ({len(hidden)})", SHOW_HIDDEN, ""))
     return choices
 
 
@@ -717,7 +806,7 @@ def choose_environment(
     agent can be picked. The default is the first of those
     (``ai-agents-env`` when offered). Without somebody to ask, the default
     is taken only when it is ``ai-agents-env`` or the one that fits: several
-    others are refused, to be named. Named with ``--environment``, an
+    others are refused, to be named. Named with ``--env``, an
     environment that says it cannot hold an agent is refused; one that says
     nothing is tried.
     """
@@ -748,17 +837,24 @@ def choose_environment(
             raise CloudRefused(
                 f"Several environments can launch an agent "
                 f"({', '.join(e.name for e in supported)}) and {DEFAULT_ENVIRONMENT} "
-                "is not one of them: name one with --environment."
+                "is not one of them: name one with --env."
             )
         return default
-    answer = (ask or _select)(
-        "In which environment? (only those that can launch an agent can be picked)",
-        environment_choices(environments),
-        default.name,
-    )
-    if answer is None:
-        raise KeyboardInterrupt
-    return by_name[answer]
+    shown = {"show_disabled": False, "show_hidden": False}
+    while True:
+        answer = (ask or _select)(
+            "In which environment?",
+            environment_choices(environments, **shown),
+            default.name,
+        )
+        if answer is None:
+            raise KeyboardInterrupt
+        if answer == SHOW_DISABLED:
+            shown["show_disabled"] = True
+        elif answer == SHOW_HIDDEN:
+            shown["show_hidden"] = True
+        else:
+            return by_name[answer]
 
 
 def credits_for(environment: Any, minutes: int) -> float:
@@ -884,17 +980,10 @@ def choose_running(
     new = "__new__"
     choices = []
     for runtime in agents:
-        left = minutes_left(getattr(runtime, "expired_at", None))
-        remaining = f", {left} min left" if left is not None else ""
-        choices.append(
-            (
-                f"Reconnect to {runtime.runtime_name} — {runtime.environment}{remaining}",
-                runtime.runtime_name,
-            )
-        )
-    choices.append(("Launch a new runtime", new))
+        choices.append((f"Reconnect to {runtime_line(runtime)}", runtime.runtime_name))
+    choices.append(("Launch a new agent", new))
     answer = (ask or _select)(
-        "You have agent runtimes running on Datalayer.", choices, choices[0][1]
+        "You have agents running on Datalayer.", choices, choices[0][1]
     )
     if answer is None:
         raise KeyboardInterrupt
@@ -1067,14 +1156,14 @@ def find_running(offer: CloudOffer, name: str) -> Any:
             for attr in ("runtime_name", "uid", "name")
         }
         if name in names:
-            if not is_agent_runtime(runtime):
+            if not in_agent_environment(runtime):
                 raise CloudRefused(
                     f"{name} runs {runtime.environment}, which holds no agent."
                 )
             return runtime
     listed = ", ".join(str(r.runtime_name) for r in offer.agent_runtimes) or "none"
     raise CloudRefused(
-        f"No agent runtime named {name} is running on Datalayer (running: {listed})."
+        f"No agent named {name} is running on Datalayer (running: {listed})."
     )
 
 
@@ -1147,6 +1236,74 @@ def attached_refusal(runtime_name: str, agentspec_name: str) -> str:
     )
 
 
+def agent_definition(
+    agent_id: str, agentspec: Optional[dict[str, Any]] = None
+) -> tuple[str, dict[str, Any]]:
+    """How the Agent of a launch is made and its spec: ``spec`` for an agent
+    spec given whole (a file, the Studio's, a deployment's), else ``catalogue``
+    for the catalogue's agentspec ``agent_id``; refused (`CloudRefused`) when
+    the catalogue has no such agentspec.
+    """
+    if agentspec:
+        return "spec", dict(agentspec)
+    from agent_runtimes.specs.agents import get_agent_spec
+
+    found = get_agent_spec(agent_id)
+    if found is None:
+        raise CloudRefused(
+            f"No agentspec {agent_id} in the catalogue: `agent agentspecs ls` lists them."
+        )
+    return "catalogue", found.model_dump(mode="json", exclude_none=True)
+
+
+def make_agent(
+    client: Any,
+    agent_id: str,
+    *,
+    max_credits: float,
+    agentspec: Optional[dict[str, Any]] = None,
+    label: Optional[str] = None,
+) -> str:
+    """Make the Agent a launch runs, with its launch choices (billed to the
+    account the CLI bills, `AgentClient.billing_entity`, at most ``max_credits`` a launch, on Datalayer, no
+    mounts); its uid. Refused in the server's sentence (`CloudRefused`): a
+    limit reached, a choice refused. Nothing is launched without one.
+    """
+    from agent_runtimes.client.agent_client import AgentRefusedError
+
+    made_by, spec = agent_definition(agent_id, agentspec)
+    name = str(spec.get("name") or label or agent_id).strip()
+    tags = [str(t) for t in spec.get("tags") or [] if isinstance(t, str)]
+    try:
+        agent = client.create_agent(
+            made_by=made_by,
+            name=name,
+            description=str(spec.get("description") or ""),
+            tags=tags,
+            spec=spec,
+            max_credits=max_credits,
+        )
+    except AgentRefusedError as refused:
+        raise CloudRefused(
+            f"Datalayer did not make the agent {name}: {refused.reason}"
+        ) from None
+    uid = str(agent.get("uid") or "")
+    if not uid:
+        raise CloudRefused(f"Datalayer made the agent {name} but named no uid.")
+    return uid
+
+
+def draft_left(client: Any, agent_uid: str) -> str:
+    """The Agent of a refused launch, deleted so it holds no draft; said in a sentence."""
+    from agent_runtimes.client.agent_client import AgentRefusedError
+
+    try:
+        client.delete_agent(agent_uid)
+    except AgentRefusedError as refused:
+        return f"Its agent {agent_uid} is left as a draft ({refused.reason}): `agent ls --phase draft`."
+    return f"Its agent {agent_uid} was deleted."
+
+
 def launch_cloud(
     agent_id: Optional[str],
     *,
@@ -1172,7 +1329,7 @@ def launch_cloud(
     agentspec (`default_agentspec`), said through ``note``.
 
     ``agentspec`` is the agent spec of the agent the runtime is launched
-    for (`agent specs run --cloud`): sent with the launch, so the runtime is
+    for (`agent agentspecs run --cloud`): sent with the launch, so the runtime is
     given the secrets its connections declare and a missing one is said
     before the agent is configured. A running runtime is
     not offered for it: one not launched for the agent was not given
@@ -1183,7 +1340,7 @@ def launch_cloud(
     ``agent_setup`` is how the runtime's agent is configured, at its launch
     as when it is attached to: ``without_mcp_servers`` and ``without_skills``
     leave the spec's MCP servers, or those skills, out, their secrets not
-    asked for (``agent --without-mcp-servers --without-skill github``).
+    asked for (``agent --no-mcp-servers --no-skills github``).
     """
     from agent_runtimes.client.agent_client import build_agent_runtimes_base_url
 
@@ -1216,7 +1373,7 @@ def launch_cloud(
             )
             if back is not None:
                 return back
-            status(f"{again.runtime_name} does not answer: launching a new runtime.")
+            status(f"{again.runtime_name} does not answer: launching a new agent.")
     chosen = choose_environment(
         offer.environments, environment=environment, can_ask=asking
     )
@@ -1224,7 +1381,7 @@ def launch_cloud(
         agent_id = default_agentspec()
         note(
             f"The runtime's agent is {agent_id}, your default agentspec "
-            "(`agent specs default <id>` sets another); -a <agentspec> for this launch."
+            "(`agent agentspecs set-default <id>` sets another); -a <agentspec> for this launch."
         )
     unmetered = unmetered_launch()
     if unmetered:
@@ -1244,16 +1401,27 @@ def launch_cloud(
             f"Launching {label or agent_id} on Datalayer ({chosen.name}, {reserved} min, "
             f"at most {credits_for(chosen, reserved):.2f} credits)…"
         )
+    agent_uid = make_agent(
+        client,
+        agent_id,
+        max_credits=credits_for(chosen, reserved),
+        agentspec=agentspec,
+        label=label,
+    )
+    status(f"Agent {agent_uid} made; launching its runtime…")
     try:
         created = client.create_runtime(
             environment=chosen.name,
             time_reservation=reserved,
             agent_spec_id=agent_id,
+            agent_uid=agent_uid,
             **({"agentspec": dict(agentspec)} if agentspec else {}),
             **({"agent_setup": dict(agent_setup)} if agent_setup else {}),
         )
     except (RuntimeError, ValueError) as error:
-        raise CloudRefused(f"Datalayer refused the launch: {error}") from None
+        raise CloudRefused(
+            f"Datalayer refused the launch: {error} {draft_left(client, agent_uid)}"
+        ) from None
     relay = Relay(
         target=build_agent_runtimes_base_url(created.ingress), token=token
     ).start()
@@ -1368,7 +1536,7 @@ def finish_cloud(
     if not stop:
         launch.relay.stop()
         say(
-            f"Kept: reach it again with `agent connect {build_url(launch)}`; stop it with `agent runtimes terminate {launch.runtime_name}`."
+            f"Left running: reach it again with `agent connect {build_url(launch)}`; stop it with `agent runtimes terminate {launch.runtime_name}`."
         )
         return
     if launch.stop():

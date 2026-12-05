@@ -30,7 +30,7 @@ from fastapi.testclient import TestClient
 from agent_runtimes.adapters import harness_inference
 from agent_runtimes.adapters.acp_agent import ACPAgent, harness_environment
 from agent_runtimes.agents import principal
-from agent_runtimes.agents.anonymous_shared import OwnRoutesOnly
+from agent_runtimes.agents.own_routes import OwnRoutesOnly
 from agent_runtimes.agents.principal import OWN_ROUTES_ONLY
 from agent_runtimes.models import offered
 from agent_runtimes.routes import inference_relay, mcp_lent

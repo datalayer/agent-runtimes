@@ -29,13 +29,6 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from agent_runtimes.models import offered
 from agent_runtimes.routes import agents as agent_routes
-from agent_runtimes.tests.test_app_anonymous_shared import (  # noqa: F401
-    AGUI,
-    agui,
-    anonymous_shared_runtime,
-    as_visitor,
-    make_example,
-)
 from agent_runtimes.tests.test_app_sessions import (
     ASSISTANT,
     Runtime,
@@ -47,18 +40,29 @@ from agent_runtimes.tests.test_app_sessions import (
     runtime,  # noqa: F401  (the fixture, registered under its own name)
     uid,
 )
+from agent_runtimes.tests.test_app_visitors import (  # noqa: F401
+    AGUI,
+    agui,
+    as_visitor,
+    kept_runtime,
+    meet,
+    visitors_runtime,
+)
 
 #: crawler's model and its model_additionals, as the library has them.
 SONNET = "bedrock:us.anthropic.claude-sonnet-5-5"
 #: Another Sonnet, which an agent may be switched to.
 FORMER = "bedrock:us.anthropic.claude-sonnet-4-6"
 QWEN = "alibaba:qwen-max"
+#: The two Bedrock models every enabled agent may be switched to as well.
+ERGO = "bedrock:us.amazon.ergo-1.0"
+HAIKU = "bedrock:us.anthropic.claude-haiku-5-5"
 #: Another model of the catalogue: not one crawler offers.
 OPUS = "bedrock:us.anthropic.claude-opus-5"
 
 
 #: What a library agent offers: its model and the two it may be switched to.
-LIBRARY = [SONNET, FORMER, QWEN]
+LIBRARY = [SONNET, FORMER, QWEN, ERGO, HAIKU]
 
 
 def refusal(model: str, models: List[str] = [SONNET, QWEN]) -> str:
@@ -131,13 +135,13 @@ def test_the_check_takes_the_agents_models_and_refuses_any_other(
 
 def test_a_visitors_run_on_the_agents_own_model_runs_on_it(
     runtime: Runtime,
-    anonymous_shared_runtime: TestClient,
+    visitors_runtime: TestClient,
     on_the_model_asked: List[str],
 ) -> None:
-    make_example(runtime)
-    made_from_the_library("notes-assistant")
+    meet(visitors_runtime)
+    made_from_the_library("at-notes")
     events = events_of(
-        anonymous_shared_runtime.post(
+        visitors_runtime.post(
             AGUI,
             headers=as_visitor("tab-ada-0001"),
             json={**agui("thread-own"), "model": SONNET},
@@ -149,13 +153,13 @@ def test_a_visitors_run_on_the_agents_own_model_runs_on_it(
 
 def test_a_visitors_run_on_one_of_its_additional_models_runs_on_it(
     runtime: Runtime,
-    anonymous_shared_runtime: TestClient,
+    visitors_runtime: TestClient,
     on_the_model_asked: List[str],
 ) -> None:
-    make_example(runtime)
-    made_from_the_library("notes-assistant")
+    meet(visitors_runtime)
+    made_from_the_library("at-notes")
     events = events_of(
-        anonymous_shared_runtime.post(
+        visitors_runtime.post(
             AGUI,
             headers=as_visitor("tab-ada-0001"),
             json={**agui("thread-additional"), "model": QWEN},
@@ -167,12 +171,12 @@ def test_a_visitors_run_on_one_of_its_additional_models_runs_on_it(
 
 def test_a_visitors_run_on_another_model_is_refused_in_a_sentence(
     runtime: Runtime,
-    anonymous_shared_runtime: TestClient,
+    visitors_runtime: TestClient,
     on_the_model_asked: List[str],
 ) -> None:
-    make_example(runtime)
-    made_from_the_library("notes-assistant")
-    refused = anonymous_shared_runtime.post(
+    meet(visitors_runtime)
+    made_from_the_library("at-notes")
+    refused = visitors_runtime.post(
         AGUI,
         headers=as_visitor("tab-ada-0001"),
         json={**agui("thread-other"), "model": OPUS},
@@ -184,19 +188,17 @@ def test_a_visitors_run_on_another_model_is_refused_in_a_sentence(
 
 def test_a_visitors_run_naming_no_model_runs_on_the_agents_own(
     runtime: Runtime,
-    anonymous_shared_runtime: TestClient,
+    visitors_runtime: TestClient,
     on_the_model_asked: List[str],
 ) -> None:
-    make_example(runtime)
-    made_from_the_library("notes-assistant")
+    meet(visitors_runtime)
+    made_from_the_library("at-notes")
     for thread, run in (
         ("thread-none", agui("thread-none")),
         ("thread-empty", {**agui("thread-empty"), "model": ""}),
     ):
         events = events_of(
-            anonymous_shared_runtime.post(
-                AGUI, headers=as_visitor("tab-ada-0001"), json=run
-            )
+            visitors_runtime.post(AGUI, headers=as_visitor("tab-ada-0001"), json=run)
         )
         assert answer_of(events).startswith("Heard 1: Hello"), thread
     assert on_the_model_asked == []
@@ -204,18 +206,18 @@ def test_a_visitors_run_naming_no_model_runs_on_the_agents_own(
 
 def test_a_visitors_run_on_an_agent_whose_models_are_not_known_names_none(
     runtime: Runtime,
-    anonymous_shared_runtime: TestClient,
+    visitors_runtime: TestClient,
     on_the_model_asked: List[str],
 ) -> None:
-    make_example(runtime)
-    refused = anonymous_shared_runtime.post(
+    meet(visitors_runtime)
+    refused = visitors_runtime.post(
         AGUI,
         headers=as_visitor("tab-ada-0001"),
         json={**agui("thread-unknown"), "model": SONNET},
     )
     assert refused.status_code == 400, refused.text
     assert refused.json()["detail"] == unknown(SONNET)
-    answered = anonymous_shared_runtime.post(
+    answered = visitors_runtime.post(
         AGUI, headers=as_visitor("tab-ada-0001"), json=agui("thread-unknown-2")
     )
     assert answer_of(events_of(answered)).startswith("Heard 1: Hello")
@@ -584,13 +586,13 @@ def test_a_mode_or_a_profile_naming_a_model_its_agent_does_not_offer_is_not_load
         load_agent(moded(OPUS))
     assert refused.value.problems == [
         f"The option Deep of the mode Depth runs on {OPUS}, which is not one of "
-        f"the models its agent offers ({SONNET}, {FORMER}, {QWEN})."
+        f"the models its agent offers ({SONNET}, {FORMER}, {QWEN}, {ERGO}, {HAIKU})."
     ]
     with pytest.raises(AgentNotRunnable) as refused:
         load_agent(profiled(OPUS))
     assert refused.value.problems == [
         f"The profile Sales runs on {OPUS}, which is not one of the models its "
-        f"agent offers ({SONNET}, {FORMER}, {QWEN})."
+        f"agent offers ({SONNET}, {FORMER}, {QWEN}, {ERGO}, {HAIKU})."
     ]
     # The agent's own model is one its agent offers too.
     assert load_agent({**moded(OPUS), "model": OPUS}).model == OPUS

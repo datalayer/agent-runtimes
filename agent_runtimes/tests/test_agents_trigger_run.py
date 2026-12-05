@@ -17,7 +17,12 @@ from agent_runtimes.context.identities import get_request_identities
 from agent_runtimes.routes import acp as acp_route
 from agent_runtimes.routes import agents as agents_route
 from agent_runtimes.routes.acp import AgentInfo
-from agent_runtimes.routes.agents import OAuthIdentity, TriggerRunRequest, trigger_run
+from agent_runtimes.routes.agents import (
+    OAuthIdentity,
+    TriggerRunRequest,
+    _extract_trigger_config,
+    trigger_run,
+)
 
 
 class _DummyRequest:
@@ -139,11 +144,13 @@ async def test_trigger_run_uses_trigger_from_stored_spec(
     )
     agents_route._agentspecs[agent_id] = {
         "agent_spec_id": "demo-one-trigger",
-        "trigger": {
-            "type": "once",
-            "prompt": "stored-prompt",
-            "description": "stored-description",
-        },
+        "triggers": [
+            {
+                "type": "once",
+                "prompt": "stored-prompt",
+                "description": "stored-description",
+            }
+        ],
     }
 
     captured: dict[str, object] = {}
@@ -182,11 +189,13 @@ async def test_trigger_run_falls_back_to_library_spec_by_agent_spec_id(
 
     class _SpecObj:
         def __init__(self) -> None:
-            self.trigger = {
-                "type": "once",
-                "prompt": "library-prompt",
-                "description": "library-description",
-            }
+            self.triggers = [
+                {
+                    "type": "once",
+                    "prompt": "library-prompt",
+                    "description": "library-description",
+                }
+            ]
 
     monkeypatch.setattr(agents_route, "get_library_agent_spec", lambda _id: _SpecObj())
 
@@ -209,3 +218,18 @@ async def test_trigger_run_falls_back_to_library_spec_by_agent_spec_id(
         "prompt": "library-prompt",
         "description": "library-description",
     }
+
+
+def test_trigger_config_is_the_first_of_its_type_among_the_triggers() -> None:
+    spec = {
+        "triggers": [
+            {"type": "schedule", "cron": "0 8 * * *"},
+            {"type": "once", "prompt": "First."},
+            {"type": "once", "prompt": "Second."},
+        ]
+    }
+    assert _extract_trigger_config(spec, "once") == {"type": "once", "prompt": "First."}
+    assert _extract_trigger_config(spec, "schedule")["cron"] == "0 8 * * *"
+    assert _extract_trigger_config(spec, "event") == {}
+    # A single `trigger` is not read.
+    assert _extract_trigger_config({"trigger": {"type": "once"}}, "once") == {}

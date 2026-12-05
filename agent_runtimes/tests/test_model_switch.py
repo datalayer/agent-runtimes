@@ -4,7 +4,7 @@
 """``agent``'s ``/models <id>`` on an agent created from a library agentspec.
 
 Driven through the runtime's own routes — ``/configure/models``, the agent's
-creation spec and ``configure-from-spec`` — on ``chat-agent``, whose
+creation spec and ``configure-from-spec`` — on ``assistant``, whose
 agentspec runs on Sonnet 4.6 and lists ``alibaba:qwen-max`` beside it.
 """
 
@@ -47,8 +47,10 @@ SONNET = "bedrock:us.anthropic.claude-sonnet-5-5"
 #: Another Sonnet, which the agent may be switched to.
 FORMER = "bedrock:us.anthropic.claude-sonnet-4-6"
 QWEN = "alibaba:qwen-max"
+ERGO = "bedrock:us.amazon.ergo-1.0"
+HAIKU = "bedrock:us.anthropic.claude-haiku-5-5"
 OPUS = "bedrock:us.anthropic.claude-opus-5"
-SPEC = "chat-agent"
+SPEC = "assistant"
 AGENT = "chat"
 
 
@@ -156,7 +158,7 @@ def test_a_switch_recreates_the_agent_on_the_model_asked_for(
     )
     _configure(runtime, agent_id=AGENT, agent_spec=THROUGH_AI_INFERENCE)
     assert agents_route._agentspecs[AGENT]["model"] == SONNET
-    assert offered.offered_model_ids(AGENT) == [SONNET, FORMER, QWEN]
+    assert offered.offered_model_ids(AGENT) == [SONNET, FORMER, QWEN, ERGO, HAIKU]
 
     tux = _tux(runtime, monkeypatch)
     listing = _models(tux)
@@ -171,7 +173,7 @@ def test_a_switch_recreates_the_agent_on_the_model_asked_for(
     assert agents_route._agentspecs[AGENT]["model"] == QWEN
     assert creation_spy["pydantic_model"] == QWEN
     # It may be switched back: its models are the same.
-    assert offered.offered_model_ids(AGENT) == [SONNET, FORMER, QWEN]
+    assert offered.offered_model_ids(AGENT) == [SONNET, FORMER, QWEN, ERGO, HAIKU]
     _models(tux, SONNET)
     assert agents_route._agentspecs[AGENT]["model"] == SONNET
 
@@ -215,7 +217,7 @@ def test_a_library_agent_off_the_default_model_is_switched_too(
 ) -> None:
     """Its library spec's model never wins over the model asked for.
 
-    ``chat-agent`` on Qwen, with Sonnet 4.6 — the runtime's default
+    ``assistant`` on Qwen, with Sonnet 4.6 — the runtime's default
     model — beside it: a switch does not recreate the agent on Qwen again.
     """
     library = agents_route.get_library_agent_spec(SPEC)

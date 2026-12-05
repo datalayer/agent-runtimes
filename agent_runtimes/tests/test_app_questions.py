@@ -77,7 +77,7 @@ async def asking(
     name: str, question: Any
 ) -> Tuple[sessions.LiveSession, List[Any], List[Dict[str, Any]]]:
     """A session whose code asks ``question`` in its turn, waiting for it."""
-    application = Agent(id="notes-assistant", extends="chat-agent")
+    application = Agent(id="notes-assistant", extends="assistant")
     live = await opened(name, application)
     live.host = AgentspecHost(application, live, recorder=live.recorder)
     session = await live.host.open(uid=live.uid)
@@ -285,7 +285,7 @@ async def test_a_question_asked_is_said_on_the_record_by_its_kind_only() -> None
     """The record says the agent waits for an answer, whatever
     `record.include` keeps, and ai-agents tells whoever opened the session; the
     question's words stay in the conversation."""
-    application = Agent(id="notes-assistant", extends="chat-agent")
+    application = Agent(id="notes-assistant", extends="assistant")
     live = await opened("session-ask-record", application)
     live.host = AgentspecHost(application, live, recorder=live.recorder)
     session = await live.host.open(uid=live.uid)

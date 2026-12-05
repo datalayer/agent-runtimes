@@ -8,7 +8,7 @@
  *
  * The Studio's Preview and the hosted page signed in allocate the runtime an
  * agent runs on through the agent hook. The launch sends the Agentspec,
- * the saved agent and the deployment as `RuntimesClient.create` does in
+ * the agent and the deployment as `RuntimesClient.create` does in
  * Python, so the Operator hands the Agentspec to the runtime's companion and the
  * runtime is given the secrets its connections declare before its agent is
  * made. An agent named without its Agentspec is refused before anything

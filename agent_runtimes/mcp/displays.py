@@ -291,7 +291,7 @@ class DisplayMCPToolset(MCPToolset):
         """
 
         async def asked(*a: Any, **kw: Any) -> Any:
-            lost = self._open_session()
+            lost = self._session_under_way()
             try:
                 return await request(*a, **kw)
             except BaseException as error:
@@ -339,7 +339,7 @@ class DisplayMCPToolset(MCPToolset):
 
         return asked
 
-    def _open_session(self) -> object | None:
+    def _session_under_way(self) -> object | None:
         """The client's session under way, or None when none is open."""
         try:
             return self.client.session
@@ -355,7 +355,7 @@ class DisplayMCPToolset(MCPToolset):
         (``_running_count``) are kept: those under way go on in the new session.
         """
         async with self._enter_lock:
-            if self._open_session() is not lost or self._exit_stack is None:
+            if self._session_under_way() is not lost or self._exit_stack is None:
                 return
             logger.warning(
                 "The MCP server `%s` no longer knows its session: opening a new "

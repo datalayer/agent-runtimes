@@ -138,7 +138,7 @@ def test_a_refusal_is_a_sentence_not_the_raw_answer() -> None:
 
 
 class Launch:
-    said = "cloud app runtime"
+    said = "cloud app"
     runtime_name = "01m77xgtbjr5t8q8647ehnpeh4"
     attached = False
 
@@ -167,7 +167,7 @@ def test_a_runtime_the_application_never_ran_on_is_stopped_without_asking(
     command.stop_or_finish(launch, started=False, say=said.append)
     assert launch.stopped == 1 and finished == []
     assert said == [
-        "Stopped cloud app runtime 01m77xgtbjr5t8q8647ehnpeh4: the agent never ran on it."
+        "Stopped cloud app 01m77xgtbjr5t8q8647ehnpeh4: the agent never ran on it."
     ]
     # One the agent ran on, one asked to be kept, one that was running before: finished as usual, asked.
     for facts in ({"started": True}, {"started": False, "keep": True}):
@@ -202,7 +202,7 @@ def _rows(deployments: Dict[str, Dict[str, Any]], **session: Any) -> Any:
         deployments,
         {},
         ("open", "paused"),
-        lambda spec: spec == "chat-agent",
+        lambda spec: spec == "assistant",
     )
     return row
 
@@ -213,11 +213,11 @@ def test_a_session_of_ones_own_paused_deployment_is_listed_as_paused() -> None:
     assert row.deployment_paused and is_listed(row) and why_not("resume", row) == ""
     # Its State says the session's state and where it is kept, nothing of the
     # deployment: that is asked about when the session is resumed.
-    assert row.state == "paused" and cells_of_row(row, 1)[2] == "paused, cloud"
+    assert row.state == "paused" and cells_of_row(row, 1)[3] == "paused, cloud"
     live = _rows(
         {"dep-1": {"uid": "dep-1", "agentspec_name": "mh49-pi", "state": "live"}}
     )
-    assert not live.deployment_paused and cells_of_row(live, 1)[2] == "paused, cloud"
+    assert not live.deployment_paused and cells_of_row(live, 1)[3] == "paused, cloud"
     # Somebody else's, paused or not: not the caller's to resume, not listed.
     theirs = _rows({})
     assert not theirs.deployment_paused and not is_listed(theirs)
@@ -235,6 +235,9 @@ def test_a_session_of_an_agent_that_left_the_catalogue_is_not_listed() -> None:
     ) and not is_listed(gone)
     assert "no longer an agentspec of the catalogue" in why_not("resume", gone)
     kept = _rows(
-        {}, agentspec_uid="agent:chat-agent", deployment_uid="", agent="chat-agent"
+        {},
+        agentspec_uid="agent:assistant",
+        deployment_uid="",
+        agent="assistant",
     )
     assert kept.why_not == "" and is_listed(kept)

@@ -31,8 +31,8 @@ Marketer demo at its address, with ten turns in the preview:
 ```tsx
 <div style={{ height: 560 }}>
   <Agent
-    app="marketer-anonymous-shared"
-    runsOn={{ kind: 'anonymous-shared', maxTurns: 10, onSignIn: () => goToSignIn() }}
+    app="marketer-demo"
+    runsOn={{ kind: 'visitor', maxTurns: 10, onSignIn: () => goToSignIn() }}
   />
 </div>
 ```
@@ -61,8 +61,8 @@ import {
 
 | Prop | What it is |
 | --- | --- |
-| `app` | An Agentspec, or a name: a catalogue example (`web-research`), an agent at its address on Datalayer (`marketer-anonymous-shared`), or a decision's id. A name is read before anything is drawn. |
-| `runsOn` | Where it runs: `anonymous-shared`, `runtime`, `server` or `datalayer` (see below). |
+| `app` | An Agentspec, or a name: an agent at its address on Datalayer (`marketer-demo`), a catalogue example, or a decision's id. A name is read before anything is drawn. |
+| `runsOn` | Where it runs: `visitor`, `runtime`, `server` or `datalayer` (see below). |
 | `theme` | `host` (the default) uses the page's primer-addons theme. `own` uses the agent's own theme, `agent` unless the Agentspec names one, as the element does. |
 | `height` | The height of an inline agent. By default it fills its container (`100%`). |
 | `skeleton` | What holds its place while a name is read. A skeleton by default, never a loading sentence. |
@@ -72,18 +72,30 @@ import {
 | `speech` | Where its voice runs, when its Agentspec has one. |
 | `host` | What the page gives the agent and what it is told: values, functions, events ([the page and the agent, talking](./embedding.mdx#the-page-and-the-agent-talking)). |
 | `plugins` | The host's plugins for the assistant mode's characters. |
-| `instance` | What it runs on Datalayer: the saved agent spec, the deployment, the version. |
+| `instance` | What it runs on Datalayer: the agent spec saved in the space, the deployment, the version. |
 | `renderer` | What the host's own page adds to its workspace: `plugins` (cards, panels, menu actions; a [left panel](./agent-renderer#the-left-panel-what-a-host-says-about-it) that presents the agent), `pluginsOff` (UI plugins its organization turned off), `computer`, `sidebar`, `autoFocusPrompt`. Datalayer's page at an agent's address (`/agents/<slug>`) passes these. |
 | `resume` | On a host's server with an embed token: keep the visit's session in the page's storage (on by default). |
 | `ownPortal` | Draw overlays inside its own root. Only for a component mounted in a root of its own, such as the element's shadow root. |
 
 ## Where it runs
 
-### `anonymous-shared`
+### `visitor`
 
-The visitor is not signed in. The agent runs on the Anonymous Shared Runtime
-next to ai-agents. The chat mints a visitor's token from ai-inference for that
-one agent, and mints it again before it runs out.
+The visitor is not signed in. They talk to a public agent at its address, on
+the agent's own runtime, and only while it runs: its owner keeps it running
+(always on), and nothing here starts it. ai-agents says where it runs
+(`GET /agents/deployments/at/<slug>`: `running`, `runtime.url`); one
+that is not running is said in a sentence (*… is not running: only its owner
+starts it.*). The chat mints a visitor's token from ai-inference for that
+one agent (`at:<slug>`), and mints it again before it runs out. The token
+names the visitor and holds them to the visitors' limits (reading only, a few
+turns a day, one address starting only so many visitors a day); it pays for
+nothing. The agent's owner pays for its visitors' model calls as for its
+runtime, within the budget they keep it always on with: once that is spent
+for the day, it answers no visitor until tomorrow (UTC).
+
+An Agentspec given as `app` (not a name) is run for a visitor only when
+`visitors` names the runtime the host already read; otherwise it is not run.
 
 | Field | What it is |
 | --- | --- |
@@ -92,7 +104,7 @@ one agent, and mints it again before it runs out.
 | `anonymous` | The limited preview, on unless `false`. The preview is an indicator beside the composer's controls, not a box over the chat: *Limited preview* and the turns left today (*7/10 turns today*). A click on it says the rest: *Sign in to save your work*, the turns left, what is disabled (each feature of the agent's own UI and its agent's that needs an account, by name), and *Sign in*. It stays usable once the turns or the conversation's minutes are spent and the composer closes, so the refusal and *Sign in* are still reached. Each embed on a page has its own: two anonymous agents never share their turns, notes or disabled features. Nothing else marks the visitor: no *Anonymous* label. The temporary key's clock is in the title bar, or beside the indicator when the chat has no title bar. What the agent would bring that needs one of the visitor's own connections shows as locked chips in the title bar. |
 | `maxTurns` | The turns a visitor has today, as the preview counts them. |
 | `signInUrl` / `onSignIn` | Where *Sign in* goes, or what it does. |
-| `callToAction` | The preview's call to action in the host's words, in place of *Sign in*: `{ says, label, onAction }`, the sentence in the indicator's overlay, its button's word and what the button does. For a viewer the host knows is signed in and who tries the demo on the Anonymous Shared Runtime all the same: the turns are still counted, only the words and the action change. |
+| `callToAction` | The preview's call to action in the host's words, in place of *Sign in*: `{ says, label, onAction }`, the sentence in the indicator's overlay, its button's word and what the button does. For a viewer the host knows is signed in and who tries the demo as a visitor all the same: the turns are still counted, only the words and the action change. |
 | `origin` | Where Datalayer's run page is, for a decision. Default: the page's origin. |
 | `visitors` | The runtime and token target, when the host has already read them. The element passes this. |
 
@@ -102,19 +114,19 @@ only to a visitor's chat, like the page's other tools:
 | Tool | What it does |
 | --- | --- |
 | `preview_status()` | Read-only. Answers `{ limited, turnsLeft, turnsPerDay, disabled, refused?, note? }`: `limited` is `false` outside a limited preview, `turnsLeft` and `turnsPerDay` are `null` when the host counts no turns, `refused` says why no turn is left once none is. |
-| `preview_indicator_update({ note?, flash?, clear? })` | Puts a short note on the indicator (at most 60 characters), flashes it, or takes the note away. Refused outside a limited preview. It never changes the turns: the Anonymous Shared Runtime counts them and refuses past them, and a key such as `turnsLeft` is refused. |
+| `preview_indicator_update({ note?, flash?, clear? })` | Puts a short note on the indicator (at most 60 characters), flashes it, or takes the note away. Refused outside a limited preview. It never changes the turns: the agent's runtime counts them and refuses past them, and a key such as `turnsLeft` is refused. |
 
 The note goes when the conversation starts over.
 
 What a visitor may not use is said in one sentence in the agent's place:
-an agent that acts through its owner's connections, or one that runs
-code of its own on a runtime that is not running.
+an agent that acts through its owner's connections, or one that is
+not running.
 
 Where nothing is at the address (ai-agents answers 404: an address nobody
-deployed, a private one, an example the Anonymous Shared Runtime does not keep), the
+deployed, a private one, an example that is at no address), the
 person reads *No agent is at this address.*, centred in the
 agent's frame in the theme's muted text, with no internal name. The
-detail for the developer (which examples are kept for visitors, the embed
+detail for the developer (why it is not reached, the embed
 token a private address takes) is written to the browser's console. The
 element (`<datalayer-agent>`) says it the same way.
 
@@ -126,7 +138,7 @@ and nothing is created on the runtime.
 | Field | What it is |
 | --- | --- |
 | `url` | The runtime's agent-runtimes address (`…/agent-runtimes/<pool>/<name>`). |
-| `agentId` | The agent's name on that runtime, often `default`, for a person's own agent made from its agentspec. Leave it out for an always-on deployment: its own agent answers, made under the agent's id. |
+| `agentId` | The agent's name on that runtime, often `default`, for a person's own agent made from its agentspec. Leave it out for an always-on agent: its own agent answers, made under the agent's id. |
 | `name` | The runtime's name. |
 | `thread` | The session to continue: one the runtime holds, or a paused one resumed on it (`fromRuntime: true`). |
 
@@ -242,7 +254,7 @@ The *Agent Agent* example (`src/examples/AgentUiExample.tsx`, see
 
 - The agent demos on datalayer.ai's home page: visitor mode, with the
   presentation plugin (its documentation links open in the site's docs panel).
-- An agent's page in the Agents shell and `/runtime-agents/<runtime>`: runtime
+- An agent's page in the Agents shell and `/agents/runtimes/<runtime>`: runtime
   mode, on the person's own runtime, the agent and its session found with
   `useRuntimeAgent`, its sessions in a pane beside the chat (`SessionsPane`),
   the address completed with the session's ULID (`?session=`).

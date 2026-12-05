@@ -117,7 +117,7 @@ def test_an_application_is_read_validated_and_typed_for_the_runtime() -> None:
     assert rules[0].applies_to == ["delete"]
     with pytest.raises(AgentNotRunnable) as refused:
         load_agent({**WEB_RESEARCH, "extends": "no-such-agent"})
-    assert "Parent spec 'no-such-agent' is not defined" in refused.value.problems[0]
+    assert "There is no agent 'no-such-agent'" in refused.value.problems[0]
 
 
 def test_configure_runs_the_applications_agent_with_what_it_says(client: Any) -> None:
@@ -291,7 +291,7 @@ def test_feedback_is_heard_by_its_code(
         client.post("/api/v1/agents/configure", json={"agentspec": keeps}).status_code
         == 200
     )
-    application = Agent(id="web-research", extends="chat-agent")
+    application = Agent(id="web-research", extends="assistant")
     heard: list = []
 
     @application.feedback
@@ -428,7 +428,7 @@ def test_configure_with_no_organization_takes_none_off_and_says_so(client: Any) 
 
 APP_PY = """from agent_runtimes.agents import Agent, Session
 
-app = Agent(id="hello", kind="chat", extends="chat-agent:0.0.1", name="Hello")
+app = Agent(id="hello", kind="chat", extends="assistant:0.0.1", name="Hello")
 
 
 @app.start
@@ -442,7 +442,7 @@ def test_build_runs_the_file_apart_and_answers_its_spec(client: Any) -> None:
     built = client.post("/api/v1/agents/build", json={"file": "app.py", "text": APP_PY})
     assert built.status_code == 200, built.text
     spec = built.json()["spec"]
-    assert spec.startswith("# Built from app.py by `agent specs build`")
+    assert spec.startswith("# Built from app.py by `agent agentspecs build`")
     assert "# agent:code start: opening (app.py:6)" in spec
     assert "\nid: hello\n" in spec
     broken = client.post(
@@ -478,8 +478,8 @@ def test_eject_answers_an_app_py_that_builds_the_same_spec(client: Any) -> None:
     assert ejected.status_code == 200, ejected.text
     body = ejected.json()
     assert body["code"]["file"] == "app.py"
-    assert "Written by `agent specs eject`" in body["code"]["text"]
-    assert body["spec"].startswith("# Built from app.py by `agent specs build`")
+    assert "Written by `agent agentspecs eject`" in body["code"]["text"]
+    assert body["spec"].startswith("# Built from app.py by `agent agentspecs build`")
     assert yaml.safe_load(body["spec"]) == WEB_RESEARCH
     refused = client.post("/api/v1/agents/eject", json={"spec": "- a list\n"})
     assert refused.status_code == 422

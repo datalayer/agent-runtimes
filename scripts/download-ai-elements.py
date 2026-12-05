@@ -54,10 +54,6 @@ def download_component(component_name):
         if "files" in data and len(data["files"]) > 0:
             file_data = data["files"][0]
             content = file_data.get("content", "")
-            target = file_data.get(
-                "target", f"components/ai-elements/{component_name}.tsx"
-            )
-
             # Adjust target path
             target_path = os.path.join(COMPONENTS_DIR, f"{component_name}.tsx")
 

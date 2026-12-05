@@ -44,8 +44,9 @@ class Env:
     metadata: Any = None
 
 
-def test_agent_runs_on_datalayer_unless_local() -> None:
-    """`agent` alone is the cloud; --local is this machine; nothing is asked."""
+def test_agent_runs_on_datalayer_unless_local(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Signed in, `agent` alone is the cloud; --local is this machine; nothing is asked."""
+    monkeypatch.setattr(launch, "signed_in", lambda: True)
     assert where_of_agent() == CLOUD
     assert where_of_agent(cloud=True) == CLOUD
     assert where_of_agent(local=True) == LOCAL
@@ -53,10 +54,73 @@ def test_agent_runs_on_datalayer_unless_local() -> None:
         where_of_agent(local=True, cloud=True)
 
 
+def test_signed_out_agent_runs_on_this_machine(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Signed out, `agent` alone runs here; --cloud still asks for Datalayer (and says to sign in)."""
+    monkeypatch.setattr(launch, "signed_in", lambda: False)
+    assert where_of_agent() == LOCAL
+    assert where_of_agent(cloud=True) == CLOUD
+
+
+def test_the_key_source_names_the_environment_variable_or_the_sign_in(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in launch.KEY_ENVIRONMENT:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(launch, "signed_in", lambda: False)
+    assert launch.key_source() is None
+    monkeypatch.setattr(launch, "signed_in", lambda: True)
+    assert launch.key_source() == "sign-in"
+    monkeypatch.setenv("DATALAYER_API_KEY", "k")
+    assert launch.key_source() == "DATALAYER_API_KEY"
+
+
+def test_the_welcome_says_who_and_with_which_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from agent_runtimes.chat.tux import CliTux
+
+    monkeypatch.setattr(launch, "key_source", lambda: None)
+    out = CliTux._welcome_lines("Eric Charles")
+    assert out[0] == "Welcome!" and "datalayer sign in" in out[1]
+    assert not any("Eric" in line for line in out)
+    monkeypatch.setattr(launch, "key_source", lambda: "sign-in")
+    assert CliTux._welcome_lines("Eric Charles") == ["Welcome back Eric Charles!"]
+    monkeypatch.setattr(launch, "key_source", lambda: "TEST_DATALAYER_API_KEY")
+    assert CliTux._welcome_lines("Eric Charles") == ["Welcome back Eric Charles!"]
+
+
+def test_whoami_says_who_and_where_the_key_comes_from() -> None:
+    from agent_runtimes.chat.commands import whoami
+
+    assert whoami.key_words(None).startswith("none: run `datalayer sign in`")
+    assert "your sign-in" in whoami.key_words("sign-in")
+    assert "TEST_DATALAYER_API_KEY environment variable" in whoami.key_words(
+        "TEST_DATALAYER_API_KEY"
+    )
+    lines = whoami.profile_lines(
+        {
+            "first_name_t": "Eric",
+            "last_name_t": "Charles",
+            "handle_s": "eric",
+            "uid": "U1",
+            "roles_ss": ["platform_member"],
+        }
+    )
+    assert lines == [
+        "  Name:   Eric Charles",
+        "  Handle: eric",
+        "  UID:    U1",
+        "  Roles:  platform_member",
+    ]
+    from agent_runtimes.chat.commands import _BUILTIN_GROUPS
+
+    assert "whoami" in dict(_BUILTIN_GROUPS)["Session"]
+
+
 def test_an_application_is_asked_where_and_nothing_is_remembered(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`agent specs run` asks, this machine proposed each time; no `where` kept."""
+    """`agent agentspecs run` asks, this machine proposed each time; no `where` kept."""
     prefs = tmp_path / "agent.json"
     monkeypatch.setattr(launch, "PREFERENCES", prefs)
     assert choose_where(local=True) == LOCAL
@@ -82,7 +146,7 @@ def test_an_application_is_asked_where_and_nothing_is_remembered(
 
 def test_the_default_agentspec_is_kept_in_the_preferences(tmp_path: Path) -> None:
     prefs = tmp_path / "agent.json"
-    assert launch.default_agentspec(prefs) == SHIPPED_AGENTSPEC == "chat-agent"
+    assert launch.default_agentspec(prefs) == SHIPPED_AGENTSPEC == "assistant"
     assert not launch.default_agentspec_is_set(prefs)
     # An old `where` is dropped as the file is written again.
     prefs.write_text(json.dumps({"where": "cloud", "other": 1}))
@@ -112,10 +176,10 @@ def test_the_environment_and_the_minutes() -> None:
         return default
 
     assert choose_environment(envs, can_ask=True, ask=pick).name == "ai-agents-env"
-    # Shown both, the agent-capable first; the other greyed with why.
+    # The agent-capable first; the other behind "Show disabled environments".
     assert [(c[1], c[2]) for c in offered[0]] == [
         ("ai-agents-env", ""),
-        ("python-cpu-env", launch.NO_AGENT),
+        (launch.SHOW_DISABLED, ""),
     ]
 
     assert choose_minutes(envs[1], can_ask=False) == DEFAULT_MINUTES
@@ -205,9 +269,19 @@ class FakeClient:
         self.stopped: List[str] = []
         self.created: dict = {}
         self.stops = stops
+        #: The Agents made before each launch (`POST /agents`), and those deleted.
+        self.agents_made: List[dict] = []
+        self.agents_deleted: List[str] = []
 
     def _get_api_key(self) -> str:
         return "the-token"
+
+    def create_agent(self, **asked: Any) -> dict:
+        self.agents_made.append(asked)
+        return {"uid": "01AGENT", "name": asked["name"]}
+
+    def delete_agent(self, uid: str) -> None:
+        self.agents_deleted.append(uid)
 
     def list_environments(self) -> list:
         return [Env("ai-agents-env", "Agents", 0.02, AGENT_CAPABILITIES)]
@@ -243,7 +317,9 @@ def test_launch_reserves_what_was_chosen_and_reaches_it_through_a_relay(
             "environment": "ai-agents-env",
             "time_reservation": 15,
             "agent_spec_id": "crawler",
+            "agent_uid": "01AGENT",
         }
+        assert client.agents_made[0]["made_by"] == "catalogue"
         assert (
             started.relay.target == "https://run1.example/agent-runtimes/pool/runtime-1"
         )
@@ -296,7 +372,7 @@ def test_the_end_of_a_session_stops_the_runtime_unless_it_is_kept() -> None:
     client = FakeClient()
     finish_cloud(_launched(client), can_ask=False, say=said.append)
     assert client.stopped == ["runtime-1"]
-    assert said[-1] == "Stopped cloud agent runtime runtime-1."
+    assert said[-1] == "Stopped cloud agent runtime-1."
 
     client = FakeClient()
     finish_cloud(_launched(client), keep=True, say=said.append)
@@ -316,7 +392,7 @@ def test_the_end_of_a_session_stops_the_runtime_unless_it_is_kept() -> None:
     finish_cloud(
         _launched(client), can_ask=True, ask=lambda q, d: True, say=said.append
     )
-    assert said[-1].startswith("Could not stop cloud agent runtime runtime-1")
+    assert said[-1].startswith("Could not stop cloud agent runtime-1")
 
 
 def test_an_application_is_configured_on_the_runtime_or_refused_in_sentences(
@@ -428,7 +504,7 @@ def test_the_record_datalayer_sets_a_runtime_up_with_is_told_from_the_pools() ->
 
     # What configure-from-spec records: the request the agent was created from.
     configured = CreateAgentRequest(
-        name="default", agent_spec_id="chat-agent"
+        name="default", agent_spec_id="assistant"
     ).model_dump()
     configured.pop("jupyter_sandbox", None)
     assert launch.set_up_by_datalayer(configured)
@@ -439,8 +515,8 @@ def test_the_record_datalayer_sets_a_runtime_up_with_is_told_from_the_pools() ->
     assert '"id": getattr(agent_spec, "id", agent_id)' in booted_source
     assert '"selected_mcp_servers"' not in booted_source
     booted = {
-        "id": "chat-agent",
-        "agent_spec_id": "chat-agent",
+        "id": "assistant",
+        "agent_spec_id": "assistant",
         "mcp_servers": [],
     }
     assert not launch.set_up_by_datalayer(booted)
@@ -493,16 +569,14 @@ def test_a_stop_says_where_and_what_it_stops() -> None:
         for cloud in (True, False)
         for app in (False, True)
     ] == [
-        "cloud agent runtime",
-        "cloud app runtime",
-        "local agent runtime",
-        "local app runtime",
+        "cloud agent",
+        "cloud app",
+        "local agent",
+        "local app",
     ]
-    assert stopping_said(cloud=False, app=True) == "Stopping local app runtime…"
-    assert stopped_said(cloud=False, app=False) == "Stopped local agent runtime."
-    assert stopped_said(cloud=True, app=True, name="r-1") == (
-        "Stopped cloud app runtime r-1."
-    )
+    assert stopping_said(cloud=False, app=True) == "Stopping local app…"
+    assert stopped_said(cloud=False, app=False) == "Stopped local agent."
+    assert stopped_said(cloud=True, app=True, name="r-1") == "Stopped cloud app r-1."
 
     # Asked before a cloud runtime is stopped: an agent's, billed.
     asked: List[str] = []
@@ -513,10 +587,8 @@ def test_a_stop_says_where_and_what_it_stops() -> None:
 
     said: List[str] = []
     finish_cloud(_launched(FakeClient()), can_ask=True, ask=ask, say=said.append)
-    assert asked == [
-        "Stop the cloud agent runtime runtime-1? It is billed until you do."
-    ]
-    assert said == ["Stopped cloud agent runtime runtime-1."]
+    assert asked == ["Stop the cloud agent runtime-1? It is billed until you do."]
+    assert said == ["Stopped cloud agent runtime-1."]
     # An agent's, unmetered: billed until its reservation ends.
     launch = _launched(FakeClient())
     launch.app, launch.unmetered = True, True
@@ -524,12 +596,12 @@ def test_a_stop_says_where_and_what_it_stops() -> None:
     said.clear()
     finish_cloud(launch, can_ask=True, ask=ask, say=said.append)
     assert asked == [
-        "Stop the cloud app runtime runtime-1? It is billed and runs until its reservation ends."
+        "Stop the cloud app runtime-1? It is billed and runs until its reservation ends."
     ]
-    assert said == ["Stopped cloud app runtime runtime-1."]
+    assert said == ["Stopped cloud app runtime-1."]
     # Kept, and given back after a pause: the same words.
     kept: List[str] = []
     finish_cloud(launch, keep=True, say=kept.append)
     assert kept[0].startswith(
-        "The cloud app runtime runtime-1 keeps running until its reservation ends."
+        "The cloud app runtime-1 keeps running until its reservation ends."
     )

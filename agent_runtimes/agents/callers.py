@@ -17,9 +17,9 @@ conversation costs one call and a revoked token stops within minutes.
 
 A visitor without an account holds a token ai-inference minted for them,
 naming the visitor and the one agent it is for: it is what
-ai-inference's ``/anonymous/whoami`` accepts, and only the Anonymous Shared Runtime
-answers it (`agent_runtimes.agents.anonymous_shared`), which in turn
-answers nobody signed in.
+ai-inference's ``/anonymous/whoami`` accepts, and only the runtime that serves
+the deployment at the address it names answers it
+(`agent_runtimes.agents.visitors`), while its owner keeps it running.
 
 A host — Datalayer's Slack app, an editor, a desktop app — holds no person's
 token: it exchanged its installation's key and a linked user for a **host
@@ -118,8 +118,8 @@ LOCAL = Caller(kind="local")
 
 def is_host_visitor(caller: Any) -> bool:
     """Whether a caller is a host's visitor: a ``visitor``
-    whose host token names one deployment. Unlike a visitor of the anonymous shared
-    runtime, whose own token calls the models, the deployment's principal
+    whose host token names one deployment. Unlike a visitor at an agent's
+    address, whose own token calls the models, the deployment's principal
     acts for them; like one, their turn only reads and asks nobody.
     """
     return getattr(caller, "kind", "") == "visitor" and bool(
@@ -284,24 +284,17 @@ class CallerVerifier:
 
     async def verify(self, token: str, agentspec_uid: str = "") -> Caller:
         """The caller a token is, or `CallerRefused`."""
-        from agent_runtimes.agents.anonymous_shared import (
-            NOT_HERE,
-            ONLY_VISITORS,
-            anonymous_shared_runtime,
-            is_anonymous_audience,
-        )
         from agent_runtimes.agents.principal import a_deployment_is_served
+        from agent_runtimes.agents.visitors import NOT_HERE, is_anonymous_audience
 
         claims = _unverified_claims(token)
         if not claims:
             raise CallerRefused(401, "The token is not one this platform issues.")
         visitor = is_anonymous_audience(claims)
-        if not visitor and anonymous_shared_runtime():
-            raise CallerRefused(403, ONLY_VISITORS)
-        # A visitor is answered by the Anonymous Shared Runtime, and by the runtime a
-        # deployment with code of its own is kept on, which runs it for them:
-        # nowhere else.
-        if visitor and not (anonymous_shared_runtime() or a_deployment_is_served()):
+        # A visitor is answered by the runtime that serves the deployment at
+        # the address their token names, which its owner keeps running: nowhere
+        # else, and for no other address (`routes.agentspecs._address_held`).
+        if visitor and not a_deployment_is_served():
             raise CallerRefused(403, NOT_HERE)
         if visitor:
             return await self._visitor(token)
@@ -390,12 +383,13 @@ class CallerVerifier:
     async def verify_visitor(self, token: str) -> Caller:
         """The visitor a token is, on any runtime, or `CallerRefused`.
 
-        Only for a route that answers visitors although the runtime is not the
-        anonymous shared one: an agent its owner served over A2A open to
-        visitors (`agent_runtimes.agents.a2a`). Everything else goes
-        through :meth:`verify`, which refuses a visitor off that runtime.
+        Only for a route that answers visitors whatever the runtime serves:
+        an agent its owner served over A2A open to visitors
+        (`agent_runtimes.agents.a2a`). Everything else goes through
+        :meth:`verify`, which refuses a visitor on a runtime that serves no
+        deployment.
         """
-        from agent_runtimes.agents.anonymous_shared import is_anonymous_audience
+        from agent_runtimes.agents.visitors import is_anonymous_audience
 
         claims = _unverified_claims(token)
         if not claims or not is_anonymous_audience(claims):
@@ -1024,7 +1018,7 @@ def runtime_auth_headers() -> Dict[str, str]:
 #: The few that are its owner's otherwise; each guards itself too (a browser's
 #: page refused, `refuse_unless_a_skill`; on a runtime held to its
 #: agent's routes, only while code the agent was let run is running,
-#: `agents.anonymous_shared.OwnRoutesOnly` and `enforcement.code_is_running`).
+#: `agents.own_routes.OwnRoutesOnly` and `enforcement.code_is_running`).
 SKILL_ROUTES: Tuple[Tuple[frozenset, "re.Pattern[str]"], ...] = (
     # The runtime's agents, to find its only one (the memory skills).
     (frozenset({"GET"}), re.compile(r"^/api/v1/runtime-agents/?$")),
@@ -1281,7 +1275,7 @@ async def reads_the_sandbox_token(scope: Any) -> bool:
         return True
     if proof.reason != "loopback-no-credential":
         return False
-    from agent_runtimes.agents.anonymous_shared import (
+    from agent_runtimes.agents.own_routes import (
         ACCESS_MODE_SCOPE_KEY,
         access_mode,
     )

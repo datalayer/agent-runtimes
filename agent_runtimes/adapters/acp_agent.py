@@ -1121,7 +1121,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
     async def _await_routed_token(self) -> float:
         """Wait, bounded, for the runtime's token when a routed harness has none yet.
 
-        An always-on deployment's first keep on a fresh runtime starts its harness
+        An always-on agent's first keep on a fresh runtime starts its harness
         as the companion is still giving the runtime its token: the start
         waits `INFERENCE_TOKEN_WAIT` for it rather than refusing. An expired
         token is not waited on — a new one is not coming.
@@ -1448,6 +1448,9 @@ class ACPAgent(BaseAgent, ShieldProxy):
                 authority,
             )
         kept = known or await self._kept_session(runtime_session)
+        # What a session of the harness that cannot be brought back is given
+        # in its place: the conversation so far, as text, with its first prompt.
+        given = GivenBack.of(context.conversation_history)
         # What the session is lent: the gateway's toolsets with the run's
         # credential, in the shape the harness takes.
         servers = self._lent_servers(self._bearer_of(context))
@@ -1466,9 +1469,10 @@ class ACPAgent(BaseAgent, ShieldProxy):
                 return await self._new_session(
                     runtime_session,
                     f"{self.harness.name} could not load its session {kept} ({_message_of(exc)}): "
-                    "it starts over; the earlier turns of this conversation were not replayed to it.",
+                    f"{_starts_again(given)}",
                     servers,
                     authority,
+                    given=given,
                 )
             try:
                 await self._channel_drain(kept)
@@ -1508,14 +1512,13 @@ class ACPAgent(BaseAgent, ShieldProxy):
         if kept and not self.loads_sessions:
             sentence = (
                 f"{self.harness.name} advertises no loadSession, so its session {kept} cannot be loaded: "
-                "it starts over; the earlier turns of this conversation were not replayed to it."
+                f"{_starts_again(given)}"
             )
         elif context.conversation_history:
-            sentence = (
-                f"{self.harness.name}'s session is new: it starts over; the earlier turns of this "
-                "conversation were not replayed to it."
-            )
-        return await self._new_session(runtime_session, sentence, servers, authority)
+            sentence = f"{self.harness.name}'s session is new: {_starts_again(given, new=True)}"
+        return await self._new_session(
+            runtime_session, sentence, servers, authority, given=given
+        )
 
     async def _new_session(
         self,
@@ -1523,10 +1526,17 @@ class ACPAgent(BaseAgent, ShieldProxy):
         sentence: str,
         servers: list[Any],
         authority: str,
+        *,
+        given: "GivenBack | None" = None,
     ) -> tuple[str, list[StreamEvent]]:
-        """Open a session in the workspace, keep its id, and say ``sentence`` first when there is one."""
+        """Open a session in the workspace, keep its id, and say ``sentence``
+        first when there is one. ``given`` is the conversation so far, as
+        text: told to the harness before its first prompt, once.
+        """
         answer = await self.new_session(str(self.workspace), servers)
         acp_session = answer.session_id
+        if given is not None and given.text:
+            self._since[acp_session] = given.text
         self._lent_authority[acp_session] = authority
         self._acp_of[runtime_session] = acp_session
         self._runtime_of[acp_session] = runtime_session
@@ -2171,6 +2181,93 @@ def _role_of(message: Any) -> str:
     if isinstance(message, Mapping):
         return str(message.get("role") or "")
     return str(getattr(message, "role", "") or "")
+
+
+#: How much of a conversation a harness is given back as text, in characters:
+#: the latest messages that fit, the earlier ones said left out.
+GIVEN_BACK_LIMIT = 60_000
+
+
+@dataclass(frozen=True)
+class GivenBack:
+    """A conversation as the text a new session of a harness is given in the
+    place of its own, lost: what the person and the agent said, in order.
+    """
+
+    text: str = ""
+    """What the harness is told before its first prompt; ``""`` when nothing was said."""
+    messages: int = 0
+    """How many messages it holds."""
+    left_out: int = 0
+    """How many earlier ones did not fit (`GIVEN_BACK_LIMIT`)."""
+
+    @classmethod
+    def of(cls, history: Sequence[Any]) -> "GivenBack":
+        """The conversation ``history`` holds, its words only."""
+        lines: list[str] = []
+        for message in history:
+            role = _role_of(message)
+            if role not in ("user", "assistant"):
+                continue
+            content = (
+                message.get("content")
+                if isinstance(message, Mapping)
+                else getattr(message, "content", "")
+            )
+            if isinstance(content, list):
+                content = " ".join(
+                    str(part.get("text") or "")
+                    for part in content
+                    if isinstance(part, Mapping)
+                )
+            words = str(content or "").strip()
+            if words:
+                lines.append(
+                    f"{'The person' if role == 'user' else 'The agent'}: {words}"
+                )
+        kept: list[str] = []
+        size = 0
+        for line in reversed(lines):
+            if kept and size + len(line) > GIVEN_BACK_LIMIT:
+                break
+            kept.insert(0, line[-GIVEN_BACK_LIMIT:])
+            size += len(line)
+        if not kept:
+            return cls()
+        left_out = len(lines) - len(kept)
+        head = (
+            "This conversation went on before this session of yours began; "
+            "you hold none of it but what follows, given back to you as text"
+            + (
+                f" (its {left_out} earliest message(s) left out for length)"
+                if left_out
+                else ""
+            )
+            + ":"
+        )
+        return cls(
+            text=head + "\n" + "\n".join(kept) + "\n\nThe person goes on:",
+            messages=len(kept),
+            left_out=left_out,
+        )
+
+
+def _starts_again(given: GivenBack, *, new: bool = False) -> str:
+    """How a new session of a harness begins, in a sentence: given the
+    conversation so far as text, or starting over with nothing to give.
+    ``new``: it had no session of its own to bring back.
+    """
+    if not given.text:
+        return "it starts over."
+    left = (
+        f" (the {given.left_out} earliest left out for length)"
+        if given.left_out
+        else ""
+    )
+    return (
+        f"it {'was' if new else 'starts a new one,'} given back the {given.messages} "
+        f"earlier message(s) of this conversation as text{left}."
+    )
 
 
 def _said(sentence: str) -> StreamEvent:

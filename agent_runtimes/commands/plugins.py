@@ -43,11 +43,14 @@ def plugins(
 
     platform = session_platform()
     described = describe_plugins(platform, name)
-    for line in plugins_lines(described):
-        console.print(line, markup=False)
+    # Colored in a terminal only: piped, the lines are plain text.
+    styled = console.is_terminal
+    for line in plugins_lines(described, styled=styled):
+        console.print(line, markup=styled, highlight=False)
     if (
         name
         and not described["extensions"]
+        and not described["cli"]
         and not described["refused"]
         and not described["failed"]
     ):

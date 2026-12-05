@@ -80,17 +80,14 @@ const HEADERS = [
 
 /** Each seed agent, its public demo and its header UI. */
 const SEED: Record<string, [string, string]> = {
-  marketer: ['marketer-anonymous-shared', 'social-header'],
-  shopper: ['shopper-anonymous-shared', 'shop-header'],
-  accountant: ['accountant-anonymous-shared', 'books-header'],
-  traveller: ['traveller-anonymous-shared', 'trip-header'],
-  terra: ['terra-anonymous-shared', 'earth-header'],
-  'steward-aws': ['aws-steward-anonymous-shared', 'aws-header'],
-  'data-analyst': ['data-analyst-anonymous-shared', 'notebook-header'],
-  'functional-analyst': [
-    'functional-analyst-anonymous-shared',
-    'analysis-header',
-  ],
+  marketer: ['marketer-demo', 'social-header'],
+  shopper: ['shopper-demo', 'shop-header'],
+  accountant: ['accountant-demo', 'books-header'],
+  traveller: ['traveller-demo', 'trip-header'],
+  terra: ['terra-demo', 'earth-header'],
+  clouder: ['clouder-demo', 'aws-header'],
+  'data-analyst': ['data-analyst-demo', 'notebook-header'],
+  'functional-analyst': ['functional-analyst-demo', 'analysis-header'],
 };
 
 const item = (ui: string, id: string): UiHeaderItemSpec =>
@@ -205,7 +202,7 @@ describe('a header UI in the catalogue', () => {
         plugin => (plugin as { name: string }).name,
       );
     // An Agent workspace mounts the header, and not the chip it stands in for.
-    for (const agent of ['shopper', 'traveller', 'steward-aws']) {
+    for (const agent of ['shopper', 'traveller', 'clouder']) {
       const ui = SEED[agent][1];
       const chip = UI_CATALOGUE[ui].supersedes![0];
       const brought = agentUiChoicesOf(agent).map(choice => choice.plugin);

@@ -67,7 +67,7 @@ from agent_runtimes.guardrails.shield_policy import (
 from agent_runtimes.routes import agents
 from agent_runtimes.routes import agentspecs as routes
 from agent_runtimes.routes.agui import unregister_agui_agent
-from agent_runtimes.tests.test_acp_agent import an_agent, catalogued_fake, fake_harness
+from agent_runtimes.tests.test_acp_agent import an_agent, catalogued_fake
 from agent_runtimes.tests.test_app_sessions import (
     ASSISTANT,
     Runtime,
@@ -77,8 +77,6 @@ from agent_runtimes.tests.test_app_sessions import (
     events_of,
     uid,
 )
-
-NOW = datetime.now(timezone.utc)
 
 ORGANIZATION = Policy(
     scope="organization",
@@ -90,7 +88,9 @@ ORGANIZATION = Policy(
 
 
 def served(*policies: Policy, minutes: float = 10) -> ServedPolicies:
-    expires = NOW + timedelta(minutes=minutes)
+    # From now, not from when the module was imported: a full suite collects
+    # it long before this runs, and a copy dated then has already expired.
+    expires = datetime.now(timezone.utc) + timedelta(minutes=minutes)
     return ServedPolicies(
         policies=[p.model_copy(update={"expires": expires}) for p in policies],
         expires=expires,

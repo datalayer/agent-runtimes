@@ -402,17 +402,17 @@ agent-node-docker-logs: ## tail logs from the agent-node-example Docker containe
 	docker logs -f agent-node-example
 
 agents: # agents
-	agent-runtimes list-agents \
+	agent-runtimes runtimes ls --local \
 	  --host 0.0.0.0 \
 	  --port 8765
 
 agent-full: # agent-full
 	@$(BEDROCK_ENV) \
-		agent --eggs --agentspec-id skills-agent
+		agent --eggs --agentspec-id skill-runner
 
 agent-simple: # agent-simple
 	@$(BEDROCK_ENV) \
-		agent --eggs --agentspec-id chat-agent
+		agent --eggs --agentspec-id assistant
 
 agent-demo-codemode: # agent-demo-codemode
 	@$(BEDROCK_ENV) \
@@ -432,7 +432,7 @@ agent-demo-nocodemode: # agent-demo-nocodemode
 		--no-codemode
 
 list-specs: # list specs
-	agent-runtimes list-specs
+	agent-runtimes specs ls
 
 specs: specs-clone specs-sandbox-variants specs-generate specs-format ## generate Python and TypeScript code from YAML specifications (agents, teams, scenes, frames, ops, guards, gates, tracks, battles, stages, identities, MCP servers, skills, envvars)
 	# After its prerequisites, not beside them: with make -j the export would read half-written specs.
@@ -709,6 +709,6 @@ specs-format: ## format generated specs and refresh MCP catalogs
 	$(call step,Formatting generated TypeScript with prettier)
 	npm run format
 	$(call step,Refreshing MCP catalog)
-	agent-runtimes mcp-servers-catalog
+	agent-runtimes mcp servers catalog
 	$(call step,Refreshing MCP config servers)
-	agent-runtimes mcp-servers-config
+	agent-runtimes mcp servers config

@@ -47,7 +47,7 @@ def _record(uid: str, phase: str, **more: Any) -> Dict[str, Any]:
         "ingress": INGRESS if phase == "running" else "",
         "token": "never-printed",
         "kind": "agent",
-        "agent_spec_id": "chat-agent",
+        "agent_spec_id": "assistant",
         "phase": phase,
         "agents": [],
         "sessions": 0,
@@ -124,9 +124,22 @@ class FakeDatalayer:
     def __init__(self, runtimes: FakeRuntimes) -> None:
         self.runtimes = runtimes
         self.created: List[Dict[str, Any]] = []
+        #: The Agents made before each launch (`POST /agents`), and those deleted.
+        self.agents_made: List[Dict[str, Any]] = []
+        self.agents_deleted: List[str] = []
 
     def _get_api_key(self) -> str:
         return TOKEN
+
+    def launch_credits(self, environment: str, minutes: float) -> float:
+        return 0.01 * 60 * minutes
+
+    def create_agent(self, **asked: Any) -> Dict[str, Any]:
+        self.agents_made.append(asked)
+        return {"uid": f"01AGENT{len(self.agents_made)}", "name": asked["name"]}
+
+    def delete_agent(self, uid: str) -> None:
+        self.agents_deleted.append(uid)
 
     def create_runtime(self, **asked: Any) -> Any:
         self.created.append(asked)
@@ -185,12 +198,14 @@ class FakeRuntime:
             {
                 "id": "default",
                 "agent_uid": AGENT,
-                "agent_spec_id": "chat-agent",
+                "agent_spec_id": "assistant",
                 "transport": "ag-ui",
             }
         ]
         self.sessions: Dict[str, List[str]] = {}
         self.asked: List[tuple] = []
+        #: The deployment each agent serves, by the agent's id: none unless a test says.
+        self.deployments: Dict[str, str] = {}
 
     def _signed(self, request: Request) -> Optional[JSONResponse]:
         if request.headers.get("authorization") != f"Bearer {TOKEN}":
@@ -199,6 +214,24 @@ class FakeRuntime:
 
     async def list_agents(self, request: Request) -> Any:
         return self._signed(request) or JSONResponse({"agents": self.agents})
+
+    async def deployment(self, request: Request) -> Any:
+        refused = self._signed(request)
+        if refused:
+            return refused
+        agent = request.path_params["agent"]
+        if agent not in self.deployments:
+            # As the runtime answers it: a deployment nobody owns is refused
+            # to everybody, so an agent that serves none is a 403.
+            return JSONResponse(
+                {
+                    "detail": "Only the owner of the deployment an agent here serves keeps it on this runtime."
+                },
+                status_code=403,
+            )
+        return JSONResponse(
+            {"agent": agent, "deployment_uid": self.deployments[agent], "version": 1}
+        )
 
     async def open_session(self, request: Request) -> Any:
         refused = self._signed(request)
@@ -227,10 +260,26 @@ class FakeRuntime:
         )
         return _sse(_turn(uid, request.path_params["agent_uid"], body["text"]))
 
+    async def resume(self, request: Request) -> Any:
+        # A session this runtime does not hold is resumed from its store, as
+        # the runtime's route does; the fake keeps nothing beyond what it holds.
+        refused = self._signed(request)
+        if refused:
+            return refused
+        agent_uid = request.path_params["agent_uid"]
+        uid = request.path_params["session_uid"]
+        if uid not in self.sessions:
+            return JSONResponse(
+                {"detail": f"No session {agent_uid}:{uid} is kept here."},
+                status_code=404,
+            )
+        return _sse(_turn(uid, agent_uid, ""))
+
     def app(self) -> Starlette:
         return Starlette(
             routes=[
                 Route("/api/v1/runtime-agents", self.list_agents),
+                Route("/api/v1/agents/agents/{agent}/deployment", self.deployment),
                 Route(
                     "/api/v1/agents/{agent_uid}/sessions",
                     self.open_session,
@@ -239,6 +288,11 @@ class FakeRuntime:
                 Route(
                     "/api/v1/agents/{agent_uid}/sessions/{session_uid}/messages",
                     self.message,
+                    methods=["POST"],
+                ),
+                Route(
+                    "/api/v1/agents/{agent_uid}/sessions/{session_uid}/resume",
+                    self.resume,
                     methods=["POST"],
                 ),
             ]
@@ -253,6 +307,7 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> Iterator[Dict[str, Any]]:
             PAUSED: _record(
                 PAUSED,
                 "paused",
+                always_on=True,
                 given_name="analyst",
                 agent_spec_id="data-analyst",
                 agents=[
@@ -295,16 +350,31 @@ def test_ls_says_phase_kind_agentspec_and_sessions(fakes: Dict[str, Any]) -> Non
     result = runner.invoke(command.app, ["ls"])
     assert result.exit_code == 0, result.output
     assert "running" in result.stdout and "paused" in result.stdout
-    assert "chat-agent" in result.stdout and "data-analyst" in result.stdout
+    assert "assistant" in result.stdout and "data-analyst" in result.stdout
     assert "never-printed" not in result.output
+    # Always on is a column of its own, never a kind: the always-on agent's kind is agent.
+    lines = result.stdout.splitlines()
+
+    def cells(line: str) -> list:
+        return [cell.strip() for cell in line.strip().strip("|").split("|")]
+
+    header = cells(next(line for line in lines if "UID" in line))
+    always = cells(next(line for line in lines if PAUSED in line))
+    plain = cells(next(line for line in lines if RUNTIME in line))
+    kind_at = header.index("Kind")
+    assert header[kind_at + 1] == "Always on"
+    assert always[kind_at : kind_at + 2] == ["agent", "yes"]
+    assert plain[kind_at : kind_at + 2] == ["agent", ""]
     as_json = _json_of(runner.invoke(command.app, ["ls", "--json"]))
     rows = {row["uid"]: row for row in as_json["runtimes"]}
     assert rows[RUNTIME]["phase"] == "running" and rows[RUNTIME]["sessions"] == 2
+    assert rows[RUNTIME]["always_on"] is False
     assert rows[PAUSED] == {
         "uid": PAUSED,
         "name": "analyst",
         "phase": "paused",
         "kind": "agent",
+        "always_on": True,
         "agent_spec_id": "data-analyst",
         "environment": "ai-agents-env",
         "sessions": 1,
@@ -343,7 +413,7 @@ def test_get_shows_the_agents_the_sessions_count_and_your_sessions(
                         "state": "open",
                         "turns": 1,
                         "placement": {"engine": "datalayer", "runtimeUid": RUNTIME},
-                        "runs": {"kind": "agent", "agentSpecId": "chat-agent"},
+                        "runs": {"kind": "agent", "agentSpecId": "assistant"},
                         "last_activity_at": 1794470500,
                     },
                 ]
@@ -390,7 +460,7 @@ def test_create_asks_nothing_and_answers_the_uid_and_phase(
     fakes: Dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        "agent_runtimes.agent.launch.default_agentspec", lambda: "chat-agent"
+        "agent_runtimes.agent.launch.default_agentspec", lambda: "assistant"
     )
     result = runner.invoke(command.app, ["create", "--json"])
     assert result.exit_code == 0, result.output
@@ -402,11 +472,18 @@ def test_create_asks_nothing_and_answers_the_uid_and_phase(
     ) == (
         "ai-agents-env",
         30,
-        "chat-agent",
+        "assistant",
     )
+    # The Agent is made first, from the catalogue's spec, with its launch
+    # choices; the runtime is launched for it by its uid.
+    [made] = fakes["datalayer"].agents_made
+    assert (made["made_by"], made["spec"]["id"]) == ("catalogue", "assistant")
+    assert made["max_credits"] == pytest.approx(0.01 * 60 * 30)
+    assert asked["agent_uid"] == "01AGENT1"
     answered = _json_of(result)
-    assert answered["phase"] == "pending" and answered["agent_spec_id"] == "chat-agent"
+    assert answered["phase"] == "pending" and answered["agent_spec_id"] == "assistant"
     assert answered["uid"] in fakes["runtimes"].records and answered["agent_uid"] == ""
+    assert answered["agent"] == "01AGENT1"
     assert "your default agentspec" in result.stderr
     named = runner.invoke(
         command.app,
@@ -447,7 +524,7 @@ def test_create_wait_polls_until_running_and_names_the_agent(
 
     datalayer.create_runtime = create_then_queue  # type: ignore[method-assign]
     result = runner.invoke(
-        command.app, ["create", "-a", "chat-agent", "--wait", "--json"]
+        command.app, ["create", "-a", "assistant", "--wait", "--json"]
     )
     assert result.exit_code == 0, result.output
     answered = _json_of(result)
@@ -467,9 +544,28 @@ def test_create_refused_by_datalayer_is_a_sentence(fakes: Dict[str, Any]) -> Non
         raise RuntimeError("Runtime creation failed (environment='x'): no credits")
 
     fakes["datalayer"].create_runtime = refuse
-    result = runner.invoke(command.app, ["create", "-a", "chat-agent"])
+    result = runner.invoke(command.app, ["create", "-a", "assistant"])
     assert result.exit_code == 1
     assert "Datalayer refused the runtime: Runtime creation failed" in result.output
+    assert "Its agent 01AGENT1 was deleted." in result.output
+    assert fakes["datalayer"].agents_deleted == ["01AGENT1"]
+
+
+def test_create_without_an_agent_launches_nothing(fakes: Dict[str, Any]) -> None:
+    from agent_runtimes.client.agent_client import AgentRefusedError
+
+    def refuse(**asked: Any) -> Any:
+        raise AgentRefusedError(409, "You hold 5 drafts, the most you may.")
+
+    fakes["datalayer"].create_agent = refuse
+    result = runner.invoke(command.app, ["create", "-a", "assistant"])
+    assert result.exit_code == 1
+    assert "did not make the agent" in result.output
+    assert "You hold 5 drafts, the most you may." in result.output
+    assert fakes["datalayer"].created == []
+    unknown = runner.invoke(command.app, ["create", "-a", "no-such-spec-anywhere"])
+    assert unknown.exit_code == 1
+    assert "No agentspec no-such-spec-anywhere in the catalogue" in unknown.output
 
 
 # --- pause and resume ----------------------------------------------------------------------------
@@ -606,6 +702,31 @@ def test_say_opens_a_session_then_goes_on_with_it(fakes: Dict[str, Any]) -> None
     assert runtime.asked[-1] == ("open", AGENT, {"opener": "Hello", "title": "Tea"})
 
 
+def test_say_on_a_deployments_runtime_opens_a_session_of_the_deployment(
+    fakes: Dict[str, Any],
+) -> None:
+    """An always-on agent's runtime: its agent serves the deployment,
+    and a session opened on it says which (the runtime refuses one that
+    does not: a Preview runs on an agent of its own).
+    """
+    runtime: FakeRuntime = fakes["runtime"]
+    runtime.deployments["default"] = "dep-7"
+    opened = runner.invoke(command.app, ["say", RUNTIME, "Hello"])
+    assert opened.exit_code == 0, opened.output
+    assert runtime.asked[-1] == (
+        "open",
+        AGENT,
+        {"opener": "Hello", "deployment_uid": "dep-7"},
+    )
+    # The next turn of the session names nothing: the session is the deployment's already.
+    (session_uid,) = runtime.sessions
+    again = runner.invoke(
+        command.app, ["say", RUNTIME, "More", "--session", session_uid]
+    )
+    assert again.exit_code == 0, again.output
+    assert runtime.asked[-1] == ("message", AGENT, session_uid, "More")
+
+
 def test_say_refuses_what_cannot_be_said(fakes: Dict[str, Any]) -> None:
     paused = runner.invoke(command.app, ["say", PAUSED, "Hello"])
     assert paused.exit_code == 1
@@ -633,7 +754,7 @@ def test_say_on_a_runtime_with_several_agents_needs_agent(
 ) -> None:
     runtime: FakeRuntime = fakes["runtime"]
     runtime.agents = [
-        {"id": "default", "agent_uid": AGENT, "agent_spec_id": "chat-agent"},
+        {"id": "default", "agent_uid": AGENT, "agent_spec_id": "assistant"},
         {"id": "shopper", "agent_uid": OTHER_AGENT, "agent_spec_id": "shopper"},
     ]
     # The runtime's agentspec picks among them.

@@ -991,7 +991,7 @@ def evals_run(
         help="Sandboxes the tasks run on, per experiment.",
     ),
     environment: str = typer.Option(
-        "ai-agents-env", "--environment", help="Runtimes environment of the sandboxes."
+        "ai-agents-env", "--env", help="Runtimes environment of the sandboxes."
     ),
     time_reservation: float = typer.Option(
         DEFAULT_TIME_RESERVATION_MINUTES,

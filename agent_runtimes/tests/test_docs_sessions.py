@@ -116,5 +116,25 @@ def test_the_pages_are_in_the_sidebar_and_name_nothing_private() -> None:
     for path in PAGES.glob("*.mdx"):
         text = path.read_text(encoding="utf-8")
         assert "plans/" not in text and "datalayer/ui" not in text, path.name
-        for stale in ("session.store", "session.format", "datalayer-session/1", "clone"):
+        for stale in (
+            "session.store",
+            "session.format",
+            "datalayer-session/1",
+            "clone",
+        ):
             assert stale not in text, (path.name, stale)
+
+
+def test_sessions_alone_is_ls(monkeypatch) -> None:
+    """`agent sessions` with nothing else lists, as `agent sessions ls` does (the user, 5 December 2026)."""
+    from agent_runtimes.commands import sessions
+
+    asked = []
+    monkeypatch.setattr(
+        sessions, "_listed_rows", lambda *args: asked.append(args) or []
+    )
+    monkeypatch.setattr(sessions, "_quiet", lambda: None)
+    result = CliRunner().invoke(sessions_app, [])
+    assert result.exit_code == 0, result.output
+    assert asked == [(False, False, "", None)]
+    assert "No session to go on with." in result.output

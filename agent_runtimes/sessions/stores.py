@@ -16,6 +16,17 @@ sessions folder (``AGENT_RUNTIMES_SESSIONS_PATH``, else
 record of the agent, ``entries.jsonl`` every entry, appended as it is
 stored and rewritten without the entries no record reaches when one is
 deleted; a lock file beside them serializes the writers of two processes.
+In a **runtime's** store (``from_first_message``, what `new_sessions` makes
+for a local agent) a conversation is written from its first message: one
+opened with nothing said yet is held by the runtime process (its record,
+title and details, in memory) and reaches the files with its first turn, so
+a session opened and left — a prompt started and closed — leaves nothing
+on the machine and nothing in its listing. What the files hold is the truth:
+a conversation another store over the same folder wrote first, under an id
+this one still holds with nothing said, is that store's — this one's copy
+is dropped wherever it is met, and a save from it is a conflict. A store made without it (the
+CLI's own: ``agent sessions new``, an import) writes a conversation as it
+is opened: there the person asked for it.
 
 `MemoryConversationStore` is the runtime process's, on Datalayer: nothing
 of a cloud session is written to a disk; the Operator exports an agent's
@@ -100,10 +111,20 @@ def _write_atomically(path: Path, text: str) -> None:
 class FileConversationStore(ConversationStore):
     """An agent's conversations in its folder: ``records.json`` and
     ``entries.jsonl``, each entry stored once, the writers locked.
+
+    With ``from_first_message`` (a runtime's store), a conversation with no
+    message yet is this process's alone (`_unsaid`): read, renamed, given
+    details and deleted as any other here, written to the files with its
+    first message. One the files hold meanwhile — written by another store
+    over the same folder — is no longer held here (`_held_unsaid`).
     """
 
-    def __init__(self, folder: Path) -> None:
+    def __init__(self, folder: Path, *, from_first_message: bool = False) -> None:
         self.folder = Path(folder)
+        #: Whether a conversation reaches the files with its first message only.
+        self.from_first_message = from_first_message
+        #: The conversations opened here with nothing said yet, by their id.
+        self._unsaid: Dict[str, ConversationRecord] = {}
         self._entries_stamp: Optional[Tuple[int, int]] = None
         self._entries: Dict[str, ConversationEntry] = {}
 
@@ -193,17 +214,41 @@ class FileConversationStore(ConversationStore):
             )
         self._entries_stamp = None
 
+    def _held_unsaid(
+        self, conversation_id: str, records: Dict[str, ConversationRecord]
+    ) -> ConversationRecord | None:
+        """The conversation held here with nothing said yet — unless the
+        files hold one under its id, written by another store over the same
+        folder since: what is written is the truth, and this store's copy is
+        dropped, so every read answers the written one and a save, a rename
+        or a delete made from the copy (its revision) is a conflict.
+        """
+        if conversation_id in records:
+            self._unsaid.pop(conversation_id, None)
+            return None
+        return self._unsaid.get(conversation_id)
+
     # --- the store primitives --------------------------------------------------
 
     async def read_record(self, conversation_id: str) -> ConversationRecord | None:
-        return self._load_records().get(conversation_id)
+        records = self._load_records()
+        unsaid = self._held_unsaid(conversation_id, records)
+        if unsaid is not None:
+            return unsaid
+        return records.get(conversation_id)
 
     async def read_records(
         self, *, scope: str | None = None, limit: int | None = None
     ) -> Sequence[ConversationRecord]:
+        written = self._load_records()
+        unsaid = [
+            held
+            for held in (self._held_unsaid(key, written) for key in list(self._unsaid))
+            if held is not None
+        ]
         records = [
             record
-            for record in self._load_records().values()
+            for record in [*written.values(), *unsaid]
             if scope is None or record.scope == scope
         ]
         records.sort(key=lambda record: record.updated_at, reverse=True)
@@ -218,9 +263,26 @@ class FileConversationStore(ConversationStore):
     ) -> None:
         with self._lock():
             records = self._load_records()
-            stored = records.get(record.conversation_id)
+            unsaid = self._held_unsaid(record.conversation_id, records)
+            stored = (
+                unsaid if unsaid is not None else records.get(record.conversation_id)
+            )
             if (stored.revision if stored is not None else None) != expected_revision:
                 raise ConversationConflict(record.conversation_id)
+            if (
+                self.from_first_message
+                and record.head_id is None
+                and not new_entries
+                and not record.branches
+                and record.conversation_id not in records
+            ):
+                # Nothing said yet: held here, written with its first message.
+                if stored is not None:
+                    record = dataclasses.replace(
+                        record, title=stored.title, metadata=stored.metadata
+                    )
+                self._unsaid[record.conversation_id] = record
+                return
             new_ids = {entry.id for entry in new_entries}
             if (
                 record.head_id is not None
@@ -236,6 +298,7 @@ class FileConversationStore(ConversationStore):
             self._append_entries(new_entries)
             records[record.conversation_id] = record
             self._save_records(records)
+            self._unsaid.pop(record.conversation_id, None)
 
     async def write_details(
         self,
@@ -247,7 +310,8 @@ class FileConversationStore(ConversationStore):
     ) -> ConversationRecord:
         with self._lock():
             records = self._load_records()
-            stored = records.get(conversation_id)
+            unsaid = self._held_unsaid(conversation_id, records)
+            stored = unsaid if unsaid is not None else records.get(conversation_id)
             if stored is None or stored.revision != expected_revision:
                 raise ConversationConflict(conversation_id)
             if expected and any(
@@ -260,6 +324,10 @@ class FileConversationStore(ConversationStore):
                     key: details[key] for key in ("title", "metadata") if key in details
                 },
             )
+            if unsaid is not None:
+                # Nothing said yet: its details are held with it.
+                self._unsaid[conversation_id] = changed
+                return changed
             records[conversation_id] = changed
             self._save_records(records)
             return changed
@@ -269,6 +337,12 @@ class FileConversationStore(ConversationStore):
     ) -> None:
         with self._lock():
             records = self._load_records()
+            unsaid = self._held_unsaid(conversation_id, records)
+            if unsaid is not None:
+                if unsaid.revision != expected_revision:
+                    raise ConversationConflict(conversation_id)
+                del self._unsaid[conversation_id]
+                return
             stored = records.get(conversation_id)
             if stored is None or stored.revision != expected_revision:
                 raise ConversationConflict(conversation_id)

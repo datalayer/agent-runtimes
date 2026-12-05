@@ -46,7 +46,7 @@ PROTOCOL = "reactor.ui.v1"
 
 def held(name: str) -> Tuple[sessions.LiveSession, List[Any]]:
     """A session of ada's held here, whose answer shows a button."""
-    application = Agent(id="notes-assistant", extends="chat-agent")
+    application = Agent(id="notes-assistant", extends="assistant")
     pressed: List[Any] = []
 
     @application.action("again", payload=Row)

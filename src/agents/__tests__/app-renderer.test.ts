@@ -78,7 +78,7 @@ describe('the agent plugin', () => {
     // The name of the pair, which the runtime's plugin has too.
     expect(plugin.name).toBe('agent-app-web-research');
     expect(plugin.requiredBackendPlugins).toEqual(['agent-app-web-research']);
-    expect(plugin.displayName).toBe('Web Research');
+    expect(plugin.displayName).toBe('Web Investigator');
   });
 
   it('names the agent it runs as without its version: the one it extends, else itself', () => {

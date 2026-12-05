@@ -1070,7 +1070,7 @@ def test_commands_and_modes_are_declared_in_the_spec():
         "id": "thorough",
         "label": "Thorough",
     }
-    # What the code answers is marked as code by `agent specs build`.
+    # What the code answers is marked as code by `agent agentspecs build`.
     assert [m.moment for m in code_marks(app)] == ["command export"]
     with pytest.raises(ValueError, match="already has a command /export"):
         app.command("export", "Again")

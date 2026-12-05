@@ -16,8 +16,9 @@
  * Shift+Tab wrap), back on the launcher when it closes, by Escape, by the
  * close button or by a click outside. The arrow keys, Home and End move
  * along the agents (`rovedIndex`). The page under it does not scroll while
- * it is open. Drawn over the page from a portal — into the element on full
- * screen when there is one, so that it is seen there too. Theme tokens only;
+ * it is open. It is primer-addons' `Dialog` on its frosted backdrop (the page
+ * blurred and dimmed), drawn over the page from a portal — into the element
+ * on full screen when there is one, so that it is seen there too. Theme tokens only;
  * no motion under `prefers-reduced-motion`; one column on a phone, and the
  * launcher's words shortened to *Agents* in a narrow title bar.
  *
@@ -28,7 +29,6 @@
 
 import {
   useCallback,
-  useEffect,
   useId,
   useRef,
   useState,
@@ -36,10 +36,9 @@ import {
   type JSX,
   type KeyboardEvent,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { XIcon } from '@primer/octicons-react';
 import AppsGridIcon from '@datalayer/icons-react/data1/AppsGridIcon';
-import { FluentEmoji } from '@datalayer/primer-addons';
+import { Dialog, FluentEmoji } from '@datalayer/primer-addons';
 import { getAgentPresentation } from '../../../specs/agentPresentations';
 import type { AgentWorkspaceContext } from '../../core';
 import {
@@ -51,13 +50,8 @@ import {
   agentOrderOf,
   groupToneOf,
   rovedIndex,
-  trappedIndex,
   type AgentChooserOptions,
 } from './chooser';
-
-/** The focusable elements of the dialog, in their order: what Tab walks. */
-const FOCUSABLE =
-  'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
 /** Under this width of the title row, in pixels, the launcher says *Agents*. */
 export const CHOOSER_SHORT = 560;
@@ -74,11 +68,6 @@ const CSS = `
   .dla-agent-chooser-long { display: none; }
   .dla-agent-chooser-short { display: inline; }
 }
-.dla-agent-chooser-backdrop[hidden] { display: none; }
-.dla-agent-chooser-backdrop { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: color-mix(in srgb, var(--bgColor-emphasis) 38%, transparent); backdrop-filter: blur(6px); animation: dla-agent-chooser-fade 180ms ease-out; }
-@keyframes dla-agent-chooser-fade { from { opacity: 0; } to { opacity: 1; } }
-.dla-agent-chooser-dialog { box-sizing: border-box; position: relative; width: min(820px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 24px; border-radius: 24px; border: 1px solid var(--borderColor-default); background: var(--overlay-bgColor, var(--bgColor-default)); box-shadow: var(--shadow-floating-xlarge); text-align: left; animation: dla-agent-chooser-rise 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-@keyframes dla-agent-chooser-rise { from { opacity: 0; transform: translateY(16px) scale(0.98); } to { opacity: 1; transform: none; } }
 .dla-agent-chooser-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
 .dla-agent-chooser-title { margin: 0; font-size: 24px; font-weight: 600; line-height: 30px; letter-spacing: -0.015em; color: var(--fgColor-default); }
 .dla-agent-chooser-says { margin: 4px 0 0; font-size: 14px; line-height: 20px; color: var(--fgColor-muted); }
@@ -100,13 +89,11 @@ const CSS = `
 .dla-agent-chooser-role { display: block; margin-top: 4px; font-size: 14px; line-height: 20px; color: var(--fgColor-muted); }
 .dla-agent-chooser-current { display: inline-block; margin-top: 8px; padding: 0 8px; border-radius: 999px; font-size: 12px; line-height: 20px; font-weight: 600; background: var(--bgColor-default); color: var(--fgColor-default); border: 1px solid var(--dla-tone); }
 @media (max-width: 639px) {
-  .dla-agent-chooser-dialog { padding: 16px; border-radius: 20px; }
   .dla-agent-chooser-tiles { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .dla-agent-chooser-tile { padding: 12px; gap: 12px; }
   .dla-agent-chooser-avatar { width: 44px; height: 44px; border-radius: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dla-agent-chooser-backdrop, .dla-agent-chooser-dialog { animation: none; }
   .dla-agent-chooser-tile { animation: none; opacity: 1; transform: none; transition: none; }
   .dla-agent-chooser-tile:hover { transform: none; }
   .dla-agent-chooser-mark, .dla-agent-chooser-launcher { transition: none; }
@@ -137,7 +124,6 @@ export function AgentChooser({
   const current = useWorkspaceAgentId(workspace);
   const [open, setOpen] = useState(false);
   const launcher = useRef<HTMLButtonElement>(null);
-  const dialog = useRef<HTMLDivElement>(null);
   const tiles = useRef(new Map<string, HTMLButtonElement>());
 
   const close = useCallback(() => {
@@ -146,49 +132,21 @@ export function AgentChooser({
     launcher.current?.focus();
   }, []);
 
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    // The agent at work has the focus (the first one when it is not
-    // offered), and the page under the dialog holds still.
+  // The agent at work has the focus when it opens (the first one when it is
+  // not offered).
+  const initialFocus = () => {
     const atWork = order.find(agentId => bareAgentId(agentId) === current);
-    tiles.current.get(atWork ?? order[0])?.focus();
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = overflow;
-    };
-    // The focus is placed once, on opening.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+    return tiles.current.get(atWork ?? order[0]);
+  };
 
   const choose = (agentId: string) => {
     close();
     onChoose(agentId);
   };
 
+  // Escape, Tab and keeping the keys its own are the dialog's; the arrows,
+  // Home and End walk the agents.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    // The dialog is modal: its keys are its own. From a portal they would
-    // still reach the title bar's toolbar, whose arrows walk its controls.
-    event.stopPropagation();
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      close();
-      return;
-    }
-    if (event.key === 'Tab') {
-      const focusables = Array.from(
-        dialog.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [],
-      );
-      if (focusables.length === 0) {
-        return;
-      }
-      event.preventDefault();
-      const at = focusables.indexOf(document.activeElement as HTMLElement);
-      focusables[trappedIndex(at, focusables.length, event.shiftKey)].focus();
-      return;
-    }
     const from = (event.target as HTMLElement)
       .closest?.('[data-agent-chooser-agent]')
       ?.getAttribute('data-agent-chooser-agent');
@@ -228,130 +186,114 @@ export function AgentChooser({
         </span>
       </button>
       {/* Always in the page, so that the launcher's aria-controls names it; hidden while closed. */}
-      {createPortal(
-        <div
-          hidden={!open}
-          className="dla-agent-chooser-backdrop"
-          onMouseDown={event => {
-            // A click outside the dialog closes it.
-            if (event.target === event.currentTarget) {
-              close();
-            }
-          }}
-          data-agent-chooser-backdrop=""
-        >
-          <div
-            ref={dialog}
-            id={dialogId}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={headingId}
-            className="dla-agent-chooser-dialog"
-            onKeyDown={onKeyDown}
-            data-agent-chooser-dialog=""
-          >
-            <div className="dla-agent-chooser-head">
-              <div>
-                <h2 id={headingId} className="dla-agent-chooser-title">
-                  {heading}
-                </h2>
-                {options.says ? (
-                  <p className="dla-agent-chooser-says">{options.says}</p>
-                ) : null}
-              </div>
-              <button
-                type="button"
-                className="dla-agent-chooser-close"
-                aria-label={AGENT_CHOOSER_WORDS.close}
-                onClick={close}
-                data-agent-chooser-close=""
-              >
-                <XIcon size={16} />
-              </button>
-            </div>
-            {groups.map((group, index) => {
-              const tone = groupToneOf(index);
-              const groupId = `${base}-group-${index}`;
-              return (
-                <section
-                  key={group.name}
-                  className="dla-agent-chooser-group"
-                  aria-labelledby={groupId}
-                  data-agent-chooser-group={group.name}
-                >
-                  <h3
-                    id={groupId}
-                    className="dla-agent-chooser-group-name"
-                    style={{ '--dla-tone': tone.fg } as CSSProperties}
-                  >
-                    <span
-                      className="dla-agent-chooser-dot"
-                      aria-hidden="true"
-                    />
-                    {group.name}
-                  </h3>
-                  <ul className="dla-agent-chooser-tiles">
-                    {group.agents.map(agentId => {
-                      const agent = presentationOf(agentId);
-                      const isCurrent = bareAgentId(agentId) === current;
-                      return (
-                        <li key={agentId}>
-                          <button
-                            ref={element => {
-                              if (element) {
-                                tiles.current.set(agentId, element);
-                              } else {
-                                tiles.current.delete(agentId);
-                              }
-                            }}
-                            type="button"
-                            className="dla-agent-chooser-tile"
-                            aria-current={isCurrent ? 'true' : undefined}
-                            onClick={() => choose(agentId)}
-                            style={
-                              {
-                                '--dla-tone': tone.fg,
-                                '--dla-tone-subtle': tone.subtle,
-                                animationDelay: `${order.indexOf(agentId) * 40}ms`,
-                              } as CSSProperties
-                            }
-                            data-agent-chooser-agent={agentId}
-                          >
-                            <span
-                              className="dla-agent-chooser-avatar"
-                              aria-hidden="true"
-                            >
-                              <FluentEmoji
-                                emoji={agent.emoji}
-                                size={32}
-                                label=""
-                              />
-                            </span>
-                            <span style={{ minWidth: 0 }}>
-                              <span className="dla-agent-chooser-name">
-                                {agent.name}
-                              </span>
-                              <span className="dla-agent-chooser-role">
-                                {agent.tagline}
-                              </span>
-                              {isCurrent ? (
-                                <span className="dla-agent-chooser-current">
-                                  {AGENT_CHOOSER_WORDS.current}
-                                </span>
-                              ) : null}
-                            </span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </section>
-              );
-            })}
+      <Dialog
+        open={open}
+        onClose={close}
+        backdrop="frosted"
+        width="min(820px, 100%)"
+        keepMounted
+        restoreFocus={false}
+        initialFocus={initialFocus}
+        container={open ? dialogHost() : document.body}
+        backdropProps={{ 'data-agent-chooser-backdrop': '' }}
+        id={dialogId}
+        aria-labelledby={headingId}
+        className="dla-agent-chooser-dialog"
+        onKeyDown={onKeyDown}
+        data-agent-chooser-dialog=""
+      >
+        <div className="dla-agent-chooser-head">
+          <div>
+            <h2 id={headingId} className="dla-agent-chooser-title">
+              {heading}
+            </h2>
+            {options.says ? (
+              <p className="dla-agent-chooser-says">{options.says}</p>
+            ) : null}
           </div>
-        </div>,
-        open ? dialogHost() : document.body,
-      )}
+          <button
+            type="button"
+            className="dla-agent-chooser-close"
+            aria-label={AGENT_CHOOSER_WORDS.close}
+            onClick={close}
+            data-agent-chooser-close=""
+          >
+            <XIcon size={16} />
+          </button>
+        </div>
+        {groups.map((group, index) => {
+          const tone = groupToneOf(index);
+          const groupId = `${base}-group-${index}`;
+          return (
+            <section
+              key={group.name}
+              className="dla-agent-chooser-group"
+              aria-labelledby={groupId}
+              data-agent-chooser-group={group.name}
+            >
+              <h3
+                id={groupId}
+                className="dla-agent-chooser-group-name"
+                style={{ '--dla-tone': tone.fg } as CSSProperties}
+              >
+                <span className="dla-agent-chooser-dot" aria-hidden="true" />
+                {group.name}
+              </h3>
+              <ul className="dla-agent-chooser-tiles">
+                {group.agents.map(agentId => {
+                  const agent = presentationOf(agentId);
+                  const isCurrent = bareAgentId(agentId) === current;
+                  return (
+                    <li key={agentId}>
+                      <button
+                        ref={element => {
+                          if (element) {
+                            tiles.current.set(agentId, element);
+                          } else {
+                            tiles.current.delete(agentId);
+                          }
+                        }}
+                        type="button"
+                        className="dla-agent-chooser-tile"
+                        aria-current={isCurrent ? 'true' : undefined}
+                        onClick={() => choose(agentId)}
+                        style={
+                          {
+                            '--dla-tone': tone.fg,
+                            '--dla-tone-subtle': tone.subtle,
+                            animationDelay: `${order.indexOf(agentId) * 40}ms`,
+                          } as CSSProperties
+                        }
+                        data-agent-chooser-agent={agentId}
+                      >
+                        <span
+                          className="dla-agent-chooser-avatar"
+                          aria-hidden="true"
+                        >
+                          <FluentEmoji emoji={agent.emoji} size={32} label="" />
+                        </span>
+                        <span style={{ minWidth: 0 }}>
+                          <span className="dla-agent-chooser-name">
+                            {agent.name}
+                          </span>
+                          <span className="dla-agent-chooser-role">
+                            {agent.tagline}
+                          </span>
+                          {isCurrent ? (
+                            <span className="dla-agent-chooser-current">
+                              {AGENT_CHOOSER_WORDS.current}
+                            </span>
+                          ) : null}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
+      </Dialog>
     </>
   );
 }

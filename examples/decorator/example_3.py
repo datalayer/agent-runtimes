@@ -3,7 +3,6 @@
 
 """Datalayer decorator example demonstrating function execution in remote runtimes."""
 
-import time
 from pathlib import Path
 
 import numpy as np

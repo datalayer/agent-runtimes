@@ -18,6 +18,21 @@ from typing import TYPE_CHECKING, Any, List, Optional
 import typer
 from pydantic_ai import Agent
 
+from agent_runtimes.specs.models import DEFAULT_MODEL
+
+from .banner import (
+    BOLD,
+    GRAY,
+    GREEN_DARK,
+    GREEN_LIGHT,
+    GREEN_MEDIUM,
+    RED,
+    RESET,
+    WHITE,
+    print_goodbye,
+)
+from .runtime_auth import runtime_headers
+
 if TYPE_CHECKING:
     from agent_runtimes.commands.serve import Protocol
 
@@ -47,7 +62,7 @@ def _cleanup_subprocess() -> None:
 
 def _cleanup_subprocess_with_spinner(app: bool = False) -> None:
     """Stop the local runtime, saying where and what it is while it stops
-    and once it has: a local agent runtime, or a local app runtime.
+    and once it has: a local agent, or a local app.
     """
     from agent_runtimes.agent.launch import stopped_said, stopping_said
 
@@ -113,20 +128,6 @@ class Transport(str, Enum):
     ag_ui = "ag-ui"
     acp = "acp"
 
-
-from .banner import (
-    BOLD,
-    GRAY,
-    GREEN_DARK,
-    GREEN_LIGHT,
-    GREEN_MEDIUM,
-    RED,
-    RESET,
-    WHITE,
-    print_goodbye,
-    show_banner,
-)
-from .runtime_auth import runtime_headers
 
 # Spinner frames - various styles
 SPINNER_DOTS = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
@@ -198,8 +199,6 @@ class Spinner:
         """Context manager exit."""
         self.stop()
 
-
-from agent_runtimes.specs.models import DEFAULT_MODEL
 
 # Define the embedded assistant agent used when no remote runtime is selected.
 agent = Agent(
@@ -525,9 +524,9 @@ def _format_startup_info(
 
     if where:
         # On Datalayer: the runtime, and the relay on this machine reaching it.
-        add_row("Agent Runtime", f"{where}  {GRAY}(via http://{host}:{port}){RESET}")
+        add_row("Agent", f"{where}  {GRAY}(via http://{host}:{port}){RESET}")
     else:
-        add_row("Agent Runtime", f"http://{host}:{port}")
+        add_row("Agent", f"http://{host}:{port}")
 
     if info:
         agent_info = info.get("agent", {})
@@ -642,7 +641,7 @@ def offered_agentspec_ids() -> list[str]:
     """The ids of the agents the catalogue offers, sorted: the ones `agent` offers.
 
     Enabled and listed: an enabled agent kept out of the pickers (``listed:
-    false``), as ``chat-agent``, runs by id only.
+    false``), as ``assistant``, runs by id only.
     """
     from agent_runtimes.specs.agents import list_agentspecs
 
@@ -1028,7 +1027,7 @@ def _launch_on_datalayer(
     """A cloud runtime for the agent, or None to run it on this machine instead.
 
     What Datalayer offers is read through the SDK and shown first — the
-    credits left and the agent runtimes already running — then a running
+    credits left and the agents already running — then a running
     one is attached to (``runtime``, or chosen) or a new one is launched in
     an environment picked from the SDK's list, only those that can launch an
     agent selectable. No agentspec list: the runtime's agent is ``agent_id``
@@ -1051,7 +1050,7 @@ def _launch_on_datalayer(
     try:
         client, _ = make_client()
         offer = read_offer(client)
-        console.print()
+        # The welcome above ends with its own blank line: one line between.
         for line in offer_lines(offer):
             console.print(f"[dim]{line}[/dim]")
         console.print()
@@ -1066,7 +1065,7 @@ def _launch_on_datalayer(
         )
     except NotSignedIn:
         console.print(
-            "[yellow]Not signed in to Datalayer: run `datalayer login`, or set DATALAYER_API_KEY.[/yellow]"
+            "[yellow]Not signed in to Datalayer: run `datalayer sign in`, or set DATALAYER_API_KEY.[/yellow]"
         )
         if interactive():
             import questionary
@@ -1190,11 +1189,11 @@ def run_prompts(
     runtime : str or None
         A running Datalayer runtime to attach to (``--runtime``).
     environment : str or None
-        The environment of a new cloud runtime (``--environment``).
+        The environment of a new cloud runtime (``--env``).
     minutes : int or None
         How long to reserve a new cloud runtime for (``--minutes``).
     keep : bool
-        Leave the cloud runtime running at the end (``--keep``).
+        Leave the cloud agent running at the end (``--keep``).
     port : int
         The local server's port, 0 for any free one.
     codemode : bool
@@ -1204,8 +1203,8 @@ def run_prompts(
     eggs : bool
         Whether the Easter egg commands are registered.
     agent_setup : dict or None
-        How a cloud runtime's agent is configured (``--without-mcp-servers``,
-        ``--without-skill``).
+        How a cloud runtime's agent is configured (``--no-mcp-servers``,
+        ``--no-skills``).
     resume : str or None
         A session to go on with (``--resume <uid>``, ``--continue``): resumed
         first, as ``/resume <uid>`` would be, so the lines continue its
@@ -1259,7 +1258,7 @@ def run_prompts(
                 )
             except NotSignedIn:
                 _say(
-                    "Not signed in to Datalayer: run `datalayer login`, or set DATALAYER_API_KEY."
+                    "Not signed in to Datalayer: run `datalayer sign in`, or set DATALAYER_API_KEY."
                 )
                 return 1
             except (CloudRefused, RuntimeError, ValueError) as refused:
@@ -1288,7 +1287,7 @@ def run_prompts(
             )
             _subprocess_ref = process
             if not _wait_for_server("127.0.0.1", actual_port, timeout=60.0):
-                _say(f"The agent runtime for {agent_id} did not start on this machine.")
+                _say(f"The agent {agent_id} did not start on this machine.")
                 return 1
             server_url = f"http://127.0.0.1:{actual_port}"
             agent_name = DEFAULT_RUNTIME_AGENT_NAME
@@ -1361,9 +1360,9 @@ def main_callback(
     ),
     agentspec_id: Optional[str] = typer.Option(
         None,
-        "--agentspec-id",
+        "--agentspec",
         "-a",
-        help="Agent spec ID to start from the agent-runtimes library",
+        help="The agentspec to start, by its id; your default agentspec when omitted (`agent agentspecs get-default`).",
     ),
     port: int = typer.Option(
         0,
@@ -1371,14 +1370,13 @@ def main_callback(
         "-p",
         help="Port for the agent-runtimes server (0 = auto-select random free port)",
     ),
-    banner: bool = typer.Option(
-        False, "--banner", "-b", help="Show animated banner with Matrix rain animation"
+    matrix: bool = typer.Option(
+        False, "--preamble-matrix", help="Play the Matrix rain under the welcome panel."
     ),
-    banner_all: bool = typer.Option(
+    gif: bool = typer.Option(
         False,
-        "--banner-all",
-        "-B",
-        help="Show animated banner with Matrix rain and black hole animations",
+        "--preamble-gif",
+        help="Play the black hole animation under the welcome panel.",
     ),
     debug: bool = typer.Option(
         False,
@@ -1388,7 +1386,6 @@ def main_callback(
     ),
     codemode_disabled: bool = typer.Option(
         False,
-        "--codemode-disabled",
         "--no-codemode",
         help="Disable codemode (MCP tools as programmatic tools)",
     ),
@@ -1411,7 +1408,7 @@ def main_callback(
     ),
     environment: Optional[str] = typer.Option(
         None,
-        "--environment",
+        "--env",
         "-e",
         help=(
             "The Datalayer environment of a new cloud runtime, without asking "
@@ -1427,19 +1424,19 @@ def main_callback(
     keep: bool = typer.Option(
         False,
         "--keep",
-        help="Leave the cloud runtime running when the session ends (with --cloud).",
+        help="Leave the cloud agent running when the session ends (with --cloud).",
     ),
     without_mcp_servers: bool = typer.Option(
         False,
-        "--without-mcp-servers",
+        "--no-mcp-servers",
         help=(
-            "Configure the cloud runtime's agent with none of its MCP servers: "
+            "Configure the cloud agent with none of its MCP servers: "
             "their secrets are not asked for (with --cloud and --prompt)."
         ),
     ),
     without_skills: Optional[List[str]] = typer.Option(
         None,
-        "--without-skill",
+        "--no-skills",
         help=(
             "Leave this skill of the agent out, by id, its secrets not asked for; "
             "repeat it for each (with --cloud and --prompt)."
@@ -1450,8 +1447,8 @@ def main_callback(
         "--runtime",
         "-r",
         help=(
-            "Attach to an agent runtime already running on Datalayer, by its name "
-            "(implies --cloud; nothing is launched). With --agentspec-id, its agent "
+            "Attach to an agent already running on Datalayer, by its name "
+            "(implies --cloud; nothing is launched). With --agentspec, its agent "
             "is made that agentspec's."
         ),
     ),
@@ -1505,8 +1502,8 @@ def main_callback(
     Run without arguments to start interactive chat mode with slash commands.
     Provide a query as arguments for single-shot mode.
 
-    Without --agentspec-id, the agent is your default agentspec
-    (`agent specs default`) on Datalayer; with --local, the agent specs your
+    Without --agentspec, the agent is your default agentspec
+    (`agent agentspecs get-default`) on Datalayer; with --local, the agent specs your
     keys allow are listed to pick one.
 
     Examples:
@@ -1515,7 +1512,7 @@ def main_callback(
 
         agent --local                # On this machine, the agent spec picked
 
-        agent --agentspec-id crawler # Use specific agent spec
+        agent --agentspec crawler # Use specific agent spec
 
         agent "What is Python?"      # Single query mode
 
@@ -1523,9 +1520,9 @@ def main_callback(
 
         agent -a crawler             # On Datalayer: a cloud runtime, billed by the second
 
-        agent --runtime <name>       # Back to an agent runtime running on Datalayer
+        agent --runtime <name>       # Back to an agent running on Datalayer
 
-        agent -a chat-agent --prompt "/models" --prompt "Hello"
+        agent -a assistant --prompt "/models" --prompt "Hello"
 
     The agent runs on Datalayer unless --local says this machine; nothing is
     asked. `agents` lists your sessions to go on with one.
@@ -1547,7 +1544,7 @@ def main_callback(
         if cloud or runtime or agentspec_id:
             raise typer.BadParameter(
                 "--harness runs on this machine, in this directory: "
-                "drop --cloud, --runtime and --agentspec-id."
+                "drop --cloud, --runtime and --agentspec."
             )
         try:
             _prepare_harness(harness)
@@ -1595,19 +1592,18 @@ def main_callback(
         )
     if without_mcp_servers or without_skills:
         raise typer.BadParameter(
-            "--without-mcp-servers and --without-skill configure a cloud runtime "
+            "--no-mcp-servers and --no-skills configure a cloud runtime "
             "with --prompt: give the lines with --prompt."
         )
 
     global _subprocess_ref
 
-    # Optional animated splash (default startup uses the rich welcome panel only)
-    from .banner import show_banner
+    # What plays under the welcome panel, once it is drawn.
+    from .tux import CliTux
 
-    if banner or banner_all:
-        show_banner(splash=banner, splash_all=banner_all)
-    else:
-        pass
+    CliTux.welcome_animations = tuple(
+        name for name, asked in (("matrix", matrix), ("gif", gif)) if asked
+    )
 
     extra_suggestions = (
         [s.strip() for s in suggestions.split(",") if s.strip()] if suggestions else []
@@ -1675,7 +1671,7 @@ def main_callback(
                 raise typer.Exit(1)
         if plan.agentspec_uid:
             # An agent's session: its agent is started, as
-            # `agent specs run` starts it, and the session resumed on it.
+            # `agent agentspecs run` starts it, and the session resumed on it.
             from agent_runtimes.commands.agentspecs import (
                 ResumeRefused,
                 resume_agent_session,
@@ -1807,7 +1803,7 @@ def main_callback(
                     with Live(
                         Spinner(
                             "dots",
-                            text="[bold cyan]Starting agent runtime...[/bold cyan]",
+                            text="[bold cyan]Starting agent...[/bold cyan]",
                             style="cyan",
                         ),
                         console=console,
@@ -1827,7 +1823,7 @@ def main_callback(
                         live.update(
                             Spinner(
                                 "dots",
-                                text=f"[bold cyan]Waiting for agent runtime '{agent_id}' on port {actual_port}...[/bold cyan]",
+                                text=f"[bold cyan]Waiting for agent '{agent_id}' on port {actual_port}...[/bold cyan]",
                                 style="cyan",
                             )
                         )
@@ -1856,7 +1852,7 @@ def main_callback(
                         live.update(
                             Spinner(
                                 "dots",
-                                text="[bold green]Agent runtime ready![/bold green]",
+                                text="[bold green]Agent ready![/bold green]",
                                 style="green",
                             )
                         )
@@ -2122,9 +2118,6 @@ def connect(
         "-t",
         help="Transport protocol (ag-ui: HTTP/SSE, acp: WebSocket)",
     ),
-    splash: bool = typer.Option(
-        False, "--splash", "-s", help="Show animated splash screen"
-    ),
 ) -> None:
     """Connect to a remote agent server.
 
@@ -2152,15 +2145,17 @@ def connect(
         app(args=["--runtime", on_datalayer])
         return
     try:
-        from agent_runtimes.transports.clients import ACPClient, AGUIClient
+        # Imported only to learn whether the transports' dependencies are installed.
+        from agent_runtimes.transports.clients import (  # noqa: F401
+            ACPClient,
+            AGUIClient,
+        )
     except ImportError:
         print(
             f"{GREEN_DARK}[ERROR]{RESET} agent-runtimes package required: pip install agent-runtimes",
             file=sys.stderr,
         )
         raise typer.Exit(1)
-
-    show_banner(splash=splash)
 
     if transport == Transport.acp:
         print(f"{GREEN_MEDIUM}Connecting via ACP:{RESET} {url}")

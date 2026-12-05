@@ -285,7 +285,7 @@ export const AgentHooksPlugin = defineAgentCapacityPlugin({
   key: 'hooks',
   displayName: 'Agent Hooks',
   description: 'Lifecycle hooks and pydantic-style tool hooks.',
-  specId: 'hooks-agent',
+  specId: 'hooks-reporter',
   suggestions: [{ text: 'Explain the hook lifecycle' }],
 });
 
@@ -304,24 +304,24 @@ The shipped roster, each demonstrated by the example of the same name:
 |---|---|---|
 | `agent-a2a` | `research-writer-a2a` | delegation to agents over A2A |
 | `agent-a2ui` | `form-builder` | generated interactive A2UI surfaces |
-| `agent-a2ui-jupyter-output` | `jupyter-output-presenter` | kernel outputs on surfaces |
+| `agent-a2ui-jupyter-output` | `jupyter-output-presenter-demo` | kernel outputs on surfaces |
 | `agent-sandbox-*` (×7) | `python-runner-*` | one per sandbox variant — eval, jupyter, docker, datalayer, colab, kaggle, monty — each pinning `sandbox_variant` |
-| `agent-checkpoints` | `checkpoints-agent` | checkpoints: saved, listed, rewound |
+| `agent-checkpoints` | `checkpointer` | checkpoints: saved, listed, rewound |
 | `agent-code-sandbox` | `python-runner` | Python run in a managed code sandbox |
-| `agent-codemode` / `agent-no-codemode` | `web-researcher-codemode` / `web-researcher` | MCP tools as programmatic tools, and the raw comparison |
+| `agent-codemode` / `agent-no-codemode` | `web-researcher-codemode-demo` / `web-researcher` | MCP tools as programmatic tools, and the raw comparison |
 | `agent-compaction` | `story-writer` | context compaction |
-| `agent-evals` | `text-normalizer` | evaluation runs |
+| `agent-evals` | `text-normalizer-demo` | evaluation runs |
 | `agent-guardrails` | `budget-guard` | cost guardrails and policy denies |
-| `agent-hooks` | `hooks-agent` | lifecycle and tool hooks |
+| `agent-hooks` | `hooks-reporter` | lifecycle and tool hooks |
 | `agent-inference` | `provider-switcher` | inference-provider switching |
 | `agent-mcp` | `web-researcher` | MCP servers and their tools |
-| `agent-memory` | `memory-agent` | persistent memory |
+| `agent-memory` | `memory-keeper` | persistent memory |
 | `agent-monitoring` | `usage-monitor` | run monitoring |
 | `agent-notifications` | `notifier` | notifications |
 | `agent-otel` | `telemetry-explorer` | traces, logs and metrics |
 | `agent-outputs` | `output-formatter` | structured outputs |
-| `agent-parameters` | `project-agent` | run parameters |
-| `agent-skills` | `skills-agent` | skills |
+| `agent-parameters` | `project-manager` | run parameters |
+| `agent-skills` | `skill-runner` | skills |
 | `agent-subagents` | `research-writer` | delegation to subagents |
 | `agent-tool-approvals` | `approved-automation` | human tool approval |
 | `agent-triggers` | `one-shot-task` | cron, webhook and event triggers |
@@ -449,7 +449,7 @@ caller's token. Nothing falls back to the catalogue's: when they cannot be
 read — nobody signed in, IAM unreachable or refusing — the agent is not made,
 and the answer (422) says why; so is an agent naming a context of an
 organization's own that its organization does not have, or one with no
-organization said. `agent specs validate --organization <uid>` checks an
+organization said. `agent agentspecs validate --organization <uid>` checks an
 `org-…` context against the organization's; without it, the agent is
 *Not ready*. The instant checks in a page do the same with
 `checkAgent(app, [], { pluginsOff, organizationFrames })`.
@@ -619,9 +619,29 @@ declares Guards and Gates; this runtime executes them. Three moments:
 - **On the answer** (`post_run`): a credential in it has the model answer
   again without it; what streams is withheld as it streams.
 
-A Guard judged by a Cog or a person is not run: `agent specs validate` and the
+A Guard judged by a Cog or a person is not run: `agent agentspecs validate` and the
 Studio's instant checks say so (*Needs attention*), and `AgentChecks.unexecuted`
 is logged at each run's start — never passed in silence.
+
+### Tool results the model reads
+
+A tool result stays in the conversation: every later request of the turn, and
+of the turns after, sends it again. No tool result the model reads is larger
+than 10,000 tokens (about 40,000 characters of JSON;
+`AGENT_CONTEXT_EVICTION_LIMIT` sets another number of tokens). A larger one is
+cut as the tool returns, its shape kept: a text keeps its start and its end, a
+mapping every key with its small values whole, a list its first items with
+the others counted. Each cut says so to the model —
+`…[tool result cut: 112,000 of 149,000 characters not shown. Ask for less: fewer items, a narrower filter, or print only the fields you need.]…` —
+and the runtime logs the tool's name and both sizes. The conversation keeps
+the cut result, never the full one. Each agent the runtime makes carries
+`ToolResultsBoundedCapability` (`agent_runtimes.context.eviction`), just
+before `CredentialsWithheldCapability`, so what it cuts is already redacted.
+
+A tool should still answer what its agent needs: the cut is a ceiling, not a
+summary. Earthdata's granule search answered NASA's full records, ~5,500 tokens
+a granule, and a Stage specialist's turn cost hundreds of credits; it answers
+each granule in ~350.
 
 ### Credentials
 
@@ -720,8 +740,8 @@ and changes the agent's events at ai-agents; the mail and the publication
 have their own routes. A runtime a person started from their account answers
 with their profile. A runtime that serves an agent acts as the
 agent's principal, never as whoever launched it, and says its owner's
-public face alone: handle, name and avatar, no email, no roles. The anonymous shared
-runtime, and a runtime started with no account, run for nobody and say so in
+public face alone: handle, name and avatar, no email, no roles. A
+runtime started with no account runs for nobody and says so in
 a sentence. Only the pod's loopback is answered, no redirect is followed with
 the identity, and on a runtime that serves an agent the events are
 reached only while code the agent was let run is running.
@@ -746,7 +766,7 @@ work yet.
 **An agent's runtime is launched with its agent spec.** Whoever launches
 one for an agent sends its agent spec with the launch —
 `RuntimesClient.create(agentspec=…)` refuses `agentspec_uid` without it, and so does
-the Operator (`422`); `agent specs run --cloud`, an always-on deployment's
+the Operator (`422`); `agent agentspecs run --cloud`, an always-on agent's
 runtime and a scheduled or event session all send it. The Operator hands it
 to the companion's start hooks, the companion declares it with the spec and
 hands it on (`launch_agentspec`) to `configure-from-spec` or
@@ -757,7 +777,7 @@ above, its agent with it.
 
 The browser launches the same way. The Studio's Preview and an
 agent's hosted page, signed in, allocate its runtime through
-`useAgentRuntimes` with `agentLaunch` — its agent spec, and the saved agent
+`useAgentRuntimes` with `agentLaunch` — its agent spec, and the agent
 and deployment when there are — which `DatalayerAgentBridge` reads from the
 payload its agent is created with (`agentLaunchOf`). `createRuntime` sends
 them as `agentspec`, `agentspec_uid` and `deployment_uid`, and refuses an
@@ -766,14 +786,14 @@ before asking anything. A preview of an agent not saved yet sends its
 agent spec alone. An agent's runtime is always its own: the hook never
 looks for a running one to reuse for it.
 
-**A runtime you attach to** (`agent specs run … --cloud -r <runtime>`) was not
+**A runtime you attach to** (`agent agentspecs run … --cloud -r <runtime>`) was not
 launched for the agent, and secrets reach a runtime only when it is
 launched, from its companion. The agent is still configured there: if
 the runtime holds every secret its connections need, it runs. If not, the
 configure refuses in the sentence above, and `agent` adds *runtime-9 was not
 launched for Web research: a runtime is given an agent's secrets when
 it is launched for it. Run it without --runtime to launch one for it.* Without
-`-r`, `agent specs run --cloud` does not offer you a running runtime first, as
+`-r`, `agent agentspecs run --cloud` does not offer you a running runtime first, as
 `agent --cloud` does for an agent: it launches one for the agent.
 
 Before it gives anything, the pod companion asks
@@ -786,7 +806,7 @@ declares is unset, and `mcp-servers/start` keeps to what its running agents
 declare. **Fail fast:** a spec whose server or skill needs a secret that is
 not there is refused with `422`, a sentence per secret — *Crop monitoring is
 not set up: the MCP server earthdata needs DATALAYER_API_KEY, which this
-runtime was not given…* — and `agent specs run --cloud` says that sentence and
+runtime was not given…* — and `agent agentspecs run --cloud` says that sentence and
 stops the runtime instead of waiting; nothing falls back to all the secrets.
 A runtime with no agentspec and no agent is a person's notebook: its
 kernel keeps the account's secrets. A configure that takes a name away also

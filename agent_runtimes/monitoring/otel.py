@@ -196,16 +196,18 @@ class OTelHooksCapability(AbstractCapability[Any]):
         tool_def: ToolDefinition,
         args: dict[str, Any],
         error: Exception,
-    ) -> Exception:
+    ) -> Any:
+        # Counted, then raised again: a value returned here would be the tool's
+        # result, and the exception object itself, as a tool's return, failed the
+        # next model request ("Unable to serialize unknown type").
         emitter = self._get_emitter()
-        if emitter is None:
-            return error
-        attrs = {
-            "tool.name": call.tool_name,
-            "error.type": type(error).__name__,
-        }
-        emitter.add_counter("agent_runtimes.capability.tool.errors", 1, attrs)
-        return error
+        if emitter is not None:
+            attrs = {
+                "tool.name": call.tool_name,
+                "error.type": type(error).__name__,
+            }
+            emitter.add_counter("agent_runtimes.capability.tool.errors", 1, attrs)
+        raise error
 
 
 # ---------------------------------------------------------------------------

@@ -84,23 +84,24 @@ The element looks in three places and uses the first one it finds:
    page in an iframe that sizes itself to the page and raises `decision` and
    `token-expired` events on the element. A chat, widget or worker read with
    its token is drawn on the page.
-4. **A public agent, without a token**: `app` names an
-   example Datalayer keeps warm for visitors (`web-research`,
-   `customer-interview`) or an agent at its address
-   (`app="accounting-stage"`) that its owner lets anybody open. The element
-   reads it the way Datalayer's own pages read it for somebody signed out —
-   the example from the catalogue the bundle carries, the address from
-   ai-agents (`GET …/apps/deployments/at/<slug>`, no credentials) — then
-   draws it in its mode and runs it on **the Anonymous Shared Runtime**: the
+4. **A public agent, without a token**: `app` names an agent at its address
+   (`app="accounting-stage"`) that its owner made public and keeps running.
+   The element reads it the way Datalayer's own pages read it for somebody
+   signed out — the address from
+   ai-agents (`GET …/agents/deployments/at/<slug>`, no credentials), which
+   says whether it runs now and where (`running`, `runtime.url`) —
+   then draws it in its mode and talks to it on **its own runtime**: the
    conversation mints a visitor's token from ai-inference for that one
-   agent (`POST …/anonymous/token {app}`), minted again before it
-   runs out, and talks to the runtime with it. An address's agent is made
-   there as the element opens, before its conversation is ready, and is
-   named `at-<slug>`. Nothing is launched and
+   agent (`POST …/anonymous/token {agent}`), minted again before it
+   runs out, and talks to the runtime with it. The runtime holds the
+   address's agent for visitors, named `at-<slug>`
+   (`GET /api/v1/agents/current` says it). One that is not running is not
+   reached: the element says *… is not running: only its owner starts it.*,
+   and nothing is started. Nothing is launched and
    nothing is kept; the visitor's limits are the runtime's (ten turns a day,
    fifteen minutes a session). An agent a visitor may not talk to — a
    private address, one that reaches its owner's connections or documents,
-   an example the runtime does not keep — says so in one sentence where the
+   one that is not running — says so in one sentence where the
    element is, in ai-agents' words, and names the embed token as what an
    embed of it takes. Nothing is drawn, asked or launched for it.
 
@@ -117,7 +118,7 @@ The element looks in three places and uses the first one it finds:
 | `theme`   | `light`, `dark` or `auto` (the visitor's system setting). `auto` by default.                    |
 | `font`    | A CSS font family for the agent's text. By default, Inter, then the system's sans-serif.  |
 | `server`  | An agent-runtimes server that runs the agent's agent. By default, a Datalayer runtime.    |
-| `api`     | Datalayer's services, where an agent is read with its token (Spacer) and, without one, read and run for a visitor (ai-agents, ai-inference, the Anonymous Shared Runtime beside them). By default, the platform's: for a visitor, Datalayer's AI plane (`https://run1.datalayer.run`), where ai-agents, ai-inference and the Anonymous Shared Runtime answer, read from the plane table (`DEFAULT_PLANE_URLS` in `@datalayer/core`), never a literal. ai-inference is resolved on its own: `api`, else the platform's `aiInferenceUrl`, else the plane's. `api` overrides both. |
+| `api`     | Datalayer's services, where an agent is read with its token (Spacer) and, without one, read and talked to for a visitor (ai-agents, which says where it runs, and ai-inference). By default, the platform's: for a visitor, Datalayer's AI plane (`https://run1.datalayer.run`), where ai-agents and ai-inference answer, read from the plane table (`DEFAULT_PLANE_URLS` in `@datalayer/core`), never a literal. ai-inference is resolved on its own: `api`, else the platform's `aiInferenceUrl`, else the plane's. `api` overrides both. |
 | `height`  | The height of an inline agent in pixels. 640 by default; never less than 240.             |
 | `resume`  | `true` or `false`: pick the visit's conversation up again after a reload. `true` by default.     |
 | `user-token` | A token your server signed with the deployment's secret, naming your user: what an agent that says `user: signed` opens its session with. See [Who your user is](#who-your-user-is-when-it-matters). |
@@ -192,9 +193,10 @@ apply.
   agent's rules on every tool call. It needs a visitor Datalayer
   knows: the launch uses the signed-in user's credentials. A floating mode
   says so to a visitor who is not signed in, and launches nothing.
-- **On the Anonymous Shared Runtime** (a public `app` with no token):
-  nothing is launched; the runtime kept warm beside ai-agents answers
-  a visitor's token for the agent, in every mode. `EmbeddedAgent` takes it
+- **On the agent's own runtime, as a visitor** (a public `app` with no token):
+  nothing is launched; the runtime its owner keeps running answers
+  a visitor's token for the agent, in every mode, and one that is not running
+  is said so. `EmbeddedAgent` takes it
   as `visitors` (`{ url, app, inferenceUrl }`, the renderer's
   `datalayerVisitors`).
 - **On the host's own agent-runtimes server** (`server="…"`). The agent is
@@ -239,7 +241,7 @@ its spend limit. The element reads the agent with the token and raises
   Without a `server`, a **private** chat, widget or worker runs embedded
   only for a visitor signed in to Datalayer; for any other visitor, the
   element says why it cannot run, and launches nothing. A **public** one
-  runs for any visitor on the Anonymous Shared Runtime (above).
+  is talked to by any visitor on its own runtime, while it runs (above).
 - Allowed origins per deployment (`deployment.embedded.origins`) are not yet
   enforced on the server.
 
@@ -322,7 +324,7 @@ avatar the Agentspec names (`interface.avatar`), else the paper clip,
 whatever the visitor chose in their own settings. `AgentFloating` is that
 floating chrome on its own, for a host that already has its theme and passes
 its renderer what else it needs (`renderer`: the UI plugins its organization
-turned off, the Anonymous Shared Runtime, the always-on agent):
+turned off, the visitor's runtime, the always-on agent):
 
 ```tsx
 import {
@@ -549,7 +551,7 @@ beside the bundle and open it:
 
 ```bash
 python3 -m http.server 8788 --directory examples/embed-host
-# http://127.0.0.1:8788/?embed=http://localhost:3063/embed/datalayer-agent.js&app=web-research&api=https://run1.datalayer.run
+# http://127.0.0.1:8788/?embed=http://localhost:3063/embed/datalayer-agent.js&app=marketer-demo&api=https://run1.datalayer.run
 ```
 
 Its query names the script, the origin, Datalayer's services, the
@@ -581,7 +583,7 @@ ai-agents' refusal and asks no model. `e2e/global-setup.ts` probes the
 landing (`E2E_LANDING_URL`), the bundle at its `/embed/` or at
 `E2E_EMBED_URL` (the loader, and `datalayer-agent-main.js` answered with
 `Access-Control-Allow-Origin`, which a host page on another origin needs to
-import it), the Anonymous Shared Runtime (`E2E_DATALAYER_API`),
+import it), Datalayer's services (`E2E_DATALAYER_API`),
 the address open to visitors (`E2E_ADDRESS`) and the one that refuses
 (`E2E_REFUSED_ADDRESS`, `accounting-stage`) before any browser opens; what is
 not reachable skips its cases with a sentence. With an address named, both
@@ -693,7 +695,7 @@ Tested (vitest, `src/agents/__tests__/embed-config.test.ts`,
   in a browser: the element on a host page, fetching its module and chunks
   from `/embed/`;
 - the modes and the chat each one floats in;
-- `AgentFloating` as the avatar alone, on the Anonymous Shared Runtime too;
+- `AgentFloating` as the avatar alone, for a visitor too;
 - the host's tools (`host-bridge.test.ts`): the values named and no others,
   a function called and told to the page, one no rule names refused before
   the page is called; the element's `context` and `message`;
@@ -721,11 +723,12 @@ Tested (vitest, `src/agents/__tests__/embed-config.test.ts`,
   `mode` winning, the assistant with the Agentspec's character (or the paper
   clip, or one a host plugin contributes, or the sentence saying none does),
   the accent and the face inside the conversation, a decision framed, a
-  lapsed token reported; a public `app` without a token run as a visitor on
-  the Anonymous Shared Runtime in all four modes, and an address a visitor may not
+  lapsed token reported; a public `app` without a token talked to as a visitor on
+  its own runtime in all four modes, and an address a visitor may not
   talk to said in place (`embed-element.test.tsx`, `visitor-app.test.ts`:
-  an example kept warm, one not kept, an address read from ai-agents with
-  no credentials and run as `at:<slug>`, ai-agents' refusal with the token
+  an address read from ai-agents with
+  no credentials and talked to as `at:<slug>` where it runs, one that is not
+  running said and never started, an example at no address, ai-agents' refusal with the token
   named, a private address, Datalayer out of reach);
 - the host's functions from a runtime's side (`host-bridge-runtime.test.ts`):
   a tool call of `host_<name>` dispatched as the chat dispatches a frontend

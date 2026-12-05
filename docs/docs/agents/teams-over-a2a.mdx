@@ -149,7 +149,7 @@ not hold, and the time the beat may take. `agent scenes rehearse <scene>`
 plays each beat's cue through the scene and judges it:
 
 - **The stage** (`agent_runtimes.agent.scenes.stage`): the entry's agent
-  runs in this process as `agent specs run` runs one (`AgentspecHost`, its agent from
+  runs in this process as `agent agentspecs run` runs one (`AgentspecHost`, its agent from
   `local_agent` — or `browser_agent` for a member the scene puts in the
   browser, as the page plays it: its model and prompt without the
   connections, skills and backend tools a browser has not — or one a test
@@ -207,10 +207,10 @@ A runtime serves an agent over A2A when it is configured with `a2a`:
 
 ```bash
 # On Datalayer: a new cloud runtime, or a running one with -r <uid>.
-agent specs run agentspecs/agentspecs/agents/accounting.yaml --cloud --a2a --keep
-agent specs run agentspecs/agentspecs/agents/accounting.yaml --cloud -r <runtime uid> --a2a --keep
+agent agentspecs run agentspecs/agentspecs/agents/accounting.yaml --cloud --a2a --keep
+agent agentspecs run agentspecs/agentspecs/agents/accounting.yaml --cloud -r <runtime uid> --a2a --keep
 # Open to visitors without an account too (next sections).
-agent specs run agentspecs/agentspecs/agents/accounting.yaml --cloud --a2a --visitors --keep
+agent agentspecs run agentspecs/agentspecs/agents/accounting.yaml --cloud --a2a --visitors --keep
 # On a runtime that is already running, such as the examples' server on :8765.
 python examples/sales-accounting-a2a/serve_accounting.py --url http://127.0.0.1:8765
 # Every member on a runtime of every scene, each on a local runtime of its own.
@@ -264,8 +264,8 @@ gateway with some of its toolsets, such as `odoo-accounting`, which keeps its
 ## Open to visitors
 
 A signed-out visitor holds no key of the owner's. An agent served over
-A2A can also answer visitors, the way Agent's Anonymous Shared Runtime answers
-an `at:<slug>` address. Its owner says so when it is configured, as
+A2A can also answer visitors, the way a public agent's runtime answers
+its `at:<slug>` address. Its owner says so when it is configured, as
 `agent-teams demo deploy` does:
 
 ```json
@@ -286,7 +286,7 @@ POST /api/v1/agents/configure
 The answer's `a2a` then says `visitors`: the runs a visitor has a day, all
 of them together, and what the runs act with.
 
-From the terminal, `agent specs run <app>.yaml --cloud --a2a --visitors` sends
+From the terminal, `agent agentspecs run <app>.yaml --cloud --a2a --visitors` sends
 `visitors`, and `--visitors-key <token>` sends `visitors_key`. On a runtime
 that is already serving it, `-r <runtime uid>` configures it again on the
 same runtime, at the same address. `--visitors` without `--a2a`, or
@@ -304,8 +304,8 @@ gets 403.
 
 **What a visitor's run does.** It never acts with the visitor's token. The
 gate marks the run a visitor's (`datalayer.visitor` in the message's
-metadata, whatever the message said), and the run then only reads, as on the
-Anonymous Shared Runtime: a tool that does more than read, or that the
+metadata, whatever the message said), and the run then only reads, as any
+visitor's does: a tool that does more than read, or that the
 agent's rules would ask about, is refused before it runs. It acts with
 `visitors_key` when one was given, else with the runtime's own credential,
 the owner's. Either way the agent's connection reads only:
@@ -325,20 +325,31 @@ live in the runtime's process: a restart starts them again. The visitor's
 own model calls (Sales, in the browser) are ai-inference's to limit: its
 anonymous rate and its ceiling for the day.
 
-## At a stable address: an always-on deployment
+## At a stable address: an always-on agent
 
-`agent specs run --cloud --a2a` serves an agent from a runtime, at that
+An agent is an agent however it was launched; **always on** is an attribute
+you set on its Ship tab, with a budget (its spend limit, in credits a day).
+It is not a kind of agent: the same agent, deployed at its address, is kept
+on a runtime of its own for as long as the attribute is on, and stays an
+agent when you turn it off. The Operator keeps it: it launches the runtime,
+relaunches it when it ends, stops it at its limit and resumes it. The
+platform's own always-on agents are declared in the platform configuration
+and managed by the Operator in every case (ensured, launched, kept,
+relaunched, stopped and resumed); the ones you turn always on under Ship are
+kept by the Operator in the same way.
+
+`agent agentspecs run --cloud --a2a` serves an agent from a runtime, at that
 runtime's address. When the runtime is launched again, the address changes,
-and every caller has to be told the new one. An always-on **deployment**
-answers over A2A at an address that names its slug, not a runtime:
+and every caller has to be told the new one. An always-on agent
+answers over A2A at an address that names its deployment's slug, not a runtime:
 
 ```text
 https://run1.datalayer.run/api/ai-agents/v1/agents/deployments/at/<slug>/a2a/
 ```
 
-ai-agents keeps the deployment on a runtime of its own. Each
-time it launches that runtime, it makes the deployment's agent there and
-then asks the runtime to serve it over A2A, with a card that names the
+The platform keeps the agent on a runtime of its own. Each
+time that runtime is launched, the deployment's agent is made there and
+ai-agents then asks the runtime to serve it over A2A, with a card that names the
 stable address (`PUT /api/v1/agents/a2a`, below). What is asked at the stable
 address — the card at `.well-known/agent-card.json`, and the JSON-RPC
 requests — is forwarded to whichever runtime keeps the deployment now. A
@@ -359,8 +370,8 @@ Its owner turns it on from the terminal, after pushing a version and
 deploying it:
 
 ```bash
-agent specs push accounting.yaml --agent <agent uid>
-agent specs deploy <agent uid> --slug accounting-stage \
+agent agentspecs push accounting.yaml --agent <agent uid>
+agent agentspecs deploy <agent uid> --slug accounting-stage \
   --visibility public --always-on --spend-limit 50 --a2a --visitors
 #  A2A: https://run1.datalayer.run/api/ai-agents/v1/agents/deployments/at/accounting-stage/a2a/  (open to visitors)
 ```
@@ -373,7 +384,7 @@ it, `--version` picks the version and `--site` the site of its address (see
 
 | Field | What it is |
 | --- | --- |
-| `a2a` | Served over A2A at its stable address. Only a hosted always-on deployment (`always_on`, with a spend limit). |
+| `a2a` | Served over A2A at its stable address. Only an agent deployed at its address and always on (`always_on`, with a spend limit). |
 | `a2a_visitors` | Open there to visitors without an account too, as `--visitors` opens a runtime (above). Only with `a2a`, and only when anyone with the link may open it (`visibility` `link` or `public`). Making it private while visitors are let in is refused. |
 
 A change of either is sent to the runtime already running.
@@ -929,7 +940,7 @@ at the last 500.
      `python examples/sales-accounting-a2a/serve_accounting.py`. From this
      machine it needs no key. The runtime reaches Odoo with its own
      `DATALAYER_API_KEY`.
-   - **On Datalayer**: `agent specs run …/accounting.yaml --cloud --a2a --keep`,
+   - **On Datalayer**: `agent agentspecs run …/accounting.yaml --cloud --a2a --keep`,
      then mint a key for that runtime's route (next section) and put the A2A
      address in `.env.local` as `VITE_A2A_ACCOUNTING_URL`.
 3. Open `http://localhost:3000/` and choose *Agent A2A Team* in the A2A group.

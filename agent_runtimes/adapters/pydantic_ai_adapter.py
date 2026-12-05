@@ -534,7 +534,7 @@ class PydanticAIAdapter(BaseAgent):
         An agent's run reaches it as its AG-UI runs do
         (`gateway_toolsets_of_the_run`): a deployment as its principal, with
         the companies it works with — over A2A too, where a company's turn
-        reaches its always-on deployment. Any other
+        reaches its always-on agent. Any other
         run with an identity of its own reaches it with that identity, never
         with the process's key.
         """
@@ -557,10 +557,7 @@ class PydanticAIAdapter(BaseAgent):
             from ..mcp.datalayer_gateway import toolsets_for_the_run
 
             return toolsets_for_the_run(toolsets, user_token)
-        # As the process holds them, but the books only for a Battle's run.
-        from ..agents.battle_books import books_left_out
-
-        return books_left_out(toolsets)
+        return toolsets
 
     def _get_runtime_toolsets(self) -> list[Any]:
         """
@@ -787,8 +784,6 @@ class PydanticAIAdapter(BaseAgent):
             context.metadata.get("user_token") if context.metadata else None
         )
 
-        import time
-
         try:
             # Dynamically get toolsets at run time to reflect current MCP server state
             runtime_toolsets = await self._toolsets_of_the_run(user_token_override)
@@ -819,8 +814,6 @@ class PydanticAIAdapter(BaseAgent):
             logger.debug(
                 f"PydanticAIAdapter: Using {len(runtime_toolsets)} runtime toolsets"
             )
-
-            request_start = time.perf_counter()
 
             current_prompt = prompt
             current_message_history = message_history if message_history else None
@@ -862,8 +855,6 @@ class PydanticAIAdapter(BaseAgent):
 
             if result is None:
                 raise RuntimeError("Agent run produced no result")
-
-            duration_ms = (time.perf_counter() - request_start) * 1000
 
             # Extract response content
             content = str(result.output) if result.output else ""
@@ -950,7 +941,6 @@ class PydanticAIAdapter(BaseAgent):
             Stream events as they are produced.
         """
         import asyncio
-        import time
 
         from pydantic_ai.messages import (
             FunctionToolCallEvent,
@@ -994,7 +984,6 @@ class PydanticAIAdapter(BaseAgent):
             current_message_history = message_history if message_history else None
             deferred_tool_results: DeferredToolResults | None = None
             final_output: Any | None = None
-            final_result: Any | None = None
 
             for continuation_round in range(_MAX_DEFERRED_APPROVAL_CONTINUATIONS + 1):
                 # -- per-round queue & handler --------------------------------
@@ -1063,8 +1052,6 @@ class PydanticAIAdapter(BaseAgent):
                     run_kwargs["capabilities"] = [SteerCapability(steer_run)]
 
                 # -- launch agent.run() concurrently --------------------------
-                request_start = time.perf_counter()
-
                 async def _safe_run() -> Any:
                     """The run, which ends the text stream however it ends."""
                     try:
@@ -1108,7 +1095,6 @@ class PydanticAIAdapter(BaseAgent):
                     continue
 
                 final_output = result.output
-                final_result = result
                 break
             else:
                 raise RuntimeError(

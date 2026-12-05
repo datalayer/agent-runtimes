@@ -3,7 +3,7 @@
 
 """A shop and a person's own agent, both in a local runtime.
 
-The company is the Online Shop, the catalogue's ``online-shop`` agent,
+The company is the Online Shop, the catalogue's ``online-shop-demo`` agent,
 published as a PAP company by ``PoppyCompanyCapability`` with the scopes and
 the one operation its agent spec declares (``orders.place``, derived from its
 ``openapi``). Its A2A route answers from the shop's own tools
@@ -55,7 +55,7 @@ from agent_runtimes.protocols import protocols_platform
 from agent_runtimes.tools import online_shop
 
 DOMAIN = "shop.example"
-SHOP = get_agent("online-shop")
+SHOP = get_agent("online-shop-demo")
 assert SHOP is not None and SHOP.pap is not None
 # Its scopes and its operation as its agent spec says them; a local company offers
 # its agent alone (its A2A route): at Datalayer the shop also answers at its
@@ -198,7 +198,7 @@ async def walk_through() -> dict[str, Any]:
             domain=DOMAIN,
             company=COMPANY,
             application=A2AApplication(
-                "https://runtime.local/api/v1/a2a/online-shop", http_client=a2a
+                "https://runtime.local/api/v1/a2a/online-shop-demo", http_client=a2a
             ),
             accounts=Accounts(),
             http_client=network.client(),

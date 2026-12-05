@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""``agent tool-approvals``: list, approve and reject the tool calls waiting on you.
+"""``agent approvals``: list, approve and reject what waits on your approval (tool calls today).
 
 An agent whose tool call needs a person's approval asks ai-agents, and the run
 waits until that person decides. These commands read and decide those
@@ -26,8 +26,8 @@ from rich.console import Console
 from rich.table import Table
 
 app = typer.Typer(
-    name="tool-approvals",
-    help="List, approve and reject the tool calls waiting on your approval.",
+    name="approvals",
+    help="List, approve and reject what waits on your approval (tool calls today).",
     invoke_without_command=True,
     pretty_exceptions_show_locals=False,
 )
@@ -74,7 +74,7 @@ class ApprovalsClient:
     ) -> None:
         if not token:
             raise ApprovalsError(
-                "Not signed in: pass --api-key, set DATALAYER_API_KEY, or run 'datalayer login'."
+                "Not signed in: pass --api-key, set DATALAYER_API_KEY, or run 'datalayer sign in'."
             )
         self._client = httpx.Client(
             base_url=base_url,
@@ -188,7 +188,7 @@ def _client(api_key: Optional[str], ai_agents_url: Optional[str]) -> ApprovalsCl
 API_KEY_OPTION = typer.Option(
     None,
     "--api-key",
-    help="Your Datalayer token (default: DATALAYER_API_KEY, then your login).",
+    help="Your Datalayer token (default: DATALAYER_API_KEY, then the token `datalayer sign in` keeps).",
 )
 AI_AGENTS_URL_OPTION = typer.Option(
     None,
@@ -204,8 +204,7 @@ def tool_approvals_callback(ctx: typer.Context) -> None:
         typer.echo(ctx.get_help())
 
 
-@app.command(name="ls", hidden=True)
-@app.command(name="list")
+@app.command(name="ls")
 def tool_approvals_list(
     status: str = typer.Option(
         "pending",

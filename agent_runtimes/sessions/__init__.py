@@ -10,6 +10,8 @@
 - :mod:`agent_runtimes.sessions.capability` — `SessionsCapability`.
 - :mod:`agent_runtimes.sessions.agents` — the agents' ULIDs and the
   capability of each agent a runtime holds.
+- :mod:`agent_runtimes.sessions.chats` — the session a chat over a protocol
+  route (Vercel AI, AG-UI) is, from the chat's id.
 """
 
 from agent_runtimes.sessions.addresses import (
@@ -44,6 +46,7 @@ from agent_runtimes.sessions.capability import (
     saving_elsewhere,
     turns_of,
 )
+from agent_runtimes.sessions.chats import NoChatId, session_uid_of_chat
 from agent_runtimes.sessions.stores import (
     DEFAULT_SESSIONS_PATH,
     SESSIONS_PATH_VARIABLE,
@@ -63,6 +66,7 @@ __all__ = [
     "Address",
     "FileConversationStore",
     "MemoryConversationStore",
+    "NoChatId",
     "NotAnAddress",
     "SessionInfo",
     "SessionsCapability",
@@ -80,6 +84,7 @@ __all__ = [
     "parse_address",
     "runtime_locality",
     "saving_elsewhere",
+    "session_uid_of_chat",
     "sessions_of",
     "sessions_root",
     "turns_of",

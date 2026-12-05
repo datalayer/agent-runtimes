@@ -56,6 +56,7 @@ def plugin() -> tuple[PluginManifest, SessionsPlugin]:
                 "runtime.target, identity.provider — "
                 "and what agent-runtimes contributes to each."
             ),
+            emoji="💬",
             tags=["agent-runtimes", "sessions"],
             contribution_points=[point.id for point in POINTS],
         ),
@@ -79,6 +80,7 @@ def extension() -> ReactorExtension:
                 "where it runs and the tokens it acts with."
             ),
             octicon="versions",
+            emoji="🤖",
         ),
         plugins=[plugin(), *harness_plugins(), organization_plugin()],
     )

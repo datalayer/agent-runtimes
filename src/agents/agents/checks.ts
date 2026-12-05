@@ -7,7 +7,7 @@
  * The instant checks of an agent: what an editor
  * shows on every change, with no model call.
  *
- * The same checks `agent specs validate` runs with agentspecs, in the words it
+ * The same checks `agent agentspecs validate` runs with agentspecs, in the words it
  * uses, read here from the catalogues this package generates:
  *
  * - **problems** — what stops the agent from being used: what the spec
@@ -53,6 +53,7 @@ import {
   AVATAR_MODEL_URL,
   PAGE_OUTPUT_SHOWS,
   parseAgentspec,
+  splitDirectives,
 } from './agentspec';
 import { classesOf, splitRef, toolBehaviours } from './rules';
 import { COMMAND_INPUT, COMMAND_NAME, MODE_ID } from './composer';
@@ -916,16 +917,20 @@ const ENUMS = {
 /**
  * What the document says in a shape the spec refuses — a list where a list is
  * not, a word where a choice is — which the tolerant reader replaces with a
- * default. `agent specs validate` refuses these; so does this.
+ * default. `agent agentspecs validate` refuses these; so does this.
  */
 export function documentShapeProblems(document: unknown): string[] {
   // An attribute said `null` resets its agent's (`mergeAgentOntoExtended`): no
   // shape of its own to check.
+  // The directives of composition its lists open with, at the top or inside
+  // a block (`evals.cases`), are not entries: no shape to check either.
   return shapeProblemsOf(
     isRaw(document)
-      ? Object.fromEntries(
-          Object.entries(document).filter(([, value]) => value !== null),
-        )
+      ? splitDirectives(
+          Object.fromEntries(
+            Object.entries(document).filter(([, value]) => value !== null),
+          ),
+        ).data
       : document,
   );
 }

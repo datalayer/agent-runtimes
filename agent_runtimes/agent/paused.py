@@ -29,7 +29,7 @@ What `agent` resumes from a terminal:
 - **an agent's session**: its agent is started, here or on Datalayer;
 - **an agent's session that is a Preview** — the person trying an
   agent, a catalogue's or their own in the Studio, with no deployment:
-  the agent is started as `agent specs run` starts it, from the
+  the agent is started as `agent agentspecs run` starts it, from the
   catalogue's agent spec or the one the Studio keeps, and the session resumed.
 
 A **seat of a team run** is offered too: its session goes on with its run,
@@ -133,7 +133,7 @@ class ResumePlan:
     """The session's address, what the prompt resumes."""
     agentspec_uid: str = ""
     """For an agent's session, the agent to start (its uid);
-    ``""`` for a runtime agent's, whose catalogue agentspec is started."""
+    ``""`` for an agent made in the runtime's, whose catalogue agentspec is started."""
     deployment: str = ""
     """For a deployment's session, the deployment a runtime is launched for."""
     team_run: str = ""
@@ -675,7 +675,7 @@ def fork_command(row: Paused) -> str:
     if row.team_run:
         return f"agent-teams sessions clone {row.team_run}"
     if row.agentspec_uid.startswith("team:"):
-        return "agent-teams sessions clone <run> (`agent-teams sessions list --all` names its run)"
+        return "agent-teams sessions clone <run> (`agent-teams sessions ls --all` names its run)"
     return f"agent sessions fork {row.session_address}"
 
 
@@ -709,7 +709,7 @@ def paused_line(row: Paused, now: Optional[datetime] = None) -> str:
     return " · ".join(
         part
         for part in (
-            f"{'Runtime agent' if row.kind == 'runtime-agent' else 'Agent'} session",
+            "Agent session",
             row.agent
             if row.kind == "runtime-agent"
             else (row.agentspec_name or row.agentspec_uid),

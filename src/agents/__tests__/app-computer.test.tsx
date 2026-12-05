@@ -226,7 +226,6 @@ describe('the computer, as words', () => {
     const ran = {
       success: true,
       stdout: '1\n4\n',
-      output: '1\n4\n',
       stderr: '',
       error: null,
       execution_ok: true,
@@ -237,6 +236,10 @@ describe('the computer, as words', () => {
       'NameError: x',
     );
     expect(outputOf({ stdout: '' })).toBe('');
+    // Codemode answers what was printed once, as stdout: no output twin.
+    expect(outputOf({ output: 'twin', stderr: '' })).toBe(
+      '{\n  "output": "twin",\n  "stderr": ""\n}',
+    );
     expect(outputOf('Written: a.txt (5 bytes).')).toBe(
       'Written: a.txt (5 bytes).',
     );

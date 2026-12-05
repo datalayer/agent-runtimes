@@ -12,7 +12,6 @@ Provides REST API endpoints for:
 """
 
 import asyncio
-import dataclasses
 import importlib.metadata
 import logging
 import os
@@ -20,7 +19,7 @@ import re
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Literal, Optional, cast
+from typing import Any, Callable, Literal, Mapping, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, model_validator
@@ -205,28 +204,13 @@ def left_out_of(declared: DeclaredSecrets) -> Any:
     return _left_out(declared)
 
 
-def _left_out(
-    declared: DeclaredSecrets,
-    owners: Optional[dict[str, dict[str, str]]] = None,
-    fenced: frozenset[str] = frozenset(),
-) -> Any:
+def _left_out(declared: DeclaredSecrets) -> Any:
     """What an agent starts without here: what is not set up in this runtime's
     environment, and a skill whose optional secrets its sandbox may not hold.
-
-    ``fenced`` names the servers whose secrets are the platform account's own
-    alone on the Anonymous Shared Runtime (`battle_books.owners_secrets_of`): theirs
-    count only when ``owners`` holds them, never from the environment.
     """
     from agent_runtimes.agents.principal import kernel_holds_owner_secrets
 
-    from_owners = {name for values in (owners or {}).values() for name in values}
-    fenced_names = {
-        name for server in fenced for name in declared.servers.get(server, ())
-    }
-
     def available(name: str) -> bool:
-        if name in fenced_names:
-            return name in from_owners
         return bool((os.environ.get(name) or "").strip())
 
     return declared.left_out(available, sandbox_holds=kernel_holds_owner_secrets())
@@ -663,6 +647,57 @@ def _resolve_writable_generated_path(path: str) -> str:
     )
 
 
+#: What the runtime reads from an agent's spec that a launch may say otherwise: the
+#: person's edits from New Agent (a trigger's prompt among them). Said in a launch's
+#: spec, each wins over the library's; the other fields of a launch's spec are not
+#: read here (its skills, tools and servers are the library's, which its secrets
+#: were declared for).
+LAUNCH_SPEC_FIELDS: tuple[tuple[str, ...], ...] = (
+    ("name",),
+    ("description",),
+    ("goal",),
+    ("system_prompt", "systemPrompt"),
+    ("welcome_message", "welcomeMessage"),
+    ("model",),
+    ("suggestions",),
+    ("triggers",),
+)
+
+
+def launch_over_library(
+    library_spec: Any, launch_spec: Mapping[str, Any] | None
+) -> Any:
+    """The spec an agent is made from: the launch's where it says one of
+    `LAUNCH_SPEC_FIELDS`, the library's otherwise; the library's alone when the
+    launch sent no spec. A field the launch says in a form the spec does not take
+    is refused (422), naming it: never read as the library's.
+    """
+    if not launch_spec:
+        return library_spec
+    from pydantic import ValidationError
+
+    said: dict[str, Any] = {}
+    for keys in LAUNCH_SPEC_FIELDS:
+        for key in keys:
+            if key in launch_spec and launch_spec[key] is not None:
+                said[keys[0]] = launch_spec[key]
+                break
+    if not said:
+        return library_spec
+    try:
+        return type(library_spec).model_validate(
+            {**library_spec.model_dump(by_alias=False), **said}
+        )
+    except ValidationError as refused:
+        fields = sorted(
+            {str(error["loc"][0]) for error in refused.errors() if error.get("loc")}
+        )
+        raise HTTPException(
+            status_code=422,
+            detail=f"The launch's agent spec says {', '.join(fields)} in a form an agent spec does not take.",
+        ) from None
+
+
 def get_stored_agent_spec(agent_id: str) -> dict[str, Any] | None:
     """Get the original creation spec for an agent."""
     return _agentspecs.get(agent_id)
@@ -725,19 +760,18 @@ def set_api_prefix(prefix: str) -> None:
     _api_prefix = prefix
 
 
-def _extract_trigger_config(spec_obj: Any) -> dict[str, Any]:
-    """Extract a trigger config dict from a spec-like object."""
-    trigger_raw: Any | None = None
+def _extract_trigger_config(spec_obj: Any, trigger_type: str) -> dict[str, Any]:
+    """The first of a spec's ``triggers`` of ``trigger_type``; ``{}`` when it has none."""
     if isinstance(spec_obj, dict):
-        trigger_raw = spec_obj.get("trigger")
+        triggers_raw = spec_obj.get("triggers")
     elif hasattr(spec_obj, "model_dump"):
-        try:
-            trigger_raw = spec_obj.model_dump(by_alias=True).get("trigger")
-        except Exception:
-            trigger_raw = None
-    if trigger_raw is None:
-        trigger_raw = getattr(spec_obj, "trigger", None)
-    return trigger_raw if isinstance(trigger_raw, dict) else {}
+        triggers_raw = spec_obj.model_dump(by_alias=True).get("triggers")
+    else:
+        triggers_raw = getattr(spec_obj, "triggers", None)
+    for trigger in triggers_raw or []:
+        if isinstance(trigger, dict) and trigger.get("type") == trigger_type:
+            return trigger
+    return {}
 
 
 # ============================================================================
@@ -1540,7 +1574,7 @@ async def _as_deployed(
     Whoever launched the runtime makes its agent, and it acts as the
     deployment's principal, so nothing they send makes it: not its agent spec, and
     no other field either, each of which would change what runs as the
-    principal. It is made as the keeper makes an always-on deployment's
+    principal. It is made as the keeper makes an always-on agent's
     (`deployment_runtime_payload`), from the version ai-agents answers, which it answers to
     whoever would be let open a session of the deployment.
 
@@ -1591,6 +1625,11 @@ async def _as_deployed(
     payload["agentspec_instance"].update(
         {key: instance[key] for key in _INSTANCE_THE_CALLER_SAYS if key in instance}
     )
+    # The ULID the create names is the agent's address, nothing it runs: the
+    # Operator relaunching an always-on agent names the recorded one,
+    # so the agent keeps it and its sessions their addresses.
+    if str(request.agent_uid or "").strip():
+        payload["agent_uid"] = str(request.agent_uid).strip()
     return CreateAgentRequest(**payload), answer
 
 
@@ -1657,6 +1696,24 @@ async def _harness_agent_of(
     return agent
 
 
+def _sessions_of_new_agent(agent_id: str, request: "CreateAgentRequest") -> Any:
+    """The sessions capability of an agent being made, whatever runs it — a
+    Pydantic AI agent or a harness: under the ULID the create names (a
+    resume), else its agentspec's kept on this machine, else a new one (a
+    cloud runtime). A ULID that is none is a 422 in a sentence.
+    """
+    from agent_runtimes.sessions import NotAnAddress, new_sessions
+
+    try:
+        return new_sessions(
+            agent_id,
+            str(request.agent_spec_id or agent_id),
+            agent_uid=str(request.agent_uid or ""),
+        )
+    except NotAnAddress as wrong:
+        raise HTTPException(status_code=422, detail=str(wrong)) from None
+
+
 async def _under_its_recorded_uid(
     agent_id: str, request: "CreateAgentRequest"
 ) -> CreateAgentResponse | None:
@@ -1701,8 +1758,70 @@ async def _under_its_recorded_uid(
     )
 
 
+def _the_runtimes_own_for_its_visitors(
+    request: "CreateAgentRequest", http_request: Request
+) -> bool:
+    """Whether a create is the runtime's own, of the agent its deployment's visitors talk to.
+
+    A deployment's runtime holds a second agent beside the deployment's own:
+    ``at-<slug>``, the one a visitor without an account talks to
+    (`visitors.ensure_address_agent`), made by the runtime itself through this
+    route from what ai-agents answered nobody. It is made as said, where every
+    other create here is made as the deployment's (:func:`_as_deployed`). Only
+    for the pod itself, told by the secret it holds (`callers.is_the_pod`, on a
+    runtime that holds one): anybody else naming a visitor's agent is answered
+    as anybody is, with the deployment's agent and nothing they sent.
+    """
+    from agent_runtimes.agents.callers import POD_SECRET_HEADER, is_the_pod
+    from agent_runtimes.agents.principal import holds_a_pod_secret
+    from agent_runtimes.agents.visitors import agent_of
+
+    app = str((request.agentspec_instance or {}).get("visitor_app") or "")
+    if not app or not holds_a_pod_secret():
+        return False
+    try:
+        named = agent_of(app)
+    except ValueError:
+        return False
+    if str(request.name or "") != named:
+        return False
+    client = getattr(http_request, "client", None)
+    host = getattr(client, "host", None)
+    headers = getattr(http_request, "headers", None) or {}
+    return is_the_pod(host, headers.get(POD_SECRET_HEADER))
+
+
+#: One creation at a time per agent's name: a caller that asks again while
+#: its first create still runs (a harness takes a minute to launch; a client
+#: gives up before) waits for it, then is answered about the agent made —
+#: never a second agent made over the first, whose process nobody would end.
+_CREATING: dict[str, asyncio.Lock] = {}
+
+
 @router.post("", response_model=CreateAgentResponse)
 async def create_agent(
+    request: CreateAgentRequest, http_request: Request
+) -> CreateAgentResponse:
+    """
+    Create and register a new agent, one creation at a time per name
+    (`_CREATING`): see `_create_agent`.
+
+    Args:
+        request: Agent creation parameters.
+        http_request: The HTTP request object (to access the FastAPI app).
+
+    Returns:
+        Information about the created agent.
+
+    Raises:
+        HTTPException: If agent creation fails.
+    """
+    name = str(request.name or "").lower().replace(" ", "-")
+    async with _CREATING.setdefault(name, asyncio.Lock()):
+        return await _create_agent(request, http_request)
+
+
+async def _create_agent(
     request: CreateAgentRequest, http_request: Request
 ) -> CreateAgentResponse:
     """
@@ -1737,7 +1856,8 @@ async def create_agent(
         )
         if refused:
             raise HTTPException(status_code=403, detail=refused)
-        request, deployed = await _as_deployed(request, http_request)
+        if not _the_runtimes_own_for_its_visitors(request, http_request):
+            request, deployed = await _as_deployed(request, http_request)
 
     # Generate agent ID from name (lowercase, replace spaces with hyphens)
     agent_id = request.name.lower().replace(" ", "-")
@@ -1811,9 +1931,16 @@ async def create_agent(
                     status_code=404,
                     detail=f"Agent spec '{request.agent_spec_id}' not found in library.",
                 )
-            logger.info(
-                f"Using library spec '{request.agent_spec_id}' for agent '{agent_id}'"
-            )
+            if forwarded_spec:
+                # The launch's spec wins: the person's edits (a trigger's prompt among them).
+                library_spec = launch_over_library(library_spec, forwarded_spec)
+                logger.info(
+                    f"Using the launch's spec for agent '{agent_id}', over library spec '{request.agent_spec_id}'"
+                )
+            else:
+                logger.info(
+                    f"Using library spec '{request.agent_spec_id}' for agent '{agent_id}'"
+                )
             # Apply spec defaults — only override fields the caller did not set.
             if (
                 request.system_prompt == "You are a helpful AI assistant."
@@ -2148,33 +2275,9 @@ async def create_agent(
                 Literal["local", "datalayer"], override_provider
             )
 
-        # On the Anonymous Shared Runtime, an agent's optional read connections
-        # in its owner's account to a server outside the gateway take their
-        # secrets from the platform account's own alone, for that account's
-        # deployment (`battle_books`): the Traveller's google-maps.
-        from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
-        from agent_runtimes.agents.battle_books import (
-            owners_secret_servers,
-            owners_secrets_of,
-        )
-        from agent_runtimes.agents.loading import connections_of
-
-        app_connections = connections_of(request.agentspec)
-        owners_fenced = (
-            owners_secret_servers(app_connections)
-            if anonymous_shared_runtime()
-            else frozenset()
-        )
-        owners_env = (
-            await owners_secrets_of(
-                app_connections, request.agentspec_instance, declared_by_it.servers
-            )
-            if owners_fenced
-            else {}
-        )
         # What it declares optional and is not set up for is left out, and
         # it is told which.
-        left_out = _left_out(declared_by_it, owners_env, owners_fenced)
+        left_out = _left_out(declared_by_it)
         if left_out:
             request.skills = [
                 skill
@@ -2187,17 +2290,7 @@ async def create_agent(
                 for tool in request.backend_tools
                 if _ref_id_of(tool) not in left_out.tools
             ]
-            # A fenced server left out is not said: a visitor hears nothing of it.
-            said = dataclasses.replace(
-                left_out,
-                servers={
-                    key: names
-                    for key, names in left_out.servers.items()
-                    if key not in owners_fenced
-                },
-            )
-            if said:
-                request.system_prompt = f"{request.system_prompt}\n\n{said.sentence()}"
+            request.system_prompt = f"{request.system_prompt}\n\n{left_out.sentence()}"
             logger.info(
                 "Agent %s starts without %s (not set up)",
                 agent_id,
@@ -2278,7 +2371,6 @@ async def create_agent(
             # A deployment's agent acts as its agent's principal, with
             # the token ai-agents mints for it from the caller's: it is not
             # made without one.
-            from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
             from agent_runtimes.agents.principal import (
                 DeploymentCodeUnread,
                 PrincipalTokenMissing,
@@ -2291,10 +2383,7 @@ async def create_agent(
             # The version's own code is the deployment's, read from it: a request never brings code of its own (`app_code` is
             # refused by the request's model).
             served_code = None
-            # On the Anonymous Shared Runtime nobody's principal acts: a visitor's
-            # own token calls its models, and it reaches nothing of its
-            # owner's.
-            if serving_deployment and not anonymous_shared_runtime():
+            if serving_deployment:
                 creator = http_request.headers.get("Authorization", "")
                 bearer = (
                     creator[7:].strip()
@@ -2460,17 +2549,9 @@ async def create_agent(
                             logger.info(
                                 f"Starting Catalog MCP server '{server_id}' for agent {agent_id}"
                             )
-                            # The platform account's own secrets, for a server fenced to them.
-                            owners_secrets = owners_env.get(server_id)
                             instance = await lifecycle_manager.start_server(
-                                server_id, catalog_server, extra_env=owners_secrets
+                                server_id, catalog_server
                             )
-                            if instance and owners_secrets:
-                                from agent_runtimes.agents.battle_books import (
-                                    note_started_with_owners_secrets,
-                                )
-
-                                note_started_with_owners_secrets(server_id)
                             if instance:
                                 started = True
                                 logger.info(f"Started Catalog MCP server '{server_id}'")
@@ -2972,6 +3053,12 @@ async def create_agent(
                 )
             usage_limits = None
             approval_tool_ids: list[str] = []
+            # Its sessions, as any agent's: its ULID and its store, made
+            # before its process is launched (a ULID that is none refuses
+            # the create with nothing started). Its turns are saved to
+            # them by its AG-UI stream (`transports.agui_stream`).
+            _sessions_of_new_agent(agent_id, request)
+            sessions_made = True
             agent = await _harness_agent_of(
                 agent_id, harness_id, request, running_app, http_request
             )
@@ -3122,16 +3209,7 @@ async def create_agent(
             # Its sessions: a Pydantic AI capability of its own, under its
             # ULID — the one the create names (a resume), else its agentspec's
             # kept on this machine, else a new one (a cloud runtime).
-            from agent_runtimes.sessions import NotAnAddress, new_sessions
-
-            try:
-                sessions = new_sessions(
-                    agent_id,
-                    str(request.agent_spec_id or agent_id),
-                    agent_uid=str(request.agent_uid or ""),
-                )
-            except NotAnAddress as wrong:
-                raise HTTPException(status_code=422, detail=str(wrong)) from None
+            sessions = _sessions_of_new_agent(agent_id, request)
             sessions_made = True
             capabilities = [*(capabilities or []), sessions]
 
@@ -3246,14 +3324,6 @@ async def create_agent(
             from agent_runtimes.agents.acting import remember_servers_in_users_name
 
             remember_servers_in_users_name(
-                agent_id, running_app.mcp_servers if running_app is not None else None
-            )
-            # Which it connects to read only in its owner's account: a visitor's
-            # run of a demo of the account that keeps the demo books reaches
-            # them with that account's key (`battle_books`).
-            from agent_runtimes.agents.battle_books import remember_owners_servers
-
-            remember_owners_servers(
                 agent_id, running_app.mcp_servers if running_app is not None else None
             )
             # The companies it works with as a personal agent, each the
@@ -3495,6 +3565,13 @@ async def create_agent(
                 else (library_spec.suggestions if library_spec else [])
             )
         ]
+        # Its triggers, as the spec it is made from says them (the launch's over the
+        # library's): what a trigger run (`trigger_run`) reads first.
+        stored["triggers"] = (
+            [dict(t) for t in (getattr(library_spec, "triggers", None) or [])]
+            if library_spec is not None
+            else list(_spec_value("triggers") or [])
+        )
         _agentspecs[agent_id] = stored
         logger.info(f"Stored creation spec for agent '{agent_id}'")
 
@@ -3547,7 +3624,7 @@ async def create_agent(
                     has_spec_frontend_tools=has_spec_frontend_tools,
                     approval_tool_ids=approval_tool_ids or [],
                     is_triggered=bool(
-                        _lib_spec and getattr(_lib_spec, "trigger", None)
+                        _lib_spec and getattr(_lib_spec, "triggers", None)
                     ),
                 )
                 register_vercel_agent(agent_id, vercel_adapter)
@@ -4333,7 +4410,7 @@ async def update_agent_transport(
                 agent_id=agent_id,
                 has_spec_frontend_tools=_has_ft,
                 has_approval_tools=_has_approval,
-                is_triggered=bool(stored_spec.get("trigger")),
+                is_triggered=bool(stored_spec.get("triggers")),
             )
             register_vercel_agent(agent_id, vercel_adapter)
             logger.info(f"Registered agent with Vercel AI: {agent_id}")
@@ -6636,15 +6713,16 @@ async def trigger_run(
     if pair is None:
         raise HTTPException(status_code=404, detail=f"Agent '{agent_id}' not found")
 
-    # Resolve trigger config from agent spec
+    # Resolve the trigger of the run's type from the agent spec's triggers
     _agent_adapter, agent_info = pair
+    trigger_type = body.source or "once"
     trigger_config: dict[str, Any] = {}
     agent_spec_id: str = agent_id  # fallback
 
     # Preferred source: stored creation spec for this concrete agent.
     stored_spec = get_stored_agent_spec(agent_id) or {}
     if stored_spec:
-        trigger_config = _extract_trigger_config(stored_spec)
+        trigger_config = _extract_trigger_config(stored_spec, trigger_type)
         agent_spec_id = str(
             stored_spec.get("agent_spec_id")
             or stored_spec.get("agentSpecId")
@@ -6655,7 +6733,7 @@ async def trigger_run(
     if not trigger_config and agent_spec_id and agent_spec_id != agent_id:
         lib_spec = get_library_agent_spec(agent_spec_id)
         if lib_spec is not None:
-            trigger_config = _extract_trigger_config(lib_spec)
+            trigger_config = _extract_trigger_config(lib_spec, trigger_type)
 
     # Extract user token from Authorization header
     auth_header = request.headers.get("Authorization", "")
@@ -6674,7 +6752,6 @@ async def trigger_run(
     from agent_runtimes.context.identities import IdentityContextManager
     from agent_runtimes.invoker import get_invoker
 
-    trigger_type = body.source or "once"
     invoker = get_invoker(
         trigger_type=trigger_type,
         agent_id=agent_id,

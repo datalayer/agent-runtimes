@@ -735,6 +735,8 @@ export type DesignerShellProps = {
   contentWidth?: number;
   /** Where the dock first stands (`docked` unless said): floating beside the editor on its right, `right`. */
   initialDock?: InitialDock;
+  /** Whether the dock (the controls) is shown; shown unless said. Without it, the editor alone, at its own width. */
+  controls?: boolean;
 };
 
 const WIDE_COLUMNS = 'minmax(0, 1fr) 360px';
@@ -750,6 +752,7 @@ export function DesignerShell({
   dockFooter,
   contentWidth,
   initialDock = 'docked',
+  controls = true,
 }: DesignerShellProps): JSX.Element {
   const frame = useRef<HTMLDivElement>(null);
   // The frame's own width (unscaled), which a spread editor and a dock beside it are measured against.
@@ -813,7 +816,7 @@ export function DesignerShell({
   }, [follows, frameWidth, contentWidth]);
   // Floating, the dock leaves the grid: the surface takes the whole width — a spread editor its own width, less
   // what a dock needs on either side of it.
-  const floating = dock.floating && dock.position !== null;
+  const floating = controls && dock.floating && dock.position !== null;
   // Floating, the editor leaves the dock its room on the right: a spread editor centred, a full one narrowed.
   const editorWidth =
     floating && frameWidth
@@ -833,7 +836,7 @@ export function DesignerShell({
         data-designer=""
         display="grid"
         gridTemplateColumns={
-          floating
+          floating || !controls
             ? 'minmax(0, 1fr)'
             : wide
               ? WIDE_COLUMNS
@@ -865,25 +868,27 @@ export function DesignerShell({
             {surface}
           </Box>
         </Box>
-        <Box
-          position={
-            floating || wide ? 'static' : ['static', 'static', 'sticky']
-          }
-          top={72}
-          minWidth={0}
-        >
-          <DesignerDock
-            title={dockTitle}
-            header={dockHeader}
-            footer={dockFooter}
-            frame={frame}
-            floating={floating}
-            position={dock.position}
-            onDock={onDock}
+        {controls ? (
+          <Box
+            position={
+              floating || wide ? 'static' : ['static', 'static', 'sticky']
+            }
+            top={72}
+            minWidth={0}
           >
-            {panels}
-          </DesignerDock>
-        </Box>
+            <DesignerDock
+              title={dockTitle}
+              header={dockHeader}
+              footer={dockFooter}
+              frame={frame}
+              floating={floating}
+              position={dock.position}
+              onDock={onDock}
+            >
+              {panels}
+            </DesignerDock>
+          </Box>
+        ) : null}
       </Box>
     </Box>
   );

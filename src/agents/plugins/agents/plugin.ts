@@ -157,13 +157,13 @@ export type AgentsConfig = {
   datalayerCreatePayload?: Record<string, unknown>;
   /**
    * A conversation without an account: the agent's base agent
-   * is already on the Anonymous Shared Runtime, so nothing is allocated or created,
+   * is already on the agent's own runtime, so nothing is allocated or created,
    * and the chat speaks to it with a visitor's token for the agent.
    */
   datalayerVisitors?: DatalayerVisitors;
   /**
    * An agent already on a runtime of its own, so nothing is allocated or
-   * created: an always-on deployment there, its agent made from the
+   * created: an always-on agent there, its agent made from the
    * deployment record when the runtime started, which the chat speaks to
    * with the person's own token; or the runtime a terminal session runs on,
    * handed over by `/browser`, reached through the terminal's relay, which
@@ -174,7 +174,7 @@ export type AgentsConfig = {
    * is reported running there; absent, the chat is all the page talks to.
    * `name` is the runtime's.
    */
-  datalayerKept?: {
+  datalayerOnRuntime?: {
     url: string;
     name?: string;
     jupyter?: { url: string; token: string };

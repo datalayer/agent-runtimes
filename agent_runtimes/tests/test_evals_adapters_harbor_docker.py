@@ -48,7 +48,6 @@ from agent_runtimes.evals.adapters.source import archive_digest, pack_source
 from agent_runtimes.evals.adapters.task_environments import TaskEnvironmentRef
 from agent_runtimes.tests.test_evals_adapters_environments import (
     BUILT,
-    IMAGE,
     STARTED,
     DockerBackend,
     needs_context,

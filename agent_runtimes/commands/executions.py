@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The ``executions`` command group, mirrored here so it is reachable through
+"""The ``works`` command group, mirrored here so it is reachable through
 the standalone ``agent-runtimes`` / ``datalayer-agents`` CLI too, not only
 through ``datalayer``.
 
@@ -18,7 +18,7 @@ group into whichever one it already has by that name (``_ExtensionHost`` in
 ``datalayer_core.cli.__main__``) — every command here is already
 ``datalayer``'s own, so nothing is added there, and this module earns its
 keep on the standalone entry points (``agent-runtimes``, ``datalayer-agents``,
-``agent``, ``a``), which have no ``executions`` group of their own to merge
+``agent``, ``a``), which have no ``works`` group of their own to merge
 into.
 """
 

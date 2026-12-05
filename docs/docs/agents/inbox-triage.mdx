@@ -43,7 +43,7 @@ provider mode (`MCP_ENABLE_OAUTH21`, `EXTERNAL_OAUTH21_PROVIDER`): it holds no
 Google credential and opens the mailbox of whichever access token each
 request carries.
 
-Each run of a deployed agent's agent is given a toolset of its own
+Each run of an agent's agent is given a toolset of its own
 (`agent_runtimes.mcp.google_workspace.toolset_for_the_run`), whose every
 request carries an access token of an hour that IAM mints
 (`POST /api/iam/v1/oauth2/google-workspace/token`) for whom the run acts for:

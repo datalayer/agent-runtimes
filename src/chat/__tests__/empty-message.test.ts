@@ -79,9 +79,9 @@ describe('an empty message', () => {
 
 describe('Poppy’s mark', () => {
   it('draws the protocol’s icon beside a Poppy tool, before its gateway’s server could claim it', () => {
-    const name = 'pap_online_shop_agent_datalayer_ai_pap_propose';
+    const name = 'pap_online_shop_demo_agent_datalayer_ai_pap_propose';
     const marks = marksOfToolCall(name, {}, [
-      { id: 'pap_online_shop_agent_datalayer_ai', tools: [{ name }] },
+      { id: 'pap_online_shop_demo_agent_datalayer_ai', tools: [{ name }] },
     ]);
     expect(marks).toMatchObject({ kind: 'poppy', icon: POPPY_ICON });
     expect(marksOfToolCall('pap_read', {})).toMatchObject({

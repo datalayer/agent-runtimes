@@ -15,14 +15,11 @@ Usage:
     # Start with custom host/port
     agent-runtimes serve --host 0.0.0.0 --port 8080
 
-    # List running agents on a server
-    agent-runtimes list-agents
+    # List the agents running on a server on this machine
+    agent runtimes ls --local --host 0.0.0.0 --port 8080
 
-    # List agents on a specific server
-    agent-runtimes list-agents --host 0.0.0.0 --port 8080
-
-    # List available agent specs from the library
-    agent-runtimes list-specs
+    # List the agent specs of the catalogue
+    agent agentspecs ls
 
 For programmatic usage, import from agent_runtimes.commands:
     from agent_runtimes.commands import serve_server, list_agents_from_server
@@ -32,64 +29,14 @@ import asyncio
 import logging
 import os
 import sys
+from importlib import import_module
 from typing import Annotated, Optional
 
 import typer
 from datalayer_core.authn import AuthenticationManager
+from reactor.cli import Typer
 
 from agent_runtimes._version import __version__
-from agent_runtimes.commands.agent_mcp_servers import (
-    AgentMcpServersError,
-    parse_env_vars,
-    print_mcp_servers_result,
-    start_agent_mcp_servers,
-    stop_agent_mcp_servers,
-)
-from agent_runtimes.commands.agent_nodes import app as agent_nodes_app
-from agent_runtimes.commands.agentcore import app as agentcore_app
-from agent_runtimes.commands.benchmarks import app as benchmarks_app
-from agent_runtimes.commands.checkpoints import app as checkpoints_app
-from agent_runtimes.commands.console import app as console_app
-from agent_runtimes.commands.envs import app as envs_app
-from agent_runtimes.commands.evals import app as evals_app
-from agent_runtimes.commands.events import app as events_app
-from agent_runtimes.commands.events import events_list
-from agent_runtimes.commands.exec import main as exec_main
-from agent_runtimes.commands.executions import app as executions_app
-from agent_runtimes.commands.kagent import app as kagent_app
-from agent_runtimes.commands.list_agents import (
-    ListAgentsError,
-    OutputFormat,
-    list_agents_from_server,
-)
-from agent_runtimes.commands.list_specs import (
-    OutputFormat as SpecsOutputFormat,
-)
-from agent_runtimes.commands.list_specs import (
-    list_agentspecs,
-)
-from agent_runtimes.commands.mcp import app as mcp_app
-from agent_runtimes.commands.mcp_servers_catalog import (
-    OutputFormat as CatalogOutputFormat,
-)
-from agent_runtimes.commands.mcp_servers_catalog import (
-    list_mcp_servers_catalog,
-)
-from agent_runtimes.commands.mcp_servers_config import (
-    OutputFormat as ConfigOutputFormat,
-)
-from agent_runtimes.commands.mcp_servers_config import (
-    list_mcp_servers_config,
-)
-from agent_runtimes.commands.memory import app as memory_app
-from agent_runtimes.commands.plugins import app as plugins_app
-from agent_runtimes.commands.pools import app as pools_app
-from agent_runtimes.commands.ray import app as ray_app
-from agent_runtimes.commands.runtimes import app as runtimes_app
-from agent_runtimes.commands.sandbox_snapshots import app as snapshots_app
-from agent_runtimes.commands.sandboxes import app as sandboxes_app
-from agent_runtimes.commands.scenes import app as scenes_app
-from agent_runtimes.commands.schedules import app as schedules_app
 from agent_runtimes.commands.serve import (
     LogLevel,
     Protocol,
@@ -97,9 +44,7 @@ from agent_runtimes.commands.serve import (
     Target,
     serve_server,
 )
-from agent_runtimes.commands.sessions import app as sessions_app
-from agent_runtimes.commands.specs import app as specs_app
-from agent_runtimes.commands.tool_approvals import app as tool_approvals_app
+from agent_runtimes.reactor_extension import COMMAND_GROUPS
 from agent_runtimes.utils.logs import AWS_LOGGERS, asked_verbose, quiet_loggers
 
 
@@ -126,7 +71,8 @@ if not asked_verbose(sys.argv[1:], os.environ):
     quiet_loggers(AWS_LOGGERS)
 logger = logging.getLogger(__name__)
 
-app = typer.Typer(
+# The reactor's Typer: its commands and options list alphabetically, at every level.
+app = Typer(
     name="agent-runtimes",
     help="Agent Runtimes CLI - manage and query ai agents",
     add_completion=True,
@@ -304,9 +250,9 @@ def main_callback(
     ),
     agentspec_id: str | None = typer.Option(
         None,
-        "--agentspec-id",
+        "--agentspec",
         "-a",
-        help="Agent spec ID to use when defaulting to chat mode.",
+        help="The agentspec to start, by its id; your default agentspec when omitted (`agent agentspecs get-default`).",
     ),
     port: int | None = typer.Option(
         None,
@@ -314,17 +260,15 @@ def main_callback(
         "-p",
         help="Port for chat runtime server when defaulting to chat mode.",
     ),
-    banner: bool = typer.Option(
+    matrix: bool = typer.Option(
         False,
-        "--banner",
-        "-b",
-        help="Show chat banner when defaulting to chat mode.",
+        "--preamble-matrix",
+        help="Play the Matrix rain under the welcome panel.",
     ),
-    banner_all: bool = typer.Option(
+    gif: bool = typer.Option(
         False,
-        "--banner-all",
-        "-B",
-        help="Show full chat banner animations when defaulting to chat mode.",
+        "--preamble-gif",
+        help="Play the black hole animation under the welcome panel.",
     ),
     debug: bool = typer.Option(
         False,
@@ -334,7 +278,6 @@ def main_callback(
     ),
     codemode_disabled: bool = typer.Option(
         False,
-        "--codemode-disabled",
         "--no-codemode",
         help="Disable codemode when defaulting to chat mode.",
     ),
@@ -355,8 +298,8 @@ def main_callback(
         help=(
             "Run the agent on Datalayer, in a cloud runtime billed by the second "
             "(chat mode), what `agent` does unless --local: the agent is your "
-            "default agentspec (`agent specs default`) unless -a names another. "
-            "Needs `datalayer login` or DATALAYER_API_KEY."
+            "default agentspec (`agent agentspecs get-default`) unless -a names another. "
+            "Needs `datalayer sign in` or DATALAYER_API_KEY."
         ),
     ),
     runtime: str | None = typer.Option(
@@ -364,7 +307,7 @@ def main_callback(
         "--runtime",
         "-r",
         help=(
-            "Attach to an agent runtime already running on Datalayer, by its name "
+            "Attach to an agent already running on Datalayer, by its name "
             "(implies --cloud; nothing is launched)."
         ),
     ),
@@ -384,7 +327,7 @@ def main_callback(
     ),
     environment: str | None = typer.Option(
         None,
-        "--environment",
+        "--env",
         "-e",
         help=(
             "The Datalayer environment of a new cloud runtime, without asking "
@@ -400,16 +343,16 @@ def main_callback(
     keep: bool = typer.Option(
         False,
         "--keep",
-        help="Leave the cloud runtime running when the session ends.",
+        help="Leave the cloud agent running when the session ends.",
     ),
     without_mcp_servers: bool = typer.Option(
         False,
-        "--without-mcp-servers",
-        help="Configure the cloud runtime's agent with none of its MCP servers (with --cloud and --prompt).",
+        "--no-mcp-servers",
+        help="Configure the cloud agent with none of its MCP servers (with --cloud and --prompt).",
     ),
     without_skills: list[str] | None = typer.Option(
         None,
-        "--without-skill",
+        "--no-skills",
         help="Leave this skill of the agent out, by id; repeat for each (with --cloud and --prompt).",
     ),
     prompts: list[str] | None = typer.Option(
@@ -494,7 +437,7 @@ def main_callback(
         if not resolved_token:
             raise typer.BadParameter(
                 "Cannot resolve --billing-entity-handle without authentication. "
-                "Pass --api-key, set DATALAYER_API_KEY, or login first."
+                "Pass --api-key, set DATALAYER_API_KEY, or run `datalayer sign in` first."
             )
 
         resolved_from_handle = _lookup_billing_entity_uid_by_handle(
@@ -533,13 +476,13 @@ def main_callback(
         if eggs:
             chat_args.append("--eggs")
         if agentspec_id:
-            chat_args.extend(["--agentspec-id", agentspec_id])
+            chat_args.extend(["--agentspec", agentspec_id])
         if port is not None:
             chat_args.extend(["--port", str(port)])
-        if banner:
-            chat_args.append("--banner")
-        if banner_all:
-            chat_args.append("--banner-all")
+        if matrix:
+            chat_args.append("--preamble-matrix")
+        if gif:
+            chat_args.append("--preamble-gif")
         if debug:
             chat_args.append("--debug")
         if codemode_disabled:
@@ -558,7 +501,7 @@ def main_callback(
         if resume is not None:
             chat_args.extend(["--resume", resume])
         if environment:
-            chat_args.extend(["--environment", environment])
+            chat_args.extend(["--env", environment])
         if minutes is not None:
             chat_args.extend(["--minutes", str(minutes)])
         if keep:
@@ -566,9 +509,9 @@ def main_callback(
         # Declared here and handed on: an option the group does not know is
         # read as the name of a command.
         if without_mcp_servers:
-            chat_args.append("--without-mcp-servers")
+            chat_args.append("--no-mcp-servers")
         for skill in without_skills or []:
-            chat_args.extend(["--without-skill", skill])
+            chat_args.extend(["--no-skills", skill])
         for prompt in prompts or []:
             chat_args.extend(["--prompt", prompt])
         if harness:
@@ -592,7 +535,7 @@ try:
     app.add_typer(
         interactive_cli_app,
         name="chat",
-        help="Interactive assistant CLI for agent runtimes",
+        help="Interactive assistant CLI for agents.",
     )
 except Exception as exc:  # noqa: BLE001
     # Said where it matters — when the chat is asked for — not before every
@@ -602,11 +545,11 @@ except Exception as exc:  # noqa: BLE001
 
     @app.command(
         "chat",
-        help="Interactive assistant CLI for agent runtimes.",
+        help="Interactive assistant CLI for agents.",
         context_settings={"allow_extra_args": True, "ignore_unknown_options": True},
     )
     def chat_unavailable() -> None:
-        """Interactive assistant CLI for agent runtimes."""
+        """Interactive assistant CLI for agents."""
         typer.echo(
             "The chat cannot start in this installation: "
             f"{_chat_unavailable}. Install its dependencies with "
@@ -630,32 +573,15 @@ def harnesses_command() -> None:
     harnesses()
 
 
-# Register the command groups.
-app.add_typer(events_app)
-app.add_typer(executions_app)
-app.add_typer(runtimes_app)
-app.add_typer(agent_nodes_app)
-app.add_typer(benchmarks_app)
-app.add_typer(checkpoints_app)
-app.add_typer(sandboxes_app)
-app.add_typer(console_app)
-app.add_typer(memory_app)
-app.add_typer(tool_approvals_app)
-app.add_typer(mcp_app)
-app.add_typer(envs_app)
-app.add_typer(evals_app)
-app.add_typer(pools_app)
-app.add_typer(snapshots_app)
-app.add_typer(ray_app)
-app.add_typer(schedules_app)
-app.add_typer(plugins_app)
-app.add_typer(agentcore_app)
-app.add_typer(kagent_app)
-app.add_typer(sessions_app)
-app.add_typer(scenes_app)
-app.add_typer(specs_app)
-app.command("list-events")(events_list)
-app.command("exec")(exec_main)
+# Register the command groups: the plugin's list, so the Datalayer CLI
+# carries every one of them (`datalayer sessions` is `agent sessions`).
+for _group in COMMAND_GROUPS:
+    app.add_typer(import_module(_group).app)
+
+# `agent ls`: your agents on Datalayer (the Operator's `Agent` objects you own).
+app.command("ls")(
+    import_module("agent_runtimes.commands.agent_list").list_agents_command
+)
 
 
 @app.command()
@@ -735,14 +661,14 @@ def serve(
             metavar="[local:|cloud:]SPEC",
             help="Where, and which agentspec: local:<spec> on this machine, local: "
             "with no agent, cloud:<spec> on Datalayer; a spec alone is cloud:<spec>, "
-            "nothing is cloud: with your default agentspec (`agent specs default`).",
+            "nothing is cloud: with your default agentspec (`agent agentspecs get-default`).",
             show_default=False,
         ),
     ] = None,
     environment: Annotated[
         Optional[str],
         typer.Option(
-            "--environment",
+            "--env",
             help="cloud: the Datalayer environment of the runtime "
             "(default: the first that can launch an agent, ai-agents-env).",
         ),
@@ -979,11 +905,11 @@ def serve(
     Serve an agent: on this machine (local:) or on Datalayer (cloud:).
 
     local:<spec> starts the agent-runtimes server here hosting that
-    agentspec, local: alone hosts no agent; every option but --environment
+    agentspec, local: alone hosts no agent; every option but --env
     and --minutes is for local:. cloud:<spec> launches a runtime on Datalayer
     with that agentspec, keeps it and says its address; a spec with no
     prefix is cloud:<spec>, and `agent serve` alone serves your default
-    agentspec (`agent specs default`) on Datalayer.
+    agentspec (`agent agentspecs get-default`) on Datalayer.
 
     Examples:
 
@@ -1133,278 +1059,6 @@ def serve(
     except ServeError as e:
         logger.error(str(e))
         raise typer.Exit(1)
-
-
-# ============================================================================
-# list-agents command
-# ============================================================================
-
-
-@app.command("list-agents")
-def list_agents(
-    host: Annotated[
-        str,
-        typer.Option(
-            "--host", "-h", envvar="AGENT_RUNTIMES_HOST", help="Server host to query"
-        ),
-    ] = "127.0.0.1",
-    port: Annotated[
-        int,
-        typer.Option(
-            "--port", "-p", envvar="AGENT_RUNTIMES_PORT", help="Server port to query"
-        ),
-    ] = 8000,
-    output: Annotated[
-        OutputFormat,
-        typer.Option("--output", "-o", help="Output format"),
-    ] = OutputFormat.table,
-) -> None:
-    """
-    List running agents on a server.
-
-    Queries the agent-runtimes server API to get information about
-    currently running agents.
-
-    Examples:
-
-        # List agents on default server (localhost:8000)
-        agent-runtimes list-agents
-
-        # List agents on a specific server
-        agent-runtimes list-agents --host 0.0.0.0 --port 8080
-
-        # Output as JSON
-        agent-runtimes list-agents --output json
-
-        # Using environment variables
-        AGENT_RUNTIMES_HOST=0.0.0.0 AGENT_RUNTIMES_PORT=8080 agent-runtimes list-agents
-    """
-    try:
-        list_agents_from_server(host=host, port=port, output=output)
-    except ListAgentsError as e:
-        typer.echo(f"Error: {e}", err=True)
-        raise typer.Exit(1)
-
-
-# ============================================================================
-# list-specs command
-# ============================================================================
-
-
-@app.command("list-specs")
-def list_specs(
-    output: Annotated[
-        SpecsOutputFormat,
-        typer.Option("--output", "-o", help="Output format"),
-    ] = SpecsOutputFormat.table,
-) -> None:
-    """
-    List available agent specs from the library.
-
-    Shows predefined agent templates that can be used when starting the server
-    with --agent-id.
-
-    Examples:
-
-        # List available agent specs
-        agent-runtimes list-specs
-
-        # Output as JSON
-        agent-runtimes list-specs --output json
-    """
-    list_agentspecs(output=output)
-
-
-# ============================================================================
-# mcp-servers-catalog command
-# ============================================================================
-
-
-@app.command("mcp-servers-catalog")
-def mcp_servers_catalog(
-    output: Annotated[
-        CatalogOutputFormat,
-        typer.Option("--output", "-o", help="Output format"),
-    ] = CatalogOutputFormat.table,
-) -> None:
-    """
-    List MCP servers from the catalog.
-
-    Shows predefined MCP server configurations with their availability status.
-    Availability depends on whether required environment variables are set.
-
-    Examples:
-
-        # List catalog MCP servers
-        agent-runtimes mcp-servers-catalog
-
-        # Output as JSON
-        agent-runtimes mcp-servers-catalog --output json
-    """
-    list_mcp_servers_catalog(output=output)
-
-
-# ============================================================================
-# mcp-servers-config command
-# ============================================================================
-
-
-@app.command("mcp-servers-config")
-def mcp_servers_config(
-    output: Annotated[
-        ConfigOutputFormat,
-        typer.Option("--output", "-o", help="Output format"),
-    ] = ConfigOutputFormat.table,
-) -> None:
-    """
-    List MCP servers from the user's config file.
-
-    Shows MCP servers configured in ~/.datalayer/mcp.json.
-
-    Examples:
-
-        # List config MCP servers
-        agent-runtimes mcp-servers-config
-
-        # Output as JSON
-        agent-runtimes mcp-servers-config --output json
-    """
-    list_mcp_servers_config(output=output)
-
-
-# ============================================================================
-# start-mcp-servers command
-# ============================================================================
-
-
-@app.command("start-mcp-servers")
-def start_mcp_servers_cmd(
-    agent_id: Annotated[
-        Optional[str],
-        typer.Option(
-            "--agent-id",
-            "-a",
-            help="The agent identifier (if not provided, operates on all agents)",
-        ),
-    ] = None,
-    env_vars: Annotated[
-        Optional[str],
-        typer.Option(
-            "--env-vars",
-            "-e",
-            help="Environment variables in format VAR1:VALUE1;VAR2:VALUE2",
-        ),
-    ] = None,
-    host: Annotated[
-        str,
-        typer.Option("--host", "-h", help="Agent-runtimes server host"),
-    ] = "127.0.0.1",
-    port: Annotated[
-        int,
-        typer.Option("--port", "-p", help="Agent-runtimes server port"),
-    ] = 8000,
-) -> None:
-    """
-    Start MCP servers for running agent(s).
-
-    Starts the catalog MCP servers configured for the specified agent,
-    or for all agents if no agent-id is provided.
-
-    Environment variables can be provided to configure the servers
-    (e.g., API keys).
-
-    If an agent has Codemode enabled, the toolset will be rebuilt
-    to include the newly started servers as programmatic tools.
-
-    Examples:
-
-        # Start MCP servers for all agents
-        agent-runtimes start-mcp-servers
-
-        # Start MCP servers for a specific agent
-        agent-runtimes start-mcp-servers --agent-id my-agent
-
-        # Start with environment variables
-        agent-runtimes start-mcp-servers --agent-id my-agent \\
-            --env-vars "TAVILY_API_KEY:xxx;OTHER_KEY:yyy"
-
-        # Start for all agents with environment variables
-        agent-runtimes start-mcp-servers \\
-            --env-vars "TAVILY_API_KEY:xxx"
-
-        # Connect to a different server
-        agent-runtimes start-mcp-servers --agent-id my-agent \\
-            --host 0.0.0.0 --port 8080
-    """
-    try:
-        parsed_env_vars = parse_env_vars(env_vars)
-        result = start_agent_mcp_servers(
-            agent_id=agent_id,
-            env_vars=parsed_env_vars,
-            host=host,
-            port=port,
-        )
-        print_mcp_servers_result(result, operation="start")
-    except AgentMcpServersError as e:
-        typer.echo(f"Error: {e}", err=True)
-        raise typer.Exit(code=1)
-    except ValueError as e:
-        typer.echo(f"Invalid input: {e}", err=True)
-        raise typer.Exit(code=1)
-
-
-# ============================================================================
-# stop-mcp-servers command
-# ============================================================================
-
-
-@app.command("stop-mcp-servers")
-def stop_mcp_servers_cmd(
-    agent_id: Annotated[
-        Optional[str],
-        typer.Option(
-            "--agent-id",
-            "-a",
-            help="The agent identifier (if not provided, operates on all agents)",
-        ),
-    ] = None,
-    host: Annotated[
-        str,
-        typer.Option("--host", "-h", help="Agent-runtimes server host"),
-    ] = "127.0.0.1",
-    port: Annotated[
-        int,
-        typer.Option("--port", "-p", help="Agent-runtimes server port"),
-    ] = 8000,
-) -> None:
-    """
-    Stop MCP servers for running agent(s).
-
-    Stops the catalog MCP servers configured for the specified agent,
-    or for all agents if no agent-id is provided.
-
-    Examples:
-
-        # Stop MCP servers for all agents
-        agent-runtimes stop-mcp-servers
-
-        # Stop MCP servers for a specific agent
-        agent-runtimes stop-mcp-servers --agent-id my-agent
-
-        # Connect to a different server
-        agent-runtimes stop-mcp-servers --agent-id my-agent \\
-            --host 0.0.0.0 --port 8080
-    """
-    try:
-        result = stop_agent_mcp_servers(
-            agent_id=agent_id,
-            host=host,
-            port=port,
-        )
-        print_mcp_servers_result(result, operation="stop")
-    except AgentMcpServersError as e:
-        typer.echo(f"Error: {e}", err=True)
-        raise typer.Exit(code=1)
 
 
 if __name__ == "__main__":

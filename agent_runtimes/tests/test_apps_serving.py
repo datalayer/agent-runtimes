@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""`agent specs run --web`: an agent served on this machine in
+"""`agent agentspecs run --web`: an agent served on this machine in
 the embed's page, and built again when its file changes — the page told to
 reload, or why the change was refused while the agent runs on as it was.
 """
@@ -63,7 +63,7 @@ def served(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> Iterator[Dict[str, Any]]:
-    """An app.py served as `agent specs run --web --watch` serves it, the embed from a folder."""
+    """An app.py served as `agent agentspecs run --web --watch` serves it, the embed from a folder."""
     made: List[Dict[str, Any]] = []
 
     async def create(app: Any, payload: Dict[str, Any], api_prefix: str) -> None:

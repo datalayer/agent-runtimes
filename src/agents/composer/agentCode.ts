@@ -7,9 +7,9 @@
  * What an agent written in Python decides in its code, as
  * the Canvas shows it: locked, with where in the file it is decided.
  *
- * `agent specs build` writes an `app.py` as its Agentspec and marks, at the top,
+ * `agent agentspecs build` writes an `app.py` as its Agentspec and marks, at the top,
  * in comments, each moment its code reacts to — `# agent:code action save:
- * save (agent.py:23)` — and `agent specs push` keeps that text as the
+ * save (agent.py:23)` — and `agent agentspecs push` keeps that text as the
  * agent's source, which the Studio keeps through every save.
  * Read here: what the code decides (a reply, a button's action, a schedule)
  * is the code's, and the Canvas does not change it; what the spec decides —
@@ -39,7 +39,7 @@ export type CodeMark = {
 /** An agent built from a file, and what its code decides. */
 export type AgentCode = { file: string; marks: CodeMark[] };
 
-const BUILT = /^# Built from (\S+) by `agent specs build`/;
+const BUILT = /^# Built from (\S+) by `agent agentspecs build`/;
 const MARK = /^# agent:code ([^:]+): (\S+) \(([^)]*)\)\s*$/;
 
 /** What an agent's source says its code decides; null for one not built from a file. */
@@ -130,7 +130,7 @@ export function momentWords(moment: string): string {
   }
 }
 
-/** What an agent of its code is, by the framework `agent specs build` names. */
+/** What an agent of its code is, by the framework `agent agentspecs build` names. */
 const AGENTS: Record<string, { what: string; decided: boolean }> = {
   function: { what: 'a plain function', decided: false },
   langgraph: { what: 'a LangGraph graph', decided: true },
@@ -197,8 +197,8 @@ export const papRoleDecidedBy = (
 
 /**
  * The `app.py` an agent written in Python keeps in its item, beside
- * the Agentspec it builds: saved by `agent specs push`,
- * versioned with the spec, written back by `agent specs pull`.
+ * the Agentspec it builds: saved by `agent agentspecs push`,
+ * versioned with the spec, written back by `agent agentspecs pull`.
  */
 export type AgentCodeFile = { file: string; text: string };
 
@@ -243,6 +243,6 @@ export const codeCommands = (
   agentspecUid: string,
   code: AgentCodeFile,
 ): { pull: string; push: string } => ({
-  pull: `agent specs pull ${agentspecUid}`,
-  push: `agent specs push ${code.file} --agent ${agentspecUid}`,
+  pull: `agent agentspecs pull ${agentspecUid}`,
+  push: `agent agentspecs push ${code.file} --agent ${agentspecUid}`,
 });

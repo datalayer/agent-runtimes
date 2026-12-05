@@ -111,7 +111,7 @@ async def test_a_codemode_registry_has_tavily_s_tools_when_the_key_is_there(
     ]
 
 
-@pytest.mark.parametrize("agent_id", ["crawler", "web-researcher-codemode"])
+@pytest.mark.parametrize("agent_id", ["crawler", "web-researcher-codemode-demo"])
 def test_an_agent_that_names_it_starts_it_with_the_key_and_without_it_otherwise(
     agent_id: str,
 ) -> None:

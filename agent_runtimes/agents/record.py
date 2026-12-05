@@ -131,28 +131,21 @@ SESSION_KINDS = (
 #: until it is resumed). An ended session is deleted, and has none.
 SESSION_STATES = ("open", "paused")
 
-#: What the record names as the agent of a session of a runtime agent — an
-#: agent made in the runtime's process (``/api/v1/runtime-agents``) without a
-#: saved agent spec — before its catalogue agentspec's id. Its sessions are
+#: What the record names as the agent of a session of an agent made in the
+#: runtime's process (``/api/v1/runtime-agents``) without an agent spec saved
+#: in the space — before its catalogue agentspec's id. Its sessions are
 #: told from an agent's by this.
 RUNTIME_AGENT_PREFIX = "agent:"
 
-#: What a session is of: an ``agent`` (a saved agent spec, deployed or in a
+#: What a session is of: an ``agent`` (an agent spec saved in the space, deployed or in a
 #: Preview, named by its uid), or a ``runtime-agent`` (an agent made in the
 #: runtime without one, run as the person with their own token, no Preview).
 SESSION_KINDS_OF = ("agent", "runtime-agent")
 
+
 #: How a listing's Kind column says each, short enough for a column.
-SESSION_KIND_LABELS = {"agent": "agent", "runtime-agent": "runtime"}
-
-
-def session_kind_label(kind: Any) -> str:
-    """A session's kind as a listing's Kind column says it."""
-    return SESSION_KIND_LABELS.get(str(kind or ""), str(kind or ""))
-
-
 def agentspec_uid_of_runtime_agent(agent_spec: str) -> str:
-    """The agent uid the sessions of a runtime agent are recorded under."""
+    """The agent uid the sessions of an agent made in the runtime are recorded under."""
     return f"{RUNTIME_AGENT_PREFIX}{agent_spec}"
 
 
@@ -480,9 +473,7 @@ class AgentRecorder:
 
     def kept(self, kind: str) -> bool:
         # Nothing is kept of a conversation without an account.
-        from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
-
-        if anonymous_shared_runtime() or self.visitors:
+        if self.visitors:
             return False
         # What a channel was sent, or why it was not, is always kept: a
         # notification that reached nobody is never silent.
@@ -1532,8 +1523,6 @@ class AgentRecordCapability(AbstractCapability[Any]):
 __all__ = [
     "RUNTIME_AGENT_PREFIX",
     "SESSION_KINDS_OF",
-    "SESSION_KIND_LABELS",
-    "session_kind_label",
     "ALWAYS_KEPT",
     "invocation_of",
     "invoked",

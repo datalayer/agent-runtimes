@@ -63,8 +63,8 @@ itself is decided again with its path when the runtime answers it
 ## Sessions, the sidecar, `agent`
 
 The harness's session is kept in the protocol state store; a restarted
-runtime loads it when the harness advertises `loadSession`, and otherwise
-**says** it starts over. `agent --harness <id>` runs a harness on this machine
+runtime loads it when the harness advertises `loadSession`; otherwise the
+harness opens a new one, given the conversation so far as text, and **says** so. `agent --harness <id>` runs a harness on this machine
 (`harness_on_the_runtime.py` starts the same runtime from Python); with the
 operator's `AGENT_RUNTIMES_HARNESS_SIDECAR_URL` (the operator's flag, off by
 default) the harness runs in the pod's `datalayer-harnesses` sidecar

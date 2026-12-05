@@ -48,7 +48,7 @@ def _kept(
     root: Path,
     name: str,
     state: str = "paused",
-    agent: str = "chat-agent",
+    agent: str = "assistant",
     **details: Any,
 ) -> str:
     """A session of a local agent in its files, one turn said; its address."""
@@ -201,10 +201,10 @@ def test_two_groups_every_state_and_a_filter(files: Path) -> None:
         "Ctrl-N: start over (a new session of the same agent",
     ):
         assert word in picker.LEGEND
-    # A row says its uid, state, kind, name, turns, when and title.
+    # A row says its uid, state, name, turns, when and title.
     line = picker.row_line(groups["cloud"][0], NOW)
     assert line == (
-        f"{groups['cloud'][0].session_address}  paused  runtime  default  4 turns  3 hours ago  — The autumn campaign"
+        f"{groups['cloud'][0].session_address}  paused  default  4 turns  3 hours ago  — The autumn campaign"
     )
     # Typing filters; a number chooses a row; arrows move.
     model.type("autumn")
@@ -253,7 +253,7 @@ def test_without_a_terminal_the_two_groups_are_printed(files: Path) -> None:
     # Each group is a markdown table: a header, its separator, one line a session.
     assert (
         lines[3].split()
-        == "| # | Session | State | Kind | Agent | Turns | Age | Title |".split()
+        == "| # | Agent UID | Session UID | State | Agent | Turns | Age | Title |".split()
     )
     assert set(lines[4]) <= set("|-: ")
     # Under each title, how the place keeps its sessions, in one line.
@@ -317,10 +317,10 @@ def test_the_picker_in_a_terminal_answers_the_key_pressed(
 
 def _many(here: int, there: int) -> List[Paused]:
     return [
-        Paused(f"here-{n}", "runtime-agent", "chat-agent", "T", ON_THIS_MACHINE, "")
+        Paused(f"here-{n}", "runtime-agent", "assistant", "T", ON_THIS_MACHINE, "")
         for n in range(here)
     ] + [
-        Paused(f"there-{n}", "runtime-agent", "chat-agent", "T", ON_DATALAYER, "")
+        Paused(f"there-{n}", "runtime-agent", "assistant", "T", ON_DATALAYER, "")
         for n in range(there)
     ]
 
@@ -442,11 +442,11 @@ def test_what_resumes_and_what_starts_over() -> None:
         f"{uid('an-agent')}:{uid('a-session')}",
     ]
     assert start_over_command(
-        Paused("u", "runtime-agent", "chat-agent", "T", "local", "")
-    ) == ["-a", "chat-agent", "--local"]
+        Paused("u", "runtime-agent", "assistant", "T", "local", "")
+    ) == ["-a", "assistant", "--local"]
     assert start_over_command(
         Paused("u", "agent", "decide", "T", "cloud", "", agentspec_uid="decide")
-    ) == ["specs", "run", "decide", "--cloud"]
+    ) == ["agentspecs", "run", "decide", "--cloud"]
 
 
 def test_resume_alone_opens_the_picker_and_a_uid_names_a_session() -> None:
@@ -463,7 +463,7 @@ def test_resume_alone_opens_the_picker_and_a_uid_names_a_session() -> None:
 
 def _datalayer() -> LocalPlace:
     """The agent of the same agentspec on Datalayer: a place of its own."""
-    return LocalPlace(uid("the-cloud-agent"), agent_spec_id="chat-agent", where="cloud")
+    return LocalPlace(uid("the-cloud-agent"), agent_spec_id="assistant", where="cloud")
 
 
 def _move(address: str, source: Any, destination: Any, **more: Any) -> Any:
@@ -476,7 +476,7 @@ def test_a_session_uid_stays_the_same_from_this_machine_to_datalayer_and_back(
     files: Path,
 ) -> None:
     address = _kept(files, "to-and-fro")
-    here = LocalPlace(kept_agent_uid("chat-agent", files), agent_spec_id="chat-agent")
+    here = LocalPlace(kept_agent_uid("assistant", files), agent_spec_id="assistant")
     there = _datalayer()
     asked: List[str] = []
 
@@ -517,7 +517,7 @@ def test_a_session_uid_stays_the_same_from_this_machine_to_datalayer_and_back(
 
 
 def test_a_transfer_is_refused_in_a_sentence(files: Path) -> None:
-    here = LocalPlace(kept_agent_uid("chat-agent", files), agent_spec_id="chat-agent")
+    here = LocalPlace(kept_agent_uid("assistant", files), agent_spec_id="assistant")
     there = _datalayer()
     with pytest.raises(TransferRefused, match="is kept here"):
         _move(f"{here.agent_uid}:{uid('nowhere')}", here, there)
@@ -616,7 +616,7 @@ def test_a_session_is_deleted_where_it_is_kept(
         said = command.delete_session(address, "the-token")
         assert said == f"Deleted {address}: nothing of it is kept."
         assert not list(
-            local_store(kept_agent_uid("chat-agent", files)).folder.glob(
+            local_store(kept_agent_uid("assistant", files)).folder.glob(
                 f"*{uid('here-1')}*"
             )
         )
@@ -625,7 +625,7 @@ def test_a_session_is_deleted_where_it_is_kept(
             command.delete_session(address, "the-token")
         # Signed out, nothing on Datalayer is asked.
         elsewhere = f"{uid('the-cloud-agent')}:{uid('cloud-1')}"
-        with pytest.raises(command.SessionsRefused, match="datalayer login"):
+        with pytest.raises(command.SessionsRefused, match="datalayer sign in"):
             command.delete_session(elsewhere, "")
         # On Datalayer: asked of the Operator, as the person; a paused one is
         # acted on from its page, or resumed first.
@@ -650,10 +650,10 @@ def test_delete_without_an_address_goes_through_every_session_and_asks_each() ->
     from agent_runtimes.commands import sessions as command
 
     rows = [
-        Paused("01-a", "runtime-agent", "chat-agent", "A", ON_THIS_MACHINE, "", "AG"),
-        Paused("01-b", "runtime-agent", "chat-agent", "B", ON_DATALAYER, "", "AG"),
-        Paused("01-c", "runtime-agent", "chat-agent", "C", ON_DATALAYER, "", "AG"),
-        Paused("01-d", "runtime-agent", "chat-agent", "D", ON_THIS_MACHINE, "", "AG"),
+        Paused("01-a", "runtime-agent", "assistant", "A", ON_THIS_MACHINE, "", "AG"),
+        Paused("01-b", "runtime-agent", "assistant", "B", ON_DATALAYER, "", "AG"),
+        Paused("01-c", "runtime-agent", "assistant", "C", ON_DATALAYER, "", "AG"),
+        Paused("01-d", "runtime-agent", "assistant", "D", ON_THIS_MACHINE, "", "AG"),
     ]
     answers = {
         "01-a": command.DELETE_YES,
@@ -689,7 +689,7 @@ def test_stop_ends_the_walk_and_deletes_nothing_more() -> None:
     from agent_runtimes.commands import sessions as command
 
     rows = [
-        Paused(f"01-{n}", "runtime-agent", "chat-agent", "T", ON_THIS_MACHINE, "")
+        Paused(f"01-{n}", "runtime-agent", "assistant", "T", ON_THIS_MACHINE, "")
         for n in range(3)
     ]
     replies = iter([command.DELETE_YES, command.DELETE_STOP, command.DELETE_YES])

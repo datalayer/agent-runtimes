@@ -517,14 +517,15 @@ class TestTheMarketersNetworks:
             in left_out.sentence()
         )
 
-    def test_the_marketer_application_needs_one_network_or_a_linked_account(
+    def test_the_marketer_example_needs_one_network_or_a_linked_account(
         self, monkeypatch
     ):
         import yaml
 
         APPS_DIR = Path(agentspecs.__file__).parent / "agents"
 
-        app = yaml.safe_load((APPS_DIR / "marketer-campaigns.yaml").read_text())
+        # The Marketer is its own example: the example is the agent itself.
+        app = yaml.safe_load((APPS_DIR / "marketer.yaml").read_text())
         _linked(monkeypatch)
         declared = declared_secrets(self.marketer, agentspec=app)
         assert declared.missing(lambda name: False, "Marketer")
@@ -542,7 +543,7 @@ class TestTheMarketersNetworks:
         APPS_DIR = Path(agentspecs.__file__).parent / "agents"
 
         _linked(monkeypatch)
-        demo = yaml.safe_load((APPS_DIR / "marketer-anonymous-shared.yaml").read_text())
+        demo = yaml.safe_load((APPS_DIR / "marketer-demo.yaml").read_text())
         declared = declared_secrets(
             self.marketer,
             agentspec=demo,

@@ -431,10 +431,20 @@ class CredentialsWithheldCapability(AbstractCapability[Any]):
 
 
 def credentials_withheld(capabilities: List[Any]) -> List[Any]:
-    """``capabilities`` with :class:`CredentialsWithheldCapability` last, once."""
+    """``capabilities`` with :class:`CredentialsWithheldCapability` last, once.
+
+    Before it, once, :class:`~agent_runtimes.context.eviction.ToolResultsBoundedCapability`:
+    every agent the runtime makes ends with both, so no tool result the model
+    reads holds a credential or is larger than the limit. It wraps the
+    redaction, so what it cuts is already redacted.
+    """
+    from ..context.eviction import ToolResultsBoundedCapability
+
     kept = [
         capability
         for capability in capabilities
-        if not isinstance(capability, CredentialsWithheldCapability)
+        if not isinstance(
+            capability, (CredentialsWithheldCapability, ToolResultsBoundedCapability)
+        )
     ]
-    return [*kept, CredentialsWithheldCapability()]
+    return [*kept, ToolResultsBoundedCapability(), CredentialsWithheldCapability()]

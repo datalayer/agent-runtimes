@@ -24,7 +24,7 @@ developer's own FastAPI:
   mount registers it on — as the agent was when mounted: a route
   changed under ``--watch`` is mounted again on the next start.
 
-``agent specs run --web`` serves an agent the same way on
+``agent agentspecs run --web`` serves an agent the same way on
 this machine, with a `HotReload` (`agent_runtimes.agents.serving`): the
 page reads the agent as it is now, and is told to reload when its file
 changed.
@@ -241,7 +241,7 @@ def mount(
         server; none for a page only the machine itself opens.
     embed_origin : str
         Where the embed's script is served; empty for the server the page is
-        served by (``agent specs run --web --embed-dir``).
+        served by (``agent agentspecs run --web --embed-dir``).
     config : ServerConfig, optional
         The runtime's configuration; its defaults when unsaid.
     hot_reload : HotReload, optional

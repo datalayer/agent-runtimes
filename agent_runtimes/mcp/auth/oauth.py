@@ -35,9 +35,9 @@ import httpx
 
 from agent_runtimes.mcp.auth.tokens import OAuthToken
 
-logger = logging.getLogger(__name__)
-
 from .cimd import client_id_metadata_url
+
+logger = logging.getLogger(__name__)
 
 #: What the CLI calls itself when registering dynamically.
 CLIENT_NAME = "Datalayer Agent"

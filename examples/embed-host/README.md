@@ -27,9 +27,9 @@ query, each with a default:
 | `server` | —                                                | An agent-runtimes server of the host's own               |
 
 Without a token, a public agent runs for the visitor as it does on
-Datalayer's pages: the element reads what it is (an example the anonymous shared
-runtime keeps warm, or an address its owner opened to visitors), mints a
-visitor's token from ai-inference and talks to the anonymous shared runtime. A
+Datalayer's pages: the element reads what it is (an example's public demo at its own
+address, or an address its owner opened to visitors), mints a
+visitor's token from ai-inference and talks to a public agent's runtime. A
 private agent, or one a visitor may not talk to, says so in place and
 names the embed token as what it takes.
 

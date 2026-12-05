@@ -4,15 +4,15 @@ The `exec` command is now owned by the `agent-runtimes` CLI and executes Python 
 
 ## Commands
 
-### `agent-runtimes exec`
+### `agent-runtimes sandboxes exec`
 
 Execute a Python file or Jupyter notebook on a Datalayer code sandbox.
 
 **Usage:**
 ```bash
-agent-runtimes exec <filename> [options]
-agent-runtimes exec --example-py [options]
-agent-runtimes exec --example-notebook [options]
+agent-runtimes sandboxes exec <filename> [options]
+agent-runtimes sandboxes exec --example-py [options]
+agent-runtimes sandboxes exec --example-notebook [options]
 ```
 
 **Arguments:**
@@ -29,19 +29,19 @@ agent-runtimes exec --example-notebook [options]
 **Examples:**
 ```bash
 # Execute a Python script on a code sandbox
-agent-runtimes exec script.py --sandbox my-sandbox
+agent-runtimes sandboxes exec script.py --sandbox my-sandbox
 
 # Execute an auto-generated Python example
-agent-runtimes exec --example-py --sandbox my-sandbox
+agent-runtimes sandboxes exec --example-py --sandbox my-sandbox
 
 # Execute an auto-generated notebook example
-agent-runtimes exec --example-notebook
+agent-runtimes sandboxes exec --example-notebook
 
 # Execute a Jupyter notebook with verbose output
-agent-runtimes exec notebook.ipynb --sandbox my-sandbox --verbose
+agent-runtimes sandboxes exec notebook.ipynb --sandbox my-sandbox --verbose
 
 # Execute with timeout and stop on errors
-agent-runtimes exec script.py --sandbox my-sandbox --timeout 30 --raise
+agent-runtimes sandboxes exec script.py --sandbox my-sandbox --timeout 30 --raise
 ```
 
 ## File Support

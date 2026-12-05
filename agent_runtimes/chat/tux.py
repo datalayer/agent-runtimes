@@ -63,7 +63,7 @@ STYLE_ERROR = Style(color="red")  # Error states
 #: The slash commands that read nothing from the agent's runtime: they run
 #: when a cloud runtime does not answer, and every other one is refused then.
 RUNS_WITHOUT_RUNTIME = frozenset(
-    {"help", "exit", "cls", "about", "gif", "rain", "status", "tools-last"}
+    {"help", "exit", "cls", "about", "gif", "matrix", "status", "tools-last"}
 )
 STYLE_WARNING = Style(color="yellow")  # Warning states
 
@@ -469,6 +469,24 @@ class CliTux:
             return _from_dict(payload)
         return None, None
 
+    @staticmethod
+    def _welcome_lines(display_name: str) -> list[str]:
+        """Who the terminal greets: signed out, a sign-in to run agents on
+        Datalayer (this machine's alone run until then); signed in, by name
+        (`/whoami` says where the key comes from).
+        """
+        from agent_runtimes.agent.launch import key_source
+
+        source = key_source()
+        if source is None:
+            return [
+                "Welcome!",
+                "Run `datalayer sign in` to authenticate;",
+                "until then, agents run on this machine.",
+            ]
+        # Where the key comes from is /whoami's to say.
+        return [f"Welcome back {display_name}!"]
+
     def _get_display_name(self) -> str:
         """Resolve a friendly display name for the welcome banner.
 
@@ -528,6 +546,38 @@ class CliTux:
             return
         CliTux._welcome_drawn = True
         self._draw_welcome()
+        self._play_welcome_animations()
+
+    #: The animations asked for at the start (``--preamble-matrix``, ``--preamble-gif``), by
+    #: name, played once under the welcome panel.
+    welcome_animations: tuple[str, ...] = ()
+
+    def _play_welcome_animations(self) -> None:
+        """Play what the start asked for, under the welcome panel: the Matrix
+        rain (``--preamble-matrix``), the black hole (``--preamble-gif``). Nothing where no
+        terminal draws them; an animation that fails is skipped.
+        """
+        if not CliTux.welcome_animations or not sys.stdout.isatty():
+            return
+        import asyncio
+        import threading
+
+        from .animations import gif_animation, rain_animation
+
+        known = {"matrix": rain_animation, "gif": gif_animation}
+
+        def play() -> None:
+            for name in CliTux.welcome_animations:
+                try:
+                    asyncio.run(known[name](self.console))
+                except Exception:  # noqa: BLE001 - an easter egg never stops the start
+                    pass
+
+        # Its own thread and loop: the welcome is drawn from inside a running
+        # loop as well as outside one.
+        player = threading.Thread(target=play, daemon=True)
+        player.start()
+        player.join()
 
     def _draw_welcome(self) -> None:
         """Draw the welcome banner."""
@@ -556,7 +606,8 @@ class CliTux:
         left_content = Text()
         left_content.append(logo)
         left_content.append("\n", style=STYLE_MUTED)
-        left_content.append(f"  Welcome back {display_name}!\n", style=STYLE_WHITE)
+        for line in self._welcome_lines(display_name):
+            left_content.append(f"  {line}\n", style=STYLE_WHITE)
         left_content.append("\n", style=STYLE_MUTED)
         left_content.append("  ", style=STYLE_MUTED)
         left_content.append(
@@ -603,8 +654,7 @@ class CliTux:
         )
 
         # Footer row beneath the two inner panels.
-        footer_left = Text(" AI-Powered Data Assistant", style=STYLE_MUTED)
-        footer_right = Text(" Cheaper • Faster • Collaborative", style=STYLE_MUTED)
+        footer = Text(" Always-on AI Agents for your Business", style=STYLE_MUTED)
 
         # Create the main panel
         # The mark is measured as this terminal draws it: where the tables
@@ -618,7 +668,7 @@ class CliTux:
 
         content = Group(
             Columns([left_panel, right_panel], equal=False, expand=True),
-            Columns([footer_left, footer_right], equal=False, expand=True),
+            footer,
         )
 
         main_panel = Panel(
@@ -901,7 +951,7 @@ class CliTux:
         person at the terminal is asked, and the decision goes to ai-agents,
         which tells the run; ``agent --prompt`` lines ask nothing: the approval
         is said with the commands that decide it, and waited for, and its
-        decision is said when it comes — from ``agent tool-approvals``, the
+        decision is said when it comes — from ``agent approvals``, the
         approvals page of datalayer.ai, or anyone the approval waits on.
         """
         from agent_runtimes.commands.tool_approvals import (
@@ -965,8 +1015,8 @@ class CliTux:
                         self._say_approval_waiting(
                             approval,
                             decide_with=(
-                                f"Approve: agent tool-approvals approve {approval_id}   "
-                                f"Reject: agent tool-approvals reject {approval_id}"
+                                f"Approve: agent approvals approve {approval_id}   "
+                                f"Reject: agent approvals reject {approval_id}"
                             ),
                         )
                 for approval_id in [

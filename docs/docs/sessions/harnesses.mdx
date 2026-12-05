@@ -21,6 +21,13 @@ client (`auto_run`: its own read-only allowlist, as data — `cat`, `wc`, `ls`,
 the Shield's *ask me first* on a command knowingly excludes: a run of one is
 never an action against an agent's rules.
 
+An agent on a harness has a ULID and sessions as any agent has
+([an agent on a harness](./index.mdx#an-agent-on-a-harness)): `resume` is
+about the harness's **own** session, never about whether the session of the
+runtime resumes — that one always does, its conversation given back; a
+harness that cannot bring its own back opens a new one, is given the
+conversation so far as text with its first prompt, and says so in that turn.
+
 The four the catalogue offers:
 
 | Harness | `resume` | `fork_history` | `interrupt` | `steering` | `images` | `compaction` | vendor id | runs unasked |

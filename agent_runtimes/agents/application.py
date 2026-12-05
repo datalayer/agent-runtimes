@@ -346,7 +346,7 @@ class Agent:
         self._tests: Dict[str, Handler] = {}
         self._code_agent: Optional[CodeAgent] = None
         # What its code decides of the Personal Agent Protocol, and on which line
-        #: `(moment, builder, line)`, marked by `agent specs build`.
+        #: `(moment, builder, line)`, marked by `agent agentspecs build`.
         self._pap_marks: List[Tuple[str, str, int]] = []
         self._page_signature: Optional[PageSignature] = None
         # Reactor's vocabulary.
@@ -423,7 +423,7 @@ class Agent:
         Parameters
         ----------
         version : str
-            The deployed agent spec's version.
+            The agent spec's version.
 
         Raises
         ------
@@ -1453,7 +1453,7 @@ class Agent:
         with it. Its module is a built ES module, its default export drawing
         it (``export default function (root, {props, send})``), loaded in a
         sandboxed frame of no origin. It may be a file of the agent's
-        folder (``source="gauge.js"``): ``agent specs package`` puts it in the
+        folder (``source="gauge.js"``): ``agent agentspecs package`` puts it in the
         agent's wheel, and the server it is installed beside serves it
         to its page.
 
@@ -2176,7 +2176,7 @@ class Agent:
         A case of the spec (``tests.cases``) — what it is asked, and what it
         should do in words — decided by the function, given the
         `Conversation` the case had; it returns ``True``, ``False`` or a
-        sentence saying why it failed. ``agent specs validate app.py --tests
+        sentence saying why it failed. ``agent agentspecs validate app.py --tests
         --local`` runs it; without the file, the case is judged by its words::
 
             @app.test("It never asks a leading question", ask="Interview me.")
@@ -2317,7 +2317,7 @@ class Agent:
         implementation each), then its own plugin (`AgentPlugin`) — its spec, its
         code's reactions, and what it contributes. Its frontend half: its page
         side, the files of its folder, as its installed package
-        says them; none when unsaid. What ``agent specs package`` advertises
+        says them; none when unsaid. What ``agent agentspecs package`` advertises
         under Reactor's entry-point group, and what a host registers with
         ``PluginPlatform.register_extension_object``.
 
@@ -2559,7 +2559,7 @@ class Agent:
         """Serve a route of its own, as its plugin provides it (``provide_routes``).
 
         A FastAPI endpoint, mounted by the host that serves the agent —
-        ``app.mount`` and ``agent specs run --web`` — under the agent's
+        ``app.mount`` and ``agent agentspecs run --web`` — under the agent's
         path (Reactor's ``include_plugin_routes``)::
 
             @app.route("/status")
@@ -2692,7 +2692,7 @@ async def _answer(session: Session, text: str) -> None:
 class AgentspecHost:
     """What runs an agent in this process, and calls its code.
 
-    A runtime, ``agent specs run`` and a test each drive an agent through
+    A runtime, ``agent agentspecs run`` and a test each drive an agent through
     one: a session is opened, then told what the user does.
 
     Parameters
@@ -2706,7 +2706,7 @@ class AgentspecHost:
     recorder : AgentRecorder, optional
         Where the record is kept; in memory when unsaid (`AgentRecorder.in_memory`:
         ``host.recorder.entries`` reads it), as a script or a test wants — a
-        runtime, and ``agent specs run``, give one that sends it to the store.
+        runtime, and ``agent agentspecs run``, give one that sends it to the store.
     agent_maker : callable, optional
         The agent a session's code calls, made for that session: on a
         runtime, the agent the runtime made for the agent;
@@ -3225,7 +3225,7 @@ def load_agent_file(path: Union[str, Path]) -> Agent:
         raise ValueError(f"{file} is not a Python file.")
     # Compiled from its source each time, never from a cached .pyc: a file
     # edited within the same second, to the same size, is read as it is now
-    # (`agent specs run --watch`), and nothing is written beside it.
+    # (`agent agentspecs run --watch`), and nothing is written beside it.
     return load_agent_source(file.read_bytes(), str(file))
 
 

@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""`agent specs build` and `agent specs run app.py`."""
+"""`agent agentspecs build` and `agent agentspecs run app.py`."""
 
 import asyncio
 import os
@@ -493,7 +493,7 @@ def test_the_terminal_shows_an_author_an_edit_a_removal_and_ends_the_session() -
     """A terminal does not write over what it printed."""
     from agent_runtimes.agents import Session
 
-    app = Agent(id="interview", extends="chat-agent")
+    app = Agent(id="interview", extends="assistant")
     ended: List[str] = []
 
     @app.start
@@ -541,7 +541,7 @@ def test_the_terminal_shows_an_author_an_edit_a_removal_and_ends_the_session() -
 
 def test_the_terminal_runs_an_applications_commands() -> None:
     """``/<command> words`` — the code answers the one it has, else its prompt is sent."""
-    app = Agent(id="desk", extends="chat-agent")
+    app = Agent(id="desk", extends="assistant")
     app.command("summarise", "Summarise", prompt="Summarise: {input}")
     heard: List[str] = []
 

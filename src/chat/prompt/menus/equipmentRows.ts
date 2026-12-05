@@ -314,7 +314,7 @@ function serverRows(sources: EquipmentSources): ServerRow[] {
   };
   declared.forEach(each => add(each.id));
   // An agent that says its servers lists those alone: a runtime that
-  // others share (the Anonymous Shared Runtime of the home page) runs the other
+  // visitors share (a demo's runtime, on the home page) runs the other
   // agents' servers too, and the Accountant listed Terra's earthdata. The runtime's config and status then only say
   // the state and the tools of the agent's own.
   if (!sources.equipment) {

@@ -13,7 +13,7 @@ and its rehearsal, the shape each beat's transcript must take.
   (`agentspecs.scenes.scene_played`, the file `<id>/rehearsal.json` beside
   the specs); one that did not says so.
 - ``agent scenes rehearse <scene>`` plays each beat's cue through the scene —
-  the entry's agent run the way `agent specs run` runs one, in this
+  the entry's agent run the way `agent agentspecs run` runs one, in this
   process (a member the scene puts in the browser played as the browser
   plays it), or with ``--cloud`` every member on a runtime served over A2A
   on a cloud runtime of its own, launched for its agent so that it is
@@ -24,7 +24,7 @@ and its rehearsal, the shape each beat's transcript must take.
   (``--key``) — reads the transcript from what happened and compares it to
   the beat's expected lines, words and time. Each beat is **passed**,
   **failed** with what differed, or **not run** with why, in the Validate
-  tab's words; the exit code is `agent specs validate`'s (1 when a beat failed,
+  tab's words; the exit code is `agent agentspecs validate`'s (1 when a beat failed,
   3 when one was not run). A member whose setup is incomplete, or whose
   runtime Datalayer refused or did not set up, makes the beats that need it
   *not run* with that sentence; nothing crashes. A scene with a recording
@@ -59,7 +59,7 @@ from rich.console import Console
 
 app = typer.Typer(
     name="scenes",
-    help="Scenes: the catalogue, and a scene's rehearsal.",
+    help="List the catalogue's scenes, show one, and rehearse it.",
     invoke_without_command=True,
     pretty_exceptions_show_locals=False,
 )
@@ -417,7 +417,7 @@ def stage_in_cloud(
                 agentspec=member.document,
             )
         except NotSignedIn:
-            member.reason = "Not signed in to Datalayer: run `datalayer login`, or set DATALAYER_API_KEY."
+            member.reason = "Not signed in to Datalayer: run `datalayer sign in`, or set DATALAYER_API_KEY."
             continue
         except (CloudRefused, RuntimeError) as refused:
             member.reason = str(refused)
@@ -433,7 +433,7 @@ def stage_in_cloud(
             continue
         # What the runtime says is to set up — the catalogue's own notes, an
         # agent or a server not offered by default — is kept for the verdict;
-        # it is served all the same, as `agent specs run` serves it. A secret it
+        # it is served all the same, as `agent agentspecs run` serves it. A secret it
         # was not given is a refusal of the configure, said above.
         member.notes = [str(note) for note in configured.get("setup") or []]
         member.address = str((configured.get("a2a") or {}).get("url") or "")
@@ -491,7 +491,7 @@ def scenes_rehearse(
         help="With --cloud: where a member is already served over A2A, as member=URL (or the variable the scene's deployment names); no runtime is launched for it.",
     ),
     environment: str = typer.Option(
-        None, "--environment", "-e", help="The Datalayer environment (with --cloud)."
+        None, "--env", "-e", help="The Datalayer environment (with --cloud)."
     ),
     minutes: int = typer.Option(
         None,
@@ -502,7 +502,7 @@ def scenes_rehearse(
     keep: bool = typer.Option(
         False,
         "--keep",
-        help="Leave the cloud runtimes running when the rehearsal ends.",
+        help="Leave the cloud agents running when the rehearsal ends.",
     ),
     as_json: bool = typer.Option(False, "--json", help="Print the verdict as JSON."),
     transcript: Path = typer.Option(
@@ -512,7 +512,9 @@ def scenes_rehearse(
         help="Also write what was played as a transcript (JSON, version 1): what `agent scenes record` keeps.",
     ),
 ) -> None:
-    """Play each beat's cue through the scene and compare the transcript to what the rehearsal expects.
+    """Play each beat's cue through the scene and check the transcript.
+
+    The transcript is compared to what the rehearsal expects.
 
     Exit 1 when a beat failed, 3 when one was not run, 0 when every beat passed.
     """
@@ -812,7 +814,7 @@ def scenes_push(
     try:
         client, token = make_client()
     except NotSignedIn as refused:
-        console.print(f"[red]✗[/red] {refused} Sign in with `datalayer login`.")
+        console.print(f"[red]✗[/red] {refused} Sign in with `datalayer sign in`.")
         raise typer.Exit(1)
     store = SceneStore(client.urls.spacer_url, token)
     try:

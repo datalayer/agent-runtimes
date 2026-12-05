@@ -11,7 +11,6 @@ DO NOT EDIT MANUALLY - run 'make specs' to regenerate.
 """
 
 import os
-import tempfile
 from typing import Dict
 
 from agent_runtimes.types import InstallSpec, MCPServer, MCPServerAuth

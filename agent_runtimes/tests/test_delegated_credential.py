@@ -286,7 +286,7 @@ class TestTheAdapterBuildsTheRunsToolset:
 
 
 class TestAnApplicationsRunOverA2AReachesItsCompanies:
-    """A company's turn reaches its always-on deployment over A2A: the adapter,
+    """A company's turn reaches its always-on agent over A2A: the adapter,
     which runs every A2A task, reaches the gateway with the agent's companies,
     as the AG-UI and Vercel runs do.
     """

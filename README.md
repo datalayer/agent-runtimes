@@ -28,7 +28,7 @@ npm install @datalayer/agent-runtimes   # the React components
 
 ```bash
 export ANTHROPIC_API_KEY=...              # or OPENAI_API_KEY, or AWS Bedrock credentials
-agent --local -a chat-agent               # a local server with the chat-agent agent, and a chat in the terminal
+agent --local -a assistant                # a local server with the assistant agent, and a chat in the terminal
 agent sessions ls                         # your sessions, each by its address <agent>:<session>
 agent --resume <agent>:<session>          # go on with one of them
 agent-runtimes serve local: --port 8765   # the server alone, for the web components

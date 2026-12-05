@@ -7,7 +7,7 @@ from agent_runtimes.specs.agents import get_agent_spec
 
 
 def test_a2ui_jupyter_output_chat_spec_drives_the_frontend_demo_tool() -> None:
-    spec = get_agent_spec("jupyter-output-presenter")
+    spec = get_agent_spec("jupyter-output-presenter-demo")
 
     assert spec is not None
     assert spec.transport == "vercel-ai"

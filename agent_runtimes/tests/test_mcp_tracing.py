@@ -19,7 +19,6 @@ from typing import Any
 
 import pytest
 
-from agent_runtimes.mcp import tracing as tracing_module
 from agent_runtimes.mcp.tracing import (
     TRACE_HEADERS,
     _inject_on_request,
@@ -45,7 +44,6 @@ def _in_a_span():
     Non-recording on purpose: propagation is about the *context*, and a test
     that needed a live exporter would be testing the SDK.
     """
-    from opentelemetry import context as otel_context
     from opentelemetry import trace
 
     span_context = trace.SpanContext(

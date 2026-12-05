@@ -356,7 +356,7 @@ export type AgentRendererProps = Omit<AgentEmbedProps, 'agentId'> & {
   speech?: Omit<ChatVoicePlace, 'consentKey' | 'language'>;
   /**
    * The agent that answers, by its name on the runtime it already runs on
-   * (`datalayerKept`): a person's own agent, launched from its agentspec
+   * (`datalayerOnRuntime`): a person's own agent, launched from its agentspec
    * (`Agent`'s runtime mode). Its page plugin then requires nothing of
    * that runtime, which holds no plugin of the agent. Unsaid, the
    * agent's own agent, made under its id.
@@ -589,7 +589,7 @@ export function agentPreset(
  * What an agent's base agent is created with on a Datalayer runtime: under
  * the agent's id, over AG-UI, with the agent's own document —
  * so that the runtime registers it and decides every tool call by its rules,
- * as `agent specs run --cloud` does. One payload for every
+ * as `agent agentspecs run --cloud` does. One payload for every
  * place it runs, all of them the workspace (`AgentRenderer`): the Studio's
  * Preview, the hosted page, and the embed inline and floating.
  */
@@ -634,7 +634,7 @@ export function agentDatalayerCreatePayload(
  */
 /** No host plugins: one array, so that it never reads as a change. */
 /** The agentspec a runtime is allocated with before an agent's base agent is created on it. */
-export const DATALAYER_BOOTSTRAP_AGENTSPEC = 'chat-agent';
+export const DATALAYER_BOOTSTRAP_AGENTSPEC = 'assistant';
 
 const NO_PLUGINS: PluginRef[] = [];
 
@@ -661,9 +661,9 @@ export function agentThemeOverrides(
 /**
  * The agent an agent's chat speaks to: its own, made
  * under its id — or, for a visitor without an account, the one of the
- * Anonymous Shared Runtime their token reaches (`visitorAgentOf`): an example's by
- * its id, an agent at its address by `at-<slug>`. A token for another
- * example than the one drawn is a problem said in place, never spoken with.
+ * agent's own runtime their token reaches (`visitorAgentOf`): an agent at
+ * its address, `at-<slug>`. A token for another
+ * agent than the one drawn is a problem said in place, never spoken with.
  */
 export function agentToSpeakToOf(
   app: Pick<AgentSpec, 'id'>,
@@ -728,7 +728,9 @@ export function AgentRenderer({
   const deployed = Boolean(instance?.deploymentUid);
   const visitor = Boolean(embed.datalayerVisitors);
   // A person's own agent on its runtime: not the agent's, nor a visitor's.
-  const agentOnRuntime = Boolean(agentId && embed.datalayerKept && !visitor);
+  const agentOnRuntime = Boolean(
+    agentId && embed.datalayerOnRuntime && !visitor,
+  );
   const preset = useMemo(
     (): AgentPreset | { problem: string } => {
       try {
@@ -774,7 +776,7 @@ export function AgentRenderer({
   /*
    * On Datalayer, the agent runs on a runtime: allocated with a plain
    * agentspec, its agent created there with the agent's spec — so that
-   * the runtime registers it and decides every tool call by its rules, as `agent specs run --cloud` does.
+   * the runtime registers it and decides every tool call by its rules, as `agent agentspecs run --cloud` does.
    */
   const conversation =
     !('problem' in preset) && preset.workspace.conversation !== false;
@@ -853,15 +855,15 @@ export function AgentRenderer({
     speech?.modelsUrl,
   ]);
   /*
-   * Run as an anonymous visitor: on the
-   * Anonymous Shared Runtime, where the chat mints the temporary key itself — a host
-   * that says anonymous and names no Anonymous Shared Runtime is told, not run.
+   * Run as an anonymous visitor: on the agent's own
+   * runtime, where the chat mints the temporary key itself — a host
+   * that says anonymous and names no runtime is told, not run.
    */
   const anonymousProblem =
     embed.runAsAnonymous && !embed.datalayerVisitors
-      ? 'Run as an anonymous visitor, an agent runs on the Anonymous Shared Runtime: its host names none (datalayerVisitors).'
+      ? 'Run as an anonymous visitor, an agent is talked to on its own runtime: its host names none (datalayerVisitors).'
       : agentId && !agentOnRuntime
-        ? 'An agent named on its runtime (agentId) answers there: its host names no runtime of a person’s (datalayerKept).'
+        ? 'An agent named on its runtime (agentId) answers there: its host names no runtime of a person’s (datalayerOnRuntime).'
         : undefined;
   const problem =
     anonymousProblem ??

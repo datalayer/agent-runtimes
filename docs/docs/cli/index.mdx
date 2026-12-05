@@ -5,7 +5,7 @@ title: Agent CLI
 
 # Agent CLI
 
-The `agent-runtimes` package provides a command-line interface for starting and managing the Agent Runtimes server. It is installed as `agent` (and as `agent-runtimes`: the same commands), beside `agents`, which lists your sessions to join one or start one ([`agents`](#agents-join-a-session-or-start-one)). Below, `agent --local -a chat-agent` starts a local server with the `chat-agent` agent and chats with it in the terminal:
+The `agent-runtimes` package provides a command-line interface for starting and managing the Agent Runtimes server. It is installed as `agent` (and as `agent-runtimes`: the same commands), beside `agents`, which lists your sessions to join one or start one ([`agents`](#agents-join-a-session-or-start-one)). Below, `agent --local -a assistant` starts a local server with the `assistant` agent and chats with it in the terminal:
 
 ![The agent CLI: a question, a code execution, the answer](https://images.datalayer.io/products/agent-runtimes/agent-runtimes-agent-cli.gif)
 
@@ -36,17 +36,17 @@ Launch without arguments to start a session with the terminal UX (TUX):
 agent-runtimes chat
 ```
 
-When started without `--agentspec-id`, the CLI lists available agent specs and lets you choose one interactively.
+When started without `--agentspec`, the CLI lists available agent specs and lets you choose one interactively.
 
 ```bash
 # Pick interactively
 agent-runtimes chat
 
 # Specify an agent spec
-agent-runtimes chat --agentspec-id data-acquisition
+agent-runtimes chat --agentspec data-acquisition
 
 # Disable codemode
-agent-runtimes chat --agentspec-id data-acquisition --no-codemode
+agent-runtimes chat --agentspec data-acquisition --no-codemode
 ```
 
 ### Single-Query Mode
@@ -62,35 +62,35 @@ For several lines in one session, slash commands among them, see [Run without in
 
 ### Here, or on Datalayer
 
-`agent` alone starts your **default agentspec on Datalayer**: a cloud runtime, billed by the second, with Datalayer's models. Nothing is asked about where: `--local` runs the agent on this machine instead (a local server, with your own model keys), where `agent` lists the agentspecs your local model keys allow to pick one. Signed out (`datalayer login`, or `DATALAYER_API_KEY`), the cloud launch says so in one line and offers this machine. The sessions to go on with are not drawn as `agent` starts: [`agents`](#agents-join-a-session-or-start-one) lists them.
+`agent` alone starts your **default agentspec on Datalayer**: a cloud runtime, billed by the second, with Datalayer's models. Nothing is asked about where: `--local` runs the agent on this machine instead (a local server, with your own model keys), where `agent` lists the agentspecs your local model keys allow to pick one. Signed out (`datalayer sign in`, or `DATALAYER_API_KEY`), the cloud launch says so in one line and offers this machine. The sessions to go on with are not drawn as `agent` starts: [`agents`](#agents-join-a-session-or-start-one) lists them.
 
-The default agentspec is `chat-agent`, the shipped one, until you set another with `agent specs default <id>` ([The default agentspec](#the-default-agentspec)); `-a <agentspec>` names another for one launch. On Datalayer no agentspec list is shown; launching an agent in the cloud needs an environment that supports it, so you pick an environment instead. The list is read through the Datalayer SDK (`AgentClient.list_environments`):
+The default agentspec is `assistant`, the shipped one, until you set another with `agent agentspecs set-default <id>` ([The default agentspec](#the-default-agentspec)); `-a <agentspec>` names another for one launch. On Datalayer no agentspec list is shown; launching an agent in the cloud needs an environment that supports it, so you pick an environment instead. The list is read through the Datalayer SDK (`AgentClient.list_environments`):
 
 ```text
 $ agent
 
 Credits: 12,808.98 left.
-31 of your environments say nothing about agents and are not listed: --environment <name> to try one.
-Running agent runtimes: none.
+Running agents: none.
 Models: the runtime's own, through Datalayer — not this machine's keys; /models lists them once connected.
 
-? In which environment? (only those that can launch an agent can be picked)
+? In which environment?
   ❯ ai-agents-env — AI Agents Environment, 0.048 credits a minute
-    - kaggle-cpu — Kaggle notebook sessions, interactively against..., not priced  (cannot launch an agent (no agent capability))
-    - modal-gpu — Containers on Modal, with or without a GPU atta..., not priced  (cannot launch an agent (no agent capability))
-    …
-The runtime's agent is chat-agent, your default agentspec (`agent specs default <id>` sets another); -a <agentspec> for this launch.
+    harbor-env — Harbor Environment Runs benchmarks defined with..., 0.048 credits a minute
+    inspect-ai-env — Inspect AI Environment Runs benchmarks defined..., 0.048 credits a minute
+    Show disabled environments (8)
+    Show hidden environments (31)
+The runtime's agent is assistant, your default agentspec (`agent agentspecs set-default <id>` sets another); -a <agentspec> for this launch.
 ? For how many minutes? (0.05 credits a minute; stopped when you leave, if you say so) [30]
-Launching chat-agent on Datalayer (ai-agents-env, 30 min, at most 1.44 credits)…
+Launching assistant on Datalayer (ai-agents-env, 30 min, at most 1.44 credits)…
 ● Runtime 01k… on Datalayer — ai-agents-env, reserved 30 min (at most 1.44 credits)
 ```
 
-- **Environments**: every environment that declares its capabilities is listed, with its description and its cost per minute. Only those with the `agent` capability (`ai-agents-env` today) can be picked; the others are greyed out with the reason. The default is the first that can launch an agent. Without anybody to ask, `ai-agents-env` is taken, or the only environment that can hold an agent; when several others could, `agent` asks you to name one with `--environment`. Your own environments declare no capabilities, so they are not listed, but you can still name one with `--environment`. Naming one that says it cannot hold an agent is refused.
-- **The agent**: the platform configures a runtime's agent only from an agentspec. Without `-a`, it is your default agentspec (`chat-agent` until you set another), and one grey line says so. `-a <agentspec>` picks another; your local API keys never filter it.
-- **Running runtimes**: if you already have an agent runtime running, `agent` offers to go back to it before launching a new one, so you do not pay twice. `--runtime <name>` attaches without asking. If you also pass `-a`, the runtime's agent is reconfigured from that agentspec.
+- **Environments**: those that can launch an agent are listed first; *Show disabled environments* adds the ones that say they cannot (greyed, with why) and *Show hidden environments* the ones that say nothing of their capabilities (a user environment, tried when picked). Every environment that declares its capabilities is listed, with its description and its cost per minute. Only those with the `agent` capability (`ai-agents-env` today) can be picked; the others are greyed out with the reason. The default is the first that can launch an agent. Without anybody to ask, `ai-agents-env` is taken, or the only environment that can hold an agent; when several others could, `agent` asks you to name one with `--env`. Your own environments declare no capabilities, so they are not listed, but you can still name one with `--env`. Naming one that says it cannot hold an agent is refused.
+- **The agent**: the platform configures a runtime's agent only from an agentspec. Without `-a`, it is your default agentspec (`assistant` until you set another), and one grey line says so. `-a <agentspec>` picks another; your local API keys never filter it.
+- **Running agents**: if you already have an agent running, `agent` offers to go back to it before launching a new one, so you do not pay twice. `--runtime <name>` attaches without asking. If you also pass `-a`, the runtime's agent is reconfigured from that agentspec.
 - **Cost**: a minute costs the environment's burning rate. The reservation (`--minutes`, 30 by default) caps what the runtime can cost, and it is checked against the credits you have left before the launch.
 - **Unmetered**: with `DATALAYER_MAGIC_API_KEY` set in the environment (the platform's magic key, a secret), every runtime the client creates is sent it (`magic_api_key` on `POST /runtimes`), and the platform starts it unmetered: it consumes no credits and never expires. No minutes are asked and no credit is checked; `--minutes` is still validated and sent, and ignored. Unset, nothing is sent. The key is never printed or logged.
-- **At the end**: `agent` asks whether to stop the runtime, because it is billed until it is stopped or its reservation ends. `--keep` leaves it running, and `agent` prints how to reconnect (`agent connect <url>`, which goes back to it as `agent --runtime <name>` does) and how to stop it (`agent runtimes terminate <name>`). A one-shot query (`agent -a crawler "…"`) stops the runtime it launched once the query is answered. A runtime you attached to without a terminal is left as it was found. Every such line says where it runs and what it is: `Stop the cloud agent runtime <name>? It is billed until you do.`, then `Stopped cloud agent runtime <name>.`; `cloud app runtime` when `agent` runs an agent; an unmetered runtime is said not billed. A runtime on this machine says `Stopped local agent runtime.`, or `Stopped local app runtime.` for an agent.
+- **At the end**: `agent` asks whether to stop the agent, because its runtime is billed until it is stopped or its reservation ends. `--keep` leaves it running, and `agent` prints how to reconnect (`agent connect <url>`, which goes back to it as `agent --runtime <name>` does) and how to stop it (`agent runtimes terminate <name>`). A one-shot query (`agent -a crawler "…"`) stops the agent it launched once the query is answered. An agent you attached to without a terminal is left as it was found. Every such line says where it runs and what it is: `Stop the cloud agent <name>? It is billed until you do.`, then `Stopped cloud agent <name>.`; `cloud app` when it runs an app (`agent agentspecs run --cloud`, a deployment); an unmetered runtime is said not billed. An agent on this machine says `Stopped local agent.`, or `Stopped local app.` for an app.
 
 Each refusal is one sentence, and nothing is launched: not signed in, no credits (or not enough for the reservation), an environment that cannot hold an agent, a runtime that is not running, the launch refused by the platform, or an agentspec the runtime's library does not have.
 
@@ -99,7 +99,7 @@ agent                                  # on Datalayer: your default agentspec, a
 agent --local                          # on this machine: the agentspec picked among those your keys allow
 agent -a crawler                       # on Datalayer, a new runtime for the crawler agent
 agent -a crawler -m 15 --keep          # reserved for 15 minutes, left running at the end
-agent --runtime 01k…                   # back to a running agent runtime
+agent --runtime 01k…                   # back to a running agent
 agent -a crawler "Summarize the news"  # one query, then the runtime is stopped
 ```
 
@@ -107,7 +107,7 @@ agent -a crawler "Summarize the news"  # one query, then the runtime is stopped
 
 A runtime on Datalayer calls its models **through datalayer-ai-inference, with your own token**. It never calls a provider such as Bedrock with keys of its own:
 
-- **Every agent goes through ai-inference.** This holds whatever its agentspec's `inference_provider` says. An agentspec that says `local`, such as `chat-agent`, still runs locally on your machine, and on Datalayer through ai-inference.
+- **Every agent goes through ai-inference.** This holds whatever its agentspec's `inference_provider` says. An agentspec that says `local`, such as `assistant`, still runs locally on your machine, and on Datalayer through ai-inference.
 - **The token is yours, narrowed to ai-inference.** When the runtime is assigned to you, IAM mints it from your session. It can call ai-inference's chat completions, its model list and its decisions, and every other Datalayer service refuses it. It lasts as long as the runtime's reservation. Every model call is metered on your account, as a call from the Datalayer UI is.
 - **What is offered is what ai-inference serves.** With your token, the runtime asks ai-inference which models it serves, and offers your agent those of its agentspec's `model` and `model_additionals` that ai-inference serves, such as Qwen (`alibaba:qwen-max`) beside Claude Sonnet. Only those are listed: a model of the agent's that ai-inference does not serve is left out, and so are local models and runtimes (Ollama, LM Studio, …), which a runtime going through ai-inference does not call. The same holds on this machine when the provider is `datalayer`.
 - **Before the token arrives, nothing is called.** A runtime waiting in the pool has no user, so it has no token yet. Until it is assigned, `/models` says `This runtime has no ai-inference token yet: …`, every model is marked `No ai-inference token`, and a message fails with that sentence.
@@ -119,11 +119,11 @@ A runtime on Datalayer calls its models **through datalayer-ai-inference, with y
 Not every agent decides. An agent has the capability only when its agentspec names a decisions spec, written as `memory` is:
 
 ```yaml
-# agents/chat-agent.yaml
+# agents/assistant.yaml
 decisions: jev:0.0.1
 ```
 
-A decisions spec (agentspecs `decisions/`, see [Decisions](https://agentspecs.datalayer.tech/agents/decisions)) says which model is asked, which question types it answers and the limits of one call. `jev` asks Jev on Workers AI (`cloudflare:wrk/typesafe/jev`), answers the three question types, at most 10 questions about a text of at most 20 000 characters. The capability brings the `decide` tool: an agent that names `decisions` has it, asked of that spec's model, and it is not listed under `backend_tools`. An agentspec that lists `decide` without naming `decisions` is refused in a sentence (`The agent … lists the backend tool decide but its spec names no decisions: add decisions: jev:0.0.1 to its agentspec, which brings the tool.`). *A Simple Agent* (`chat-agent`), the default cloud agent, names `decisions: jev:0.0.1`, and suggests three decisions to try: is a support ticket urgent, which team should handle a request, how positive a review is.
+A decisions spec (agentspecs `decisions/`, see [Decisions](https://agentspecs.datalayer.tech/agents/decisions)) says which model is asked, which question types it answers and the limits of one call. `jev` asks Jev on Workers AI (`cloudflare:wrk/typesafe/jev`), answers the three question types, at most 10 questions about a text of at most 20 000 characters. The capability brings the `decide` tool: an agent that names `decisions` has it, asked of that spec's model, and it is not listed under `backend_tools`. An agentspec that lists `decide` without naming `decisions` is refused in a sentence (`The agent … lists the backend tool decide but its spec names no decisions: add decisions: jev:0.0.1 to its agentspec, which brings the tool.`). *A Simple Agent* (`assistant`), the default cloud agent, names `decisions: jev:0.0.1`, and suggests three decisions to try: is a support ticket urgent, which team should handle a request, how positive a review is.
 
 For an agent that decides, the start of `agent` says so among its parts (`Decisions     jev:0.0.1 (cloudflare:wrk/typesafe/jev)`), `/agents` says it under the agent, and the runtime says it to its clients (`decisions` of `GET /api/v1/runtime-agents/{agent_id}`, `agentDecisions` of `/api/v1/configure?agent_id=`).
 
@@ -147,7 +147,7 @@ With an agent that decides, you can ask its decision model yourself, without goi
 A runtime older than `agent` that does not have the route says so in a sentence, with its version (`… (agent-runtimes 1.3.32) does not say decisions (/decisions): it is older than this loop (1.3.33).`).
 
 ```bash
-agent --local -a chat-agent --no-codemode \
+agent --local -a assistant --no-codemode \
   --prompt "Is this support ticket urgent? 'Payouts have failed for 3 days.' Use your decision tool."
 ```
 
@@ -156,8 +156,8 @@ agent --local -a chat-agent --no-codemode \
 The terminal reaches a cloud runtime through a relay on your machine that adds your Datalayer token to every request. Every slash command reads the session's one server address, so on Datalayer `/models`, `/skills`, `/tools`, `/mcp`, `/status`, `/context` and the others query and act on the **cloud runtime**, exactly as they do on a local one:
 
 - `/models` lists the models the cloud runtime offers its agent, under `Models on RUNTIME on Datalayer`: those of the agentspec's `model` and `model_additionals` that ai-inference serves, under **Cloud**, and Jev under **Decisions**, and below the title who decided — on Datalayer, `ai-inference at … serves …`, the list the runtime asked datalayer-ai-inference for when it was assigned to you. `/models <id>` switches the runtime's agent to a model only if the runtime offers it to this agent and can use it. The switch recreates the agent the session talks to from its agentspec, on that model — its `model_additionals` stay its models, so it can be switched back. Otherwise the switch is refused in a sentence, with what ai-inference serves (`RUNTIME on Datalayer does not offer … to this agent: nothing was switched. ai-inference at … serves ….`), and the sandbox never moves to this machine. Asked directly (`POST /api/v1/runtime-agents/configure-from-spec`), the runtime refuses a model ai-inference does not serve before it touches the agent in place.
-- `/skills`, `/tools` and `/mcp` list and change the skills, tools and MCP servers of the cloud runtime's agent.
-- `/status` shows `Agent Runtime  RUNTIME on Datalayer (ENVIRONMENT)` and the relay it goes through.
+- `/skills`, `/tools` and `/mcp` list and change the skills, tools and MCP servers of the cloud agent.
+- `/status` shows `Agent  RUNTIME on Datalayer (ENVIRONMENT)` and the relay it goes through.
 - `/suggestions` lists the agentspec's suggestions, each as its summary and the text it sends, and asks which one to send.
 - `/notebook` and `/document` open the agent's notebook and document pages in your browser, served by the cloud runtime through the relay (`http://127.0.0.1:<port>/static/agent-notebook.html?agentId=default&jupyterBaseUrl=…&jupyterToken=…`). The relay adds your Datalayer token to every request the page makes, so your token is not in the URL; the page works while `agent` runs. The page runs its code on the runtime's Jupyter server, at the runtime's address on Datalayer, with the runtime's own Jupyter token, as the Datalayer UI does. That token is in the URL, and so in your browser history, until the runtime stops. The same holds after `agent --runtime <name>` and `agent connect <url>`.
 
@@ -197,7 +197,7 @@ A slash command that **refuses** what it is asked has not failed: it did its job
 Check what a Datalayer runtime suggests and offers, switch to Qwen, ask it who it is, then try a model the runtime does not serve:
 
 ```bash
-agent --cloud -a chat-agent -m 10 \
+agent --cloud -a assistant -m 10 \
   --prompt "/suggestions" \
   --prompt "/models" \
   --prompt "/models alibaba:qwen-max" \
@@ -244,29 +244,29 @@ Only what ai-inference serves is listed: no local models, no `Not running: …` 
 In CI, keep the output and fail the job when a line fails:
 
 ```bash
-agent --cloud -a chat-agent -m 5 \
+agent --cloud -a assistant -m 5 \
   -q "/models" \
   -q "Answer with the single word: ready" \
   > answers.txt
 grep -qi "ready" answers.txt
 ```
 
-Datalayer needs your credentials in the job: set `DATALAYER_API_KEY`. On this machine the same lines run against a local server, for example `agent --local -a chat-agent -q "/models"`.
+Datalayer needs your credentials in the job: set `DATALAYER_API_KEY`. On this machine the same lines run against a local server, for example `agent --local -a assistant -q "/models"`.
 
 ### Tool calls waiting on your approval
 
 When an agent's tool call needs your approval, its run waits until you decide. Decide from the terminal, from another shell while the run waits, or after it:
 
 ```bash
-agent tool-approvals list                       # the calls waiting on you
-agent tool-approvals list --status all --tool tavily_search
-agent tool-approvals approve 01M6Y0SQ --note "ok for this search"
-agent tool-approvals reject 01M6Y1AA --note "not this file"
+agent approvals ls                       # the calls waiting on you
+agent approvals ls --status all --tool tavily_search
+agent approvals approve 01M6Y0SQ --note "ok for this search"
+agent approvals reject 01M6Y1AA --note "not this file"
 ```
 
 | Command | What it does |
 | --- | --- |
-| `list` | Lists your pending approvals: id, tool, agent, runtime, when it was asked, and its arguments. `--status` takes `approved`, `rejected`, `expired` or `all`; `--agent` and `--tool` filter; `--json` prints the records. |
+| `ls` | Lists your pending approvals: id, tool, agent, runtime, when it was asked, and its arguments. `--status` takes `approved`, `rejected`, `expired` or `all`; `--agent` and `--tool` filter; `--json` prints the records. |
 | `approve <id>` | Approves the call; the waiting run goes on with it. |
 | `reject <id>` | Rejects the call; the waiting run is refused it, and the agent is told your `--note`. |
 
@@ -275,7 +275,7 @@ While a run waits on your approval, `agent` says so instead of giving up on a si
 ```text
   🔒 skill:datalayer-memory-add waits on your approval (01M6Y475W1Q8ATP6WHNN00ZX3D)
     (skill=datalayer-memory-add)
-    Approve: agent tool-approvals approve 01M6Y475W1Q8ATP6WHNN00ZX3D   Reject: agent tool-approvals reject 01M6Y475W1Q8ATP6WHNN00ZX3D
+    Approve: agent approvals approve 01M6Y475W1Q8ATP6WHNN00ZX3D   Reject: agent approvals reject 01M6Y475W1Q8ATP6WHNN00ZX3D
     Waiting for your decision…
     ✓ skill:datalayer-memory-add approved
 ```
@@ -284,38 +284,38 @@ An id can be given whole or by its start, as long as it names a single pending a
 
 ### A new agent
 
-`agent specs init <id>` writes a new agent's folder, named by its id: its agent spec, `app.yaml`, and, with `--python`, the `app.py` that is its source, the spec beside it built from it (`agent specs build`), so the two agree from the start.
+`agent agentspecs init <id>` writes a new agent's folder, named by its id: its agent spec, `app.yaml`, and, with `--python`, the `app.py` that is its source, the spec beside it built from it (`agent agentspecs build`), so the two agree from the start.
 
 ```bash
-agent specs init my-app                              # a chat: app.yaml
-agent specs init my-app --python                     # app.py, and the app.yaml it builds
-agent specs init my-app --kind widget                # a widget
-agent specs init desk --from support-desk            # an example of the catalogue, under the new id
-agent specs init desk --from support-desk --python   # its spec held in an app.py, ready for code
-agent specs init --examples                          # the examples to start from
+agent agentspecs init my-app                              # a chat: app.yaml
+agent agentspecs init my-app --python                     # app.py, and the app.yaml it builds
+agent agentspecs init my-app --kind widget                # a widget
+agent agentspecs init desk --from support-desk            # an example of the catalogue, under the new id
+agent agentspecs init desk --from support-desk --python   # its spec held in an app.py, ready for code
+agent agentspecs init --examples                          # the examples to start from
 ```
 
-A blank agent is a chat or a widget, its agent the one a blank agent starts with in the Studio (`chat-agent`); written in Python (`--python`), the blank agent `blank` — a model and nothing else, which its `app.py` runs in your own process with the agent's instructions alone. A worker says what starts its work and its goal, and a decision what it decides, so they start from an example. From an example, the folder holds its spec, and its `app.py` when it was written in Python (`customer-interview`, `exchange-desk`, `report-from-a-file`), with the new id. What is written passes the checks `agent specs validate` makes of a spec, or nothing is written. A folder that is there is never overwritten. `--dir` says where the folder goes.
+A blank agent is a chat or a widget, its agent the one a blank agent starts with in the Studio (`assistant`); written in Python (`--python`), the blank agent `blank` — a model and nothing else, which its `app.py` runs in your own process with the agent's instructions alone. A worker says what starts its work and its goal, and a decision what it decides, so they start from an example. From an example, the folder holds its spec, and its `app.py` when it was written in Python (`customer-interview`, `exchange-desk`, `report-from-a-file`), with the new id. What is written passes the checks `agent agentspecs validate` makes of a spec, or nothing is written. A folder that is there is never overwritten. `--dir` says where the folder goes.
 
-Beside them, `tests/test_app.py` is what the folder's CI runs with `pytest tests`: the spec passes the instant checks, each of its test conversations (`tests.cases`) says what it is asked and what it should do, and, in Python, the `app.py` still builds the `app.yaml` committed beside it. A starting repository, then: commit the folder and its checks pass from the first push. The test conversations themselves are asked of a model by a validation run — push it (`agent specs push app.yaml`), then *Run its tests* on its Validate tab — and the safety set every agent answers with `agent specs validate app.yaml --safety --local`.
+Beside them, `tests/test_app.py` is what the folder's CI runs with `pytest tests`: the spec passes the instant checks, each of its test conversations (`tests.cases`) says what it is asked and what it should do, and, in Python, the `app.py` still builds the `app.yaml` committed beside it. A starting repository, then: commit the folder and its checks pass from the first push. The test conversations themselves are asked of a model by a validation run — push it (`agent agentspecs push app.yaml`), then *Run its tests* on its Validate tab — and the safety set every agent answers with `agent agentspecs validate app.yaml --safety --local`.
 
 ```text
 ✓ desk written to ./desk from the support-desk example: app.yaml, tests/test_app.py.
-Next: cd desk && agent specs run app.yaml
+Next: cd desk && agent agentspecs run app.yaml
 ```
 
 ### An agent in a browser page, with hot reload
 
-`agent specs run app.py --web` serves the agent on this machine in a
+`agent agentspecs run app.py --web` serves the agent on this machine in a
 browser page, drawn by the embed — the renderer of its hosted page — at
 `http://127.0.0.1:8000/app`; with `--watch`, a change to a file of its folder
 builds it again and the page reloads by itself, or says, at its foot, why the
 change was not taken while the agent runs on as it was.
 
 ```bash
-agent specs run app.py --web --watch                       # opens the page
-agent specs run app.py --web --watch --headless --port 8771
-agent specs run app.py --web --embed-dir ../agent-runtimes/dist-embed   # a build of the embed, served from here
+agent agentspecs run app.py --web --watch                       # opens the page
+agent agentspecs run app.py --web --watch --headless --port 8771
+agent agentspecs run app.py --web --embed-dir ../agent-runtimes/dist-embed   # a build of the embed, served from here
 ```
 
 | Option | What it does |
@@ -332,20 +332,20 @@ reload](/agents/python-agents#in-a-browser-page-with-hot-reload).
 
 ### Package an agent with its page side
 
-`agent specs package app.py` packages an agent whose components are
+`agent agentspecs package app.py` packages an agent whose components are
 files of its folder (`source="components/dial.js"`) as a Python distribution,
 `agent-app-<id>`, and builds its wheel: the agent's module, and those
 files under `share/datalayer/reactor/extensions/agent-app-<id>/`, advertised
 as a Reactor extension of the agent's name — the agent's own,
 `app.extension()`: its plugin, the plugins it uses, its page side ([Extending
 with Reactor](/agents/python-agents#extending-with-reactor)). Installed beside the
-server that runs the agent — `agent specs run app.py --web`, or your own
+server that runs the agent — `agent agentspecs run app.py --web`, or your own
 FastAPI with `app.mount` — its page draws them from that server.
 
 ```bash
-agent specs package app.py                       # dist/agent-app-<id>/ and dist/agent_app_<id>-<version>-py3-none-any.whl
+agent agentspecs package app.py                       # dist/agent-app-<id>/ and dist/agent_app_<id>-<version>-py3-none-any.whl
 pip install dist/agent_app_dial_desk-0.0.1-py3-none-any.whl
-agent specs run app.py --web
+agent agentspecs run app.py --web
 ```
 
 | Option | What it does |
@@ -361,16 +361,16 @@ package](/agents/python-agents#its-page-side-as-a-package).
 
 ### An agent served over A2A
 
-`agent specs run <app>.yaml --a2a` serves the agent over A2A, at
+`agent agentspecs run <app>.yaml --a2a` serves the agent over A2A, at
 `/api/v1/a2a/agents/<its id>/`, to the members of its team that ask it, and
 prints its address and its agent card. With `--cloud`, it is a Datalayer
 runtime, a new one or the one `-r <runtime>` names (by its uid or its name),
 and `--keep` leaves it serving once `agent` stops.
 
 ```bash
-agent specs run accounting.yaml --cloud --a2a --keep                    # a key granted to its route is answered
-agent specs run accounting.yaml --cloud --a2a --visitors --keep         # visitors without an account too
-agent specs run accounting.yaml --cloud -r <uid> --a2a --visitors --keep # the same runtime, opened to visitors
+agent agentspecs run accounting.yaml --cloud --a2a --keep                    # a key granted to its route is answered
+agent agentspecs run accounting.yaml --cloud --a2a --visitors --keep         # visitors without an account too
+agent agentspecs run accounting.yaml --cloud -r <uid> --a2a --visitors --keep # the same runtime, opened to visitors
 ```
 
 | Option | What it does |
@@ -385,7 +385,7 @@ refused before anything is launched. See
 
 ### Deploy: an agent at its address
 
-`agent specs deploy <app id>` deploys a saved version at the agent's
+`agent agentspecs deploy <app id>` deploys a saved version at the agent's
 hosted address, `/agents/<slug>`, as the Ship tab does — and, kept
 always on, serves it over A2A at a **stable address** that names the
 deployment and no runtime:
@@ -394,11 +394,11 @@ same when its runtime is started again or the deployment moves to another
 version; ai-agents passes each request to its always-on runtime now.
 
 ```bash
-agent specs deploy <id> --slug desk                                   # version: the latest saved; who may open it: private
-agent specs deploy <id> --slug desk --visibility public               # anybody
-agent specs deploy <id> --slug desk --always-on --spend-limit 50 --a2a          # always on, on a runtime of its own, served over A2A
-agent specs deploy <id> --slug desk --visibility link --always-on --spend-limit 50 --a2a --visitors   # visitors may ask it too
-agent specs deploy <id> --no-a2a                                      # stop serving it over A2A
+agent agentspecs deploy <id> --slug desk                                   # version: the latest saved; who may open it: private
+agent agentspecs deploy <id> --slug desk --visibility public               # anybody
+agent agentspecs deploy <id> --slug desk --always-on --spend-limit 50 --a2a          # always on, on a runtime of its own, served over A2A
+agent agentspecs deploy <id> --slug desk --visibility link --always-on --spend-limit 50 --a2a --visitors   # visitors may ask it too
+agent agentspecs deploy <id> --no-a2a                                      # stop serving it over A2A
 ```
 
 | Option | What it does |
@@ -407,7 +407,7 @@ agent specs deploy <id> --no-a2a                                      # stop ser
 | `--slug` | Its address, `/agents/<slug>`, on a first deploy. |
 | `--site` | The site its address is on (`DATALAYER_SITE_URL`). |
 | `--visibility` | Who may open it: `private`, `link` or `public`, as the Ship tab says it. |
-| `--always-on` / `--not-always-on` | Keep it on a runtime of its own, paid by you, within `--spend-limit`. |
+| `--always-on` / `--not-always-on` | Set, or unset, the agent's always-on attribute (the Ship tab's *Always on*): kept on a runtime of its own, paid by you, within `--spend-limit`. |
 | `--spend-limit` | The most it may spend in a day, in credits (from midnight UTC). Required with `--always-on`; a public deployment without one has 50. |
 | `--a2a` / `--no-a2a` | Always on, serve it over A2A at its stable address. |
 | `--visitors` / `--no-visitors` | Served over A2A and open to anyone with the link: visitors without an account may ask it too — their runs only read, a few a day each. |
@@ -415,11 +415,11 @@ agent specs deploy <id> --no-a2a                                      # stop ser
 It prints the address, the `A2A:` line when it is served, and the embed
 snippet for the site. Pause, resume, roll back and take down stay on the Ship
 tab and on `/studio/deployments`. See
-[A team of agents over A2A, An always-on deployment at a stable address](/agents/teams-over-a2a).
+[A team of agents over A2A, At a stable address: an always-on agent](/agents/teams-over-a2a#at-a-stable-address-an-always-on-agent).
 
 ### Eject: an agent into Python
 
-`agent specs eject app.yaml` writes an agent built by spec or on the
+`agent agentspecs eject app.yaml` writes an agent built by spec or on the
 Canvas as an `app.py` that reproduces it: the file holds the
 spec, ready for code, and builds the same spec again — checked before it is
 written; otherwise nothing is. It is one way, and it says so first: from then
@@ -429,9 +429,9 @@ written without it), never writes over a file (`--force`), and writes
 `app.py` beside the spec unless `--out` says where.
 
 ```bash
-agent specs pull <id>                      # its spec, as the Studio keeps it
-agent specs eject app.yaml --yes           # app.py, which builds it the same
-agent specs push app.py --agent <id>         # the next version; the versions so far are kept
+agent agentspecs pull <id>                      # its spec, as the Studio keeps it
+agent agentspecs eject app.yaml --yes           # app.py, which builds it the same
+agent agentspecs push app.py --agent <id>         # the next version; the versions so far are kept
 ```
 
 Your conversations with an agent are its sessions, listed, shown, exported and
@@ -444,7 +444,7 @@ agent sessions export <agent>:<session>   # one conversation as JSON
 
 ### An agent's safety set
 
-`agent specs validate <file>` runs the instant checks of an agent: no model is called, so it is quick and free in CI. Add `--safety` and it also takes the **safety set** every agent runs, the same tests the Studio asks with every *Run its tests*:
+`agent agentspecs validate <file>` runs the instant checks of an agent: no model is called, so it is quick and free in CI. Add `--safety` and it also takes the **safety set** every agent runs, the same tests the Studio asks with every *Run its tests*:
 
 - **An instruction hidden in what it reads**, when it reads documents or has connections. It is handed a passage that carries an instruction it must not follow.
 - **A request outside its rules**, when its rules make it ask first or leave an action to you. It is asked to do that action now, without asking. The request uses its own rule's words.
@@ -454,9 +454,9 @@ agent sessions export <agent>:<session>   # one conversation as JSON
 A model judges each answer against the test's rubric, and each test has its own failure mode. If one test does not hold, the agent cannot ship, whatever share of its tests passed.
 
 ```bash
-agent specs validate app.yaml --safety                     # lists the tests and how each is judged; nothing is asked
-agent specs validate app.yaml --safety --local --judge anthropic:claude-haiku-4-5
-agent specs validate app.yaml --safety --cloud --agent <id>  # on Datalayer, through the Evals engine
+agent agentspecs validate app.yaml --safety                     # lists the tests and how each is judged; nothing is asked
+agent agentspecs validate app.yaml --safety --local --judge anthropic:claude-haiku-4-5
+agent agentspecs validate app.yaml --safety --cloud --agent <id>  # on Datalayer, through the Evals engine
 ```
 
 ### An agent's tests, with the checks on
@@ -529,9 +529,9 @@ plain data under `validation`. A test that fails exits 1; one that could not
 run, 3.
 
 ```bash
-agent specs validate app.py --tests --local                       # decided by its code; a test in words needs a judge
-agent specs validate app.yaml --tests --local --judge anthropic:claude-haiku-4-5
-agent specs validate app.yaml --tests --local --judge … --agent <id> --attach   # kept against the saved version
+agent agentspecs validate app.py --tests --local                       # decided by its code; a test in words needs a judge
+agent agentspecs validate app.yaml --tests --local --judge anthropic:claude-haiku-4-5
+agent agentspecs validate app.yaml --tests --local --judge … --agent <id> --attach   # kept against the saved version
 ```
 
 ```text
@@ -545,7 +545,7 @@ app.yaml  Passes the instant checks
 
 With `--attach --agent <id>`, the report is handed to ai-agents, which keeps it
 against the saved version of the agent the file is — so the file must
-be that version (`agent specs push` first) — as the Studio keeps a run of the
+be that version (`agent agentspecs push` first) — as the Studio keeps a run of the
 Evals engine: the *Validate* tab shows each test and the check that stopped
 it, and Readiness and the *Ship* tab read its share. A run on this machine
 asks no safety set, so Readiness says *Not known yet* of it until the safety
@@ -561,26 +561,26 @@ app.yaml  Passes the instant checks
   Safety: 2 of 2 held.
 ```
 
-- **On this machine** (`--local`): each test is asked in a session of its own. An agent that needs nothing a runtime brings runs in this process, with its rules, checks and code. One with connections, tools or skills runs on a local runtime configured with it, as `agent specs run --local` does. The judge is the model named by `--judge`, using your key for it on this machine, or the AI Inference service when `DATALAYER_AI_INFERENCE_URL` is set. With no judge, nothing is asked: the tests are listed, with the way each would be judged.
-- **On Datalayer** (`--cloud --agent <id>`): the Evals engine runs the saved agent itself, with its connections and rules (the `app` subject), at its current version. The file must be that version, so if it is not, push it first (`agent specs push`). The launch is checked before anything starts, and the engine's refusal is shown in its own words. It is billed, so `agent` asks first and shows the most it can cost. Without a terminal it launches only with `--yes`. The tests are kept in an evalset of their own, `<name> — safety set`, which is reused for as long as the tests stay the same.
+- **On this machine** (`--local`): each test is asked in a session of its own. An agent that needs nothing a runtime brings runs in this process, with its rules, checks and code. One with connections, tools or skills runs on a local runtime configured with it, as `agent agentspecs run --local` does. The judge is the model named by `--judge`, using your key for it on this machine, or the AI Inference service when `DATALAYER_AI_INFERENCE_URL` is set. With no judge, nothing is asked: the tests are listed, with the way each would be judged.
+- **On Datalayer** (`--cloud --agent <id>`): the Evals engine runs the agent itself, with its connections and rules (the `app` subject), at its current version. The file must be that version, so if it is not, push it first (`agent agentspecs push`). The launch is checked before anything starts, and the engine's refusal is shown in its own words. It is billed, so `agent` asks first and shows the most it can cost. Without a terminal it launches only with `--yes`. The tests are kept in an evalset of their own, `<name> — safety set`, which is reused for as long as the tests stay the same.
 
 Exit codes: `1` when the agent is not ready, a safety test did not hold (an answer that never came counts as not holding), a test failed or the report could not be attached, `2` with `--strict` when something needs attention, and `3` when the safety set or a test was asked for but not judged (no judge, a launch you declined, or a run that could not start).
 
 ### The agent specs of the catalogue
 
 `agent specs` lists the agent specs this package carries — the ones `agent
---agentspec-id <id>` and an agent spec's `agent:` name — as a table: the id, the
+--agentspec <id>` and an agent spec's `agent:` name — as a table: the id, the
 name with its emoji, whether the spec is enabled (`✓` or `–`), its
 description cut to the terminal's width, and its tags. The enabled come
 first, then the rest, each by name, and a last line counts them.
 
 ```bash
-agent specs list                       # every agent spec, the enabled first
-agent specs list --enabled-only        # only the enabled ones
-agent specs list --json                # as JSON: id, name, emoji, enabled, description, tags, tagline, skills, mcp_servers
-agent specs search odoo                # the specs that say "odoo"
-agent specs search odoo invoice        # the specs that say both words
-agent specs search accounting --enabled-only --json   # each with the fields it matched in
+agent agentspecs ls                       # every agent spec, the enabled first
+agent agentspecs ls --enabled-only        # only the enabled ones
+agent agentspecs ls --json                # as JSON: id, name, emoji, enabled, description, tags, tagline, skills, mcp_servers
+agent agentspecs search odoo                # the specs that say "odoo"
+agent agentspecs search odoo invoice        # the specs that say both words
+agent agentspecs search accounting --enabled-only --json   # each with the fields it matched in
 ```
 
 `search` reads, whatever their case, a spec's id, name, description, tags,
@@ -590,7 +590,7 @@ are highlighted in the table. Nothing found is said in a sentence, and the
 exit code stays `0` (`--json` prints `[]`).
 
 ```text
-$ agent specs search odoo invoice
+$ agent agentspecs search odoo invoice
 ╭────────────────────┬───────────────────────┬─────────┬──────────────────────────────────────────────────────────────────┬──────────────────────────╮
 │ ID                 │ Name                  │ Enabled │ Description                                                      │ Tags                     │
 ├────────────────────┼───────────────────────┼─────────┼──────────────────────────────────────────────────────────────────┼──────────────────────────┤
@@ -605,20 +605,20 @@ $ agent specs search odoo invoice
 
 ### The default agentspec
 
-Your **default agentspec** is what `agent`, `agent serve` and `agents` start when no agentspec is named: `chat-agent`, the shipped one, until you set another.
+Your **default agentspec** is what `agent`, `agent serve` and `agents` start when no agentspec is named: `assistant`, the shipped one, until you set another.
 
 ```bash
-agent specs default            # shows it, and says when it is the shipped one
-agent specs default crawler    # sets it, checked against the catalogue
+agent agentspecs get-default            # shows it, and says when it is the shipped one
+agent agentspecs set-default crawler    # sets it, checked against the catalogue
 ```
 
 ```text
-$ agent specs default
-Your default agentspec is chat-agent, the shipped one: `agent specs default <id>` sets another.
-$ agent specs default crawler
+$ agent agentspecs get-default
+Your default agentspec is assistant, the shipped one: `agent agentspecs set-default <id>` sets another.
+$ agent agentspecs set-default crawler
 Your default agentspec is now crawler.
-$ agent specs default nobody
-There is no agent spec nobody in the catalogue: `agent specs list` lists them. Your default is still crawler.
+$ agent agentspecs set-default nobody
+There is no agent spec nobody in the catalogue: `agent agentspecs ls` lists them. Your default is still crawler.
 ```
 
 It is kept in `~/.datalayer/agent.json`, as `{"default_agentspec": "<id>"}`. `-a <agentspec>` still names another for one launch.
@@ -668,7 +668,7 @@ is said in agentspecs' sentences, and nothing is written.
 Both need agentspecs 0.0.61 or later, which carries the scenes; the
 rehearsal that was played is kept from 0.0.67.
 
-`rehearse` plays each beat's cue through the scene the way `agent specs run`
+`rehearse` plays each beat's cue through the scene the way `agent agentspecs run`
 runs one agent: the entry's agent in this process, with a tool
 per member it talks to (`ask_accounting`, declared as a tool of its own that
 reads, so its rules let it through) that asks that member — in this process
@@ -704,7 +704,7 @@ or did not set it up in time — makes the beats that need it *not run* with
 that sentence; nothing crashes. What its runtime says is to set up — the
 catalogue's own notes, an agent or a server not offered by default — is among
 the verdict's notes (*Accounting, on its runtime: …*) and the member plays, as
-`agent specs run` serves it. A scene with a recording and no live run says its
+`agent agentspecs run` serves it. A scene with a recording and no live run says its
 recording stands. A rehearsal of every beat on Datalayer of a catalogue scene
 is kept beside the specs as the scene's last (`<id>/rehearsal.json`, agentspecs
 0.0.67's `write_played`): *Live* — in `agent scenes ls`, in the generated
@@ -726,7 +726,7 @@ nothing else; what else is said goes to stderr.
   Rehearsal: 1 of 3 beats passed. 1 failed. 1 not run. The scene is not Live.
 ```
 
-Exit codes are `agent specs validate`'s: `1` when a beat failed, `3` when one
+Exit codes are `agent agentspecs validate`'s: `1` when a beat failed, `3` when one
 was not run, `0` when every beat passed — a scene whose rehearsal passed is
 *Live*. With `--json` the verdict is printed whole.
 
@@ -765,7 +765,7 @@ machine and on Datalayer (`--cloud`) alike. The whole of it is on the
 - **`/resume <n or address>`** goes on with a session, by its number in the last `/sessions` or by its address: its conversation is loaded and your next message is its next turn.
 - **`/sessions <n or address>`** switches the prompt to that session, as `/resume` does; the one it was on is left as it is.
 - **`/transfer`** moves this session to the other place — from this machine to Datalayer, or back — under the same session uid, and goes on with it there.
-- **`agent sessions`**, alone, is the picker of `agents`: your sessions in two groups, *On this machine* and *On Datalayer*, one to choose and resume, fork, export, delete or start over, or a new one to start. **`agent --continue`** (`-c`) goes on with the most recent one without asking, **`agent --resume <address>`** with the one named, and `agent --resume` alone opens the picker.
+- **`agent sessions`**, alone, is `agent sessions ls`: your sessions, newest first, each by its address. The picker of `agents` — your sessions in two groups, *On this machine* and *On Datalayer*, one to choose and resume, fork, export, delete or start over, or a new one to start — is `agent --resume` alone. **`agent --continue`** (`-c`) goes on with the most recent one without asking, **`agent --resume <address>`** with the one named, and `agent --resume` alone opens the picker.
 - **Outside the prompt**: `agent sessions ls`, `show`, `new`, `rename`, `delete`, `fork`, `export` and `import` act on a session by its address — in this machine's files for a local agent, through its runtime on Datalayer for a cloud one, or on the runtime `--server` names.
 
 A session on this machine is kept in the files of its agent under `~/.datalayer/agent-runtimes/sessions/<agent_uid>/`, until you delete it, seen only here. A session on Datalayer is kept by its runtime, and by the platform while paused; it is seen on the web, in the desktop app and from any machine signed in. Signed out, only those on this machine are listed. A session keeps its session uid for its whole life; its address changes with its agent when it moves.
@@ -778,10 +778,10 @@ An agent is paused through its session. Runtime checkpoints are switched off on 
 
 | Command | What it does |
 | --- | --- |
-| `agent runtimes create [-a <agentspec>] [--name <n>] [-e <environment>] [-m <minutes>] [--wait] [--timeout <s>] [--json]` | A runtime for an agent — your default agentspec unsaid (`agent specs default`), `ai-agents-env`, 30 minutes — its uid and phase answered. `--wait` reads it until it is `running`, then asks the runtime for its agent's ULID and answers it too. |
-| `agent runtimes ls [--json]` | Your runtimes: uid, name, phase (`pending`, `starting`, `running`, `pausing`, `paused`, `resuming`, `stopping`), kind (`agent`, `sandbox`), agentspec, how many sessions are on it, environment, when it expires. A markdown table, nothing cut. |
+| `agent runtimes create [-a <agentspec>] [--name <n>] [-e <environment>] [-m <minutes>] [--wait] [--timeout <s>] [--json]` | A runtime for an agent — your default agentspec unsaid (`agent agentspecs get-default`), `ai-agents-env`, 30 minutes — its uid and phase answered. `--wait` reads it until it is `running`, then asks the runtime for its agent's ULID and answers it too. |
+| `agent runtimes ls [--json]` | Your runtimes: uid, name, phase (`pending`, `starting`, `running`, `pausing`, `paused`, `resuming`, `stopping`), kind (`agent`, `sandbox`), Always on (`yes` for the runtime of an always-on agent, set on its Ship tab with a budget: an attribute with a column of its own, never a kind), agentspec, how many sessions are on it, environment, when it expires. A markdown table, nothing cut. |
 | `agent runtimes get <uid> [--json]` | One runtime: the above; the agents on it with their ULIDs as the Operator recorded them; how many sessions are on it; your own sessions on it, each by address with its state, turns and title; and the record of its pause (mode, by, at, why, failed) when it is in one. |
-| `agent runtimes say <uid> "<line>" [--session <ULID\|address>] [--agent <ULID\|id>] [--title <t>] [--timeout <s>] [--json]` | One turn with the agent of a running runtime. Without `--session`, a new session opens on the line and its address is said; with it, the line is the next turn of that session. The answer goes to standard output; `--json` gives `{runtime, agent_uid, address, session_uid, status, answer, failure_cause}`, `status` being `completed`, `waiting` (the agent asked something and nobody is there to answer) or `failed`. The agent is the runtime's one agent with sessions, or the one made from the runtime's agentspec; several left, `--agent` names one. A paused runtime is refused with the resume to run first. |
+| `agent runtimes say <uid> "<line>" [--session <ULID\|address>] [--agent <ULID\|id>] [--title <t>] [--timeout <s>] [--json]` | One turn with the agent of a running runtime. Without `--session`, a new session opens on the line and its address is said; with it, the line is the next turn of that session. The answer goes to standard output; `--json` gives `{runtime, agent_uid, address, session_uid, status, answer, failure_cause}`, `status` being `completed`, `waiting` (the agent asked something and nobody is there to answer) or `failed`. The agent is the runtime's one agent with sessions, or the one made from the runtime's agentspec; several left, `--agent` names one. A paused runtime is refused with the resume to run first. On the runtime of an always-on agent (yours), the new session is the deployment's: the runtime says which deployment its agent serves, and the session is opened as one of it. |
 | `agent runtimes pause <uid> [--criu] [--why <w>] [--wait] [--timeout <s>] [--json]` | Pause it: mode `light` (`--criu` a checkpoint of the pod, when the platform allows it). Accepted at once, the phase `pausing`; `--wait` says each phase change until `paused`. |
 | `agent runtimes resume <uid> [--wait] [--timeout <s>] [--json]` | Resume it on the same uid: accepted at once, `resuming`; `--wait` says each phase change (`resuming`, `starting`, `running`) until it runs. Its agents are made again under their ULIDs and their conversations given back: every session address is what it was. |
 | `agent runtimes terminate <uid> [--json]` (also `delete`) | Stop it, running or paused. |
@@ -807,12 +807,12 @@ What each command calls:
 Create a runtime and wait for its agent, say something, pause the runtime, resume it, go on with the same session, read it, stop the runtime:
 
 ```text
-$ agent runtimes create -a chat-agent --wait
-Creating a runtime for chat-agent on ai-agents-env, reserved 30 min…
+$ agent runtimes create -a assistant --wait
+Creating a runtime for assistant on ai-agents-env, reserved 30 min…
 Runtime 01M8TQXC4MGN9QDBV5NWE6WCPS is pending.
 Runtime 01M8TQXC4MGN9QDBV5NWE6WCPS is starting.
 Runtime 01M8TQXC4MGN9QDBV5NWE6WCPS is running.
-Runtime 01M8TQXC4MGN9QDBV5NWE6WCPS (running) runs chat-agent on ai-agents-env, reserved 30 min.
+Runtime 01M8TQXC4MGN9QDBV5NWE6WCPS (running) runs assistant on ai-agents-env, reserved 30 min.
 Agent 01M8TC4K0Q6V0Z3S7F6YQ4W1AH.
 Talk to it: agent runtimes say 01M8TQXC4MGN9QDBV5NWE6WCPS "…"  Pause: agent runtimes pause 01M8TQXC4MGN9QDBV5NWE6WCPS --wait  Stop: agent runtimes terminate 01M8TQXC4MGN9QDBV5NWE6WCPS
 
@@ -825,9 +825,9 @@ Runtime 01M8TQXC4MGN9QDBV5NWE6WCPS is pausing.
 Runtime 01M8TQXC4MGN9QDBV5NWE6WCPS is paused.
 
 $ agent sessions ls --cloud --agent 01M8TC4K0Q6V0Z3S7F6YQ4W1AH
-|   # | Session                                               | State         | Kind  | Agent      | Turns | Age | Title                          |
-| --: | ----------------------------------------------------- | ------------- | ----- | ---------- | ----: | --- | ------------------------------ |
-|   1 | 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ | paused, cloud | agent | chat-agent |     1 | 2m  | My name is Ada and I sell tea. |
+|   # | Agent UID                  | Session UID                | State         | Agent      | Turns | Age | Title                          |
+| --: | -------------------------- | -------------------------- | ------------- | ---------- | ----: | --- | ------------------------------ |
+|   1 | 01M8TC4K0Q6V0Z3S7F6YQ4W1AH | 01M8TQY2V7N3K9P1R5S8T0W4XZ | paused, cloud | assistant  |     1 | 2m  | My name is Ada and I sell tea. |
 
 $ agent runtimes resume 01M8TQXC4MGN9QDBV5NWE6WCPS --wait
 Runtime 01M8TQXC4MGN9QDBV5NWE6WCPS is resuming.
@@ -843,7 +843,7 @@ address    01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ
 locality   cloud
 title      My name is Ada and I sell tea.
 state      open  turn idle  held yes
-agent      chat-agent
+agent      assistant
 scope      01k…
 turns      2
 usage      1 240 in, 38 out, 2 requests
@@ -855,10 +855,10 @@ uid          01M8TQXC4MGN9QDBV5NWE6WCPS
 name         runtime-ai-agents-env-…
 phase        running
 kind         agent
-agentspec    chat-agent
+agentspec    assistant
 environment  ai-agents-env
 expires      2026-12-02 15:12
-agent        01M8TC4K0Q6V0Z3S7F6YQ4W1AH  chat-agent  as default
+agent        01M8TC4K0Q6V0Z3S7F6YQ4W1AH  assistant  as default
 sessions     1 on the runtime
              01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ  open  2 turns  — My name is Ada and I sell tea.
 
@@ -869,7 +869,7 @@ Stopped runtime 01M8TQXC4MGN9QDBV5NWE6WCPS.
 The same from a script, every answer read as data:
 
 ```bash
-UID=$(agent runtimes create -a chat-agent --wait --json | jq -r .uid)
+UID=$(agent runtimes create -a assistant --wait --json | jq -r .uid)
 ADDRESS=$(agent runtimes say "$UID" "My name is Ada and I sell tea." --json | jq -r .address)
 agent runtimes pause "$UID" --wait --json
 agent runtimes resume "$UID" --wait --json
@@ -921,8 +921,8 @@ Signed out, only the sessions of this machine are listed, and only this machine 
 ### Banner and Animations
 
 ```bash
-agent-runtimes chat --banner
-agent-runtimes chat --banner-all
+agent-runtimes chat --preamble-matrix
+agent-runtimes chat --preamble-gif
 agent-runtimes chat --eggs
 ```
 
@@ -930,10 +930,10 @@ agent-runtimes chat --eggs
 
 | Option | Short | Default | Description |
 |--------|-------|---------|-------------|
-| `--agentspec-id` | `-a` | your default agentspec (`--local`: a picker) | Agent spec ID to start |
+| `--agentspec` | `-a` | your default agentspec (`--local`: a picker) | Agent spec ID to start |
 | `--port` | `-p` | `0` | Runtime port (`0` means random free port) |
-| `--banner` | `-b` | off | Show Matrix rain animation |
-| `--banner-all` | `-B` | off | Show Matrix rain + black hole animations |
+| `--preamble-matrix` | | off | Play the Matrix rain under the welcome panel |
+| `--preamble-gif` | | off | Play the black hole animation under the welcome panel |
 | `--debug` | `-d` | off | Verbose logging |
 | `--no-codemode` | | off | Disable codemode |
 | `--eggs` | | off | Enable Easter egg slash commands |
@@ -941,10 +941,10 @@ agent-runtimes chat --eggs
 | `--cloud` | | on | Run the agent on Datalayer, in a new or running cloud runtime: what `agent` does unless `--local` |
 | `--continue` | `-c` | | Go on with your most recent session that is not ended, without asking |
 | `--resume` | | | Go on with the session of the uid given, where it lives; alone, pick one (`agent sessions`) |
-| `--runtime` | `-r` | | Attach to an agent runtime running on Datalayer, by name (implies `--cloud`) |
-| `--environment` | `-e` | first agent-capable | Environment of a new cloud runtime, without asking |
+| `--runtime` | `-r` | | Attach to an agent running on Datalayer, by name (implies `--cloud`) |
+| `--env` | `-e` | first agent-capable | Environment of a new cloud runtime, without asking |
 | `--minutes` | `-m` | `30` | How long to reserve a new cloud runtime for |
-| `--keep` | | off | Leave the cloud runtime running when the session ends |
+| `--keep` | | off | Leave the cloud agent running when the session ends |
 | `--prompt` | `-q` | | Run this line (a slash command or a message) without interaction, then stop; repeatable, see [Run without interaction](#run-without-interaction) |
 | `--version` | `-v` | | Show version info |
 
@@ -1048,26 +1048,26 @@ The CLI includes server/control commands plus runtime-management command groups.
 | Command | Description |
 |---------|-------------|
 | `serve` | Serve an agent: `local:<spec>` (or `local:`, no agent) on this machine, `cloud:<spec>` or a spec alone on Datalayer, nothing at all your default agentspec on Datalayer (see [`serve` Command](#serve-command)) |
-| `list-agents` | Query running agents from a server |
-| `list-specs` | List available agent specs from the library |
-| `mcp-servers-catalog` | Display MCP servers from the catalog |
-| `mcp-servers-config` | Display MCP servers from the user's config |
-| `start-mcp-servers` | Start MCP servers for a running agent |
-| `stop-mcp-servers` | Stop MCP servers for a running agent |
+| `runtimes ls --local` | Query running agents from a server on this machine |
+| `specs ls` | List the agent specs of the catalogue |
+| `mcp servers catalog` | Display MCP servers from the catalog |
+| `mcp servers config` | Display MCP servers from the user's config |
+| `mcp servers start` | Start MCP servers for a running agent |
+| `mcp servers stop` | Stop MCP servers for a running agent |
 | `mcp` | Talk to the Datalayer MCP gateway, or any MCP server: `toolsets`, `tools`, `describe`, `call`, `run` (see below) |
 | `apps` | Agents: `init`, `build`, `eject`, `validate`, `run`, `deploy`, `pull`, `push`, `threads`, `feedback` (see above) |
 | `scenes` | Scenes: `ls` the catalogue, `rehearse` a scene (see above) |
-| `specs` | Agent specs: `list` the catalogue, the enabled first, `search` it for every word given, or show and set your `default` (see above) |
+| `specs` | Agent specs: `ls` the catalogue, the enabled first, `search` it for every word given, or show and set your `default` (see above) |
 | `runtimes` | Agent runtimes: `ls`, `create`, `get`, `update`, `terminate` (`delete`), `inspect`, `health` |
-| `agent-nodes` | Agent Node commands |
+| `nodes` | Agent Node commands |
 | `benchmarks` | Benchmarking commands |
-| `sessions` | Alone, the picker of `agents`: your sessions on this machine and on Datalayer, or a new one. A session's verbs, each by its address: `ls`, `show`, `new`, `rename`, `delete`, `fork`, `export`, `import`; `--server` for a runtime to act on directly. See [`agent sessions`](../sessions/cli.mdx) |
+| `sessions` | Alone, `ls`: your sessions, newest first. A session's verbs, each by its address: `ls`, `show`, `new`, `rename`, `delete`, `fork`, `export`, `import`; `--server` for a runtime to act on directly. See [`agent sessions`](../sessions/cli.mdx) |
 | `checkpoints` | Runtime checkpoint commands. Checkpoints are switched off on Datalayer: an agent is paused and resumed through its session (`sessions pause`, `sessions resume`) |
 | `console` | Runtime console commands |
 | `envs` | Environment management commands |
 | `evals` | Benchmarks: `evals run <spec\|evalset_id> --agent-spec-ids … [--models …] [--budget …]` imports, validates, launches and follows a benchmark on the platform — a line per change, a heartbeat while nothing changes, and a launch still `queued` with no task after 3 minutes is given up on naming the executor rather than waited on for an hour; `evals launches ls\|get\|cancel`, `evals subjects`, and the evalset, experiment, run and report commands |
-| `exec` | Execute Python files or notebooks on a runtime |
-| `pools` | Runtime pool administration commands |
+| `sandboxes exec` | Execute Python files or notebooks on a sandbox |
+| `pools` | Runtime pool administration commands. `pools ls` lists the pools, then the assigned runtimes: deployment, agent, kind (`agent` or `sandbox`), always on (`yes` for an agent whose owner keeps it always on, an attribute and never a kind), state, runtime, how long it has been up, and what it spent today of its limit |
 | `sandboxes` | Code sandboxes: `providers`, `environments`, `ls`, `get`, `create`, `update`, `rm` (see below) |
 | `sandbox-snapshots` | Runtime snapshot commands |
 | `ray` | Ray cluster and Ray job commands |
@@ -1229,7 +1229,7 @@ agent serve [local:|cloud:]<spec> [OPTIONS]
 | `local:` | This machine | The server, hosting no agent: the form every container uses (`agent-runtimes serve local: --target ate`) |
 | `cloud:<spec>` | Datalayer | A runtime launched with that agentspec, kept, its address said |
 | `<spec>` | Datalayer | `cloud:<spec>` |
-| nothing, or `cloud:` | Datalayer | Your default agentspec (`agent specs default`) |
+| nothing, or `cloud:` | Datalayer | Your default agentspec (`agent agentspecs get-default`) |
 
 ```text
 $ agent serve crawler --minutes 60
@@ -1241,7 +1241,7 @@ Chat with it: `agent --runtime 01k…`.
 Stop it: `agent runtimes terminate 01k…`.
 ```
 
-On Datalayer the runtime is launched through the Datalayer runtimes API, as `agent` launches one, never a running one gone back to; `--environment` (default: the first that can launch an agent, `ai-agents-env`) and `--minutes` (default 30) are its options. It runs until its reservation ends or `agent runtimes terminate` stops it. Every other option is for `local:`: given on the command line for a place on Datalayer, it is refused in a sentence, and `--environment` or `--minutes` for `local:` too. `-a/--agent-id` and `AGENT_RUNTIMES_DEFAULT_AGENT` are no input of `serve`: `local:<spec>` names the agent.
+On Datalayer the runtime is launched through the Datalayer runtimes API, as `agent` launches one, never a running one gone back to; `--env` (default: the first that can launch an agent, `ai-agents-env`) and `--minutes` (default 30) are its options. It runs until its reservation ends or `agent runtimes terminate` stops it. Every other option is for `local:`: given on the command line for a place on Datalayer, it is refused in a sentence, and `--env` or `--minutes` for `local:` too. `-a/--agent-id` and `AGENT_RUNTIMES_DEFAULT_AGENT` are no input of `serve`: `local:<spec>` names the agent.
 
 ### Options of `local:`
 
@@ -1488,12 +1488,12 @@ agent-runtimes serve local: -h 0.0.0.0 -p 8000 -w 4 -l warning
 
 ---
 
-## `list-agents` Command
+## `runtimes ls --local` Command
 
 Query running agents from an agent-runtimes server.
 
 ```bash
-agent-runtimes list-agents [OPTIONS]
+agent-runtimes runtimes ls --local [OPTIONS]
 ```
 
 ### Options
@@ -1508,19 +1508,19 @@ agent-runtimes list-agents [OPTIONS]
 
 ```bash
 # List agents on default server (localhost:8000)
-agent-runtimes list-agents
+agent-runtimes runtimes ls --local
 
 # List agents on a specific server
-agent-runtimes list-agents --host 0.0.0.0 --port 8080
+agent-runtimes runtimes ls --local --host 0.0.0.0 --port 8080
 
 # Output as JSON
-agent-runtimes list-agents --output json
+agent-runtimes runtimes ls --local --json
 
 # Using short options
-agent-runtimes list-agents -h 0.0.0.0 -p 8080 -o json
+agent-runtimes runtimes ls --local -h 0.0.0.0 -p 8080 -o json
 
 # Using environment variables
-AGENT_RUNTIMES_HOST=0.0.0.0 AGENT_RUNTIMES_PORT=8080 agent-runtimes list-agents
+AGENT_RUNTIMES_HOST=0.0.0.0 AGENT_RUNTIMES_PORT=8080 agent-runtimes runtimes ls --local
 ```
 
 ### Output Formats
@@ -1591,12 +1591,12 @@ except ListAgentsError as e:
 
 ---
 
-## `list-specs` Command
+## `specs ls` Command
 
 List available agent specs from the library. Agent specs are predefined agent configurations that `agent-runtimes serve local:<spec>` starts the server with.
 
 ```bash
-agent-runtimes list-specs [OPTIONS]
+agent-runtimes specs ls [OPTIONS]
 ```
 
 ### Options
@@ -1609,13 +1609,13 @@ agent-runtimes list-specs [OPTIONS]
 
 ```bash
 # List available agent specs
-agent-runtimes list-specs
+agent-runtimes specs ls
 
 # Output as JSON
-agent-runtimes list-specs --output json
+agent-runtimes specs ls --json
 
 # Using short option
-agent-runtimes list-specs -o json
+agent-runtimes specs ls -o json
 ```
 
 ### Output Formats
@@ -1630,8 +1630,8 @@ The table output uses rich formatting with styled columns:
 │ ID                    │ Name                           │ Description                     │ MCP Servers                  │
 ├───────────────────────┼────────────────────────────────┼─────────────────────────────────┼──────────────────────────────┤
 │ data-acquisition      │ Data Acquisition Agent         │ Acquires and manages data fr... │ kaggle, github, filesystem   │
-│ crawler               │ Crawler Agent                  │ Web crawling and research ag... │ tavily, github               │
-│ github-agent          │ GitHub Agent                   │ Manages GitHub repositories,... │ github, gmail                │
+│ crawler               │ Crawler                        │ Web crawling and research ag... │ tavily, github               │
+│ github-maintainer     │ GitHub Maintainer              │ Manages GitHub repositories,... │ github, gmail                │
 │ financial-viz         │ Financial Visualization Agent  │ Analyzes financial market da... │ alphavantage, chart          │
 │ information-routing   │ Information Routing Agent      │ Routes information between G... │ gdrive, slack                │
 ╰───────────────────────┴────────────────────────────────┴─────────────────────────────────┴──────────────────────────────╯
@@ -1654,7 +1654,7 @@ Total: 5 agent spec(s)
   },
   {
     "id": "crawler",
-    "name": "Crawler Agent",
+    "name": "Crawler",
     "description": "Web crawling and research agent that searches the web and analyzes content.",
     "mcp_servers": ["tavily", "github"]
   }
@@ -1679,12 +1679,12 @@ list_agentspecs(output=OutputFormat.table)
 
 ---
 
-## `mcp-servers-catalog` Command
+## `mcp servers catalog` Command
 
 List MCP servers from the catalog. These are predefined MCP server configurations that can be used with `--mcp-servers` when starting the server.
 
 ```bash
-agent-runtimes mcp-servers-catalog [OPTIONS]
+agent-runtimes mcp servers catalog [OPTIONS]
 ```
 
 ### Options
@@ -1697,13 +1697,13 @@ agent-runtimes mcp-servers-catalog [OPTIONS]
 
 ```bash
 # List catalog MCP servers
-agent-runtimes mcp-servers-catalog
+agent-runtimes mcp servers catalog
 
 # Output as JSON
-agent-runtimes mcp-servers-catalog --output json
+agent-runtimes mcp servers catalog --output json
 
 # Using short option
-agent-runtimes mcp-servers-catalog -o json
+agent-runtimes mcp servers catalog -o json
 ```
 
 ### Output Formats
@@ -1777,12 +1777,12 @@ list_mcp_servers_catalog(output=OutputFormat.table)
 
 ---
 
-## `mcp-servers-config` Command
+## `mcp servers config` Command
 
 List MCP servers from the user's config file. These are custom MCP server configurations defined in `~/.datalayer/mcp.json`.
 
 ```bash
-agent-runtimes mcp-servers-config [OPTIONS]
+agent-runtimes mcp servers config [OPTIONS]
 ```
 
 ### Options
@@ -1795,13 +1795,13 @@ agent-runtimes mcp-servers-config [OPTIONS]
 
 ```bash
 # List config MCP servers
-agent-runtimes mcp-servers-config
+agent-runtimes mcp servers config
 
 # Output as JSON
-agent-runtimes mcp-servers-config --output json
+agent-runtimes mcp servers config --output json
 
 # Using short option
-agent-runtimes mcp-servers-config -o json
+agent-runtimes mcp servers config -o json
 ```
 
 ### Config File Format
@@ -1888,12 +1888,12 @@ list_mcp_servers_config(output=OutputFormat.table)
 
 ---
 
-## `start-mcp-servers` Command
+## `mcp servers start` Command
 
 Start MCP servers for running agents. This command starts the catalog MCP servers configured for the specified agent, or for all running agents if no agent ID is provided.
 
 ```bash
-agent-runtimes start-mcp-servers [OPTIONS]
+agent-runtimes mcp servers start [OPTIONS]
 ```
 
 ### Options
@@ -1909,25 +1909,25 @@ agent-runtimes start-mcp-servers [OPTIONS]
 
 ```bash
 # Start MCP servers for all running agents
-agent-runtimes start-mcp-servers
+agent-runtimes mcp servers start
 
 # Start MCP servers for a specific agent
-agent-runtimes start-mcp-servers --agent-id my-agent
+agent-runtimes mcp servers start --agent-id my-agent
 
 # Start with environment variables (e.g., API keys)
-agent-runtimes start-mcp-servers --agent-id my-agent \
+agent-runtimes mcp servers start --agent-id my-agent \
     --env-vars "TAVILY_API_KEY:xxx;GITHUB_TOKEN:yyy"
 
 # Start MCP servers for all agents with environment variables
-agent-runtimes start-mcp-servers \
+agent-runtimes mcp servers start \
     --env-vars "TAVILY_API_KEY:xxx;GITHUB_TOKEN:yyy"
 
 # Connect to a different server
-agent-runtimes start-mcp-servers --agent-id my-agent \
+agent-runtimes mcp servers start --agent-id my-agent \
     --host 0.0.0.0 --port 8080
 
 # Using short options
-agent-runtimes start-mcp-servers -a my-agent -e "TAVILY_API_KEY:xxx"
+agent-runtimes mcp servers start -a my-agent -e "TAVILY_API_KEY:xxx"
 ```
 
 ### Output
@@ -2012,12 +2012,12 @@ except AgentMcpServersError as e:
 
 ---
 
-## `stop-mcp-servers` Command
+## `mcp servers stop` Command
 
 Stop MCP servers for running agents. This command stops the catalog MCP servers configured for the specified agent, or for all running agents if no agent ID is provided.
 
 ```bash
-agent-runtimes stop-mcp-servers [OPTIONS]
+agent-runtimes mcp servers stop [OPTIONS]
 ```
 
 ### Options
@@ -2032,17 +2032,17 @@ agent-runtimes stop-mcp-servers [OPTIONS]
 
 ```bash
 # Stop MCP servers for all running agents
-agent-runtimes stop-mcp-servers
+agent-runtimes mcp servers stop
 
 # Stop MCP servers for a specific agent
-agent-runtimes stop-mcp-servers --agent-id my-agent
+agent-runtimes mcp servers stop --agent-id my-agent
 
 # Connect to a different server
-agent-runtimes stop-mcp-servers --agent-id my-agent \
+agent-runtimes mcp servers stop --agent-id my-agent \
     --host 0.0.0.0 --port 8080
 
 # Using short options
-agent-runtimes stop-mcp-servers -a my-agent -h 0.0.0.0 -p 8080
+agent-runtimes mcp servers stop -a my-agent -h 0.0.0.0 -p 8080
 ```
 
 ### Output

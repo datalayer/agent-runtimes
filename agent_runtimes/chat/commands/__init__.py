@@ -57,6 +57,7 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
         (
             "help",
             "status",
+            "whoami",
             "clear",
             "cls",
             "exit",
@@ -85,7 +86,7 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "surface",
         ),
     ),
-    ("Fun", ("rain", "about", "gif")),
+    ("Fun", ("matrix", "about", "gif")),
 )
 
 
@@ -169,6 +170,7 @@ def build_registry(
         tools_last,
         transfer,
         voice,
+        whoami,
     )
 
     # Core commands always registered
@@ -177,6 +179,7 @@ def build_registry(
         clear,
         help,
         status,
+        whoami,
         exit,
         agents,
         tools,
@@ -206,9 +209,9 @@ def build_registry(
 
     # Conditionally add egg commands
     if eggs:
-        from . import about, gif, rain
+        from . import about, gif, matrix
 
-        modules.extend([rain, about, gif])
+        modules.extend([matrix, about, gif])
 
     # Conditionally add jupyter command
     if jupyter_url:

@@ -49,6 +49,20 @@ from agent_runtimes.sandboxes.code_sandbox_snapshots import (
 
 logger = logging.getLogger(__name__)
 
+#: Where Runtimes answers for the Operator's `Agent` objects.
+AGENTS_API_PATH = "/api/runtimes/v1/agents"
+#: The phases an Agent is listed by.
+AGENT_PHASES = ("draft", "running", "paused", "stopped")
+
+
+class AgentRefusedError(RuntimeError):
+    """Datalayer refused an Agent call: ``status`` the HTTP status, ``reason`` its sentence."""
+
+    def __init__(self, status: int, reason: str) -> None:
+        super().__init__(reason)
+        self.status = status
+        self.reason = reason
+
 
 def _runtime_environment_name(runtime_data: dict[str, Any]) -> str:
     environment = runtime_data.get("environment")
@@ -691,7 +705,7 @@ def run_cloud_agent_chat(
     timeout: int = 300,
     chat_id: str = "",
 ) -> dict[str, Any]:
-    """Send a single prompt to a cloud runtime agent via Vercel AI.
+    """Send a single prompt to an agent on a cloud runtime via Vercel AI.
 
     ``chat_id`` names the chat — the session an agent records the
     turn under — for a caller that reads that record afterwards.
@@ -1103,6 +1117,57 @@ class AgentClient(
             return None
         return publication
 
+    def _priced(
+        self, environment: str, version: Optional[Union[int, str]] = None
+    ) -> tuple[str, float, bool]:
+        """The environment launched, what a second of it costs, and whether
+        that was remembered from a listing of the last hour; refused
+        (`ValueError`) when it is not found or cannot be priced.
+        """
+        recalled = environment_prices.recall(self._urls.runtimes_url, environment)
+        entry = None
+        if recalled is None:
+            envs = self.list_environments()
+            entry = next((env for env in envs if env.name == environment), None)
+        if recalled is not None:
+            burning_rate, size_class = recalled
+        elif entry is not None:
+            burning_rate, size_class = entry.burning_rate, entry.size_class
+        else:
+            # Somebody else's published version is in nobody's listing but
+            # its owner's: it is launched by its version uid, priced by the
+            # rate its publication carries.
+            publication = self._publication_to_launch(environment, version)
+            if publication is None:
+                raise ValueError(
+                    f"Environment '{environment}' not found. Available environments: "
+                    f"{self._available_environments_names}"
+                )
+            environment = publication.environment_uid
+            burning_rate = publication.burning_rate or 0.0
+            size_class = publication.snapshot.size_class
+        # A class nothing prices is refused rather than reserved at zero,
+        # which would ask the platform for a runtime it will not start.
+        if size_class and not burning_rate:
+            raise ValueError(
+                f"Environment '{environment}' runs on the size class '{size_class}', "
+                "which has no burning rate: it cannot be priced, so no runtime is created."
+            )
+        return environment, burning_rate, recalled is not None
+
+    def launch_credits(
+        self,
+        environment: str,
+        time_reservation: Minutes,
+        version: Optional[Union[int, str]] = None,
+    ) -> float:
+        """The most a launch of ``time_reservation`` minutes in ``environment``
+        reserves, in credits: what `create_runtime` sends as its limit, and an
+        Agent's ``max_credits``.
+        """
+        _, burning_rate, _ = self._priced(environment, version)
+        return burning_rate * 60.0 * time_reservation
+
     def create_runtime(
         self,
         name: Optional[str] = None,
@@ -1161,10 +1226,10 @@ class AgentClient(
         agentspec : Optional[dict[str, Any]], optional
             The agent spec of the agent the runtime is launched for: its
             connections' secrets are given to it before its agent is made,
-            as `agent specs run --cloud` launches one.
+            as `agent agentspecs run --cloud` launches one.
         agent_setup : Optional[dict[str, Any]], optional
             How its agent is configured at launch: ``without_mcp_servers``,
-            ``without_skills`` (``agent --without-mcp-servers``).
+            ``without_skills`` (``agent --no-mcp-servers``).
         client_id : Optional[str], optional
             What asked for the runtime, and ``agent_uid`` the agent it runs
             for in that client's naming (``kagent`` and
@@ -1189,35 +1254,7 @@ class AgentClient(
         # last hour is as good (`environment_prices`): the create does not
         # list again, and the platform's answer to it says whether the
         # environment can be launched.
-        recalled = environment_prices.recall(self._urls.runtimes_url, environment)
-        entry = None
-        if recalled is None:
-            envs = self.list_environments()
-            entry = next((env for env in envs if env.name == environment), None)
-        if recalled is not None:
-            burning_rate, size_class = recalled
-        elif entry is not None:
-            burning_rate, size_class = entry.burning_rate, entry.size_class
-        else:
-            # Somebody else's published version is in nobody's listing but
-            # its owner's: it is launched by its version uid, priced by the
-            # rate its publication carries.
-            publication = self._publication_to_launch(environment, version)
-            if publication is None:
-                raise ValueError(
-                    f"Environment '{environment}' not found. Available environments: "
-                    f"{self._available_environments_names}"
-                )
-            environment = publication.environment_uid
-            burning_rate = publication.burning_rate or 0.0
-            size_class = publication.snapshot.size_class
-        # A class nothing prices is refused rather than reserved at zero,
-        # which would ask the platform for a runtime it will not start.
-        if size_class and not burning_rate:
-            raise ValueError(
-                f"Environment '{environment}' runs on the size class '{size_class}', "
-                "which has no burning rate: it cannot be priced, so no runtime is created."
-            )
+        environment, burning_rate, recalled = self._priced(environment, version)
         credits_limit = burning_rate * 60.0 * time_reservation
 
         if name is None:
@@ -1289,7 +1326,7 @@ class AgentClient(
 
         # Process the response and create RuntimesService object
         if not response.get("success", True):
-            if recalled is not None:
+            if recalled:
                 # Priced from a remembered listing and refused: the next
                 # create lists again rather than trusting it.
                 environment_prices.forget(self._urls.runtimes_url)
@@ -1386,6 +1423,8 @@ class AgentClient(
                     deployment_uid=str(runtime.get("deployment_uid") or ""),
                     egress=list(runtime.get("egress") or []),
                     kind=str(runtime.get("kind") or ""),
+                    agents=list(runtime.get("agents") or []),
+                    sessions=int(runtime.get("sessions") or 0),
                 )
             )
         return runtime_services
@@ -1836,6 +1875,146 @@ class AgentClient(
         return self._delete_snapshot(snapshot_uid)
 
     # ------------------------------------------------------------------
+    # Agents: the Operator's `Agent` objects, through Runtimes
+    # ------------------------------------------------------------------
+
+    def _agents_url(self, path: str = "") -> str:
+        return f"{str(self._urls.runtimes_url).rstrip('/')}{AGENTS_API_PATH}{path}"
+
+    def _agents_call(
+        self,
+        method: str,
+        path: str = "",
+        *,
+        json_body: Optional[dict[str, Any]] = None,
+        params: Optional[dict[str, Any]] = None,
+    ) -> dict[str, Any]:
+        """One call to `/api/runtimes/v1/agents...`; a refusal raised with the server's sentence."""
+        headers = {
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {self._get_api_key()}",
+        }
+        external = getattr(self, "_external_token", None)
+        if external:
+            headers["X-External-Token"] = external
+        url = self._agents_url(path)
+        try:
+            response = requests.request(
+                method,
+                url,
+                headers=headers,
+                json=json_body,
+                params=params,
+                timeout=60,
+            )
+        except requests.RequestException as error:
+            raise AgentRefusedError(
+                0, f"Datalayer could not be reached ({url}): {error}"
+            ) from None
+        try:
+            answer = response.json()
+        except ValueError:
+            answer = {}
+        if not isinstance(answer, dict):
+            answer = {}
+        if response.status_code >= 400 or answer.get("success") is False:
+            reason = (
+                answer.get("detail")
+                or answer.get("message")
+                or f"HTTP {response.status_code}"
+            )
+            if not isinstance(reason, str):
+                reason = json.dumps(reason)
+            raise AgentRefusedError(response.status_code, reason)
+        return answer
+
+    def billing_entity(self) -> dict[str, Any]:
+        """Who an Agent made by this client is billed to: the account the CLI
+        bills (``--billing-entity-uid``/``--billing-entity-handle``, read from
+        ``DATALAYER_ACCOUNT_UID`` and ``DATALAYER_ACCOUNT_HANDLE``), an
+        organization when it is not the caller's own; else the caller's own
+        account (``{type: user, uid, handle}``).
+        """
+        profile = self.get_profile()
+        said = str(
+            os.environ.get("DATALAYER_ACCOUNT_UID")
+            or os.environ.get("DATALAYER_BILLING_ENTITY_UID")
+            or ""
+        ).strip()
+        if not said or said == profile.uid:
+            return {"type": "user", "uid": profile.uid, "handle": profile.handle_s}
+        return {
+            "type": "organization",
+            "uid": said,
+            "handle": str(os.environ.get("DATALAYER_ACCOUNT_HANDLE") or "").strip(),
+        }
+
+    def create_agent(
+        self,
+        *,
+        made_by: str,
+        name: str,
+        spec: dict[str, Any],
+        max_credits: float,
+        billing_entity: Optional[dict[str, Any]] = None,
+        engine: str = "datalayer",
+        engine_organization_uid: Optional[str] = None,
+        description: str = "",
+        tags: Optional[list[str]] = None,
+        home_folder: bool = False,
+        volume_uids: Optional[list[str]] = None,
+        fork_of: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Make an Agent with its launch choices — ``POST /api/runtimes/v1/agents``.
+
+        ``billing_entity`` unsaid, the account the CLI bills
+        (`billing_entity`). Answers the Agent (``AgentView``); a refusal
+        (a limit reached, a choice refused) raises `AgentRefusedError` with
+        the server's sentence.
+        """
+        engine_choice: dict[str, Any] = {"name": engine}
+        if engine_organization_uid:
+            engine_choice["organization_uid"] = engine_organization_uid
+        body: dict[str, Any] = {
+            "made_by": made_by,
+            "name": name,
+            "description": description or "",
+            "tags": list(tags or []),
+            "launch": {
+                "billing_entity": billing_entity or self.billing_entity(),
+                "max_credits": max_credits,
+                "engine": engine_choice,
+                "mounts": {
+                    "home_folder": home_folder,
+                    "volume_uids": list(volume_uids or []),
+                },
+            },
+            "definition": {"spec": spec},
+        }
+        if fork_of:
+            body["fork_of"] = fork_of
+        return dict(self._agents_call("POST", json_body=body).get("agent") or {})
+
+    def list_agents(self, phase: Optional[str] = None) -> list[dict[str, Any]]:
+        """The caller's Agents, then those shared with them — ``GET /api/runtimes/v1/agents``.
+
+        ``phase`` is one of draft, running, paused, stopped.
+        """
+        if phase and phase not in AGENT_PHASES:
+            raise ValueError(f"An agent's phase is one of {', '.join(AGENT_PHASES)}.")
+        answer = self._agents_call("GET", params={"phase": phase} if phase else None)
+        return [dict(a) for a in answer.get("agents") or [] if isinstance(a, dict)]
+
+    def get_agent(self, agent_uid: str) -> dict[str, Any]:
+        """One Agent — ``GET /api/runtimes/v1/agents/{uid}``."""
+        return dict(self._agents_call("GET", f"/{agent_uid}").get("agent") or {})
+
+    def delete_agent(self, agent_uid: str) -> None:
+        """Delete an Agent with its runtimes — ``DELETE /api/runtimes/v1/agents/{uid}``."""
+        self._agents_call("DELETE", f"/{agent_uid}")
+
+    # ------------------------------------------------------------------
     # Local / remote agent lifecycle
     # ------------------------------------------------------------------
 
@@ -2032,7 +2211,7 @@ class AgentClient(
         token: Optional[str] = None,
         timeout: int = 300,
     ) -> dict[str, Any]:
-        """Send a single prompt to a cloud runtime agent via Vercel AI.
+        """Send a single prompt to an agent on a cloud runtime via Vercel AI.
 
         Parameters
         ----------
