@@ -262,12 +262,12 @@ def main_callback(
     ),
     matrix: bool = typer.Option(
         False,
-        "--matrix",
+        "--preamble-matrix",
         help="Play the Matrix rain under the welcome panel.",
     ),
     gif: bool = typer.Option(
         False,
-        "--gif",
+        "--preamble-gif",
         help="Play the black hole animation under the welcome panel.",
     ),
     debug: bool = typer.Option(
@@ -480,9 +480,9 @@ def main_callback(
         if port is not None:
             chat_args.extend(["--port", str(port)])
         if matrix:
-            chat_args.append("--matrix")
+            chat_args.append("--preamble-matrix")
         if gif:
-            chat_args.append("--gif")
+            chat_args.append("--preamble-gif")
         if debug:
             chat_args.append("--debug")
         if codemode_disabled:

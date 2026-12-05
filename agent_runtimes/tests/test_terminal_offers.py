@@ -162,9 +162,12 @@ class TestWelcomeAnimations:
 
         assert CliTux.welcome_animations == ()
 
-    def test_the_flags_are_matrix_and_gif(self) -> None:
-        source = (CHAT_DIR / "cli.py").read_text()
-        assert '"--matrix"' in source and '"--gif"' in source
+    def test_the_flags_are_preamble_matrix_and_preamble_gif(self) -> None:
+        # --preamble-matrix and --preamble-gif, not --matrix and --gif (the user, 5 December 2026).
+        for path in (CHAT_DIR / "cli.py", CHAT_DIR.parent / "__main__.py"):
+            source = path.read_text()
+            assert '"--preamble-matrix"' in source and '"--preamble-gif"' in source
+            assert '"--matrix"' not in source and '"--gif"' not in source
 
 
 class TestVersionShown:

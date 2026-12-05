@@ -548,13 +548,13 @@ class CliTux:
         self._draw_welcome()
         self._play_welcome_animations()
 
-    #: The animations asked for at the start (``--matrix``, ``--gif``), by
+    #: The animations asked for at the start (``--preamble-matrix``, ``--preamble-gif``), by
     #: name, played once under the welcome panel.
     welcome_animations: tuple[str, ...] = ()
 
     def _play_welcome_animations(self) -> None:
         """Play what the start asked for, under the welcome panel: the Matrix
-        rain (``--matrix``), the black hole (``--gif``). Nothing where no
+        rain (``--preamble-matrix``), the black hole (``--preamble-gif``). Nothing where no
         terminal draws them; an animation that fails is skipped.
         """
         if not CliTux.welcome_animations or not sys.stdout.isatty():
