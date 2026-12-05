@@ -204,6 +204,26 @@ async def _info(tux: "CliTux", skill_id: str) -> None:
     tux.console.print()
 
 
+def configure_body(
+    spec: dict[str, Any], library_id: str, agent_id: str
+) -> dict[str, Any]:
+    """What ``configure-from-spec`` is sent: the agent's spec, its skills changed, for this agent."""
+    return {
+        "agent_spec_id": library_id,
+        "agent_spec": spec,
+        **({"agent_id": agent_id} if agent_id else {}),
+    }
+
+
+def _detail_of(response: httpx.Response) -> str:
+    """The server's own sentence for a refusal, else its status."""
+    try:
+        detail = response.json().get("detail")
+    except Exception:  # noqa: BLE001 - not JSON
+        detail = None
+    return str(detail) if detail else f"HTTP {response.status_code}"
+
+
 async def _toggle(tux: "CliTux", skill_id: str, *, on: bool) -> None:
     """Turn a skill on or off for this agent.
 
@@ -239,20 +259,27 @@ async def _toggle(tux: "CliTux", skill_id: str, *, on: bool) -> None:
         )
         return
 
-    agent_id = getattr(tux, "agent_id", "") or ""
+    # The creation spec names its library agentspec `agent_spec_id`; the agent
+    # itself is the one this prompt talks to.
+    library_id = spec.get("agent_spec_id")
+    if not library_id:
+        tux.console.print(
+            "[red]Unable to update skills: this agent was not made from an agentspec.[/red]"
+        )
+        return
+    body = configure_body(spec, library_id, getattr(tux, "agent_id", "") or "")
     try:
         async with httpx.AsyncClient(headers=runtime_headers()) as client:
             response = await client.post(
                 f"{tux.server_url}/api/v1/runtime-agents/configure-from-spec",
-                json={
-                    "agent_spec_id": spec.get("id") or agent_id,
-                    "agent_spec": spec,
-                },
+                json=body,
                 timeout=60.0,
             )
-            response.raise_for_status()
     except Exception as error:  # noqa: BLE001
         tux.console.print(f"[red]Unable to update skills: {error}[/red]")
+        return
+    if response.status_code >= 400:
+        tux.console.print(f"[red]Unable to update skills: {_detail_of(response)}[/red]")
         return
 
     tux.console.print()

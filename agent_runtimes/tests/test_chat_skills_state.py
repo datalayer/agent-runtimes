@@ -47,3 +47,14 @@ def test_an_enabled_skill_the_sandbox_did_not_load_is_red() -> None:
         {"id": "jokes", "active": False}, on=True, running=True
     )
     assert "red" in marker and "not loaded" in state and "/skills info jokes" in reason
+
+
+def test_enabling_names_the_library_agentspec_and_this_agent() -> None:
+    from agent_runtimes.chat.commands.skills import configure_body
+
+    spec = {"agent_spec_id": "assistant", "skills": ["events:0.0.1", "jokes:0.0.1"]}
+    body = configure_body(spec, "assistant", "default")
+    assert body["agent_spec_id"] == "assistant"
+    assert body["agent_spec"]["skills"] == ["events:0.0.1", "jokes:0.0.1"]
+    assert body["agent_id"] == "default"
+    assert "agent_id" not in configure_body(spec, "assistant", "")
