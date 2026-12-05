@@ -219,10 +219,15 @@ runtime's metering and identity: the bridge starts no agent-runtimes, and
    the session's context, and keeps the runtime: its uid is written in the
    actor's durable `/data`, so a restarted bridge goes on with it. Once the
    runtime has expired, the next task launches another;
-3. when Kagent stops the actor, the bridge ends the runtime
-   (`agent-runtimes kagent end-runtime`), which closes its reservation. A
-   runtime the bridge could not end ends with its reservation
-   (`DATALAYER_RUNTIME_MINUTES`, 30 by default).
+3. when Kagent stops the actor, the bridge pauses the runtime
+   (`agent-runtimes kagent pause-runtime`), as `agent runtimes pause` does:
+   its conversations are kept, and it can be resumed on its uid
+   (`agent runtimes resume <uid>` or the Datalayer UI). A runtime the bridge
+   could not pause is paused when its reservation runs out
+   (`DATALAYER_RUNTIME_MINUTES`, 30 by default). Every stop is a pause:
+   deleting the runtime is the only end. A runtime launched whose agentspec
+   could not be served is deleted at once: it never came up, there is
+   nothing to keep.
 
 The key's owner pays for the runtime, as for any launch; on a Datalayer plane
 whose operator watches Kagent Agents, deleting the Agent also ends its

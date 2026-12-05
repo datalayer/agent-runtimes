@@ -10,7 +10,7 @@
   agent-runtimes server beside it. It imports nothing of agent-runtimes and
   runs in its own environment, with kagent-core and a2a-sdk 1.x. In its
   Datalayer mode it forwards to a Datalayer runtime instead.
-- :mod:`.datalayer` — that runtime, launched for the Agent and ended through
+- :mod:`.datalayer` — that runtime, launched for the Agent and paused through
   the Datalayer client (``agent-runtimes Kagent launch-runtime`` and
-  ``end-runtime``, which the bridge runs).
+  ``pause-runtime``, which the bridge runs).
 """

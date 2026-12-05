@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Once invoker – runs an agent exactly once and stops the runtime."""
+"""Once invoker – runs an agent exactly once and pauses the runtime."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from agent_runtimes.events import create_event
-from agent_runtimes.services.runtime_lifecycle import stop_runtime_and_local_agent
+from agent_runtimes.services.runtime_lifecycle import pause_runtime
 
 from .base import BaseInvoker, InvokerResult
 
@@ -32,7 +32,7 @@ class OnceInvoker(BaseInvoker):
     1. Emit an ``agent-started`` event.
     2. Run the agent adapter's ``run`` method with the trigger prompt.
     3. Emit an ``agent-output`` event carrying the output summary.
-    4. Request the runtime stop (best-effort).
+    4. Pause the runtime: its conversations kept, resumable on its uid.
     """
 
     async def invoke(self, trigger_config: dict[str, Any]) -> InvokerResult:
@@ -146,12 +146,12 @@ class OnceInvoker(BaseInvoker):
                 traceback.format_exc(),
             )
 
-        # ── 4. Request the runtime stop (best-effort) ───────────
+        # ── 4. Pause the runtime, its conversations kept ────────
         try:
-            await self._stop_runtime()
+            await self._pause_runtime()
         except Exception:
             logger.warning(
-                "Failed to stop runtime for %s: %s",
+                "Failed to pause the runtime for %s: %s",
                 self.agent_id,
                 traceback.format_exc(),
             )
@@ -266,15 +266,14 @@ class OnceInvoker(BaseInvoker):
         content = "".join(content_parts).strip()
         return content or None
 
-    async def _stop_runtime(self) -> None:
-        """Stop the runtime after a once-trigger completes.
+    async def _pause_runtime(self) -> None:
+        """Pause the runtime after a once-trigger completes.
 
-        1. Delete the agent registration from the local server.
-        2. Ask the Datalayer platform to delete the runtime
-           (uses ``runtime_id``, the runtime's uid).
+        Asks the Datalayer platform to pause it (by ``runtime_id``, the
+        runtime's uid), as ``agent runtimes pause`` does: its agent and its
+        conversations are kept, and it resumes on the same uid.
         """
-        await stop_runtime_and_local_agent(
-            agent_id=self.agent_id,
+        await pause_runtime(
             runtime_id=self.runtime_id,
             runtime_base_url=self.runtime_base_url,
             token=self.token,

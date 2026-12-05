@@ -38,8 +38,9 @@ way every Datalayer client does: from the platform's pools, with its credits
 reservation, known by its uid. Each task is forwarded to that runtime's A2A
 endpoint; the runtime is kept, its uid in the actor's durable ``/data``,
 across the tasks of the actor's session, and a new one is launched once it
-has expired. When Kagent stops the actor, the bridge ends the runtime
-(``agent-runtimes Kagent end-runtime``), which closes its reservation.
+has expired. When Kagent stops the actor, the bridge pauses the runtime
+(``agent-runtimes Kagent pause-runtime``): its conversations are kept and it
+can be resumed on its uid.
 
 The Datalayer API key is either read from a mounted Secret
 (``DATALAYER_API_KEY_FILE``) or, under Kagent, which mounts no Secret in an
@@ -394,7 +395,7 @@ class DatalayerRuntime:
 
     Launched on the first task, kept across the session's tasks (its uid,
     endpoint and expiry in ``<state_dir>/kagent-runtime.json``, which holds
-    no key), launched again once expired, ended when the actor stops.
+    no key), launched again once expired, paused when the actor stops.
     """
 
     def __init__(
@@ -476,22 +477,22 @@ class DatalayerRuntime:
                 )
             return self.state["url"], self.mode.headers
 
-    async def end(self) -> None:
-        """End the runtime, closing its reservation; nothing when none was launched."""
+    async def pause(self) -> None:
+        """Pause the runtime, its conversations kept; nothing when none was launched."""
         async with self._lock:
             self._load()
             if self.state is None:
                 return
             uid = self.state["uid"]
             try:
-                await self.runner(self.mode, ["end-runtime", uid])
-            except Exception:  # noqa: BLE001 - its reservation ends it anyway
+                await self.runner(self.mode, ["pause-runtime", uid])
+            except Exception:  # noqa: BLE001 - its reservation pauses it anyway
                 logger.exception(
-                    "The runtime %s could not be ended: its reservation will end it",
+                    "The runtime %s could not be paused: its reservation running out pauses it",
                     uid,
                 )
             else:
-                logger.info("The runtime %s is ended", uid)
+                logger.info("The runtime %s is paused: its conversations are kept", uid)
             self._forget()
 
 
@@ -852,8 +853,8 @@ async def serve() -> int:
     ready.close()
     await server.stop(grace=5)
     if runtime is not None:
-        # Kagent stops the actor: its runtime ends, and its reservation with it.
-        await runtime.end()
+        # Kagent stops the actor: its runtime is paused, its conversations kept.
+        await runtime.pause()
     await forward.client.aclose()
     if controller is not None:
         await controller.close()

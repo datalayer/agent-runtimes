@@ -164,7 +164,7 @@ def test_the_bridge_exits_at_start_without_falling_back(
     assert exited.value.code == 2
 
 
-# ── the runtime: launched, kept, relaunched, ended ──────────────────────────
+# ── the runtime: launched, kept, relaunched, paused ─────────────────────────
 
 
 class Runner:
@@ -185,7 +185,7 @@ class Runner:
                 "url": f"{RUN_URL}/agent-runtimes/team-a/{uid}/api/v1/a2a/agents/reviewer/",
                 "expired_at": self.expired_at,
             }
-        return {"uid": args[1], "ended": True}
+        return {"uid": args[1], "paused": True}
 
 
 def runtime_for(
@@ -239,21 +239,21 @@ def test_an_unmetered_runtime_never_expires(tmp_path: Path) -> None:
     assert runner.launches == 1
 
 
-def test_stopping_ends_the_runtime_by_its_uid(tmp_path: Path) -> None:
+def test_stopping_pauses_the_runtime_by_its_uid(tmp_path: Path) -> None:
     runner, now = Runner(), [1_000.0]
     runtime = runtime_for(tmp_path, runner, now)
     asyncio.run(runtime.target())
     uid = runtime.state["uid"]  # type: ignore[index]
-    asyncio.run(runtime.end())
-    assert runner.calls[-1] == ["end-runtime", uid]
+    asyncio.run(runtime.pause())
+    assert runner.calls[-1] == ["pause-runtime", uid]
     assert not (tmp_path / "data" / "kagent-runtime.json").exists()
-    asyncio.run(runtime.end())  # nothing left: nothing asked
+    asyncio.run(runtime.pause())  # nothing left: nothing asked
     assert len(runner.calls) == 2
 
 
-def test_nothing_is_ended_when_nothing_was_launched(tmp_path: Path) -> None:
+def test_nothing_is_paused_when_nothing_was_launched(tmp_path: Path) -> None:
     runner = Runner()
-    asyncio.run(runtime_for(tmp_path, runner, [0.0]).end())
+    asyncio.run(runtime_for(tmp_path, runner, [0.0]).pause())
     assert runner.calls == []
 
 
@@ -350,7 +350,7 @@ def test_a_forwarding_executor_needs_somewhere_to_forward() -> None:
         bridge.ForwardingExecutor()
 
 
-# ── agent-runtimes Kagent launch-runtime | end-runtime (the real client) ────
+# ── agent-runtimes Kagent launch-runtime | pause-runtime (the real client) ──
 
 
 class Response:
@@ -379,6 +379,10 @@ def platform(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str, Any]]:
             return Response(
                 200, {"success": True, "message": f"Runtime {UID} deleted."}
             )
+        if method == "POST" and request.endswith(
+            f"/api/runtimes/v1/runtimes/{UID}/pause"
+        ):
+            return Response(202, {"success": True, "phase": "pausing"})
         return Response(404, {"success": False, "message": f"no {method} {request}"})
 
     monkeypatch.setattr(AgentClient, "_fetch", fetch)
@@ -436,7 +440,7 @@ def test_launch_goes_the_normal_path_as_kagent_for_the_agent(
     assert served["token"] == KEY
 
 
-def test_a_runtime_that_cannot_serve_is_stopped(
+def test_a_runtime_that_cannot_serve_is_deleted(
     platform: list[tuple[str, str, Any]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def failing(*args: Any, **kwargs: Any) -> Any:
@@ -448,9 +452,11 @@ def test_a_runtime_that_cannot_serve_is_stopped(
     assert ("DELETE", f"{RUN_URL}/api/runtimes/v1/runtimes/{UID}", None) in platform
 
 
-def test_end_stops_the_runtime_by_uid(platform: list[tuple[str, str, Any]]) -> None:
-    assert datalayer.end_runtime(UID, RUN_URL, KEY) is True
-    assert platform == [("DELETE", f"{RUN_URL}/api/runtimes/v1/runtimes/{UID}", None)]
+def test_pause_pauses_the_runtime_by_uid(platform: list[tuple[str, str, Any]]) -> None:
+    assert datalayer.pause_runtime(UID, RUN_URL, KEY) is True
+    assert platform == [("POST", f"{RUN_URL}/api/runtimes/v1/runtimes/{UID}/pause", {})]
+    with pytest.raises(datalayer.DatalayerModeError, match="No runtime uid to pause"):
+        datalayer.pause_runtime(" ", RUN_URL, KEY)
 
 
 def test_the_request_refuses_what_it_lacks() -> None:
@@ -476,13 +482,14 @@ def test_the_commands_print_json_or_a_sentence(
 
     monkeypatch.setenv("DATALAYER_API_KEY", KEY)
     monkeypatch.setenv("DATALAYER_RUN_URL", RUN_URL)
-    ended = runner.invoke(kagent_app, ["end-runtime", UID])
-    assert ended.exit_code == 0, ended.output
-    assert json.loads(ended.output.strip().splitlines()[-1]) == {
+    paused = runner.invoke(kagent_app, ["pause-runtime", UID])
+    assert paused.exit_code == 0, paused.output
+    assert json.loads(paused.output.strip().splitlines()[-1]) == {
         "uid": UID,
-        "ended": True,
+        "paused": True,
     }
-    assert KEY not in ended.output
+    assert KEY not in paused.output
+    assert not any(method == "DELETE" for method, _url, _body in platform)
 
 
 # ── deploy/kagent-datalayer ─────────────────────────────────────────────────
