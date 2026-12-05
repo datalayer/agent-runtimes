@@ -70,7 +70,6 @@ The default agentspec is `assistant`, the shipped one, until you set another wit
 $ agent
 
 Credits: 12,808.98 left.
-Running agents: none.
 Models: the runtime's own, through Datalayer — not this machine's keys; /models lists them once connected.
 
 ? In which environment?
@@ -81,16 +80,30 @@ Models: the runtime's own, through Datalayer — not this machine's keys; /model
     Show hidden environments (31)
 The runtime's agent is assistant, your default agentspec (`agent specs set-default <id>` sets another); -a <agentspec> for this launch.
 ? For how many minutes? (0.05 credits a minute; stopped when you leave, if you say so) [30]
-Launching assistant on Datalayer (ai-agents-env, 30 min, at most 1.44 credits)…
-● Runtime 01k… on Datalayer — ai-agents-env, reserved 30 min (at most 1.44 credits)
+✓ Launching Assistant on Datalayer (ai-agents-env; 30 min, at most 1.44 credits)…
+✓ Agent Assistant created; starting it…
+✓ Starting Assistant…
+✓ Setting up Assistant…
+● Assistant is running on Datalayer — ai-agents-env, reserved 30 min (at most 1.44 credits) · 01k…
 ```
+
+Every line names the agent (its agentspec's name, `Assistant` for `assistant`); the runtime's uid is said once, dimmed, on the last line, for `agent --runtime <uid>` and `agent runtimes terminate <uid>`.
 
 - **Environments**: those that can launch an agent are listed first; *Show disabled environments* adds the ones that say they cannot (greyed, with why) and *Show hidden environments* the ones that say nothing of their capabilities (a user environment, tried when picked). Every environment that declares its capabilities is listed, with its description and its cost per minute. Only those with the `agent` capability (`ai-agents-env` today) can be picked; the others are greyed out with the reason. The default is the first that can launch an agent. Without anybody to ask, `ai-agents-env` is taken, or the only environment that can hold an agent; when several others could, `agent` asks you to name one with `--env`. Your own environments declare no capabilities, so they are not listed, but you can still name one with `--env`. Naming one that says it cannot hold an agent is refused.
 - **The agent**: the platform configures a runtime's agent only from an agentspec. Without `-a`, it is your default agentspec (`assistant` until you set another), and one grey line says so. `-a <agentspec>` picks another; your local API keys never filter it.
-- **Running agents**: if you already have an agent running, `agent` offers to go back to it before launching a new one, so you do not pay twice. `--runtime <name>` attaches without asking. If you also pass `-a`, the runtime's agent is reconfigured from that agentspec.
+- **Running agents**: if you already have an agent running, `agent` offers to go back to it before launching a new one, so you do not pay twice. The picker names each by its agent, then its sessions, environment and minutes left, then its uid (`Reconnect to Assistant — 0 sessions, ai-agents-env, 25 min left · 01k…`); they are not listed above it as well. `--runtime <name>` attaches without asking. If you also pass `-a`, the runtime's agent is reconfigured from that agentspec.
 - **Cost**: a minute costs the environment's burning rate. The reservation (`--minutes`, 30 by default) caps what the runtime can cost, and it is checked against the credits you have left before the launch.
-- **Unmetered**: with `DATALAYER_MAGIC_API_KEY` set in the environment (the platform's magic key, a secret), every runtime the client creates is sent it (`magic_api_key` on `POST /runtimes`), and the platform starts it unmetered: it consumes no credits and never expires. No minutes are asked and no credit is checked; `--minutes` is still validated and sent, and ignored. Unset, nothing is sent. The key is never printed or logged.
-- **At the end**: `agent` asks whether to stop the agent, because its runtime is billed until it is stopped or its reservation ends. `--keep` leaves it running, and `agent` prints how to reconnect (`agent connect <url>`, which goes back to it as `agent --runtime <name>` does) and how to stop it (`agent runtimes terminate <name>`). A one-shot query (`agent -a crawler "…"`) stops the agent it launched once the query is answered. An agent you attached to without a terminal is left as it was found. Every such line says where it runs and what it is: `Stop the cloud agent <name>? It is billed until you do.`, then `Stopped cloud agent <name>.`; `cloud app` when it runs an app (`agent specs run --cloud`, a deployment); an unmetered runtime is said not billed. An agent on this machine says `Stopped local agent.`, or `Stopped local app.` for an app.
+- **Unmetered**: with `DATALAYER_MAGIC_API_KEY` set in the environment (the platform's magic key, a secret), every runtime the client creates is sent it (`magic_api_key` on `POST /runtimes`), and the platform starts it unmetered: it consumes no credits and never expires. No minutes are asked and no credit is checked; `--minutes` is still validated and sent, and ignored. The launch says so: `Launching Assistant on Datalayer (ai-agents-env; unmetered: no credits used, no time limit)…`, and `● Assistant is running on Datalayer — ai-agents-env (unmetered: no credits used, no time limit) · 01k…`, never a cap of 0.00 credits. Unset, nothing is sent. The key is never printed or logged.
+- **At the end**: `agent` asks whether to stop the agent, because its runtime is billed until it is stopped or its reservation ends. `--keep` (or answering No) leaves it running, and `agent` prints, each on its own line, how to go on with the session (`agent --resume <session>`, the picker when no session was open), how to reconnect (`agent connect <url>`, which goes back to it as `agent --runtime <uid>` does) and how to stop it (`agent runtimes terminate <uid>`):
+
+```text
+? Stop the cloud agent Assistant? It is billed until you do. No
+Left running until its reservation ends. Go on with its session, reach it, or stop it:
+    agent --resume 01K…:01K…
+    agent connect https://run1.datalayer.run/agent-runtimes/ai-agents-pool/01k…/api/v1/ag-ui/default/
+    agent runtimes terminate 01k…
+```
+ A one-shot query (`agent -a crawler "…"`) stops the agent it launched once the query is answered. An agent you attached to without a terminal is left as it was found. Every such line says where it runs and what it is, and names the agent: `Stop the cloud agent <name>? It is billed until you do.`, then `Stopped cloud agent <name>.`; `cloud app` when it runs an app (`agent specs run --cloud`, a deployment); an unmetered runtime is said not billed (`It is unmetered and runs until you stop it.`). An agent on this machine says `Stopped local agent.`, or `Stopped local app.` for an app.
 
 Each refusal is one sentence, and nothing is launched: not signed in, no credits (or not enough for the reservation), an environment that cannot hold an agent, a runtime that is not running, the launch refused by the platform, or an agentspec the runtime's library does not have.
 
@@ -159,6 +172,7 @@ The terminal reaches a cloud runtime through a relay on your machine that adds y
 - `/skills`, `/tools` and `/mcp` list and change the skills, tools and MCP servers of the cloud agent.
 - `/status` shows `Agent  RUNTIME on Datalayer (ENVIRONMENT)` and the relay it goes through.
 - `/agentspec` shows the spec of the agent you talk to: its emoji and name, then its id, description, model, tags, MCP servers, skills, tools, welcome message, suggestions and system prompt (each on one line, cut at 100 characters), and any other field it has.
+- `/about` plays the About animation, the one `agent about` shows.
 - `/suggestions` lists the agentspec's suggestions, each as its summary and the text it sends, and asks which one to send.
 - `/notebook` and `/document` open the agent's notebook and document pages in your browser, served by the cloud runtime through the relay (`http://127.0.0.1:<port>/static/agent-notebook.html?agentId=default&jupyterBaseUrl=…&jupyterToken=…`). The relay adds your Datalayer token to every request the page makes, so your token is not in the URL; the page works while `agent` runs. The page runs its code on the runtime's Jupyter server, at the runtime's address on Datalayer, with the runtime's own Jupyter token, as the Datalayer UI does. That token is in the URL, and so in your browser history, until the runtime stops. The same holds after `agent --runtime <name>` and `agent connect <url>`.
 
@@ -1236,8 +1250,8 @@ agent serve [local:|cloud:]<spec> [OPTIONS]
 
 ```text
 $ agent serve crawler --minutes 60
-Launching crawler on Datalayer (ai-agents-env, 60 min, at most 2.88 credits)…
-Waiting for runtime 01k…
+Launching Crawler on Datalayer (ai-agents-env; 60 min, at most 2.88 credits)…
+Starting Crawler…
 crawler is served on Datalayer by runtime 01k… (ai-agents-env, reserved 60 min, at most 2.88 credits).
 Its address: https://run1.datalayer.run/agent-runtimes/ai-agents-pool/01k…/api/v1/ag-ui/default/
 Chat with it: `agent --runtime 01k…`.

@@ -56,6 +56,7 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
         "Session",
         (
             "help",
+            "about",
             "status",
             "whoami",
             "clear",
@@ -94,7 +95,7 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "surface",
         ),
     ),
-    ("Fun", ("matrix", "about", "gif")),
+    ("Fun", ("matrix", "gif")),
 )
 
 
@@ -150,6 +151,7 @@ def build_registry(
         installed plugins contributed.
     """
     from . import (
+        about,
         agents,
         browser,
         browser_document,
@@ -183,6 +185,7 @@ def build_registry(
 
     # Core commands always registered
     modules = [
+        about,
         context,
         clear,
         help,
@@ -217,9 +220,9 @@ def build_registry(
 
     # Conditionally add egg commands
     if eggs:
-        from . import about, gif, matrix
+        from . import gif, matrix
 
-        modules.extend([matrix, about, gif])
+        modules.extend([matrix, gif])
 
     # Conditionally add jupyter command
     if jupyter_url:

@@ -372,3 +372,13 @@ class TestPrograms:
             if hasattr(command, "commands") and name != "chat"
         }
         assert agent_groups - hosted == set()
+
+
+def test_about_is_a_built_in_command_without_the_eggs() -> None:
+    """`/about` shows the animation `agent about` does, eggs or not."""
+    from agent_runtimes.chat.commands import build_registry
+
+    registry = build_registry(
+        cast("CliTux", SimpleNamespace()), eggs=False, discover=False
+    )
+    assert "about" in registry.names()

@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Slash command: /about - About Datalayer animation (Easter egg)."""
+"""Slash command: /about - the About animation, as `agent about` shows it."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 
 NAME = "about"
 ALIASES: list[str] = []
-DESCRIPTION = "About Datalayer"
+DESCRIPTION = "About Agent Runtimes: the animation `agent about` shows"
 SHORTCUT = "escape l"
 
 
