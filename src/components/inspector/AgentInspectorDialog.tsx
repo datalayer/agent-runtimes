@@ -242,11 +242,9 @@ export function AgentInspectorDialog({
   const [view, setView] = useState<AgentInspectorView>(defaultView);
   const hasScene = Boolean(scene) || Boolean(members?.length);
   const hasSpecs = Boolean(members?.some(member => member.spec !== undefined));
-  const views: readonly [AgentInspectorView, string][] = [
-    ['activity', 'Activity'],
-    ...(hasScene ? ([['scene', 'Scene']] as const) : []),
-    ...(hasSpecs ? ([['specs', 'Specs']] as const) : []),
-  ];
+  const views: [AgentInspectorView, string][] = [['activity', 'Activity']];
+  if (hasScene) views.push(['scene', 'Scene']);
+  if (hasSpecs) views.push(['specs', 'Specs']);
   const shown = views.some(([id]) => id === view) ? view : 'activity';
   return (
     <Dialog
