@@ -32,6 +32,18 @@ from agent_runtimes.commands.runtimes import (
 )
 
 
+#: Where the agents' pages are, unless DATALAYER_UI_URL says another.
+SITE_URL = "https://datalayer.ai"
+
+
+def page_of(uid: str) -> str:
+    """The agent's page on the site: its run."""
+    import os
+
+    base = (os.environ.get("DATALAYER_UI_URL") or SITE_URL).rstrip("/")
+    return f"{base}/agents/my/{uid}/run"
+
+
 def billed_to(agent: Mapping[str, Any]) -> str:
     """Who an agent is billed to, in words: its handle (or uid) and the kind of account."""
     entity = (agent.get("launch") or {}).get("billing_entity") or {}
@@ -57,6 +69,25 @@ def row_of(agent: Mapping[str, Any]) -> Dict[str, Any]:
 def own_agents(agents: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
     """The agents the caller owns, as the Operator says it (`access: owner`)."""
     return [agent for agent in agents if agent.get("access") == "owner"]
+
+
+def print_rows(rows: list[Dict[str, Any]]) -> None:
+    """The agents as a table; each UID opens the agent's page, where a terminal draws links."""
+    from rich.text import Text
+
+    names = ("UID", "Name", "Phase", "Engine", "Billed to")
+    cells = [
+        (row["uid"], row["name"], row["phase"], row["engine"], row["billed_to"])
+        for row in rows
+    ]
+    header, rule, *lines = _markdown_table(names, cells)
+    console.print(header, markup=False, highlight=False)
+    console.print(rule, markup=False, highlight=False)
+    for line, row in zip(lines, rows):
+        text = Text(line)
+        start = line.index(row["uid"])
+        text.stylize(f"link {page_of(row['uid'])}", start, start + len(row["uid"]))
+        console.print(text, highlight=False)
 
 
 def list_agents_command(
@@ -98,10 +129,4 @@ def list_agents_command(
             markup=False,
         )
         return
-    names = ("UID", "Name", "Phase", "Engine", "Billed to")
-    cells = [
-        (row["uid"], row["name"], row["phase"], row["engine"], row["billed_to"])
-        for row in rows
-    ]
-    for line in _markdown_table(names, cells):
-        console.print(line, markup=False, highlight=False)
+    print_rows(rows)
