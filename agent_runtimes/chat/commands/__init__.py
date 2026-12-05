@@ -86,7 +86,7 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "surface",
         ),
     ),
-    ("Fun", ("rain", "about", "gif")),
+    ("Fun", ("matrix", "about", "gif")),
 )
 
 
@@ -209,9 +209,9 @@ def build_registry(
 
     # Conditionally add egg commands
     if eggs:
-        from . import about, gif, rain
+        from . import about, gif, matrix
 
-        modules.extend([rain, about, gif])
+        modules.extend([matrix, about, gif])
 
     # Conditionally add jupyter command
     if jupyter_url:

@@ -247,3 +247,11 @@ class TestNoEchoOfItsOwnTurn:
         # printed would otherwise be announced again as news from the browser.
         source = (CHAT_DIR / "tux.py").read_text()
         assert "self.sync.note_local(response_text)" in source
+
+
+def test_the_matrix_command_is_matrix_not_rain() -> None:
+    """/matrix plays the Matrix rain; /rain is gone (the user, 5 December 2026)."""
+    from agent_runtimes.chat.commands import matrix
+
+    assert matrix.NAME == "matrix" and matrix.ALIASES == []
+    assert not (CHAT_DIR / "commands" / "rain.py").exists()
