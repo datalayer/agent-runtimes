@@ -19,7 +19,7 @@ import re
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Literal, cast
+from typing import Any, Callable, Literal, Mapping, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, model_validator
@@ -645,6 +645,57 @@ def _resolve_writable_generated_path(path: str) -> str:
     raise PermissionError(
         f"No writable codemode generated path found (tried: {[str(f) for f in fallbacks]})"
     )
+
+
+#: What the runtime reads from an agent's spec that a launch may say otherwise: the
+#: person's edits from New Agent (a trigger's prompt among them). Said in a launch's
+#: spec, each wins over the library's; the other fields of a launch's spec are not
+#: read here (its skills, tools and servers are the library's, which its secrets
+#: were declared for).
+LAUNCH_SPEC_FIELDS: tuple[tuple[str, ...], ...] = (
+    ("name",),
+    ("description",),
+    ("goal",),
+    ("system_prompt", "systemPrompt"),
+    ("welcome_message", "welcomeMessage"),
+    ("model",),
+    ("suggestions",),
+    ("triggers",),
+)
+
+
+def launch_over_library(
+    library_spec: Any, launch_spec: Mapping[str, Any] | None
+) -> Any:
+    """The spec an agent is made from: the launch's where it says one of
+    `LAUNCH_SPEC_FIELDS`, the library's otherwise; the library's alone when the
+    launch sent no spec. A field the launch says in a form the spec does not take
+    is refused (422), naming it: never read as the library's.
+    """
+    if not launch_spec:
+        return library_spec
+    from pydantic import ValidationError
+
+    said: dict[str, Any] = {}
+    for keys in LAUNCH_SPEC_FIELDS:
+        for key in keys:
+            if key in launch_spec and launch_spec[key] is not None:
+                said[keys[0]] = launch_spec[key]
+                break
+    if not said:
+        return library_spec
+    try:
+        return type(library_spec).model_validate(
+            {**library_spec.model_dump(by_alias=False), **said}
+        )
+    except ValidationError as refused:
+        fields = sorted(
+            {str(error["loc"][0]) for error in refused.errors() if error.get("loc")}
+        )
+        raise HTTPException(
+            status_code=422,
+            detail=f"The launch's agent spec says {', '.join(fields)} in a form an agent spec does not take.",
+        ) from None
 
 
 def get_stored_agent_spec(agent_id: str) -> dict[str, Any] | None:
@@ -1880,9 +1931,16 @@ async def _create_agent(
                     status_code=404,
                     detail=f"Agent spec '{request.agent_spec_id}' not found in library.",
                 )
-            logger.info(
-                f"Using library spec '{request.agent_spec_id}' for agent '{agent_id}'"
-            )
+            if forwarded_spec:
+                # The launch's spec wins: the person's edits (a trigger's prompt among them).
+                library_spec = launch_over_library(library_spec, forwarded_spec)
+                logger.info(
+                    f"Using the launch's spec for agent '{agent_id}', over library spec '{request.agent_spec_id}'"
+                )
+            else:
+                logger.info(
+                    f"Using library spec '{request.agent_spec_id}' for agent '{agent_id}'"
+                )
             # Apply spec defaults — only override fields the caller did not set.
             if (
                 request.system_prompt == "You are a helpful AI assistant."
@@ -3507,6 +3565,13 @@ async def _create_agent(
                 else (library_spec.suggestions if library_spec else [])
             )
         ]
+        # Its triggers, as the spec it is made from says them (the launch's over the
+        # library's): what a trigger run (`trigger_run`) reads first.
+        stored["triggers"] = (
+            [dict(t) for t in (getattr(library_spec, "triggers", None) or [])]
+            if library_spec is not None
+            else list(_spec_value("triggers") or [])
+        )
         _agentspecs[agent_id] = stored
         logger.info(f"Stored creation spec for agent '{agent_id}'")
 

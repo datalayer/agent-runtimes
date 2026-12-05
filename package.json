@@ -1,6 +1,6 @@
 {
   "name": "@datalayer/agent-runtimes",
-  "version": "1.13.22",
+  "version": "1.13.23",
   "type": "module",
   "workspaces": [
     ".",
@@ -172,7 +172,7 @@
     "@datalayer/lexical-loro": "^1.0.6",
     "@datalayer/primer-addons": "^1.0.58",
     "@datalayer/primer-rjsf": "^1.0.3",
-    "@datalayer/personal-agent-protocol": "1.1.0-alpha.2",
+    "@datalayer/personal-agent-protocol": "1.1.0-alpha.3",
     "@datalayer/reactor": "^1.4.0",
     "@datalayer/reactor-excalidraw": "^1.3.11",
     "@datalayer/reactor-commands": "^1.0.4",
