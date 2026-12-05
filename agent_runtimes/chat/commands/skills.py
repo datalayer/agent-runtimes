@@ -85,6 +85,43 @@ async def _read_spec(tux: "CliTux") -> Optional[dict[str, Any]]:
     return dict(spec or payload or {})
 
 
+def _state_of(
+    skill: dict[str, Any], *, on: bool, running: bool
+) -> tuple[str, str, str]:
+    """A skill's marker, its state after its id, and why it is not active.
+
+    Green is active; yellow is on its way or set up by you (enabled with no
+    sandbox yet, a choice of keys to give, off in this agent); red cannot load
+    (a key it requires is missing, or the sandbox did not load it).
+    """
+    missing = list(skill.get("missing_env_vars") or [])
+    any_of = list(skill.get("any_of_env_vars") or [])
+    unready = bool(any_of) and not skill.get("ready", True)
+    if missing:
+        why = f"[red]cannot load: missing {', '.join(missing)}[/red]"
+    elif unready:
+        why = f"[yellow]needs one of {', '.join(any_of)}[/yellow]"
+    else:
+        why = ""
+    if not on:
+        off = f"[yellow]off: not one of this agent's skills · /skills enable {skill['id']}[/yellow]"
+        return "[dim]○[/dim]", "", why or off
+    if not running:
+        return (
+            "[yellow]●[/yellow]",
+            " [yellow](enabled)[/yellow]",
+            why or "[yellow]loads when the sandbox starts[/yellow]",
+        )
+    if skill.get("active"):
+        return "[green]●[/green]", " [green](active)[/green]", ""
+    return (
+        "[red]●[/red]",
+        " [red](not loaded)[/red]",
+        why
+        or "[red]the sandbox did not load it: /skills info " + skill["id"] + "[/red]",
+    )
+
+
 async def _show(tux: "CliTux") -> None:
     """Print the catalog.
 
@@ -92,7 +129,7 @@ async def _show(tux: "CliTux") -> None:
     readable before paying for compute to run it. Only the "active" column
     needs something running.
     """
-    from ..tux import STYLE_ACCENT, STYLE_MUTED, STYLE_PRIMARY, STYLE_WARNING
+    from ..tux import STYLE_ACCENT, STYLE_MUTED, STYLE_PRIMARY
 
     payload = await _fetch(tux)
     if payload is None:
@@ -114,16 +151,7 @@ async def _show(tux: "CliTux") -> None:
 
     for skill in skills:
         on = skill["id"] in enabled
-        live = skill.get("active")
-        marker = "[green]●[/green]" if on else "○"
-        state = ""
-        if on and running:
-            state = (
-                " [green](active)[/green]" if live else " [yellow](not loaded)[/yellow]"
-            )
-        elif on:
-            state = " [dim](enabled)[/dim]"
-
+        marker, state, reason = _state_of(skill, on=on, running=running)
         emoji = skill.get("emoji") or " "
         tux.console.print(
             f"  {marker} {emoji} {skill['id']}{state}",
@@ -134,16 +162,8 @@ async def _show(tux: "CliTux") -> None:
             if len(description) > 72:
                 description = description[:69] + "..."
             tux.console.print(f"      {description}", style=STYLE_MUTED)
-        if skill.get("missing_env_vars"):
-            tux.console.print(
-                f"      missing {', '.join(skill['missing_env_vars'])}",
-                style=STYLE_WARNING,
-            )
-        elif skill.get("any_of_env_vars") and not skill.get("ready", True):
-            tux.console.print(
-                f"      needs one of {', '.join(skill['any_of_env_vars'])}",
-                style=STYLE_WARNING,
-            )
+        if reason:
+            tux.console.print(f"      {reason}")
 
     if not running:
         tux.console.print()
