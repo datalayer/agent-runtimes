@@ -1054,7 +1054,7 @@ The CLI includes server/control commands plus runtime-management command groups.
 | `mcp servers config` | Display MCP servers from the user's config |
 | `mcp servers start` | Start MCP servers for a running agent |
 | `mcp servers stop` | Stop MCP servers for a running agent |
-| `mcp` | Talk to the Datalayer MCP gateway, or any MCP server: `toolsets`, `tools`, `describe`, `call`, `run` (see below) |
+| `mcp` | Talk to the Datalayer MCP gateway, or any MCP server: `toolsets`, `tools`, `describe`, `call`, `run`, and every command of `datalayer mcp` (see below) |
 | `apps` | Agents: `init`, `build`, `eject`, `validate`, `run`, `deploy`, `pull`, `push`, `threads`, `feedback` (see above) |
 | `scenes` | Scenes: `ls` the catalogue, `rehearse` a scene (see above) |
 | `specs` | Agent specs: `ls` the catalogue, the enabled first, `search` it for every word given, or show and set your `default` (see above) |
@@ -2113,6 +2113,8 @@ except AgentMcpServersError as e:
 
 `agent-runtimes mcp` is a plain MCP client for the terminal: it opens a streamable-HTTP session to the Datalayer MCP gateway (or any MCP server), lists its toolsets and tools, calls a tool, runs a script that makes many calls on one session, or reads the gateway's health.
 
+`agent mcp` and `datalayer mcp` list the same commands: the connected agents, the audit log, the runs, the policy, the alerts and the MCP clients' configuration are here too (`--output/-o table|json|yaml` before the command sets their format). The gateway's toolsets are listed by `mcp toolsets gateway`, beside `toolsets ls`, `enable` and `disable` (the tools your Content sources lend).
+
 By default it reaches the gateway at `$DATALAYER_MCP_SERVER_URL` (or `https://mcp.datalayer.run/mcp`) with the bearer token in `$DATALAYER_API_KEY`. The token is never printed.
 
 Stdout carries the result alone, so it pipes into `jq` or `json.load`: logs, retry notices and errors go to stderr, and library logs (httpx, botocore, the MCP SDK) stay quiet unless `-v`.
@@ -2152,8 +2154,8 @@ Opening a session is retried on what heals by itself — a refused connection, a
 agent-runtimes mcp health
 
 # The gateway's toolsets; `*` marks those the session would have
-agent-runtimes mcp toolsets
-agent-runtimes mcp toolsets -t odoo-accounting --json
+agent-runtimes mcp toolsets gateway
+agent-runtimes mcp toolsets gateway -t odoo-accounting --json
 
 # A session's tools, with the first line of each description
 agent-runtimes mcp tools --only -t odoo-accounting -c 1

@@ -11,6 +11,11 @@ many calls on one session, or read the gateway's health.
 Stdout carries the result alone, so it pipes into ``jq`` or ``json.load``:
 logs, retries and errors go to stderr, and library logs are quiet unless
 ``-v``.
+
+`agent mcp` and `datalayer mcp` are one group: the commands of
+datalayer-core's (the connected agents, the audit, the runs, the clients…)
+are registered here too, and the gateway's toolsets are listed under core's
+``toolsets`` group, as ``toolsets gateway``.
 """
 
 from __future__ import annotations
@@ -28,6 +33,8 @@ from pathlib import Path
 from typing import Annotated, Any, Optional
 
 import typer
+from datalayer_core.cli.commands import mcp as core_mcp
+from datalayer_core.cli.commands.contents import OutputFormat as AccountOutputFormat
 
 from agent_runtimes.commands.mcp_servers import app as servers_app
 from agent_runtimes.mcp.hosted_client import (
@@ -87,9 +94,21 @@ VerboseOption = Annotated[
 
 
 @app.callback()
-def mcp_callback(ctx: typer.Context, verbose: VerboseOption = False) -> None:
+def mcp_callback(
+    ctx: typer.Context,
+    verbose: VerboseOption = False,
+    output_format: AccountOutputFormat = typer.Option(
+        AccountOutputFormat.TABLE,
+        "--output",
+        "-o",
+        case_sensitive=False,
+        help="Output format used by the gateway's account commands (agents, audit, tasks…).",
+    ),
+) -> None:
     """Talk to the Datalayer MCP gateway, or any MCP server."""
     configure_logging(verbose)
+    # What datalayer-core's commands, registered below, read their format from.
+    ctx.obj = core_mcp.McpCLIContext(output=output_format)
     if ctx.invoked_subcommand is None:
         typer.echo(ctx.get_help())
 
@@ -319,7 +338,9 @@ def _tool_dict(tool: Any) -> dict[str, Any]:
     return tool.model_dump(by_alias=True, exclude_none=True, mode="json")
 
 
-@app.command("toolsets")
+# Under core's `toolsets` group (`ls`, `enable`, `disable`: the tools your
+# Content sources lend), so `agent mcp` and `datalayer mcp` both have it.
+@core_mcp.toolsets_app.command("gateway")
 def toolsets_command(
     url: UrlOption = None,
     toolset: ToolsetOption = None,
@@ -779,6 +800,34 @@ def health_command(
         raise typer.Exit(2)
     if any(answer["status"] >= 300 for answer in answers):
         raise typer.Exit(1)
+
+
+def _join_core_commands() -> None:
+    """Register datalayer-core's `mcp` commands and groups here too.
+
+    `datalayer mcp` is core's group with this one's commands joined to it; `agent
+    mcp` is this one, so without these it lacked the connected agents, the
+    audit, the runs and the clients. A name this group has already keeps its own.
+    """
+    taken = {
+        command.name or (command.callback.__name__ if command.callback else "")
+        for command in app.registered_commands
+    }
+    taken |= {
+        group.name or group.typer_instance.info.name for group in app.registered_groups
+    }
+    for command in core_mcp.app.registered_commands:
+        if command.name not in taken:
+            app.registered_commands.append(command)
+    for group in core_mcp.app.registered_groups:
+        if (group.name or group.typer_instance.info.name) not in taken:
+            # Under `agent`, a crash prints no frame's locals, core's groups included.
+            if group.typer_instance is not None:
+                group.typer_instance.pretty_exceptions_show_locals = False
+            app.registered_groups.append(group)
+
+
+_join_core_commands()
 
 
 __all__ = [
