@@ -41,7 +41,7 @@ from agent_runtimes.agents.packaging import (
 )
 from agent_runtimes.agents.plugins import app_plugins_state, revision_of
 
-router = APIRouter(prefix="/agents", tags=["agentspecs"])
+router = APIRouter(prefix="/agents", tags=["specs"])
 
 
 @router.get("/{app_id}/plugins/state")

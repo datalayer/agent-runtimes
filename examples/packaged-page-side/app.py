@@ -3,13 +3,13 @@
 
 """An agent whose page side is a file of its folder.
 
-Its dial is ``components/dial.js``, beside this file. ``agent agentspecs package
+Its dial is ``components/dial.js``, beside this file. ``agent specs package
 app.py`` puts it in the agent's wheel; installed beside the server that
 runs the agent, the page draws the dial from that server::
 
-    agent agentspecs package app.py
+    agent specs package app.py
     pip install dist/agent_app_dial_desk-0.0.1-py3-none-any.whl
-    agent agentspecs run app.py --web
+    agent specs run app.py --web
 """
 
 from agent_runtimes.agents import Agent

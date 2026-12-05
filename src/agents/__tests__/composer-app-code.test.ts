@@ -5,7 +5,7 @@
 
 /**
  * An agent written in Python, on the Canvas: what
- * `agent agentspecs build` marks as decided by its code is read from the source the
+ * `agent specs build` marks as decided by its code is read from the source the
  * Studio keeps, shown, and a button whose action the code handles keeps it.
  */
 
@@ -27,9 +27,9 @@ import {
   whereWords,
 } from '../composer/agentCode';
 
-/** The text `agent agentspecs build` writes (agent-runtimes' build.spec_text). */
+/** The text `agent specs build` writes (agent-runtimes' build.spec_text). */
 const BUILT = [
-  '# Built from app.py by `agent agentspecs build`: the file is the source; edit it there.',
+  '# Built from app.py by `agent specs build`: the file is the source; edit it there.',
   '# What its code decides; without the file, its agent answers:',
   '# agent:code start: opening (app.py:14)',
   '# agent:code message: reply (app.py:18)',
@@ -64,7 +64,7 @@ describe('what the code of an agent built from a file decides', () => {
     expect(codeOf('# My desk\nschema: agent/v1\n')).toBeNull();
     expect(
       codeOf(
-        '# Built from app.py by `agent agentspecs build`: the file is the source; edit it there.\n# Its code decides nothing: its agent answers.\nid: x\n',
+        '# Built from app.py by `agent specs build`: the file is the source; edit it there.\n# Its code decides nothing: its agent answers.\nid: x\n',
       ),
     ).toEqual({
       file: 'app.py',
@@ -183,16 +183,16 @@ describe('the app.py its item keeps, in the Python tab, and linked from the Canv
 
   it('says the commands that change it', () => {
     expect(codeCommands('app-1', code)).toEqual({
-      pull: 'agent agentspecs pull app-1',
-      push: 'agent agentspecs push app.py --agent app-1',
+      pull: 'agent specs pull app-1',
+      push: 'agent specs push app.py --agent app-1',
     });
   });
 });
 
 describe('what the code decides of the Personal Agent Protocol', () => {
-  /** As agent-runtimes' `agent agentspecs build` marks its builders. */
+  /** As agent-runtimes' `agent specs build` marks its builders. */
   const PAP_BUILT = [
-    '# Built from app.py by `agent agentspecs build`: the file is the source; edit it there.',
+    '# Built from app.py by `agent specs build`: the file is the source; edit it there.',
     '# What its code decides; without the file, its agent answers:',
     '# agent:code tool close_month: close_month (app.py:12)',
     '# agent:code pap company northwind.example: company_connection (app.py:5)',

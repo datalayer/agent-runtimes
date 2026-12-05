@@ -1,11 +1,11 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Agent specs, their lifecycle: `agent agentspecs validate|init|eject|build|package|run|deploy|pull|protocols|push`.
+"""Agent specs, their lifecycle: `agent specs validate|init|eject|build|package|run|deploy|pull|protocols|push`.
 
 Merged into `agent specs` (`agent_runtimes.commands.specs`), beside `ls`,
 `search` and `default`. An agent is kept as an agent spec, a YAML file reviewed like code
-(`agentspecs.agents`). `agent agentspecs validate` runs the checks that take no model
+(`agentspecs.agents`). `agent specs validate` runs the checks that take no model
 call — the instant checks of the Studio — in a terminal and in CI:
 
 - **the spec**: what the schema refuses, and every reference that does not
@@ -37,7 +37,7 @@ saved version the file is, as the Studio keeps a run of the Evals engine, so
 Readiness and the Ship tab read it.
 
 An agent written in Python, an ``app.py``, is built to its agent spec
-first (`agent agentspecs build`): `validate`, `run` and `push` take one
+first (`agent specs build`): `validate`, `run` and `push` take one
 as they take a spec, and `run` runs its code in this process.
 """
 
@@ -58,7 +58,7 @@ if TYPE_CHECKING:
     from agent_runtimes.agents.plugins_off import PluginsOff
 
 app = typer.Typer(
-    name="agentspecs",
+    name="specs",
     help="Agent specs: build, run, validate, deploy.",
     invoke_without_command=True,
     pretty_exceptions_show_locals=False,
@@ -716,7 +716,7 @@ def _attach_report(path: Path, report: Report, agentspec_uid: str) -> bool:
     if _canonical(read_document(path)) != _canonical(item.model.get("spec")):
         report.tests_says += (
             f" Not attached: {path} is not version {item.version} of {item.name}, "
-            f"the saved one: `agent agentspecs push {path} --agent {agentspec_uid}` first."
+            f"the saved one: `agent specs push {path} --agent {agentspec_uid}` first."
         )
         return False
     held = report.validation or {}
@@ -987,7 +987,7 @@ def _safety_in_cloud(
     if _canonical(read_document(path)) != _canonical(item.model.get("spec")):
         report.safety_says = (
             f"Safety: not asked. {path} is not version {version} of {item.name}, "
-            f"which the engine would run: `agent agentspecs push {path} --agent {agentspec_uid}` first."
+            f"which the engine would run: `agent specs push {path} --agent {agentspec_uid}` first."
         )
         return True
 
@@ -1073,7 +1073,7 @@ def apps_init(
             typer.echo(name)
         return
     if not app_id:
-        console.print("[red]✗[/red] Name the agent: agent agentspecs init <id>.")
+        console.print("[red]✗[/red] Name the agent: agent specs init <id>.")
         raise typer.Exit(1)
     try:
         written = init(app_id, where, kind=kind, example=example, python=python)
@@ -1089,7 +1089,7 @@ def apps_init(
     )
     source = PYTHON_FILE if PYTHON_FILE in written.files else "app.yaml"
     console.print(
-        f"Next: cd {written.folder} && agent agentspecs run {source}", highlight=False
+        f"Next: cd {written.folder} && agent specs run {source}", highlight=False
     )
 
 
@@ -1145,8 +1145,8 @@ def apps_eject(
         highlight=False,
     )
     console.print(
-        f"Next: agent agentspecs run {written.name} --watch, then "
-        f"agent agentspecs push {written.name} --agent <its id>.",
+        f"Next: agent specs run {written.name} --watch, then "
+        f"agent specs push {written.name} --agent <its id>.",
         highlight=False,
     )
 
@@ -1223,7 +1223,7 @@ def apps_package(
     Writes the Python distribution agent-app-<id> — the agent's module,
     and the files of its folder its components name, under
     share/datalayer/reactor/extensions/agent-app-<id>/ — then builds its wheel.
-    Installed beside the server that runs the agent (`agent agentspecs run
+    Installed beside the server that runs the agent (`agent specs run
     --web`, `app.mount`), its page draws them from that server.
     """
     from agent_runtimes.agents.build import is_python
@@ -1736,7 +1736,7 @@ def _serve_web(
     embed_dir: Optional[Path],
     refused_with: List[str],
 ) -> None:
-    """`agent agentspecs run --web`: the agent in a browser page on this machine."""
+    """`agent specs run --web`: the agent in a browser page on this machine."""
     import threading
     import webbrowser
 
@@ -2299,7 +2299,7 @@ def resume_agent_session(
     runtime: str = "",
 ) -> None:
     """Go on with a paused session of an agent from the terminal: the
-    agent started as `agent agentspecs run` starts it — on this machine, or on
+    agent started as `agent specs run` starts it — on this machine, or on
     Datalayer for a session that ran there — and the session resumed from its
     record before the first prompt.
 

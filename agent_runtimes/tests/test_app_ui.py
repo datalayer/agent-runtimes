@@ -6,7 +6,7 @@
 agentspecs' ``ui_for`` and agent-runtimes' ``uiFor`` (``src/agents/agents/agentspec.ts``)
 are held to the same cases, the fixture ``fixtures/app_ui.json``, which the
 TypeScript test (``src/agents/__tests__/app-ui.test.ts``) reads too. A new blank
-agent starts with its kind's: ``agent agentspecs init`` writes them.
+agent starts with its kind's: ``agent specs init`` writes them.
 """
 
 from __future__ import annotations

@@ -204,7 +204,7 @@ async def test_the_runtime_refuses_it_when_its_organization_s_contexts_cannot_be
 
 
 class TestAgentAppsValidate:
-    """`agent agentspecs validate --organization` checks an organization's own context."""
+    """`agent specs validate --organization` checks an organization's own context."""
 
     @staticmethod
     def _write(tmp_path) -> Any:

@@ -5,7 +5,7 @@
 
 /**
  * The Python editor of an agent written in Python: its `app.py`, as
- * `agent agentspecs push` keeps it beside its Agentspec, in a code editor — a line
+ * `agent specs push` keeps it beside its Agentspec, in a code editor — a line
  * asked for (a link of the Canvas, where its code decides something) marked
  * and brought into view.
  *

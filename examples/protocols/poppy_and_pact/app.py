@@ -15,7 +15,7 @@ Everything runs in one process with no network and no model: real keys,
 Session JWTs, personal-agent JWTs and signed receipts over in-process HTTP.
 
     python examples/protocols/poppy_and_pact/app.py
-    agent agentspecs run examples/protocols/poppy_and_pact/app.py
+    agent specs run examples/protocols/poppy_and_pact/app.py
 """
 
 from __future__ import annotations

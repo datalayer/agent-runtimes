@@ -3,7 +3,7 @@
 
 """An agent in the terminal: its code run here, its agent on the runtime.
 
-``agent agentspecs run`` serves an agent on a runtime configured with its
+``agent specs run`` serves an agent on a runtime configured with its
 agent spec and talks to it over AG-UI in the terminal's renderer (`CliTux`).
 An ``app.py`` adds its code: the terminal is then also its `AgentspecHost`, so
 that what the code reacts to runs in this process, through a

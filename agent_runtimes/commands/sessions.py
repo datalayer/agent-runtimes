@@ -490,7 +490,7 @@ def start_over_command(row: Any) -> List[str]:
     place = "--cloud" if row.where == ON_DATALAYER else "--local"
     if row.kind == "runtime-agent":
         return ["-a", row.agent, place]
-    return ["agentspecs", "run", row.agentspec_uid] + (
+    return ["specs", "run", row.agentspec_uid] + (
         ["--cloud"] if place == "--cloud" else []
     )
 

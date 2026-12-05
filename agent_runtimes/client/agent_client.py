@@ -1226,7 +1226,7 @@ class AgentClient(
         agentspec : Optional[dict[str, Any]], optional
             The agent spec of the agent the runtime is launched for: its
             connections' secrets are given to it before its agent is made,
-            as `agent agentspecs run --cloud` launches one.
+            as `agent specs run --cloud` launches one.
         agent_setup : Optional[dict[str, Any]], optional
             How its agent is configured at launch: ``without_mcp_servers``,
             ``without_skills`` (``agent --no-mcp-servers``).

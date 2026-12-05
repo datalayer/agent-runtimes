@@ -7,7 +7,7 @@
  * The instant checks of an agent: what an editor
  * shows on every change, with no model call.
  *
- * The same checks `agent agentspecs validate` runs with agentspecs, in the words it
+ * The same checks `agent specs validate` runs with agentspecs, in the words it
  * uses, read here from the catalogues this package generates:
  *
  * - **problems** — what stops the agent from being used: what the spec
@@ -917,7 +917,7 @@ const ENUMS = {
 /**
  * What the document says in a shape the spec refuses — a list where a list is
  * not, a word where a choice is — which the tolerant reader replaces with a
- * default. `agent agentspecs validate` refuses these; so does this.
+ * default. `agent specs validate` refuses these; so does this.
  */
 export function documentShapeProblems(document: unknown): string[] {
   // An attribute said `null` resets its agent's (`mergeAgentOntoExtended`): no

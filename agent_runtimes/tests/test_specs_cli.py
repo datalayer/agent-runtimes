@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""`agent agentspecs ls` and `agent agentspecs search`: the catalogue of agent specs as a table."""
+"""`agent specs ls` and `agent specs search`: the catalogue of agent specs as a table."""
 
 from __future__ import annotations
 
@@ -83,13 +83,13 @@ def _ids(output: str) -> list[str]:
 
 
 def test_list_puts_the_enabled_first_then_orders_by_name() -> None:
-    result = runner.invoke(app, ["agentspecs", "ls"])
+    result = runner.invoke(app, ["specs", "ls"])
     assert result.exit_code == 0, result.output
     assert _ids(result.output) == ["auditor", "books", "analyst", "zeta-writer"]
 
 
 def test_list_shows_id_name_with_emoji_mark_description_tags_and_count() -> None:
-    result = runner.invoke(app, ["agentspecs", "ls"])
+    result = runner.invoke(app, ["specs", "ls"])
     out = result.output
     for header in ("ID", "Name", "Enabled", "Description", "Tags"):
         assert header in out
@@ -104,13 +104,13 @@ def test_list_shows_id_name_with_emoji_mark_description_tags_and_count() -> None
 
 
 def test_list_enabled_only() -> None:
-    result = runner.invoke(app, ["agentspecs", "ls", "--enabled-only"])
+    result = runner.invoke(app, ["specs", "ls", "--enabled-only"])
     assert _ids(result.output) == ["auditor", "books"]
     assert "2 agent spec(s), 2 enabled." in result.output
 
 
 def test_list_json() -> None:
-    result = runner.invoke(app, ["agentspecs", "ls", "--json"])
+    result = runner.invoke(app, ["specs", "ls", "--json"])
     assert result.exit_code == 0, result.output
     records = json.loads(result.output)
     assert [r["id"] for r in records] == ["auditor", "books", "analyst", "zeta-writer"]
@@ -146,48 +146,48 @@ def test_description_is_cut_to_the_terminal_width() -> None:
 def test_search_reads_every_descriptive_field_whatever_the_case(
     word: str, expected: list[str]
 ) -> None:
-    result = runner.invoke(app, ["agentspecs", "search", word])
+    result = runner.invoke(app, ["specs", "search", word])
     assert result.exit_code == 0, result.output
     assert _ids(result.output) == expected
 
 
 def test_search_needs_every_word() -> None:
-    both = runner.invoke(app, ["agentspecs", "search", "accounting", "close"])
+    both = runner.invoke(app, ["specs", "search", "accounting", "close"])
     assert _ids(both.output) == ["auditor"]
     assert "1 agent spec(s), 1 enabled." in both.output
-    either = runner.invoke(app, ["agentspecs", "search", "accounting"])
+    either = runner.invoke(app, ["specs", "search", "accounting"])
     assert _ids(either.output) == ["auditor", "books"]
 
 
 def test_search_keeps_the_catalogue_order() -> None:
-    result = runner.invoke(app, ["agentspecs", "search", "s"])
+    result = runner.invoke(app, ["specs", "search", "s"])
     assert _ids(result.output) == ["auditor", "books", "analyst", "zeta-writer"]
 
 
 def test_search_finding_nothing_says_so_and_exits_zero() -> None:
-    result = runner.invoke(app, ["agentspecs", "search", "odoo", "writing"])
+    result = runner.invoke(app, ["specs", "search", "odoo", "writing"])
     assert result.exit_code == 0
     assert "No agent spec says 'odoo' and 'writing'." in result.output
     assert _ids(result.output) == []
 
 
 def test_search_json_names_the_fields_matched() -> None:
-    result = runner.invoke(app, ["agentspecs", "search", "accounting", "--json"])
+    result = runner.invoke(app, ["specs", "search", "accounting", "--json"])
     records = json.loads(result.output)
     assert [r["id"] for r in records] == ["auditor", "books"]
     assert records[1]["matched"] == ["tags"]
     assert records[0]["matched"] == ["tags"]
-    nothing = runner.invoke(app, ["agentspecs", "search", "zzz", "--json"])
+    nothing = runner.invoke(app, ["specs", "search", "zzz", "--json"])
     assert json.loads(nothing.output) == []
 
 
 def test_search_enabled_only() -> None:
-    result = runner.invoke(app, ["agentspecs", "search", "a", "--enabled-only"])
+    result = runner.invoke(app, ["specs", "search", "a", "--enabled-only"])
     assert _ids(result.output) == ["auditor", "books"]
 
 
 def test_specs_without_a_subcommand_shows_its_help() -> None:
-    result = runner.invoke(app, ["agentspecs"])
+    result = runner.invoke(app, ["specs"])
     assert result.exit_code == 0
     assert re.search(r"\bls\b", result.output) and "search" in result.output
 
@@ -201,17 +201,17 @@ def test_get_default_shows_the_shipped_one_until_set_default_sets_another(
     from agent_runtimes.agent import launch
 
     # This catalogue holds no assistant: the shipped default is said missing.
-    result = runner.invoke(app, ["agentspecs", "get-default"])
+    result = runner.invoke(app, ["specs", "get-default"])
     assert result.exit_code == 1
     assert (
         "assistant (the shipped one), which the catalogue does not hold"
         in result.output
     )
-    result = runner.invoke(app, ["agentspecs", "set-default", "books"])
+    result = runner.invoke(app, ["specs", "set-default", "books"])
     assert result.exit_code == 0, result.output
     assert "Your default agentspec is now books." in result.output
     assert json.loads(launch.PREFERENCES.read_text()) == {"default_agentspec": "books"}
-    result = runner.invoke(app, ["agentspecs", "get-default"])
+    result = runner.invoke(app, ["specs", "get-default"])
     assert "(books), set by you" in result.output
     # Its details, not only its id.
     assert "Description:" in result.output
@@ -220,15 +220,15 @@ def test_get_default_shows_the_shipped_one_until_set_default_sets_another(
 def test_set_default_refuses_a_spec_the_catalogue_does_not_have() -> None:
     from agent_runtimes.agent import launch
 
-    result = runner.invoke(app, ["agentspecs", "set-default", "nobody"])
+    result = runner.invoke(app, ["specs", "set-default", "nobody"])
     assert result.exit_code == 1
     assert "There is no agentspec nobody in the catalogue" in result.output
     assert not launch.PREFERENCES.exists()
 
 
 def test_set_default_needs_an_id_and_default_is_gone() -> None:
-    assert runner.invoke(app, ["agentspecs", "set-default"]).exit_code != 0
-    assert runner.invoke(app, ["agentspecs", "default"]).exit_code != 0
+    assert runner.invoke(app, ["specs", "set-default"]).exit_code != 0
+    assert runner.invoke(app, ["specs", "default"]).exit_code != 0
 
 
 def test_default_says_when_it_cannot_be_kept(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -238,5 +238,5 @@ def test_default_says_when_it_cannot_be_kept(monkeypatch: pytest.MonkeyPatch) ->
         raise PermissionError("read-only")
 
     monkeypatch.setattr(launch, "set_default_agentspec", refuse)
-    result = runner.invoke(app, ["agentspecs", "set-default", "books"])
+    result = runner.invoke(app, ["specs", "set-default", "books"])
     assert result.exit_code == 1 and "could not be kept" in result.output

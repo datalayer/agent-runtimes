@@ -545,7 +545,7 @@ class TestAgentServesIt:
     def test_agent_apps_run_a2a_asks_the_runtime_to_serve_it_at_its_ingress(
         self, monkeypatch: Any
     ) -> None:
-        """`agent agentspecs run accounting.yaml --cloud --a2a`: the card names the ingress."""
+        """`agent specs run accounting.yaml --cloud --a2a`: the card names the ingress."""
         import httpx as real_httpx
 
         from agent_runtimes.commands.agentspecs import configure_on

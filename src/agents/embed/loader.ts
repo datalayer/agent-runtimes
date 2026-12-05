@@ -37,7 +37,7 @@
   // ReferenceError unless the global exists, and the module's own body runs
   // after everything it imports, so it is declared here, before the import —
   // without it no agent loads (`… did not load (__webpack_public_path__
-  // is not defined)`, seen with `agent agentspecs run --web`).
+  // is not defined)`, seen with `agent specs run --web`).
   const globals = window as unknown as Record<string, unknown>;
   if (globals['__webpack_public_path__'] === undefined) {
     globals['__webpack_public_path__'] = '';

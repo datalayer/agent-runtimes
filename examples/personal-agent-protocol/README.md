@@ -76,7 +76,7 @@ live, with that release.
 From the Agent Runtimes repository:
 
 ```bash
-agent agentspecs run examples/personal-agent-protocol/company-discovery/app.py
+agent specs run examples/personal-agent-protocol/company-discovery/app.py
 python scripts/validate_poppy_examples.py
 ```
 

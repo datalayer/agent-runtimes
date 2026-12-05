@@ -8,7 +8,7 @@
  * contribution point, re-exported by `agents/core`.
  *
  * A component its developer wrote may be a file of its folder (`source:
- * gauge.js`). `agent agentspecs package` puts the folder's files in the
+ * gauge.js`). `agent specs package` puts the folder's files in the
  * agent's wheel, beside a generated page-side plugin
  * (`agent-app-<id>/page`, `agent_runtimes/agents/packaging.py`) whose one
  * contribution is to this point: the address its own directory is served at

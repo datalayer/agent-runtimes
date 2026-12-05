@@ -19,7 +19,7 @@ Usage:
     agent runtimes ls --local --host 0.0.0.0 --port 8080
 
     # List the agent specs of the catalogue
-    agent agentspecs ls
+    agent specs ls
 
 For programmatic usage, import from agent_runtimes.commands:
     from agent_runtimes.commands import serve_server, list_agents_from_server
@@ -252,7 +252,7 @@ def main_callback(
         None,
         "--agentspec",
         "-a",
-        help="The agentspec to start, by its id; your default agentspec when omitted (`agent agentspecs get-default`).",
+        help="The agentspec to start, by its id; your default agentspec when omitted (`agent specs get-default`).",
     ),
     port: int | None = typer.Option(
         None,
@@ -298,7 +298,7 @@ def main_callback(
         help=(
             "Run the agent on Datalayer, in a cloud runtime billed by the second "
             "(chat mode), what `agent` does unless --local: the agent is your "
-            "default agentspec (`agent agentspecs get-default`) unless -a names another. "
+            "default agentspec (`agent specs get-default`) unless -a names another. "
             "Needs `datalayer sign in` or DATALAYER_API_KEY."
         ),
     ),
@@ -661,7 +661,7 @@ def serve(
             metavar="[local:|cloud:]SPEC",
             help="Where, and which agentspec: local:<spec> on this machine, local: "
             "with no agent, cloud:<spec> on Datalayer; a spec alone is cloud:<spec>, "
-            "nothing is cloud: with your default agentspec (`agent agentspecs get-default`).",
+            "nothing is cloud: with your default agentspec (`agent specs get-default`).",
             show_default=False,
         ),
     ] = None,
@@ -909,7 +909,7 @@ def serve(
     and --minutes is for local:. cloud:<spec> launches a runtime on Datalayer
     with that agentspec, keeps it and says its address; a spec with no
     prefix is cloud:<spec>, and `agent serve` alone serves your default
-    agentspec (`agent agentspecs get-default`) on Datalayer.
+    agentspec (`agent specs get-default`) on Datalayer.
 
     Examples:
 

@@ -1369,7 +1369,7 @@ def main_callback(
         None,
         "--agentspec",
         "-a",
-        help="The agentspec to start, by its id; your default agentspec when omitted (`agent agentspecs get-default`).",
+        help="The agentspec to start, by its id; your default agentspec when omitted (`agent specs get-default`).",
     ),
     port: int = typer.Option(
         0,
@@ -1510,7 +1510,7 @@ def main_callback(
     Provide a query as arguments for single-shot mode.
 
     Without --agentspec, the agent is your default agentspec
-    (`agent agentspecs get-default`) on Datalayer; with --local, the agent specs your
+    (`agent specs get-default`) on Datalayer; with --local, the agent specs your
     keys allow are listed to pick one.
 
     Examples:
@@ -1678,7 +1678,7 @@ def main_callback(
                 raise typer.Exit(1)
         if plan.agentspec_uid:
             # An agent's session: its agent is started, as
-            # `agent agentspecs run` starts it, and the session resumed on it.
+            # `agent specs run` starts it, and the session resumed on it.
             from agent_runtimes.commands.agentspecs import (
                 ResumeRefused,
                 resume_agent_session,

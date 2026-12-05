@@ -1,13 +1,13 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An ``app.py`` to its agent spec: what ``agent agentspecs build`` writes.
+"""An ``app.py`` to its agent spec: what ``agent specs build`` writes.
 
 The agent spec a file amounts to is `Agent.spec`, as YAML. What the code
 decides — a reaction the spec cannot say in its fields — is marked as code in
 the spec, in comments the YAML keeps and a reader sees::
 
-    # Built from app.py by `agent agentspecs build`: the file is the source; edit it there.
+    # Built from app.py by `agent specs build`: the file is the source; edit it there.
     # agent:code start: opening (app.py:14)
     # agent:code message: reply (app.py:18)
     # agent:code action save: save (app.py:23)
@@ -186,7 +186,7 @@ def spec_text(
     import yaml
 
     lines = [
-        f"# Built from {source} by `agent agentspecs build`: the file is the source; edit it there."
+        f"# Built from {source} by `agent specs build`: the file is the source; edit it there."
     ]
     if marks:
         lines.append("# What its code decides; without the file, its agent answers:")
@@ -372,7 +372,7 @@ def build_apart(file: str, text: str, timeout: float = APART_SECONDS) -> str:
     if len(text) > APART_LIMIT:
         raise AgentNotRunnable(
             [
-                f"{file} is longer than {APART_LIMIT:,} characters: build it with `agent agentspecs build`."
+                f"{file} is longer than {APART_LIMIT:,} characters: build it with `agent specs build`."
             ]
         )
     try:

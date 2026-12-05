@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""`agent agentspecs pull` and `push`: the same file in a repository and in the Studio."""
+"""`agent specs pull` and `push`: the same file in a repository and in the Studio."""
 
 import json
 
@@ -111,7 +111,7 @@ CODE = {"file": "app.py", "text": "from agent_runtimes.agents import Agent\n"}
 
 
 def test_an_app_py_is_kept_beside_its_spec_and_versioned_with_it(store, spacer):
-    built = "# Built from app.py by `agent agentspecs build`\n" + SOURCE
+    built = "# Built from app.py by `agent specs build`\n" + SOURCE
     assert push(store, "app-1", built, code=CODE) == (4, "saved")
     assert spacer.model()["code"] == CODE
     assert pull(store, "app-1") == (built, 4, CODE)

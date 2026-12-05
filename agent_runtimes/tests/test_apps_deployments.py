@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""`agent agentspecs deploy`: the Studio's deployments, from a terminal."""
+"""`agent specs deploy`: the Studio's deployments, from a terminal."""
 
 import json
 from typing import Any

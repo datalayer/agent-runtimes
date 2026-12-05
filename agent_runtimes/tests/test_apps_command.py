@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""`agent agentspecs validate`: the instant checks of an agent spec, in a terminal and in CI."""
+"""`agent specs validate`: the instant checks of an agent spec, in a terminal and in CI."""
 
 import json
 from pathlib import Path

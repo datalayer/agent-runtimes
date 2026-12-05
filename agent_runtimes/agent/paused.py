@@ -29,7 +29,7 @@ What `agent` resumes from a terminal:
 - **an agent's session**: its agent is started, here or on Datalayer;
 - **an agent's session that is a Preview** — the person trying an
   agent, a catalogue's or their own in the Studio, with no deployment:
-  the agent is started as `agent agentspecs run` starts it, from the
+  the agent is started as `agent specs run` starts it, from the
   catalogue's agent spec or the one the Studio keeps, and the session resumed.
 
 A **seat of a team run** is offered too: its session goes on with its run,

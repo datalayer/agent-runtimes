@@ -552,7 +552,7 @@ def create(
         None,
         "--agent",
         "-a",
-        help="The agentspec the runtime's agent is made from; your default agentspec unsaid (`agent agentspecs get-default`).",
+        help="The agentspec the runtime's agent is made from; your default agentspec unsaid (`agent specs get-default`).",
     ),
     name: Optional[str] = typer.Option(
         None, "--name", help="The runtime's given name."

@@ -227,7 +227,7 @@ export function CustomComponentView({
       {problem ? <Problem>{problem}</Problem> : null}
       {!problem && folder && !source ? (
         <Problem>
-          {`Its module “${component.source}” is a file of its agent's folder: it is drawn once the server running the agent serves its package (agent agentspecs package, installed beside that server).`}
+          {`Its module “${component.source}” is a file of its agent's folder: it is drawn once the server running the agent serves its package (agent specs package, installed beside that server).`}
         </Problem>
       ) : null}
       <iframe

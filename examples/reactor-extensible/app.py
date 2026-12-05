@@ -19,8 +19,8 @@ extends it as any Reactor plugin is extended:
 
 Run it::
 
-    agent agentspecs run app.py              # in the terminal: /hours, /lookup ada@example.com
-    agent agentspecs run app.py --web        # and GET http://127.0.0.1:<port>/app/health
+    agent specs run app.py              # in the terminal: /hours, /lookup ada@example.com
+    agent specs run app.py --web        # and GET http://127.0.0.1:<port>/app/health
 """
 
 import sys

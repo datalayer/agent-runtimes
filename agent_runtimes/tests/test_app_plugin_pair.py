@@ -117,7 +117,7 @@ def test_the_routes_answer_reactors_shape_for_one_application() -> None:
 
 def test_a_spec_and_the_app_py_eject_writes_give_the_same_pair(tmp_path: Path) -> None:
     """The runtime's half: the spec, and the ``app.py`` that
-    ``agent agentspecs eject`` writes from it, are the same plugin pair."""
+    ``agent specs eject`` writes from it, are the same plugin pair."""
     written = init("desk", tmp_path, example="support-desk")
     spec_path = written.folder / "app.yaml"
     from_spec = manifest_of(load_agent(yaml.safe_load(spec_path.read_text())))

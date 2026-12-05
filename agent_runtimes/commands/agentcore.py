@@ -141,7 +141,7 @@ def deploy(
 
     if get_agent_spec(agentspec) is None:
         _fail(
-            f"{agentspec} is not an agentspec of the catalogue: `agent agentspecs ls` lists them."
+            f"{agentspec} is not an agentspec of the catalogue: `agent specs ls` lists them."
         )
     state = _read_state()
     if agentspec in state["deployments"]:

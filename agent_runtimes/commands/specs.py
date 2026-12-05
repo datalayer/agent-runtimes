@@ -6,10 +6,10 @@
 The catalogue of agent specs this package carries
 (`agent_runtimes.specs.agents`, generated from agentspecs).
 
-- ``agent agentspecs ls`` shows every agent spec as a table — its id, its name
+- ``agent specs ls`` shows every agent spec as a table — its id, its name
   with its emoji, whether it is enabled, its description and its tags — the
   enabled first, then by name, and how many there are.
-- ``agent agentspecs search <words>`` shows the same table for the specs that say
+- ``agent specs search <words>`` shows the same table for the specs that say
   every word given (case does not matter), in their id, name, description,
   tags, tagline, domain, presentation, goal, skills or MCP servers; the words
   found are highlighted. Nothing found is said, and is not an error.
@@ -20,9 +20,9 @@ Its lifecycle, from `agent_runtimes.commands.agentspecs`: ``validate``,
 ``init``, ``eject``, ``build``, ``package``, ``run``, ``deploy``, ``pull``,
 ``protocols`` and ``push``.
 
-- ``agent agentspecs get-default`` shows your default agentspec: the one ``agent``,
+- ``agent specs get-default`` shows your default agentspec: the one ``agent``,
   ``agent serve`` and ``agents`` start when none is named, and says when it
-  is the shipped one (``assistant``). ``agent agentspecs set-default <id>`` sets it,
+  is the shipped one (``assistant``). ``agent specs set-default <id>`` sets it,
   checked against the catalogue. It is kept in ``~/.datalayer/agent.json``
   as ``{"default_agentspec": "<id>"}``.
 """
@@ -39,9 +39,9 @@ from rich.table import Table
 from rich.text import Text
 
 app = typer.Typer(
-    name="agentspecs",
+    name="specs",
     help=(
-        "List, search, validate, build, run and deploy agent specs.\n\n"
+        "List, search, validate, build, run and deploy agentspecs.\n\n"
         "Show and set your default one."
     ),
     invoke_without_command=True,
@@ -210,8 +210,8 @@ def specs_search(
 
     A spec is shown when each word is found, whatever its case, in its id,
     name, description, tags, tagline, domain, presentation, goal, skills or
-    MCP servers: `agent agentspecs search odoo invoice` shows the specs that say
-    both. They are listed as `agent agentspecs ls` lists them.
+    MCP servers: `agent specs search odoo invoice` shows the specs that say
+    both. They are listed as `agent specs ls` lists them.
     """
     specs = search(words, enabled_only=enabled_only)
     if as_json:
@@ -246,7 +246,7 @@ def agentspecs_get_default() -> None:
     if spec is None:
         typer.echo(
             f"Your default agentspec is {current} ({whose}), which the catalogue "
-            "does not hold: `agent agentspecs set-default <id>` sets another.",
+            "does not hold: `agent specs set-default <id>` sets another.",
             err=True,
         )
         raise typer.Exit(1)
@@ -300,7 +300,7 @@ def agentspecs_set_default(
     if wanted not in known:
         typer.echo(
             f"There is no agentspec {wanted} in the catalogue: "
-            "`agent agentspecs ls` lists them. Your default is still "
+            "`agent specs ls` lists them. Your default is still "
             f"{default_agentspec()}.",
             err=True,
         )
