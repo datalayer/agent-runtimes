@@ -408,11 +408,11 @@ agents: # agents
 
 agent-full: # agent-full
 	@$(BEDROCK_ENV) \
-		agent --eggs --agentspec-id skill-runner
+		agent --eggs --spec skill-runner
 
 agent-simple: # agent-simple
 	@$(BEDROCK_ENV) \
-		agent --eggs --agentspec-id assistant
+		agent --eggs --spec assistant
 
 agent-demo-codemode: # agent-demo-codemode
 	@$(BEDROCK_ENV) \
@@ -420,14 +420,14 @@ agent-demo-codemode: # agent-demo-codemode
 	GOOGLE_OAUTH_CLIENT_SECRET=${OPENTEAMS_DEMO_GOOGLE_CLIENT_SECRET} \
 		agent \
 		  --suggestions "List files located in the sales-data folder of my Google Drive account (eric@datalayer.io),Aggregate all CSV files located in the sales-data folder of my Google Drive account (eric@datalayer.io) into a single file named sales_21-25.csv and save this aggregated file in the sales-data directory of the echarles/openteams-codemode-demo repository." \
-		  --agentspec-id gallery-information-routing
+		  --spec gallery-information-routing
 
 agent-demo-nocodemode: # agent-demo-nocodemode
 	@$(BEDROCK_ENV) \
 	GOOGLE_OAUTH_CLIENT_ID=${OPENTEAMS_DEMO_GOOGLE_CLIENT_ID} \
 	GOOGLE_OAUTH_CLIENT_SECRET=${OPENTEAMS_DEMO_GOOGLE_CLIENT_SECRET} \
 		agent \
-		--agentspec-id gallery-information-routing \
+		--spec gallery-information-routing \
 		--suggestions "List files located in the sales-data folder of my Google Drive account (eric@datalayer.io),Aggregate all CSV files located in the sales-data folder of my Google Drive account (eric@datalayer.io) into a single file named sales_21-25.csv and save this aggregated file in the sales-data directory of the echarles/openteams-codemode-demo repository." \
 		--no-codemode
 

@@ -314,6 +314,18 @@ class TestPrograms:
         # No alias: `agent agents` is no command.
         assert runner.invoke(app, ["agents", "--help"]).exit_code != 0
 
+    def test_connect_is_a_command_of_agent_and_chat_is_gone(self) -> None:
+        from typer.testing import CliRunner
+
+        from agent_runtimes.__main__ import app
+
+        runner = CliRunner(env={"NO_COLOR": "1", "TERM": "dumb"})
+        connect = runner.invoke(app, ["connect", "--help"])
+        assert connect.exit_code == 0, connect.output
+        assert "--transport" in connect.output
+        # `agent` is the chat: no `agent chat`, nor an alias of it.
+        assert runner.invoke(app, ["chat", "--help"]).exit_code != 0
+
     def test_the_agents_entry_runs_the_picker(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:

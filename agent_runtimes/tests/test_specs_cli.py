@@ -240,3 +240,19 @@ def test_default_says_when_it_cannot_be_kept(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(launch, "set_default_agentspec", refuse)
     result = runner.invoke(app, ["specs", "set-default", "books"])
     assert result.exit_code == 1 and "could not be kept" in result.output
+
+
+def test_no_default_forgets_the_default_and_says_when_none_was_set() -> None:
+    from agent_runtimes.agent import launch
+
+    result = runner.invoke(app, ["specs", "no-default"])
+    assert result.exit_code == 0, result.output
+    assert "You have no default agentspec set" in result.output
+    assert runner.invoke(app, ["specs", "set-default", "books"]).exit_code == 0
+    result = runner.invoke(app, ["specs", "no-default"])
+    assert result.exit_code == 0, result.output
+    assert "Your default agentspec books is forgotten" in result.output
+    assert not launch.default_agentspec_is_set()
+    assert json.loads(launch.PREFERENCES.read_text()) == {}
+    # The shipped one again, for what does not ask.
+    assert launch.default_agentspec() == launch.SHIPPED_AGENTSPEC

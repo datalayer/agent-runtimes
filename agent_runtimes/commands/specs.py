@@ -317,6 +317,32 @@ def agentspecs_set_default(
     typer.echo(f"Your default agentspec is now {wanted}{said}.")
 
 
+@app.command(
+    name="no-default", help="Forget your default agentspec, so `agent` asks again."
+)
+def agentspecs_no_default() -> None:
+    """Forget your default agentspec: `agent` then asks which agentspec to
+    start, as it did before one was set, and `agent serve` and `agents` start
+    the shipped one (assistant). Said when none was set, and nothing changed.
+    """
+    from agent_runtimes.agent.launch import PREFERENCES, clear_default_agentspec
+
+    try:
+        cleared = clear_default_agentspec()
+    except OSError as error:
+        typer.echo(
+            f"Your default agentspec could not be forgotten in {PREFERENCES}: {error}",
+            err=True,
+        )
+        raise typer.Exit(1)
+    if cleared is None:
+        typer.echo("You have no default agentspec set: `agent` asks which to start.")
+        return
+    typer.echo(
+        f"Your default agentspec {cleared} is forgotten: `agent` asks which to start."
+    )
+
+
 def _with_the_lifecycle() -> None:
     """`agent specs` takes the lifecycle commands (`validate`, `build`, `run`, …) beside its own."""
     from agent_runtimes.commands.agentspecs import app as lifecycle

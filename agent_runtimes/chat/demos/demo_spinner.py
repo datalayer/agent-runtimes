@@ -69,7 +69,7 @@ async def main() -> None:
         f"{CYAN}The spinner provides smooth visual feedback during operations.{RESET}"
     )
     print(
-        f'{YELLOW}Try it yourself: {RESET}{BOLD}agent-runtimes chat "What is Python?"{RESET}\n'
+        f'{YELLOW}Try it yourself: {RESET}{BOLD}agent --prompt "What is Python?"{RESET}\n'
     )
 
 

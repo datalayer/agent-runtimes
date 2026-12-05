@@ -24,6 +24,8 @@ from agent_runtimes.main import draws_banner_first
         ["--runtime=01m93"],
         ["--resume", ""],
         ["-c", "--keep"],
+        ["-a", "crawler"],
+        ["--spec=crawler", "--local"],
     ],
 )
 def test_the_interactive_start_draws_the_banner_first(
@@ -39,7 +41,6 @@ def test_the_interactive_start_draws_the_banner_first(
         ["sessions"],
         ["--help"],
         ["--version"],
-        ["-a", "crawler"],
         ["--prompt", "/models"],
         ["--harness", "codex"],
         ["What is Python?"],

@@ -228,7 +228,7 @@ def main_callback(
     ),
     agentspec_id: str | None = typer.Option(
         None,
-        "--agentspec",
+        "--spec",
         "-a",
         help="The agentspec to start, by its id; your default agentspec when omitted (`agent specs get-default`).",
     ),
@@ -442,8 +442,7 @@ def main_callback(
     if resolved_handle:
         os.environ["DATALAYER_ACCOUNT_HANDLE"] = resolved_handle
 
-    # When no subcommand is given, default to the interactive `chat` command
-    # so that running `agent` behaves like running `agent chat`.
+    # When no subcommand is given, `agent` opens the interactive chat.
     if ctx.invoked_subcommand is None:
         # Four console scripts share this callback. `agent` and `a` open the
         # interactive workspace; `agent-runtimes` and `datalayer-agents` print
@@ -461,7 +460,7 @@ def main_callback(
         if eggs:
             chat_args.append("--eggs")
         if agentspec_id:
-            chat_args.extend(["--agentspec", agentspec_id])
+            chat_args.extend(["--spec", agentspec_id])
         if port is not None:
             chat_args.extend(["--port", str(port)])
         if matrix:
@@ -505,36 +504,33 @@ def main_callback(
             chat_args.append("--voice")
         if speak:
             chat_args.append("--speak")
-        # Forward any additional CLI args to chat so `agent --<chat-option>`
-        # behaves like `agent chat --<chat-option>`.
+        # Forward any additional CLI args to the chat, so every option of
+        # the chat is an option of `agent`.
         chat_args.extend(ctx.args)
         chat_app(args=chat_args)
 
 
-# Register the interactive assistant CLI under `agent-runtimes chat`.
-# Keep this import lazy and guarded so server/node startup does not depend on
-# chat-specific model provider configuration (for example Bedrock env vars).
+# `agent connect <url>`: a chat with an agent server elsewhere (AG-UI or ACP).
+# Lazy and guarded, as the interactive start is, so server/node startup does
+# not depend on the chat's model provider configuration (for example Bedrock
+# env vars).
 try:
-    from agent_runtimes.chat.cli import app as interactive_cli_app
+    from agent_runtimes.chat.cli import connect as connect_command
 
-    app.add_typer(
-        interactive_cli_app,
-        name="chat",
-        help="Interactive assistant CLI for agents.",
-    )
+    app.command("connect")(connect_command)
 except Exception as exc:  # noqa: BLE001
-    # Said where it matters — when the chat is asked for — not before every
+    # Said where it matters, when the chat is asked for, not before every
     # command: an install without the chat's dependencies (boto3 for the
     # default Bedrock models) runs every other command quietly.
     _chat_unavailable = str(exc)
 
     @app.command(
-        "chat",
-        help="Interactive assistant CLI for agents.",
+        "connect",
+        help="Connect to a remote agent server.",
         context_settings={"allow_extra_args": True, "ignore_unknown_options": True},
     )
-    def chat_unavailable() -> None:
-        """Interactive assistant CLI for agents."""
+    def connect_unavailable() -> None:
+        """Connect to a remote agent server."""
         typer.echo(
             "The chat cannot start in this installation: "
             f"{_chat_unavailable}. Install its dependencies with "

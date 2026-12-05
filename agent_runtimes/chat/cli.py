@@ -687,7 +687,7 @@ def _parse_agentspec_context_ids() -> list[str]:
     return [part.strip() for part in raw.split(",") if part.strip()]
 
 
-def _pick_agentspec_interactive() -> str:
+def _pick_agentspec_interactive(cloud: bool = False) -> str:
     """Show available agent specs and let the user pick one interactively.
 
     Specs are split into two groups:
@@ -696,7 +696,15 @@ def _pick_agentspec_interactive() -> str:
 
     The first valid spec is proposed as the default (press Enter to select it).
 
-    Returns:
+    Parameters
+    ----------
+    cloud : bool
+        The agent runs on Datalayer, which reaches its model: every enabled
+        spec is selectable, whatever model keys this machine holds.
+
+    Returns
+    -------
+    str
         The chosen agent spec ID.
     """
     from agent_runtimes.specs.agents import list_agentspecs
@@ -725,9 +733,10 @@ def _pick_agentspec_interactive() -> str:
         available_model_ids, available_model_lines, total_models = (
             _available_model_ids_by_env()
         )
+        reachable: Optional[set[str]] = None if cloud else available_model_ids
 
         print()
-        if total_models > 0:
+        if total_models > 0 and not cloud:
             print(
                 f"{GREEN_LIGHT}Model specs available by env vars:{RESET} "
                 f"{len(available_model_ids)}/{total_models}"
@@ -744,11 +753,11 @@ def _pick_agentspec_interactive() -> str:
         # Partition into valid (enabled, its model reachable) and the rest, each sorted by id.
         # Display invalid first, then valid, while keeping selection restricted to valid.
         valid_specs = sorted(
-            [s for s in specs if _spec_has_valid_env(s, available_model_ids)],
+            [s for s in specs if _spec_has_valid_env(s, reachable)],
             key=lambda s: s.id,
         )
         other_specs = sorted(
-            [s for s in specs if not _spec_has_valid_env(s, available_model_ids)],
+            [s for s in specs if not _spec_has_valid_env(s, reachable)],
             key=lambda s: s.id,
         )
         ordered = other_specs + valid_specs
@@ -1022,6 +1031,38 @@ def _prompt_session(
         )
         raise typer.Exit(2)
     return plan
+
+
+def _asks_for_the_agent(
+    agent_id: Optional[str], *, runtime: Optional[str], resumed: bool, query: bool
+) -> bool:
+    """Whether `agent` on Datalayer asks which agentspec to launch.
+
+    Asked when none is named (``--spec``), nothing is attached to or resumed,
+    no query is given, a person is at the terminal, and no default agentspec
+    is set: `agent specs no-default` brings the picker back.
+
+    Parameters
+    ----------
+    agent_id : Optional[str]
+        The agentspec named with ``--spec``, if any.
+    runtime : Optional[str]
+        The runtime attached to with ``--runtime``, if any.
+    resumed : bool
+        A session is gone on with (``--resume``, ``--continue``).
+    query : bool
+        A query is given as arguments.
+
+    Returns
+    -------
+    bool
+        True when the picker is shown.
+    """
+    from agent_runtimes.agent.launch import default_agentspec_is_set, interactive
+
+    if agent_id or runtime or resumed or query:
+        return False
+    return interactive() and not default_agentspec_is_set()
 
 
 def _choose_where_at_start(*, local: bool, cloud: bool) -> str:
@@ -1417,7 +1458,7 @@ def main_callback(
     ),
     agentspec_id: Optional[str] = typer.Option(
         None,
-        "--agentspec",
+        "--spec",
         "-a",
         help="The agentspec to start, by its id; your default agentspec when omitted (`agent specs get-default`).",
     ),
@@ -1505,7 +1546,7 @@ def main_callback(
         "-r",
         help=(
             "Attach to an agent already running on Datalayer, by its name "
-            "(implies --cloud; nothing is launched). With --agentspec, its agent "
+            "(implies --cloud; nothing is launched). With --spec, its agent "
             "is made that agentspec's."
         ),
     ),
@@ -1559,7 +1600,7 @@ def main_callback(
     Run without arguments to start interactive chat mode with slash commands.
     Provide a query as arguments for single-shot mode.
 
-    Without --agentspec, the agent is your default agentspec
+    Without --spec, the agent is your default agentspec
     (`agent specs get-default`) on Datalayer; with --local, the agent specs your
     keys allow are listed to pick one.
 
@@ -1569,11 +1610,11 @@ def main_callback(
 
         agent --local                # On this machine, the agent spec picked
 
-        agent --agentspec crawler # Use specific agent spec
+        agent --spec crawler      # Use specific agent spec
 
-        agent "What is Python?"      # Single query mode
+        agent --prompt "What is Python?"      # One line, then stop
 
-        agent -a crawler "Search for AI trends"  # Single query with specific agent
+        agent -a crawler -q "Search for AI trends"  # One line, a named agent
 
         agent -a crawler             # On Datalayer: a cloud runtime, billed by the second
 
@@ -1601,7 +1642,7 @@ def main_callback(
         if cloud or runtime or agentspec_id:
             raise typer.BadParameter(
                 "--harness runs on this machine, in this directory: "
-                "drop --cloud, --runtime and --agentspec."
+                "drop --cloud, --runtime and --spec."
             )
         try:
             _prepare_harness(harness)
@@ -1672,9 +1713,10 @@ def main_callback(
 
     # Resolve agent spec: use provided ID or pick interactively
     agent_id = agentspec_id
-    if agent_id is None:
-        # Render the same rich Agent banner style before the first agentspec
-        # selection question so startup uses a single visual language.
+    if not query:
+        # The welcome and its preamble first, before anything is asked or
+        # launched, whether the agentspec is named (--spec) or not: `agent
+        # --spec X` opens as `agent` does.
         from .tux import CliTux
 
         preview_tux = CliTux(
@@ -1756,6 +1798,12 @@ def main_callback(
             runtime, agent_id = joined, None
 
     where = _choose_where_at_start(local=local, cloud=cloud)
+    if where == CLOUD and _asks_for_the_agent(
+        agent_id, runtime=runtime, resumed=paused is not None, query=bool(query)
+    ):
+        # No default agentspec (`agent specs no-default`): asked, as on
+        # this machine, rather than launched with the shipped one.
+        agent_id = _pick_agentspec_interactive(cloud=True)
     cloud_launch = None
     if where == CLOUD:
         cloud_launch = _launch_on_datalayer(
@@ -2062,7 +2110,7 @@ def main_callback(
                         _cleanup_subprocess_with_spinner()
             else:
                 # Fall back to local agent
-                embedded_agent().to_cli_sync(prog_name="agent-runtimes chat")
+                embedded_agent().to_cli_sync(prog_name="agent")
 
     except typer.Exit:
         _cleanup_subprocess()
@@ -2158,13 +2206,6 @@ async def _run_single_query_ag_ui(url: str, query: str) -> str:
         raise e
 
 
-@app.command()
-def version() -> None:
-    """Show Agent assistant version information."""
-    _show_version()
-
-
-@app.command()
 def connect(
     url: str = typer.Argument(
         ..., help="URL of the agent server (WebSocket for ACP, HTTP for AG-UI)"
@@ -2450,7 +2491,6 @@ def _valued(label: str, value: object) -> str:
     return f"[{_LABEL}]{label}[/{_LABEL}] {escape(str(value))}"
 
 
-@app.command()
 def harness(as_json: bool = False) -> None:
     """List the harnesses of the catalogue, each with its terms.
 
@@ -2627,63 +2667,6 @@ def harness_setup(harness_id: str) -> None:
         f"[{_CODE}]agent --harness {escape(spec.id)}[/{_CODE}]"
     )
     console.print()
-
-
-@app.command()
-def agents(
-    server: str = typer.Option(
-        "http://localhost:8000", "--server", "-s", help="Agent server base URL"
-    ),
-) -> None:
-    """List available agents on an agent-runtimes server.
-
-    Examples:
-
-        agent agents
-
-        agent agents --server https://agents.datalayer.ai
-    """
-    import httpx
-
-    try:
-        url = f"{server.rstrip('/')}/api/v1/acp/agents"
-        response = httpx.get(url, timeout=10.0)
-        response.raise_for_status()
-
-        data = response.json()
-        agents_list = data.get("agents", [])
-
-        if not agents_list:
-            print(f"{GRAY}No agents available on {server}{RESET}")
-            return
-
-        print(f"{GREEN_LIGHT}Available Agents on {server}:{RESET}")
-        print()
-
-        for agent in agents_list:
-            print(
-                f"  {GREEN_MEDIUM}•{RESET} {BOLD}{agent.get('name', 'Unknown')}{RESET}"
-            )
-            print(f"    {GRAY}ID:{RESET} {agent.get('id', 'N/A')}")
-            if agent.get("description"):
-                print(f"    {GRAY}Description:{RESET} {agent.get('description')}")
-            caps = agent.get("capabilities", {})
-            cap_list = [k for k, v in caps.items() if v is True]
-            if cap_list:
-                print(f"    {GRAY}Capabilities:{RESET} {', '.join(cap_list)}")
-            print()
-
-    except httpx.ConnectError:
-        print(
-            f"{GREEN_DARK}[ERROR]{RESET} Could not connect to {server}", file=sys.stderr
-        )
-    except httpx.HTTPStatusError as e:
-        print(
-            f"{GREEN_DARK}[ERROR]{RESET} Server returned {e.response.status_code}",
-            file=sys.stderr,
-        )
-    except Exception as e:
-        print(f"{GREEN_DARK}[ERROR]{RESET} {e}", file=sys.stderr)
 
 
 def main() -> None:

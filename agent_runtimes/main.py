@@ -18,7 +18,7 @@ configure_cli_logging(sys.argv, os.environ)
 
 #: What `agent` may be given and still draw its welcome first: the options of
 #: the interactive start that change nothing drawn before the panel. Anything
-#: else (a command, a query, --help, --prompt, --agentspec, …) goes the long way.
+#: else (a command, a query, --help, --prompt, a preamble, …) goes the long way.
 BANNER_FIRST_FLAGS = frozenset(
     {
         "--local",
@@ -48,6 +48,8 @@ BANNER_FIRST_OPTIONS = frozenset(
         "--suggestions",
         "-s",
         "--resume",
+        "--spec",
+        "-a",
     }
 )
 

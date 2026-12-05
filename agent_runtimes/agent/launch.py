@@ -110,6 +110,21 @@ def set_default_agentspec(spec_id: str, preferences: Optional[Path] = None) -> N
     _write_preferences({DEFAULT_AGENTSPEC_KEY: spec_id}, preferences)
 
 
+def clear_default_agentspec(preferences: Optional[Path] = None) -> Optional[str]:
+    """Forget the person's default agentspec; answer the one that was set, if any.
+
+    An ``OSError`` writing the preferences is the caller's to say.
+    """
+    path = preferences or PREFERENCES
+    data = _read_preferences(path)
+    said = str(data.pop(DEFAULT_AGENTSPEC_KEY, "") or "").strip()
+    if not said:
+        return None
+    data.pop("where", None)
+    path.write_text(json.dumps(data, indent=2))
+    return said
+
+
 def where_of_agent(*, local: bool = False, cloud: bool = False) -> str:
     """Where ``agent`` runs its agent: on this machine with ``--local``, on
     Datalayer with ``--cloud``; without either, on Datalayer when signed in

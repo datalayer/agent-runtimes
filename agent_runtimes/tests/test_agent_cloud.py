@@ -1020,6 +1020,72 @@ def test_where_is_asked_before_the_agentspec(monkeypatch: pytest.MonkeyPatch) ->
     assert result.exit_code != 0
 
 
+def _recorded_start(monkeypatch: pytest.MonkeyPatch, order: List[str]) -> Any:
+    """The start's welcome, picker and launch, each recorded in ``order``."""
+    from agent_runtimes.chat import cli
+    from agent_runtimes.chat.tux import CliTux
+
+    monkeypatch.setattr(CliTux, "show_welcome", lambda self: order.append("welcome"))
+    monkeypatch.setattr(cli, "_choose_where_at_start", lambda local, cloud: CLOUD)
+
+    def launched(agent_id: Any, **kwargs: Any) -> Any:
+        order.append(f"launch {agent_id}")
+        raise SystemExit(0)
+
+    monkeypatch.setattr(cli, "_launch_on_datalayer", launched)
+    monkeypatch.setattr(
+        cli,
+        "_pick_agentspec_interactive",
+        lambda cloud=False: _kept(order, f"pick cloud={cloud}", "books"),
+    )
+    return cli
+
+
+def test_a_named_spec_opens_with_the_welcome_as_agent_does(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from typer.testing import CliRunner
+
+    order: List[str] = []
+    cli = _recorded_start(monkeypatch, order)
+    result = CliRunner().invoke(cli.app, ["--spec", "crawler"])
+    assert result.exit_code == 0, result.output
+    # The welcome and its preamble first, then the launch.
+    assert order == ["welcome", "launch crawler"]
+
+
+def test_without_a_default_agent_asks_for_the_agentspec(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from typer.testing import CliRunner
+
+    order: List[str] = []
+    cli = _recorded_start(monkeypatch, order)
+    monkeypatch.setattr(launch, "interactive", lambda: True)
+    result = CliRunner().invoke(cli.app, [])
+    assert result.exit_code == 0, result.output
+    assert order == ["welcome", "pick cloud=True", "launch books"]
+
+    # A default set: launched with it, nothing asked.
+    order.clear()
+    launch.set_default_agentspec("crawler")
+    result = CliRunner().invoke(cli.app, [])
+    assert result.exit_code == 0, result.output
+    assert order == ["welcome", "launch None"]
+
+    # `agent specs no-default`: asked again.
+    order.clear()
+    launch.clear_default_agentspec()
+    result = CliRunner().invoke(cli.app, [])
+    assert order == ["welcome", "pick cloud=True", "launch books"]
+
+    # Without a terminal, nobody is asked.
+    order.clear()
+    monkeypatch.setattr(launch, "interactive", lambda: False)
+    result = CliRunner().invoke(cli.app, [])
+    assert order == ["welcome", "launch None"]
+
+
 def test_a_refusal_is_one_sentence_and_the_exit(
     datalayer: FakeDatalayer, capsys: pytest.CaptureFixture
 ) -> None:
@@ -1077,7 +1143,7 @@ def test_agent_forwards_where_to_the_chat(monkeypatch: pytest.MonkeyPatch) -> No
     assert result.exit_code == 0, result.output
     assert forwarded == [
         [
-            "--agentspec",
+            "--spec",
             "crawler",
             "--runtime",
             "runtime-9",

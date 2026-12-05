@@ -5,57 +5,51 @@ title: Agent CLI
 
 # Agent CLI
 
-The `agent-runtimes` package provides a command-line interface for starting and managing the Agent Runtimes server. It is installed as `agent` (and as `agent-runtimes`: the same commands), beside `agents`, which lists your sessions to join one or start one ([`agents`](#agents-join-a-session-or-start-one)). Below, `agent --local -a assistant` starts a local server with the `assistant` agent and chats with it in the terminal:
+The `agent-runtimes` package provides a command-line interface for starting and managing the Agent Runtimes server. It is installed as `agent` (and as `agent-runtimes`: the same commands), beside `agents`, which lists your sessions to join one or start one ([`agents`](#agents-join-a-session-or-start-one)). Below, `agent --local --spec assistant` starts a local server with the `assistant` agent and chats with it in the terminal:
 
 ![The agent CLI: a question, a code execution, the answer](https://images.datalayer.io/products/agent-runtimes/agent-runtimes-agent-cli.gif)
 
-The package also provides an interactive assistant workflow via:
-
-```bash
-agent-runtimes chat
-```
-
 ## Interactive Assistant
 
-The interactive assistant experience is part of Agent Runtimes and runs through `agent-runtimes chat`.
+The interactive assistant is `agent` itself, with no command: every option below is an option of `agent`.
 
 ### Quick Start
 
 ```bash
 pip install "agent-runtimes[chat]"
-agent-runtimes chat
+agent
 ```
 
-This starts an interactive session with a background agent-runtimes server and the default valid agent spec.
+This starts an interactive session with your default agentspec; without one set, `agent` asks which to start.
 
 ### Interactive Mode
 
 Launch without arguments to start a session with the terminal UX (TUX):
 
 ```bash
-agent-runtimes chat
+agent
 ```
 
-When started without `--agentspec`, the CLI lists available agent specs and lets you choose one interactively.
+Every start draws the welcome first (and its preamble, `--preamble-matrix` or `--preamble-gif`), whether the agentspec is named or not. Started without `--spec` (short `-a`), `agent` starts your default agentspec; with no default set (`agent specs no-default`), it lists the agent specs and lets you choose one.
 
 ```bash
 # Pick interactively
-agent-runtimes chat
+agent
 
 # Specify an agent spec
-agent-runtimes chat --agentspec data-acquisition
+agent --spec data-acquisition
 
 # Disable codemode
-agent-runtimes chat --agentspec data-acquisition --no-codemode
+agent --spec data-acquisition --no-codemode
 ```
 
 ### Single-Query Mode
 
-Pass a query to run one request and exit:
+Give a line with `--prompt` (`-q`) to run one request and exit:
 
 ```bash
-agent-runtimes chat "What is Python?"
-agent-runtimes chat -a crawler "Search for AI trends"
+agent --prompt "What is Python?"
+agent --spec crawler --prompt "Search for AI trends"
 ```
 
 For several lines in one session, slash commands among them, see [Run without interaction](#run-without-interaction).
@@ -64,7 +58,7 @@ For several lines in one session, slash commands among them, see [Run without in
 
 `agent` alone starts your **default agentspec on Datalayer**: a cloud runtime, billed by the second, with Datalayer's models. Nothing is asked about where: `--local` runs the agent on this machine instead (a local server, with your own model keys), where `agent` lists the agentspecs your local model keys allow to pick one. Signed out (`datalayer sign in`, or `DATALAYER_API_KEY`), the cloud launch says so in one line and offers this machine. The sessions to go on with are not drawn as `agent` starts: [`agents`](#agents-join-a-session-or-start-one) lists them.
 
-The default agentspec is `assistant`, the shipped one, until you set another with `agent specs set-default <id>` ([The default agentspec](#the-default-agentspec)); `-a <agentspec>` names another for one launch. On Datalayer no agentspec list is shown; launching an agent in the cloud needs an environment that supports it, so you pick an environment instead. The list is read through the Datalayer SDK (`AgentClient.list_environments`):
+The default agentspec is the one you set with `agent specs set-default <id>` ([The default agentspec](#the-default-agentspec)); `--spec <agentspec>` (`-a`) names another for one launch. With no default set, `agent` lists the agentspecs to pick one, every enabled one selectable (the runtime reaches its model through Datalayer, not your keys); with one set, no agentspec list is shown. Launching an agent in the cloud needs an environment that supports it, so you pick an environment instead. The list is read through the Datalayer SDK (`AgentClient.list_environments`):
 
 ```text
 $ agent
@@ -90,7 +84,7 @@ The runtime's agent is assistant, your default agentspec (`agent specs set-defau
 Every line names the agent (its agentspec's name, `Assistant` for `assistant`); the runtime's uid is said once, dimmed, on the last line, for `agent --runtime <uid>` and `agent runtimes pause <uid>`.
 
 - **Environments**: those that can launch an agent are listed first; *Show disabled environments* adds the ones that say they cannot (greyed, with why) and *Show hidden environments* the ones that say nothing of their capabilities (a user environment, tried when picked). Every environment that declares its capabilities is listed, with its description and its cost per minute. Only those with the `agent` capability (`ai-agents-env` today) can be picked; the others are greyed out with the reason. The default is the first that can launch an agent. Without anybody to ask, `ai-agents-env` is taken, or the only environment that can hold an agent; when several others could, `agent` asks you to name one with `--env`. Your own environments declare no capabilities, so they are not listed, but you can still name one with `--env`. Naming one that says it cannot hold an agent is refused.
-- **The agent**: the platform configures a runtime's agent only from an agentspec. Without `-a`, it is your default agentspec (`assistant` until you set another), and one grey line says so. `-a <agentspec>` picks another; your local API keys never filter it.
+- **The agent**: the platform configures a runtime's agent only from an agentspec. Without `--spec`, it is your default agentspec, and one grey line says so; with no default set, it is picked from the list (without a terminal, or with a query, `assistant`, the shipped one, nothing asked). `--spec <agentspec>` picks another; your local API keys never filter it.
 - **Running agents**: if you already have an agent running, `agent` offers to go back to it before launching a new one, so you do not pay twice. The picker names each by its agent, then its sessions, environment and minutes left, then its uid (`Reconnect to Assistant — 0 sessions, ai-agents-env, 25 min left · 01k…`); they are not listed above it as well. `--runtime <name>` attaches without asking. If you also pass `-a`, the runtime's agent is reconfigured from that agentspec.
 - **Cost**: a minute costs the environment's burning rate. The reservation (`--minutes`, 30 by default) caps what the runtime can cost, and it is checked against the credits you have left before the launch.
 - **Unmetered**: with `DATALAYER_MAGIC_API_KEY` set in the environment (the platform's magic key, a secret), every runtime the client creates is sent it (`magic_api_key` on `POST /runtimes`), and the platform starts it unmetered: it consumes no credits and never expires. No minutes are asked and no credit is checked; `--minutes` is still validated and sent, and ignored. The launch says so: `Launching Assistant on Datalayer (ai-agents-env; unmetered: no credits used, no time limit)…`, and `● Assistant is running on Datalayer — ai-agents-env (unmetered: no credits used, no time limit) · 01k…`, never a cap of 0.00 credits. Unset, nothing is sent. The key is never printed or logged.
@@ -104,7 +98,7 @@ Left running until its reservation ends. Go on with its session, reach it, or pa
     agent runtimes pause 01k…
 ```
 
-A one-shot query (`agent -a crawler "…"`) pauses the agent it launched once the query is answered. An agent you attached to without a terminal is left as it was found. Every such line says where it runs and what it is, and names the agent: `Pause the cloud agent <name>? It is billed until you do.`, then ``Paused cloud agent <name>: its conversations are kept; `agent runtimes resume <uid>` or the Datalayer UI carries on.``; `cloud app` when it runs an app (`agent specs run --cloud`, a deployment); an unmetered runtime is said not billed (`It is unmetered and runs until you pause it.`). A launch whose agent never came up is deleted, with nothing to keep, and says so. An agent on this machine is stopped, its process ended: `Stopped local agent.`, or `Stopped local app.` for an app.
+A one-shot query (`agent --spec crawler --prompt "…"`) pauses the agent it launched once the query is answered. An agent you attached to without a terminal is left as it was found. Every such line says where it runs and what it is, and names the agent: `Pause the cloud agent <name>? It is billed until you do.`, then ``Paused cloud agent <name>: its conversations are kept; `agent runtimes resume <uid>` or the Datalayer UI carries on.``; `cloud app` when it runs an app (`agent specs run --cloud`, a deployment); an unmetered runtime is said not billed (`It is unmetered and runs until you pause it.`). A launch whose agent never came up is deleted, with nothing to keep, and says so. An agent on this machine is stopped, its process ended: `Stopped local agent.`, or `Stopped local app.` for an app.
 
 Each refusal is one sentence, and nothing is launched: not signed in, no credits (or not enough for the reservation), an environment that cannot hold an agent, a runtime that is not running, the launch refused by the platform, or an agentspec the runtime's library does not have.
 
@@ -114,7 +108,7 @@ agent --local                          # on this machine: the agentspec picked a
 agent -a crawler                       # on Datalayer, a new runtime for the crawler agent
 agent -a crawler -m 15 --keep          # reserved for 15 minutes, left running at the end
 agent --runtime 01k…                   # back to a running agent
-agent -a crawler "Summarize the news"  # one query, then the runtime is paused
+agent -a crawler -q "Summarize the news"  # one query, then the runtime is paused
 ```
 
 #### Models on a cloud runtime
@@ -586,7 +580,7 @@ Exit codes: `1` when the agent is not ready, a safety test did not hold (an answ
 ### The agent specs of the catalogue
 
 `agent specs` lists the agent specs this package carries — the ones `agent
---agentspec <id>` and an agent spec's `agent:` name — as a table: the id, the
+--spec <id>` and an agent spec's `agent:` name — as a table: the id, the
 name with its emoji, whether the spec is enabled (`✓` or `–`), its
 description cut to the terminal's width, and its tags. The enabled come
 first, then the rest, each by name, and a last line counts them.
@@ -622,11 +616,12 @@ $ agent specs search odoo invoice
 
 ### The default agentspec
 
-Your **default agentspec** is what `agent`, `agent serve` and `agents` start when no agentspec is named: `assistant`, the shipped one, until you set another.
+Your **default agentspec** is what `agent`, `agent serve` and `agents` start when no agentspec is named. With none set, `agent` asks which agentspec to start, and `agent serve`, `agents` and a launch nobody can be asked about start `assistant`, the shipped one.
 
 ```bash
 agent specs get-default            # shows it, and says when it is the shipped one
 agent specs set-default crawler    # sets it, checked against the catalogue
+agent specs no-default             # forgets it: `agent` asks again
 ```
 
 ```text
@@ -636,9 +631,13 @@ $ agent specs set-default crawler
 Your default agentspec is now crawler.
 $ agent specs set-default nobody
 There is no agent spec nobody in the catalogue: `agent specs ls` lists them. Your default is still crawler.
+$ agent specs no-default
+Your default agentspec crawler is forgotten: `agent` asks which to start.
+$ agent specs no-default
+You have no default agentspec set: `agent` asks which to start.
 ```
 
-It is kept in `~/.datalayer/agent.json`, as `{"default_agentspec": "<id>"}`. `-a <agentspec>` still names another for one launch.
+It is kept in `~/.datalayer/agent.json`, as `{"default_agentspec": "<id>"}`; `no-default` takes the key out, and exits 0 when there was none. `--spec <agentspec>` (`-a`) still names another for one launch.
 
 ### A scene's rehearsal
 
@@ -749,25 +748,20 @@ was not run, `0` when every beat passed — a scene whose rehearsal passed is
 
 ### Connect to a Remote Server
 
-Use the `connect` subcommand to attach to an existing server:
+`agent connect` attaches to an existing server:
 
 ```bash
 # AG-UI (HTTP/SSE) - default
-agent-runtimes chat connect http://localhost:8000/api/v1/ag-ui/chat/
+agent connect http://localhost:8000/api/v1/ag-ui/chat/
 
 # ACP (WebSocket)
-agent-runtimes chat connect ws://localhost:8000/api/v1/acp/ws/chat -t acp
+agent connect ws://localhost:8000/api/v1/acp/ws/chat -t acp
 
 # A runtime on Datalayer, at the address `agent` printed for it: the same as agent --runtime <uid>
 agent connect https://run1.datalayer.run/agent-runtimes/ai-agents-pool/<uid>/api/v1/ag-ui/default/
 ```
 
-### List Remote Agents
-
-```bash
-agent-runtimes chat agents
-agent-runtimes chat agents --server https://agents.datalayer.ai
-```
+`agent runtimes ls --local --host <host> --port <port>` lists the agents a server serves.
 
 ### Sessions: list, pause, resume
 
@@ -938,16 +932,16 @@ Signed out, only the sessions of this machine are listed, and only this machine 
 ### Banner and Animations
 
 ```bash
-agent-runtimes chat --preamble-matrix
-agent-runtimes chat --preamble-gif
-agent-runtimes chat --eggs
+agent --preamble-matrix
+agent --preamble-gif
+agent --eggs
 ```
 
 ### Options Reference
 
 | Option | Short | Default | Description |
 |--------|-------|---------|-------------|
-| `--agentspec` | `-a` | your default agentspec (`--local`: a picker) | Agent spec ID to start |
+| `--spec` | `-a` | your default agentspec (none set, or `--local`: a picker) | Agent spec ID to start |
 | `--port` | `-p` | `0` | Runtime port (`0` means random free port) |
 | `--preamble-matrix` | | off | Play the Matrix rain under the welcome panel |
 | `--preamble-gif` | | off | Play the black hole animation under the welcome panel |
@@ -978,7 +972,7 @@ agent = embedded_agent()
 def my_custom_tool(data: str) -> str:
   return f"Processed: {data}"
 
-agent.to_cli_sync(prog_name="agent-runtimes chat")
+agent.to_cli_sync(prog_name="agent")
 ```
 
 ## Interactive Implementation
@@ -1027,7 +1021,7 @@ The interactive CLI is built on Pydantic AI and Agent Runtimes.
 
 ### Runtime Flow
 
-1. `agent-runtimes chat` resolves an agent spec (provided or interactive picker).
+1. `agent` resolves an agent spec (provided or interactive picker).
 2. It starts an embedded `agent-runtimes serve local:` process.
 3. It waits for `/health` then fetches `/health/startup`.
 4. Interactive mode launches TUX and streams responses over AG-UI.
@@ -1036,7 +1030,7 @@ The interactive CLI is built on Pydantic AI and Agent Runtimes.
 ### Transport Support
 
 - AG-UI (`HTTP/SSE`) is the default for local and remote interactive chat.
-- ACP (`WebSocket`) is supported via `agent-runtimes chat connect -t acp`.
+- ACP (`WebSocket`) is supported via `agent connect -t acp`.
 
 ### Slash Command Registry
 
@@ -1050,7 +1044,7 @@ CLI-specific dependencies are defined in `agent-runtimes[chat]`:
 pip install "agent-runtimes[chat]"
 ```
 
-The primary user entry point is the `agent-runtimes chat` subcommand from the main `agent-runtimes` CLI.
+The primary user entry point is `agent`, with no command.
 
 ## Installation
 
