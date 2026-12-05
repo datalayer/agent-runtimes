@@ -468,7 +468,7 @@ class CliTux:
 
         token = welcome.key()
         name = welcome.remembered_name(token) if token else None
-        if name:
+        if name and token:
             welcome.refresh_name_later(token)
             return name
         name = self._resolve_datalayer_name()

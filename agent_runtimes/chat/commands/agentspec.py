@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Slash command: /agentspec - the spec of the agent you talk to: its emoji, name, model, tools…"""
+"""Slash command: /agentspec - the spec of the agent you talk to: its emoji, name, model, tools."""
 
 from __future__ import annotations
 

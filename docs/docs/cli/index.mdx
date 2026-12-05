@@ -970,7 +970,9 @@ agent-runtimes chat --eggs
 Import and customize the embedded assistant agent directly:
 
 ```python
-from agent_runtimes.chat.cli import agent
+from agent_runtimes.chat.cli import embedded_agent
+
+agent = embedded_agent()
 
 @agent.tool()
 def my_custom_tool(data: str) -> str:

@@ -54,7 +54,8 @@ describe('the chat’s UI, merged', () => {
     ]);
     expect(new Set(ids).size).toBe(ids.length);
     const marketer = agentUiIdsOf('marketer');
-    expect(marketer.slice(0, 2)).toEqual(['a2ui-surface', 'x-budget']);
+    // As its spec lists them: the chat first, then its surface and its budget.
+    expect(marketer.slice(0, 3)).toEqual(['chat', 'a2ui-surface', 'x-budget']);
     expect(marketer).toEqual(
       expect.arrayContaining([
         'browser-session',

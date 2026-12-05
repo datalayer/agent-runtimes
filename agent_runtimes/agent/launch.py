@@ -541,7 +541,8 @@ class CloudLaunch:
     @property
     def label(self) -> str:
         """Where the session's agent runs, in words, its name leading: for
-        `/status` and the banner (the uid when its agent's name is not known)."""
+        `/status` and the banner (the uid when its agent's name is not known).
+        """
         return f"{self.named} on Datalayer ({self.environment})"
 
     @property
@@ -728,7 +729,8 @@ def agentspec_name(agent_spec_id: str) -> str:
 
 def runtime_agentspecs(runtime: Any) -> list[str]:
     """The agentspecs of the agents on a running runtime, as the Operator
-    records them (``agentSpecId``, or ``agent_spec_id``)."""
+    records them (``agentSpecId``, or ``agent_spec_id``).
+    """
     return sorted(
         {
             str(agent.get("agent_spec_id") or agent.get("agentSpecId") or "")

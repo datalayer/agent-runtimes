@@ -34,7 +34,6 @@ from agent_runtimes.commands.runtimes import (
     console,
 )
 
-
 #: Where the agents' pages are, unless DATALAYER_UI_URL says another.
 SITE_URL = "https://datalayer.ai"
 
@@ -70,7 +69,7 @@ def row_of(agent: Mapping[str, Any]) -> Dict[str, Any]:
     }
 
 
-def own_agents(agents: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+def own_agents(agents: list[Dict[str, Any]]) -> list[Dict[str, Any]]:
     """The agents the caller owns, as the Operator says it (`access: owner`)."""
     return [agent for agent in agents if agent.get("access") == "owner"]
 

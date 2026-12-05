@@ -422,7 +422,7 @@ def test_exit_says_goodbye_first_and_leaves_the_session_to_the_stop_question() -
         _agui_client=None,
         running=True,
     )
-    asyncio.run(exit_command.execute(cloud))
+    asyncio.run(exit_command.execute(cloud))  # type: ignore[arg-type]
     assert any(GOODBYE_MESSAGE in line for line in printed)
     assert not any("S2" in line for line in printed)
     assert launch._LEFT_SESSIONS.pop("runtime-2") == "S2"
@@ -435,7 +435,7 @@ def test_exit_says_goodbye_first_and_leaves_the_session_to_the_stop_question() -
         _agui_client=None,
         running=True,
     )
-    asyncio.run(exit_command.execute(local))
+    asyncio.run(exit_command.execute(local))  # type: ignore[arg-type]
     goodbye = next(i for i, line in enumerate(printed) if GOODBYE_MESSAGE in line)
     paused = next(i for i, line in enumerate(printed) if "Session S2 pauses" in line)
     assert goodbye < paused
@@ -454,7 +454,7 @@ def test_exit_from_a_cloud_agent_left_running_says_resume_with_its_session() -> 
         _agui_client=None,
         running=True,
     )
-    asyncio.run(exit_command.execute(cloud))
+    asyncio.run(exit_command.execute(cloud))  # type: ignore[arg-type]
     said: List[str] = []
     finish_cloud(
         _launched(FakeClient()), can_ask=True, ask=lambda q, d: False, say=said.append

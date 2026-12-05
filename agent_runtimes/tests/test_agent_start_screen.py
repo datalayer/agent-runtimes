@@ -215,22 +215,27 @@ def test_agents_starts_what_is_picked(monkeypatch: pytest.MonkeyPatch) -> None:
     assert [key for key, _ in asked[-1]["launch"]] == [LOCAL]
 
 
-def test_agent_sessions_and_agents_are_one_picker(
+def test_agents_alone_draws_the_picker_and_agent_sessions_alone_lists(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`agents` and `agent sessions` alone draw it."""
+    """`agents` alone draws the picker; `agent sessions` alone is `agent sessions ls`."""
     from typer.testing import CliRunner
 
     from agent_runtimes.__main__ import app
     from agent_runtimes.commands import agents
 
     called: List[Any] = []
+    listed: List[Any] = []
     monkeypatch.setattr(
         agents, "pick_or_start", lambda *args, **kwargs: called.append(args)
     )
+    monkeypatch.setattr(sessions, "ls", lambda **kwargs: listed.append(kwargs))
     assert CliRunner().invoke(agents.app, ["--json"]).exit_code == 0
     assert CliRunner().invoke(app, ["sessions"]).exit_code == 0
-    assert called == [(True, False), (False, False)]
+    assert called == [(True, False)]
+    assert listed == [
+        {"local": False, "cloud": False, "agent": "", "as_json": False, "server": None}
+    ]
 
 
 def test_a_picked_row_goes_on_as_the_agent_program(
