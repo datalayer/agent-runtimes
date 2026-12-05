@@ -1715,7 +1715,7 @@ export const ASSISTANT_AGENTSPEC_0_0_1: Agentspec = {
   version: '0.0.1',
   name: 'Assistant',
   kind: 'chat',
-  description: `A simple conversational agent with one tool, decide: it asks Jev typed questions (yes or no with a probability, a choice, a score) through datalayer-ai-inference. No MCP servers, no skills beyond events.`,
+  description: `A simple conversational agent with one tool, decide: it asks Jev typed questions (yes or no with a probability, a choice, a score) through datalayer-ai-inference. No MCP servers; its skills are events and jokes.`,
   tags: ['workflow', 'automation', 'analysis'],
   domain: undefined,
   enabled: true,
@@ -1731,6 +1731,9 @@ export const ASSISTANT_AGENTSPEC_0_0_1: Agentspec = {
   skills: [
     SKILL_MAP['events:0.0.1']
       ? toAgentSkillSpec(SKILL_MAP['events:0.0.1'])
+      : undefined,
+    SKILL_MAP['jokes:0.0.1']
+      ? toAgentSkillSpec(SKILL_MAP['jokes:0.0.1'])
       : undefined,
   ].filter(Boolean) as SkillSpec[],
   backendTools: [TOOL_MAP['runtime-echo:0.0.1'], TOOL_MAP['decide:0.0.1']],
@@ -7098,6 +7101,9 @@ export const DECIDE_AGENTSPEC_0_0_3: Agentspec = {
   skills: [
     SKILL_MAP['events:0.0.1']
       ? toAgentSkillSpec(SKILL_MAP['events:0.0.1'])
+      : undefined,
+    SKILL_MAP['jokes:0.0.1']
+      ? toAgentSkillSpec(SKILL_MAP['jokes:0.0.1'])
       : undefined,
   ].filter(Boolean) as SkillSpec[],
   backendTools: [TOOL_MAP['runtime-echo:0.0.1'], TOOL_MAP['decide:0.0.1']],
