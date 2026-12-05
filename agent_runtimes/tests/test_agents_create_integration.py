@@ -520,7 +520,7 @@ def test_an_applications_agent_never_defers_a_catalogue_tool_marked_for_approval
     catalogue tools are not deferred to the websocket flow, whose
     `DeferredToolRequests` output the agent an agent extends does not take."""
     deferred = agents_route._catalogue_tools_deferred
-    application = SimpleNamespace(id="slack-mail-approvals")
+    application = SimpleNamespace(id="news-aggregator-demo")
     assert deferred(False, None) is True
     assert deferred(True, None) is False
     assert deferred(False, application) is False
