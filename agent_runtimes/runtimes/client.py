@@ -80,6 +80,24 @@ def _is_transient_runtime_create_error(message: str) -> bool:
     )
 
 
+
+#: What a launch of an Operator Agent never sends: Runtimes reads them from the
+#: Agent (its launch choices and its definition) and refuses a body naming one.
+AGENT_CHOICE_FIELDS = (
+    "credits_limit",
+    "runtime_engine",
+    "organization_uid",
+    "billing_entity_uid",
+    "billing_entity_type",
+    "billing_entity_handle",
+    "billing_source_organization_uid",
+    "billing_source_organization_handle",
+    "agent_spec",
+    "agentspec",
+    "agent_spec_id",
+    "home_folder_mounts",
+)
+
 class _Response(Protocol):
     """What the client reads of an HTTP response."""
 
@@ -387,6 +405,12 @@ class RuntimesClient:
                 body["runtime_name"] = runtime_name
             if content_attachment_uids:
                 body["content_attachment_uids"] = list(content_attachment_uids)
+
+            if agent_uid and client_id != "kagent":
+                # An Operator Agent's launch choices and spec are read from it by
+                # Runtimes, which refuses a launch that sends them.
+                for field in AGENT_CHOICE_FIELDS:
+                    body.pop(field, None)
 
             runtime_url = self._url()
             logger.debug(

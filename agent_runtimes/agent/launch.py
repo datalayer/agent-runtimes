@@ -1248,7 +1248,7 @@ def agent_definition(
         raise CloudRefused(
             f"No agentspec {agent_id} in the catalogue: `agent agentspecs ls` lists them."
         )
-    return "catalogue", found.model_dump(mode="json")
+    return "catalogue", found.model_dump(mode="json", exclude_none=True)
 
 
 def make_agent(
