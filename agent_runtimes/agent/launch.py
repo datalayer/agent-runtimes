@@ -23,6 +23,8 @@ the flags answer it: ``--local``, ``--cloud``, ``--env``,
 from __future__ import annotations
 
 import contextlib
+import copy
+import functools
 import json
 import os
 import socket
@@ -1004,18 +1006,43 @@ def set_up_by_datalayer(spec: Any) -> bool:
     )
 
 
-def wait_until_set_up(relay_url: str, timeout: float = 180.0) -> bool:
+def agent_failed_reason(agent: Any) -> Optional[str]:
+    """The Operator's reason when an Agent (``GET /agents/{uid}``) is failed, else None."""
+    if not isinstance(agent, dict):
+        return None
+    said = agent.get("status")
+    status: dict[str, Any] = said if isinstance(said, dict) else {}
+    phase = str(agent.get("phase") or status.get("phase") or "").strip().lower()
+    if phase != "failed":
+        return None
+    reason = str(agent.get("reason") or status.get("reason") or "").strip()
+    return reason or "the Operator gives no reason"
+
+
+def wait_until_set_up(
+    relay_url: str,
+    timeout: float = 180.0,
+    failed: Optional[Callable[[], Optional[str]]] = None,
+) -> bool:
     """Whether Datalayer has set the runtime up before the timeout.
 
     Its agent answers from the moment the pod starts, before the runtime is
     set up for the account: an agent configured on it then finds none
     of the account's secrets (an owner's connection does not start), and is
     replaced by the platform's own configuration when it comes.
+
+    The runtime says ``running`` once its pod is up, even when its setup
+    failed: ``failed`` reads the Agent's own phase at each turn, and its
+    reason, when it is failed, is the `CloudRefused` raised.
     """
     import httpx
 
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
+        if failed is not None:
+            reason = failed()
+            if reason:
+                raise CloudRefused(f"The agent failed: {reason}.".replace("..", "."))
         try:
             response = httpx.get(
                 f"{relay_url}/api/v1/configure/agents/{CLOUD_AGENT_NAME}/spec",
@@ -1326,6 +1353,14 @@ def attached_refusal(runtime_name: str, agentspec_name: str) -> str:
     )
 
 
+@functools.lru_cache(maxsize=1)
+def _raw_catalogue() -> dict[str, dict[str, Any]]:
+    """The catalogue's agentspecs as written, by id: read once (each read parses every file)."""
+    from agentspecs.agents import load_raw_agents
+
+    return load_raw_agents()
+
+
 def agent_definition(
     agent_id: str, agentspec: Optional[dict[str, Any]] = None
 ) -> tuple[str, dict[str, Any]]:
@@ -1333,17 +1368,21 @@ def agent_definition(
     spec given whole (a file, the Studio's, a deployment's), else ``catalogue``
     for the catalogue's agentspec ``agent_id``; refused (`CloudRefused`) when
     the catalogue has no such agentspec.
+
+    The catalogue's spec is sent as the catalogue writes it
+    (`agentspecs.agents.load_raw_agents`), its MCP servers and skills by
+    reference (``belgium-open-data:0.0.1``): the runtime parses it with
+    agentspecs' ``parse_agent``, which refuses the resolved model this
+    package serves (each MCP server expanded into its catalogue entry).
     """
     if agentspec:
         return "spec", dict(agentspec)
-    from agent_runtimes.specs.agents import get_agent_spec
-
-    found = get_agent_spec(agent_id)
+    found = _raw_catalogue().get(agent_id)
     if found is None:
         raise CloudRefused(
             f"No agentspec {agent_id} in the catalogue: `agent specs ls` lists them."
         )
-    return "catalogue", found.model_dump(mode="json", exclude_none=True)
+    return "catalogue", copy.deepcopy(found)
 
 
 def agent_name_of(spec: dict[str, Any], agent_id: str, label: Optional[str]) -> str:
@@ -1543,8 +1582,15 @@ def launch_cloud(
             f"The cloud runtime {launch.runtime_name} did not answer in time; it was deleted."
         )
     status(f"Setting up {name}…")
+
+    def agent_failed() -> Optional[str]:
+        try:
+            return agent_failed_reason(client.get_agent(agent_uid))
+        except Exception:  # noqa: BLE001 - an unread phase is read again
+            return None
+
     try:
-        set_up = wait_until_set_up(relay.url)
+        set_up = wait_until_set_up(relay.url, failed=agent_failed)
     except CloudRefused as refused:
         launch.end()
         raise CloudRefused(f"{refused} The runtime was deleted.") from None

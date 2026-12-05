@@ -321,7 +321,9 @@ def test_launch_reserves_what_was_chosen_and_reaches_it_through_a_relay(
     client = FakeClient()
     monkeypatch.setattr(launch, "make_client", lambda: (client, "the-token"))
     monkeypatch.setattr(launch, "wait_until_ready", lambda url, timeout=180.0: True)
-    monkeypatch.setattr(launch, "wait_until_set_up", lambda url, timeout=180.0: True)
+    monkeypatch.setattr(
+        launch, "wait_until_set_up", lambda url, timeout=180.0, failed=None: True
+    )
     monkeypatch.setattr(launch, "speak_ag_ui", lambda url, timeout=120.0: True)
     started = launch.launch_cloud("crawler", minutes=15, can_ask=False)
     try:
@@ -620,7 +622,9 @@ def test_a_running_agent_runtime_is_offered_before_a_new_one(
         launch, "_select", lambda question, choices, default: "runtime-9"
     )
     monkeypatch.setattr(launch, "wait_until_ready", lambda url, timeout=180.0: True)
-    monkeypatch.setattr(launch, "wait_until_set_up", lambda url, timeout=180.0: True)
+    monkeypatch.setattr(
+        launch, "wait_until_set_up", lambda url, timeout=180.0, failed=None: True
+    )
     monkeypatch.setattr(launch, "speak_ag_ui", lambda url, timeout=120.0: True)
     monkeypatch.setattr(launch, "ensure_agentspec", lambda *args, **kwargs: False)
     back = launch.launch_cloud("crawler", can_ask=True)
@@ -671,7 +675,7 @@ def test_nothing_is_configured_before_datalayer_set_the_runtime_up(
     monkeypatch.setattr(launch, "make_client", lambda: (client, "the-token"))
     monkeypatch.setattr(launch, "wait_until_ready", lambda url, timeout=180.0: True)
 
-    def set_up(url: str, timeout: float = 180.0) -> bool:
+    def set_up(url: str, timeout: float = 180.0, failed: Any = None) -> bool:
         calls.append("set up")
         return True
 
@@ -694,7 +698,9 @@ def test_a_runtime_datalayer_never_sets_up_is_deleted_in_a_sentence(
     client = FakeClient()
     monkeypatch.setattr(launch, "make_client", lambda: (client, "the-token"))
     monkeypatch.setattr(launch, "wait_until_ready", lambda url, timeout=180.0: True)
-    monkeypatch.setattr(launch, "wait_until_set_up", lambda url, timeout=180.0: False)
+    monkeypatch.setattr(
+        launch, "wait_until_set_up", lambda url, timeout=180.0, failed=None: False
+    )
     with pytest.raises(RuntimeError, match="did not set up runtime-1 in time.*deleted"):
         launch.launch_cloud("crawler", can_ask=False)
     assert client.stopped == ["runtime-1"]
@@ -748,3 +754,77 @@ def test_a_stop_says_where_and_what_it_stops() -> None:
     assert kept[0].startswith(
         "The cloud app runtime-1 keeps running until you pause it (unmetered, it uses no credits)."
     )
+
+
+def test_a_catalogue_agent_is_sent_as_the_catalogue_writes_it() -> None:
+    from agentspecs.agents import load_raw_agents, parse_agent
+
+    made_by, spec = launch.agent_definition("data-analyst")
+    assert made_by == "catalogue"
+    # Its MCP servers by reference, as the runtime's agentspecs parses them.
+    assert spec["mcp_servers"] and all(
+        isinstance(server, str) for server in spec["mcp_servers"]
+    )
+    parse_agent(spec)
+    with_servers = [
+        agent_id
+        for agent_id, raw in load_raw_agents().items()
+        if raw.get("mcp_servers")
+    ]
+    assert with_servers
+    for agent_id in with_servers:
+        parse_agent(launch.agent_definition(agent_id)[1])
+    with pytest.raises(launch.CloudRefused, match="No agentspec nobody"):
+        launch.agent_definition("nobody")
+
+
+def test_a_failed_agent_ends_the_wait_for_its_set_up_with_its_reason(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import httpx
+
+    # The runtime answers, never set up: only the Agent says it failed.
+    monkeypatch.setattr(
+        httpx,
+        "get",
+        lambda url, timeout=None: (_ for _ in ()).throw(httpx.ConnectError("no")),
+    )
+    monkeypatch.setattr(launch.time, "sleep", lambda seconds: None)
+    agent = {
+        "phase": "failed",
+        "reason": "the companion refused the start hooks: HTTP 422",
+    }
+    with pytest.raises(launch.CloudRefused, match="refused the start hooks: HTTP 422"):
+        launch.wait_until_set_up(
+            "http://relay.invalid",
+            timeout=5,
+            failed=lambda: launch.agent_failed_reason(agent),
+        )
+    # As the Operator writes it, under status; not failed: nothing said.
+    assert (
+        launch.agent_failed_reason({"status": {"phase": "Failed", "reason": "no"}})
+        == "no"
+    )
+    assert launch.agent_failed_reason({"phase": "starting"}) is None
+
+
+def test_a_launch_whose_agent_failed_stops_and_deletes_its_runtime(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import httpx
+
+    client = FakeClient()
+    client.get_agent = lambda uid: {
+        "phase": "failed",
+        "reason": "the companion refused the start hooks: HTTP 422",
+    }
+    monkeypatch.setattr(launch, "make_client", lambda: (client, "the-token"))
+    monkeypatch.setattr(launch, "wait_until_ready", lambda url, timeout=180.0: True)
+    monkeypatch.setattr(
+        httpx,
+        "get",
+        lambda url, timeout=None: (_ for _ in ()).throw(httpx.ConnectError("no")),
+    )
+    with pytest.raises(launch.CloudRefused, match="HTTP 422.*deleted"):
+        launch.launch_cloud("crawler", can_ask=False)
+    assert client.stopped == ["runtime-1"]
