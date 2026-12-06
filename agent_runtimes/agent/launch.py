@@ -2083,17 +2083,21 @@ def finish_cloud(
     """
     left = _LEFT_SESSIONS.pop(launch.runtime_name, None)
     opened = _OPEN_SESSIONS.pop(launch.runtime_name, None)
-    if left:
-        say(session_paused_said(left))
     # The session gone on with when it is left running: the one left at
-    # /exit, else the one the prompt was in.
-    session = left or opened
+    # /exit, else the one the prompt was in, else the one picked at the start.
+    session = left or opened or launch.session or None
+    if left and not (launch.joined and launch.runtime_name not in _GIVEN_BACK):
+        say(session_paused_said(left))
     if launch.joined and launch.runtime_name not in _GIVEN_BACK:
         # Joined for a session it was running: not this prompt's to pause.
         launch.relay.stop()
         say(
-            f"Left {launch.named}: it keeps running its session, as it was "
-            "before you joined."
+            left_running_said(
+                launch,
+                f"Left {launch.named}: it keeps running its session, as it was "
+                f"before you joined. {TO_GO_ON}",
+                session,
+            )
         )
         return
     if launch.runtime_name in _GIVEN_BACK:

@@ -1492,3 +1492,58 @@ def test_an_agent_with_no_session_is_found_on_its_runtime(
     monkeypatch.setattr(launch, "listed_runtimes", lambda client=None: [held])
     assert launch.runtime_of_agent("01agent") == "01aa"
     assert launch.runtime_of_agent("01OTHER") == ""
+
+
+def test_exit_leaving_a_cloud_agent_running_says_this_session_by_the_runtime_s_agent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`/exit`, the agent left running: the commands name the session in use,
+    `agent --resume <agent-ulid>:<session-ulid>`, under the ULID of the agent
+    the runtime serves, beside the new session's and the pause's."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from agent_runtimes.chat.commands import exit as exit_command
+
+    client = FakeClient()
+    monkeypatch.setattr(launch, "make_client", lambda: (client, "the-token"))
+    monkeypatch.setattr(launch, "wait_until_ready", lambda url, timeout=180.0: True)
+    monkeypatch.setattr(
+        launch, "wait_until_set_up", lambda url, timeout=180.0, failed=None: True
+    )
+    monkeypatch.setattr(launch, "speak_ag_ui", lambda url, timeout=120.0: True)
+    monkeypatch.setattr(launch, "runtime_agent_uid", lambda url: "01RUNTIMEAGENT")
+    started = launch.launch_cloud("crawler", minutes=15, can_ask=False)
+    started.relay.stop()
+    # The first message opened the session; /exit leaves it.
+    launch.session_open(started.runtime_name, "01SESSION")
+    tux = SimpleNamespace(
+        console=SimpleNamespace(print=lambda *args, **kwargs: None),
+        session=SimpleNamespace(session_uid="01SESSION"),
+        cloud_runtime=started.runtime_name,
+        _agui_client=None,
+        running=True,
+    )
+    asyncio.run(exit_command.execute(tux))  # type: ignore[arg-type]
+    said: List[str] = []
+    finish_cloud(started, can_ask=True, ask=lambda q, d: False, say=said.append)
+    assert said[-1].splitlines()[1:] == [
+        "    agent --resume 01RUNTIMEAGENT             a new session",
+        "    agent --resume 01RUNTIMEAGENT:01SESSION   this session",
+        "    agent runtimes pause runtime-1",
+    ]
+
+
+def test_leaving_a_session_joined_says_how_to_go_back_to_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An open session picked at the start, left with no message sent: the
+    runtime keeps running it, and the commands name it."""
+    _session_start(monkeypatch, "open")
+    back = launch.launch_cloud(None, can_ask=True)
+    back.relay.stop()
+    launch._OPEN_SESSIONS.pop("runtime-9", None)
+    said: List[str] = []
+    finish_cloud(back, can_ask=True, ask=lambda q, d: True, say=said.append)
+    assert "    agent --resume A9:S1   this session" in said[-1].splitlines()
+    assert back.client.paused == []

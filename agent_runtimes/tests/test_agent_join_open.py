@@ -174,9 +174,10 @@ def test_a_joined_runtime_is_left_running_and_nobody_asked() -> None:
 
     launch.finish_cloud(joined, can_ask=True, ask=never, say=said.append)
     assert joined.relay.stopped
-    assert said == [
-        "Left pool-runtime-7: it keeps running its session, as it was before you joined."
-    ]
+    assert said[-1].splitlines()[0] == (
+        "Left pool-runtime-7: it keeps running its session, as it was before you joined. "
+        + launch.TO_GO_ON
+    )
 
 
 def test_an_applications_open_session_is_joined_with_no_launch(
