@@ -38,6 +38,7 @@ import {
   AppearanceControls,
   Box,
   DatalayerThemeProvider,
+  ScrollbarStyles,
   setupPrimerPortals,
   themeConfigs,
   useSystemColorMode,
@@ -222,6 +223,7 @@ const container = document.getElementById('root');
 if (container) {
   createRoot(container).render(
     <StrictMode>
+      <ScrollbarStyles global />
       <AgentWorkspacePage />
     </StrictMode>,
   );

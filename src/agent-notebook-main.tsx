@@ -4,10 +4,16 @@
  */
 
 import { createRoot } from 'react-dom/client';
+import { ScrollbarStyles } from '@datalayer/primer-addons';
 import { AgentNotebook } from './AgentNotebook';
 
 const rootElement = document.getElementById('root');
 
 if (rootElement) {
-  createRoot(rootElement).render(<AgentNotebook />);
+  createRoot(rootElement).render(
+    <>
+      <ScrollbarStyles global />
+      <AgentNotebook />
+    </>,
+  );
 }
