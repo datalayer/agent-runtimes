@@ -507,8 +507,19 @@ async def ensure_address_agent(app_key: str, *, fresh: bool = False) -> str:
         if not deployment_uid or deployment_uid not in deployments_served():
             # Another agent's address: never made here, whoever asks.
             raise AddressRefused(403, NOT_SERVED_HERE)
+        # The Operator's Agent the deployment runs, as ai-agents names it
+        # (``agent_uid``): the instance's ``agentspec_uid``. Without it the
+        # visitors' agent would serve no agent, and its runs would reach
+        # nothing of the gateway's — a public demo's company among them.
+        agent_uid = str(deployment.get("agent_uid") or "").strip()
+        if not agent_uid:
+            raise AddressRefused(
+                409,
+                "ai-agents did not say which agent the deployment runs (agent_uid): "
+                "its owner has to deploy it again before anybody can talk to it.",
+            )
         instance = {
-            "agentspec_uid": str(deployment.get("agentspec_uid") or ""),
+            "agentspec_uid": agent_uid,
             "deployment_uid": deployment_uid,
             "version": int(deployment.get("version") or 0),
             "visitor_app": app_key,
