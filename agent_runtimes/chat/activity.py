@@ -4,7 +4,7 @@
 """The steps of a longer wait: a runtime being launched, set up, reached.
 
 A finished step is kept on screen with a check; the one under way spins
-(`spinners.BLOCKS`, the spinner of every wait at the start).
+(the session's spinner, `spinners.current_spinner`).
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from rich.console import Console
 from rich.live import Live
 from rich.text import Text
 
-from .spinners import BLOCKS, FRAME_SECONDS, Spin
+from .spinners import FRAME_SECONDS, Spin
 
 STYLE_DONE = "rgb(46,204,113)"
 STYLE_STEP = "bold"
@@ -38,7 +38,7 @@ class Activity:
 
     def __init__(self, console: Optional[Console] = None) -> None:
         self.console = console or Console()
-        self._spin = Spin(BLOCKS)
+        self._spin = Spin()
         self._live: Optional[Live] = None
         self._current: Optional[str] = None
 

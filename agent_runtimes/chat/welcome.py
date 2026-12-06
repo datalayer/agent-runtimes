@@ -282,17 +282,17 @@ def draw(console: Any, lines: list[str], cwd: str) -> None:
 
 
 def wait_under(console: Any) -> None:
-    """Spin under the panel while the command line is imported (`blocks`,
-    the spinner of every wait at the start), on a terminal only, gone without a line.
+    """Spin under the panel while the command line is imported (the session's
+    spinner), on a terminal only, gone without a line.
     """
     global _waiting
     if not console.is_terminal or _waiting is not None:
         return
     import atexit
 
-    from .spinners import BLOCKS, spinning
+    from .spinners import spinning
 
-    _waiting = spinning(BLOCKS, "Starting…", console)
+    _waiting = spinning("Starting…", console)
     _waiting.start()
     atexit.register(stop_waiting)
 

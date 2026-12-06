@@ -13,6 +13,7 @@ from rich.console import Console
 from agent_runtimes.chat.activity import Activity
 from agent_runtimes.chat.spinners import (
     BLOCKS,
+    DOTS,
     FRAME_SECONDS,
     PULSE,
     SPINNERS,
@@ -36,16 +37,15 @@ def test_each_spinner_cycles_through_its_frames(name: str) -> None:
     assert tuple(drawn) == glyphs(name)
 
 
-def test_the_start_spins_blocks_and_the_answer_pulses() -> None:
-    # The waits at the start turn a block; the model's answer pulses.
+def test_the_spinners_by_name() -> None:
     assert glyphs(BLOCKS) == ("▖", "▘", "▝", "▗")
-    assert Activity(_console(terminal=True)[0])._spin.name == BLOCKS
+    assert glyphs(DOTS)[0] == "⠋"
     assert "⬤" in glyphs(PULSE)
 
 
 def test_an_unknown_spinner_name_fails_at_once() -> None:
     with pytest.raises(KeyError):
-        Spin("spiral")
+        Spin(name="spiral")
 
 
 def test_each_finished_step_is_checked_off_a_terminal() -> None:
@@ -123,3 +123,56 @@ def test_the_start_pulse_stops_before_anything_is_said() -> None:
     off, _ = _console(terminal=False)
     welcome.wait_under(off)
     assert welcome._waiting is None
+
+
+def test_one_spinner_for_every_wait_pulse_until_another_is_chosen(
+    tmp_path, monkeypatch
+) -> None:
+    from agent_runtimes.chat import spinners
+
+    settings = tmp_path / ".datalayer" / "settings.json"
+    assert spinners.chosen_spinner(settings) == spinners.DEFAULT_SPINNER == PULSE
+
+    monkeypatch.setattr(spinners, "_current", None)
+    spinners.set_spinner("dots", settings)
+    # Kept for the next sessions, beside what else the file holds.
+    assert spinners.chosen_spinner(settings) == "dots"
+    assert spinners.current_spinner() == "dots"
+    settings.write_text('{"other": 1, "spinner": "dots"}')
+    spinners.set_spinner("circle", settings)
+    assert '"other": 1' in settings.read_text()
+    # Every wait draws the session's spinner, the steps of a launch too.
+    assert Spin().name is None and Activity(_console(True)[0])._spin.name is None
+    assert spinner_frame("circle", 0.01).plain == "◐"
+
+    with pytest.raises(KeyError):
+        spinners.set_spinner("spiral", settings)
+    settings.write_text('{"spinner": "spiral"}')
+    with pytest.raises(ValueError, match="spiral"):
+        spinners.chosen_spinner(settings)
+
+
+def test_the_spinner_command_shows_them_all_and_chooses_one(
+    tmp_path, monkeypatch
+) -> None:
+    import asyncio
+
+    from agent_runtimes.chat import spinners
+    from agent_runtimes.chat.commands import spinner
+
+    monkeypatch.setattr(spinners, "SETTINGS", tmp_path / "settings.json")
+    monkeypatch.setattr(spinners, "_current", None)
+    console, out = _console(terminal=False)
+    tux = type("Tux", (), {"console": console})()
+
+    asyncio.run(spinner.execute(tux))
+    shown = out.getvalue()
+    for name in SPINNERS:
+        assert name in shown
+    assert "pulse    (in use)" in shown
+
+    asyncio.run(spinner.execute(tux, "growing"))
+    assert spinners.current_spinner() == "growing"
+    assert '"spinner": "growing"' in (tmp_path / "settings.json").read_text()
+    asyncio.run(spinner.execute(tux, "spiral"))
+    assert "There is no spinner 'spiral'" in out.getvalue()

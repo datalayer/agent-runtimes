@@ -297,11 +297,11 @@ class CliTux:
         terminals (manual ``\\r`` reprints could drop the color escape and
         render as plain text on light backgrounds).
         """
-        from agent_runtimes.chat.spinners import PULSE, spinning
+        from agent_runtimes.chat.spinners import spinning
 
-        # The model's answer is awaited under the pulse.
+        # The model's answer is awaited under the session's spinner.
         try:
-            with spinning(PULSE, console=self.console):
+            with spinning(console=self.console):
                 await stop_event.wait()
         except Exception:
             # Never let the indicator break the response flow.
@@ -1027,9 +1027,9 @@ class CliTux:
             # into a pipe.
             animated = self.console.is_terminal
             if animated:
-                from agent_runtimes.chat.spinners import PULSE, spinning
+                from agent_runtimes.chat.spinners import spinning
 
-                with spinning(PULSE, "Thinking…", self.console):
+                with spinning("Thinking…", self.console):
                     # Small delay to let status appear
                     await asyncio.sleep(0.1)
                 self.console.print()

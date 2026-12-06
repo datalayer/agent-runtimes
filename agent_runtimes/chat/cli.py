@@ -31,7 +31,7 @@ from .banner import (
     print_goodbye,
 )
 from .runtime_auth import runtime_headers
-from .spinners import BLOCKS, CIRCLE, Spin, glyphs, spinning
+from .spinners import Spin, current_spinner, glyphs, spinning
 
 if TYPE_CHECKING:
     from pydantic_ai import Agent
@@ -82,7 +82,7 @@ def _cleanup_subprocess_with_spinner(app: bool = False) -> None:
         from rich.console import Console
 
         console = Console()
-        with spinning(BLOCKS, message, console):
+        with spinning(message, console):
             _cleanup_subprocess()
         console.print(stopped_said(cloud=False, app=app), style="dim")
     except Exception:
@@ -127,13 +127,14 @@ class Transport(str, Enum):
 class Spinner:
     """Animated loading spinner for terminal output."""
 
-    def __init__(self, message: str = "Thinking", style: str = CIRCLE):
+    def __init__(self, message: str = "Thinking", style: Optional[str] = None):
         self.message = message
         self.spinner_active = False
         self.spinner_thread: threading.Thread | None = None
 
-        # Its frames, by name (`chat.spinners`): an unknown name fails here.
-        self.frames = glyphs(style)
+        # The session's spinner, or the one named (`chat.spinners`): an
+        # unknown name fails here.
+        self.frames = glyphs(style or current_spinner())
 
     def _spin(self) -> None:
         """The spinning animation loop."""
@@ -215,7 +216,7 @@ def __getattr__(name: str) -> Any:
 
 async def run_query_with_spinner(query: str) -> str:
     """Run a query with a loading spinner animation."""
-    spinner = Spinner("Thinking", style="growing")
+    spinner = Spinner("Thinking")
 
     try:
         spinner.start()
@@ -1951,7 +1952,7 @@ def main_callback(
                 else:
                     # Show starting message with spinner
                     console = Console()
-                    with spinning(BLOCKS, "Starting agent…", console) as live:
+                    with spinning("Starting agent…", console) as live:
                         process, actual_port = _start_agent_runtime_server(
                             agent_id,
                             port=port,
@@ -1964,7 +1965,6 @@ def main_callback(
                         # Update status while waiting with more visible styling
                         live.update(
                             Spin(
-                                BLOCKS,
                                 f"Waiting for agent '{agent_id}' on port {actual_port}…",
                             )
                         )
@@ -1990,7 +1990,7 @@ def main_callback(
                             _cleanup_subprocess()
                             raise typer.Exit(1)
 
-                        live.update(Spin(BLOCKS, "Agent ready!"))
+                        live.update(Spin("Agent ready!"))
 
                 # Display startup info
                 startup_info = _fetch_startup_info("127.0.0.1", actual_port)
@@ -2167,7 +2167,7 @@ async def _run_single_query_acp(url: str, query: str) -> str:
     """
     from agent_runtimes.transports.clients import ACPClient
 
-    spinner = Spinner("Thinking", style="growing")
+    spinner = Spinner("Thinking")
 
     try:
         async with ACPClient(url) as client:
@@ -2208,7 +2208,7 @@ async def _run_single_query_ag_ui(url: str, query: str) -> str:
 
     from agent_runtimes.transports.clients import AGUIClient
 
-    spinner = Spinner("Thinking", style="growing")
+    spinner = Spinner("Thinking")
 
     try:
         async with AGUIClient(url) as client:
@@ -2325,7 +2325,7 @@ async def _remote_chat_loop_acp(url: str) -> None:
                         break
 
                     # Show spinner while waiting
-                    spinner = Spinner("Thinking", style="growing")
+                    spinner = Spinner("Thinking")
                     spinner.start()
 
                     # Collect response
@@ -2392,7 +2392,7 @@ async def _remote_chat_loop_ag_ui(url: str) -> None:
                         break
 
                     # Show spinner while waiting
-                    spinner = Spinner("Thinking", style="growing")
+                    spinner = Spinner("Thinking")
                     spinner.start()
 
                     # Collect response

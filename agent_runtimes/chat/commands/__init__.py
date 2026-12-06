@@ -63,6 +63,7 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "cls",
             "exit",
             "suggestions",
+            "spinner",
         ),
     ),
     # List, pause, resume: the three verbs of a session, together.
@@ -172,6 +173,7 @@ def build_registry(
         resume,
         sessions,
         skills,
+        spinner,
         status,
         suggestions,
         surface,
@@ -209,6 +211,7 @@ def build_registry(
         browser_notebook,
         browser_document,
         suggestions,
+        spinner,
         voice,
         # The session's verbs: this conversation as a session.
         sessions,

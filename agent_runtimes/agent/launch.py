@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, AsyncIterator, Callable, Optional
 
-from agent_runtimes.chat.spinners import BLOCKS, spinning
+from agent_runtimes.chat.spinners import spinning
 from agent_runtimes.runtimes.client import unmetered_launch
 
 LOCAL = "local"
@@ -1672,7 +1672,7 @@ def launch_cloud(
         if asking:
             # The agents' phases and sessions are read before the question: said,
             # with a spinner, so the wait reads as work.
-            with spinning(BLOCKS, "Reading sessions…"):
+            with spinning("Reading sessions…"):
                 phases = runtime_phases(client)
         started = choose_start(
             offer.running,
