@@ -21,6 +21,7 @@
 
 import '@datalayer/jupyter-react/lib/css/PrismCss';
 
+import { AGENT_THEME } from './theme/agentTheme';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { $getRoot, $createParagraphNode, EditorState } from 'lexical';
 import { LexicalExtensionComposer } from '@lexical/react/LexicalExtensionComposer';
@@ -79,10 +80,8 @@ const DOCUMENT_THEME_STORAGE_KEY = 'agent-runtimes-agent-document-theme';
 
 const useAgentDocumentThemeStore = createThemeStore(
   DOCUMENT_THEME_STORAGE_KEY,
-  {
-    colorMode: 'auto',
-    theme: 'earth',
-  },
+  // The agent's pages open in metal, dark (AGENT_THEME) until another is picked.
+  AGENT_THEME,
 );
 
 function getQueryParam(name: string): string | null {

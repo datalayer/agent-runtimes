@@ -6,6 +6,7 @@
 import asyncio
 import getpass
 import json
+import signal
 import sys
 import time
 from dataclasses import dataclass
@@ -1380,6 +1381,49 @@ class CliTux:
         except Exception as error:  # noqa: BLE001 - the speaker's own words
             self._failed(f"The answer could not be said: {error}")
 
+    async def run_turn(self, line: str) -> bool:
+        """Run one line from the prompt; Ctrl+C stops it and the chat goes on.
+
+        At the prompt Ctrl+C leaves, as /exit does. While the agent thinks or
+        answers, it stops the turn: the line's task is cancelled (its stream
+        closed, so the answer stops coming) and the prompt comes back. The
+        process's own Ctrl+C handler is put back once the turn is over.
+
+        Returns
+        -------
+        bool
+            False when the line errored or was stopped.
+        """
+        loop = asyncio.get_running_loop()
+        turn = asyncio.ensure_future(self.run_line(line))
+        stopped = False
+
+        def stop() -> None:
+            nonlocal stopped
+            if not turn.done():
+                stopped = True
+                turn.cancel()
+
+        leave = signal.getsignal(signal.SIGINT)
+        try:
+            loop.add_signal_handler(signal.SIGINT, stop)
+        except (NotImplementedError, RuntimeError):
+            # No loop signal handlers here (Windows): Ctrl+C keeps leaving.
+            return await turn
+        try:
+            return await turn
+        except asyncio.CancelledError:
+            if not stopped:
+                raise
+            self.console.print()
+            self.console.print(
+                "● Stopped. The agent's answer was cut short.", style=STYLE_MUTED
+            )
+            return False
+        finally:
+            loop.remove_signal_handler(signal.SIGINT)
+            signal.signal(signal.SIGINT, leave)
+
     async def run_line(self, line: str) -> bool:
         """Run one line as typed at the prompt: whether it ran without error.
 
@@ -1488,7 +1532,7 @@ class CliTux:
                 await self._show_foreign_turns()
                 user_input = await self.show_prompt()
 
-                await self.run_line(user_input)
+                await self.run_turn(user_input)
 
             except KeyboardInterrupt:
                 self.console.print()

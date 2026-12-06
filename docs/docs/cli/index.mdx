@@ -933,13 +933,15 @@ Signed out, only the sessions of this machine are listed, and only this machine 
 | `/models` | `Esc D` | The agent's models — its `model` and `model_additionals` — as the runtime offers them, locally or on Datalayer (through ai-inference, only those it serves), and apart, under Decisions, the typed-decision models ai-inference serves (no agent runs on them); `/models <id>` switches to one it can use. From a script: [Run without interaction](#run-without-interaction) |
 | `/decisions` | `/decide` | For an agent whose spec names `decisions` only: ask its decision model typed questions about a text — `/decisions "<text>" --yes-no "<question>"`, `--choice "<question>" A,B,C`, `--score "<question>" 1-5` — through the runtime, with its ai-inference token; each answer in a line. See [The decide tool](#the-decide-tool) |
 | `/suggestions` | `Esc U` | The agentspec's suggestions, each as its summary and its text; the one chosen is sent. Under `--prompt`, listed and none sent |
-| `/codemode-toggle` | `Esc O` | Toggle codemode on/off |
+| `/codemode` | `Esc O` | Toggle codemode on/off |
 | `/agents` | `Esc A` | List agents on the server |
 | `/tools-last` | `Esc L` | Show tool calls from last response |
 | `/context-export` | `Esc E` | Export context to CSV |
 | `/notebook` | `Esc N` | Open the agent's notebook page in your browser, on the session's Jupyter server: locally, the local server's; on Datalayer, through the relay, with the runtime's Jupyter server. See [Slash commands on a cloud runtime](#slash-commands-on-a-cloud-runtime) |
 | `/document` | `Esc F` | Open the agent's document page in your browser, the same way as `/notebook` |
 | `/exit` | `Esc Q` | Exit the interactive session: the farewell first; with a session open, it then says the session pauses as its runtime stops, right above the question whether to stop a cloud agent |
+
+**Ctrl-C** while the agent thinks or answers stops that answer, and the prompt comes back. At the prompt, Ctrl-C leaves, as `/exit` does.
 
 ### Banner and Animations
 

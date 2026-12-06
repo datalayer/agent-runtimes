@@ -522,6 +522,8 @@ class Address:
     def __init__(self) -> None:
         self.version = 2
         self.opens = True
+        #: The Operator's Agent the deployment runs, as ai-agents names it.
+        self.agent_uid = "app-1"
         #: Why a visitor may not talk to it, as ai-agents says it to nobody.
         self.reason = "Without an account it is not run."
         #: How many times ai-agents was asked.
@@ -536,7 +538,7 @@ class Address:
             "visitor": True,
             "deployment": {
                 "uid": "dep-1",
-                "agentspec_uid": "app-1",
+                "agent_uid": self.agent_uid,
                 "version": self.version,
                 "account_uid": "u-owner",
             },
@@ -604,6 +606,26 @@ def test_an_address_is_made_here_once_and_again_when_its_version_moves(
         ("at-notes", False),
         ("at-notes", True),
     ]
+
+
+def test_an_address_agent_serves_the_agent_ai_agents_names_or_is_not_made(
+    address: Address,
+) -> None:
+    """ai-agents names a deployment's agent ``agent_uid``: the visitors' agent serves it.
+
+    Read as ``agentspec_uid``, which ai-agents no longer answers, the agent was made
+    serving no agent, and its runs reached nothing of the gateway: the Shopper's
+    public demo answered without its Online Shop tools (run1, 6 December 2026).
+    """
+    address.agent_uid = "01AGENT"
+    asyncio.run(ensure_address_agent("at:notes"))
+    made = address.made[0][1] or {}
+    assert made["agentspec_instance"]["agentspec_uid"] == "01AGENT"
+    address.agent_uid = ""
+    with pytest.raises(AddressRefused) as refused:
+        asyncio.run(ensure_address_agent("at:notes", fresh=True))
+    assert refused.value.status == 409
+    assert "agent_uid" in refused.value.reason
 
 
 def test_an_address_let_in_is_asked_of_ai_agents_again_after_a_moment(

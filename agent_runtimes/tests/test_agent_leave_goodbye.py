@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Ctrl-C and Ctrl-Z leave `agent` with its goodbye, wherever they are pressed.
+"""Ctrl-C and Ctrl-Z leave `agent` with its goodbye, at the prompt and away from a turn.
 
 The signal handlers raise a KeyboardInterrupt (the paths that stop the server
 and say goodbye catch it); at the prompt, Ctrl-C and Ctrl-Z are keys, and the

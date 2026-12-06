@@ -30,11 +30,14 @@ this runtime does not serve — the visitor only reads.
 
 from __future__ import annotations
 
+import logging
 import os
 import threading
 import time
 from contextvars import ContextVar
 from typing import Any, Dict, Mapping, Optional, Sequence
+
+logger = logging.getLogger(__name__)
 
 KEY_ENV = "DATALAYER_RUNTIME_VISITORS_API_KEY"
 
@@ -109,6 +112,13 @@ async def _ask(deployment_uid: str, key: str) -> dict[str, Any]:
         raise PrincipalTokenMissing(f"ai-agents could not be asked: {error}.") from None
     if answered.status_code >= 300:
         _REFUSED[deployment_uid] = time.time()
+        # Said, for the visitor only reads from now on: a public demo without its company.
+        logger.warning(
+            "ai-agents refused deployment %s's visitors its company (%s): %s",
+            deployment_uid,
+            answered.status_code,
+            answered.text[:300],
+        )
         raise PrincipalTokenMissing(f"ai-agents answered {answered.status_code}.")
     body = answered.json() if answered.content else {}
     companies = body.get("companies") if isinstance(body, dict) else None

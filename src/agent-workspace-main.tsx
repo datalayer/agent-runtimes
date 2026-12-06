@@ -44,6 +44,7 @@ import {
 } from '@datalayer/primer-addons';
 import { configurePlugin } from '@datalayer/reactor';
 import { AgentWorkspace } from './agents/shell/AgentWorkspace';
+import { wearAgentTheme } from './theme/agentTheme';
 import { ChatPlugin } from './agents/plugins/chat';
 import { A2uiPlugin } from './agents/plugins/a2ui';
 import { AgentspecsPlugin } from './agents/plugins/agentspecs';
@@ -139,6 +140,9 @@ async function resolveSession(serverUrl: string): Promise<Session> {
     runtime: sessionRuntimeOf(session.runtime),
   };
 }
+
+// Metal, dark, until the person picks another theme.
+wearAgentTheme();
 
 function AgentWorkspacePage(): JSX.Element {
   const [session, setSession] = useState<Session | null>(null);

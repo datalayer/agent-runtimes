@@ -1103,3 +1103,18 @@ def test_a_paused_agent_picked_is_resumed_and_reached_on_its_new_runtime(
         assert back.relay.target == "https://run1.example/agent-runtimes/p/01new"
     finally:
         back.relay.stop()
+
+
+def test_the_agents_are_read_under_a_reading_sessions_spinner() -> None:
+    """Before "You have agents on Datalayer.", the wait says what it reads."""
+    import inspect
+
+    source = inspect.getsource(launch.launch_cloud)
+    reading = source.index('with spinning("Reading sessions…"):')
+    assert (
+        reading
+        < source.index("phases = runtime_phases(client)")
+        < source.index("choose_start(")
+    )
+    with launch.spinning("Reading sessions…"):
+        pass
