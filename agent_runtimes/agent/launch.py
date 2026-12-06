@@ -1880,15 +1880,20 @@ def left_running_said(
 ) -> str:
     """How to go back to a cloud agent left running, and how to pause it: the
     ``lead`` sentence, then each command on its own line — the session gone on with
-    (`agent --resume`, the picker when no session is known), the runtime
+    (`agent --resume`; with no session known, the picker and the runtime's
+    most recent session, `agent --resume <runtime>`), the runtime
     reached (`agent --runtime`, whatever its agent speaks), the runtime paused
     (`agent runtimes pause`).
     """
-    resume = f"agent --resume {session}" if session else "agent --resume"
+    resumes = (
+        [f"agent --resume {session}"]
+        if session
+        else ["agent --resume", f"agent --resume {launch.runtime_name}"]
+    )
     return "\n".join(
         [
             lead,
-            command_line(resume),
+            *(command_line(resume) for resume in resumes),
             command_line(f"agent --runtime {launch.runtime_name}"),
             command_line(f"agent runtimes pause {launch.runtime_name}"),
         ]

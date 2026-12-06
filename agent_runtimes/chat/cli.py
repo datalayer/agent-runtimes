@@ -990,8 +990,18 @@ def _session_named(
             print(f"{GREEN_DARK}[ERROR]{RESET} {refused}", file=sys.stderr)
             raise typer.Exit(1)
         if not named:
+            # A runtime's uid: its most recent session that is not ended, as
+            # `agent --resume <runtime>` says when the agent is left running.
+            named = [
+                row
+                for row in every_session(token)
+                if row.runs_on == "runtime"
+                and row.runs_on_id.lower() == uid.strip().lower()
+                and row.state != "ended"
+            ][:1]
+        if not named:
             print(
-                f"{GREEN_DARK}[ERROR]{RESET} There is no session {uid} on this machine"
+                f"{GREEN_DARK}[ERROR]{RESET} There is no session or runtime {uid} on this machine"
                 + (
                     " or on Datalayer"
                     if token

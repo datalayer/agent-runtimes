@@ -41,7 +41,7 @@ def _row(session_uid: str, **fields: Any) -> Paused:
 
 
 ROWS = [
-    _row(CLOUD),
+    _row(CLOUD, runs_on="runtime", runs_on_id="01m945rxt0ar1atr527d99fjdy"),
     _row(
         LOCAL,
         agent_uid=LOCAL_AGENT,
@@ -122,7 +122,7 @@ def test_what_prompt_cannot_go_on_with_is_refused_in_a_sentence(
     nowhere = f"{CLOUD_AGENT}:{uid('no-such')}"
     missing = runner.invoke(cli.app, ["--resume", nowhere, "--prompt", "Hi"])
     assert missing.exit_code == 1
-    assert f"There is no session {nowhere}" in missing.output
+    assert f"There is no session or runtime {nowhere}" in missing.output
 
     elsewhere = runner.invoke(
         cli.app,
@@ -191,3 +191,17 @@ def test_the_session_is_resumed_before_the_lines_and_a_refusal_stops_them(
         == 0
     )
     assert ran == [f"/resume {LOCAL}", "Which word?"]
+
+
+def test_resume_takes_a_runtime_s_uid_for_its_most_recent_session(
+    called: List[tuple],
+) -> None:
+    """`agent --resume <runtime>`, as the agent left running says it."""
+    result = CliRunner().invoke(
+        cli.app, ["--resume", "01m945rxt0ar1atr527d99fjdy", "--prompt", "Go on"]
+    )
+    assert result.exit_code == 0, result.output
+    assert called[0][1]["resume"] == CLOUD
+    result = CliRunner().invoke(cli.app, ["--resume", "01nonexistent", "--prompt", "x"])
+    assert result.exit_code == 1
+    assert "no session or runtime 01nonexistent" in result.output

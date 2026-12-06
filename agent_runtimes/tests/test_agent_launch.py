@@ -500,10 +500,15 @@ def test_left_running_names_the_agent_and_puts_each_command_on_its_line() -> Non
         "    agent --runtime runtime-1",
         "    agent runtimes pause runtime-1",
     ]
-    # No session known: the picker.
+    # No session known: the picker, and the runtime's most recent session.
     said.clear()
     finish_cloud(_launched(FakeClient()), keep=True, say=said.append)
-    assert "    agent --resume" in said[-1].splitlines()
+    assert said[-1].splitlines()[1:] == [
+        "    agent --resume",
+        "    agent --resume runtime-1",
+        "    agent --runtime runtime-1",
+        "    agent runtimes pause runtime-1",
+    ]
 
 
 def test_the_end_of_a_session_pauses_the_runtime_unless_it_is_kept_running() -> None:
