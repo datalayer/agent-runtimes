@@ -1852,17 +1852,37 @@ def apps_address(
     is not written as an address). Exits 0 when it is free, 1 when it is
     not or ai-agents could not be asked.
     """
+    from typing import NoReturn
+
     import httpx
+    from rich.markup import escape
 
     from agent_runtimes.agent.launch import NotSignedIn, make_client
     from agent_runtimes.agents.deployments import Deployments, DeployRefused
+
+    def unanswered(sentence: str) -> NoReturn:
+        # Not asked, or not answered: said as the answer is, then exit 1.
+        if as_json:
+            print(
+                json.dumps(
+                    {
+                        "slug": slug,
+                        "available": False,
+                        "taken": False,
+                        "problem": sentence,
+                    },
+                    ensure_ascii=False,
+                )
+            )
+        else:
+            console.print(f"[red]✗[/red] {escape(sentence)}", highlight=False)
+        raise typer.Exit(1)
 
     logging.getLogger("httpx").setLevel(logging.WARNING)
     try:
         client, token = make_client()
     except NotSignedIn as refused:
-        console.print(f"[red]✗[/red] {refused} Sign in with `datalayer sign in`.")
-        raise typer.Exit(1)
+        unanswered(f"{refused} Sign in with `datalayer sign in`.")
     deployments = Deployments(
         client.urls.spacer_url,
         token,
@@ -1871,8 +1891,7 @@ def apps_address(
     try:
         said = deployments.address(slug)
     except (DeployRefused, httpx.HTTPError) as refused:
-        console.print(f"[red]✗[/red] {refused}")
-        raise typer.Exit(1)
+        unanswered(str(refused))
     if as_json:
         print(json.dumps(said, ensure_ascii=False))
     elif said["available"]:

@@ -147,3 +147,32 @@ def test_signed_out_is_said_and_exits_1(monkeypatch):
     result = CliRunner().invoke(app, ["address", "desk-01"])
     assert result.exit_code == 1
     assert "datalayer sign in" in result.output
+
+
+def test_ai_agents_not_answering_under_json_is_the_answer_with_its_sentence(cli):
+    result = cli("down", "--json")
+    assert result.exit_code == 1
+    said = json.loads(result.output)
+    assert (said["slug"], said["available"], said["taken"]) == ("down", False, False)
+    assert said["problem"] == (
+        "Whether the address is free could not be read: Solr did not answer."
+    )
+
+
+def test_signed_out_under_json_is_the_answer_with_the_sign_in(monkeypatch):
+    from agent_runtimes.agent import launch
+    from agent_runtimes.agent.launch import NotSignedIn
+    from agent_runtimes.commands.agentspecs import app
+
+    def signed_out():
+        raise NotSignedIn("No Datalayer credentials were found.")
+
+    monkeypatch.setattr(launch, "make_client", signed_out)
+    result = CliRunner().invoke(app, ["address", "desk-01", "--json"])
+    assert result.exit_code == 1
+    assert json.loads(result.output) == {
+        "slug": "desk-01",
+        "available": False,
+        "taken": False,
+        "problem": "No Datalayer credentials were found. Sign in with `datalayer sign in`.",
+    }
