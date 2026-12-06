@@ -717,15 +717,7 @@ class CliTux:
             if preview:
                 self.console.print(f"    ({preview})", style=STYLE_MUTED)
 
-        def _ask() -> bool:
-            try:
-                from rich.prompt import Confirm
-
-                return Confirm.ask("  Approve?", default=False, console=self.console)
-            except Exception:
-                return False
-
-        approved = await asyncio.to_thread(_ask)
+        approved = await self._ask_approve()
         if approved:
             self.console.print("    ✓ Approved", style=STYLE_ACCENT)
         else:
@@ -840,7 +832,7 @@ class CliTux:
                         self._say_approval_waiting(
                             approval, decide_with="Answer here, or on datalayer.ai."
                         )
-                        approved = await asyncio.to_thread(self._ask_approve)
+                        approved = await self._ask_approve()
                         try:
                             decided = await asyncio.to_thread(
                                 client.decide, approval_id, approve=approved, note=None
@@ -885,13 +877,22 @@ class CliTux:
             except asyncio.TimeoutError:
                 pass
 
-    def _ask_approve(self) -> bool:
-        try:
-            from rich.prompt import Confirm
+    async def _ask_approve(self) -> bool:
+        """Ask whether to approve the tool call, ``No`` by default.
 
-            return bool(Confirm.ask("  Approve?", default=False, console=self.console))
-        except Exception:
+        Read on the event loop (prompt_toolkit's ``prompt_async``), not in a
+        thread: when Ctrl+C stops the turn, cancelling it closes the question,
+        and no reader is left behind on stdin to swallow the next line.
+        """
+        from prompt_toolkit import PromptSession
+
+        try:
+            answer = await PromptSession().prompt_async("  Approve? [y/N] ")
+        except (KeyboardInterrupt, EOFError):
+            # Ctrl+C or Ctrl+D at the question: a key to prompt_toolkit, not a
+            # signal; the call is refused, as No.
             return False
+        return answer.strip().lower() in ("y", "yes")
 
     async def _watch_approvals(self, stop_event: asyncio.Event) -> None:
         """Background task: surface pending tool approvals during a run.
@@ -1079,119 +1080,137 @@ class CliTux:
             # the instance so that whatever ends the turn closes it.
             answer = self._answer = MarkdownStream(self.console)
             spoken, self._spoken_line = self._spoken_line, None
-            async for event in client.run(
-                message,
-                forwarded_props={"voice": spoken} if spoken else None,
-                # A run waiting on an approval says nothing until it is decided.
-                keep_waiting=lambda: bool(self._approvals_waiting),
-            ):
-                # Extract token usage directly from AG-UI events when available.
-                in_tok, out_tok = self._extract_tokens_from_payload(event.data)
-                if in_tok is not None:
-                    stream_input_tokens = in_tok
-                if out_tok is not None:
-                    stream_output_tokens = out_tok
+            try:
+                async for event in client.run(
+                    message,
+                    forwarded_props={"voice": spoken} if spoken else None,
+                    # A run waiting on an approval says nothing until it is decided.
+                    keep_waiting=lambda: bool(self._approvals_waiting),
+                ):
+                    # Extract token usage directly from AG-UI events when available.
+                    in_tok, out_tok = self._extract_tokens_from_payload(event.data)
+                    if in_tok is not None:
+                        stream_input_tokens = in_tok
+                    if out_tok is not None:
+                        stream_output_tokens = out_tok
 
-                # The server appends an authoritative ``usage`` event (derived
-                # from pydantic-ai's ``result.usage()``) *after* RUN_FINISHED.
-                # Once that trailing event has been consumed, stop reading.
-                if run_finished and (in_tok is not None or out_tok is not None):
-                    break
+                    # The server appends an authoritative ``usage`` event (derived
+                    # from pydantic-ai's ``result.usage()``) *after* RUN_FINISHED.
+                    # Once that trailing event has been consumed, stop reading.
+                    if run_finished and (in_tok is not None or out_tok is not None):
+                        break
 
-                if event.type == EventType.TEXT_MESSAGE_CONTENT:
-                    await _clear_waiting_indicator(show_bullet=False)
-                    content = event.delta or ""
-                    response_text += content
-                    # Markdown on a terminal, the text as it comes elsewhere.
-                    answer.write(content)
+                    if event.type == EventType.TEXT_MESSAGE_CONTENT:
+                        await _clear_waiting_indicator(show_bullet=False)
+                        content = event.delta or ""
+                        response_text += content
+                        # Markdown on a terminal, the text as it comes elsewhere.
+                        answer.write(content)
 
-                elif event.type == EventType.TOOL_CALL_START:
-                    await _clear_waiting_indicator(show_bullet=False)
-                    answer.end()
-                    # Start of a new tool call
-                    # Use event properties which handle both camelCase and snake_case
-                    tool_call_id = event.tool_call_id or ""
-                    tool_name = event.tool_name or "tool"
-                    current_tool_call = ToolCallInfo(
-                        tool_call_id=tool_call_id,
-                        tool_name=tool_name,
-                        status="in_progress",
-                    )
-                    self.tool_calls.append(current_tool_call)
-                    tool_num = len(self.tool_calls)
-                    self.stats.tool_calls += 1
-                    # Show tool call indicator inline with number
-                    self.status_console.print()
-                    self.status_console.print(
-                        f"  ⚙ [{tool_num}] {tool_name}",
-                        style=STYLE_SECONDARY,
-                        end="",
-                        markup=False,
-                    )
+                    elif event.type == EventType.TOOL_CALL_START:
+                        await _clear_waiting_indicator(show_bullet=False)
+                        answer.end()
+                        # Start of a new tool call
+                        # Use event properties which handle both camelCase and snake_case
+                        tool_call_id = event.tool_call_id or ""
+                        tool_name = event.tool_name or "tool"
+                        current_tool_call = ToolCallInfo(
+                            tool_call_id=tool_call_id,
+                            tool_name=tool_name,
+                            status="in_progress",
+                        )
+                        self.tool_calls.append(current_tool_call)
+                        tool_num = len(self.tool_calls)
+                        self.stats.tool_calls += 1
+                        # Show tool call indicator inline with number
+                        self.status_console.print()
+                        self.status_console.print(
+                            f"  ⚙ [{tool_num}] {tool_name}",
+                            style=STYLE_SECONDARY,
+                            end="",
+                            markup=False,
+                        )
 
-                elif event.type == EventType.TOOL_CALL_ARGS:
-                    # Accumulate tool arguments
-                    if current_tool_call:
-                        delta = event.tool_args or ""
-                        current_tool_call.args_json += delta
+                    elif event.type == EventType.TOOL_CALL_ARGS:
+                        # Accumulate tool arguments
+                        if current_tool_call:
+                            delta = event.tool_args or ""
+                            current_tool_call.args_json += delta
 
-                elif event.type == EventType.TOOL_CALL_END:
-                    # Tool call arguments complete, now executing
-                    if current_tool_call:
-                        args_summary = current_tool_call.format_args(max_value_len=50)
-                        if args_summary:
-                            self.status_console.print(
-                                f"({args_summary})",
-                                style=STYLE_MUTED,
-                                end="",
-                                markup=False,
+                    elif event.type == EventType.TOOL_CALL_END:
+                        # Tool call arguments complete, now executing
+                        if current_tool_call:
+                            args_summary = current_tool_call.format_args(
+                                max_value_len=50
                             )
-                        self.status_console.print(" ...", style=STYLE_MUTED)
+                            if args_summary:
+                                self.status_console.print(
+                                    f"({args_summary})",
+                                    style=STYLE_MUTED,
+                                    end="",
+                                    markup=False,
+                                )
+                            self.status_console.print(" ...", style=STYLE_MUTED)
 
-                elif event.type == EventType.TOOL_CALL_RESULT:
-                    # Tool execution result
-                    tool_call_id = event.tool_call_id or ""
-                    result = event.tool_result or ""
-                    # Find the matching tool call
-                    for tc in self.tool_calls:
-                        if tc.tool_call_id == tool_call_id:
-                            tc.result = str(result) if result else ""
-                            tc.status = "complete"
-                            # Show completion
-                            result_preview = (
-                                tc.result[:80] + "..."
-                                if len(tc.result) > 80
-                                else tc.result
-                            )
-                            result_preview = result_preview.replace("\n", " ")
-                            self.status_console.print(
-                                f"    ✓ {result_preview}",
-                                style=STYLE_ACCENT,
-                                markup=False,
-                            )
-                            break
-                    current_tool_call = None
+                    elif event.type == EventType.TOOL_CALL_RESULT:
+                        # Tool execution result
+                        tool_call_id = event.tool_call_id or ""
+                        result = event.tool_result or ""
+                        # Find the matching tool call
+                        for tc in self.tool_calls:
+                            if tc.tool_call_id == tool_call_id:
+                                tc.result = str(result) if result else ""
+                                tc.status = "complete"
+                                # Show completion
+                                result_preview = (
+                                    tc.result[:80] + "..."
+                                    if len(tc.result) > 80
+                                    else tc.result
+                                )
+                                result_preview = result_preview.replace("\n", " ")
+                                self.status_console.print(
+                                    f"    ✓ {result_preview}",
+                                    style=STYLE_ACCENT,
+                                    markup=False,
+                                )
+                                break
+                        current_tool_call = None
 
-                elif event.type == EventType.RUN_FINISHED:
-                    await _clear_waiting_indicator(show_bullet=False)
-                    answer.end()
-                    # Do not break immediately: the server emits a trailing
-                    # ``usage`` event (authoritative pydantic-ai
-                    # ``result.usage()``) right after RUN_FINISHED. Mark the run
-                    # finished and keep draining so that event is consumed. The
-                    # loop stops once the usage tokens are captured (see the
-                    # top of the loop) or the SSE stream closes.
-                    run_finished = True
-                    continue
+                    elif event.type == EventType.RUN_FINISHED:
+                        await _clear_waiting_indicator(show_bullet=False)
+                        answer.end()
+                        # Do not break immediately: the server emits a trailing
+                        # ``usage`` event (authoritative pydantic-ai
+                        # ``result.usage()``) right after RUN_FINISHED. Mark the run
+                        # finished and keep draining so that event is consumed. The
+                        # loop stops once the usage tokens are captured (see the
+                        # top of the loop) or the SSE stream closes.
+                        run_finished = True
+                        continue
 
-                elif event.type == EventType.RUN_ERROR:
-                    await _clear_waiting_indicator(show_bullet=False)
-                    answer.end()
-                    if current_tool_call:
-                        current_tool_call.status = "error"
-                    self.console.print()
-                    self._failed(f"Error: {event.error}")
-                    break
+                    elif event.type == EventType.RUN_ERROR:
+                        await _clear_waiting_indicator(show_bullet=False)
+                        answer.end()
+                        if current_tool_call:
+                            current_tool_call.status = "error"
+                        self.console.print()
+                        self._failed(f"Error: {event.error}")
+                        break
+            except asyncio.CancelledError:
+                # Ctrl+C stopped the turn (`run_turn`): what it drew is put away
+                # before the prompt comes back — the waiting indicator, the
+                # approval watcher (and the approval it may be asking), the answer.
+                waiting_stop.set()
+                approval_stop.set()
+                for task in (waiting_task, approval_task):
+                    if task is not None:
+                        task.cancel()
+                await asyncio.gather(
+                    *(t for t in (waiting_task, approval_task) if t is not None),
+                    return_exceptions=True,
+                )
+                answer.end()
+                raise
 
             await _clear_waiting_indicator(show_bullet=False)
             answer.end()
@@ -1386,11 +1405,17 @@ class CliTux:
         closed, so the answer stops coming) and the prompt comes back. The
         process's own Ctrl+C handler is put back once the turn is over.
 
+        A slash command keeps the process's Ctrl+C: some ask with a blocking
+        ``input()`` (``/suggestions``), which holds the event loop, so a loop
+        handler could not run until another line unblocked it.
+
         Returns
         -------
         bool
             False when the line errored or was stopped.
         """
+        if line.lstrip().startswith("/"):
+            return await self.run_line(line)
         loop = asyncio.get_running_loop()
         turn = asyncio.ensure_future(self.run_line(line))
         stopped = False
