@@ -309,3 +309,46 @@ def test_the_runtime_a_paused_session_paused_with() -> None:
     assert (
         paused_runtime(_row(CLOUD, runs_on="runtime", runs_on_id="local"), listed) == ""
     )
+
+
+def test_resume_finds_an_agent_with_no_session_on_its_runtime(
+    called: List[tuple], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The exit of a runtime left before its first message says `agent --resume
+    <agent-ulid>`: with no session to find it by, the agent is found on the
+    runtime the Operator records it on."""
+    from agent_runtimes.agent import launch
+
+    monkeypatch.setattr(sessions_command, "every_session", lambda token: [])
+    monkeypatch.setattr(launch, "runtime_of_agent", lambda agent_uid: "rt-1")
+    result = CliRunner().invoke(cli.app, ["--resume", CLOUD_AGENT, "-q", "Hi"])
+    assert result.exit_code == 0, result.output
+    options = called[-1][1]
+    assert options["runtime"] == "rt-1" and options["cloud"]
+
+    def down(agent_uid: str) -> str:
+        raise launch.CloudRefused("Datalayer did not list your runtimes: timed out")
+
+    monkeypatch.setattr(launch, "runtime_of_agent", down)
+    refused = CliRunner().invoke(cli.app, ["--resume", CLOUD_AGENT, "-q", "Hi"])
+    assert refused.exit_code == 1
+    assert "could not be listed to find agent" in refused.output
+
+
+def test_a_listing_that_fails_launches_no_runtime_for_a_paused_session(
+    called: List[tuple], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A timeout listing the runtimes is not their absence: said, and nothing
+    launched, where it launched another billable runtime."""
+    from agent_runtimes.agent import launch
+
+    def down(client: Any = None) -> list:
+        raise launch.CloudRefused("Datalayer did not list your runtimes: timed out")
+
+    monkeypatch.setattr(launch, "running_runtimes", down)
+    result = CliRunner().invoke(
+        cli.app, ["--resume", f"{CLOUD_AGENT}:{CLOUD}", "-q", "Which word?"]
+    )
+    assert result.exit_code == 1
+    assert "could not be listed to resume it" in result.output
+    assert called == []

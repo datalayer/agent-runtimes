@@ -1156,6 +1156,8 @@ class SessionPick:
     runtime_name: str
     session_uid: str
     agent_uid: str
+    #: The session's state, ``open`` or ``paused``.
+    state: str = field(default="", compare=False)
 
     @property
     def address(self) -> str:
@@ -1253,6 +1255,7 @@ def choose_start(
                 runtime_name=str(runtime.runtime_name),
                 session_uid=str(session["uid"]),
                 agent_uid=str(session["address"]).partition(":")[0],
+                state=str(session.get("state") or ""),
             )
             picks[pick.address] = pick
             choices.append(
@@ -1781,11 +1784,17 @@ def launch_cloud(
         if asking:
             # The agents' phases and sessions are read before the question: said,
             # with a spinner, so the wait reads as work.
-            from agent_runtimes.agent.cloud_sessions import live_sessions
+            from agent_runtimes.agent.cloud_sessions import (
+                CloudSessionsRefused,
+                live_sessions,
+            )
 
             with spinning("Reading sessions…"):
                 phases = runtime_phases(client)
-                sessions = asyncio.run(live_sessions(token))
+                try:
+                    sessions = asyncio.run(live_sessions(token))
+                except CloudSessionsRefused as refused:
+                    raise CloudRefused(str(refused)) from None
         started = choose_start(
             offer.running,
             can_ask=asking,
@@ -1818,8 +1827,18 @@ def launch_cloud(
                 if session_pick is not None:
                     back.session = session_pick.session_uid
                     back.agent_uid = session_pick.agent_uid
+                    # Open, it runs as it did before: left running at the
+                    # end, nobody asked; paused, the end is as any launch's.
+                    back.joined = session_pick.state == "open"
                     session_open(back.runtime_name, session_pick.session_uid)
                 return back
+            if session_pick is not None:
+                # The session lives there: another agent holds none of it.
+                raise CloudRefused(
+                    f"{again.runtime_name} runs session {session_pick.address} but does not "
+                    "answer: nothing was launched. Try again, or `agent runtimes get "
+                    f"{again.runtime_name}`."
+                )
             # A note, not a step: the environment may be asked next.
             note(f"{again.runtime_name} does not answer: launching a new agent.")
     if not agent_id and started == LAUNCH_DEFAULT and offered_default:
@@ -2132,15 +2151,44 @@ def finish_cloud(
         )
 
 
-def running_runtimes(client: Any = None) -> list[str]:
-    """The names and uids of the person's running runtimes on Datalayer."""
+def listed_runtimes(client: Any = None) -> list[Any]:
+    """The person's runtimes on Datalayer (paused ones among them), strictly:
+    a listing that fails is refused (`CloudRefused`), never read as none —
+    what decides whether a runtime is gone, and another launched, is a
+    listing that answered.
+    """
     client = client or make_client()[0]
+    try:
+        return list(client.list_runtimes())
+    except Exception as error:  # noqa: BLE001 - said in a sentence
+        raise CloudRefused(f"Datalayer did not list your runtimes: {error}") from None
+
+
+def running_runtimes(client: Any = None) -> list[str]:
+    """The names and uids of the person's runtimes on Datalayer, from a
+    listing that answered (`listed_runtimes`: one that fails raises).
+    """
     return [
         str(getattr(runtime, attr, "") or "")
-        for runtime in read_offer(client).running
+        for runtime in listed_runtimes(client)
         for attr in ("runtime_name", "uid", "name")
         if getattr(runtime, attr, "")
     ]
+
+
+def runtime_of_agent(agent_uid: str, client: Any = None) -> str:
+    """The runtime whose agent has this ULID, as the Operator records its
+    agents (``agentUid``), whether or not it has a session; ``""`` when none
+    of the person's runtimes holds it. A listing that fails raises
+    (`listed_runtimes`).
+    """
+    wanted = str(agent_uid or "").strip().upper()
+    for runtime in listed_runtimes(client):
+        for agent in getattr(runtime, "agents", None) or []:
+            held = str(agent.get("agentUid") or agent.get("agent_uid") or "")
+            if wanted and held.upper() == wanted:
+                return str(runtime.runtime_name)
+    return ""
 
 
 def join_runtime(

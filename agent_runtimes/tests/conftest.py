@@ -152,6 +152,7 @@ def _no_runtime_is_asked_for_its_agent_or_listed(monkeypatch: Any) -> None:
 
     monkeypatch.setattr(launch, "runtime_agent_uid", lambda relay_url: "")
     monkeypatch.setattr(launch, "running_runtimes", lambda client=None: [])
+    monkeypatch.setattr(launch, "listed_runtimes", lambda client=None: [])
 
 
 @pytest.fixture(autouse=True)

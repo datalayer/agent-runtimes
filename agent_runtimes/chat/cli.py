@@ -953,6 +953,24 @@ def _paused_runtime(row: Any) -> str:
         raise typer.Exit(1)
 
 
+def _runtime_of_agent(agent_uid: str) -> str:
+    """The runtime the Operator records an agent on (`runtime_of_agent`), or
+    ``""``. The runtimes that cannot be listed are said in a sentence and the
+    exit.
+    """
+    from agent_runtimes.agent.launch import runtime_of_agent
+
+    try:
+        return runtime_of_agent(agent_uid)
+    except Exception as refused:  # noqa: BLE001 - said, and nothing launched
+        print(
+            f"{GREEN_DARK}[ERROR]{RESET} Your runtimes on Datalayer could not be listed "
+            f"to find agent {agent_uid} ({str(refused)[:160]}): nothing was launched.",
+            file=sys.stderr,
+        )
+        raise typer.Exit(1)
+
+
 def _session_runtime(row: Any) -> str:
     """The runtime a session on Datalayer is gone on with on: the one it is
     open on (joined, `_joined_runtime`), else the one it paused with (resumed
@@ -1004,6 +1022,13 @@ def _agent_named(uid: str) -> AgentNamed:
             runtime = _joined_runtime(row)
             if runtime:
                 return AgentNamed(agent_uid=wanted, runtime=runtime)
+    if token and not rows:
+        # An agent with no session yet (a runtime reconnected to and left
+        # before its first message): found on the runtime the Operator
+        # records it on.
+        runtime = _runtime_of_agent(wanted)
+        if runtime:
+            return AgentNamed(agent_uid=wanted, runtime=runtime)
     if rows:
         print(
             f"{GREEN_DARK}[ERROR]{RESET} Agent {wanted} is paused: "
@@ -1983,8 +2008,9 @@ def main_callback(
         if cloud_launch is None:
             where = "local"
         else:
-            # Joined for the open session it runs: left running at the end.
-            cloud_launch.joined = bool(joined)
+            # Joined for the open session it runs (named, or picked at the
+            # start: `launch_cloud` says so): left running at the end.
+            cloud_launch.joined = cloud_launch.joined or bool(joined)
             if cloud_launch.session and resume_uid is None:
                 # A session picked at the start: gone on with, as --resume does.
                 resume_uid = cloud_launch.session

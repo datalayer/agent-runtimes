@@ -1355,3 +1355,140 @@ def test_a_paused_runtime_named_is_resumed_before_it_is_reached(
         assert resumed == [] and back.runtime_name == "01old"
     finally:
         back.relay.stop()
+
+
+# --- the review of #182
+
+
+#: The real strict listing: the tests' conftest stubs it, as it asks Datalayer.
+REAL_LISTED_RUNTIMES = launch.listed_runtimes
+
+
+def _session_start(
+    monkeypatch: pytest.MonkeyPatch, state: str, answers: bool = True
+) -> FakeClient:
+    """A start that lists one session of ``state`` on runtime-9 and picks it."""
+    from agent_runtimes.agent import cloud_sessions
+
+    runtimes = [
+        Running(
+            "runtime-9",
+            "ai-agents-env",
+            "https://run1.example/jupyter/server/p/runtime-9",
+            time.time() + 900,
+        )
+    ]
+    sessions = [
+        {
+            "uid": "S1",
+            "address": "A9:S1",
+            "state": state,
+            "runs_on": {"kind": "runtime", "uid": "runtime-9"},
+        }
+    ]
+
+    async def listed(token: str, state: str = "") -> list:
+        return sessions
+
+    monkeypatch.setattr(cloud_sessions, "live_sessions", listed)
+    client = FakeClient()
+    client.list_runtimes = lambda: runtimes
+    monkeypatch.setattr(launch, "make_client", lambda: (client, "the-token"))
+    monkeypatch.setattr(launch, "_select", lambda question, choices, default: "A9:S1")
+    monkeypatch.setattr(launch, "wait_until_ready", lambda url, timeout=180.0: answers)
+    monkeypatch.setattr(
+        launch, "wait_until_set_up", lambda url, timeout=180.0, failed=None: True
+    )
+    monkeypatch.setattr(launch, "speak_ag_ui", lambda url, timeout=120.0: True)
+    monkeypatch.setattr(launch, "ensure_agentspec", lambda *args, **kwargs: False)
+    return client
+
+
+def test_an_open_session_picked_is_joined_and_a_paused_one_is_not(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Picked open, its runtime ran before the prompt: left running at the
+    end, nobody asked to pause it. Picked paused, the end is a launch's."""
+    _session_start(monkeypatch, "open")
+    back = launch.launch_cloud(None, can_ask=True)
+    try:
+        assert back.joined and back.session == "S1"
+    finally:
+        back.relay.stop()
+        launch._OPEN_SESSIONS.pop("runtime-9", None)
+    said: List[str] = []
+    finish_cloud(back, can_ask=True, ask=lambda q, d: True, say=said.append)
+    assert back.client.paused == []
+    assert said[-1].startswith("Left ")
+
+    _session_start(monkeypatch, "paused")
+    back = launch.launch_cloud(None, can_ask=True)
+    try:
+        assert not back.joined
+    finally:
+        back.relay.stop()
+        launch._OPEN_SESSIONS.pop("runtime-9", None)
+
+
+def test_a_session_picked_whose_runtime_does_not_answer_launches_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its conversation is on that runtime: a new agent would open another."""
+    client = _session_start(monkeypatch, "open", answers=False)
+    with pytest.raises(
+        launch.CloudRefused, match="runs session A9:S1 but does not answer"
+    ):
+        launch.launch_cloud(None, can_ask=True)
+    assert client.created == {} and client.agents_made == []
+
+
+def test_sessions_that_cannot_be_read_at_the_start_are_a_refusal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The Operator away: a `CloudRefused`, which the launch's callers say in a
+    sentence, never a traceback."""
+    from agent_runtimes.agent import cloud_sessions
+
+    client = _session_start(monkeypatch, "open")
+
+    async def away(token: str, state: str = "") -> list:
+        raise cloud_sessions.CloudSessionsRefused(
+            "Datalayer refused to list your sessions (503): The Operator is away."
+        )
+
+    monkeypatch.setattr(cloud_sessions, "live_sessions", away)
+    with pytest.raises(launch.CloudRefused, match="The Operator is away"):
+        launch.launch_cloud(None, can_ask=True)
+    assert client.created == {}
+
+
+def test_the_runtimes_are_listed_strictly(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A listing that fails is refused, never read as no runtime: a session's
+    runtime is taken for gone, and another launched, only on a listing that
+    answered."""
+    client = FakeClient()
+
+    def down() -> list:
+        raise TimeoutError("timed out")
+
+    client.list_runtimes = down
+    with pytest.raises(launch.CloudRefused, match="did not list your runtimes"):
+        REAL_LISTED_RUNTIMES(client)
+    held = HeldRuntime(
+        "01aa", "ai-agents-env", [{"agentSpecId": "assistant", "agentUid": "01AGENT"}]
+    )
+    client.list_runtimes = lambda: [held]
+    assert REAL_LISTED_RUNTIMES(client) == [held]
+
+
+def test_an_agent_with_no_session_is_found_on_its_runtime(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`agent --resume <agent-ulid>` said at the exit of a runtime left before
+    its first message: the agent is found where the Operator records it."""
+    held = HeldRuntime(
+        "01aa", "ai-agents-env", [{"agentSpecId": "assistant", "agentUid": "01AGENT"}]
+    )
+    monkeypatch.setattr(launch, "listed_runtimes", lambda client=None: [held])
+    assert launch.runtime_of_agent("01agent") == "01aa"
+    assert launch.runtime_of_agent("01OTHER") == ""
