@@ -1115,11 +1115,11 @@ def test_the_agents_are_read_under_a_reading_sessions_spinner() -> None:
     import inspect
 
     source = inspect.getsource(launch.launch_cloud)
-    reading = source.index('with spinning("Reading sessions…"):')
+    reading = source.index('with spinning(BLOCKS, "Reading sessions…"):')
     assert (
         reading
         < source.index("phases = runtime_phases(client)")
         < source.index("choose_start(")
     )
-    with launch.spinning("Reading sessions…"):
+    with launch.spinning(launch.BLOCKS, "Reading sessions…"):
         pass

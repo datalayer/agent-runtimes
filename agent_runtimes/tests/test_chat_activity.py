@@ -10,7 +10,16 @@ import io
 import pytest
 from rich.console import Console
 
-from agent_runtimes.chat.activity import PULSE_FRAMES, Activity, pulse_frame
+from agent_runtimes.chat.activity import Activity
+from agent_runtimes.chat.spinners import (
+    BLOCKS,
+    FRAME_SECONDS,
+    PULSE,
+    SPINNERS,
+    Spin,
+    glyphs,
+    spinner_frame,
+)
 
 
 def _console(terminal: bool) -> tuple[Console, io.StringIO]:
@@ -18,9 +27,25 @@ def _console(terminal: bool) -> tuple[Console, io.StringIO]:
     return Console(file=out, force_terminal=terminal, width=100, color_system=None), out
 
 
-def test_the_pulse_cycles_through_its_frames() -> None:
-    glyphs = [pulse_frame(i * 0.12 + 0.01).plain for i in range(len(PULSE_FRAMES))]
-    assert glyphs == [glyph for glyph, _ in PULSE_FRAMES]
+@pytest.mark.parametrize("name", sorted(SPINNERS))
+def test_each_spinner_cycles_through_its_frames(name: str) -> None:
+    drawn = [
+        spinner_frame(name, i * FRAME_SECONDS + 0.01).plain
+        for i in range(len(SPINNERS[name]))
+    ]
+    assert tuple(drawn) == glyphs(name)
+
+
+def test_the_start_spins_blocks_and_the_answer_pulses() -> None:
+    # The waits at the start turn a block; the model's answer pulses.
+    assert glyphs(BLOCKS) == ("▖", "▘", "▝", "▗")
+    assert Activity(_console(terminal=True)[0])._spin.name == BLOCKS
+    assert "⬤" in glyphs(PULSE)
+
+
+def test_an_unknown_spinner_name_fails_at_once() -> None:
+    with pytest.raises(KeyError):
+        Spin("spiral")
 
 
 def test_each_finished_step_is_checked_off_a_terminal() -> None:

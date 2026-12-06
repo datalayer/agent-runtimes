@@ -297,18 +297,11 @@ class CliTux:
         terminals (manual ``\\r`` reprints could drop the color escape and
         render as plain text on light backgrounds).
         """
-        from rich.live import Live
+        from agent_runtimes.chat.spinners import PULSE, spinning
 
-        from agent_runtimes.chat.activity import FRAME_SECONDS, Pulse
-
-        # The shared dot (`chat.activity`): every wait of the terminal pulses alike.
+        # The model's answer is awaited under the pulse.
         try:
-            with Live(
-                Pulse(),
-                console=self.console,
-                refresh_per_second=1 / FRAME_SECONDS,
-                transient=True,
-            ):
+            with spinning(PULSE, console=self.console):
                 await stop_event.wait()
         except Exception:
             # Never let the indicator break the response flow.
@@ -1034,7 +1027,9 @@ class CliTux:
             # into a pipe.
             animated = self.console.is_terminal
             if animated:
-                with self.console.status("[bold green]Thinking...", spinner="dots"):
+                from agent_runtimes.chat.spinners import PULSE, spinning
+
+                with spinning(PULSE, "Thinking…", self.console):
                     # Small delay to let status appear
                     await asyncio.sleep(0.1)
                 self.console.print()

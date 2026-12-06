@@ -282,30 +282,23 @@ def draw(console: Any, lines: list[str], cwd: str) -> None:
 
 
 def wait_under(console: Any) -> None:
-    """Pulse under the panel while the command line is imported: the pulse
-    of every wait (`chat.activity`), on a terminal only, gone without a line.
+    """Spin under the panel while the command line is imported (`blocks`,
+    the spinner of every wait at the start), on a terminal only, gone without a line.
     """
     global _waiting
     if not console.is_terminal or _waiting is not None:
         return
     import atexit
 
-    from rich.live import Live
+    from .spinners import BLOCKS, spinning
 
-    from .activity import FRAME_SECONDS, Pulse
-
-    _waiting = Live(
-        Pulse("Starting…"),
-        console=console,
-        refresh_per_second=1 / FRAME_SECONDS,
-        transient=True,
-    )
+    _waiting = spinning(BLOCKS, "Starting…", console)
     _waiting.start()
     atexit.register(stop_waiting)
 
 
 def stop_waiting() -> None:
-    """Stop the pulse under the panel, if it runs; before anything is printed."""
+    """Stop the spinner under the panel, if it runs; before anything is printed."""
     global _waiting
     if _waiting is not None:
         waiting, _waiting = _waiting, None

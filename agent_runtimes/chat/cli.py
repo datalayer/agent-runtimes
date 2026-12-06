@@ -31,6 +31,7 @@ from .banner import (
     print_goodbye,
 )
 from .runtime_auth import runtime_headers
+from .spinners import BLOCKS, CIRCLE, Spin, glyphs, spinning
 
 if TYPE_CHECKING:
     from pydantic_ai import Agent
@@ -79,16 +80,9 @@ def _cleanup_subprocess_with_spinner(app: bool = False) -> None:
 
     try:
         from rich.console import Console
-        from rich.live import Live
-        from rich.spinner import Spinner as RichSpinner
 
         console = Console()
-        with Live(
-            RichSpinner("dots", text=f"[bold cyan]{message}[/bold cyan]", style="cyan"),
-            console=console,
-            transient=True,
-            refresh_per_second=12,
-        ):
+        with spinning(BLOCKS, message, console):
             _cleanup_subprocess()
         console.print(stopped_said(cloud=False, app=app), style="dim")
     except Exception:
@@ -130,35 +124,16 @@ class Transport(str, Enum):
     acp = "acp"
 
 
-# Spinner frames - various styles
-SPINNER_DOTS = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
-SPINNER_CIRCLE = ["◐", "◓", "◑", "◒"]
-SPINNER_BOUNCE = ["⠁", "⠂", "⠄", "⡀", "⢀", "⠠", "⠐", "⠈"]
-SPINNER_PULSE = ["●", "◉", "○", "◉"]
-SPINNER_GROWING_CIRCLE = ["○", "◔", "◑", "◕", "●", "◕", "◑", "◔"]
-
-
 class Spinner:
     """Animated loading spinner for terminal output."""
 
-    def __init__(self, message: str = "Thinking", style: str = "circle"):
+    def __init__(self, message: str = "Thinking", style: str = CIRCLE):
         self.message = message
         self.spinner_active = False
         self.spinner_thread: threading.Thread | None = None
 
-        # Select spinner style
-        if style == "dots":
-            self.frames = SPINNER_DOTS
-        elif style == "circle":
-            self.frames = SPINNER_CIRCLE
-        elif style == "bounce":
-            self.frames = SPINNER_BOUNCE
-        elif style == "pulse":
-            self.frames = SPINNER_PULSE
-        elif style == "growing":
-            self.frames = SPINNER_GROWING_CIRCLE
-        else:
-            self.frames = SPINNER_CIRCLE
+        # Its frames, by name (`chat.spinners`): an unknown name fails here.
+        self.frames = glyphs(style)
 
     def _spin(self) -> None:
         """The spinning animation loop."""
@@ -1957,8 +1932,6 @@ def main_callback(
             # Interactive mode: start server and launch TUX
             if agent_id:
                 from rich.console import Console
-                from rich.live import Live
-                from rich.spinner import Spinner
 
                 from .tux import CliTux
 
@@ -1978,16 +1951,7 @@ def main_callback(
                 else:
                     # Show starting message with spinner
                     console = Console()
-                    with Live(
-                        Spinner(
-                            "dots",
-                            text="[bold cyan]Starting agent...[/bold cyan]",
-                            style="cyan",
-                        ),
-                        console=console,
-                        transient=True,
-                        refresh_per_second=10,
-                    ) as live:
+                    with spinning(BLOCKS, "Starting agent…", console) as live:
                         process, actual_port = _start_agent_runtime_server(
                             agent_id,
                             port=port,
@@ -1999,10 +1963,9 @@ def main_callback(
 
                         # Update status while waiting with more visible styling
                         live.update(
-                            Spinner(
-                                "dots",
-                                text=f"[bold cyan]Waiting for agent '{agent_id}' on port {actual_port}...[/bold cyan]",
-                                style="cyan",
+                            Spin(
+                                BLOCKS,
+                                f"Waiting for agent '{agent_id}' on port {actual_port}…",
                             )
                         )
 
@@ -2027,13 +1990,7 @@ def main_callback(
                             _cleanup_subprocess()
                             raise typer.Exit(1)
 
-                        live.update(
-                            Spinner(
-                                "dots",
-                                text="[bold green]Agent ready![/bold green]",
-                                style="green",
-                            )
-                        )
+                        live.update(Spin(BLOCKS, "Agent ready!"))
 
                 # Display startup info
                 startup_info = _fetch_startup_info("127.0.0.1", actual_port)
