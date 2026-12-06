@@ -58,7 +58,7 @@ dependencies = [
     # The specs and their checks (`agent specs validate`): one Agent spec,
     # agent/v1, its scenes, policies, standards, sessions and harnesses, and the
     # catalogue an agent is validated against.
-    "agentspecs>=0.5.21",
+    "agentspecs>=0.5.22",
     # The Datalayer orchestration extension`s wire-level constants
     # (`EXECUTION_FIELD`, `ENVELOPE_KEY`, ...), imported by
     # `context/delegation.py` and `guardrails/model_budget.py` rather than
