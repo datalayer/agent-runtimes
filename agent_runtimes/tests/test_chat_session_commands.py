@@ -252,9 +252,7 @@ def test_sessions_pause_a_new_prompt_and_resume_go_on_with_the_conversation(
     address = f"{agent_uid_of(AGENT)}:{uid}"
 
     managed, line = _run(sessions_command, tux)
-    assert managed.startswith(
-        "On this machine: kept here until you delete it"
-    )
+    assert managed.startswith("On this machine: kept here until you delete it")
     assert line.startswith(f"❯ 1  {address}  local  open    {SPEC}  2 turns")
 
     said = _run(pause, tux)

@@ -183,7 +183,7 @@ async def _show(tux: "CliTux") -> None:
 
 
 def _usd(amount: float) -> str:
-    """Dollars as a price is read: ``$3.00``, ``$1.60``, below a cent ``$0.042``."""
+    """Write dollars as a price is read: ``$3.00``, ``$1.60``, below a cent ``$0.042``."""
     if round(amount, 2) == amount:
         return f"${amount:,.2f}"
     return f"${amount:,.4f}".rstrip("0")

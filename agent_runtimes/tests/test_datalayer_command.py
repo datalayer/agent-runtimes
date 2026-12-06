@@ -9,6 +9,8 @@ It posted to /api/v1/mcp, which no route answers: every /datalayer said
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import FastAPI
 
 from agent_runtimes.chat.commands.datalayer import SERVERS_PATH
@@ -48,7 +50,7 @@ def test_browser_s_button_says_open_browser() -> None:
     assert set(browser.BUTTON_WORDS) == set(browser.VIEWS)
 
 
-def _tux(printed: list) -> object:
+def _tux(printed: list) -> Any:
     from types import SimpleNamespace
 
     return SimpleNamespace(
@@ -60,7 +62,7 @@ def _tux(printed: list) -> object:
     )
 
 
-def _run_with(monkeypatch, answers: dict) -> tuple[list, list]:  # type: ignore[no-untyped-def]
+def _run_with(monkeypatch, answers: dict) -> tuple[list, list]:
     """/datalayer against a runtime answering ``answers`` by (method, path)."""
     import asyncio
 
@@ -127,10 +129,10 @@ def test_a_registered_server_is_started_by_the_attach(monkeypatch) -> None:
     started: list = []
 
     class Lifecycle:
-        def is_server_running(self, server_id, is_config=None):  # type: ignore[no-untyped-def]
+        def is_server_running(self, server_id, is_config=None):
             return False
 
-        async def start_server(self, server_id, config):  # type: ignore[no-untyped-def]
+        async def start_server(self, server_id, config):
             started.append((server_id, config))
 
     registered = SimpleNamespace(is_config=False)

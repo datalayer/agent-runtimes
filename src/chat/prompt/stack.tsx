@@ -93,7 +93,7 @@ export function cornerOverlap(
 function useClearedPadding(
   enabled: boolean,
   padding: string,
-): [React.RefObject<HTMLDivElement>, string] {
+): [React.RefObject<HTMLDivElement | null>, string] {
   const ref = useRef<HTMLDivElement>(null);
   const [overlap, setOverlap] = useState<number | null | undefined>(undefined);
   useLayoutEffect(() => {

@@ -134,8 +134,10 @@ def _terminal_settings_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> Non
 
 @pytest.fixture(autouse=True)
 def _no_session_s_agent_is_asked_of_datalayer(monkeypatch: Any) -> None:
-    """The agent of a session left running is not asked of the Operator: a
-    test names it, or there is none."""
+    """Ask the Operator for no session's agent: a test names it, or there is none.
+
+    The agent of a session left running is not asked of the Operator.
+    """
     from agent_runtimes.agent import launch
 
     monkeypatch.setattr(launch, "_agent_of_session", lambda token, uid: "")

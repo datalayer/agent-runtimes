@@ -22,7 +22,7 @@ def asked(monkeypatch: pytest.MonkeyPatch) -> List[Any]:
     return said
 
 
-def _answering(asked: List[Any], answer: str):  # type: ignore[no-untyped-def]
+def _answering(asked: List[Any], answer: str):
     def select(question: str, choices: list, default: str) -> str:
         asked.append((question, [label for label, _ in choices]))
         return answer

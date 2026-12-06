@@ -46,7 +46,7 @@ def test_kept_it_is_paused_as_pause_does(at_a_terminal, monkeypatch) -> None:
 
     monkeypatch.setattr(pause, "execute", pause_it)
     printed: List[str] = []
-    asyncio.run(exit_command.execute(_local(printed)))  # type: ignore[arg-type]
+    asyncio.run(exit_command.execute(_local(printed)))
     assert at_a_terminal == [exit_command.KEEP_QUESTION] and len(paused) == 1
 
 
@@ -59,6 +59,6 @@ def test_not_kept_it_is_deleted(at_a_terminal, monkeypatch) -> None:
         lambda tux, method, path, **k: called.append((method, path)),
     )
     printed: List[str] = []
-    asyncio.run(exit_command.execute(_local(printed)))  # type: ignore[arg-type]
+    asyncio.run(exit_command.execute(_local(printed)))
     assert called == [("DELETE", "/01SESSION")]
     assert "Session 01SESSION deleted." in printed
