@@ -697,19 +697,21 @@ async def test_post_tool_hook_runs_on_error_and_clears_cache(tmp_path: Path) -> 
     )
 
     error = ValueError("boom")
-    returned = await capability.on_tool_execute_error(
-        None,
-        call=ToolCallPart(
-            tool_name="runtime_sensitive_echo",
+    # Raised again, never returned: a returned value would be the tool's result.
+    with pytest.raises(ValueError) as raised:
+        await capability.on_tool_execute_error(
+            None,
+            call=ToolCallPart(
+                tool_name="runtime_sensitive_echo",
+                args={"text": "hello"},
+                tool_call_id="tool-error-1",
+            ),
+            tool_def=None,
             args={"text": "hello"},
-            tool_call_id="tool-error-1",
-        ),
-        tool_def=None,
-        args={"text": "hello"},
-        error=error,
-    )
+            error=error,
+        )
 
-    assert returned is error
+    assert raised.value is error
     assert "tool-error-1" not in capability._decision_by_tool_call
     assert _POST_HOOK_PAYLOADS and _POST_HOOK_PAYLOADS[-1]["status"] == "error"
 
@@ -749,19 +751,21 @@ async def test_post_tool_error_consumes_executing_approval(tmp_path: Path) -> No
         )
 
         error = RuntimeError("execution failed")
-        returned = await capability.on_tool_execute_error(
-            None,
-            call=ToolCallPart(
-                tool_name="runtime_sensitive_echo",
+        # Raised again, never returned: a returned value would be the tool's result.
+        with pytest.raises(RuntimeError) as raised:
+            await capability.on_tool_execute_error(
+                None,
+                call=ToolCallPart(
+                    tool_name="runtime_sensitive_echo",
+                    args={"text": "hello"},
+                    tool_call_id="tool-error-consume",
+                ),
+                tool_def=None,
                 args={"text": "hello"},
-                tool_call_id="tool-error-consume",
-            ),
-            tool_def=None,
-            args={"text": "hello"},
-            error=error,
-        )
+                error=error,
+            )
 
-        assert returned is error
+        assert raised.value is error
         async with _APPROVALS_LOCK:
             consumed = _APPROVALS["approval-consume-error"]
             assert consumed.status == "consumed"
@@ -887,19 +891,20 @@ async def test_pydantic_after_and_error_hook_aliases_are_supported(
         request_payload={"tool": "runtime_sensitive_echo"},
     )
     error = RuntimeError("hook alias test")
-    returned_error = await capability.on_tool_execute_error(
-        None,
-        call=ToolCallPart(
-            tool_name="runtime_sensitive_echo",
+    with pytest.raises(RuntimeError) as raised:
+        await capability.on_tool_execute_error(
+            None,
+            call=ToolCallPart(
+                tool_name="runtime_sensitive_echo",
+                args={"text": "hello"},
+                tool_call_id="tool-alias-error",
+            ),
+            tool_def=None,
             args={"text": "hello"},
-            tool_call_id="tool-alias-error",
-        ),
-        tool_def=None,
-        args={"text": "hello"},
-        error=error,
-    )
+            error=error,
+        )
 
-    assert returned_error is error
+    assert raised.value is error
     statuses = [item.get("status") for item in _POST_HOOK_PAYLOADS]
     assert "success" in statuses
     assert "error" in statuses

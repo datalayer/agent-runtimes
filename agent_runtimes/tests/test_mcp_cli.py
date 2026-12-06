@@ -438,7 +438,9 @@ def test_cli_toolsets_marks_active(monkeypatch):
         }
 
     monkeypatch.setattr(mcp_cli, "list_toolsets", list_toolsets)
-    result = runner.invoke(mcp_cli.app, ["toolsets", "-t", "odoo", "-t", "nope"])
+    result = runner.invoke(
+        mcp_cli.app, ["toolsets", "gateway", "-t", "odoo", "-t", "nope"]
+    )
     assert result.exit_code == 0, result.output
     assert "* odoo    Odoo." in result.stdout
     assert "  spaces  Spaces. (default)" in result.stdout
@@ -836,3 +838,24 @@ def test_cli_health_prints_status_and_failing_checks(monkeypatch):
     assert "failing: iam (required): timed out" in result.stdout
     assert "store" not in result.stdout
     assert "healthz  200" in result.stdout
+
+
+def test_agent_mcp_has_every_command_of_datalayer_mcp():
+    """`agent mcp` and `datalayer mcp` list the same commands."""
+    from datalayer_core.cli.commands import mcp as core_mcp
+    from typer.main import get_command
+
+    agent = set(get_command(mcp_cli.app).commands)
+    core = set(get_command(core_mcp.app).commands)
+    assert core <= agent
+    assert {
+        "call",
+        "describe",
+        "health",
+        "run",
+        "servers",
+        "tools",
+        "toolsets",
+    } <= agent
+    toolsets = get_command(mcp_cli.app).commands["toolsets"].commands
+    assert {"ls", "enable", "disable", "gateway"} <= set(toolsets)

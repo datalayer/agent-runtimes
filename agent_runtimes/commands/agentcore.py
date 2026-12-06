@@ -22,18 +22,16 @@ import json
 import os
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 import typer
 from rich.console import Console
 
-from agent_runtimes.agentcore.target import (
-    AgentCoreDeploySettings,
-    AgentCoreTarget,
-    JwtAuthorizer,
-)
-from agent_runtimes.agents.sessions import new_session_uid
-from agent_runtimes.plugins.points import Deployment
+# Imported where used: the target and the sessions load pydantic_ai and the
+# guardrails, which every `datalayer` command would pay for at registration.
+if TYPE_CHECKING:  # pragma: no cover - typing only
+    from agent_runtimes.agentcore.target import AgentCoreTarget, JwtAuthorizer
+    from agent_runtimes.plugins.points import Deployment
 
 app = typer.Typer(
     name="agentcore",
@@ -68,6 +66,8 @@ def _write_state(state: Dict[str, Any]) -> None:
 
 def _target() -> AgentCoreTarget:
     """The target the commands call (a test gives one with stubbed clients)."""
+    from agent_runtimes.agentcore.target import AgentCoreTarget
+
     return AgentCoreTarget()
 
 
@@ -87,6 +87,8 @@ def _pairs(values: List[str], what: str) -> Dict[str, str]:
 
 
 def _deployment(state: Dict[str, Any], agentspec: str) -> Deployment:
+    from agent_runtimes.plugins.points import Deployment
+
     held = state["deployments"].get(agentspec)
     if held is None:
         _fail(
@@ -139,7 +141,7 @@ def deploy(
 
     if get_agent_spec(agentspec) is None:
         _fail(
-            f"{agentspec} is not an agentspec of the catalogue: `agent list-specs` lists them."
+            f"{agentspec} is not an agentspec of the catalogue: `agent specs ls` lists them."
         )
     state = _read_state()
     if agentspec in state["deployments"]:
@@ -147,6 +149,8 @@ def deploy(
             f"{agentspec} is already deployed ({state['deployments'][agentspec]['deployment']['arn']}): "
             f"`agent agentcore destroy {agentspec}` first."
         )
+    from agent_runtimes.agentcore.target import AgentCoreDeploySettings, JwtAuthorizer
+
     authorizer: Optional[JwtAuthorizer] = None
     if discovery_url:
         authorizer = JwtAuthorizer(
@@ -215,6 +219,8 @@ def invoke(
     deployment = _deployment(state, agentspec)
     # A ULID, as every session the platform opens (padded for AgentCore's
     # runtimeSessionId where it is sent).
+    from agent_runtimes.agents.sessions import new_session_uid
+
     session_uid = session or new_session_uid()
     # A prompt, not an AG-UI run carrying one message: the runtime keeps the
     # session's earlier turns and puts them before it, where an AG-UI run
@@ -254,7 +260,7 @@ def sessions(
     agentspec: str = typer.Argument(..., help="The agentspec's id."),
     stop: str = typer.Option("", "--stop", help="Stop this session's microVM."),
 ) -> None:
-    """The sessions invoked from here on the deployment; stop one."""
+    """List the sessions invoked from here on the deployment, or stop one."""
     state = _read_state()
     deployment = _deployment(state, agentspec)
     held = state["deployments"][agentspec]["sessions"]

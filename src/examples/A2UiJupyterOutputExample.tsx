@@ -60,7 +60,7 @@ import { useRuntimeTarget } from './utils/runtimeTargetStore';
 
 const EXAMPLE_ID = 'A2UiJupyterOutputExample';
 const AGENT_NAME = 'a2ui-jupyter-output';
-const AGENTSPEC_ID = 'jupyter-output-presenter';
+const AGENTSPEC_ID = 'jupyter-output-presenter-demo';
 
 /*
  * The six kinds, as a value as well as a type.

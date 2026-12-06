@@ -144,7 +144,7 @@ async def _show(tux: "CliTux") -> None:
 
     if hosted:
         tux.console.print()
-        tux.console.print("  Cloud", style=STYLE_ACCENT)
+        tux.console.print("  Language", style=STYLE_ACCENT)
         for model in hosted:
             marker = "[green]●[/green]" if model.get("available") else "○"
             selected = " [green](active)[/green]" if model["id"] == active else ""

@@ -15,7 +15,7 @@ from .code_sandbox_manager import (
     get_code_sandbox_manager,
 )
 from .runtime_lifecycle import (
-    stop_runtime_and_local_agent,
+    pause_runtime,
     stop_runtime_prefer_core,
 )
 from .runtime_tools import (
@@ -35,6 +35,6 @@ __all__ = [
     "wire_skills_into_codemode",
     "register_agent_tools",
     "tools_requiring_approval_ids",
-    "stop_runtime_and_local_agent",
+    "pause_runtime",
     "stop_runtime_prefer_core",
 ]

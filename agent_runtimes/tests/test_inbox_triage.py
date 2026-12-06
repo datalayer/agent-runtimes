@@ -226,8 +226,8 @@ def test_woken_by_a_message_it_reads_sorts_and_drafts_alone_and_asks_before_send
     # It drafted the reply alone; the send waited for the person, the draft whole.
     # Each says who wrote it, closed with its byline: nobody opened
     # the session, so on its own.
-    reply = signed(REPLY, "Written by 📬 Inbox Triage, on its own.")
-    assert reply.endswith("Eric\n\nWritten by 📬 Inbox Triage, on its own.")
+    reply = signed(REPLY, "Written by 📬 Inbox Triager, on its own.")
+    assert reply.endswith("Eric\n\nWritten by 📬 Inbox Triager, on its own.")
     [draft] = box.done("draft")
     assert draft["body"] == reply and draft["to"] == ["client@acme.com"]
     [(tool, args, decision)] = asked.asked

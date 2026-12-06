@@ -44,13 +44,77 @@ class Env:
     metadata: Any = None
 
 
-def test_agent_runs_on_datalayer_unless_local() -> None:
-    """`agent` alone is the cloud; --local is this machine; nothing is asked."""
+def test_agent_runs_on_datalayer_unless_local(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Signed in, `agent` alone is the cloud; --local is this machine; nothing is asked."""
+    monkeypatch.setattr(launch, "signed_in", lambda: True)
     assert where_of_agent() == CLOUD
     assert where_of_agent(cloud=True) == CLOUD
     assert where_of_agent(local=True) == LOCAL
     with pytest.raises(ValueError):
         where_of_agent(local=True, cloud=True)
+
+
+def test_signed_out_agent_runs_on_this_machine(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Signed out, `agent` alone runs here; --cloud still asks for Datalayer (and says to sign in)."""
+    monkeypatch.setattr(launch, "signed_in", lambda: False)
+    assert where_of_agent() == LOCAL
+    assert where_of_agent(cloud=True) == CLOUD
+
+
+def test_the_key_source_names_the_environment_variable_or_the_sign_in(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in launch.KEY_ENVIRONMENT:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(launch, "signed_in", lambda: False)
+    assert launch.key_source() is None
+    monkeypatch.setattr(launch, "signed_in", lambda: True)
+    assert launch.key_source() == "sign-in"
+    monkeypatch.setenv("DATALAYER_API_KEY", "k")
+    assert launch.key_source() == "DATALAYER_API_KEY"
+
+
+def test_the_welcome_says_who_and_with_which_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from agent_runtimes.chat.tux import CliTux
+
+    monkeypatch.setattr(launch, "key_source", lambda: None)
+    out = CliTux._welcome_lines("Eric Charles")
+    assert out[0] == "Welcome!" and "datalayer sign in" in out[1]
+    assert not any("Eric" in line for line in out)
+    monkeypatch.setattr(launch, "key_source", lambda: "sign-in")
+    assert CliTux._welcome_lines("Eric Charles") == ["Welcome back Eric Charles!"]
+    monkeypatch.setattr(launch, "key_source", lambda: "TEST_DATALAYER_API_KEY")
+    assert CliTux._welcome_lines("Eric Charles") == ["Welcome back Eric Charles!"]
+
+
+def test_whoami_says_who_and_where_the_key_comes_from() -> None:
+    from agent_runtimes.chat.commands import whoami
+
+    assert whoami.key_words(None).startswith("none: run `datalayer sign in`")
+    assert "your sign-in" in whoami.key_words("sign-in")
+    assert "TEST_DATALAYER_API_KEY environment variable" in whoami.key_words(
+        "TEST_DATALAYER_API_KEY"
+    )
+    lines = whoami.profile_lines(
+        {
+            "first_name_t": "Eric",
+            "last_name_t": "Charles",
+            "handle_s": "eric",
+            "uid": "U1",
+            "roles_ss": ["platform_member"],
+        }
+    )
+    assert lines == [
+        "  Name:   Eric Charles",
+        "  Handle: eric",
+        "  UID:    U1",
+        "  Roles:  platform_member",
+    ]
+    from agent_runtimes.chat.commands import _BUILTIN_GROUPS
+
+    assert "whoami" in dict(_BUILTIN_GROUPS)["Session"]
 
 
 def test_an_application_is_asked_where_and_nothing_is_remembered(
@@ -82,7 +146,7 @@ def test_an_application_is_asked_where_and_nothing_is_remembered(
 
 def test_the_default_agentspec_is_kept_in_the_preferences(tmp_path: Path) -> None:
     prefs = tmp_path / "agent.json"
-    assert launch.default_agentspec(prefs) == SHIPPED_AGENTSPEC == "chat-agent"
+    assert launch.default_agentspec(prefs) == SHIPPED_AGENTSPEC == "assistant"
     assert not launch.default_agentspec_is_set(prefs)
     # An old `where` is dropped as the file is written again.
     prefs.write_text(json.dumps({"where": "cloud", "other": 1}))
@@ -112,10 +176,10 @@ def test_the_environment_and_the_minutes() -> None:
         return default
 
     assert choose_environment(envs, can_ask=True, ask=pick).name == "ai-agents-env"
-    # Shown both, the agent-capable first; the other greyed with why.
+    # The agent-capable first; the other behind "Show disabled environments".
     assert [(c[1], c[2]) for c in offered[0]] == [
         ("ai-agents-env", ""),
-        ("python-cpu-env", launch.NO_AGENT),
+        (launch.SHOW_DISABLED, ""),
     ]
 
     assert choose_minutes(envs[1], can_ask=False) == DEFAULT_MINUTES
@@ -200,14 +264,32 @@ def test_the_relay_reaches_the_runtime_as_the_person_and_streams() -> None:
         server.should_exit = True
 
 
+#: What `agent` says once it paused the cloud agent runtime-1 it leaves.
+PAUSED_RUNTIME_1 = (
+    "Paused cloud agent runtime-1: its conversations are kept; "
+    "`agent runtimes resume runtime-1` or the Datalayer UI carries on."
+)
+
+
 class FakeClient:
     def __init__(self, stops: bool = True):
         self.stopped: List[str] = []
+        self.paused: List[str] = []
         self.created: dict = {}
         self.stops = stops
+        #: The Agents made before each launch (`POST /agents`), and those deleted.
+        self.agents_made: List[dict] = []
+        self.agents_deleted: List[str] = []
 
     def _get_api_key(self) -> str:
         return "the-token"
+
+    def create_agent(self, **asked: Any) -> dict:
+        self.agents_made.append(asked)
+        return {"uid": "01AGENT", "name": asked["name"]}
+
+    def delete_agent(self, uid: str) -> None:
+        self.agents_deleted.append(uid)
 
     def list_environments(self) -> list:
         return [Env("ai-agents-env", "Agents", 0.02, AGENT_CAPABILITIES)]
@@ -228,6 +310,10 @@ class FakeClient:
         self.stopped.append(name)
         return self.stops
 
+    def pause_runtime(self, name: str) -> bool:
+        self.paused.append(name)
+        return self.stops
+
 
 def test_launch_reserves_what_was_chosen_and_reaches_it_through_a_relay(
     monkeypatch: pytest.MonkeyPatch,
@@ -235,7 +321,9 @@ def test_launch_reserves_what_was_chosen_and_reaches_it_through_a_relay(
     client = FakeClient()
     monkeypatch.setattr(launch, "make_client", lambda: (client, "the-token"))
     monkeypatch.setattr(launch, "wait_until_ready", lambda url, timeout=180.0: True)
-    monkeypatch.setattr(launch, "wait_until_set_up", lambda url, timeout=180.0: True)
+    monkeypatch.setattr(
+        launch, "wait_until_set_up", lambda url, timeout=180.0, failed=None: True
+    )
     monkeypatch.setattr(launch, "speak_ag_ui", lambda url, timeout=120.0: True)
     started = launch.launch_cloud("crawler", minutes=15, can_ask=False)
     try:
@@ -243,7 +331,9 @@ def test_launch_reserves_what_was_chosen_and_reaches_it_through_a_relay(
             "environment": "ai-agents-env",
             "time_reservation": 15,
             "agent_spec_id": "crawler",
+            "agent_uid": "01AGENT",
         }
+        assert client.agents_made[0]["made_by"] == "catalogue"
         assert (
             started.relay.target == "https://run1.example/agent-runtimes/pool/runtime-1"
         )
@@ -253,7 +343,7 @@ def test_launch_reserves_what_was_chosen_and_reaches_it_through_a_relay(
         started.relay.stop()
 
 
-def test_a_runtime_that_never_answers_is_stopped(
+def test_a_runtime_that_never_answers_is_deleted(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     client = FakeClient()
@@ -291,32 +381,160 @@ def _launched(client: FakeClient) -> CloudLaunch:
     )
 
 
-def test_the_end_of_a_session_stops_the_runtime_unless_it_is_kept() -> None:
+def test_a_session_left_open_is_said_right_above_the_stop_question() -> None:
+    from agent_runtimes.agent.launch import leave_session
+
+    events: List[str] = []
+
+    def ask(question: str, default: bool) -> bool:
+        events.append(f"? {question}")
+        return True
+
+    leave_session("runtime-1", "S1")
+    finish_cloud(_launched(FakeClient()), can_ask=True, ask=ask, say=events.append)
+    assert events == [
+        "Session S1 pauses as its runtime pauses: `agent` lists it as it starts, "
+        "and `/resume S1` goes on with it.",
+        "? Pause the cloud agent runtime-1? It is billed until you do.",
+        PAUSED_RUNTIME_1,
+    ]
+    # Said once: the next finish of the same runtime has no session to say.
+    events.clear()
+    finish_cloud(_launched(FakeClient()), can_ask=True, ask=ask, say=events.append)
+    assert events[0].startswith("? Pause the cloud agent runtime-1?")
+
+
+def test_exit_says_goodbye_first_and_leaves_the_session_to_the_stop_question() -> None:
+    import asyncio
+    from types import SimpleNamespace
+
+    from agent_runtimes.agent import launch
+    from agent_runtimes.chat.banner import GOODBYE_MESSAGE
+    from agent_runtimes.chat.commands import exit as exit_command
+
+    printed: List[str] = []
+    console = SimpleNamespace(
+        print=lambda *args, **kwargs: printed.append(" ".join(map(str, args)))
+    )
+    session = SimpleNamespace(session_uid="S2")
+    cloud = SimpleNamespace(
+        console=console,
+        session=session,
+        cloud_runtime="runtime-2",
+        _agui_client=None,
+        running=True,
+    )
+    asyncio.run(exit_command.execute(cloud))  # type: ignore[arg-type]
+    assert any(GOODBYE_MESSAGE in line for line in printed)
+    assert not any("S2" in line for line in printed)
+    assert launch._LEFT_SESSIONS.pop("runtime-2") == "S2"
+
+    printed.clear()
+    local = SimpleNamespace(
+        console=console,
+        session=session,
+        cloud_runtime=None,
+        _agui_client=None,
+        running=True,
+    )
+    asyncio.run(exit_command.execute(local))  # type: ignore[arg-type]
+    goodbye = next(i for i, line in enumerate(printed) if GOODBYE_MESSAGE in line)
+    paused = next(i for i, line in enumerate(printed) if "Session S2 pauses" in line)
+    assert goodbye < paused
+
+
+def test_exit_from_a_cloud_agent_left_running_says_resume_with_its_session() -> None:
+    import asyncio
+    from types import SimpleNamespace
+
+    from agent_runtimes.chat.commands import exit as exit_command
+
+    cloud = SimpleNamespace(
+        console=SimpleNamespace(print=lambda *args, **kwargs: None),
+        session=SimpleNamespace(session_uid="01SESSION"),
+        cloud_runtime="runtime-1",
+        _agui_client=None,
+        running=True,
+    )
+    asyncio.run(exit_command.execute(cloud))  # type: ignore[arg-type]
+    said: List[str] = []
+    finish_cloud(
+        _launched(FakeClient()), can_ask=True, ask=lambda q, d: False, say=said.append
+    )
+    assert "    agent --resume 01SESSION" in said[-1].splitlines()
+
+
+def test_a_prompt_ended_otherwise_still_says_its_session() -> None:
+    """Ctrl-C, Ctrl-D: the session the prompt was in (`session_open`)."""
+    from agent_runtimes.agent.launch import session_open
+
+    session_open("runtime-1", "01OPEN")
+    said: List[str] = []
+    finish_cloud(_launched(FakeClient()), keep=True, say=said.append)
+    assert "    agent --resume 01OPEN" in said[-1].splitlines()
+    # Said once: the next finish knows no session, and says the picker.
+    said.clear()
+    finish_cloud(_launched(FakeClient()), keep=True, say=said.append)
+    assert "    agent --resume" in said[-1].splitlines()
+
+
+def test_left_running_names_the_agent_and_puts_each_command_on_its_line() -> None:
+    from agent_runtimes.agent.launch import leave_session
+
+    asked: List[str] = []
+    said: List[str] = []
+    launch = _launched(FakeClient())
+    launch.agent_name = "Assistant"
+    leave_session("runtime-1", "01AGENT:01SESSION")
+
+    def ask(question: str, default: bool) -> bool:
+        asked.append(question)
+        return False
+
+    finish_cloud(launch, can_ask=True, ask=ask, say=said.append)
+    assert asked == ["Pause the cloud agent Assistant? It is billed until you do."]
+    assert said[-1].splitlines() == [
+        "Left running until its reservation ends. "
+        "Go on with its session, reach it, or pause it:",
+        "    agent --resume 01AGENT:01SESSION",
+        "    agent --runtime runtime-1",
+        "    agent runtimes pause runtime-1",
+    ]
+    # No session known: the picker.
+    said.clear()
+    finish_cloud(_launched(FakeClient()), keep=True, say=said.append)
+    assert "    agent --resume" in said[-1].splitlines()
+
+
+def test_the_end_of_a_session_pauses_the_runtime_unless_it_is_kept_running() -> None:
     said: List[str] = []
     client = FakeClient()
     finish_cloud(_launched(client), can_ask=False, say=said.append)
-    assert client.stopped == ["runtime-1"]
-    assert said[-1] == "Stopped cloud agent runtime runtime-1."
+    # Every stop is a pause: never the delete.
+    assert client.paused == ["runtime-1"] and client.stopped == []
+    assert said[-1] == PAUSED_RUNTIME_1
 
     client = FakeClient()
     finish_cloud(_launched(client), keep=True, say=said.append)
-    assert client.stopped == [] and "agent runtimes terminate runtime-1" in said[-1]
+    assert client.paused == [] and "agent runtimes pause runtime-1" in said[-1]
 
     client = FakeClient()
     finish_cloud(
         _launched(client), can_ask=True, ask=lambda q, d: False, say=said.append
     )
-    assert client.stopped == []
-    assert (
-        "agent connect https://run1.example/agent-runtimes/p/runtime-1/api/v1/ag-ui/default/"
-        in said[-1]
-    )
+    assert client.paused == []
+    # Reached by its uid, whatever its agent speaks: no protocol's address.
+    assert "    agent --runtime runtime-1" in said[-1].splitlines()
+    assert "/ag-ui/" not in said[-1]
 
     client = FakeClient(stops=False)
     finish_cloud(
         _launched(client), can_ask=True, ask=lambda q, d: True, say=said.append
     )
-    assert said[-1].startswith("Could not stop cloud agent runtime runtime-1")
+    assert said[-1] == (
+        "Could not pause cloud agent runtime-1: pause it with "
+        "`agent runtimes pause runtime-1`."
+    )
 
 
 def test_an_application_is_configured_on_the_runtime_or_refused_in_sentences(
@@ -404,7 +622,9 @@ def test_a_running_agent_runtime_is_offered_before_a_new_one(
         launch, "_select", lambda question, choices, default: "runtime-9"
     )
     monkeypatch.setattr(launch, "wait_until_ready", lambda url, timeout=180.0: True)
-    monkeypatch.setattr(launch, "wait_until_set_up", lambda url, timeout=180.0: True)
+    monkeypatch.setattr(
+        launch, "wait_until_set_up", lambda url, timeout=180.0, failed=None: True
+    )
     monkeypatch.setattr(launch, "speak_ag_ui", lambda url, timeout=120.0: True)
     monkeypatch.setattr(launch, "ensure_agentspec", lambda *args, **kwargs: False)
     back = launch.launch_cloud("crawler", can_ask=True)
@@ -428,7 +648,7 @@ def test_the_record_datalayer_sets_a_runtime_up_with_is_told_from_the_pools() ->
 
     # What configure-from-spec records: the request the agent was created from.
     configured = CreateAgentRequest(
-        name="default", agent_spec_id="chat-agent"
+        name="default", agent_spec_id="assistant"
     ).model_dump()
     configured.pop("jupyter_sandbox", None)
     assert launch.set_up_by_datalayer(configured)
@@ -439,8 +659,8 @@ def test_the_record_datalayer_sets_a_runtime_up_with_is_told_from_the_pools() ->
     assert '"id": getattr(agent_spec, "id", agent_id)' in booted_source
     assert '"selected_mcp_servers"' not in booted_source
     booted = {
-        "id": "chat-agent",
-        "agent_spec_id": "chat-agent",
+        "id": "assistant",
+        "agent_spec_id": "assistant",
         "mcp_servers": [],
     }
     assert not launch.set_up_by_datalayer(booted)
@@ -455,7 +675,7 @@ def test_nothing_is_configured_before_datalayer_set_the_runtime_up(
     monkeypatch.setattr(launch, "make_client", lambda: (client, "the-token"))
     monkeypatch.setattr(launch, "wait_until_ready", lambda url, timeout=180.0: True)
 
-    def set_up(url: str, timeout: float = 180.0) -> bool:
+    def set_up(url: str, timeout: float = 180.0, failed: Any = None) -> bool:
         calls.append("set up")
         return True
 
@@ -472,14 +692,16 @@ def test_nothing_is_configured_before_datalayer_set_the_runtime_up(
         started.relay.stop()
 
 
-def test_a_runtime_datalayer_never_sets_up_is_stopped_in_a_sentence(
+def test_a_runtime_datalayer_never_sets_up_is_deleted_in_a_sentence(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     client = FakeClient()
     monkeypatch.setattr(launch, "make_client", lambda: (client, "the-token"))
     monkeypatch.setattr(launch, "wait_until_ready", lambda url, timeout=180.0: True)
-    monkeypatch.setattr(launch, "wait_until_set_up", lambda url, timeout=180.0: False)
-    with pytest.raises(RuntimeError, match="did not set up runtime-1 in time.*stopped"):
+    monkeypatch.setattr(
+        launch, "wait_until_set_up", lambda url, timeout=180.0, failed=None: False
+    )
+    with pytest.raises(RuntimeError, match="did not set up runtime-1 in time.*deleted"):
         launch.launch_cloud("crawler", can_ask=False)
     assert client.stopped == ["runtime-1"]
 
@@ -493,18 +715,16 @@ def test_a_stop_says_where_and_what_it_stops() -> None:
         for cloud in (True, False)
         for app in (False, True)
     ] == [
-        "cloud agent runtime",
-        "cloud app runtime",
-        "local agent runtime",
-        "local app runtime",
+        "cloud agent",
+        "cloud app",
+        "local agent",
+        "local app",
     ]
-    assert stopping_said(cloud=False, app=True) == "Stopping local app runtime…"
-    assert stopped_said(cloud=False, app=False) == "Stopped local agent runtime."
-    assert stopped_said(cloud=True, app=True, name="r-1") == (
-        "Stopped cloud app runtime r-1."
-    )
+    assert stopping_said(cloud=False, app=True) == "Stopping local app…"
+    assert stopped_said(cloud=False, app=False) == "Stopped local agent."
+    assert stopped_said(cloud=True, app=True, name="r-1") == "Stopped cloud app r-1."
 
-    # Asked before a cloud runtime is stopped: an agent's, billed.
+    # Asked before a cloud runtime is paused: an agent's, billed.
     asked: List[str] = []
 
     def ask(question: str, default: bool) -> bool:
@@ -513,23 +733,373 @@ def test_a_stop_says_where_and_what_it_stops() -> None:
 
     said: List[str] = []
     finish_cloud(_launched(FakeClient()), can_ask=True, ask=ask, say=said.append)
-    assert asked == [
-        "Stop the cloud agent runtime runtime-1? It is billed until you do."
-    ]
-    assert said == ["Stopped cloud agent runtime runtime-1."]
-    # An agent's, unmetered: billed until its reservation ends.
+    assert asked == ["Pause the cloud agent runtime-1? It is billed until you do."]
+    assert said == [PAUSED_RUNTIME_1]
+    # An app's, unmetered: no credits used, never culled for time.
     launch = _launched(FakeClient())
     launch.app, launch.unmetered = True, True
     asked.clear()
     said.clear()
     finish_cloud(launch, can_ask=True, ask=ask, say=said.append)
     assert asked == [
-        "Stop the cloud app runtime runtime-1? It is billed and runs until its reservation ends."
+        "Pause the cloud app runtime-1? It is unmetered and runs until you pause it."
     ]
-    assert said == ["Stopped cloud app runtime runtime-1."]
+    assert said == [
+        "Paused cloud app runtime-1: its conversations are kept; "
+        "`agent runtimes resume runtime-1` or the Datalayer UI carries on."
+    ]
     # Kept, and given back after a pause: the same words.
     kept: List[str] = []
     finish_cloud(launch, keep=True, say=kept.append)
     assert kept[0].startswith(
-        "The cloud app runtime runtime-1 keeps running until its reservation ends."
+        "The cloud app runtime-1 keeps running until you pause it (unmetered, it uses no credits)."
     )
+
+
+def test_a_catalogue_agent_is_sent_as_the_catalogue_writes_it() -> None:
+    from agentspecs.agents import load_raw_agents, parse_agent
+
+    made_by, spec = launch.agent_definition("data-analyst")
+    assert made_by == "catalogue"
+    # Its MCP servers by reference, as the runtime's agentspecs parses them.
+    assert spec["mcp_servers"] and all(
+        isinstance(server, str) for server in spec["mcp_servers"]
+    )
+    parse_agent(spec)
+    with_servers = [
+        agent_id
+        for agent_id, raw in load_raw_agents().items()
+        if raw.get("mcp_servers")
+    ]
+    assert with_servers
+    for agent_id in with_servers:
+        parse_agent(launch.agent_definition(agent_id)[1])
+    with pytest.raises(launch.CloudRefused, match="No agentspec nobody"):
+        launch.agent_definition("nobody")
+
+
+def test_a_failed_agent_ends_the_wait_for_its_set_up_with_its_reason(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import httpx
+
+    # The runtime answers, never set up: only the Agent says it failed.
+    monkeypatch.setattr(
+        httpx,
+        "get",
+        lambda url, timeout=None: (_ for _ in ()).throw(httpx.ConnectError("no")),
+    )
+    monkeypatch.setattr(launch.time, "sleep", lambda seconds: None)
+    agent = {
+        "phase": "failed",
+        "reason": "the companion refused the start hooks: HTTP 422",
+    }
+    with pytest.raises(launch.CloudRefused, match="refused the start hooks: HTTP 422"):
+        launch.wait_until_set_up(
+            "http://relay.invalid",
+            timeout=5,
+            failed=lambda: launch.agent_failed_reason(agent),
+        )
+    # As the Operator writes it, under status; not failed: nothing said.
+    assert (
+        launch.agent_failed_reason({"status": {"phase": "Failed", "reason": "no"}})
+        == "no"
+    )
+    assert launch.agent_failed_reason({"phase": "starting"}) is None
+
+
+def test_a_launch_whose_agent_failed_stops_and_deletes_its_runtime(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import httpx
+
+    client = FakeClient()
+    client.get_agent = lambda uid: {
+        "phase": "failed",
+        "reason": "the companion refused the start hooks: HTTP 422",
+    }
+    monkeypatch.setattr(launch, "make_client", lambda: (client, "the-token"))
+    monkeypatch.setattr(launch, "wait_until_ready", lambda url, timeout=180.0: True)
+    monkeypatch.setattr(
+        httpx,
+        "get",
+        lambda url, timeout=None: (_ for _ in ()).throw(httpx.ConnectError("no")),
+    )
+    with pytest.raises(launch.CloudRefused, match="HTTP 422.*deleted"):
+        launch.launch_cloud("crawler", can_ask=False)
+    assert client.stopped == ["runtime-1"]
+
+
+def test_the_environment_is_always_asked_unless_named_or_nobody_is_there(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = FakeClient()
+    asked: List[Any] = []
+    monkeypatch.setattr(launch, "make_client", lambda: (client, "the-token"))
+    monkeypatch.setattr(launch, "wait_until_ready", lambda url, timeout=180.0: True)
+    monkeypatch.setattr(
+        launch, "wait_until_set_up", lambda url, timeout=180.0, failed=None: True
+    )
+    monkeypatch.setattr(launch, "speak_ag_ui", lambda url, timeout=120.0: True)
+    monkeypatch.setattr(launch, "choose_minutes", lambda env, **kwargs: 30)
+
+    def select(question: str, choices: list, default: str) -> str:
+        asked.append((question, [choice[1] for choice in choices], default))
+        return default
+
+    monkeypatch.setattr(launch, "_select", select)
+    monkeypatch.setattr(launch, "interactive", lambda: True)
+    # The agent from the default, from --spec or picked: the environment asked,
+    # every one listed, the default selected.
+    started = launch.launch_cloud("crawler")
+    started.relay.stop()
+    assert asked == [("In which environment?", ["ai-agents-env"], "ai-agents-env")]
+    # Named with -e: not asked.
+    asked.clear()
+    started = launch.launch_cloud("crawler", environment="ai-agents-env")
+    started.relay.stop()
+    assert asked == []
+    # Nobody at the terminal: not asked.
+    monkeypatch.setattr(launch, "interactive", lambda: False)
+    started = launch.launch_cloud("crawler")
+    started.relay.stop()
+    assert asked == []
+
+
+@dataclass
+class HeldRuntime:
+    runtime_name: str
+    environment: str
+    agents: list
+    kind: str = "agent"
+    ingress: str = "https://run1.example/jupyter/server/p/x"
+    expired_at: Any = None
+    jupyter_token: str = "the-jupyter-token"
+
+
+def test_the_agents_of_the_spec_are_offered_with_their_phase_and_a_new_one() -> None:
+    blank = [{"agentSpecId": "blank"}]
+    runtimes = [
+        HeldRuntime("01aa", "ai-agents-env", blank),
+        HeldRuntime("01bb", "ai-agents-env", blank),
+        HeldRuntime("01cc", "ai-agents-env", [{"agentSpecId": "crawler"}]),
+    ]
+    client = FakeClient()
+    client.list_agents = lambda phase=None: [
+        {
+            "phase": "paused",
+            "runtimes": [{"object": "runtime-01bb", "phase": "paused"}],
+        },
+        {
+            "phase": "running",
+            "runtimes": [{"object": "runtime-01aa", "phase": "running"}],
+        },
+    ]
+    phases = launch.runtime_phases(client)
+    assert phases == {"01aa": "running", "01bb": "paused"}
+    offered: List[list] = []
+
+    def ask(question: str, choices: list, default: str) -> str:
+        offered.append(choices)
+        return "01bb"
+
+    picked = launch.choose_running(
+        runtimes, can_ask=True, ask=ask, agent_id="blank", phases=phases
+    )
+    assert picked is runtimes[1]
+    # Only that spec's, each with its environment, phase and uid, and a new one.
+    labels = [label for label, _ in offered[0]]
+    assert [value for _, value in offered[0]] == ["01aa", "01bb", "__new__"]
+    assert (
+        labels[0].startswith("Reconnect to ") and "ai-agents-env, running" in labels[0]
+    )
+    assert labels[0].endswith("· 01aa")
+    assert labels[1].startswith("Resume ") and "paused" in labels[1]
+    # None of that spec: nothing asked, the environment is next.
+    assert (
+        launch.choose_running(
+            runtimes, can_ask=True, ask=ask, agent_id="terra", phases=phases
+        )
+        is None
+    )
+    assert len(offered) == 1
+
+
+def test_no_pulse_draws_while_a_question_is_built_and_asked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import io
+    import sys
+
+    import questionary
+    from rich.console import Console
+    from rich.file_proxy import FileProxy
+
+    from agent_runtimes.chat.activity import Activity
+
+    activity = Activity(Console(file=io.StringIO(), force_terminal=True))
+    activity.wait("Looking for your running agents…")
+    assert activity._live is not None
+    seen: List[Any] = []
+
+    class Question:
+        application = type("App", (), {"key_bindings": None})()
+
+        def unsafe_ask(self) -> str:
+            seen.append(("asked", activity._live, isinstance(sys.stdout, FileProxy)))
+            return "ai-agents-env"
+
+    def select(*args: Any, **kwargs: Any) -> Question:
+        # Built once the terminal is quiet: never on the Live's FileProxy.
+        seen.append(("built", activity._live, isinstance(sys.stdout, FileProxy)))
+        return Question()
+
+    monkeypatch.setattr(questionary, "select", select)
+    with launch.asking_quiets(activity.clear):
+        answer = launch._select("In which environment?", [("A", "a", "")], "a")
+    assert answer == "ai-agents-env"
+    assert seen == [("built", None, False), ("asked", None, False)]
+
+
+def _kept(store: List[Any], item: Any, result: Any) -> Any:
+    """Keep ``item`` in ``store`` and answer ``result``, as a stub recording its calls."""
+    store.append(item)
+    return result
+
+
+def _start_recorded(
+    monkeypatch: pytest.MonkeyPatch, answers: dict, runtimes: list
+) -> tuple[FakeClient, List[Any]]:
+    """A launch whose every question is recorded and answered from ``answers``."""
+    client = FakeClient()
+    client.list_runtimes = lambda: runtimes
+    asked: List[Any] = []
+    monkeypatch.setattr(launch, "make_client", lambda: (client, "the-token"))
+    monkeypatch.setattr(launch, "wait_until_ready", lambda url, timeout=180.0: True)
+    monkeypatch.setattr(
+        launch, "wait_until_set_up", lambda url, timeout=180.0, failed=None: True
+    )
+    monkeypatch.setattr(launch, "speak_ag_ui", lambda url, timeout=120.0: True)
+    monkeypatch.setattr(launch, "ensure_agentspec", lambda *args, **kwargs: False)
+    monkeypatch.setattr(launch, "choose_minutes", lambda env, **kwargs: 30)
+    monkeypatch.setattr(launch, "interactive", lambda: True)
+
+    def select(question: str, choices: list, default: str) -> str:
+        asked.append((question, [label for label, *_ in choices]))
+        return answers[question]
+
+    monkeypatch.setattr(launch, "_select", select)
+    return client, asked
+
+
+def test_a_default_set_is_offered_and_a_new_agent_lists_the_specs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    launch.set_default_agentspec("crawler")
+    picked: List[str] = []
+    first = "Which agent do you launch?"
+    env = "In which environment?"
+    # The default: straight to the environment, no spec list.
+    client, asked = _start_recorded(
+        monkeypatch, {first: launch.LAUNCH_DEFAULT, env: "ai-agents-env"}, []
+    )
+    started = launch.launch_cloud(
+        None, pick_agent=lambda: _kept(picked, "list", "terra")
+    )
+    started.relay.stop()
+    label = launch.default_agent_label("crawler")
+    assert [q for q, _ in asked] == [first, env]
+    assert asked[0][1] == [f"Launch default agent ({label})", "Launch a new agent"]
+    assert picked == [] and client.created["agent_spec_id"] == "crawler"
+    # A new agent: the spec list, then the environment.
+    client, asked = _start_recorded(
+        monkeypatch, {first: launch.LAUNCH_NEW, env: "ai-agents-env"}, []
+    )
+    started = launch.launch_cloud(
+        None, pick_agent=lambda: _kept(picked, "list", "terra")
+    )
+    started.relay.stop()
+    assert [q for q, _ in asked] == [first, env]
+    assert picked == ["list"] and client.created["agent_spec_id"] == "terra"
+
+
+def test_without_a_default_or_running_agents_the_specs_are_listed_first(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    picked: List[str] = []
+    env = "In which environment?"
+    client, asked = _start_recorded(monkeypatch, {env: "ai-agents-env"}, [])
+    started = launch.launch_cloud(
+        None, pick_agent=lambda: _kept(picked, "list", "terra")
+    )
+    started.relay.stop()
+    # No first question: the list, then the environment.
+    assert picked == ["list"] and [q for q, _ in asked] == [env]
+    assert client.created["agent_spec_id"] == "terra"
+
+
+def test_running_agents_are_asked_before_any_spec_and_go_back_without_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    picked: List[str] = []
+    runtimes = [
+        HeldRuntime("01aa", "ai-agents-env", [{"agentSpecId": "blank"}]),
+        HeldRuntime("01cc", "ai-agents-env", [{"agentSpecId": "crawler"}]),
+    ]
+    first = "You have agents on Datalayer."
+    client, asked = _start_recorded(monkeypatch, {first: "01aa"}, runtimes)
+    back = launch.launch_cloud(None, pick_agent=lambda: _kept(picked, "list", "terra"))
+    back.relay.stop()
+    # Every agent, of any spec, then a new one; back to one: no spec, no environment.
+    assert [q for q, _ in asked] == [first]
+    assert len(asked[0][1]) == 3 and asked[0][1][-1] == "Launch a new agent"
+    assert picked == [] and back.runtime_name == "01aa" and client.created == {}
+    # --spec: only that spec's agents are offered.
+    client, asked = _start_recorded(
+        monkeypatch,
+        {first: launch.LAUNCH_NEW, "In which environment?": "ai-agents-env"},
+        runtimes,
+    )
+    started = launch.launch_cloud("crawler")
+    started.relay.stop()
+    assert asked[0][0] == first and len(asked[0][1]) == 2
+    assert "01cc" in asked[0][1][0]
+
+
+def test_a_paused_agent_picked_is_resumed_and_reached_on_its_new_runtime(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    paused = HeldRuntime("01old", "ai-agents-env", [{"agentSpecId": "blank"}])
+    client, asked = _start_recorded(
+        monkeypatch, {"You have agents on Datalayer.": "01old"}, [paused]
+    )
+    client.list_agents = lambda phase=None: [
+        {
+            "phase": "paused",
+            "runtimes": [{"object": "runtime-01old", "phase": "paused"}],
+        }
+    ]
+    resumed: List[str] = []
+    # Resumed on a runtime of the pool: a new uid and address, read on the old uid.
+    new = {
+        "uid": "01new",
+        "runtime_name": "01new",
+        "phase": "running",
+        "environment": {"name": "ai-agents-env"},
+        "ingress": "https://run1.example/jupyter/server/p/01new",
+        "token": "new-token",
+        "agents": [{"agentSpecId": "blank"}],
+    }
+    client.runtimes = SimpleNamespace(
+        resume=lambda uid: _kept(resumed, uid, {"success": True}),
+        get=lambda uid: {"success": True, "runtime": new},
+    )
+    back = launch.launch_cloud(None, pick_agent=lambda: "terra")
+    try:
+        assert resumed == ["01old"]
+        assert back.runtime_name == "01new" and client.created == {}
+        assert back.relay.target == "https://run1.example/agent-runtimes/p/01new"
+    finally:
+        back.relay.stop()

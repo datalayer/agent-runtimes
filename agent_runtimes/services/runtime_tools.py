@@ -95,7 +95,7 @@ def register_agent_tools(
     Args:
         agent: Pydantic AI Agent instance exposing ``tool_plain``.
         tool_ids: Tool IDs from Agentspec.
-        agent_id: Runtime agent identifier, named in the decisions' refusal.
+        agent_id: The agent's identifier on the runtime, named in the decisions' refusal.
         disable_tool_approvals: When true, force all runtime tools to
             ``requires_approval=False`` even if their BackendToolSpec is marked
             manual/approval-required.

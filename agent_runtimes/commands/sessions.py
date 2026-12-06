@@ -36,14 +36,13 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import typer
 from rich.console import Console
 
-from agent_runtimes.agents.record import session_kind_label
-
 app = typer.Typer(
     name="sessions",
     help=(
-        "Sessions. With nothing else: the picker of `agents`, your sessions on this machine and "
-        "on Datalayer to resume, export, delete, fork or start over, or a new one. "
-        "Else: ls, show, new, rename, delete, fork, export, import — each by a session's "
+        "Your agent sessions, on this machine and on Datalayer, by address.\n\n"
+        "With nothing else: `ls`, your sessions newest first, each by its address "
+        "(`agent --resume` alone opens the picker). "
+        "Else: ls, show, new, rename, delete, fork, export, import, each by a session's "
         "address <agent>:<session>."
     ),
     invoke_without_command=True,
@@ -235,7 +234,7 @@ def place_of_address(
     if not token:
         raise SessionsRefused(
             f"Agent {parsed.agent_uid} is not on this machine, and you are not signed in: "
-            "`datalayer login` reaches your sessions on Datalayer."
+            "`datalayer sign in` reaches your sessions on Datalayer."
         )
     runtime_uid, found = _runtime_of_cloud_session(token, parsed.session_uid)
     if not runtime_uid or found.get("state") != "open":
@@ -245,6 +244,47 @@ def place_of_address(
             "and act on it there, or on its page at https://datalayer.ai/sessions."
         )
     return runtime_place(_runtime_base_of(token, runtime_uid), parsed.agent_uid, token)
+
+
+def kept_cloud_session(
+    address: str, *, server: Optional[str] = None, token: str = "", cloud: bool = False
+) -> Optional[Dict[str, Any]]:
+    """A session on Datalayer that no runtime runs now (paused with its
+    runtime), as the Operator keeps it: its address, state, title, turns,
+    the runtime it is paused under, and how to resume it (``resume``). What
+    `agent sessions show` reads of it: nothing is acted on, so nothing has
+    to run. ``None`` when the address is read at a place instead (a runtime
+    named with ``--server``, this machine's files, an open cloud session, or
+    signed out), as `place_of_address` decides it.
+
+    Raises
+    ------
+    SessionsRefused
+        For an address that is none, or a session Datalayer has none of.
+    """
+    from agent_runtimes.sessions.addresses import NotAnAddress, parse_address
+    from agent_runtimes.sessions.agents import local_agent_uids
+
+    try:
+        parsed = parse_address(address)
+    except NotAnAddress as wrong:
+        raise SessionsRefused(str(wrong)) from None
+    if _on_a_runtime(server) or not token:
+        return None
+    if not cloud and parsed.agent_uid in set(local_agent_uids().values()):
+        return None
+    runtime_uid, found = _runtime_of_cloud_session(token, parsed.session_uid)
+    if runtime_uid and found.get("state") == "open":
+        return None
+    return {
+        **found,
+        "opened_at": found.get("started_at"),
+        "resume": (
+            f"agent runtimes resume {runtime_uid} --wait"
+            if runtime_uid
+            else f"agent --resume {address}"
+        ),
+    }
 
 
 def _place_of_row(row: Any, token: str) -> Any:
@@ -327,7 +367,6 @@ def session_line(session: Dict[str, Any]) -> str:
             str(session.get("address") or session.get("uid") or ""),
             f"{session.get('locality', ''):<5}",
             f"{session.get('state', ''):<6}",
-            f"{session_kind_label(session.get('kind')):<7}",
             str(session.get("agent") or session.get("agent_spec_id") or ""),
             f"{turns} turn{'s' if turns != 1 else ''}",
             where,
@@ -638,21 +677,16 @@ def run_picker(
 def sessions(
     ctx: typer.Context,
     as_json: bool = typer.Option(
-        False, "--json", help="Print the two groups as JSON, and pick nothing."
+        False, "--json", help="With nothing else: print them as JSON."
     ),
 ) -> None:
-    """Your sessions. With nothing else: the picker of `agents`.
+    """Your sessions. With nothing else: `agent sessions ls` (the user, 5 December 2026).
 
-    Two groups, each a table: a session's address, state, kind, agent,
-    turns, age and title. Enter resumes one where it lives; the keys for
-    export, delete, fork and start over are said under the list. Above the
-    sessions, a new session on Datalayer with your default agentspec, or on
-    this machine. The verbs below act on a session by its address.
+    The picker is `agent --resume` alone, or `agents`. The verbs below act
+    on a session by its address.
     """
     if ctx.invoked_subcommand is None:
-        from agent_runtimes.commands.agents import pick_or_start
-
-        pick_or_start(as_json, False)
+        ls(local=False, cloud=False, agent="", as_json=as_json, server=None)
 
 
 # --- the verbs ---------------------------------------------------------------------
@@ -719,8 +753,10 @@ def ls(
     as_json: bool = typer.Option(False, "--json", help="Print them as JSON."),
     server: Optional[str] = _server_option(),
 ) -> None:
-    """List your sessions, newest first, each by its address: local ones from
-    this machine's files, cloud ones as Datalayer says them (signed in).
+    """List your sessions, newest first, each by its address.
+
+    Local ones from this machine's files, cloud ones as Datalayer says them
+    (signed in).
     """
     _quiet()
     try:
@@ -746,12 +782,19 @@ def show(
     cloud: bool = typer.Option(
         False,
         "--cloud",
-        help="A session on Datalayer: read from the runtime that runs it, whatever this machine holds.",
+        help=(
+            "A session on Datalayer, whatever this machine holds: read from the runtime that runs it, "
+            "or, paused with its runtime, as Datalayer keeps it."
+        ),
     ),
     as_json: bool = typer.Option(False, "--json", help="Print the session as JSON."),
     server: Optional[str] = _server_option(),
 ) -> None:
-    """What a session is: its address, locality, title, state, agent, turns, usage, where it runs."""
+    """Show a session: its address, where it is, title, state, agent, turns and usage.
+
+    A session paused on Datalayer is shown as it is kept, with the command
+    that resumes its runtime: reading it starts nothing.
+    """
     _quiet()
     if not address:
         _exit(
@@ -759,8 +802,14 @@ def show(
         )
         return
     try:
-        place = place_of_address(address, server=server, token=_token(), cloud=cloud)
-        session = _run(place.get(address.rpartition(":")[2]))
+        session = kept_cloud_session(
+            address, server=server, token=_token(), cloud=cloud
+        )
+        if session is None:
+            place = place_of_address(
+                address, server=server, token=_token(), cloud=cloud
+            )
+            session = _run(place.get(address.rpartition(":")[2]))
     except SessionsRefused as refused:
         _exit(refused)
         return
@@ -769,6 +818,8 @@ def show(
         return
     for line in show_lines(session):
         console.print(line, markup=False)
+    if session.get("resume"):
+        console.print(f"resume     {session['resume']}", markup=False)
 
 
 @app.command(name="new")
@@ -779,9 +830,10 @@ def new(
     title: str = typer.Option("", "--title", help="Its title."),
     server: Optional[str] = _server_option(),
 ) -> None:
-    """Open a new session of an agent: in this machine's files for a local
-    agent (nothing runs until `agent --resume <address>`), or on the runtime
-    ``--server`` names.
+    """Open a new session of an agent.
+
+    In this machine's files for a local agent (nothing runs until
+    `agent --resume <address>`), or on the runtime ``--server`` names.
     """
     _quiet()
     try:
@@ -836,8 +888,9 @@ def delete(
     ),
     server: Optional[str] = _server_option(),
 ) -> None:
-    """Delete a session for good, where it is kept; nothing of it stays.
-    `--export <file>` keeps its conversation in a file first.
+    """Delete a session for good, where it is kept.
+
+    Nothing of it stays: `--export <file>` keeps its conversation in a file first.
     """
     _quiet()
     if not address:
@@ -969,8 +1022,9 @@ def import_(
     ),
     server: Optional[str] = _server_option(),
 ) -> None:
-    """Import a session's conversation onto an agent, under its own session
-    uid: into this machine's files, or onto the runtime ``--server`` names.
+    """Import a session's conversation onto an agent, under its own session uid.
+
+    Into this machine's files, or onto the runtime ``--server`` names.
     """
     _quiet()
     if not file.is_file():

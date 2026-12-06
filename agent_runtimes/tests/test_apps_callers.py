@@ -366,7 +366,7 @@ def test_an_application_configured_while_a_token_is_checked_is_not_answered_for(
 def test_a_public_application_answers_nobody_without_a_token(
     remote: Any,
 ) -> None:
-    """Signed out, a visitor talks to it on the Anonymous Shared Runtime, with a
+    """Signed out, a visitor talks to it on the runtime it runs on, with a
     visitor's token: no runtime answers a caller who says nobody."""
     run(
         {

@@ -375,7 +375,7 @@ async def test_a_visitors_turn_refuses_a_call_that_waits_for_a_person() -> None:
     """Nobody is there to approve for a visitor: the call is refused in the
     visitor's sentence and the run goes on, rather than ending an A2A task
     whose run takes no DeferredToolRequests."""
-    from agent_runtimes.agents.anonymous_shared import (
+    from agent_runtimes.agents.visitors import (
         enter_visitor_run,
         leave_visitor_run,
     )

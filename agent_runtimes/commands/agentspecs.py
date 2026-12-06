@@ -3,7 +3,7 @@
 
 """Agent specs, their lifecycle: `agent specs validate|init|eject|build|package|run|deploy|pull|protocols|push`.
 
-Merged into `agent specs` (`agent_runtimes.commands.specs`), beside `list`,
+Merged into `agent specs` (`agent_runtimes.commands.specs`), beside `ls`,
 `search` and `default`. An agent is kept as an agent spec, a YAML file reviewed like code
 (`agentspecs.agents`). `agent specs validate` runs the checks that take no model
 call — the instant checks of the Studio — in a terminal and in CI:
@@ -397,7 +397,7 @@ def apps_validate(
         raise typer.BadParameter("--agent goes with --cloud or --attach.")
     if attach and not agentspec_uid:
         raise typer.BadParameter(
-            "The report is attached to a saved agent: name it with --agent."
+            "The report is attached to an agent on Datalayer: name it with --agent."
         )
     if tests and cloud:
         raise typer.BadParameter(
@@ -411,7 +411,7 @@ def apps_validate(
         )
     if cloud and not agentspec_uid:
         raise typer.BadParameter(
-            "On Datalayer the engine runs a saved agent: name it with --agent."
+            "On Datalayer the engine runs one of your agents: name it with --agent."
         )
     plugins_off = organization_plugins_off(organization)
     frames = organization_frames(organization)
@@ -962,7 +962,7 @@ def _safety_in_cloud(
     yes: bool,
     quiet: bool,
 ) -> bool:
-    """The safety set run by the Evals engine on the saved agent (its `app` subject)."""
+    """The safety set run by the Evals engine on the agent (its `app` subject)."""
     import httpx
 
     from agent_runtimes.agent.launch import NotSignedIn, interactive, make_client
@@ -974,7 +974,7 @@ def _safety_in_cloud(
         client, _token = make_client()
     except NotSignedIn as refused:
         report.safety_says = (
-            f"Safety: not asked. {refused} Sign in with `datalayer login`."
+            f"Safety: not asked. {refused} Sign in with `datalayer sign in`."
         )
         return True
     store = _store()
@@ -1310,7 +1310,7 @@ def _application_of(path: Path) -> Any:
 
 #: The agentspec a local server is started with before an agent is
 #: configured on it; the agent's own agent replaces it.
-BOOTSTRAP_AGENT_SPEC_ID = "chat-agent"
+BOOTSTRAP_AGENT_SPEC_ID = "assistant"
 
 
 def configure_on(
@@ -1393,7 +1393,7 @@ def apps_run(
         False, "--cloud", help="Run it on Datalayer, without asking where."
     ),
     environment: str = typer.Option(
-        None, "--environment", "-e", help="The Datalayer environment (with --cloud)."
+        None, "--env", "-e", help="The Datalayer environment (with --cloud)."
     ),
     minutes: int = typer.Option(
         None,
@@ -1402,7 +1402,7 @@ def apps_run(
         help="How long to reserve the cloud runtime (with --cloud).",
     ),
     keep: bool = typer.Option(
-        False, "--keep", help="Leave the cloud runtime running when the session ends."
+        False, "--keep", help="Leave the cloud agent running when the session ends."
     ),
     ask: str = typer.Option(
         None, "--ask", help="Ask one question, print the answer and stop."
@@ -1479,7 +1479,7 @@ def apps_run(
         help="With --web: a build of the embed (agent-runtimes' dist-embed), served from here.",
     ),
 ) -> None:
-    """Run an agent in the terminal — here, or on Datalayer.
+    """Run an agent in the terminal, here or on Datalayer.
 
     With --web it is served in a browser page on this machine instead, at
     http://<host>:<port>/app, drawn by the same renderer as the hosted page
@@ -1581,7 +1581,7 @@ def apps_run(
             )
         except NotSignedIn:
             console.print(
-                "[yellow]Not signed in to Datalayer: run `datalayer login`, or set DATALAYER_API_KEY.[/yellow]"
+                "[yellow]Not signed in to Datalayer: run `datalayer sign in`, or set DATALAYER_API_KEY.[/yellow]"
             )
             raise typer.Exit(1)
         except CloudRefused as refused:
@@ -1911,7 +1911,7 @@ def apps_deploy(
     try:
         client, token = make_client()
     except NotSignedIn as refused:
-        console.print(f"[red]✗[/red] {refused} Sign in with `datalayer login`.")
+        console.print(f"[red]✗[/red] {refused} Sign in with `datalayer sign in`.")
         raise typer.Exit(1)
     if visibility is not None and visibility not in ("private", "link", "public"):
         console.print(
@@ -2267,7 +2267,7 @@ def stop_or_finish(
 ) -> None:
     """Let go of the runtime a resume launched. One the agent ran on
     is finished as any session's (the person is asked, `finish_cloud`). One
-    this command launched and the agent never came up on is stopped
+    this command launched and the agent never came up on is deleted
     without asking — billed or not, it can do nothing for anybody — unless
     the person asked to keep it (``--keep``) or it was running before
     (attached): then it is finished as usual.
@@ -2278,12 +2278,12 @@ def stop_or_finish(
     if started or keep or getattr(launch, "attached", False):
         finish_cloud(launch, keep=keep)
         return
-    if launch.stop():
-        say(f"Stopped {launch.said} {launch.runtime_name}: the agent never ran on it.")
+    if launch.end():
+        say(f"Deleted {launch.said} {launch.runtime_name}: the agent never ran on it.")
     else:
         say(
-            f"Could not stop {launch.said} {launch.runtime_name}: stop it with "
-            f"`agent runtimes terminate {launch.runtime_name}`."
+            f"Could not delete {launch.said} {launch.runtime_name}: delete it with "
+            f"`agent runtimes delete {launch.runtime_name}`."
         )
 
 
@@ -2357,7 +2357,7 @@ def resume_agent_session(
                 )
         except NotSignedIn:
             raise ResumeRefused(
-                "Not signed in to Datalayer: run `datalayer login`, or set DATALAYER_API_KEY."
+                "Not signed in to Datalayer: run `datalayer sign in`, or set DATALAYER_API_KEY."
             ) from None
         except CloudRefused as refused:
             raise ResumeRefused(str(refused)) from None
@@ -2439,7 +2439,7 @@ def _store() -> Any:
     try:
         client, token = make_client()
     except NotSignedIn as refused:
-        console.print(f"[red]✗[/red] {refused} Sign in with `datalayer login`.")
+        console.print(f"[red]✗[/red] {refused} Sign in with `datalayer sign in`.")
         raise typer.Exit(1)
     # Its deployments are ai-agents', which does not live where the Spacer does.
     return AgentStore(

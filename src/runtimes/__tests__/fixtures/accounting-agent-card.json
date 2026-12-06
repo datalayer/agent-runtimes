@@ -1,7 +1,7 @@
 {
-  "name": "Accounting",
+  "name": "Bookkeeper",
   "description": "Answers requests for financial reports, such as open invoices, aged balances, a trial balance or a customer's ledger, from the Odoo books, which it only reads.",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "supportedInterfaces": [
     {
       "protocolBinding": "JSONRPC",
@@ -12,7 +12,7 @@
   "skills": [
     {
       "id": "accounting",
-      "name": "Accounting",
+      "name": "Bookkeeper",
       "description": "Answers requests for financial reports, such as open invoices, aged balances, a trial balance or a customer's ledger, from the Odoo books, which it only reads.",
       "tags": ["example", "accounting", "finance", "odoo", "a2a", "team"],
       "inputModes": ["text/plain"],

@@ -21,7 +21,7 @@ from agent_runtimes.tests.test_agents_create_integration import (  # noqa: F401
 
 agentspecs = pytest.importorskip("agentspecs")
 
-DEMO_SHOP = Path(agentspecs.__file__).parent / "agents" / "online-shop.yaml"
+DEMO_SHOP = Path(agentspecs.__file__).parent / "agents" / "online-shop-demo.yaml"
 
 
 def _demo_shop() -> dict:
@@ -34,7 +34,7 @@ async def test_the_runtime_gives_the_agent_the_application_s_backend_tools(
 ) -> None:
     spec = _demo_shop()
     request = CreateAgentRequest(
-        name="online-shop", agent_spec_id="blank", agentspec=spec
+        name="online-shop-demo", agent_spec_id="blank", agentspec=spec
     )
     await create_agent(request, _DummyRequest())
     tool_ids = list(creation_spy["tool_ids"] or [])
@@ -48,7 +48,7 @@ async def test_a_tool_both_the_request_and_the_application_name_is_given_once(
 ) -> None:
     spec = _demo_shop()
     request = CreateAgentRequest(
-        name="online-shop",
+        name="online-shop-demo",
         agent_spec_id="blank",
         agentspec=spec,
         backend_tools=["online-shop-find-products:0.0.1"],

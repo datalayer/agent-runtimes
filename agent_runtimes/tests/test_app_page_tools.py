@@ -46,9 +46,8 @@ from pydantic_ai.models.test import TestModel
 from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.usage import RunUsage
 
-from agent_runtimes.agents import anonymous_shared, plugins, principal
+from agent_runtimes.agents import plugins, principal, visitors
 from agent_runtimes.agents.agent import app_capabilities
-from agent_runtimes.agents.anonymous_shared import use_turn_token
 from agent_runtimes.agents.enforcement import (
     AgentRuleBlockedError,
     AgentRulesCapability,
@@ -63,14 +62,10 @@ from agent_runtimes.agents.page_tools import (
     use_run_frontend_tools,
 )
 from agent_runtimes.agents.record import AgentRecorder, keep_agent_recorder
+from agent_runtimes.agents.visitors import use_turn_token
 from agent_runtimes.routes import agents
 from agent_runtimes.routes.agui import register_agui_agent
 from agent_runtimes.sessions import MemoryConversationStore, new_sessions
-from agent_runtimes.tests.test_app_anonymous_shared import (  # noqa: F401
-    AGUI,
-    anonymous_shared_runtime,
-    as_visitor,
-)
 from agent_runtimes.tests.test_app_sessions import (
     ASSISTANT,
     Runtime,
@@ -80,6 +75,13 @@ from agent_runtimes.tests.test_app_sessions import (
     remote,  # noqa: F401  (the fixture, registered under its own name)
     runtime,  # noqa: F401  (the fixture, registered under its own name)
     uid,
+)
+from agent_runtimes.tests.test_app_visitors import (  # noqa: F401
+    AGUI,
+    AT_NOTES,
+    as_visitor,
+    kept_runtime,
+    visitors_runtime,
 )
 from agent_runtimes.types import AgentSpec
 
@@ -208,12 +210,17 @@ class PageModel:
         raise AssertionError("The chat streams.")
 
 
+#: The example's own agent, as a person signed in talks to it.
+OWN_AGUI = "/api/v1/agents/agents/notes-assistant/ag-ui/"
+
+
 def make_page_agent(runtime: Runtime, instance: Dict[str, Any]) -> PageModel:
     """The example's agent, as `Runtime.make` makes it, on a model that calls the page."""
     from agent_runtimes.adapters.pydantic_ai_adapter import PydanticAIAdapter
     from agent_runtimes.transports import AGUITransport
 
-    agent_id = "notes-assistant"
+    # A visitor's agent is their address's; anybody else's, the example's.
+    agent_id = "at-notes" if instance.get("visitor_app") else "notes-assistant"
     app = load_agent(ASSISTANT)
     plugins.register_app(app)
     recorder = AgentRecorder(app=app, agentspec_uid="", deployment_uid="", version=0)
@@ -285,39 +292,31 @@ def answered(call_id: str, error: Optional[str] = None) -> List[Any]:
 
 
 def test_what_the_page_answers_is_part_of_the_visitors_turn(
-    runtime: Runtime, anonymous_shared_runtime: TestClient
+    runtime: Runtime, visitors_runtime: TestClient
 ) -> None:
-    make_page_agent(runtime, {"visitor_app": "notes-assistant"})
+    make_page_agent(runtime, AT_NOTES)
     ada = as_visitor("tab-ada-0001")
     thread = uid("thread-basket")
     asked = UserMessage(id="u1", content="Put a pan and a knife in a basket.")
     first = events_of(
-        anonymous_shared_runtime.post(
-            AGUI, headers=ada, json=run_of(thread, "r1", [asked])
-        )
+        visitors_runtime.post(AGUI, headers=ada, json=run_of(thread, "r1", [asked]))
     )  # 1 of 3
     (call,) = asked_of_the_page(first)
     # The page answers its tool: the same turn, which takes none.
     history = [asked, *answered(call)]
     said = events_of(
-        anonymous_shared_runtime.post(
-            AGUI, headers=ada, json=run_of(thread, "r2", history)
-        )
+        visitors_runtime.post(AGUI, headers=ada, json=run_of(thread, "r2", history))
     )
     assert answer_of(said) == "The page said {'set': ['basket']}"
     # What the page answered once is not answered again for free.
     events_of(
-        anonymous_shared_runtime.post(
-            AGUI, headers=ada, json=run_of(thread, "r3", history)
-        )
+        visitors_runtime.post(AGUI, headers=ada, json=run_of(thread, "r3", history))
     )  # 2 of 3
     more = [*history, UserMessage(id="u2", content="And a fork.")]
     events_of(
-        anonymous_shared_runtime.post(
-            AGUI, headers=ada, json=run_of(thread, "r4", more)
-        )
+        visitors_runtime.post(AGUI, headers=ada, json=run_of(thread, "r4", more))
     )  # 3 of 3
-    refused = anonymous_shared_runtime.post(
+    refused = visitors_runtime.post(
         AGUI,
         headers=ada,
         json=run_of(thread, "r5", [*more, UserMessage(id="u3", content="More")]),
@@ -326,17 +325,15 @@ def test_what_the_page_answers_is_part_of_the_visitors_turn(
 
 
 def test_a_person_s_message_takes_a_turn_whatever_else_the_run_carries(
-    runtime: Runtime, anonymous_shared_runtime: TestClient
+    runtime: Runtime, visitors_runtime: TestClient
 ) -> None:
-    make_page_agent(runtime, {"visitor_app": "notes-assistant"})
+    make_page_agent(runtime, AT_NOTES)
     ada = as_visitor("tab-ada-0001")
     thread = uid("thread-carries")
     asked = UserMessage(id="u1", content="A basket, please.")
     (first,) = asked_of_the_page(
         events_of(
-            anonymous_shared_runtime.post(
-                AGUI, headers=ada, json=run_of(thread, "r1", [asked])
-            )
+            visitors_runtime.post(AGUI, headers=ada, json=run_of(thread, "r1", [asked]))
         )
     )  # 1 of 3
     # What the page answered, and a message after it: a turn.
@@ -347,21 +344,21 @@ def test_a_person_s_message_takes_a_turn_whatever_else_the_run_carries(
     ]
     (second,) = asked_of_the_page(
         events_of(
-            anonymous_shared_runtime.post(
+            visitors_runtime.post(
                 AGUI, headers=ada, json=run_of(thread, "r2", with_a_message)
             )
         )
     )  # 2 of 3
     # Results for a call the run before never made: a turn.
     events_of(
-        anonymous_shared_runtime.post(
+        visitors_runtime.post(
             AGUI,
             headers=ada,
             json=run_of(thread, "r3", [*with_a_message, *answered("call-never-made")]),
         )
     )  # 3 of 3
     # The call of r2 is no longer the last run's: a turn, and none is left.
-    refused = anonymous_shared_runtime.post(
+    refused = visitors_runtime.post(
         AGUI,
         headers=ada,
         json=run_of(thread, "r4", [*with_a_message, *answered(second)]),
@@ -372,24 +369,24 @@ def test_a_person_s_message_takes_a_turn_whatever_else_the_run_carries(
 # --- when a turn stops --------------------------------------------------------------
 
 
-def _fails_twice(client: TestClient, headers: Dict[str, str], thread: str) -> None:
+def _fails_twice(
+    client: TestClient, headers: Dict[str, str], thread: str, url: str = AGUI
+) -> None:
     asked = UserMessage(id="u1", content="Show the basket in the title bar.")
     (first,) = asked_of_the_page(
-        events_of(
-            client.post(AGUI, headers=headers, json=run_of(thread, "r1", [asked]))
-        )
+        events_of(client.post(url, headers=headers, json=run_of(thread, "r1", [asked])))
     )
     failed_once = [asked, *answered(first, error="Nothing to set: name basket.")]
     # Failed once: the agent is run again, and calls it again.
     (second,) = asked_of_the_page(
         events_of(
-            client.post(AGUI, headers=headers, json=run_of(thread, "r2", failed_once))
+            client.post(url, headers=headers, json=run_of(thread, "r2", failed_once))
         )
     )
     # Failed twice: the turn ends in a sentence, and nothing is run again.
     ended = events_of(
         client.post(
-            AGUI,
+            url,
             headers=headers,
             json=run_of(
                 thread,
@@ -407,12 +404,10 @@ def _fails_twice(client: TestClient, headers: Dict[str, str], thread: str) -> No
 
 
 def test_the_same_page_tool_failing_twice_ends_a_visitors_turn(
-    runtime: Runtime, anonymous_shared_runtime: TestClient
+    runtime: Runtime, visitors_runtime: TestClient
 ) -> None:
-    model = make_page_agent(runtime, {"visitor_app": "notes-assistant"})
-    _fails_twice(
-        anonymous_shared_runtime, as_visitor("tab-ada-0001"), uid("thread-fails-v")
-    )
+    model = make_page_agent(runtime, AT_NOTES)
+    _fails_twice(visitors_runtime, as_visitor("tab-ada-0001"), uid("thread-fails-v"))
     assert model.calls == 2
 
 
@@ -428,7 +423,7 @@ def test_the_same_page_tool_failing_twice_ends_a_signed_in_turn(
     model = make_page_agent(
         runtime, {"agentspec_uid": "app-1", "deployment_uid": "dep-1", "version": 2}
     )
-    _fails_twice(remote, as_("ada"), uid("thread-fails-p"))
+    _fails_twice(remote, as_("ada"), uid("thread-fails-p"), OWN_AGUI)
     assert model.calls == 2
 
 
@@ -500,7 +495,7 @@ def make_shopper(runtime: Runtime) -> ShopperModel:
     from agent_runtimes.adapters.pydantic_ai_adapter import PydanticAIAdapter
     from agent_runtimes.transports import AGUITransport
 
-    agent_id = "notes-assistant"
+    agent_id = "at-notes"
     app = load_agent(SHOPPER)
     plugins.register_app(app)
     recorder = AgentRecorder(app=app, agentspec_uid="", deployment_uid="", version=0)
@@ -525,7 +520,7 @@ def make_shopper(runtime: Runtime) -> ShopperModel:
     )
     agents._agentspecs[agent_id] = {
         "agentspec": SHOPPER,
-        "agentspec_instance": {"visitor_app": "notes-assistant"},
+        "agentspec_instance": AT_NOTES,
     }
     keep_agent_recorder(agent_id, recorder)
     runtime.models[agent_id] = model  # type: ignore[assignment]
@@ -595,12 +590,12 @@ def _first_run(client: TestClient, thread: str) -> Tuple[Any, str, List[Any]]:
 
 
 def test_a_continuation_with_the_runs_server_calls_answers_in_the_same_turn(
-    runtime: Runtime, anonymous_shared_runtime: TestClient
+    runtime: Runtime, visitors_runtime: TestClient
 ) -> None:
     model = make_shopper(runtime)
-    asked, header, done = _first_run(anonymous_shared_runtime, uid("thread-sees"))
+    asked, header, done = _first_run(visitors_runtime, uid("thread-sees"))
     said = events_of(
-        anonymous_shared_runtime.post(
+        visitors_runtime.post(
             AGUI,
             headers=as_visitor("tab-ada-0001"),
             json=run_of(uid("thread-sees"), "r2", [asked, *continued(header, done)]),
@@ -610,20 +605,20 @@ def test_a_continuation_with_the_runs_server_calls_answers_in_the_same_turn(
     assert answer_of(said) == "The basket: a pan and a knife, $39.98."
     assert (model.quotes, model.headers) == (1, 1)
     # The same turn: one taken, for the message.
-    assert anonymous_shared.TURNS._taken["tab-ada-0001"] == 1
+    assert visitors.TURNS._taken["tab-ada-0001"] == 1
 
 
 def test_server_results_the_runtime_did_not_give_take_a_turn(
     runtime: Runtime,
-    anonymous_shared_runtime: TestClient,
+    visitors_runtime: TestClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv(anonymous_shared.TURNS_ENV, "10")
+    monkeypatch.setenv(visitors.TURNS_ENV, "10")
     make_shopper(runtime)
-    asked, header, done = _first_run(anonymous_shared_runtime, uid("thread-changed"))
+    asked, header, done = _first_run(visitors_runtime, uid("thread-changed"))
     # A server result changed on the way back: a turn.
     events_of(
-        anonymous_shared_runtime.post(
+        visitors_runtime.post(
             AGUI,
             headers=as_visitor("tab-ada-0001"),
             json=run_of(
@@ -633,12 +628,12 @@ def test_server_results_the_runtime_did_not_give_take_a_turn(
             ),
         )
     )
-    assert anonymous_shared.TURNS._taken["tab-ada-0001"] == 2
-    asked, header, _ = _first_run(anonymous_shared_runtime, uid("thread-made-up"))
+    assert visitors.TURNS._taken["tab-ada-0001"] == 2
+    asked, header, _ = _first_run(visitors_runtime, uid("thread-made-up"))
     # A server call the run never made: a turn.
     made_up = [{"id": "quote-made-up", "name": QUOTE, "args": "{}", "content": "{}"}]
     events_of(
-        anonymous_shared_runtime.post(
+        visitors_runtime.post(
             AGUI,
             headers=as_visitor("tab-ada-0001"),
             json=run_of(
@@ -646,7 +641,7 @@ def test_server_results_the_runtime_did_not_give_take_a_turn(
             ),
         )
     )
-    assert anonymous_shared.TURNS._taken["tab-ada-0001"] == 4
+    assert visitors.TURNS._taken["tab-ada-0001"] == 4
 
 
 # --- how many rounds of the page's tools a message takes ---------------------------
@@ -734,7 +729,8 @@ def make_agent_on(runtime: Runtime, model: Any, instance: Dict[str, Any]) -> Any
     from agent_runtimes.adapters.pydantic_ai_adapter import PydanticAIAdapter
     from agent_runtimes.transports import AGUITransport
 
-    agent_id = "notes-assistant"
+    # A visitor's agent is their address's; anybody else's, the example's.
+    agent_id = "at-notes" if instance.get("visitor_app") else "notes-assistant"
     app = load_agent(ASSISTANT)
     plugins.register_app(app)
     recorder = AgentRecorder(app=app, agentspec_uid="", deployment_uid="", version=0)
@@ -788,9 +784,9 @@ def page_answers(events: List[Dict[str, Any]], tools: List[str]) -> List[Any]:
 
 
 def test_a_ten_slide_deck_laid_out_in_one_call_takes_two_rounds(
-    runtime: Runtime, anonymous_shared_runtime: TestClient
+    runtime: Runtime, visitors_runtime: TestClient
 ) -> None:
-    model = make_agent_on(runtime, DeckModel(), {"visitor_app": "notes-assistant"})
+    model = make_agent_on(runtime, DeckModel(), AT_NOTES)
     tools = [DECK_CREATE, DECK_ADD_SLIDES]
     names = [tool.name for tool in tools]
 
@@ -800,9 +796,7 @@ def test_a_ten_slide_deck_laid_out_in_one_call_takes_two_rounds(
             "tools": [tool.model_dump(mode="json", by_alias=True) for tool in tools],
         }
         return events_of(
-            anonymous_shared_runtime.post(
-                AGUI, headers=as_visitor("tab-ada-0001"), json=body
-            )
+            visitors_runtime.post(AGUI, headers=as_visitor("tab-ada-0001"), json=body)
         )
 
     history: List[Any] = [UserMessage(id="u1", content="A deck of our spring launch.")]
@@ -817,22 +811,22 @@ def test_a_ten_slide_deck_laid_out_in_one_call_takes_two_rounds(
     assert (
         answer_of(events) == "The deck holds ten slides; Present shows it full screen."
     )
-    assert anonymous_shared.TURNS._taken["tab-ada-0001"] == 1
+    assert visitors.TURNS._taken["tab-ada-0001"] == 1
 
 
 def _rounds(
-    client: TestClient, headers: Dict[str, str], thread: str
+    client: TestClient, headers: Dict[str, str], thread: str, url: str = AGUI
 ) -> List[List[Dict[str, Any]]]:
     history: List[Any] = [UserMessage(id="u1", content="Show the basket.")]
     events = events_of(
-        client.post(AGUI, headers=headers, json=run_of(thread, "r1", history))
+        client.post(url, headers=headers, json=run_of(thread, "r1", history))
     )
     said = [events]
     for round_ in range(1, ROUNDS_A_MESSAGE + 2):
         history = [*history, *page_answers(events, [HEADER.name])]
         events = events_of(
             client.post(
-                AGUI, headers=headers, json=run_of(thread, f"r{round_ + 1}", history)
+                url, headers=headers, json=run_of(thread, f"r{round_ + 1}", history)
             )
         )
         said.append(events)
@@ -845,12 +839,10 @@ def test_a_message_takes_ten_rounds_of_page_tools() -> None:
 
 
 def test_the_eleventh_round_of_page_tools_ends_a_visitors_turn(
-    runtime: Runtime, anonymous_shared_runtime: TestClient
+    runtime: Runtime, visitors_runtime: TestClient
 ) -> None:
-    model = make_agent_on(runtime, LoopingModel(), {"visitor_app": "notes-assistant"})
-    said = _rounds(
-        anonymous_shared_runtime, as_visitor("tab-ada-0001"), uid("thread-rounds-v")
-    )
+    model = make_agent_on(runtime, LoopingModel(), AT_NOTES)
+    said = _rounds(visitors_runtime, as_visitor("tab-ada-0001"), uid("thread-rounds-v"))
     # The person's run, then ten rounds that each ask the page again: the
     # sixth runs, the eleventh ends the turn.
     assert asked_of_the_page(said[6]) == ["loop-7"]
@@ -862,7 +854,7 @@ def test_the_eleventh_round_of_page_tools_ends_a_visitors_turn(
         rounds=ROUNDS_A_MESSAGE, tool=HEADER.name
     )
     assert model.calls == ROUNDS_A_MESSAGE + 1
-    assert anonymous_shared.TURNS._taken["tab-ada-0001"] == 1
+    assert visitors.TURNS._taken["tab-ada-0001"] == 1
 
 
 def test_the_eleventh_round_of_page_tools_ends_a_signed_in_turn(
@@ -878,7 +870,7 @@ def test_the_eleventh_round_of_page_tools_ends_a_signed_in_turn(
         LoopingModel(),
         {"agentspec_uid": "app-1", "deployment_uid": "dep-1", "version": 2},
     )
-    said = _rounds(remote, as_("ada"), uid("thread-rounds-p"))
+    said = _rounds(remote, as_("ada"), uid("thread-rounds-p"), OWN_AGUI)
     assert asked_of_the_page(said[6]) == ["loop-7"]
     assert asked_of_the_page(said[ROUNDS_A_MESSAGE]) == [f"loop-{ROUNDS_A_MESSAGE + 1}"]
     assert answer_of(said[ROUNDS_A_MESSAGE + 1]) == TOO_MANY_ROUNDS.format(
@@ -889,6 +881,6 @@ def test_the_eleventh_round_of_page_tools_ends_a_signed_in_turn(
 
 @pytest.fixture(autouse=True)
 def _no_turns_left_over() -> Iterator[None]:
-    anonymous_shared.forget_turns()
+    visitors.forget_turns()
     yield
-    anonymous_shared.forget_turns()
+    visitors.forget_turns()

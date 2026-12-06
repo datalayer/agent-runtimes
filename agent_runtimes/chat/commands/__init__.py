@@ -56,7 +56,9 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
         "Session",
         (
             "help",
+            "about",
             "status",
+            "whoami",
             "clear",
             "cls",
             "exit",
@@ -71,7 +73,15 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Context", ("context", "context_export")),
     (
         "Agents",
-        ("agents", "models", "decisions", "tools", "tools_last", "codemode_toggle"),
+        (
+            "agents",
+            "agentspec",
+            "models",
+            "decisions",
+            "tools",
+            "tools_last",
+            "codemode_toggle",
+        ),
     ),
     ("Capabilities", ("mcp_servers", "skills", "code_sandbox")),
     (
@@ -85,7 +95,7 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "surface",
         ),
     ),
-    ("Fun", ("rain", "about", "gif")),
+    ("Fun", ("matrix", "gif")),
 )
 
 
@@ -141,6 +151,7 @@ def build_registry(
         installed plugins contributed.
     """
     from . import (
+        about,
         agents,
         browser,
         browser_document,
@@ -169,14 +180,17 @@ def build_registry(
         tools_last,
         transfer,
         voice,
+        whoami,
     )
 
     # Core commands always registered
     modules = [
+        about,
         context,
         clear,
         help,
         status,
+        whoami,
         exit,
         agents,
         tools,
@@ -206,9 +220,9 @@ def build_registry(
 
     # Conditionally add egg commands
     if eggs:
-        from . import about, gif, rain
+        from . import gif, matrix
 
-        modules.extend([rain, about, gif])
+        modules.extend([matrix, gif])
 
     # Conditionally add jupyter command
     if jupyter_url:

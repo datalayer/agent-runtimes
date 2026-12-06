@@ -330,6 +330,10 @@ export const useChatStore = create<ChatStore>()(
         },
 
         clearMessages: () => {
+          // A cleared chat is a new conversation: its adapter lets go of the
+          // one before (the session id it sent), or the next message would
+          // go on with the history the runtime keeps under it.
+          get().protocolAdapter?.resetConversation?.();
           set({ messages: [] }, false, 'clearMessages');
         },
 

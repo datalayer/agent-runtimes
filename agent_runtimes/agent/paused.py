@@ -133,7 +133,7 @@ class ResumePlan:
     """The session's address, what the prompt resumes."""
     agentspec_uid: str = ""
     """For an agent's session, the agent to start (its uid);
-    ``""`` for a runtime agent's, whose catalogue agentspec is started."""
+    ``""`` for an agent made in the runtime's, whose catalogue agentspec is started."""
     deployment: str = ""
     """For a deployment's session, the deployment a runtime is launched for."""
     team_run: str = ""
@@ -249,12 +249,10 @@ PLACE_TITLES = {ON_THIS_MACHINE: "On this machine", ON_DATALAYER: "On Datalayer"
 #: How the sessions of each place are kept, in a sentence: said under the
 #: place's title by the picker and by `agent sessions` printed.
 MANAGED_BY_PLACE = {
-    ON_THIS_MACHINE: "A session is kept in the files of its agent on this machine, under its "
-    "address <agent>:<session>, until you delete it, seen only here and resumed by a runtime "
-    "on this machine.",
-    ON_DATALAYER: "A session is kept by its runtime on Datalayer (paused, by the platform), seen "
-    "on the web, in the desktop app and from any machine signed in, and resumed on a runtime "
-    "Datalayer launches. Signed out, only the sessions on this machine are listed.",
+    ON_THIS_MACHINE: "A session is kept in its agent's files here, as <agent>:<session>, "
+    "until you delete it; only this machine sees and resumes it.",
+    ON_DATALAYER: "A session is kept paused by Datalayer, seen and resumed from the web, the "
+    "desktop app and any signed-in machine. Signed out, only this machine's are listed.",
 }
 
 #: The same, each sentence naming its place: said by `/sessions` and by
@@ -675,7 +673,7 @@ def fork_command(row: Paused) -> str:
     if row.team_run:
         return f"agent-teams sessions clone {row.team_run}"
     if row.agentspec_uid.startswith("team:"):
-        return "agent-teams sessions clone <run> (`agent-teams sessions list --all` names its run)"
+        return "agent-teams sessions clone <run> (`agent-teams sessions ls --all` names its run)"
     return f"agent sessions fork {row.session_address}"
 
 
@@ -709,7 +707,7 @@ def paused_line(row: Paused, now: Optional[datetime] = None) -> str:
     return " · ".join(
         part
         for part in (
-            f"{'Runtime agent' if row.kind == 'runtime-agent' else 'Agent'} session",
+            "Agent session",
             row.agent
             if row.kind == "runtime-agent"
             else (row.agentspec_name or row.agentspec_uid),

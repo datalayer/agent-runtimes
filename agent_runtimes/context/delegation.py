@@ -438,6 +438,30 @@ def delegated_budget(meta: Any) -> dict[str, Any] | None:
     return dict(budget) if isinstance(budget, Mapping) and budget else None
 
 
+def delegated_model(meta: Any) -> str | None:
+    """
+    The model an A2A message asks its run on (``datalayer.model``), when it asks one.
+
+    A Battle's contestant that plays an agent on a runtime with its model
+    overridden asks each turn on that model. The adapter runs it only when it
+    is one the agent offers (`models.offered.run_model_refusal`): a caller
+    picks among the owner's models, never another.
+
+    Parameters
+    ----------
+    meta : Any
+        The A2A message's ``metadata``.
+
+    Returns
+    -------
+    str | None
+        The model's id; ``None`` for the agent's own.
+    """
+    ours = _ours(meta)
+    model = ours.get("model") if ours is not None else None
+    return model.strip() if isinstance(model, str) and model.strip() else None
+
+
 def refusal_meta(budget_reached: ModelBudgetReached) -> dict[str, Any]:
     """
     What a worker says back, in the delegation's own place, when its budget stopped it.

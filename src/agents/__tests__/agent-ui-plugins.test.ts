@@ -54,7 +54,8 @@ describe('the chat’s UI, merged', () => {
     ]);
     expect(new Set(ids).size).toBe(ids.length);
     const marketer = agentUiIdsOf('marketer');
-    expect(marketer.slice(0, 2)).toEqual(['a2ui-surface', 'x-budget']);
+    // As its spec lists them: the chat first, then its surface and its budget.
+    expect(marketer.slice(0, 3)).toEqual(['chat', 'a2ui-surface', 'x-budget']);
     expect(marketer).toEqual(
       expect.arrayContaining([
         'browser-session',
@@ -119,7 +120,7 @@ describe('the seed agents’ UI', () => {
     'accountant',
     'traveller',
     'terra',
-    'steward-aws',
+    'clouder',
     'data-analyst',
     'functional-analyst',
   ];
@@ -149,7 +150,7 @@ describe('the seed agents’ UI', () => {
     expect(agentUiIdsOf('terra')).toEqual(
       expect.arrayContaining(['earth-scenes', 'earth-index']),
     );
-    expect(agentUiIdsOf('steward-aws')).toContain('aws-savings');
+    expect(agentUiIdsOf('clouder')).toContain('aws-savings');
   });
 
   it('has a UI spec for every agent UI plugin', () => {
@@ -176,7 +177,7 @@ describe('the seed agents’ UI', () => {
       'data-analyst',
       'functional-analyst',
       'terra',
-      'steward-aws',
+      'clouder',
     ]) {
       const right = agentUiChoicesOf(agent)
         .filter(choice => choice.placement === 'right')
@@ -314,7 +315,7 @@ describe('the six seed agents that bring cards', () => {
     'accountant',
     'traveller',
     'terra',
-    'steward-aws',
+    'clouder',
   ])('%s has UI in the chat and an A2UI message', agent => {
     const choices = agentUiChoicesOf(agent);
     expect(choices.some(choice => choice.placement !== 'message')).toBe(true);
@@ -374,7 +375,7 @@ describe('what a visitor sees locked', () => {
   });
 
   it('comes with the demo Marketer’s agent on the visitors’ path, though its app names only the chat', () => {
-    const app = AGENT_CATALOGUE['marketer-anonymous-shared'];
+    const app = AGENT_CATALOGUE['marketer-demo'];
     expect(app.extends).toMatch(/^marketer/);
     expect(agentPreset(app, { visitor: true }).plugins.map(nameOf)).toContain(
       LOCKED,

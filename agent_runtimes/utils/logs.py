@@ -87,3 +87,35 @@ __all__ = [
     "asked_verbose",
     "quiet_loggers",
 ]
+
+
+def cli_log_level(argv: Sequence[str]) -> int:
+    """INFO, but WARNING for `agent-runtimes mcp …` without `-v`.
+
+    `mcp` prints a result meant for `| jq`; the libraries the CLI imports
+    (botocore at the chat import) log at INFO before any command runs.
+    """
+    words = [word for word in argv[1:] if not word.startswith("-")]
+    if words[:1] == ["mcp"] and not {"-v", "--verbose"} & set(argv[1:]):
+        return logging.WARNING
+    return logging.INFO
+
+
+def configure_cli_logging(argv: Sequence[str], environ: Mapping[str, str]) -> None:
+    """The command line's logging, set as its entry point is imported (once:
+    `logging.basicConfig` leaves a configured root as it is).
+
+    AWS's SDK says at INFO where it found its credentials, over whatever the
+    command prints (`agent sessions`), and httpx a line per request (`agent
+    runtimes get`): every library of `QUIET_LOGGERS` is shown when asked for,
+    its warnings always.
+    """
+    import sys
+
+    logging.basicConfig(
+        level=cli_log_level(argv),
+        stream=sys.stderr,
+        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    )
+    if not asked_verbose(argv[1:], environ):
+        quiet_loggers(QUIET_LOGGERS)

@@ -34,7 +34,7 @@ def test_every_runtime_member_of_every_scene_is_served_once_in_order(
     serve_scenes,
 ) -> None:
     assert serve_scenes.runtime_members() == [
-        "online-shop",
+        "online-shop-demo",
         "code-explainer",
         "crop-monitoring",
         "disaster-assessment",
@@ -49,7 +49,7 @@ def test_accounting_keeps_its_port_and_the_others_take_the_next_ones(
 ) -> None:
     members = serve_scenes.runtime_members()
     assert serve_scenes.ports_of(members) == {
-        "online-shop": 8768,
+        "online-shop-demo": 8768,
         "code-explainer": 8769,
         "crop-monitoring": 8770,
         "disaster-assessment": 8771,
@@ -100,5 +100,5 @@ def test_a_member_refused_is_said_not_raised(serve_scenes, monkeypatch, capsys) 
     monkeypatch.setattr(apps, "configure_on", refuse)
     assert serve_scenes.serve("http://127.0.0.1:8770", "change-detection") is False
     out = capsys.readouterr().out
-    assert "Change detection is not served on http://127.0.0.1:8770" in out
+    assert "Change Detector is not served on http://127.0.0.1:8770" in out
     assert "earthdata did not start" in out

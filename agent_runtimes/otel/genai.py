@@ -17,8 +17,7 @@ its arguments, its result) and ``chat`` per model request, each with its
   :data:`SCOPE`.
 - **The content.** Prompts, answers, tool arguments and results are captured
   as ``OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT`` says (on unless it
-  says ``false``), and never in a visitor's turn nor on the anonymous shared
-  runtime: decided as each span is written, not when the agent is made.
+  says ``false``), and never in a visitor's turn: decided as each span is written, not when the agent is made.
 - **Where they go.** To the process's tracer provider, the Datalayer exporter
   of the platform's otel service. On AgentCore Runtime
   (``AGENT_RUNTIMES_TARGET=agentcore``), also to the OTLP endpoint
@@ -138,20 +137,17 @@ def content_setting(environ: Optional[Mapping[str, str]] = None) -> bool:
 
 
 def _a_visitor_s() -> bool:
-    """Tell whether the turn under way is a visitor's, or the runtime the visitors'."""
-    from agent_runtimes.agents.anonymous_shared import (
-        anonymous_shared_runtime,
-        in_visitor_turn,
-    )
+    """Tell whether the turn under way is a visitor's."""
+    from agent_runtimes.agents.visitors import in_visitor_turn
 
-    return anonymous_shared_runtime() or in_visitor_turn()
+    return in_visitor_turn()
 
 
 class GenAIInstrumentationSettings(InstrumentationSettings):
     """The settings of pydantic-ai, content decided as each span is written.
 
-    ``include_content`` is the setting given, except in a visitor's turn
-    and on the Anonymous Shared Runtime, where it is always ``False``.
+    ``include_content`` is the setting given, except in a visitor's turn,
+    where it is always ``False``.
     """
 
     @property

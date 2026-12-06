@@ -16,7 +16,7 @@
  */
 
 import type { JSX } from 'react';
-import { Heading } from '@primer/react';
+import { Heading, Truncate as NameTruncate } from '@primer/react';
 import { Box, FluentEmoji, Truncate } from '@datalayer/primer-addons';
 import type { AgentWorkspaceContext } from '../../core';
 import { presentationOrFail, useWorkspaceAgentId } from './agentOfWorkspace';
@@ -55,12 +55,18 @@ export function AgentIdentity({
           fontSize: 2,
           fontWeight: 'semibold',
           lineHeight: '20px',
-          flexShrink: 0,
+          // Half the row, the description the other half (both `1 1 0`): each
+          // seen, each cut with "…" by its Truncate, its whole in the tooltip.
+          // The description hidden in a short row, the name takes it all.
+          flex: '1 1 0',
+          minWidth: 0,
           whiteSpace: 'nowrap',
         }}
         data-agent-identity-name=""
       >
-        {agent.name}
+        <NameTruncate title={agent.name} maxWidth="100%">
+          {agent.name}
+        </NameTruncate>
       </Heading>
       {/* A row too short to say it leaves it out, rather than show its first letter ("W…"): primer-addons' Truncate keeps
           the container query in its sx. */}
@@ -71,7 +77,7 @@ export function AgentIdentity({
           // A block, not Truncate's `display: inherit`: inherited, it is the row's flex, where text-overflow does not
           // apply, and the description was cut with no trailing "…".
           display: 'block',
-          flex: '1 1 auto',
+          flex: '1 1 0',
           minWidth: 0,
           fontSize: 1,
           color: 'fg.muted',

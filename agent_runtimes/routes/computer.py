@@ -69,7 +69,7 @@ from agent_runtimes.agents.computer import (
 )
 from agent_runtimes.types import AgentSpec
 
-router = APIRouter(prefix="/agents/agents/{agent}/computer", tags=["agentspecs"])
+router = APIRouter(prefix="/agents/agents/{agent}/computer", tags=["specs"])
 
 
 class RunRequest(BaseModel):

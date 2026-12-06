@@ -170,7 +170,7 @@ class CodeSandboxExecService:
                 console.print(
                     "[yellow]Hint: Make sure you're authenticated. You can:[/yellow]"
                 )
-                console.print("[yellow]  1. Run 'dla login' to authenticate[/yellow]")
+                console.print("[yellow]  1. Run 'dla signin' to authenticate[/yellow]")
                 console.print(
                     "[yellow]  2. Set DATALAYER_API_KEY environment variable[/yellow]"
                 )
@@ -619,7 +619,7 @@ def main(
         help="Output report filename/path. Defaults to <input-name>.out.json next to the input file.",
     ),
 ) -> None:
-    """Execute a Python file or Jupyter notebook on a Datalayer code sandbox."""
+    """Execute a Python file or Jupyter notebook on a Datalayer sandbox."""
 
     auth_token = token
 
@@ -862,7 +862,7 @@ def _select_code_sandbox(token: Optional[str] = None) -> str:
         runtimes = client.list_runtimes()
 
         if not runtimes:
-            console.print("[yellow]No code sandbox is running.[/yellow]")
+            console.print("[yellow]No sandbox is running.[/yellow]")
 
             should_create = typer.confirm(
                 "No code sandbox is available. Create one now?",
@@ -1008,7 +1008,7 @@ def _select_code_sandbox(token: Optional[str] = None) -> str:
     except Exception as e:
         console.print(f"[red]Error checking available code sandboxes: {e}[/red]")
         console.print(
-            "[yellow]Hint: Make sure you're authenticated with 'dla login'[/yellow]"
+            "[yellow]Hint: Make sure you're authenticated with 'dla signin'[/yellow]"
         )
         raise typer.Exit(1)
 

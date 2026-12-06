@@ -158,3 +158,33 @@ def test_the_egress_cell_reads_a_list_or_a_string() -> None:
         sandboxes_command._egress_label(_info(egress="a.example:22")) == "a.example:22"
     )
     assert sandboxes_command._egress_label(_info()) == ""
+
+
+def test_a_launch_of_an_agent_sends_none_of_its_launch_choices() -> None:
+    transport = _Transport()
+    client = RuntimesClient(transport)
+    client.create(
+        environment_name="ai-agents-env",
+        credits_limit=1.0,
+        agent_spec_id="assistant",
+        agentspec={"id": "assistant"},
+        billing_entity_uid="01ME",
+        agent_uid="01AGENT",
+    )
+    client.create(
+        environment_name="ai-agents-env",
+        credits_limit=1.0,
+        client_id="kagent",
+        agent_uid="ns/agent",
+    )
+    agent, kagent = transport.bodies
+    assert agent["agent_uid"] == "01AGENT"
+    assert not {
+        "credits_limit",
+        "agent_spec_id",
+        "agentspec",
+        "billing_entity_uid",
+    } & set(agent)
+    assert kagent["credits_limit"] == 1.0, (
+        "a Kagent Agent is not an Operator Agent: its launch is priced as sent"
+    )

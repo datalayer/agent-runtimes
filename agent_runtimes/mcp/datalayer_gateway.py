@@ -19,7 +19,6 @@ import os
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from agent_runtimes.mcp.displays import DisplayMCPToolset
 from agent_runtimes.mcp.tracing import tracing_client
 
 logger = logging.getLogger(__name__)
@@ -112,7 +111,6 @@ def toolsets_for_the_run(
     companies: tuple[tuple[str, str], ...] = (),
     company_tools: frozenset[str] | None = None,
     renew: Callable[[str], Awaitable[str]] | None = None,
-    owners_books: frozenset[str] = frozenset(),
 ) -> list[Any]:
     """
     A run's toolsets, with the Datalayer gateway reached as the run.
@@ -149,10 +147,6 @@ def toolsets_for_the_run(
         after the deployment moved to a new spec version): given the stale
         token, the new one, or `""` for none. Given to the toolsets reached
         with `token`, never to those reached with `users_token` or the books.
-    owners_books : frozenset[str]
-        The gateway's servers a visitor's run of a public demo of the account
-        that keeps the demo books reaches with that account's own key
-        (`battle_books.owners_servers_of_the_run`); none elsewhere.
 
     Returns
     -------
@@ -163,6 +157,10 @@ def toolsets_for_the_run(
         some of its toolsets), each with a gateway toolset authenticated by
         the run's token, and the same toolsets chosen, in its place.
     """
+    # Here, not at the top: it loads pydantic_ai, which `gateway_url` (read by
+    # `datalayer mcp`) must not.
+    from agent_runtimes.mcp.displays import DisplayMCPToolset
+
     kept: list[Any] = []
     swapped: list[Any] = []
     # Whether the run reaches the gateway at all: a server of it left out is never handed back
@@ -176,11 +174,10 @@ def toolsets_for_the_run(
             continue
         reaches = True
         bearer = users_token if server_id in in_users_name else token
-        # A catalogue Battle's run on the books reaches them with the books
-        # key; a server started with it is left out of any other run.
+        # A catalogue Battle's run on the books reaches them with the books key.
         from agent_runtimes.agents.battle_books import books_bearer
 
-        books = books_bearer(server_id, owners_books)
+        books = books_bearer(server_id)
         if books is not None:
             bearer = books
         renews = renew if books is None and server_id not in in_users_name else None

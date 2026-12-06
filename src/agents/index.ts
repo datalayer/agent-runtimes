@@ -365,7 +365,7 @@ export {
   type AgentRunsOn,
   type AgentOnRuntime,
   type AgentOnServer,
-  type AgentAnonymousShared,
+  type AgentAsVisitor,
   type ResolvedAgent,
 } from './Agent';
 // What an agent is, from its spec's `presentation`, in the left panel:

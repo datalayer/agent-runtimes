@@ -7,7 +7,7 @@
  * `@datalayer/agent-plugin-agent-codemode` — codemode, as a capacity.
  *
  * Two plugins from one mould, because codemode is best understood as a
- * comparison: {@link AgentCodemodePlugin} mounts the `web-researcher-codemode`
+ * comparison: {@link AgentCodemodePlugin} mounts the `web-researcher-codemode-demo`
  * agent, whose MCP tools are converted into programmatic tools the model
  * composes in code; {@link AgentNoCodemodePlugin} mounts
  * `web-researcher`, the same tools raw. The codemode example mounts
@@ -30,7 +30,7 @@ export const AgentCodemodePlugin = defineAgentCapacityPlugin({
   key: 'codemode',
   displayName: 'Agent Codemode',
   description: 'MCP tools converted into programmatic tools.',
-  specId: 'web-researcher-codemode',
+  specId: 'web-researcher-codemode-demo',
   octicon: 'code-square',
   emoji: '🧑‍💻',
   codemode: true,

@@ -176,7 +176,7 @@ def test_the_deployments_agent_is_made_at_the_first_invocation_and_its_session_r
         agentcore.post("/invocations", headers=as_("ada"), json=run_of(("user", "One")))
     )
     assert answer_of(first).startswith("Heard 1: One")
-    # Made once, as the keeper makes an always-on deployment's, with the caller's token.
+    # Made once, as the keeper makes an always-on agent's, with the caller's token.
     [payload] = made
     assert payload["bearer"] == "ada"
     assert payload["name"] == "notes-assistant"
@@ -247,7 +247,7 @@ NEEDS_A_SECRET = {
     "name": "Scout",
     # Its github skill requires GITHUB_TOKEN (Tavily, which web-researcher names,
     # is optional: it would start without it).
-    "extends": "skills-agent:0.0.1",
+    "extends": "skill-runner:0.0.1",
 }
 
 STARTS_WITHOUT_TAVILY = {

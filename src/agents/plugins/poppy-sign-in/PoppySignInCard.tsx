@@ -23,6 +23,7 @@ import { Button, Flash, Heading, Text } from '@primer/react';
 import { CopyIcon, LinkExternalIcon } from '@primer/octicons-react';
 import { Box } from '@datalayer/primer-addons';
 import QRCode from 'react-qr-code';
+import { organizationMonogram } from '@datalayer/personal-agent-protocol';
 import type { ToolCallRenderContext } from '../../../types/chat';
 import {
   PAP_SIGN_IN_CHANNEL,
@@ -118,9 +119,33 @@ export function PoppySignInCard({
       bg="canvas.subtle"
       maxWidth={480}
     >
-      <Heading as="h4" sx={{ fontSize: 2, mb: 1 }}>
-        {title}
-      </Heading>
+      <Box display="flex" alignItems="center" sx={{ gap: 2, mb: 1 }}>
+        {org ? (
+          // The company's placeholder, drawn here (PAP draft 1.1 guides): its logo is
+          // never loaded from the company's own address on the person's device.
+          <Box
+            aria-hidden="true"
+            data-poppy-company-monogram={organizationMonogram(org)}
+            display="flex"
+            alignItems="center"
+            justifyContent="center"
+            sx={{
+              width: 28,
+              height: 28,
+              borderRadius: 2,
+              bg: 'neutral.muted',
+              fontWeight: 'bold',
+              fontSize: 0,
+              flexShrink: 0,
+            }}
+          >
+            {organizationMonogram(org)}
+          </Box>
+        ) : null}
+        <Heading as="h4" sx={{ fontSize: 2, m: 0 }}>
+          {title}
+        </Heading>
+      </Box>
       <Text as="p" sx={{ mt: 0, mb: 2, color: 'fg.muted', fontSize: 1 }}>
         {read.mode === 'device'
           ? PAP_SIGN_IN_WORDS.device

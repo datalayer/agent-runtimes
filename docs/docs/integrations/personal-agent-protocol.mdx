@@ -141,16 +141,17 @@ turn each on, and both are off by default
 | --- | --- | --- |
 | `offline_access` | `PoppyPersonalAgentCapability(offline_access=True)`, or `AGENT_RUNTIMES_PAP_OFFLINE_ACCESS=true` | a sign-in also names the `offline_access` scope when the company's issuer lists it in `scopes_supported` (some issuers give a refresh token only then); it is never one of the scopes granted, and never a scope a caller asks for by name |
 | operator signatures at the authorization server | `operator_signer(key, signature_agent=..., oauth_endpoints=True)`, or `AGENT_RUNTIMES_PAP_OPERATOR_SIGNS_OAUTH=true` | the `pap.operatorSigner` a host contributes also signs the agent's requests to a company's pushed authorization request, token, device authorization and revocation endpoints, over their content digest |
+| terms of service of a company at an agent's address | `company_config(..., terms="https://...")`, or `AGENT_RUNTIMES_PAP_COMPANY_TERMS=https://...` | the company's `poppy.json` links that HTTPS URL as `tos_uri` on its agent, its OpenAPI API and its MCP server; a 1.0 personal agent ignores the field, and linking it is never a person's acceptance |
 
-Both need a PAP SDK that has them: its pre-release, which an installation
+Each needs a PAP SDK that has it: its pre-release, which an installation
 names itself, since `pip` never takes a pre-release otherwise:
 
 ```bash
-pip install agent-runtimes "personal-agent-protocol==1.1.0a1"
+pip install agent-runtimes "personal-agent-protocol==1.1.0a2"
 ```
 
 On the stable SDK (1.0.x), which a plain `pip install agent-runtimes` gives,
-both stay off and nothing changes; a setting turned on there is refused when
+each stays off and nothing changes; a setting turned on there is refused when
 the host starts (`PoppyDraftUnavailable`, naming the SDK it needs), never
 silently off.
 
@@ -527,7 +528,7 @@ an account, and none reaches a Datalayer service.
 | `company-discovery`, `agent-identity` | `PoppyPersonalAgentCapability`: verified public summaries | live |
 | `local-personal-agent` | `PoppyPersonalAgentCapability` with the host's reactor: Session, Device Sign-In, conversation, an operation the person approves | demo worlds |
 | `local-company` | `PoppyCompanyCapability`: the agent as a company over A2A, an operation performed once through its ticket | in process |
-| `shop` | The Online Shop (`online-shop`) as a company and a personal agent buying from it: products with their photos, a quote, a test order approved and placed once — nothing charged, nothing shipped | in process |
+| `shop` | The Online Shop (`online-shop-demo`) as a company and a personal agent buying from it: products with their photos, a quote, a test order approved and placed once — nothing charged, nothing shipped | in process |
 | `delegation`, `session-lifecycle`, `browser-session` | Sessions: delegated keys, a random `sid`, `invalid_session`, browser join | in process |
 | `direct-sign-in-boundary`, `direct-sign-in-lifecycle` | Direct Sign-In: state, PKCE, partial consent | in process |
 | `device-sign-in` | Device Sign-In: link, code, paced polling | in process |

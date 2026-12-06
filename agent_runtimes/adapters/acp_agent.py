@@ -146,21 +146,38 @@ class HarnessRefused(RuntimeError):
 # -- launching -----------------------------------------------------------------------
 
 
+#: Names the harness home in place of ``~/.datalayer`` (the runtime image's,
+#: whose user has no home of its own).
+HARNESS_HOME_VARIABLE = "AGENT_RUNTIMES_HARNESS_HOME"
+
+
+def harness_home() -> Path:
+    """Where ``agent harness setup`` installs adapters and a harness launches them from.
+
+    Each adapter is in ``<home>/harnesses/<id>@<version>``, installed with
+    ``npm install --prefix`` at the catalogue's pinned version. The home is
+    ``$AGENT_RUNTIMES_HARNESS_HOME``, else ``~/.datalayer``, where the
+    runtime keeps its other local state.
+    """
+    named = os.environ.get(HARNESS_HOME_VARIABLE, "").strip()
+    return Path(named) if named else Path.home() / ".datalayer"
+
+
 def launch_command(harness: HarnessSpec, *, home: Path | None = None) -> list[str]:
     """The command that launches ``harness`` here, resolved; a refusal when nothing can.
 
     An adapter the spec launches through ``npx -y <package>@<version>`` is
     never fetched at first run: it is looked for where
-    ``agent-shield setup --harness <id>`` installs it
-    (``~/.agent-shield/harnesses/<id>@<version>/node_modules/.bin``) and
-    then on the PATH, where the runtime image installs it at build.
+    ``agent harness setup <id>`` installs it
+    (``~/.datalayer/harnesses/<id>@<version>/node_modules/.bin``, see
+    :func:`harness_home`) and then on the PATH.
 
     Parameters
     ----------
     harness : HarnessSpec
         The catalogue's spec.
     home : Path, optional
-        The Shield's home, for a test; ``$AGENT_SHIELD_HOME`` or ``~/.agent-shield``.
+        The harness home, for a test; :func:`harness_home` by default.
 
     Returns
     -------
@@ -189,7 +206,9 @@ def launch_command(harness: HarnessSpec, *, home: Path | None = None) -> list[st
     if not name:
         name, version = package, harness.registered.version
     executable = EXECUTABLES.get(name, name.rpartition("/")[2])
-    installed = harness_bin(harness_prefix(harness.id, version, home), executable)
+    installed = harness_bin(
+        harness_prefix(harness.id, version, home or harness_home()), executable
+    )
     on_path = shutil.which(executable)
     rest = [arg for arg in acp.args if arg not in ("-y", package)]
     if installed.is_file():
@@ -198,8 +217,8 @@ def launch_command(harness: HarnessSpec, *, home: Path | None = None) -> list[st
         return [on_path, *rest]
     raise HarnessRefused(
         f"{harness.name}'s adapter {name}@{version} is not installed: neither "
-        f"{installed} (`agent-shield setup --harness {harness.id}`) nor "
-        f"{executable!r} on the PATH (the runtime image installs it at build, SH-05)."
+        f"{installed} (`agent harness setup {harness.id}`) nor "
+        f"{executable!r} on the PATH."
     )
 
 
@@ -252,7 +271,7 @@ def harness_environment(
             )
     installed = installed_bin(harness)
     if installed is not None:
-        # An adapter installed in the Shield's prefix finds the program it
+        # An adapter installed in the harness home finds the program it
         # spawns beside itself: pi-acp runs `pi` from the PATH.
         given["PATH"] = os.pathsep.join(
             [
@@ -264,7 +283,7 @@ def harness_environment(
 
 
 def installed_bin(harness: HarnessSpec, *, home: Path | None = None) -> Path | None:
-    """The Shield-prefix ``bin`` directory the harness launches from, or ``None``
+    """The harness home's ``bin`` directory the harness launches from, or ``None``
     when it launches from the PATH, or cannot launch here.
     """
     try:
@@ -274,7 +293,9 @@ def installed_bin(harness: HarnessSpec, *, home: Path | None = None) -> Path | N
     executable = Path(command[0])
     if harness.acp is None or harness.acp.command != "npx":
         return None
-    prefix = harness_prefix(harness.id, harness.registered.version, home)
+    prefix = harness_prefix(
+        harness.id, harness.registered.version, home or harness_home()
+    )
     return executable.parent if prefix in executable.parents else None
 
 
@@ -1121,7 +1142,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
     async def _await_routed_token(self) -> float:
         """Wait, bounded, for the runtime's token when a routed harness has none yet.
 
-        An always-on deployment's first keep on a fresh runtime starts its harness
+        An always-on agent's first keep on a fresh runtime starts its harness
         as the companion is still giving the runtime its token: the start
         waits `INFERENCE_TOKEN_WAIT` for it rather than refusing. An expired
         token is not waited on — a new one is not coming.
@@ -1448,6 +1469,9 @@ class ACPAgent(BaseAgent, ShieldProxy):
                 authority,
             )
         kept = known or await self._kept_session(runtime_session)
+        # What a session of the harness that cannot be brought back is given
+        # in its place: the conversation so far, as text, with its first prompt.
+        given = GivenBack.of(context.conversation_history)
         # What the session is lent: the gateway's toolsets with the run's
         # credential, in the shape the harness takes.
         servers = self._lent_servers(self._bearer_of(context))
@@ -1466,9 +1490,10 @@ class ACPAgent(BaseAgent, ShieldProxy):
                 return await self._new_session(
                     runtime_session,
                     f"{self.harness.name} could not load its session {kept} ({_message_of(exc)}): "
-                    "it starts over; the earlier turns of this conversation were not replayed to it.",
+                    f"{_starts_again(given)}",
                     servers,
                     authority,
+                    given=given,
                 )
             try:
                 await self._channel_drain(kept)
@@ -1508,14 +1533,13 @@ class ACPAgent(BaseAgent, ShieldProxy):
         if kept and not self.loads_sessions:
             sentence = (
                 f"{self.harness.name} advertises no loadSession, so its session {kept} cannot be loaded: "
-                "it starts over; the earlier turns of this conversation were not replayed to it."
+                f"{_starts_again(given)}"
             )
         elif context.conversation_history:
-            sentence = (
-                f"{self.harness.name}'s session is new: it starts over; the earlier turns of this "
-                "conversation were not replayed to it."
-            )
-        return await self._new_session(runtime_session, sentence, servers, authority)
+            sentence = f"{self.harness.name}'s session is new: {_starts_again(given, new=True)}"
+        return await self._new_session(
+            runtime_session, sentence, servers, authority, given=given
+        )
 
     async def _new_session(
         self,
@@ -1523,10 +1547,17 @@ class ACPAgent(BaseAgent, ShieldProxy):
         sentence: str,
         servers: list[Any],
         authority: str,
+        *,
+        given: "GivenBack | None" = None,
     ) -> tuple[str, list[StreamEvent]]:
-        """Open a session in the workspace, keep its id, and say ``sentence`` first when there is one."""
+        """Open a session in the workspace, keep its id, and say ``sentence``
+        first when there is one. ``given`` is the conversation so far, as
+        text: told to the harness before its first prompt, once.
+        """
         answer = await self.new_session(str(self.workspace), servers)
         acp_session = answer.session_id
+        if given is not None and given.text:
+            self._since[acp_session] = given.text
         self._lent_authority[acp_session] = authority
         self._acp_of[runtime_session] = acp_session
         self._runtime_of[acp_session] = runtime_session
@@ -2173,6 +2204,93 @@ def _role_of(message: Any) -> str:
     return str(getattr(message, "role", "") or "")
 
 
+#: How much of a conversation a harness is given back as text, in characters:
+#: the latest messages that fit, the earlier ones said left out.
+GIVEN_BACK_LIMIT = 60_000
+
+
+@dataclass(frozen=True)
+class GivenBack:
+    """A conversation as the text a new session of a harness is given in the
+    place of its own, lost: what the person and the agent said, in order.
+    """
+
+    text: str = ""
+    """What the harness is told before its first prompt; ``""`` when nothing was said."""
+    messages: int = 0
+    """How many messages it holds."""
+    left_out: int = 0
+    """How many earlier ones did not fit (`GIVEN_BACK_LIMIT`)."""
+
+    @classmethod
+    def of(cls, history: Sequence[Any]) -> "GivenBack":
+        """The conversation ``history`` holds, its words only."""
+        lines: list[str] = []
+        for message in history:
+            role = _role_of(message)
+            if role not in ("user", "assistant"):
+                continue
+            content = (
+                message.get("content")
+                if isinstance(message, Mapping)
+                else getattr(message, "content", "")
+            )
+            if isinstance(content, list):
+                content = " ".join(
+                    str(part.get("text") or "")
+                    for part in content
+                    if isinstance(part, Mapping)
+                )
+            words = str(content or "").strip()
+            if words:
+                lines.append(
+                    f"{'The person' if role == 'user' else 'The agent'}: {words}"
+                )
+        kept: list[str] = []
+        size = 0
+        for line in reversed(lines):
+            if kept and size + len(line) > GIVEN_BACK_LIMIT:
+                break
+            kept.insert(0, line[-GIVEN_BACK_LIMIT:])
+            size += len(line)
+        if not kept:
+            return cls()
+        left_out = len(lines) - len(kept)
+        head = (
+            "This conversation went on before this session of yours began; "
+            "you hold none of it but what follows, given back to you as text"
+            + (
+                f" (its {left_out} earliest message(s) left out for length)"
+                if left_out
+                else ""
+            )
+            + ":"
+        )
+        return cls(
+            text=head + "\n" + "\n".join(kept) + "\n\nThe person goes on:",
+            messages=len(kept),
+            left_out=left_out,
+        )
+
+
+def _starts_again(given: GivenBack, *, new: bool = False) -> str:
+    """How a new session of a harness begins, in a sentence: given the
+    conversation so far as text, or starting over with nothing to give.
+    ``new``: it had no session of its own to bring back.
+    """
+    if not given.text:
+        return "it starts over."
+    left = (
+        f" (the {given.left_out} earliest left out for length)"
+        if given.left_out
+        else ""
+    )
+    return (
+        f"it {'was' if new else 'starts a new one,'} given back the {given.messages} "
+        f"earlier message(s) of this conversation as text{left}."
+    )
+
+
 def _said(sentence: str) -> StreamEvent:
     """A sentence said as the Shield's text."""
     return StreamEvent(type="text", data=f"{SHIELD_PREFIX}{sentence}")
@@ -2424,6 +2542,7 @@ def acp_harness_agent(
 
 
 __all__ = [
+    "HARNESS_HOME_VARIABLE",
     "HARNESS_SESSION_KIND",
     "MCP_MODES",
     "REFUSED",
@@ -2439,6 +2558,7 @@ __all__ = [
     "advertised_problems",
     "harness_agent",
     "harness_environment",
+    "harness_home",
     "harness_workspace",
     "launch_command",
     "lent_toolsets",

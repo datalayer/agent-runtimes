@@ -13,6 +13,8 @@ import {
   SUPPORTED_EXTENSIONS,
   offersDirect,
   organizationLabel,
+  organizationMonogram,
+  termsOfService,
   type DiscoveredCompany,
   type DiscoveryOptions,
   type JsonWebKeySet,
@@ -37,6 +39,18 @@ export interface PoppyCompanySummary {
    * the domain says about itself, unconfirmed (PAP 1.0 §10.3), never shown alone.
    */
   readonly label: string;
+  /**
+   * A placeholder drawn where the logo would be: the first letters of its name
+   * (`organizationMonogram`, PAP draft 1.1 guides). The logo itself is served from
+   * a copy of the host's own, never loaded from the company on a person's device.
+   */
+  readonly monogram: string;
+  /**
+   * The terms of service each interface links (`tos_uri`, PAP draft 1.1 §3.1), by
+   * the interface as `interfaces` names it: shown beside it, never the person's
+   * acceptance.
+   */
+  readonly terms: Readonly<Record<string, string>>;
   readonly protocolVersion: string;
   readonly issuer: string | null;
   /**
@@ -98,6 +112,30 @@ export interface PoppyPersonalAgentCapabilityOptions {
 }
 
 /**
+ * The terms of service a company links, by entry (`agent:<type>`, `api:<type>`):
+ * an entry's own link first, then its API's (`termsOfService`). A missing or
+ * `null` link is no link, whichever the SDK's types say.
+ */
+function termsOf(
+  document: DiscoveredCompany['document'],
+): Record<string, string> {
+  const terms: Record<string, string> = {};
+  for (const protocol of document.agent?.protocols ?? []) {
+    const uri: unknown = protocol.tos_uri;
+    if (typeof uri === 'string') {
+      terms[`agent:${protocol.type}`] = uri;
+    }
+  }
+  for (const api of document.apis) {
+    const uri: unknown = termsOfService(api);
+    if (typeof uri === 'string') {
+      terms[`api:${api.type}`] = uri;
+    }
+  }
+  return terms;
+}
+
+/**
  * Use PAP clients while enforcing Agent Runtimes' public-summary boundary.
  *
  * Authorization URLs, callback state, assertions, proofs, and tokens are not
@@ -139,6 +177,8 @@ export class PoppyPersonalAgentCapability {
       organization: document.organization.name,
       domain: document.organization.domain,
       label: organizationLabel(document.organization),
+      monogram: organizationMonogram(document.organization),
+      terms: Object.freeze(termsOf(document)),
       protocolVersion: document.protocol_version,
       issuer: oauthMetadata?.issuer ?? null,
       signIn: Object.freeze(signIn),

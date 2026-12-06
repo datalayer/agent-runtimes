@@ -7,7 +7,11 @@ sessions API before the first run, with the body its opening wants; a
 refusal is one warning and the session runs anyway; a person's pause and
 resume are reported fire-and-forget; a person's end goes through Runtimes
 and is answered what the Operator answered, while the platform's own token
-deletes here and is answered the export; a local runtime does nothing.
+deletes here and is answered the export; a local runtime does nothing. A
+session that came through a deployment — its principal's, a host's (a
+channel) — goes the same way with the runtime's proof of that deployment in
+place of a bearer (its opening, its pause and resume, its end); without that
+proof it is one warning and nothing is sent.
 """
 
 from __future__ import annotations
@@ -21,8 +25,9 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from agent_runtimes.agents import sessions
-from agent_runtimes.agents.callers import runtime_token
+from agent_runtimes.agents import principal, sessions
+from agent_runtimes.agents.callers import Caller, runtime_token
+from agent_runtimes.routes import agentspecs as routes
 from agent_runtimes.sessions import agent_uid_of, platform
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     ASSISTANT,
@@ -53,6 +58,7 @@ class Runtimes:
                 "method": request.method,
                 "path": request.url.path,
                 "authorization": request.headers.get("authorization"),
+                "proof": request.headers.get(principal.RUNTIME_PROOF_HEADER),
                 "body": body,
             }
         )
@@ -279,3 +285,233 @@ def test_a_local_runtime_tells_the_platform_nothing(
         "cloud-0007"
     )
     assert cloud.calls == []
+
+
+PRINCIPAL_TOKEN = "the-principals-token"
+HOST_TOKEN = "the-hosts-token"
+PROOF = "the-runtimes-proof"
+
+
+class PrincipalVerifier:
+    """The principal's token is the deployment's principal, the host's a host for ada; any other names a person."""
+
+    async def verify(self, token: str, agentspec_uid: str = "") -> Caller:
+        if token == PRINCIPAL_TOKEN:
+            return Caller(kind="principal", uid="principal-7", agentspec_uid="app-1")
+        if token == HOST_TOKEN:
+            return Caller(
+                kind="host",
+                uid="ada",
+                agentspec_uid="app-1",
+                visit="slack-installation-1",
+                deployment_uid="dep-1",
+            )
+        return Caller(kind="person", uid=token)
+
+
+@pytest.fixture()
+def deployed(
+    monkeypatch: pytest.MonkeyPatch,
+    runtime: Runtime,  # noqa: F811
+    cloud: Runtimes,
+) -> Iterator[None]:
+    """A runtime launched for the deployment dep-1, whose principal's token is known."""
+
+    async def ask(deployment: str, bearer: str) -> Dict[str, Any]:
+        return {
+            "access_token": "p-token",
+            "expires_in": 3600,
+            "principal_uid": "principal-7",
+        }
+
+    monkeypatch.setattr(routes, "VERIFIER", PrincipalVerifier())
+    principal.use_asker(ask)
+    principal.forget_principal_token("dep-1")
+    runtime.make(
+        "notes-assistant",
+        ASSISTANT,
+        {"agentspec_uid": "app-1", "deployment_uid": "dep-1", "version": 2},
+    )
+    try:
+        yield
+    finally:
+        principal.forget_runtime_proof()
+        principal.forget_principal_token("dep-1")
+
+
+def _proved(deployment: str = "dep-1", url: str = "https://runtimes.test") -> None:
+    """The runtime holds the proof of that deployment, given with that Runtimes known."""
+    principal._PROOF.update(token=PROOF, deployment_uid=deployment, runtimes_url=url)
+
+
+def _opened_by_the_principal(client: TestClient, session: str) -> List[Dict[str, Any]]:
+    return events_of(
+        client.post(
+            S(),
+            headers=as_(PRINCIPAL_TOKEN),
+            json={"session_uid": session, "deployment_uid": "dep-1", "opener": "Hello"},
+        )
+    )
+
+
+def test_a_principals_opening_is_posted_with_the_runtimes_proof_and_no_bearer(
+    deployed: None,
+    remote: TestClient,  # noqa: F811
+    cloud: Runtimes,
+) -> None:
+    _proved()
+    said = _opened_by_the_principal(remote, uid("principal-0001"))
+    assert "RUN_FINISHED" in {e.get("type") for e in said}
+    [opened] = cloud.of("POST")
+    assert opened["path"] == platform.SESSIONS_PATH
+    assert opened["authorization"] is None
+    assert opened["proof"] == PROOF
+    assert opened["body"] == {
+        "session_uid": uid("principal-0001"),
+        "agent_uid": agent_uid_of("notes-assistant"),
+        "runs": {
+            "kind": "agent",
+            "agentSpecId": "notes-assistant",
+            "agentspecUid": "app-1",
+            "deploymentUid": "dep-1",
+        },
+        "placement": {"engine": "datalayer", "runtimeUid": RUNTIME},
+        "opened_by": "principal:principal-7",
+        "purpose": "",
+        "owner": {"principalUid": "principal-7"},
+    }
+
+
+def test_a_principals_pause_resume_and_end_go_with_the_proof(
+    deployed: None,
+    remote: TestClient,  # noqa: F811
+    cloud: Runtimes,
+) -> None:
+    _proved()
+    _opened_by_the_principal(remote, uid("principal-0002"))
+    cloud.calls.clear()
+    address = f"{S()}/{uid('principal-0002')}"
+    assert (
+        remote.post(f"{address}/stop", headers=as_(PRINCIPAL_TOKEN)).status_code == 200
+    )
+    _soon(lambda: cloud.of("PATCH"))
+    [paused] = cloud.of("PATCH")
+    assert (paused["authorization"], paused["proof"]) == (None, PROOF)
+    assert paused["body"] == {
+        "state": "paused",
+        "why": "paused by its deployment's principal",
+    }
+    events_of(remote.post(f"{address}/resume", headers=as_(PRINCIPAL_TOKEN), json={}))
+    _soon(lambda: len(cloud.of("PATCH")) == 2)
+    assert cloud.of("PATCH")[1]["body"] == {"state": "open"}
+    assert cloud.of("PATCH")[1]["proof"] == PROOF
+    cloud.calls.clear()
+    ended = remote.delete(address, headers=as_(PRINCIPAL_TOKEN))
+    assert ended.status_code == 200, ended.text
+    assert ended.json()["session"]["state"] == "ended"
+    [patched] = cloud.calls
+    assert (patched["authorization"], patched["proof"]) == (None, PROOF)
+    assert patched["body"] == {
+        "state": "ended",
+        "why": "ended by its deployment's principal",
+    }
+    # Held here until the Operator's own call exports and deletes it.
+    assert sessions.session_of(uid("principal-0002")) is not None
+
+
+def test_a_principal_without_the_proof_of_its_deployment_is_one_warning_and_nothing_sent(
+    deployed: None,
+    remote: TestClient,  # noqa: F811
+    cloud: Runtimes,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # No proof at all, a proof of another deployment, a proof given with another Runtimes known.
+    for at, given in enumerate(
+        (None, ("dep-2", "https://runtimes.test"), ("dep-1", "https://elsewhere.test"))
+    ):
+        principal.forget_runtime_proof()
+        if given:
+            _proved(*given)
+        session = uid(f"principal-001{at}")
+        with caplog.at_level(
+            logging.WARNING, logger="agent_runtimes.sessions.platform"
+        ):
+            caplog.clear()
+            said = _opened_by_the_principal(remote, session)
+        assert "RUN_FINISHED" in {e.get("type") for e in said}
+        warnings = [r for r in caplog.records if "holds no proof" in r.getMessage()]
+        assert len(warnings) == 1 and "dep-1" in warnings[0].getMessage()
+        assert PROOF not in caplog.text
+        # Nothing of it goes through Runtimes: its pause, and its end, which deletes here.
+        remote.post(f"{S()}/{session}/stop", headers=as_(PRINCIPAL_TOKEN))
+        deleted = remote.delete(f"{S()}/{session}", headers=as_(PRINCIPAL_TOKEN))
+        assert deleted.status_code == 200 and deleted.json()["session_uid"] == session
+    assert cloud.calls == []
+
+
+def test_a_hosts_session_goes_with_the_proof_never_the_hosts_token(
+    deployed: None,
+    remote: TestClient,  # noqa: F811
+    cloud: Runtimes,
+) -> None:
+    _proved()
+    said = events_of(
+        remote.post(
+            S(),
+            headers=as_(HOST_TOKEN),
+            json={
+                "session_uid": uid("host-0001"),
+                "deployment_uid": "dep-1",
+                "opener": "Hello",
+            },
+        )
+    )
+    assert "RUN_FINISHED" in {e.get("type") for e in said}
+    [opened] = cloud.of("POST")
+    assert (opened["authorization"], opened["proof"]) == (None, PROOF)
+    assert opened["body"]["opened_by"] == "host:ada"
+    assert opened["body"]["owner"] == {"principalUid": "principal-7"}
+    assert opened["body"]["runs"]["deploymentUid"] == "dep-1"
+    cloud.calls.clear()
+    address = f"{S()}/{uid('host-0001')}"
+    assert remote.post(f"{address}/stop", headers=as_(HOST_TOKEN)).status_code == 200
+    _soon(lambda: cloud.of("PATCH"))
+    assert cloud.of("PATCH")[0]["body"] == {
+        "state": "paused",
+        "why": "paused by its person, through a host",
+    }
+    # Its linked person, signed in on the web as themselves, ends it: with the proof still,
+    # the session being the deployment's owner's for the Operator.
+    cloud.calls.clear()
+    ended = remote.delete(address, headers=as_("ada"))
+    assert ended.status_code == 200, ended.text
+    [patched] = cloud.calls
+    assert (patched["authorization"], patched["proof"]) == (None, PROOF)
+    assert patched["body"] == {"state": "ended", "why": "ended by its person"}
+    # The Operator's own call, with the runtime's token, deletes here and goes through nobody.
+    exported = remote.delete(
+        address, headers={"Authorization": f"Bearer {runtime_token()}"}
+    )
+    assert exported.status_code == 200, exported.text
+    assert len(cloud.calls) == 1
+
+
+def test_a_visitor_and_an_embed_have_no_credentials_and_a_person_never_sends_the_proof(
+    deployed: None,
+    remote: TestClient,  # noqa: F811
+    cloud: Runtimes,
+) -> None:
+    _proved()
+    for kind in ("visitor", "embed", "local"):
+        assert (
+            platform.credentials_of(Caller(kind=kind, uid="v"), "a-token", "dep-1")
+            == {}
+        )
+    assert platform.credentials_of(
+        Caller(kind="person", uid="ada"), "ada", "dep-1"
+    ) == {"Authorization": "Bearer ada"}
+    assert platform.credentials_of(Caller(kind="person", uid="ada"), "", "dep-1") == {}
+    for kind in platform.THROUGH_THE_DEPLOYMENT:
+        assert platform.credentials_of(
+            Caller(kind=kind, uid="principal-7"), "its-token", "dep-1"
+        ) == {principal.RUNTIME_PROOF_HEADER: PROOF}

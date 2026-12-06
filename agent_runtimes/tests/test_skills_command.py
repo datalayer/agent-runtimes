@@ -102,9 +102,12 @@ class TestToggle:
         )
 
         async def read_spec(_tux):
-            return {"id": "agent-shell", "skills": list(spec_skills)}
+            # The creation spec names its library agentspec `agent_spec_id`.
+            return {"agent_spec_id": "assistant", "skills": list(spec_skills)}
 
         class FakeResponse:
+            status_code = 200
+
             def raise_for_status(self) -> None:
                 pass
 

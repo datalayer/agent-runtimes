@@ -402,17 +402,17 @@ agent-node-docker-logs: ## tail logs from the agent-node-example Docker containe
 	docker logs -f agent-node-example
 
 agents: # agents
-	agent-runtimes list-agents \
+	agent-runtimes runtimes ls --local \
 	  --host 0.0.0.0 \
 	  --port 8765
 
 agent-full: # agent-full
 	@$(BEDROCK_ENV) \
-		agent --eggs --agentspec-id skills-agent
+		agent --eggs --spec skill-runner
 
 agent-simple: # agent-simple
 	@$(BEDROCK_ENV) \
-		agent --eggs --agentspec-id chat-agent
+		agent --eggs --spec assistant
 
 agent-demo-codemode: # agent-demo-codemode
 	@$(BEDROCK_ENV) \
@@ -420,19 +420,19 @@ agent-demo-codemode: # agent-demo-codemode
 	GOOGLE_OAUTH_CLIENT_SECRET=${OPENTEAMS_DEMO_GOOGLE_CLIENT_SECRET} \
 		agent \
 		  --suggestions "List files located in the sales-data folder of my Google Drive account (eric@datalayer.io),Aggregate all CSV files located in the sales-data folder of my Google Drive account (eric@datalayer.io) into a single file named sales_21-25.csv and save this aggregated file in the sales-data directory of the echarles/openteams-codemode-demo repository." \
-		  --agentspec-id gallery-information-routing
+		  --spec gallery-information-routing
 
 agent-demo-nocodemode: # agent-demo-nocodemode
 	@$(BEDROCK_ENV) \
 	GOOGLE_OAUTH_CLIENT_ID=${OPENTEAMS_DEMO_GOOGLE_CLIENT_ID} \
 	GOOGLE_OAUTH_CLIENT_SECRET=${OPENTEAMS_DEMO_GOOGLE_CLIENT_SECRET} \
 		agent \
-		--agentspec-id gallery-information-routing \
+		--spec gallery-information-routing \
 		--suggestions "List files located in the sales-data folder of my Google Drive account (eric@datalayer.io),Aggregate all CSV files located in the sales-data folder of my Google Drive account (eric@datalayer.io) into a single file named sales_21-25.csv and save this aggregated file in the sales-data directory of the echarles/openteams-codemode-demo repository." \
 		--no-codemode
 
 list-specs: # list specs
-	agent-runtimes list-specs
+	agent-runtimes specs ls
 
 specs: specs-clone specs-sandbox-variants specs-generate specs-format ## generate Python and TypeScript code from YAML specifications (agents, teams, scenes, frames, ops, guards, gates, tracks, battles, stages, identities, MCP servers, skills, envvars)
 	# After its prerequisites, not beside them: with make -j the export would read half-written specs.
@@ -709,6 +709,6 @@ specs-format: ## format generated specs and refresh MCP catalogs
 	$(call step,Formatting generated TypeScript with prettier)
 	npm run format
 	$(call step,Refreshing MCP catalog)
-	agent-runtimes mcp-servers-catalog
+	agent-runtimes mcp servers catalog
 	$(call step,Refreshing MCP config servers)
-	agent-runtimes mcp-servers-config
+	agent-runtimes mcp servers config

@@ -42,7 +42,7 @@ from agent_runtimes.tests.test_agents_create_integration import (  # noqa: F401 
 AI_AGENTS = "https://ai-agents.test"
 DEPLOYMENT = "dep-1"
 SECRET = "the-pods-secret"
-PINNED = Agent("the-deployed", extends="chat-agent", version="0.0.3").document
+PINNED = Agent("the-deployed", extends="assistant", version="0.0.3").document
 CRAFTED = {**PINNED, "system_prompt_append": "Anything the visitor wrote."}
 
 
@@ -191,6 +191,31 @@ def test_nothing_else_the_visitor_sends_makes_the_agent(
     assert "Anything the visitor wrote." not in str(made)
     assert not made.get("disable_tool_approvals")
     assert made.get("enable_codemode") is False
+
+
+def test_the_ulid_the_create_names_is_kept_it_is_an_address_not_what_runs(
+    ai_agents: List[httpx.Request],
+    creation_spy: Dict[str, Any],  # noqa: F811 - the fixture
+) -> None:
+    """The Operator relaunching an always-on agent names its agent's
+    recorded ULID: the agent is made under it, so its sessions keep their
+    addresses; asked again (its first answer lost), it is answered the same.
+    """
+    from agent_runtimes.sessions import forget_sessions
+    from agent_runtimes.utils.ulid import new_ulid
+
+    principal.give_runtime_proof(_proof(), SECRET)
+    recorded = new_ulid()
+    try:
+        made = _made(_visitors_request(agent_uid=recorded))
+        assert made["agent_uid"] == recorded
+        assert made["agentspec"] == PINNED
+        http = _DummyRequest()
+        http.headers = {"Authorization": "Bearer the-visitors"}
+        again = asyncio.run(create_agent(_visitors_request(agent_uid=recorded), http))
+        assert (again.id, again.agent_uid) == ("the-deployed", recorded)
+    finally:
+        forget_sessions("the-deployed")
 
 
 def test_what_makes_its_record_is_the_deployments_too(
@@ -371,7 +396,7 @@ def test_it_is_configured_from_no_spec(pod: TestClient) -> None:
     _given(pod)
     answered = pod.post(
         "/api/v1/runtime-agents/configure-from-spec",
-        json={"agent_spec_id": "chat-agent", "agentspec": CRAFTED_HOOKS},
+        json={"agent_spec_id": "assistant", "agentspec": CRAFTED_HOOKS},
     )
     assert answered.status_code == 403
     assert answered.json()["detail"] == principal.DEPLOYMENT_RUNS_ITS_OWN
@@ -387,3 +412,70 @@ def test_what_it_runs_not_read_the_hooks_declare_nothing_and_it_says_why(
         "/api/v1/runtime-agents/declared-secrets", json={"agentspec": CRAFTED_HOOKS}
     ).json()
     assert "TAVILY_API_KEY" not in names["runtime"]
+
+
+def _for_its_visitors(**said: Any) -> CreateAgentRequest:
+    return CreateAgentRequest(
+        name="at-shop",
+        transport="ag-ui",
+        agentspec=CRAFTED,
+        agentspec_instance={
+            "agentspec_uid": "app-1",
+            "deployment_uid": DEPLOYMENT,
+            "version": 3,
+            "visitor_app": "at:shop",
+            **said,
+        },
+    )
+
+
+def _asking(host: str, headers: Dict[str, str]) -> Any:
+    http = _DummyRequest()
+    http.headers = headers
+    http.client = SimpleNamespace(host=host)
+    return http
+
+
+def test_the_runtime_itself_makes_the_agent_its_visitors_talk_to(
+    ai_agents: List[httpx.Request],
+    creation_spy: Dict[str, Any],  # noqa: F811 - the fixture
+) -> None:
+    """A deployment's runtime holds at-<slug> beside the deployment's own agent: its own create,
+    from the loopback with the pod's secret, is made as said (every demo answered a visitor
+    409 "Agent with ID ... already exists" on run1, 4 December 2026: it was made as the
+    deployment's, which was there already)."""
+    principal.give_runtime_proof(_proof(), SECRET)
+    _made(_visitors_request())
+    own = agents_route._the_runtimes_own_for_its_visitors
+    pod = _asking("127.0.0.1", {POD_SECRET_HEADER: SECRET})
+    assert own(_for_its_visitors(), pod)
+    try:
+        asyncio.run(create_agent(_for_its_visitors(), pod))
+        assert set(agents_route._agentspecs) >= {"the-deployed", "at-shop"}
+        made = agents_route._agentspecs["at-shop"]
+        assert made["agentspec_instance"]["visitor_app"] == "at:shop"
+    finally:
+        agents_route._agents.pop("at-shop", None)
+        agents_route._agentspecs.pop("at-shop", None)
+
+
+def test_nobody_else_makes_a_visitors_agent_of_their_own(
+    ai_agents: List[httpx.Request],
+) -> None:
+    """The exploit again, naming a visitor's agent: without the pod's secret, from outside, under
+    another name or for no address, the create is the deployment's as ai-agents says it."""
+    principal.give_runtime_proof(_proof(), SECRET)
+    own = agents_route._the_runtimes_own_for_its_visitors
+    assert not own(_for_its_visitors(), _asking("127.0.0.1", {}))
+    assert not own(
+        _for_its_visitors(), _asking("127.0.0.1", {POD_SECRET_HEADER: "a-guess"})
+    )
+    assert not own(
+        _for_its_visitors(), _asking("203.0.113.9", {POD_SECRET_HEADER: SECRET})
+    )
+    pod = _asking("127.0.0.1", {POD_SECRET_HEADER: SECRET})
+    assert not own(_visitors_request(), pod)
+    other = _for_its_visitors()
+    other.name = "the-deployed"
+    assert not own(other, pod)
+    assert not own(_for_its_visitors(visitor_app="shop"), pod)

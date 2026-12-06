@@ -125,7 +125,7 @@ class DatalayerIdentity:
         agent_id = str(context.get("agent_id") or "")
         if not agent_id:
             raise IdentityRefused(
-                f"No agent: a {provider} token is minted for a deployed agent's agent."
+                f"No agent: a {provider} token is minted for an agent its owner shipped."
             )
         try:
             return await gmail_access_token(agent_id, context.get("bearer"))

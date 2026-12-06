@@ -27,6 +27,13 @@ export type AgentRuntime = {
   expiredAt: string;
   /** Its Jupyter address, from which its agents' is read (`agentRuntimesUrlOf`). */
   ingress: string;
+  /** The deployment it was launched for, `''` for none: that agent's runtime. */
+  deploymentUid: string;
+  /**
+   * Always on, as the Operator says it (`always_on`): an attribute of
+   * the agent, set on its Ship tab, never a kind.
+   */
+  alwaysOn: boolean;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -53,6 +60,8 @@ export function runtimeOf(raw: Record<string, unknown>): AgentRuntime {
     startedAt: text(raw.started_at),
     expiredAt: text(raw.expired_at),
     ingress: text(raw.ingress),
+    deploymentUid: text(raw.deployment_uid),
+    alwaysOn: raw.always_on === true,
   };
 }
 

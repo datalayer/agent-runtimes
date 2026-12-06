@@ -3,6 +3,9 @@
 
 """Prediction script for FastAPI sklearn example."""
 
+# Run in a runtime by main.py, where Iris, model and the request's fields are defined.
+# ruff: noqa: F821
+
 import numpy as np
 
 data = Iris(

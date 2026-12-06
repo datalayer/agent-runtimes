@@ -41,6 +41,8 @@ PLUGIN_VERSION = "1.0.0"
 HARNESS_KEY = "harness"
 #: Every harness plugin's icon.
 OCTICON = "terminal"
+#: And its emoji, for a host with no icon set (`datalayer plugins`).
+EMOJI = "🧰"
 #: The order of its contribution: the built-in plugin's.
 DEFAULT_ORDER = 0
 
@@ -58,6 +60,7 @@ def harness_manifest(spec: Any) -> PluginManifest:
         display_name=spec.name,
         description=" ".join(spec.description.split()),
         octicon=OCTICON,
+        emoji=EMOJI,
         package=PACKAGE,
         tags=["agent-runtimes", *spec.tags],
         dependencies=[BUILTIN_PLUGIN],

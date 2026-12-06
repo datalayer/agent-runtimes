@@ -218,7 +218,10 @@ async def settled() -> None:
     """
     loop = asyncio.get_running_loop()
     ours = [task for task in _SENDING if task.get_loop() is loop]
-    _SENDING.difference_update(task for task in _SENDING if task.get_loop() is not loop)
+    # A list, not a generator: the set is not changed while it is iterated.
+    _SENDING.difference_update(
+        [task for task in _SENDING if task.get_loop() is not loop]
+    )
     if ours:
         await asyncio.gather(*ours, return_exceptions=True)
 

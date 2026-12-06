@@ -331,6 +331,28 @@ class TestDelegation:
         # One tree, one A2A context.
         assert task["contextId"] == execution.root_execution_id
 
+    def test_a_worker_reached_on_one_session_is_asked_in_that_session(self):
+        # A seat on AWS AgentCore is reached through ai-agents' relay on its
+        # session, and the relay refuses a message of another A2A context.
+        seat = an_execution(
+            execution_id="exec_2",
+            parent_execution_id="exec_1",
+            root_execution_id="exec_1",
+        )
+        relay = (
+            "https://ai-agents.test/api/ai-agents/v1/agents/deployments/01K9SEATDEPLOY"
+            "/agentcore/a2a/sessions/01KBV3W5C2Z8XQ4M7N9P0R1S2T/"
+        )
+        assert binding.a2a_context_of(seat, relay) == "01KBV3W5C2Z8XQ4M7N9P0R1S2T"
+        # Any other worker: one tree, one context.
+        assert (
+            binding.a2a_context_of(
+                seat, "http://worker.test/api/v1/a2a/agents/validator"
+            )
+            == "exec_1"
+        )
+        assert binding.a2a_context_of(seat, None) == "exec_1"
+
     @pytest.mark.asyncio
     async def test_the_parents_subagent_stream_keeps_its_events(self, monkeypatch):
         """The transcript a person is already watching must not go quiet.

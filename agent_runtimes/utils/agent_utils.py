@@ -200,27 +200,31 @@ def create_cloud_agent_runtime(
     return runtime
 
 
-def stop_cloud_agent_runtime(
+def pause_cloud_agent_runtime(
     client: Any,
     runtime_or_runtime_name: Any,
     *,
     raise_on_error: bool = False,
 ) -> bool:
-    """Terminate a cloud runtime created for agent execution.
+    """Pause a cloud runtime created for agent execution.
+
+    Asks the platform to pause it, as ``agent runtimes pause`` does: its
+    conversations are kept and it can be resumed on the same uid. Every stop
+    is a pause; deleting the runtime is the only end.
 
     Parameters
     ----------
     client : DatalayerClient
-        An authenticated client exposing ``stop_runtime``.
+        An authenticated client exposing ``pause_runtime``.
     runtime_or_runtime_name : Any
         Runtime object (with ``runtime_name``) or raw pod-name string.
     raise_on_error : bool
-        When ``True``, raise :class:`RuntimeError` if termination fails.
+        When ``True``, raise :class:`RuntimeError` if the pause fails.
 
     Returns
     -------
     bool
-        ``True`` when the runtime was terminated, otherwise ``False``.
+        ``True`` when the platform accepted the pause, otherwise ``False``.
     """
     if isinstance(runtime_or_runtime_name, str):
         runtime_name = runtime_or_runtime_name.strip()
@@ -231,23 +235,21 @@ def stop_cloud_agent_runtime(
 
     if not runtime_name:
         if raise_on_error:
-            raise RuntimeError(
-                "Cannot terminate cloud runtime: runtime_name is missing."
-            )
+            raise RuntimeError("Cannot pause cloud runtime: runtime_name is missing.")
         return False
 
     try:
-        success = bool(client.stop_runtime(runtime_name))
+        success = bool(client.pause_runtime(runtime_name))
     except Exception as exc:
         if raise_on_error:
             raise RuntimeError(
-                f"Cloud runtime termination failed for pod {runtime_name}: {exc}"
+                f"Cloud runtime pause failed for pod {runtime_name}: {exc}"
             ) from exc
         return False
 
     if not success and raise_on_error:
         raise RuntimeError(
-            f"Cloud runtime termination returned unsuccessful for pod {runtime_name}."
+            f"Cloud runtime pause was not accepted for pod {runtime_name}."
         )
     return success
 
@@ -265,10 +267,12 @@ def teardown_agent_execution_resources(
     """Teardown resources used by agent execution.
 
     Handles both cloud and local cleanup using a single API so consumers
-    (examples, GitHub Actions) don't duplicate teardown logic.
+    (examples, GitHub Actions) don't duplicate teardown logic. A cloud
+    runtime is paused (``cloud_runtime_paused``), its conversations kept; a
+    local agent is deleted and its local server stopped.
     """
     result = {
-        "cloud_runtime_terminated": False,
+        "cloud_runtime_paused": False,
         "local_agent_deleted": False,
         "local_runtime_terminated": False,
     }
@@ -276,7 +280,7 @@ def teardown_agent_execution_resources(
     target = str(execution_target or "").strip().lower()
     if target == "cloud":
         if cloud_runtime_or_runtime_name:
-            result["cloud_runtime_terminated"] = stop_cloud_agent_runtime(
+            result["cloud_runtime_paused"] = pause_cloud_agent_runtime(
                 client,
                 cloud_runtime_or_runtime_name,
             )

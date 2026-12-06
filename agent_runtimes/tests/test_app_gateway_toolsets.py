@@ -20,7 +20,7 @@ import pytest
 
 from agent_runtimes.agents import principal
 from agent_runtimes.agents.principal import gateway_toolsets_of_the_run
-from agent_runtimes.mcp import datalayer_gateway
+from agent_runtimes.mcp import datalayer_gateway, displays
 from agent_runtimes.models.models import remember_agentspec_instance
 
 AGENT = "agent-r25"
@@ -110,7 +110,7 @@ async def test_a_deployments_ended_execution_is_renewed_with_the_runs_token(
         asked.append((deployment_uid, bearer))
         return {"access_token": "renewed", "expires_in": 3600, "principal_uid": "p"}
 
-    monkeypatch.setattr(datalayer_gateway, "DisplayMCPToolset", Gateway)
+    monkeypatch.setattr(displays, "DisplayMCPToolset", Gateway)
     principal.use_asker(ask)
     try:
         remember_agentspec_instance(
@@ -136,7 +136,7 @@ async def test_a_previews_token_is_never_renewed(seen: list, monkeypatch: Any) -
         def __init__(self, url: str, **kwargs: Any) -> None:
             made.append(kwargs)
 
-    monkeypatch.setattr(datalayer_gateway, "DisplayMCPToolset", Gateway)
+    monkeypatch.setattr(displays, "DisplayMCPToolset", Gateway)
     remember_agentspec_instance(AGENT, {"agentspec_uid": "01APP"})
     await gateway_toolsets_of_the_run(
         AGENT, [SimpleNamespace(id="datalayer")], PREVIEW_TOKEN

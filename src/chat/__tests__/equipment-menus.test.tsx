@@ -55,7 +55,7 @@ import { iconOf, loadIconPackage, parseIconRef } from '../marks';
 
 /** What the runtime answers for the Marketer with GITHUB_TOKEN alone set up. */
 const ANSWER = {
-  agent: 'at-marketer-anonymous-shared',
+  agent: 'at-marketer-demo',
   mcp_servers: [
     {
       id: 'discord',
@@ -269,7 +269,7 @@ describe('the rows', () => {
   });
 });
 
-/** What the Anonymous Shared Runtime answers for the Traveller's demo. */
+/** What the Traveller demo's runtime answers a visitor. */
 const TRAVELLER = readEquipment({
   mcp_servers: [
     { id: 'kiwi', name: 'Kiwi.com', state: 'started', tools: 1 },
@@ -825,7 +825,7 @@ describe('useEquipment', () => {
     render(
       <Probe
         agentServerUrl="https://r"
-        agentId="at-marketer-anonymous-shared"
+        agentId="at-marketer-demo"
         token="visitor-token"
         specId="marketer:0.0.1"
         enabled
@@ -841,7 +841,7 @@ describe('useEquipment', () => {
     await waitFor(() => expect(read().modelsSource).toBe('live'));
     expect(read().models).toEqual(['bedrock:claude', 'alibaba:qwen-max']);
     expect(asked.find(each => each.url.endsWith('/equipment'))).toEqual({
-      url: 'https://r/api/v1/agents/agents/at-marketer-anonymous-shared/equipment',
+      url: 'https://r/api/v1/agents/agents/at-marketer-demo/equipment',
       authorization: 'Bearer visitor-token',
     });
   });
@@ -865,7 +865,7 @@ describe('useEquipment', () => {
     render(
       <Probe
         agentServerUrl="https://r"
-        agentId="at-marketer-anonymous-shared"
+        agentId="at-marketer-demo"
         token="visitor-token"
         specId="marketer"
         enabled

@@ -53,7 +53,7 @@ def _fetch_api(
     resolved_token = _resolve_token(token)
     if not resolved_token:
         raise RuntimeError(
-            "No authentication token found. Pass --api-key, set DATALAYER_API_KEY, or run 'datalayer login'."
+            "No authentication token found. Pass --api-key, set DATALAYER_API_KEY, or run 'datalayer sign in'."
         )
     urls = DatalayerURLs.from_environment(runtimes_url=runtimes_url)
     url = f"{urls.runtimes_url}/api/runtimes/v1{path}"
@@ -77,7 +77,7 @@ def checkpoints_list(
         None,
         "--agent",
         "-a",
-        help="Filter checkpoints by agent UID (pod name). If omitted, lists all checkpoints.",
+        help="Only this agent runtime's checkpoints, by its uid; all of them when omitted.",
     ),
     token: Optional[str] = typer.Option(
         None,
@@ -114,7 +114,7 @@ def checkpoints_ls(
         None,
         "--agent",
         "-a",
-        help="Filter checkpoints by agent UID (pod name). If omitted, lists all checkpoints.",
+        help="Only this agent runtime's checkpoints, by its uid; all of them when omitted.",
     ),
     token: Optional[str] = typer.Option(
         None,

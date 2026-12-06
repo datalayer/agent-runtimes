@@ -90,14 +90,16 @@ describe('the Datalayer target', () => {
     // The agent was made there from the deployment record as its
     // runtime started; the page talks to it, and allocates nothing more.
     const bridge = read('DatalayerAgentBridge.tsx');
-    expect(bridge).toContain('agentsConfig?.datalayerKept');
+    expect(bridge).toContain('agentsConfig?.datalayerOnRuntime');
     expect(bridge).toContain('autoStart: onDatalayer && !already');
     expect(bridge).toContain('agent_base_url: already');
-    expect(read('plugin.ts')).toMatch(/datalayerKept\?: \{\s*url: string;/);
+    expect(read('plugin.ts')).toMatch(
+      /datalayerOnRuntime\?: \{\s*url: string;/,
+    );
   });
 
   it('has a visitor’s agent made before the page follows the runtime', () => {
-    // An agent at its address has no agent on the Anonymous Shared Runtime
+    // An agent at its address has no agent on its runtime
     // until a visitor opens it, and the runtime holds no plugin of it until
     // then: the runtime is reported only once the agent is made, and its
     // refusal is said with its reason.

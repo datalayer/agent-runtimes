@@ -169,7 +169,7 @@ class InferenceTokenMissing(RuntimeError):
 _given: dict[str, Any] = {"token": None, "expires_at": None}
 
 #: How long whatever needs the runtime's token at once waits for it, in
-#: seconds (`await_inference_token`): an always-on deployment's first keep on a
+#: seconds (`await_inference_token`): an always-on agent's first keep on a
 #: fresh runtime starts its harness as the companion is still giving the
 #: runtime its token.
 INFERENCE_TOKEN_WAIT = float(

@@ -11,7 +11,7 @@ DO NOT EDIT MANUALLY - run 'make specs' to regenerate.
 
 import os
 from enum import Enum
-from typing import Dict, List, Optional
+from typing import Dict, Optional
 
 from agent_runtimes.types import AIModel, ModelPricing
 
@@ -37,9 +37,11 @@ class AIModels(str, Enum):
     AZURE_OPENAI_GPT_4_1 = "azure-openai:gpt-4.1"
     AZURE_OPENAI_GPT_4O_MINI = "azure-openai:gpt-4o-mini"
     AZURE_OPENAI_GPT_4O = "azure-openai:gpt-4o"
+    BEDROCK_US_AMAZON_ERGO_1_0 = "bedrock:us.amazon.ergo-1.0"
     BEDROCK_AMAZON_TITAN_EMBED_TEXT_V1 = "bedrock:amazon.titan-embed-text-v1"
     BEDROCK_AMAZON_TITAN_EMBED_TEXT_V2_0 = "bedrock:amazon.titan-embed-text-v2:0"
     BEDROCK_US_ANTHROPIC_CLAUDE_FABLE_5 = "bedrock:us.anthropic.claude-fable-5"
+    BEDROCK_US_ANTHROPIC_CLAUDE_HAIKU_5_5 = "bedrock:us.anthropic.claude-haiku-5-5"
     BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_6_V1 = "bedrock:us.anthropic.claude-opus-4-6-v1"
     BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_8 = "bedrock:us.anthropic.claude-opus-4-8"
     BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_5 = "bedrock:us.anthropic.claude-opus-5"
@@ -48,6 +50,8 @@ class AIModels(str, Enum):
     )
     BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_6 = "bedrock:us.anthropic.claude-sonnet-4-6"
     BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_5_5 = "bedrock:us.anthropic.claude-sonnet-5-5"
+    BEDROCK_US_MOONSHOTAI_KIMI_K3_1 = "bedrock:us.moonshotai.kimi-k3.1"
+    BEDROCK_US_ZAI_GLM_5_4 = "bedrock:us.zai.glm-5.4"
     CLOUDFLARE_GTW_TYPESAFE_JEV = "cloudflare:gtw/typesafe/jev"
     CLOUDFLARE_WRK_GOOGLE_GEMMA_4_26B_A4B_IT = (
         "cloudflare:wrk/google/gemma-4-26b-a4b-it"
@@ -273,6 +277,25 @@ AZURE_OPENAI_GPT_4O_0_0_1 = AIModel(
     pricing=ModelPricing(input_usd_per_million=2.5, output_usd_per_million=10.0),
 )
 
+BEDROCK_US_AMAZON_ERGO_1_0_0_0_1 = AIModel(
+    id="bedrock:us.amazon.ergo-1.0",
+    version="0.0.1",
+    name="Bedrock Amazon Ergo 1.0",
+    description="Amazon Ergo 1.0 via AWS Bedrock - fast, cost-effective mixture-of-experts reasoning model for software engineering and agentic workflows",
+    provider="bedrock",
+    provider_url="https://aws.amazon.com/bedrock/amazon-models/",
+    default=False,
+    available=True,
+    required_env_vars=[
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_DEFAULT_REGION",
+    ],
+    tokens_limit=64000,
+    capabilities=["chat", "tools"],
+    pricing=ModelPricing(input_usd_per_million=1.1, output_usd_per_million=3.3),
+)
+
 BEDROCK_AMAZON_TITAN_EMBED_TEXT_V1_0_0_1 = AIModel(
     id="bedrock:amazon.titan-embed-text-v1",
     version="0.0.1",
@@ -321,6 +344,26 @@ BEDROCK_US_ANTHROPIC_CLAUDE_FABLE_5_0_0_1 = AIModel(
     ],
     tokens_limit=64000,
     pricing=ModelPricing(input_usd_per_million=11.0, output_usd_per_million=55.0),
+)
+
+BEDROCK_US_ANTHROPIC_CLAUDE_HAIKU_5_5_0_0_1 = AIModel(
+    id="bedrock:us.anthropic.claude-haiku-5-5",
+    version="0.0.1",
+    name="Bedrock Claude Haiku 5.5",
+    description="Claude Haiku 5.5 via AWS Bedrock - fastest and most efficient, for high-volume agentic work and fast subagents",
+    provider="bedrock",
+    provider_url="https://aws.amazon.com/bedrock/anthropic/",
+    default=False,
+    available=True,
+    required_env_vars=[
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_DEFAULT_REGION",
+    ],
+    tokens_limit=64000,
+    capabilities=["chat", "tools"],
+    context_window=100000,
+    pricing=ModelPricing(input_usd_per_million=0.11, output_usd_per_million=0.55),
 )
 
 BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_6_V1_0_0_1 = AIModel(
@@ -433,6 +476,45 @@ BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_5_5_0_0_1 = AIModel(
     capabilities=["chat", "tools"],
     context_window=200000,
     pricing=ModelPricing(input_usd_per_million=2.2, output_usd_per_million=11.0),
+)
+
+BEDROCK_US_MOONSHOTAI_KIMI_K3_1_0_0_1 = AIModel(
+    id="bedrock:us.moonshotai.kimi-k3.1",
+    version="0.0.1",
+    name="Bedrock Moonshot AI Kimi K3.1",
+    description="Kimi K3.1 via AWS Bedrock - Moonshot AI's open-weight multimodal reasoning model for long-horizon coding, knowledge work and agentic workflows",
+    provider="bedrock",
+    provider_url="https://aws.amazon.com/bedrock/model-choice/",
+    default=False,
+    available=False,
+    required_env_vars=[
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_DEFAULT_REGION",
+    ],
+    tokens_limit=64000,
+    capabilities=["chat", "tools"],
+    pricing=ModelPricing(input_usd_per_million=4.4, output_usd_per_million=22.0),
+)
+
+BEDROCK_US_ZAI_GLM_5_4_0_0_1 = AIModel(
+    id="bedrock:us.zai.glm-5.4",
+    version="0.0.1",
+    name="Bedrock Z.AI GLM 5.4",
+    description="GLM 5.4 via AWS Bedrock - Z.AI's open-weight model for complex software engineering and agentic tasks, reasoning always on, 1M-token context",
+    provider="bedrock",
+    provider_url="https://aws.amazon.com/bedrock/model-choice/",
+    default=False,
+    available=False,
+    required_env_vars=[
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_DEFAULT_REGION",
+    ],
+    tokens_limit=64000,
+    capabilities=["chat", "tools"],
+    context_window=1048576,
+    pricing=ModelPricing(input_usd_per_million=1.54, output_usd_per_million=4.84),
 )
 
 CLOUDFLARE_GTW_TYPESAFE_JEV_0_0_1 = AIModel(
@@ -746,15 +828,19 @@ AI_MODEL_CATALOGUE: Dict[str, AIModel] = {
     "azure-openai:gpt-4.1": AZURE_OPENAI_GPT_4_1_0_0_1,
     "azure-openai:gpt-4o-mini": AZURE_OPENAI_GPT_4O_MINI_0_0_1,
     "azure-openai:gpt-4o": AZURE_OPENAI_GPT_4O_0_0_1,
+    "bedrock:us.amazon.ergo-1.0": BEDROCK_US_AMAZON_ERGO_1_0_0_0_1,
     "bedrock:amazon.titan-embed-text-v1": BEDROCK_AMAZON_TITAN_EMBED_TEXT_V1_0_0_1,
     "bedrock:amazon.titan-embed-text-v2:0": BEDROCK_AMAZON_TITAN_EMBED_TEXT_V2_0_0_0_1,
     "bedrock:us.anthropic.claude-fable-5": BEDROCK_US_ANTHROPIC_CLAUDE_FABLE_5_0_0_1,
+    "bedrock:us.anthropic.claude-haiku-5-5": BEDROCK_US_ANTHROPIC_CLAUDE_HAIKU_5_5_0_0_1,
     "bedrock:us.anthropic.claude-opus-4-6-v1": BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_6_V1_0_0_1,
     "bedrock:us.anthropic.claude-opus-4-8": BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_8_0_0_1,
     "bedrock:us.anthropic.claude-opus-5": BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_5_0_0_1,
     "bedrock:us.anthropic.claude-sonnet-4-5-20250929-v1:0": BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_5_20250929_V1_0_0_0_1,
     "bedrock:us.anthropic.claude-sonnet-4-6": BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_6_0_0_1,
     "bedrock:us.anthropic.claude-sonnet-5-5": BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_5_5_0_0_1,
+    "bedrock:us.moonshotai.kimi-k3.1": BEDROCK_US_MOONSHOTAI_KIMI_K3_1_0_0_1,
+    "bedrock:us.zai.glm-5.4": BEDROCK_US_ZAI_GLM_5_4_0_0_1,
     "cloudflare:gtw/typesafe/jev": CLOUDFLARE_GTW_TYPESAFE_JEV_0_0_1,
     "cloudflare:wrk/google/gemma-4-26b-a4b-it": CLOUDFLARE_WRK_GOOGLE_GEMMA_4_26B_A4B_IT_0_0_1,
     "cloudflare:wrk/zai-org/glm-5.2": CLOUDFLARE_WRK_ZAI_ORG_GLM_5_2_0_0_1,

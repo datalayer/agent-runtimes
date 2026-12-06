@@ -52,7 +52,7 @@ describe('the Composer’s button, every agent’s', () => {
   });
 
   it('is drawn once for an agent that lists it, where it lists it', () => {
-    const app = AGENT_CATALOGUE['accountant-anonymous-shared'];
+    const app = AGENT_CATALOGUE['accountant-demo'];
     expect(drawnUiOf(app)).toEqual([...app.ui, { plugin: PLUGIN_MANAGER }]);
     expect(
       names(agentPreset(app).plugins).filter(

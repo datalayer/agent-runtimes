@@ -3,8 +3,10 @@
 
 """Shared runtime lifecycle helpers.
 
-One teardown path, so invokers and routes stop a runtime the same way — and
-one word for it: `stop`, as in `code_sandboxes.lifecycle`.
+Every stop is a pause: an invoker done with its runtime pauses it, as
+``agent runtimes pause`` does, its conversations kept and resumable on the
+same uid (:func:`pause_runtime`). Deleting an agent with its runtime is the
+only end (:func:`stop_runtime_prefer_core`).
 """
 
 from __future__ import annotations
@@ -12,10 +14,24 @@ from __future__ import annotations
 import asyncio
 import logging
 import traceback
+from typing import Any
 
 import httpx
 
 logger = logging.getLogger(__name__)
+
+
+def _client_for(runtime_base_url: str, token: str) -> Any:
+    """An ``AgentClient`` on the plane ``runtime_base_url``, as ``token``."""
+    from datalayer_core.utils.urls import DatalayerURLs
+
+    from agent_runtimes.client import AgentClient
+
+    urls = DatalayerURLs.from_environment(
+        runtimes_url=runtime_base_url,
+        iam_url=runtime_base_url,
+    )
+    return AgentClient(urls=urls, api_key=token)
 
 
 def _stop_runtime_with_core(
@@ -24,17 +40,47 @@ def _stop_runtime_with_core(
     token: str,
 ) -> bool:
     """Stop a cloud runtime via datalayer-core primitives."""
-    from datalayer_core.utils.urls import DatalayerURLs
+    return bool(_client_for(runtime_base_url, token).stop_runtime(runtime_id))
 
-    from agent_runtimes.client import AgentClient
-    from agent_runtimes.utils.agent_utils import stop_cloud_agent_runtime
 
-    urls = DatalayerURLs.from_environment(
-        runtimes_url=runtime_base_url,
-        iam_url=runtime_base_url,
+async def pause_runtime(
+    runtime_id: str,
+    runtime_base_url: str,
+    token: str | None,
+) -> None:
+    """Pause a cloud runtime, as ``agent runtimes pause`` does.
+
+    Its conversations are kept and it resumes on the same uid. There is no
+    fallback: a pause that cannot be asked for, or that the platform does not
+    accept, raises.
+
+    Parameters
+    ----------
+    runtime_id : str
+        The runtime's uid.
+    runtime_base_url : str
+        The plane the Runtimes service is reached under.
+    token : str | None
+        The Datalayer token to ask with.
+
+    Raises
+    ------
+    RuntimeError
+        When there is no uid or no token, or the pause was not accepted.
+    """
+    from agent_runtimes.utils.agent_utils import pause_cloud_agent_runtime
+
+    if not (runtime_id or "").strip():
+        raise RuntimeError("Cannot pause the runtime: its uid is missing.")
+    if not token:
+        raise RuntimeError(
+            f"Cannot pause the runtime {runtime_id}: no Datalayer token to ask with."
+        )
+    client = _client_for(runtime_base_url, token)
+    await asyncio.to_thread(
+        pause_cloud_agent_runtime, client, runtime_id.strip(), raise_on_error=True
     )
-    client = AgentClient(urls=urls, api_key=token)
-    return stop_cloud_agent_runtime(client, runtime_id)
+    logger.info("Paused runtime %s: its conversations are kept", runtime_id)
 
 
 async def stop_runtime_prefer_core(
@@ -95,33 +141,3 @@ async def stop_runtime_prefer_core(
             traceback.format_exc(),
         )
         return False
-
-
-async def stop_runtime_and_local_agent(
-    agent_id: str,
-    runtime_id: str,
-    runtime_base_url: str,
-    token: str | None,
-    local_server_base_url: str = "http://127.0.0.1:8765",
-) -> None:
-    """Stop a runtime and remove its local agent registration.
-
-    1. Delete the local agent registration.
-    2. Prefer the datalayer-core runtime stop.
-    3. Fall back to a direct runtime API delete.
-    """
-    url = f"{local_server_base_url.rstrip('/')}/api/v1/runtime-agents/{agent_id}"
-    async with httpx.AsyncClient() as client:
-        resp = await client.delete(url, timeout=10)
-        logger.info(
-            "Local agent deletion for %s: %s %s",
-            agent_id,
-            resp.status_code,
-            resp.text[:200],
-        )
-
-    await stop_runtime_prefer_core(
-        runtime_id=runtime_id,
-        runtime_base_url=runtime_base_url,
-        token=token,
-    )

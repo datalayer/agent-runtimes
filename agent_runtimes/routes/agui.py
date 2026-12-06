@@ -196,7 +196,44 @@ class AGUIDispatch:
             )
             await response(scope, receive, send)
             return
+        if self._is_a_chat(scope):
+            await self._chat_in_its_session(scope, receive, send)
+            return
         await app(scope, receive, send)
+
+    def _is_a_chat(self, scope: Any) -> bool:
+        """Whether a request is a run sent to an agent that keeps sessions:
+        its thread is then one of them (`routes.agentspecs.agui_chat`). An
+        agent registered by hand, without the sessions capability, has no
+        ULID and keeps none: its run is its AG-UI app's alone.
+        """
+        from agent_runtimes.sessions import sessions_of
+
+        return (
+            scope.get("type") == "http"
+            and scope.get("method") == "POST"
+            and sessions_of(self.agent_id) is not None
+        )
+
+    async def _chat_in_its_session(self, scope: Any, receive: Any, send: Any) -> None:
+        """The run as a turn of the session its thread is, a refusal said as
+        the session API says it.
+        """
+        from fastapi import HTTPException
+        from starlette.requests import Request
+        from starlette.responses import JSONResponse
+
+        from agent_runtimes.routes.agentspecs import agui_chat
+
+        try:
+            response = await agui_chat(self.agent_id, Request(scope, receive))
+        except HTTPException as refused:
+            response = JSONResponse(
+                {"detail": refused.detail},
+                status_code=refused.status_code,
+                headers=dict(refused.headers or {}),
+            )
+        await response(scope, receive, send)
 
 
 def is_agui_mounted(routes: Any, path: str) -> bool:

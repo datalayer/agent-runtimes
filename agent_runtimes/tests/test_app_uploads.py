@@ -260,7 +260,7 @@ def test_a_file_given_on_its_page_is_held_to_what_its_page_asks_for(
     refused = local.post("/api/v1/agents/agents/report-from-a-file/ag-ui/", json=run)
     assert (refused.status_code, refused.json()["detail"]) == (
         422,
-        "a.png is not a kind of file Report from a File's page asks for: it asks for .csv.",
+        "a.png is not a kind of file File Reporter's page asks for: it asks for .csv.",
     )
 
 

@@ -17,7 +17,7 @@ On the fake agent (the default) it needs nothing::
     python harness_on_the_runtime.py
 
 Claude Code is the same script with its adapter installed
-(``agent-shield setup --harness claude-code``) and a funded
+(``agent harness setup claude-code``) and a funded
 ``ANTHROPIC_API_KEY`` in the environment::
 
     python harness_on_the_runtime.py --harness claude-code \\
@@ -135,7 +135,7 @@ async def main(argv: list[str] | None = None) -> int:
     spec = harnesses.HARNESS_CATALOGUE.get(arguments.harness)
     if spec is None:
         print(
-            f"There is no harness named {arguments.harness!r}: `agent harnesses` lists them."
+            f"There is no harness named {arguments.harness!r}: `agent harness` lists them."
         )
         return 2
     try:

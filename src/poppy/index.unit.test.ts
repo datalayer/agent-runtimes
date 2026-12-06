@@ -105,10 +105,53 @@ describe('PoppyPersonalAgentCapability', () => {
       interfaces: ['agent:a2a', 'api:openapi'],
       // The version a Session declares: the one this agent implements (Poppy-Extensions).
       extensions: { operations: '3' },
+      // Its placeholder, from its name (PAP draft 1.1 guides); no terms where it links none.
+      monogram: 'ES',
+      terms: {},
     });
     expect(JSON.stringify(summary)).not.toContain('openapi.json');
     expect(JSON.stringify(summary)).not.toContain('/agent');
     expect(JSON.stringify(summary)).not.toContain('/token');
+  });
+
+  it("says the terms of service each interface links, the entry over the API's own", async () => {
+    const linked: DiscoveredCompany = {
+      ...company,
+      document: {
+        ...company.document,
+        protocol_version: '1.1',
+        agent: {
+          protocols: [
+            {
+              ...company.document.agent!.protocols[0],
+              tos_uri: 'https://shop.example/legal/agent',
+            },
+          ],
+        },
+        apis: [
+          {
+            ...company.document.apis[0],
+            tos_uri: 'https://shop.example/legal/api',
+          },
+          {
+            type: 'mcp',
+            url: 'https://mcp.shop.example/mcp',
+            description: 'Tools',
+          },
+        ],
+      },
+    };
+    const capability = new PoppyPersonalAgentCapability({
+      discover: vi.fn().mockResolvedValue(linked),
+    });
+
+    const summary = await capability.discoverCompany('shop.example');
+
+    expect(summary.terms).toEqual({
+      'agent:a2a': 'https://shop.example/legal/agent',
+      'api:openapi': 'https://shop.example/legal/api',
+    });
+    expect(summary.monogram).toBe('ES');
   });
 
   it('returns public key policy without JWK coordinates', async () => {

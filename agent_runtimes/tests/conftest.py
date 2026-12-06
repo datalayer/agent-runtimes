@@ -207,6 +207,42 @@ def _agentspec_instances_kept() -> Iterator[None]:
 
 
 @pytest.fixture(autouse=True)
+def _agentspecs_modules_kept() -> Iterator[None]:
+    """Each test leaves the imported ``agentspecs`` modules as it found them.
+
+    The generators `make specs` runs import ``agentspecs`` from the clone
+    (``scripts/codegen/agentspecs_clone.import_from_clone``), dropping every
+    ``agentspecs`` module first: a test of a generator left the test modules
+    holding the classes of one ``agentspecs.scenes`` and the runtime importing
+    another, and a monkeypatch of the one never reached the other.
+
+    Yields
+    ------
+    None
+        While the test runs; the modules are put back after.
+    """
+    import sys
+
+    def ours() -> Dict[str, Any]:
+        return {
+            name: module
+            for name, module in sys.modules.items()
+            if name == "agentspecs" or name.startswith("agentspecs.")
+        }
+
+    kept = ours()
+    yield
+    now = ours()
+    # A module a test imported for the first time stays: only a test that
+    # dropped or replaced one has them all put back.
+    if all(now.get(name) is module for name, module in kept.items()):
+        return
+    for name in now:
+        del sys.modules[name]
+    sys.modules.update(kept)
+
+
+@pytest.fixture(autouse=True)
 def _logging_levels_kept() -> Iterator[None]:
     """Each test leaves the loggers' levels as it found them.
 

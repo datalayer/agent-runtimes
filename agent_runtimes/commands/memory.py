@@ -60,7 +60,7 @@ def _fetch_api(
     resolved_token = _resolve_token(token)
     if not resolved_token:
         raise RuntimeError(
-            "No authentication token found. Pass --api-key, set DATALAYER_API_KEY, or run 'datalayer login'."
+            "No authentication token found. Pass --api-key, set DATALAYER_API_KEY, or run 'datalayer sign in'."
         )
     urls = DatalayerURLs.from_environment(runtimes_url=runtimes_url)
     url = f"{urls.runtimes_url}/api/runtimes/v1{path}"
@@ -79,7 +79,6 @@ def memory_callback(ctx: typer.Context) -> None:
 
 
 @app.command(name="ls")
-@app.command(name="list")
 def memory_list(
     user_id: Optional[str] = typer.Option(
         None,

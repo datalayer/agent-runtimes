@@ -423,7 +423,7 @@ class Agent:
         Parameters
         ----------
         version : str
-            The deployed agent spec's version.
+            The agent spec's version.
 
         Raises
         ------

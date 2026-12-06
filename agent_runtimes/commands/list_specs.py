@@ -4,7 +4,7 @@
 """
 List specs command for the Agent Runtimes CLI.
 
-This module provides the list-specs command that shows available agent specs
+This module provides a listing that shows available agent specs
 from the library. It can be used directly by other libraries or through the CLI.
 
 Usage as library:
@@ -71,7 +71,7 @@ def list_agentspecs(output: OutputFormat = OutputFormat.table) -> list[dict[str,
     """
     List available agent specs from the library.
 
-    This is the core logic of the list-specs command, usable by other libraries.
+    This is the core logic of the agent specs listing, usable by other libraries.
 
     Args:
         output: Output format (table or json). Controls how results are printed.

@@ -11,7 +11,7 @@ The page to open and the code to enter are for the person, not the model: a
 device's verification URL may even carry the code. This `Agent` runs one
 real device sign-in at Manzanita Outfitters (the SDK's demo company), serves
 the answer from an in-process MCP server shaped like the gateway's, and runs
-it through the same plumbing a deployed agent uses:
+it through the same plumbing an agent uses:
 
 - `agent_runtimes.mcp.displays.DisplayMCPToolset` keeps the display that
   pydantic-ai's MCP mapping would drop. The model is given the display's

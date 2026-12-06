@@ -7,7 +7,9 @@
  * An agent's or an agent's presentation, drawn from its own spec: the
  * emoji and name as the heading, then its `presentation`, one Markdown
  * document (agentspecs), drawn by the Markdown renderer the chat uses with
- * this panel's own elements — a paragraph in the muted ink, a bullet list
+ * this panel's own elements — its lead, the first paragraph (the agent's
+ * description), on one line, cut with "…" and whole in its tooltip (the
+ * chat header's identity draws the description so), a paragraph in the muted ink, a bullet list
  * with a check mark before each item, a note wholly in emphasis quieter and
  * in italics, and a paragraph of links as the actions: the one in bold the
  * main button, the others links beside it.
@@ -26,7 +28,7 @@ import { createContext, useContext } from 'react';
 import { Button, Heading, Link, Text } from '@primer/react';
 import { ArrowRightIcon, CheckCircleFillIcon } from '@primer/octicons-react';
 import type { Icon } from '@primer/octicons-react';
-import { Box, FluentEmoji } from '@datalayer/primer-addons';
+import { Box, FluentEmoji, Truncate } from '@datalayer/primer-addons';
 import { Streamdown } from 'streamdown';
 import { useNavigate } from '@datalayer/core/lib/hooks';
 import { REHYPE_PLUGINS_WITHOUT_HTML } from '../../../chat/messages/markdownWithoutHtml';
@@ -34,6 +36,8 @@ import {
   actionsOf,
   isNote,
   isSiteLink,
+  splitLead,
+  textOf,
   type MarkdownNode,
   type PresentationAction,
 } from './presentationBlocks';
@@ -51,6 +55,9 @@ export type PresentationLinks = {
 
 /** The host's word on the links, for every element of the document. */
 export const PresentationLinksContext = createContext<PresentationLinks>({});
+
+/** Whether the blocks drawn are the presentation's lead: its paragraph on one line. */
+const LeadContext = createContext(false);
 
 /** No word of the host's: one object, so that it never reads as a change. */
 const NO_LINKS: PresentationLinks = {};
@@ -132,6 +139,7 @@ function Actions({ actions }: { actions: PresentationAction[] }): JSX.Element {
 }
 
 function Paragraph({ node, children }: ElementProps): JSX.Element {
+  const lead = useContext(LeadContext);
   const actions = actionsOf(node);
   if (actions.length > 0) {
     return <Actions actions={actions} />;
@@ -145,6 +153,27 @@ function Paragraph({ node, children }: ElementProps): JSX.Element {
       >
         {children}
       </Text>
+    );
+  }
+  if (lead) {
+    // One line, cut with "…", the whole lead in the tooltip: the list under it says the rest.
+    return (
+      <Truncate
+        as="p"
+        title={textOf(node)}
+        maxWidth="100%"
+        sx={{
+          display: 'block',
+          minWidth: 0,
+          fontSize: 2,
+          color: 'fg.muted',
+          m: 0,
+        }}
+        data-agent-presentation-paragraph=""
+        data-agent-presentation-lead=""
+      >
+        {children}
+      </Truncate>
     );
   }
   return (
@@ -236,9 +265,27 @@ export function AgentPresentation({
   presentation,
   links,
 }: AgentPresentationProps): JSX.Element {
+  const { lead, rest } = splitLead(presentation);
+  const document = (blocks: string) => (
+    <Streamdown
+      mode="static"
+      rehypePlugins={REHYPE_PLUGINS_WITHOUT_HTML}
+      components={PRESENTATION_COMPONENTS}
+      controls={false}
+    >
+      {blocks}
+    </Streamdown>
+  );
   return (
     <PresentationLinksContext.Provider value={links ?? NO_LINKS}>
-      <Box display="grid" gap={3} data-agent-presentation="">
+      {/* One column the panel's width: the lead on one line is cut at it rather than widening it. */}
+      <Box
+        display="grid"
+        gridTemplateColumns="minmax(0, 1fr)"
+        gap={3}
+        minWidth={0}
+        data-agent-presentation=""
+      >
         {/* Room on its right for the panel's Close cross, level with it (44px on a phone, 32px beyond). */}
         <Box
           display="flex"
@@ -258,14 +305,10 @@ export function AgentPresentation({
           sx={{ display: 'contents', '& > div': { display: 'contents' } }}
           data-agent-presentation-document=""
         >
-          <Streamdown
-            mode="static"
-            rehypePlugins={REHYPE_PLUGINS_WITHOUT_HTML}
-            components={PRESENTATION_COMPONENTS}
-            controls={false}
-          >
-            {presentation}
-          </Streamdown>
+          <LeadContext.Provider value={true}>
+            {document(lead)}
+          </LeadContext.Provider>
+          {rest ? document(rest) : null}
         </Box>
       </Box>
     </PresentationLinksContext.Provider>

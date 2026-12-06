@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
 
 import pytest
+import typer
 
 from agent_runtimes.agent import (
     AgentSession,
@@ -308,10 +309,22 @@ class TestPrograms:
         runner = CliRunner(env={"NO_COLOR": "1", "TERM": "dumb"})
         runtimes = runner.invoke(app, ["runtimes", "--help"])
         assert runtimes.exit_code == 0
-        for verb in ("ls", "create", "terminate", "inspect"):
+        for verb in ("ls", "create", "pause", "delete", "inspect"):
             assert verb in runtimes.output
         # No alias: `agent agents` is no command.
         assert runner.invoke(app, ["agents", "--help"]).exit_code != 0
+
+    def test_connect_is_a_command_of_agent_and_chat_is_gone(self) -> None:
+        from typer.testing import CliRunner
+
+        from agent_runtimes.__main__ import app
+
+        runner = CliRunner(env={"NO_COLOR": "1", "TERM": "dumb"})
+        connect = runner.invoke(app, ["connect", "--help"])
+        assert connect.exit_code == 0, connect.output
+        assert "--transport" in connect.output
+        # `agent` is the chat: no `agent chat`, nor an alias of it.
+        assert runner.invoke(app, ["chat", "--help"]).exit_code != 0
 
     def test_the_agents_entry_runs_the_picker(
         self, monkeypatch: pytest.MonkeyPatch
@@ -331,7 +344,53 @@ class TestPrograms:
         assert done.value.code == 0 and called == [(True, False)]
 
     def test_the_datalayer_cli_carries_the_runtimes_group(self) -> None:
-        from agent_runtimes.reactor_extension import _COMMAND_GROUPS
+        from agent_runtimes.reactor_extension import COMMAND_GROUPS
 
-        assert "agent_runtimes.commands.runtimes" in _COMMAND_GROUPS
-        assert "agent_runtimes.commands.agents" not in _COMMAND_GROUPS
+        assert "agent_runtimes.commands.runtimes" in COMMAND_GROUPS
+        assert "agent_runtimes.commands.sessions" in COMMAND_GROUPS
+        assert "agent_runtimes.commands.agents" not in COMMAND_GROUPS
+
+    def test_snapshots_holds_sandboxes_and_agents(self) -> None:
+        from typer.main import get_command
+
+        from agent_runtimes.commands.snapshots import app as snapshots
+        from agent_runtimes.reactor_extension import COMMAND_GROUPS
+
+        assert "agent_runtimes.commands.snapshots" in COMMAND_GROUPS
+        # No group of their own left: they are `snapshots sandboxes|agents`.
+        assert "agent_runtimes.commands.sandbox_snapshots" not in COMMAND_GROUPS
+        assert "agent_runtimes.commands.checkpoints" not in COMMAND_GROUPS
+        group = get_command(snapshots)
+        assert sorted(group.commands) == ["agents", "sandboxes"]
+        assert sorted(group.commands["sandboxes"].commands) == [
+            "create",
+            "delete",
+            "ls",
+        ]
+        assert sorted(group.commands["agents"].commands) == ["delete", "ls"]
+
+    def test_the_datalayer_cli_carries_every_group_of_the_agent_cli(self) -> None:
+        from typer.main import get_command
+
+        from agent_runtimes.__main__ import app
+        from agent_runtimes.reactor_extension import plugin
+
+        host = typer.Typer(name="datalayer")
+        plugin()[1].provide_cli(host)
+        hosted = set(get_command(host).commands)
+        agent_groups = {
+            name
+            for name, command in get_command(app).commands.items()
+            if hasattr(command, "commands") and name != "chat"
+        }
+        assert agent_groups - hosted == set()
+
+
+def test_about_is_a_built_in_command_without_the_eggs() -> None:
+    """`/about` shows the animation `agent about` does, eggs or not."""
+    from agent_runtimes.chat.commands import build_registry
+
+    registry = build_registry(
+        cast("CliTux", SimpleNamespace()), eggs=False, discover=False
+    )
+    assert "about" in registry.names()

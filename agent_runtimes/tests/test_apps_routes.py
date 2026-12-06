@@ -117,7 +117,7 @@ def test_an_application_is_read_validated_and_typed_for_the_runtime() -> None:
     assert rules[0].applies_to == ["delete"]
     with pytest.raises(AgentNotRunnable) as refused:
         load_agent({**WEB_RESEARCH, "extends": "no-such-agent"})
-    assert "Parent spec 'no-such-agent' is not defined" in refused.value.problems[0]
+    assert "There is no agent 'no-such-agent'" in refused.value.problems[0]
 
 
 def test_configure_runs_the_applications_agent_with_what_it_says(client: Any) -> None:
@@ -291,7 +291,7 @@ def test_feedback_is_heard_by_its_code(
         client.post("/api/v1/agents/configure", json={"agentspec": keeps}).status_code
         == 200
     )
-    application = Agent(id="web-research", extends="chat-agent")
+    application = Agent(id="web-research", extends="assistant")
     heard: list = []
 
     @application.feedback
@@ -428,7 +428,7 @@ def test_configure_with_no_organization_takes_none_off_and_says_so(client: Any) 
 
 APP_PY = """from agent_runtimes.agents import Agent, Session
 
-app = Agent(id="hello", kind="chat", extends="chat-agent:0.0.1", name="Hello")
+app = Agent(id="hello", kind="chat", extends="assistant:0.0.1", name="Hello")
 
 
 @app.start

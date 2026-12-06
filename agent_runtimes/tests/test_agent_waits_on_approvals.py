@@ -153,8 +153,8 @@ def test_a_prompt_line_says_the_approval_and_waits_for_its_decision(
         "skill:datalayer-memory-add waits on your approval (01M6Y475W1Q8ATP6WHNN00ZX3D)"
         in said
     )
-    assert "agent tool-approvals approve 01M6Y475W1Q8ATP6WHNN00ZX3D" in said
-    assert "agent tool-approvals reject 01M6Y475W1Q8ATP6WHNN00ZX3D" in said
+    assert "agent approvals approve 01M6Y475W1Q8ATP6WHNN00ZX3D" in said
+    assert "agent approvals reject 01M6Y475W1Q8ATP6WHNN00ZX3D" in said
     assert "✓ skill:datalayer-memory-add approved" in said
     # Waited on while pending, no longer once decided; another runtime's is not ours.
     assert True in seen and seen[-1] is False

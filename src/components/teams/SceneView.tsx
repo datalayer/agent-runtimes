@@ -25,7 +25,10 @@ import { useState } from 'react';
 import { SegmentedControl } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import type { OtelLiveTracer } from '@datalayer/core/lib/otel/live';
-import { AgentInspectorDialog } from '../inspector/AgentInspectorDialog';
+import {
+  AgentInspectorDialog,
+  type AgentInspectorMember,
+} from '../inspector/AgentInspectorDialog';
 import { useSceneTranscript } from './SceneTranscript';
 import type {
   SceneTranscriptLine,
@@ -70,6 +73,8 @@ export type SceneViewProps = {
   onSelect?: (selection: TranscriptSelection | null) => void;
   /** The Inspector's page for a span, when the site has one. */
   inspectorHref?: (ids: TranscriptSpanIds) => string | undefined;
+  /** The scene's agents with their faces and specs: the Inspector's Scene and Specs views. */
+  inspectorMembers?: readonly AgentInspectorMember[];
 };
 
 const NO_MEMBERS: readonly SceneTranscriptMember[] = [];
@@ -90,6 +95,7 @@ export function SceneView({
   selected,
   onSelect,
   inspectorHref,
+  inspectorMembers,
 }: SceneViewProps): JSX.Element {
   const [own, setOwn] = useState<SceneViewChoice>(defaultView);
   // *Open in the Inspector*: the Agent Inspector over the page, on the tracer's record.
@@ -154,6 +160,7 @@ export function SceneView({
       {inspecting && tracer && (
         <AgentInspectorDialog
           tracer={tracer}
+          members={inspectorMembers}
           onClose={() => setInspecting(false)}
         />
       )}

@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""``agent --prompt``: one session, its lines run in order, then stopped.
+"""``agent --prompt``: one session, its lines run in order, then paused.
 
 The lines run in the real ``CliTux`` through ``run_line``, the function the
 interactive prompt runs its lines through. On this machine the session talks
@@ -143,7 +143,7 @@ def served(
     runtime: FastAPI,  # noqa: F811
     creation_spy: dict[str, object],  # noqa: F811
 ) -> FastAPI:
-    """``chat-agent`` on Sonnet, ai-inference serving Sonnet and Qwen."""
+    """``assistant`` on Sonnet, ai-inference serving Sonnet and Qwen."""
     set_inference_models(
         InferenceModels(served=(SONNET, QWEN), url="u", note="serves both")
     )
@@ -250,7 +250,7 @@ def on_datalayer(
     return datalayer
 
 
-def test_a_cloud_run_stops_the_runtime_unless_kept(
+def test_a_cloud_run_pauses_the_runtime_unless_kept(
     on_datalayer: FakeDatalayer, capsys: pytest.CaptureFixture
 ) -> None:
     code = cli.run_prompts(["/models", "/help"], agent_id=None, cloud=True, minutes=5)
@@ -258,30 +258,32 @@ def test_a_cloud_run_stops_the_runtime_unless_kept(
     assert on_datalayer.created == {
         "environment": "ai-agents-env",
         "time_reservation": 5,
-        "agent_spec_id": "chat-agent",
+        "agent_spec_id": "assistant",
+        # The Agent made first; the runtime is launched for it by its uid.
+        "agent_uid": "01AGENT",
     }
-    assert on_datalayer.stopped == ["runtime-1"]
+    assert on_datalayer.paused == ["runtime-1"]
     captured = capsys.readouterr()
     # What the commands print is on standard output, plain.
-    assert "Models on runtime-1 on Datalayer (ai-agents-env) (2)" in captured.out
+    assert "Models on Assistant on Datalayer (ai-agents-env) (2)" in captured.out
     assert "Launching" not in captured.out
-    # The launch, the steps and the stop are on standard error.
-    assert "The runtime's agent is chat-agent" in captured.err
+    # The launch, the steps and the pause are on standard error.
+    assert "The runtime's agent is assistant" in captured.err
     assert "[2/2] /help" in captured.err
-    assert "Stopped cloud agent runtime runtime-1." in captured.err
+    assert "Paused cloud agent Assistant: its conversations are kept;" in captured.err
     assert not ANSI.search(captured.out) and not ANSI.search(captured.err)
 
-    on_datalayer.stopped.clear()
+    on_datalayer.paused.clear()
     assert cli.run_prompts(["/help"], agent_id=None, cloud=True, keep=True) == 0
-    assert on_datalayer.stopped == []
+    assert on_datalayer.paused == []
     assert "keeps running until its reservation ends" in capsys.readouterr().err
 
     # No flag at all: on Datalayer too, as `agent` alone.
     assert cli.run_prompts(["/help"], agent_id=None) == 0
-    assert len(on_datalayer.stopped) == 1
+    assert len(on_datalayer.paused) == 1
 
 
-def test_a_failed_line_or_an_interrupt_still_stops_the_runtime(
+def test_a_failed_line_or_an_interrupt_still_pauses_the_runtime(
     on_datalayer: FakeDatalayer,
     cloud_runtime: Any,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
@@ -291,7 +293,7 @@ def test_a_failed_line_or_an_interrupt_still_stops_the_runtime(
     # The messages are the turns of one session of the runtime's agent, opened
     # at the first; the agent's error at the second stops the run.
     assert cli.run_prompts(["Hello", "fail"], agent_id=None, cloud=True) == 1
-    assert on_datalayer.stopped == ["runtime-1"]
+    assert on_datalayer.paused == ["runtime-1"]
     err = capsys.readouterr().err
     assert "Stopped at step 2 of 2: Error: model down" in err
     assert [kept["turns"] for kept in fake.sessions.values()] == [["Hello", "fail"]]
@@ -304,18 +306,18 @@ def test_a_failed_line_or_an_interrupt_still_stops_the_runtime(
         raise KeyboardInterrupt
 
     monkeypatch.setattr(cli, "_run_lines", interrupted)
-    on_datalayer.stopped.clear()
+    on_datalayer.paused.clear()
     assert cli.run_prompts(["/help"], agent_id=None, cloud=True) == 130
-    assert on_datalayer.stopped == ["runtime-1"]
+    assert on_datalayer.paused == ["runtime-1"]
 
 
-def test_a_runtime_that_keeps_no_sessions_is_refused_and_stopped(
+def test_a_runtime_that_keeps_no_sessions_is_refused_and_paused(
     datalayer: FakeDatalayer,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture,
 ) -> None:
     """A runtime from before agent sessions says it keeps none: no line runs
-    on it, the sentence says which version it is, and it is stopped.
+    on it, the sentence says which version it is, and it is paused.
     """
     from agent_runtimes.agent.launch import Relay
 
@@ -338,7 +340,7 @@ def test_a_runtime_that_keeps_no_sessions_is_refused_and_stopped(
         "of an agent."
     ) in err
     assert "[1/1]" not in err
-    assert datalayer.stopped == ["runtime-1"]
+    assert datalayer.paused == ["runtime-1"]
     assert ("GET", "/api/v1/runtime/status") in {
         (method, path) for method, path, _ in fake.seen
     }
@@ -370,7 +372,7 @@ def test_a_refused_launch_exits_non_zero_and_runs_nothing(
 def test_a_choice_that_would_need_asking_is_refused() -> None:
     other = Env("gpu-agents-env", "GPU agents", 0.001, AGENTS)
     third = Env("big-agents-env", "Big agents", 0.002, AGENTS)
-    with pytest.raises(launch.CloudRefused, match="name one with --environment"):
+    with pytest.raises(launch.CloudRefused, match="name one with --env"):
         launch.choose_environment([other, third], can_ask=False)
     # One that fits, or the default among several, is taken.
     assert launch.choose_environment([other], can_ask=False).name == "gpu-agents-env"
@@ -403,7 +405,7 @@ def test_on_this_machine_the_agent_is_named_and_the_server_stopped(
         cli, "_start_agent_runtime_server", lambda agent_id, **kwargs: (process, 9)
     )
     monkeypatch.setattr(cli, "_wait_for_server", lambda host, port, timeout: False)
-    assert cli.run_prompts(["/models"], agent_id="chat-agent", local=True) == 1
+    assert cli.run_prompts(["/models"], agent_id="assistant", local=True) == 1
     assert "did not start on this machine" in capsys.readouterr().err
     assert process.terminated
 
@@ -431,7 +433,7 @@ def test_prompt_is_an_option_of_agent_and_of_agent_chat(
         [
             "--cloud",
             "-a",
-            "chat-agent",
+            "assistant",
             "-m",
             "10",
             "-q",
@@ -443,7 +445,7 @@ def test_prompt_is_an_option_of_agent_and_of_agent_chat(
     assert result.exit_code == 3, result.output
     prompts, options = called[0]
     assert prompts == ["/models", "Hi"]
-    assert options["cloud"] and options["agent_id"] == "chat-agent"
+    assert options["cloud"] and options["agent_id"] == "assistant"
     assert options["minutes"] == 10 and not options["keep"]
 
     help_text = re.sub(

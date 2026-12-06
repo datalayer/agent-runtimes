@@ -945,6 +945,8 @@ export type AgentCanvasEditorMockProps = {
   contentWidth?: number;
   /** Where its controls first stand (`DesignerShell`): docked, or floating on the editor's right. */
   initialDock?: InitialDock;
+  /** Whether its controls are shown (`DesignerShell`); shown unless said. */
+  controls?: boolean;
   /** A catalogue example to draw instead of the picture's Accounting, read only (its example page). */
   example?: string;
   /**
@@ -1022,6 +1024,7 @@ export function AgentCanvasEditor(props: AgentCanvasEditorProps): JSX.Element {
         wide={props.wide ?? false}
         contentWidth={props.contentWidth}
         initialDock={props.initialDock}
+        controls={props.controls}
         agentEngine={props.agentEngine}
       />
     );
@@ -1046,6 +1049,7 @@ function Designer({
   wide = false,
   contentWidth,
   initialDock,
+  controls = true,
   demo = DESIGNER_DEMO,
 }: AgentCanvasEditorEditProps & {
   /** The mock: the Agent surface alone, no switch above it, every write disabled. */
@@ -1056,6 +1060,8 @@ function Designer({
   contentWidth?: number;
   /** Where its controls first stand (`DesignerShell`). */
   initialDock?: InitialDock;
+  /** Whether its controls are shown (`DesignerShell`). */
+  controls?: boolean;
   /** What a picture says when a part is dropped on it: nothing is added. */
   demo?: DemoWords;
 }): JSX.Element {
@@ -1580,6 +1586,7 @@ function Designer({
         wide={wide}
         contentWidth={contentWidth}
         initialDock={initialDock}
+        controls={controls}
         dockHeader={
           // What is selected, beside the dock's name.
           emptyKind || part ? (

@@ -1125,11 +1125,11 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
         # is refused in the visitor's sentence and the run goes on — deferred,
         # it ended an A2A task whose run takes no `DeferredToolRequests`
         # (Disaster Assessment's *Storm* on the home page).
-        from agent_runtimes.agents.anonymous_shared import (
+        from agent_runtimes.agents.rules import ASK_FIRST
+        from agent_runtimes.agents.visitors import (
             in_visitor_turn,
             visitor_refusal,
         )
-        from agent_runtimes.agents.rules import ASK_FIRST
 
         if in_visitor_turn():
             refused: dict[str, bool | ToolDenied] = {
@@ -1614,8 +1614,8 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
         tool_def: ToolDefinition,
         args: dict[str, Any],
         error: Exception,
-    ) -> Exception:
-        """Run the error hooks and log the tool's failure."""
+    ) -> Any:
+        """Run the error hooks and log the tool's failure, then raise it again."""
         tool_call_id = getattr(call, "tool_call_id", None)
         decision_entry = (
             self._decision_by_tool_call.get(tool_call_id) if tool_call_id else None
@@ -1675,4 +1675,5 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
         )
         if tool_call_id:
             self._decision_by_tool_call.pop(tool_call_id, None)
-        return error
+        # Raised again, never returned: a returned value is the tool's result.
+        raise error

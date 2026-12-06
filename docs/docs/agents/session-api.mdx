@@ -56,8 +56,8 @@ routes, said `kind: runtime-agent` wherever a session is described.
   grants: the token its runs carry is theirs, narrowed to the Spaces and the
   companies the agent spec grants; without one it runs nothing.
 - **An embed's visitor** holds an embed token for one agent, and drives their
-  own visit's session alone. **A visitor not signed in** (the Anonymous
-  Shared Runtime) likewise. Neither forks, exports or imports anything:
+  own visit's session alone. **A visitor not signed in** (on a public
+  agent's own runtime) likewise. Neither forks, exports or imports anything:
   nothing is kept of them.
 - **The machine itself** (a call from the loopback with the pod's secret, or
   with the runtime's own token) reaches every session of the runtime: it is
@@ -198,6 +198,23 @@ told to the platform as [session events](../endpoints/index.mdx#session-events)
 failed, a tool called — each a `POST` to ai-agents after the fact, and the
 session never waits on one. A runtime with no platform URL configured emits
 nothing.
+
+On Datalayer a session's existence and state are the platform's as well:
+the runtime tells Runtimes' sessions API (`/api/runtimes/v1/sessions`) when
+one is opened, paused, resumed or ended, so it is listed on the web, by
+`agent sessions ls --cloud` and on its runtime's record
+(`agent runtimes get`). Who the call is made as decides whose session it
+is:
+
+| Who opened it | The runtime's call carries | Whose session it is |
+| --- | --- | --- |
+| A person, signed in | Their bearer | Theirs |
+| A deployment's principal (a schedule, an event, another agent) or a host (a channel: Slack, Discord, WhatsApp) | The runtime's proof of the deployment it was launched for (`X-Datalayer-Runtime-Proof`), no bearer | The deployment's owner's, said opened by `principal:<uid>` or `host:<the person's uid>` |
+| A visitor (not signed in, an embed's, a host's unlinked user) | Nothing: no call | Nobody's: it is not listed |
+
+A runtime that holds no proof of its deployment says so in one warning and
+tells nothing: no other credential stands in for it. A runtime on your
+machine tells the platform nothing.
 
 ## From a native app
 

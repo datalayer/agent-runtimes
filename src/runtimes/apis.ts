@@ -74,7 +74,7 @@ export interface IRuntimeOptions {
    */
   agentspec?: Record<string, unknown>;
   /**
-   * The saved agent the runtime runs for: written on its
+   * The agent the runtime runs for: written on its
    * reservation, so its running time is counted per agent.
    */
   agentspecUid?: string;

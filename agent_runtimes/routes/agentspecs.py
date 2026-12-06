@@ -24,18 +24,17 @@ confirmed how many. `PUT /api/v1/agents/a2a` serves an
 agent's agent made here over A2A, with a card naming the address its
 callers reach it at — what ai-agents asks of the runtime a deployment is kept
 on, so that it answers at the deployment's stable address —
-and `DELETE` serves nothing any more. `POST /api/v1/agents/visitors/agent`, on
-the Anonymous Shared Runtime, makes the agent a visitor's token names when it is not
-made yet — an agent at its address — and says it and the agent
-it runs: what a visitor's page asks before it follows the agent here.
+and `DELETE` serves nothing any more.
 
 Every route checks who is calling before anything else
 (`agent_runtimes.agents.callers`): a person for `configure`; for the
 others, a person or an embed token for the agent — and a browser only
 from the origins its deployment allows. A call from the machine itself needs
-no token. On the Anonymous Shared Runtime
-(`agent_runtimes.agents.anonymous_shared`) a visitor without an account, and only
-one, holding a token for the one agent they talk to.
+no token. A visitor without an account is answered only by the runtime that
+serves the deployment at the address their token names
+(`agent_runtimes.agents.visitors`): the agent they talk to there, `at-<slug>`,
+is held from their first verified call — no route makes it — and
+`GET /api/v1/agents/current` says it to their page.
 
 An agent is a Reactor plugin here as in the page: the
 runtime reads agents from the ``agent.app`` contribution point, and
@@ -52,7 +51,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -83,7 +82,7 @@ from agent_runtimes.voice import hear, spoken_of, voice_settings
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/agents", tags=["agentspecs"])
+router = APIRouter(prefix="/agents", tags=["specs"])
 
 #: On what an agent remembers: a page that is neither this machine's nor the
 #: platform's reaches nothing on the loopback (`callers.refuse_a_strangers_page`).
@@ -282,16 +281,9 @@ async def _authorize(
         # machine, which reaches every session of the runtime.
         return Authorized(LOCAL, app)
     if not token:
-        from agent_runtimes.agents.anonymous_shared import (
-            NO_TOKEN,
-            anonymous_shared_runtime,
-        )
-
         raise HTTPException(
             status_code=401,
-            detail=NO_TOKEN
-            if anonymous_shared_runtime()
-            else "Who is calling is not said: send a token.",
+            detail="Who is calling is not said: send a token.",
             headers={"WWW-Authenticate": "Bearer"},
         )
     try:
@@ -309,7 +301,45 @@ async def _authorize(
         from agent_runtimes.agents.opening import PAGE_ORIGIN
 
         PAGE_ORIGIN.set(origin or "")
+    await _address_held(caller)
     return Authorized(caller, app)
+
+
+async def _address_held(caller: Caller, *, fresh: bool = False) -> str:
+    """For a visitor without an account, the agent they talk to here, held
+    before anything answers them: ``at-<slug>``, on the runtime that serves the
+    deployment at the address their token names, while ai-agents says a visitor
+    may talk to it (`visitors.ensure_address_agent`). Refused, in a sentence,
+    for any other address and on any other runtime. ``""`` for everybody else.
+
+    The one place a visitor's agent comes to be: in the check of who is
+    calling, never by a route of its own. Nothing is started for a visitor —
+    the runtime runs because its owner keeps it running.
+    """
+    from agent_runtimes.agents.callers import is_host_visitor
+
+    if caller.kind != "visitor" or is_host_visitor(caller):
+        return ""
+    from agent_runtimes.agents.principal import a_deployment_is_served
+    from agent_runtimes.agents.visitors import (
+        AT_PREFIX,
+        NOT_HERE,
+        OTHER_AGENT,
+        AddressRefused,
+        ensure_address_agent,
+    )
+
+    if not a_deployment_is_served():
+        raise HTTPException(status_code=403, detail=NOT_HERE)
+    if not caller.agentspec_uid.startswith(AT_PREFIX):
+        # A token for anything but an address: no runtime answers it.
+        raise HTTPException(status_code=403, detail=OTHER_AGENT)
+    try:
+        return await ensure_address_agent(caller.agentspec_uid, fresh=fresh)
+    except ValueError:
+        raise HTTPException(status_code=403, detail=OTHER_AGENT) from None
+    except AddressRefused as refused:
+        raise HTTPException(status_code=refused.status, detail=refused.reason) from None
 
 
 def _reaches(caller: Caller, agent: str) -> None:
@@ -319,7 +349,10 @@ def _reaches(caller: Caller, agent: str) -> None:
     if caller.kind != "visitor" or is_host_visitor(caller):
         # A host's visitor reaches its one deployment: `_acts_as` holds it there.
         return
-    from agent_runtimes.agents.anonymous_shared import OTHER_AGENT, agent_of
+    from agent_runtimes.agents.visitors import (
+        OTHER_AGENT,
+        agent_of,
+    )
 
     try:
         named = agent_of(caller.agentspec_uid) if caller.agentspec_uid else ""
@@ -330,115 +363,20 @@ def _reaches(caller: Caller, agent: str) -> None:
 
 
 async def _visitors_agent(agent: str, request: Request) -> None:
-    """On the Anonymous Shared Runtime, or the runtime a deployment with code of its
-    own is kept on, the agent a visitor's new session is opened on.
-
-    The visitor's token names it; an agent at its address has its
-    agent made here as it is first talked to, from what ai-agents shows
-    somebody not signed in.
+    """Before a visitor's new session is opened on ``agent``: their address is
+    asked of ai-agents again, now (`_address_held`, fresh), and their token
+    reaches that agent and no other. Nothing for anybody else.
     """
-    from agent_runtimes.agents.anonymous_shared import (
-        AT_PREFIX,
-        OTHER_AGENT,
-        AddressRefused,
-        ExampleRefused,
-        anonymous_shared_runtime,
-        ensure_address_agent,
-        ensure_example_agent,
-    )
+    from agent_runtimes.agents.callers import is_host_visitor
     from agent_runtimes.agents.principal import a_deployment_is_served
 
-    if not (anonymous_shared_runtime() or a_deployment_is_served()):
+    if not a_deployment_is_served():
         return
-    from agent_runtimes.agents.callers import is_host_visitor
-
     caller = (await _authorize(request, False)).caller
     if caller.kind != "visitor" or is_host_visitor(caller):
         return
-    if not anonymous_shared_runtime() and not caller.agentspec_uid.startswith(
-        AT_PREFIX
-    ):
-        # The runtime a deployment is kept on answers its address only.
-        raise HTTPException(status_code=403, detail=OTHER_AGENT)
+    await _address_held(caller, fresh=True)
     _reaches(caller, agent)
-    if caller.agentspec_uid.startswith(AT_PREFIX):
-        try:
-            await ensure_address_agent(caller.agentspec_uid)
-        except AddressRefused as refused:
-            raise HTTPException(
-                status_code=refused.status, detail=refused.reason
-            ) from None
-    elif anonymous_shared_runtime():
-        # An example it keeps, made if it is not (the Operator warms and keeps them).
-        try:
-            await ensure_example_agent(caller.agentspec_uid)
-        except ExampleRefused as refused:
-            raise HTTPException(status_code=503, detail=str(refused)) from None
-
-
-@router.post("/visitors/agent")
-async def visitor_agent(request: Request) -> Dict[str, str]:
-    """The agent a visitor's token names, made if it is not: on the anonymous shared
-    runtime, or — for an address whose version has code of its own — on the
-    runtime that deployment is kept on, which runs its code.
-
-    What a visitor's page asks before it follows the agent's plugins
-    here: an agent at its address has its
-    agent made as ai-agents shows it to somebody not signed in,
-    so that ``/agents/<id>/plugins/state`` holds it before the page's chat
-    speaks to it; an example is one this runtime keeps warm. Answers the
-    agent — ``at-<slug>`` for an address, the example's id — and the id of
-    the agent it runs, which the page names its chat's agent and
-    follows by. Refused on a runtime that serves no deployment and is not the
-    visitors', and to anybody but a visitor.
-    """
-    from agent_runtimes.agents.anonymous_shared import (
-        AT_PREFIX,
-        NOT_HERE,
-        ONLY_VISITORS,
-        OTHER_AGENT,
-        AddressRefused,
-        ExampleRefused,
-        agent_of,
-        anonymous_shared_runtime,
-        ensure_address_agent,
-        ensure_example_agent,
-    )
-    from agent_runtimes.agents.principal import a_deployment_is_served
-    from agent_runtimes.agents.sessions import SessionRefused, agent_app
-
-    if not (anonymous_shared_runtime() or a_deployment_is_served()):
-        raise HTTPException(status_code=404, detail=NOT_HERE)
-    caller = (await _authorize(request, False)).caller
-    if caller.kind != "visitor":
-        raise HTTPException(status_code=403, detail=ONLY_VISITORS)
-    if not anonymous_shared_runtime() and not caller.agentspec_uid.startswith(
-        AT_PREFIX
-    ):
-        # The runtime a deployment is kept on answers its address only.
-        raise HTTPException(status_code=403, detail=OTHER_AGENT)
-    try:
-        agent = agent_of(caller.agentspec_uid)
-    except ValueError as wrong:
-        raise HTTPException(status_code=403, detail=str(wrong)) from None
-    if caller.agentspec_uid.startswith(AT_PREFIX):
-        try:
-            await ensure_address_agent(caller.agentspec_uid)
-        except AddressRefused as refused:
-            raise HTTPException(
-                status_code=refused.status, detail=refused.reason
-            ) from None
-    elif anonymous_shared_runtime():
-        # An example it keeps, made if it is not (the Operator warms and keeps them).
-        try:
-            await ensure_example_agent(caller.agentspec_uid)
-        except ExampleRefused as refused:
-            raise HTTPException(status_code=503, detail=str(refused)) from None
-    try:
-        app, _ = agent_app(agent)
-    except SessionRefused as refused:
-        raise _refused(refused) from None
-    return {"agent": agent, "app_id": app.id}
 
 
 async def a_person(request: Request) -> Authorized:
@@ -686,7 +624,7 @@ async def configure_app(
 
 
 class ServeOverA2ARequest(BaseModel):
-    """What ai-agents sends to serve an always-on deployment's agent over A2A."""
+    """What ai-agents sends to serve an always-on agent's agent over A2A."""
 
     agent: str = Field(
         ...,
@@ -926,7 +864,7 @@ async def owner_secrets(request: Request) -> Dict[str, Any]:
 
 
 class RenewPrincipalRequest(BaseModel):
-    """What ai-agents sends to renew an always-on deployment's principal here."""
+    """What ai-agents sends to renew an always-on agent's principal here."""
 
     deployment: str = Field(
         ...,
@@ -984,7 +922,7 @@ async def agent_deployment(
     What `deployments.create_agent` asks when its `POST /api/v1/runtime-agents` was
     answered — and the answer lost — before it asked again: the runtime then
     serves a deployment and answers that route to nobody from outside
-    (`anonymous_shared.OwnRoutesOnly`), so whether its agent is there is read here.
+    (`own_routes.OwnRoutesOnly`), so whether its agent is there is read here.
     The deployment's owner alone (`its_owner`); 404 when the agent serves no
     deployment here.
     """
@@ -1092,11 +1030,31 @@ async def current_app(authorized: Authorized = Depends(a_caller)) -> Dict[str, A
     ``suggestions`` are the agent's own: what a host — @Datalayer's Home in
     Slack — suggests asking, each with the words it shows (``summary``,
     its text when unsaid) and the message it sends (``text``).
+
+    To a visitor without an account, the agent their token's address names
+    here: ``agent`` is the agent they talk to (``at-<slug>``), ``id``
+    and ``app_id`` the agent it runs — what their page asks first, before it
+    follows the agent's plugins and opens its conversation.
     """
     app = authorized.app
+    agent = ""
+    caller = authorized.caller
+    if caller.kind == "visitor":
+        from agent_runtimes.agents.callers import is_host_visitor
+
+        if not is_host_visitor(caller):
+            from agent_runtimes.agents.sessions import SessionRefused, agent_app
+            from agent_runtimes.agents.visitors import agent_of
+
+            agent = agent_of(caller.agentspec_uid)
+            try:
+                app, _ = agent_app(agent)
+            except SessionRefused as refused:
+                raise _refused(refused) from None
     if app is None:
         raise no_running_app()
     return {
+        **({"agent": agent, "app_id": app.id} if agent else {}),
         "id": app.id,
         "version": app.version,
         "name": app.name,
@@ -1155,7 +1113,7 @@ async def feedback(body: FeedbackRequest, request: Request) -> Dict[str, Any]:
         recorded.agentspec_uid if recorded is not None else "",
     )
     if authorized.caller.kind == "visitor":
-        from agent_runtimes.agents.anonymous_shared import NOTHING_KEPT
+        from agent_runtimes.agents.visitors import NOTHING_KEPT
 
         raise HTTPException(status_code=409, detail=NOTHING_KEPT)
     if authorized.caller.kind == "embed":
@@ -1481,9 +1439,9 @@ async def _acts_as(
                 detail="An embed token runs its agent as it is deployed, not a Preview.",
             )
     if caller.kind == "visitor":
-        # A visitor nobody knows: their own token calls the models,
-        # and no principal acts for them — an agent at its address is
-        # opened to them by ai-agents, asked as nobody.
+        # A visitor nobody knows: an agent at its address is opened to
+        # them by ai-agents, asked as nobody — refused there once its
+        # owner's budget for the day is spent, which pays their turns.
         if deployment:
             try:
                 await ensure_may_open(deployment, caller, bearer)
@@ -1764,22 +1722,35 @@ async def _held(agent_uid: str, uid: str, request: Request) -> Tuple[Any, str]:
     return live, bearer
 
 
-async def _ended_through_runtimes(session_uid: str, bearer: str) -> Any:
-    """A person's end of a session on a cloud runtime, through Runtimes
-    (`sessions.platform.end_on_platform`): the Operator ends it, exporting the
-    conversation from this runtime with the runtime's own token, and the
-    person is answered what the Operator answered. Runtimes not answering is
-    a 502 in a sentence.
+async def _ended_through_runtimes(
+    session_uid: str, credentials: Mapping[str, str], why: str
+) -> Any:
+    """An end of a session on a cloud runtime by anybody but the platform,
+    through Runtimes with what the call goes with
+    (`sessions.platform.credentials_of`, `end_on_platform`): the Operator
+    ends it, exporting the conversation from this runtime with the runtime's
+    own token, and the caller is answered what the Operator answered.
+    Runtimes not answering is a 502 in a sentence.
     """
     from fastapi.responses import JSONResponse
 
     from agent_runtimes.sessions.platform import PlatformUnreachable, end_on_platform
 
     try:
-        status, body = await end_on_platform(session_uid, bearer, "ended by its person")
+        status, body = await end_on_platform(session_uid, credentials, why)
     except PlatformUnreachable as unreachable:
         raise HTTPException(status_code=502, detail=str(unreachable)) from None
     return JSONResponse(status_code=status, content=body)
+
+
+def _ended_by(caller: Any) -> str:
+    """Why a session ended, as the Operator keeps it: who ended it."""
+    kind = getattr(caller, "kind", "")
+    if kind == "principal":
+        return "ended by its deployment's principal"
+    if kind == "host":
+        return "ended by its person, through a host"
+    return "ended by its person"
 
 
 def is_the_runtimes_own(token: str) -> bool:
@@ -1835,7 +1806,7 @@ async def _import_body(request: Request) -> Dict[str, Any]:
 def _nothing_kept_of(caller: Caller) -> None:
     """A visitor's or an embed's session is nobody's to fork, export or import: nothing is kept of them."""
     if caller.kind in ("visitor", "embed"):
-        from agent_runtimes.agents.anonymous_shared import NOTHING_KEPT
+        from agent_runtimes.agents.visitors import NOTHING_KEPT
 
         raise HTTPException(status_code=404, detail=NOTHING_KEPT)
 
@@ -2134,36 +2105,45 @@ async def delete_session(
     One this runtime holds is ended first (what runs is cancelled, its code's
     ``end`` runs); a paused one kept in the store alone is deleted from it.
 
-    On a cloud runtime a **person's** end goes through Runtimes
-    (`_ended_through_runtimes`): the Operator ends the session, exports the
-    conversation from here with the runtime's own token and keeps it, and
-    the person is answered what the Operator answered. The platform's own
-    call deletes here and answers the export: one writer of the ended
-    conversation.
+    On a cloud runtime a **person's** end, and that of a session that came
+    through a deployment (its **principal's**, a **host's**), goes through
+    Runtimes (`_ended_through_runtimes`): the
+    Operator ends the session, exports the conversation from here with the
+    runtime's own token and keeps it, and the caller is answered what the
+    Operator answered. The platform's own call deletes here and answers the
+    export: one writer of the ended conversation.
     """
+    from agent_runtimes.agents.principal import launched_for
     from agent_runtimes.agents.sessions import SessionRefused, scope_for, session_of
     from agent_runtimes.sessions import SessionsRefused
-    from agent_runtimes.sessions.platform import through_runtimes
+    from agent_runtimes.sessions.platform import credentials_of, credentials_of_call
 
     agent_id, sessions = _agent_of(agent_uid)
     live = session_of(session_uid)
     if live is not None and live.agent_id == agent_id:
         live, bearer, caller = await _held_by(agent_uid, session_uid, request)
-        if through_runtimes(caller, bearer):
-            return await _ended_through_runtimes(session_uid, bearer)
+        credentials = credentials_of_call(live, caller, bearer or "")
+        if credentials:
+            return await _ended_through_runtimes(
+                session_uid, credentials, _ended_by(caller)
+            )
         try:
             return await live.end()
         except SessionRefused as refused:
             raise _refused(refused) from None
     authorized = await _caller_of(agent_id, request)
     bearer = bearer_of(request.headers.get("authorization")) or ""
-    if through_runtimes(authorized.caller, bearer):
+    # One that came through a deployment is the one's this runtime was launched for.
+    credentials = credentials_of(authorized.caller, bearer, launched_for())
+    if credentials:
         try:
             # Theirs, kept here: else not said to exist, whatever the Operator knows.
             await sessions.get(session_uid, scope=scope_for(authorized.caller))
         except SessionsRefused as refused:
             raise _sessions_refused(refused) from None
-        return await _ended_through_runtimes(session_uid, bearer)
+        return await _ended_through_runtimes(
+            session_uid, credentials, _ended_by(authorized.caller)
+        )
     try:
         return await sessions.delete(session_uid, scope=scope_for(authorized.caller))
     except SessionsRefused as refused:
@@ -2893,18 +2873,23 @@ async def stop_session(
     """Stop a session: what runs is cancelled; it is ``paused`` until resumed,
     and what its conversation holds is given to its agent's memory first,
     when it has one (``remembered``). A paused one answers 409. On a cloud
-    runtime a person's pause is reported to the Operator through Runtimes
+    runtime the pause of a person's session, or of a deployment's
+    principal's, is reported to the Operator through Runtimes
     (`sessions.platform.report`), fire-and-forget.
     """
     from agent_runtimes.agents.sessions import SessionRefused
     from agent_runtimes.sessions.platform import report
 
-    live, bearer, _ = await _held_by(agent_uid, session_uid, request)
+    live, bearer, caller = await _held_by(agent_uid, session_uid, request)
     try:
         await live.stop()
     except SessionRefused as refused:
         raise _refused(refused) from None
-    report(live, bearer, state="paused", why="paused by its person")
+    why = {
+        "principal": "paused by its deployment's principal",
+        "host": "paused by its person, through a host",
+    }.get(caller.kind, "paused by its person")
+    report(live, bearer, state="paused", why=why)
     # What its agent's memory was given first, when it has one.
     return {**live.describe(), "remembered": dict(live.remembered)}
 
@@ -2933,7 +2918,8 @@ async def resume_session(
     """Resume a paused session: one this runtime holds, or one its store
     keeps — paused here earlier, imported, transferred — held again first,
     its conversation, settings, files and rules given back. On a cloud
-    runtime a person's resume is reported to the Operator through Runtimes
+    runtime the resume of a person's session, or of a deployment's
+    principal's, is reported to the Operator through Runtimes
     (`sessions.platform.report`), fire-and-forget.
     """
     from agent_runtimes.agents.sessions import (
@@ -2959,7 +2945,7 @@ async def resume_session(
         )
         _reaches(authorized.caller, agent_id)
         if authorized.caller.kind == "visitor":
-            from agent_runtimes.agents.anonymous_shared import NOTHING_KEPT
+            from agent_runtimes.agents.visitors import NOTHING_KEPT
 
             raise SessionRefused(404, NOTHING_KEPT)
         if authorized.caller.kind == "embed":
@@ -3032,6 +3018,37 @@ async def session_agui(agent: str, request: Request) -> Any:
     besides the message (its settings, the files given, a press checked on
     the ui socket).
     """
+    body = await _agui_run_of(request)
+    return await _agui_session_run(
+        agent, request, body, bearer_of(request.headers.get("authorization"))
+    )
+
+
+async def _agui_run_of(request: Request) -> Dict[str, Any]:
+    """An AG-UI run, read as the body of a request: a JSON object, its
+    thread and itself named in either spelling AG-UI clients send
+    (`threadId` or `thread_id`), read as one — so a client's thread is its
+    session whichever it writes.
+    """
+    try:
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(status_code=422, detail="An AG-UI run is JSON.") from None
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=422, detail="An AG-UI run is a JSON object.")
+    for camel, snake in (("threadId", "thread_id"), ("runId", "run_id")):
+        if not body.get(camel) and body.get(snake):
+            body[camel] = body.pop(snake)
+    return body
+
+
+async def _agui_session_run(
+    agent: str, request: Request, body: Dict[str, Any], bearer: str
+) -> Any:
+    """An AG-UI run as a turn of the session its thread is, streamed: the
+    session opened at its first run, under the thread's id, by the caller
+    ``bearer`` is the credential of.
+    """
     from agent_runtimes.agents.sessions import (
         SessionRefused,
         new_session,
@@ -3040,18 +3057,6 @@ async def session_agui(agent: str, request: Request) -> Any:
     )
     from agent_runtimes.context.identities import set_request_user_jwt
 
-    try:
-        body = await request.json()
-    except ValueError:
-        raise HTTPException(status_code=422, detail="An AG-UI run is JSON.") from None
-    if not isinstance(body, dict):
-        raise HTTPException(status_code=422, detail="An AG-UI run is a JSON object.")
-    # A run names its thread and itself in either spelling AG-UI clients
-    # send (`threadId` or `thread_id`): read as one, so a client's thread
-    # is its session whichever it writes.
-    for camel, snake in (("threadId", "thread_id"), ("runId", "run_id")):
-        if not body.get(camel) and body.get(snake):
-            body[camel] = body.pop(snake)
     if session_of(str(body.get("threadId") or "")) is None:
         await _visitors_agent(agent, request)
     try:
@@ -3059,10 +3064,9 @@ async def session_agui(agent: str, request: Request) -> Any:
     except SessionRefused as refused:
         raise _refused(refused) from None
     authorized = await _authorize(
-        request, False, app, str(instance.get("agentspec_uid") or "")
+        request, False, app, str(instance.get("agentspec_uid") or ""), token=bearer
     )
     _reaches(authorized.caller, agent)
-    bearer = bearer_of(request.headers.get("authorization"))
     set_request_user_jwt(bearer or None)
     thread = str(body.get("threadId") or "")
     forwarded = body.get("forwardedProps")
@@ -3102,6 +3106,165 @@ async def session_agui(agent: str, request: Request) -> Any:
         )
     except SessionRefused as refused:
         raise _refused(refused) from None
+
+
+# --- A chat over a protocol route is a session ---------------------------------------
+
+
+def _chat_credential(request: Request) -> str:
+    """The token a chat over a protocol route presents: ``Authorization:
+    Bearer …``, or Jupyter's ``Authorization: token …`` the Vercel AI chat
+    sends (`callers.credential_of`, as the runtime's lock reads it).
+    """
+    from agent_runtimes.agents.callers import credential_of
+
+    return credential_of(request.scope)
+
+
+def _session_of_chat(agent: str, chat_id: str) -> str:
+    """The uid of the session a chat of an agent is (`sessions.chats`); 404
+    for an agent that keeps no sessions, 422 for a chat that names none.
+    """
+    from agent_runtimes.sessions import NoChatId, agent_uid_of, session_uid_of_chat
+
+    agent_uid = agent_uid_of(agent)
+    if not agent_uid:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No agent {agent} keeps sessions on this runtime: a chat with it is a session.",
+        )
+    try:
+        return session_uid_of_chat(agent_uid, chat_id)
+    except NoChatId as none:
+        raise HTTPException(status_code=422, detail=str(none)) from None
+
+
+async def chat_session(
+    agent: str,
+    chat_id: str,
+    request: Request,
+    *,
+    opens: bool = True,
+    signs_user: bool = False,
+    user_token: Any = None,
+) -> Tuple[Any, str]:
+    """The session a chat over a protocol route runs in, and the caller's
+    token: the conversation the protocol names (the Vercel AI chat id, the
+    AG-UI thread id) is one session of the agent
+    (`sessions.chats.session_uid_of_chat`).
+
+    ``opens`` false is for a route that opens a session itself, with what
+    its own run carries (an AG-UI run: `agui_chat`): a chat that names no
+    session yet is answered ``None`` for it, and only one that exists is
+    held again and resumed. ``signs_user``: a session held again from the
+    store has its user signed again from ``user_token``, when its agent
+    takes only one its host signed (as `resume_session` does).
+
+    Opened by the chat's first message — as the caller's, in the agent's
+    store, the Operator told as for any session (`sessions.platform`: a
+    signed-in person's with their bearer, one through a deployment with the
+    runtime's proof, a visitor's not at all) — and gone on with after: held
+    here, it is the caller's or 404; kept in the store and not held (paused
+    here earlier, put back by the runtime's resume), it is held again; paused,
+    it is resumed, and the Operator told, since a chat that goes on has
+    resumed.
+    """
+    from agent_runtimes.agents.sessions import (
+        SessionRefused,
+        held_from_store,
+        new_session,
+        scope_for,
+        session_app,
+        session_of,
+    )
+    from agent_runtimes.context.identities import set_request_user_jwt
+    from agent_runtimes.sessions import SessionsRefused, sessions_of
+    from agent_runtimes.sessions.platform import report
+
+    try:
+        app, instance = session_app(agent)
+    except SessionRefused as refused:
+        raise _refused(refused) from None
+    uid = _session_of_chat(agent, chat_id)
+    token = _chat_credential(request)
+    authorized = await _authorize(
+        request, False, app, str(instance.get("agentspec_uid") or ""), token=token
+    )
+    caller = authorized.caller
+    _reaches(caller, agent)
+    set_request_user_jwt(token or None)
+    try:
+        live = session_of(uid)
+        if live is None:
+            acts_as = await _acts_as(instance, caller, token, app)
+            kept = sessions_of(agent)
+            try:
+                found = (
+                    await kept.find(uid, scope=scope_for(caller))
+                    if kept is not None
+                    else None
+                )
+            except SessionsRefused as refused:
+                raise SessionRefused(refused.status, refused.reason) from None
+            _prune()
+            opening: Dict[str, Any] = dict(
+                agent_id=agent,
+                app=app,
+                instance=instance,
+                opened_by=caller,
+                acts_as=acts_as,
+                uid=uid,
+            )
+            if found is None:
+                if not opens:
+                    return None, token
+                live = await new_session(**opening)
+            else:
+                if signs_user:
+                    opening["user"] = _signed_user(app, instance, user_token)
+                live = await held_from_store(**opening)
+        elif live.agent_id != agent or not live.answers_to(caller):
+            raise SessionRefused(404, f"No session {uid} of {agent} is held here.")
+        else:
+            live.acts_as = await _acts_as(instance, caller, token, app)
+        if live.state == "paused":
+            # The chat goes on: its session is resumed, what a resume says
+            # (the conversation so far) not read by a chat that holds it.
+            async for _ in live.resume():
+                pass
+            report(live, token, state="open")
+        return live, token
+    except SessionRefused as refused:
+        raise _refused(refused) from None
+
+
+async def agui_chat(agent: str, request: Request) -> Any:
+    """An AG-UI run sent to the agent's own AG-UI address
+    (``/api/v1/ag-ui/{agent}/``), as a turn of the session its thread is: the
+    same run as on the address whose threads are sessions (`session_agui`),
+    the thread's id read as a chat's (`sessions.chats`) — a ULID is the
+    session's uid, any other id names the one derived from it, and the run's
+    events name the session's uid as their thread.
+    """
+    body = await _agui_run_of(request)
+    body["threadId"] = _session_of_chat(agent, str(body.get("threadId") or ""))
+    # A thread that is a session already — paused, or kept in the store and
+    # not held here (its runtime a new one) — is held again and resumed
+    # before its run, as a Vercel AI chat's is; one that is none yet is
+    # opened by the run.
+    forwarded = body.get("forwardedProps")
+    agent_props = forwarded.get("agent") if isinstance(forwarded, dict) else None
+    await chat_session(
+        agent,
+        body["threadId"],
+        request,
+        opens=False,
+        signs_user=True,
+        user_token=agent_props.get("user_token")
+        if isinstance(agent_props, dict)
+        else None,
+    )
+    return await _agui_session_run(agent, request, body, _chat_credential(request))
 
 
 # --- What an agent remembers --------------------------

@@ -105,7 +105,7 @@ export interface UseAgentOptions {
   runtimeConnection?: AgentRuntimeConnectionOptions;
   /**
    * The agent the runtime is launched for: its Agentspec,
-   * and the saved agent and deployment it runs for. Sent with the
+   * and the agent and deployment it runs for. Sent with the
    * launch, as `RuntimesClient.create` sends it in Python, so the runtime is
    * given the secrets its connections declare before its agent is made.
    *

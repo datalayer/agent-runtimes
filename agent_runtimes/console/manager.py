@@ -162,7 +162,7 @@ class RuntimeManager:
                 if launched is None:
                     raise RuntimeError(
                         "No Agent running. Start one first with: "
-                        "`d agents create <ENVIRONMENT_NAME> --time-reservation 10`"
+                        "`d runtimes create --env <ENVIRONMENT_NAME> --minutes 10`"
                     )
                 runtimes = [launched]
 

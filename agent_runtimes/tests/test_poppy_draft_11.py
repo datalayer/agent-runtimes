@@ -9,7 +9,7 @@ the scope when the issuer lists it and it is never one of the scopes granted; wi
 operator's signature on the OAuth endpoints, the signer :func:`operator_signer` makes signs
 them. Turned on with an SDK that has neither (the stable 1.0.x), a setting is refused.
 
-The tests that turn an addition on need the SDK's pre-release (1.1.0a1) and are skipped on
+The tests that turn an addition on need the SDK's pre-release (1.1.0a2) and are skipped on
 the stable SDK; the others run on both.
 """
 
@@ -52,7 +52,7 @@ SETTINGS = (draft.OFFLINE_ACCESS_ENV, draft.OPERATOR_SIGNS_OAUTH_ENV)
 
 @pytest.fixture(autouse=True)
 def unset(monkeypatch: pytest.MonkeyPatch) -> None:
-    for setting in SETTINGS:
+    for setting in (*SETTINGS, draft.COMPANY_TERMS_ENV):
         monkeypatch.delenv(setting, raising=False)
 
 
@@ -182,7 +182,7 @@ def test_turned_on_with_an_sdk_that_lacks_it_a_setting_is_refused_saying_which_s
     monkeypatch.setitem(draft._SDK_HAS, setting, lambda: False)
     monkeypatch.setenv(setting, "true")
     with pytest.raises(
-        draft.PoppyDraftUnavailable, match="personal-agent-protocol==1.1.0a1"
+        draft.PoppyDraftUnavailable, match="personal-agent-protocol==1.1.0a2"
     ):
         draft.enabled(setting)
     # By the environment, or by the host's own choice: the capability does not start.
@@ -280,3 +280,52 @@ def test_on_the_operator_signer_signs_the_oauth_endpoints(
         key, signature_agent="https://atlas.example/keys.json", oauth_endpoints=False
     )
     assert off.signs_oauth_endpoints is False
+
+
+# -- terms of service on a company served at an agent's address (§3.1) --------------------
+
+
+def test_a_company_links_no_terms_until_its_host_names_them() -> None:
+    assert draft.company_terms() is None
+    assert draft.company_terms_config(None) == {}
+    for wrong in ("http://datalayer.ai/terms", "datalayer.ai/terms", "https://a b"):
+        with pytest.raises(ValueError, match="HTTPS URL"):
+            draft.company_terms(wrong)
+
+
+def test_terms_named_with_an_sdk_that_cannot_link_them_are_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(draft, "sdk_has_terms", lambda: False)
+    monkeypatch.setenv(draft.COMPANY_TERMS_ENV, "https://datalayer.ai/terms")
+    with pytest.raises(
+        draft.PoppyDraftUnavailable, match="personal-agent-protocol==1.1.0a2"
+    ):
+        draft.company_terms()
+
+
+@pytest.mark.skipif(
+    not draft.sdk_has_terms(), reason="the PAP SDK links no terms before 1.1.0a2"
+)
+def test_a_company_at_an_agents_address_links_its_terms_on_each_entry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from personal_agent_protocol.models import DiscoveryDocument
+
+    from agent_runtimes.addresses.poppy import poppy_document
+    from agent_runtimes.tests.test_addresses import COMPANY, Answers, addressed
+
+    plain = poppy_document(addressed(Answers(), COMPANY))
+    assert "tos_uri" not in str(plain)
+    monkeypatch.setenv(draft.COMPANY_TERMS_ENV, "https://datalayer.ai/terms")
+    document = DiscoveryDocument.model_validate(
+        poppy_document(addressed(Answers(), COMPANY))
+    )
+    assert document.protocol_version == poppy_protocol_version()
+    assert document.agent is not None
+    assert [entry.tos_uri for entry in document.agent.protocols] == [
+        "https://datalayer.ai/terms"
+    ]
+    assert {api.terms_of_service() for api in document.apis} == {
+        "https://datalayer.ai/terms"
+    }

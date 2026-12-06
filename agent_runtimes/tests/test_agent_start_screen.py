@@ -45,13 +45,13 @@ def _rows() -> List[Paused]:
         Paused(
             "01M75JVX5C26R21YXGM1Q0W204",
             "runtime-agent",
-            "chat-agent",
+            "assistant",
             "List my GitHub repositories, names only.",
             ON_THIS_MACHINE,
             "2026-11-11T11:00:00Z",
             agent_uid="01M75JVX5C26R21YXGM1Q0W2AA",
             turns=2,
-            agentspec_uid="agent:chat-agent",
+            agentspec_uid="agent:assistant",
         ),
         Paused(
             "01M75JVX5C26R21YXGM1Q0W2BB",
@@ -82,7 +82,7 @@ def test_the_launch_rows_come_first_and_the_sessions_part_is_the_same(
     # A new session on Datalayer first, highlighted: Enter starts it.
     assert drawn[0] == (
         "on",
-        "❯ Start a new session on Datalayer with chat-agent — a cloud runtime with "
+        "❯ Start a new session on Datalayer with assistant — a cloud runtime with "
         "Datalayer's models, billed by the second",
     )
     assert drawn[1] == (
@@ -215,22 +215,27 @@ def test_agents_starts_what_is_picked(monkeypatch: pytest.MonkeyPatch) -> None:
     assert [key for key, _ in asked[-1]["launch"]] == [LOCAL]
 
 
-def test_agent_sessions_and_agents_are_one_picker(
+def test_agents_alone_draws_the_picker_and_agent_sessions_alone_lists(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`agents` and `agent sessions` alone draw it."""
+    """`agents` alone draws the picker; `agent sessions` alone is `agent sessions ls`."""
     from typer.testing import CliRunner
 
     from agent_runtimes.__main__ import app
     from agent_runtimes.commands import agents
 
     called: List[Any] = []
+    listed: List[Any] = []
     monkeypatch.setattr(
         agents, "pick_or_start", lambda *args, **kwargs: called.append(args)
     )
+    monkeypatch.setattr(sessions, "ls", lambda **kwargs: listed.append(kwargs))
     assert CliRunner().invoke(agents.app, ["--json"]).exit_code == 0
     assert CliRunner().invoke(app, ["sessions"]).exit_code == 0
-    assert called == [(True, False), (False, False)]
+    assert called == [(True, False)]
+    assert listed == [
+        {"local": False, "cloud": False, "agent": "", "as_json": False, "server": None}
+    ]
 
 
 def test_a_picked_row_goes_on_as_the_agent_program(
@@ -308,9 +313,9 @@ def test_a_paused_deployments_session_says_paused_and_gives_the_width_back() -> 
         deployment_uid="dep-1",
         deployment_paused=True,
     )
-    lines = table_lines([cells_of_row(row, 1, NOW)], 120)
+    lines = table_lines([cells_of_row(row, 1, NOW)], 130)
     assert "| paused |" in lines[2] and "deployment" not in lines[2]
-    # The uid whole, and the agent's name.
+    # The uid whole, and the agent's name, beside the Agent UID column.
     assert "| 72a52412b51f401ab91555394f4ef82c |" in lines[2]
     assert "| shield-mv-guardian |" in lines[2]
     # Piped too.

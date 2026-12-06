@@ -9,16 +9,18 @@ way every Datalayer client does, and forwards Kagent's tasks to that
 runtime's agent-runtimes over A2A. The bridge runs in its own environment
 (kagent-core, a2a-sdk 1.x) and cannot import the Datalayer client, so it asks
 through this module, run as ``agent-runtimes Kagent launch-runtime`` and
-``agent-runtimes Kagent end-runtime`` in agent-runtimes' environment:
+``agent-runtimes Kagent pause-runtime`` in agent-runtimes' environment:
 
 - **launch**: ``AgentClient.create_runtime`` with ``client_id="kagent"`` and
   ``agent_uid="<namespace>/<agent>"`` (the normal launch path: the runtime
   comes from the platform's pools, with its credits reservation, and is known
   by its uid), then the agentspec registered on it over A2A as
   :func:`agent_runtimes.subagents.a2a.serve_agentspec` registers any cloud
-  subagent. A runtime launched but not served is stopped before the error
-  is raised: nothing is left reserved.
-- **end**: ``AgentClient.stop_runtime`` by uid, which closes the reservation.
+  subagent. A runtime launched but not served is deleted before the error
+  is raised: it never came up, there is nothing to keep.
+- **pause**: ``AgentClient.pause_runtime`` by uid, as ``agent runtimes pause``
+  does: its conversations are kept and it resumes on the same uid. Every stop
+  is a pause; a delete is the only end.
 
 The Datalayer API key is read from ``DATALAYER_API_KEY`` as every Datalayer
 client reads it; the bridge sets it for this process only. It is never
@@ -191,9 +193,9 @@ def launch_runtime(request: RuntimeRequest) -> dict[str, Any]:
             )
         )
     except BaseException:
-        logger.error("The runtime %s could not serve the agentspec: stopping it", uid)
+        logger.error("The runtime %s could not serve the agentspec: deleting it", uid)
         if not client.stop_runtime(uid):
-            logger.error("The runtime %s could not be stopped", uid)
+            logger.error("The runtime %s could not be deleted", uid)
         raise
     expired_at = str(getattr(runtime, "expired_at", "") or "").strip()
     return {
@@ -203,11 +205,17 @@ def launch_runtime(request: RuntimeRequest) -> dict[str, Any]:
     }
 
 
-def end_runtime(uid: str, run_url: str, api_key: str) -> bool:
-    """Stop the runtime ``uid``, closing its reservation: whether the platform did."""
+def pause_runtime(uid: str, run_url: str, api_key: str) -> bool:
+    """Pause the runtime ``uid``: its conversations kept, resumable on its uid.
+
+    Returns
+    -------
+    bool
+        Whether the platform accepted the pause.
+    """
     if not (uid or "").strip():
-        raise DatalayerModeError("No runtime uid to end.")
-    return bool(_client(run_url, api_key).stop_runtime(uid.strip()))
+        raise DatalayerModeError("No runtime uid to pause.")
+    return bool(_client(run_url, api_key).pause_runtime(uid.strip()))
 
 
 __all__ = [
@@ -220,8 +228,8 @@ __all__ = [
     "RUN_URL_VARIABLE",
     "RuntimeRequest",
     "agent_uid_of",
-    "end_runtime",
     "launch_runtime",
     "minutes_of",
+    "pause_runtime",
     "runtime_request",
 ]

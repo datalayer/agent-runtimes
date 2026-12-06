@@ -46,7 +46,7 @@ describe('a mediated sign-in', () => {
     expect(request.fields.map(field => field.secret)).toEqual([false, true]);
     await client.send(ticket, request, { username: 'ada', password: 'p w' });
     expect((fetcher.mock.calls[1] as unknown[])[0]).toBe(
-      'https://run.test/api/iam/v1/pap/my/protected/Abc_def-0123456789xyz',
+      'https://run.test/api/iam/v1/poppy/my/protected/Abc_def-0123456789xyz',
     );
     expect(
       JSON.parse(String((fetcher.mock.calls[1][1] as RequestInit).body)),

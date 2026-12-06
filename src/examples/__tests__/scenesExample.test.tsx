@@ -162,7 +162,7 @@ describe('the stage of a scene', () => {
 
   it('serves each member on a runtime on a local port of its own, Accounting on 8767', () => {
     expect(sceneRuntimeMembers()).toEqual([
-      'online-shop',
+      'online-shop-demo',
       'code-explainer',
       'crop-monitoring',
       'disaster-assessment',
@@ -172,7 +172,7 @@ describe('the stage of a scene', () => {
     ]);
     // What serve_scenes.py gives by the same rule.
     expect(sceneRuntimePorts()).toEqual({
-      'online-shop': 8768,
+      'online-shop-demo': 8768,
       'code-explainer': 8769,
       'crop-monitoring': 8770,
       'disaster-assessment': 8771,
@@ -246,9 +246,7 @@ describe('the Scenes example', () => {
     }
     expect(
       container.querySelector('.react-flow')?.getAttribute('aria-label'),
-    ).toBe(
-      'Event response and Disaster Assessment, Change detection, over A2A',
-    );
+    ).toBe('Event Responder and Disaster Assessor, Change Detector, over A2A');
     // Earthdata under each specialist.
     expect(
       container.querySelectorAll('[data-team-connection="earthdata"]'),
@@ -272,7 +270,7 @@ describe('the Scenes example', () => {
       'change-detection',
     ]);
     expect(needs[0].textContent).toContain(
-      'Disaster Assessment is not reachable at http://127.0.0.1:8771/api/v1/a2a/agents/disaster-assessment: fetch failed',
+      'Disaster Assessor is not reachable at http://127.0.0.1:8771/api/v1/a2a/agents/disaster-assessment: fetch failed',
     );
     expect(needs[0].textContent).toContain('serve_scenes.py');
     // The composer offers the first cue.

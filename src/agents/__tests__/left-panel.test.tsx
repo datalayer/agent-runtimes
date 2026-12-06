@@ -61,7 +61,7 @@ afterEach(() => {
 
 const presented = (presentation = 'What it is.'): AgentSpec => {
   const app = emptyAgentspec('chat');
-  app.id = 'marketer-anonymous-shared';
+  app.id = 'marketer-demo';
   app.name = 'Marketer';
   app.presentation = presentation;
   return app;

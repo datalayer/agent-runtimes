@@ -60,7 +60,7 @@ async def _ask(token: str, path: str, params: Optional[Dict[str, str]] = None) -
 
     if not token:
         raise CloudSessionsRefused(
-            "Your sessions on Datalayer are read with your token: sign in with `datalayer login`."
+            "Your sessions on Datalayer are read with your token: sign in with `datalayer sign in`."
         )
     url = f"{_runtimes_url()}{SESSIONS_PATH}{path}"
     try:

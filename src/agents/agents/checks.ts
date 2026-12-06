@@ -53,6 +53,7 @@ import {
   AVATAR_MODEL_URL,
   PAGE_OUTPUT_SHOWS,
   parseAgentspec,
+  splitDirectives,
 } from './agentspec';
 import { classesOf, splitRef, toolBehaviours } from './rules';
 import { COMMAND_INPUT, COMMAND_NAME, MODE_ID } from './composer';
@@ -921,11 +922,15 @@ const ENUMS = {
 export function documentShapeProblems(document: unknown): string[] {
   // An attribute said `null` resets its agent's (`mergeAgentOntoExtended`): no
   // shape of its own to check.
+  // The directives of composition its lists open with, at the top or inside
+  // a block (`evals.cases`), are not entries: no shape to check either.
   return shapeProblemsOf(
     isRaw(document)
-      ? Object.fromEntries(
-          Object.entries(document).filter(([, value]) => value !== null),
-        )
+      ? splitDirectives(
+          Object.fromEntries(
+            Object.entries(document).filter(([, value]) => value !== null),
+          ),
+        ).data
       : document,
   );
 }

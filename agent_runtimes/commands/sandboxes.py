@@ -30,7 +30,7 @@ from rich.table import Table
 
 app = typer.Typer(
     name="sandboxes",
-    help="Manage code sandboxes, their providers and environments.",
+    help="Manage sandboxes, their providers and environments.",
     invoke_without_command=True,
     pretty_exceptions_show_locals=False,
 )
@@ -124,12 +124,17 @@ providers_app = typer.Typer(
 )
 app.add_typer(providers_app)
 
+# `sandboxes exec`: a file or a notebook run on a sandbox (`commands.exec`).
+from agent_runtimes.commands.exec import main as _exec_main  # noqa: E402
+
+app.command("exec")(_exec_main)
+
 
 @providers_app.callback()
 def providers_callback(ctx: typer.Context) -> None:
     """List the providers when no subcommand is given."""
     if ctx.invoked_subcommand is None:
-        # `providers` on its own means `providers list`: the bare word asks
+        # `providers` on its own means `providers ls`: the bare word asks
         # the same question, and answering with a help page would be a step
         # for nothing.
         list_providers(all_providers=False)
@@ -158,7 +163,7 @@ def _requirement_lines(provider: Any) -> str:
     return "\n".join(lines)
 
 
-@providers_app.command(name="list")
+@providers_app.command(name="ls")
 def list_providers(
     all_providers: bool = typer.Option(
         False,
@@ -213,7 +218,7 @@ def list_providers(
         hidden = len(every) - len(shown)
         console.print(
             f"{hidden} more provider(s) need credentials — "
-            "`agent-runtimes sandboxes providers list --all` says which."
+            "`agent-runtimes sandboxes providers ls --all` says which."
         )
 
 
@@ -328,7 +333,7 @@ def create_sandbox(
     provider: str = typer.Argument(..., help="Provider to create the sandbox in."),
     environment: Optional[str] = typer.Option(
         None,
-        "--environment",
+        "--env",
         "-e",
         help="Environment the provider ships, e.g. `kaggle-gpu`.",
     ),
@@ -404,7 +409,7 @@ def delete_sandbox(
         _report(f"delete the sandbox {sandbox_id}", error)
         return
     if deleted:
-        console.print(f"[green]Deleted the sandbox {sandbox_id}.[/green]")
+        console.print(f"[green]Sandbox {sandbox_id} deleted.[/green]")
         return
     console.print(f"[yellow]No sandbox was deleted: {sandbox_id}[/yellow]")
     raise typer.Exit(code=1)

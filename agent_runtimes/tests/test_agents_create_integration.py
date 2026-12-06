@@ -116,6 +116,17 @@ def creation_spy(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
     monkeypatch.setattr(agents_route, "initialize_codemode_toolset", _noop_async)
     monkeypatch.setattr(agents_route, "initialize_config_mcp_servers", _noop_async)
     monkeypatch.setattr(agents_route, "get_mcp_manager", lambda: _DummyMcpManager())
+    # A spec's `jupyter-server` sandbox is not started: a real Jupyter Server
+    # took seconds, and timed out on a loaded machine.
+    # On the class, not on the manager of the moment: a test may already have
+    # replaced the manager with a stand-in of its own, which has no such method.
+    from agent_runtimes.services.code_sandbox_manager import CodeSandboxManager
+
+    monkeypatch.setattr(
+        CodeSandboxManager,
+        "ensure_agent_sandbox",
+        lambda _self, **kwargs: captured.__setitem__("sandbox", kwargs),
+    )
 
     return captured
 
@@ -509,7 +520,7 @@ def test_an_applications_agent_never_defers_a_catalogue_tool_marked_for_approval
     catalogue tools are not deferred to the websocket flow, whose
     `DeferredToolRequests` output the agent an agent extends does not take."""
     deferred = agents_route._catalogue_tools_deferred
-    application = SimpleNamespace(id="slack-mail-approvals")
+    application = SimpleNamespace(id="news-aggregator-demo")
     assert deferred(False, None) is True
     assert deferred(True, None) is False
     assert deferred(False, application) is False

@@ -18,7 +18,7 @@ authentication as every ``/configure`` route is:
 - ``POST …/{provider}/cancel``: close the browser, keeping nothing;
 - ``DELETE …/{provider}``: forget the session.
 
-An Anonymous Shared Runtime refuses every one (403), and a deployment's never
+A visitor's turn is refused every one (403), and a deployment's runtime never
 publishes them.
 """
 

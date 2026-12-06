@@ -34,7 +34,7 @@ def _open(**fields: Any) -> Paused:
         "uid": "01M78A0000000000000000000A",
         "agent_uid": "01M78A0000000000000000000B",
         "kind": "agent",
-        "agent": "steward-aws",
+        "agent": "clouder",
         "title": "Cost check",
         "where": ON_DATALAYER,
         "started_at": "2026-11-12T15:30:13Z",
@@ -99,8 +99,8 @@ def test_the_operator_says_where_it_runs() -> None:
             {
                 "uid": "01M78A0000000000000000000C",
                 "state": "open",
-                "agentspec_uid": "agent:chat-agent",
-                "agent": "chat-agent",
+                "agentspec_uid": "agent:assistant",
+                "agent": "assistant",
                 "runs_on": {"kind": "agentcore", "arn": "arn:aws:x"},
             }
         ],
@@ -194,7 +194,7 @@ def test_an_applications_open_session_is_joined_with_no_launch(
                 "id": "decide",
                 "name": "Decide",
                 "kind": "chat",
-                "extends": "chat-agent",
+                "extends": "assistant",
             },
             "",
         ),

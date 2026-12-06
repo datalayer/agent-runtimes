@@ -141,9 +141,9 @@ def _cloud_sessions() -> List[Dict[str, Any]]:
         {
             "uid": uid("own-machine-1"),
             "agent_uid": CLOUD_AGENT,
-            "agentspec_uid": "agent:chat-agent",
+            "agentspec_uid": "agent:assistant",
             "state": "paused",
-            "agent": "chat-agent",
+            "agent": "assistant",
             "title": "Kept on Datalayer, ran here",
             "runs_on": {"kind": "runtime", "uid": "local"},
             "started_at": "2026-11-11T10:00:00+00:00",
@@ -161,8 +161,8 @@ def _cloud_sessions() -> List[Dict[str, Any]]:
 @pytest.fixture()
 def files(tmp_path: Path) -> Path:
     root = tmp_path / "sessions"
-    _kept(root, "local-paused-1", "agent:chat-agent", "paused")
-    _kept(root, "local-open-1", "agent:chat-agent", "open")
+    _kept(root, "local-paused-1", "agent:assistant", "paused")
+    _kept(root, "local-open-1", "agent:assistant", "open")
     return root
 
 
@@ -186,19 +186,19 @@ def test_the_rows_from_this_machine_and_from_datalayer(files: Path) -> None:
     assert by_uid["local-paused-1"] == Paused(
         uid=uid("local-paused-1"),
         kind="runtime-agent",
-        agent="chat-agent",
+        agent="assistant",
         title="Title of local-paused-1",
         where="local",
         started_at=by_uid["local-paused-1"].started_at,
-        agent_uid=kept_agent_uid("chat-agent", files),
+        agent_uid=kept_agent_uid("assistant", files),
         turns=1,
-        agentspec_uid="agent:chat-agent",
+        agentspec_uid="agent:assistant",
         runs_on="runtime",
         runs_on_id="local",
         locality="local",
     )
     assert by_uid["local-paused-1"].session_address == (
-        f"{kept_agent_uid('chat-agent', files)}:{uid('local-paused-1')}"
+        f"{kept_agent_uid('assistant', files)}:{uid('local-paused-1')}"
     )
     assert (by_uid["cloud-agent-1"].where, by_uid["cloud-agent-1"].locality) == (
         "cloud",
@@ -265,7 +265,7 @@ def test_a_line_says_kind_agent_title_where_and_when() -> None:
         started_at="2026-11-11T09:00:00+00:00",
     )
     assert paused_line(row, NOW) == (
-        "Runtime agent session · marketer · “The autumn campaign” · u · started 3 hours ago"
+        "Agent session · marketer · “The autumn campaign” · u · started 3 hours ago"
     )
     here = Paused(
         "u",
@@ -347,7 +347,7 @@ def test_each_session_is_resumed_where_it_lives(files: Path) -> None:
     plan = resume_plan(by_uid["local-paused-1"])
     # Kept in its agent's files: resumed on this machine, signed in or not.
     assert (plan.agent, plan.cloud, plan.address) == (
-        "chat-agent",
+        "assistant",
         False,
         by_uid["local-paused-1"].session_address,
     )

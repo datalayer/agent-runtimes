@@ -741,7 +741,7 @@ def generate_skills_prompt_section(skills_metadata: list[dict[str, Any]]) -> str
                 f"[{example_args}])"
             )
             lines.append('if result["success"]:')
-            lines.append('    print(result["output"])')
+            lines.append('    print(result["stdout"])')
             lines.append("else:")
             lines.append("    print(f\"Error: {result['error']}\")")
             lines.append("```")

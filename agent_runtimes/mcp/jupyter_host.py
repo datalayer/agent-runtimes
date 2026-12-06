@@ -204,8 +204,10 @@ class Handoff:
                         if hmac.compare_digest(
                             said.split(b"\n")[0].strip(), self.nonce.encode()
                         ):
-                            connection.sendall(self._value)
+                            # Spent before it is sent: whoever reads the value
+                            # finds it handed, and no second connection gets it.
                             self.handed = True
+                            connection.sendall(self._value)
                     except OSError:
                         continue
         finally:

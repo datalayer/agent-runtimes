@@ -86,9 +86,16 @@ def kept_agent_uid(agent_spec_id: str, root: Optional[Path] = None) -> str:
         return minted
 
 
-def local_store(agent_uid: str, root: Optional[Path] = None) -> FileConversationStore:
-    """The file store of a local agent: its folder, named by its ULID."""
-    return FileConversationStore((root or sessions_root()) / agent_uid)
+def local_store(
+    agent_uid: str, root: Optional[Path] = None, *, from_first_message: bool = False
+) -> FileConversationStore:
+    """The file store of a local agent: its folder, named by its ULID.
+    ``from_first_message`` is a runtime's: a session opened with nothing
+    said yet is the process's, written with its first turn.
+    """
+    return FileConversationStore(
+        (root or sessions_root()) / agent_uid, from_first_message=from_first_message
+    )
 
 
 #: The sessions capability of each agent the runtime holds, by the agent's id.
@@ -106,7 +113,9 @@ def new_sessions(
     """The sessions capability of an agent the runtime makes, kept under
     the agent's id: a cloud agent's in memory under the ULID given or a new
     one; a local agent's in files under the ULID its agentspec keeps on
-    this machine (or the one given).
+    this machine (or the one given), each session written from its first
+    turn: one opened and left with nothing said leaves nothing on the
+    machine.
     """
     where = locality or runtime_locality()
     if agent_uid:
@@ -116,7 +125,11 @@ def new_sessions(
     else:
         uid = kept_agent_uid(agent_spec_id)
     if store is None:
-        store = MemoryConversationStore() if where == CLOUD else local_store(uid)
+        store = (
+            MemoryConversationStore()
+            if where == CLOUD
+            else local_store(uid, from_first_message=True)
+        )
     made = SessionsCapability(
         uid, store=store, locality=where, agent_spec_id=agent_spec_id
     )

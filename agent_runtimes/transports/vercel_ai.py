@@ -963,6 +963,7 @@ class VercelAITransport(BaseTransport):
         self,
         request: Request,
         model: str | None = None,
+        conversation: tuple[Any, str | None, str] | None = None,
     ) -> Response:
         """
         Handle a Vercel AI SDK request.
@@ -974,6 +975,11 @@ class VercelAITransport(BaseTransport):
             request: The Starlette/FastAPI request object.
             model: Optional model override. If None, extracts from request body
                    or uses the agent's default model.
+            conversation: The session the chat is a turn of, as
+                   ``(store, scope, conversation id)``: the adapter loads the
+                   conversation from the store, takes the client's new turn
+                   and saves what the run added. ``None`` for an agent that
+                   keeps no sessions: the client holds the history.
 
         Returns:
             Starlette Response with streaming content.
@@ -1544,6 +1550,14 @@ class VercelAITransport(BaseTransport):
                 }
                 if request_native_capabilities:
                     dispatch_kwargs["capabilities"] = request_native_capabilities
+                if conversation is not None:
+                    # A turn of a session: the store holds the conversation,
+                    # under the session's uid whatever the chat called it.
+                    (
+                        dispatch_kwargs["conversation_store"],
+                        dispatch_kwargs["conversation_scope"],
+                        dispatch_kwargs["conversation_id"],
+                    ) = conversation
 
                 dispatch_params = inspect.signature(
                     VercelAIAdapter.dispatch_request

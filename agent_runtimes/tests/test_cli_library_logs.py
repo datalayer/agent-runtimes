@@ -137,3 +137,22 @@ def test_both_entry_points_set_it_as_they_are_imported(
     assert done.returncode == 0, done.stderr[-2000:]
     assert (FOUND in done.stderr) is said
     assert "a warning of the library" in done.stderr
+
+
+def test_the_cli_quiets_every_request_line_unless_asked() -> None:
+    """`agent runtimes get` printed httpx's `HTTP Request: GET …` line over its answer."""
+    from agent_runtimes.utils.logs import configure_cli_logging
+
+    held = {name: logging.getLogger(name).level for name in QUIET_LOGGERS}
+    try:
+        configure_cli_logging(["agent", "runtimes", "get", "01abc"], {})
+        for name in ("httpx", "httpcore", "botocore"):
+            assert not logging.getLogger(name).isEnabledFor(logging.INFO), name
+            assert logging.getLogger(name).isEnabledFor(logging.WARNING), name
+        for name in QUIET_LOGGERS:
+            logging.getLogger(name).setLevel(logging.NOTSET)
+        configure_cli_logging(["agent", "runtimes", "get", "01abc", "--verbose"], {})
+        assert logging.getLogger("httpx").level == logging.NOTSET
+    finally:
+        for name, level in held.items():
+            logging.getLogger(name).setLevel(level)

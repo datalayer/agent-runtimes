@@ -95,7 +95,7 @@ class Accounting(BaseAgent):
         raise NotImplementedError
 
     async def stream(self, prompt: str, context: Any) -> AsyncIterator[StreamEvent]:
-        from agent_runtimes.agents.anonymous_shared import in_visitor_turn
+        from agent_runtimes.agents.visitors import in_visitor_turn
 
         self.contexts.append(context)
         self.visiting.append(in_visitor_turn())
@@ -204,7 +204,7 @@ class TestTheCard:
         async with served(state) as (app, _), _client(app, REMOTE) as client:
             card = (await client.get("/.well-known/agent-card.json")).json()
         accounting = AGENT_CATALOGUE["accounting"]
-        assert card["name"] == "Accounting"
+        assert card["name"] == "Bookkeeper"
         assert card["version"] == accounting.version
         assert card["supportedInterfaces"] == [
             {"protocolBinding": "JSONRPC", "url": f"{URL}/", "protocolVersion": "1.0"}
@@ -231,7 +231,7 @@ class TestTheCard:
             if extension["uri"] == "https://datalayer.ai/extensions/face/v1"
         ]
         assert [face["params"] for face in faces] == [{"emoji": "🧾"}]
-        assert card["name"] == "Accounting"
+        assert card["name"] == "Bookkeeper"
 
     @pytest.mark.asyncio
     async def test_the_extensions_its_appspec_declares_are_on_its_card(

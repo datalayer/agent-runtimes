@@ -10,7 +10,7 @@
  * never through the application's model, until the company closes it.
  *
  * Each message takes a one-use ticket IAM gives the person for one
- * application, one company and one conversation (`POST /pap/my/direct`, with
+ * application, one company and one conversation (`POST /poppy/my/direct`, with
  * their own sign-in), then goes to the gateway with it (`POST
  * /api/mcp/v1/pap/direct`); the company's replies are read back from the
  * cursor last read (`GET /api/mcp/v1/pap/direct`), never by sending again.
@@ -169,15 +169,18 @@ export function directClient({
   /** A one-use ticket for one message, asked of IAM with the person's own sign-in. */
   const ticket = async (target: DirectTarget): Promise<string> => {
     configured(iamUrl);
-    const response = await fetcher(`${root(iamUrl)}/api/iam/v1/pap/my/direct`, {
-      method: 'POST',
-      headers: { ...bearer(), 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        agentspec_uid: target.agentspecUid,
-        company: target.company,
-        conversation_id: target.conversationId,
-      }),
-    });
+    const response = await fetcher(
+      `${root(iamUrl)}/api/iam/v1/poppy/my/direct`,
+      {
+        method: 'POST',
+        headers: { ...bearer(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          agentspec_uid: target.agentspecUid,
+          company: target.company,
+          conversation_id: target.conversationId,
+        }),
+      },
+    );
     if (!response.ok) {
       throw await refusal(response, 'Your words could not be sent');
     }

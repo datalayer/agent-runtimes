@@ -28,8 +28,6 @@ from __future__ import annotations
 
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional
 
-from agent_runtimes.agents.loading import connections_of
-
 #: The states of an MCP server, as a page shows them.
 MCP_STATES = ("started", "starting", "failed", "not_started", "left_out")
 
@@ -219,17 +217,6 @@ def equipment_of_agent(agent_id: str) -> Optional[Dict[str, Any]]:
     )
     prefix = "the skill "
     left_out = left_out_of(declared).as_names()
-    # On the Anonymous Shared Runtime, a server fenced to the platform account's own
-    # secrets (the Traveller's google-maps) is listed only as it runs with
-    # them, and not at all otherwise (`battle_books`).
-    from agent_runtimes.agents.battle_books import owners_secret_servers_shown
-
-    hidden, running = owners_secret_servers_shown(
-        connections_of(stored.get("agentspec")),
-        stored.get("agentspec_instance"),
-    )
-    for server_id in running:
-        left_out["mcp_servers"].pop(server_id, None)
     found = equipment(
         spec,
         left_out=left_out,
@@ -241,8 +228,4 @@ def equipment_of_agent(agent_id: str) -> Optional[Dict[str, Any]]:
         mcp_status=get_config_mcp_toolsets_status(),
         identity_refusal=lambda skill_id: identity_refusal(skill_id, agent_id),
     )
-    if hidden:
-        found["mcp_servers"] = [
-            row for row in found["mcp_servers"] if row["id"] not in hidden
-        ]
     return {"agent": agent_id, **found}

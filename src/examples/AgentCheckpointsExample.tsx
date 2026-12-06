@@ -9,7 +9,7 @@
  * Checkpoints, at the two levels the runtime offers them.
  *
  * On the Local target (and any sandbox), the capability is the agent's own
- * conversation checkpoints: the `checkpoints-agent` agent snapshots its
+ * conversation checkpoints: the `checkpointer` agent snapshots its
  * conversation after every turn, saves a named checkpoint on request, lists
  * them and rewinds to one — and the checkpoints sidebar shows them, saves one
  * between turns and rewinds the chat.
@@ -118,16 +118,18 @@ const AGENTSPEC = {
   description:
     'Monitor and analyze sales KPIs from the CRM system. Generate daily reports, identify trends, and flag anomalies.',
   model: 'bedrock:us.anthropic.claude-sonnet-4-5-20250929-v1:0',
-  protocol: 'vercel-ai',
+  transport: 'vercel-ai',
   memory: 'mem0',
   sandbox_variant: 'jupyter-server',
   environment_name: 'ai-agents-env',
   tags: ['support', 'chatbot', 'sales', 'kpi', 'monitoring'],
-  trigger: {
-    type: 'schedule',
-    cron: '0 8 * * *',
-    description: 'Every day at 8:00 AM UTC',
-  },
+  triggers: [
+    {
+      type: 'schedule',
+      cron: '0 8 * * *',
+      description: 'Every day at 8:00 AM UTC',
+    },
+  ],
   model_config: { temperature: 0.3, max_tokens: 4096 },
   advanced: {
     cost_limit: '$5.00 per run',
@@ -564,7 +566,7 @@ const AgentCheckpointsInner: React.FC<{ onLogout: () => void }> = ({
               <SpecRow
                 icon={GlobeIcon}
                 label="Protocol"
-                value={AGENTSPEC.protocol}
+                value={AGENTSPEC.transport}
               />
               <SpecRow icon={ZapIcon} label="Memory" value={AGENTSPEC.memory} />
               <SpecRow
@@ -575,7 +577,9 @@ const AgentCheckpointsInner: React.FC<{ onLogout: () => void }> = ({
               <SpecRow
                 icon={ClockIcon}
                 label="Trigger"
-                value={AGENTSPEC.trigger.description}
+                value={AGENTSPEC.triggers
+                  .map(trigger => trigger.description)
+                  .join(', ')}
               />
               <SpecRow
                 icon={TagIcon}

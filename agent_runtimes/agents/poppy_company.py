@@ -7,7 +7,7 @@
 
 """An agent that is a company personal agents work with.
 
-Datalayer's company service (ai-agents) asks the deployed agent over A2A,
+Datalayer's company service (ai-agents) asks the agent over A2A,
 marking the message ``metadata.pap``. Two kinds of turn come that way:
 
 - **A conversation turn.** The agent answers as it always does, a
@@ -125,7 +125,7 @@ def asked_for_said(meta: Any) -> str:
     caller holding a key granted to the route marks it — the deployment's
     own principal, as ai-agents asks it.
     """
-    from agent_runtimes.agents.anonymous_shared import visitor_of_a2a
+    from agent_runtimes.agents.visitors import visitor_of_a2a
 
     if visitor_of_a2a(meta) or not isinstance(meta, Mapping):
         return ""

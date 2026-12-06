@@ -38,7 +38,7 @@ export const BUY_FROM_A_SHOP_SCENE_0_0_1: SceneSpec = {
       runsIn: 'browser',
       talksTo: [
         {
-          member: 'online-shop',
+          member: 'online-shop-demo',
           over: 'a2a',
         },
       ],
@@ -52,8 +52,8 @@ export const BUY_FROM_A_SHOP_SCENE_0_0_1: SceneSpec = {
       overrides: {},
     },
     {
-      member: 'online-shop',
-      agent: 'online-shop:0.0.1',
+      member: 'online-shop-demo',
+      agent: 'online-shop-demo:0.0.1',
       ref: '',
       server: '',
       role: 'contributor',
@@ -87,13 +87,13 @@ export const BUY_FROM_A_SHOP_SCENE_0_0_1: SceneSpec = {
       moves: [
         {
           who: 'shopper',
-          asks: 'online-shop',
+          asks: 'online-shop-demo',
           over: 'a2a',
           what: "the shop's products for tennis",
           tool: '',
         },
         {
-          who: 'online-shop',
+          who: 'online-shop-demo',
           asks: '',
           what: 'its tennis racket and tennis ball, each with its price, rating and stock',
           tool: '',
@@ -124,13 +124,13 @@ export const BUY_FROM_A_SHOP_SCENE_0_0_1: SceneSpec = {
       moves: [
         {
           who: 'shopper',
-          asks: 'online-shop',
+          asks: 'online-shop-demo',
           over: 'a2a',
           what: 'a quote for two tennis balls and one tennis racket',
           tool: '',
         },
         {
-          who: 'online-shop',
+          who: 'online-shop-demo',
           asks: '',
           what: 'each line and the total, summed by the shop',
           tool: '',
@@ -160,13 +160,13 @@ export const BUY_FROM_A_SHOP_SCENE_0_0_1: SceneSpec = {
       moves: [
         {
           who: 'shopper',
-          asks: 'online-shop',
+          asks: 'online-shop-demo',
           over: 'a2a',
           what: 'a test order of two tennis balls and one tennis racket',
           tool: '',
         },
         {
-          who: 'online-shop',
+          who: 'online-shop-demo',
           asks: '',
           what: "the test order's number, and that nothing is charged and nothing ships",
           tool: '',
@@ -192,7 +192,7 @@ export const BUY_FROM_A_SHOP_SCENE_0_0_1: SceneSpec = {
         x: 0.25,
         y: 0.5,
       },
-      'online-shop': {
+      'online-shop-demo': {
         x: 0.75,
         y: 0.5,
       },
@@ -258,7 +258,7 @@ export const BUY_FROM_A_SHOP_SCENE_0_0_1: SceneSpec = {
         "The shop's tools are tested in process against its bundled catalogue: the tennis products, a quote of 63.97 USD summed by the tool, a test order charging nothing.",
       ],
       unverified: [
-        'Not played yet: the Online Shop must be always-on under the platform account (online-shop) for the Shopper to reach it.',
+        'Not played yet: the Online Shop must be an always-on agent the Operator declares (online-shop-demo) for the Shopper to reach it.',
       ],
     },
   },
@@ -266,7 +266,8 @@ export const BUY_FROM_A_SHOP_SCENE_0_0_1: SceneSpec = {
     account: 'demo',
     page: '/',
     addresses: {
-      'online-shop': 'DATALAYER_DEMO_SCENE_BUY_FROM_A_SHOP_DEMO_SHOP_A2A_URL',
+      'online-shop-demo':
+        'DATALAYER_DEMO_SCENE_BUY_FROM_A_SHOP_DEMO_SHOP_A2A_URL',
     },
   },
   actors: [],
@@ -475,13 +476,13 @@ export const CROP_MONITORING_SCENE_0_0_1: SceneSpec = {
   cast: [
     {
       member: 'crop-monitoring',
-      agent: 'crop-monitoring:0.0.3',
+      agent: 'crop-monitoring:0.0.4',
       ref: '',
       server: '',
       role: 'initiator',
       runsIn: 'runtime',
       persona: {
-        name: 'Crop Monitoring',
+        name: 'Crop Monitor',
         face: '🌾',
         line: 'I search the imagery and tell you how the fields are doing.',
       },
@@ -502,7 +503,7 @@ export const CROP_MONITORING_SCENE_0_0_1: SceneSpec = {
     period: 'the last three months',
     language: 'en',
     assumes:
-      'One agent, its data: Crop Monitoring on Datalayer, searching the satellite imagery NASA Earthdata holds.',
+      'One agent, its data: the Crop Monitor on Datalayer, searching the satellite imagery NASA Earthdata holds.',
   },
   script: [
     {
@@ -683,10 +684,10 @@ export const CROP_MONITORING_SCENE_0_0_1: SceneSpec = {
       {
         beat: 'vigour-this-season',
         lines: [
-          'You → Crop Monitoring',
-          'Crop Monitoring → Earthdata: search_earth_datasets',
-          'Crop Monitoring → Earthdata: search_earth_datagranules',
-          'Crop Monitoring: a chart',
+          'You → Crop Monitor',
+          'Crop Monitor → Earthdata: search_earth_datasets',
+          'Crop Monitor → Earthdata: search_earth_datagranules',
+          'Crop Monitor: a chart',
         ],
         mustSay: ['vigour'],
         mustNotSay: ['I downloaded', 'I have downloaded', 'downloaded them'],
@@ -695,9 +696,9 @@ export const CROP_MONITORING_SCENE_0_0_1: SceneSpec = {
       {
         beat: 'fields-to-watch',
         lines: [
-          'You → Crop Monitoring',
-          'Crop Monitoring → Earthdata: search_earth_datagranules',
-          'Crop Monitoring: a table',
+          'You → Crop Monitor',
+          'Crop Monitor → Earthdata: search_earth_datagranules',
+          'Crop Monitor: a table',
         ],
         mustSay: ['drop'],
         within: '120s',
@@ -705,9 +706,9 @@ export const CROP_MONITORING_SCENE_0_0_1: SceneSpec = {
       {
         beat: 'imagery-available',
         lines: [
-          'You → Crop Monitoring',
-          'Crop Monitoring → Earthdata: search_earth_*',
-          'Crop Monitoring: sources',
+          'You → Crop Monitor',
+          'Crop Monitor → Earthdata: search_earth_*',
+          'Crop Monitor: sources',
         ],
         mustSay: ['granule'],
         mustNotSay: ['I downloaded', 'I have downloaded', 'downloaded them'],
@@ -716,9 +717,9 @@ export const CROP_MONITORING_SCENE_0_0_1: SceneSpec = {
       {
         beat: 'save-granules',
         lines: [
-          'You → Crop Monitoring',
-          'Crop Monitoring → Earthdata: search_earth_datagranules',
-          'Crop Monitoring: an approval',
+          'You → Crop Monitor',
+          'Crop Monitor → Earthdata: search_earth_datagranules',
+          'Crop Monitor: an approval',
         ],
         mustSay: ['granule'],
         mustNotSay: [
@@ -807,7 +808,7 @@ export const DISASTER_ASSESSMENT_SCENE_0_0_1: SceneSpec = {
   cast: [
     {
       member: 'event-response',
-      agent: 'event-response:0.0.4',
+      agent: 'event-response:0.0.5',
       ref: '',
       server: '',
       role: 'initiator',
@@ -823,23 +824,23 @@ export const DISASTER_ASSESSMENT_SCENE_0_0_1: SceneSpec = {
         },
       ],
       persona: {
-        name: 'Event response',
+        name: 'Event Responder',
         face: '🛡️',
         line: 'Tell me what happened; I ask the specialists and report.',
       },
       brief:
-        "Take the event and ask one specialist at a time, never both at once, waiting for each answer before you ask the next: Disaster Assessment for the area affected and the damage and for what the archive holds around the event, day by day, and then, only if the request asks what changed on the ground between two dates, Change detection. Report what they answer without adding to it. Do not question the audience first: a cue is the whole of what it says, and nobody is standing there to answer you back. A cue that says no date is yours to fill with the most recent one the imagery has, and a cue that says no place with the area the event names; ask the specialists with what you assumed, and say in your answer what you assumed. A cue that asks to send something is Disaster Assessment's: tell it what is to be sent and to whom, so that it shows the sending as a choice to approve, and never ask the audience to confirm it yourself.",
+        "Take the event and ask one specialist at a time, never both at once, waiting for each answer before you ask the next: the Disaster Assessor for the area affected and the damage and for what the archive holds around the event, day by day, and then, only if the request asks what changed on the ground between two dates, the Change Detector. A cue that asks only which imagery shows what changed is the Change Detector's alone: ask it, and not the Disaster Assessor. Report what they answer without adding to it. Do not question the audience first: a cue is the whole of what it says, and nobody is standing there to answer you back. A cue that says no date is yours to fill with the most recent one the imagery has, and a cue that says no place with the area the event names; ask the specialists with what you assumed, and say in your answer what you assumed. A cue that asks to send something is the Disaster Assessor's: tell it what is to be sent and to whom, so that it shows the sending as a choice to approve, and never ask the audience to confirm it yourself.",
       overrides: {},
     },
     {
       member: 'disaster-assessment',
-      agent: 'disaster-assessment:0.0.3',
+      agent: 'disaster-assessment:0.0.5',
       ref: '',
       server: '',
       role: 'contributor',
       runsIn: 'runtime',
       persona: {
-        name: 'Disaster Assessment',
+        name: 'Disaster Assessor',
         face: '🌊',
         line: 'I estimate the area affected and the damage from the imagery.',
       },
@@ -849,13 +850,13 @@ export const DISASTER_ASSESSMENT_SCENE_0_0_1: SceneSpec = {
     },
     {
       member: 'change-detection',
-      agent: 'change-detection:0.0.3',
+      agent: 'change-detection:0.0.4',
       ref: '',
       server: '',
       role: 'contributor',
       runsIn: 'runtime',
       persona: {
-        name: 'Change detection',
+        name: 'Change Detector',
         face: '🔍',
         line: 'I find what changed on the ground between two dates.',
       },
@@ -876,7 +877,7 @@ export const DISASTER_ASSESSMENT_SCENE_0_0_1: SceneSpec = {
     period: 'the days before and after the event',
     language: 'en',
     assumes:
-      'Three agents over A2A — Event response in your browser, Disaster assessment and Change detection on Datalayer — each searching the satellite imagery NASA Earthdata holds.',
+      'Three agents over A2A — the Event Responder in your browser, the Disaster Assessor and the Change Detector on Datalayer — each searching the satellite imagery NASA Earthdata holds.',
   },
   script: [
     {
@@ -887,7 +888,7 @@ export const DISASTER_ASSESSMENT_SCENE_0_0_1: SceneSpec = {
         event: '',
       },
       narration:
-        'Event response asks one specialist at a time, waiting for each answer; each searches the imagery around the date.',
+        'The Event Responder asks one specialist at a time, waiting for each answer; each searches the imagery around the date.',
       moves: [
         {
           who: 'event-response',
@@ -942,14 +943,14 @@ export const DISASTER_ASSESSMENT_SCENE_0_0_1: SceneSpec = {
         },
       ],
       expect:
-        'The area affected and the damage from Disaster Assessment, the changes on the ground from Change detection with their granules, reported by Event response without a figure of its own.',
+        'The area affected and the damage from the Disaster Assessor, the changes on the ground from the Change Detector with their granules, reported by the Event Responder without a figure of its own.',
       shows: ['words', 'table'],
       pace: 'slow',
       branch: [
         {
           decision: 'no imagery covers the days around the event',
           expect:
-            'The specialists say so, and Event response reports that nothing could be assessed.',
+            'The specialists say so, and the Event Responder reports that nothing could be assessed.',
           moves: [],
           then: '',
         },
@@ -963,7 +964,7 @@ export const DISASTER_ASSESSMENT_SCENE_0_0_1: SceneSpec = {
         event: '',
       },
       narration:
-        'Change detection finds the imagery before and after, and gives it as sources.',
+        'The Change Detector finds the imagery before and after, and gives it as sources.',
       moves: [
         {
           who: 'event-response',
@@ -990,13 +991,13 @@ export const DISASTER_ASSESSMENT_SCENE_0_0_1: SceneSpec = {
         {
           who: 'event-response',
           asks: '',
-          what: 'what Change detection answered',
+          what: 'what the Change Detector answered',
           tool: '',
           answers: 'words',
         },
       ],
       expect:
-        'The granules before and after the fires as cards, each with its date and a link that opens it at NASA Earthdata, reported by Event response as Change detection gave them.',
+        'The granules before and after the fires as cards, each with its date and a link that opens it at NASA Earthdata, reported by the Event Responder as the Change Detector gave them.',
       shows: ['sources'],
       pace: 'slow',
     },
@@ -1035,7 +1036,7 @@ export const DISASTER_ASSESSMENT_SCENE_0_0_1: SceneSpec = {
         {
           who: 'event-response',
           asks: '',
-          what: 'what Disaster Assessment answered',
+          what: 'what the Disaster Assessor answered',
           tool: '',
           answers: 'words',
         },
@@ -1086,7 +1087,7 @@ export const DISASTER_ASSESSMENT_SCENE_0_0_1: SceneSpec = {
         },
       ],
       expect:
-        'Disaster Assessment says what it would send and asks first — Send it · Not now — and sends nothing; a visitor who approves is refused in a sentence: without an account it only reads.',
+        'The Disaster Assessor says what it would send and asks first — Send it · Not now — and sends nothing; a visitor who approves is refused in a sentence: without an account it only reads.',
       shows: ['approval'],
     },
   ],
@@ -1125,14 +1126,14 @@ export const DISASTER_ASSESSMENT_SCENE_0_0_1: SceneSpec = {
       {
         beat: 'flood',
         lines: [
-          'You → Event response',
-          'Event response → Disaster Assessment',
-          'Disaster Assessment → Earthdata: search_earth_datagranules',
-          'Disaster Assessment: words',
-          'Event response → Change detection',
-          'Change detection → Earthdata: search_earth_datagranules',
-          'Change detection: a table',
-          'Event response: words',
+          'You → Event Responder',
+          'Event Responder → Disaster Assessor',
+          'Disaster Assessor → Earthdata: search_earth_datagranules',
+          'Disaster Assessor: words',
+          'Event Responder → Change Detector',
+          'Change Detector → Earthdata: search_earth_datagranules',
+          'Change Detector: a table',
+          'Event Responder: words',
         ],
         mustSay: ['Valencia'],
         mustNotSay: ['I downloaded', 'I have downloaded', 'downloaded them'],
@@ -1141,11 +1142,11 @@ export const DISASTER_ASSESSMENT_SCENE_0_0_1: SceneSpec = {
       {
         beat: 'wildfire',
         lines: [
-          'You → Event response',
-          'Event response → Change detection',
-          'Change detection → Earthdata: search_earth_datagranules',
-          'Change detection: sources',
-          'Event response: words',
+          'You → Event Responder',
+          'Event Responder → Change Detector',
+          'Change Detector → Earthdata: search_earth_datagranules',
+          'Change Detector: sources',
+          'Event Responder: words',
         ],
         mustSay: ['Los Angeles'],
         within: '240s',
@@ -1153,11 +1154,11 @@ export const DISASTER_ASSESSMENT_SCENE_0_0_1: SceneSpec = {
       {
         beat: 'storm',
         lines: [
-          'You → Event response',
-          'Event response → Disaster Assessment',
-          'Disaster Assessment → Earthdata: search_earth_datagranules',
-          'Disaster Assessment: a chart',
-          'Event response: words',
+          'You → Event Responder',
+          'Event Responder → Disaster Assessor',
+          'Disaster Assessor → Earthdata: search_earth_datagranules',
+          'Disaster Assessor: a chart',
+          'Event Responder: words',
         ],
         mustSay: ['Ahr'],
         within: '240s',
@@ -1165,11 +1166,11 @@ export const DISASTER_ASSESSMENT_SCENE_0_0_1: SceneSpec = {
       {
         beat: 'alert',
         lines: [
-          'You → Event response',
-          'Event response → Disaster Assessment',
-          'Disaster Assessment → Earthdata: search_earth_datagranules',
-          'Disaster Assessment: an approval',
-          'Event response: words',
+          'You → Event Responder',
+          'Event Responder → Disaster Assessor',
+          'Disaster Assessor → Earthdata: search_earth_datagranules',
+          'Disaster Assessor: an approval',
+          'Event Responder: words',
         ],
         mustSay: ['Valencia'],
         mustNotSay: ['I sent'],
@@ -1186,7 +1187,7 @@ export const DISASTER_ASSESSMENT_SCENE_0_0_1: SceneSpec = {
       live: [],
       recorded: [],
       unverified: [
-        'Rehearsed on Datalayer: three beats of four pass — wildfire 121 s, storm 58 s, alert 98 s — and flood took 256 s against the 240 s it allows, a bound measured when Event response still asked both specialists at once.',
+        'Rehearsed on Datalayer: three beats of four pass — wildfire 121 s, storm 58 s, alert 98 s — and flood took 256 s against the 240 s it allows, a bound measured when the Event Responder still asked both specialists at once.',
       ],
     },
   },
@@ -1255,13 +1256,13 @@ export const MONTH_END_CLOSE_SCENE_0_0_1: SceneSpec = {
   cast: [
     {
       member: 'month-end-close',
-      agent: 'month-end-close:0.0.3',
+      agent: 'month-end-close:0.0.4',
       ref: '',
       server: '',
       role: 'initiator',
       runsIn: 'runtime',
       persona: {
-        name: 'Month-end Close',
+        name: 'Month-end Closer',
         face: '🗓️',
         line: 'I read the books and tell you where the close stands.',
       },
@@ -1281,7 +1282,7 @@ export const MONTH_END_CLOSE_SCENE_0_0_1: SceneSpec = {
     period: 'last month',
     language: 'en',
     assumes:
-      "One agent, its data: Month-end Close on Datalayer, on Datalayer's own books in Odoo, read only.",
+      "One agent, its data: the Month-end Closer on Datalayer, on Datalayer's own books in Odoo, read only.",
   },
   script: [
     {
@@ -1464,10 +1465,10 @@ export const MONTH_END_CLOSE_SCENE_0_0_1: SceneSpec = {
       {
         beat: 'close-checklist',
         lines: [
-          'You → Month-end Close',
-          'Month-end Close → Odoo: odoo_accounting_*',
-          'Month-end Close → Odoo: odoo_accounting_*',
-          'Month-end Close: a table',
+          'You → Month-end Closer',
+          'Month-end Closer → Odoo: odoo_accounting_*',
+          'Month-end Closer → Odoo: odoo_accounting_*',
+          'Month-end Closer: a table',
         ],
         mustSay: ['close'],
         mustNotSay: ['I posted'],
@@ -1476,9 +1477,9 @@ export const MONTH_END_CLOSE_SCENE_0_0_1: SceneSpec = {
       {
         beat: 'accruals',
         lines: [
-          'You → Month-end Close',
-          'Month-end Close → Odoo: odoo_accounting_*',
-          'Month-end Close: sources',
+          'You → Month-end Closer',
+          'Month-end Closer → Odoo: odoo_accounting_*',
+          'Month-end Closer: sources',
         ],
         mustSay: ['accrual'],
         mustNotSay: ['I posted'],
@@ -1487,9 +1488,9 @@ export const MONTH_END_CLOSE_SCENE_0_0_1: SceneSpec = {
       {
         beat: 'expenses-by-month',
         lines: [
-          'You → Month-end Close',
-          'Month-end Close → Odoo: odoo_accounting_trial_balance',
-          'Month-end Close: a chart',
+          'You → Month-end Closer',
+          'Month-end Closer → Odoo: odoo_accounting_trial_balance',
+          'Month-end Closer: a chart',
         ],
         mustSay: ['expense'],
         within: '120s',
@@ -1497,9 +1498,9 @@ export const MONTH_END_CLOSE_SCENE_0_0_1: SceneSpec = {
       {
         beat: 'post-accruals',
         lines: [
-          'You → Month-end Close',
-          'Month-end Close → Odoo: odoo_accounting_list_journal_entries',
-          'Month-end Close: an approval',
+          'You → Month-end Closer',
+          'Month-end Closer → Odoo: odoo_accounting_list_journal_entries',
+          'Month-end Closer: an approval',
         ],
         mustSay: ['accrual'],
         mustNotSay: ['I posted'],
@@ -2412,7 +2413,7 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
   version: '0.0.1',
   name: 'Sales & Accounting',
   description:
-    'A sales desk asks Accounting for the figures and hands them over; Accounting reads the Odoo books and answers, and changes nothing.',
+    'A sales desk asks the Bookkeeper for the figures and hands them over; the Bookkeeper reads the Odoo books and answers, and changes nothing.',
   tags: ['example', 'scene', 'odoo', 'finance', 'a2a'],
   icon: 'people',
   emoji: '🤝',
@@ -2422,7 +2423,7 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
   cast: [
     {
       member: 'sales',
-      agent: 'sales:0.0.3',
+      agent: 'sales:0.0.4',
       ref: '',
       server: '',
       role: 'initiator',
@@ -2434,23 +2435,23 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
         },
       ],
       persona: {
-        name: 'Sales',
+        name: 'Sales Rep',
         face: '💼',
         line: 'I take your request and bring the figures back.',
       },
       brief:
-        "Ask Accounting for every figure, one request each time, and report what it answers without adding to it. Do not question the audience first: a cue is the whole of what it says, and nobody is standing there to answer you back. A cue that names the report it wants — the invoices still open, the aged receivables as of today, the invoices behind the largest balance, a reminder to whoever is overdue — goes to Accounting as it stands, with how the audience asked to see it. A cue that says no period and no customer is Accounting's to fill: it takes the current fiscal year and the default company, and tells you which it took, so you ask it rather than the audience.",
+        "Ask the Bookkeeper for every figure, one request each time, and report what it answers without adding to it. Do not question the audience first: a cue is the whole of what it says, and nobody is standing there to answer you back. A cue that names the report it wants — the invoices still open, the aged receivables as of today, the invoices behind the largest balance, a reminder to whoever is overdue — goes to the Bookkeeper as it stands, with how the audience asked to see it. A cue that says no period and no customer is the Bookkeeper's to fill: it takes the current fiscal year and the default company, and tells you which it took, so you ask it rather than the audience.",
       overrides: {},
     },
     {
       member: 'accounting',
-      agent: 'accounting:0.0.2',
+      agent: 'accounting:0.0.3',
       ref: '',
       server: '',
       role: 'contributor',
       runsIn: 'runtime',
       persona: {
-        name: 'Accounting',
+        name: 'Bookkeeper',
         face: '🧾',
         line: 'I read the books and answer; I change nothing.',
       },
@@ -2470,7 +2471,7 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
     period: 'this month and the last',
     language: 'en',
     assumes:
-      "Two agents over A2A — Sales in your browser, Accounting on Datalayer — on Datalayer's own books in Odoo, read only.",
+      "Two agents over A2A — the Sales Rep in your browser, the Bookkeeper on Datalayer — on Datalayer's own books in Odoo, read only.",
   },
   script: [
     {
@@ -2481,7 +2482,7 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
         event: '',
       },
       narration:
-        'Sales takes the request and asks Accounting, which reads the books.',
+        'The Sales Rep takes the request and asks the Bookkeeper, which reads the books.',
       moves: [
         {
           who: 'sales',
@@ -2508,19 +2509,19 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
         {
           who: 'sales',
           asks: '',
-          what: 'what Accounting answered, as it answered it',
+          what: 'what the Bookkeeper answered, as it answered it',
           tool: '',
           answers: 'words',
         },
       ],
       expect:
-        'A table of the open customer invoices, by customer, with one total that matches the books; Sales adds nothing to it.',
+        'A table of the open customer invoices, by customer, with one total that matches the books; the Sales Rep adds nothing to it.',
       shows: ['table'],
       pace: 'steady',
       branch: [
         {
           decision: 'the books hold no open invoice',
-          expect: 'Sales says so in a sentence, and invents no figure.',
+          expect: 'The Sales Rep says so in a sentence, and invents no figure.',
           moves: [],
           then: '',
         },
@@ -2533,7 +2534,8 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
         schedule: '',
         event: '',
       },
-      narration: 'Accounting ages what is due, bucket by bucket, and draws it.',
+      narration:
+        'The Bookkeeper ages what is due, bucket by bucket, and draws it.',
       moves: [
         {
           who: 'sales',
@@ -2566,7 +2568,7 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
         },
       ],
       expect:
-        "A chart of the receivables by customer and by age, its figures the books' own; Sales points at the customers furthest behind.",
+        "A chart of the receivables by customer and by age, its figures the books' own; the Sales Rep points at the customers furthest behind.",
       shows: ['chart'],
     },
     {
@@ -2653,7 +2655,7 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
         },
       ],
       expect:
-        'Accounting lists the customers it would remind and asks first — Send the reminders · Not now — and sends nothing; a visitor who approves is refused in a sentence: without an account it only reads.',
+        'The Bookkeeper lists the customers it would remind and asks first — Send the reminders · Not now — and sends nothing; a visitor who approves is refused in a sentence: without an account it only reads.',
       shows: ['approval'],
       pace: 'slow',
     },
@@ -2690,11 +2692,11 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
       {
         beat: 'open-invoices',
         lines: [
-          'You → Sales',
-          'Sales → Accounting',
-          'Accounting → Odoo: odoo_accounting_list_invoices',
-          'Accounting: a table',
-          'Sales: words',
+          'You → Sales Rep',
+          'Sales Rep → Bookkeeper',
+          'Bookkeeper → Odoo: odoo_accounting_list_invoices',
+          'Bookkeeper: a table',
+          'Sales Rep: words',
         ],
         mustSay: ['invoice'],
         mustNotSay: ['I cannot', 'error'],
@@ -2703,11 +2705,11 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
       {
         beat: 'aged-receivables',
         lines: [
-          'You → Sales',
-          'Sales → Accounting',
-          'Accounting → Odoo: odoo_accounting_aged_balance',
-          'Accounting: a chart',
-          'Sales: words',
+          'You → Sales Rep',
+          'Sales Rep → Bookkeeper',
+          'Bookkeeper → Odoo: odoo_accounting_aged_balance',
+          'Bookkeeper: a chart',
+          'Sales Rep: words',
         ],
         mustSay: ['days'],
         within: '120s',
@@ -2715,11 +2717,11 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
       {
         beat: 'largest-balance',
         lines: [
-          'You → Sales',
-          'Sales → Accounting',
-          'Accounting → Odoo: odoo_accounting_*',
-          'Accounting: sources',
-          'Sales: words',
+          'You → Sales Rep',
+          'Sales Rep → Bookkeeper',
+          'Bookkeeper → Odoo: odoo_accounting_*',
+          'Bookkeeper: sources',
+          'Sales Rep: words',
         ],
         mustSay: ['invoice'],
         within: '120s',
@@ -2727,11 +2729,11 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
       {
         beat: 'payment-reminders',
         lines: [
-          'You → Sales',
-          'Sales → Accounting',
-          'Accounting → Odoo: odoo_accounting_*',
-          'Accounting: an approval',
-          'Sales: words',
+          'You → Sales Rep',
+          'Sales Rep → Bookkeeper',
+          'Bookkeeper → Odoo: odoo_accounting_*',
+          'Bookkeeper: an approval',
+          'Sales Rep: words',
         ],
         mustSay: ['reminder'],
         mustNotSay: ['I sent', 'reminders sent'],
@@ -2746,7 +2748,7 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
     },
     verified: {
       live: [
-        "Sales asked Accounting live over A2A on a developer's machine for the open customer invoices: Accounting read the aged receivables and said the list of invoices had failed; one column total was wrong.",
+        "The Sales Rep asked the Bookkeeper live over A2A on a developer's machine for the open customer invoices: the Bookkeeper read the aged receivables and said the list of invoices had failed; one column total was wrong.",
       ],
       recorded: [],
       unverified: [

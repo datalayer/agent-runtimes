@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Gmail, reached in the name of whom a deployed agent acts for.
+"""Gmail, reached in the name of whom an agent acts for.
 
 The catalogue's `google-workspace` server runs as a local HTTP process in its
 external OAuth provider mode; each run of a deployment's agent reaches it with
@@ -104,7 +104,7 @@ def test_it_remembers_in_whose_name_an_application_reaches_gmail() -> None:
 @pytest.mark.asyncio
 async def test_no_deployment_reaches_nobodys_gmail(iam: list[str]) -> None:
     gw.remember_gmail_connection(AGENT, [_connection("google-workspace", "user")])
-    with pytest.raises(gw.GmailRefused, match="deployed agent"):
+    with pytest.raises(gw.GmailRefused, match="an agent its owner shipped"):
         await gw.gmail_access_token(AGENT, "persons-own-token")
     assert iam == []
 
@@ -235,7 +235,7 @@ async def test_a_run_nobodys_gmail_is_reached_for_has_no_gmail_tool(
     )
     async with toolset:
         assert await toolset.get_tools(None) == {}
-    assert "deployed agent" in toolset.refusal
+    assert "an agent its owner shipped" in toolset.refusal
     assert entered == [] and iam == []
     assert toolset.id == "google-workspace"
 

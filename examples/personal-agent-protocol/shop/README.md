@@ -1,7 +1,7 @@
 # PAP Shop
 
 A shop and a person's own agent, both in a local runtime: the Online Shop
-(the catalogue's `online-shop` agent) published as a PAP company by
+(the catalogue's `online-shop-demo` agent) published as a PAP company by
 `PoppyCompanyCapability`, and Ada's personal agent buying from it with
 `PoppyPersonalAgentCapability`.
 

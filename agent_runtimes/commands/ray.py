@@ -156,7 +156,6 @@ def _format_scope_label(kind: str, handle: str, uid: str, fallback_kind: str) ->
     return ""
 
 
-@clusters_app.command(name="list")
 @clusters_app.command(name="ls")
 def clusters_list(
     namespace: str = typer.Option(
@@ -383,7 +382,6 @@ def jobs_submit(
         )
 
 
-@jobs_app.command(name="list")
 @jobs_app.command(name="ls")
 def jobs_list(
     namespace: str = typer.Option(

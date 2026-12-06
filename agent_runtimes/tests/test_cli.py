@@ -19,7 +19,7 @@ runner = CliRunner(
     env={"NO_COLOR": "1", "TERM": "dumb", "_TYPER_STANDARD_TRACEBACK": "1"}
 )
 
-VALID_AGENT_ID = "chat-agent"
+VALID_AGENT_ID = "assistant"
 
 
 @pytest.fixture(autouse=True)
@@ -48,8 +48,9 @@ class TestCLIHelp:
         assert result.exit_code == 0
         assert "Agent Runtimes CLI" in result.stdout
         assert "serve" in result.stdout
-        assert "list-agents" in result.stdout
-        assert "list-specs" in result.stdout
+        assert "runtimes" in result.stdout and "specs" in result.stdout
+        for gone in ("list-agents", "list-specs", "list-events", "exec"):
+            assert f" {gone} " not in result.stdout
 
     def test_serve_help_flag(self) -> None:
         """Test that serve --help returns usage information."""
@@ -71,41 +72,19 @@ class TestCLIHelp:
             or "--disable-tool-approv" in result.stdout
         )
 
-    def test_list_agents_help_flag(self) -> None:
-        """Test that list-agents --help returns usage information."""
-        result = runner.invoke(app, ["list-agents", "--help"])
+    def test_runtimes_ls_local_help_flag(self) -> None:
+        """`agent runtimes ls --local` lists the agents of a server on this machine."""
+        result = runner.invoke(app, ["runtimes", "ls", "--help"])
         assert result.exit_code == 0
-        assert "List running agents on a server" in result.stdout
+        assert "--local" in result.stdout
         assert "--host" in result.stdout
         assert "--port" in result.stdout
-        assert "--output" in result.stdout
 
-    def test_list_specs_help_flag(self) -> None:
-        """Test that list-specs --help returns usage information."""
-        result = runner.invoke(app, ["list-specs", "--help"])
-        assert result.exit_code == 0
-        assert "List available agent specs" in result.stdout
-        assert "--output" in result.stdout
-
-    def test_list_specs_command(self) -> None:
-        """Test that list-specs lists available agents."""
-        result = runner.invoke(app, ["list-specs"])
-        assert result.exit_code == 0
-        assert "Available Agent Specs" in result.stdout
-        # Check for known agent specs
-        assert VALID_AGENT_ID in result.stdout
-        assert "crawler" in result.stdout
-
-    def test_list_specs_json_output(self) -> None:
-        """Test that list-specs --output json returns valid JSON."""
-        result = runner.invoke(app, ["list-specs", "--output", "json"])
-        assert result.exit_code == 0
-        data = json.loads(result.stdout)
-        assert isinstance(data, list)
-        assert len(data) > 0
-        # Check for known agent
-        ids = [spec["id"] for spec in data]
-        assert VALID_AGENT_ID in ids
+    def test_the_top_level_listings_are_gone(self) -> None:
+        """`list-agents`, `list-specs` and `list-events` are `runtimes ls --local`,
+        `specs ls` and `events ls`."""
+        for gone in ("list-agents", "list-specs", "list-events"):
+            assert runner.invoke(app, [gone, "--help"]).exit_code == 2, gone
 
 
 class TestCLICompletion:
@@ -581,11 +560,11 @@ class TestMcpServersOption:
 
 
 class TestListAgentsCommand:
-    """Tests for the list-agents command."""
+    """Tests for `agent runtimes ls --local`: the agents of a server on this machine."""
 
     def test_list_agents_connection_error(self) -> None:
-        """Test list-agents when server is not running."""
-        result = runner.invoke(app, ["list-agents", "--port", "59999"])
+        """When no server runs there."""
+        result = runner.invoke(app, ["runtimes", "ls", "--local", "--port", "59999"])
         assert result.exit_code == 1
         # Error message can be in stdout or stderr depending on typer output handling
         output = result.stdout + (result.output if hasattr(result, "output") else "")
@@ -594,7 +573,7 @@ class TestListAgentsCommand:
         )
 
     def test_list_agents_with_mock(self) -> None:
-        """Test list-agents with mocked HTTP response."""
+        """With a mocked HTTP response."""
         mock_response = MagicMock()
         mock_response.json.return_value = {
             "agents": [{"id": "test-agent", "name": "Test Agent", "status": "running"}]
@@ -608,12 +587,12 @@ class TestListAgentsCommand:
             mock_client.get.return_value = mock_response
             mock_client_class.return_value = mock_client
 
-            result = runner.invoke(app, ["list-agents"])
+            result = runner.invoke(app, ["runtimes", "ls", "--local"])
             assert result.exit_code == 0
             assert "test-agent" in result.stdout
 
     def test_list_agents_json_output_with_mock(self) -> None:
-        """Test list-agents --output json with mocked HTTP response."""
+        """As JSON, with a mocked HTTP response."""
         mock_response = MagicMock()
         mock_data = {
             "agents": [{"id": "test-agent", "name": "Test Agent", "status": "running"}]
@@ -628,7 +607,7 @@ class TestListAgentsCommand:
             mock_client.get.return_value = mock_response
             mock_client_class.return_value = mock_client
 
-            result = runner.invoke(app, ["list-agents", "--output", "json"])
+            result = runner.invoke(app, ["runtimes", "ls", "--local", "--json"])
             assert result.exit_code == 0
             data = json.loads(result.stdout)
             assert "agents" in data

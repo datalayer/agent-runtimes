@@ -64,7 +64,7 @@ def _stable(value: Any, ids: Dict[str, str]) -> Any:
 
 
 async def _session_events() -> Dict[str, Any]:
-    application = Agent(id="runs-desk", kind="chat", extends="chat-agent")
+    application = Agent(id="runs-desk", kind="chat", extends="assistant")
     app = application.spec
     new_sessions("runs-desk", app.id, store=MemoryConversationStore())
     live = await sessions.new_session(

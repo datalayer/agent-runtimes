@@ -168,6 +168,70 @@ class RuntimePlace(Place):
     async def get(self, session_uid: str) -> Dict[str, Any]:
         return dict(await self._ask("GET", f"/{session_uid}"))
 
+    async def _read(self, path: str) -> Any:
+        """GET a route of the runtime (``path`` from its address): the
+        response, whatever its status.
+        """
+        import httpx
+
+        url = f"{self.base.rstrip('/')}{path}"
+        try:
+            if self.client is not None:
+                return self.client.request("GET", url, headers=dict(self.headers))
+            async with httpx.AsyncClient(timeout=60.0) as http:
+                return await http.request("GET", url, headers=dict(self.headers))
+        except httpx.HTTPError as error:
+            raise SessionsRefused(
+                503, f"The runtime at {self.base} did not answer: {error}"
+            ) from None
+
+    async def serves(self) -> Dict[str, Any]:
+        """What the agent serves on its runtime, for a session opened on
+        it: ``{deployment_uid}`` when it runs a deployment (an always-on
+        one's runtime: a session there is the deployment's, and says so),
+        ``{}`` when it runs none, or one that is not the caller's. Asked of the runtime: its agents for this
+        one's id, then ``…/agents/agents/{id}/deployment``, which its owner
+        reads.
+
+        Raises
+        ------
+        SessionsRefused
+            When the runtime cannot say (it does not answer, or IAM does not).
+        """
+        listed = await self._read("/api/v1/runtime-agents")
+        agents = (
+            (listed.json() or {}).get("agents") or []
+            if listed.status_code < 300
+            else []
+        )
+        agent_id = next(
+            (
+                str(agent.get("id") or "")
+                for agent in agents
+                if isinstance(agent, Mapping)
+                and str(agent.get("agent_uid") or "").upper() == self.agent_uid.upper()
+            ),
+            "",
+        )
+        if not agent_id:
+            # Not listed: the runtime's own routes say what is wrong, if anything.
+            return {}
+        answered = await self._read(f"/api/v1/agents/agents/{agent_id}/deployment")
+        if answered.status_code in (403, 404):
+            # No deployment served here (the route answers its owner alone,
+            # and one nobody owns is refused to everybody), or not this
+            # caller's: nothing is named, and the runtime's own session
+            # route refuses what is not theirs to open.
+            return {}
+        if answered.status_code >= 300:
+            try:
+                detail = answered.json().get("detail")
+            except ValueError:
+                detail = answered.text[:300]
+            raise SessionsRefused(answered.status_code, str(detail or ""))
+        deployment = str((answered.json() or {}).get("deployment_uid") or "")
+        return {"deployment_uid": deployment} if deployment else {}
+
     async def _stream(self, path: str, body: Mapping[str, Any], timeout: float) -> str:
         """POST to a route that streams AG-UI events; the whole stream, as text."""
         import httpx
@@ -220,7 +284,9 @@ class RuntimePlace(Place):
 
     async def open(self, *, title: str = "", scope: str = "") -> Dict[str, Any]:
         # The opening streams: its first event says what the session is.
-        said = self._session_said(await self._stream("", {"title": title}, 120.0))
+        said = self._session_said(
+            await self._stream("", {"title": title, **await self.serves()}, 120.0)
+        )
         if said is None:
             raise SessionsRefused(
                 502, "The runtime opened the session but did not say it."
@@ -237,7 +303,11 @@ class RuntimePlace(Place):
     ) -> Dict[str, Any]:
         """One turn of the agent: ``text`` as the next message of the session
         ``session_uid`` (``POST …/sessions/{session_uid}/messages``), or, with
-        no session named, as the opener of a new one (``POST …/sessions``).
+        no session named, as the opener of a new one (``POST …/sessions``, a
+        session of the deployment its agent serves when it serves one). A
+        named session the runtime does not hold but its store keeps — a
+        runtime resumed by the Operator holds none until asked — is resumed
+        first (``POST …/sessions/{session_uid}/resume``).
 
         Answers ``{address, session_uid, status, answer, failure_cause}``:
         ``status`` is ``completed``, ``waiting`` (the agent asked something
@@ -247,12 +317,30 @@ class RuntimePlace(Place):
         from agent_runtimes.agents.deployments import session_result
 
         if session_uid:
-            streamed = await self._stream(
-                f"/{session_uid}/messages", {"text": text}, timeout
-            )
+            try:
+                streamed = await self._stream(
+                    f"/{session_uid}/messages", {"text": text}, timeout
+                )
+            except SessionsRefused as refused:
+                if refused.status != 404:
+                    raise
+                # Not held by this runtime: one its store keeps (imported on the
+                # runtime's resume, paused here, transferred) is held again by its
+                # resume, then takes the line; one it does not keep is refused there.
+                await self._stream(f"/{session_uid}/resume", {}, timeout)
+                streamed = await self._stream(
+                    f"/{session_uid}/messages", {"text": text}, timeout
+                )
         else:
+            # A session of the deployment the agent serves, when it serves one.
             streamed = await self._stream(
-                "", {"opener": text, **({"title": title} if title else {})}, timeout
+                "",
+                {
+                    "opener": text,
+                    **({"title": title} if title else {}),
+                    **await self.serves(),
+                },
+                timeout,
             )
         said_uid, result = session_result(streamed.splitlines())
         uid = session_uid or said_uid

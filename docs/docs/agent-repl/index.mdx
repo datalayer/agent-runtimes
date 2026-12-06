@@ -15,77 +15,72 @@ underneath, and the built-in commands.
 
 ## The command
 
-The `agent-runtimes` package provides an interactive assistant workflow via:
+The `agent-runtimes` package provides an interactive assistant: `agent`, with no command.
 
 ```bash
-agent-runtimes chat
+agent
 ```
 
 ![The agent CLI: a question, a code execution, the answer](https://images.datalayer.io/products/agent-runtimes/agent-runtimes-agent-cli.gif)
 
 ## The session
 
-The interactive assistant experience is part of Agent Runtimes and runs through `agent-runtimes chat`.
+Every option below is an option of `agent`.
 
 ### Quick Start
 
 ```bash
 pip install "agent-runtimes[chat]"
-agent-runtimes chat
+agent
 ```
 
-This starts an interactive session with a background agent-runtimes server and the default valid agent spec.
+This starts an interactive session with your default agentspec; without one set, `agent` asks which to start.
 
 ### Interactive Mode
 
 Launch without arguments to start a session with the terminal UX (TUX):
 
 ```bash
-agent-runtimes chat
+agent
 ```
 
-When started without `--agentspec-id`, the CLI lists available agent specs and lets you choose one interactively.
+Every start draws the welcome first (and its preamble, `--preamble-matrix` or `--preamble-gif`), whether the agentspec is named or not. Started without `--spec` (short `-a`), `agent` starts your default agentspec; with no default set (`agent specs no-default`), it lists the agent specs and lets you choose one.
 
 ```bash
 # Pick interactively
-agent-runtimes chat
+agent
 
 # Specify an agent spec
-agent-runtimes chat --agentspec-id data-acquisition
+agent --spec data-acquisition
 
 # Disable codemode
-agent-runtimes chat --agentspec-id data-acquisition --no-codemode
+agent --spec data-acquisition --no-codemode
 ```
 
 ### Single-Query Mode
 
-Pass a query to run one request and exit:
+Give a line with `--prompt` (`-q`) to run one request and exit:
 
 ```bash
-agent-runtimes chat "What is Python?"
-agent-runtimes chat -a crawler "Search for AI trends"
+agent --prompt "What is Python?"
+agent --spec crawler --prompt "Search for AI trends"
 ```
 
 To run several lines in one session, slash commands such as `/models` among them, and exit with a code a script can check, use `--prompt`: see [Run without interaction](../cli/index.mdx#run-without-interaction).
 
 ### Connect to a Remote Server
 
-Use the `connect` subcommand to attach to an existing server:
+`agent connect` attaches to an existing server:
 
 ```bash
 # AG-UI (HTTP/SSE) - default
-agent-runtimes chat connect http://localhost:8000/api/v1/ag-ui/chat/
+agent connect http://localhost:8000/api/v1/ag-ui/chat/
 
 # ACP (WebSocket)
-agent-runtimes chat connect ws://localhost:8000/api/v1/acp/ws/chat -t acp
+agent connect ws://localhost:8000/api/v1/acp/ws/chat -t acp
 ```
 
-### List Remote Agents
-
-```bash
-agent-runtimes chat agents
-agent-runtimes chat agents --server https://agents.datalayer.ai
-```
+`agent runtimes ls --local --host <host> --port <port>` lists the agents a server serves.
 
 ### Slash Commands
 
@@ -113,19 +108,19 @@ what your session has.
 ### Banner and Animations
 
 ```bash
-agent-runtimes chat --banner
-agent-runtimes chat --banner-all
-agent-runtimes chat --eggs
+agent --preamble-matrix
+agent --preamble-gif
+agent --eggs
 ```
 
 ### Options Reference
 
 | Option | Short | Default | Description |
 |--------|-------|---------|-------------|
-| `--agentspec-id` | `-a` | interactive picker | Agent spec ID to start |
+| `--spec` | `-a` | your default agentspec (none set, or `--local`: a picker) | Agent spec ID to start |
 | `--port` | `-p` | `0` | Runtime port (`0` means random free port) |
-| `--banner` | `-b` | off | Show Matrix rain animation |
-| `--banner-all` | `-B` | off | Show Matrix rain + black hole animations |
+| `--preamble-matrix` | | off | Play the Matrix rain under the welcome panel |
+| `--preamble-gif` | | off | Play the black hole animation under the welcome panel |
 | `--debug` | `-d` | off | Verbose logging |
 | `--no-codemode` | | off | Disable codemode |
 | `--eggs` | | off | Enable Easter egg slash commands |
@@ -137,13 +132,15 @@ agent-runtimes chat --eggs
 Import and customize the embedded assistant agent directly:
 
 ```python
-from agent_runtimes.chat.cli import agent
+from agent_runtimes.chat.cli import embedded_agent
+
+agent = embedded_agent()
 
 @agent.tool()
 def my_custom_tool(data: str) -> str:
 	return f"Processed: {data}"
 
-agent.to_cli_sync(prog_name="agent-runtimes chat")
+agent.to_cli_sync(prog_name="agent")
 ```
 
 ## How it is built
@@ -192,7 +189,7 @@ The interactive CLI is built on Pydantic AI and Agent Runtimes.
 
 ### Runtime Flow
 
-1. `agent-runtimes chat` resolves an agent spec (provided or interactive picker).
+1. `agent` resolves an agent spec (provided or interactive picker).
 2. It starts an embedded `agent-runtimes serve local:` process.
 3. It waits for `/health` then fetches `/health/startup`.
 4. Interactive mode launches TUX and streams responses over AG-UI.
@@ -201,7 +198,7 @@ The interactive CLI is built on Pydantic AI and Agent Runtimes.
 ### Transport Support
 
 - AG-UI (`HTTP/SSE`) is the default for local and remote interactive chat.
-- ACP (`WebSocket`) is supported via `agent-runtimes chat connect -t acp`.
+- ACP (`WebSocket`) is supported via `agent connect -t acp`.
 
 ### Slash Command Registry
 
@@ -231,5 +228,5 @@ CLI-specific dependencies are defined in `agent-runtimes[chat]`:
 pip install "agent-runtimes[chat]"
 ```
 
-The primary user entry point is the `agent-runtimes chat` subcommand from the main `agent-runtimes` CLI.
+The primary user entry point is `agent`, with no command.
 

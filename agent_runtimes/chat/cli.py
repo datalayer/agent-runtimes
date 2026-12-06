@@ -5,6 +5,7 @@
 
 import asyncio
 import atexit
+import functools
 import itertools
 import multiprocessing
 import os
@@ -13,12 +14,27 @@ import sys
 import threading
 import time
 from enum import Enum
-from typing import TYPE_CHECKING, Any, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, List, NoReturn, Optional
 
 import typer
-from pydantic_ai import Agent
+from rich.markup import escape
+
+from .banner import (
+    BOLD,
+    GRAY,
+    GREEN_DARK,
+    GREEN_LIGHT,
+    GREEN_MEDIUM,
+    RED,
+    RESET,
+    WHITE,
+    print_goodbye,
+)
+from .runtime_auth import runtime_headers
 
 if TYPE_CHECKING:
+    from pydantic_ai import Agent
+
     from agent_runtimes.commands.serve import Protocol
 
 
@@ -47,7 +63,7 @@ def _cleanup_subprocess() -> None:
 
 def _cleanup_subprocess_with_spinner(app: bool = False) -> None:
     """Stop the local runtime, saying where and what it is while it stops
-    and once it has: a local agent runtime, or a local app runtime.
+    and once it has: a local agent, or a local app.
     """
     from agent_runtimes.agent.launch import stopped_said, stopping_said
 
@@ -113,20 +129,6 @@ class Transport(str, Enum):
     ag_ui = "ag-ui"
     acp = "acp"
 
-
-from .banner import (
-    BOLD,
-    GRAY,
-    GREEN_DARK,
-    GREEN_LIGHT,
-    GREEN_MEDIUM,
-    RED,
-    RESET,
-    WHITE,
-    print_goodbye,
-    show_banner,
-)
-from .runtime_auth import runtime_headers
 
 # Spinner frames - various styles
 SPINNER_DOTS = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
@@ -199,12 +201,23 @@ class Spinner:
         self.stop()
 
 
-from agent_runtimes.specs.models import DEFAULT_MODEL
+# The embedded assistant agent used when no remote runtime is selected: made
+# when first used, not at import — pydantic-ai and the default model's provider
+# (boto3 for Bedrock) take seconds, and `agent` draws its first line before.
+_embedded_agent: Optional["Agent"] = None
 
-# Define the embedded assistant agent used when no remote runtime is selected.
-agent = Agent(
-    DEFAULT_MODEL.value,
-    instructions="""You are the Agent assistant, a helpful AI specialized in code analysis,
+
+def embedded_agent() -> "Agent":
+    """The embedded assistant agent, made once."""
+    global _embedded_agent
+    if _embedded_agent is None:
+        from pydantic_ai import Agent
+
+        from agent_runtimes.specs.models import DEFAULT_MODEL
+
+        _embedded_agent = Agent(
+            DEFAULT_MODEL.value,
+            instructions="""You are the Agent assistant, a helpful AI specialized in code analysis,
     Jupyter notebooks, and data science workflows. You help users with:
     - Writing and debugging code
     - Analyzing Jupyter notebooks
@@ -213,8 +226,16 @@ agent = Agent(
     - Python programming and related tools
 
     Always provide clear, concise, and actionable responses.""",
-    name="Agent Runtimes Chat Assistant",
-)
+            name="Agent Runtimes Chat Assistant",
+        )
+    return _embedded_agent
+
+
+def __getattr__(name: str) -> Any:
+    """``agent``: the embedded assistant agent, made when first asked for."""
+    if name == "agent":
+        return embedded_agent()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 async def run_query_with_spinner(query: str) -> str:
@@ -223,7 +244,7 @@ async def run_query_with_spinner(query: str) -> str:
 
     try:
         spinner.start()
-        result = await agent.run(query)
+        result = await embedded_agent().run(query)
         spinner.stop()
         return result.output
     except Exception as e:
@@ -525,9 +546,9 @@ def _format_startup_info(
 
     if where:
         # On Datalayer: the runtime, and the relay on this machine reaching it.
-        add_row("Agent Runtime", f"{where}  {GRAY}(via http://{host}:{port}){RESET}")
+        add_row("Agent", f"{where}  {GRAY}(via http://{host}:{port}){RESET}")
     else:
-        add_row("Agent Runtime", f"http://{host}:{port}")
+        add_row("Agent", f"http://{host}:{port}")
 
     if info:
         agent_info = info.get("agent", {})
@@ -642,7 +663,7 @@ def offered_agentspec_ids() -> list[str]:
     """The ids of the agents the catalogue offers, sorted: the ones `agent` offers.
 
     Enabled and listed: an enabled agent kept out of the pickers (``listed:
-    false``), as ``chat-agent``, runs by id only.
+    false``), as ``assistant``, runs by id only.
     """
     from agent_runtimes.specs.agents import list_agentspecs
 
@@ -667,7 +688,53 @@ def _parse_agentspec_context_ids() -> list[str]:
     return [part.strip() for part in raw.split(",") if part.strip()]
 
 
-def _pick_agentspec_interactive() -> str:
+def spec_mark(spec: Any, selectable: bool = True) -> str:
+    """What leads a spec's row in the picker: its own emoji, else a dot.
+
+    Parameters
+    ----------
+    spec : Any
+        The agent spec.
+    selectable : bool
+        Whether it can be picked: a spec without an emoji gets a green dot
+        then, a grey ring otherwise.
+
+    Returns
+    -------
+    str
+        The emoji, or the dot (with its colors).
+    """
+    emoji = str(getattr(spec, "emoji", "") or "").strip()
+    if emoji:
+        return emoji
+    return f"{GREEN_MEDIUM}●{RESET}" if selectable else f"{GRAY}○{RESET}"
+
+
+def spec_env_vars(spec: Any) -> tuple[list[str], list[str]]:
+    """The env vars a spec's MCP servers read, each said once: the required,
+    then the optional (those of the servers it starts without), a variable
+    both required and optional said as required only.
+
+    Parameters
+    ----------
+    spec : Any
+        The agent spec.
+
+    Returns
+    -------
+    tuple[list[str], list[str]]
+        The required names and the optional names, each sorted.
+    """
+    optional_servers = set(spec.optional.mcp_servers if spec.optional else [])
+    required: set[str] = set()
+    optional: set[str] = set()
+    for mcp in spec.mcp_servers:
+        names = {_env_var_name(v) for v in mcp.required_env_vars}
+        (optional if mcp.id in optional_servers else required).update(names)
+    return sorted(required), sorted(optional - required)
+
+
+def _pick_agentspec_interactive(cloud: bool = False) -> str:
     """Show available agent specs and let the user pick one interactively.
 
     Specs are split into two groups:
@@ -676,7 +743,15 @@ def _pick_agentspec_interactive() -> str:
 
     The first valid spec is proposed as the default (press Enter to select it).
 
-    Returns:
+    Parameters
+    ----------
+    cloud : bool
+        The agent runs on Datalayer, which reaches its model: every enabled
+        spec is selectable, whatever model keys this machine holds.
+
+    Returns
+    -------
+    str
         The chosen agent spec ID.
     """
     from agent_runtimes.specs.agents import list_agentspecs
@@ -705,9 +780,11 @@ def _pick_agentspec_interactive() -> str:
         available_model_ids, available_model_lines, total_models = (
             _available_model_ids_by_env()
         )
+        reachable: Optional[set[str]] = None if cloud else available_model_ids
 
-        print()
-        if total_models > 0:
+        # The welcome above ends with its own blank line: nothing more before
+        # the first line, and one blank line between the blocks.
+        if total_models > 0 and not cloud:
             print(
                 f"{GREEN_LIGHT}Model specs available by env vars:{RESET} "
                 f"{len(available_model_ids)}/{total_models}"
@@ -720,15 +797,16 @@ def _pick_agentspec_interactive() -> str:
             print(
                 f"{GRAY}Only agents whose model requirements are available are selectable.{RESET}"
             )
+            print()
 
         # Partition into valid (enabled, its model reachable) and the rest, each sorted by id.
         # Display invalid first, then valid, while keeping selection restricted to valid.
         valid_specs = sorted(
-            [s for s in specs if _spec_has_valid_env(s, available_model_ids)],
+            [s for s in specs if _spec_has_valid_env(s, reachable)],
             key=lambda s: s.id,
         )
         other_specs = sorted(
-            [s for s in specs if not _spec_has_valid_env(s, available_model_ids)],
+            [s for s in specs if not _spec_has_valid_env(s, reachable)],
             key=lambda s: s.id,
         )
         ordered = other_specs + valid_specs
@@ -743,10 +821,10 @@ def _pick_agentspec_interactive() -> str:
         # The first valid spec is proposed.
         default_idx: Optional[int] = invalid_count
 
-        print(f"\n{GREEN_LIGHT}Selected Agentspecs:{RESET}\n")
+        print(f"{GREEN_LIGHT}Agent specs:{RESET}\n")
         for i, spec in enumerate(ordered, 1):
             is_valid = (i - 1) >= invalid_count
-            bullet = f" {GREEN_MEDIUM}●{RESET}" if is_valid else f" {GRAY}○{RESET}"
+            bullet = f" {spec_mark(spec, is_valid)}"
             default_marker = (
                 f" {GREEN_LIGHT}(default){RESET}" if (i - 1) == default_idx else ""
             )
@@ -761,21 +839,15 @@ def _pick_agentspec_interactive() -> str:
                 print(f"       {GRAY}{desc_line}{RESET}")
             # Show required env vars with availability status; those of the
             # servers it starts without (`optional`) are said so, never red.
-            optional_servers = set(spec.optional.mcp_servers if spec.optional else [])
-            env_vars: set[str] = set()
-            optional_vars: set[str] = set()
-            for mcp in spec.mcp_servers:
-                (optional_vars if mcp.id in optional_servers else env_vars).update(
-                    mcp.required_env_vars
-                )
+            env_vars, optional_vars = spec_env_vars(spec)
             if env_vars or optional_vars:
                 env_parts: list[str] = []
-                for var in sorted({_env_var_name(v) for v in env_vars}):
+                for var in env_vars:
                     if os.environ.get(var):
                         env_parts.append(f"{GREEN_LIGHT}{var}{RESET}")
                     else:
                         env_parts.append(f"{RED}{var}{RESET}")
-                for var in sorted({_env_var_name(v) for v in optional_vars}):
+                for var in optional_vars:
                     color = GREEN_LIGHT if os.environ.get(var) else GRAY
                     env_parts.append(f"{color}{var} (optional){RESET}")
                 print(f"       {' '.join(env_parts)}")
@@ -1004,6 +1076,39 @@ def _prompt_session(
     return plan
 
 
+def _asks_for_the_agent(
+    agent_id: Optional[str], *, runtime: Optional[str], resumed: bool, query: bool
+) -> bool:
+    """Whether `agent` on Datalayer may ask which agentspec to launch.
+
+    When none is named (``--spec``), nothing is attached to or resumed, no
+    query is given and a person is at the terminal: the start then offers
+    the default agentspec, when one is set, beside ``Launch a new agent``,
+    which lists the agentspecs (`launch.choose_start`).
+
+    Parameters
+    ----------
+    agent_id : Optional[str]
+        The agentspec named with ``--spec``, if any.
+    runtime : Optional[str]
+        The runtime attached to with ``--runtime``, if any.
+    resumed : bool
+        A session is gone on with (``--resume``, ``--continue``).
+    query : bool
+        A query is given as arguments.
+
+    Returns
+    -------
+    bool
+        True when the picker is shown.
+    """
+    from agent_runtimes.agent.launch import interactive
+
+    if agent_id or runtime or resumed or query:
+        return False
+    return interactive()
+
+
 def _choose_where_at_start(*, local: bool, cloud: bool) -> str:
     """On this machine with ``--local``, on Datalayer otherwise: `agent`
     alone is the default agentspec in the cloud, nothing asked. Signed out,
@@ -1024,49 +1129,73 @@ def _launch_on_datalayer(
     environment: Optional[str],
     minutes: Optional[int],
     runtime: Optional[str] = None,
+    pick_agent: Optional[Callable[[], str]] = None,
 ) -> Any:
     """A cloud runtime for the agent, or None to run it on this machine instead.
 
     What Datalayer offers is read through the SDK and shown first — the
-    credits left and the agent runtimes already running — then a running
+    credits left and the agents already running — then a running
     one is attached to (``runtime``, or chosen) or a new one is launched in
     an environment picked from the SDK's list, only those that can launch an
-    agent selectable. No agentspec list: the runtime's agent is ``agent_id``
-    (``-a``), else the one `agent` starts with, said in one line. Every refusal
-    is one sentence and the exit.
+    agent selectable. The runtime's agent is ``agent_id`` (``--spec``), else
+    the default agentspec, said in one line, else ``pick_agent``'s, asked only
+    once a new agent is to be launched. Every refusal is one sentence and the
+    exit.
     """
     from rich.console import Console
 
     from agent_runtimes.agent.launch import (
         CloudRefused,
         NotSignedIn,
+        asking_quiets,
         interactive,
         launch_cloud,
         make_client,
         offer_lines,
         read_offer,
     )
+    from agent_runtimes.chat.activity import Activity
+    from agent_runtimes.chat.welcome import stop_waiting
 
     console = Console()
+    activity = Activity(console)
+    # The start's own pulse, drawn under the welcome while the command line
+    # was imported (`chat.welcome`), hands over to this one.
+    stop_waiting()
     try:
+        # Each wait pulses until what it waited for is printed, or a question
+        # asked (`asking_quiets`).
+        activity.wait("Reading your credits…")
         client, _ = make_client()
         offer = read_offer(client)
-        console.print()
+        activity.clear()
+        # The welcome above ends with its own blank line: one line between.
         for line in offer_lines(offer):
             console.print(f"[dim]{line}[/dim]")
         console.print()
-        launch = launch_cloud(
-            agent_id,
-            environment=environment,
-            minutes=minutes,
-            runtime=runtime,
-            offer=offer,
-            status=lambda message: console.print(f"[cyan]{message}[/cyan]"),
-            note=lambda message: console.print(f"[dim]{message}[/dim]"),
+        activity.wait(
+            "Looking for your running agents…"
+            if not runtime
+            else f"Reaching {runtime}…"
         )
+        with asking_quiets(activity.clear):
+            launch = launch_cloud(
+                agent_id,
+                environment=environment,
+                minutes=minutes,
+                runtime=runtime,
+                offer=offer,
+                pick_agent=pick_agent,
+                # Each step pulses while it is under way, as the wait for an
+                # answer does, and is checked once done (`chat.activity`).
+                status=activity.step,
+                note=activity.note,
+            )
+        activity.stop()
     except NotSignedIn:
+        activity.stop(failed=True)
         console.print(
-            "[yellow]Not signed in to Datalayer: run `datalayer login`, or set DATALAYER_API_KEY.[/yellow]"
+            "[yellow]Not signed in to Datalayer: run `datalayer sign in`, or set DATALAYER_API_KEY.[/yellow]"
         )
         if interactive():
             import questionary
@@ -1077,19 +1206,29 @@ def _launch_on_datalayer(
                 return None
         raise typer.Exit(1)
     except CloudRefused as refused:
+        activity.stop(failed=True)
         console.print(f"[red]✗[/red] {refused}")
         raise typer.Exit(1)
+    # The agent's name leads; the runtime's uid is said once, dimmed, for
+    # `agent --runtime` and `agent runtimes pause`.
+    if launch.unmetered:
+        terms = "unmetered: no credits used, no time limit"
+    elif launch.attached:
+        terms = "billed until it is paused or its reservation ends"
+    else:
+        terms = f"at most {launch.credits:.2f} credits"
     if launch.attached:
         console.print(
-            f"[green]●[/green] Back on runtime [bold]{launch.runtime_name}[/bold] on Datalayer — "
+            f"[green]●[/green] Back on [bold]{escape(launch.named)}[/bold] on Datalayer — "
             f"{launch.environment}, {launch.minutes} min left "
-            "[dim](billed until it is stopped or its reservation ends)[/dim]"
+            f"[dim]({terms}) · {launch.runtime_name}[/dim]"
         )
     else:
+        reserved = "" if launch.unmetered else f", reserved {launch.minutes} min"
         console.print(
-            f"[green]●[/green] Runtime [bold]{launch.runtime_name}[/bold] on Datalayer — "
-            f"{launch.environment}, reserved {launch.minutes} min "
-            f"[dim](at most {launch.credits:.2f} credits)[/dim]"
+            f"[green]●[/green] [bold]{escape(launch.named)}[/bold] is running on Datalayer — "
+            f"{launch.environment}{reserved} "
+            f"[dim]({terms}) · {launch.runtime_name}[/dim]"
         )
     return launch
 
@@ -1166,7 +1305,7 @@ def run_prompts(
     agent_setup: Optional[dict] = None,
     resume: Optional[str] = None,
 ) -> int:
-    """``agent --prompt``: launch the agent, run each line in one session, stop it.
+    """``agent --prompt``: launch the agent, run each line in one session, pause it.
 
     The session starts as interactive ``agent`` starts it — on this machine,
     or on Datalayer through `launch_cloud` — but asks nothing: every choice
@@ -1174,8 +1313,8 @@ def run_prompts(
     asking is refused in a sentence. Each prompt then runs through
     `CliTux.run_line`, as if typed: ``/command`` is that slash command,
     anything else a message whose answer is printed. The cloud runtime is
-    stopped at the end unless ``keep``, on an error or an interrupt too, and
-    a local server always is.
+    paused at the end unless ``keep``, on an error or an interrupt too, and
+    a local server is always stopped.
 
     Parameters
     ----------
@@ -1190,11 +1329,11 @@ def run_prompts(
     runtime : str or None
         A running Datalayer runtime to attach to (``--runtime``).
     environment : str or None
-        The environment of a new cloud runtime (``--environment``).
+        The environment of a new cloud runtime (``--env``).
     minutes : int or None
         How long to reserve a new cloud runtime for (``--minutes``).
     keep : bool
-        Leave the cloud runtime running at the end (``--keep``).
+        Leave the cloud agent running at the end (``--keep``).
     port : int
         The local server's port, 0 for any free one.
     codemode : bool
@@ -1204,8 +1343,8 @@ def run_prompts(
     eggs : bool
         Whether the Easter egg commands are registered.
     agent_setup : dict or None
-        How a cloud runtime's agent is configured (``--without-mcp-servers``,
-        ``--without-skill``).
+        How a cloud runtime's agent is configured (``--no-mcp-servers``,
+        ``--no-skills``).
     resume : str or None
         A session to go on with (``--resume <uid>``, ``--continue``): resumed
         first, as ``/resume <uid>`` would be, so the lines continue its
@@ -1259,15 +1398,20 @@ def run_prompts(
                 )
             except NotSignedIn:
                 _say(
-                    "Not signed in to Datalayer: run `datalayer login`, or set DATALAYER_API_KEY."
+                    "Not signed in to Datalayer: run `datalayer sign in`, or set DATALAYER_API_KEY."
                 )
                 return 1
             except (CloudRefused, RuntimeError, ValueError) as refused:
                 _say(str(refused))
                 return 1
             _say(
-                f"Runtime {cloud_launch.runtime_name} on Datalayer ({cloud_launch.environment}, "
-                f"{cloud_launch.minutes} min) runs {cloud_launch.agent_spec_id or CLOUD_AGENT_NAME}."
+                f"{cloud_launch.named} is running on Datalayer ({cloud_launch.environment}, "
+                + (
+                    "unmetered"
+                    if cloud_launch.unmetered
+                    else f"{cloud_launch.minutes} min"
+                )
+                + f") · {cloud_launch.runtime_name}."
             )
             server_url = cloud_launch.server_url
             agent_name = CLOUD_AGENT_NAME
@@ -1288,7 +1432,7 @@ def run_prompts(
             )
             _subprocess_ref = process
             if not _wait_for_server("127.0.0.1", actual_port, timeout=60.0):
-                _say(f"The agent runtime for {agent_id} did not start on this machine.")
+                _say(f"The agent {agent_id} did not start on this machine.")
                 return 1
             server_url = f"http://127.0.0.1:{actual_port}"
             agent_name = DEFAULT_RUNTIME_AGENT_NAME
@@ -1361,9 +1505,9 @@ def main_callback(
     ),
     agentspec_id: Optional[str] = typer.Option(
         None,
-        "--agentspec-id",
+        "--spec",
         "-a",
-        help="Agent spec ID to start from the agent-runtimes library",
+        help="The agentspec to start, by its id; your default agentspec when omitted (`agent specs get-default`).",
     ),
     port: int = typer.Option(
         0,
@@ -1371,14 +1515,13 @@ def main_callback(
         "-p",
         help="Port for the agent-runtimes server (0 = auto-select random free port)",
     ),
-    banner: bool = typer.Option(
-        False, "--banner", "-b", help="Show animated banner with Matrix rain animation"
+    matrix: bool = typer.Option(
+        False, "--preamble-matrix", help="Play the Matrix rain under the welcome panel."
     ),
-    banner_all: bool = typer.Option(
+    gif: bool = typer.Option(
         False,
-        "--banner-all",
-        "-B",
-        help="Show animated banner with Matrix rain and black hole animations",
+        "--preamble-gif",
+        help="Play the black hole animation under the welcome panel.",
     ),
     debug: bool = typer.Option(
         False,
@@ -1388,7 +1531,6 @@ def main_callback(
     ),
     codemode_disabled: bool = typer.Option(
         False,
-        "--codemode-disabled",
         "--no-codemode",
         help="Disable codemode (MCP tools as programmatic tools)",
     ),
@@ -1411,7 +1553,7 @@ def main_callback(
     ),
     environment: Optional[str] = typer.Option(
         None,
-        "--environment",
+        "--env",
         "-e",
         help=(
             "The Datalayer environment of a new cloud runtime, without asking "
@@ -1427,19 +1569,19 @@ def main_callback(
     keep: bool = typer.Option(
         False,
         "--keep",
-        help="Leave the cloud runtime running when the session ends (with --cloud).",
+        help="Leave the cloud agent running when the session ends (with --cloud).",
     ),
     without_mcp_servers: bool = typer.Option(
         False,
-        "--without-mcp-servers",
+        "--no-mcp-servers",
         help=(
-            "Configure the cloud runtime's agent with none of its MCP servers: "
+            "Configure the cloud agent with none of its MCP servers: "
             "their secrets are not asked for (with --cloud and --prompt)."
         ),
     ),
     without_skills: Optional[List[str]] = typer.Option(
         None,
-        "--without-skill",
+        "--no-skills",
         help=(
             "Leave this skill of the agent out, by id, its secrets not asked for; "
             "repeat it for each (with --cloud and --prompt)."
@@ -1450,8 +1592,8 @@ def main_callback(
         "--runtime",
         "-r",
         help=(
-            "Attach to an agent runtime already running on Datalayer, by its name "
-            "(implies --cloud; nothing is launched). With --agentspec-id, its agent "
+            "Attach to an agent already running on Datalayer, by its name "
+            "(implies --cloud; nothing is launched). With --spec, its agent "
             "is made that agentspec's."
         ),
     ),
@@ -1486,7 +1628,7 @@ def main_callback(
         help=(
             "Run a harness of the catalogue (claude-code, codex, …) on this machine "
             "over ACP, in the directory you run from, with the platform's default policy and "
-            "the record in the terminal; `agent harnesses` lists them."
+            "the record in the terminal; `agent harness` lists them."
         ),
     ),
     voice: bool = typer.Option(
@@ -1505,8 +1647,8 @@ def main_callback(
     Run without arguments to start interactive chat mode with slash commands.
     Provide a query as arguments for single-shot mode.
 
-    Without --agentspec-id, the agent is your default agentspec
-    (`agent specs default`) on Datalayer; with --local, the agent specs your
+    Without --spec, the agent is your default agentspec
+    (`agent specs get-default`) on Datalayer; with --local, the agent specs your
     keys allow are listed to pick one.
 
     Examples:
@@ -1515,17 +1657,17 @@ def main_callback(
 
         agent --local                # On this machine, the agent spec picked
 
-        agent --agentspec-id crawler # Use specific agent spec
+        agent --spec crawler      # Use specific agent spec
 
-        agent "What is Python?"      # Single query mode
+        agent --prompt "What is Python?"      # One line, then stop
 
-        agent -a crawler "Search for AI trends"  # Single query with specific agent
+        agent -a crawler -q "Search for AI trends"  # One line, a named agent
 
         agent -a crawler             # On Datalayer: a cloud runtime, billed by the second
 
-        agent --runtime <name>       # Back to an agent runtime running on Datalayer
+        agent --runtime <name>       # Back to an agent running on Datalayer
 
-        agent -a chat-agent --prompt "/models" --prompt "Hello"
+        agent -a assistant --prompt "/models" --prompt "Hello"
 
     The agent runs on Datalayer unless --local says this machine; nothing is
     asked. `agents` lists your sessions to go on with one.
@@ -1547,7 +1689,7 @@ def main_callback(
         if cloud or runtime or agentspec_id:
             raise typer.BadParameter(
                 "--harness runs on this machine, in this directory: "
-                "drop --cloud, --runtime and --agentspec-id."
+                "drop --cloud, --runtime and --spec."
             )
         try:
             _prepare_harness(harness)
@@ -1595,19 +1737,18 @@ def main_callback(
         )
     if without_mcp_servers or without_skills:
         raise typer.BadParameter(
-            "--without-mcp-servers and --without-skill configure a cloud runtime "
+            "--no-mcp-servers and --no-skills configure a cloud runtime "
             "with --prompt: give the lines with --prompt."
         )
 
     global _subprocess_ref
 
-    # Optional animated splash (default startup uses the rich welcome panel only)
-    from .banner import show_banner
+    # What plays under the welcome panel, once it is drawn.
+    from .tux import CliTux
 
-    if banner or banner_all:
-        show_banner(splash=banner, splash_all=banner_all)
-    else:
-        pass
+    CliTux.welcome_animations = tuple(
+        name for name, asked in (("matrix", matrix), ("gif", gif)) if asked
+    )
 
     extra_suggestions = (
         [s.strip() for s in suggestions.split(",") if s.strip()] if suggestions else []
@@ -1619,9 +1760,10 @@ def main_callback(
 
     # Resolve agent spec: use provided ID or pick interactively
     agent_id = agentspec_id
-    if agent_id is None:
-        # Render the same rich Agent banner style before the first agentspec
-        # selection question so startup uses a single visual language.
+    if not query:
+        # The welcome and its preamble first, before anything is asked or
+        # launched, whether the agentspec is named (--spec) or not: `agent
+        # --spec X` opens as `agent` does.
         from .tux import CliTux
 
         preview_tux = CliTux(
@@ -1703,10 +1845,32 @@ def main_callback(
             runtime, agent_id = joined, None
 
     where = _choose_where_at_start(local=local, cloud=cloud)
+    pick_agent: Optional[Callable[[], str]] = None
+    if agent_id is None and not runtime and paused is None:
+        from agent_runtimes.agent.launch import (
+            default_agentspec,
+            default_agentspec_is_set,
+        )
+
+        if where == CLOUD:
+            # On Datalayer the agents to go back to are asked first, of any
+            # agentspec, with the default offered and a new one; only for a
+            # new one are the agentspecs listed (`launch.choose_start`).
+            if _asks_for_the_agent(
+                agent_id, runtime=runtime, resumed=False, query=bool(query)
+            ):
+                pick_agent = functools.partial(_pick_agentspec_interactive, cloud=True)
+        elif default_agentspec_is_set():
+            # A default set (`agent specs set-default`): started, nothing asked.
+            agent_id = default_agentspec()
     cloud_launch = None
     if where == CLOUD:
         cloud_launch = _launch_on_datalayer(
-            agent_id, environment=environment, minutes=minutes, runtime=runtime
+            agent_id,
+            environment=environment,
+            minutes=minutes,
+            runtime=runtime,
+            pick_agent=pick_agent,
         )
         if cloud_launch is None:
             where = "local"
@@ -1730,7 +1894,7 @@ def main_callback(
                 raise typer.Exit(0)
 
             # Non-interactive mode, on Datalayer: the query through the relay,
-            # then the runtime stopped unless it is kept.
+            # then the runtime paused unless it is kept running.
             if cloud_launch is not None:
                 from agent_runtimes.agent.launch import finish_cloud
 
@@ -1807,7 +1971,7 @@ def main_callback(
                     with Live(
                         Spinner(
                             "dots",
-                            text="[bold cyan]Starting agent runtime...[/bold cyan]",
+                            text="[bold cyan]Starting agent...[/bold cyan]",
                             style="cyan",
                         ),
                         console=console,
@@ -1827,7 +1991,7 @@ def main_callback(
                         live.update(
                             Spinner(
                                 "dots",
-                                text=f"[bold cyan]Waiting for agent runtime '{agent_id}' on port {actual_port}...[/bold cyan]",
+                                text=f"[bold cyan]Waiting for agent '{agent_id}' on port {actual_port}...[/bold cyan]",
                                 style="cyan",
                             )
                         )
@@ -1856,7 +2020,7 @@ def main_callback(
                         live.update(
                             Spinner(
                                 "dots",
-                                text="[bold green]Agent runtime ready![/bold green]",
+                                text="[bold green]Agent ready![/bold green]",
                                 style="green",
                             )
                         )
@@ -2009,7 +2173,7 @@ def main_callback(
                         _cleanup_subprocess_with_spinner()
             else:
                 # Fall back to local agent
-                agent.to_cli_sync(prog_name="agent-runtimes chat")
+                embedded_agent().to_cli_sync(prog_name="agent")
 
     except typer.Exit:
         _cleanup_subprocess()
@@ -2105,13 +2269,6 @@ async def _run_single_query_ag_ui(url: str, query: str) -> str:
         raise e
 
 
-@app.command()
-def version() -> None:
-    """Show Agent assistant version information."""
-    _show_version()
-
-
-@app.command()
 def connect(
     url: str = typer.Argument(
         ..., help="URL of the agent server (WebSocket for ACP, HTTP for AG-UI)"
@@ -2121,9 +2278,6 @@ def connect(
         "--transport",
         "-t",
         help="Transport protocol (ag-ui: HTTP/SSE, acp: WebSocket)",
-    ),
-    splash: bool = typer.Option(
-        False, "--splash", "-s", help="Show animated splash screen"
     ),
 ) -> None:
     """Connect to a remote agent server.
@@ -2152,15 +2306,17 @@ def connect(
         app(args=["--runtime", on_datalayer])
         return
     try:
-        from agent_runtimes.transports.clients import ACPClient, AGUIClient
+        # Imported only to learn whether the transports' dependencies are installed.
+        from agent_runtimes.transports.clients import (  # noqa: F401
+            ACPClient,
+            AGUIClient,
+        )
     except ImportError:
         print(
             f"{GREEN_DARK}[ERROR]{RESET} agent-runtimes package required: pip install agent-runtimes",
             file=sys.stderr,
         )
         raise typer.Exit(1)
-
-    show_banner(splash=splash)
 
     if transport == Transport.acp:
         print(f"{GREEN_MEDIUM}Connecting via ACP:{RESET} {url}")
@@ -2329,6 +2485,20 @@ def _prepare_harness(harness_id: str) -> None:
         harness_workspace,
         launch_command,
     )
+
+    spec = _offered_harness(harness_id)
+    os.environ.setdefault(WORKSPACE_VARIABLE, os.getcwd())
+    try:
+        launch_command(spec)
+        harness_environment(spec)
+        harness_workspace()
+    except HarnessRefused as refused:
+        raise ValueError(str(refused)) from None
+    os.environ["AGENT_RUNTIMES_HARNESS"] = harness_id
+
+
+def _offered_harness(harness_id: str) -> Any:
+    """The catalogue's spec of an offered harness, or a ``ValueError`` saying why not."""
     from agent_runtimes.specs.harnesses import HARNESS_CATALOGUE
 
     spec = HARNESS_CATALOGUE.get(harness_id)
@@ -2340,7 +2510,7 @@ def _prepare_harness(harness_id: str) -> None:
         raise ValueError(
             listed_refusal(harness_id)
             or f"There is no harness named {harness_id!r}: one of "
-            f"{', '.join(offered)} (`agent harnesses`)."
+            f"{', '.join(offered)} (`agent harness`)."
         )
     if not spec.enabled:
         from agentspecs.harnesses import offered_refusal
@@ -2348,31 +2518,71 @@ def _prepare_harness(harness_id: str) -> None:
         # Described, not offered: its own sentence, never a launch.
         raise ValueError(
             offered_refusal(harness_id)
-            or f"The harness {harness_id!r} is not offered (`agent harnesses`)."
+            or f"The harness {harness_id!r} is not offered (`agent harness`)."
         )
-    os.environ.setdefault(WORKSPACE_VARIABLE, os.getcwd())
-    try:
-        launch_command(spec)
-        harness_environment(spec)
-        harness_workspace()
-    except HarnessRefused as refused:
-        raise ValueError(str(refused)) from None
-    os.environ["AGENT_RUNTIMES_HARNESS"] = harness_id
+    return spec
 
 
-@app.command()
-def harnesses() -> None:
+#: Each harness's emoji in `agent harness`; one not named here has the toolbox.
+HARNESS_EMOJI = {
+    "claude-code": "🟧",
+    "codex": "📜",
+    "opencode": "🔓",
+    "pi": "🥧",
+    "gemini-cli": "💎",
+    "goose": "🦢",
+    "openhands": "🙌",
+    "fast-agent": "⚡",
+    "custom": "🧩",
+}
+HARNESS_EMOJI_DEFAULT = "🧰"
+#: The house colors (chat/tux.py): the name, the command, the labels.
+_NAME = "bold rgb(26,188,156)"
+_CODE = "rgb(46,204,113)"
+_LABEL = "rgb(89,89,92)"
+_OFFERED = "bold green"
+_NOT_OFFERED = "bold yellow"
+
+
+def _flag(on: bool, label: str) -> str:
+    """A yes-or-no capability: a green tick, else a dim cross."""
+    return f"[green]✓[/green] {label}" if on else f"[{_LABEL}]✗ {label}[/{_LABEL}]"
+
+
+def _valued(label: str, value: object) -> str:
+    """A capability with a value: the label dim, the value plain."""
+    return f"[{_LABEL}]{label}[/{_LABEL}] {escape(str(value))}"
+
+
+def harness(as_json: bool = False) -> None:
     """List the harnesses of the catalogue, each with its terms.
 
     A harness is a coding agent — Claude Code, Codex, OpenCode, pi
     — or any program speaking the Agent Client Protocol, run with
     `agent --harness <id>` in the directory you run from. A harness the
     catalogue describes and does not offer is listed last, with why.
+    With ``as_json``, the offered ones as ``GET /api/v1/harnesses`` answers
+    them, for a program to read.
     """
+    if as_json:
+        import json
+
+        from agent_runtimes.routes.harnesses import served_harnesses
+
+        typer.echo(json.dumps({"harnesses": served_harnesses()}, indent=2))
+        return
+    from rich.console import Console
+
     from agent_runtimes.plugins.host import accepted, session_platform
     from agent_runtimes.plugins.points import HARNESSES
 
+    console = Console(highlight=False, soft_wrap=True)
+
+    def field(label: str, value: str) -> None:
+        console.print(f"     [{_LABEL}]{label}:[/{_LABEL}] {value}")
+
     not_offered = []
+    console.print()
     for contribution in accepted(session_platform(), HARNESSES):
         spec = contribution.value.spec
         if spec.acp is None or contribution.value.organization:
@@ -2381,89 +2591,145 @@ def harnesses() -> None:
             not_offered.append(spec)
             continue
         entry = spec.registered
-        print(
-            f"  {GREEN_MEDIUM}•{RESET} {BOLD}{spec.name}{RESET}  {GRAY}agent --harness {spec.id}{RESET}"
+        emoji = HARNESS_EMOJI.get(spec.id, HARNESS_EMOJI_DEFAULT)
+        console.print(
+            f"  {emoji} [{_NAME}]{escape(spec.name)}[/{_NAME}]  "
+            f"[{_OFFERED}]offered[/{_OFFERED}]  "
+            f"[{_CODE}]agent --harness {escape(spec.id)}[/{_CODE}]"
         )
-        print(f"    {GRAY}Adapter:{RESET} {entry.adapter} {entry.version}")
-        print(f"    {GRAY}Credential:{RESET} {entry.credential}")
+        field("Adapter", escape(f"{entry.adapter} {entry.version}"))
+        field("Credential", escape(str(entry.credential)))
         served = spec.terms.served_to_third_parties.replace("_", " ")
         tiers = (
             f" — {spec.terms.tier_restrictions}" if spec.terms.tier_restrictions else ""
         )
-        print(f"    {GRAY}Serving others:{RESET} {served}{tiers}")
-        print(f"    {GRAY}Licence:{RESET} {spec.terms.licence}")
+        field("Serving others", escape(f"{served}{tiers}"))
+        field("Licence", escape(str(spec.terms.licence)))
         table = spec.capabilities
-        print(
-            f"    {GRAY}Capabilities:{RESET} resume {table.resume}, fork history {table.fork_history}, "
-            f"interrupt {'yes' if table.interrupt else 'no'}, steering {'yes' if table.steering else 'no'}, "
-            f"images {'yes' if table.images else 'no'}, compaction {table.compaction}, "
-            f"vendor session id {spec.acp.native_session}, "
-            f"runs unasked {len(table.auto_run)} command families"
+        dot = f" [{_LABEL}]·[/{_LABEL}] "
+        field(
+            "Capabilities",
+            dot.join(
+                [
+                    _valued("resume", table.resume),
+                    _valued("fork history", table.fork_history),
+                    _valued("compaction", table.compaction),
+                ]
+            ),
+        )
+        field(
+            "Supports",
+            dot.join(
+                [
+                    _flag(table.interrupt, "interrupt"),
+                    _flag(table.steering, "steering"),
+                    _flag(table.images, "images"),
+                ]
+            ),
+        )
+        field(
+            "Vendor session id",
+            escape(str(spec.acp.native_session)),
+        )
+        field(
+            "Runs unasked",
+            f"{len(table.auto_run)} command families",
         )
         if contribution.plugin != f"agent-runtimes.harnesses.{spec.id}":
-            print(f"    {GRAY}Contributed by:{RESET} {contribution.plugin}")
-        print()
+            field("Contributed by", escape(contribution.plugin))
+        console.print()
     for spec in not_offered:
-        print(f"  {GRAY}•{RESET} {BOLD}{spec.name}{RESET}  {GRAY}not offered{RESET}")
-        print(f"    {GRAY}Why:{RESET} {spec.unavailable_because}")
-        print()
+        emoji = HARNESS_EMOJI.get(spec.id, HARNESS_EMOJI_DEFAULT)
+        console.print(
+            f"  {emoji} [{_NAME}]{escape(spec.name)}[/{_NAME}]  "
+            f"[{_NOT_OFFERED}]not offered[/{_NOT_OFFERED}]"
+        )
+        field("Why", escape(str(spec.unavailable_because)))
+        console.print()
 
 
-@app.command()
-def agents(
-    server: str = typer.Option(
-        "http://localhost:8000", "--server", "-s", help="Agent server base URL"
-    ),
-) -> None:
-    """List available agents on an agent-runtimes server.
+def harness_setup(harness_id: str) -> None:
+    """Install a harness's adapter at the catalogue's pinned version.
 
-    Examples:
-
-        agent agents
-
-        agent agents --server https://agents.datalayer.ai
+    The adapter goes into the harness home (``~/.datalayer/harnesses/<id>@<version>``,
+    ``agent_runtimes.adapters.acp_agent.harness_home``), with
+    ``npm install --prefix`` — where `agent --harness <id>` and a local
+    runtime launch it from, never fetched by ``npx -y`` at first run. One
+    already there is said and left. A harness that is its own program, not
+    an npm adapter, is looked for on the PATH.
     """
-    import httpx
+    import shutil
+
+    from agent_shield.cli import install_adapter
+    from agent_shield.config import harness_prefix
+    from agent_shield.register import RegisterRefused
+    from agent_shield.register import harness as registered_harness
+    from rich.console import Console
+
+    from agent_runtimes.adapters.acp_agent import harness_home, installed_bin
+    from agent_runtimes.chat.activity import Activity
+
+    console = Console(highlight=False, soft_wrap=True)
+
+    def refuse(sentence: str) -> NoReturn:
+        console.print(f"[red]{escape(sentence)}[/red]")
+        raise typer.Exit(1)
 
     try:
-        url = f"{server.rstrip('/')}/api/v1/acp/agents"
-        response = httpx.get(url, timeout=10.0)
-        response.raise_for_status()
-
-        data = response.json()
-        agents_list = data.get("agents", [])
-
-        if not agents_list:
-            print(f"{GRAY}No agents available on {server}{RESET}")
-            return
-
-        print(f"{GREEN_LIGHT}Available Agents on {server}:{RESET}")
-        print()
-
-        for agent in agents_list:
-            print(
-                f"  {GREEN_MEDIUM}•{RESET} {BOLD}{agent.get('name', 'Unknown')}{RESET}"
+        spec = _offered_harness(harness_id)
+        entry = registered_harness(harness_id)
+    except (ValueError, RegisterRefused) as refused:
+        refuse(str(refused))
+    emoji = HARNESS_EMOJI.get(spec.id, HARNESS_EMOJI_DEFAULT)
+    console.print()
+    console.print(
+        f"  {emoji} [{_NAME}]{escape(spec.name)}[/{_NAME}]  "
+        f"[{_LABEL}]{escape(f'{entry.adapter} {entry.version}')}[/{_LABEL}]"
+    )
+    package = entry.npm_package
+    if package is None:
+        found = shutil.which(entry.command)
+        if found is None:
+            refuse(
+                f"{spec.name} is its own program, not an npm adapter: install "
+                f"{entry.adapter} {entry.version} yourself, on the PATH."
             )
-            print(f"    {GRAY}ID:{RESET} {agent.get('id', 'N/A')}")
-            if agent.get("description"):
-                print(f"    {GRAY}Description:{RESET} {agent.get('description')}")
-            caps = agent.get("capabilities", {})
-            cap_list = [k for k, v in caps.items() if v is True]
-            if cap_list:
-                print(f"    {GRAY}Capabilities:{RESET} {', '.join(cap_list)}")
-            print()
-
-    except httpx.ConnectError:
-        print(
-            f"{GREEN_DARK}[ERROR]{RESET} Could not connect to {server}", file=sys.stderr
+        console.print(f"     [{_LABEL}]On the PATH:[/{_LABEL}] {escape(str(found))}")
+        console.print()
+        return
+    home = harness_home()
+    prefix = harness_prefix(entry.id, entry.version, home)
+    installed = installed_bin(spec, home=home)
+    if installed is not None:
+        console.print(
+            f"     [{_LABEL}]Already installed:[/{_LABEL}] {escape(str(installed / entry.command))}"
         )
-    except httpx.HTTPStatusError as e:
-        print(
-            f"{GREEN_DARK}[ERROR]{RESET} Server returned {e.response.status_code}",
-            file=sys.stderr,
-        )
-    except Exception as e:
-        print(f"{GREEN_DARK}[ERROR]{RESET} {e}", file=sys.stderr)
+    else:
+        if shutil.which("npm") is None:
+            needs = f" {entry.node_requirement}" if entry.node_requirement else ""
+            refuse(
+                f"{spec.name}'s adapter is an npm package: install Node{needs} with npm "
+                f"(nodejs.org), then run `agent harness setup {spec.id}` again."
+            )
+        activity = Activity(console)
+        activity.step(f"Installing {package}@{entry.version} into {prefix}…")
+        try:
+            executable = install_adapter(entry, home)
+        except RuntimeError as failed:
+            activity.stop(failed=True)
+            refuse(str(failed))
+        activity.stop()
+        if installed_bin(spec, home=home) is None:
+            refuse(
+                f"{package}@{entry.version} is installed at {executable}, and "
+                f"{spec.name} does not launch from it."
+            )
+        console.print(f"     [{_LABEL}]Installed:[/{_LABEL}] {escape(str(executable))}")
+    console.print(
+        f"     [{_LABEL}]Run it:[/{_LABEL}] "
+        f"[{_CODE}]agent --harness {escape(spec.id)}[/{_CODE}]"
+    )
+    console.print()
 
 
 def main() -> None:

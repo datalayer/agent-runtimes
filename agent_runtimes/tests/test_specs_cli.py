@@ -1,11 +1,12 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""`agent specs list` and `agent specs search`: the catalogue of agent specs as a table."""
+"""`agent specs ls` and `agent specs search`: the catalogue of agent specs as a table."""
 
 from __future__ import annotations
 
 import json
+import re
 from typing import Iterator
 
 import pytest
@@ -82,13 +83,13 @@ def _ids(output: str) -> list[str]:
 
 
 def test_list_puts_the_enabled_first_then_orders_by_name() -> None:
-    result = runner.invoke(app, ["specs", "list"])
+    result = runner.invoke(app, ["specs", "ls"])
     assert result.exit_code == 0, result.output
     assert _ids(result.output) == ["auditor", "books", "analyst", "zeta-writer"]
 
 
 def test_list_shows_id_name_with_emoji_mark_description_tags_and_count() -> None:
-    result = runner.invoke(app, ["specs", "list"])
+    result = runner.invoke(app, ["specs", "ls"])
     out = result.output
     for header in ("ID", "Name", "Enabled", "Description", "Tags"):
         assert header in out
@@ -103,13 +104,13 @@ def test_list_shows_id_name_with_emoji_mark_description_tags_and_count() -> None
 
 
 def test_list_enabled_only() -> None:
-    result = runner.invoke(app, ["specs", "list", "--enabled-only"])
+    result = runner.invoke(app, ["specs", "ls", "--enabled-only"])
     assert _ids(result.output) == ["auditor", "books"]
     assert "2 agent spec(s), 2 enabled." in result.output
 
 
 def test_list_json() -> None:
-    result = runner.invoke(app, ["specs", "list", "--json"])
+    result = runner.invoke(app, ["specs", "ls", "--json"])
     assert result.exit_code == 0, result.output
     records = json.loads(result.output)
     assert [r["id"] for r in records] == ["auditor", "books", "analyst", "zeta-writer"]
@@ -188,33 +189,46 @@ def test_search_enabled_only() -> None:
 def test_specs_without_a_subcommand_shows_its_help() -> None:
     result = runner.invoke(app, ["specs"])
     assert result.exit_code == 0
-    assert "list" in result.output and "search" in result.output
+    assert re.search(r"\bls\b", result.output) and "search" in result.output
 
 
 # --- the default agentspec ------------------------------------------------------
 
 
-def test_default_shows_the_shipped_one_until_one_is_set(tmp_path) -> None:
+def test_get_default_shows_the_shipped_one_until_set_default_sets_another(
+    tmp_path,
+) -> None:
     from agent_runtimes.agent import launch
 
-    result = runner.invoke(app, ["specs", "default"])
-    assert result.exit_code == 0, result.output
-    assert "Your default agentspec is chat-agent, the shipped one" in result.output
-    result = runner.invoke(app, ["specs", "default", "books"])
+    # This catalogue holds no assistant: the shipped default is said missing.
+    result = runner.invoke(app, ["specs", "get-default"])
+    assert result.exit_code == 1
+    assert (
+        "assistant (the shipped one), which the catalogue does not hold"
+        in result.output
+    )
+    result = runner.invoke(app, ["specs", "set-default", "books"])
     assert result.exit_code == 0, result.output
     assert "Your default agentspec is now books." in result.output
     assert json.loads(launch.PREFERENCES.read_text()) == {"default_agentspec": "books"}
-    result = runner.invoke(app, ["specs", "default"])
-    assert result.output.strip() == "Your default agentspec is books."
+    result = runner.invoke(app, ["specs", "get-default"])
+    assert "(books), set by you" in result.output
+    # Its details, not only its id.
+    assert "Description:" in result.output
 
 
-def test_default_refuses_a_spec_the_catalogue_does_not_have() -> None:
+def test_set_default_refuses_a_spec_the_catalogue_does_not_have() -> None:
     from agent_runtimes.agent import launch
 
-    result = runner.invoke(app, ["specs", "default", "nobody"])
+    result = runner.invoke(app, ["specs", "set-default", "nobody"])
     assert result.exit_code == 1
-    assert "There is no agent spec nobody in the catalogue" in result.output
+    assert "There is no agentspec nobody in the catalogue" in result.output
     assert not launch.PREFERENCES.exists()
+
+
+def test_set_default_needs_an_id_and_default_is_gone() -> None:
+    assert runner.invoke(app, ["specs", "set-default"]).exit_code != 0
+    assert runner.invoke(app, ["specs", "default"]).exit_code != 0
 
 
 def test_default_says_when_it_cannot_be_kept(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -224,5 +238,21 @@ def test_default_says_when_it_cannot_be_kept(monkeypatch: pytest.MonkeyPatch) ->
         raise PermissionError("read-only")
 
     monkeypatch.setattr(launch, "set_default_agentspec", refuse)
-    result = runner.invoke(app, ["specs", "default", "books"])
+    result = runner.invoke(app, ["specs", "set-default", "books"])
     assert result.exit_code == 1 and "could not be kept" in result.output
+
+
+def test_no_default_forgets_the_default_and_says_when_none_was_set() -> None:
+    from agent_runtimes.agent import launch
+
+    result = runner.invoke(app, ["specs", "no-default"])
+    assert result.exit_code == 0, result.output
+    assert "You have no default agentspec set" in result.output
+    assert runner.invoke(app, ["specs", "set-default", "books"]).exit_code == 0
+    result = runner.invoke(app, ["specs", "no-default"])
+    assert result.exit_code == 0, result.output
+    assert "Your default agentspec books is forgotten" in result.output
+    assert not launch.default_agentspec_is_set()
+    assert json.loads(launch.PREFERENCES.read_text()) == {}
+    # The shipped one again, for what does not ask.
+    assert launch.default_agentspec() == launch.SHIPPED_AGENTSPEC

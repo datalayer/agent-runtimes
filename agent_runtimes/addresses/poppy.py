@@ -30,6 +30,7 @@ from personal_agent_protocol.models import DiscoveryDocument
 from agent_runtimes.addresses.addressed import AddressedAgent
 from agent_runtimes.addresses.hosts import consent_page
 from agent_runtimes.poppy.company import agent_description, company_config
+from agent_runtimes.poppy.draft import company_terms
 from agent_runtimes.protocols.poppy import poppy_protocol_version
 
 #: The extension saying what a Datalayer agent is (its role, whom it acts for).
@@ -47,20 +48,24 @@ def _client() -> httpx.AsyncClient:
     return _CLIENTS[0]
 
 
-def _apis(addressed: AddressedAgent) -> list[Dict[str, str]]:
+def _apis(addressed: AddressedAgent, terms: str | None = None) -> list[Dict[str, str]]:
     hosts = addressed.hosts
     assert hosts is not None
     name = addressed.app.name
+    # The terms of service of each API, when the host names them (PAP draft 1.1 §3.1).
+    linked = {} if terms is None else {"tos_uri": terms}
     return [
         {
             "type": "openapi",
             "url": f"{hosts.api}/openapi.json",
             "description": f"{name}'s operations as a REST API",
+            **linked,
         },
         {
             "type": "mcp",
             "url": hosts.mcp,
             "description": f"{name}'s operations as MCP tools",
+            **linked,
         },
     ]
 
@@ -89,7 +94,7 @@ def company_document(addressed: AddressedAgent) -> Dict[str, Any]:
     )
     service = build_company(config, http_client=_client())
     document = service.discovery_document()
-    document["apis"] = _apis(addressed)
+    document["apis"] = _apis(addressed, company_terms())
     return document
 
 

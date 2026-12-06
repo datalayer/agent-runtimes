@@ -540,28 +540,6 @@ def test_the_placeholder_is_nobodys_credential(actor):
 # --- its model calls ---------------------------------------------------------------
 
 
-def test_a_visitors_turn_is_refused_where_every_model_call_leaves_as_the_application(
-    actor,
-):
-    from agent_runtimes.agents import anonymous_shared
-    from agent_runtimes.models.offered import InferenceTokenMissing
-
-    async def its_principals() -> str:
-        return PLACEHOLDER
-
-    key = anonymous_shared.principal_key_only(its_principals)
-    assert asyncio.run(key()) == PLACEHOLDER
-
-    async def a_visitors_turn() -> str:
-        anonymous_shared._TURN_TOKEN.set("a-visitor's-own-token")
-        return await key()
-
-    with pytest.raises(
-        InferenceTokenMissing, match="every model call leaves as the agent"
-    ):
-        asyncio.run(a_visitors_turn())
-
-
 def test_a_deployments_model_calls_go_to_the_principals_address(actor):
     from agent_runtimes.models.models import resolve_model_for_inference_provider
 

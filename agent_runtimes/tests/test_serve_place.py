@@ -93,9 +93,7 @@ def test_cloud_forms_launch_on_datalayer(served: Dict[str, List[Any]]) -> None:
     assert runner.invoke(app, ["serve"]).exit_code == 0
     assert runner.invoke(app, ["serve", "crawler", "--minutes", "60"]).exit_code == 0
     assert (
-        runner.invoke(
-            app, ["serve", "cloud:terra", "--environment", "ai-agents-env"]
-        ).exit_code
+        runner.invoke(app, ["serve", "cloud:terra", "--env", "ai-agents-env"]).exit_code
         == 0
     )
     assert runner.invoke(app, ["serve", "cloud:"]).exit_code == 0
@@ -162,7 +160,7 @@ def test_serve_cloud_keeps_the_runtime_and_says_its_address(
     assert "crawler is served on Datalayer by runtime runtime-7" in text
     assert "/api/v1/ag-ui/default/" in text
     assert "`agent --runtime runtime-7`" in text
-    assert "`agent runtimes terminate runtime-7`" in text
+    assert "`agent runtimes pause runtime-7`" in text
 
 
 def test_serve_cloud_signed_out_or_refused_is_a_sentence(

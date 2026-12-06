@@ -1,0 +1,133 @@
+# Copyright (c) 2025-2026 Datalayer, Inc.
+# Distributed under the terms of the Modified BSD License.
+
+"""`agent` draws its welcome before the heavy imports, with nothing asked of the network."""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from agent_runtimes.chat import welcome
+from agent_runtimes.main import draws_banner_first
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        [],
+        ["--local"],
+        ["--cloud", "--env", "ai-agents-env", "-m", "30"],
+        ["--runtime=01m93"],
+        ["--resume", ""],
+        ["-c", "--keep"],
+        ["-a", "crawler"],
+        ["--spec=crawler", "--local"],
+    ],
+)
+def test_the_interactive_start_draws_the_banner_first(
+    monkeypatch: pytest.MonkeyPatch, arguments: list[str]
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["/usr/bin/agent"])
+    assert draws_banner_first(arguments)
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ["sessions"],
+        ["--help"],
+        ["--version"],
+        ["--prompt", "/models"],
+        ["--harness", "codex"],
+        ["What is Python?"],
+        ["--env"],
+        ["--iam-url", "https://x"],
+        ["--preamble-matrix"],
+    ],
+)
+def test_anything_else_goes_the_long_way(
+    monkeypatch: pytest.MonkeyPatch, arguments: list[str]
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["/usr/bin/agent"])
+    assert not draws_banner_first(arguments)
+
+
+def test_agent_runtimes_prints_help_and_draws_no_banner(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["/usr/bin/agent-runtimes"])
+    assert not draws_banner_first([])
+
+
+def test_the_iam_is_the_one_the_client_resolves(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from datalayer_core.utils.urls import DatalayerURLs
+
+    monkeypatch.delenv("DATALAYER_IAM_URL", raising=False)
+    assert welcome.iam_url() == DatalayerURLs.from_environment().iam_url
+    monkeypatch.setenv("DATALAYER_IAM_URL", "https://iam.example/")
+    assert welcome.iam_url() == DatalayerURLs.from_environment().iam_url
+
+
+def test_the_name_is_remembered_for_its_key(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(welcome, "remembered_path", lambda: tmp_path / "welcome.json")
+    assert welcome.remembered_name("key-1") is None
+    welcome.remember_name("key-1", "Eric Charles")
+    assert welcome.remembered_name("key-1") == "Eric Charles"
+    # Another key (another person signed in): looked up again.
+    assert welcome.remembered_name("key-2") is None
+    assert "key-1" not in (tmp_path / "welcome.json").read_text()
+
+
+def test_the_banner_is_drawn_from_what_is_remembered(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from io import StringIO
+
+    from rich.console import Console
+
+    out = StringIO()
+    monkeypatch.setattr(welcome, "remembered_path", lambda: tmp_path / "welcome.json")
+    monkeypatch.setattr(welcome, "key", lambda: "key-1")
+    monkeypatch.setattr(welcome, "drawn", False)
+    refreshed: list[str] = []
+    monkeypatch.setattr(welcome, "refresh_name_later", refreshed.append)
+    monkeypatch.setattr(
+        "rich.console.Console", lambda: Console(file=out, width=120, color_system=None)
+    )
+    # Never greeted with this key: the long way, which looks the name up.
+    assert welcome.draw_first() is False and out.getvalue() == ""
+    welcome.remember_name("key-1", "Eric Charles")
+    assert welcome.draw_first() is True and welcome.drawn
+    drawn = out.getvalue()
+    assert "Welcome back Eric Charles!" in drawn
+    assert "Tips for getting started" in drawn
+    assert "Always-on AI Agents for your Business" in drawn
+    # Looked up again behind the start, for the next one.
+    assert refreshed == ["key-1"]
+
+
+def test_signed_out_the_banner_says_sign_in() -> None:
+    lines = welcome.welcome_lines(False, "eric")
+    assert lines[0] == "Welcome!" and "datalayer sign in" in lines[1]
+
+
+def test_the_entry_point_imports_nothing_heavy() -> None:
+    probe = (
+        "import sys; sys.argv = ['agent']; import agent_runtimes.main, "
+        "agent_runtimes.chat.welcome; heavy = [m for m in ('pydantic_ai', "
+        "'datalayer_core', 'boto3', 'httpx', 'agent_runtimes.__main__', "
+        "'agent_runtimes.transports') if m in sys.modules]; print(heavy)"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", probe], capture_output=True, text=True, timeout=120
+    )
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert done.stdout.strip() == "[]"

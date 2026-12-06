@@ -3,7 +3,7 @@
 
 """A deployment's agent acts as its agent's principal.
 
-A deployed agent is somebody of its own on the platform: a service
+An agent is somebody of its own on the platform: a service
 principal, whose token names it, its owner, the deployment it acts for, and
 exactly what that deployment was granted (`authorization_details`, checked
 live by every service reading it). Its agent on a runtime acts with that
@@ -32,7 +32,10 @@ deployment's owner only with it. It is held in this process's memory alone: it
 is no variable of the environment, so no subprocess, harness or kernel inherits
 it; no route reads it back; it is written in no log, and it is sent to the one
 ai-agents this runtime knew as it was given it, whatever the environment says
-since. The same proof puts the runtime behind the agent's own routes from
+since — and, for a session that came through the deployment (its
+principal's, a host's), to the one Runtimes it knew then, for the Operator that minted it
+(`runtime_proof_for_sessions`: the session's object, `sessions.platform`).
+The same proof puts the runtime behind the agent's own routes from
 its launch rather than from its first agent (`launched_for`).
 
 **What it runs is not the launcher's to say.** A proof is minted for whoever
@@ -116,8 +119,10 @@ __all__ = [
     "give_principal_token",
     "give_runtime_proof",
     "runtime_proof_header",
+    "runtime_proof_for_sessions",
     "holds_principal_token",
     "holds_a_pod_secret",
+    "pod_secret_headers",
     "pod_secret_is",
     "is_held_principal",
     "kernel_holds_owner_secrets",
@@ -160,8 +165,8 @@ RUNTIME_PROOF_HEADER = "X-Datalayer-Runtime-Proof"
 #: platform has finished its start hooks.
 RUNTIME_PROOF_WAIT = 15.0
 
-#: This runtime's proof: {"token", "pod_secret", "deployment_uid", "ai_agents_url"}, as it was
-#: given. Process memory only: never `os.environ`, which a harness or a kernel
+#: This runtime's proof: {"token", "pod_secret", "deployment_uid", "ai_agents_url",
+#: "runtimes_url"}, as it was given. Process memory only: never `os.environ`, which a harness or a kernel
 #: could read, and never answered by a route.
 _PROOF: dict[str, str] = {}
 
@@ -257,6 +262,20 @@ def pod_secret_is(given: Optional[str]) -> bool:
     return hmac.compare_digest((given or "").encode("utf-8"), held.encode("utf-8"))
 
 
+def pod_secret_headers() -> dict[str, str]:
+    """The header of this runtime's own calls to itself, on a runtime that holds the pod's secret.
+
+    The runtime is of the pod, as its companion is: a call it makes to its own
+    API from the loopback is told from the sandbox's, or a harness's, by the
+    secret those two alone hold (`callers.is_the_pod`). Nothing on a runtime
+    that holds none, where the loopback is the machine itself.
+    """
+    from agent_runtimes.agents.callers import POD_SECRET_HEADER
+
+    held = _PROOF.get("pod_secret")
+    return {POD_SECRET_HEADER: held} if held else {}
+
+
 def give_pod_secret(pod_secret: str) -> None:
     """
     Keep the secret this runtime's companion is told by from now on, on any
@@ -335,6 +354,7 @@ def give_runtime_proof(proof: str, pod_secret: str) -> str:
         ai_agents_url=(DatalayerURLs.from_environment().ai_agents_url or "").rstrip(
             "/"
         ),
+        runtimes_url=(DatalayerURLs.from_environment().runtimes_url or "").rstrip("/"),
     )
     return deployment
 
@@ -350,7 +370,7 @@ def launched_for() -> str:
     """The deployment this runtime was launched for, or ``""`` for a runtime launched for none.
 
     As its proof says, from the moment it holds one, before any agent is made
-    there: what `anonymous_shared.OwnRoutesOnly` holds it to, so that the time between
+    there: what `own_routes.OwnRoutesOnly` holds it to, so that the time between
     its launch and its first agent is not one in which its routes answer as a
     person's own runtime's do.
     """
@@ -437,6 +457,24 @@ def runtime_proof_header(url: str) -> dict[str, str]:
     return {RUNTIME_PROOF_HEADER: _PROOF["token"]}
 
 
+def runtime_proof_for_sessions(deployment_uid: str, url: str) -> dict[str, str]:
+    """The header proving this runtime to the Operator, through Runtimes at
+    that address, for a session of the deployment it was launched for
+    (`sessions.platform`): what a session that came through the deployment
+    (its principal's, a host's) is opened and reported with, where a
+    person's goes with their bearer. Nothing when
+    no proof is held, the deployment is another's, or the address is not the
+    Runtimes this runtime knew as it was given its proof.
+    """
+    if not deployment_uid or _PROOF.get("deployment_uid") != deployment_uid:
+        return {}
+    if not _PROOF.get("token") or not url:
+        return {}
+    if _PROOF.get("runtimes_url") != url.rstrip("/"):
+        return {}
+    return {RUNTIME_PROOF_HEADER: _PROOF["token"]}
+
+
 def _proved(deployment_uid: str, url: str) -> dict[str, str]:
     """The header proving this runtime to ai-agents, for that deployment and that
     address alone: no header at all for any other.
@@ -474,7 +512,7 @@ def a_deployment_is_served() -> bool:
 
     Such a runtime — a deployment's always-on runtime, or the one a hosted page
     launched for it — then answers anybody but itself only on the
-    agent's own routes (`agent_runtimes.agents.anonymous_shared.path_answered`):
+    agent's own routes (`agent_runtimes.agents.own_routes.path_answered`):
     configuring it, making, changing or listing its agents, its MCP servers,
     its sandbox and its monitoring stream are nobody's to reach from outside.
     """
@@ -699,7 +737,7 @@ def principal_uid_of(deployment_uid: str) -> str:
 def is_held_principal(claims: Mapping[str, Any]) -> bool:
     """Whether a token's claims are those of a principal this runtime acts as, for the
     same deployment: its `agent_uid` and the deployment's live grant (`task_grant_uid`)
-    those of a token held here. What ai-agents sends an always-on deployment's agent a
+    those of a token held here. What ai-agents sends an always-on agent's agent a
     company's turn with — never a person's, never another's.
     """
     agent = str(claims.get("agent_uid") or "")
@@ -1158,9 +1196,9 @@ async def ensure_principal_token(deployment_uid: str, bearer: Optional[str]) -> 
 async def renew_principal_token(deployment_uid: str, bearer: str) -> float:
     """
     Ask for a deployment's principal's token now, whatever is held: what keeps
-    an always-on deployment acting.
+    an always-on agent acting.
 
-    An always-on deployment is asked mostly by callers whose token is no reason to
+    An always-on agent is asked mostly by callers whose token is no reason to
     ask for its principal's — a visitor's over A2A, a key granted to its
     route — so the token its agent was made with runs out an hour later and
     nothing asks again. ai-agents, which keeps it on, renews it before then
@@ -1282,23 +1320,6 @@ def renewer_after_execution_ended(
     return renew
 
 
-def _visitors_renewal(deployment_uid: str) -> Callable[[], Awaitable[None]]:
-    """The Anonymous Shared Runtime's: the ended token dropped, then asked for once."""
-
-    async def ask_fresh() -> None:
-        from agent_runtimes.agents import visitors_poppy
-
-        forget_principal_token(deployment_uid)
-        await visitors_poppy.ensure(deployment_uid)
-        logger.info(
-            "Deployment %s's execution ended: its visitors' principal token %s.",
-            deployment_uid,
-            "renewed" if principal_token(deployment_uid) else "could not be renewed",
-        )
-
-    return ask_fresh
-
-
 def _deployment_renewal(
     deployment_uid: str, bearer: Optional[str]
 ) -> Callable[[], Awaitable[None]]:
@@ -1369,21 +1390,9 @@ async def gateway_toolsets_of_the_run(
     from agent_runtimes.models.models import agentspec_instance_of
 
     instance = agentspec_instance_of(agent_id)
-    # A server started with the platform account's own secrets (the Traveller's
-    # google-maps) is kept by a run of that account's demo alone (`battle_books`).
-    from agent_runtimes.agents.battle_books import (
-        owners_secret_servers_of_the_run,
-        owners_secrets_left_out,
-    )
-
-    toolsets = owners_secrets_left_out(
-        toolsets, await owners_secret_servers_of_the_run(agent_id, instance)
-    )
     if not instance or not str(instance.get("agentspec_uid") or "").strip():
-        # As the process holds them, but the books only for a Battle's run.
-        from agent_runtimes.agents.battle_books import books_left_out
-
-        return books_left_out(toolsets)
+        # As the process holds them.
+        return toolsets
     deployment = deployment_of(instance)
     if not deployment:
         # A Preview: its session's run carries the person's token narrowed to
@@ -1395,32 +1404,31 @@ async def gateway_toolsets_of_the_run(
             users_token=bearer or "",
             companies=companies_of_agent(agent_id),
         )
-    from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
+    from agent_runtimes.agents.visitors import in_visitor_turn
 
-    if anonymous_shared_runtime():
-        # A visitor acts in nobody's name: only a company the deployment lets its
-        # visitors use, in its owner's account, with the principal's token ai-agents
-        # gave this runtime for it (`visitors_poppy`); every other one is left out.
-        # Of that company's tools the run is offered three — read, propose, confirm —
-        # and no other: `pap_mcp_call` could reach the company's order operation
-        # around the approval the gateway records, so the model never sees it.
+    if in_visitor_turn():
+        # A visitor acts in nobody's name. The gateway's servers the agent
+        # connects to in its owner's account are reached as its principal, with
+        # its owner's grants, and only read (`visitors.visitor_refusal`); none
+        # in each user's name, for there is no user. Of the companies it works
+        # with, only one the deployment lets its visitors use, in its owner's
+        # account, as ai-agents says it to this runtime (`visitors_poppy`);
+        # every other one is left out. Of that company's tools the run is
+        # offered three — read, propose, confirm — and no other:
+        # `pap_mcp_call` could reach the company's order operation around the
+        # approval the gateway records, so the model never sees it.
         from agent_runtimes.agents import visitors_poppy
+        from agent_runtimes.agents.acting import servers_in_users_name
         from agent_runtimes.agents.poppy_connections import domain_of
 
         let_in: dict[str, tuple[str, ...]] = {}
         if await visitors_poppy.ensure(deployment):
             visitors_poppy.enter_run(deployment)
             let_in = dict(visitors_poppy.companies_of(deployment))
-        # A public demo of the account that keeps the demo books reaches the
-        # gateway's servers it connects to read only in its owner's account
-        # with that account's own key (`battle_books`): the Accountant's demo
-        # reads the books the Stages' Accounting reads.
-        from agent_runtimes.agents.battle_books import owners_servers_of_the_run
-
-        owners_books = await owners_servers_of_the_run(agent_id, instance)
         return toolsets_for_the_run(
             toolsets,
-            principal_token(deployment) or "" if let_in else "",
+            principal_token(deployment) or "",
+            in_users_name=servers_in_users_name(agent_id),
             users_token="",
             companies=tuple(
                 (sid, acting)
@@ -1428,10 +1436,10 @@ async def gateway_toolsets_of_the_run(
                 if acting == "owner" and domain_of(sid) in let_in
             ),
             company_tools=visitors_poppy.VISITOR_COMPANY_TOOLS,
+            # Renewed by the keeper, never asked with a visitor's token.
             renew=renewer_after_execution_ended(
-                deployment, _visitors_renewal(deployment)
+                deployment, _deployment_renewal(deployment, None)
             ),
-            owners_books=owners_books,
         )
     from agent_runtimes.agents.acting import acting_token, servers_in_users_name
 

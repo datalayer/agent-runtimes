@@ -52,6 +52,8 @@ import {
   actionsOf,
   isNote,
   isSiteLink,
+  splitLead,
+  textOf,
   type MarkdownNode,
 } from '../plugins/agent-presentation/presentationBlocks';
 import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
@@ -69,7 +71,7 @@ const element = (
 const link = (label: string, href: string) =>
   element('a', [text(label)], { href });
 
-const marketer = AGENT_CATALOGUE['marketer-anonymous-shared'];
+const marketer = AGENT_CATALOGUE['marketer-demo'];
 
 beforeEach(() => navigate.mockClear());
 afterEach(() => cleanup());
@@ -125,7 +127,7 @@ describe('the Marketer’s presentation, from its spec', () => {
       />,
     );
     expect((await screen.findByRole('heading', { level: 3 })).textContent).toBe(
-      'Marketer',
+      'Marketer Demo',
     );
     expect(document.querySelector('[data-emoji]')?.textContent).toBe('📣');
     const list = document.querySelector(
@@ -200,6 +202,73 @@ describe('the Marketer’s presentation, from its spec', () => {
   });
 });
 
+describe('the lead of a presentation', () => {
+  it('is its first block, apart from the rest', () => {
+    expect(
+      splitLead('  One line\nwrapped.\n\n- An item\n\n*A note.*  '),
+    ).toEqual({
+      lead: 'One line\nwrapped.',
+      rest: '- An item\n\n*A note.*',
+    });
+    expect(splitLead('Only a lead.')).toEqual({
+      lead: 'Only a lead.',
+      rest: '',
+    });
+    expect(
+      textOf(
+        element('p', [
+          text('Every morning,\nreads '),
+          element('strong', [text('costs')]),
+        ]),
+      ),
+    ).toBe('Every morning, reads costs');
+  });
+
+  it('draws the Clouder’s description on one line, cut, the whole of it on hover', async () => {
+    const clouder = AGENT_CATALOGUE['clouder-demo'];
+    render(
+      <AgentPresentation
+        emoji={clouder.emoji}
+        name={clouder.name}
+        presentation={clouder.presentation ?? ''}
+      />,
+    );
+    await screen.findByRole('heading', { level: 3 });
+    const leads = document.querySelectorAll('[data-agent-presentation-lead]');
+    expect(leads).toHaveLength(1);
+    const lead = leads[0] as HTMLElement;
+    expect(lead.tagName).toBe('P');
+    const whole = textOf({
+      type: 'root',
+      children: [
+        { type: 'text', value: splitLead(clouder.presentation ?? '').lead },
+      ],
+    });
+    expect(whole).toMatch(
+      /^Every morning, reads your AWS account.*It changes nothing in the account\.$/,
+    );
+    expect(lead.getAttribute('title')).toBe(whole);
+    const style = getComputedStyle(lead);
+    expect([style.whiteSpace, style.overflow, style.textOverflow]).toEqual([
+      'nowrap',
+      'hidden',
+      'ellipsis',
+    ]);
+    // The rest as it was: the checked lines, the note and the actions, none of them cut.
+    expect(
+      document.querySelectorAll('[data-agent-presentation-list] li'),
+    ).toHaveLength(5);
+    expect(
+      document
+        .querySelector('[data-agent-presentation-note]')
+        ?.hasAttribute('title'),
+    ).toBe(false);
+    expect(
+      document.querySelector('[data-agent-presentation-actions]'),
+    ).not.toBeNull();
+  });
+});
+
 describe('what a spec may write', () => {
   it('opens an address elsewhere in a new tab, and is drawn without markup', async () => {
     render(
@@ -243,7 +312,7 @@ describe('the plugin', () => {
       ]).listPlugins(),
     ).toContain(AGENT_PRESENTATION_PLUGIN_NAME);
     expect(AGENT_PRESENTATION_COMPONENT.slot).toBe(AgentSlots.leftPanel);
-    expect(presentationLabel(marketer)).toBe('Marketer: what it does');
+    expect(presentationLabel(marketer)).toBe('Marketer Demo: what it does');
     expect(AGENT_PRESENTATION_COMPONENT.panel?.when?.(marketer)).toBe(true);
     expect(
       AGENT_PRESENTATION_COMPONENT.panel?.when?.({
@@ -277,7 +346,7 @@ describe('the plugin', () => {
     expect(close).toHaveBeenCalledTimes(1);
     expect(AGENT_PRESENTATION_COMPONENT.panel?.closes).toBe(true);
     expect((await screen.findByRole('heading', { level: 3 })).textContent).toBe(
-      'Marketer',
+      'Marketer Demo',
     );
   });
 

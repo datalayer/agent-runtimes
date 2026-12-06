@@ -68,23 +68,21 @@ code that cannot be read stops its agent from being made, in a sentence. A
 deployment whose record does not say whether its version has code — one
 deployed before the file was kept — is refused (409): deploy it again.
 
-**Signed out, on its always-on runtime**. A visitor without an account never talks to a
-Python agent on the shared Anonymous Shared Runtime, whose plain agent would
-answer in your code's place. ai-agents points them at the deployment's
-always-on runtime (`runs_code` and `always_on_runtime.url` in what
+**Signed out, on its always-on runtime**. A visitor without an account talks to a
+public agent, written in Python or as a spec, on its own runtime, while it
+runs. ai-agents points them at the runtime its owner runs it on
+(`running` and `runtime.url` in what
 `/agents/deployments/at/{slug}` answers somebody signed out); that runtime takes
-their visitor's token for its own address only, makes the address's agent
+their visitor's token for its own address only, holds the address's agent
 with the deployment's code (read as nobody, which ai-agents answers only for a
-deployment such a visitor may talk to), and holds them to what the anonymous shared
-runtime does: their own token for its models, so ai-inference's limits for
-visitors apply and nobody's account pays; reading only; their turns a day and
-minutes a conversation; nothing remembered and nothing recorded. So a Python
-agent open to `link` or `public` must be always on: opening it to
-them, turning always on off while it is, or moving an open address to a
-Python version not always on is refused (409, *A Python agent open to
-people without an account must be always on*). One not always on, or whose
-runtime is not running now, is refused to a visitor in a sentence, never run
-as the plain agent; the Anonymous Shared Runtime refuses such an address too.
+deployment such a visitor may talk to), and holds them to a visitor's
+limits: its models called as the agent, its owner paying within the budget
+it is always on with (spent for the day, it answers no visitor until
+tomorrow, UTC); reading only; their turns a day and
+minutes a conversation; nothing remembered and nothing recorded. One not
+always on, or whose runtime is not running now, is refused to a visitor in a
+sentence (*… is not running: only its owner starts it.*): a visitor never
+starts an agent, and it is never run elsewhere in its place.
 
 The services — ai-agents, durable — import only what reads a spec:
 `load_agent`, `schedule_triggers`, `session_payload`; the scheduler starts a
@@ -573,7 +571,7 @@ agent specs validate app.py --tests --local   # runs them here; exit 1 when one 
 
 ### Schedules on the platform
 
-A deployed agent's schedules fire with nobody at a browser. When an
+An agent's schedules fire with nobody at a browser. When an
 agent is deployed, each `schedule` trigger of the deployed version is
 registered with the platform's scheduler; on each tick the scheduler
 launches a runtime — named for the agent and the deployment, so its
@@ -604,14 +602,14 @@ bounded amount of credits for its runtime — the deployment's spend limit
 when its owner set one, else the platform's own small reservation — never
 a share of what the owner has left.
 
-An **always-on** deployment runs your code too. Its version's `app.py`
+An agent kept **always on** runs your code too. Its version's `app.py`
 is kept with the deployment as it is deployed or moved to another version,
 beside its spec, and its always-on runtime reads it from the
 deployment each time its agent is made there (`deployment_runtime_payload` carries none),
 with the key it was started with — also when the platform starts it again
 with nobody present, which reads no Spacer item; the runtime of a version
 it moves to, made before the move is written, reads that version's. Every session of that agent — a
-visitor's at the address, a tick's — runs with it. An always-on deployment
+visitor's at the address, a tick's — runs with it. An always-on agent
 from before its code was kept with it is not guessed to have none: it stops
 being always on, saying it is to be deployed again.
 
@@ -647,7 +645,7 @@ the scheduler's run — sent with its entries and written on its first.
 
 ### In whose name it acts on the platform
 
-A deployed agent acts as itself: its **service principal**, made at
+An agent acts as itself: its **service principal**, made at
 its first deploy, with a token narrowed to what the version it runs was
 granted — never with the token of the person who launched the runtime.
 
@@ -1513,7 +1511,7 @@ process, and what the agent is told is the agent's instructions alone:
 `Agent(id="echo-desk", extends="blank:0.0.1", system_prompt_append="You
 are Echo Desk…")` answers as Echo Desk. Its tools are the agent's own
 (`@app.tool`). `agent specs init --python` starts a blank `app.py` with it. The
-Studio's blank agent keeps `chat-agent`, which has a decide tool
+Studio's blank agent keeps `assistant`, which has a decide tool
 and the events skill — so it runs on a runtime, not in your process.
 
 On a Datalayer runtime the agent's model is called through ai-inference,

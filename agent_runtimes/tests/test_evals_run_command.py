@@ -234,12 +234,12 @@ def test_run_imports_the_spec_makes_the_experiments_validates_launches_and_watch
             "run",
             str(fake.spec_path),
             "--agent-spec-ids",
-            "data-analyst,text-normalizer",
+            "data-analyst,text-normalizer-demo",
             "--concurrency",
             "2",
             "--budget",
             "12",
-            "--environment",
+            "--env",
             "gpu-env",
         ],
     )
@@ -263,7 +263,7 @@ def test_run_imports_the_spec_makes_the_experiments_validates_launches_and_watch
     created = [kwargs for name, kwargs in fake.calls if name == "create_experiment"]
     assert [item["config"]["subject"] for item in created] == [
         {"kind": "agentspec", "ref": "data-analyst"},
-        {"kind": "agentspec", "ref": "text-normalizer"},
+        {"kind": "agentspec", "ref": "text-normalizer-demo"},
     ]
     assert all(
         item["config"]["execution_target"] == "cloud"

@@ -44,7 +44,7 @@ async def gif_animation(console: Console) -> None:
     GIF_URL = "https://images.steamusercontent.com/ugc/480020637383985059/4AF1AFCA793CFFD924E6F880918F0DD181593552/"
 
     console.print()
-    console.print("[dim]Loading black hole animation...[/dim]")
+    console.print("[dim]Loading animation...[/dim]")
 
     try:
         # Download the GIF

@@ -131,12 +131,12 @@ describe('pap_sign_in in the chat', () => {
       readPapSignIn({
         status: 'waiting_for_the_person',
         mode: 'direct',
-        open: 'https://core1.datalayer.run/api/iam/v1/pap/start?ticket=t',
+        open: 'https://core1.datalayer.run/api/iam/v1/poppy/start?ticket=t',
         company: 'manzanita.example',
       }),
     ).toEqual({
       mode: 'direct',
-      open: 'https://core1.datalayer.run/api/iam/v1/pap/start?ticket=t',
+      open: 'https://core1.datalayer.run/api/iam/v1/poppy/start?ticket=t',
       host: 'core1.datalayer.run',
       company: 'manzanita.example',
     });

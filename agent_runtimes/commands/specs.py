@@ -6,7 +6,7 @@
 The catalogue of agent specs this package carries
 (`agent_runtimes.specs.agents`, generated from agentspecs).
 
-- ``agent specs list`` shows every agent spec as a table — its id, its name
+- ``agent specs ls`` shows every agent spec as a table — its id, its name
   with its emoji, whether it is enabled, its description and its tags — the
   enabled first, then by name, and how many there are.
 - ``agent specs search <words>`` shows the same table for the specs that say
@@ -20,9 +20,9 @@ Its lifecycle, from `agent_runtimes.commands.agentspecs`: ``validate``,
 ``init``, ``eject``, ``build``, ``package``, ``run``, ``deploy``, ``pull``,
 ``protocols`` and ``push``.
 
-- ``agent specs default`` shows your default agentspec: the one ``agent``,
+- ``agent specs get-default`` shows your default agentspec: the one ``agent``,
   ``agent serve`` and ``agents`` start when none is named, and says when it
-  is the shipped one (``chat-agent``). ``agent specs default <id>`` sets it,
+  is the shipped one (``assistant``). ``agent specs set-default <id>`` sets it,
   checked against the catalogue. It is kept in ``~/.datalayer/agent.json``
   as ``{"default_agentspec": "<id>"}``.
 """
@@ -41,8 +41,8 @@ from rich.text import Text
 app = typer.Typer(
     name="specs",
     help=(
-        "Agent specs: list the catalogue, search it, show and set your default; "
-        "validate, build, run and deploy an agent spec."
+        "List, search, validate, build, run and deploy agentspecs.\n\n"
+        "Show and set your default one."
     ),
     invoke_without_command=True,
     pretty_exceptions_show_locals=False,
@@ -181,7 +181,7 @@ EnabledOnly = typer.Option(
 AsJson = typer.Option(False, "--json", help="Print the agent specs as JSON.")
 
 
-@app.command(name="list")
+@app.command(name="ls")
 def specs_list(
     enabled_only: bool = EnabledOnly,
     as_json: bool = AsJson,
@@ -211,7 +211,7 @@ def specs_search(
     A spec is shown when each word is found, whatever its case, in its id,
     name, description, tags, tagline, domain, presentation, goal, skills or
     MCP servers: `agent specs search odoo invoice` shows the specs that say
-    both. They are listed as `agent specs list` lists them.
+    both. They are listed as `agent specs ls` lists them.
     """
     specs = search(words, enabled_only=enabled_only)
     if as_json:
@@ -232,44 +232,75 @@ def specs_search(
     print_specs(specs, words)
 
 
-@app.command(name="default")
-def specs_default(
+@app.command(name="get-default", help="Print your default agentspec and its details.")
+def agentspecs_get_default() -> None:
+    """Print your default agentspec: what `agent`, `agent serve` and `agents`
+    start when no agentspec is named (the shipped one, assistant, until you
+    set another with `set-default`).
+    """
+    from agent_runtimes.agent.launch import default_agentspec, default_agentspec_is_set
+
+    current = default_agentspec()
+    spec = next((each for each in catalogue() if each.id == current), None)
+    whose = "set by you" if default_agentspec_is_set() else "the shipped one"
+    if spec is None:
+        typer.echo(
+            f"Your default agentspec is {current} ({whose}), which the catalogue "
+            "does not hold: `agent specs set-default <id>` sets another.",
+            err=True,
+        )
+        raise typer.Exit(1)
+    console.print(
+        f"[bold]{getattr(spec, 'emoji', '') or ''} {spec.name}[/bold] ({spec.id}), {whose}"
+    )
+    for label, value in (
+        ("Version", getattr(spec, "version", "")),
+        ("Description", getattr(spec, "description", "")),
+        ("Tags", ", ".join(getattr(spec, "tags", None) or [])),
+        ("Model", getattr(spec, "model", "")),
+        ("MCP servers", ", ".join(_ids(getattr(spec, "mcp_servers", None)))),
+        ("Skills", ", ".join(_ids(getattr(spec, "skills", None)))),
+    ):
+        if value:
+            console.print(f"  [dim]{label + ':':<13}[/dim] {value}")
+
+
+def _ids(items: Any) -> List[str]:
+    """The ids of a spec's MCP servers or skills, whatever their shape."""
+    found = []
+    for item in items or []:
+        if isinstance(item, str):
+            found.append(item)
+        elif isinstance(item, dict):
+            found.append(str(item.get("id") or item.get("name") or ""))
+        else:
+            found.append(str(getattr(item, "id", "") or getattr(item, "name", "")))
+    return [each for each in found if each]
+
+
+@app.command(name="set-default", help="Set your default agentspec, by its id.")
+def agentspecs_set_default(
     spec_id: str = typer.Argument(
-        "", help="The agentspec to make your default; without one, yours is shown."
+        ..., help="The agentspec to make your default, by its id."
     ),
 ) -> None:
-    """Show your default agentspec, or set it.
-
-    The default agentspec is what `agent`, `agent serve` and `agents` start
-    when no agentspec is named; until you set one it is the shipped one,
-    chat-agent. `agent specs default crawler` sets it, refused in a sentence
-    when the catalogue has no such agent spec. It is kept in
-    ~/.datalayer/agent.json.
+    """Set your default agentspec: what `agent`, `agent serve` and `agents`
+    start when no agentspec is named. Refused in a sentence when the catalogue
+    has no such agentspec. Kept in ~/.datalayer/agent.json.
     """
     from agent_runtimes.agent.launch import (
         PREFERENCES,
         SHIPPED_AGENTSPEC,
         default_agentspec,
-        default_agentspec_is_set,
         set_default_agentspec,
     )
 
     wanted = spec_id.strip()
-    if not wanted:
-        current = default_agentspec()
-        if default_agentspec_is_set():
-            typer.echo(f"Your default agentspec is {current}.")
-        else:
-            typer.echo(
-                f"Your default agentspec is {current}, the shipped one: "
-                "`agent specs default <id>` sets another."
-            )
-        return
     known = {spec.id for spec in catalogue()}
     if wanted not in known:
         typer.echo(
-            f"There is no agent spec {wanted} in the catalogue: "
-            "`agent specs list` lists them. Your default is still "
+            f"There is no agentspec {wanted} in the catalogue: "
+            "`agent specs ls` lists them. Your default is still "
             f"{default_agentspec()}.",
             err=True,
         )
@@ -284,6 +315,32 @@ def specs_default(
         raise typer.Exit(1)
     said = " (the shipped one)" if wanted == SHIPPED_AGENTSPEC else ""
     typer.echo(f"Your default agentspec is now {wanted}{said}.")
+
+
+@app.command(
+    name="no-default", help="Forget your default agentspec, so `agent` asks again."
+)
+def agentspecs_no_default() -> None:
+    """Forget your default agentspec: `agent` then asks which agentspec to
+    start, as it did before one was set, and `agent serve` and `agents` start
+    the shipped one (assistant). Said when none was set, and nothing changed.
+    """
+    from agent_runtimes.agent.launch import PREFERENCES, clear_default_agentspec
+
+    try:
+        cleared = clear_default_agentspec()
+    except OSError as error:
+        typer.echo(
+            f"Your default agentspec could not be forgotten in {PREFERENCES}: {error}",
+            err=True,
+        )
+        raise typer.Exit(1)
+    if cleared is None:
+        typer.echo("You have no default agentspec set: `agent` asks which to start.")
+        return
+    typer.echo(
+        f"Your default agentspec {cleared} is forgotten: `agent` asks which to start."
+    )
 
 
 def _with_the_lifecycle() -> None:

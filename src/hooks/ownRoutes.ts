@@ -8,7 +8,7 @@
  * does not.
  *
  * A runtime that serves a deployment — always-on, or launched by its
- * hosted page — and the Anonymous Shared Runtime answer only the agent's own
+ * hosted page — and the agent's own runtime answer only the agent's own
  * routes (`OwnRoutesOnly`, the same `ownRoutesOnly` its chat is told). The
  * page then asks nothing else of it: not the agent's status, not deleting
  * its agent, not the runtime's model catalogue. Each is `undefined` there,

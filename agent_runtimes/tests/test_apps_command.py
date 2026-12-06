@@ -63,7 +63,10 @@ def test_what_is_wrong_makes_it_not_ready_and_fails_the_command(tmp_path: Path) 
     assert result.exit_code == 1
     reference = write(tmp_path, {**BASE, "extends": "no-such-agent"}, "ref.yaml")
     [problem] = validate_file(reference).problems
-    assert "Parent spec 'no-such-agent' is not defined" in problem
+    assert (
+        "There is no agent 'no-such-agent'" in problem
+        and "renamed_from_apps.json" in problem
+    )
 
 
 def test_what_it_can_do_without_a_rule_needs_attention(tmp_path: Path) -> None:
@@ -114,12 +117,12 @@ def test_every_agent_of_the_catalogue_is_valid_and_says_its_setup() -> None:
         "customer-interview",
         "exchange-desk",
         "inbox-triage",
-        "marketer-campaigns",
+        "marketer",
         "shop-at-online-shop",
-        "online-shop",
+        "online-shop-demo",
         "web-research",
         "crawler",
-        "chat-agent",
+        "assistant",
     } <= set(reports)
     assert all(report.verdict != NOT_READY for report in reports.values()), [
         (name, report.problems)
@@ -143,10 +146,10 @@ def test_every_agent_of_the_catalogue_is_valid_and_says_its_setup() -> None:
         "accountant",
         "traveller",
         "terra",
-        "aws-steward",
+        "clouder",
         "data-analyst",
     ):
-        assert setup(f"{demo}-anonymous-shared") == [], demo
+        assert setup(f"{demo}-demo") == [], demo
     # The team over A2A: sales-pipeline-board-report is enabled.
     assert setup("sales") == []
     # odoo-accounting is enabled: it is no setup step.

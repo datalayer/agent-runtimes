@@ -34,7 +34,7 @@ async def execute(tux: "CliTux") -> Optional[str]:
             if isinstance(tux.agent_id, str) and tux.agent_id.strip():
                 candidate_ids.append(tux.agent_id.strip())
 
-            # Fallback to the active runtime agent from startup metadata.
+            # Fallback to the runtime's active agent from startup metadata.
             try:
                 startup_response = await client.get(
                     f"{tux.server_url}/health/startup",
