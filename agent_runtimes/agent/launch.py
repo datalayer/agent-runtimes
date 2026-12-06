@@ -1161,7 +1161,7 @@ class SessionPick:
 
     @property
     def address(self) -> str:
-        """As `agent --resume` names it: ``<agent-ulid>:<session-ulid>``."""
+        """Name the session as `agent --resume` does: ``<agent-ulid>:<session-ulid>``."""
         return f"{self.agent_uid}:{self.session_uid}"
 
 
