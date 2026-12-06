@@ -35,6 +35,7 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';
 import {
+  AppearanceControls,
   Box,
   DatalayerThemeProvider,
   setupPrimerPortals,
@@ -46,6 +47,7 @@ import { configurePlugin } from '@datalayer/reactor';
 import { AgentWorkspace } from './agents/shell/AgentWorkspace';
 import { wearAgentTheme } from './theme/agentTheme';
 import { ChatPlugin } from './agents/plugins/chat';
+import { InputPromptPlugin } from './agents/plugins/input-prompt';
 import { A2uiPlugin } from './agents/plugins/a2ui';
 import { AgentspecsPlugin } from './agents/plugins/agentspecs';
 import { AgentsPlugin } from './agents/plugins/agents';
@@ -182,11 +184,17 @@ function AgentWorkspacePage(): JSX.Element {
               model={session.model}
               sandbox={session.sandbox}
               initialViewType={session.view}
+              // The theme and mode, chosen as on /notebook and /document; the
+              // shared store, which the chat's messages read too.
+              headerActions={<AppearanceControls layout="inline" />}
               // The notebook and document plugins depend on the sandbox, so
               // the reactor pulls it in; it is named here only to be told which
               // server it talks to.
               extensions={[
                 ChatPlugin,
+                // The chat's composer is a plugin of its own: without it the
+                // chat draws no prompt.
+                InputPromptPlugin,
                 // Where the terminal's session runs, and only there.
                 configurePlugin(
                   AgentsPlugin,

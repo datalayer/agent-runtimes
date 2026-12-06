@@ -39,3 +39,10 @@ def test_it_says_the_mark_and_datalayer_and_points_to_mcp() -> None:
     source = Path(datalayer.__file__).read_text()
     assert '"name": "Datalayer",' in source and "🪐" not in source
     assert "run /mcp to see" in source and "/mcp-servers" not in source
+
+
+def test_browser_s_button_says_open_browser() -> None:
+    from agent_runtimes.chat.commands import browser
+
+    assert browser.BUTTON_WORDS["chat"] == "Browser"
+    assert set(browser.BUTTON_WORDS) == set(browser.VIEWS)

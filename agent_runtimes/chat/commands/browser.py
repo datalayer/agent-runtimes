@@ -28,6 +28,14 @@ GROUP = "Open"
 #: Views the workspace can open on. Until the workspace ships, everything but
 #: `chat` falls back to the page that exists today.
 VIEWS = ("chat", "notebook", "document", "sandbox", "a2ui")
+#: What the button says for each view: the chat is the browser's own page.
+BUTTON_WORDS = {
+    "chat": "Browser",
+    "notebook": "Notebook",
+    "document": "Document",
+    "sandbox": "Sandbox",
+    "a2ui": "A2UI",
+}
 
 ARGS = (
     CommandArgSpec(
@@ -141,7 +149,7 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
 
     tux.console.print()
     tux.console.print(
-        f"  [link={url}][bold white on rgb(22,160,133)] Open {view} [/][/link]"
+        f"  [link={url}][bold white on rgb(22,160,133)] Open {BUTTON_WORDS[view]} [/][/link]"
     )
     if code:
         tux.console.print(
