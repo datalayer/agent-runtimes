@@ -107,8 +107,8 @@ CODER_SPEC = "coder"
 
 
 def coder() -> None:
-    """Entry point for the `coder` program: `agent --spec coder`, with what else is given."""
-    sys.argv[1:] = ["--spec", CODER_SPEC, *sys.argv[1:]]
+    """Entry point for the `coder` program: `agent --spec coder --eggs`, with what else is given."""
+    sys.argv[1:] = ["--spec", CODER_SPEC, "--eggs", *sys.argv[1:]]
     main()
 
 

@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""`coder` is `agent --spec coder`."""
+"""`coder` is `agent --spec coder --eggs`."""
 
 from __future__ import annotations
 
@@ -19,11 +19,11 @@ def test_coder_launches_agent_with_the_coder_spec(monkeypatch) -> None:
     monkeypatch.setattr(sys, "argv", ["coder", "--local"])
     monkeypatch.setattr(entry, "main", lambda: ran.append(sys.argv[1:]))
     entry.coder()
-    assert ran == [["--spec", "coder", "--local"]]
+    assert ran == [["--spec", "coder", "--eggs", "--local"]]
 
 
 def test_coder_alone_opens_the_workspace_not_the_commands(monkeypatch) -> None:
-    """`coder` alone is `agent --spec coder`: the welcome and the coder agent,
+    """`coder` alone is `agent --spec coder --eggs`: the welcome and the coder agent,
     not the list of commands `agent-runtimes` prints."""
     from agent_runtimes.agent.entrypoint import opens_workspace
 
@@ -32,7 +32,7 @@ def test_coder_alone_opens_the_workspace_not_the_commands(monkeypatch) -> None:
     shown: list[list[str]] = []
     monkeypatch.setattr(entry, "main", lambda: shown.append(sys.argv[1:]))
     entry.coder()
-    assert shown == [["--spec", "coder"]]
+    assert shown == [["--spec", "coder", "--eggs"]]
     assert entry.draws_banner_first(shown[0])
 
 

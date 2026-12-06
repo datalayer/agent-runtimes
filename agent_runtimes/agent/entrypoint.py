@@ -20,7 +20,7 @@ import sys
 from typing import Optional
 
 #: Console scripts that open the interactive workspace when given no subcommand:
-#: ``coder`` is ``agent --spec coder`` (`agent_runtimes.main.coder`).
+#: ``coder`` is ``agent --spec coder --eggs`` (`agent_runtimes.main.coder`).
 WORKSPACE_ENTRYPOINTS = frozenset({"agent", "a", "coder"})
 
 
