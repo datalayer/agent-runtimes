@@ -130,7 +130,7 @@ class TestWordmark:
         )
         lines = out.getvalue().splitlines()
         assert set(lines[0][1:-1]) == {"─"}
-        assert f"☰ Agent Runtimes {AGENT_VERSION}" in lines[1]
+        assert f"🤖 Agent Runtimes {AGENT_VERSION}" in lines[1]
 
     def test_the_wordmark_is_written_in_one_place(self) -> None:
         for path in CHAT_DIR.rglob("*.py"):

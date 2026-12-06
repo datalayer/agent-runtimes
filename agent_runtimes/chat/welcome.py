@@ -195,7 +195,7 @@ def draw(console: Any, lines: list[str], cwd: str) -> None:
     from rich.style import Style
     from rich.text import Text
 
-    from .banner import WithMark, agent_heading, mark_to_lay_out
+    from .banner import agent_heading
 
     primary = Style(color="rgb(26,188,156)")
     secondary = Style(color="rgb(22,160,133)")
@@ -258,12 +258,9 @@ def draw(console: Any, lines: list[str], cwd: str) -> None:
     )
     footer = Text(" Always-on AI Agents for your Business", style=muted)
 
-    # The mark is measured as this terminal draws it: where the tables say
-    # two cells and the terminal draws one, the line is laid out with a
-    # one-cell stand-in and the mark put back (WithMark), so the corner is in line.
     # The title is the box's first line, not its border's.
     heading = Text(
-        f" {agent_heading(mark_to_lay_out(), by=True)}",
+        f" {agent_heading(by=True)}",
         style=primary + Style(bold=True),
     )
 
@@ -277,7 +274,7 @@ def draw(console: Any, lines: list[str], cwd: str) -> None:
         box=ROUNDED,
     )
 
-    console.print(WithMark(main_panel))
+    console.print(main_panel)
     # The working directory, full-width beneath the box, truncated (keeping
     # both ends) only if it overflows the terminal.
     console.print(f" {truncate_middle(cwd, max(10, console.width - 2))}", style=muted)
