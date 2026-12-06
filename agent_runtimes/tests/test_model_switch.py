@@ -236,3 +236,13 @@ def test_a_library_agent_off_the_default_model_is_switched_too(
     assert agents_route._agentspecs[AGENT]["model"] == SONNET
     assert creation_spy["pydantic_model"] == SONNET
     assert offered.offered_model_ids(AGENT) == [QWEN, SONNET]
+
+
+def test_a_model_is_listed_by_its_id_and_its_list_price() -> None:
+    """/models: the id and the price per million tokens, in and out; nothing else."""
+    from agent_runtimes.chat.commands.models import price_of
+    from agent_runtimes.models.offered import LANGUAGE_NOTE
+
+    assert price_of(QWEN) == "  $1.60 in · $6.40 out per million tokens"
+    assert price_of("no-such:model") == ""
+    assert LANGUAGE_NOTE.startswith("Runs the agent's conversation")
