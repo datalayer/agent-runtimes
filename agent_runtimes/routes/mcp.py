@@ -372,6 +372,11 @@ async def update_server(server_id: str, server: MCPServer) -> dict[str, Any]:
             raise HTTPException(
                 status_code=404, detail=f"Server not found: {server_id}"
             )
+        # Running, it is stopped: the next attach starts it with what changed
+        # (a new token, a new address), never the connection made before.
+        lifecycle_manager = get_mcp_lifecycle_manager()
+        if lifecycle_manager.is_server_running(server_id, is_config=server.is_config):
+            await lifecycle_manager.stop_server(server_id, is_config=server.is_config)
 
         return updated_server.model_dump()
 

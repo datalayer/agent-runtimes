@@ -38,7 +38,7 @@ def test_it_says_the_mark_and_datalayer_and_points_to_mcp() -> None:
 
     source = Path(datalayer.__file__).read_text()
     assert '"name": "Datalayer",' in source and "🪐" not in source
-    assert "run /mcp to see" in source and "/mcp-servers" not in source
+    assert "run /mcp to see" in source and "run /mcp-servers" not in source
 
 
 def test_browser_s_button_says_open_browser() -> None:
@@ -46,3 +46,101 @@ def test_browser_s_button_says_open_browser() -> None:
 
     assert browser.BUTTON_WORDS["chat"] == "Browser"
     assert set(browser.BUTTON_WORDS) == set(browser.VIEWS)
+
+
+def _tux(printed: list) -> object:
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        server_url="http://runtime",
+        agent_id="assistant",
+        console=SimpleNamespace(
+            print=lambda *a, **k: printed.append(" ".join(map(str, a)))
+        ),
+    )
+
+
+def _run_with(monkeypatch, answers: dict) -> tuple[list, list]:  # type: ignore[no-untyped-def]
+    """/datalayer against a runtime answering ``answers`` by (method, path)."""
+    import asyncio
+
+    import httpx
+
+    from agent_runtimes.chat.commands import datalayer
+
+    calls: list = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append((request.method, request.url.path))
+        status = answers.get((request.method, request.url.path), 404)
+        return httpx.Response(status, json={"name": "Datalayer", "detail": "refused"})
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kw: real(transport=httpx.MockTransport(handler), **kw),
+    )
+    monkeypatch.setenv("DATALAYER_API_KEY", "the-key")
+    printed: list = []
+    asyncio.run(datalayer.execute(_tux(printed)))
+    return calls, printed
+
+
+def test_registered_then_started_and_attached_to_the_agent(monkeypatch) -> None:
+    attach = "/api/v1/runtime-agents/assistant/mcp-servers/datalayer-mcp"
+    calls, printed = _run_with(
+        monkeypatch, {("POST", SERVERS_PATH): 201, ("POST", attach): 200}
+    )
+    assert calls == [("POST", SERVERS_PATH), ("POST", attach)]
+    assert any("☰ Datalayer" in line for line in printed)
+
+
+def test_a_changed_token_updates_it_and_attach_restarts_it(monkeypatch) -> None:
+    attach = "/api/v1/runtime-agents/assistant/mcp-servers/datalayer-mcp"
+    calls, _ = _run_with(
+        monkeypatch,
+        {
+            ("POST", SERVERS_PATH): 409,
+            ("PUT", f"{SERVERS_PATH}/datalayer-mcp"): 200,
+            ("POST", attach): 200,
+        },
+    )
+    assert calls[1:] == [("PUT", f"{SERVERS_PATH}/datalayer-mcp"), ("POST", attach)]
+
+
+def test_not_attached_is_not_said_connected(monkeypatch) -> None:
+    attach = "/api/v1/runtime-agents/assistant/mcp-servers/datalayer-mcp"
+    _, printed = _run_with(
+        monkeypatch, {("POST", SERVERS_PATH): 201, ("POST", attach): 502}
+    )
+    assert any("Could not connect to Datalayer: 502" in line for line in printed)
+    assert not any("☰ Datalayer" in line for line in printed)
+
+
+def test_a_registered_server_is_started_by_the_attach(monkeypatch) -> None:
+    import asyncio
+    from types import SimpleNamespace
+
+    from agent_runtimes.routes import agents as routes
+
+    started: list = []
+
+    class Lifecycle:
+        def is_server_running(self, server_id, is_config=None):  # type: ignore[no-untyped-def]
+            return False
+
+        async def start_server(self, server_id, config):  # type: ignore[no-untyped-def]
+            started.append((server_id, config))
+
+    registered = SimpleNamespace(is_config=False)
+    monkeypatch.setattr(
+        routes,
+        "get_mcp_manager",
+        lambda: SimpleNamespace(
+            get_server=lambda sid: registered if sid == "datalayer-mcp" else None
+        ),
+    )
+    selection = routes.McpServerSelection(id="datalayer-mcp", origin="catalog")
+    asyncio.run(routes._ensure_mcp_server_running(Lifecycle(), selection))
+    assert started == [("datalayer-mcp", registered)]

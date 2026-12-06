@@ -42,6 +42,9 @@ DEFAULT_MCP_URL = "https://mcp.datalayer.run/mcp"
 # Where the runtime keeps its MCP servers (routes/mcp.py, under /api/v1):
 # POST adds one, PUT /{id} updates it.
 SERVERS_PATH = "/api/v1/mcp/servers"
+# Where a registered server is started and attached to the agent, keeping the
+# servers it has (routes/agents.py).
+ATTACH_PATH = "/api/v1/runtime-agents/{agent}/mcp-servers/{server}"
 
 #: The identifier the server is registered under, so a second invocation
 #: updates the connection rather than adding a duplicate.
@@ -118,6 +121,14 @@ async def execute(tux: "CliTux") -> Optional[str]:
                 )
             response.raise_for_status()
             registered = response.json()
+            # Registered is not connected: the server is started (again, when
+            # the token or the URL changed) and attached to this agent,
+            # keeping the servers it has.
+            attached = await client.post(
+                f"{tux.server_url}{ATTACH_PATH.format(agent=tux.agent_id, server=SERVER_ID)}",
+                timeout=60.0,
+            )
+            attached.raise_for_status()
     except httpx.HTTPStatusError as error:
         tux.console.print(
             f"[red]Could not connect to Datalayer: "
