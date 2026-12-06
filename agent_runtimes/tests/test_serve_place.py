@@ -140,6 +140,7 @@ def test_serve_cloud_keeps_the_runtime_and_says_its_address(
         unmetered=False,
         ingress="https://run.example/agent-runtimes/ai-agents-pool/01m7",
         relay=SimpleNamespace(stop=lambda: stopped.append("relay")),
+        agent_uid="01AGENT",
     )
     asked: List[Dict[str, Any]] = []
 
@@ -159,7 +160,7 @@ def test_serve_cloud_keeps_the_runtime_and_says_its_address(
     text = "\n".join(said)
     assert "crawler is served on Datalayer by runtime runtime-7" in text
     assert "/api/v1/ag-ui/default/" in text
-    assert "`agent --runtime runtime-7`" in text
+    assert "Chat with it: `agent --resume 01AGENT`." in text
     assert "`agent runtimes pause runtime-7`" in text
 
 

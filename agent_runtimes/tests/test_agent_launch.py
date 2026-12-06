@@ -461,7 +461,8 @@ def test_exit_from_a_cloud_agent_left_running_says_resume_with_its_session() -> 
     finish_cloud(
         _launched(FakeClient()), can_ask=True, ask=lambda q, d: False, say=said.append
     )
-    assert "    agent --resume 01SESSION" in said[-1].splitlines()
+    # Known by its ULID alone: given the agent the launch runs.
+    assert "    agent --resume" in said[-1].splitlines()
 
 
 def test_a_prompt_ended_otherwise_still_says_its_session() -> None:
@@ -471,7 +472,7 @@ def test_a_prompt_ended_otherwise_still_says_its_session() -> None:
     session_open("runtime-1", "01OPEN")
     said: List[str] = []
     finish_cloud(_launched(FakeClient()), keep=True, say=said.append)
-    assert "    agent --resume 01OPEN" in said[-1].splitlines()
+    assert "    agent --resume" in said[-1].splitlines()
     # Said once: the next finish knows no session, and says the picker.
     said.clear()
     finish_cloud(_launched(FakeClient()), keep=True, say=said.append)
@@ -495,19 +496,27 @@ def test_left_running_names_the_agent_and_puts_each_command_on_its_line() -> Non
     assert asked == ["Pause the cloud agent Assistant? It is billed until you do."]
     assert said[-1].splitlines() == [
         "Left running until its reservation ends. "
-        "Go on with its session, reach it, or pause it:",
-        "    agent --resume 01AGENT:01SESSION",
-        "    agent --runtime runtime-1",
+        "Open a new session on it, go on with this one, or pause it:",
+        "    agent --resume 01AGENT             a new session",
+        "    agent --resume 01AGENT:01SESSION   this session",
         "    agent runtimes pause runtime-1",
     ]
-    # No session known: the picker, and the runtime's most recent session.
+    # No session known, nor the agent: the picker.
     said.clear()
     finish_cloud(_launched(FakeClient()), keep=True, say=said.append)
     assert said[-1].splitlines()[1:] == [
         "    agent --resume",
-        "    agent --resume runtime-1",
-        "    agent --runtime runtime-1",
         "    agent runtimes pause runtime-1",
+    ]
+    # A session known by its ULID alone, on an agent the launch knows.
+    said.clear()
+    launch = _launched(FakeClient())
+    launch.agent_uid = "01AGENT"
+    leave_session("runtime-1", "01SESSION")
+    finish_cloud(launch, keep=True, say=said.append)
+    assert said[-1].splitlines()[1:3] == [
+        "    agent --resume 01AGENT             a new session",
+        "    agent --resume 01AGENT:01SESSION   this session",
     ]
 
 
@@ -529,7 +538,7 @@ def test_the_end_of_a_session_pauses_the_runtime_unless_it_is_kept_running() -> 
     )
     assert client.paused == []
     # Reached by its uid, whatever its agent speaks: no protocol's address.
-    assert "    agent --runtime runtime-1" in said[-1].splitlines()
+    assert "agent --runtime" not in said[-1]
     assert "/ag-ui/" not in said[-1]
 
     client = FakeClient(stops=False)

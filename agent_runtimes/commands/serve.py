@@ -176,7 +176,11 @@ def serve_cloud(
         f"({launch.environment}, {reserved})."
     )
     say(f"Its address: {build_url(launch)}")
-    say(f"Chat with it: `agent --runtime {launch.runtime_name}`.")
+    say(
+        f"Chat with it: `agent --resume {launch.agent_uid}`."
+        if launch.agent_uid
+        else f"Chat with it: `agent connect {build_url(launch)}`."
+    )
     say(f"Pause it: `agent runtimes pause {launch.runtime_name}`.")
     return launch
 

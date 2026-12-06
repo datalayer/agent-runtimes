@@ -13,6 +13,7 @@ import signal
 import sys
 import threading
 import time
+from dataclasses import dataclass
 from enum import Enum
 from typing import TYPE_CHECKING, Any, Callable, List, NoReturn, Optional
 
@@ -932,6 +933,70 @@ def _joined_runtime(row: Any) -> str:
         raise typer.Exit(1)
 
 
+@dataclass(frozen=True)
+class AgentNamed:
+    """The agent `--resume <agent-ulid>` names, for a new session on it:
+    started on this machine (``agent_id``), or reached on the runtime that
+    runs it on Datalayer (``runtime``).
+    """
+
+    agent_uid: str
+    agent_id: Optional[str] = None
+    runtime: str = ""
+
+
+def _agent_named(uid: str) -> AgentNamed:
+    """The agent of this ULID, for a new session: `--resume <agent-ulid>`.
+
+    `--resume <agent-ulid>:<session-ulid>` goes on with a session; the agent's
+    ULID alone opens a new one on it, where it lives. On Datalayer it is
+    reached on the runtime one of its open sessions runs on; paused, it is
+    resumed with one of its sessions, which the refusal names. Every refusal is
+    one sentence and the exit.
+    """
+    from agent_runtimes.commands.sessions import _token, every_session
+    from agent_runtimes.sessions.agents import local_agent_uids
+
+    wanted = uid.strip().upper()
+    for spec_id, agent_uid in local_agent_uids().items():
+        if agent_uid.upper() == wanted:
+            return AgentNamed(agent_uid=wanted, agent_id=spec_id)
+    token = _token()
+    rows = (
+        [
+            row
+            for row in every_session(token)
+            if row.agent_uid.upper() == wanted and row.state != "ended"
+        ]
+        if token
+        else []
+    )
+    for row in rows:
+        if row.state == "open":
+            runtime = _joined_runtime(row)
+            if runtime:
+                return AgentNamed(agent_uid=wanted, runtime=runtime)
+    if rows:
+        print(
+            f"{GREEN_DARK}[ERROR]{RESET} Agent {wanted} is paused: "
+            f"`agent --resume {rows[0].session_address}` resumes it with that session.",
+            file=sys.stderr,
+        )
+        raise typer.Exit(1)
+    print(
+        f"{GREEN_DARK}[ERROR]{RESET} There is no agent {wanted} on this machine"
+        + (
+            " or on Datalayer"
+            if token
+            else "; not signed in, those on Datalayer are not read"
+        )
+        + ". `agent --resume <agent-ulid>:<session-ulid>` goes on with a session: "
+        "`agent sessions` lists yours.",
+        file=sys.stderr,
+    )
+    raise typer.Exit(1)
+
+
 def _session_named(
     uid: Optional[str],
     continue_last: bool,
@@ -966,18 +1031,8 @@ def _session_named(
             print(f"{GREEN_DARK}[ERROR]{RESET} {refused}", file=sys.stderr)
             raise typer.Exit(1)
         if not named:
-            # A runtime's uid: its most recent session that is not ended, as
-            # `agent --resume <runtime>` says when the agent is left running.
-            named = [
-                row
-                for row in every_session(token)
-                if row.runs_on == "runtime"
-                and row.runs_on_id.lower() == uid.strip().lower()
-                and row.state != "ended"
-            ][:1]
-        if not named:
             print(
-                f"{GREEN_DARK}[ERROR]{RESET} There is no session or runtime {uid} on this machine"
+                f"{GREEN_DARK}[ERROR]{RESET} There is no session {uid} on this machine"
                 + (
                     " or on Datalayer"
                     if token
@@ -1041,17 +1096,17 @@ def _prompt_session(
 
     if uid is not None and not uid.strip():
         _say(
-            "--resume with --prompt needs the session's uid: `agent sessions` lists yours."
+            "--resume with --prompt needs the session: "
+            "<agent-ulid>:<session-ulid>, which `agent sessions` lists."
         )
         raise typer.Exit(2)
-    plan = resume_plan(
-        _session_named(uid, continue_last, agent_id, local=local, cloud=cloud)
-    )
+    row = _session_named(uid, continue_last, agent_id, local=local, cloud=cloud)
+    plan = resume_plan(row)
     if plan.team_run or plan.agentspec_uid:
         what = "a team run's seat" if plan.team_run else "an agent's session"
         _say(
             f"Session {plan.uid} is {what}: --prompt goes on with an agent's session only; "
-            f"`agent --resume {plan.uid}` without --prompt starts what it is a session of."
+            f"`agent --resume {row.session_address}` without --prompt starts what it is a session of."
         )
         raise typer.Exit(2)
     if runtime and not plan.cloud:
@@ -1196,7 +1251,7 @@ def _launch_on_datalayer(
         console.print(f"[red]✗[/red] {refused}")
         raise typer.Exit(1)
     # The agent's name leads; the runtime's uid is said once, dimmed, for
-    # `agent --runtime` and `agent runtimes pause`.
+    # `agent runtimes pause`.
     if launch.unmetered:
         terms = "unmetered: no credits used, no time limit"
     elif launch.attached:
@@ -1576,12 +1631,10 @@ def main_callback(
     runtime: Optional[str] = typer.Option(
         None,
         "--runtime",
-        "-r",
-        help=(
-            "Attach to an agent already running on Datalayer, by its name "
-            "(implies --cloud; nothing is launched). With --spec, its agent "
-            "is made that agentspec's."
-        ),
+        # Not offered: `agent --resume <agent-ulid>` reaches an agent where it
+        # runs. Kept for `agent connect <runtime url>`, which reaches a
+        # runtime by its address.
+        hidden=True,
     ),
     continue_last: bool = typer.Option(
         False,
@@ -1592,7 +1645,11 @@ def main_callback(
     resume: Optional[str] = typer.Option(
         None,
         "--resume",
-        help="Go on with the session of this uid, where it lives (on this machine, or on Datalayer). With no uid: pick one, as `agent sessions` does.",
+        help=(
+            "<agent-ulid>:<session-ulid> goes on with that session, where it lives "
+            "(on this machine, or on Datalayer); <agent-ulid> opens a new session "
+            "on that agent. With nothing: pick one, as `agent sessions` does."
+        ),
     ),
     show_version: bool = typer.Option(
         False, "--version", "-v", help="Show version information"
@@ -1651,7 +1708,9 @@ def main_callback(
 
         agent -a crawler             # On Datalayer: a cloud runtime, billed by the second
 
-        agent --runtime <name>       # Back to an agent running on Datalayer
+        agent --resume <agent-ulid>  # A new session on that agent
+
+        agent --resume <agent-ulid>:<session-ulid>   # Back to that session
 
         agent -a assistant --prompt "/models" --prompt "Hello"
 
@@ -1684,6 +1743,16 @@ def main_callback(
             raise typer.Exit(1)
         local = True
         agentspec_id = harness
+
+    agent_resumed = ""
+    if resume and ":" not in resume:
+        # An agent's ULID alone: a new session on it, where it lives.
+        named_agent = _agent_named(resume)
+        resume, agent_resumed = None, named_agent.agent_uid
+        if named_agent.runtime:
+            runtime, cloud, local = named_agent.runtime, True, False
+        else:
+            agentspec_id, local, cloud = named_agent.agent_id, True, False
 
     if prompts:
         if query:
@@ -1863,6 +1932,8 @@ def main_callback(
         else:
             # Joined for the open session it runs: left running at the end.
             cloud_launch.joined = bool(joined)
+            if agent_resumed:
+                cloud_launch.agent_uid = agent_resumed
             # A runtime gone back to may not say its agentspec: its agent is `default`.
             agent_id = cloud_launch.agent_spec_id or agent_id or CLOUD_AGENT_NAME
     if cloud_launch is None and agent_id is None:

@@ -22,6 +22,7 @@ the flags answer it: ``--local``, ``--cloud``, ``--env``,
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import copy
 import functools
@@ -567,6 +568,9 @@ class CloudLaunch:
     #: The name of the agent it runs (``Assistant``), when known: what every
     #: line about it says, the runtime's uid said once, where needed.
     agent_name: str = ""
+    #: The ULID of the agent it runs, when known: what `agent --resume
+    #: <agent-ulid>` opens a new session on.
+    agent_uid: str = ""
 
     @property
     def named(self) -> str:
@@ -1775,6 +1779,7 @@ def launch_cloud(
         app=bool(agentspec),
         unmetered=bool(unmetered),
         agent_name=name,
+        agent_uid=str(agent_uid or ""),
     )
     status(f"Starting {name}…")
     if not wait_until_ready(relay.url):
@@ -1855,7 +1860,7 @@ def leave_session(runtime_name: str, uid: str) -> None:
 
 
 #: What leads the commands said for a cloud agent left running.
-TO_GO_ON = "Go on with its session, reach it, or pause it:"
+TO_GO_ON = "Open a new session on it, go on with this one, or pause it:"
 
 
 def command_line(command: str) -> str:
@@ -1865,26 +1870,57 @@ def command_line(command: str) -> str:
     return f"    {command}"
 
 
+def _agent_of_session(token: str, uid: str) -> str:
+    """The ULID of the agent a session open on Datalayer runs, as the Operator
+    says it; ``""`` when it does not say (the commands then fall back to the
+    picker, which lists the session).
+    """
+    from agent_runtimes.agent.cloud_sessions import live_session
+
+    try:
+        answer = asyncio.run(live_session(token, uid))
+    except Exception:  # noqa: BLE001 - a hint the picker stands in for
+        return ""
+    return str((answer or {}).get("agent_uid") or "")
+
+
+def session_address(launch: CloudLaunch, session: Optional[str]) -> str:
+    """The session as `agent --resume` names it, ``<agent-ulid>:<session-ulid>``,
+    or ``""``: a session the prompt knows by its ULID alone is given the agent
+    the launch runs, else the one the Operator says it runs.
+    """
+    if not session:
+        return ""
+    if ":" in session:
+        return session
+    if not launch.agent_uid:
+        launch.agent_uid = _agent_of_session(launch.relay.token, session)
+    return f"{launch.agent_uid}:{session}" if launch.agent_uid else ""
+
+
 def left_running_said(
     launch: CloudLaunch, lead: str, session: Optional[str] = None
 ) -> str:
     """How to go back to a cloud agent left running, and how to pause it: the
-    ``lead`` sentence, then each command on its own line — the session gone on with
-    (`agent --resume`; with no session known, the picker and the runtime's
-    most recent session, `agent --resume <runtime>`), the runtime
-    reached (`agent --runtime`, whatever its agent speaks), the runtime paused
-    (`agent runtimes pause`).
+    ``lead`` sentence, then each command on its own line — a new session on the
+    agent (`agent --resume <agent-ulid>`), this session gone on with (`agent
+    --resume <agent-ulid>:<session-ulid>`), the picker when neither is known,
+    the runtime paused (`agent runtimes pause`).
     """
-    resumes = (
-        [f"agent --resume {session}"]
-        if session
-        else ["agent --resume", f"agent --resume {launch.runtime_name}"]
-    )
+    address = session_address(launch, session)
+    agent = address.partition(":")[0] or launch.agent_uid
+    said = [
+        *([(f"agent --resume {agent}", "a new session")] if agent else []),
+        *([(f"agent --resume {address}", "this session")] if address else []),
+    ]
+    width = max((len(command) for command, _ in said), default=0)
+    resumes = [f"{command:<{width}}   {what}" for command, what in said] or [
+        "agent --resume"
+    ]
     return "\n".join(
         [
             lead,
             *(command_line(resume) for resume in resumes),
-            command_line(f"agent --runtime {launch.runtime_name}"),
             command_line(f"agent runtimes pause {launch.runtime_name}"),
         ]
     )
