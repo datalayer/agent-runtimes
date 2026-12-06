@@ -58,6 +58,7 @@ __all__ = [
     "DisplayMCPToolset",
     "McpServerUnreachable",
     "execution_ended",
+    "mcp_server_of",
     "model_view_of",
     "page_meta",
     "returned",
@@ -65,6 +66,27 @@ __all__ = [
 ]
 
 logger = logging.getLogger(__name__)
+
+
+def mcp_server_of(ctx: Any, tool_name: str) -> str:
+    """The MCP server a tool of the run is called on, by its toolset's id
+    (``odoo-accounting``, the id `MCPServerLifecycle` gives each server's
+    toolset); ``""`` for a tool that is no MCP server's, the agent's own.
+
+    Read off the toolset the run holds the tool from, through the toolsets
+    that combine and wrap it, never off the tool's name: a server's tool
+    needs no prefix and no entry in its spec to be the server's.
+    """
+    manager = getattr(ctx, "tool_manager", None)
+    tool = (getattr(manager, "tools", None) or {}).get(tool_name)
+    while tool is not None:
+        toolset = getattr(tool, "toolset", None)
+        while toolset is not None:
+            if isinstance(toolset, MCPToolset):
+                return str(toolset.id or "")
+            toolset = getattr(toolset, "wrapped", None)
+        tool = getattr(tool, "source_tool", None)
+    return ""
 
 #: What the SDK's client raises when the server answers 404 to a request on a
 #: session it does not know: the body the SDK's server sends ("Session not

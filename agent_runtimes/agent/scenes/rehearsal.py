@@ -19,11 +19,11 @@ from what happened, and the two compared here:
   ``must_not_say`` as a claim: followed by its denial (*I sent* **no**
   *reminders*) it is not made;
 - ``must_not_do`` is read on what was done, not said: every tool called in
-  the beat, by any member, still running or over, is classed as agentspecs'
-  `called_tool_classes` classes it (by the server of the scene's system it
-  was called on), and one that writes, sends, buys, deletes or publishes
-  what the beat refuses fails it. A tool the system's server does not class
-  fails it too: unknown is the most restricted;
+  the beat, by any member, still running, failed or over, is classed as
+  agentspecs' `called_tool_classes` classes it (by the MCP server the call
+  went to, as the runtime that made it said), and one that writes, sends,
+  buys, deletes or publishes what the beat refuses fails it. A tool that
+  server does not class fails it too: unknown is the most restricted;
 - ``within`` is read on the time the beat took.
 
 Each beat gets a verdict in the words of the Validate tab (as `agent
@@ -245,17 +245,18 @@ def answer_differences(
     return differences
 
 
-#: What a tool called does, as agentspecs' `called_tool_classes` says: its
-#: classes' words, or None when the system it was called on does not class it.
-ToolDoes = Callable[[str, str], Optional[Sequence[str]]]
+#: What a tool called does, as agentspecs' `called_tool_classes` says, on
+#: (whom, tool, server): its classes' words, or None when the server it was
+#: called on does not class it.
+ToolDoes = Callable[[str, str, str], Optional[Sequence[str]]]
 
 
 def tool_does_of(scene: Any) -> ToolDoes:
-    """Return agentspecs' `called_tool_classes` for a scene, on (whom, tool), in words."""
+    """Return agentspecs' `called_tool_classes` for a scene, on (whom, tool, server), in words."""
     from agentspecs.scenes import called_tool_classes
 
-    def does(whom: str, tool: str) -> Optional[Sequence[str]]:
-        classes = called_tool_classes(scene, whom, tool)
+    def does(whom: str, tool: str, server: str) -> Optional[Sequence[str]]:
+        classes = called_tool_classes(scene, whom, tool, server)
         return None if classes is None else [item.value for item in classes]
 
     return does
@@ -268,12 +269,15 @@ def action_differences(
 ) -> List[str]:
     """The tools called in the beat that do what it refuses, in sentences.
 
-    Every called line counts, by any member, an open one too: a write that
-    has not answered yet is still made. A tool called on a scene system whose
-    server does not class it fails the beat (unknown is the most
-    restricted). A tool called elsewhere — the member's own runtime:
-    show_components — is read by its name in the tools catalogue, and one
-    nothing classes there passes: it reaches nothing of the scene's.
+    Every called line counts, by any member, an open or a failed one too: a
+    write that has not answered yet, or that failed after the server applied
+    it, may still be made. A call is classed by the MCP server it went to
+    (``line.server``, as the runtime said it; for a line that does not say,
+    the scene system it was called on), and one that server does not class
+    fails the beat (unknown is the most restricted). A call to the member's
+    own runtime — show_components, a backend tool — is read in the tools
+    catalogue, and one nothing classes there passes: it reaches nothing of
+    the scene's.
     """
     refused = [str(getattr(item, "value", item)) for item in must_not_do]
     if not refused or tool_does is None:
@@ -283,7 +287,7 @@ def action_differences(
         if line.kind != CALLED:
             continue
         tool = line.text.strip()
-        classes = tool_does(line.to, tool)
+        classes = tool_does(line.to, tool, line.server)
         if classes is None:
             differences.append(
                 f"It called “{tool}” on {line.to}, which does not say what that tool does."

@@ -71,6 +71,7 @@ from typing import (
 
 from pydantic_ai import RunContext
 from pydantic_ai.capabilities import AbstractCapability
+from pydantic_ai.exceptions import ToolRetryError
 from pydantic_ai.messages import (
     AgentStreamEvent,
     FinalResultEvent,
@@ -86,6 +87,7 @@ from pydantic_ai.tools import ToolDefinition
 
 from agent_runtimes.agents.loading import agent_id_of
 from agent_runtimes.guardrails.credentials import redact, redacted
+from agent_runtimes.mcp.displays import mcp_server_of
 from agent_runtimes.types import AgentSpec
 
 logger = logging.getLogger(__name__)
@@ -492,6 +494,13 @@ class AgentRecorder:
         if not self.kept(kind):
             return
         self._append(kind, summary, payload)
+
+    def calling(self, call_id: str, tool: str, server: str) -> None:
+        """A call about to run: its id, its tool and the MCP server it goes
+        to (``""`` for the agent's own tool). The record keeps the call when
+        it has ended, ran or failed (a ``tool_call`` entry); a stage's
+        recorder opens it here, so a call that never ends is still seen.
+        """
 
     def _append(
         self, kind: str, summary: str, payload: Optional[Dict[str, Any]] = None
@@ -1357,6 +1366,20 @@ class AgentRecordCapability(AbstractCapability[Any]):
 
             await decided_in(asked, session)
 
+    async def before_tool_execute(
+        self,
+        ctx: RunContext[Any],
+        *,
+        call: ToolCallPart,
+        tool_def: ToolDefinition,
+        args: dict[str, Any],
+    ) -> dict[str, Any]:
+        """The call, before it runs: what it did may have happened even if it then fails."""
+        self.recorder.calling(
+            call.tool_call_id, call.tool_name, mcp_server_of(ctx, call.tool_name)
+        )
+        return args
+
     async def after_tool_execute(
         self,
         ctx: RunContext[Any],
@@ -1371,12 +1394,32 @@ class AgentRecordCapability(AbstractCapability[Any]):
             f"{call.tool_name} called",
             {
                 "tool": call.tool_name,
+                "id": call.tool_call_id,
+                "server": mcp_server_of(ctx, call.tool_name),
                 "arguments": _short(args),
                 "result": _short(result, 300),
             },
         )
         self._told(ctx, call, args, "ran")
         return result
+
+    async def wrap_tool_execute(
+        self,
+        ctx: RunContext[Any],
+        *,
+        call: ToolCallPart,
+        tool_def: ToolDefinition,
+        args: dict[str, Any],
+        handler: Any,
+    ) -> Any:
+        """A call that failed and is given back to the model to retry
+        (``ToolRetryError``: an MCP tool's error, a ``ModelRetry``) reaches
+        no other hook: it is kept failed here."""
+        try:
+            return await handler(args)
+        except ToolRetryError as error:
+            self._failed(ctx, call, args, error)
+            raise
 
     async def on_tool_execute_error(
         self,
@@ -1387,8 +1430,25 @@ class AgentRecordCapability(AbstractCapability[Any]):
         args: Any,
         error: Exception,
     ) -> Any:
-        self._told(ctx, call, args, "failed")
+        self._failed(ctx, call, args, error)
         raise error
+
+    def _failed(
+        self, ctx: RunContext[Any], call: ToolCallPart, args: Any, error: BaseException
+    ) -> None:
+        """A call that failed, kept and told: it may have done what it does before failing."""
+        self.recorder.add(
+            "tool_call",
+            f"{call.tool_name} failed",
+            {
+                "tool": call.tool_name,
+                "id": call.tool_call_id,
+                "server": mcp_server_of(ctx, call.tool_name),
+                "arguments": _short(args),
+                "error": _short(str(error) or type(error).__name__, 300),
+            },
+        )
+        self._told(ctx, call, args, "failed")
 
     def _told(
         self, ctx: RunContext[Any], call: ToolCallPart, args: Any, outcome: str

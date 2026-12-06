@@ -178,8 +178,9 @@ plays each beat's cue through the scene and judges it:
   found in the transcript in order (a member by its id or its shown name, a
   system by its id, server or `as`; a detail as a pattern or words; *a
   table* read off the answer), `must_say` / `must_not_say` on the entry's
-  answer, `must_not_do` on every tool called (its class, by the scene
-  system's server; a tool the server does not class fails), `within` on the
+  answer, `must_not_do` on every tool called, failed or still running
+  too (its class, by the MCP server the call went to as its runtime says;
+  a tool the server does not class fails), `within` on the
   time; each beat **passed**, **failed** with what
   differed, or **not run** with why — a member whose setup is incomplete
   leaves the beats that need it not run with its sentence. A scene with a

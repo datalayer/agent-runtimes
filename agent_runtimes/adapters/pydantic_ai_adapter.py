@@ -103,30 +103,44 @@ def model_messages(history: list[Any]) -> list[ModelMessage]:
     return messages
 
 
-def _tool_call_of(event: Any) -> dict[str, Any]:
-    """A tool call as the stream tells it: its id, its name and its arguments."""
+def _tool_call_of(event: Any, ctx: Any = None) -> dict[str, Any]:
+    """A tool call as the stream tells it: its id, its name, its arguments and,
+    for an MCP server's tool, the server it goes to (`mcp_server_of`)."""
+    from agent_runtimes.mcp.displays import mcp_server_of
+
     part = event.part
     try:
         arguments = part.args_as_dict()
     except Exception:  # Arguments the model wrote badly: the call is still told.
         arguments = {}
-    return {"id": part.tool_call_id, "name": part.tool_name, "arguments": arguments}
+    told = {"id": part.tool_call_id, "name": part.tool_name, "arguments": arguments}
+    server = mcp_server_of(ctx, part.tool_name)
+    if server:
+        told["server"] = server
+    return told
 
 
-def _tool_result_of(event: Any) -> dict[str, Any]:
+def _tool_result_of(event: Any, ctx: Any = None) -> dict[str, Any]:
     """A tool call's end as the stream tells it: what it returned, or why it
-    is retried (its return's ``outcome`` is ``retried``).
+    is retried (its return's ``outcome`` is ``retried``), and the MCP server
+    it went to, as its start says it.
     """
     from pydantic_ai.messages import is_retry
 
+    from agent_runtimes.mcp.displays import mcp_server_of
+
     part = event.part
     retried = is_retry(part)
-    return {
+    told = {
         "id": part.tool_call_id,
         "name": part.tool_name,
         "result": None if retried else part.content,
         "error": str(part.content) if retried else None,
     }
+    server = mcp_server_of(ctx, part.tool_name)
+    if server:
+        told["server"] = server
+    return told
 
 
 class PydanticAIAdapter(BaseAgent):
@@ -1012,13 +1026,15 @@ class PydanticAIAdapter(BaseAgent):
                             )
                         elif isinstance(ev, FunctionToolCallEvent):
                             await text_queue.put(
-                                StreamEvent(type="tool_call", data=_tool_call_of(ev))
+                                StreamEvent(
+                                    type="tool_call", data=_tool_call_of(ev, _run_ctx)
+                                )
                             )
                         elif isinstance(ev, FunctionToolResultEvent):
                             await text_queue.put(
                                 StreamEvent(
                                     type="tool_result",
-                                    data=_tool_result_of(ev),
+                                    data=_tool_result_of(ev, _run_ctx),
                                 )
                             )
 
