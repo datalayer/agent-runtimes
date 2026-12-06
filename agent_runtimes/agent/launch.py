@@ -912,12 +912,22 @@ def environment_choices(
     return choices
 
 
+def environment_question(agent_name: str = "") -> str:
+    """What the environment is asked with, naming the agent launched."""
+    return (
+        f"Choose the environment to launch {agent_name} agent"
+        if agent_name
+        else "Choose the environment to launch the agent"
+    )
+
+
 def choose_environment(
     environments: list[Any],
     *,
     environment: Optional[str] = None,
     can_ask: bool,
     ask: Optional[Callable[..., Optional[str]]] = None,
+    agent_name: str = "",
 ) -> Any:
     """The environment of a new cloud runtime: the one named, else the person's pick.
 
@@ -963,7 +973,7 @@ def choose_environment(
     shown = {"show_disabled": False, "show_hidden": False}
     while True:
         answer = (ask or _select)(
-            "In which environment?",
+            environment_question(agent_name),
             environment_choices(environments, **shown),
             default.name,
         )
@@ -1720,10 +1730,10 @@ def launch_cloud(
                 f"The runtime's agent is {agent_id}, your default agentspec "
                 "(`agent specs set-default <id>` sets another); -a <agentspec> for this launch."
             )
-    chosen = choose_environment(
-        offer.environments, environment=environment, can_ask=asking
-    )
     name = agent_name_of(agent_definition(agent_id, agentspec)[1], agent_id, label)
+    chosen = choose_environment(
+        offer.environments, environment=environment, can_ask=asking, agent_name=name
+    )
     unmetered = unmetered_launch()
     if unmetered:
         # DATALAYER_MAGIC_API_KEY is set: the runtime is sent it, consumes no

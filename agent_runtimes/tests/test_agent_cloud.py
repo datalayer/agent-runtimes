@@ -414,7 +414,7 @@ def test_a_new_runtime_asks_for_an_environment_and_runs_the_default_agentspec(
     try:
         # No agentspec asked for: the person's default runs, and is said.
         assert asked == [
-            "In which environment?",
+            "Choose the environment to launch Accountant agent",
         ]
         # The Agent is made first, from the catalogue's spec, with its launch
         # choices; the runtime is launched for it by its uid.

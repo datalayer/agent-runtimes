@@ -867,7 +867,13 @@ def test_the_environment_is_always_asked_unless_named_or_nobody_is_there(
     # every one listed, the default selected.
     started = launch.launch_cloud("crawler")
     started.relay.stop()
-    assert asked == [("In which environment?", ["ai-agents-env"], "ai-agents-env")]
+    assert asked == [
+        (
+            "Choose the environment to launch Crawler agent",
+            ["ai-agents-env"],
+            "ai-agents-env",
+        )
+    ]
     # Named with -e: not asked.
     asked.clear()
     started = launch.launch_cloud("crawler", environment="ai-agents-env")
@@ -970,7 +976,9 @@ def test_no_pulse_draws_while_a_question_is_built_and_asked(
 
     monkeypatch.setattr(questionary, "select", select)
     with launch.asking_quiets(activity.clear):
-        answer = launch._select("In which environment?", [("A", "a", "")], "a")
+        answer = launch._select(
+            "Choose the environment to launch the agent", [("A", "a", "")], "a"
+        )
     assert answer == "ai-agents-env"
     assert seen == [("built", None, False), ("asked", None, False)]
 
@@ -979,6 +987,10 @@ def _kept(store: List[Any], item: Any, result: Any) -> Any:
     """Keep ``item`` in ``store`` and answer ``result``, as a stub recording its calls."""
     store.append(item)
     return result
+
+
+#: How the recorded launches key the environment question, whatever agent it names.
+ENVIRONMENT_ASKED = "Choose the environment to launch …"
 
 
 def _start_recorded(
@@ -999,6 +1011,9 @@ def _start_recorded(
     monkeypatch.setattr(launch, "interactive", lambda: True)
 
     def select(question: str, choices: list, default: str) -> str:
+        # The environment question names the agent launched: one key for it.
+        if question.startswith("Choose the environment to launch "):
+            question = ENVIRONMENT_ASKED
         asked.append((question, [label for label, *_ in choices]))
         return answers[question]
 
@@ -1012,7 +1027,7 @@ def test_a_default_set_is_offered_and_a_new_agent_lists_the_specs(
     launch.set_default_agentspec("crawler")
     picked: List[str] = []
     first = "Which agent do you launch?"
-    env = "In which environment?"
+    env = ENVIRONMENT_ASKED
     # The default: straight to the environment, no spec list.
     client, asked = _start_recorded(
         monkeypatch, {first: launch.LAUNCH_DEFAULT, env: "ai-agents-env"}, []
@@ -1041,7 +1056,7 @@ def test_without_a_default_or_running_agents_the_specs_are_listed_first(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     picked: List[str] = []
-    env = "In which environment?"
+    env = ENVIRONMENT_ASKED
     client, asked = _start_recorded(monkeypatch, {env: "ai-agents-env"}, [])
     started = launch.launch_cloud(
         None, pick_agent=lambda: _kept(picked, "list", "terra")
@@ -1071,7 +1086,10 @@ def test_running_agents_are_asked_before_any_spec_and_go_back_without_one(
     # --spec: only that spec's agents are offered.
     client, asked = _start_recorded(
         monkeypatch,
-        {first: launch.LAUNCH_NEW, "In which environment?": "ai-agents-env"},
+        {
+            first: launch.LAUNCH_NEW,
+            ENVIRONMENT_ASKED: "ai-agents-env",
+        },
         runtimes,
     )
     started = launch.launch_cloud("crawler")
