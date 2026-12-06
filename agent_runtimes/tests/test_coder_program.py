@@ -22,6 +22,20 @@ def test_coder_launches_agent_with_the_coder_spec(monkeypatch) -> None:
     assert ran == [["--spec", "coder", "--local"]]
 
 
+def test_coder_alone_opens_the_workspace_not_the_commands(monkeypatch) -> None:
+    """`coder` alone is `agent --spec coder`: the welcome and the coder agent,
+    not the list of commands `agent-runtimes` prints."""
+    from agent_runtimes.agent.entrypoint import opens_workspace
+
+    assert opens_workspace("/usr/local/bin/coder")
+    monkeypatch.setattr(sys, "argv", ["/usr/local/bin/coder"])
+    shown: list[list[str]] = []
+    monkeypatch.setattr(entry, "main", lambda: shown.append(sys.argv[1:]))
+    entry.coder()
+    assert shown == [["--spec", "coder"]]
+    assert entry.draws_banner_first(shown[0])
+
+
 def test_the_coder_program_is_installed_and_its_spec_exists() -> None:
     assert (
         'coder = "agent_runtimes.main:coder"' in (ROOT / "pyproject.toml").read_text()

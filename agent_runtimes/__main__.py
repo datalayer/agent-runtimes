@@ -444,7 +444,7 @@ def main_callback(
 
     # When no subcommand is given, `agent` opens the interactive chat.
     if ctx.invoked_subcommand is None:
-        # Four console scripts share this callback. `agent` and `a` open the
+        # The console scripts share this callback. `agent`, `a` and `coder` open the
         # interactive workspace; `agent-runtimes` and `datalayer-agents` print
         # help, so scripts and documentation calling them keep behaving as they
         # read. Anything with a subcommand routes normally either way.
