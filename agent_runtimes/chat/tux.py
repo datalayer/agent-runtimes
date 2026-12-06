@@ -55,7 +55,7 @@ STYLE_ERROR = Style(color="red")  # Error states
 #: The slash commands that read nothing from the agent's runtime: they run
 #: when a cloud runtime does not answer, and every other one is refused then.
 RUNS_WITHOUT_RUNTIME = frozenset(
-    {"help", "exit", "cls", "about", "gif", "matrix", "status", "tools-last"}
+    {"help", "exit", "cls", "about", "egg-gif", "egg-matrix", "status", "tools-last"}
 )
 STYLE_WARNING = Style(color="yellow")  # Warning states
 

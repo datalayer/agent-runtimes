@@ -276,9 +276,14 @@ class TestNoEchoOfItsOwnTurn:
         assert "self.sync.note_local(response_text)" in source
 
 
-def test_the_matrix_command_is_matrix_not_rain() -> None:
-    """/matrix plays the Matrix rain; /rain is gone (the user, 5 December 2026)."""
-    from agent_runtimes.chat.commands import matrix
+def test_the_easter_eggs_say_they_are_eggs() -> None:
+    """/egg-matrix plays the Matrix rain and /egg-gif the black hole: no /matrix,
+    /gif or /rain."""
+    from agent_runtimes.chat.commands import gif, matrix
+    from agent_runtimes.chat.tux import RUNS_WITHOUT_RUNTIME
 
-    assert matrix.NAME == "matrix" and matrix.ALIASES == []
+    assert matrix.NAME == "egg-matrix" and matrix.ALIASES == []
+    assert gif.NAME == "egg-gif" and gif.ALIASES == []
+    assert {"egg-matrix", "egg-gif"} <= RUNS_WITHOUT_RUNTIME
+    assert not {"matrix", "gif"} & RUNS_WITHOUT_RUNTIME
     assert not (CHAT_DIR / "commands" / "rain.py").exists()
