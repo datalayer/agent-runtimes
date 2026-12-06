@@ -34,7 +34,7 @@ BUY_FROM_A_SHOP_SCENE_0_0_1 = SceneSpec.model_validate(
         "cast": [
             {
                 "member": "shopper",
-                "agent": "shop-at-online-shop:0.0.2",
+                "agent": "shopper:0.0.1",
                 "ref": "",
                 "server": "",
                 "role": "initiator",
@@ -42,7 +42,7 @@ BUY_FROM_A_SHOP_SCENE_0_0_1 = SceneSpec.model_validate(
                 "talks_to": [{"member": "online-shop-demo", "over": "a2a"}],
                 "persona": {
                     "name": "Shopper",
-                    "face": "🧺",
+                    "face": "🛍️",
                     "line": "I shop for you, and bring back what the shop says.",
                 },
                 "brief": "Ask the Online Shop for every product, quote and order, one request each time, and report what it answers without adding to it. Do not question the audience first: a cue is the whole of what it says, and nobody is standing there to answer you back. A cue that says what to place an order for is the go-ahead: ask the shop to place that test order.",

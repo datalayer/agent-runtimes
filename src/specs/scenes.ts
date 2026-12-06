@@ -31,7 +31,7 @@ export const BUY_FROM_A_SHOP_SCENE_0_0_1: SceneSpec = {
   cast: [
     {
       member: 'shopper',
-      agent: 'shop-at-online-shop:0.0.2',
+      agent: 'shopper:0.0.1',
       ref: '',
       server: '',
       role: 'initiator',
@@ -44,7 +44,7 @@ export const BUY_FROM_A_SHOP_SCENE_0_0_1: SceneSpec = {
       ],
       persona: {
         name: 'Shopper',
-        face: '🧺',
+        face: '🛍️',
         line: 'I shop for you, and bring back what the shop says.',
       },
       brief:

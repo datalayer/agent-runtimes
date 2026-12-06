@@ -3813,7 +3813,6 @@ AGENT_BEHAVIOURS: Dict[str, Dict[str, str]] = {
     "scientific-notebook-assistant": {},
     "sheet-maker": {},
     "ship-or-fix": {},
-    "shop-at-online-shop": {},
     "shop-concierge": {},
     "shopper": {
         "shopify.get_product": "do_it",
@@ -4473,7 +4472,6 @@ AGENT_ESCALATIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
     "scientific-notebook-assistant": {},
     "sheet-maker": {},
     "ship-or-fix": {},
-    "shop-at-online-shop": {},
     "shop-concierge": {},
     "shopper": {},
     "shopper-demo": {},

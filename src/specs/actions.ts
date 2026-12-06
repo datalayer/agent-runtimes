@@ -3907,7 +3907,6 @@ export const AGENT_BEHAVIOURS: Record<
   'scientific-notebook-assistant': {},
   'sheet-maker': {},
   'ship-or-fix': {},
-  'shop-at-online-shop': {},
   'shop-concierge': {},
   shopper: {
     'shopify.get_product': 'do_it',
@@ -4572,7 +4571,6 @@ export const AGENT_ESCALATIONS: Record<
   'scientific-notebook-assistant': {},
   'sheet-maker': {},
   'ship-or-fix': {},
-  'shop-at-online-shop': {},
   'shop-concierge': {},
   shopper: {},
   'shopper-demo': {},
