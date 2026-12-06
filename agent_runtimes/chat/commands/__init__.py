@@ -70,7 +70,7 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
         "Sessions",
         ("sessions", "pause", "resume", "transfer", "swap"),
     ),
-    ("Context", ("context", "context_export")),
+    ("Context", ("context", "export")),
     (
         "Agents",
         (
@@ -161,7 +161,7 @@ def build_registry(
         code_sandbox,
         codemode,
         context,
-        context_export,
+        export,
         datalayer,
         decisions,
         exit,
@@ -200,7 +200,7 @@ def build_registry(
         skills,
         code_sandbox,
         codemode,
-        context_export,
+        export,
         datalayer,
         tools_last,
         cls,

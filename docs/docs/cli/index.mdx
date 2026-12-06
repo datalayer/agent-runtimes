@@ -716,13 +716,18 @@ on the entry's answer, `must_not_do` on every tool called in the beat, by any
 member, still running or over, and `within` on the time the beat took.
 
 `must_not_do` judges what was done, not what was said: an answer that keeps
-to its beat may well say *No reminders sent until you approve*. Each tool
-called on a system of the scene is classed by that system's MCP server in
-agentspecs, and one that does a refused class fails the beat (*It called
-“odoo_accounting_post_invoice”, which writes.*); a tool the server does not
-class fails it too, since unknown is the most restricted. A tool called on
-the member's own runtime (`show_components`) is read by its name in the
-tools catalogue, and passes when nothing classes it there.
+to its beat may well say *No reminders sent until you approve*. A call is
+in the transcript from the moment it starts, so one that fails (the server
+may have applied it first) or never answers counts as much as one that
+answered; a call the agent's rules stopped before it ran is not one. Each
+call is classed by the MCP server it went to, as the runtime that made it
+says (the toolset it was called on, told over A2A with the call), never by
+the tool's name: a server's tool needs no prefix. One that does a refused
+class fails the beat (*It called “odoo_accounting_post_invoice”, which
+writes.*); a tool the server does not class fails it too, since unknown is
+the most restricted. A tool of the member's own runtime (`show_components`,
+a backend tool) is read in the tools catalogue, by its id or the method
+that runs it, and passes when nothing classes it there.
 
 Each beat gets a verdict in the words of the Validate tab: **passed**,
 **failed** with what differed, or **not run** with why. A member whose setup
@@ -936,7 +941,7 @@ Signed out, only the sessions of this machine are listed, and only this machine 
 | `/codemode` | `Esc O` | Toggle codemode on/off |
 | `/agents` | `Esc A` | List agents on the server |
 | `/tools-last` | `Esc L` | Show tool calls from last response |
-| `/context-export` | `Esc E` | Export context to CSV |
+| `/export` | `Esc E` | Export context to CSV |
 | `/notebook` | `Esc N` | Open the agent's notebook page in your browser, on the session's Jupyter server: locally, the local server's; on Datalayer, through the relay, with the runtime's Jupyter server. See [Slash commands on a cloud runtime](#slash-commands-on-a-cloud-runtime) |
 | `/document` | `Esc F` | Open the agent's document page in your browser, the same way as `/notebook` |
 | `/exit` | `Esc Q` | Exit the interactive session: the farewell first; with a session open, it then says the session pauses as its runtime stops, right above the question whether to stop a cloud agent |

@@ -403,3 +403,11 @@ def test_codemode_is_its_command_name() -> None:
     assert codemode.NAME == "codemode"
     assert codemode.ALIASES == []
     assert codemode.SHORTCUT == "escape o"
+
+
+def test_export_is_its_command_name() -> None:
+    """/export exports the context; /context-export is no command."""
+    from agent_runtimes.chat.commands import export
+
+    assert export.NAME == "export"
+    assert export.ALIASES == []
