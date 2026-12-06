@@ -16,7 +16,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
 import { BelowPromptFooter, BelowPromptHeader, InPromptHeader } from '..';
-import { clearOfAssistant, spaceLength } from '../stack';
+import { clearOfAssistant, cornerOverlap, spaceLength } from '../stack';
 
 async function render(element: React.ReactElement) {
   const container = document.createElement('div');
@@ -213,6 +213,20 @@ describe('a band clear of the floating assistant', () => {
     expect(spaceLength(4, ['0'])).toBe('24px');
   });
 
+  it('leaves free only what of the corner reaches the band', () => {
+    // The assistant covers 112px from the window's right edge.
+    // A band to that edge: all of it.
+    expect(cornerOverlap('112px', 1200, 1200)).toBe(112);
+    // A band ending 300px before it, a panel on its right: none — its
+    // controls at its right end, with its own margin (the user, 6 December 2026).
+    expect(cornerOverlap('112px', 900, 1200)).toBe(0);
+    // A band ending 40px before it: what reaches past those 40px.
+    expect(cornerOverlap('112px', 1160, 1200)).toBe(72);
+    // No assistant in a corner.
+    expect(cornerOverlap('', 1200, 1200)).toBeNull();
+    expect(cornerOverlap('  ', 1200, 1200)).toBeNull();
+  });
+
   it('marks and pads only the band that asks', async () => {
     const { container, root } = await render(
       <BelowPromptFooter
@@ -235,9 +249,8 @@ describe('a band clear of the floating assistant', () => {
     )!;
     expect(clear.hasAttribute('data-clears-assistant')).toBe(true);
     expect(other.hasAttribute('data-clears-assistant')).toBe(false);
-    expect(window.getComputedStyle(clear).paddingRight).toBe(
-      'var(--assistant-clearance, 16px)',
-    );
+    // No assistant in a corner: its own padding.
+    expect(window.getComputedStyle(clear).paddingRight).toBe('16px');
     expect(window.getComputedStyle(other).paddingRight).not.toContain(
       '--assistant-clearance',
     );
