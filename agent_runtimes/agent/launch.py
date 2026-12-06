@@ -1512,6 +1512,22 @@ def label_agent(client: Any, token: str, runtime: Any, agent_spec_id: str) -> bo
     return True
 
 
+def runtime_agent_uid(relay_url: str) -> str:
+    """The ULID of the agent the runtime serves (`CLOUD_AGENT_NAME`), as the
+    runtime says it: what its sessions' addresses name,
+    ``<agent-ulid>:<session-ulid>``, and what `agent --resume <agent-ulid>`
+    finds. Not the ULID of the Agent object a launch makes (`make_agent`):
+    the runtime mints its agent's own. ``""`` when the runtime does not say
+    (a session's address is then asked of the Operator, `session_address`).
+    """
+    from agent_runtimes.sessions.remote import agent_uid_at
+
+    try:
+        return agent_uid_at(relay_url, CLOUD_AGENT_NAME, timeout=10.0)
+    except Exception:  # noqa: BLE001 - a hint the Operator stands in for
+        return ""
+
+
 def find_running(offer: CloudOffer, name: str) -> Any:
     """The running agent runtime ``--runtime`` names, by its name, uid or given name."""
     for runtime in offer.running:
@@ -1587,6 +1603,7 @@ def _attach(
         except CloudRefused:
             relay.stop()
             raise
+    back.agent_uid = runtime_agent_uid(relay.url)
     return back
 
 
@@ -1736,6 +1753,9 @@ def launch_cloud(
     offer = offer or read_offer(client)
     if runtime:
         named = find_running(offer, runtime)
+        if runtime_phases(client).get(str(named.runtime_name).lower()) == "paused":
+            # Paused: resumed first, then reached as a running one is.
+            named = resume_running(client, named, status)
         back = _attach(
             named,
             agent_spec_id=agent_id,
@@ -1878,7 +1898,6 @@ def launch_cloud(
         app=bool(agentspec),
         unmetered=bool(unmetered),
         agent_name=name,
-        agent_uid=str(agent_uid or ""),
     )
     status(f"Starting {name}…")
     if not wait_until_ready(relay.url):
@@ -1914,6 +1933,7 @@ def launch_cloud(
         raise RuntimeError(
             f"The agent of {launch.runtime_name} did not come up; the runtime was deleted."
         )
+    launch.agent_uid = runtime_agent_uid(relay.url)
     return launch
 
 

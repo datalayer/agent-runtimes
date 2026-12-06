@@ -113,6 +113,13 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
         session.agent_uid = str(described.get("agent_uid") or session.agent_uid)
         if described.get("agent"):
             session.agent_id = str(described["agent"])
+    cloud_runtime = getattr(tux, "cloud_runtime", None)
+    if cloud_runtime:
+        # Said with `agent --resume <agent-ulid>:<session-ulid>` if the
+        # runtime is left running, even with no message sent after it.
+        from agent_runtimes.agent.launch import session_open
+
+        session_open(cloud_runtime, uid)
     agent = (
         described.get("agent")
         or described.get("agent_spec_id")

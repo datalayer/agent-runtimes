@@ -664,6 +664,27 @@ def joined_runtime(row: Paused, running: Callable[[], Sequence[str]]) -> str:
     return ""
 
 
+def paused_runtime(row: Paused, listed: Callable[[], Sequence[str]]) -> str:
+    """The runtime a paused session paused with, to be resumed and the
+    session gone on with there: its uid, when the session ran on a runtime on
+    Datalayer that ``listed`` (the names and uids of the person's runtimes,
+    paused ones among them) still lists. ``""`` otherwise: the session is
+    then resumed on a new runtime.
+
+    Its agent is there, under the ULID the session's address names: a new
+    runtime's agent has another, and holds none of its sessions.
+    """
+    if (
+        row.state != "paused"
+        or row.where != ON_DATALAYER
+        or row.team_run
+        or row.runs_on != "runtime"
+        or row.runs_on_id in ("", "local")
+    ):
+        return ""
+    return row.runs_on_id if row.runs_on_id in set(listed()) else ""
+
+
 def fork_command(row: Paused) -> str:
     """The command that forks a session to go on from it: a team run's
     seat is forked with its run, any other session by its address.
@@ -742,6 +763,7 @@ __all__ = [
     "fork_command",
     "holder",
     "joined_runtime",
+    "paused_runtime",
     "process_gone",
     "RunsElsewhere",
     "is_listed",
