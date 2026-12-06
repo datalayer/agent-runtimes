@@ -960,7 +960,8 @@ def _call_attributes(
 ) -> Dict[str, Any]:
     """A call's span attributes: where it went is the server the runtime said
     it went to, never guessed from the tool's name; no server is the member's
-    own tool (a harness's step is its workspace's)."""
+    own tool (a harness's step is its workspace's).
+    """
     attributes: Dict[str, Any] = {
         "gen_ai.operation.name": "execute_tool",
         "gen_ai.agent.name": member.name,

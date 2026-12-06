@@ -95,7 +95,8 @@ def mcp_server_of_tools(
     server: str, tools: Dict[str, str], *, fails: bool = False
 ) -> Any:
     """An MCP server in this process, its toolset given the id ``server`` as a
-    runtime gives each server's: each tool answering its text, or raising."""
+    runtime gives each server's: each tool answering its text, or raising.
+    """
     from mcp.server.mcpserver import MCPServer
     from pydantic_ai.mcp import MCPToolset
 
@@ -1302,7 +1303,8 @@ def _writing_stage(scene: Any, server: str, factory: Callable[[Any], Agent]) -> 
     """The scene's stage with the Bookkeeper connected to ``server`` to write,
     and its rules letting it: a read connection is given only the server's
     reads, a rule that asks first stops the call before it runs, and the
-    test is to see what a call that runs does."""
+    test is to see what a call that runs does.
+    """
     from dataclasses import replace
 
     members, entry = members_of(scene)

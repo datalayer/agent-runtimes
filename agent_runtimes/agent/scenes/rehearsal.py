@@ -301,7 +301,8 @@ def action_differences(
 
 def _bare(tool: str, server: str) -> str:
     """A tool by its name on its server: a call of the agent's code names it
-    ``server__tool`` (the sandbox's proxy), which no server's spec says."""
+    ``server__tool`` (the sandbox's proxy), which no server's spec says.
+    """
     for prefix in {server, server.replace("-", "_")} if server else ():
         if tool.startswith(f"{prefix}__"):
             return tool[len(prefix) + 2 :]

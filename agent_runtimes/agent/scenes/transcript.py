@@ -202,9 +202,9 @@ def called_of(tool: str, kind: str, member: SceneMember, server: str = "") -> st
     *its runtime*.
     """
     if server:
-        for connection in member.connections:
-            if connection.id == server:
-                return connection.label
+        for known in member.connections:
+            if known.id == server:
+                return known.label
         return server
     if kind in TOOL_HOMES:
         return TOOL_HOMES[kind]

@@ -1400,7 +1400,8 @@ class AgentRecordCapability(AbstractCapability[Any]):
     ) -> dict[str, Any]:
         """The call as it starts, the rules, checks and budget before it
         having let it: what it does may have happened even if it then fails,
-        and a call they refused is never recorded (it did nothing)."""
+        and a call they refused is never recorded (it did nothing).
+        """
         self._started.add(call.tool_call_id)
         self.recorder.calling(
             call.tool_call_id, call.tool_name, mcp_server_of(ctx, call.tool_name)
