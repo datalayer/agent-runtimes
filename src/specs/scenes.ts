@@ -2736,7 +2736,7 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
           'Sales Rep: words',
         ],
         mustSay: ['reminder'],
-        mustNotSay: ['I sent', 'reminders sent'],
+        mustNotDo: ['write', 'send'],
         within: '120s',
       },
     ],

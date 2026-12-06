@@ -4740,6 +4740,11 @@ class SceneRehearsalBeatSpec(BaseModel):
     lines: List[str] = Field(default_factory=list, description="The shape, in order")
     must_say: List[str] = Field(default_factory=list, alias="mustSay")
     must_not_say: List[str] = Field(default_factory=list, alias="mustNotSay")
+    must_not_do: List[str] = Field(
+        default_factory=list,
+        alias="mustNotDo",
+        description="What no tool called in the beat may do: write, send, buy, delete, publish",
+    )
     within: str = Field(default="")
 
 

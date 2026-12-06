@@ -123,6 +123,15 @@ export const SCENE_SCHEMA: JsonSchema = {
           title: 'Must Not Say',
           type: 'array',
         },
+        must_not_do: {
+          description:
+            'What no tool called in the beat may do: write, send, buy, delete, publish',
+          items: {
+            $ref: '#/$defs/ActionClass',
+          },
+          title: 'Must Not Do',
+          type: 'array',
+        },
         within: {
           default: '',
           description: 'The time the beat may take',

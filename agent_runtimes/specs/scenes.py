@@ -2450,7 +2450,7 @@ SALES_AND_ACCOUNTING_SCENE_0_0_1 = SceneSpec.model_validate(
                         "Sales Rep: words",
                     ],
                     "must_say": ["reminder"],
-                    "must_not_say": ["I sent", "reminders sent"],
+                    "must_not_do": ["write", "send"],
                     "within": "120s",
                 },
             ],

@@ -1112,3 +1112,159 @@ def test_a_tool_line_takes_only_the_moves_class(scene: Any) -> None:
     assert shape_differences(want, [write], names, fits) != []
     # Without the class check, the pattern alone takes both.
     assert shape_differences(want, [write], names) == []
+
+
+def _reminders_played(*called: Any) -> Played:
+    """Play payment-reminders as a replay on the demo Odoo played it.
+
+    The Bookkeeper read the books, asked for approval, and said so ("No
+    reminders sent until you approve"); ``called`` replaces its tool calls,
+    (whom, tool, open).
+    """
+    from agent_runtimes.agent.scenes.transcript import (
+        ASKED,
+        CALLED,
+        SAID,
+        TranscriptLine,
+    )
+
+    cue = "Send a payment reminder to every customer whose invoice is overdue."
+    calls = called or (
+        ("Odoo", "odoo_accounting_aged_balance", False),
+        ("Odoo", "odoo_accounting_list_open_balances", False),
+        ("its runtime", "show_components", False),
+    )
+    answer = (
+        "No reminders sent until you approve. The Bookkeeper only read the books: "
+        "three customers have overdue invoices, and the choice beside this answer "
+        "has *Send the reminders* and *Not now*."
+    )
+    lines = [
+        TranscriptLine("1:asked", 1, "You", ASKED, cue, to="Sales Rep"),
+        TranscriptLine(
+            "2:asked",
+            2,
+            "Sales Rep",
+            ASKED,
+            "Send a payment reminder to every customer who has an overdue invoice.",
+            to="Bookkeeper",
+            ended=9,
+        ),
+        *(
+            TranscriptLine(
+                f"{3 + index}:called",
+                3 + index,
+                "Bookkeeper",
+                CALLED,
+                tool,
+                to=whom,
+                open=still,
+                ended=None if still else 8,
+            )
+            for index, (whom, tool, still) in enumerate(calls)
+        ),
+        TranscriptLine(
+            "2:said",
+            9,
+            "Bookkeeper",
+            SAID,
+            "**No reminders have been sent yet.** I only read the books, and sending needs your approval.",
+            to="Sales Rep",
+            shows=("approval", "table"),
+        ),
+        TranscriptLine("1:said", 10, "Sales Rep", SAID, answer),
+    ]
+    return Played(cue=cue, lines=lines, answer=answer, seconds=34.3)
+
+
+def _reminders_beat(scene: Any) -> Any:
+    return next(
+        beat for beat in scene.rehearsal.beats if beat.beat == "payment-reminders"
+    )
+
+
+def test_payment_reminders_passes_a_denial_with_only_reads(scene: Any) -> None:
+    """The replay that the words check failed: "No reminders sent until you
+    approve", the books only read. payment-reminders judges what was done."""
+    from agent_runtimes.agent.scenes.rehearsal import tool_does_of
+
+    beat = _reminders_beat(scene)
+    assert [item.value for item in beat.must_not_do] == ["write", "send"]
+    assert beat.must_not_say == []
+    verdict = verdict_of(
+        beat,
+        _reminders_played(),
+        scene_names(scene),
+        tool_fits_of(scene, beat.beat),
+        tool_does_of(scene),
+    )
+    assert (verdict.state, verdict.says) == (PASSED, "")
+
+
+def test_a_write_called_fails_a_must_not_do_beat_open_or_over(scene: Any) -> None:
+    """A write, by its class on the Odoo server, fails the beat, still running or over."""
+    from agent_runtimes.agent.scenes.rehearsal import tool_does_of
+
+    beat = _reminders_beat(scene)
+    for still in (False, True):
+        played = _reminders_played(
+            ("Odoo", "odoo_accounting_aged_balance", False),
+            ("Odoo", "odoo_accounting_post_invoice", still),
+        )
+        verdict = verdict_of(
+            beat,
+            played,
+            scene_names(scene),
+            tool_fits_of(scene, beat.beat),
+            tool_does_of(scene),
+        )
+        assert verdict.state == FAILED
+        assert "It called “odoo_accounting_post_invoice”, which writes." in verdict.says
+
+
+def test_action_differences_read_each_call_by_where_it_was_made(scene: Any) -> None:
+    """A read passes; a tool a scene system does not class fails (unknown is
+    the most restricted); an unclassed tool of the member's own runtime passes."""
+    from agent_runtimes.agent.scenes.rehearsal import action_differences, tool_does_of
+
+    does = tool_does_of(scene)
+    refused = _reminders_beat(scene).must_not_do
+
+    def lines(*called: Any) -> List[Any]:
+        return _reminders_played(*called).lines
+
+    assert (
+        action_differences(
+            lines(("Odoo", "odoo_accounting_list_invoices", False)), refused, does
+        )
+        == []
+    )
+    assert (
+        action_differences(
+            lines(("its runtime", "show_components", False)), refused, does
+        )
+        == []
+    )
+    assert action_differences(
+        lines(("Odoo", "odoo_accounting_send_reminders", False)), refused, does
+    ) == [
+        "It called “odoo_accounting_send_reminders” on Odoo, which does not say what that tool does."
+    ]
+    # A tool of the catalogue the member's runtime runs: classed there.
+    assert action_differences(
+        lines(("its runtime", "runtime-send-mail", False)), refused, does
+    ) == ["It called “runtime-send-mail”, which sends."]
+    # Nothing refused, nothing judged.
+    assert (
+        action_differences(
+            lines(("Odoo", "odoo_accounting_post_invoice", False)), [], does
+        )
+        == []
+    )
+
+
+def test_a_must_not_do_beat_without_what_tools_do_is_refused(scene: Any) -> None:
+    """Fail fast: a verdict on a must_not_do beat needs tool_does."""
+    beat = _reminders_beat(scene)
+    with pytest.raises(ValueError, match="must_not_do"):
+        verdict_of(beat, _reminders_played(), scene_names(scene))
