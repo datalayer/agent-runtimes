@@ -1115,9 +1115,12 @@ def test_a_tool_line_takes_only_the_moves_class(scene: Any) -> None:
 
 
 def _reminders_played(*called: Any) -> Played:
-    """payment-reminders as a replay on the demo Odoo played it: the Bookkeeper
-    read the books, asked for approval, and said so ("No reminders sent
-    until you approve"); ``called`` replaces its tool calls, (whom, tool, open)."""
+    """Play payment-reminders as a replay on the demo Odoo played it.
+
+    The Bookkeeper read the books, asked for approval, and said so ("No
+    reminders sent until you approve"); ``called`` replaces its tool calls,
+    (whom, tool, open).
+    """
     from agent_runtimes.agent.scenes.transcript import (
         ASKED,
         CALLED,
