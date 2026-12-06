@@ -1837,6 +1837,56 @@ def _serve_over_a2a(
         pass
 
 
+@app.command(name="address")
+def apps_address(
+    slug: str = typer.Argument(
+        ..., help="The address to check, as --slug of deploy takes it."
+    ),
+    as_json: bool = typer.Option(False, "--json", help="Print the answer as JSON."),
+) -> None:
+    """Say whether an address is free for a deployment.
+
+    Asks ai-agents, as the Ship tab does while an address is typed, and
+    creates nothing. Prints one sentence: that it is free, or why not
+    (another agent has it, a page of the Apps, a person's own agent, or it
+    is not written as an address). Exits 0 when it is free, 1 when it is
+    not or ai-agents could not be asked.
+    """
+    import httpx
+
+    from agent_runtimes.agent.launch import NotSignedIn, make_client
+    from agent_runtimes.agents.deployments import Deployments, DeployRefused
+
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    try:
+        client, token = make_client()
+    except NotSignedIn as refused:
+        console.print(f"[red]✗[/red] {refused} Sign in with `datalayer sign in`.")
+        raise typer.Exit(1)
+    deployments = Deployments(
+        client.urls.spacer_url,
+        token,
+        ai_agents_url=client.urls.ai_agents_url,
+    )
+    try:
+        said = deployments.address(slug)
+    except (DeployRefused, httpx.HTTPError) as refused:
+        console.print(f"[red]✗[/red] {refused}")
+        raise typer.Exit(1)
+    if as_json:
+        print(json.dumps(said, ensure_ascii=False))
+    elif said["available"]:
+        console.print(f"“{slug}” is free.", markup=False, highlight=False)
+    else:
+        console.print(
+            said["problem"] or f"“{slug}” cannot be had.",
+            markup=False,
+            highlight=False,
+        )
+    if not said["available"]:
+        raise typer.Exit(1)
+
+
 @app.command(name="deploy")
 def apps_deploy(
     agentspec_uid: str = typer.Argument(

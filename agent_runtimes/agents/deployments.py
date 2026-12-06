@@ -237,6 +237,25 @@ class Deployments:
             "Whether the deployment is always on could not be read",
         )
 
+    def address(self, slug: str) -> dict[str, Any]:
+        """Whether an address can be had, as ai-agents says it: ``available``,
+        ``taken`` (somebody or something has it: another agent, a page of the
+        Apps, a person's own agent) and ``problem``, its sentence when not.
+
+        Read only (``GET …/deployments/slugs/{slug}``), as the Ship field asks
+        it while its address is typed.
+        """
+        body = self._answer(
+            self.http.get(f"{self.agents}/slugs/{quote(slug, safe='')}"),
+            "Whether the address is free could not be read",
+        )
+        return {
+            "slug": slug,
+            "available": bool(body.get("available")),
+            "taken": bool(body.get("taken")),
+            "problem": str(body.get("problem") or ""),
+        }
+
     def delete(self, uid: str) -> None:
         self._answer(
             self.http.delete(f"{self.agents}/{quote(uid, safe='')}"),
