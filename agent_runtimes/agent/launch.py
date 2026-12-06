@@ -1107,6 +1107,17 @@ def minutes_left(expired_at: Any, now: Optional[float] = None) -> Optional[int]:
     return max(0, int((end - now) // 60))
 
 
+def spinning(words: str) -> Any:
+    """A spinner beside ``words`` while what it wraps runs, gone after it.
+
+    Drawn by rich's status line (``dots``), in the terminal only: away from
+    one it says nothing.
+    """
+    from rich.console import Console
+
+    return Console().status(words, spinner="dots")
+
+
 def runtime_phases(client: Any) -> dict[str, str]:
     """The phase of each of the person's runtimes, by uid, as their Agents
     say it (``GET /agents``: running, paused…); empty when they cannot be read.
@@ -1667,7 +1678,12 @@ def launch_cloud(
     )
     started = None
     if reconnect and not agentspec:
-        phases = runtime_phases(client) if asking else {}
+        phases: dict[str, str] = {}
+        if asking:
+            # The agents' phases and sessions are read before the question: said,
+            # with a spinner, so the wait reads as work.
+            with spinning("Reading sessions…"):
+                phases = runtime_phases(client)
         started = choose_start(
             offer.running,
             can_ask=asking,
