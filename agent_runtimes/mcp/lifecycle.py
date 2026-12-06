@@ -56,6 +56,18 @@ class _ToolsNotListed(Exception):
 #: in seconds, before it is left to end on its own.
 MCP_SERVER_START_GRACE = 5.0
 
+#: The transports :class:`MCPServer` names for a server spoken to over HTTP
+#: (``http`` and ``streamable-http``): with a url and no command, it is a
+#: remote server reached at its url, no process.
+HTTP_TRANSPORTS = frozenset({"http", "streamable-http"})
+
+
+def is_remote(config: MCPServer) -> bool:
+    """Whether ``config`` names a remote server: an HTTP transport, a url, no command."""
+    return (
+        config.transport in HTTP_TRANSPORTS and bool(config.url) and not config.command
+    )
+
 
 def start_deadline() -> float:
     """
@@ -711,11 +723,7 @@ class MCPLifecycleManager:
                 )
                 return instance
 
-        remote = (
-            config.transport == "streamable-http"
-            and bool(config.url)
-            and not config.command
-        )
+        remote = is_remote(config)
         logger.info(
             redact(
                 f"🔧 Creating MCP server '{server_id}' ({storage_name}) "

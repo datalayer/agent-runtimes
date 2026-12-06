@@ -146,3 +146,37 @@ def test_a_registered_server_is_started_by_the_attach(monkeypatch) -> None:
     selection = routes.McpServerSelection(id="datalayer-mcp", origin="catalog")
     asyncio.run(routes._ensure_mcp_server_running(Lifecycle(), selection))
     assert started == [("datalayer-mcp", registered)]
+
+
+def test_what_it_registers_is_a_remote_server_with_its_bearer(monkeypatch) -> None:
+    """It answered 502 "names no command to run and no url to reach it at":
+    its `http` transport was not read as remote, and its bearer went in `env`,
+    which a remote server never sends."""
+    import asyncio
+    import json
+
+    import httpx
+
+    from agent_runtimes.chat.commands import datalayer
+    from agent_runtimes.mcp.lifecycle import is_remote
+    from agent_runtimes.types import MCPServer
+
+    posted: list = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == SERVERS_PATH:
+            posted.append(json.loads(request.content))
+        return httpx.Response(201, json={"name": "Datalayer"})
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kw: real(transport=httpx.MockTransport(handler), **kw),
+    )
+    monkeypatch.setenv("DATALAYER_API_KEY", "the-key")
+    asyncio.run(datalayer.execute(_tux([])))
+    server = MCPServer.model_validate(posted[0])
+    assert is_remote(server)
+    assert server.headers == {"Authorization": "Bearer the-key"}
+    assert "Authorization" not in (server.env or {})
