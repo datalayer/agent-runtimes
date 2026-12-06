@@ -675,7 +675,7 @@ def test_the_start_lists_the_sessions_and_goes_on_with_the_one_picked(
             time.time() + 900,
         ),
     ]
-    sessions = [
+    sessions: List[dict] = [
         {
             "uid": "S1",
             "address": "A9:S1",
