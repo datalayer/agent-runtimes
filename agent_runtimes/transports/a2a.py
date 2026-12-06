@@ -350,6 +350,15 @@ def _tool_result_payload(data: Any) -> dict[str, Any]:
     )
     if server:
         payload["server"] = server
+    # A call a rule or a guard stopped before it ran: its caller (a stage)
+    # does not take it for a call that was made.
+    refused = (
+        data.get("refused")
+        if isinstance(data, dict)
+        else getattr(data, "refused", None)
+    )
+    if refused:
+        payload["refused"] = True
     return _with_output_note(payload, ended=True)
 
 

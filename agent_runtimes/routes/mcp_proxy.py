@@ -67,6 +67,7 @@ from typing import Any, Awaitable, Callable
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel
 
+from agent_runtimes.mcp.displays import CONTENTS_SERVER
 from agent_runtimes.mcp.lifecycle import get_mcp_lifecycle_manager
 
 logger = logging.getLogger(__name__)
@@ -207,11 +208,13 @@ async def _in_the_code_run(
     tool_name: str,
     arguments: dict[str, Any],
     call: Callable[[dict[str, Any]], Awaitable[ToolCallResponse]],
+    server: str,
 ) -> ToolCallResponse:
     """A call of the sandbox: made as the rules of its run say, where they hold it.
 
-    What refuses it is said as the call's own error, which the code and the
-    model read; nothing is made then.
+    ``server`` is the MCP server it goes to (none for a skill), carried to
+    what records the call. What refuses it is said as the call's own error,
+    which the code and the model read; nothing is made then.
     """
     from pydantic_ai.exceptions import SkipToolExecution
 
@@ -227,7 +230,7 @@ async def _in_the_code_run(
         return made[-1].result
 
     try:
-        result = await through_the_code_run(tool_name, arguments, forward)
+        result = await through_the_code_run(tool_name, arguments, forward, server)
     except SkipToolExecution as said:
         return ToolCallResponse(success=True, result=said.result)
     except Exception as refused:  # noqa: BLE001 - any hook may refuse, as for the agent's calls
@@ -333,7 +336,9 @@ async def proxy_contents_tool_call(
             return ToolCallResponse(success=False, error=str(error), is_error=True)
         return ToolCallResponse(success=True, result=result)
 
-    return await _in_the_code_run(f"contents__{tool_name}", request.arguments, call)
+    return await _in_the_code_run(
+        f"contents__{tool_name}", request.arguments, call, CONTENTS_SERVER
+    )
 
 
 @router.post("/{server_name}/tools/{tool_name}", response_model=ToolCallResponse)
@@ -372,6 +377,7 @@ async def proxy_tool_call(
         tool_name if server_name == "skills" else f"{server_name}__{tool_name}",
         request.arguments,
         lambda arguments: _call_tool(server_name, tool_name, arguments),
+        "" if server_name == "skills" else server_name,
     )
 
 

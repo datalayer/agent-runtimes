@@ -10,9 +10,11 @@ enabling use with protocol adapters.
 
 import logging
 import uuid
-from typing import Any, AsyncIterator
+from dataclasses import dataclass, field
+from typing import Any, AsyncIterator, Awaitable, Callable, Optional
 
-from pydantic_ai import Agent, DeferredToolRequests
+from pydantic_ai import Agent, DeferredToolRequests, RunContext
+from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.exceptions import UsageLimitExceeded
 from pydantic_ai.messages import (
     ModelMessage,
@@ -20,9 +22,11 @@ from pydantic_ai.messages import (
     ModelResponse,
     SystemPromptPart,
     TextPart,
+    ToolCallPart,
     UserPromptPart,
 )
 from pydantic_ai.tools import DeferredToolResults, ToolDenied
+from pydantic_ai.tools import ToolDefinition as PydanticToolDefinition
 
 from ..context.usage import get_usage_tracker
 from ..guardrails.model_budget import reached, usage_limits_for
@@ -103,27 +107,14 @@ def model_messages(history: list[Any]) -> list[ModelMessage]:
     return messages
 
 
-def _tool_call_of(event: Any, ctx: Any = None) -> dict[str, Any]:
-    """A tool call as the stream tells it: its id, its name, its arguments and,
-    for an MCP server's tool, the server it goes to (`mcp_server_of`)."""
-    from agent_runtimes.mcp.displays import mcp_server_of
-
-    part = event.part
-    try:
-        arguments = part.args_as_dict()
-    except Exception:  # Arguments the model wrote badly: the call is still told.
-        arguments = {}
-    told = {"id": part.tool_call_id, "name": part.tool_name, "arguments": arguments}
-    server = mcp_server_of(ctx, part.tool_name)
-    if server:
-        told["server"] = server
-    return told
-
-
-def _tool_result_of(event: Any, ctx: Any = None) -> dict[str, Any]:
+def _tool_result_of(
+    event: Any, ctx: Any = None, started: Optional[set[str]] = None
+) -> dict[str, Any]:
     """A tool call's end as the stream tells it: what it returned, or why it
     is retried (its return's ``outcome`` is ``retried``), and the MCP server
-    it went to, as its start says it.
+    it went to, as its start says it. With ``started`` (the calls told as
+    they ran), one that never ran is ``refused``: a rule or a guard stopped
+    it before it ran, and it did nothing.
     """
     from pydantic_ai.messages import is_retry
 
@@ -140,7 +131,47 @@ def _tool_result_of(event: Any, ctx: Any = None) -> dict[str, Any]:
     server = mcp_server_of(ctx, part.tool_name)
     if server:
         told["server"] = server
+    if started is not None and part.tool_call_id not in started:
+        told["refused"] = True
     return told
+
+
+@dataclass
+class ToolCallsTold(AbstractCapability[Any]):
+    """Tell each tool call as it starts, every hook before it having let it.
+
+    Given to the run after the agent's own capabilities, its hooks run last:
+    a call the model asked for that a rule, a guard or an approval then
+    stopped is never told as called (`_tool_result_of` says it ``refused``).
+    """
+
+    told: Callable[[dict[str, Any]], Awaitable[None]]
+    started: set[str] = field(default_factory=set)
+
+    async def before_tool_execute(
+        self,
+        ctx: RunContext[Any],
+        *,
+        call: ToolCallPart,
+        tool_def: PydanticToolDefinition,
+        args: dict[str, Any],
+    ) -> dict[str, Any]:
+        # A before hook, not a wrap: pydantic-ai runs every capability's
+        # before hooks inside the wraps, so a wrap is entered before any
+        # rule has decided.
+        from agent_runtimes.mcp.displays import mcp_server_of
+
+        self.started.add(call.tool_call_id)
+        told: dict[str, Any] = {
+            "id": call.tool_call_id,
+            "name": call.tool_name,
+            "arguments": args if isinstance(args, dict) else {},
+        }
+        server = mcp_server_of(ctx, call.tool_name)
+        if server:
+            told["server"] = server
+        await self.told(told)
+        return args
 
 
 class PydanticAIAdapter(BaseAgent):
@@ -957,7 +988,6 @@ class PydanticAIAdapter(BaseAgent):
         import asyncio
 
         from pydantic_ai.messages import (
-            FunctionToolCallEvent,
             FunctionToolResultEvent,
             PartDeltaEvent,
             PartStartEvent,
@@ -1007,9 +1037,11 @@ class PydanticAIAdapter(BaseAgent):
                     # Called for each model request of the run, so the text of
                     # every round is the stream's; a part's first chunk arrives
                     # as the part's start, and the rest as deltas. Each tool
-                    # call is told as it starts and as it ends, in the order
-                    # they happen among the text: a caller over A2A sees which
-                    # tool its peer is using, and for how long.
+                    # call is told as it starts (`ToolCallsTold`, once every
+                    # hook let it) and as it ends, in the order they happen
+                    # among the text: a caller over A2A sees which tool its
+                    # peer is using, and for how long. The model's asking for
+                    # a call is not its starting: a rule may stop it first.
                     async for ev in events:
                         if isinstance(ev, PartStartEvent) and isinstance(
                             ev.part, TextPart
@@ -1024,24 +1056,26 @@ class PydanticAIAdapter(BaseAgent):
                             await text_queue.put(
                                 StreamEvent(type="text", data=ev.delta.content_delta)
                             )
-                        elif isinstance(ev, FunctionToolCallEvent):
-                            await text_queue.put(
-                                StreamEvent(
-                                    type="tool_call", data=_tool_call_of(ev, _run_ctx)
-                                )
-                            )
                         elif isinstance(ev, FunctionToolResultEvent):
                             await text_queue.put(
                                 StreamEvent(
                                     type="tool_result",
-                                    data=_tool_result_of(ev, _run_ctx),
+                                    data=_tool_result_of(
+                                        ev, _run_ctx, calls_told.started
+                                    ),
                                 )
                             )
+
+                async def _told(called: dict[str, Any]) -> None:
+                    await text_queue.put(StreamEvent(type="tool_call", data=called))
+
+                calls_told = ToolCallsTold(_told)
 
                 run_kwargs: dict[str, Any] = {
                     "message_history": current_message_history,
                     "toolsets": runtime_toolsets,
                     "event_stream_handler": _event_handler,
+                    "capabilities": [calls_told],
                 }
                 if model_override:
                     run_kwargs["model"] = model_override
@@ -1065,7 +1099,10 @@ class PydanticAIAdapter(BaseAgent):
 
                     # What is steered into this run reaches its model within
                     # the turn, before its next model request.
-                    run_kwargs["capabilities"] = [SteerCapability(steer_run)]
+                    run_kwargs["capabilities"] = [
+                        SteerCapability(steer_run),
+                        calls_told,
+                    ]
 
                 # -- launch agent.run() concurrently --------------------------
                 async def _safe_run() -> Any:

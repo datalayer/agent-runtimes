@@ -128,3 +128,79 @@ async def test_each_tool_call_and_its_end_are_streamed_among_the_text() -> None:
         "error": None,
     }
     assert _text(events) == "Reading the books. Two are open."
+
+
+def _calling(name: str, call_id: str = "call-1") -> Any:
+    requests: list[Any] = []
+
+    async def model(messages: list[Any], info: AgentInfo) -> Any:
+        requests.append(messages)
+        if len(requests) == 1:
+            yield {0: DeltaToolCall(name=name, json_args="{}", tool_call_id=call_id)}
+        else:
+            yield "Done."
+
+    return model
+
+
+@pytest.mark.asyncio
+async def test_a_call_a_rule_stops_before_it_runs_is_never_told_as_called() -> None:
+    """The model asking for a call is not the call: one a capability stops
+    first (an agent's rules) did nothing, and its end says it was refused."""
+    from pydantic_ai.capabilities import AbstractCapability
+    from pydantic_ai.exceptions import SkipToolExecution
+
+    class Stops(AbstractCapability[Any]):
+        async def before_tool_execute(
+            self, ctx: Any, *, call: Any, tool_def: Any, args: Any
+        ) -> Any:
+            raise SkipToolExecution("Stopped: ask the person first.")
+
+    agent = Agent(
+        FunctionModel(stream_function=_calling("odoo_accounting_post_invoice")),
+        capabilities=[Stops()],
+    )
+    ran: list[str] = []
+
+    @agent.tool_plain
+    def odoo_accounting_post_invoice() -> str:
+        ran.append("posted")
+        return "posted"
+
+    events = await _events(agent)
+
+    assert ran == []
+    assert [event for event in events if event.type == "tool_call"] == []
+    [result] = [event for event in events if event.type == "tool_result"]
+    assert result.data["refused"] is True
+    # Told over A2A as it is: a stage takes it for no call.
+    from agent_runtimes.transports.a2a import _tool_result_payload
+
+    assert _tool_result_payload(result.data)["refused"] is True
+
+
+@pytest.mark.asyncio
+async def test_an_mcp_server_s_call_names_its_server_whatever_its_name() -> None:
+    """An unprefixed tool of an MCP toolset: its call and its end say the
+    server, the toolset's id, never guessed from the tool's name."""
+    from mcp.server.mcpserver import MCPServer
+    from pydantic_ai.mcp import MCPToolset
+
+    served = MCPServer("booking")
+
+    @served.tool(name="accommodations_search")
+    def search() -> str:
+        return "nothing"
+
+    agent = Agent(
+        FunctionModel(stream_function=_calling("accommodations_search")),
+        toolsets=[MCPToolset(served, id="booking-com")],
+    )
+
+    events = await _events(agent)
+
+    [call] = [event for event in events if event.type == "tool_call"]
+    [result] = [event for event in events if event.type == "tool_result"]
+    assert call.data["server"] == "booking-com"
+    assert result.data["server"] == "booking-com"
+    assert "refused" not in result.data

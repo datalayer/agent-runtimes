@@ -282,6 +282,8 @@ class A2AStep:
     server: str = ""
     """The MCP server the call went to, by id, as the runtime that made it told it;
     none for its own tool."""
+    refused: bool = False
+    """Its end says it never ran: a rule or a guard stopped it first."""
 
 
 @dataclass(frozen=True)
@@ -409,6 +411,7 @@ def _steps_of(parts: Any, metadata: Any = None) -> List[A2AStep]:
                     id=str(told.get("id") or ""),
                     harness=str(told_by.get("kind") or "") if told_by else "",
                     server=str(told.get("server") or ""),
+                    refused=bool(told.get("refused")),
                 )
             )
     return steps
@@ -801,6 +804,13 @@ class Stage:
             server = step.server or servers.get(key, "")
             if server:
                 servers[key] = server
+            if step.refused:
+                # Never ran: not a call of the beat, and a start told for it
+                # (a runtime that told the model's asking) is taken back.
+                opened = open_steps.pop(key, None)
+                if opened is not None:
+                    recording.spans.remove(opened)
+                continue
             if not step.ended:
                 call = recording.start(
                     f"execute_tool {step.name}",
@@ -1027,11 +1037,7 @@ class _SpanRecorder(_recorder_base()):  # type: ignore[misc]
             )
         self.recording.end(
             span,
-            {
-                "gen_ai.tool.call.arguments": redact(
-                    str(payload.get("arguments") or "")
-                )
-            },
+            {"gen_ai.tool.call.arguments": redact(str(payload.get("arguments") or ""))},
             error=redact(str(payload.get("error") or "")),
         )
 

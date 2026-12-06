@@ -1326,6 +1326,7 @@ class AgentRecordCapability(AbstractCapability[Any]):
         default_factory=dict, init=False, repr=False
     )
     _sending: Set[Any] = field(default_factory=set, init=False, repr=False)
+    _started: Set[str] = field(default_factory=set, init=False, repr=False)
 
     def _key(self, ctx: RunContext[Any]) -> str:
         return str(ctx.run_id or ctx.conversation_id or "run")
@@ -1366,20 +1367,6 @@ class AgentRecordCapability(AbstractCapability[Any]):
 
             await decided_in(asked, session)
 
-    async def before_tool_execute(
-        self,
-        ctx: RunContext[Any],
-        *,
-        call: ToolCallPart,
-        tool_def: ToolDefinition,
-        args: dict[str, Any],
-    ) -> dict[str, Any]:
-        """The call, before it runs: what it did may have happened even if it then fails."""
-        self.recorder.calling(
-            call.tool_call_id, call.tool_name, mcp_server_of(ctx, call.tool_name)
-        )
-        return args
-
     async def after_tool_execute(
         self,
         ctx: RunContext[Any],
@@ -1403,6 +1390,23 @@ class AgentRecordCapability(AbstractCapability[Any]):
         self._told(ctx, call, args, "ran")
         return result
 
+    async def before_tool_execute(
+        self,
+        ctx: RunContext[Any],
+        *,
+        call: ToolCallPart,
+        tool_def: ToolDefinition,
+        args: dict[str, Any],
+    ) -> dict[str, Any]:
+        """The call as it starts, the rules, checks and budget before it
+        having let it: what it does may have happened even if it then fails,
+        and a call they refused is never recorded (it did nothing)."""
+        self._started.add(call.tool_call_id)
+        self.recorder.calling(
+            call.tool_call_id, call.tool_name, mcp_server_of(ctx, call.tool_name)
+        )
+        return args
+
     async def wrap_tool_execute(
         self,
         ctx: RunContext[Any],
@@ -1414,12 +1418,19 @@ class AgentRecordCapability(AbstractCapability[Any]):
     ) -> Any:
         """A call that failed and is given back to the model to retry
         (``ToolRetryError``: an MCP tool's error, a ``ModelRetry``) reaches
-        no other hook: it is kept failed here."""
+        no other hook: it is kept failed here.
+
+        pydantic-ai runs every ``before_tool_execute`` inside this handler,
+        so a call is only kept failed when it was started.
+        """
         try:
             return await handler(args)
         except ToolRetryError as error:
-            self._failed(ctx, call, args, error)
+            if call.tool_call_id in self._started:
+                self._failed(ctx, call, args, error)
             raise
+        finally:
+            self._started.discard(call.tool_call_id)
 
     async def on_tool_execute_error(
         self,

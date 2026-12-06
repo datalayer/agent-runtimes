@@ -356,6 +356,39 @@ async def test_what_a_capability_leaves_of_the_result_is_what_the_code_reads(
     assert answers[0].json()["result"] == "[hidden]"
 
 
+class Names(AbstractCapability[Any]):
+    """What a recorder reads of each call: the MCP server it goes to."""
+
+    def __init__(self) -> None:
+        self.named: List[tuple[str, str]] = []
+
+    async def before_tool_execute(
+        self, ctx: Any, *, call: Any, tool_def: Any, args: Any
+    ) -> Any:
+        from agent_runtimes.mcp.displays import mcp_server_of
+
+        self.named.append((call.tool_name, mcp_server_of(ctx, call.tool_name)))
+        return args
+
+
+@pytest.mark.asyncio
+async def test_a_call_of_the_code_names_the_server_the_proxy_sent_it_to(
+    server: Server,
+) -> None:
+    """A sandbox call is no tool of the agent's toolsets: its server is the
+    one the proxy sends it to, so a rehearsal classes it by that server."""
+    names = Names()
+
+    async def body(sandbox: httpx.AsyncClient) -> None:
+        await sandbox.post(READ, json={"arguments": {}})
+
+    await _runs_code(_rules(Person()), body, others=[names])
+    assert names.named == [
+        ("execute_code", ""),
+        ("google-workspace__search_gmail_messages", "google-workspace"),
+    ]
+
+
 @pytest.mark.asyncio
 async def test_a_person_who_answers_after_the_code_ended_makes_nothing(
     server: Server,

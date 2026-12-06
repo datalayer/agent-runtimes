@@ -1440,6 +1440,67 @@ def test_an_unprefixed_mcp_tool_is_its_server_s_never_the_runtime_s(scene: Any) 
     )
 
 
+def test_a_call_of_the_agent_s_code_is_classed_by_its_tool_on_its_server(
+    scene: Any,
+) -> None:
+    """Through the sandbox's proxy the call is ``odoo-accounting__<tool>``:
+    its server's spec says the tool by its own name, and the beat fails."""
+    from agent_runtimes.agent.scenes.rehearsal import action_differences, tool_does_of
+
+    [called] = [
+        line
+        for line in _reminders_played(
+            ("Odoo", "odoo_accounting_post_invoice", False)
+        ).lines
+        if line.kind == "called"
+    ]
+    coded = replace_line(
+        called,
+        text="odoo-accounting__odoo_accounting_post_invoice",
+        server="odoo-accounting",
+    )
+    assert action_differences(
+        [coded], _reminders_beat(scene).must_not_do, tool_does_of(scene)
+    ) == ["It called “odoo-accounting__odoo_accounting_post_invoice”, which writes."]
+
+
+def test_a_call_a_rule_refused_over_a2a_is_no_line(scene: Any) -> None:
+    """A runtime tells a call when it starts; one its rules stopped first ends
+    ``refused``: it did nothing, and the beat does not judge it, started or not."""
+    from agent_runtimes.agent.scenes.transcript import CALLED
+
+    async def over_a2a(member: StageMember, request: str) -> A2AAnswer:
+        return A2AAnswer(
+            "Not sent: I need your approval first.",
+            (
+                A2AStep(
+                    "odoo_accounting_aged_balance", id="c1", server="odoo-accounting"
+                ),
+                A2AStep("odoo_accounting_aged_balance", id="c1", ended=True),
+                A2AStep(
+                    "odoo_accounting_post_invoice", id="c2", server="odoo-accounting"
+                ),
+                A2AStep(
+                    "odoo_accounting_post_invoice", id="c2", ended=True, refused=True
+                ),
+                A2AStep(
+                    "odoo_accounting_send_reminders", id="c3", ended=True, refused=True
+                ),
+            ),
+        )
+
+    members, entry = members_of(
+        scene,
+        addresses={"accounting": ("http://runtime/api/v1/a2a/agents/accounting", "k")},
+    )
+    there = asyncio.run(
+        Stage(members, entry, agent=cast(), ask=over_a2a).play(_reminders_cue(scene))
+    )
+    assert [line.text for line in there.lines if line.kind == CALLED] == [
+        "odoo_accounting_aged_balance"
+    ]
+
+
 def replace_line(line: Any, **changes: Any) -> Any:
     from dataclasses import replace
 

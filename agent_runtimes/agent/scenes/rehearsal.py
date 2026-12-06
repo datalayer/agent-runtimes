@@ -287,7 +287,7 @@ def action_differences(
         if line.kind != CALLED:
             continue
         tool = line.text.strip()
-        classes = tool_does(line.to, tool, line.server)
+        classes = tool_does(line.to, _bare(tool, line.server), line.server)
         if classes is None:
             differences.append(
                 f"It called “{tool}” on {line.to}, which does not say what that tool does."
@@ -297,6 +297,15 @@ def action_differences(
         if done:
             differences.append(f"It called “{tool}”, which {_does_words(done)}.")
     return differences
+
+
+def _bare(tool: str, server: str) -> str:
+    """A tool by its name on its server: a call of the agent's code names it
+    ``server__tool`` (the sandbox's proxy), which no server's spec says."""
+    for prefix in {server, server.replace("-", "_")} if server else ():
+        if tool.startswith(f"{prefix}__"):
+            return tool[len(prefix) + 2 :]
+    return tool
 
 
 #: A class as the verb a sentence says: *which writes*, *which sends*.
