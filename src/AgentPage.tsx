@@ -30,13 +30,35 @@ import {
   Box,
   DatalayerThemeProvider,
   setupPrimerPortals,
+  themeConfigs,
+  useSystemColorMode,
+  useThemeStore,
 } from '@datalayer/primer-addons';
 import { Chat } from './chat';
 import { DEFAULT_MODEL } from './specs';
+import { wearAgentTheme } from './theme/agentTheme';
 
 import '../style/primer-primitives.css';
 
 setupPrimerPortals();
+// Metal, dark, until the person picks another theme.
+wearAgentTheme();
+
+/** The page's theme: the shared store's, the chat's messages reading the same. */
+const AgentThemeProvider = ({ children }: { children: React.ReactNode }) => {
+  const { colorMode, theme } = useThemeStore();
+  const systemColorMode = useSystemColorMode();
+  const themeConfig = themeConfigs[theme];
+  return (
+    <DatalayerThemeProvider
+      colorMode={colorMode === 'auto' ? systemColorMode : colorMode}
+      theme={themeConfig.primerTheme}
+      themeStyles={themeConfig.themeStyles}
+    >
+      {children}
+    </DatalayerThemeProvider>
+  );
+};
 
 const BASE_URL = window.location.origin;
 
@@ -113,7 +135,7 @@ export const AgentPage: React.FC = () => {
   // Loading state while verifying agent
   if (!isReady && !error) {
     return (
-      <DatalayerThemeProvider>
+      <AgentThemeProvider>
         <Box
           display="flex"
           flexDirection="column"
@@ -128,14 +150,14 @@ export const AgentPage: React.FC = () => {
             Connecting to agent {agentId}...
           </Text>
         </Box>
-      </DatalayerThemeProvider>
+      </AgentThemeProvider>
     );
   }
 
   // Error state
   if (error) {
     return (
-      <DatalayerThemeProvider>
+      <AgentThemeProvider>
         <Box
           display="flex"
           flexDirection="column"
@@ -151,13 +173,13 @@ export const AgentPage: React.FC = () => {
           </Text>
           <Text sx={{ color: 'fg.muted', fontSize: 1 }}>{error}</Text>
         </Box>
-      </DatalayerThemeProvider>
+      </AgentThemeProvider>
     );
   }
 
   // Agent is ready — render the Chat component
   return (
-    <DatalayerThemeProvider>
+    <AgentThemeProvider>
       <Chat
         protocol="ag-ui"
         baseUrl={BASE_URL}
@@ -187,7 +209,7 @@ export const AgentPage: React.FC = () => {
         ]}
         submitOnSuggestionClick
       />
-    </DatalayerThemeProvider>
+    </AgentThemeProvider>
   );
 };
 

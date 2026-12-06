@@ -19,6 +19,7 @@
  *   - jupyterToken: token for the Jupyter server (optional, falls back to jupyter-config-data)
  */
 
+import { AGENT_THEME } from './theme/agentTheme';
 import React, { useEffect, useState } from 'react';
 import { Text, Spinner } from '@primer/react';
 import { AlertIcon } from '@primer/octicons-react';
@@ -66,10 +67,8 @@ const TOP_BAR_HEIGHT = 49;
 
 const useAgentNotebookThemeStore = createThemeStore(
   NOTEBOOK_THEME_STORAGE_KEY,
-  {
-    colorMode: 'auto',
-    theme: 'earth',
-  },
+  // The agent's pages open in metal, dark (AGENT_THEME) until another is picked.
+  AGENT_THEME,
 );
 
 function getQueryParam(name: string): string | null {
