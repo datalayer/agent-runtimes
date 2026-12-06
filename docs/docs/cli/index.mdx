@@ -429,6 +429,19 @@ snippet for the site. Pause, resume, roll back and take down stay on the Ship
 tab and on `/studio/deployments`. See
 [A team of agents over A2A, At a stable address: an always-on agent](/agents/teams-over-a2a#at-a-stable-address-an-always-on-agent).
 
+`agent specs address <slug>` says whether an address is free before you
+deploy at it, as the Ship tab says it while you type one: one sentence, that
+it is free, or why not (another agent has it, a page of the Apps, a person's
+own agent, or it is not written as an address). It creates nothing. It exits
+0 when the address is free and 1 when it is not, so a script can use it;
+`--json` prints `slug`, `available`, `taken` and `problem`.
+
+```bash
+agent specs address desk          # “desk” is free.  (exit 0)
+agent specs address protocols     # “protocols” is the address of a page of the Apps: choose another.  (exit 1)
+agent specs address desk --json
+```
+
 ### Eject: an agent into Python
 
 `agent specs eject app.yaml` writes an agent built by spec or on the
