@@ -6,7 +6,7 @@
 /**
  * A document's frontend tools follow the plugins mounted in its editor.
  *
- * jupyter-lexical tests that mounting `ExcalidrawPlugin` registers the drawing
+ * @datalayer/docs tests that mounting `ExcalidrawPlugin` registers the drawing
  * tools against a document. What is checked here is the other half of the
  * link, which is this package's: that the tools a document has registered
  * actually reach the chat as `FrontendToolDefinition`s, so an agent in the
@@ -23,7 +23,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 /*
  * The drawing library, which this test never calls.
  *
- * `@datalayer/jupyter-lexical`'s plugin index re-exports `ExcalidrawPlugin`,
+ * `@datalayer/docs`'s plugin index re-exports `ExcalidrawPlugin`,
  * and through it `ExcalidrawModal`, which imports `@excalidraw/excalidraw`
  * statically. That package imports `roughjs/bin/rough` without the extension
  * Node's ESM resolution requires — fine through a bundler, fatal in Vitest,
@@ -36,10 +36,7 @@ vi.mock('@excalidraw/excalidraw', () => ({
   convertToExcalidrawElements: (skeletons: unknown[]) => skeletons,
 }));
 
-import {
-  excalidrawPluginTools,
-  lexicalStore,
-} from '@datalayer/jupyter-lexical';
+import { excalidrawPluginTools, lexicalStore } from '@datalayer/docs';
 
 import { createLexicalTools } from '../lexicalHooks';
 

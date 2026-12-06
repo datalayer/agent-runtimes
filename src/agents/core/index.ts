@@ -416,7 +416,7 @@ export type ViewTypeContribution = {
   unavailableReason?: (workspace: AgentWorkspaceContext) => string;
   /**
    * Lazy module. Non-negotiable: the document view pulls
-   * `@datalayer/jupyter-lexical` and its Lumino side effects, and must not be
+   * `@datalayer/docs` and its Lumino side effects, and must not be
    * in the shell's bundle until someone opens it.
    */
   load: () => Promise<{ default: ComponentType<AgentViewProps> }>;

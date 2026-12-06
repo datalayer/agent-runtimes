@@ -4,7 +4,7 @@
 """A worker's answer is read as the markdown it usually is.
 
 A document opened at `.../documents/{uid}` shows `# Heading` and `**bold**`
-as a heading and bold, not as text. `jupyter-lexical`'s own
+as a heading and bold, not as text. `@datalayer/docs`'s own
 `convert/markdown/MarkdownTransformers.ts` is the reference for both the
 syntax and the priority a marker is tried in.
 

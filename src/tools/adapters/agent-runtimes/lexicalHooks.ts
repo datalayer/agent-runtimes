@@ -11,7 +11,7 @@
  */
 
 /*
- * First, before anything lexical: `@datalayer/jupyter-lexical` pulls
+ * First, before anything lexical: `@datalayer/docs` pulls
  * `@lexical/code`, whose Prism language components read the bare global
  * `Prism` the moment they evaluate — and PrismCss is what defines it. This
  * module is now loaded *eagerly by the document plugin's build* (to
@@ -28,7 +28,7 @@ import {
   DefaultExecutor as LexicalDefaultExecutor,
   getLexicalTools,
   useLexicalToolBundle,
-} from '@datalayer/jupyter-lexical';
+} from '@datalayer/docs';
 import { createAllAgentRuntimesTools } from './AgentRuntimesToolAdapter';
 import { registerFrontendToolset } from '../../../chat/marks/toolMarks';
 import type { FrontendToolDefinition } from '../../../types/tools';

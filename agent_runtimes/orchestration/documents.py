@@ -100,7 +100,7 @@ def _lines(text: str) -> list[dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
-# A worker's prose, read as the markdown it usually is (jupyter-lexical's own
+# A worker's prose, read as the markdown it usually is (@datalayer/docs's own
 # `convert/markdown/MarkdownTransformers.ts` is the reference for both the
 # syntax and the priority a marker is tried in, so a heading or an emphasis a
 # worker wrote is a heading or an emphasis here too, not the literal `#` or

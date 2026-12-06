@@ -332,3 +332,38 @@ def test_what_an_answer_refuses_with(
     status: int, content_type: str, body: bytes, sentence: str | None
 ) -> None:
     assert refusal_sentence(status, content_type, body) == sentence
+
+
+def test_an_http_transport_with_a_url_and_no_command_is_remote() -> None:
+    """Both HTTP transports :class:`MCPServer` names are remote at a url."""
+    from agent_runtimes.mcp.lifecycle import is_remote
+
+    for transport in ("http", "streamable-http"):
+        assert is_remote(MCPServer(id="s", name="S", transport=transport, url="u"))
+        assert not is_remote(
+            MCPServer(id="s", name="S", transport=transport, url="u", command="c")
+        )
+        assert not is_remote(MCPServer(id="s", name="S", transport=transport))
+    assert not is_remote(MCPServer(id="s", name="S", transport="stdio", url="u"))
+
+
+@pytest.mark.asyncio
+async def test_a_server_with_the_http_transport_starts_at_its_url(
+    manager: Any, gateway: FakeGateway
+) -> None:
+    """`/datalayer` registers `datalayer-mcp` with `transport: http`: it was
+    failed as naming "no command to run and no url to reach it at"."""
+    config = MCPServer(
+        id="datalayer-mcp",
+        name="Datalayer",
+        transport="http",
+        url=gateway.url,
+        headers={"Authorization": f"Bearer {KEY}"},
+    )
+    instance = await manager.start_server("datalayer-mcp", config)
+    try:
+        assert instance is not None and instance.is_running
+        assert gateway.seen[0].get("authorization") == f"Bearer {KEY}"
+        assert "datalayer-mcp" not in manager.get_failed_servers()
+    finally:
+        await manager.stop_server("datalayer-mcp")

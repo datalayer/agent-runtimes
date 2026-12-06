@@ -41,12 +41,12 @@ import {
   FloatingTextFormatToolbarPlugin,
   CodeActionMenuPlugin,
   TableCellResizerPlugin,
-} from '@datalayer/jupyter-lexical';
+} from '@datalayer/docs';
 import { useLexicalToolActions } from '../tools/adapters/copilotkit/lexicalHooks';
 import { ActionRegistrar } from '../tools/adapters/copilotkit/CopilotKitToolAdapter';
 import { editorExtension } from './lexical/editorConfig';
 
-import '@datalayer/jupyter-lexical/style/index.css';
+import '@datalayer/docs/style/index.css';
 import '@copilotkit/react-ui/styles.css';
 
 import './lexical/lexical-theme.css';

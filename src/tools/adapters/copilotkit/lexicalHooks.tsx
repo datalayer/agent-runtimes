@@ -16,7 +16,7 @@ import {
   useLexicalStore,
   DefaultExecutor as LexicalDefaultExecutor,
   useLexicalToolBundle,
-} from '@datalayer/jupyter-lexical';
+} from '@datalayer/docs';
 import { createAllCopilotKitActions } from './CopilotKitToolAdapter';
 
 /**

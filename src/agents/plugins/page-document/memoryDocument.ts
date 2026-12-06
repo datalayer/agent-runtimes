@@ -5,7 +5,7 @@
 
 /**
  * The conversation's document, in memory. The document tools act on a Lexical editor registered in
- * jupyter-lexical's store; that editor was the one the side panel mounts,
+ * @datalayer/docs's store; that editor was the one the side panel mounts,
  * and a panel that was not shown (or waited for a runtime) left the tools
  * with no document. Here the document is an editor of its own, built with
  * the Jupyter Lexical nodes and no DOM, registered under `page-document`
@@ -16,7 +16,7 @@
  * it (`bindPageDocumentKernel`) to the kernel the view runs on, the
  * workspace's or Python in this browser, so a cell the agent inserts or runs
  * here runs where the person's do. The Jupyter behaviour itself (inserting a
- * cell with its output, the run commands) is jupyter-lexical's
+ * cell with its output, the run commands) is @datalayer/docs's
  * `JupyterInputOutputPlugin`, a React plugin, hosted on a detached root:
  * without it the agent's `jupyter-cell` came out as an empty paragraph.
  *
@@ -44,7 +44,7 @@ export type PageDocumentServices = {
   kernelId?: string;
 };
 
-type JupyterLexical = typeof import('@datalayer/jupyter-lexical');
+type JupyterLexical = typeof import('@datalayer/docs');
 type LexicalCore = typeof import('lexical');
 
 let lexicalModule: JupyterLexical | undefined;
@@ -109,7 +109,7 @@ export function pageDocumentEditor(conversation = ''): Promise<LexicalEditor> {
       import('@lexical/extension'),
       import('lexical'),
       import('@lexical/react/ReactPluginHostExtension'),
-      import('@datalayer/jupyter-lexical'),
+      import('@datalayer/docs'),
     ]);
     lexicalModule = lexical;
     coreModule = core;
@@ -146,7 +146,7 @@ export function pageDocumentEditor(conversation = ''): Promise<LexicalEditor> {
 }
 
 /**
- * Host jupyter-lexical's Jupyter plugin on the document with `kernel`, and
+ * Host @datalayer/docs's Jupyter plugin on the document with `kernel`, and
  * resolve once its handlers are registered (a child's effects run before its
  * parent's, so `Hosted`'s effect means the plugin's have run).
  */
@@ -308,7 +308,7 @@ function attachKernel(editor: LexicalEditor, held: PageDocument): void {
  * Write an output's results into its node when they arrive, so the update
  * reaches the other editor through the mirror: a run's outputs live in the
  * output area's model, which no Lexical update follows. The cells
- * jupyter-lexical inserts do this themselves; a cell that came through the
+ * @datalayer/docs inserts do this themselves; a cell that came through the
  * mirror (or a restored state) did not, and its results stayed in one
  * editor. Returns how to stop.
  */

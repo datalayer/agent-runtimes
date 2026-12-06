@@ -40,7 +40,7 @@ import {
   LexicalPrimerThemeProvider,
   LexicalStatePlugin,
   TableCellResizerPlugin,
-} from '@datalayer/jupyter-lexical';
+} from '@datalayer/docs';
 import { ChatSidebar } from '../chat';
 import { ChatInlinePlugin } from '../lexical/ChatInlinePlugin';
 import { useChatInlineToolbarItems } from '../lexical/useChatInlineToolbarItems';
@@ -48,7 +48,7 @@ import { useLexicalTools } from '../tools/adapters/agent-runtimes/lexicalHooks';
 import { editorExtension } from './lexical/editorConfig';
 import { useExampleJupyterAgent } from './hooks/useExampleJupyterAgent';
 
-import '@datalayer/jupyter-lexical/style/index.css';
+import '@datalayer/docs/style/index.css';
 import './lexical/lexical-theme.css';
 
 // Fixed lexical document ID

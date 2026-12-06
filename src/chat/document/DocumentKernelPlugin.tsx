@@ -6,7 +6,7 @@
 /**
  * The document's Jupyter cells on the document's kernel, whenever it comes.
  *
- * jupyter-lexical's `JupyterInputOutputPlugin` hands its kernel to the
+ * @datalayer/docs's `JupyterInputOutputPlugin` hands its kernel to the
  * outputs it finds when the kernel changes, and to the cells it inserts. A
  * cell that arrives another way (the agent's document, mirrored into the
  * view as a whole new state) held no kernel, and a cell run before the
@@ -34,7 +34,7 @@ import {
   $jupyterOutputNodeFor,
   JupyterInputNode,
   JupyterOutputNode,
-} from '@datalayer/jupyter-lexical';
+} from '@datalayer/docs';
 
 /** What a cell run before its kernel shows until it runs. */
 export const WAITING_FOR_KERNEL_TEXT =
@@ -125,7 +125,7 @@ export function DocumentKernelPlugin({
         }
         return true;
       },
-      // Above jupyter-lexical's own handler, which warns and gives up.
+      // Above @datalayer/docs's own handler, which warns and gives up.
       COMMAND_PRIORITY_NORMAL,
     );
   }, [editor, waiting]);

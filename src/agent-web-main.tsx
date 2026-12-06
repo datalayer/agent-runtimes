@@ -4,9 +4,15 @@
  */
 
 import { createRoot } from 'react-dom/client';
+import { ScrollbarStyles } from '@datalayer/primer-addons';
 import { AgentWebPage, readAgentView } from './addresses/AgentWebPage';
 
 const rootElement = document.getElementById('root');
 if (rootElement) {
-  createRoot(rootElement).render(<AgentWebPage view={readAgentView()} />);
+  createRoot(rootElement).render(
+    <>
+      <ScrollbarStyles global />
+      <AgentWebPage view={readAgentView()} />
+    </>,
+  );
 }

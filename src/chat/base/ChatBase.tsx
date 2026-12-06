@@ -194,7 +194,7 @@ import {
   isOffered,
   offeredModels as offeredModelsFor,
 } from './modelChoice';
-// EphemeralDocument statically imports `@datalayer/jupyter-lexical` (which
+// EphemeralDocument statically imports `@datalayer/docs` (which
 // initialises Lumino-backed nodes on load). Lazy-load it so notebook-only chats
 // never pull lexical into the bundle or trigger its module side effects.
 const EphemeralDocument = React.lazy(() =>

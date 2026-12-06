@@ -29,7 +29,7 @@ npm run storybook
 
 ## Working with Jupyter Packages
 
-The `@datalayer/agent-runtimes` package depends on `@datalayer/jupyter-lexical` and `@datalayer/jupyter-react` from the jupyter-ui monorepo. During development, you may need to sync changes from those packages.
+The `@datalayer/agent-runtimes` package depends on `@datalayer/docs` and `@datalayer/jupyter-react` (datalayer/docs) and the jupyter-ui monorepo. During development, you may need to sync changes from those packages.
 
 ### Recent API Simplifications (January 2025)
 
@@ -58,7 +58,7 @@ The Lexical tools API has been simplified for better usability:
 ```bash
 # Sync latest changes from jupyter-ui packages
 npm run sync:jupyter
-# Builds jupyter-lexical and jupyter-react, copies lib/ to node_modules
+# Builds @datalayer/docs and jupyter-react, copies lib/ to node_modules
 
 # Watch mode - auto-sync on file changes
 npm run sync:jupyter:watch
@@ -75,7 +75,7 @@ npm run apply:patches
 
 ### Workflow
 
-1. **Make changes** in `../jupyter-ui/packages/lexical` or `../jupyter-ui/packages/react`
+1. **Make changes** in `../docs` or `../jupyter-ui/packages/react`
 2. **Option A - Manual sync**: `npm run sync:jupyter` when ready to test
 3. **Option B - Auto sync**: `npm run sync:jupyter:watch` in a separate terminal for live updates
 4. **Test changes**: Run Storybook or build examples (`npm run storybook` or `npm run examples`)
@@ -333,7 +333,7 @@ npm run start:acp:prod
 
 ### Why Patches?
 
-The agent-runtimes package uses `patch-package` to maintain local modifications to `@datalayer/jupyter-lexical` and `@datalayer/jupyter-react`. This allows us to:
+The agent-runtimes package uses `patch-package` to maintain local modifications to `@datalayer/docs` and `@datalayer/jupyter-react`. This allows us to:
 
 1. Test changes from jupyter-ui packages before they're published
 2. Maintain custom modifications if needed
@@ -361,7 +361,7 @@ npm run apply:patches
 ### Patch Files
 
 Patches are stored in `patches/` directory:
-- `@datalayer+jupyter-lexical+<version>.patch`
+- `@datalayer+docs+<version>.patch`
 - `@datalayer+jupyter-react+<version>.patch`
 
 **Important**: Commit patch files to the repository so all developers get the same modifications.

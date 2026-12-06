@@ -51,7 +51,7 @@ describe('the ephemeral document before it is there', () => {
 
   it('takes the skeleton from the package and never spins', () => {
     expect(source).toMatch(
-      /import \{[^}]*\bDocumentSkeleton\b[^}]*\} from '@datalayer\/jupyter-lexical'/,
+      /import \{[^}]*\bDocumentSkeleton\b[^}]*\} from '@datalayer\/docs'/,
     );
     expect(source).not.toMatch(/\bSpinner\b/);
   });

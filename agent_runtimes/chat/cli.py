@@ -933,6 +933,52 @@ def _joined_runtime(row: Any) -> str:
         raise typer.Exit(1)
 
 
+def _paused_runtime(row: Any) -> str:
+    """The runtime a paused session paused with (`paused_runtime`), to be
+    resumed and the session gone on with there, or ``""`` to resume it on a
+    new runtime. The runtimes that cannot be listed are said in a sentence
+    and the exit.
+    """
+    from agent_runtimes.agent.launch import running_runtimes
+    from agent_runtimes.agent.paused import paused_runtime
+
+    try:
+        return paused_runtime(row, running_runtimes)
+    except Exception as refused:  # noqa: BLE001 - said, and nothing launched
+        print(
+            f"{GREEN_DARK}[ERROR]{RESET} Session {row.uid} is paused, and your runtimes on "
+            f"Datalayer could not be listed to resume it ({str(refused)[:160]}): nothing was launched.",
+            file=sys.stderr,
+        )
+        raise typer.Exit(1)
+
+
+def _runtime_of_agent(agent_uid: str) -> str:
+    """The runtime the Operator records an agent on (`runtime_of_agent`), or
+    ``""``. The runtimes that cannot be listed are said in a sentence and the
+    exit.
+    """
+    from agent_runtimes.agent.launch import runtime_of_agent
+
+    try:
+        return runtime_of_agent(agent_uid)
+    except Exception as refused:  # noqa: BLE001 - said, and nothing launched
+        print(
+            f"{GREEN_DARK}[ERROR]{RESET} Your runtimes on Datalayer could not be listed "
+            f"to find agent {agent_uid} ({str(refused)[:160]}): nothing was launched.",
+            file=sys.stderr,
+        )
+        raise typer.Exit(1)
+
+
+def _session_runtime(row: Any) -> str:
+    """The runtime a session on Datalayer is gone on with on: the one it is
+    open on (joined, `_joined_runtime`), else the one it paused with (resumed
+    first, `_paused_runtime`); ``""`` to resume it on a new runtime.
+    """
+    return _joined_runtime(row) or _paused_runtime(row)
+
+
 @dataclass(frozen=True)
 class AgentNamed:
     """The agent `--resume <agent-ulid>` names, for a new session on it:
@@ -976,6 +1022,13 @@ def _agent_named(uid: str) -> AgentNamed:
             runtime = _joined_runtime(row)
             if runtime:
                 return AgentNamed(agent_uid=wanted, runtime=runtime)
+    if token and not rows:
+        # An agent with no session yet (a runtime reconnected to and left
+        # before its first message): found on the runtime the Operator
+        # records it on.
+        runtime = _runtime_of_agent(wanted)
+        if runtime:
+            return AgentNamed(agent_uid=wanted, runtime=runtime)
     if rows:
         print(
             f"{GREEN_DARK}[ERROR]{RESET} Agent {wanted} is paused: "
@@ -1106,10 +1159,12 @@ def _prompt_session(
     local: bool,
     cloud: bool,
     runtime: Optional[str],
-) -> Any:
+) -> tuple[Any, str]:
     """How ``--prompt`` goes on with the session ``--resume <uid>`` names, or
     the most recent one ``--continue`` finds: its plan, its agent started
-    where it lives. What ``--prompt`` cannot go on with is refused in one
+    where it lives, and the runtime on Datalayer it is gone on with on (open
+    there, joined; paused with it, resumed first: `_session_runtime`), or
+    ``""`` for a new one. What ``--prompt`` cannot go on with is refused in one
     sentence (exit 2): ``--resume`` with no uid (the picker asks), and an
     agent's session or a team run's seat (their agent or run is
     started by ``agent --resume <uid>`` without ``--prompt``).
@@ -1136,7 +1191,7 @@ def _prompt_session(
             f"Session {plan.uid} lives on this machine: drop --runtime, which attaches on Datalayer."
         )
         raise typer.Exit(2)
-    return plan
+    return plan, (_session_runtime(row) if plan.cloud and not runtime else "")
 
 
 def _asks_for_the_agent(
@@ -1784,7 +1839,7 @@ def main_callback(
         resumed: Optional[str] = None
         if resume is not None or continue_last:
             # The lines go on with the session named, where it lives.
-            plan = _prompt_session(
+            plan, reached = _prompt_session(
                 resume,
                 continue_last,
                 agentspec_id,
@@ -1794,6 +1849,10 @@ def main_callback(
             )
             resumed, agentspec_id = plan.uid, plan.agent
             cloud, local = plan.cloud, not plan.cloud
+            if reached:
+                # Its runtime's agent holds it: reached there, left as it is
+                # (no agentspec set on it), nothing launched.
+                runtime, agentspec_id = reached, None
         raise typer.Exit(
             run_prompts(
                 prompts,
@@ -1917,9 +1976,12 @@ def main_callback(
             raise typer.Exit(0)
         resume_uid, agent_id = plan.uid, plan.agent
         cloud, local = plan.cloud, not plan.cloud
-        if joined:
+        # Open on a runtime, joined there; paused with one, that runtime is
+        # resumed first: its agent holds the session, a new one would not.
+        reached = joined or (_paused_runtime(paused) if plan.cloud else "")
+        if reached:
             # Its runtime's agent is left as it is: no agentspec is set on it.
-            runtime, agent_id = joined, None
+            runtime, agent_id = reached, None
 
     where = _choose_where_at_start(local=local, cloud=cloud)
     pick_agent: Optional[Callable[[], str]] = None
@@ -1946,8 +2008,12 @@ def main_callback(
         if cloud_launch is None:
             where = "local"
         else:
-            # Joined for the open session it runs: left running at the end.
-            cloud_launch.joined = bool(joined)
+            # Joined for the open session it runs (named, or picked at the
+            # start: `launch_cloud` says so): left running at the end.
+            cloud_launch.joined = cloud_launch.joined or bool(joined)
+            if cloud_launch.session and resume_uid is None:
+                # A session picked at the start: gone on with, as --resume does.
+                resume_uid = cloud_launch.session
             if agent_resumed:
                 cloud_launch.agent_uid = agent_resumed
             # A runtime gone back to may not say its agentspec: its agent is `default`.

@@ -53,7 +53,7 @@ export const DocumentPlugin = definePlugin({
         canOpen: workspace => workspace.sandbox.state === 'running',
         unavailableReason: () => 'Needs a running sandbox',
         // Lazy, and it matters more here than anywhere: this module pulls
-        // `@datalayer/jupyter-lexical`, which initialises Lumino-backed nodes
+        // `@datalayer/docs`, which initialises Lumino-backed nodes
         // at import time.
         load: () => import('./DocumentView'),
       },
@@ -86,7 +86,7 @@ export const DocumentPlugin = definePlugin({
     /*
      * The document's tools, contributed when their module arrives.
      *
-     * `lexicalHooks` imports `@datalayer/jupyter-lexical` at module load —
+     * `lexicalHooks` imports `@datalayer/docs` at module load —
      * the exact import this plugin keeps out of its own entry so a workspace
      * only pays for lexical when a document exists. A static contribution
      * would smuggle it back in. The reactor takes contributions at any time

@@ -71,7 +71,7 @@ vi.mock('@datalayer/jupyter-react', async () => {
   };
 });
 
-const { lexicalStore } = await import('@datalayer/jupyter-lexical');
+const { lexicalStore } = await import('@datalayer/docs');
 const { createLexicalTools } =
   await import('../../tools/adapters/agent-runtimes/lexicalHooks');
 const { PAGE_DOCUMENT_ID, bindPageDocumentKernel, mirror, pageDocumentEditor } =
@@ -113,8 +113,7 @@ describe('the in-memory document on the page kernel', () => {
     // The panel's editor, mirroring the document, gets the run's results.
     const { buildEditorFromExtensions } = await import('@lexical/extension');
     const { defineExtension } = await import('lexical');
-    const { JupyterLexicalExtension } =
-      await import('@datalayer/jupyter-lexical');
+    const { JupyterLexicalExtension } = await import('@datalayer/docs');
     const { ReactPluginHostExtension } =
       await import('@lexical/react/ReactPluginHostExtension');
     const view = buildEditorFromExtensions(

@@ -101,9 +101,10 @@ async def execute(tux: "CliTux") -> Optional[str]:
         "url": url,
         "transport": "http",
         "enabled": True,
-        # The gateway reads a bearer token, and answers 401 with the challenge
+        # A remote server: its headers are sent with every request. The
+        # gateway reads a bearer token, and answers 401 with the challenge
         # that would start a browser flow — which this caller cannot do.
-        "env": {"Authorization": f"Bearer {token}"},
+        "headers": {"Authorization": f"Bearer {token}"},
     }
 
     tux.console.print()

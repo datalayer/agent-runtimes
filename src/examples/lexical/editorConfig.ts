@@ -7,7 +7,7 @@
  * The Lexical editor the examples share, as a root extension.
  *
  * `JupyterLexicalExtension` is the document — every node and behaviour of
- * `@datalayer/jupyter-lexical` — and this adds what is the examples' own:
+ * `@datalayer/docs` — and this adds what is the examples' own:
  * their namespace, their theme, the demo content, focus on mount and the
  * overflow node. Defined once at module scope so a composer never rebuilds
  * the editor on a re-render.
@@ -17,7 +17,7 @@
 
 import { AutoFocusExtension } from '@lexical/extension';
 import { OverflowExtension } from '@lexical/overflow';
-import { JupyterLexicalExtension } from '@datalayer/jupyter-lexical';
+import { JupyterLexicalExtension } from '@datalayer/docs';
 import { defineExtension } from 'lexical';
 
 import { lexicalTheme } from './theme';

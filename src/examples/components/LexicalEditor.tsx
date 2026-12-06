@@ -22,11 +22,11 @@ import {
   LexicalStatePlugin,
   FloatingTextFormatToolbarPlugin,
   CodeActionMenuPlugin,
-} from '@datalayer/jupyter-lexical';
+} from '@datalayer/docs';
 import type { ToolbarItem } from '@datalayer/primer-addons';
 import { editorExtension } from '../lexical/editorConfig';
 
-import '@datalayer/jupyter-lexical/style/index.css';
+import '@datalayer/docs/style/index.css';
 import '../lexical/lexical-theme.css';
 
 const LEXICAL_ID = 'agent-runtime-lexical-editor';

@@ -572,6 +572,9 @@ class CloudLaunch:
     #: The ULID of the agent it runs, when known: what `agent --resume
     #: <agent-ulid>` opens a new session on.
     agent_uid: str = ""
+    #: The session picked at the start to go on with (`SessionPick`): the chat
+    #: resumes it, as `agent --resume <agent-ulid>:<session-ulid>` does.
+    session: str = ""
 
     @property
     def named(self) -> str:
@@ -1146,6 +1149,49 @@ LAUNCH_DEFAULT = "__default__"
 LAUNCH_NEW = "__new__"
 
 
+@dataclass(frozen=True)
+class SessionPick:
+    """A session picked at the start: gone on with on the runtime it runs on."""
+
+    runtime_name: str
+    session_uid: str
+    agent_uid: str
+    #: The session's state, ``open`` or ``paused``.
+    state: str = field(default="", compare=False)
+
+    @property
+    def address(self) -> str:
+        """Name the session as `agent --resume` does: ``<agent-ulid>:<session-ulid>``."""
+        return f"{self.agent_uid}:{self.session_uid}"
+
+
+def session_line(session: dict[str, Any], runtime: Any, phase: str = "") -> str:
+    """A session as the start lists it: its agent, its title, its turns, its
+    environment, its phase when known, then its address, once.
+    """
+    turns = int(session.get("turns") or 0)
+    parts = [f"{turns} turn" + ("" if turns == 1 else "s"), str(runtime.environment)]
+    if phase:
+        parts.append(phase)
+    title = str(session.get("title") or "").strip() or "a session"
+    agent = runtime_agent_name(runtime) or "An agent"
+    return f"{agent} — {title}, {', '.join(parts)} · {session['address']}"
+
+
+def sessions_on(sessions: list[dict[str, Any]], runtime: Any) -> list[dict[str, Any]]:
+    """The open and paused sessions of ``sessions`` a runtime runs, each with
+    its address (the Operator names its agent), newest activity first.
+    """
+    name = str(runtime.runtime_name).lower()
+    return [
+        one
+        for one in sessions
+        if one.get("state") in ("open", "paused")
+        and one.get("address")
+        and str((one.get("runs_on") or {}).get("uid") or "").lower() == name
+    ]
+
+
 def default_agent_label(spec_id: str) -> str:
     """The default agentspec as the start offers it: ``🧾 Accountant``."""
     try:
@@ -1167,8 +1213,13 @@ def choose_start(
     agent_id: Optional[str] = None,
     phases: Optional[dict[str, str]] = None,
     default: Optional[str] = None,
+    sessions: Optional[list[dict[str, Any]]] = None,
 ) -> Any:
-    """The start's first question: an agent to go back to, or a launch.
+    """The start's first question: a session to go on with, or a launch.
+
+    Each open or paused session of ``sessions`` a running or paused agent
+    runtime runs is listed, by its agent, title, turns and address
+    (`session_line`); a runtime that runs none of them is listed itself.
 
     Each running or paused agent runtime (of ``agent_id`` when named, or
     of none yet), said by its agent's name, sessions, environment, phase
@@ -1179,8 +1230,9 @@ def choose_start(
     Returns
     -------
     Any
-        The runtime picked (a paused one is resumed by the caller),
-        `LAUNCH_DEFAULT`, `LAUNCH_NEW`, or None when nothing was asked.
+        The session picked (`SessionPick`) or the runtime picked (a paused
+        one is resumed by the caller), `LAUNCH_DEFAULT`, `LAUNCH_NEW`, or None
+        when nothing was asked.
     """
     phases = phases or {}
     agents = [r for r in runtimes if is_agent_runtime(r)]
@@ -1192,22 +1244,46 @@ def choose_start(
         ]
     if not can_ask or not (agents or default):
         return None
-    choices = []
+    choices: list[tuple[str, Any]] = []
+    picks: dict[str, Any] = {}
     for runtime in agents:
         phase = phases.get(str(runtime.runtime_name).lower(), "")
         verb = "Resume" if phase == "paused" else "Reconnect to"
-        choices.append((f"{verb} {runtime_line(runtime, phase)}", runtime.runtime_name))
+        listed = sessions_on(sessions or [], runtime)
+        for session in listed:
+            pick = SessionPick(
+                runtime_name=str(runtime.runtime_name),
+                session_uid=str(session["uid"]),
+                agent_uid=str(session["address"]).partition(":")[0],
+                state=str(session.get("state") or ""),
+            )
+            picks[pick.address] = pick
+            choices.append(
+                (f"Resume {session_line(session, runtime, phase)}", pick.address)
+            )
+        if not listed:
+            choices.append(
+                (f"{verb} {runtime_line(runtime, phase)}", runtime.runtime_name)
+            )
     if default:
         choices.append((f"Launch default agent ({default})", LAUNCH_DEFAULT))
     choices.append(("Launch a new agent", LAUNCH_NEW))
     question = (
-        "You have agents on Datalayer." if agents else "Which agent do you launch?"
+        (
+            "You have sessions on Datalayer."
+            if picks
+            else "You have agents on Datalayer."
+        )
+        if agents
+        else "Which agent do you launch?"
     )
     answer = (ask or _select)(question, choices, choices[0][1])
     if answer is None:
         raise KeyboardInterrupt
     if answer in (LAUNCH_DEFAULT, LAUNCH_NEW):
         return answer
+    if answer in picks:
+        return picks[answer]
     return next((r for r in agents if r.runtime_name == answer), None)
 
 
@@ -1439,6 +1515,22 @@ def label_agent(client: Any, token: str, runtime: Any, agent_spec_id: str) -> bo
     return True
 
 
+def runtime_agent_uid(relay_url: str) -> str:
+    """The ULID of the agent the runtime serves (`CLOUD_AGENT_NAME`), as the
+    runtime says it: what its sessions' addresses name,
+    ``<agent-ulid>:<session-ulid>``, and what `agent --resume <agent-ulid>`
+    finds. Not the ULID of the Agent object a launch makes (`make_agent`):
+    the runtime mints its agent's own. ``""`` when the runtime does not say
+    (a session's address is then asked of the Operator, `session_address`).
+    """
+    from agent_runtimes.sessions.remote import agent_uid_at
+
+    try:
+        return agent_uid_at(relay_url, CLOUD_AGENT_NAME, timeout=10.0)
+    except Exception:  # noqa: BLE001 - a hint the Operator stands in for
+        return ""
+
+
 def find_running(offer: CloudOffer, name: str) -> Any:
     """The running agent runtime ``--runtime`` names, by its name, uid or given name."""
     for runtime in offer.running:
@@ -1514,6 +1606,7 @@ def _attach(
         except CloudRefused:
             relay.stop()
             raise
+    back.agent_uid = runtime_agent_uid(relay.url)
     return back
 
 
@@ -1663,6 +1756,9 @@ def launch_cloud(
     offer = offer or read_offer(client)
     if runtime:
         named = find_running(offer, runtime)
+        if runtime_phases(client).get(str(named.runtime_name).lower()) == "paused":
+            # Paused: resumed first, then reached as a running one is.
+            named = resume_running(client, named, status)
         back = _attach(
             named,
             agent_spec_id=agent_id,
@@ -1684,18 +1780,35 @@ def launch_cloud(
     started = None
     if reconnect and not agentspec:
         phases: dict[str, str] = {}
+        sessions: list[dict[str, Any]] = []
         if asking:
             # The agents' phases and sessions are read before the question: said,
             # with a spinner, so the wait reads as work.
+            from agent_runtimes.agent.cloud_sessions import (
+                CloudSessionsRefused,
+                live_sessions,
+            )
+
             with spinning("Reading sessions…"):
                 phases = runtime_phases(client)
+                try:
+                    sessions = asyncio.run(live_sessions(token))
+                except CloudSessionsRefused as refused:
+                    raise CloudRefused(str(refused)) from None
         started = choose_start(
             offer.running,
             can_ask=asking,
             agent_id=agent_id,
             phases=phases,
             default=default_agent_label(offered_default) if offered_default else None,
+            sessions=sessions,
         )
+        # A session picked: its runtime reached, the session gone on with.
+        session_pick = started if isinstance(started, SessionPick) else None
+        if session_pick is not None:
+            started = next(
+                r for r in offer.running if r.runtime_name == session_pick.runtime_name
+            )
         again = None if started in (None, LAUNCH_DEFAULT, LAUNCH_NEW) else started
         if again is not None and phases.get(str(again.runtime_name).lower()) == (
             "paused"
@@ -1711,7 +1824,21 @@ def launch_cloud(
                 agent_setup=agent_setup,
             )
             if back is not None:
+                if session_pick is not None:
+                    back.session = session_pick.session_uid
+                    back.agent_uid = session_pick.agent_uid
+                    # Open, it runs as it did before: left running at the
+                    # end, nobody asked; paused, the end is as any launch's.
+                    back.joined = session_pick.state == "open"
+                    session_open(back.runtime_name, session_pick.session_uid)
                 return back
+            if session_pick is not None:
+                # The session lives there: another agent holds none of it.
+                raise CloudRefused(
+                    f"{again.runtime_name} runs session {session_pick.address} but does not "
+                    "answer: nothing was launched. Try again, or `agent runtimes get "
+                    f"{again.runtime_name}`."
+                )
             # A note, not a step: the environment may be asked next.
             note(f"{again.runtime_name} does not answer: launching a new agent.")
     if not agent_id and started == LAUNCH_DEFAULT and offered_default:
@@ -1790,7 +1917,6 @@ def launch_cloud(
         app=bool(agentspec),
         unmetered=bool(unmetered),
         agent_name=name,
-        agent_uid=str(agent_uid or ""),
     )
     status(f"Starting {name}…")
     if not wait_until_ready(relay.url):
@@ -1826,6 +1952,7 @@ def launch_cloud(
         raise RuntimeError(
             f"The agent of {launch.runtime_name} did not come up; the runtime was deleted."
         )
+    launch.agent_uid = runtime_agent_uid(relay.url)
     return launch
 
 
@@ -1956,17 +2083,21 @@ def finish_cloud(
     """
     left = _LEFT_SESSIONS.pop(launch.runtime_name, None)
     opened = _OPEN_SESSIONS.pop(launch.runtime_name, None)
-    if left:
-        say(session_paused_said(left))
     # The session gone on with when it is left running: the one left at
-    # /exit, else the one the prompt was in.
-    session = left or opened
+    # /exit, else the one the prompt was in, else the one picked at the start.
+    session = left or opened or launch.session or None
+    if left and not (launch.joined and launch.runtime_name not in _GIVEN_BACK):
+        say(session_paused_said(left))
     if launch.joined and launch.runtime_name not in _GIVEN_BACK:
         # Joined for a session it was running: not this prompt's to pause.
         launch.relay.stop()
         say(
-            f"Left {launch.named}: it keeps running its session, as it was "
-            "before you joined."
+            left_running_said(
+                launch,
+                f"Left {launch.named}: it keeps running its session, as it was "
+                f"before you joined. {TO_GO_ON}",
+                session,
+            )
         )
         return
     if launch.runtime_name in _GIVEN_BACK:
@@ -2024,15 +2155,44 @@ def finish_cloud(
         )
 
 
-def running_runtimes(client: Any = None) -> list[str]:
-    """The names and uids of the person's running runtimes on Datalayer."""
+def listed_runtimes(client: Any = None) -> list[Any]:
+    """The person's runtimes on Datalayer (paused ones among them), strictly:
+    a listing that fails is refused (`CloudRefused`), never read as none —
+    what decides whether a runtime is gone, and another launched, is a
+    listing that answered.
+    """
     client = client or make_client()[0]
+    try:
+        return list(client.list_runtimes())
+    except Exception as error:  # noqa: BLE001 - said in a sentence
+        raise CloudRefused(f"Datalayer did not list your runtimes: {error}") from None
+
+
+def running_runtimes(client: Any = None) -> list[str]:
+    """The names and uids of the person's runtimes on Datalayer, from a
+    listing that answered (`listed_runtimes`: one that fails raises).
+    """
     return [
         str(getattr(runtime, attr, "") or "")
-        for runtime in read_offer(client).running
+        for runtime in listed_runtimes(client)
         for attr in ("runtime_name", "uid", "name")
         if getattr(runtime, attr, "")
     ]
+
+
+def runtime_of_agent(agent_uid: str, client: Any = None) -> str:
+    """The runtime whose agent has this ULID, as the Operator records its
+    agents (``agentUid``), whether or not it has a session; ``""`` when none
+    of the person's runtimes holds it. A listing that fails raises
+    (`listed_runtimes`).
+    """
+    wanted = str(agent_uid or "").strip().upper()
+    for runtime in listed_runtimes(client):
+        for agent in getattr(runtime, "agents", None) or []:
+            held = str(agent.get("agentUid") or agent.get("agent_uid") or "")
+            if wanted and held.upper() == wanted:
+                return str(runtime.runtime_name)
+    return ""
 
 
 def join_runtime(
