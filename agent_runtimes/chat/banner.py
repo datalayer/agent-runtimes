@@ -114,6 +114,52 @@ def drawn_cells(glyph: str) -> int:
     return cells
 
 
+def mark_to_lay_out() -> str:
+    """The mark a box is laid out with: the mark, or its one-cell stand-in.
+
+    Where the tables say two cells and this terminal draws the mark in one, a
+    box laid out with the mark ends a cell short of its right border; laid out
+    with the stand-in and drawn with the mark (`WithMark`), its corner is in
+    line. Asked of the terminal before any live display takes the screen.
+    """
+    from rich.cells import cell_len
+
+    if drawn_cells(DATALAYER_MARK) != cell_len(DATALAYER_MARK):
+        return DATALAYER_MARK_STAND_IN
+    return DATALAYER_MARK
+
+
+class WithMark:
+    """A renderable laid out with the stand-in, drawn with the mark in a terminal.
+
+    The welcome and the about box both: the lines are measured and padded as
+    laid out, then the first stand-in is written as the mark it stands for.
+    The mark goes out as a control segment, which rich counts as no cell:
+    counted as the tables say (two), rich would crop the line's right border
+    to fit the width. Away from a terminal the stand-in stays.
+    """
+
+    def __init__(self, renderable: object) -> None:
+        self.renderable = renderable
+
+    def __rich_console__(self, console, options):  # type: ignore[no-untyped-def]
+        from rich.segment import ControlType, Segment
+
+        swapped = not console.is_terminal
+        for segment in console.render(self.renderable, options):
+            if not swapped and DATALAYER_MARK_STAND_IN in segment.text:
+                before, _, after = segment.text.partition(DATALAYER_MARK_STAND_IN)
+                if before:
+                    yield Segment(before, segment.style)
+                # Written as it is; its control code is never sent (rich writes a control segment's text).
+                yield Segment(DATALAYER_MARK, segment.style, [(ControlType.BELL,)])
+                if after:
+                    yield Segment(after, segment.style)
+                swapped = True
+                continue
+            yield segment
+
+
 #: Which way the tokens went: up to the server, back down from it.
 TOKENS_UP = "\u25b2"
 TOKENS_DOWN = "\u25bc"

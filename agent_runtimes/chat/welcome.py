@@ -189,19 +189,13 @@ def truncate_middle(text: str, max_len: int) -> str:
 def draw(console: Any, lines: list[str], cwd: str) -> None:
     """Draw the welcome panel: the mark, the greeting, the tips, the folder."""
     from rich.box import ROUNDED
-    from rich.cells import cell_len
     from rich.columns import Columns
     from rich.console import Group
     from rich.panel import Panel
     from rich.style import Style
     from rich.text import Text
 
-    from .banner import (
-        DATALAYER_MARK,
-        DATALAYER_MARK_STAND_IN,
-        agent_heading,
-        drawn_cells,
-    )
+    from .banner import WithMark, agent_heading, mark_to_lay_out
 
     primary = Style(color="rgb(26,188,156)")
     secondary = Style(color="rgb(22,160,133)")
@@ -266,11 +260,12 @@ def draw(console: Any, lines: list[str], cwd: str) -> None:
 
     # The mark is measured as this terminal draws it: where the tables say
     # two cells and the terminal draws one, the line is laid out with a
-    # one-cell stand-in and the mark put back, so the corner is in line.
-    stands_in = drawn_cells(DATALAYER_MARK) != cell_len(DATALAYER_MARK)
-    mark = DATALAYER_MARK_STAND_IN if stands_in else DATALAYER_MARK
+    # one-cell stand-in and the mark put back (WithMark), so the corner is in line.
     # The title is the box's first line, not its border's.
-    heading = Text(f" {agent_heading(mark, by=True)}", style=primary + Style(bold=True))
+    heading = Text(
+        f" {agent_heading(mark_to_lay_out(), by=True)}",
+        style=primary + Style(bold=True),
+    )
 
     main_panel = Panel(
         Group(
@@ -282,15 +277,7 @@ def draw(console: Any, lines: list[str], cwd: str) -> None:
         box=ROUNDED,
     )
 
-    if stands_in and console.is_terminal:
-        with console.capture() as captured:
-            console.print(main_panel)
-        console.file.write(
-            captured.get().replace(DATALAYER_MARK_STAND_IN, DATALAYER_MARK, 1)
-        )
-        console.file.flush()
-    else:
-        console.print(main_panel)
+    console.print(WithMark(main_panel))
     # The working directory, full-width beneath the box, truncated (keeping
     # both ends) only if it overflows the terminal.
     console.print(f" {truncate_middle(cwd, max(10, console.width - 2))}", style=muted)
