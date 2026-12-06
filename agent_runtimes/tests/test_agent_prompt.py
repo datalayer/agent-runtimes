@@ -270,7 +270,7 @@ def test_a_cloud_run_pauses_the_runtime_unless_kept(
     # The launch, the steps and the pause are on standard error.
     assert "The runtime's agent is assistant" in captured.err
     assert "[2/2] /help" in captured.err
-    assert "Paused cloud agent Assistant: its conversations are kept;" in captured.err
+    assert "Paused cloud agent Assistant: its conversations are kept." in captured.err
     assert not ANSI.search(captured.out) and not ANSI.search(captured.err)
 
     on_datalayer.paused.clear()

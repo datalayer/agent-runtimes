@@ -260,7 +260,7 @@ def draw(console: Any, lines: list[str], cwd: str, note: str = "") -> None:
     right_panel = Panel(
         right_content, border_style=secondary, width=50, height=inner_panel_height
     )
-    footer = Text(" Always-on AI Agents for your Business", style=muted)
+    footer = Text(" AI Agents for Data Analysis", style=muted)
 
     # The title is the box's first line, not its border's.
     heading = Text(

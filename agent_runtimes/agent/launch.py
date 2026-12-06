@@ -534,8 +534,9 @@ def stopped_said(*, cloud: bool, app: bool, name: str = "") -> str:
 def paused_said(*, app: bool, name: str, uid: str) -> str:
     """Said once a cloud runtime left is paused: how to carry on with it."""
     return (
-        f"Paused {runtime_said(cloud=True, app=app)} {name}: its conversations are kept; "
-        f"`agent runtimes resume {uid}` or the Datalayer UI carries on."
+        f"Paused {runtime_said(cloud=True, app=app)} {name}: its conversations are kept. "
+        "To carry on, the Datalayer UI or:\n"
+        f"  agent runtimes resume {uid}"
     )
 
 

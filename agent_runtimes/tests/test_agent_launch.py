@@ -266,8 +266,9 @@ def test_the_relay_reaches_the_runtime_as_the_person_and_streams() -> None:
 
 #: What `agent` says once it paused the cloud agent runtime-1 it leaves.
 PAUSED_RUNTIME_1 = (
-    "Paused cloud agent runtime-1: its conversations are kept; "
-    "`agent runtimes resume runtime-1` or the Datalayer UI carries on."
+    "Paused cloud agent runtime-1: its conversations are kept. "
+    "To carry on, the Datalayer UI or:\n"
+    "  agent runtimes resume runtime-1"
 )
 
 
@@ -759,8 +760,9 @@ def test_a_stop_says_where_and_what_it_stops() -> None:
         "Pause the cloud app runtime-1? It is unmetered and runs until you pause it."
     ]
     assert said == [
-        "Paused cloud app runtime-1: its conversations are kept; "
-        "`agent runtimes resume runtime-1` or the Datalayer UI carries on."
+        "Paused cloud app runtime-1: its conversations are kept. "
+        "To carry on, the Datalayer UI or:\n"
+        "  agent runtimes resume runtime-1"
     ]
     # Kept, and given back after a pause: the same words.
     kept: List[str] = []

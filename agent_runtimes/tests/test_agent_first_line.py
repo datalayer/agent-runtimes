@@ -109,7 +109,7 @@ def test_the_banner_is_drawn_from_what_is_remembered(
     drawn = out.getvalue()
     assert "Welcome back Eric Charles!" in drawn
     assert "Tips for getting started" in drawn
-    assert "Always-on AI Agents for your Business" in drawn
+    assert "AI Agents for Data Analysis" in drawn
     # Looked up again behind the start, for the next one.
     assert refreshed == ["key-1"]
 
