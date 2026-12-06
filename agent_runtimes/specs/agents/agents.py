@@ -3357,7 +3357,12 @@ CODER_AGENTSPEC_0_0_1 = Agentspec(
     enabled=True,
     listed=False,
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=[],

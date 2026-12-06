@@ -4056,8 +4056,10 @@ export const CODER_AGENTSPEC_0_0_1: Agentspec = {
   listed: false,
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [].filter(Boolean) as SkillSpec[],
