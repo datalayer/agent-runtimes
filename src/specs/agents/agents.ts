@@ -20029,7 +20029,7 @@ export const SHOPPER_DEMO_AGENTSPEC_0_0_17: Agentspec = {
   color: 'orange',
   tagline: 'Searches, compares, builds the basket',
   presentation:
-    "Finds products on Shopify stores, compares prices, variants and sellers,\nbuilds the basket, and buys for you through the Personal Agent Protocol only\nonce you approve the exact purchase.\n\n- Searches products across Shopify stores\n- Compares price, shipping, rating and seller, and says which it would pick\n- Builds the basket and shows its total\n- Remembers your sizes, budgets and the stores you like\n- Buys through the Personal Agent Protocol only once you approve the exact purchase\n\n*Try it here: it searches Shopify's stores, and shops at the Online Shop, an\nexample shop of real products with their photos, where it quotes the basket\nand places a test order: nothing is charged and nothing ships.*\n\n**[Start building](/signin)**\n[How a personal agent acts for you](/docs/agents/personal-agent-protocol)",
+    "Finds products on Shopify stores, compares prices, variants and sellers,\nbuilds the basket, and buys for you through the Personal Agent Protocol only\nonce you approve the exact purchase.\n\n- Searches products across Shopify stores\n- Compares price, shipping, rating and seller, and says which it would pick\n- Builds the basket and shows its total\n- Remembers your sizes, budgets and the stores you like\n- Buys through the Personal Agent Protocol only once you approve the exact purchase\n\n*Try it here: it searches Shopify's stores, and shops at the Online Shop, an\nexample shop of real products with their photos, where it quotes the basket\nand places a test order: nothing is charged and nothing ships.*\n\n**[Start building](/signin)**\n[How a personal agent acts for you](/docs/protocols/personal-agent-protocol)",
   suggestions: [
     {
       text: 'Find me what I need to play tennis under 60 USD and compare the options.',
@@ -20165,7 +20165,7 @@ export const SHOPPER_AGENTSPEC_0_0_1: Agentspec = {
   color: 'orange',
   tagline: 'Searches, compares, builds the basket',
   presentation:
-    'Finds products on Shopify stores, compares prices, variants and sellers,\nbuilds the basket, and buys for you through the Personal Agent Protocol only\nonce you approve the exact purchase.\n\n- Searches products across Shopify stores\n- Compares price, shipping, rating and seller, and says which it would pick\n- Builds the basket and shows its total\n- Remembers your sizes, budgets and the stores you like\n- Buys through the Personal Agent Protocol only once you approve the exact purchase\n\n[How a personal agent acts for you](/docs/agents/personal-agent-protocol)',
+    'Finds products on Shopify stores, compares prices, variants and sellers,\nbuilds the basket, and buys for you through the Personal Agent Protocol only\nonce you approve the exact purchase.\n\n- Searches products across Shopify stores\n- Compares price, shipping, rating and seller, and says which it would pick\n- Builds the basket and shows its total\n- Remembers your sizes, budgets and the stores you like\n- Buys through the Personal Agent Protocol only once you approve the exact purchase\n\n[How a personal agent acts for you](/docs/protocols/personal-agent-protocol)',
   suggestions: [
     {
       text: 'Find a waterproof rain jacket under 120 USD on Shopify stores, compare the three best by price, rating and seller, and show me the links.',
