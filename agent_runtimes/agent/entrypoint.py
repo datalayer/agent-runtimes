@@ -19,8 +19,9 @@ import os
 import sys
 from typing import Optional
 
-#: Console scripts that open the interactive workspace when given no subcommand.
-WORKSPACE_ENTRYPOINTS = frozenset({"agent", "a"})
+#: Console scripts that open the interactive workspace when given no subcommand:
+#: ``coder`` is ``agent --spec coder --eggs`` (`agent_runtimes.main.coder`).
+WORKSPACE_ENTRYPOINTS = frozenset({"agent", "a", "coder"})
 
 
 def invoked_name(argv0: Optional[str] = None) -> str:
@@ -40,7 +41,7 @@ def invoked_name(argv0: Optional[str] = None) -> str:
 def opens_workspace(argv0: Optional[str] = None) -> bool:
     """Whether a bare invocation should open the interactive workspace.
 
-    True for ``agent`` and ``a``; false for ``agent-runtimes``,
+    True for ``agent``, ``a`` and ``coder``; false for ``agent-runtimes``,
     ``datalayer-agents`` and ``python -m agent_runtimes``, which print help so
     that scripts and documentation calling them keep behaving as they read.
     """

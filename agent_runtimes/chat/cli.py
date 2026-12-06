@@ -13,6 +13,7 @@ import signal
 import sys
 import threading
 import time
+from dataclasses import dataclass
 from enum import Enum
 from typing import TYPE_CHECKING, Any, Callable, List, NoReturn, Optional
 
@@ -31,6 +32,7 @@ from .banner import (
     print_goodbye,
 )
 from .runtime_auth import runtime_headers
+from .spinners import Spin, current_spinner, glyphs, spinning
 
 if TYPE_CHECKING:
     from pydantic_ai import Agent
@@ -79,16 +81,9 @@ def _cleanup_subprocess_with_spinner(app: bool = False) -> None:
 
     try:
         from rich.console import Console
-        from rich.live import Live
-        from rich.spinner import Spinner as RichSpinner
 
         console = Console()
-        with Live(
-            RichSpinner("dots", text=f"[bold cyan]{message}[/bold cyan]", style="cyan"),
-            console=console,
-            transient=True,
-            refresh_per_second=12,
-        ):
+        with spinning(message, console):
             _cleanup_subprocess()
         console.print(stopped_said(cloud=False, app=app), style="dim")
     except Exception:
@@ -130,35 +125,17 @@ class Transport(str, Enum):
     acp = "acp"
 
 
-# Spinner frames - various styles
-SPINNER_DOTS = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
-SPINNER_CIRCLE = ["◐", "◓", "◑", "◒"]
-SPINNER_BOUNCE = ["⠁", "⠂", "⠄", "⡀", "⢀", "⠠", "⠐", "⠈"]
-SPINNER_PULSE = ["●", "◉", "○", "◉"]
-SPINNER_GROWING_CIRCLE = ["○", "◔", "◑", "◕", "●", "◕", "◑", "◔"]
-
-
 class Spinner:
     """Animated loading spinner for terminal output."""
 
-    def __init__(self, message: str = "Thinking", style: str = "circle"):
+    def __init__(self, message: str = "Thinking", style: Optional[str] = None):
         self.message = message
         self.spinner_active = False
         self.spinner_thread: threading.Thread | None = None
 
-        # Select spinner style
-        if style == "dots":
-            self.frames = SPINNER_DOTS
-        elif style == "circle":
-            self.frames = SPINNER_CIRCLE
-        elif style == "bounce":
-            self.frames = SPINNER_BOUNCE
-        elif style == "pulse":
-            self.frames = SPINNER_PULSE
-        elif style == "growing":
-            self.frames = SPINNER_GROWING_CIRCLE
-        else:
-            self.frames = SPINNER_CIRCLE
+        # The session's spinner, or the one named (`chat.spinners`): an
+        # unknown name fails here.
+        self.frames = glyphs(style or current_spinner())
 
     def _spin(self) -> None:
         """The spinning animation loop."""
@@ -240,7 +217,7 @@ def __getattr__(name: str) -> Any:
 
 async def run_query_with_spinner(query: str) -> str:
     """Run a query with a loading spinner animation."""
-    spinner = Spinner("Thinking", style="growing")
+    spinner = Spinner("Thinking")
 
     try:
         spinner.start()
@@ -956,6 +933,92 @@ def _joined_runtime(row: Any) -> str:
         raise typer.Exit(1)
 
 
+@dataclass(frozen=True)
+class AgentNamed:
+    """The agent `--resume <agent-ulid>` names, for a new session on it:
+    started on this machine (``agent_id``), or reached on the runtime that
+    runs it on Datalayer (``runtime``).
+    """
+
+    agent_uid: str
+    agent_id: Optional[str] = None
+    runtime: str = ""
+
+
+def _agent_named(uid: str) -> AgentNamed:
+    """The agent of this ULID, for a new session: `--resume <agent-ulid>`.
+
+    `--resume <agent-ulid>:<session-ulid>` goes on with a session; the agent's
+    ULID alone opens a new one on it, where it lives. On Datalayer it is
+    reached on the runtime one of its open sessions runs on; paused, it is
+    resumed with one of its sessions, which the refusal names. Every refusal is
+    one sentence and the exit.
+    """
+    from agent_runtimes.commands.sessions import _token, every_session
+    from agent_runtimes.sessions.agents import local_agent_uids
+
+    wanted = uid.strip().upper()
+    for spec_id, agent_uid in local_agent_uids().items():
+        if agent_uid.upper() == wanted:
+            return AgentNamed(agent_uid=wanted, agent_id=spec_id)
+    token = _token()
+    rows = (
+        [
+            row
+            for row in every_session(token)
+            if row.agent_uid.upper() == wanted and row.state != "ended"
+        ]
+        if token
+        else []
+    )
+    for row in rows:
+        if row.state == "open":
+            runtime = _joined_runtime(row)
+            if runtime:
+                return AgentNamed(agent_uid=wanted, runtime=runtime)
+    if rows:
+        print(
+            f"{GREEN_DARK}[ERROR]{RESET} Agent {wanted} is paused: "
+            f"`agent --resume {rows[0].session_address}` resumes it with that session.",
+            file=sys.stderr,
+        )
+        raise typer.Exit(1)
+    print(
+        f"{GREEN_DARK}[ERROR]{RESET} There is no agent {wanted} on this machine"
+        + (
+            " or on Datalayer"
+            if token
+            else "; not signed in, those on Datalayer are not read"
+        )
+        + ". `agent --resume <agent-ulid>:<session-ulid>` goes on with a session: "
+        "`agent sessions` lists yours.",
+        file=sys.stderr,
+    )
+    raise typer.Exit(1)
+
+
+def _local_start(*, query: bool) -> Optional[str]:
+    """The agentspec started on this machine when none is named: asked, the
+    default (`agent specs set-default`, else the shipped one) or a pick among
+    the agentspecs (``None``: the list is shown next); nobody to ask, or a
+    query, the default when one is set, else the list.
+    """
+    from agent_runtimes.agent.launch import (
+        LAUNCH_DEFAULT,
+        choose_start,
+        default_agent_label,
+        default_agentspec,
+        default_agentspec_is_set,
+        interactive,
+    )
+
+    default = default_agentspec()
+    if query or not interactive():
+        return default if default_agentspec_is_set() else None
+    started = choose_start([], can_ask=True, default=default_agent_label(default))
+    return default if started == LAUNCH_DEFAULT else None
+
+
 def _session_named(
     uid: Optional[str],
     continue_last: bool,
@@ -1055,17 +1118,17 @@ def _prompt_session(
 
     if uid is not None and not uid.strip():
         _say(
-            "--resume with --prompt needs the session's uid: `agent sessions` lists yours."
+            "--resume with --prompt needs the session: "
+            "<agent-ulid>:<session-ulid>, which `agent sessions` lists."
         )
         raise typer.Exit(2)
-    plan = resume_plan(
-        _session_named(uid, continue_last, agent_id, local=local, cloud=cloud)
-    )
+    row = _session_named(uid, continue_last, agent_id, local=local, cloud=cloud)
+    plan = resume_plan(row)
     if plan.team_run or plan.agentspec_uid:
         what = "a team run's seat" if plan.team_run else "an agent's session"
         _say(
             f"Session {plan.uid} is {what}: --prompt goes on with an agent's session only; "
-            f"`agent --resume {plan.uid}` without --prompt starts what it is a session of."
+            f"`agent --resume {row.session_address}` without --prompt starts what it is a session of."
         )
         raise typer.Exit(2)
     if runtime and not plan.cloud:
@@ -1210,7 +1273,7 @@ def _launch_on_datalayer(
         console.print(f"[red]✗[/red] {refused}")
         raise typer.Exit(1)
     # The agent's name leads; the runtime's uid is said once, dimmed, for
-    # `agent --runtime` and `agent runtimes pause`.
+    # `agent runtimes pause`.
     if launch.unmetered:
         terms = "unmetered: no credits used, no time limit"
     elif launch.attached:
@@ -1590,12 +1653,10 @@ def main_callback(
     runtime: Optional[str] = typer.Option(
         None,
         "--runtime",
-        "-r",
-        help=(
-            "Attach to an agent already running on Datalayer, by its name "
-            "(implies --cloud; nothing is launched). With --spec, its agent "
-            "is made that agentspec's."
-        ),
+        # Not offered: `agent --resume <agent-ulid>` reaches an agent where it
+        # runs. Kept for `agent connect <runtime url>`, which reaches a
+        # runtime by its address.
+        hidden=True,
     ),
     continue_last: bool = typer.Option(
         False,
@@ -1606,7 +1667,11 @@ def main_callback(
     resume: Optional[str] = typer.Option(
         None,
         "--resume",
-        help="Go on with the session of this uid, where it lives (on this machine, or on Datalayer). With no uid: pick one, as `agent sessions` does.",
+        help=(
+            "<agent-ulid>:<session-ulid> goes on with that session, where it lives "
+            "(on this machine, or on Datalayer); <agent-ulid> opens a new session "
+            "on that agent. With nothing: pick one, as `agent sessions` does."
+        ),
     ),
     show_version: bool = typer.Option(
         False, "--version", "-v", help="Show version information"
@@ -1665,7 +1730,9 @@ def main_callback(
 
         agent -a crawler             # On Datalayer: a cloud runtime, billed by the second
 
-        agent --runtime <name>       # Back to an agent running on Datalayer
+        agent --resume <agent-ulid>  # A new session on that agent
+
+        agent --resume <agent-ulid>:<session-ulid>   # Back to that session
 
         agent -a assistant --prompt "/models" --prompt "Hello"
 
@@ -1698,6 +1765,16 @@ def main_callback(
             raise typer.Exit(1)
         local = True
         agentspec_id = harness
+
+    agent_resumed = ""
+    if resume and ":" not in resume:
+        # An agent's ULID alone: a new session on it, where it lives.
+        named_agent = _agent_named(resume)
+        resume, agent_resumed = None, named_agent.agent_uid
+        if named_agent.runtime:
+            runtime, cloud, local = named_agent.runtime, True, False
+        else:
+            agentspec_id, local, cloud = named_agent.agent_id, True, False
 
     if prompts:
         if query:
@@ -1847,11 +1924,6 @@ def main_callback(
     where = _choose_where_at_start(local=local, cloud=cloud)
     pick_agent: Optional[Callable[[], str]] = None
     if agent_id is None and not runtime and paused is None:
-        from agent_runtimes.agent.launch import (
-            default_agentspec,
-            default_agentspec_is_set,
-        )
-
         if where == CLOUD:
             # On Datalayer the agents to go back to are asked first, of any
             # agentspec, with the default offered and a new one; only for a
@@ -1860,9 +1932,8 @@ def main_callback(
                 agent_id, runtime=runtime, resumed=False, query=bool(query)
             ):
                 pick_agent = functools.partial(_pick_agentspec_interactive, cloud=True)
-        elif default_agentspec_is_set():
-            # A default set (`agent specs set-default`): started, nothing asked.
-            agent_id = default_agentspec()
+        else:
+            agent_id = _local_start(query=bool(query))
     cloud_launch = None
     if where == CLOUD:
         cloud_launch = _launch_on_datalayer(
@@ -1877,6 +1948,8 @@ def main_callback(
         else:
             # Joined for the open session it runs: left running at the end.
             cloud_launch.joined = bool(joined)
+            if agent_resumed:
+                cloud_launch.agent_uid = agent_resumed
             # A runtime gone back to may not say its agentspec: its agent is `default`.
             agent_id = cloud_launch.agent_spec_id or agent_id or CLOUD_AGENT_NAME
     if cloud_launch is None and agent_id is None:
@@ -1947,8 +2020,6 @@ def main_callback(
             # Interactive mode: start server and launch TUX
             if agent_id:
                 from rich.console import Console
-                from rich.live import Live
-                from rich.spinner import Spinner
 
                 from .tux import CliTux
 
@@ -1968,16 +2039,7 @@ def main_callback(
                 else:
                     # Show starting message with spinner
                     console = Console()
-                    with Live(
-                        Spinner(
-                            "dots",
-                            text="[bold cyan]Starting agent...[/bold cyan]",
-                            style="cyan",
-                        ),
-                        console=console,
-                        transient=True,
-                        refresh_per_second=10,
-                    ) as live:
+                    with spinning("Starting agent…", console) as live:
                         process, actual_port = _start_agent_runtime_server(
                             agent_id,
                             port=port,
@@ -1989,10 +2051,8 @@ def main_callback(
 
                         # Update status while waiting with more visible styling
                         live.update(
-                            Spinner(
-                                "dots",
-                                text=f"[bold cyan]Waiting for agent '{agent_id}' on port {actual_port}...[/bold cyan]",
-                                style="cyan",
+                            Spin(
+                                f"Waiting for agent '{agent_id}' on port {actual_port}…",
                             )
                         )
 
@@ -2017,13 +2077,7 @@ def main_callback(
                             _cleanup_subprocess()
                             raise typer.Exit(1)
 
-                        live.update(
-                            Spinner(
-                                "dots",
-                                text="[bold green]Agent ready![/bold green]",
-                                style="green",
-                            )
-                        )
+                        live.update(Spin("Agent ready!"))
 
                 # Display startup info
                 startup_info = _fetch_startup_info("127.0.0.1", actual_port)
@@ -2200,7 +2254,7 @@ async def _run_single_query_acp(url: str, query: str) -> str:
     """
     from agent_runtimes.transports.clients import ACPClient
 
-    spinner = Spinner("Thinking", style="growing")
+    spinner = Spinner("Thinking")
 
     try:
         async with ACPClient(url) as client:
@@ -2241,7 +2295,7 @@ async def _run_single_query_ag_ui(url: str, query: str) -> str:
 
     from agent_runtimes.transports.clients import AGUIClient
 
-    spinner = Spinner("Thinking", style="growing")
+    spinner = Spinner("Thinking")
 
     try:
         async with AGUIClient(url) as client:
@@ -2358,7 +2412,7 @@ async def _remote_chat_loop_acp(url: str) -> None:
                         break
 
                     # Show spinner while waiting
-                    spinner = Spinner("Thinking", style="growing")
+                    spinner = Spinner("Thinking")
                     spinner.start()
 
                     # Collect response
@@ -2425,7 +2479,7 @@ async def _remote_chat_loop_ag_ui(url: str) -> None:
                         break
 
                     # Show spinner while waiting
-                    spinner = Spinner("Thinking", style="growing")
+                    spinner = Spinner("Thinking")
                     spinner.start()
 
                     # Collect response

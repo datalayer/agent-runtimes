@@ -54,10 +54,13 @@ from reactor.ui import DISPLAY_META_KEY, DISPLAY_TYPES, DisplayWire
 
 __all__ = [
     "MCP_INIT_TIMEOUT",
+    "CODE_CALL_SERVER",
+    "CONTENTS_SERVER",
     "ConnectionNotRenewed",
     "DisplayMCPToolset",
     "McpServerUnreachable",
     "execution_ended",
+    "mcp_server_of",
     "model_view_of",
     "page_meta",
     "returned",
@@ -65,6 +68,51 @@ __all__ = [
 ]
 
 logger = logging.getLogger(__name__)
+
+
+#: The MCP server a call of the agent's code goes to, as the sandbox's proxy
+#: names it, with the tool it calls: ``(tool, server)``. The code's calls are
+#: made outside the run's tool manager (``CodeRun.call``), so their server is
+#: said here, in the call's own context, and nowhere guessed.
+CODE_CALL_SERVER: ContextVar[tuple[str, str]] = ContextVar(
+    "code_call_server", default=("", "")
+)
+
+#: The server a Contents MCP session's tools are called on, as the sandbox's
+#: proxy names it (``contents__<tool>``).
+CONTENTS_SERVER = "contents"
+
+
+def mcp_server_of(ctx: Any, tool_name: str) -> str:
+    """The MCP server a tool of the run is called on: its toolset's id
+    (``odoo-accounting``, the id `MCPServerLifecycle` gives each server's
+    toolset), ``contents`` for a Contents MCP session's, the server the
+    sandbox's proxy names for a call of the agent's code
+    (`CODE_CALL_SERVER`); ``""`` for a tool that is no MCP server's, the
+    agent's own.
+
+    Read off the toolset the run holds the tool from, through the toolsets
+    that combine and wrap it, never off the tool's name: a server's tool
+    needs no prefix and no entry in its spec to be the server's.
+    """
+    from agent_runtimes.mcp.contents_toolset import ContentsMcpToolset
+
+    called, server = CODE_CALL_SERVER.get()
+    if called and called == tool_name:
+        return server
+    manager = getattr(ctx, "tool_manager", None)
+    tool = (getattr(manager, "tools", None) or {}).get(tool_name)
+    while tool is not None:
+        toolset = getattr(tool, "toolset", None)
+        while toolset is not None:
+            if isinstance(toolset, MCPToolset):
+                return str(toolset.id or "")
+            if isinstance(toolset, ContentsMcpToolset):
+                return CONTENTS_SERVER
+            toolset = getattr(toolset, "wrapped", None)
+        tool = getattr(tool, "source_tool", None)
+    return ""
+
 
 #: What the SDK's client raises when the server answers 404 to a request on a
 #: session it does not know: the body the SDK's server sends ("Session not

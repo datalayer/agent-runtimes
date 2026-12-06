@@ -216,17 +216,6 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
     presentation:
       'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)',
   },
-  'shop-at-online-shop': {
-    id: 'shop-at-online-shop',
-    version: '0.0.2',
-    name: 'Shopper',
-    emoji: '🧺',
-    description:
-      'Shops at the Online Shop for you: asks it for products, gets a basket quoted and places a test order once you say so, and hands over what the shop answered without adding a product or a figure of its own.',
-    tagline: 'Searches, compares, builds the basket',
-    presentation:
-      'Finds products on Shopify stores, compares prices, variants and sellers,\nbuilds the basket, and buys for you through the Personal Agent Protocol only\nonce you approve the exact purchase.\n\n- Searches products across Shopify stores\n- Compares price, shipping, rating and seller, and says which it would pick\n- Builds the basket and shows its total\n- Remembers your sizes, budgets and the stores you like\n- Buys through the Personal Agent Protocol only once you approve the exact purchase\n\n[How a personal agent acts for you](/docs/agents/personal-agent-protocol)',
-  },
   shopper: {
     id: 'shopper',
     version: '0.0.1',

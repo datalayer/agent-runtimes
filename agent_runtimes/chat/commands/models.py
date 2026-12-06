@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING, Any, Optional
 import httpx
 from reactor.slash import CommandArgSpec
 
+from agent_runtimes.models.offered import LANGUAGE_NOTE
+
 from ..runtime_auth import runtime_headers
 
 if TYPE_CHECKING:
@@ -145,11 +147,13 @@ async def _show(tux: "CliTux") -> None:
     if hosted:
         tux.console.print()
         tux.console.print("  Language", style=STYLE_ACCENT)
+        tux.console.print(f"    {LANGUAGE_NOTE}", style=STYLE_MUTED)
         for model in hosted:
             marker = "[green]●[/green]" if model.get("available") else "○"
             selected = " [green](active)[/green]" if model["id"] == active else ""
             tux.console.print(
-                f"    {marker} {model['id']}{selected}", style=STYLE_MUTED
+                f"    {marker} {model['id']}{selected}{price_of(model['id'])}",
+                style=STYLE_MUTED,
             )
             missing = model.get("missing_env_vars") or []
             if missing:
@@ -167,14 +171,38 @@ async def _show(tux: "CliTux") -> None:
         tux.console.print(f"    {payload['decisions_note']}", style=STYLE_MUTED)
         for model in decisions:
             marker = "[green]●[/green]" if model["available"] else "○"
-            tux.console.print(f"    {marker} {model['id']}", style=STYLE_MUTED)
-            tux.console.print(f"        {model['name']}", style=STYLE_MUTED)
+            tux.console.print(
+                f"    {marker} {model['id']}{price_of(model['id'])}", style=STYLE_MUTED
+            )
             if not model["available"]:
                 tux.console.print(f"        {model['reason']}", style=STYLE_WARNING)
 
     tux.console.print()
     tux.console.print("  /models <id> to switch", style=STYLE_MUTED)
     tux.console.print()
+
+
+def _usd(amount: float) -> str:
+    """Write dollars as a price is read: ``$3.00``, ``$1.60``, below a cent ``$0.042``."""
+    if round(amount, 2) == amount:
+        return f"${amount:,.2f}"
+    return f"${amount:,.4f}".rstrip("0")
+
+
+def price_of(model_id: str) -> str:
+    """A model's list price beside its id, per million tokens in and out;
+    nothing when the catalogue does not price it.
+    """
+    from agent_runtimes.specs.models import get_model
+
+    spec = get_model(model_id)
+    pricing = getattr(spec, "pricing", None) if spec is not None else None
+    if pricing is None:
+        return ""
+    return (
+        f"  {_usd(pricing.input_usd_per_million)} in · "
+        f"{_usd(pricing.output_usd_per_million)} out per million tokens"
+    )
 
 
 def _refusal(

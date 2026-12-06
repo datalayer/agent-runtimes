@@ -41,7 +41,7 @@ def _row(session_uid: str, **fields: Any) -> Paused:
 
 
 ROWS = [
-    _row(CLOUD),
+    _row(CLOUD, runs_on="runtime", runs_on_id="01m945rxt0ar1atr527d99fjdy"),
     _row(
         LOCAL,
         agent_uid=LOCAL_AGENT,
@@ -112,12 +112,12 @@ def test_what_prompt_cannot_go_on_with_is_refused_in_a_sentence(
     runner = CliRunner()
     alone = runner.invoke(cli.app, ["--resume", "", "--prompt", "Hi"])
     assert alone.exit_code == 2
-    assert "needs the session's uid" in alone.output
+    assert "needs the session: <agent-ulid>:<session-ulid>" in alone.output
 
-    app = runner.invoke(cli.app, ["--resume", APP, "--prompt", "Hi"])
+    app = runner.invoke(cli.app, ["--resume", f"{CLOUD_AGENT}:{APP}", "--prompt", "Hi"])
     assert app.exit_code == 2
     assert "an agent's session" in app.output
-    assert f"`agent --resume {APP}` without --prompt" in app.output
+    assert f"`agent --resume {CLOUD_AGENT}:{APP}` without --prompt" in app.output
 
     nowhere = f"{CLOUD_AGENT}:{uid('no-such')}"
     missing = runner.invoke(cli.app, ["--resume", nowhere, "--prompt", "Hi"])
@@ -132,7 +132,9 @@ def test_what_prompt_cannot_go_on_with_is_refused_in_a_sentence(
     assert "lives on this machine" in elsewhere.output
 
     # A message as an argument is a new conversation: said, not run fresh.
-    query = runner.invoke(cli.app, ["--resume", CLOUD, "Which word?"])
+    query = runner.invoke(
+        cli.app, ["--resume", f"{CLOUD_AGENT}:{CLOUD}", "Which word?"]
+    )
     assert query.exit_code == 2
     assert "give it with --prompt" in query.output
     assert called == []
@@ -191,3 +193,47 @@ def test_the_session_is_resumed_before_the_lines_and_a_refusal_stops_them(
         == 0
     )
     assert ran == [f"/resume {LOCAL}", "Which word?"]
+
+
+def test_resume_takes_an_agent_s_ulid_for_a_new_session_on_it(
+    called: List[tuple], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`agent --resume <agent-ulid>`: a new session on that agent, where it runs;
+    `<agent-ulid>:<session-ulid>` goes on with that session."""
+    from agent_runtimes.sessions import agents as local_agents
+
+    runner = CliRunner()
+    # Running on Datalayer: reached on the runtime one of its open sessions runs on.
+    monkeypatch.setattr(
+        sessions_command,
+        "every_session",
+        lambda token: [_row(CLOUD, state="open", runs_on="runtime", runs_on_id="rt-1")],
+    )
+    monkeypatch.setattr(cli, "_joined_runtime", lambda row: "rt-1")
+    result = runner.invoke(cli.app, ["--resume", CLOUD_AGENT, "--prompt", "Go on"])
+    assert result.exit_code == 0, result.output
+    options = called[-1][1]
+    assert options["runtime"] == "rt-1" and options["resume"] is None
+    assert options["cloud"] and not options["local"]
+
+    # Paused: resumed with one of its sessions, which the refusal names.
+    monkeypatch.setattr(sessions_command, "every_session", lambda token: list(ROWS))
+    paused = runner.invoke(cli.app, ["--resume", CLOUD_AGENT, "--prompt", "x"])
+    assert paused.exit_code == 1
+    assert f"`agent --resume {CLOUD_AGENT}:{CLOUD}` resumes it" in paused.output
+
+    # Of this machine: started here, a new session on it.
+    monkeypatch.setattr(
+        local_agents, "local_agent_uids", lambda: {"marketer": LOCAL_AGENT}
+    )
+    here = runner.invoke(cli.app, ["--resume", LOCAL_AGENT, "--prompt", "Hi"])
+    assert here.exit_code == 0, here.output
+    options = called[-1][1]
+    assert options["agent_id"] == "marketer" and options["local"]
+    assert options["resume"] is None
+
+    missing = runner.invoke(cli.app, ["--resume", "01nonexistent", "--prompt", "x"])
+    assert missing.exit_code == 1
+    assert "There is no agent 01NONEXISTENT" in missing.output
+    # A session's ULID alone names no agent: the address is asked for.
+    assert "<agent-ulid>:<session-ulid>" in missing.output

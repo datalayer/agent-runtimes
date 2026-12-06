@@ -178,9 +178,9 @@ class TestTheModelsCommand:
         assert "Models (2)" in listing
         decisions = listing.index("Decisions")
         assert listing.index(f"● {QWEN}") < decisions
-        assert (
-            f"Decisions {DECISIONS_NOTE} ● {JEV} Jev (Cloudflare Workers AI)"
-        ) in listing
+        # Each model is its id and its list price (38f0a729).
+        assert f"Decisions {DECISIONS_NOTE} ● {JEV} $" in listing
+        assert "per million tokens" in listing[decisions:]
 
     def test_a_switch_to_jev_is_refused_and_the_agent_kept(
         self, runtime: FastAPI, monkeypatch: pytest.MonkeyPatch

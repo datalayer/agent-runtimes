@@ -23,7 +23,7 @@
  * @module chat/prompt/stack
  */
 
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTheme } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import { ASSISTANT_CLEARANCE_VAR } from '../assistant/clearance';
@@ -62,6 +62,84 @@ export function spaceLength(
  */
 export function clearOfAssistant(padding: string): string {
   return `var(${ASSISTANT_CLEARANCE_VAR}, ${padding})`;
+}
+
+/**
+ * What of the assistant's corner a band ending at `bandRight` must leave
+ * free: the clearance is counted from the window's right edge, so a band
+ * ending before it (a chat with a panel on its right) is covered only by
+ * what reaches past that panel, and often not at all. In pixels; `null`
+ * where no assistant stands in a corner.
+ */
+export function cornerOverlap(
+  clearance: string,
+  bandRight: number,
+  windowRight: number,
+): number | null {
+  const covered = parseFloat(clearance);
+  if (!clearance.trim() || Number.isNaN(covered)) {
+    return null;
+  }
+  return Math.max(0, covered - (windowRight - bandRight));
+}
+
+/**
+ * The right padding of a band clear of the assistant: its own `padding`, or
+ * more where the assistant's corner reaches into it — measured against the
+ * band, so the band's controls sit at its right end, with its margin, when
+ * the assistant stands over something else. Before the first measure (and
+ * where nothing measures), `clearOfAssistant`.
+ */
+function useClearedPadding(
+  enabled: boolean,
+  padding: string,
+): [React.RefObject<HTMLDivElement | null>, string] {
+  const ref = useRef<HTMLDivElement>(null);
+  const [overlap, setOverlap] = useState<number | null | undefined>(undefined);
+  useLayoutEffect(() => {
+    const band = ref.current;
+    if (!enabled || !band || typeof window === 'undefined') {
+      return;
+    }
+    const measure = () => {
+      // Read on the band: a chat that hides the assistant unsets it for its own.
+      const clearance = window
+        .getComputedStyle(band)
+        .getPropertyValue(ASSISTANT_CLEARANCE_VAR);
+      setOverlap(
+        cornerOverlap(
+          clearance,
+          band.getBoundingClientRect().right,
+          document.documentElement.clientWidth || window.innerWidth,
+        ),
+      );
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    // The assistant sets and drops its clearance on the document's style.
+    const mutations =
+      typeof MutationObserver === 'undefined'
+        ? null
+        : new MutationObserver(measure);
+    mutations?.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['style'],
+    });
+    const resizes =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(measure);
+    resizes?.observe(band);
+    return () => {
+      window.removeEventListener('resize', measure);
+      mutations?.disconnect();
+      resizes?.disconnect();
+    };
+  }, [enabled]);
+  if (overlap === undefined) {
+    return [ref, clearOfAssistant(padding)];
+  }
+  return [ref, overlap ? `max(${padding}, ${overlap}px)` : padding];
 }
 
 /** One band in a region. */
@@ -166,83 +244,95 @@ export function PromptStacks({
 
   return (
     <>
-      {visible.map(stack => {
-        const isDisabled = disabled || stack.disabled;
-        const px = stack.px ?? 2;
-        const right = Array.isArray(px) ? px[px.length - 1] : px;
-        return (
+      {visible.map(stack => (
+        <PromptBand
+          key={stack.id}
+          stack={stack}
+          disabled={disabled}
+          space={theme?.space as string[] | undefined}
+        />
+      ))}
+    </>
+  );
+}
+
+/** One band; one clear of the assistant measures itself against its corner. */
+function PromptBand({
+  stack,
+  disabled,
+  space,
+}: {
+  stack: PromptStack;
+  disabled: boolean;
+  space: string[] | undefined;
+}): React.JSX.Element {
+  const isDisabled = disabled || stack.disabled;
+  const px = stack.px ?? 2;
+  const right = Array.isArray(px) ? px[px.length - 1] : px;
+  const [bandRef, paddingRight] = useClearedPadding(
+    Boolean(stack.clearsAssistant),
+    spaceLength(right, space),
+  );
+  return (
+    <Box
+      data-prompt-stack={stack.id}
+      aria-disabled={(isDisabled && !stack.live) || undefined}
+      px={px}
+      data-clears-assistant={stack.clearsAssistant ? '' : undefined}
+      ref={bandRef}
+      sx={stack.clearsAssistant ? { paddingRight } : undefined}
+      py={stack.py ?? 1}
+      minHeight={stack.minHeight}
+      display={stack.layout === 'block' ? undefined : 'flex'}
+      alignItems={stack.layout === 'block' ? undefined : 'center'}
+      gap={stack.layout === 'block' ? undefined : (stack.gap ?? 2)}
+      // With something live, the band wraps: where the two do not fit
+      // side by side (a narrow chat beside a panel), the live part goes
+      // to a line of its own rather than under the content (the model's
+      // name drawn over *Limited preview*).
+      flexWrap={stack.live && stack.layout !== 'block' ? 'wrap' : undefined}
+      rowGap={stack.live && stack.layout !== 'block' ? 1 : undefined}
+      pt={stack.pt === undefined ? undefined : stack.pt}
+      pb={stack.pb === undefined ? undefined : stack.pb}
+      borderTop={stack.bordered ? '1px solid' : undefined}
+      borderColor={stack.bordered ? 'border.default' : undefined}
+      bg={stack.subtle ? 'canvas.subtle' : undefined}
+      // With something live in it, the band stays reachable and only
+      // its content is closed: an inert ancestor would take the live
+      // part with it.
+      opacity={isDisabled && !stack.live ? 0.5 : undefined}
+      pointerEvents={isDisabled && !stack.live ? 'none' : undefined}
+    >
+      {stack.live ? (
+        <>
           <Box
-            key={stack.id}
-            data-prompt-stack={stack.id}
-            aria-disabled={(isDisabled && !stack.live) || undefined}
-            px={px}
-            data-clears-assistant={stack.clearsAssistant ? '' : undefined}
-            sx={
-              stack.clearsAssistant
-                ? {
-                    paddingRight: clearOfAssistant(
-                      spaceLength(right, theme?.space as string[] | undefined),
-                    ),
-                  }
-                : undefined
-            }
-            py={stack.py ?? 1}
-            minHeight={stack.minHeight}
+            data-prompt-stack-content=""
+            aria-disabled={isDisabled || undefined}
+            // Never narrower than what it holds: the band wraps instead.
+            flex="1 1 auto"
             display={stack.layout === 'block' ? undefined : 'flex'}
             alignItems={stack.layout === 'block' ? undefined : 'center'}
             gap={stack.layout === 'block' ? undefined : (stack.gap ?? 2)}
-            // With something live, the band wraps: where the two do not fit
-            // side by side (a narrow chat beside a panel), the live part goes
-            // to a line of its own rather than under the content (the model's
-            // name drawn over *Limited preview*).
-            flexWrap={
-              stack.live && stack.layout !== 'block' ? 'wrap' : undefined
-            }
-            rowGap={stack.live && stack.layout !== 'block' ? 1 : undefined}
-            pt={stack.pt === undefined ? undefined : stack.pt}
-            pb={stack.pb === undefined ? undefined : stack.pb}
-            borderTop={stack.bordered ? '1px solid' : undefined}
-            borderColor={stack.bordered ? 'border.default' : undefined}
-            bg={stack.subtle ? 'canvas.subtle' : undefined}
-            // With something live in it, the band stays reachable and only
-            // its content is closed: an inert ancestor would take the live
-            // part with it.
-            opacity={isDisabled && !stack.live ? 0.5 : undefined}
-            pointerEvents={isDisabled && !stack.live ? 'none' : undefined}
+            opacity={isDisabled ? 0.5 : undefined}
+            pointerEvents={isDisabled ? 'none' : undefined}
           >
-            {stack.live ? (
-              <>
-                <Box
-                  data-prompt-stack-content=""
-                  aria-disabled={isDisabled || undefined}
-                  // Never narrower than what it holds: the band wraps instead.
-                  flex="1 1 auto"
-                  display={stack.layout === 'block' ? undefined : 'flex'}
-                  alignItems={stack.layout === 'block' ? undefined : 'center'}
-                  gap={stack.layout === 'block' ? undefined : (stack.gap ?? 2)}
-                  opacity={isDisabled ? 0.5 : undefined}
-                  pointerEvents={isDisabled ? 'none' : undefined}
-                >
-                  {stack.content}
-                </Box>
-                <Box
-                  data-prompt-stack-live=""
-                  flex="0 0 auto"
-                  ml="auto"
-                  display="inline-flex"
-                  alignItems="center"
-                  gap={1}
-                >
-                  {stack.live}
-                </Box>
-              </>
-            ) : (
-              stack.content
-            )}
+            {stack.content}
           </Box>
-        );
-      })}
-    </>
+          <Box
+            data-prompt-stack-live=""
+            flex="0 0 auto"
+            ml="auto"
+            display="inline-flex"
+            alignItems="center"
+            gap={1}
+          >
+            {stack.live}
+          </Box>
+        </>
+      ) : (
+        stack.content
+      )}
+    </Box>
   );
 }
 

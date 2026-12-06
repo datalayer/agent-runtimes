@@ -58,7 +58,7 @@ dependencies = [
     # The specs and their checks (`agent specs validate`): one Agent spec,
     # agent/v1, its scenes, policies, standards, sessions and harnesses, and the
     # catalogue an agent is validated against.
-    "agentspecs>=0.5.23",
+    "agentspecs>=0.5.24",
     # The Datalayer orchestration extension`s wire-level constants
     # (`EXECUTION_FIELD`, `ENVELOPE_KEY`, ...), imported by
     # `context/delegation.py` and `guardrails/model_budget.py` rather than
@@ -348,6 +348,7 @@ agent-runtimes = "agent_runtimes.main:main"
 agent = "agent_runtimes.main:main"
 a = "agent_runtimes.main:main"
 agents = "agent_runtimes.main:agents"
+coder = "agent_runtimes.main:coder"
 agent-runtimes-ate = "agent_runtimes.ate.cli:main"
 
 # The Datalayer CLI discovers its extensions through this group: installing

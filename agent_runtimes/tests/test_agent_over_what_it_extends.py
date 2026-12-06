@@ -67,11 +67,9 @@ def test_the_runtime_runs_the_agent_said_over_what_it_extends() -> None:
     from agent_runtimes.agents.loading import load_agent
     from agent_runtimes.agents.memory import agent_memory
 
-    shopper = yaml.safe_load(
-        (
-            Path(agentspecs.__file__).parent / "agents" / "shop-at-online-shop.yaml"
-        ).read_text()
+    desk = yaml.safe_load(
+        (Path(agentspecs.__file__).parent / "agents" / "order-desk.yaml").read_text()
     )
     # The memory of the agent it extends where it says none; reset where it says `null`.
-    assert agent_memory(load_agent(shopper))[0] == "mem0"
-    assert agent_memory(load_agent({**shopper, "memory": None}))[0] == "ephemeral"
+    assert agent_memory(load_agent(desk))[0] == "mem0"
+    assert agent_memory(load_agent({**desk, "memory": None}))[0] == "ephemeral"

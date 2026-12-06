@@ -66,7 +66,7 @@ $ agent
 Credits: 12,808.98 left.
 Models: the runtime's own, through Datalayer — not this machine's keys; /models lists them once connected.
 
-? In which environment?
+? Choose the environment to launch Assistant agent (Use arrow keys)
   ❯ ai-agents-env — AI Agents Environment, 0.048 credits a minute
     harbor-env — Harbor Environment Runs benchmarks defined with..., 0.048 credits a minute
     inspect-ai-env — Inspect AI Environment Runs benchmarks defined..., 0.048 credits a minute
@@ -81,24 +81,24 @@ The runtime's agent is assistant, your default agentspec (`agent specs set-defau
 ● Assistant is running on Datalayer — ai-agents-env, reserved 30 min (at most 1.44 credits) · 01k…
 ```
 
-Every line names the agent (its agentspec's name, `Assistant` for `assistant`); the runtime's uid is said once, dimmed, on the last line, for `agent --runtime <uid>` and `agent runtimes pause <uid>`.
+Every line names the agent (its agentspec's name, `Assistant` for `assistant`); the runtime's uid is said once, dimmed, on the last line, for `agent runtimes pause <uid>`.
 
 - **Environments**: those that can launch an agent are listed first; *Show disabled environments* adds the ones that say they cannot (greyed, with why) and *Show hidden environments* the ones that say nothing of their capabilities (a user environment, tried when picked). Every environment that declares its capabilities is listed, with its description and its cost per minute. Only those with the `agent` capability (`ai-agents-env` today) can be picked; the others are greyed out with the reason. The default is the first that can launch an agent. Without anybody to ask, `ai-agents-env` is taken, or the only environment that can hold an agent; when several others could, `agent` asks you to name one with `--env`. Your own environments declare no capabilities, so they are not listed, but you can still name one with `--env`. Naming one that says it cannot hold an agent is refused.
 - **The agent**: the platform configures a runtime's agent only from an agentspec. Without `--spec`, it is your default agentspec (*Launch default agent*), or one picked from the list (*Launch a new agent*); without a terminal, or with a query, your default agentspec, else `assistant`, the shipped one, nothing asked. `--spec <agentspec>` picks another; your local API keys never filter it.
-- **Running agents**: if you already have an agent running or paused, `agent` offers to go back to it before launching a new one, so you do not pay twice. The question names each by its agent, then its sessions, environment, phase and minutes left, then its uid (`Reconnect to Assistant — 0 sessions, ai-agents-env, running, 25 min left · 01k…`); a paused one reads *Resume*, and is resumed on a runtime of the pool, then reached there. With `--spec`, only that agentspec's agents are offered. `--runtime <name>` attaches without asking. If you also pass `-a`, the runtime's agent is reconfigured from that agentspec.
+- **Running agents**: if you already have an agent running or paused, `agent` offers to go back to it before launching a new one, so you do not pay twice. The question names each by its agent, then its sessions, environment, phase and minutes left, then its uid (`Reconnect to Assistant — 0 sessions, ai-agents-env, running, 25 min left · 01k…`); a paused one reads *Resume*, and is resumed on a runtime of the pool, then reached there. With `--spec`, only that agentspec's agents are offered. `--resume <agent-ulid>` opens a new session on that agent without asking, on the runtime that runs it; `--resume <agent-ulid>:<session-ulid>` goes on with that session.
 - **Cost**: a minute costs the environment's burning rate. The reservation (`--minutes`, 30 by default) caps what the runtime can cost, and it is checked against the credits you have left before the launch.
 - **Unmetered**: with `DATALAYER_MAGIC_API_KEY` set in the environment (the platform's magic key, a secret), every runtime the client creates is sent it (`magic_api_key` on `POST /runtimes`), and the platform starts it unmetered: it consumes no credits and never expires. No minutes are asked and no credit is checked; `--minutes` is still validated and sent, and ignored. The launch says so: `Launching Assistant on Datalayer (ai-agents-env; unmetered: no credits used, no time limit)…`, and `● Assistant is running on Datalayer — ai-agents-env (unmetered: no credits used, no time limit) · 01k…`, never a cap of 0.00 credits. Unset, nothing is sent. The key is never printed or logged.
-- **At the end**: `agent` asks whether to pause the agent, because its runtime is billed until it is paused or its reservation ends. Every stop is a pause: the runtime is paused as `agent runtimes pause` pauses it, its conversations kept, and `agent runtimes resume <uid>` or the Datalayer UI carries on with it. `--keep` (or answering No) leaves it running, and `agent` prints, each on its own line, how to go on with the session the prompt was in (`agent --resume <session>`, however the prompt ended; the picker, `agent --resume` alone, only when no message was sent), how to reach it again (`agent --runtime <uid>`, whatever its agent speaks) and how to pause it (`agent runtimes pause <uid>`):
+- **At the end**: `agent` asks whether to pause the agent, because its runtime is billed until it is paused or its reservation ends. Every stop is a pause: the runtime is paused as `agent runtimes pause` pauses it, its conversations kept, and `agent runtimes resume <uid>` or the Datalayer UI carries on with it. `--keep` (or answering No) leaves it running, and `agent` prints, each on its own line, how to open a new session on the agent (`agent --resume <agent-ulid>`), how to go on with the session the prompt was in (`agent --resume <agent-ulid>:<session-ulid>`; the picker, `agent --resume` alone, when neither is known) and how to pause it (`agent runtimes pause <uid>`):
 
 ```text
 ? Pause the cloud agent Assistant? It is billed until you do. No
-Left running until its reservation ends. Go on with its session, reach it, or pause it:
-    agent --resume 01K…
-    agent --runtime 01k…
+Left running until its reservation ends. Open a new session on it, go on with this one, or pause it:
+    agent --resume 01M…           a new session
+    agent --resume 01M…:01M…      this session
     agent runtimes pause 01k…
 ```
 
-A one-shot query (`agent --spec crawler --prompt "…"`) pauses the agent it launched once the query is answered. An agent you attached to without a terminal is left as it was found. Every such line says where it runs and what it is, and names the agent: `Pause the cloud agent <name>? It is billed until you do.`, then ``Paused cloud agent <name>: its conversations are kept; `agent runtimes resume <uid>` or the Datalayer UI carries on.``; `cloud app` when it runs an app (`agent specs run --cloud`, a deployment); an unmetered runtime is said not billed (`It is unmetered and runs until you pause it.`). A launch whose agent never came up is deleted, with nothing to keep, and says so. An agent on this machine is stopped, its process ended: `Stopped local agent.`, or `Stopped local app.` for an app.
+A one-shot query (`agent --spec crawler --prompt "…"`) pauses the agent it launched once the query is answered. An agent you attached to without a terminal is left as it was found. Every such line says where it runs and what it is, and names the agent: `Pause the cloud agent <name>? It is billed until you do.`, then ``Paused cloud agent <name>: its conversations are kept; `agent runtimes resume <uid>` or the Datalayer UI carries on.``; `cloud app` when it runs an app (`agent specs run --cloud`, a deployment); an unmetered runtime is said not billed (`It is unmetered and runs until you pause it.`). A launch whose agent never came up is deleted, with nothing to keep, and says so. An agent on this machine is stopped, its process ended: `Stopped local agent.`, or `Stopped local app.` for an app. Before it stops, a session that has a message is asked about (*Keep this session, to resume it later?*): kept, it is paused as `/pause` pauses it, and `agent --resume <agent-ulid>:<session-ulid>` goes on with it; not kept, it is deleted. Without a terminal it is kept.
 
 Each refusal is one sentence, and nothing is launched: not signed in, no credits (or not enough for the reservation), an environment that cannot hold an agent, a runtime that is not running, the launch refused by the platform, or an agentspec the runtime's library does not have.
 
@@ -107,7 +107,8 @@ agent                                  # on Datalayer: your default agentspec, a
 agent --local                          # on this machine: the agentspec picked among those your keys allow
 agent -a crawler                       # on Datalayer, a new runtime for the crawler agent
 agent -a crawler -m 15 --keep          # reserved for 15 minutes, left running at the end
-agent --runtime 01k…                   # back to a running agent
+agent --resume 01M…                    # a new session on that agent
+agent --resume 01M…:01M…               # back to that session
 agent -a crawler -q "Summarize the news"  # one query, then the runtime is paused
 ```
 
@@ -716,13 +717,18 @@ on the entry's answer, `must_not_do` on every tool called in the beat, by any
 member, still running or over, and `within` on the time the beat took.
 
 `must_not_do` judges what was done, not what was said: an answer that keeps
-to its beat may well say *No reminders sent until you approve*. Each tool
-called on a system of the scene is classed by that system's MCP server in
-agentspecs, and one that does a refused class fails the beat (*It called
-“odoo_accounting_post_invoice”, which writes.*); a tool the server does not
-class fails it too, since unknown is the most restricted. A tool called on
-the member's own runtime (`show_components`) is read by its name in the
-tools catalogue, and passes when nothing classes it there.
+to its beat may well say *No reminders sent until you approve*. A call is
+in the transcript from the moment it starts, so one that fails (the server
+may have applied it first) or never answers counts as much as one that
+answered; a call the agent's rules stopped before it ran is not one. Each
+call is classed by the MCP server it went to, as the runtime that made it
+says (the toolset it was called on, told over A2A with the call), never by
+the tool's name: a server's tool needs no prefix. One that does a refused
+class fails the beat (*It called “odoo_accounting_post_invoice”, which
+writes.*); a tool the server does not class fails it too, since unknown is
+the most restricted. A tool of the member's own runtime (`show_components`,
+a backend tool) is read in the tools catalogue, by its id or the method
+that runs it, and passes when nothing classes it there.
 
 Each beat gets a verdict in the words of the Validate tab: **passed**,
 **failed** with what differed, or **not run** with why. A member whose setup
@@ -769,7 +775,7 @@ agent connect http://localhost:8000/api/v1/ag-ui/chat/
 # ACP (WebSocket)
 agent connect ws://localhost:8000/api/v1/acp/ws/chat -t acp
 
-# A runtime on Datalayer, at the address `agent` printed for it: the same as agent --runtime <uid>
+# A runtime on Datalayer, at the address `agent` printed for it
 agent connect https://run1.datalayer.run/agent-runtimes/ai-agents-pool/<uid>/api/v1/ag-ui/default/
 ```
 
@@ -928,7 +934,7 @@ Signed out, only the sessions of this machine are listed, and only this machine 
 | `/context` | `Esc X` | Visualize context usage grid |
 | `/clear` | `Esc C` | Clear conversation history |
 | `/tools` | `Esc T` | List available tools |
-| `/mcp-servers` | `Esc M` | List MCP servers |
+| `/mcp` | `Esc M` | List MCP servers |
 | `/skills` | `Esc K` | List available skills |
 | `/models` | `Esc D` | The agent's models — its `model` and `model_additionals` — as the runtime offers them, locally or on Datalayer (through ai-inference, only those it serves), and apart, under Decisions, the typed-decision models ai-inference serves (no agent runs on them); `/models <id>` switches to one it can use. From a script: [Run without interaction](#run-without-interaction) |
 | `/decisions` | `/decide` | For an agent whose spec names `decisions` only: ask its decision model typed questions about a text — `/decisions "<text>" --yes-no "<question>"`, `--choice "<question>" A,B,C`, `--score "<question>" 1-5` — through the runtime, with its ai-inference token; each answer in a line. See [The decide tool](#the-decide-tool) |
@@ -936,7 +942,7 @@ Signed out, only the sessions of this machine are listed, and only this machine 
 | `/codemode` | `Esc O` | Toggle codemode on/off |
 | `/agents` | `Esc A` | List agents on the server |
 | `/tools-last` | `Esc L` | Show tool calls from last response |
-| `/context-export` | `Esc E` | Export context to CSV |
+| `/export` | `Esc E` | Export context to CSV |
 | `/notebook` | `Esc N` | Open the agent's notebook page in your browser, on the session's Jupyter server: locally, the local server's; on Datalayer, through the relay, with the runtime's Jupyter server. See [Slash commands on a cloud runtime](#slash-commands-on-a-cloud-runtime) |
 | `/document` | `Esc F` | Open the agent's document page in your browser, the same way as `/notebook` |
 | `/exit` | `Esc Q` | Exit the interactive session: the farewell first; with a session open, it then says the session pauses as its runtime stops, right above the question whether to stop a cloud agent |
@@ -1266,7 +1272,7 @@ Launching Crawler on Datalayer (ai-agents-env; 60 min, at most 2.88 credits)…
 Starting Crawler…
 crawler is served on Datalayer by runtime 01k… (ai-agents-env, reserved 60 min, at most 2.88 credits).
 Its address: https://run1.datalayer.run/agent-runtimes/ai-agents-pool/01k…/api/v1/ag-ui/default/
-Chat with it: `agent --runtime 01k…`.
+Chat with it: `agent --resume 01M…`.
 Pause it: `agent runtimes pause 01k…`.
 ```
 

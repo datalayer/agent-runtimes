@@ -81,7 +81,7 @@ def test_the_welcome_says_who_and_with_which_key(
 
     monkeypatch.setattr(launch, "key_source", lambda: None)
     out = CliTux._welcome_lines("Eric Charles")
-    assert out[0] == "Welcome!" and "datalayer sign in" in out[1]
+    assert out == ["Welcome!"]
     assert not any("Eric" in line for line in out)
     monkeypatch.setattr(launch, "key_source", lambda: "sign-in")
     assert CliTux._welcome_lines("Eric Charles") == ["Welcome back Eric Charles!"]
@@ -266,8 +266,9 @@ def test_the_relay_reaches_the_runtime_as_the_person_and_streams() -> None:
 
 #: What `agent` says once it paused the cloud agent runtime-1 it leaves.
 PAUSED_RUNTIME_1 = (
-    "Paused cloud agent runtime-1: its conversations are kept; "
-    "`agent runtimes resume runtime-1` or the Datalayer UI carries on."
+    "Paused cloud agent runtime-1: its conversations are kept. "
+    "To carry on, the Datalayer UI or:\n"
+    "  agent runtimes resume runtime-1"
 )
 
 
@@ -461,7 +462,8 @@ def test_exit_from_a_cloud_agent_left_running_says_resume_with_its_session() -> 
     finish_cloud(
         _launched(FakeClient()), can_ask=True, ask=lambda q, d: False, say=said.append
     )
-    assert "    agent --resume 01SESSION" in said[-1].splitlines()
+    # Known by its ULID alone: given the agent the launch runs.
+    assert "    agent --resume" in said[-1].splitlines()
 
 
 def test_a_prompt_ended_otherwise_still_says_its_session() -> None:
@@ -471,7 +473,7 @@ def test_a_prompt_ended_otherwise_still_says_its_session() -> None:
     session_open("runtime-1", "01OPEN")
     said: List[str] = []
     finish_cloud(_launched(FakeClient()), keep=True, say=said.append)
-    assert "    agent --resume 01OPEN" in said[-1].splitlines()
+    assert "    agent --resume" in said[-1].splitlines()
     # Said once: the next finish knows no session, and says the picker.
     said.clear()
     finish_cloud(_launched(FakeClient()), keep=True, say=said.append)
@@ -495,15 +497,28 @@ def test_left_running_names_the_agent_and_puts_each_command_on_its_line() -> Non
     assert asked == ["Pause the cloud agent Assistant? It is billed until you do."]
     assert said[-1].splitlines() == [
         "Left running until its reservation ends. "
-        "Go on with its session, reach it, or pause it:",
-        "    agent --resume 01AGENT:01SESSION",
-        "    agent --runtime runtime-1",
+        "Open a new session on it, go on with this one, or pause it:",
+        "    agent --resume 01AGENT             a new session",
+        "    agent --resume 01AGENT:01SESSION   this session",
         "    agent runtimes pause runtime-1",
     ]
-    # No session known: the picker.
+    # No session known, nor the agent: the picker.
     said.clear()
     finish_cloud(_launched(FakeClient()), keep=True, say=said.append)
-    assert "    agent --resume" in said[-1].splitlines()
+    assert said[-1].splitlines()[1:] == [
+        "    agent --resume",
+        "    agent runtimes pause runtime-1",
+    ]
+    # A session known by its ULID alone, on an agent the launch knows.
+    said.clear()
+    launch = _launched(FakeClient())
+    launch.agent_uid = "01AGENT"
+    leave_session("runtime-1", "01SESSION")
+    finish_cloud(launch, keep=True, say=said.append)
+    assert said[-1].splitlines()[1:3] == [
+        "    agent --resume 01AGENT             a new session",
+        "    agent --resume 01AGENT:01SESSION   this session",
+    ]
 
 
 def test_the_end_of_a_session_pauses_the_runtime_unless_it_is_kept_running() -> None:
@@ -524,7 +539,7 @@ def test_the_end_of_a_session_pauses_the_runtime_unless_it_is_kept_running() -> 
     )
     assert client.paused == []
     # Reached by its uid, whatever its agent speaks: no protocol's address.
-    assert "    agent --runtime runtime-1" in said[-1].splitlines()
+    assert "agent --runtime" not in said[-1]
     assert "/ag-ui/" not in said[-1]
 
     client = FakeClient(stops=False)
@@ -745,8 +760,9 @@ def test_a_stop_says_where_and_what_it_stops() -> None:
         "Pause the cloud app runtime-1? It is unmetered and runs until you pause it."
     ]
     assert said == [
-        "Paused cloud app runtime-1: its conversations are kept; "
-        "`agent runtimes resume runtime-1` or the Datalayer UI carries on."
+        "Paused cloud app runtime-1: its conversations are kept. "
+        "To carry on, the Datalayer UI or:\n"
+        "  agent runtimes resume runtime-1"
     ]
     # Kept, and given back after a pause: the same words.
     kept: List[str] = []
@@ -853,7 +869,13 @@ def test_the_environment_is_always_asked_unless_named_or_nobody_is_there(
     # every one listed, the default selected.
     started = launch.launch_cloud("crawler")
     started.relay.stop()
-    assert asked == [("In which environment?", ["ai-agents-env"], "ai-agents-env")]
+    assert asked == [
+        (
+            "Choose the environment to launch Crawler agent",
+            ["ai-agents-env"],
+            "ai-agents-env",
+        )
+    ]
     # Named with -e: not asked.
     asked.clear()
     started = launch.launch_cloud("crawler", environment="ai-agents-env")
@@ -956,7 +978,9 @@ def test_no_pulse_draws_while_a_question_is_built_and_asked(
 
     monkeypatch.setattr(questionary, "select", select)
     with launch.asking_quiets(activity.clear):
-        answer = launch._select("In which environment?", [("A", "a", "")], "a")
+        answer = launch._select(
+            "Choose the environment to launch the agent", [("A", "a", "")], "a"
+        )
     assert answer == "ai-agents-env"
     assert seen == [("built", None, False), ("asked", None, False)]
 
@@ -965,6 +989,10 @@ def _kept(store: List[Any], item: Any, result: Any) -> Any:
     """Keep ``item`` in ``store`` and answer ``result``, as a stub recording its calls."""
     store.append(item)
     return result
+
+
+#: How the recorded launches key the environment question, whatever agent it names.
+ENVIRONMENT_ASKED = "Choose the environment to launch …"
 
 
 def _start_recorded(
@@ -985,6 +1013,9 @@ def _start_recorded(
     monkeypatch.setattr(launch, "interactive", lambda: True)
 
     def select(question: str, choices: list, default: str) -> str:
+        # The environment question names the agent launched: one key for it.
+        if question.startswith("Choose the environment to launch "):
+            question = ENVIRONMENT_ASKED
         asked.append((question, [label for label, *_ in choices]))
         return answers[question]
 
@@ -998,7 +1029,7 @@ def test_a_default_set_is_offered_and_a_new_agent_lists_the_specs(
     launch.set_default_agentspec("crawler")
     picked: List[str] = []
     first = "Which agent do you launch?"
-    env = "In which environment?"
+    env = ENVIRONMENT_ASKED
     # The default: straight to the environment, no spec list.
     client, asked = _start_recorded(
         monkeypatch, {first: launch.LAUNCH_DEFAULT, env: "ai-agents-env"}, []
@@ -1027,7 +1058,7 @@ def test_without_a_default_or_running_agents_the_specs_are_listed_first(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     picked: List[str] = []
-    env = "In which environment?"
+    env = ENVIRONMENT_ASKED
     client, asked = _start_recorded(monkeypatch, {env: "ai-agents-env"}, [])
     started = launch.launch_cloud(
         None, pick_agent=lambda: _kept(picked, "list", "terra")
@@ -1057,7 +1088,10 @@ def test_running_agents_are_asked_before_any_spec_and_go_back_without_one(
     # --spec: only that spec's agents are offered.
     client, asked = _start_recorded(
         monkeypatch,
-        {first: launch.LAUNCH_NEW, "In which environment?": "ai-agents-env"},
+        {
+            first: launch.LAUNCH_NEW,
+            ENVIRONMENT_ASKED: "ai-agents-env",
+        },
         runtimes,
     )
     started = launch.launch_cloud("crawler")

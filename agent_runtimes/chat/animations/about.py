@@ -12,23 +12,17 @@ from rich.panel import Panel
 from rich.style import Style
 from rich.text import Text
 
-from ..banner import WithMark, agent_heading, mark_to_lay_out
+from ..banner import agent_heading
 from .utils import check_escape_pressed, raw_terminal
 
 # Primary accent color (matches tux.py)
 STYLE_PRIMARY = Style(color="rgb(26,188,156)")
 
 
-def _about_panel(content: Text) -> WithMark:
-    """The about box: its title the first line inside, never in its border.
-
-    Laid out with the mark as this terminal draws it (`mark_to_lay_out`), so
-    the title's line ends at the right border.
-    """
-    heading = Text(
-        f" {agent_heading(mark_to_lay_out())}", style=STYLE_PRIMARY + Style(bold=True)
-    )
-    return WithMark(Panel(Group(heading, content), border_style=STYLE_PRIMARY))
+def _about_panel(content: Text) -> Panel:
+    """The about box: its title the first line inside, never in its border."""
+    heading = Text(f" {agent_heading()}", style=STYLE_PRIMARY + Style(bold=True))
+    return Panel(Group(heading, content), border_style=STYLE_PRIMARY)
 
 
 async def about_animation(console: Console) -> None:
@@ -41,7 +35,7 @@ async def about_animation(console: Console) -> None:
     tagline = (
         "[bold white]AI Agents for Data Analysis[/bold white]\n"
         "[dim]─────────────────────────────────────[/dim]\n"
-        "[dim]Always-on AI Agents for your Business[/dim]\n"
+        "[dim]AI Agents for Data Analysis[/dim]\n"
         "[dim]─────────────────────────────────────[/dim]\n"
         "[link=https://datalayer.ai][cyan]https://datalayer.ai[/cyan][/link]"
     )
@@ -104,10 +98,8 @@ async def about_animation(console: Console) -> None:
 
     console.print()
     console.print()
-    # The terminal is asked how it draws the mark now, before the live display takes it.
-    mark_to_lay_out()
 
-    def _initial_static_panel() -> WithMark:
+    def _initial_static_panel() -> Panel:
         initial = Text.from_markup(f"""
    [rgb(46,204,113)]▄▄[/rgb(46,204,113)][rgb(22,160,133)]▄▄▄▄[/rgb(22,160,133)]
    [rgb(46,204,113)]▄▄▄[/rgb(46,204,113)][rgb(22,160,133)]▄▄▄[/rgb(22,160,133)]

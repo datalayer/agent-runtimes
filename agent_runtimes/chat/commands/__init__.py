@@ -63,6 +63,7 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "cls",
             "exit",
             "suggestions",
+            "spinner",
         ),
     ),
     # List, pause, resume: the three verbs of a session, together.
@@ -70,7 +71,7 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
         "Sessions",
         ("sessions", "pause", "resume", "transfer", "swap"),
     ),
-    ("Context", ("context", "context_export")),
+    ("Context", ("context", "export")),
     (
         "Agents",
         (
@@ -161,10 +162,10 @@ def build_registry(
         code_sandbox,
         codemode,
         context,
-        context_export,
         datalayer,
         decisions,
         exit,
+        export,
         help,
         mcp_servers,
         models,
@@ -172,6 +173,7 @@ def build_registry(
         resume,
         sessions,
         skills,
+        spinner,
         status,
         suggestions,
         surface,
@@ -200,7 +202,7 @@ def build_registry(
         skills,
         code_sandbox,
         codemode,
-        context_export,
+        export,
         datalayer,
         tools_last,
         cls,
@@ -209,6 +211,7 @@ def build_registry(
         browser_notebook,
         browser_document,
         suggestions,
+        spinner,
         voice,
         # The session's verbs: this conversation as a session.
         sessions,

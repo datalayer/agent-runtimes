@@ -228,7 +228,9 @@ class TestBuiltins:
             assert expected in names
         # Aliases resolve to their command.
         assert registry.resolve("mcp-servers").name == "mcp"
-        assert registry.resolve("sandbox").name == "code-sandbox"
+        # /sandbox, not /code-sandbox.
+        assert registry.resolve("sandbox").name == "sandbox"
+        assert "code-sandbox" not in names
         assert registry.resolve("chat").name == "browser"
 
     def test_help_groups_are_populated(self) -> None:
@@ -403,3 +405,11 @@ def test_codemode_is_its_command_name() -> None:
     assert codemode.NAME == "codemode"
     assert codemode.ALIASES == []
     assert codemode.SHORTCUT == "escape o"
+
+
+def test_export_is_its_command_name() -> None:
+    """/export exports the context; /context-export is no command."""
+    from agent_runtimes.chat.commands import export
+
+    assert export.NAME == "export"
+    assert export.ALIASES == []

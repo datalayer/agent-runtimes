@@ -97,6 +97,11 @@ def catalogue_id(name: str) -> str | None:
 #: The key under which ai-inference lists its typed-decision models.
 DECISION_MODELS_KEY = "decision_models"
 
+#: What a language model is for, in the line that lists them.
+LANGUAGE_NOTE = (
+    "Runs the agent's conversation: reads what you write, calls its tools and answers."
+)
+
 #: What a typed-decision model is for, in the line that lists them.
 DECISIONS_NOTE = (
     "Answers a decision's typed questions (yes or no, a choice, a score); "

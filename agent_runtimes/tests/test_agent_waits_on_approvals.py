@@ -169,7 +169,11 @@ def test_a_person_at_the_terminal_is_asked_and_the_decision_goes_to_ai_agents(
     tux = _tux(monkeypatch)
     tux.scripted = False
     monkeypatch.setattr(tux, "_can_ask", lambda: True)
-    monkeypatch.setattr(tux, "_ask_approve", lambda: False)
+
+    async def refuse() -> bool:
+        return False
+
+    monkeypatch.setattr(tux, "_ask_approve", refuse)
 
     asyncio.run(_watch(tux))
 

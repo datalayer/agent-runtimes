@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Slash command: /context-export - Export current context to CSV."""
+"""Slash command: /export - Export current context to CSV."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from ..runtime_auth import runtime_headers
 if TYPE_CHECKING:
     from ..tux import CliTux
 
-NAME = "context-export"
+NAME = "export"
 # `/export` is the session's file; the context goes out as `/context-export`.
 ALIASES: list[str] = []
 DESCRIPTION = "Export the current context to a CSV file"

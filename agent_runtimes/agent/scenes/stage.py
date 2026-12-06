@@ -40,7 +40,6 @@ from agent_runtimes.agent.scenes.transcript import (
     SceneConnection,
     SceneMember,
     TranscriptLine,
-    connection_of_tool,
     millis,
     transcript_of_spans,
 )
@@ -280,6 +279,11 @@ class A2AStep:
     """The call's id, when told: its start and its end are one step."""
     harness: str = ""
     """A harness's kind of step (``read``, ``edit``, ``execute``…), when a harness told it."""
+    server: str = ""
+    """The MCP server the call went to, by id, as the runtime that made it told it;
+    none for its own tool."""
+    refused: bool = False
+    """Its end says it never ran: a rule or a guard stopped it first."""
 
 
 @dataclass(frozen=True)
@@ -406,6 +410,8 @@ def _steps_of(parts: Any, metadata: Any = None) -> List[A2AStep]:
                     else "",
                     id=str(told.get("id") or ""),
                     harness=str(told_by.get("kind") or "") if told_by else "",
+                    server=str(told.get("server") or ""),
+                    refused=bool(told.get("refused")),
                 )
             )
     return steps
@@ -790,20 +796,26 @@ class Stage:
                 f"{member.name} at {member.address} did not answer: {_why(error)}"
             ) from None
         open_steps: Dict[str, Dict[str, Any]] = {}
+        servers: Dict[str, str] = {}
         for step in answered.steps:
             # A step's start and end are one call: by its id, else by its name.
             key = step.id or step.name
-            kind = "harness" if step.harness else _tool_kind(step.name, member)
+            # The server is told with the call's start; its end may not repeat it.
+            server = step.server or servers.get(key, "")
+            if server:
+                servers[key] = server
+            if step.refused:
+                # Never ran: not a call of the beat, and a start told for it
+                # (a runtime that told the model's asking) is taken back.
+                opened = open_steps.pop(key, None)
+                if opened is not None:
+                    recording.spans.remove(opened)
+                continue
             if not step.ended:
                 call = recording.start(
                     f"execute_tool {step.name}",
                     member.name,
-                    {
-                        "gen_ai.operation.name": "execute_tool",
-                        "gen_ai.agent.name": member.name,
-                        "gen_ai.tool.name": step.name,
-                        "datalayer.tool.kind": kind,
-                    },
+                    _call_attributes(member, step.name, server, step.harness),
                     parent=span["span_id"],
                 )
                 if step.at:
@@ -820,12 +832,7 @@ class Stage:
                     call = recording.start(
                         f"execute_tool {step.name}",
                         member.name,
-                        {
-                            "gen_ai.operation.name": "execute_tool",
-                            "gen_ai.agent.name": member.name,
-                            "gen_ai.tool.name": step.name,
-                            "datalayer.tool.kind": kind,
-                        },
+                        _call_attributes(member, step.name, server, step.harness),
                         parent=span["span_id"],
                     )
                 recording.end(call, error=step.error)
@@ -948,8 +955,22 @@ def _ask_tool_doc(peer: StageMember) -> str:
     )
 
 
-def _tool_kind(tool: str, member: StageMember) -> str:
-    return "mcp" if connection_of_tool(tool, member.connections) else "runtime"
+def _call_attributes(
+    member: StageMember, tool: str, server: str, harness: str = ""
+) -> Dict[str, Any]:
+    """A call's span attributes: where it went is the server the runtime said
+    it went to, never guessed from the tool's name; no server is the member's
+    own tool (a harness's step is its workspace's).
+    """
+    attributes: Dict[str, Any] = {
+        "gen_ai.operation.name": "execute_tool",
+        "gen_ai.agent.name": member.name,
+        "gen_ai.tool.name": tool,
+        "datalayer.tool.kind": "harness" if harness else "mcp" if server else "runtime",
+    }
+    if server:
+        attributes["datalayer.tool.server"] = server
+    return attributes
 
 
 def _recorder_base() -> Any:
@@ -979,9 +1000,21 @@ class _SpanRecorder(_recorder_base()):  # type: ignore[misc]
         self.ask_tools = ask_tools
         self.parent = ""
         self.answered = ""
+        self._calls: Dict[str, Dict[str, Any]] = {}
 
     def kept(self, kind: str) -> bool:
         return True
+
+    def calling(self, call_id: str, tool: str, server: str) -> None:
+        """The call's span opened before it runs: one that never ends stays open."""
+        if tool in self.ask_tools:
+            return
+        self._calls[call_id] = self.recording.start(
+            f"execute_tool {tool}",
+            self.member.name,
+            _call_attributes(self.member, tool, server),
+            parent=_PARENT.get("") or self.parent,
+        )
 
     def add(
         self, kind: str, summary: str, payload: Optional[Dict[str, Any]] = None
@@ -995,21 +1028,19 @@ class _SpanRecorder(_recorder_base()):  # type: ignore[misc]
         tool = str(payload.get("tool") or summary)
         if tool in self.ask_tools:
             return
-        span = self.recording.start(
-            f"execute_tool {tool}",
-            self.member.name,
-            {
-                "gen_ai.operation.name": "execute_tool",
-                "gen_ai.agent.name": self.member.name,
-                "gen_ai.tool.name": tool,
-                "datalayer.tool.kind": _tool_kind(tool, self.member),
-                "gen_ai.tool.call.arguments": redact(
-                    str(payload.get("arguments") or "")
-                ),
-            },
-            parent=_PARENT.get("") or self.parent,
+        span = self._calls.pop(str(payload.get("id") or ""), None)
+        if span is None:
+            span = self.recording.start(
+                f"execute_tool {tool}",
+                self.member.name,
+                _call_attributes(self.member, tool, str(payload.get("server") or "")),
+                parent=_PARENT.get("") or self.parent,
+            )
+        self.recording.end(
+            span,
+            {"gen_ai.tool.call.arguments": redact(str(payload.get("arguments") or ""))},
+            error=redact(str(payload.get("error") or "")),
         )
-        self.recording.end(span, error=redact(str(payload.get("error") or "")))
 
     async def flush(self, session: str) -> None:
         self._pending.pop(session, None)

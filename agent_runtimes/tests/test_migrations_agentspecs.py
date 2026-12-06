@@ -201,9 +201,14 @@ def test_a_cogs_application_extends_its_agent_with_the_cogs_frames() -> None:
     assert migrated["context"] == ["web-research:0.0.1", "sales-pipeline:0.0.1"]
 
 
-def test_a_renamed_application_takes_its_agent_id() -> None:
-    migrated = migrate_spec({**APP, "id": "shopper", "agent": "crawler:0.0.1"})
-    assert migrated["id"] == "shop-at-online-shop"
+def test_the_shoppers_application_is_folded_into_the_shopper() -> None:
+    migrated = migrate_spec({**APP, "id": "shopper", "agent": "shopper:0.0.1"})
+    assert migrated == dump_agent(get_agent("shopper"))
+    # Over another agent, it keeps its id: the agent's.
+    assert (
+        migrate_spec({**APP, "id": "shopper", "agent": "crawler:0.0.1"})["id"]
+        == "shopper"
+    )
 
 
 def test_a_folded_application_is_its_agent_as_the_catalogue_says_it() -> None:

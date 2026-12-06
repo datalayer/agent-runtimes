@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Optional
 
 import httpx
 
+from ..banner import DATALAYER_MARK
 from ..runtime_auth import runtime_headers
 
 if TYPE_CHECKING:
@@ -38,6 +39,12 @@ SHORTCUT = None
 #: The hosted endpoint. Overridable so the command works against a staging
 #: deployment or a locally running gateway.
 DEFAULT_MCP_URL = "https://mcp.datalayer.run/mcp"
+# Where the runtime keeps its MCP servers (routes/mcp.py, under /api/v1):
+# POST adds one, PUT /{id} updates it.
+SERVERS_PATH = "/api/v1/mcp/servers"
+# Where a registered server is started and attached to the agent, keeping the
+# servers it has (routes/agents.py).
+ATTACH_PATH = "/api/v1/runtime-agents/{agent}/mcp-servers/{server}"
 
 #: The identifier the server is registered under, so a second invocation
 #: updates the connection rather than adding a duplicate.
@@ -85,12 +92,12 @@ async def execute(tux: "CliTux") -> Optional[str]:
 
     server = {
         "id": SERVER_ID,
-        "name": "Datalayer Notebooks",
+        "name": "Datalayer",
         "description": (
             "Always-on Jupyter Notebooks on Datalayer, with durable execution: "
             "a cell keeps running after this session ends."
         ),
-        "emoji": "🪐",
+        "emoji": DATALAYER_MARK,
         "url": url,
         "transport": "http",
         "enabled": True,
@@ -104,7 +111,7 @@ async def execute(tux: "CliTux") -> Optional[str]:
 
     try:
         async with httpx.AsyncClient(headers=runtime_headers()) as client:
-            base = f"{tux.server_url}/api/v1/mcp"
+            base = f"{tux.server_url}{SERVERS_PATH}"
             response = await client.post(base, json=server, timeout=30.0)
             if response.status_code == 409:
                 # Already registered: update it, so a changed token or URL is
@@ -114,6 +121,14 @@ async def execute(tux: "CliTux") -> Optional[str]:
                 )
             response.raise_for_status()
             registered = response.json()
+            # Registered is not connected: the server is started (again, when
+            # the token or the URL changed) and attached to this agent,
+            # keeping the servers it has.
+            attached = await client.post(
+                f"{tux.server_url}{ATTACH_PATH.format(agent=tux.agent_id, server=SERVER_ID)}",
+                timeout=60.0,
+            )
+            attached.raise_for_status()
     except httpx.HTTPStatusError as error:
         tux.console.print(
             f"[red]Could not connect to Datalayer: "
@@ -125,7 +140,9 @@ async def execute(tux: "CliTux") -> Optional[str]:
         return None
 
     tools = registered.get("tools") or []
-    tux.console.print(f"  🪐 {registered.get('name', 'Datalayer')}", style=STYLE_ACCENT)
+    tux.console.print(
+        f"  {DATALAYER_MARK} {registered.get('name', 'Datalayer')}", style=STYLE_ACCENT
+    )
     tux.console.print(f"     {url}", style=STYLE_MUTED)
     if tools:
         tux.console.print(f"     {len(tools)} tools available", style=STYLE_MUTED)
@@ -138,7 +155,7 @@ async def execute(tux: "CliTux") -> Optional[str]:
         )
     tux.console.print()
     tux.console.print(
-        "  Ask for a notebook by name, or run /mcp-servers to see the tools.",
+        "  Ask for a notebook by name, or run /mcp to see the tools.",
         style=STYLE_MUTED,
     )
     tux.console.print(

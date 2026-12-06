@@ -600,7 +600,7 @@ BUY_FROM_A_SHOP_TEAM_SPEC_0_0_1 = TeamSpec(
     supervisor=TeamSupervisorSpec(
         name="Shopper",
         ref="",
-        agent="shop-at-online-shop:0.0.2",
+        agent="shopper:0.0.1",
         model="",
         goal="",
         instructions="",
@@ -634,7 +634,7 @@ BUY_FROM_A_SHOP_TEAM_SPEC_0_0_1 = TeamSpec(
             id="shopper",
             name="",
             ref="",
-            agent="shop-at-online-shop:0.0.2",
+            agent="shopper:0.0.1",
             runs_in="browser",
             talks_to=[TeamLinkSpec(member="online-shop-demo", over="a2a")],
             role="initiator",

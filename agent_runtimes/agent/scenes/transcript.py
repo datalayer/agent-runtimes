@@ -21,8 +21,10 @@ One source, read two ways:
   ``a2a.answer.text`` or the last ``a2a.message`` / ``a2a.artifact_update``
   event; *could not answer* when it failed); an ``execute_tool`` span is a
   call (*Accounting → Odoo: odoo_accounting_aged_balance*, the server being
-  the connection the tool is of; a tool of no connection is called on *the
-  page*, *a skill*, *codemode* or *its runtime* by ``datalayer.tool.kind``).
+  the one its ``datalayer.tool.server`` names, as the runtime that made the
+  call told it; a call said to be of no server is on *the page*, *a skill*,
+  *codemode* or *its runtime* by ``datalayer.tool.kind``; only a span that
+  says neither is placed by the tool's name).
   A tool call under which an A2A request sits is the asking itself and is
   not a line of its own; the same words said twice are one line; an open
   span is a line still happening; a failed one says so.
@@ -118,6 +120,10 @@ class TranscriptLine:
     """What the words come with, when known: ``table``, ``chart``, ``notebook``… (the rehearsal's *a table*)."""
     ended: Optional[int] = None
     """When a call or an ask that is over ended, in milliseconds since the epoch; none while open (the page's ``ended``)."""
+    server: str = ""
+    """The MCP server a call went to, by id (``odoo-accounting``), when its
+    span says it (``datalayer.tool.server``, as the runtime that made the call
+    told it); none for the member's own tool, or a span that does not say."""
 
 
 def connection_of_tool(
@@ -185,12 +191,27 @@ def member_named(service: str, members: Sequence[SceneMember]) -> SceneMember:
     return SceneMember(id=service, name=service)
 
 
-def called_of(tool: str, kind: str, member: SceneMember) -> str:
-    """Where a tool call goes: the connection it is of (``Odoo``), else its home by kind."""
+def called_of(tool: str, kind: str, member: SceneMember, server: str = "") -> str:
+    """Where a tool call goes.
+
+    The server the call went to, when it is said: the member's connection to
+    it by its label (``Odoo``), else the server's id. A call said to be the
+    member's own (a ``kind`` of ``runtime``, ``harness``, ``frontend``…)
+    goes to its home. Only a span that says neither (one not recorded by a
+    stage) is placed by the tool's name: the connection it is of, else
+    *its runtime*.
+    """
+    if server:
+        for known in member.connections:
+            if known.id == server:
+                return known.label
+        return server
+    if kind in TOOL_HOMES:
+        return TOOL_HOMES[kind]
     connection = connection_of_tool(tool, member.connections)
     if connection is not None:
         return connection.label
-    return TOOL_HOMES.get(kind) or TOOL_HOMES["runtime"]
+    return TOOL_HOMES["runtime"]
 
 
 def _is_a2a(span: Mapping[str, Any], attributes: Mapping[str, Any]) -> bool:
@@ -412,19 +433,24 @@ def transcript_of_spans(
             tool = _text(attributes.get("gen_ai.tool.name")) or _text(
                 span.get("span_name")
             )
+            server = _text(attributes.get("datalayer.tool.server"))
             lines.append(
                 TranscriptLine(
                     key=f"{span_id}:called",
                     at=start,
                     who=agent.name,
                     to=called_of(
-                        tool, _text(attributes.get("datalayer.tool.kind")), agent
+                        tool,
+                        _text(attributes.get("datalayer.tool.kind")),
+                        agent,
+                        server,
                     ),
                     kind=CALLED,
                     text=tool,
                     open=in_progress,
                     failed=failed,
                     ended=None if in_progress else end,
+                    server=server,
                 )
             )
             continue
@@ -530,15 +556,17 @@ def transcript_of_record(
         kind = entry.get("kind")
         if kind == "tool_call":
             tool = _text(payload.get("tool")) or _text(entry.get("summary"))
+            server = _text(payload.get("server"))
             pending.append(
                 TranscriptLine(
                     key=f"{uid}:called",
                     at=at,
                     who=member.name,
-                    to=called_of(tool, "", member),
+                    to=called_of(tool, "", member, server),
                     kind=CALLED,
                     text=tool,
                     failed=bool(payload.get("error")),
+                    server=server,
                 )
             )
         elif kind == "turn":
@@ -624,6 +652,8 @@ def line_json(line: TranscriptLine) -> Dict[str, Any]:
         data["failed"] = True
     if line.ended is not None:
         data["ended"] = line.ended
+    if line.server:
+        data["server"] = line.server
     return data
 
 
@@ -674,6 +704,7 @@ def line_of_json(data: Mapping[str, Any], index: int = 0) -> TranscriptLine:
         raise ValueError(f"Line {index + 1} of the transcript file is not a line.")
     to = data.get("to")
     ended = data.get("ended")
+    server = data.get("server")
     return TranscriptLine(
         key=key,
         at=at,
@@ -684,6 +715,7 @@ def line_of_json(data: Mapping[str, Any], index: int = 0) -> TranscriptLine:
         open=bool(data.get("open")),
         failed=bool(data.get("failed")),
         ended=ended if isinstance(ended, int) and not isinstance(ended, bool) else None,
+        server=server if isinstance(server, str) else "",
     )
 
 

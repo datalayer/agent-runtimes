@@ -315,12 +315,18 @@ def _tool_call_payload(data: Any) -> dict[str, Any]:
             "name": data.get("name"),
             "arguments": data.get("arguments") or data.get("args") or {},
         }
+        server = data.get("server")
     else:
         payload = {
             "id": getattr(data, "id", None),
             "name": getattr(data, "name", None),
             "arguments": getattr(data, "arguments", None) or {},
         }
+        server = getattr(data, "server", None)
+    # The MCP server it goes to, as the run said it: a caller tells a server's
+    # call from the agent's own tool by it, not by the tool's name.
+    if server:
+        payload["server"] = server
     return _with_output_note(payload, ended=False)
 
 
@@ -339,6 +345,20 @@ def _tool_result_payload(data: Any) -> dict[str, Any]:
             "result": _short(getattr(data, "result", None)),
             "error": getattr(data, "error", None),
         }
+    server = (
+        data.get("server") if isinstance(data, dict) else getattr(data, "server", None)
+    )
+    if server:
+        payload["server"] = server
+    # A call a rule or a guard stopped before it ran: its caller (a stage)
+    # does not take it for a call that was made.
+    refused = (
+        data.get("refused")
+        if isinstance(data, dict)
+        else getattr(data, "refused", None)
+    )
+    if refused:
+        payload["refused"] = True
     return _with_output_note(payload, ended=True)
 
 

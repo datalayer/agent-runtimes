@@ -122,6 +122,28 @@ def _agent_preferences_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> Non
 
 
 @pytest.fixture(autouse=True)
+def _terminal_settings_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> None:
+    """Each test keeps the terminal's settings (the spinner) in a file of its
+    own: never the person's ``~/.datalayer/settings.json``, read or written.
+    """
+    from agent_runtimes.chat import spinners
+
+    monkeypatch.setattr(spinners, "SETTINGS", tmp_path / "settings.json")
+    monkeypatch.setattr(spinners, "_current", None)
+
+
+@pytest.fixture(autouse=True)
+def _no_session_s_agent_is_asked_of_datalayer(monkeypatch: Any) -> None:
+    """Ask the Operator for no session's agent: a test names it, or there is none.
+
+    The agent of a session left running is not asked of the Operator.
+    """
+    from agent_runtimes.agent import launch
+
+    monkeypatch.setattr(launch, "_agent_of_session", lambda token, uid: "")
+
+
+@pytest.fixture(autouse=True)
 def _no_test_writes_a_scene_s_rehearsal() -> Iterator[None]:
     """No test writes a scene's kept rehearsal in the installed agentspecs.
 

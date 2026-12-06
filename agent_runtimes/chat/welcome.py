@@ -154,16 +154,18 @@ def refresh_name_later(token: str) -> None:
     threading.Thread(target=refresh, daemon=True, name="welcome-name").start()
 
 
+#: Said under the welcome to a reader signed out.
+SIGN_IN_NOTE = (
+    "Run `datalayer sign in` to authenticate; until then, agents run on this machine."
+)
+
+
 def welcome_lines(signed_in: bool, display_name: str) -> list[str]:
-    """Who the terminal greets: signed out, a sign-in to run agents on
-    Datalayer (this machine's alone run until then); signed in, by name.
+    """Who the terminal greets: by name when signed in. Signed out, the
+    greeting alone: how to sign in is said under the box (`SIGN_IN_NOTE`).
     """
     if not signed_in:
-        return [
-            "Welcome!",
-            "Run `datalayer sign in` to authenticate;",
-            "until then, agents run on this machine.",
-        ]
+        return ["Welcome!"]
     return [f"Welcome back {display_name}!"]
 
 
@@ -186,8 +188,10 @@ def truncate_middle(text: str, max_len: int) -> str:
     return f"{text[:head]}…{text[-tail:]}" if tail else f"{text[:keep]}…"
 
 
-def draw(console: Any, lines: list[str], cwd: str) -> None:
-    """Draw the welcome panel: the mark, the greeting, the tips, the folder."""
+def draw(console: Any, lines: list[str], cwd: str, note: str = "") -> None:
+    """Draw the welcome panel: the mark, the greeting, the tips, the folder,
+    then ``note`` under it (how to sign in, to a reader signed out).
+    """
     from rich.box import ROUNDED
     from rich.columns import Columns
     from rich.console import Group
@@ -195,7 +199,7 @@ def draw(console: Any, lines: list[str], cwd: str) -> None:
     from rich.style import Style
     from rich.text import Text
 
-    from .banner import WithMark, agent_heading, mark_to_lay_out
+    from .banner import agent_heading
 
     primary = Style(color="rgb(26,188,156)")
     secondary = Style(color="rgb(22,160,133)")
@@ -256,14 +260,11 @@ def draw(console: Any, lines: list[str], cwd: str) -> None:
     right_panel = Panel(
         right_content, border_style=secondary, width=50, height=inner_panel_height
     )
-    footer = Text(" Always-on AI Agents for your Business", style=muted)
+    footer = Text(" AI Agents for Data Analysis", style=muted)
 
-    # The mark is measured as this terminal draws it: where the tables say
-    # two cells and the terminal draws one, the line is laid out with a
-    # one-cell stand-in and the mark put back (WithMark), so the corner is in line.
     # The title is the box's first line, not its border's.
     heading = Text(
-        f" {agent_heading(mark_to_lay_out(), by=True)}",
+        f" {agent_heading(by=True)}",
         style=primary + Style(bold=True),
     )
 
@@ -277,38 +278,33 @@ def draw(console: Any, lines: list[str], cwd: str) -> None:
         box=ROUNDED,
     )
 
-    console.print(WithMark(main_panel))
+    console.print(main_panel)
     # The working directory, full-width beneath the box, truncated (keeping
     # both ends) only if it overflows the terminal.
     console.print(f" {truncate_middle(cwd, max(10, console.width - 2))}", style=muted)
+    if note:
+        console.print(f" {note}", style=muted)
     console.print()
 
 
 def wait_under(console: Any) -> None:
-    """Pulse under the panel while the command line is imported: the pulse
-    of every wait (`chat.activity`), on a terminal only, gone without a line.
+    """Spin under the panel while the command line is imported (the session's
+    spinner), on a terminal only, gone without a line.
     """
     global _waiting
     if not console.is_terminal or _waiting is not None:
         return
     import atexit
 
-    from rich.live import Live
+    from .spinners import spinning
 
-    from .activity import FRAME_SECONDS, Pulse
-
-    _waiting = Live(
-        Pulse("Starting…"),
-        console=console,
-        refresh_per_second=1 / FRAME_SECONDS,
-        transient=True,
-    )
+    _waiting = spinning("Starting…", console)
     _waiting.start()
     atexit.register(stop_waiting)
 
 
 def stop_waiting() -> None:
-    """Stop the pulse under the panel, if it runs; before anything is printed."""
+    """Stop the spinner under the panel, if it runs; before anything is printed."""
     global _waiting
     if _waiting is not None:
         waiting, _waiting = _waiting, None
@@ -330,7 +326,12 @@ def draw_first() -> bool:
     from rich.console import Console
 
     console = Console()
-    draw(console, welcome_lines(bool(token), name or getpass.getuser()), short_cwd())
+    draw(
+        console,
+        welcome_lines(bool(token), name or getpass.getuser()),
+        short_cwd(),
+        "" if token else SIGN_IN_NOTE,
+    )
     drawn = True
     wait_under(console)
     if token:

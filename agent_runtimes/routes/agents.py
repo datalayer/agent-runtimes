@@ -4443,6 +4443,74 @@ class UpdateAgentMcpServersRequest(BaseModel):
     )
 
 
+async def _ensure_mcp_server_running(lifecycle_manager: Any, item: Any) -> None:
+    """Start the MCP server a selection names, unless it runs: from mcp.json
+    (``config``), else the catalog, else what ``POST /mcp/servers`` registered
+    on this runtime (`/datalayer` in the terminal). A Contents source is no
+    server the runtime starts.
+    """
+    server_id = item.id
+    is_config = item.origin == "config"
+    if not server_id or item.origin == "contents":
+        return
+    if lifecycle_manager.is_server_running(server_id, is_config=is_config):
+        return
+    if is_config:
+        config_server = lifecycle_manager.get_server_config_from_file(server_id)
+        if config_server:
+            await lifecycle_manager.start_server(server_id, config_server)
+            return
+    else:
+        catalog_server = MCP_SERVER_CATALOG.get(server_id)
+        if catalog_server:
+            await lifecycle_manager.start_server(server_id, catalog_server)
+            return
+    registered = get_mcp_manager().get_server(server_id)
+    if registered:
+        await lifecycle_manager.start_server(server_id, registered)
+
+
+@router.post("/{agent_id:path}/mcp-servers/{server_id}")
+async def attach_agent_mcp_server(agent_id: str, server_id: str) -> dict[str, Any]:
+    """Attach one MCP server to a running agent, keeping those it has.
+
+    The server is started when it does not run (`_ensure_mcp_server_running`):
+    one registered with ``POST /mcp/servers``, a catalog's, or mcp.json's.
+    Its tools are the agent's from its next turn; codemode is rebuilt.
+    """
+    if agent_id not in _agents:
+        raise HTTPException(status_code=404, detail=f"Agent not found: {agent_id}")
+    adapter, _info = _agents[agent_id]
+    if not hasattr(adapter, "update_mcp_servers"):
+        raise HTTPException(
+            status_code=400,
+            detail="Agent adapter does not support updating MCP servers",
+        )
+    registered = get_mcp_manager().get_server(server_id)
+    origin = "config" if registered is not None and registered.is_config else "catalog"
+    selection = McpServerSelection(id=server_id, origin=origin)
+    lifecycle_manager = get_mcp_lifecycle_manager()
+    await _ensure_mcp_server_running(lifecycle_manager, selection)
+    if not lifecycle_manager.is_server_running(server_id, is_config=origin == "config"):
+        failed = lifecycle_manager.get_failed_servers().get(
+            server_id, "it did not start"
+        )
+        raise HTTPException(
+            status_code=502, detail=f"MCP server '{server_id}' is not running: {failed}"
+        )
+    kept = [
+        one
+        for one in (getattr(adapter, "_selected_mcp_servers", None) or [])
+        if getattr(one, "id", one) != server_id
+    ]
+    adapter.update_mcp_servers([*kept, selection])
+    return {
+        "agent_id": agent_id,
+        "selected_mcp_servers": [*kept, selection],
+        "attached": server_id,
+    }
+
+
 @router.patch("/{agent_id:path}/mcp-servers")
 async def update_agent_mcp_servers(
     agent_id: str,
@@ -4489,36 +4557,7 @@ async def update_agent_mcp_servers(
             lifecycle_manager = get_mcp_lifecycle_manager()
 
             for item in request.selected_mcp_servers:
-                server_id = item.id
-                is_config = item.origin == "config"
-                if not server_id or item.origin == "contents":
-                    continue
-
-                # Start logical check/start...
-                started = False
-                # Check if running first
-                if not lifecycle_manager.is_server_running(
-                    server_id, is_config=is_config
-                ):
-                    # 1. Try Config
-                    if (is_config is None or is_config is True) and not started:
-                        config_server = lifecycle_manager.get_server_config_from_file(
-                            server_id
-                        )
-                        if config_server:
-                            await lifecycle_manager.start_server(
-                                server_id, config_server
-                            )
-                            started = True
-
-                    # 2. Try Catalog
-                    if (is_config is None or is_config is False) and not started:
-                        catalog_server = MCP_SERVER_CATALOG.get(server_id)
-                        if catalog_server:
-                            await lifecycle_manager.start_server(
-                                server_id, catalog_server
-                            )
-                            started = True
+                await _ensure_mcp_server_running(lifecycle_manager, item)
 
             # Update the adapter
             adapter.update_mcp_servers(request.selected_mcp_servers)

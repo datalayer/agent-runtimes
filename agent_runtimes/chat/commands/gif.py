@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Slash command: /gif - Black hole spinning animation (Easter egg)."""
+"""Slash command: /egg-gif - Black hole spinning animation (Easter egg)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Optional
 if TYPE_CHECKING:
     from ..tux import CliTux
 
-NAME = "gif"
+NAME = "egg-gif"
 ALIASES: list[str] = []
 DESCRIPTION = "Black hole spinning animation"
 SHORTCUT = "escape g"

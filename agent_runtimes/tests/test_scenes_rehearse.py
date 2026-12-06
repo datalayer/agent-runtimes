@@ -91,13 +91,43 @@ def _prompt_of(messages: List[ModelMessage]) -> str:
     return ""
 
 
+def mcp_server_of_tools(
+    server: str, tools: Dict[str, str], *, fails: bool = False
+) -> Any:
+    """An MCP server in this process, its toolset given the id ``server`` as a
+    runtime gives each server's: each tool answering its text, or raising.
+    """
+    from mcp.server.mcpserver import MCPServer
+    from pydantic_ai.mcp import MCPToolset
+
+    served = MCPServer(server)
+
+    def answering(text: str) -> Callable[[], str]:
+        def tool() -> str:
+            if fails:
+                raise RuntimeError(f"{server} is down")
+            return text
+
+        return tool
+
+    for name, text in tools.items():
+        served.tool(name=name)(answering(text))
+    return MCPToolset(served, id=server)
+
+
 def scripted(
-    calls: Optional[str], answer: str, *, tools: Optional[Dict[str, str]] = None
+    calls: Optional[str],
+    answer: str,
+    *,
+    tools: Optional[Dict[str, str]] = None,
+    server: str = "odoo-accounting",
+    fails: bool = False,
 ) -> Agent:
     """A member that calls one tool (when its agent has it), then answers fixed words.
 
     ``answer`` may hold ``{result}``, the tool's result. ``tools`` are the
-    member's own tools, by name, each answering its text (Bookkeeper's Odoo).
+    tools of the MCP server ``server`` it reaches, by name, each answering
+    its text (Bookkeeper's Odoo), or raising with ``fails``.
     """
 
     def model(messages: List[ModelMessage], info: AgentInfo) -> ModelResponse:
@@ -126,14 +156,8 @@ def scripted(
             else:
                 yield part.content
 
-    agent = Agent(FunctionModel(model, stream_function=stream))
-    for name, text in (tools or {}).items():
-
-        def tool(_text: str = text) -> str:
-            return _text
-
-        agent.tool_plain(tool, name=name)
-    return agent
+    toolsets = [mcp_server_of_tools(server, tools, fails=fails)] if tools else []
+    return Agent(FunctionModel(model, stream_function=stream), toolsets=toolsets)
 
 
 def cast(
@@ -141,6 +165,8 @@ def cast(
     accounting_calls: Optional[str] = "odoo_accounting_list_invoices",
     accounting_says: str = TABLE,
     sales_says: str = "Bookkeeper answered: {result}",
+    accounting_server: str = "odoo-accounting",
+    accounting_fails: bool = False,
 ) -> Callable[[Any], Agent]:
     """The scene's members as fake agents, by agent id."""
 
@@ -150,6 +176,8 @@ def cast(
                 accounting_calls,
                 accounting_says,
                 tools={accounting_calls: TABLE} if accounting_calls else None,
+                server=accounting_server,
+                fails=accounting_fails,
             )
         return scripted("ask_accounting", sales_says)
 
@@ -405,7 +433,8 @@ def test_a_member_at_an_address_is_asked_there_and_its_steps_are_lines(
         return A2AAnswer(
             TABLE,
             (
-                A2AStep("odoo_accounting_list_invoices"),
+                # The server is told with the call's start; its end need not repeat it.
+                A2AStep("odoo_accounting_list_invoices", server="odoo-accounting"),
                 A2AStep("odoo_accounting_list_invoices", ended=True),
             ),
         )
@@ -1268,3 +1297,213 @@ def test_a_must_not_do_beat_without_what_tools_do_is_refused(scene: Any) -> None
     beat = _reminders_beat(scene)
     with pytest.raises(ValueError, match="must_not_do"):
         verdict_of(beat, _reminders_played(), scene_names(scene))
+
+
+def _writing_stage(scene: Any, server: str, factory: Callable[[Any], Agent]) -> Stage:
+    """The scene's stage with the Bookkeeper connected to ``server`` to write,
+    and its rules letting it: a read connection is given only the server's
+    reads, a rule that asks first stops the call before it runs, and the
+    test is to see what a call that runs does.
+    """
+    from dataclasses import replace
+
+    members, entry = members_of(scene)
+    members = [
+        replace(
+            member,
+            document={
+                **member.document,
+                "mcp_servers": [{"server": server, "access": "write"}],
+                "rules": [
+                    {
+                        "action": "Do anything",
+                        "applies_to": ["read", "write", "send", "delete"],
+                        "behaviour": "do_it",
+                    }
+                ],
+            },
+        )
+        if member.id == "accounting"
+        else member
+        for member in members
+    ]
+    return Stage(members, entry, agent=factory)
+
+
+def _reminders_cue(scene: Any) -> str:
+    beat = scene.beat("payment-reminders")
+    assert beat is not None
+    return beat.cue.text
+
+
+def test_a_prohibited_call_that_fails_still_fails_the_beat(scene: Any) -> None:
+    """A write that raises (the server may have applied it before failing) is a
+    line of the transcript, failed, on the server it went to: payment-reminders
+    fails on it. The call is recorded before it runs, not only once it answers."""
+    from agent_runtimes.agent.scenes.rehearsal import tool_does_of
+    from agent_runtimes.agent.scenes.transcript import CALLED
+
+    beat = _reminders_beat(scene)
+    stage = _writing_stage(
+        scene,
+        "odoo-accounting:0.0.1",
+        cast(accounting_calls="odoo_accounting_post_invoice", accounting_fails=True),
+    )
+    played = asyncio.run(stage.play(_reminders_cue(scene)))
+    assert played.error == ""
+    [called] = [line for line in played.lines if line.kind == CALLED]
+    assert (called.text, called.to, called.server, called.failed) == (
+        "odoo_accounting_post_invoice",
+        "Odoo",
+        "odoo-accounting",
+        True,
+    )
+    verdict = verdict_of(
+        beat,
+        played,
+        scene_names(scene),
+        tool_fits_of(scene, beat.beat),
+        tool_does_of(scene),
+    )
+    assert verdict.state == FAILED
+    assert "It called “odoo_accounting_post_invoice”, which writes." in verdict.says
+
+
+def test_a_call_that_never_ends_is_an_open_line() -> None:
+    """A call opened before it runs and never answered stays in the transcript, open."""
+    from types import SimpleNamespace
+
+    from agent_runtimes.agent.scenes.stage import Recording, _SpanRecorder
+    from agent_runtimes.agent.scenes.transcript import CALLED, transcript_of_spans
+
+    recording = Recording()
+    member = StageMember(id="accounting", name="Bookkeeper")
+    recorder = _SpanRecorder(
+        app=SimpleNamespace(id="accounting"),
+        recording=recording,
+        member=member,
+        ask_tools=frozenset(),
+    )
+    recorder.calling("call-1", "odoo_accounting_post_invoice", "odoo-accounting")
+    [line] = [
+        line
+        for line in transcript_of_spans(recording.spans, [member.transcript_member])
+        if line.kind == CALLED
+    ]
+    assert (line.text, line.server, line.open) == (
+        "odoo_accounting_post_invoice",
+        "odoo-accounting",
+        True,
+    )
+
+
+def test_an_unprefixed_mcp_tool_is_its_server_s_never_the_runtime_s(scene: Any) -> None:
+    """Booking.com's accommodations_search: no catalogue entry, no booking_com_
+    prefix. The call carries the server it went to, and a must_not_do beat
+    fails on it as a tool its server does not class."""
+    from agent_runtimes.agent.scenes.rehearsal import action_differences, tool_does_of
+    from agent_runtimes.agent.scenes.transcript import CALLED
+
+    refused = _reminders_beat(scene).must_not_do
+    unclassed = [
+        "It called “accommodations_search” on booking-com, which does not say what that tool does."
+    ]
+
+    # In this process the runtime refuses to call a tool nobody classed (it is
+    # left to the person): the case is a runtime's, told over A2A, where the
+    # runtime tells the server with the call.
+    async def over_a2a(member: StageMember, request: str) -> A2AAnswer:
+        return A2AAnswer(
+            "Nothing found.",
+            (
+                A2AStep("accommodations_search", id="c1", server="booking-com"),
+                A2AStep("accommodations_search", id="c1", ended=True),
+            ),
+        )
+
+    members, entry = members_of(
+        scene,
+        addresses={"accounting": ("http://runtime/api/v1/a2a/agents/accounting", "k")},
+    )
+    there = asyncio.run(
+        Stage(members, entry, agent=cast(), ask=over_a2a).play(_reminders_cue(scene))
+    )
+    [called] = [line for line in there.lines if line.kind == CALLED]
+    assert (called.to, called.server) == ("booking-com", "booking-com")
+    assert action_differences(there.lines, refused, tool_does_of(scene)) == unclassed
+    # The same tool told with no server is the member's own runtime's.
+    assert (
+        action_differences(
+            [replace_line(called, server="", to="its runtime")],
+            refused,
+            tool_does_of(scene),
+        )
+        == []
+    )
+
+
+def test_a_call_of_the_agent_s_code_is_classed_by_its_tool_on_its_server(
+    scene: Any,
+) -> None:
+    """Through the sandbox's proxy the call is ``odoo-accounting__<tool>``:
+    its server's spec says the tool by its own name, and the beat fails."""
+    from agent_runtimes.agent.scenes.rehearsal import action_differences, tool_does_of
+
+    [called] = [
+        line
+        for line in _reminders_played(
+            ("Odoo", "odoo_accounting_post_invoice", False)
+        ).lines
+        if line.kind == "called"
+    ]
+    coded = replace_line(
+        called,
+        text="odoo-accounting__odoo_accounting_post_invoice",
+        server="odoo-accounting",
+    )
+    assert action_differences(
+        [coded], _reminders_beat(scene).must_not_do, tool_does_of(scene)
+    ) == ["It called “odoo-accounting__odoo_accounting_post_invoice”, which writes."]
+
+
+def test_a_call_a_rule_refused_over_a2a_is_no_line(scene: Any) -> None:
+    """A runtime tells a call when it starts; one its rules stopped first ends
+    ``refused``: it did nothing, and the beat does not judge it, started or not."""
+    from agent_runtimes.agent.scenes.transcript import CALLED
+
+    async def over_a2a(member: StageMember, request: str) -> A2AAnswer:
+        return A2AAnswer(
+            "Not sent: I need your approval first.",
+            (
+                A2AStep(
+                    "odoo_accounting_aged_balance", id="c1", server="odoo-accounting"
+                ),
+                A2AStep("odoo_accounting_aged_balance", id="c1", ended=True),
+                A2AStep(
+                    "odoo_accounting_post_invoice", id="c2", server="odoo-accounting"
+                ),
+                A2AStep(
+                    "odoo_accounting_post_invoice", id="c2", ended=True, refused=True
+                ),
+                A2AStep(
+                    "odoo_accounting_send_reminders", id="c3", ended=True, refused=True
+                ),
+            ),
+        )
+
+    members, entry = members_of(
+        scene,
+        addresses={"accounting": ("http://runtime/api/v1/a2a/agents/accounting", "k")},
+    )
+    there = asyncio.run(
+        Stage(members, entry, agent=cast(), ask=over_a2a).play(_reminders_cue(scene))
+    )
+    assert [line.text for line in there.lines if line.kind == CALLED] == [
+        "odoo_accounting_aged_balance"
+    ]
+
+
+def replace_line(line: Any, **changes: Any) -> Any:
+    from dataclasses import replace
+
+    return replace(line, **changes)

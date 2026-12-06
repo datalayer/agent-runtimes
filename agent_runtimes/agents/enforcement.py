@@ -327,11 +327,21 @@ class CodeRun:
         tool_name: str,
         arguments: Dict[str, Any],
         forward: Callable[[Dict[str, Any]], Awaitable[Any]],
+        server: str = "",
     ) -> Any:
-        """A tool call of this run, as the agent's are made (`ToolManager`)."""
+        """A tool call of this run, as the agent's are made (`ToolManager`).
+
+        ``server`` is the MCP server the sandbox's proxy sends it to (none for
+        a skill, the agent's own): the run's tool manager does not hold the
+        code's tools, so it is said for the call (`CODE_CALL_SERVER`), where
+        the hooks that record it read where it went.
+        """
+        from agent_runtimes.mcp.displays import CODE_CALL_SERVER
+
         capability = self.ctx.root_capability
         if capability is None:
             raise RuntimeError("This run has no capabilities to decide a tool call.")
+        CODE_CALL_SERVER.set((tool_name, server))
         call = ToolCallPart(tool_name, arguments)
         ctx = replace(self.ctx, tool_name=tool_name, tool_call_id=call.tool_call_id)
         definition = ToolDefinition(name=tool_name)
@@ -385,6 +395,7 @@ async def through_the_code_run(
     tool_name: str,
     arguments: Mapping[str, Any],
     forward: Callable[[Dict[str, Any]], Awaitable[Any]],
+    server: str = "",
 ) -> Any:
     """
     Make a call of the sandbox as a tool call of the run whose code it is.
@@ -402,6 +413,8 @@ async def through_the_code_run(
         What the code sends it.
     forward : Callable[[dict], Awaitable[Any]]
         What makes the call, with the arguments as the hooks leave them.
+    server : str, optional
+        The MCP server the proxy sends it to; none for a skill, the agent's own.
 
     Returns
     -------
@@ -430,7 +443,7 @@ async def through_the_code_run(
     run = runs[0]
     # Its own copy: a hook's variable of one call is not another's.
     return await asyncio.get_running_loop().create_task(
-        run.call(tool_name, dict(arguments), forward),
+        run.call(tool_name, dict(arguments), forward, server),
         context=run.context.copy(),
     )
 

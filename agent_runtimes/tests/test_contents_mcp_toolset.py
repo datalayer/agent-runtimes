@@ -270,6 +270,45 @@ async def test_a_call_goes_over_with_the_callers_token_and_comes_back_as_handles
 
 
 @pytest.mark.asyncio
+async def test_a_call_of_the_session_names_contents_as_its_server() -> None:
+    """No MCPToolset, yet an MCP source's tool: a recorder (and a rehearsal
+    that classes the call) reads ``contents``, never the agent's own tool."""
+    from pydantic_ai import Agent
+    from pydantic_ai.capabilities import AbstractCapability
+    from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
+    from pydantic_ai.models.function import AgentInfo, FunctionModel
+
+    from agent_runtimes.mcp.displays import CONTENTS_SERVER, mcp_server_of
+
+    named: list[str] = []
+
+    class Names(AbstractCapability[Any]):
+        async def before_tool_execute(
+            self, ctx: Any, *, call: Any, tool_def: Any, args: Any
+        ) -> Any:
+            named.append(mcp_server_of(ctx, call.tool_name))
+            return args
+
+    async def model(messages: list[Any], info: AgentInfo) -> ModelResponse:
+        if len(messages) == 1:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart("search_earth_datasets", {"search_keywords": "sst"})
+                ]
+            )
+        return ModelResponse(parts=[TextPart("done")])
+
+    agent = Agent(
+        FunctionModel(model),
+        toolsets=[_toolset(FakeContents())],
+        capabilities=[Names()],
+    )
+    await agent.run("go")
+
+    assert named == [CONTENTS_SERVER]
+
+
+@pytest.mark.asyncio
 async def test_a_tool_outside_the_allowlist_is_refused_before_contents_is_asked() -> (
     None
 ):

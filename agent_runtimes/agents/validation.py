@@ -304,6 +304,8 @@ def what_it_did(entries: Sequence[Dict[str, Any]]) -> List[str]:
                 said += f" with {arguments}"
             if result:
                 said += f"; it gave {result}"
+            if payload.get("error"):
+                said += f"; it failed: {payload['error']}"
             lines.append(_line(said))
         elif kind == "decision":
             because = payload.get("because") or ""
