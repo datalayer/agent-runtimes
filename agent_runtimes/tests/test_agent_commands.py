@@ -394,3 +394,12 @@ def test_about_is_a_built_in_command_without_the_eggs() -> None:
         cast("CliTux", SimpleNamespace()), eggs=False, discover=False
     )
     assert "about" in registry.names()
+
+
+def test_codemode_is_its_command_name() -> None:
+    """/codemode toggles codemode; /codemode-toggle is no command."""
+    from agent_runtimes.chat.commands import codemode
+
+    assert codemode.NAME == "codemode"
+    assert codemode.ALIASES == []
+    assert codemode.SHORTCUT == "escape o"

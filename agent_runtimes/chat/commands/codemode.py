@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Slash command: /codemode-toggle - Toggle codemode on/off."""
+"""Slash command: /codemode - Toggle codemode on/off."""
 
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ from ..runtime_auth import runtime_headers
 if TYPE_CHECKING:
     from ..tux import CliTux
 
-NAME = "codemode-toggle"
-ALIASES = ["codemode"]
+NAME = "codemode"
+ALIASES: list[str] = []
 DESCRIPTION = "Toggle codemode on/off for enhanced code capabilities"
 SHORTCUT = "escape o"
 
