@@ -136,7 +136,8 @@ class WithMark:
     laid out, then the first stand-in is written as the mark it stands for.
     The mark goes out as a control segment, which rich counts as no cell:
     counted as the tables say (two), rich would crop the line's right border
-    to fit the width. Away from a terminal the stand-in stays.
+    to fit the width. Away from a terminal too (a file, a pipe), where rich
+    writes a control segment only when it carries a style: it is given one.
     """
 
     def __init__(self, renderable: object) -> None:
@@ -144,15 +145,20 @@ class WithMark:
 
     def __rich_console__(self, console, options):  # type: ignore[no-untyped-def]
         from rich.segment import ControlType, Segment
+        from rich.style import Style
 
-        swapped = not console.is_terminal
+        swapped = False
         for segment in console.render(self.renderable, options):
             if not swapped and DATALAYER_MARK_STAND_IN in segment.text:
                 before, _, after = segment.text.partition(DATALAYER_MARK_STAND_IN)
                 if before:
                     yield Segment(before, segment.style)
                 # Written as it is; its control code is never sent (rich writes a control segment's text).
-                yield Segment(DATALAYER_MARK, segment.style, [(ControlType.BELL,)])
+                yield Segment(
+                    DATALAYER_MARK,
+                    segment.style or Style(bold=False),
+                    [(ControlType.BELL,)],
+                )
                 if after:
                     yield Segment(after, segment.style)
                 swapped = True

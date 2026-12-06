@@ -45,10 +45,15 @@ def test_the_about_box_ends_at_its_border(one_cell_mark: None) -> None:
     assert set(_drawn(drawn)) == {60}
 
 
-def test_away_from_a_terminal_the_stand_in_stays(one_cell_mark: None) -> None:
+def test_away_from_a_terminal_the_mark_is_written_too(one_cell_mark: None) -> None:
     out = io.StringIO()
-    Console(file=out, force_terminal=False, width=60).print(_about_panel(Text("x")))
-    assert banner.DATALAYER_MARK_STAND_IN in out.getvalue()
+    Console(file=out, force_terminal=False, width=60, color_system=None).print(
+        _about_panel(Text("x"))
+    )
+    drawn = out.getvalue()
+    assert f"{banner.DATALAYER_MARK} Agent Runtimes" in drawn
+    assert banner.DATALAYER_MARK_STAND_IN not in drawn
+    assert set(_drawn(drawn)) == {60}
 
 
 def test_a_terminal_drawing_the_mark_in_two_cells_lays_it_out_as_it_is(

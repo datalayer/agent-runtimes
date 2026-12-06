@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 import httpx
 from rich.text import Text
 
-from ..banner import TOKENS_DOWN, TOKENS_UP
+from ..banner import AGENT_VERSION, TOKENS_DOWN, TOKENS_UP
 from ..runtime_auth import runtime_headers
 
 if TYPE_CHECKING:
@@ -34,10 +34,8 @@ async def execute(tux: "CliTux") -> Optional[str]:
     tux.console.print("● Agent Status", style=STYLE_PRIMARY)
     tux.console.print()
 
-    # Version
-    from .. import __version__
-
-    tux.console.print(f"  Version: {__version__.__version__}", style=STYLE_MUTED)
+    # Version: the library's own (the module it was read from went with the v2 migration).
+    tux.console.print(f"  Version: {AGENT_VERSION}", style=STYLE_MUTED)
 
     parsed = urlparse(tux.server_url)
     runtime_host = parsed.hostname or "127.0.0.1"

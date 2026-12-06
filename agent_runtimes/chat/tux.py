@@ -1525,6 +1525,16 @@ class CliTux:
             # loaded, so the first message goes on with it.
             await self.run_line(f"/resume {self.resume_at_start}")
 
+        await self.chat_loop()
+
+    async def chat_loop(self) -> None:
+        """Prompt, run the line, again, until the chat is left.
+
+        Ctrl-C and Ctrl-D at the prompt leave, as /exit does. A line that
+        fails (a command's own error) is said, in a sentence, and the prompt
+        comes back: one broken command does not end the chat, nor ask to
+        pause the agent as leaving does.
+        """
         while self.running:
             try:
                 # Both ends stay live: whatever happened in the browser since
@@ -1543,6 +1553,12 @@ class CliTux:
                 from .commands import exit as _exit_cmd
 
                 await _exit_cmd.execute(self)
+            except Exception as error:  # noqa: BLE001 - said, and the chat goes on
+                self.console.print(
+                    f"● That did not run: {type(error).__name__}: {error}",
+                    style=STYLE_WARNING,
+                    markup=False,
+                )
 
 
 async def run_tux(
