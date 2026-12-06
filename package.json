@@ -163,7 +163,7 @@
     "@datalayer/agent-teams": "^1.0.0",
     "@datalayer/core": "^1.2.36",
     "@datalayer/cells": "^1.0.3",
-    "@datalayer/decks": "^1.0.10",
+    "@datalayer/decks": "^1.0.11",
     "@datalayer/design": "^1.0.17",
     "@datalayer/docs": "^1.0.0",
     "@datalayer/icons-react": "^1.1.5",
