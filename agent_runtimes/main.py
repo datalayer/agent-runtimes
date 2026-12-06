@@ -102,6 +102,16 @@ def main() -> None:
     app()
 
 
+#: The agentspec the `coder` program launches.
+CODER_SPEC = "coder"
+
+
+def coder() -> None:
+    """Entry point for the `coder` program: `agent --spec coder`, with what else is given."""
+    sys.argv[1:] = ["--spec", CODER_SPEC, *sys.argv[1:]]
+    main()
+
+
 def agents() -> None:
     """Entry point for the `agents` program: your sessions, to join one or start one."""
     from agent_runtimes.commands.agents import app as agents_app

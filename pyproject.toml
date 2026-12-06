@@ -348,6 +348,7 @@ agent-runtimes = "agent_runtimes.main:main"
 agent = "agent_runtimes.main:main"
 a = "agent_runtimes.main:main"
 agents = "agent_runtimes.main:agents"
+coder = "agent_runtimes.main:coder"
 agent-runtimes-ate = "agent_runtimes.ate.cli:main"
 
 # The Datalayer CLI discovers its extensions through this group: installing

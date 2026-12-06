@@ -14,6 +14,7 @@ from typing import Any, Callable, Dict, List, Literal, Mapping, Optional, Union
 from agent_runtimes.types import (
     ComponentBindingsSpec,
     ComponentSpec,
+    UiBackendImplementationSpec,
     UiContributionsSpec,
     UiImplementationSpec,
     UISpec,
