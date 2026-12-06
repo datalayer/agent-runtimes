@@ -54,7 +54,7 @@ vi.mock('../../../hooks/useAgentRuntimes', () => ({
   useAgentsRuntimes: () => ({ runtimes: [], refetchRuntimes: async () => {} }),
 }));
 
-const { lexicalStore } = await import('@datalayer/jupyter-lexical');
+const { lexicalStore } = await import('@datalayer/docs');
 const { EphemeralDocument } = await import('../EphemeralDocument');
 
 describe('a document whose kernel arrives after it is drawn', () => {

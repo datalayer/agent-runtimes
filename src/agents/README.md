@@ -49,7 +49,7 @@ Mount it and it is a tab.
 
 **`load` is a thunk, not a component**, and that is not stylistic: a view is
 downloaded when someone opens it. The document view pulls
-`@datalayer/jupyter-lexical`, which initialises Lumino nodes at import time; a
+`@datalayer/docs`, which initialises Lumino nodes at import time; a
 plugin that imported its view eagerly would put all of that in the shell's
 bundle for everyone, including people who never open it.
 

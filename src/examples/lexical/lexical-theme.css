@@ -390,7 +390,7 @@ code.lexical-theme-code-block:hover {
    Simple-specific Nodes
    ============================================ */
 
-/* Simple cells are styled by the jupyter-lexical components themselves.
+/* Simple cells are styled by the @datalayer/docs components themselves.
    Do not add theme CSS here as it conflicts with the component's internal styling.
    The JupyterCellNode, JupyterInputNode, and SimpleOutputNode components
    handle their own styling and theming. */

@@ -36,9 +36,9 @@ MISSING_PACKAGES=false
 
 for patch_file in patches/*.patch; do
   if [ -f "$patch_file" ]; then
-    # Extract package name from patch filename (e.g., @datalayer+jupyter-lexical+1.0.8.patch)
+    # Extract package name from patch filename (e.g., @datalayer+docs+1.0.8.patch)
     filename=$(basename "$patch_file")
-    # Handle scoped packages: @datalayer+jupyter-lexical+1.0.8.patch -> @datalayer/jupyter-lexical
+    # Handle scoped packages: @datalayer+docs+1.0.8.patch -> @datalayer/docs
     # Unscoped packages: eslint-plugin-react+7.37.5.patch -> eslint-plugin-react
     if [[ "$filename" == @* ]]; then
       pkg_name=$(echo "$filename" | sed 's/+/\//; s/+.*//')

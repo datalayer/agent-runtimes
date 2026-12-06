@@ -38,7 +38,7 @@ import {
   FloatingTextFormatToolbarPlugin,
   CodeActionMenuPlugin,
   TableCellResizerPlugin,
-} from '@datalayer/jupyter-lexical';
+} from '@datalayer/docs';
 import { ChatFloating } from '../chat';
 import { useLexicalToolActions } from '../tools/adapters/copilotkit/lexicalHooks';
 import { ActionRegistrar } from '../tools/adapters/copilotkit/CopilotKitToolAdapter';
@@ -48,7 +48,7 @@ import { useChatStore, type ChatConfig } from '../stores';
 import { DatalayerInferenceProvider } from '../inference';
 import { AIModels } from '../specs/models';
 
-import '@datalayer/jupyter-lexical/style/index.css';
+import '@datalayer/docs/style/index.css';
 import './lexical/lexical-theme.css';
 
 // Fixed lexical document ID

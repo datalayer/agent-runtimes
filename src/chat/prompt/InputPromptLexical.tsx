@@ -12,7 +12,7 @@
  * prompt history from the text's edges via another.
  *
  * IMPORTANT: This file imports from the light `@lexical/*` packages only — it does NOT
- * import from `@datalayer/jupyter-lexical` to avoid pulling in heavy
+ * import from `@datalayer/docs` to avoid pulling in heavy
  * Lumino / Jupyter dependencies (see separated-hook-files pattern in CLAUDE.md).
  *
  * @module chat/prompt/InputPromptLexical

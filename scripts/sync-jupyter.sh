@@ -23,6 +23,7 @@ SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 AGENT_RUNTIMES_ROOT="$( cd "$SCRIPT_DIR/.." && pwd )"
 DATALAYER_CORE_ROOT="$( cd "$AGENT_RUNTIMES_ROOT/../core" && pwd )"
 JUPYTER_UI_ROOT="$( cd "$AGENT_RUNTIMES_ROOT/../jupyter-ui" && pwd )"
+DOCS_ROOT="$( cd "$AGENT_RUNTIMES_ROOT/../docs" && pwd )"
 
 # Function to perform the sync
 sync_packages() {
@@ -78,9 +79,9 @@ sync_packages() {
   cp -r "$JUPYTER_UI_ROOT/packages/react/style" node_modules/@datalayer/jupyter-react/
   cp "$JUPYTER_UI_ROOT/packages/react/package.json" node_modules/@datalayer/jupyter-react/
 
-  # Now build jupyter-lexical (finds react via workspace hoisting)
-  echo -e "${BLUE}📦 Building @datalayer/jupyter-lexical...${NC}"
-  cd "$JUPYTER_UI_ROOT/packages/lexical"
+  # Now build @datalayer/docs (finds react via workspace hoisting)
+  echo -e "${BLUE}📦 Building @datalayer/docs...${NC}"
+  cd "$DOCS_ROOT"
   rm -f tsconfig.tsbuildinfo
   rm -rf lib
   echo -e "${YELLOW}[DEBUG] Running gulp resources-to-lib...${NC}"
@@ -92,13 +93,13 @@ sync_packages() {
   echo -e "${BLUE}📋 Copying lexical to node_modules...${NC}"
   cd "$AGENT_RUNTIMES_ROOT"
   # Only replace lib/ directory, preserving LICENSE, README.md, etc.
-  rm -rf node_modules/@datalayer/jupyter-lexical/lib
-  mkdir -p node_modules/@datalayer/jupyter-lexical/lib
-  cp -r "$JUPYTER_UI_ROOT/packages/lexical/lib/." node_modules/@datalayer/jupyter-lexical/lib/
+  rm -rf node_modules/@datalayer/docs/lib
+  mkdir -p node_modules/@datalayer/docs/lib
+  cp -r "$DOCS_ROOT/lib/." node_modules/@datalayer/docs/lib/
   # Copy style directory
-  rm -rf node_modules/@datalayer/jupyter-lexical/style
-  cp -r "$JUPYTER_UI_ROOT/packages/lexical/style" node_modules/@datalayer/jupyter-lexical/
-  cp "$JUPYTER_UI_ROOT/packages/lexical/package.json" node_modules/@datalayer/jupyter-lexical/
+  rm -rf node_modules/@datalayer/docs/style
+  cp -r "$DOCS_ROOT/style" node_modules/@datalayer/docs/
+  cp "$DOCS_ROOT/package.json" node_modules/@datalayer/docs/
 
   echo -e "${GREEN}✅ Successfully synced at $(date +"%H:%M:%S")${NC}"
 }
@@ -121,7 +122,7 @@ if [[ "$1" == "--watch" ]]; then
   echo -e "${BLUE}👁️  Watch mode enabled. Monitoring jupyter-ui packages for changes...${NC}"
   echo -e "${YELLOW}📁 Watching:${NC}"
   echo -e "${YELLOW}   - $DATALAYER_CORE_ROOT/src${NC}"
-  echo -e "${YELLOW}   - $JUPYTER_UI_ROOT/packages/lexical/src${NC}"
+  echo -e "${YELLOW}   - $DOCS_ROOT/src${NC}"
   echo -e "${YELLOW}   - $JUPYTER_UI_ROOT/packages/react/src${NC}"
   echo -e "${YELLOW}Press Ctrl+C to stop${NC}"
   echo ""
@@ -137,7 +138,7 @@ if [[ "$1" == "--watch" ]]; then
   fswatch -r -l 1 \
     -e ".*" -i "\\.tsx?$" -i "\\.jsx?$" -i "\\.css$" \
     "$DATALAYER_CORE_ROOT/src" \
-    "$JUPYTER_UI_ROOT/packages/lexical/src" \
+    "$DOCS_ROOT/src" \
     "$JUPYTER_UI_ROOT/packages/react/src" | while read -r file; do
     echo -e "\n${YELLOW}📝 Change detected in: $(basename "$file")${NC}"
     sync_packages

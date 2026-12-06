@@ -118,7 +118,7 @@ describe('the UI plugins’ frontend tools', () => {
   });
 
   it('name their siblings as the model is given them', () => {
-    // jupyter-react and jupyter-lexical write `readAllCells`; the page names
+    // jupyter-react and @datalayer/docs write `readAllCells`; the page names
     // it `notebookReadAllCells`, and so do the descriptions it hands over.
     for (const id of ['page-notebook', 'page-document']) {
       const tools = uiFrontendToolsOf(id);

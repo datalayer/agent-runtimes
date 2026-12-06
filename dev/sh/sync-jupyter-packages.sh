@@ -9,6 +9,7 @@ set -e
 
 # Define paths
 JUPYTER_UI_ROOT="/Users/goanpeca/Desktop/develop/datalayer/jupyter-ui"
+DOCS_ROOT="/Users/goanpeca/Desktop/develop/datalayer/docs"
 AGENT_RUNTIMES_ROOT="/Users/goanpeca/Desktop/develop/datalayer/agent-runtimes"
 
 echo "=========================================="
@@ -31,15 +32,15 @@ else
     echo "  ✗ Warning: $REACT_SOURCE not found (run 'npm run build' in jupyter-ui first)"
 fi
 
-# Sync @datalayer/jupyter-lexical
-echo "[2/2] Syncing @datalayer/jupyter-lexical..."
-LEXICAL_SOURCE="$JUPYTER_UI_ROOT/packages/lexical/lib"
-LEXICAL_TARGET="$AGENT_RUNTIMES_ROOT/node_modules/@datalayer/jupyter-lexical/lib"
+# Sync @datalayer/docs
+echo "[2/2] Syncing @datalayer/docs..."
+LEXICAL_SOURCE="$DOCS_ROOT/lib"
+LEXICAL_TARGET="$AGENT_RUNTIMES_ROOT/node_modules/@datalayer/docs/lib"
 
 if [ -d "$LEXICAL_SOURCE" ]; then
     rm -rf "$LEXICAL_TARGET"
     cp -R "$LEXICAL_SOURCE" "$LEXICAL_TARGET"
-    echo "  ✓ Synced @datalayer/jupyter-lexical"
+    echo "  ✓ Synced @datalayer/docs"
 else
     echo "  ✗ Warning: $LEXICAL_SOURCE not found (run 'npm run build' in jupyter-ui first)"
 fi
@@ -51,5 +52,5 @@ echo "=========================================="
 echo ""
 echo "Synced packages:"
 echo "  • @datalayer/jupyter-react → agent-runtimes"
-echo "  • @datalayer/jupyter-lexical → agent-runtimes"
+echo "  • @datalayer/docs → agent-runtimes"
 echo ""

@@ -14,7 +14,7 @@
  * frontend tools are reported upward via `onToolsReady` so the agent can drive
  * the document blocks (insert / update / delete / read).
  *
- * IMPORTANT: this module statically imports `@datalayer/jupyter-lexical`, which
+ * IMPORTANT: this module statically imports `@datalayer/docs`, which
  * initialises Lumino-backed nodes on load. It is therefore lazy-loaded by
  * `ChatBase` (via `React.lazy`) so notebook-only chats never pull in lexical.
  *
@@ -88,7 +88,7 @@ import {
   CommentsProvider,
   DocumentSkeleton,
   commentTheme,
-} from '@datalayer/jupyter-lexical';
+} from '@datalayer/docs';
 import {
   createWebsocketProvider,
   LoroCollaborationPlugin,
@@ -101,7 +101,7 @@ import { useProgressTask } from '../../hooks/useProgressTask';
 import type { FrontendToolDefinition } from '../../types/tools';
 import type { EphemeralRuntimeOverride } from '../notebook/EphemeralNotebook';
 
-import '@datalayer/jupyter-lexical/style/index.css';
+import '@datalayer/docs/style/index.css';
 
 /**
  * Real-time collaboration configuration for the ephemeral document.
@@ -634,7 +634,7 @@ export function EphemeralDocument({
   useProgressTask(`ephemeral-document-start-${documentId}`, isRuntimeStarting);
 
   // The root extension, once per documentId: the shared Jupyter Lexical
-  // document with the `commentTheme` the jupyter-lexical stylesheet styles,
+  // document with the `commentTheme` the @datalayer/docs stylesheet styles,
   // focus on mount unless the host asked otherwise, and no content — the
   // document starts empty and is either restored or filled by the agent
   // (LoadContentPlugin) or by the room.

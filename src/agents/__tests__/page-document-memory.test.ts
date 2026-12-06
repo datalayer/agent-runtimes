@@ -22,7 +22,7 @@ import {
   mirror,
   pageDocumentEditor,
 } from '../plugins/page-document/memoryDocument';
-import { lexicalStore } from '@datalayer/jupyter-lexical';
+import { lexicalStore } from '@datalayer/docs';
 import { PAGE_DOCUMENT_TOOL_NAMES } from '../plugins/page-document';
 import { createLexicalTools } from '../../tools/adapters/agent-runtimes/lexicalHooks';
 
@@ -72,8 +72,7 @@ describe('the page document, in memory', () => {
     const memory = await pageDocumentEditor();
     const { buildEditorFromExtensions } = await import('@lexical/extension');
     const { defineExtension, $getRoot } = await import('lexical');
-    const { JupyterLexicalExtension } =
-      await import('@datalayer/jupyter-lexical');
+    const { JupyterLexicalExtension } = await import('@datalayer/docs');
     const { ReactPluginHostExtension } =
       await import('@lexical/react/ReactPluginHostExtension');
     const view = buildEditorFromExtensions(

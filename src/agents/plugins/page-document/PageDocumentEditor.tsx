@@ -13,7 +13,7 @@
 import { useEffect, useMemo, useState, type JSX } from 'react';
 import type { LexicalEditor } from 'lexical';
 import type { IKernelConnection } from '@jupyterlab/services/lib/kernel/kernel';
-import { lexicalStore } from '@datalayer/jupyter-lexical';
+import { lexicalStore } from '@datalayer/docs';
 import { EphemeralDocument } from '../../../chat/document/EphemeralDocument';
 import {
   bindPageDocumentKernel,

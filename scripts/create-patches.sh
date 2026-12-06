@@ -34,7 +34,7 @@ fi
 
 # Create patches
 echo -e "${BLUE}📝 Generating patches with patch-package...${NC}"
-npx patch-package @datalayer/jupyter-lexical @datalayer/jupyter-react
+npx patch-package @datalayer/docs @datalayer/jupyter-react
 
 echo -e "${GREEN}✅ Patches created successfully in patches/ directory${NC}"
 echo -e "${BLUE}ℹ️  Patches will be applied automatically on 'npm install' via postinstall hook${NC}"

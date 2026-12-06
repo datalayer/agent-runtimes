@@ -20,7 +20,7 @@
 // tests, `jsdom` for the ones that render — so every stub is guarded on the
 // thing it builds from actually existing.
 
-// `@datalayer/jupyter-lexical` and the chat's drag-and-drop reference this at
+// `@datalayer/docs` and the chat's drag-and-drop reference this at
 // module scope.
 if (
   typeof Event === 'function' &&

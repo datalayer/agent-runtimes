@@ -7,7 +7,7 @@
  * The document view: the ephemeral Lexical document, bound to the sandbox.
  *
  * This module is only ever reached through the view's `load()` thunk, which is
- * what keeps `@datalayer/jupyter-lexical` — and the Lumino nodes it initialises
+ * what keeps `@datalayer/docs` — and the Lumino nodes it initialises
  * on import — out of the shell's bundle until someone opens a document.
  *
  * @module agents/plugins/document/DocumentView

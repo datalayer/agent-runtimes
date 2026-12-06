@@ -244,12 +244,12 @@ function useDocumentRows(
 
     // Lazily, and only because a document is actually on offer: this hook
     // must not be the import that pulls lexical into every bundle. The
-    // Prism setup loads first, in the same chain — jupyter-lexical pulls
+    // Prism setup loads first, in the same chain — @datalayer/docs pulls
     // `@lexical/code`, whose language components read the bare global
     // `Prism` the instant they evaluate, and whichever dynamic import wins
     // the race decides whether the global exists yet.
     void import('@datalayer/jupyter-react/lib/css/PrismCss')
-      .then(() => import('@datalayer/jupyter-lexical'))
+      .then(() => import('@datalayer/docs'))
       .then(({ lexicalStore }) => {
         if (cancelled) {
           return;

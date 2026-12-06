@@ -58,7 +58,7 @@ import {
   FloatingTextFormatToolbarPlugin,
   CodeActionMenuPlugin,
   TableCellResizerPlugin,
-} from '@datalayer/jupyter-lexical';
+} from '@datalayer/docs';
 import { ServiceManager, ServerConnection } from '@jupyterlab/services';
 import type { IKernelConnection } from '@jupyterlab/services/lib/kernel/kernel';
 import { Chat } from './chat';
@@ -68,7 +68,7 @@ import { useLexicalTools } from './tools/adapters/agent-runtimes/lexicalHooks';
 import { editorExtension } from './examples/lexical/editorConfig';
 import { DEFAULT_MODEL } from './specs';
 
-import '@datalayer/jupyter-lexical/style/index.css';
+import '@datalayer/docs/style/index.css';
 import './examples/lexical/lexical-theme.css';
 import '../style/primer-primitives.css';
 

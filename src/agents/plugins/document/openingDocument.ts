@@ -88,7 +88,7 @@ const highlight = (
   }) as SerializedLexicalNode;
 
 /**
- * Prism's tokens as highlight nodes — the same walk `@datalayer/jupyter-lexical`
+ * Prism's tokens as highlight nodes — the same walk `@datalayer/docs`
  * makes when it tokenises a code block, so what is stored here is what the
  * editor would have stored itself.
  */
