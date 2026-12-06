@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Optional
 
 import httpx
 
+from ..banner import DATALAYER_MARK
 from ..runtime_auth import runtime_headers
 
 if TYPE_CHECKING:
@@ -88,12 +89,12 @@ async def execute(tux: "CliTux") -> Optional[str]:
 
     server = {
         "id": SERVER_ID,
-        "name": "Datalayer Notebooks",
+        "name": "Datalayer",
         "description": (
             "Always-on Jupyter Notebooks on Datalayer, with durable execution: "
             "a cell keeps running after this session ends."
         ),
-        "emoji": "🪐",
+        "emoji": DATALAYER_MARK,
         "url": url,
         "transport": "http",
         "enabled": True,
@@ -128,7 +129,9 @@ async def execute(tux: "CliTux") -> Optional[str]:
         return None
 
     tools = registered.get("tools") or []
-    tux.console.print(f"  🪐 {registered.get('name', 'Datalayer')}", style=STYLE_ACCENT)
+    tux.console.print(
+        f"  {DATALAYER_MARK} {registered.get('name', 'Datalayer')}", style=STYLE_ACCENT
+    )
     tux.console.print(f"     {url}", style=STYLE_MUTED)
     if tools:
         tux.console.print(f"     {len(tools)} tools available", style=STYLE_MUTED)
@@ -141,7 +144,7 @@ async def execute(tux: "CliTux") -> Optional[str]:
         )
     tux.console.print()
     tux.console.print(
-        "  Ask for a notebook by name, or run /mcp-servers to see the tools.",
+        "  Ask for a notebook by name, or run /mcp to see the tools.",
         style=STYLE_MUTED,
     )
     tux.console.print(

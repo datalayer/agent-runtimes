@@ -29,3 +29,13 @@ def test_the_command_uses_that_path() -> None:
     from agent_runtimes.chat.commands import datalayer
 
     assert 'f"{tux.server_url}{SERVERS_PATH}"' in Path(datalayer.__file__).read_text()
+
+
+def test_it_says_the_mark_and_datalayer_and_points_to_mcp() -> None:
+    from pathlib import Path
+
+    from agent_runtimes.chat.commands import datalayer
+
+    source = Path(datalayer.__file__).read_text()
+    assert '"name": "Datalayer",' in source and "🪐" not in source
+    assert "run /mcp to see" in source and "/mcp-servers" not in source
