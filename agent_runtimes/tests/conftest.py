@@ -144,6 +144,17 @@ def _no_session_s_agent_is_asked_of_datalayer(monkeypatch: Any) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _no_start_lists_datalayer_s_sessions(monkeypatch: Any) -> None:
+    """List no session of Datalayer's at the start: a test gives its own, or none."""
+    from agent_runtimes.agent import cloud_sessions
+
+    async def none(token: str, state: str = "") -> list:
+        return []
+
+    monkeypatch.setattr(cloud_sessions, "live_sessions", none)
+
+
+@pytest.fixture(autouse=True)
 def _no_test_writes_a_scene_s_rehearsal() -> Iterator[None]:
     """No test writes a scene's kept rehearsal in the installed agentspecs.
 

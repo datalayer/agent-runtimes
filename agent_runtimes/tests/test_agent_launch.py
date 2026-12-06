@@ -652,6 +652,87 @@ def test_a_running_agent_runtime_is_offered_before_a_new_one(
         back.relay.stop()
 
 
+def test_the_start_lists_the_sessions_and_goes_on_with_the_one_picked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The start lists sessions, not agents (the user, 6 December 2026): each
+    open or paused session of a running agent, with its address; picked, its
+    runtime is reached and the session gone on with, so the exit's hint names
+    `agent --resume <agent-ulid>:<session-ulid>`."""
+    from agent_runtimes.agent import cloud_sessions
+
+    runtimes = [
+        Running(
+            "runtime-9",
+            "ai-agents-env",
+            "https://run1.example/jupyter/server/p/runtime-9",
+            time.time() + 900,
+        ),
+        Running(
+            "runtime-7",
+            "ai-agents-env",
+            "https://run1.example/jupyter/server/p/runtime-7",
+            time.time() + 900,
+        ),
+    ]
+    sessions = [
+        {
+            "uid": "S1",
+            "address": "A9:S1",
+            "state": "open",
+            "title": "Quarterly numbers",
+            "turns": 3,
+            "runs_on": {"kind": "runtime", "uid": "runtime-9"},
+        },
+        {
+            "uid": "S0",
+            "address": "A9:S0",
+            "state": "ended",
+            "runs_on": {"kind": "runtime", "uid": "runtime-9"},
+        },
+    ]
+    offered: List[list] = []
+
+    def ask(question: str, choices: list, default: str) -> str:
+        offered.append([question, choices])
+        return default
+
+    picked = launch.choose_start(runtimes, can_ask=True, ask=ask, sessions=sessions)
+    assert picked == launch.SessionPick("runtime-9", "S1", "A9")
+    question, choices = offered[0]
+    assert question == "You have sessions on Datalayer."
+    # The open session, by its title, turns and address; the ended one left
+    # out; a runtime that runs none of them listed itself.
+    assert [value for _, value in choices] == ["A9:S1", "runtime-7", "__new__"]
+    assert choices[0][0].startswith("Resume ")
+    assert "Quarterly numbers, 3 turns, ai-agents-env · A9:S1" in choices[0][0]
+
+    async def listed(token: str, state: str = "") -> list:
+        return sessions
+
+    monkeypatch.setattr(cloud_sessions, "live_sessions", listed)
+    client = FakeClient()
+    client.list_runtimes = lambda: runtimes
+    monkeypatch.setattr(launch, "make_client", lambda: (client, "the-token"))
+    monkeypatch.setattr(launch, "_select", lambda question, choices, default: "A9:S1")
+    monkeypatch.setattr(launch, "wait_until_ready", lambda url, timeout=180.0: True)
+    monkeypatch.setattr(
+        launch, "wait_until_set_up", lambda url, timeout=180.0, failed=None: True
+    )
+    monkeypatch.setattr(launch, "speak_ag_ui", lambda url, timeout=120.0: True)
+    monkeypatch.setattr(launch, "ensure_agentspec", lambda *args, **kwargs: False)
+    back = launch.launch_cloud(None, can_ask=True)
+    try:
+        assert client.created == {}
+        assert back.runtime_name == "runtime-9"
+        assert (back.session, back.agent_uid) == ("S1", "A9")
+        hint = launch.left_running_said(back, "Left running.", "S1")
+        assert "agent --resume A9:S1" in hint and "agent --resume A9 " in hint
+    finally:
+        back.relay.stop()
+        launch._OPEN_SESSIONS.pop("runtime-9", None)
+
+
 # --- a runtime set up for the account before anything is configured on it
 
 

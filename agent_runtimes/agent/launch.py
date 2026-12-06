@@ -572,6 +572,9 @@ class CloudLaunch:
     #: The ULID of the agent it runs, when known: what `agent --resume
     #: <agent-ulid>` opens a new session on.
     agent_uid: str = ""
+    #: The session picked at the start to go on with (`SessionPick`): the chat
+    #: resumes it, as `agent --resume <agent-ulid>:<session-ulid>` does.
+    session: str = ""
 
     @property
     def named(self) -> str:
@@ -1146,6 +1149,47 @@ LAUNCH_DEFAULT = "__default__"
 LAUNCH_NEW = "__new__"
 
 
+@dataclass(frozen=True)
+class SessionPick:
+    """A session picked at the start: gone on with on the runtime it runs on."""
+
+    runtime_name: str
+    session_uid: str
+    agent_uid: str
+
+    @property
+    def address(self) -> str:
+        """As `agent --resume` names it: ``<agent-ulid>:<session-ulid>``."""
+        return f"{self.agent_uid}:{self.session_uid}"
+
+
+def session_line(session: dict[str, Any], runtime: Any, phase: str = "") -> str:
+    """A session as the start lists it: its agent, its title, its turns, its
+    environment, its phase when known, then its address, once.
+    """
+    turns = int(session.get("turns") or 0)
+    parts = [f"{turns} turn" + ("" if turns == 1 else "s"), str(runtime.environment)]
+    if phase:
+        parts.append(phase)
+    title = str(session.get("title") or "").strip() or "a session"
+    agent = runtime_agent_name(runtime) or "An agent"
+    return f"{agent} — {title}, {', '.join(parts)} · {session['address']}"
+
+
+def sessions_on(sessions: list[dict[str, Any]], runtime: Any) -> list[dict[str, Any]]:
+    """The open and paused sessions of ``sessions`` a runtime runs, each with
+    its address (the Operator names its agent), newest activity first.
+    """
+    name = str(runtime.runtime_name).lower()
+    return [
+        one
+        for one in sessions
+        if one.get("state") in ("open", "paused")
+        and one.get("address")
+        and str((one.get("runs_on") or {}).get("uid") or "").lower() == name
+    ]
+
+
 def default_agent_label(spec_id: str) -> str:
     """The default agentspec as the start offers it: ``🧾 Accountant``."""
     try:
@@ -1167,8 +1211,13 @@ def choose_start(
     agent_id: Optional[str] = None,
     phases: Optional[dict[str, str]] = None,
     default: Optional[str] = None,
+    sessions: Optional[list[dict[str, Any]]] = None,
 ) -> Any:
-    """The start's first question: an agent to go back to, or a launch.
+    """The start's first question: a session to go on with, or a launch.
+
+    Each open or paused session of ``sessions`` a running or paused agent
+    runtime runs is listed, by its agent, title, turns and address
+    (`session_line`); a runtime that runs none of them is listed itself.
 
     Each running or paused agent runtime (of ``agent_id`` when named, or
     of none yet), said by its agent's name, sessions, environment, phase
@@ -1179,8 +1228,9 @@ def choose_start(
     Returns
     -------
     Any
-        The runtime picked (a paused one is resumed by the caller),
-        `LAUNCH_DEFAULT`, `LAUNCH_NEW`, or None when nothing was asked.
+        The session picked (`SessionPick`) or the runtime picked (a paused
+        one is resumed by the caller), `LAUNCH_DEFAULT`, `LAUNCH_NEW`, or None
+        when nothing was asked.
     """
     phases = phases or {}
     agents = [r for r in runtimes if is_agent_runtime(r)]
@@ -1192,22 +1242,45 @@ def choose_start(
         ]
     if not can_ask or not (agents or default):
         return None
-    choices = []
+    choices: list[tuple[str, Any]] = []
+    picks: dict[str, Any] = {}
     for runtime in agents:
         phase = phases.get(str(runtime.runtime_name).lower(), "")
         verb = "Resume" if phase == "paused" else "Reconnect to"
-        choices.append((f"{verb} {runtime_line(runtime, phase)}", runtime.runtime_name))
+        listed = sessions_on(sessions or [], runtime)
+        for session in listed:
+            pick = SessionPick(
+                runtime_name=str(runtime.runtime_name),
+                session_uid=str(session["uid"]),
+                agent_uid=str(session["address"]).partition(":")[0],
+            )
+            picks[pick.address] = pick
+            choices.append(
+                (f"Resume {session_line(session, runtime, phase)}", pick.address)
+            )
+        if not listed:
+            choices.append(
+                (f"{verb} {runtime_line(runtime, phase)}", runtime.runtime_name)
+            )
     if default:
         choices.append((f"Launch default agent ({default})", LAUNCH_DEFAULT))
     choices.append(("Launch a new agent", LAUNCH_NEW))
     question = (
-        "You have agents on Datalayer." if agents else "Which agent do you launch?"
+        (
+            "You have sessions on Datalayer."
+            if picks
+            else "You have agents on Datalayer."
+        )
+        if agents
+        else "Which agent do you launch?"
     )
     answer = (ask or _select)(question, choices, choices[0][1])
     if answer is None:
         raise KeyboardInterrupt
     if answer in (LAUNCH_DEFAULT, LAUNCH_NEW):
         return answer
+    if answer in picks:
+        return picks[answer]
     return next((r for r in agents if r.runtime_name == answer), None)
 
 
@@ -1684,18 +1757,29 @@ def launch_cloud(
     started = None
     if reconnect and not agentspec:
         phases: dict[str, str] = {}
+        sessions: list[dict[str, Any]] = []
         if asking:
             # The agents' phases and sessions are read before the question: said,
             # with a spinner, so the wait reads as work.
+            from agent_runtimes.agent.cloud_sessions import live_sessions
+
             with spinning("Reading sessions…"):
                 phases = runtime_phases(client)
+                sessions = asyncio.run(live_sessions(token))
         started = choose_start(
             offer.running,
             can_ask=asking,
             agent_id=agent_id,
             phases=phases,
             default=default_agent_label(offered_default) if offered_default else None,
+            sessions=sessions,
         )
+        # A session picked: its runtime reached, the session gone on with.
+        session_pick = started if isinstance(started, SessionPick) else None
+        if session_pick is not None:
+            started = next(
+                r for r in offer.running if r.runtime_name == session_pick.runtime_name
+            )
         again = None if started in (None, LAUNCH_DEFAULT, LAUNCH_NEW) else started
         if again is not None and phases.get(str(again.runtime_name).lower()) == (
             "paused"
@@ -1711,6 +1795,10 @@ def launch_cloud(
                 agent_setup=agent_setup,
             )
             if back is not None:
+                if session_pick is not None:
+                    back.session = session_pick.session_uid
+                    back.agent_uid = session_pick.agent_uid
+                    session_open(back.runtime_name, session_pick.session_uid)
                 return back
             # A note, not a step: the environment may be asked next.
             note(f"{again.runtime_name} does not answer: launching a new agent.")

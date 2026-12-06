@@ -1948,6 +1948,9 @@ def main_callback(
         else:
             # Joined for the open session it runs: left running at the end.
             cloud_launch.joined = bool(joined)
+            if cloud_launch.session and resume_uid is None:
+                # A session picked at the start: gone on with, as --resume does.
+                resume_uid = cloud_launch.session
             if agent_resumed:
                 cloud_launch.agent_uid = agent_resumed
             # A runtime gone back to may not say its agentspec: its agent is `default`.
