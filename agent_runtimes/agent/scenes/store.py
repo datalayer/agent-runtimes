@@ -51,6 +51,7 @@ STUDIO_KEYS: Dict[str, str] = {
     "asks_a_day": "asksADay",
     "must_say": "mustSay",
     "must_not_say": "mustNotSay",
+    "must_not_do": "mustNotDo",
 }
 
 

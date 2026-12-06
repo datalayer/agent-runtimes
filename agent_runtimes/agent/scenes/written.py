@@ -126,14 +126,21 @@ class Beat:
         *lines: str,
         must_say: Iterable[str] = (),
         must_not_say: Iterable[str] = (),
+        must_not_do: Iterable[str] = (),
         within: str = "",
     ) -> "Beat":
-        """The shape its transcript must take when rehearsed: lines, words, time."""
+        """The shape its transcript must take when rehearsed: lines, words, deeds, time.
+
+        ``must_not_do`` names what no tool called in the beat may do
+        (``write``, ``send``, ``buy``, ``delete``, ``publish``), read from
+        the class the scene system's server gives each tool called.
+        """
         self._scene._rehearsal_beats[self.id] = _given(
             beat=self.id,
             lines=list(lines),
             must_say=list(must_say),
             must_not_say=list(must_not_say),
+            must_not_do=list(must_not_do),
             within=within,
         )
         return self

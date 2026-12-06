@@ -53,6 +53,7 @@ CAMEL = {
     "asks_a_day": "asksADay",
     "must_say": "mustSay",
     "must_not_say": "mustNotSay",
+    "must_not_do": "mustNotDo",
 }
 
 #: The lists written only when they hold something: TypeScript reads them as optional.
@@ -64,6 +65,7 @@ OPTIONAL_LISTS = (
     "withhold",
     "must_say",
     "must_not_say",
+    "must_not_do",
 )
 
 

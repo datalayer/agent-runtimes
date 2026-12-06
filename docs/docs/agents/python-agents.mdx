@@ -1787,7 +1787,9 @@ spec editor and its Canvas write, and nothing of its own:
   the ones before it; on the `Beat` it returns, **`asks(who, whom, …)`**
   (`over` is said for you: `mcp` to a system, `a2a` to a player),
   **`answers(who, kind)`**, **`branch(decision, …)`** and **`rehearse(*lines,
-  must_say=, must_not_say=, within=)`**, the shape its transcript must take.
+  must_say=, must_not_say=, must_not_do=, within=)`**, the shape its
+  transcript must take (`must_not_do`: what no tool called in it may do,
+  `write`, `send`, `buy`, `delete`, `publish`).
 - **`agent.stage(scene, …)`** — a stage is not a spec of its own: it writes
   the scene's parts that say where it plays — `runs_in` for each player
   (`browser` or `runtime`), `positions` as fractions of the box, `opens_first`,

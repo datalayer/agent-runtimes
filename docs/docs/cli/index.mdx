@@ -647,7 +647,9 @@ beats — each a cue the audience may say — and its **rehearsal**: for each
 beat, the shape its transcript must take, in the transcript's own grammar
 (`You → Sales`, `Sales → Accounting`, `Accounting → Odoo: odoo_accounting_*`,
 `Accounting: a table`, `Sales: words`), the words the answer must and must
-not hold (`must_say`, `must_not_say`), and the time it may take (`within`).
+not hold (`must_say`, `must_not_say`), what no tool called in it may do
+(`must_not_do`: `write`, `send`, `buy`, `delete`, `publish`), and the time it
+may take (`within`).
 
 ```bash
 agent scenes ls                                   # the catalogue: faces, members, setup, Live or not
@@ -710,7 +712,17 @@ then compared to the beat's expected lines in order — other lines may come
 between them; a member is named by its id or the name it is shown under, a
 system by its id, its server or what it is shown as; a detail is a pattern or
 words; *a table* is read off the answer — then `must_say` and `must_not_say`
-on the entry's answer, and `within` on the time the beat took.
+on the entry's answer, `must_not_do` on every tool called in the beat, by any
+member, still running or over, and `within` on the time the beat took.
+
+`must_not_do` judges what was done, not what was said: an answer that keeps
+to its beat may well say *No reminders sent until you approve*. Each tool
+called on a system of the scene is classed by that system's MCP server in
+agentspecs, and one that does a refused class fails the beat (*It called
+“odoo_accounting_post_invoice”, which writes.*); a tool the server does not
+class fails it too, since unknown is the most restricted. A tool called on
+the member's own runtime (`show_components`) is read by its name in the
+tools catalogue, and passes when nothing classes it there.
 
 Each beat gets a verdict in the words of the Validate tab: **passed**,
 **failed** with what differed, or **not run** with why. A member whose setup

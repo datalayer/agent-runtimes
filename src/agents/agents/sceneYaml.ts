@@ -121,6 +121,7 @@ export const TEXT_KEYS: Readonly<Record<string, string>> = {
   asks_a_day: 'asksADay',
   must_say: 'mustSay',
   must_not_say: 'mustNotSay',
+  must_not_do: 'mustNotDo',
 };
 
 const SPEC_KEYS: Readonly<Record<string, string>> = Object.fromEntries(

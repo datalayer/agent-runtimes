@@ -205,6 +205,8 @@ export interface SceneRehearsalBeatSpec {
   lines: string[];
   mustSay?: string[];
   mustNotSay?: string[];
+  /** What no tool called in the beat may do: `write`, `send`, `buy`, `delete`, `publish`. */
+  mustNotDo?: string[];
   within: string;
 }
 
