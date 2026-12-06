@@ -98,10 +98,7 @@ def __dir__() -> list[str]:
 # loaded at runtime by `__getattr__` above, on first use.
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from .catalog_mcp_servers import (
-        MCP_SERVER_CATALOG,
-        check_env_vars_available,
-        get_catalog_server,
-        list_catalog_servers,
+        MCP_SERVER_CATALOG as MCP_SERVER_CATALOG,
     )
     from .catalog_mcp_servers import (
         check_env_vars_available as check_env_vars_available,
