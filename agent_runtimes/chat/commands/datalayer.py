@@ -38,6 +38,9 @@ SHORTCUT = None
 #: The hosted endpoint. Overridable so the command works against a staging
 #: deployment or a locally running gateway.
 DEFAULT_MCP_URL = "https://mcp.datalayer.run/mcp"
+# Where the runtime keeps its MCP servers (routes/mcp.py, under /api/v1):
+# POST adds one, PUT /{id} updates it.
+SERVERS_PATH = "/api/v1/mcp/servers"
 
 #: The identifier the server is registered under, so a second invocation
 #: updates the connection rather than adding a duplicate.
@@ -104,7 +107,7 @@ async def execute(tux: "CliTux") -> Optional[str]:
 
     try:
         async with httpx.AsyncClient(headers=runtime_headers()) as client:
-            base = f"{tux.server_url}/api/v1/mcp"
+            base = f"{tux.server_url}{SERVERS_PATH}"
             response = await client.post(base, json=server, timeout=30.0)
             if response.status_code == 409:
                 # Already registered: update it, so a changed token or URL is
