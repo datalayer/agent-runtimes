@@ -228,7 +228,9 @@ class TestBuiltins:
             assert expected in names
         # Aliases resolve to their command.
         assert registry.resolve("mcp-servers").name == "mcp"
-        assert registry.resolve("sandbox").name == "code-sandbox"
+        # /sandbox, not /code-sandbox.
+        assert registry.resolve("sandbox").name == "sandbox"
+        assert "code-sandbox" not in names
         assert registry.resolve("chat").name == "browser"
 
     def test_help_groups_are_populated(self) -> None:

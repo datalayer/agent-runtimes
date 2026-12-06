@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Slash command: /code-sandbox - Show the code sandbox details."""
+"""Slash command: /sandbox - Show the code sandbox details."""
 
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ from ..runtime_auth import runtime_headers
 if TYPE_CHECKING:
     from ..tux import CliTux
 
-NAME = "code-sandbox"
-ALIASES: list[str] = ["sandbox"]
+NAME = "sandbox"
+ALIASES: list[str] = []
 DESCRIPTION = "Show the code sandbox details (variant, kernel, Jupyter server)"
 SHORTCUT = "escape b"
 

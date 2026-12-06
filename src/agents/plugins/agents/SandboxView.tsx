@@ -6,7 +6,7 @@
 /**
  * The sandbox view: what is running, and how to reach it.
  *
- * The browser twin of `/code-sandbox` in the terminal — the same facts, drawn
+ * The browser twin of `/sandbox` in the terminal — the same facts, drawn
  * rather than printed.
  *
  * @module agents/plugins/agents/SandboxView
