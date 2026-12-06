@@ -154,16 +154,18 @@ def refresh_name_later(token: str) -> None:
     threading.Thread(target=refresh, daemon=True, name="welcome-name").start()
 
 
+#: Said under the welcome to a reader signed out.
+SIGN_IN_NOTE = (
+    "Run `datalayer sign in` to authenticate; until then, agents run on this machine."
+)
+
+
 def welcome_lines(signed_in: bool, display_name: str) -> list[str]:
-    """Who the terminal greets: signed out, a sign-in to run agents on
-    Datalayer (this machine's alone run until then); signed in, by name.
+    """Who the terminal greets: by name when signed in. Signed out, the
+    greeting alone: how to sign in is said under the box (`SIGN_IN_NOTE`).
     """
     if not signed_in:
-        return [
-            "Welcome!",
-            "Run `datalayer sign in` to authenticate;",
-            "until then, agents run on this machine.",
-        ]
+        return ["Welcome!"]
     return [f"Welcome back {display_name}!"]
 
 
@@ -186,8 +188,10 @@ def truncate_middle(text: str, max_len: int) -> str:
     return f"{text[:head]}…{text[-tail:]}" if tail else f"{text[:keep]}…"
 
 
-def draw(console: Any, lines: list[str], cwd: str) -> None:
-    """Draw the welcome panel: the mark, the greeting, the tips, the folder."""
+def draw(console: Any, lines: list[str], cwd: str, note: str = "") -> None:
+    """Draw the welcome panel: the mark, the greeting, the tips, the folder,
+    then ``note`` under it (how to sign in, to a reader signed out).
+    """
     from rich.box import ROUNDED
     from rich.columns import Columns
     from rich.console import Group
@@ -278,6 +282,8 @@ def draw(console: Any, lines: list[str], cwd: str) -> None:
     # The working directory, full-width beneath the box, truncated (keeping
     # both ends) only if it overflows the terminal.
     console.print(f" {truncate_middle(cwd, max(10, console.width - 2))}", style=muted)
+    if note:
+        console.print(f" {note}", style=muted)
     console.print()
 
 
@@ -320,7 +326,12 @@ def draw_first() -> bool:
     from rich.console import Console
 
     console = Console()
-    draw(console, welcome_lines(bool(token), name or getpass.getuser()), short_cwd())
+    draw(
+        console,
+        welcome_lines(bool(token), name or getpass.getuser()),
+        short_cwd(),
+        "" if token else SIGN_IN_NOTE,
+    )
     drawn = True
     wait_under(console)
     if token:

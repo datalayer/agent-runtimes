@@ -115,8 +115,20 @@ def test_the_banner_is_drawn_from_what_is_remembered(
 
 
 def test_signed_out_the_banner_says_sign_in() -> None:
-    lines = welcome.welcome_lines(False, "eric")
-    assert lines[0] == "Welcome!" and "datalayer sign in" in lines[1]
+    # The box greets; how to sign in is said under it.
+    assert welcome.welcome_lines(False, "eric") == ["Welcome!"]
+    from io import StringIO
+
+    from rich.console import Console
+
+    out = StringIO()
+    console = Console(file=out, width=140, color_system=None)
+    welcome.draw(console, ["Welcome!"], "~/here", welcome.SIGN_IN_NOTE)
+    below = out.getvalue().split("╯")[-1]
+    assert (
+        "datalayer sign in" in below
+        and "datalayer sign in" not in out.getvalue().split("╯")[0]
+    )
 
 
 def test_the_entry_point_imports_nothing_heavy() -> None:

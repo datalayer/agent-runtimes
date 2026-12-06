@@ -81,7 +81,7 @@ def test_the_welcome_says_who_and_with_which_key(
 
     monkeypatch.setattr(launch, "key_source", lambda: None)
     out = CliTux._welcome_lines("Eric Charles")
-    assert out[0] == "Welcome!" and "datalayer sign in" in out[1]
+    assert out == ["Welcome!"]
     assert not any("Eric" in line for line in out)
     monkeypatch.setattr(launch, "key_source", lambda: "sign-in")
     assert CliTux._welcome_lines("Eric Charles") == ["Welcome back Eric Charles!"]

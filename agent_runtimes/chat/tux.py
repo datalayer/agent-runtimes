@@ -438,9 +438,8 @@ class CliTux:
 
     @staticmethod
     def _welcome_lines(display_name: str) -> list[str]:
-        """Who the terminal greets: signed out, a sign-in to run agents on
-        Datalayer (this machine's alone run until then); signed in, by name
-        (`/whoami` says where the key comes from).
+        """Who the terminal greets: by name when signed in (`/whoami` says
+        where the key comes from); signed out, the greeting alone.
         """
         from agent_runtimes.agent.launch import key_source
 
@@ -529,13 +528,16 @@ class CliTux:
         player.join()
 
     def _draw_welcome(self) -> None:
-        """Draw the welcome banner."""
-        from .welcome import draw
+        """Draw the welcome banner, and how to sign in under it when signed out."""
+        from agent_runtimes.agent.launch import key_source
+
+        from .welcome import SIGN_IN_NOTE, draw
 
         draw(
             self.console,
             self._welcome_lines(self._get_display_name()),
             self._get_cwd(),
+            "" if key_source() is not None else SIGN_IN_NOTE,
         )
 
     async def _show_foreign_turns(self) -> None:

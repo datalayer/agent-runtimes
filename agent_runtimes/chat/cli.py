@@ -997,6 +997,28 @@ def _agent_named(uid: str) -> AgentNamed:
     raise typer.Exit(1)
 
 
+def _local_start(*, query: bool) -> Optional[str]:
+    """The agentspec started on this machine when none is named: asked, the
+    default (`agent specs set-default`, else the shipped one) or a pick among
+    the agentspecs (``None``: the list is shown next); nobody to ask, or a
+    query, the default when one is set, else the list.
+    """
+    from agent_runtimes.agent.launch import (
+        LAUNCH_DEFAULT,
+        choose_start,
+        default_agent_label,
+        default_agentspec,
+        default_agentspec_is_set,
+        interactive,
+    )
+
+    default = default_agentspec()
+    if query or not interactive():
+        return default if default_agentspec_is_set() else None
+    started = choose_start([], can_ask=True, default=default_agent_label(default))
+    return default if started == LAUNCH_DEFAULT else None
+
+
 def _session_named(
     uid: Optional[str],
     continue_last: bool,
@@ -1902,11 +1924,6 @@ def main_callback(
     where = _choose_where_at_start(local=local, cloud=cloud)
     pick_agent: Optional[Callable[[], str]] = None
     if agent_id is None and not runtime and paused is None:
-        from agent_runtimes.agent.launch import (
-            default_agentspec,
-            default_agentspec_is_set,
-        )
-
         if where == CLOUD:
             # On Datalayer the agents to go back to are asked first, of any
             # agentspec, with the default offered and a new one; only for a
@@ -1915,9 +1932,8 @@ def main_callback(
                 agent_id, runtime=runtime, resumed=False, query=bool(query)
             ):
                 pick_agent = functools.partial(_pick_agentspec_interactive, cloud=True)
-        elif default_agentspec_is_set():
-            # A default set (`agent specs set-default`): started, nothing asked.
-            agent_id = default_agentspec()
+        else:
+            agent_id = _local_start(query=bool(query))
     cloud_launch = None
     if where == CLOUD:
         cloud_launch = _launch_on_datalayer(
