@@ -62,7 +62,13 @@ describe('the preview’s state', () => {
 
   it('says the turns in a few words', () => {
     expect(LIMITED_PREVIEW_WORDS.label).toBe('Limited preview');
-    expect(LIMITED_PREVIEW_WORDS.turns(10, 10)).toBe('10/10 turns today');
+    expect(LIMITED_PREVIEW_WORDS.turns(0, 10)).toBe('0/10 turns used today');
+    expect(LIMITED_PREVIEW_WORDS.tooltip('1/10 turns used today', '')).toBe(
+      'Limited preview: 1/10 turns used today',
+    );
+    expect(LIMITED_PREVIEW_WORDS.tooltip('', 'Try a cart')).toBe(
+      'Limited preview: what a visitor without an account can do · Try a cart',
+    );
     expect(LIMITED_PREVIEW_WORDS.turnsLeft(7, 10)).toBe(
       '7 of 10 turns left today.',
     );

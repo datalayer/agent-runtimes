@@ -6,8 +6,8 @@
 /**
  * The limited-preview indicator, beside the composer's other controls.
  *
- * *Limited preview · 7/10 turns today*, and the agent's note when it set one;
- * a click opens the rest: *Sign in to save your work* (or the host's call to
+ * An eye, its tooltip *Limited preview: 3/10 turns used today* (counted up
+ * from 0/10) and the agent's note when it set one; a click opens the rest: *Sign in to save your work* (or the host's call to
  * action), the turns left, what is disabled, and *Sign in*. While the
  * temporary key is checked it counts nothing yet; once no turn is left it
  * says why. When the chat draws no header, the key's clock stands beside it.
@@ -31,7 +31,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { AnchoredOverlay, Button, Text } from '@primer/react';
+import { AnchoredOverlay, Button, IconButton, Text } from '@primer/react';
 import { EyeIcon } from '@primer/octicons-react';
 import { Box } from '@datalayer/primer-addons';
 import {
@@ -108,6 +108,14 @@ export function LimitedPreviewIndicator({
       ? 'attention.fg'
       : 'fg.muted';
   const note = board.mark.note;
+  // The turns used, from 0/10 up: what is left is said in the overlay.
+  const turns = counted
+    ? LIMITED_PREVIEW_WORDS.turns(
+        (status.turnsPerDay as number) - (status.turnsLeft as number),
+        status.turnsPerDay as number,
+      )
+    : '';
+  const tooltip = LIMITED_PREVIEW_WORDS.tooltip(turns, note);
   return (
     <Box
       display="inline-flex"
@@ -124,13 +132,15 @@ export function LimitedPreviewIndicator({
         onClose={() => setOpen(false)}
         width="medium"
         renderAnchor={anchorProps => (
-          <Button
+          <IconButton
             {...(anchorProps as Record<string, unknown>)}
             size="small"
             variant="invisible"
-            leadingVisual={EyeIcon}
+            icon={EyeIcon}
+            aria-label={tooltip}
             aria-busy={status.validating || undefined}
-            title={LIMITED_PREVIEW_WORDS.title}
+            data-limited-preview-turns={turns || undefined}
+            data-limited-preview-note={note || undefined}
             sx={{
               color: tone,
               transition: 'background-color 300ms ease, box-shadow 300ms ease',
@@ -142,32 +152,7 @@ export function LimitedPreviewIndicator({
                   }
                 : {}),
             }}
-          >
-            <Box as="span" display="inline-flex" alignItems="center" gap={1}>
-              <Box as="span">{LIMITED_PREVIEW_WORDS.label}</Box>
-              {counted ? (
-                <Box
-                  as="span"
-                  sx={{ fontWeight: 'normal' }}
-                  data-limited-preview-turns=""
-                >
-                  {LIMITED_PREVIEW_WORDS.turns(
-                    status.turnsLeft as number,
-                    status.turnsPerDay as number,
-                  )}
-                </Box>
-              ) : null}
-              {note ? (
-                <Box
-                  as="span"
-                  sx={{ fontWeight: 'normal', fontStyle: 'italic' }}
-                  data-limited-preview-note=""
-                >
-                  {note}
-                </Box>
-              ) : null}
-            </Box>
-          </Button>
+          />
         )}
       >
         <Box

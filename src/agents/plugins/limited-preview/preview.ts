@@ -55,8 +55,21 @@ const COUNT_KEYS = new Set([
 
 export const LIMITED_PREVIEW_WORDS = {
   label: 'Limited preview',
-  /** On the indicator: `7/10 turns today`. */
-  turns: (left: number, max: number) => `${left}/${max} turns today`,
+  /** The turns used, counted up from 0: `3/10 turns used today`. */
+  turns: (used: number, max: number) => `${used}/${max} turns used today`,
+  /**
+   * The indicator's tooltip and accessible name: the label, the turns used
+   * when they are counted, the agent's note when it set one.
+   */
+  tooltip: (turns: string, note: string) =>
+    [
+      turns
+        ? `Limited preview: ${turns}`
+        : 'Limited preview: what a visitor without an account can do',
+      note,
+    ]
+      .filter(Boolean)
+      .join(' · '),
   /** In its overlay: `7 of 10 turns left today.` */
   turnsLeft: (left: number, max: number) =>
     `${left} of ${max} turns left today.`,
@@ -66,8 +79,6 @@ export const LIMITED_PREVIEW_WORDS = {
     `Disabled without an account: ${names.join(', ')}.`,
   signIn: ANONYMOUS_WORDS.signIn,
   validating: ANONYMOUS_WORDS.validating,
-  /** The indicator's accessible name. */
-  title: 'Limited preview: what a visitor without an account can do',
   read: 'Read the limited preview',
   updated: (note: string) =>
     note ? `Preview note: ${note}` : 'Updated the preview indicator',
