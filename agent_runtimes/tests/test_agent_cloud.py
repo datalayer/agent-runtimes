@@ -1205,7 +1205,7 @@ def test_the_cli_says_the_setup_from_its_options() -> None:
 
 def test_agent_offers_the_seed_agents_the_catalogue_enables() -> None:
     """The local picker offers the agents the catalogue enables and lists,
-    the eight seed agents; assistant, enabled and not
+    the seed agents and Jupyter; assistant, enabled and not
     listed, is the shipped default agentspec (no picker on Datalayer)."""
     from agent_runtimes.chat import cli
     from agent_runtimes.specs.agents import get_agent_spec, list_agentspecs
@@ -1217,6 +1217,7 @@ def test_agent_offers_the_seed_agents_the_catalogue_enables() -> None:
         "clouder",
         "data-analyst",
         "functional-analyst",
+        "jupyter",
         "marketer",
         "shopper",
         "terra",

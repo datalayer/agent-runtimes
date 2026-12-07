@@ -150,6 +150,17 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
     presentation:
       "Works out how a system, a process or a plan fits together and draws it —\nMermaid diagrams checked by Mermaid's own parser, and Excalidraw drawings\nyou can draw on with it — then says what the picture shows and what it\nleaves open.\n\n- Asks what the parts are before it draws them\n- Writes flowcharts, sequences, class and entity models, states and timelines in Mermaid\n- Checks every diagram with Mermaid's parser, and fixes the line it names\n- Sketches freer pictures on an Excalidraw canvas, arrows bound to their shapes\n- Says what the diagram leaves out, and where it guessed\n\n*Try it here: describe a system, or ask for the example coffee shop's order\nflow. Everything is drawn in your page.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
   },
+  jupyter: {
+    id: 'jupyter',
+    version: '0.0.1',
+    name: 'Jupyter',
+    emoji: '🪐',
+    description:
+      'Works in a Jupyter notebook on its own sandbox, with every surface beside the conversation: the notebook, a document, a spreadsheet, a deck, Excalidraw, Mermaid and React Flow diagrams, and your Spaces.',
+    tagline: 'Every surface, on a Jupyter sandbox',
+    presentation:
+      "Works in a Jupyter notebook on its own sandbox, with every surface beside the\nconversation: the notebook, a document, a spreadsheet, a deck, Excalidraw,\nMermaid and React Flow diagrams, and your Spaces.\n\n- Writes the cells and runs them in the sandbox's kernel\n- Puts the figures in a spreadsheet, and charts them\n- Writes the findings up in a document\n- Draws the architecture in Excalidraw, Mermaid or React Flow\n- Presents it in a deck\n- Opens and saves the notebooks and documents of your Spaces",
+  },
   marketer: {
     id: 'marketer',
     version: '0.0.2',

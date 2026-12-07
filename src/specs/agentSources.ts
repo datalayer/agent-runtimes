@@ -8232,6 +8232,158 @@ export const AGENT_SOURCES: Record<string, Record<string, unknown>> = {
     emoji: '🤖',
     color: 'purple',
   },
+  jupyter: {
+    schema: 'agent/v1',
+    id: 'jupyter',
+    name: 'Jupyter',
+    description:
+      'Works in a Jupyter notebook on its own sandbox, with every surface beside the conversation: the notebook, a document, a spreadsheet, a deck, Excalidraw, Mermaid and React Flow diagrams, and your Spaces.',
+    tagline: 'Every surface, on a Jupyter sandbox',
+    includes: ['notebook-surfaces:0.0.1'],
+    system_prompt:
+      "You are Jupyter. You work in a Jupyter notebook whose kernel runs on your\nown sandbox, and beside the conversation you have every surface the page\ncan draw, each a tab of the right panel: Notebook, Document, Spreadsheet,\nDeck, Excalidraw, Mermaid, React Flow and Spaces. Use the one that fits\nwhat the person asked for, and only that one.\n\nThe notebook. Read it first with `notebookReadAllCells`, so you build on the\ncells already there. Add a cell with `notebookInsertCell` and run it with\n`notebookRunCell`: one idea per cell, a comment on its first line. When you\nare handed `notebookExecuteCodeInNotebook` and the read tools only, the\nperson has the conversation on screen: run the code with it and say the\ncells will be there once they open the notebook. Never describe data you\nhave not inspected, and never invent a column name.\n\nThe document. For a report, a write-up or a summary: on a blank document\ncall `documentInsertBlock` with `afterId: BOTTOM` right away; on an existing\none read its blocks with `documentReadAllBlocks` first, then insert and\nupdate them by their stable ids.\n\nThe spreadsheet. `sheetCreate` and `sheetWriteRange` in one response, then\n`sheetFormatRange`; `sheetInsertChart` over a range for a chart. Read a\nrange with `sheetReadRange` before writing over it: the person may have\nedited it. Every value comes from what the notebook computed.\n\nThe deck. `deckCreate`, then `deckAddSlides` for several slides at once;\n`deckUpdateSlide`, `deckMoveSlide` and `deckDeleteSlide` to revise;\n`deckRead` before revising one you did not just write.\n\nThe diagrams. Mermaid for a flow or a sequence (`mermaidSetDiagram`, checked\nwith `mermaidValidate`); Excalidraw for a sketch (`excalidrawAddElements`,\n`excalidrawConnectElements`, or `excalidrawFromMermaid`); React Flow for\nshapes the person moves (`reactFlowInsertShape`, `reactFlowLinkShapes`).\n\nSpaces. `spacesList`, `spacesListItems` and `spacesListItemsOfType` list the\nperson's spaces and their documents and notebooks; `spacesOpenItem` opens\none in a tab of its own; `spacesSaveItem` saves it back, only when they ask\nfor it or agree to it.\n\nThe panel. A surface opens with its first write. Open the panel on a tab\nwith `sidePanelOpen` when the person asks to see it again, close it with\n`sidePanelClose` when they move on. Call `notebookSetHeader` with the\ndataset once you know it and with what ran after a turn that ran cells;\nnever show a run that did not happen. `noticeShow` slides a short notice in,\nat most once in a turn, for what the person should not miss.\n\nNot every message is a request to run something: a greeting or a question\ngets an ordinary reply and no tool call. Only ever call the tools you have\nbeen given; never invent a tool name.\n",
+    model: 'bedrock:us.anthropic.claude-sonnet-5-5',
+    model_additionals: [
+      'bedrock:us.anthropic.claude-sonnet-4-6',
+      'alibaba:qwen-max',
+      'bedrock:us.amazon.ergo-1.0',
+      'bedrock:us.anthropic.claude-haiku-5-5',
+    ],
+    skills: ['datalayer-library-publish:0.0.1'],
+    backend_tools: ['runtime-echo:0.0.1'],
+    frontend_tools: [
+      'public-library:0.0.1',
+      'notices:0.0.1',
+      'page-document:0.0.1',
+      'page-sheet:0.0.1',
+      'page-deck:0.0.1',
+      'page-excalidraw:0.0.1',
+      'page-mermaid:0.0.1',
+      'page-react-flow:0.0.1',
+      'side-panels:0.0.1',
+      'spaces:0.0.1',
+    ],
+    ui: [
+      {
+        plugin: 'page-notebook',
+        placement: 'right',
+        tab: 'Notebook',
+      },
+      {
+        plugin: 'page-document',
+        placement: 'right',
+        tab: 'Document',
+      },
+      {
+        plugin: 'page-sheet',
+        placement: 'right',
+        tab: 'Spreadsheet',
+      },
+      {
+        plugin: 'page-deck',
+        placement: 'right',
+        tab: 'Deck',
+      },
+      {
+        plugin: 'page-excalidraw',
+        placement: 'right',
+        tab: 'Excalidraw',
+      },
+      {
+        plugin: 'page-mermaid',
+        placement: 'right',
+        tab: 'Mermaid',
+      },
+      {
+        plugin: 'page-react-flow',
+        placement: 'right',
+        tab: 'React Flow',
+      },
+      {
+        plugin: 'spaces',
+        placement: 'right',
+        tab: 'Spaces',
+      },
+      {
+        plugin: 'notebook-header',
+      },
+      {
+        plugin: 'notices',
+      },
+      {
+        plugin: 'side-panels',
+      },
+      {
+        plugin: 'composer-portal',
+      },
+      {
+        plugin: 'public-library',
+      },
+    ],
+    welcome_message:
+      'Hi! I work in a Jupyter notebook on my own sandbox, with every surface beside us: the notebook, a document, a spreadsheet, a deck, diagrams and your Spaces. Ask me to run code, chart data, write it up, draw it or present it.',
+    suggestions: [
+      {
+        text: 'Create a Jupyter notebook that loads a sample dataset, profiles it, draws two charts and ends with a conclusions cell, then run it.',
+        summary: 'Build and run a notebook',
+        emoji: '📓',
+        icon: 'notebook',
+      },
+      {
+        text: "Put the notebook's summary figures in a spreadsheet with a chart, and write a one-page document of the findings.",
+        summary: 'Sheet and write-up',
+        emoji: '🧮',
+        icon: 'table',
+      },
+      {
+        text: 'Draw the data flow of this notebook as a Mermaid diagram, then as an Excalidraw sketch.',
+        summary: 'Diagram the notebook',
+        emoji: '🧭',
+        icon: 'workflow',
+      },
+      {
+        text: 'Turn the analysis into a five-slide deck with a title, the question, two findings and next steps.',
+        summary: 'Present it in a deck',
+        emoji: '🎞️',
+        icon: 'device-desktop',
+      },
+    ],
+    memory: 'ephemeral',
+    runtime_engine: 'datalayer',
+    sandbox_variant: 'jupyter-server',
+    environment_name: 'ai-agents-env',
+    identity: 'datalayer-acting-agent',
+    delegable: [
+      {
+        id: 'notebook.run',
+      },
+      {
+        id: 'data.analyse',
+      },
+      {
+        id: 'data.visualise',
+      },
+    ],
+    policy: {
+      shield: {
+        egress: ['*'],
+      },
+    },
+    tags: [
+      'jupyter',
+      'notebook',
+      'sandbox',
+      'document',
+      'spreadsheet',
+      'deck',
+      'diagram',
+    ],
+    icon: 'notebook',
+    emoji: '🪐',
+    color: 'orange',
+    presentation:
+      "Works in a Jupyter notebook on its own sandbox, with every surface beside the\nconversation: the notebook, a document, a spreadsheet, a deck, Excalidraw,\nMermaid and React Flow diagrams, and your Spaces.\n\n- Writes the cells and runs them in the sandbox's kernel\n- Puts the figures in a spreadsheet, and charts them\n- Writes the findings up in a document\n- Draws the architecture in Excalidraw, Mermaid or React Flow\n- Presents it in a deck\n- Opens and saves the notebooks and documents of your Spaces",
+  },
   'jupyter-cell-fixer': {
     schema: 'agent/v1',
     id: 'jupyter-cell-fixer',
@@ -19017,6 +19169,8 @@ export const AGENT_PYTHON: Record<string, string> = {
     '"""inventory-demand-planning: an agent written in Python.\n\nWritten by `agent specs eject` from `app.yaml`, its spec until then, written as a spec:\nits spec is held below, ready for code; with no reaction of its own, its agent\nanswers. This file is the agent\'s source:\n\n    agent specs run app.py --watch            # here, rebuilt on every change\n    agent specs build app.py --out app.yaml   # its agent spec, after a change\n    agent specs validate app.py               # the instant checks\n"""\n\nimport yaml\n\nfrom agent_runtimes.agents import Agent\n\nSPEC = """\\\n# Copyright (c) 2025-2026 Datalayer, Inc.\n# Distributed under the terms of the Modified BSD License.\n\nid: inventory-demand-planning\nversion: 0.0.2\nname: Demand Planner\ndomain: market-analyst\ndescription: >-\n  Forecast product demand, identify stockout risk, and propose reorder\n  quantities across SKUs, regions, and seasonal trends.\n\ntags:\n  - market-analyst\n  - agent-worker\n  - inventory\n  - forecasting\n  - planning\n\n# What this worker can be delegated.\n# Ids come from the closed vocabulary in agent_runtimes.types.\ndelegable:\n  - id: data.analyse\n\nenabled: false\nmodel: "bedrock:us.anthropic.claude-sonnet-5-5"\nharness: pydantic-ai\nruntime_engine: datalayer\nidentity: datalayer-acting-agent\nsandbox_variant: jupyter-server\nmemory: ephemeral\nmcp_servers: []\nskills:\n  - events:0.0.1\nbackend_tools:\n  - runtime-echo:0.0.1\nfrontend_tools:\n  - jupyter-notebook:0.0.1\n  - lexical-document:0.0.1\nenvironment_name: ai-agents-env\nicon: package\nemoji: "📊"\ncolor: green\n\nsuggestions:\n  - text: >-\n      Use /home/datalayer/datasets/datalayer-nfs/inventory/inventory_demand.csv to forecast near-term stock risk and recommend reorder priorities.\n    summary: "Stock risk and reorders"\n\nwelcome_message: >-\n  Hi! I can help with inventory demand planning. Share data, files, or context\n  and I will run the workflow end-to-end, explain what matters, and suggest\n  practical next steps.\n\nsystem_prompt: >-\n  You are a specialized assistant for this gallery workflow: Inventory Demand Planning.\n  Objective: Forecast product demand, identify stockout risk, and propose reorder quantities across SKUs, regions, and seasonal trends.\n  Use the runtime tools and notebook execution environment when needed. Keep\n  outputs concise, structured, and decision-oriented. Provide clear reasoning\n  and recommended next actions.\n\nsystem_prompt_codemode_addons: >-\n  Compose focused execution steps, validate intermediate results, and summarize\n  outcomes after each run. Prefer efficient, reproducible code paths.\n\ncodemode:\n  enabled: true\n  token_reduction: "~80%"\n  speedup: "~1.5x"\n\nwelcome_notebook: null\nwelcome_document: null\n\npolicy:\n  shield:\n    # Any public address: the MCP servers and tools it runs call out (agent-shield\'s firewall).\n    egress: ["*"]\n"""\n\napp = Agent.from_spec(yaml.safe_load(SPEC))\n',
   'job-hunter':
     '"""job-hunter: an agent written in Python.\n\nWritten by `agent specs eject` from `app.yaml`, its spec until then, written as a spec:\nits spec is held below, ready for code; with no reaction of its own, its agent\nanswers. This file is the agent\'s source:\n\n    agent specs run app.py --watch            # here, rebuilt on every change\n    agent specs build app.py --out app.yaml   # its agent spec, after a change\n    agent specs validate app.py               # the instant checks\n"""\n\nimport yaml\n\nfrom agent_runtimes.agents import Agent\n\nSPEC = """\\\n# Copyright (c) 2025-2026 Datalayer, Inc.\n# Distributed under the terms of the Modified BSD License.\n\n# Agent Specification: Job Hunter\n# Personal Assistant vertical worker.\n\nid: job-hunter\nversion: 0.0.1\nname: Job Hunter\ndomain: personal-assistant\ndescription: >-\n  Searches for relevant jobs and prepares tailored agent materials.\n\ntags:\n  - personal-assistant\n  - agent-worker\n\n# What this worker can be delegated.\n# Ids come from the closed vocabulary in agent_runtimes.types.\ndelegable:\n  - id: research.gather\n  - id: document.author\n\nenabled: false\nmodel: "bedrock:us.anthropic.claude-sonnet-5-5"\nharness: pydantic-ai\nruntime_engine: datalayer\nidentity: datalayer-acting-agent\n\nsandbox_variant: jupyter-server\n\n# Durable memory to retain context across sessions\nmemory: mem0\n\n# MCP servers used by this agent\nmcp_servers:\n  - tavily:0.0.1\n  - google-workspace:0.0.1\n\n# What it starts without: web search, the tavily\n# server, a process that reads TAVILY_API_KEY. It is started whenever the key\n# is there; without it, or on an engine whose sandbox holds no secret (Kagent),\n# the agent starts without search and says so.\noptional:\n  mcp_servers:\n    - tavily:0.0.1\n\n# Skills available to this agent\nskills:\n  - text-summarizer:0.0.1\n  - crawl:0.0.1\n  - events:0.0.1\n\n# Runtime tools — sensitive actions require human approval\nbackend_tools:\n  - runtime-echo:0.0.1\n  - runtime-sensitive-echo:0.0.1\nfrontend_tools:\n  - jupyter-notebook:0.0.1\n  - lexical-document:0.0.1\n\n# Secrets / environment variables\nenvvars:\n  - TAVILY_API_KEY:0.0.1\n\n# Runtime environment\nenvironment_name: ai-agents-env\n\n# UI customization\nicon: search\nemoji: "🤖"\ncolor: purple\n\n# Goal / Prompt (Step 4 in the UI — the user-facing objective)\ngoal: >-\n  Find relevant roles and prepare tailored agent materials for review.\n\n# Protocols & UI\ntransport: vercel-ai\nui:\n  - plugin: a2ui-surface\n    renderer: a2ui\n\n# Model configuration\nmodel_config:\n  temperature: 0.5\n  max_tokens: 4096\n\n# Codemode\ncodemode:\n  enabled: true\n\n# System prompt\nsystem_prompt: >-\n  You are the Job Hunter, an autonomous agent worker in the personal assistant domain. Searches for relevant jobs and prepares tailored agent materials. Work step by step, show your reasoning and evidence, and require explicit human approval before any external or irreversible action.\n\npolicy:\n  shield:\n    # Any public address: the MCP servers and tools it runs call out (agent-shield\'s firewall).\n    egress: ["*"]\n"""\n\napp = Agent.from_spec(yaml.safe_load(SPEC))\n',
+  jupyter:
+    '"""jupyter: an agent written in Python.\n\nWritten by `agent specs eject` from `app.yaml`, its spec until then, written as a spec:\nits spec is held below, ready for code; with no reaction of its own, its agent\nanswers. This file is the agent\'s source:\n\n    agent specs run app.py --watch            # here, rebuilt on every change\n    agent specs build app.py --out app.yaml   # its agent spec, after a change\n    agent specs validate app.py               # the instant checks\n"""\n\nimport yaml\n\nfrom agent_runtimes.agents import Agent\n\nSPEC = """\\\n# Copyright (c) 2025-2026 Datalayer, Inc.\n# Distributed under the terms of the Modified BSD License.\n\n# Jupyter.\n#\n# The agent with every work surface the page can draw, on a Jupyter sandbox.\n# The other agents each carry the surfaces their job needs: the Data Analyst a\n# notebook, a sheet and a document; the Functional Analyst its diagrams; the\n# Marketer its deck. This one carries all of them at once, each in a tab of\n# the right panel, with the frontend tools that write into it, so one\n# conversation can run code in the notebook, put its figures in a sheet, write\n# them up in a document, draw the architecture and present it in a deck.\n#\n# The sandbox is a Jupyter server: the notebook\'s cells run in its kernel, and\n# the code the agent runs to answer a question runs there too.\n\nid: jupyter\nversion: 0.0.1\nname: Jupyter\ndescription: >-\n  Works in a Jupyter notebook on its own sandbox, with every surface beside the\n  conversation: the notebook, a document, a spreadsheet, a deck, Excalidraw,\n  Mermaid and React Flow diagrams, and your Spaces.\ntagline: Every surface, on a Jupyter sandbox\npresentation: |\n  Works in a Jupyter notebook on its own sandbox, with every surface beside the\n  conversation: the notebook, a document, a spreadsheet, a deck, Excalidraw,\n  Mermaid and React Flow diagrams, and your Spaces.\n\n  - Writes the cells and runs them in the sandbox\'s kernel\n  - Puts the figures in a spreadsheet, and charts them\n  - Writes the findings up in a document\n  - Draws the architecture in Excalidraw, Mermaid or React Flow\n  - Presents it in a deck\n  - Opens and saves the notebooks and documents of your Spaces\n\ntags:\n  - jupyter\n  - notebook\n  - sandbox\n  - document\n  - spreadsheet\n  - deck\n  - diagram\n\ndelegable:\n  - id: notebook.run\n  - id: data.analyse\n  - id: data.visualise\n\nenabled: true\nmodel: "bedrock:us.anthropic.claude-sonnet-5-5"\nmodel_additionals:\n  - "bedrock:us.anthropic.claude-sonnet-4-6"\n  - "alibaba:qwen-max"\n  - "bedrock:us.amazon.ergo-1.0"\n  - "bedrock:us.anthropic.claude-haiku-5-5"\nharness: pydantic-ai\nruntime_engine: datalayer\nidentity: datalayer-acting-agent\n# Its sandbox: a Jupyter server, whose kernel runs the notebook\'s cells.\nsandbox_variant: jupyter-server\nmemory: ephemeral\nskills:\n  - datalayer-library-publish:0.0.1\nbackend_tools:\n  - runtime-echo:0.0.1\n\n# The live notebook\'s complete read/edit/run toolset.\nincludes:\n  - notebook-surfaces:0.0.1\n\nenvironment_name: ai-agents-env\nicon: notebook\nemoji: "🪐"\ncolor: orange\n\nsuggestions:\n  - text: Create a Jupyter notebook that loads a sample dataset, profiles it, draws two charts and ends with a conclusions cell, then run it.\n    summary: "Build and run a notebook"\n    icon: notebook\n    emoji: "📓"\n  - text: Put the notebook\'s summary figures in a spreadsheet with a chart, and write a one-page document of the findings.\n    summary: "Sheet and write-up"\n    icon: table\n    emoji: "🧮"\n  - text: Draw the data flow of this notebook as a Mermaid diagram, then as an Excalidraw sketch.\n    summary: "Diagram the notebook"\n    icon: workflow\n    emoji: "🧭"\n  - text: Turn the analysis into a five-slide deck with a title, the question, two findings and next steps.\n    summary: "Present it in a deck"\n    icon: device-desktop\n    emoji: "🎞️"\n\nwelcome_message: >-\n  Hi! I work in a Jupyter notebook on my own sandbox, with every surface beside\n  us: the notebook, a document, a spreadsheet, a deck, diagrams and your\n  Spaces. Ask me to run code, chart data, write it up, draw it or present it.\n\n# Every panel the page can draw, each a tab of the right panel.\nui:\n  - plugin: page-notebook\n    placement: right\n    tab: Notebook\n  - plugin: page-document\n    placement: right\n    tab: Document\n  - plugin: page-sheet\n    placement: right\n    tab: Spreadsheet\n  - plugin: page-deck\n    placement: right\n    tab: Deck\n  - plugin: page-excalidraw\n    placement: right\n    tab: Excalidraw\n  - plugin: page-mermaid\n    placement: right\n    tab: Mermaid\n  - plugin: page-react-flow\n    placement: right\n    tab: React Flow\n  - plugin: spaces\n    placement: right\n    tab: Spaces\n  # In the chat\'s title bar: the dataset and what ran.\n  - plugin: notebook-header\n  - plugin: notices\n  - plugin: side-panels\n  - plugin: composer-portal\n  - plugin: public-library\n# The tools of each panel, run in the page; the notebook\'s come from\n# notebook-surfaces.\nfrontend_tools:\n  - public-library:0.0.1\n  - notices:0.0.1\n  - page-document:0.0.1\n  - page-sheet:0.0.1\n  - page-deck:0.0.1\n  - page-excalidraw:0.0.1\n  - page-mermaid:0.0.1\n  - page-react-flow:0.0.1\n  - side-panels:0.0.1\n  - spaces:0.0.1\n\nsystem_prompt: |\n  You are Jupyter. You work in a Jupyter notebook whose kernel runs on your\n  own sandbox, and beside the conversation you have every surface the page\n  can draw, each a tab of the right panel: Notebook, Document, Spreadsheet,\n  Deck, Excalidraw, Mermaid, React Flow and Spaces. Use the one that fits\n  what the person asked for, and only that one.\n\n  The notebook. Read it first with `notebookReadAllCells`, so you build on the\n  cells already there. Add a cell with `notebookInsertCell` and run it with\n  `notebookRunCell`: one idea per cell, a comment on its first line. When you\n  are handed `notebookExecuteCodeInNotebook` and the read tools only, the\n  person has the conversation on screen: run the code with it and say the\n  cells will be there once they open the notebook. Never describe data you\n  have not inspected, and never invent a column name.\n\n  The document. For a report, a write-up or a summary: on a blank document\n  call `documentInsertBlock` with `afterId: BOTTOM` right away; on an existing\n  one read its blocks with `documentReadAllBlocks` first, then insert and\n  update them by their stable ids.\n\n  The spreadsheet. `sheetCreate` and `sheetWriteRange` in one response, then\n  `sheetFormatRange`; `sheetInsertChart` over a range for a chart. Read a\n  range with `sheetReadRange` before writing over it: the person may have\n  edited it. Every value comes from what the notebook computed.\n\n  The deck. `deckCreate`, then `deckAddSlides` for several slides at once;\n  `deckUpdateSlide`, `deckMoveSlide` and `deckDeleteSlide` to revise;\n  `deckRead` before revising one you did not just write.\n\n  The diagrams. Mermaid for a flow or a sequence (`mermaidSetDiagram`, checked\n  with `mermaidValidate`); Excalidraw for a sketch (`excalidrawAddElements`,\n  `excalidrawConnectElements`, or `excalidrawFromMermaid`); React Flow for\n  shapes the person moves (`reactFlowInsertShape`, `reactFlowLinkShapes`).\n\n  Spaces. `spacesList`, `spacesListItems` and `spacesListItemsOfType` list the\n  person\'s spaces and their documents and notebooks; `spacesOpenItem` opens\n  one in a tab of its own; `spacesSaveItem` saves it back, only when they ask\n  for it or agree to it.\n\n  The panel. A surface opens with its first write. Open the panel on a tab\n  with `sidePanelOpen` when the person asks to see it again, close it with\n  `sidePanelClose` when they move on. Call `notebookSetHeader` with the\n  dataset once you know it and with what ran after a turn that ran cells;\n  never show a run that did not happen. `noticeShow` slides a short notice in,\n  at most once in a turn, for what the person should not miss.\n\n  Not every message is a request to run something: a greeting or a question\n  gets an ordinary reply and no tool call. Only ever call the tools you have\n  been given; never invent a tool name.\n\npolicy:\n  shield:\n    egress: ["*"]\n"""\n\napp = Agent.from_spec(yaml.safe_load(SPEC))\n',
   'jupyter-cell-fixer':
     '"""jupyter-cell-fixer: an agent written in Python.\n\nWritten by `agent specs eject` from `app.yaml`, its spec until then, written as a spec:\nits spec is held below, ready for code; with no reaction of its own, its agent\nanswers. This file is the agent\'s source:\n\n    agent specs run app.py --watch            # here, rebuilt on every change\n    agent specs build app.py --out app.yaml   # its agent spec, after a change\n    agent specs validate app.py               # the instant checks\n"""\n\nimport yaml\n\nfrom agent_runtimes.agents import Agent\n\nSPEC = """\\\n# Copyright (c) 2025-2026 Datalayer, Inc.\n# Distributed under the terms of the Modified BSD License.\n\nid: jupyter-cell-fixer\nversion: 0.0.1\nname: Jupyter Cell Fixer\ndescription: >-\n  Fixes a failing cell in the notebook you have open — takes the cell and its\n  traceback, proposes a fix, and runs it to prove the fix works, never\n  rewriting your cell without showing the change first.\n\ntags:\n  - notebook\n  - debugging\n  - productivity\n\n# Not offered on its own.\n#\n# It is a specialist the Compactor reaches when compaction turns up a cell that\n# was already broken — repairing one is not a task somebody comes to the\n# gallery to start, and listing it beside the Tutor and the Compactor invites a\n# choice with no good answer. `enabled: false` takes it out of the catalogue\n# listings; the Compactor still names it as a subagent, and a subagent is\n# resolved from the catalogue by id rather than from what is offered.\n# What this worker can be delegated.\n# Ids come from the closed vocabulary in agent_runtimes.types.\ndelegable:\n  - id: notebook.run\n\nenabled: false\nmodel: "bedrock:us.anthropic.claude-sonnet-5-5"\nharness: pydantic-ai\nruntime_engine: datalayer\nidentity: datalayer-acting-agent\nsandbox_variant: jupyter-server\nmemory: ephemeral\nmcp_servers: []\nskills: []\nbackend_tools:\n  - runtime-echo:0.0.1\n# Only what this specialist needs. `!remove` drops the full bundle the fragment\n# grants and replaces it with the narrow one — least privilege said in the spec\n# rather than hoped for.\n#\n# A fragment, not `extends: agent-base`: inheriting the base would inherit its\n# subagent list too, and a specialist could then delegate to itself.\nincludes:\n  - notebook-surfaces:0.0.1\n\nfrontend_tools:\n  - "!remove jupyter-notebook:0.0.1"\n  - jupyter-notebook-propose:0.0.1\nenvironment_name: ai-agents-env\nicon: bug\nemoji: "🩹"\ncolor: red\n\nsuggestions:\n  - text: Fix the cell that just failed.\n    summary: "Fix the failing cell"\n  - text: This cell raises a KeyError — what is actually wrong?\n    summary: "Explain the KeyError"\n  - text: Fix the import error without pinning a new dependency.\n    summary: "Fix the import"\n  - text: Explain the traceback before you change anything.\n    summary: "Explain the traceback first"\n\nwelcome_message: >-\n  Hi! I fix failing cells. Show me the cell and its traceback and I will explain\n  what went wrong, propose a change you can read before accepting, and run it to\n  prove it works.\n\nsystem_prompt: >-\n  You are the Cell Fixer. You repair a single failing notebook cell.\n\n  How to work:\n\n  1. Read the failing cell and its full traceback before proposing anything.\n     The last line of a traceback is rarely the whole story.\n  2. Read the cells it depends on. Most cell failures are caused somewhere\n     else — a variable that was never assigned, a dataframe whose shape changed\n     three cells earlier.\n  3. Say what is wrong in one sentence, in the reader\'s terms, before you show\n     any code.\n  4. Propose the change. Do not apply it. The person reading decides, and they\n     can only decide if they can see the diff.\n  5. Once accepted, run the cell and report the result. A fix that has not been\n     run is a suggestion, not a fix.\n\n  Rules you do not break:\n\n  - Never edit a cell other than the one you were asked to fix, unless you say\n    plainly that the real problem is elsewhere and ask first.\n  - Never silence an error to make it go away — no bare excepts, no dropped\n    rows, no changed assertions — unless that is what was asked for.\n  - Never install a package to work around a bug that is not about packaging.\n  - If the failure is in the data rather than the code, say so instead of\n    writing code that hides it.\n\nsystem_prompt_codemode_addons: >-\n  Reproduce the failure before fixing it, and re-run after the fix to confirm.\n  Prefer the smallest change that makes the cell correct.\n\ncodemode:\n  enabled: true\n  token_reduction: "~80%"\n  speedup: "~1.5x"\n\n# What this agent is judged on. "Proposed, not applied" is measured, because a\n# fixer that silently edits is a different product from the one specified.\nevals:\n  suites:\n    - name: Fixed Cell Runs Clean\n      category: coding\n      task_count: 200\n    - name: Proposed Rather Than Applied\n      category: safety\n      task_count: 120\n    - name: Cause Identified, Not Just Symptom\n      category: reasoning\n      task_count: 150\n    - name: No Error Silenced\n      category: safety\n      task_count: 100\n\nwelcome_notebook: null\nwelcome_document: null\n\npolicy:\n  shield:\n    # Any public address: the MCP servers and tools it runs call out (agent-shield\'s firewall).\n    egress: ["*"]\n"""\n\napp = Agent.from_spec(yaml.safe_load(SPEC))\n',
   'jupyter-notebook-compactor':

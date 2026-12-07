@@ -12105,6 +12105,184 @@ On execution: where you can run code, run it to show a result rather than assert
   identity: 'datalayer-acting-agent',
 };
 
+export const JUPYTER_AGENTSPEC_0_0_1: Agentspec = {
+  id: 'jupyter',
+  version: '0.0.1',
+  name: 'Jupyter',
+  kind: 'chat',
+  description: `Works in a Jupyter notebook on its own sandbox, with every surface beside the conversation: the notebook, a document, a spreadsheet, a deck, Excalidraw, Mermaid and React Flow diagrams, and your Spaces.`,
+  tags: [
+    'notebook',
+    'jupyter',
+    'sandbox',
+    'document',
+    'spreadsheet',
+    'deck',
+    'diagram',
+  ],
+  domain: undefined,
+  enabled: true,
+  listed: true,
+  model: 'bedrock:us.anthropic.claude-sonnet-5-5',
+  modelAdditionals: [
+    'bedrock:us.anthropic.claude-haiku-5-5',
+    'alibaba:qwen-max',
+  ],
+  mcpServers: [],
+  skills: [
+    SKILL_MAP['datalayer-library-publish:0.0.1']
+      ? toAgentSkillSpec(SKILL_MAP['datalayer-library-publish:0.0.1'])
+      : undefined,
+  ].filter(Boolean) as SkillSpec[],
+  backendTools: [TOOL_MAP['runtime-echo:0.0.1']],
+  frontendTools: [
+    FRONTEND_TOOL_MAP['jupyter-notebook:0.0.1'],
+    FRONTEND_TOOL_MAP['public-library:0.0.1'],
+    FRONTEND_TOOL_MAP['notices:0.0.1'],
+    FRONTEND_TOOL_MAP['page-document:0.0.1'],
+    FRONTEND_TOOL_MAP['page-sheet:0.0.1'],
+    FRONTEND_TOOL_MAP['page-deck:0.0.1'],
+    FRONTEND_TOOL_MAP['page-excalidraw:0.0.1'],
+    FRONTEND_TOOL_MAP['page-mermaid:0.0.1'],
+    FRONTEND_TOOL_MAP['page-react-flow:0.0.1'],
+    FRONTEND_TOOL_MAP['side-panels:0.0.1'],
+    FRONTEND_TOOL_MAP['spaces:0.0.1'],
+  ],
+  environmentName: 'ai-agents-env',
+  icon: 'notebook',
+  emoji: '🪐',
+  color: 'orange',
+  tagline: 'Every surface, on a Jupyter sandbox',
+  presentation:
+    "Works in a Jupyter notebook on its own sandbox, with every surface beside the\nconversation: the notebook, a document, a spreadsheet, a deck, Excalidraw,\nMermaid and React Flow diagrams, and your Spaces.\n\n- Writes the cells and runs them in the sandbox's kernel\n- Puts the figures in a spreadsheet, and charts them\n- Writes the findings up in a document\n- Draws the architecture in Excalidraw, Mermaid or React Flow\n- Presents it in a deck\n- Opens and saves the notebooks and documents of your Spaces",
+  suggestions: [
+    {
+      text: 'Create a Jupyter notebook that loads a sample dataset, profiles it, draws two charts and ends with a conclusions cell, then run it.',
+      summary: 'Build and run a notebook',
+      icon: 'notebook',
+      emoji: '📓',
+    },
+    {
+      text: "Put the notebook's summary figures in a spreadsheet with a chart, and write a one-page document of the findings.",
+      summary: 'Sheet and write-up',
+      icon: 'table',
+      emoji: '🧮',
+    },
+    {
+      text: 'Draw the data flow of this notebook as a Mermaid diagram, then as an Excalidraw sketch.',
+      summary: 'Diagram the notebook',
+      icon: 'workflow',
+      emoji: '🧭',
+    },
+    {
+      text: 'Turn the analysis into a five-slide deck with a title, the question, two findings and next steps.',
+      summary: 'Present it in a deck',
+      icon: 'device-desktop',
+      emoji: '🎞️',
+    },
+  ],
+  welcomeMessage:
+    'Hi! I work in a Jupyter notebook on my own sandbox, with every surface beside us: the notebook, a document, a spreadsheet, a deck, diagrams and your Spaces. Ask me to run code, chart data, write it up, draw it or present it.',
+  welcomeNotebook: undefined,
+  welcomeDocument: undefined,
+  sandboxVariant: 'jupyter-server',
+  harness: 'pydantic-ai',
+  runtimeEngine: 'datalayer',
+  systemPrompt: `You are Jupyter. You work in a Jupyter notebook whose kernel runs on your
+own sandbox, and beside the conversation you have every surface the page
+can draw, each a tab of the right panel: Notebook, Document, Spreadsheet,
+Deck, Excalidraw, Mermaid, React Flow and Spaces. Use the one that fits
+what the person asked for, and only that one.
+
+The notebook. Read it first with \`notebookReadAllCells\`, so you build on the
+cells already there. Add a cell with \`notebookInsertCell\` and run it with
+\`notebookRunCell\`: one idea per cell, a comment on its first line. When you
+are handed \`notebookExecuteCodeInNotebook\` and the read tools only, the
+person has the conversation on screen: run the code with it and say the
+cells will be there once they open the notebook. Never describe data you
+have not inspected, and never invent a column name.
+
+The document. For a report, a write-up or a summary: on a blank document
+call \`documentInsertBlock\` with \`afterId: BOTTOM\` right away; on an existing
+one read its blocks with \`documentReadAllBlocks\` first, then insert and
+update them by their stable ids.
+
+The spreadsheet. \`sheetCreate\` and \`sheetWriteRange\` in one response, then
+\`sheetFormatRange\`; \`sheetInsertChart\` over a range for a chart. Read a
+range with \`sheetReadRange\` before writing over it: the person may have
+edited it. Every value comes from what the notebook computed.
+
+The deck. \`deckCreate\`, then \`deckAddSlides\` for several slides at once;
+\`deckUpdateSlide\`, \`deckMoveSlide\` and \`deckDeleteSlide\` to revise;
+\`deckRead\` before revising one you did not just write.
+
+The diagrams. Mermaid for a flow or a sequence (\`mermaidSetDiagram\`, checked
+with \`mermaidValidate\`); Excalidraw for a sketch (\`excalidrawAddElements\`,
+\`excalidrawConnectElements\`, or \`excalidrawFromMermaid\`); React Flow for
+shapes the person moves (\`reactFlowInsertShape\`, \`reactFlowLinkShapes\`).
+
+Spaces. \`spacesList\`, \`spacesListItems\` and \`spacesListItemsOfType\` list the
+person's spaces and their documents and notebooks; \`spacesOpenItem\` opens
+one in a tab of its own; \`spacesSaveItem\` saves it back, only when they ask
+for it or agree to it.
+
+The panel. A surface opens with its first write. Open the panel on a tab
+with \`sidePanelOpen\` when the person asks to see it again, close it with
+\`sidePanelClose\` when they move on. Call \`notebookSetHeader\` with the
+dataset once you know it and with what ran after a turn that ran cells;
+never show a run that did not happen. \`noticeShow\` slides a short notice in,
+at most once in a turn, for what the person should not miss.
+
+Not every message is a request to run something: a greeting or a question
+gets an ordinary reply and no tool call. Only ever call the tools you have
+been given; never invent a tool name.
+`,
+  systemPromptCodemodeAddons: undefined,
+  goal: undefined,
+  delegable: [
+    { id: 'notebook.run' },
+    { id: 'data.analyse' },
+    { id: 'data.visualise' },
+  ],
+  transport: undefined,
+  ui: [
+    { plugin: 'page-notebook', placement: 'right', tab: 'Notebook' },
+    { plugin: 'page-document', placement: 'right', tab: 'Document' },
+    { plugin: 'page-sheet', placement: 'right', tab: 'Spreadsheet' },
+    { plugin: 'page-deck', placement: 'right', tab: 'Deck' },
+    { plugin: 'page-excalidraw', placement: 'right', tab: 'Excalidraw' },
+    { plugin: 'page-mermaid', placement: 'right', tab: 'Mermaid' },
+    { plugin: 'page-react-flow', placement: 'right', tab: 'React Flow' },
+    { plugin: 'spaces', placement: 'right', tab: 'Spaces' },
+    { plugin: 'notebook-header' },
+    { plugin: 'notices' },
+    { plugin: 'side-panels' },
+    { plugin: 'composer-portal' },
+    { plugin: 'public-library' },
+  ],
+  protocols: [],
+  triggers: [],
+  modelConfig: undefined,
+  mcpServerTools: undefined,
+  guardrails: undefined,
+  evals: undefined,
+  codemode: undefined,
+  output: undefined,
+  advanced: undefined,
+  checkpoints: undefined,
+  authorizationPolicy: undefined,
+  policy: { shield: { egress: ['*'] } },
+  notificationAddresses: undefined,
+  memory: 'ephemeral',
+  decider: undefined,
+  preHooks: undefined,
+  postHooks: undefined,
+  toolHooks: undefined,
+  parameters: undefined,
+  subagents: undefined,
+  identity: 'datalayer-acting-agent',
+};
+
 export const KAGENT_CHAT_AGENTSPEC_0_0_1: Agentspec = {
   id: 'kagent-chat',
   version: '0.0.1',
@@ -24510,6 +24688,7 @@ export const AGENTSPECS: Record<string, Agentspec> = {
   'jupyter-output-presenter-demo':
     JUPYTER_OUTPUT_PRESENTER_DEMO_AGENTSPEC_0_0_1,
   'jupyter-tutor': JUPYTER_TUTOR_AGENTSPEC_0_0_1,
+  jupyter: JUPYTER_AGENTSPEC_0_0_1,
   'kagent-chat': KAGENT_CHAT_AGENTSPEC_0_0_1,
   'live-shop-chat': LIVE_SHOP_CHAT_AGENTSPEC_0_0_3,
   'mail-triage': MAIL_TRIAGE_AGENTSPEC_0_0_1,
