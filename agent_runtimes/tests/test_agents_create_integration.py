@@ -547,3 +547,84 @@ def test_runtime_send_mail_is_registered_undeferred_when_approvals_are_the_rules
     assert getattr(tool_of(False), "requires_approval") is True
     # An agent's agent: run, its Rules having asked first.
     assert getattr(tool_of(True), "requires_approval") is False
+
+
+@pytest.mark.asyncio
+async def test_create_agent_honors_agent_runtimes_model_over_library_and_forwarded_specs(
+    monkeypatch: pytest.MonkeyPatch,
+    creation_spy: dict[str, object],
+) -> None:
+    """``AGENT_RUNTIMES_MODEL`` overrides library/spec defaults while honoring explicit route ``model``."""
+    from agent_runtimes.types import Agentspec
+
+    spec = Agentspec(
+        id="example-tool-approvals",
+        name="Example Tool Approvals",
+        description="Spec with pinned Bedrock model",
+        system_prompt="Approval spec prompt",
+        model="bedrock:us.anthropic.claude-sonnet-5-5",
+        backend_tools=["runtime-sensitive-echo:0.0.1"],
+        transport="ag-ui",
+    )
+    monkeypatch.setattr(agents_route, "get_library_agent_spec", lambda _id: spec)
+    monkeypatch.setenv("AGENT_RUNTIMES_MODEL", "openai:gpt-4.1-mini")
+
+    try:
+        # 1. Library spec launch without explicit model honors AGENT_RUNTIMES_MODEL.
+        resp_lib = await create_agent(
+            CreateAgentRequest(
+                name="Env Spec Agent",
+                agent_spec_id="example-tool-approvals",
+            ),
+            _DummyRequest(),
+        )
+        assert resp_lib.id == "env-spec-agent"
+        assert creation_spy["pydantic_model"] == "openai:gpt-4.1-mini"
+        assert (
+            agents_route._agentspecs["env-spec-agent"]["model"] == "openai:gpt-4.1-mini"
+        )
+
+        # 2. Empty model string from UI (`model=""`) also honors AGENT_RUNTIMES_MODEL.
+        resp_empty = await create_agent(
+            CreateAgentRequest(
+                name="Env Empty Model Agent",
+                agent_spec_id="example-tool-approvals",
+                model="",
+            ),
+            _DummyRequest(),
+        )
+        assert resp_empty.id == "env-empty-model-agent"
+        assert creation_spy["pydantic_model"] == "openai:gpt-4.1-mini"
+
+        # 3. Companion-style forwarded full spec echoing library model honors AGENT_RUNTIMES_MODEL.
+        resp_companion = await create_agent(
+            CreateAgentRequest(
+                name="Env Companion Agent",
+                agent_spec_id="example-tool-approvals",
+                agent_spec=spec.model_dump(by_alias=False),
+            ),
+            _DummyRequest(),
+        )
+        assert resp_companion.id == "env-companion-agent"
+        assert creation_spy["pydantic_model"] == "openai:gpt-4.1-mini"
+
+        # 4. Explicit caller `model` field on the route still overrides AGENT_RUNTIMES_MODEL.
+        resp_explicit = await create_agent(
+            CreateAgentRequest(
+                name="Explicit Override Agent",
+                agent_spec_id="example-tool-approvals",
+                model="openai:gpt-4.1",
+            ),
+            _DummyRequest(),
+        )
+        assert resp_explicit.id == "explicit-override-agent"
+        assert creation_spy["pydantic_model"] == "openai:gpt-4.1"
+    finally:
+        for aid in (
+            "env-spec-agent",
+            "env-empty-model-agent",
+            "env-companion-agent",
+            "explicit-override-agent",
+        ):
+            agents_route._agents.pop(aid, None)
+            agents_route._agentspecs.pop(aid, None)
