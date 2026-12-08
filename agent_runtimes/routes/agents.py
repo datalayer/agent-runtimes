@@ -3727,6 +3727,7 @@ def _emit_initial_otel_baseline(agent_id: str, http_request: Request) -> None:
             protocol="baseline",
             stop_reason="agent_created",
             success=True,
+            # The agent's own (`turn_model_id`): no model-less series.
             model=None,
             tool_call_count=0,
             input_tokens=0,
