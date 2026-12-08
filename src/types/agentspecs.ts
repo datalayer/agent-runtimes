@@ -509,10 +509,18 @@ export interface FlowNode {
   position?: { x: number; y: number } | null;
 }
 
-/** The output of `source` is an input of `target`. */
+/**
+ * The output of `source` is an input of `target`. `start` as the source: the
+ * agent begins the flow; `end` as the target: its output is the flow's.
+ */
 export interface FlowEdge {
   source: string;
   target: string;
+}
+
+/** The flow's start or end: always there, never removed; where it is drawn. */
+export interface FlowTerminal {
+  position: { x: number; y: number };
 }
 
 /**
@@ -524,6 +532,10 @@ export interface Flow {
   name: string;
   description?: string;
   tags?: string[];
+  /** Where the flow begins: its edges name `start` as their source. */
+  start: FlowTerminal;
+  /** Where the flow ends: its edges name `end` as their target; their outputs are the flow's. */
+  end: FlowTerminal;
   nodes: FlowNode[];
   edges: FlowEdge[];
 }

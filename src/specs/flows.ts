@@ -14,22 +14,29 @@
  * DO NOT EDIT MANUALLY - run 'make specs' to regenerate.
  */
 
-import type { Flow, FlowNode, FlowSpec } from '../types/agentspecs';
+import type { Flow, FlowEdge, FlowNode, FlowSpec } from '../types/agentspecs';
+
+/** The flow's start and end: ids an edge names besides the agents, never an agent's (`agentspecs.flows.START`, `END`). */
+export const FLOW_START = 'start';
+export const FLOW_END = 'end';
 
 /** The JSON Schema of a flow spec, as agentspecs writes it. */
 export const FLOW_SPEC_SCHEMA: Record<string, unknown> = {
   $defs: {
     FlowEdge: {
       additionalProperties: false,
-      description: 'The output of ``source`` is an input of ``target``.',
+      description:
+        'The output of ``source`` is an input of ``target``; ``start`` begins the flow, ``end`` takes its output.',
       properties: {
         source: {
-          description: 'The node whose output is given',
+          description:
+            "The node whose output is given, or 'start' (the agent begins the flow)",
           title: 'Source',
           type: 'string',
         },
         target: {
-          description: 'The node it is given to',
+          description:
+            "The node it is given to, or 'end' (its output is the flow's)",
           title: 'Target',
           type: 'string',
         },
@@ -111,6 +118,20 @@ export const FLOW_SPEC_SCHEMA: Record<string, unknown> = {
       title: 'FlowPosition',
       type: 'object',
     },
+    FlowTerminal: {
+      additionalProperties: false,
+      description:
+        "The flow's start or end: always there, never removed; where it is drawn.",
+      properties: {
+        position: {
+          $ref: '#/$defs/FlowPosition',
+          description: 'Where it is drawn',
+        },
+      },
+      required: ['position'],
+      title: 'FlowTerminal',
+      type: 'object',
+    },
   },
   $id: 'https://agentspecs.datalayer.tech/schemas/flow.json',
   $schema: 'https://json-schema.org/draft/2020-12/schema',
@@ -125,7 +146,8 @@ export const FLOW_SPEC_SCHEMA: Record<string, unknown> = {
       type: 'string',
     },
     edges: {
-      description: 'Whose output goes to whom',
+      description:
+        "Whose output goes to whom, the start's and the end's included",
       items: {
         $ref: '#/$defs/FlowEdge',
       },
@@ -142,6 +164,11 @@ export const FLOW_SPEC_SCHEMA: Record<string, unknown> = {
       default: true,
       title: 'Enabled',
       type: 'boolean',
+    },
+    end: {
+      $ref: '#/$defs/FlowTerminal',
+      description:
+        "Where the flow ends: its edges name 'end' as their target; their outputs are the flow's",
     },
     icon: {
       default: 'git-merge',
@@ -175,6 +202,11 @@ export const FLOW_SPEC_SCHEMA: Record<string, unknown> = {
       title: 'Pattern',
       type: 'string',
     },
+    start: {
+      $ref: '#/$defs/FlowTerminal',
+      description:
+        "Where the flow begins: its edges name 'start' as their source",
+    },
     tags: {
       description: 'Categorization tags',
       items: {
@@ -190,7 +222,7 @@ export const FLOW_SPEC_SCHEMA: Record<string, unknown> = {
       type: 'string',
     },
   },
-  required: ['name', 'id'],
+  required: ['name', 'start', 'end', 'id'],
   title: 'Flow',
   type: 'object',
 };
@@ -200,6 +232,18 @@ export const ANALYSIS_WITH_CRITIC_FLOW: FlowSpec = {
   description:
     "An analyst drafts, a critic checks the draft's claims, and the formatter is given both — the draft and the critique — to answer with the corrected result.",
   tags: ['example', 'flow', 'analysis'],
+  start: {
+    position: {
+      x: 110.0,
+      y: -140.0,
+    },
+  },
+  end: {
+    position: {
+      x: 110.0,
+      y: 420.0,
+    },
+  },
   nodes: [
     {
       id: 'draft',
@@ -237,6 +281,10 @@ export const ANALYSIS_WITH_CRITIC_FLOW: FlowSpec = {
   ],
   edges: [
     {
+      source: 'start',
+      target: 'draft',
+    },
+    {
       source: 'draft',
       target: 'critique',
     },
@@ -247,6 +295,10 @@ export const ANALYSIS_WITH_CRITIC_FLOW: FlowSpec = {
     {
       source: 'critique',
       target: 'final',
+    },
+    {
+      source: 'final',
+      target: 'end',
     },
   ],
   id: 'analysis-with-critic',
@@ -262,6 +314,18 @@ export const DATA_QUALITY_PIPELINE_FLOW: FlowSpec = {
   description:
     'Acquires a dataset and cleans it; then the quality check and the analysis run together on the cleaned data, and the report joins them.',
   tags: ['example', 'flow', 'data'],
+  start: {
+    position: {
+      x: 0.0,
+      y: -140.0,
+    },
+  },
+  end: {
+    position: {
+      x: 0.0,
+      y: 560.0,
+    },
+  },
   nodes: [
     {
       id: 'acquire',
@@ -319,6 +383,10 @@ export const DATA_QUALITY_PIPELINE_FLOW: FlowSpec = {
   ],
   edges: [
     {
+      source: 'start',
+      target: 'acquire',
+    },
+    {
       source: 'acquire',
       target: 'clean',
     },
@@ -338,6 +406,10 @@ export const DATA_QUALITY_PIPELINE_FLOW: FlowSpec = {
       source: 'analyze',
       target: 'report',
     },
+    {
+      source: 'report',
+      target: 'end',
+    },
   ],
   id: 'data-quality-pipeline',
   version: '0.0.1',
@@ -352,6 +424,18 @@ export const MARKET_BRIEFING_FLOW: FlowSpec = {
   description:
     'Three specialists run together — competitors, the news, the trends — and the briefing agent merges their outputs into one weekly executive briefing.',
   tags: ['example', 'flow', 'market'],
+  start: {
+    position: {
+      x: 0.0,
+      y: -140.0,
+    },
+  },
+  end: {
+    position: {
+      x: 0.0,
+      y: 320.0,
+    },
+  },
   nodes: [
     {
       id: 'competitors',
@@ -397,6 +481,18 @@ export const MARKET_BRIEFING_FLOW: FlowSpec = {
   ],
   edges: [
     {
+      source: 'start',
+      target: 'competitors',
+    },
+    {
+      source: 'start',
+      target: 'news',
+    },
+    {
+      source: 'start',
+      target: 'trends',
+    },
+    {
       source: 'competitors',
       target: 'briefing',
     },
@@ -407,6 +503,10 @@ export const MARKET_BRIEFING_FLOW: FlowSpec = {
     {
       source: 'trends',
       target: 'briefing',
+    },
+    {
+      source: 'briefing',
+      target: 'end',
     },
   ],
   id: 'market-briefing',
@@ -430,6 +530,18 @@ export const MONTH_END_BOOKKEEPING_FLOW: FlowSpec = {
     'xero',
     'odoo',
   ],
+  start: {
+    position: {
+      x: -75.0,
+      y: -140.0,
+    },
+  },
+  end: {
+    position: {
+      x: -75.0,
+      y: 500.0,
+    },
+  },
   nodes: [
     {
       id: 'bank',
@@ -522,6 +634,18 @@ export const MONTH_END_BOOKKEEPING_FLOW: FlowSpec = {
   ],
   edges: [
     {
+      source: 'start',
+      target: 'bank',
+    },
+    {
+      source: 'start',
+      target: 'ledger',
+    },
+    {
+      source: 'start',
+      target: 'erp',
+    },
+    {
       source: 'bank',
       target: 'reconcile',
     },
@@ -545,6 +669,10 @@ export const MONTH_END_BOOKKEEPING_FLOW: FlowSpec = {
       source: 'expenses',
       target: 'close',
     },
+    {
+      source: 'close',
+      target: 'end',
+    },
   ],
   id: 'month-end-bookkeeping',
   version: '0.0.1',
@@ -559,6 +687,18 @@ export const RESEARCH_TO_REPORT_FLOW: FlowSpec = {
   description:
     'Researches a topic on the web, summarizes what was found, and writes the report: three agents in a row, each given the output of the one before it.',
   tags: ['example', 'flow', 'research'],
+  start: {
+    position: {
+      x: 0.0,
+      y: -140.0,
+    },
+  },
+  end: {
+    position: {
+      x: 0.0,
+      y: 420.0,
+    },
+  },
   nodes: [
     {
       id: 'research',
@@ -596,12 +736,20 @@ export const RESEARCH_TO_REPORT_FLOW: FlowSpec = {
   ],
   edges: [
     {
+      source: 'start',
+      target: 'research',
+    },
+    {
       source: 'research',
       target: 'summarize',
     },
     {
       source: 'summarize',
       target: 'write',
+    },
+    {
+      source: 'write',
+      target: 'end',
     },
   ],
   id: 'research-to-report',
@@ -644,16 +792,25 @@ export function flowNodeExtended(node: FlowNode): boolean {
   return typeof node.agentspec !== 'string';
 }
 
+/** The edges between agents: those of the start and the end order nothing. */
+export function flowAgentEdges(edges: FlowEdge[]): FlowEdge[] {
+  return edges.filter(
+    edge => edge.source !== FLOW_START && edge.target !== FLOW_END,
+  );
+}
+
 /**
  * The layers a run goes through: the agents of a layer have all their
  * inputs from the layers before, so they run together. `null` when the
- * edges close a loop (`agentspecs.flows.flow_layers`).
+ * edges close a loop (`agentspecs.flows.flow_layers`). The start's and
+ * the end's edges order nothing.
  */
 export function flowLayers(
   flow: Pick<Flow, 'nodes' | 'edges'>,
 ): string[][] | null {
+  const edges = flowAgentEdges(flow.edges);
   const incoming = new Map(flow.nodes.map(node => [node.id, 0]));
-  for (const edge of flow.edges) {
+  for (const edge of edges) {
     incoming.set(edge.target, (incoming.get(edge.target) ?? 0) + 1);
   }
   const layers: string[][] = [];
@@ -666,7 +823,7 @@ export function flowLayers(
     placed += ready.length;
     const next: string[] = [];
     for (const id of ready) {
-      for (const edge of flow.edges) {
+      for (const edge of edges) {
         if (edge.source === id) {
           const left = (incoming.get(edge.target) ?? 0) - 1;
           incoming.set(edge.target, left);
