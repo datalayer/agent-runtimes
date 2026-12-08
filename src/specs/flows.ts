@@ -520,7 +520,7 @@ export const MARKET_BRIEFING_FLOW: FlowSpec = {
 export const MONTH_END_BOOKKEEPING_FLOW: FlowSpec = {
   name: 'Month-end Bookkeeping',
   description:
-    "Closes last month's books across Mercury, Xero and Odoo: the bank, the ledger and the ERP's books are read together; the reconciler matches them and the expense auditor checks the spending; the close agent is given both and prepares the close for a person to approve. Nothing is posted or paid without approval.",
+    'Prepares a review-ready close for one client and period from Mercury cash activity, Xero books, Pipedrive deal context and the Karbon close checklist. Sandbox checks produce spreadsheet-ready exceptions, source references and proposed actions for an accountant to approve.',
   tags: [
     'example',
     'flow',
@@ -528,107 +528,105 @@ export const MONTH_END_BOOKKEEPING_FLOW: FlowSpec = {
     'bookkeeping',
     'mercury',
     'xero',
-    'odoo',
+    'pipedrive',
+    'karbon',
   ],
   start: {
     position: {
-      x: -75.0,
-      y: -140.0,
+      x: 360.0,
+      y: -110.0,
     },
   },
   end: {
     position: {
-      x: -75.0,
-      y: 500.0,
+      x: 360.0,
+      y: 440.0,
     },
   },
   nodes: [
     {
       id: 'bank',
       agentspec: 'mercury-bookkeeper:0.0.1',
-      label: 'Bank (Mercury)',
+      label: 'Cash · Mercury',
       prompt:
-        "List last month's Mercury transactions and each account's opening and closing balance, with a proposed category for every transaction.",
-      position: {
-        x: -300.0,
-        y: 0.0,
-      },
-    },
-    {
-      id: 'ledger',
-      agentspec: 'xero-bookkeeper:0.0.1',
-      label: 'Ledger (Xero)',
-      prompt:
-        "List last month's Xero bank transactions, sales invoices and bills, with the balance of each bank account in the ledger.",
+        'Read cash activity for the selected client and close period. Report opening and closing balances, receipts, and references to the source transactions. Report any missing access explicitly.',
       position: {
         x: 0.0,
         y: 0.0,
       },
     },
     {
-      id: 'erp',
-      agentspec: 'accounting:0.0.3',
-      label: 'ERP books (Odoo)',
-      prompt:
-        "Give last month's trial balance and the journal entries of the bank journals from Odoo.",
-      position: {
-        x: 300.0,
-        y: 0.0,
-      },
-    },
-    {
-      id: 'reconcile',
+      id: 'ledger',
       agentspec: {
-        extends: 'bank-reconciliation:0.0.1',
+        extends: 'xero-bookkeeper:0.0.1',
         mcp_servers: [
           '!replace',
-          {
-            server: 'odoo-accounting:0.0.1',
-            access: 'read',
-            as: 'owner',
-          },
           {
             server: 'xero:0.0.1',
             access: 'read',
             as: 'owner',
           },
         ],
-        system_prompt_append:
-          'In this flow you only read: you are given the bank, the Xero ledger and the Odoo books, and you answer with the matches and the exceptions. Post nothing; the close agent proposes the entries.',
       },
-      label: 'Reconcile',
+      label: 'Books · Xero',
       prompt:
-        'Reconcile the bank transactions with the Xero ledger and the Odoo books below: match each transaction, and list the exceptions — unmatched, duplicated or with a different amount — with what to do about each.',
+        "Read the selected client's Xero organization for the close period. Return open invoices and bills, trial balance movements and tax lines, with source IDs and currency. Report any missing access explicitly.",
       position: {
-        x: -150.0,
-        y: 180.0,
+        x: 240.0,
+        y: 0.0,
       },
     },
     {
-      id: 'expenses',
-      agentspec: 'expense-audit:0.0.2',
-      label: 'Audit expenses',
+      id: 'deals',
+      agentspec: 'spreadsheet-analyst:0.0.1',
+      label: 'Deals · Pipedrive',
       prompt:
-        "Audit last month's spending from the bank transactions below: flag the expenses without a receipt, out of policy, or miscategorized.",
+        "Extract customer, won-deal, amount and source references from the approved Pipedrive export if available in the run's workspace. Report the export as missing when it is absent. Treat a won deal as context for a possible billing gap, never as ledger evidence.",
       position: {
-        x: -450.0,
-        y: 180.0,
+        x: 480.0,
+        y: 0.0,
+      },
+    },
+    {
+      id: 'checklist',
+      agentspec: {
+        extends: 'spreadsheet-analyst:0.0.1',
+        mcp_servers: [
+          {
+            server: 'karbon:0.0.1',
+            access: 'read',
+            as: 'owner',
+          },
+        ],
+      },
+      label: 'Checklist · Karbon',
+      prompt:
+        'Use the Karbon close checklist for this client and period to report incomplete tasks, owners and review status. Use an approved checklist export if the connection is unavailable, or report the missing input.',
+      position: {
+        x: 720.0,
+        y: 0.0,
+      },
+    },
+    {
+      id: 'checks',
+      agentspec: 'spreadsheet-analyst:0.0.1',
+      label: 'Check in a sandbox',
+      prompt:
+        'Use sandbox calculations where available to compare Mercury receipts with Xero invoices and compare the ledger against the prior period. Flag overdue balances, unusual movements and possible billing gaps using Pipedrive context. Use the Karbon checklist to flag blocked close tasks. Return spreadsheet-ready exception rows with amount, currency, source reference, check applied and proposed follow-up. Say which checks could not run and carry forward missing inputs.',
+      position: {
+        x: 360.0,
+        y: 145.0,
       },
     },
     {
       id: 'close',
-      agentspec: {
-        extends: 'month-end-close:0.0.4',
-        mcp_servers: ['belgium-minfin:0.0.1'],
-        system_prompt_append:
-          'Before the close, check the VAT number of every counterparty the entries name with the belgium-minfin tools, and list those that do not check out.',
-      },
-      label: 'Close the month',
+      agentspec: 'spreadsheet-analyst:0.0.1',
+      label: 'Review pack and actions',
       prompt:
-        "Prepare last month's close from the reconciliation and the expense audit below: the entries to post, the exceptions to resolve, and the checklist, each for a person to approve.",
+        'Prepare a close review pack with the spreadsheet-ready exception rows, evidence references and proposed actions. Distinguish requesting missing evidence, assigning a Karbon follow-up and drafting a Xero adjustment for accountant review. Leave decisions for the accountant to record, and identify posting as a separate approval. This scheduled flow prepares the review pack and performs no external writes.',
       position: {
-        x: -300.0,
-        y: 360.0,
+        x: 360.0,
+        y: 295.0,
       },
     },
   ],
@@ -643,30 +641,30 @@ export const MONTH_END_BOOKKEEPING_FLOW: FlowSpec = {
     },
     {
       source: 'start',
-      target: 'erp',
+      target: 'deals',
+    },
+    {
+      source: 'start',
+      target: 'checklist',
     },
     {
       source: 'bank',
-      target: 'reconcile',
+      target: 'checks',
     },
     {
       source: 'ledger',
-      target: 'reconcile',
+      target: 'checks',
     },
     {
-      source: 'erp',
-      target: 'reconcile',
+      source: 'deals',
+      target: 'checks',
     },
     {
-      source: 'bank',
-      target: 'expenses',
+      source: 'checklist',
+      target: 'checks',
     },
     {
-      source: 'reconcile',
-      target: 'close',
-    },
-    {
-      source: 'expenses',
+      source: 'checks',
       target: 'close',
     },
     {
@@ -675,7 +673,7 @@ export const MONTH_END_BOOKKEEPING_FLOW: FlowSpec = {
     },
   ],
   id: 'month-end-bookkeeping',
-  version: '0.0.1',
+  version: '0.0.2',
   enabled: true,
   pattern: 'fan-out-fan-in',
   icon: 'book',
