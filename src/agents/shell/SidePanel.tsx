@@ -361,7 +361,10 @@ function useConversationCalls(names: readonly string[]): {
 }
 
 /** A workspace's side panel: what fills its slot for this agent, closed to start with. */
-export function useSidePanel(side: SidePanelSide): SidePanelState {
+export function useSidePanel(
+  side: SidePanelSide,
+  initialSidePanel?: SidePanelSide,
+): SidePanelState {
   const slot = useSlotComponents(
     SIDE_PANEL_SLOTS[side],
   ) as AgentSidePanelComponent[];
@@ -428,8 +431,9 @@ export function useSidePanel(side: SidePanelSide): SidePanelState {
   const [wideAtStart] = useState(
     () => typeof window === 'undefined' || window.innerWidth >= NARROW_AT_START,
   );
-  const atStart =
-    wideAtStart && components.some(component => component.panel?.openAtStart);
+  const atStart = initialSidePanel
+    ? initialSidePanel === side && components.length > 0
+    : wideAtStart && components.some(component => component.panel?.openAtStart);
   const open = sidePanelOpen(fromCalls, person, atStart);
   const latest =
     person && (!fromCalls || laterThan(person, fromCalls)) ? person : fromCalls;
@@ -594,7 +598,10 @@ export const SIDE_PANELS_SHOWN: Record<SidePanelSide, SidePanelTab[]> = {
 };
 
 /** The workspace's two side panels, decided together. */
-export function useSidePanels(rowRef: RefObject<HTMLElement | null>): {
+export function useSidePanels(
+  rowRef: RefObject<HTMLElement | null>,
+  initialSidePanel?: SidePanelSide,
+): {
   left: SidePanelState;
   right: SidePanelState;
   narrow: boolean;
@@ -608,8 +615,8 @@ export function useSidePanels(rowRef: RefObject<HTMLElement | null>): {
         : panel,
     [width],
   );
-  const left = half(useSidePanel('left'));
-  const right = half(useSidePanel('right'));
+  const left = half(useSidePanel('left', initialSidePanel));
+  const right = half(useSidePanel('right', initialSidePanel));
   const narrow = width > 0 && width < SIDE_PANEL_NARROW;
   const leftNames = left.tabs.map(tab => `${tab.id}:${tab.label}`).join(',');
   const rightNames = right.tabs.map(tab => `${tab.id}:${tab.label}`).join(',');

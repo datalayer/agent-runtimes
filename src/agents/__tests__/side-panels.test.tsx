@@ -204,9 +204,15 @@ describe('open or closed, from the conversation', () => {
 });
 
 /** The shell's part: both toggles, both panels, a view between them. */
-function Shell({ rowWidth = 1600 }: { rowWidth?: number }): React.JSX.Element {
+function Shell({
+  rowWidth = 1600,
+  initialSidePanel,
+}: {
+  rowWidth?: number;
+  initialSidePanel?: 'left' | 'right';
+}): React.JSX.Element {
   const rowRef = React.useRef<HTMLDivElement | null>(null);
-  const panels = useSidePanels(rowRef);
+  const panels = useSidePanels(rowRef, initialSidePanel);
   return (
     <div>
       <SidePanelToggle panel={panels.left} />
@@ -220,7 +226,7 @@ function Shell({ rowWidth = 1600 }: { rowWidth?: number }): React.JSX.Element {
   );
 }
 
-const mount = (plugins: PluginRef[]) => {
+const mount = (plugins: PluginRef[], initialSidePanel?: 'left' | 'right') => {
   const reactor = buildReactorFromPlugins(plugins);
   registerReactor(reactor);
   act(() => {
@@ -228,7 +234,7 @@ const mount = (plugins: PluginRef[]) => {
   });
   const view = render(
     <ThemeProvider>
-      <Shell />
+      <Shell initialSidePanel={initialSidePanel} />
     </ThemeProvider>,
   );
   return { reactor, view };
@@ -244,6 +250,38 @@ const rightPanel = () =>
   document.querySelector<HTMLElement>('[data-agent-right-panel]');
 const rightToggle = () =>
   document.querySelector<HTMLButtonElement>('[data-agent-right-panel-toggle]');
+
+it('opens the host’s chosen panel and overrides the plugin defaults', () => {
+  mount(
+    [
+      ...agentUiPluginsFor([{ plugin: 'page-sheet', placement: 'right' }]),
+      definePlugin({
+        name: 'test-default-left-panel',
+        build: () => ({
+          components: [
+            {
+              slot: 'agent.leftPanel',
+              id: 'about',
+              Component: () => <p>About</p>,
+              panel: { label: 'About the agent', openAtStart: true },
+            },
+          ],
+        }),
+      }) as PluginRef,
+    ],
+    'right',
+  );
+  expect(rightPanel()?.hasAttribute('data-open')).toBe(true);
+  expect(
+    document
+      .querySelector('[data-agent-left-panel]')
+      ?.hasAttribute('data-open'),
+  ).toBe(false);
+  fireEvent.click(
+    rightPanel()!.querySelector('[data-agent-right-panel-close]')!,
+  );
+  expect(rightPanel()?.hasAttribute('data-open')).toBe(false);
+});
 
 describe('the deck placed in the right panel', () => {
   const placed = () =>

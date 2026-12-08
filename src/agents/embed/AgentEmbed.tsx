@@ -38,6 +38,8 @@ export type AgentEmbedProps = AgentPresetOptions & {
   agentId?: string;
   /** Whether the shell draws its own header row above the views. */
   showHeader?: boolean;
+  /** Which sidebar opens by default when its content is available. */
+  initialSidePanel?: 'left' | 'right';
   /** Extra controls for the chat's own header, beside the agent's name. */
   chatHeaderActions?: ReactNode;
   /** The host's own controls for the workspace header row. */
@@ -80,6 +82,7 @@ export type AgentEmbedProps = AgentPresetOptions & {
 export function AgentEmbed({
   agentId = '',
   showHeader = false,
+  initialSidePanel,
   chatHeaderActions,
   headerActions,
   headerContainer,
@@ -250,6 +253,7 @@ export function AgentEmbed({
       manageReactor={false}
       showViewSelector={preset.showViewSelector}
       showHeader={showHeader}
+      initialSidePanel={initialSidePanel}
       chatHeaderActions={chatHeaderActions}
       headerActions={headerActions}
       headerContainer={headerContainer}

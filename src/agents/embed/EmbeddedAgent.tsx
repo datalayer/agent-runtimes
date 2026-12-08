@@ -241,6 +241,7 @@ export type AgentRendererExtras = Partial<
     | 'computer'
     | 'sidebar'
     | 'autoFocusPrompt'
+    | 'initialSidePanel'
     | 'showMcpMenu'
     | 'showSkillsMenu'
     | 'showInlineEquipmentMenus'
