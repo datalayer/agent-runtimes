@@ -37,10 +37,14 @@ class CostMonitoringCapability(AbstractCapability[Any]):
 
     _price_per_input: float | None = field(default=None, init=False, repr=False)
     _price_per_output: float | None = field(default=None, init=False, repr=False)
-    #: The prices per token found for each model, by the run's model name.
-    _prices: dict[str, tuple[float | None, float | None]] = field(
+    #: The prices per token found for each model, by the run's model name:
+    #: a price found only, so a model whose price was not found is looked up
+    #: again at its next run.
+    _prices: dict[str, tuple[float, float]] = field(
         default_factory=dict, init=False, repr=False
     )
+    #: The models whose price was not found, warned of once each.
+    _unpriced_warned: set[str] = field(default_factory=set, init=False, repr=False)
     _emitters: dict[str, Any] = field(default_factory=dict, init=False, repr=False)
 
     def _get_emitter(self) -> Any:
@@ -85,11 +89,19 @@ class CostMonitoringCapability(AbstractCapability[Any]):
         """Set the prices per token of ``model_id``: the catalogue's list price
         (agentspecs, the one ai-inference meters every call with and OTEL
         prices the turn tokens with), else ``genai-prices``'s for a model the
-        catalogue does not price; ``None`` for a model neither knows.
+        catalogue does not price; ``None`` for a model neither knows, and
+        nothing kept for it: the next run looks it up again.
         """
-        if model_id not in self._prices:
-            self._prices[model_id] = self._prices_of(model_id)
-        self._price_per_input, self._price_per_output = self._prices[model_id]
+        prices = self._prices.get(model_id)
+        if prices is None:
+            found = self._prices_of(model_id)
+            if found[0] is not None and found[1] is not None:
+                prices = (found[0], found[1])
+                self._prices[model_id] = prices
+        if prices is None:
+            self._price_per_input = self._price_per_output = None
+            return
+        self._price_per_input, self._price_per_output = prices
 
     def _prices_of(self, model_name: str) -> tuple[float | None, float | None]:
         from agent_runtimes.specs.models import get_model
@@ -203,10 +215,13 @@ class CostMonitoringCapability(AbstractCapability[Any]):
         except Exception:
             pass
 
-        logger.warning(
-            "CostMonitoringCapability: no price is known for %s: its runs cost 0.",
-            model_name,
-        )
+        if model_name not in self._unpriced_warned:
+            self._unpriced_warned.add(model_name)
+            logger.warning(
+                "CostMonitoringCapability: no price is known for %s: its runs are "
+                "counted unpriced (pricingResolved false), looked up again at each run.",
+                model_name,
+            )
         return None, None
 
     def _calculate_run_cost(self, input_tokens: int, output_tokens: int) -> float:
@@ -241,6 +256,10 @@ class CostMonitoringCapability(AbstractCapability[Any]):
         model = self._run_model(ctx.model)
         self._resolve_prices(model)
         run_cost_usd = self._calculate_run_cost(input_tokens, output_tokens)
+        # A run with no price is said unpriced, never a cost of 0 alone.
+        pricing_resolved = (
+            self._price_per_input is not None and self._price_per_output is not None
+        )
 
         store = get_cost_store()
         tracked = store.record_run(
@@ -251,9 +270,7 @@ class CostMonitoringCapability(AbstractCapability[Any]):
             run_cost_usd=run_cost_usd,
             price_per_input_token=self._price_per_input,
             price_per_output_token=self._price_per_output,
-            pricing_resolved=(
-                self._price_per_input is not None and self._price_per_output is not None
-            ),
+            pricing_resolved=pricing_resolved,
         )
 
         emitter = self._get_emitter()
@@ -265,6 +282,7 @@ class CostMonitoringCapability(AbstractCapability[Any]):
                 "gen_ai.usage.output_tokens": output_tokens,
                 "gen_ai.usage.total_tokens": input_tokens + output_tokens,
                 "gen_ai.usage.cost_usd": run_cost_usd,
+                "gen_ai.usage.pricing_resolved": pricing_resolved,
                 "agent.cost.cumulative_usd": tracked.cumulative_cost_usd,
             }
 

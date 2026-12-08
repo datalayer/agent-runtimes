@@ -104,7 +104,7 @@ def test_the_baseline_names_the_agents_own_model(
 # --- an agent's AG-UI transport ----------------------------------------------------------
 
 
-def _agui_run(agent_id: str, model: Any) -> Any:
+def _agui_run(agent_id: str, model: Any, agent_model: Any = None) -> Any:
     from pydantic_ai import Agent
     from pydantic_ai.models.test import TestModel
     from starlette.testclient import TestClient
@@ -112,7 +112,7 @@ def _agui_run(agent_id: str, model: Any) -> Any:
     from agent_runtimes.transports.agui import AGUITransport
 
     class Adapter:
-        _agent = Agent(TestModel(custom_output_text="Hello back"))
+        _agent = Agent(agent_model or TestModel(custom_output_text="Hello back"))
         _agent_id = agent_id
 
     run: Dict[str, Any] = {
@@ -157,7 +157,13 @@ def test_an_agui_turn_naming_a_model_counts_its_tokens_under_it(
 # --- an agent's Vercel AI transport ------------------------------------------------------
 
 
-def _vercel_run(agent_id: str, model: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
+def _vercel_run(
+    agent_id: str,
+    model: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    agent_model: Any = None,
+    provider: str = "local",
+) -> Any:
     from pydantic_ai import Agent
     from pydantic_ai.models.test import TestModel
     from starlette.applications import Starlette
@@ -166,10 +172,10 @@ def _vercel_run(agent_id: str, model: Any, monkeypatch: pytest.MonkeyPatch) -> A
 
     from agent_runtimes.transports.vercel_ai import VercelAITransport
 
-    monkeypatch.setenv("AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE", "local")
+    monkeypatch.setenv("AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE", provider)
 
     class Adapter:
-        _agent = Agent(TestModel(custom_output_text="Hello back"))
+        _agent = Agent(agent_model or TestModel(custom_output_text="Hello back"))
         _agent_id = agent_id
 
     transport = VercelAITransport(Adapter(), agent_id=agent_id)
@@ -199,6 +205,76 @@ def test_a_vercel_ai_turn_naming_no_model_counts_its_tokens_under_the_agents_own
     turn = recorded.turns[0]
     assert turn["protocol"] == "vercel-ai" and turn["model"] == SONNET
     assert turn["input_tokens"] > 0 and turn["output_tokens"] > 0
+
+
+def test_a_vercel_ai_turn_naming_a_model_through_ai_inference_counts_under_it(
+    desk: str, recorded: _Recorder, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On Datalayer inference the requested model is wrapped in the model
+    object that calls ai-inference: the turn is still counted under the
+    model it named, not the agent's own."""
+    from pydantic_ai.models.test import TestModel
+
+    from agent_runtimes.models import models
+
+    wrapped: List[str] = []
+
+    def through_ai_inference(model: str, *args: Any, **kwargs: Any) -> Any:
+        wrapped.append(model)
+        return TestModel(custom_output_text="On Qwen")
+
+    monkeypatch.setattr(
+        models, "resolve_model_for_inference_provider", through_ai_inference
+    )
+    monkeypatch.setattr(offered, "inference_refusal", lambda *args, **kwargs: None)
+    response = _vercel_run(desk, QWEN, monkeypatch, provider="datalayer")
+    assert response.status_code == 200
+    assert wrapped == [QWEN]
+    assert [t["model"] for t in recorded.turns] == [QWEN]
+
+
+# --- a switch during a turn ---------------------------------------------------------------
+
+
+def _switching_model(agent_id: str) -> Any:
+    """A model that switches its agent to Qwen while it answers, as the
+    configure-from-spec route does: the stored spec names Qwen from then on."""
+    from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart
+    from pydantic_ai.models.function import AgentInfo, FunctionModel
+
+    def switch() -> None:
+        agent_routes._agentspecs[agent_id] = {
+            **agent_routes._agentspecs[agent_id],
+            "model": QWEN,
+        }
+
+    def answer(messages: List[ModelMessage], info: AgentInfo) -> ModelResponse:
+        switch()
+        return ModelResponse(parts=[TextPart("Hello back")])
+
+    async def stream(messages: List[ModelMessage], info: AgentInfo) -> Any:
+        switch()
+        yield "Hello back"
+
+    return FunctionModel(answer, stream_function=stream)
+
+
+def test_an_agui_turn_switched_from_keeps_the_model_it_started_on(
+    desk: str, recorded: _Recorder
+) -> None:
+    response = _agui_run(desk, None, agent_model=_switching_model(desk))
+    assert response.status_code == 200
+    assert agent_routes._agentspecs[desk]["model"] == QWEN
+    assert [t["model"] for t in recorded.turns] == [SONNET]
+
+
+def test_a_vercel_ai_turn_switched_from_keeps_the_model_it_started_on(
+    desk: str, recorded: _Recorder, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    response = _vercel_run(desk, None, monkeypatch, agent_model=_switching_model(desk))
+    assert response.status_code == 200
+    assert agent_routes._agentspecs[desk]["model"] == QWEN
+    assert [t["model"] for t in recorded.turns] == [SONNET]
 
 
 # --- the agent's cost counter ------------------------------------------------------------
@@ -282,3 +358,48 @@ async def test_the_cost_counter_prices_each_run_by_its_own_model(
         pytest.approx(float(get_model(m).pricing.output_usd_per_million))
         for m in (SONNET, QWEN)
     ]
+
+
+@pytest.mark.asyncio
+async def test_a_model_whose_price_was_not_found_is_looked_up_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A miss is not kept: the run is unpriced (pricingResolved false), and the
+    next run of the model, once a price is found, is priced."""
+    from agent_runtimes.monitoring import cost_monitoring
+    from agent_runtimes.monitoring.cost_monitoring import CostMonitoringCapability
+
+    kept: List[Dict[str, Any]] = []
+
+    class Store:
+        def register_agent(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        def record_run(self, **kwargs: Any) -> Any:
+            kept.append(kwargs)
+            return SimpleNamespace(cumulative_cost_usd=0.0)
+
+    monkeypatch.setattr(cost_monitoring, "get_cost_store", lambda: Store())
+    answers = iter([(None, None), (None, None), (1e-6, 2e-6), (9.0, 9.0)])
+    asked: List[str] = []
+
+    def prices_of(self: Any, model_name: str) -> Any:
+        asked.append(model_name)
+        return next(answers)
+
+    monkeypatch.setattr(CostMonitoringCapability, "_prices_of", prices_of)
+    monitor = CostMonitoringCapability(agent_id="desk", model_name=SONNET)
+    for _ in range(3):
+        ctx = SimpleNamespace(
+            model=_ai_inference_model(SONNET),
+            usage=SimpleNamespace(input_tokens=1_000_000, output_tokens=1_000_000),
+        )
+        await monitor.before_run(ctx)
+        await monitor.after_run(ctx, result=None)
+    assert [k["pricing_resolved"] for k in kept] == [False, True, True]
+    assert kept[0]["run_cost_usd"] == 0.0
+    assert kept[1]["run_cost_usd"] == pytest.approx(3.0)
+    assert kept[2]["run_cost_usd"] == pytest.approx(3.0)
+    # Asked at each step until found (before and after the first run, then
+    # before the second), and never again once found.
+    assert asked == [SONNET, SONNET, SONNET]
