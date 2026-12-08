@@ -128,18 +128,29 @@ def _warn_once(key: str, message: str, *args: Any) -> None:
 
 
 def turn_model_id(agent_id: str | None, requested: Any) -> str | None:
-    """The model a turn of this agent ran on, by the catalogue's id.
+    """The model a turn of this agent runs on, by the catalogue's id.
 
-    The model the request named, else the agent's own (its stored creation
-    spec's ``model``, which a switch moves): an empty request model is the
-    agent's own (`run_model_refusal`). What the turn's token metrics are
-    counted under, so that OTEL prices them by the catalogue, as ai-inference
-    meters the call.
+    Read when the turn starts, before its run, and kept for its metrics: a
+    switch recreates the agent under the same id, so the stored spec read at
+    the turn's end may name the model switched to, not the one it ran on.
+
+    The model the request named (a string, or the model object a caller
+    handed in), else the agent's own (its stored creation spec's ``model``,
+    which a switch moves): an empty request model is the agent's own
+    (`run_model_refusal`). What the turn's token metrics are counted under,
+    so that OTEL prices them by the catalogue, as ai-inference meters the call.
 
     A model the catalogue does not know is said as given, warned of once;
     a turn whose model cannot be told names none, warned of once: no
     model is guessed.
     """
+    if requested is not None and not isinstance(requested, str):
+        said = catalogue_id_of(requested) or str(
+            getattr(requested, "model_id", "") or ""
+        )
+        if said:
+            return said
+        requested = None
     said = requested.strip() if isinstance(requested, str) else ""
     if not said and agent_id:
         from agent_runtimes.routes.agents import get_stored_agent_spec

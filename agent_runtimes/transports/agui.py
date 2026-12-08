@@ -592,6 +592,11 @@ class AGUITransport(BaseTransport):
                     from starlette.responses import JSONResponse
 
                     return JSONResponse({"detail": not_offered}, status_code=400)
+                # The model the turn runs on, read now, before the run: a
+                # switch during it recreates the agent under the same id.
+                from ..models.offered import turn_model_id
+
+                turn_model = turn_model_id(transport_self._agent_id, model)
                 run_model: Any = model
                 if isinstance(model, str) and model:
                     from ..models.models import RequestModelRefused, model_of_request
@@ -715,7 +720,7 @@ class AGUITransport(BaseTransport):
                                 protocol="ag-ui",
                                 stop_reason="end_turn",
                                 success=True,
-                                model=model if isinstance(model, str) else None,
+                                model=turn_model,
                                 tool_call_count=total_tool_calls
                                 or int(getattr(usage, "tool_calls", 0) or 0),
                                 input_tokens=int(
@@ -750,7 +755,7 @@ class AGUITransport(BaseTransport):
                                 protocol="ag-ui",
                                 stop_reason="end_turn",
                                 success=True,
-                                model=model if isinstance(model, str) else None,
+                                model=turn_model,
                                 tool_call_count=int(
                                     getattr(usage, "tool_calls", 0) or 0
                                 ),
@@ -950,7 +955,7 @@ class AGUITransport(BaseTransport):
                             protocol="ag-ui",
                             stop_reason="cancelled",
                             success=False,
-                            model=model if isinstance(model, str) else None,
+                            model=turn_model,
                             tool_call_count=0,
                             input_tokens=0,
                             output_tokens=0,
@@ -976,7 +981,7 @@ class AGUITransport(BaseTransport):
                             protocol="ag-ui",
                             stop_reason="error",
                             success=False,
-                            model=model if isinstance(model, str) else None,
+                            model=turn_model,
                             tool_call_count=0,
                             input_tokens=0,
                             output_tokens=0,

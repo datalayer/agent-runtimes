@@ -1113,6 +1113,12 @@ class VercelAITransport(BaseTransport):
             from starlette.responses import JSONResponse
 
             return JSONResponse({"detail": refusal}, status_code=400)
+        # The model the turn runs on, read now: before a requested model is
+        # wrapped in the model object that calls ai-inference, and before a
+        # switch during the run recreates the agent under the same id.
+        from ..models.offered import turn_model_id
+
+        turn_model = turn_model_id(self._agent_id, model)
         if effective_inference_provider == "datalayer" and isinstance(model, str):
             # Request body model strings must be wrapped so calls are proxied
             # through datalayer-ai-inference instead of direct/local routing.
@@ -1385,7 +1391,7 @@ class VercelAITransport(BaseTransport):
                 protocol="vercel-ai",
                 stop_reason="end_turn",
                 success=True,
-                model=model if isinstance(model, str) else None,
+                model=turn_model,
                 tool_call_count=tool_call_count,
                 input_tokens=input_tokens,
                 output_tokens=output_tokens,
