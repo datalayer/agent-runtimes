@@ -94,6 +94,79 @@ def catalogue_id(name: str) -> str | None:
     return spec.id if spec is not None else None
 
 
+def catalogue_id_of(model: Any) -> str | None:
+    """The catalogue's id of the model a run is on, or ``None``.
+
+    A string is read as `catalogue_id` reads it. A pydantic-ai model is read
+    by its name: a call through ai-inference names the catalogue's id
+    (``bedrock:…``) under the ``openai`` system, so its ``model_id`` is
+    ``openai:bedrock:…``, which no catalogue knows; a provider called directly
+    names its model apart from it (``system`` ``bedrock``, name
+    ``us.anthropic.…``), so ``<system>:<name>`` is tried too.
+    """
+    if isinstance(model, str):
+        return catalogue_id(model)
+    name = str(getattr(model, "model_name", "") or "").strip()
+    if not name:
+        return None
+    found = catalogue_id(name)
+    if found is not None:
+        return found
+    system = str(getattr(model, "system", "") or "").strip()
+    return catalogue_id(f"{system}:{name}") if system else None
+
+
+#: What `turn_model_id` warned of already: each said once per process.
+_TURN_MODEL_WARNED: set[str] = set()
+
+
+def _warn_once(key: str, message: str, *args: Any) -> None:
+    if key in _TURN_MODEL_WARNED:
+        return
+    _TURN_MODEL_WARNED.add(key)
+    logger.warning(message, *args)
+
+
+def turn_model_id(agent_id: str | None, requested: Any) -> str | None:
+    """The model a turn of this agent ran on, by the catalogue's id.
+
+    The model the request named, else the agent's own (its stored creation
+    spec's ``model``, which a switch moves): an empty request model is the
+    agent's own (`run_model_refusal`). What the turn's token metrics are
+    counted under, so that OTEL prices them by the catalogue, as ai-inference
+    meters the call.
+
+    A model the catalogue does not know is said as given, warned of once;
+    a turn whose model cannot be told names none, warned of once: no
+    model is guessed.
+    """
+    said = requested.strip() if isinstance(requested, str) else ""
+    if not said and agent_id:
+        from agent_runtimes.routes.agents import get_stored_agent_spec
+
+        own = (get_stored_agent_spec(agent_id) or {}).get("model")
+        said = own.strip() if isinstance(own, str) else ""
+    if not said:
+        _warn_once(
+            f"unknown-agent:{agent_id}",
+            "The model of agent %s's turns is not known here (no model in the "
+            "request, no creation spec): its token metrics name no model, and "
+            "OTEL cannot price them.",
+            agent_id,
+        )
+        return None
+    found = catalogue_id(said)
+    if found is None:
+        _warn_once(
+            f"unknown-model:{said}",
+            "%s is not a model of the catalogue: its turns' token metrics name it "
+            "as said, and OTEL cannot price them.",
+            said,
+        )
+        return said
+    return found
+
+
 #: The key under which ai-inference lists its typed-decision models.
 DECISION_MODELS_KEY = "decision_models"
 

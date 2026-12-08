@@ -683,11 +683,18 @@ def record_prompt_turn_completion(
 
     This function is safe to call from request paths: failures are swallowed
     and logged without affecting prompt execution.
+
+    ``model`` is the model the request named, ``None`` when it named none:
+    the metrics are counted under the model the turn ran on, by the
+    catalogue's id (`turn_model_id`): the request's, else the agent's own.
     """
     emitter = _get_emitter(user_jwt_token=user_jwt_token)
     if emitter is None:
         return
     try:
+        from agent_runtimes.models.offered import turn_model_id
+
+        model = turn_model_id(agent_id, model)
         emitter.record(
             prompt=prompt,
             response=response,
