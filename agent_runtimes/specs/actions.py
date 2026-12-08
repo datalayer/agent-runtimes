@@ -778,10 +778,19 @@ SERVER_ACTIONS: Dict[str, ServerActionsSpec] = {
             },
         }
     ),
+    "hubspot": ServerActionsSpec.model_validate(
+        {"checked": None, "default": [], "tools": {}, "conditions": {}, "signs": {}}
+    ),
     "huggingface": ServerActionsSpec.model_validate(
         {"checked": None, "default": [], "tools": {}, "conditions": {}, "signs": {}}
     ),
+    "ignition": ServerActionsSpec.model_validate(
+        {"checked": None, "default": [], "tools": {}, "conditions": {}, "signs": {}}
+    ),
     "kaggle": ServerActionsSpec.model_validate(
+        {"checked": None, "default": [], "tools": {}, "conditions": {}, "signs": {}}
+    ),
+    "karbon": ServerActionsSpec.model_validate(
         {"checked": None, "default": [], "tools": {}, "conditions": {}, "signs": {}}
     ),
     "kiwi": ServerActionsSpec.model_validate(
@@ -827,6 +836,9 @@ SERVER_ACTIONS: Dict[str, ServerActionsSpec] = {
             "conditions": {},
             "signs": {},
         }
+    ),
+    "mercury": ServerActionsSpec.model_validate(
+        {"checked": None, "default": [], "tools": {}, "conditions": {}, "signs": {}}
     ),
     "odoo": ServerActionsSpec.model_validate(
         {
@@ -947,6 +959,9 @@ SERVER_ACTIONS: Dict[str, ServerActionsSpec] = {
             "signs": {},
         }
     ),
+    "pipedrive": ServerActionsSpec.model_validate(
+        {"checked": None, "default": [], "tools": {}, "conditions": {}, "signs": {}}
+    ),
     "salesforce": ServerActionsSpec.model_validate(
         {"checked": None, "default": [], "tools": {}, "conditions": {}, "signs": {}}
     ),
@@ -1021,6 +1036,9 @@ SERVER_ACTIONS: Dict[str, ServerActionsSpec] = {
         }
     ),
     "x": ServerActionsSpec.model_validate(
+        {"checked": None, "default": [], "tools": {}, "conditions": {}, "signs": {}}
+    ),
+    "xero": ServerActionsSpec.model_validate(
         {"checked": None, "default": [], "tools": {}, "conditions": {}, "signs": {}}
     ),
 }

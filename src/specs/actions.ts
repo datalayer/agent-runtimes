@@ -848,13 +848,31 @@ export const SERVER_ACTIONS: Record<string, ServerActionsSpec> = {
       send_message: 'message_text',
     },
   },
+  hubspot: {
+    default: [],
+    tools: {},
+    conditions: {},
+    signs: {},
+  },
   huggingface: {
     default: [],
     tools: {},
     conditions: {},
     signs: {},
   },
+  ignition: {
+    default: [],
+    tools: {},
+    conditions: {},
+    signs: {},
+  },
   kaggle: {
+    default: [],
+    tools: {},
+    conditions: {},
+    signs: {},
+  },
+  karbon: {
     default: [],
     tools: {},
     conditions: {},
@@ -900,6 +918,12 @@ export const SERVER_ACTIONS: Record<string, ServerActionsSpec> = {
       get_session_status: ['read'],
       close_session: ['write'],
     },
+    conditions: {},
+    signs: {},
+  },
+  mercury: {
+    default: [],
+    tools: {},
     conditions: {},
     signs: {},
   },
@@ -1016,6 +1040,12 @@ export const SERVER_ACTIONS: Record<string, ServerActionsSpec> = {
     conditions: {},
     signs: {},
   },
+  pipedrive: {
+    default: [],
+    tools: {},
+    conditions: {},
+    signs: {},
+  },
   salesforce: {
     default: [],
     tools: {},
@@ -1088,6 +1118,12 @@ export const SERVER_ACTIONS: Record<string, ServerActionsSpec> = {
     signs: {},
   },
   x: {
+    default: [],
+    tools: {},
+    conditions: {},
+    signs: {},
+  },
+  xero: {
     default: [],
     tools: {},
     conditions: {},
