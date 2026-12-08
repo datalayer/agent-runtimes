@@ -222,6 +222,28 @@ HF_TOKEN_SPEC_0_0_1 = EnvvarSpec(
     emoji="🔑",
 )
 
+HUBSPOT_MCP_ACCESS_TOKEN_SPEC_0_0_1 = EnvvarSpec(
+    id="HUBSPOT_MCP_ACCESS_TOKEN",
+    version="0.0.1",
+    name="HubSpot MCP access token",
+    description="OAuth access token issued for the HubSpot MCP server. Keep it in Secrets and obtain a fresh access token from the provider when it expires.",
+    registrationUrl="https://developers.hubspot.com/ai-tools/mcp",
+    tags=["authentication", "oauth", "hubspot"],
+    icon="key",
+    emoji="🔑",
+)
+
+IGNITION_MCP_ACCESS_TOKEN_SPEC_0_0_1 = EnvvarSpec(
+    id="IGNITION_MCP_ACCESS_TOKEN",
+    version="0.0.1",
+    name="Ignition MCP access token",
+    description="OAuth access token issued for the Ignition MCP server. Keep it in Secrets and obtain a fresh access token from the provider when it expires.",
+    registrationUrl="https://support.ignitionapp.com/en/articles/15516480-using-the-ignition-mcp-with-your-ai-assistant",
+    tags=["authentication", "oauth", "ignition"],
+    icon="key",
+    emoji="🔑",
+)
+
 KAGGLE_API_TOKEN_SPEC_0_0_1 = EnvvarSpec(
     id="KAGGLE_API_TOKEN",
     version="0.0.1",
@@ -229,6 +251,17 @@ KAGGLE_API_TOKEN_SPEC_0_0_1 = EnvvarSpec(
     description="API token for accessing Kaggle datasets, competitions, notebooks, and models. Required for Kaggle MCP server authentication.",
     registrationUrl="https://www.kaggle.com/settings/account",
     tags=["authentication", "api-key", "kaggle", "data"],
+    icon="key",
+    emoji="🔑",
+)
+
+KARBON_MCP_ACCESS_TOKEN_SPEC_0_0_1 = EnvvarSpec(
+    id="KARBON_MCP_ACCESS_TOKEN",
+    version="0.0.1",
+    name="Karbon MCP access token",
+    description="OAuth access token issued for the Karbon MCP server. Keep it in Secrets and obtain a fresh access token from the provider when it expires.",
+    registrationUrl="https://developers.karbonhq.com/llms.txt",
+    tags=["authentication", "oauth", "karbon"],
     icon="key",
     emoji="🔑",
 )
@@ -251,6 +284,17 @@ LLM_API_KEY_SPEC_0_0_1 = EnvvarSpec(
     description="The model provider's key the OpenHands CLI reads, with LLM_MODEL, when started with --override-with-envs. Required by the OpenHands harness; the person's own key at their provider.",
     registrationUrl="https://docs.openhands.dev/openhands/usage/cli/installation",
     tags=["authentication", "api-key", "openhands", "harness"],
+    icon="key",
+    emoji="🔑",
+)
+
+MERCURY_MCP_ACCESS_TOKEN_SPEC_0_0_1 = EnvvarSpec(
+    id="MERCURY_MCP_ACCESS_TOKEN",
+    version="0.0.1",
+    name="Mercury MCP access token",
+    description="OAuth access token issued for the Mercury MCP server. Keep it in Secrets and obtain a fresh access token from the provider when it expires.",
+    registrationUrl="https://docs.mercury.com/docs/what-is-mercury-mcp",
+    tags=["authentication", "oauth", "mercury"],
     icon="key",
     emoji="🔑",
 )
@@ -376,6 +420,17 @@ UNSPLASH_TIER_SPEC_0_0_1 = EnvvarSpec(
     emoji="⚙️",
 )
 
+XERO_MCP_ACCESS_TOKEN_SPEC_0_0_1 = EnvvarSpec(
+    id="XERO_MCP_ACCESS_TOKEN",
+    version="0.0.1",
+    name="Xero MCP access token",
+    description="OAuth access token issued for the Xero MCP server. Keep it in Secrets and obtain a fresh access token from the provider when it expires.",
+    registrationUrl="https://developer.xero.com/documentation/guides/remote-mcp/overview/",
+    tags=["authentication", "oauth", "xero"],
+    icon="key",
+    emoji="🔑",
+)
+
 X_BEARER_TOKEN_SPEC_0_0_1 = EnvvarSpec(
     id="X_BEARER_TOKEN",
     version="0.0.1",
@@ -410,9 +465,13 @@ ENVVAR_CATALOG: Dict[str, EnvvarSpec] = {
     "GOOGLE_OAUTH_CLIENT_ID": GOOGLE_OAUTH_CLIENT_ID_SPEC_0_0_1,
     "GOOGLE_OAUTH_CLIENT_SECRET": GOOGLE_OAUTH_CLIENT_SECRET_SPEC_0_0_1,
     "HF_TOKEN": HF_TOKEN_SPEC_0_0_1,
+    "HUBSPOT_MCP_ACCESS_TOKEN": HUBSPOT_MCP_ACCESS_TOKEN_SPEC_0_0_1,
+    "IGNITION_MCP_ACCESS_TOKEN": IGNITION_MCP_ACCESS_TOKEN_SPEC_0_0_1,
     "KAGGLE_API_TOKEN": KAGGLE_API_TOKEN_SPEC_0_0_1,
+    "KARBON_MCP_ACCESS_TOKEN": KARBON_MCP_ACCESS_TOKEN_SPEC_0_0_1,
     "LINKEDIN_LI_AT": LINKEDIN_LI_AT_SPEC_0_0_1,
     "LLM_API_KEY": LLM_API_KEY_SPEC_0_0_1,
+    "MERCURY_MCP_ACCESS_TOKEN": MERCURY_MCP_ACCESS_TOKEN_SPEC_0_0_1,
     "OPENAI_API_KEY": OPENAI_API_KEY_SPEC_0_0_1,
     "OPENROUTER_API_KEY": OPENROUTER_API_KEY_SPEC_0_0_1,
     "PEXELS_API_KEY": PEXELS_API_KEY_SPEC_0_0_1,
@@ -424,6 +483,7 @@ ENVVAR_CATALOG: Dict[str, EnvvarSpec] = {
     "TAVILY_API_KEY": TAVILY_API_KEY_SPEC_0_0_1,
     "UNSPLASH_ACCESS_KEY": UNSPLASH_ACCESS_KEY_SPEC_0_0_1,
     "UNSPLASH_TIER": UNSPLASH_TIER_SPEC_0_0_1,
+    "XERO_MCP_ACCESS_TOKEN": XERO_MCP_ACCESS_TOKEN_SPEC_0_0_1,
     "X_BEARER_TOKEN": X_BEARER_TOKEN_SPEC_0_0_1,
 }
 
