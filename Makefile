@@ -173,6 +173,7 @@ RUFF_TARGETS = \
 	agent_runtimes/specs/scenes.py \
 	agent_runtimes/specs/agents/ \
 	agent_runtimes/specs/teams/ \
+	agent_runtimes/specs/flows.py \
 	agent_runtimes/specs/skills.py \
 	agent_runtimes/specs/backend_tools.py \
 	agent_runtimes/specs/frontend_tools.py \
@@ -434,7 +435,7 @@ agent-demo-nocodemode: # agent-demo-nocodemode
 list-specs: # list specs
 	agent-runtimes specs ls
 
-specs: specs-clone specs-sandbox-variants specs-generate specs-format ## generate Python and TypeScript code from YAML specifications (agents, teams, scenes, frames, ops, guards, gates, tracks, battles, stages, identities, MCP servers, skills, envvars)
+specs: specs-clone specs-sandbox-variants specs-generate specs-format ## generate Python and TypeScript code from YAML specifications (agents, teams, flows, scenes, frames, ops, guards, gates, tracks, battles, stages, identities, MCP servers, skills, envvars)
 	# After its prerequisites, not beside them: with make -j the export would read half-written specs.
 	$(MAKE) specs-manifests
 
@@ -568,6 +569,11 @@ specs-generate: ## generate all Python and TypeScript specs from YAML
 	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/policies \
 	  --python-output agent_runtimes/specs/policies.py \
 	  --typescript-output src/specs/policies.ts
+	$(call step,Generating flow specifications)
+	python scripts/codegen/generate_flows.py \
+	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/flows \
+	  --python-output agent_runtimes/specs/flows.py \
+	  --typescript-output src/specs/flows.ts
 	$(call step,Generating standard specifications)
 	python scripts/codegen/generate_standards.py \
 	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/standards \

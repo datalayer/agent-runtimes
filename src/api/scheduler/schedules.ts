@@ -27,6 +27,8 @@ export interface ScheduleDoc {
   uid?: string;
   type_s?: string;
   notebook_uid_s?: string;
+  target_kind_s?: string;
+  target_uid_s?: string;
   owner_uid_s?: string;
   cron_expression_s?: string;
   preset_s?: string;
@@ -35,11 +37,20 @@ export interface ScheduleDoc {
 }
 
 /**
- * Request payload to create or update a notebook schedule.
+ * What a schedule runs: a notebook, a benchmark's evalset, a deployment's
+ * trigger, or an Agent Flow (a DAG of agents, each given the outputs of
+ * those before it).
+ */
+export type ScheduleTargetKind = 'notebook' | 'evalset' | 'deployment' | 'flow';
+
+/**
+ * Request payload to create or update the schedule of a target.
  */
 export interface UpsertScheduleRequest {
-  /** Target notebook uid. */
-  notebookUid: string;
+  /** Uid of the target: a notebook's, an Agent Flow's. */
+  targetUid: string;
+  /** What the target is. Defaults to `notebook` on the service. */
+  targetKind?: ScheduleTargetKind;
   /** Cron expression (e.g. `* * * * *`). */
   cronExpression: string;
   /** Optional preset identifier (e.g. `every-minute`, `hourly`, `daily`, `custom`). */
@@ -96,7 +107,7 @@ export const listSchedules = async (
 };
 
 /**
- * Create or update the schedule for a notebook.
+ * Create or update the schedule of a target (a notebook, an Agent Flow).
  * @param token - Authentication token
  * @param data - Schedule configuration
  * @param baseUrl - Base URL for the scheduler service (defaults to production)
