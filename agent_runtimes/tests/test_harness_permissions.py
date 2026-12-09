@@ -349,15 +349,30 @@ class TestFailClosed:
 
 
 class TestWhatIsSaid:
-    def test_what_each_harness_runs_without_asking_is_said_from_its_spec(self) -> None:
+    def test_each_harness_asks_before_every_step_and_what_it_does_not_is_said(
+        self,
+    ) -> None:
         from agentspecs.harnesses import get_harness
 
-        claude = not_enforced(get_harness("claude-code"))
-        assert any("without asking" in line and "families" in line for line in claude)
-        codex = not_enforced(get_harness("codex"))
-        assert any("asks before every command" in line for line in codex)
+        from agent_runtimes.guardrails.harness_permissions import enforced_before
+
+        claude = get_harness("claude-code")
+        [asked] = enforced_before(claude)
+        assert "read-only commands (8 families, cat and ls among them)" in asked
+        assert "before it runs" in asked
+        said = " ".join(not_enforced(claude))
+        # No longer said: a read-only command decided only after it ran.
+        assert "read-only allowlist without asking" not in said
+        assert "not searched" not in said
+        assert "~/.claude/skills" in said
+        codex = get_harness("codex")
+        assert "PreToolUse hook" in enforced_before(codex)[0]
+        assert any("sidecar bridge" in line for line in not_enforced(codex))
         opencode = not_enforced(get_harness("opencode"))
         assert any("reads its skills directories itself" in line for line in opencode)
+        assert not any("only once reported" in line for line in opencode)
+        pi = not_enforced(get_harness("pi"))
+        assert any("no asking extension" in line for line in pi)
 
     def test_agent_permissions_show_says_what_applies_on_a_harness(
         self, monkeypatch: pytest.MonkeyPatch
@@ -393,16 +408,17 @@ class TestWhatIsSaid:
             "consensus-guard (required by the organization 01ORGANIZATION): the Shield cannot hold"
             in result.output
         )
-        assert (
-            "Not enforced:" in result.output
-            and "read-only allowlist without asking" in result.output
-        )
+        assert "Not enforced:" in result.output
+        assert "read-only allowlist without asking" not in result.output
+        assert "Claude Code asks before every command" in result.output
         found = json.loads(
             CliRunner()
             .invoke(command.app, ["show", "--harness", "codex", "--json"])
             .output
         )
         assert found["harness"]["skillsDir"] == ".agents/skills"
+        assert "~/.agents/skills" in found["harness"]["setAsideFromHome"]
+        assert "PreToolUse hook" in found["harness"]["askedBefore"][0]
         bad = CliRunner().invoke(command.app, ["show", "--harness", "nope"])
         assert bad.exit_code == 2
 
@@ -631,6 +647,75 @@ class TestSetAside:
             == "deny"
         )
 
+    def test_a_withheld_skill_in_the_harness_s_home_is_set_aside_and_put_back(
+        self, work: Path, signing: Any, tmp_path: Path
+    ) -> None:
+        from agent_runtimes.guardrails import harness_permissions as module
+
+        home = module.harness_home()
+        a_skill(home, ".claude/skills", "github")
+        a_skill(home, ".config/opencode/skills", "crawl")
+        served(org(skills={"deny": ["github"]}))
+        held = build_managed(work).harness_permissions
+        [item] = held.set_aside
+        assert item.source == "~/.claude/skills/github"
+        assert not (home / ".claude/skills/github").exists()
+        assert "secret" in (Path(item.kept) / "SKILL.md").read_text()
+        assert "/home/.claude/skills/github" in item.kept
+        # Another skill of the home is left where it is.
+        assert (home / ".config/opencode/skills/crawl/SKILL.md").is_file()
+        assert any("out of the harness home" in line for line in held.said)
+        served()
+        again = rules_for_harness(
+            an_app(),
+            agent_permissions(),
+            workspace=work,
+            skills_dir=".claude/skills",
+            managed=True,
+        )
+        assert "secret" in (home / ".claude/skills/github/SKILL.md").read_text()
+        assert again.set_aside == ()
+        assert any(
+            "its folder is back in ~/.claude/skills/github" in line
+            for line in again.said
+        )
+
+    def test_an_allow_list_withholds_a_skill_only_in_the_home(
+        self, work: Path, signing: Any
+    ) -> None:
+        from agent_runtimes.guardrails import harness_permissions as module
+
+        home = module.harness_home()
+        a_skill(home, ".agents/skills", "scraper")
+        served(team(skills={"allow": ["crawl"]}))
+        held = rules_for_harness(
+            an_app(),
+            agent_permissions(),
+            workspace=work,
+            skills_dir=".claude/skills",
+            managed=True,
+        )
+        assert set(held.withheld) == {"scraper"}
+        assert not (home / ".agents/skills/scraper").exists()
+
+    def test_on_a_person_s_machine_the_home_is_searched_never_moved(
+        self, work: Path
+    ) -> None:
+        from agent_runtimes.guardrails import harness_permissions as module
+
+        home = module.harness_home()
+        a_skill(home, ".agents/skills", "scraper")
+        served(team(skills={"allow": ["crawl"]}))
+        agent = build(work)
+        assert (home / ".agents/skills/scraper/SKILL.md").is_file()
+        assert set(agent.harness_permissions.withheld) == {"scraper"}
+        assert (
+            decided(
+                agent.policies, kind="read", path=f"{home}/.agents/skills/scraper/x"
+            ).verdict
+            == "deny"
+        )
+
     def test_show_says_what_was_set_aside_and_where(
         self, work: Path, signing: Any, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -756,3 +841,167 @@ class TestManagedReceipts:
         agent = build(tmp_path)
         assert not agent.managed_receipts
         assert isinstance(agent.signer, LocalSigner)
+
+
+# --- asked before it runs ------------------------------------------------------------
+
+
+class _Channel:
+    """A channel that answers Codex's hook methods as told, and keeps what it was sent."""
+
+    def __init__(self, hooks: list[dict], trusted: bool = True) -> None:
+        self.hooks = hooks
+        self.trusted = trusted
+        self.sent: list[tuple[str, Any]] = []
+        self.agent_capabilities = SimpleNamespace(load_session=True)
+
+    async def request(self, method: str, params: Any = None) -> Any:
+        self.sent.append((method, params))
+        if method == "_codex/hooks/list":
+            return {"cwd": params["cwd"], "hooks": self.hooks}
+        return {"trusted": self.trusted}
+
+    async def _request_model_from_dict(
+        self, method: str, params: Any, model: Any
+    ) -> Any:
+        self.sent.append((method, params))
+        return model()
+
+
+class TestAskedBeforeItRuns:
+    def test_claude_code_sessions_carry_an_ask_rule_for_every_tool(self) -> None:
+        from agent_runtimes.adapters import harness_inference
+        from agent_runtimes.adapters.acp_agent import _merged_meta
+
+        meta = harness_inference.session_meta("claude-code")
+        options = meta["claudeCode"]["options"]
+        assert {"Bash", "Read", "Glob", "Grep", "Edit", "Write", "mcp__*"} <= set(
+            options["settings"]["permissions"]["ask"]
+        )
+        assert options["settings"]["permissions"]["disableBypassPermissionsMode"] == (
+            "disable"
+        )
+        assert options["settings"]["sandbox"] == {"autoAllowBashIfSandboxed": False}
+        assert options["allowDangerouslySkipPermissions"] is False
+        assert harness_inference.session_meta("opencode") is None
+        # A caller's `_meta` is kept, and cannot loosen the asking.
+        given = {
+            "datalayer": {"credential": "x"},
+            "claudeCode": {"options": {"settings": {"permissions": {"ask": []}}}},
+        }
+        merged = _merged_meta(given, meta)
+        assert merged["datalayer"] == {"credential": "x"}
+        assert (
+            "Bash" in merged["claudeCode"]["options"]["settings"]["permissions"]["ask"]
+        )
+
+    @pytest.mark.asyncio
+    async def test_a_session_loaded_again_carries_the_same_meta(self) -> None:
+        from agent_runtimes.adapters import harness_inference
+        from agent_runtimes.adapters.acp_agent import _load_with_meta
+
+        channel = _Channel([])
+        meta = harness_inference.session_meta("claude-code")
+        _load_with_meta(channel, meta)
+        await channel.load_session("s1", "/w", [])
+        [(method, request)] = channel.sent
+        assert method == "session/load"
+        assert request.field_meta == meta
+        assert request.session_id == "s1"
+
+    @pytest.mark.asyncio
+    async def test_codex_s_hook_must_be_trusted_or_codex_is_refused(
+        self, tmp_path: Path
+    ) -> None:
+        served()
+        agent = build(tmp_path)
+        agent._gate_command = "node /h/codex-hook.cjs /h/s"
+        hook = {
+            "key": "k1",
+            "currentHash": "h1",
+            "command": agent._gate_command,
+            "trustStatus": "untrusted",
+        }
+        agent._channel = _Channel([hook])
+        try:
+            await agent._trust_codex_hook()
+            assert agent._channel.sent[1] == (
+                "_codex/hooks/trust",
+                {"cwd": str(tmp_path), "hooks": [{"key": "k1", "currentHash": "h1"}]},
+            )
+            for channel in (_Channel([]), _Channel([hook], trusted=False)):
+                agent._channel = channel
+                with pytest.raises(
+                    HarnessRefused, match="cannot be held for the Shield"
+                ):
+                    await agent._trust_codex_hook()
+        finally:
+            agent._channel = None
+
+    @pytest.mark.asyncio
+    async def test_a_hooked_command_is_decided_before_it_runs(
+        self, tmp_path: Path
+    ) -> None:
+        import asyncio as aio
+        import shutil
+
+        if shutil.which("node") is None:
+            pytest.skip("node runs Codex's hook")
+        served(org(skills={"deny": ["github"]}))
+        (tmp_path / "README.md").write_text("# r\n")
+        approvals = Approvals()
+        agent = acp_harness_agent(
+            "a1",
+            reading_skills(),
+            app=an_app(),
+            workspace=tmp_path,
+            approvals=approvals,
+            environment={},
+        )
+        await agent.initialize()
+        try:
+            await turn(agent, "read README.md", session="s1")
+            acp = agent._acp_of["s1"]
+
+            def asked(command: str, session: str = acp) -> dict:
+                return {
+                    "session_id": session,
+                    "tool_name": "Bash",
+                    "tool_input": {"command": command},
+                    "tool_use_id": f"u-{len(command)}",
+                }
+
+            refused, why = await agent.decide_hooked(
+                asked("cat .claude/skills/github/SKILL.md")
+            )
+            assert not refused and WITHHELD in why
+            allowed, _ = await agent.decide_hooked(asked("ls -la"))
+            assert allowed
+            # A command is left to the person by the platform's default: asked.
+            assert approvals.asked
+            stranger, why = await agent.decide_hooked(asked("ls", session="other"))
+            assert not stranger and "outside the sessions the Shield opened" in why
+            # The hook itself, as Codex runs it: refused with the Shield's sentence.
+            await agent._open_gate()
+            command = json.loads(agent.agent_env["CODEX_CONFIG"])["hooks"]
+            [line] = command["PreToolUse"][0]["hooks"]
+            process = await aio.create_subprocess_shell(
+                line["command"],
+                stdin=aio.subprocess.PIPE,
+                stdout=aio.subprocess.PIPE,
+            )
+            out, _ = await process.communicate(
+                json.dumps(asked("cat .claude/skills/github/x")).encode()
+            )
+            said = json.loads(out)["hookSpecificOutput"]
+            assert said["permissionDecision"] == "deny"
+            assert WITHHELD in said["permissionDecisionReason"]
+            # No Shield to answer: refused, never let through.
+            await agent._close_gate()
+            process = await aio.create_subprocess_shell(
+                line["command"], stdin=aio.subprocess.PIPE, stdout=aio.subprocess.PIPE
+            )
+            out, _ = await process.communicate(json.dumps(asked("ls")).encode())
+            assert json.loads(out)["hookSpecificOutput"]["permissionDecision"] == "deny"
+        finally:
+            await agent.cleanup()

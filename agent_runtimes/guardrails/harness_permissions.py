@@ -30,8 +30,9 @@ documents of the policy the proxy enforces.
   guard with no such form refuses the harness (fail closed); one the spec
   names without it is said, never passed in silence.
 - **A withheld skill's folder already in the workspace** (``.claude/skills``,
-  ``.agents/skills``, ``.opencode/skills``, the harness's own) is read by the
-  harness itself as it starts, so its name and description would reach its
+  ``.agents/skills``, ``.opencode/skills``, the harness's own) or in the
+  harness's home (:data:`HOME_SKILL_DIRS`) is read by the harness itself as it
+  starts, so its name and description would reach its
   model. On a managed runtime it is set aside (:func:`set_aside_skills`)
   before the harness starts and at each session's start: moved, never
   deleted, out of the workspace into the Shield's home
@@ -44,10 +45,10 @@ documents of the policy the proxy enforces.
   pydantic-ai: the harness is not made, and a session's start is refused; a
   folder that cannot be set aside refuses them too.
 
-What the Shield sees is what the harness asks or reports: a step a harness
-runs without asking (:func:`not_enforced`) is decided only once reported, after
-it ran. ``agent permissions show --harness`` says it for each harness, and
-what was set aside on this machine.
+Each harness is made to ask before every step (:func:`enforced_before`), so
+the Shield decides it before it runs; what it still does not decide first is
+said (:func:`not_enforced`). ``agent permissions show --harness`` says both
+for each harness, and what was set aside on this machine.
 """
 
 from __future__ import annotations
@@ -80,10 +81,13 @@ __all__ = [
     "GUARD_RULES",
     "SET_ASIDE_DIR",
     "SKILL_DIRS",
+    "HOME_SKILL_DIRS",
     "HarnessPermissions",
     "SetAside",
     "SetAsideRefused",
+    "enforced_before",
     "guard_forms",
+    "harness_home",
     "harness_permissions",
     "not_enforced",
     "rules_for_harness",
@@ -174,7 +178,8 @@ GUARD_FORMS: Dict[str, Tuple[str, str]] = {
     ),
     "tool-use-policy-guard": (
         "a step the harness reports with no known kind (ACP's other) is refused",
-        "a step it runs without asking is refused only once reported",
+        "a step a harness runs without asking (pi on your own machine) is refused "
+        "only once reported",
     ),
     "permission-guard": (
         "every step is decided by its Policy (the platform's default) for who "
@@ -225,11 +230,51 @@ def skill_rules(skill_id: str, sentence: str) -> List[Rule]:
     ]
 
 
-def workspace_skills(workspace: Path, skills_dir: str = "") -> List[str]:
-    """The skill folders already in the workspace's skills directories, by id."""
+#: The skills directories the catalogue's harnesses read in their home, outside
+#: the workspace (Claude Code's; Codex's, OpenCode's and pi's ``.agents``;
+#: OpenCode's own; pi's), written as under ``~``.
+HOME_SKILL_DIRS: Tuple[str, ...] = (
+    "~/.claude/skills",
+    "~/.agents/skills",
+    "~/.config/opencode/skills",
+    "~/.pi/agent/skills",
+)
+
+
+def harness_home() -> Path:
+    """The home a harness reads its own skills from: its process's ``HOME``, this one's."""
+    named = os.environ.get("HOME")
+    return Path(named) if named else Path.home()
+
+
+def _skill_places(
+    workspace: Path, skills_dir: str, home: Optional[Path]
+) -> List[Tuple[str, Path]]:
+    """Each skills directory searched, as it is written down and where it is."""
+    places = [
+        (folder, workspace / folder)
+        for folder in dict.fromkeys(
+            [*SKILL_DIRS, *([skills_dir] if skills_dir else [])]
+        )
+    ]
+    if home is not None:
+        places += [(folder, home / folder[2:]) for folder in HOME_SKILL_DIRS]
+    return places
+
+
+def _where(root: Path, home: Optional[Path], source: str) -> Path:
+    """Where a folder set aside was: under the workspace, or under the harness's home (``~/``)."""
+    if source.startswith("~/"):
+        return (home if home is not None else harness_home()) / source[2:]
+    return root / source
+
+
+def workspace_skills(
+    workspace: Path, skills_dir: str = "", home: Optional[Path] = None
+) -> List[str]:
+    """The skill folders already in the workspace's skills directories, and in the harness's home's when ``home`` is named, by id."""
     found: List[str] = []
-    for folder in dict.fromkeys([*SKILL_DIRS, *([skills_dir] if skills_dir else [])]):
-        place = workspace / folder
+    for _, place in _skill_places(workspace, skills_dir, home):
         if not place.is_dir():
             continue
         for item in sorted(place.iterdir()):
@@ -260,7 +305,8 @@ class SetAside:
 
     #: The skill, by id.
     skill: str
-    #: Where it was, under the workspace (``.claude/skills/<id>``).
+    #: Where it was: under the workspace (``.claude/skills/<id>``), or under the
+    #: harness's home (``~/.claude/skills/<id>``).
     source: str
     #: Where it is kept now, outside the workspace.
     kept: str
@@ -375,8 +421,9 @@ def set_aside_skills(
     workspace: Path,
     withheld: Mapping[str, str],
     skills_dir: str = "",
+    home: Optional[Path] = None,
 ) -> Tuple[List[SetAside], List[str]]:
-    """Set aside every withheld skill's folder in the workspace's skills directories; put back those allowed again.
+    """Set aside every withheld skill's folder in the workspace's skills directories, and in the harness's home's (``home``); put back those allowed again.
 
     Moved, never deleted, to :func:`set_aside_place` (outside the workspace),
     and said in its manifest. A folder allowed again is put back where it
@@ -404,12 +451,12 @@ def set_aside_skills(
         if item.skill in withheld:
             held.append(item)
             continue
-        back = root / item.source
+        back = _where(root, home, item.source)
         if back.exists() or back.is_symlink():
             held.append(item)
             said.append(
-                f"The skill {item.skill} is allowed again, and {item.source} is in the "
-                f"workspace again: its folder stays set aside in {item.kept}."
+                f"The skill {item.skill} is allowed again, and {item.source} is there "
+                f"again: its folder stays set aside in {item.kept}."
             )
             continue
         try:
@@ -419,12 +466,12 @@ def set_aside_skills(
             raise SetAsideRefused(
                 f"The skill {item.skill}'s folder could not be put back in {item.source} ({error})."
             ) from None
-        _skip_worktree(root, item.source, hidden=False)
+        if not item.source.startswith("~/"):
+            _skip_worktree(root, item.source, hidden=False)
         said.append(
             f"The skill {item.skill} is allowed again: its folder is back in {item.source}."
         )
-    for folder in dict.fromkeys([*SKILL_DIRS, *([skills_dir] if skills_dir else [])]):
-        directory = root / folder
+    for folder, directory in _skill_places(root, skills_dir, home):
         if not directory.is_dir():
             continue
         for found in sorted(directory.iterdir()):
@@ -436,11 +483,15 @@ def set_aside_skills(
                     f"The withheld skill {found.name}'s folder ({source}) would be set "
                     f"aside inside the workspace ({place}): set AGENT_SHIELD_HOME outside it."
                 )
-            kept = place / folder / found.name
+            # The home's folders kept apart from the workspace's.
+            under = place / (
+                "home/" + folder[2:] if folder.startswith("~/") else folder
+            )
+            kept = under / found.name
             n = 1
             while kept.exists() or kept.is_symlink():
                 n += 1
-                kept = place / folder / f"{found.name}.{n}"
+                kept = under / f"{found.name}.{n}"
             try:
                 kept.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(found), str(kept))
@@ -449,7 +500,8 @@ def set_aside_skills(
                     f"The withheld skill {found.name}'s folder ({source}) could not be set "
                     f"aside ({error})."
                 ) from None
-            _skip_worktree(root, source, hidden=True)
+            if not folder.startswith("~/"):
+                _skip_worktree(root, source, hidden=True)
             held.append(
                 SetAside(
                     skill=found.name,
@@ -522,17 +574,21 @@ def harness_permissions(
     workspace: Optional[Path] = None,
     skills_dir: str = "",
     set_aside: Sequence[str] = (),
+    home: Optional[Path] = None,
 ) -> HarnessPermissions:
     """The skills and guards rules as the documents of a harness's proxy (see the module).
 
     ``set_aside`` names the skills whose folders were set aside out of the
     workspace: checked as if still there, so that one still withheld stays
-    so and one allowed again is put back.
+    so and one allowed again is put back. ``home`` names the harness's home,
+    whose skills directories are searched too.
     """
     from agent_runtimes.specs.guards import get_guard, policy_of
 
     named_skills = [str(ref) for ref in getattr(app, "skills", None) or []]
-    present = workspace_skills(workspace, skills_dir) if workspace is not None else []
+    present = (
+        workspace_skills(workspace, skills_dir, home) if workspace is not None else []
+    )
     present = [*present, *(skill for skill in set_aside if skill not in present)]
     _, withheld = permissions.withhold([*named_skills, *present])
     # Every skill a level denies by name, wherever the harness would find it.
@@ -604,21 +660,25 @@ def rules_for_harness(
     workspace: Path,
     skills_dir: str = "",
     managed: bool = False,
+    home: Optional[Path] = None,
 ) -> HarnessPermissions:
     """The rules of a harness about to start, or to open a session.
 
-    On a managed runtime the withheld skills' folders in the workspace are set
-    aside first (:func:`set_aside_skills`), and those allowed again put back;
-    elsewhere — a person's own machine — nothing of theirs is moved.
+    The skills directories of the workspace and of the harness's home
+    (``home``, its ``HOME`` unsaid) are searched. On a managed runtime the
+    withheld skills' folders in them are set aside first
+    (:func:`set_aside_skills`), and those allowed again put back; elsewhere —
+    a person's own machine — nothing of theirs is moved.
 
     Raises
     ------
     SetAsideRefused
         On a managed runtime, a folder that cannot be set aside or put back.
     """
+    home = home if home is not None else harness_home()
     if not managed:
         return harness_permissions(
-            app, permissions, workspace=workspace, skills_dir=skills_dir
+            app, permissions, workspace=workspace, skills_dir=skills_dir, home=home
         )
     kept = [item.skill for item in _read_manifest(set_aside_place(workspace))]
     held = harness_permissions(
@@ -627,13 +687,15 @@ def rules_for_harness(
         workspace=workspace,
         skills_dir=skills_dir,
         set_aside=kept,
+        home=home,
     )
     if held.refused:
         return held
-    items, changed = set_aside_skills(workspace, held.withheld, skills_dir)
+    items, changed = set_aside_skills(workspace, held.withheld, skills_dir, home)
     lines = [
         f"The skill {item.skill}'s folder ({item.source}) is set aside out of the "
-        "workspace while it is withheld."
+        f"{'harness home' if item.source.startswith('~/') else 'workspace'} while it "
+        "is withheld."
         for item in items
     ]
     return replace(held, set_aside=tuple(items), said=(*held.said, *changed, *lines))
@@ -660,44 +722,92 @@ def skill_named(action: Any, withheld: Mapping[str, str]) -> Optional[str]:
     return None
 
 
-def not_enforced(harness: Any) -> List[str]:
-    """What the Shield does not see of one harness's steps, in sentences, from its spec.
+#: How each harness is made to ask before every step, so that the Shield decides
+#: it before it runs (:mod:`agent_runtimes.adapters.harness_inference`).
+_ASKED_BEFORE: Dict[str, str] = {
+    "claude-code": (
+        "{name} asks before every command, read and edit, its read-only commands "
+        "({families}) included: each session is given an ask rule for each tool that "
+        "acts and the modes that stop asking are off, here and on a Datalayer runtime; "
+        "the Shield decides each step before it runs."
+    ),
+    "codex": (
+        "{name} holds every command for the Shield before it runs, the ones its sandbox "
+        "would run unasked included: a PreToolUse hook asks the runtime, and a hook "
+        "that gets no answer refuses the command. Its writes are asked as before."
+    ),
+    "opencode": (
+        "{name} asks before every tool: its configuration sets each tool, and each of "
+        "its agents, to ask; the Shield decides each step before it runs."
+    ),
+    "pi": (
+        "On a Datalayer runtime, {name} asks before every tool (an extension in its "
+        "configuration directory), and the Shield decides each step before it runs."
+    ),
+}
 
-    Read from the harness's spec (``capabilities.auto_run``, its skills
-    directory), never guessed per harness.
-    """
-    lines = [
-        f"On your own machine, your files are not moved: {harness.name} reads its "
-        "skills directories itself as it starts, without asking, so a withheld skill's "
-        "folder already in the workspace (a lent repository's, your own) is read, and "
-        "its name and description can reach its model; reading it, running from it or "
-        "calling it by name is refused. On a Datalayer runtime it is set aside first.",
-        f"On a Datalayer runtime, a withheld skill's folder that comes back into the "
-        f"workspace during a session (a checkout or a reset that names no skill) is set "
-        f"aside only at the next session's start; until then {harness.name} can read it "
-        "if it reads its skills directories again.",
-        f"A call of {harness.name}'s own skill tool is decided when {harness.name} asks "
-        "or reports it: one it runs before reporting has given the skill's text to its "
-        "model by then.",
-    ]
+
+def enforced_before(harness: Any) -> List[str]:
+    """How one harness is made to ask before each step, in sentences; empty when it is not."""
+    said = _ASKED_BEFORE.get(getattr(harness, "id", ""))
+    if said is None:
+        return []
     auto_run: Sequence[str] = list(
         getattr(getattr(harness, "capabilities", None), "auto_run", None) or []
     )
-    if auto_run:
+    families = f"{len(auto_run)} families, cat and ls among them" if auto_run else ""
+    return [said.format(name=harness.name, families=families)]
+
+
+def not_enforced(harness: Any) -> List[str]:
+    """What the Shield does not decide before one of the harness's steps, in sentences.
+
+    Read from the harness's spec (its skills directory) and from how it is
+    made to ask (:func:`enforced_before`), never guessed.
+    """
+    name = harness.name
+    home = ", ".join(HOME_SKILL_DIRS)
+    lines = [
+        f"On your own machine, your files are not moved: {name} reads its skills "
+        f"directories itself as it starts, in the workspace and in its home ({home}), "
+        "so a withheld skill's folder already there is read, and its name and "
+        "description can reach its model; reading it, running from it or calling it "
+        "by name is refused. On a Datalayer runtime it is set aside first.",
+        f"On a Datalayer runtime, a withheld skill's folder that comes back during a "
+        f"session (a checkout or a reset that names no skill) is set aside only at the "
+        f"next session's start; until then {name} can read it if it reads its skills "
+        "directories again.",
+    ]
+    harness_id = getattr(harness, "id", "")
+    if harness_id == "claude-code":
+        lines += [
+            "On your own machine, a Claude Code mod you installed can approve a call "
+            "before it is asked, unless managed settings or a Team or Enterprise login "
+            "load Claude Code's guard: that call is decided only once reported.",
+            "A call of Claude Code's skill tool is decided when it reports it: on your "
+            "own machine, a withheld skill of your home it loads has given its text to "
+            "its model by then (on Datalayer that folder is set aside).",
+        ]
+    elif harness_id == "codex":
+        lines += [
+            "Codex is refused where its hook cannot be given or trusted: over the "
+            "sidecar bridge, or a Codex that does not list the hook at its start.",
+            "A tool a lent server serves Codex is decided when Codex asks or reports "
+            "it: the hook holds commands.",
+            "Input sent to a command already running (unified exec) is not held again, "
+            "and the skills of /etc/codex/skills and Codex's bundled ones are not "
+            "searched nor set aside.",
+        ]
+    elif harness_id == "pi":
         lines.append(
-            f"{harness.name} runs the commands of its read-only allowlist without asking "
-            f"({len(auto_run)} families, cat and ls among them): such a command that "
-            "reads a withheld skill's folder, or a credential's file, is refused only once "
-            "reported, after it ran; the turn ends there."
+            "On your own machine pi has no asking extension (its configuration "
+            "directory is yours): a step it runs is decided only once reported, after "
+            "it ran, and a call of its skill tool has given the skill's text to its "
+            "model by then."
         )
-    else:
+    elif not enforced_before(harness):
         lines.append(
-            f"{harness.name} asks before every command, as its spec says: each is "
-            "decided before it runs."
+            f"{name} is not made to ask: a step it runs without asking is decided only "
+            "once reported, after it ran."
         )
-    lines.append(
-        "Skills of the harness's own home (outside the workspace) are not searched: "
-        "one a level denies is refused by its name, but one only outside an allow "
-        "list is refused only when the agent names it."
-    )
     return lines

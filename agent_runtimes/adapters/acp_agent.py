@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import logging
 import os
 import shutil
@@ -141,6 +142,51 @@ _TURN_ENDED = object()
 
 class HarnessRefused(RuntimeError):
     """What stops a harness before or as it runs, said in a sentence."""
+
+
+def _merged_meta(given: Mapping[str, Any], ours: Mapping[str, Any]) -> dict[str, Any]:
+    """``given`` with ``ours`` laid over it, mapping by mapping: ours wins where both say."""
+    merged = dict(given)
+    for key, value in ours.items():
+        held = merged.get(key)
+        merged[key] = (
+            _merged_meta(held, value)
+            if isinstance(held, Mapping) and isinstance(value, Mapping)
+            else value
+        )
+    return merged
+
+
+def _load_with_meta(channel: Any, meta: Mapping[str, Any]) -> None:
+    """A channel whose ``session/load`` carries ``meta``, as its ``session/new`` does.
+
+    The Shield's channel sends ``session/load`` without ``_meta``: a harness
+    that reads its asking from it (Claude Code's settings) would load a
+    session that no longer asks.
+    """
+    from acp.meta import AGENT_METHODS
+    from acp.schema import LoadSessionRequest, LoadSessionResponse
+
+    async def load_session(
+        session_id: str, cwd: str | Path, mcp_servers: Sequence[Any] = ()
+    ) -> Any:
+        capabilities = channel.agent_capabilities
+        if capabilities is None or not capabilities.load_session:
+            raise HarnessRefused(
+                "the agent did not advertise loadSession, so a session cannot be loaded"
+            )
+        return await channel._request_model_from_dict(
+            AGENT_METHODS["session_load"],
+            LoadSessionRequest(
+                cwd=str(cwd),
+                mcp_servers=list(mcp_servers),
+                session_id=session_id,
+                field_meta=dict(meta),
+            ),
+            LoadSessionResponse,
+        )
+
+    channel.load_session = load_session
 
 
 # -- launching -----------------------------------------------------------------------
@@ -1120,10 +1166,208 @@ class ACPAgent(BaseAgent, ShieldProxy):
         return self._face
 
     async def new_session(self, cwd: str, mcp_servers: list, **kwargs: Any) -> Any:
-        """A session of the harness, held in the mode that makes it ask."""
+        """A session of the harness, held in the mode, and given the settings, that make it ask."""
+        from agent_runtimes.adapters import harness_inference
+
+        asking = harness_inference.session_meta(self.harness.id)
+        if asking:
+            # The asking wins over what a caller's `_meta` says of the same keys.
+            kwargs = _merged_meta(kwargs, asking)
         answer = await ShieldProxy.new_session(self, cwd, mcp_servers, **kwargs)
         await self._hold_asking_mode(answer.session_id)
         return answer
+
+    async def start_agent(self) -> Any:
+        """Launch the harness, its Codex commands held for the Shield, its sessions loaded with their asking."""
+        from agent_runtimes.adapters import harness_inference
+
+        if self._channel is not None:
+            return self._channel
+        if self.harness.id == "codex":
+            await self._open_gate()
+        channel = await ShieldProxy.start_agent(self)
+        asking = harness_inference.session_meta(self.harness.id)
+        if asking:
+            _load_with_meta(channel, asking)
+        return channel
+
+    async def stop_agent(self) -> None:
+        """End the harness's process, and the gate its hook asks through."""
+        await ShieldProxy.stop_agent(self)
+        await self._close_gate()
+
+    # -- the gate a harness's hook asks the Shield through -------------------------
+
+    def _gate_paths(self) -> tuple[Path, Path, Path]:
+        """The hook's script, its socket's directory and the socket: stable, so its trust is too."""
+        import hashlib
+        import tempfile
+
+        from agent_shield.aarm.receipts import shield_home
+
+        key = hashlib.sha256(
+            f"{self.agent_id}\0{self.workspace}".encode("utf-8")
+        ).hexdigest()[:16]
+        # A socket's path is short (108 bytes): under the temporary directory,
+        # in a directory of this user's alone.
+        directory = Path(tempfile.gettempdir()) / f"dl-shield-{os.getuid()}" / key
+        return shield_home() / "gate" / "codex-hook.cjs", directory, directory / "s"
+
+    async def _open_gate(self) -> None:
+        """Listen for Codex's hook, and give Codex the hook (fail closed when it cannot be).
+
+        Codex runs the commands its sandbox contains without asking: its
+        PreToolUse hook holds each one until the Shield has decided it
+        (:data:`harness_inference.CODEX_HOOK`). Over the sidecar bridge the
+        harness's environment is not this runtime's to give: the hook is not
+        given, and the check after ``initialize`` refuses the harness.
+        """
+        from agent_runtimes.adapters import harness_inference
+
+        if self.connect_url:
+            return
+        script, directory, socket_path = self._gate_paths()
+        if len(str(socket_path)) > 100:
+            raise HarnessRefused(
+                f"{self.harness.name}'s commands cannot be held for the Shield: the "
+                f"socket path {socket_path} is too long (set TMPDIR shorter)."
+            )
+        node = shutil.which("node", path=self.agent_env.get("PATH")) or shutil.which(
+            "node"
+        )
+        if node is None:
+            raise HarnessRefused(
+                f"{self.harness.name}'s commands cannot be held for the Shield: its "
+                "hook runs on node, which is not on the PATH."
+            )
+        for place in (directory.parent, directory):
+            place.mkdir(exist_ok=True, mode=0o700)
+            if place.stat().st_uid != os.getuid():
+                raise HarnessRefused(
+                    f"{self.harness.name}'s commands cannot be held for the Shield: "
+                    f"{place} belongs to another user."
+                )
+            os.chmod(place, 0o700)
+        script.parent.mkdir(parents=True, exist_ok=True)
+        if (
+            not script.is_file()
+            or script.read_text(encoding="utf-8") != harness_inference.CODEX_HOOK
+        ):
+            script.write_text(harness_inference.CODEX_HOOK, encoding="utf-8")
+        with contextlib.suppress(FileNotFoundError):
+            socket_path.unlink()
+        self._gate = await asyncio.start_unix_server(
+            self._answer_gate, path=str(socket_path)
+        )
+        os.chmod(socket_path, 0o600)
+        import shlex
+
+        command = shlex.join([node, str(script), str(socket_path)])
+        self.agent_env[harness_inference.CODEX_CONFIG_VARIABLE] = json.dumps(
+            {"hooks": harness_inference.codex_hooks(command)}
+        )
+        self._gate_command = command
+
+    async def _close_gate(self) -> None:
+        gate = getattr(self, "_gate", None)
+        if gate is None:
+            return
+        self._gate = None
+        gate.close()
+        with contextlib.suppress(Exception):
+            await gate.wait_closed()
+        with contextlib.suppress(FileNotFoundError):
+            self._gate_paths()[2].unlink()
+
+    async def _answer_gate(
+        self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
+        """One command Codex's hook holds: decided as ACP's permission request, the answer said back."""
+        try:
+            line = await reader.readline()
+            allowed, reason = await self.decide_hooked(json.loads(line or b"null"))
+        except Exception as exc:  # noqa: BLE001 - any failure is a refusal
+            allowed, reason = False, f"The Shield could not decide this step: {exc}"
+        with contextlib.suppress(Exception):
+            writer.write(
+                (json.dumps({"allow": allowed, "reason": reason}) + "\n").encode()
+            )
+            await writer.drain()
+            writer.close()
+
+    async def decide_hooked(self, asked: Any) -> tuple[bool, str]:
+        """Whether a step a harness's hook holds may run, and why not; decided before it runs.
+
+        The same decision as the harness's own ``session/request_permission``
+        (rules, the person's answer, the receipt): a step of a session the
+        Shield did not open, or one it cannot read, is refused.
+        """
+        from acp.schema import PermissionOption
+
+        from agent_runtimes.adapters import harness_inference
+
+        if not isinstance(asked, Mapping):
+            return False, "The Shield could not read this step, so it is refused."
+        session_id = str(asked.get("session_id") or "")
+        if session_id not in self.sessions:
+            return False, (
+                f"{self.harness.name} ran a step outside the sessions the Shield opened "
+                f"({session_id or 'none named'}): refused."
+            )
+        options = [
+            PermissionOption(option_id="allow", name="Allow", kind="allow_once"),
+            PermissionOption(option_id="reject", name="Refuse", kind="reject_once"),
+        ]
+        tool_call = harness_inference.hooked_tool_call(asked)
+        try:
+            answer = await self.inner.request_permission(options, session_id, tool_call)
+        except RequestError as refused:
+            return False, str(refused)
+        if getattr(answer.outcome, "option_id", None) == "allow":
+            return True, ""
+        decision = self.sessions[session_id].decisions.get(tool_call.tool_call_id)
+        sentence = getattr(decision, "sentence", "") or ""
+        return False, sentence or "The Shield refused this step."
+
+    async def _trust_codex_hook(self) -> None:
+        """Have Codex trust the hook it was given, and check it holds every command; else refuse.
+
+        Codex runs a hook only once trusted (``_codex/hooks/list`` and
+        ``_codex/hooks/trust``, codex-acp 2.2.2): one not listed — over the
+        sidecar bridge, or a Codex that runs no hooks — refuses the harness.
+        """
+        command = getattr(self, "_gate_command", None)
+        where = str(self.workspace)
+        try:
+            listed = await self._channel.request("_codex/hooks/list", {"cwd": where})
+            hooks = [
+                hook
+                for hook in (listed or {}).get("hooks") or []
+                if command is not None and command in json.dumps(hook)
+            ]
+            if not hooks:
+                raise RuntimeError(
+                    "its hook is not among the hooks Codex runs"
+                    + (
+                        " (over the sidecar bridge it cannot be given)"
+                        if self.connect_url
+                        else ""
+                    )
+                )
+            asked = [
+                {"key": hook["key"], "currentHash": hook["currentHash"]}
+                for hook in hooks
+            ]
+            trusted = await self._channel.request(
+                "_codex/hooks/trust", {"cwd": where, "hooks": asked}
+            )
+            if not (trusted or {}).get("trusted"):
+                raise RuntimeError("Codex did not record its hook as trusted")
+        except Exception as exc:  # noqa: BLE001 - fail closed
+            raise HarnessRefused(
+                f"{self.harness.name} is refused: the commands it runs without asking "
+                f"cannot be held for the Shield ({exc})."
+            ) from None
 
     async def load_session(
         self, cwd: str, mcp_servers: list, session_id: str, **kwargs: Any
@@ -1272,6 +1516,9 @@ class ACPAgent(BaseAgent, ShieldProxy):
         self._listen_for_policies()
         try:
             channel = await self.start_agent()
+        except HarnessRefused:
+            await self.stop_agent()
+            raise
         except (OSError, RuntimeError) as exc:
             where = self.connect_url or (self.command[0] if self.command else "?")
             raise HarnessRefused(
@@ -1291,6 +1538,12 @@ class ACPAgent(BaseAgent, ShieldProxy):
         if problems:
             await self.stop_agent()
             raise HarnessRefused(" ".join(problems))
+        if self.harness.id == "codex":
+            try:
+                await self._trust_codex_hook()
+            except HarnessRefused:
+                await self.stop_agent()
+                raise
         self.advertised = answer
         agent = answer.agent_info
         logger.info(

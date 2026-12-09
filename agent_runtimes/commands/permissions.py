@@ -59,8 +59,10 @@ def harness_said(harness_id: str, permissions: Any) -> dict[str, Any]:
         GUARD_DOCUMENTS,
         GUARD_FORMS,
         GUARD_RULES,
+        HOME_SKILL_DIRS,
         SET_ASIDE_DIR,
         SKILL_DIRS,
+        enforced_before,
         not_enforced,
         set_aside_kept,
     )
@@ -94,11 +96,13 @@ def harness_said(harness_id: str, permissions: Any) -> dict[str, Any]:
         # Where a Datalayer runtime sets a withheld skill's folder aside, and
         # what this machine holds set aside (a runtime's own, read there).
         "setAsideFrom": dirs,
+        "setAsideFromHome": list(HOME_SKILL_DIRS),
         "setAsideIn": str(shield_home() / SET_ASIDE_DIR),
         "setAside": [
             {"workspace": workspace, **item.to_json()}
             for workspace, item in set_aside_kept()
         ],
+        "askedBefore": enforced_before(harness),
         "notEnforced": not_enforced(harness),
     }
 
@@ -204,10 +208,13 @@ def _harness_lines(said: dict[str, Any]) -> None:
             )
     typer.echo(
         f"  On a Datalayer runtime, a withheld skill's folder already in the workspace "
-        f"({', '.join(said['setAsideFrom'])}) is set aside before {name} starts and at "
-        f"each session's start: moved, never deleted, to {said['setAsideIn']}, and put "
-        "back when the skill is allowed again."
+        f"({', '.join(said['setAsideFrom'])}) or in {name}'s home "
+        f"({', '.join(said['setAsideFromHome'])}) is set aside before {name} starts "
+        f"and at each session's start: moved, never deleted, to {said['setAsideIn']}, "
+        "and put back when the skill is allowed again."
     )
+    for line in said["askedBefore"]:
+        typer.echo(f"  {line}")
     typer.echo(
         "  A required guard runs whatever the agent's spec says; a disabled one does not."
     )
@@ -215,10 +222,12 @@ def _harness_lines(said: dict[str, Any]) -> None:
     if not said["setAside"]:
         typer.echo("  none")
     for row in said["setAside"]:
-        typer.echo(
-            f"  {row['skill']}: {row['workspace']}/{row['source']} -> {row['kept']}"
-            f" (since {row['at']})"
+        where = (
+            row["source"]
+            if row["source"].startswith("~/")
+            else f"{row['workspace']}/{row['source']}"
         )
+        typer.echo(f"  {row['skill']}: {where} -> {row['kept']} (since {row['at']})")
     typer.echo("Not enforced:")
     for line in said["notEnforced"]:
         typer.echo(f"  {line}")

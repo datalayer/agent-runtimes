@@ -257,6 +257,153 @@ def asking_config(harness_id: str) -> tuple[str, str] | None:
     return None
 
 
+#: The Claude Code tools that act on files, commands, the web or a lent server:
+#: each asks. Its planning tools (TodoWrite, Task: ACP's ``think``, which the
+#: Shield has nothing to decide of) and its skill tool are left as they are.
+CLAUDE_CODE_ASKING_TOOLS = (
+    "Bash",
+    "Read",
+    "Glob",
+    "Grep",
+    "Edit",
+    "Write",
+    "NotebookEdit",
+    "WebFetch",
+    "WebSearch",
+    "mcp__*",
+)
+
+#: Claude Code's settings that make it ask for every step, its read-only
+#: commands included (code.claude.com/docs/en/permissions: rules are evaluated
+#: deny, then ask, then allow, from every level, a bare tool name or a
+#: tool-name glob matches every use of it, and the built-in read-only set "is
+#: not configurable; to require a prompt for one of these commands, add an ask
+#: rule"). The modes that stop asking are turned off, and so is the sandbox's
+#: own approval of a command, which stands in for a bare ask rule. Given as
+#: the session's ``--settings`` tier (``_meta.claudeCode.options.settings``,
+#: claude-agent-acp 0.91.0), which no file of the person's or the repository's
+#: changes; an ask rule reaches the adapter's ``canUseTool`` whatever the
+#: mode, and so ACP's ``session/request_permission``.
+CLAUDE_CODE_ASKING_SETTINGS: dict[str, Any] = {
+    "permissions": {
+        "ask": list(CLAUDE_CODE_ASKING_TOOLS),
+        "disableBypassPermissionsMode": "disable",
+        "disableAutoMode": "disable",
+    },
+    "sandbox": {"autoAllowBashIfSandboxed": False},
+}
+
+
+def session_meta(harness_id: str) -> dict[str, Any] | None:
+    """The ``_meta`` a harness's ``session/new`` and ``session/load`` carry so that it asks the Shield, or ``None``."""
+    if harness_id != "claude-code":
+        return None
+    return {
+        "claudeCode": {
+            "options": {
+                "settings": json.loads(json.dumps(CLAUDE_CODE_ASKING_SETTINGS)),
+                "allowDangerouslySkipPermissions": False,
+            }
+        }
+    }
+
+
+#: The variable codex-acp reads its Codex configuration from; its ``hooks``
+#: go to Codex's app server as ``-c hooks=…`` (codex-acp 2.2.2).
+CODEX_CONFIG_VARIABLE = "CODEX_CONFIG"
+
+#: Codex's tool name for a command, its shell's and unified exec's alike.
+CODEX_COMMAND_TOOL = "Bash"
+
+#: How long Codex waits for the Shield's answer to one command (seconds): a
+#: decision left to the person waits for the person.
+CODEX_HOOK_TIMEOUT = 3600
+
+#: The hook that holds every Codex command until the Shield has decided it.
+#: Codex runs some commands without asking — what its sandbox contains, the
+#: reading ones — and its PreToolUse hook cannot ask over ACP
+#: (``permissionDecision: "ask"`` is parsed but not supported, and a hook that
+#: fails lets the tool run). So the hook asks the runtime over a socket
+#: of its own, and the runtime decides as for ACP's
+#: ``session/request_permission``. Whatever goes wrong — no answer, an answer
+#: it cannot read — is a refusal, never a pass.
+CODEX_HOOK = r"""// Written by Datalayer: Codex asks the Shield before every command.
+const net = require("net");
+const deny = (reason) => {
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: {
+    hookEventName: "PreToolUse", permissionDecision: "deny",
+    permissionDecisionReason: reason } }));
+  process.exit(0);
+};
+let input = "";
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (chunk) => { input += chunk; });
+process.stdin.on("error", () => deny("The Shield could not read this step."));
+process.stdin.on("end", () => {
+  let asked;
+  try { asked = JSON.parse(input); } catch (e) { return deny("The Shield could not read this step."); }
+  let answer = "";
+  const socket = net.createConnection(process.argv[2]);
+  socket.setEncoding("utf8");
+  socket.on("error", () => deny("The Shield could not be reached, so this step is refused."));
+  socket.on("connect", () => socket.write(JSON.stringify(asked) + "\n"));
+  socket.on("data", (chunk) => { answer += chunk; });
+  socket.on("end", () => {
+    let said;
+    try { said = JSON.parse(answer); } catch (e) { return deny("The Shield gave no answer, so this step is refused."); }
+    if (said && said.allow === true) { process.exit(0); }
+    deny((said && said.reason) || "The Shield refused this step.");
+  });
+});
+"""
+
+
+def codex_hooks(command: str) -> dict[str, Any]:
+    """Codex's ``hooks``: every command held by :data:`CODEX_HOOK`, run as ``command``."""
+    return {
+        "PreToolUse": [
+            {
+                "matcher": CODEX_COMMAND_TOOL,
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": command,
+                        "timeout": CODEX_HOOK_TIMEOUT,
+                    }
+                ],
+            }
+        ]
+    }
+
+
+def hooked_tool_call(asked: Mapping[str, Any]) -> Any:
+    """A command Codex's hook holds, as the permission request ACP would carry.
+
+    ``asked`` is what Codex gives its hook (``tool_name``, ``tool_input``,
+    ``tool_use_id``). A command is kind ``execute`` with its command line; any
+    other tool comes as kind ``other``, which the Shield decides as a write.
+    """
+    import shlex
+
+    from acp.schema import ToolCallUpdate
+
+    tool = str(asked.get("tool_name") or "")
+    given = asked.get("tool_input")
+    given = dict(given) if isinstance(given, Mapping) else {}
+    command = given.get("command")
+    if isinstance(command, list):
+        given["command"] = shlex.join(str(part) for part in command)
+    call_id = str(asked.get("tool_use_id") or "") or f"hook-{secrets.token_hex(8)}"
+    kind = "execute" if tool == CODEX_COMMAND_TOOL else "other"
+    return ToolCallUpdate(
+        tool_call_id=call_id,
+        kind=kind,
+        title=str(given.get("command") or tool or "a step"),
+        status="pending",
+        raw_input=given,
+    )
+
+
 def opencode_config(
     base_url: str, token: str, *, model: str, headers: Mapping[str, str] | None = None
 ) -> str:
@@ -432,6 +579,11 @@ def codex_config(
         "",
         "[analytics]",
         "enabled = false",
+        "",
+        # The hook that holds every command for the Shield (CODEX_HOOK) runs
+        # only while hooks are on.
+        "[features]",
+        "hooks = true",
         "",
         f"[model_providers.{CODEX_PROVIDER}]",
         'name = "Datalayer (ai-inference)"',
@@ -627,6 +779,12 @@ __all__ = [
     "PI_PROVIDER",
     "asked_tool_call",
     "asking_mode",
+    "CLAUDE_CODE_ASKING_SETTINGS",
+    "CODEX_CONFIG_VARIABLE",
+    "CODEX_HOOK",
+    "codex_hooks",
+    "hooked_tool_call",
+    "session_meta",
     "RESPONSES_ROUTE",
     "asking_config",
     "claude_code_environment",

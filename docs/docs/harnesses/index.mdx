@@ -176,7 +176,8 @@ with the run's credential, never a key of the harness's own
 ([transports](./transports)). A harness that reloads no session is started
 over after a restart, and says so. A mode such as `bypassPermissions` changes
 what the harness asks, never what the Shield decides: the Shield decides
-every action whether or not the harness asked.
+every action whether or not the harness asked, and each harness is made to
+ask before every step (below), Claude Code with its bypass mode off.
 
 ## The adapter
 
@@ -255,18 +256,21 @@ what needs the runtime.
   withhold is not written for the harness nor named in its instructions, and
   reading its folder, running from it or calling it by name is refused with
   a receipt. Its folder already in the workspace (`.claude/skills`,
-  `.agents/skills`, `.opencode/skills`, a lent repository's or your own) would
-  be read by the harness itself as it starts. On Datalayer it is **set
+  `.agents/skills`, `.opencode/skills`, a lent repository's or your own) or in
+  the harness's home (`~/.claude/skills`, `~/.agents/skills`,
+  `~/.config/opencode/skills`, `~/.pi/agent/skills`) would be read by the
+  harness itself as it starts; both are searched, so a skill outside an allow
+  list is withheld wherever it is found. On Datalayer it is **set
   aside** before the harness starts and at each session's start: moved, never
   deleted, to `~/.agent-shield/set-aside-skills/<workspace>/` (outside the
-  workspace), its tracked files hidden from git so a commit does not record
-  them removed, and put back when the skill is allowed again (unless the
-  workspace holds that folder again, then it stays set aside and that is
-  said). On your own machine your files are not moved, and that limit is said.
-  `agent permissions show --harness <id>` says what applies, what was set
-  aside on that machine and where, and what is not enforced: what the harness
-  runs without asking is seen only once reported, and a folder back during a
-  session is set aside only at the next session's start.
+  workspace; the home's folders under its `home/`), a workspace's tracked files
+  hidden from git so a commit does not record them removed, and put back when
+  the skill is allowed again (unless that folder is there again, then it stays
+  set aside and that is said). On your own machine your files are not moved,
+  in the workspace or in your home, and that limit is said.
+  `agent permissions show --harness <id>` says what applies, how the harness
+  is made to ask before every step, what was set aside on that machine and
+  where, and what is not enforced (below).
 - **Served over** `ag-ui` (`transports/agui_stream.py`: `BaseAgent.stream` as
   AG-UI events — the thinking events, `TOOL_CALL_*`, `TOOL_CALL_RESULT` with
   the displays, `datalayer.harness.<plan|commands|mode|tool_call>` custom
@@ -389,20 +393,37 @@ refused in a sentence.
 
 A tool call a harness only reports is seen as it runs: the Shield can record it
 and end the turn, not stop the step. What stops a step is ACP's
-`session/request_permission`, so each harness is made to ask before it acts:
+`session/request_permission`, or a hook that holds the step until the Shield
+answers, so each harness is made to ask before it acts, its read-only commands
+included:
 
-| Harness | How it is made to ask |
-|---|---|
-| Claude Code | it asks by itself |
-| OpenCode | its configuration sets every tool, and each of its agents, to `ask` |
-| Codex | its sessions are held in the `read-only` mode: its sandbox lets nothing change, so a write or a command that needs more is asked first. `session/set_mode` cannot take it out, and a session that will not take that mode is refused |
-| pi | on Datalayer, an extension in its configuration directory asks before every tool, and pi's `tool_call` hook blocks the step on any answer but yes. pi-acp reports that request as kind `other`, so the runtime reads it back into the tool it is about, and the Rules see its real kind, path and command |
+| Harness | How it is made to ask | Where |
+|---|---|---|
+| Claude Code | each session (`session/new` and `session/load`) is given, as its `--settings` tier (`_meta.claudeCode.options.settings`), an ask rule for each tool that acts (`Bash`, `Read`, `Glob`, `Grep`, `Edit`, `Write`, `NotebookEdit`, `WebFetch`, `WebSearch`, `mcp__*`), the modes that stop asking turned off (`disableBypassPermissionsMode`, `disableAutoMode`) and the sandbox's own approval of a command off. Claude Code evaluates ask rules before its built-in read-only commands (`cat`, `ls`, `git status`…) and before its reads in the workspace, so each reaches the adapter's `canUseTool` and ACP's request. No file of yours or of the repository is changed | Datalayer and your machine |
+| OpenCode | its configuration sets every tool, and each of its agents, to `ask` | Datalayer and your machine |
+| Codex | a `PreToolUse` hook (given in codex-acp's `CODEX_CONFIG`) holds every command, the ones its sandbox would run unasked included: it asks the runtime over a socket of its own, which decides as for ACP's request, with the same rules, approvals and receipt, and anything that goes wrong (no answer, an unreadable one) refuses the command. Codex's hook cannot ask over ACP itself (`permissionDecision: "ask"` is not supported, and a failing hook lets the tool run), hence the socket. Codex runs a hook only once trusted: the runtime trusts it at start (`_codex/hooks/trust`) and checks it, else Codex is refused. Its sessions are still held in the `read-only` mode, so a write is asked over ACP too | Datalayer and your machine (the trust is recorded in your Codex configuration) |
+| pi | an extension in its configuration directory asks before every tool, and pi's `tool_call` hook blocks the step on any answer but yes. pi-acp reports that request as kind `other`, so the runtime reads it back into the tool it is about, and the Rules see its real kind, path and command | Datalayer |
 
-What Codex's sandbox runs unasked only reads: a command that reads is reported,
-and a Rule that denies it ends the turn after it ran. A file edit through Codex's
-`apply_patch` is refused by the sandbox without asking, and Codex then asks to do it
-another way. pi run locally has no such extension yet: its configuration
-directory is the person's own.
+What is still not decided before it runs, as `agent permissions show --harness`
+says it:
+
+- **Claude Code**, on your own machine: a Claude Code mod you installed can
+  approve a call before it is asked, unless managed settings or a Team or
+  Enterprise login load Claude Code's guard; and its skill tool is decided as
+  it is reported, so a withheld skill of your home it loads has reached its
+  model by then (on Datalayer that folder is set aside). Its planning tools
+  (to-dos, sub-agents) are not asked: they act on nothing the Shield decides.
+- **Codex**: it is refused where its hook cannot be given or trusted, over the
+  sidecar bridge (the harness's environment is not the runtime's to give
+  there) or a Codex that does not list the hook at its start. A tool a lent
+  server serves it is decided as Codex asks or reports it (the hook holds
+  commands); input sent to a command already running is not held again; the
+  skills of `/etc/codex/skills` and Codex's bundled ones are not searched.
+- **pi**, on your own machine: no asking extension, its configuration
+  directory being yours: a step is decided once reported, after it ran.
+- **Every harness**: on your own machine a withheld skill's folder is not
+  moved (above); on Datalayer one that comes back during a session is set
+  aside at the next session's start.
 
 A routed harness (Claude Code, Codex, OpenCode, pi) **waits for the runtime's
 ai-inference token** before it starts: an always-on agent's first keep

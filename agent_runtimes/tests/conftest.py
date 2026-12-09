@@ -126,6 +126,18 @@ def _shield_home_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> Iterator[
 
 
 @pytest.fixture(autouse=True)
+def _harness_home_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> None:
+    """Each test's harness reads its own skills from a home of its own: the
+    person's ``~/.claude/skills`` is never searched, nor set aside.
+    """
+    from agent_runtimes.guardrails import harness_permissions
+
+    # Beside the test's directory, not in it: a test may check that stays empty.
+    home = tmp_path.parent / f"{tmp_path.name}-harness-home"
+    monkeypatch.setattr(harness_permissions, "harness_home", lambda: home)
+
+
+@pytest.fixture(autouse=True)
 def _agent_preferences_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> None:
     """Each test keeps `agent`'s preferences (the default agentspec) in a file
     of its own: never the person's ``~/.datalayer/agent.json``, read or written.
