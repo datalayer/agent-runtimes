@@ -75,7 +75,7 @@ dependencies = [
     # classes and the company role, the credential lending the adapter reuses,
     # and ShieldProxy.run_turn, the turn inside the `shield.turn` span the host
     # opened.
-    "datalayer-agent-shield>=0.2.31,<0.3",
+    "datalayer-agent-shield>=0.2.32,<0.3",
     # `CodeExecutionOutcome.outputs` — the mime bundles the A2UI converter
     # draws from; `code_sandboxes.environments`, the models the environments
     # client is typed with; one subpackage per provider, the typed Marimo
