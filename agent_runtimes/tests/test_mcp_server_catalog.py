@@ -133,6 +133,13 @@ class TestTheSpecificationsAreWellFormed:
             assert "args" in spec and spec["args"] is not None, (
                 f"{server_id}.yaml has no args"
             )
+        elif spec.get("enabled") is False and not spec.get("url"):
+            # A reference entry: its vendor documents no endpoint yet
+            # (Pipedrive connects through its Claude and ChatGPT connectors
+            # only), so it is listed, never enabled, and says how to reach it.
+            assert (spec.get("install") or {}).get("note"), (
+                f"{server_id}.yaml has no command, no url and no install note"
+            )
         else:
             # A remote server: reached at its url with its headers, no
             # process — nothing to run, so nothing to run it with.
