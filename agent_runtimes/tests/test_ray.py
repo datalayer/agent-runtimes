@@ -95,3 +95,31 @@ def test_ray_mixin_uses_addon_path_in_direct_mode() -> None:
     assert len(client.calls) == 1
     first_url, _ = client.calls[0]
     assert first_url.endswith("/api/ray/v1/clusters")
+
+
+def test_cluster_create_sends_the_bounded_fields_only(monkeypatch: Any) -> None:
+    """No --custom-spec-json: the Ray service refuses a whole spec, so the CLI offers none."""
+    from typer.testing import CliRunner
+
+    from agent_runtimes.commands import ray as commands
+
+    sent: list[dict[str, Any]] = []
+
+    class _Client:
+        def ray_create_cluster(self, payload: dict[str, Any]) -> dict[str, Any]:
+            sent.append(payload)
+            return {"cluster": {"metadata": {"name": payload["name"]}}}
+
+    monkeypatch.setattr(commands, "_make_client", lambda token=None: _Client())
+    runner = CliRunner()
+
+    refused = runner.invoke(
+        commands.app, ["clusters", "create", "c1", "--custom-spec-json", "{}"]
+    )
+    assert refused.exit_code != 0
+    assert sent == []
+
+    created = runner.invoke(commands.app, ["clusters", "create", "c1"])
+    assert created.exit_code == 0, created.output
+    [payload] = sent
+    assert "custom_spec" not in payload
