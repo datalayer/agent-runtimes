@@ -2483,6 +2483,21 @@ async def _create_agent(
             request.memory, request.memory_config = agent_memory(
                 running_app, request.agentspec_instance
             )
+        # What its organization, teams and person let it load and require to
+        # run, read from IAM now (fail closed on a managed runtime): the skills
+        # they withhold left out before its model sees them, kept for its
+        # record and for refusing a call that names one.
+        from agent_runtimes.guardrails.agent_permissions import (
+            PermissionsUnavailable,
+            agent_permissions,
+            withhold_skills,
+        )
+
+        try:
+            permissions = agent_permissions()
+        except PermissionsUnavailable as unavailable:
+            raise HTTPException(status_code=503, detail=str(unavailable)) from None
+        request.skills = withhold_skills(agent_id, request.skills, permissions)
         # Every server it named left out (a Tavily-only agent without the key,
         # or on Kagent): it reaches none, never every server the runtime knows.
         every_server_left_out = False
@@ -3179,12 +3194,22 @@ async def _create_agent(
                     agent_id=agent_id,
                     given=capabilities,
                     organization=organization_frames,
+                    permissions=permissions,
                 )
                 logger.info(
                     "Agent %s on agent %s: its rules, checks and record attached.",
                     running_app.id,
                     agent_id,
                 )
+
+            # A call naming a skill its levels withhold is refused in their sentence.
+            from agent_runtimes.guardrails.agent_permissions import (
+                AgentPermissionsCapability,
+                withheld_of,
+            )
+
+            if withheld_of(agent_id):
+                capabilities.append(AgentPermissionsCapability(agent_id=agent_id))
 
             # And always count what the runs cost.
             #

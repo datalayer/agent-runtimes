@@ -93,6 +93,7 @@ def app_capabilities(
     platform: Optional[PluginPlatform] = None,
     given: Optional[List[Any]] = None,
     organization: Optional[OrganizationFrames] = None,
+    permissions: Optional[Any] = None,
 ) -> List[Any]:
     """The capabilities the agent an agent extends runs with, in their order.
 
@@ -122,6 +123,11 @@ def app_capabilities(
     organization : OrganizationFrames, optional
         The contexts of the organization it belongs to, which the Required
         Frame Guard reads at a session's start; none known when unsaid.
+    permissions : EffectivePermissions, optional
+        The skills and guards rules of its organization, teams and person
+        (`agent_permissions`), read now when unsaid: the guards they require
+        run, those they disable do not, and the skills it was made without
+        are kept in its record.
 
     Returns
     -------
@@ -186,8 +192,17 @@ def app_capabilities(
     rules.authorize = authorize
     rules.credential = credential
     rules.receipted = recorder.receipted
+    from agent_runtimes.guardrails.agent_permissions import (
+        agent_permissions,
+        withheld_of,
+    )
+
     checks = AgentChecksCapability(
-        checks=AgentChecks.of(app),
+        checks=AgentChecks.of(
+            app,
+            permissions if permissions is not None else agent_permissions(),
+            withheld_of(agent_id),
+        ),
         agent_id=agent_id,
         agentspec_uid=recorder.agentspec_uid,
         ask=ask_check,

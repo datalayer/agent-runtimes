@@ -267,6 +267,12 @@ async def _create_and_register_cli_agent(
 
     # Update the global codemode state so AgentDetails shows correct status
     _codemode_state["enabled"] = enable_codemode
+    # The skills its organization, teams and person withhold are left out
+    # (read from IAM on a managed runtime, which refuses to start unread).
+    from .guardrails.agent_permissions import withhold_skills
+
+    skills = withhold_skills(agent_id, list(skills or []))
+
     _codemode_state["skills"] = list(skills) if skills else []
 
     # Build list of non-MCP toolsets (codemode, skills)

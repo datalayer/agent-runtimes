@@ -504,14 +504,53 @@ class AgentChecks:
     unexecuted: List[str] = field(default_factory=list)
     #: How many times each Gate sent a step back, by session and Gate.
     retried: Dict[Tuple[str, str], int] = field(default_factory=dict)
+    #: The guards its organization, team or person requires that this runtime
+    #: cannot run, in sentences: every session's start is refused with them.
+    refused: List[str] = field(default_factory=list)
+    #: What its levels changed — a guard turned off, a skill withheld — in
+    #: sentences, kept in the record at each session's start.
+    permitted: List[str] = field(default_factory=list)
 
     @classmethod
-    def of(cls, app: AgentSpec) -> "AgentChecks":
+    def of(
+        cls,
+        app: AgentSpec,
+        permissions: Optional[Any] = None,
+        withheld: Optional[Mapping[str, str]] = None,
+    ) -> "AgentChecks":
+        """Its checks: the Guards it names, those its levels require (``permissions``,
+        `EffectivePermissions`) added and those they disable (and none requires) left
+        out; ``withheld``, the skills it was made without, by id with their sentence."""
         from agent_runtimes.specs.gates import get_gate
         from agent_runtimes.specs.guards import get_guard
 
         checks = cls(app=app)
-        for ref in app.checks.guards:
+        required: Dict[str, List[str]] = permissions.required if permissions else {}
+        disabled: Dict[str, List[str]] = permissions.disabled if permissions else {}
+        refs = list(app.checks.guards)
+        named = {_id_of(ref) for ref in refs}
+        for guard_id in sorted(set(required) - named):
+            levels = " and ".join(required[guard_id])
+            known = get_guard(guard_id)
+            if known is None:
+                checks.refused.append(
+                    f"The guard {guard_id} is required by {levels}, and this runtime "
+                    "does not know it: no session starts without it."
+                )
+            elif known.id not in EXECUTORS:
+                checks.refused.append(
+                    f"The {known.name} is required by {levels}, and this runtime "
+                    "cannot run it: no session starts without it."
+                )
+            else:
+                refs.append(guard_id)
+        checks.permitted.extend(withheld.values() if withheld else [])
+        for ref in refs:
+            if _id_of(ref) in disabled:
+                checks.permitted.append(
+                    f"The guard {_id_of(ref)} is turned off by {' and '.join(disabled[_id_of(ref)])}."
+                )
+                continue
             guard = get_guard(_id_of(ref))
             if guard is None:
                 checks.unexecuted.append(f"There is no Guard named {ref!r}.")
@@ -671,6 +710,12 @@ class AgentChecks:
                 self.app.context, seen.get("organization") or NO_ORGANIZATION
             )
         ]
+        # What its organization, team or person changed: a guard turned off,
+        # a skill withheld; and a guard they require that cannot run, which stops it.
+        verdicts.extend(Verdict("proceed", sentence) for sentence in self.permitted)
+        verdicts.extend(
+            Verdict("stop", sentence, "", "", False) for sentence in self.refused
+        )
         found = credentials_in(instructions_of(self.app))
         verdicts.append(
             Verdict(
