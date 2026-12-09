@@ -108,6 +108,67 @@ def test_a_person_lists_what_waits_for_them_and_the_machine_everything_of_its_ag
     assert refused.json()["detail"] == agentspecs.DEFERRALS_ARE_PEOPLES
 
 
+def test_the_settled_of_the_last_day_are_listed_with_who_why_and_when(
+    client: TestClient, caller: Dict[str, Caller]
+) -> None:
+    waiting("d1", resolvers=[PERSON])
+    waiting("d2", resolvers=[PERSON])
+    waiting("d3", resolvers=["user:01SOMEBODY"])
+    waiting("d4", resolvers=[PERSON], agent="app-2")
+    assert (
+        client.post(
+            f"{ROUTE}/d1/resolve", json={"outcome": "deny", "note": "not now"}
+        ).status_code
+        == 200
+    )
+    FileDeferrals().resolve("d3", "allow", by="user:01SOMEBODY", method="api")
+    FileDeferrals().resolve("d4", "allow", by=PERSON, method="api")
+    listed = client.get(ROUTE).json()
+    assert [row["id"] for row in listed["deferrals"]] == ["d2"]
+    (settled,) = listed["settled"]
+    assert settled["id"] == "d1"
+    resolution = settled["resolution"]
+    assert (resolution["outcome"], resolution["by"], resolution["note"]) == (
+        "deny",
+        PERSON,
+        "not now",
+    )
+    assert resolution["at"]
+    # The machine reads every one of its agent's, never another agent's.
+    caller["caller"] = LOCAL
+    settled_rows = client.get(ROUTE).json()["settled"]
+    assert sorted(row["id"] for row in settled_rows) == ["d1", "d3"]
+    ats = [row["resolution"]["at"] for row in settled_rows]
+    assert ats == sorted(ats, reverse=True), "newest first"
+
+
+def test_one_past_its_deadline_is_denied_by_its_time_and_listed_as_settled(
+    client: TestClient,
+) -> None:
+    waiting("d1", resolvers=[PERSON])
+    store = FileDeferrals()
+    row = store.get("d1")
+    store.create({**row, "expires_at": "2020-01-01T00:00:00.000+00:00"})
+    listed = client.get(ROUTE).json()
+    assert listed["deferrals"] == []
+    (settled,) = listed["settled"]
+    assert settled["id"] == "d1"
+    assert (settled["resolution"]["by"], settled["resolution"]["method"]) == (
+        "shield",
+        "timeout",
+    )
+    assert store.get("d1")["resolution"]["outcome"] == "deny", "written, not only said"
+
+
+def test_a_settlement_older_than_the_day_is_not_listed(client: TestClient) -> None:
+    waiting("d1", resolvers=[PERSON])
+    store = FileDeferrals()
+    resolved = store.resolve("d1", "allow", by=PERSON, method="api")
+    resolved["resolution"]["at"] = "2020-01-01T00:00:00.000+00:00"
+    store.create(resolved)
+    assert client.get(ROUTE).json()["settled"] == []
+
+
 def test_only_a_resolver_the_policy_names_resolves(
     client: TestClient, caller: Dict[str, Caller]
 ) -> None:

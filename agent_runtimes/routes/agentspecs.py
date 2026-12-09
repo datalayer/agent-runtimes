@@ -51,6 +51,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket
@@ -2786,11 +2787,79 @@ def _its_own(row: Mapping[str, Any], ids: Set[str]) -> bool:
     return str((row.get("agent") or {}).get("id") or "") in ids
 
 
+#: How far back the settled deferrals are listed, and how many at most.
+SETTLED_WINDOW_SECONDS = 24 * 3600
+SETTLED_LIMIT = 50
+
+
+def _expire_waiting(store: Any, ids: Set[str]) -> None:
+    """Deny, as their time says, the agent's deferrals past their deadline that
+    nobody resolved: what the waiting call would write (``wait_for``) when no
+    call waits on them any longer — the runtime restarted, the run ended."""
+    from agent_shield.aarm.deferral import DeferralError, expired
+
+    for row in store.pending():
+        if not _its_own(row, ids) or not expired(row):
+            continue
+        try:
+            store.resolve(
+                str(row["id"]),
+                "deny",
+                by="shield",
+                method="timeout",
+                note="nobody resolved it in time",
+            )
+        except DeferralError:
+            # The waiting call wrote it meanwhile.
+            continue
+
+
+def _settled_since(store: Any, ids: Set[str], since: datetime) -> List[Dict[str, Any]]:
+    """The agent's deferrals resolved since ``since`` — allowed, denied, or
+    denied by their time — newest first, at most `SETTLED_LIMIT`: read from the
+    store's own files, a file last written before ``since`` not read at all
+    (a resolution is the last write of one)."""
+    from agent_shield.aarm.deferral import DeferralError
+
+    directory = store.directory
+    if not directory.is_dir():
+        return []
+    cutoff = since.timestamp()
+    rows: List[Dict[str, Any]] = []
+    for path in directory.glob("*.json"):
+        try:
+            if path.stat().st_mtime < cutoff:
+                continue
+            row = store.get(path.stem)
+        except (OSError, ValueError, DeferralError):
+            continue
+        resolution = (row or {}).get("resolution") or {}
+        if not row or not resolution or not _its_own(row, ids):
+            continue
+        try:
+            at = datetime.fromisoformat(str(resolution.get("at")))
+        except ValueError:
+            continue
+        if at >= since:
+            rows.append(row)
+    rows.sort(key=lambda row: str(row["resolution"]["at"]), reverse=True)
+    return rows[:SETTLED_LIMIT]
+
+
 @router.get("/{agent_uid}/aarm/deferrals")
 async def list_deferrals(agent_uid: str, request: Request) -> Dict[str, Any]:
     """The agent's calls suspended until a resolver its policy names settles
-    them (AARM R4): the machine sees every one of its agent's, a person
-    those their uid (or ``user:<uid>``) is named to resolve.
+    them (AARM R4), and those settled in the last day: the machine sees every
+    one of its agent's, a person those their uid (or ``user:<uid>``) is named
+    to resolve.
+
+    ``deferrals`` are those that wait. ``settled`` are those resolved in the
+    last `SETTLED_WINDOW_SECONDS` (at most `SETTLED_LIMIT`, newest first),
+    each with its ``resolution``: ``outcome`` (``allow`` or ``deny``), ``by``
+    (the resolver its policy names, or ``shield`` when its time ran out),
+    ``method`` (``api``, ``cli``, ``timeout``), ``at`` and the ``note`` given.
+    A deferral past its deadline that nobody resolved is denied first, by its
+    time, and listed as settled.
     """
     agent_id, _ = _agent_of(agent_uid)
     authorized = await _caller_of(agent_id, request)
@@ -2799,14 +2868,21 @@ async def list_deferrals(agent_uid: str, request: Request) -> Dict[str, Any]:
     if caller.kind != "local" and not names:
         raise HTTPException(status_code=403, detail=DEFERRALS_ARE_PEOPLES)
     store, ids = _deferrals_of(agent_id)
+    _expire_waiting(store, ids)
     rows = [row for row in store.pending() if _its_own(row, ids)]
+    settled = _settled_since(
+        store,
+        ids,
+        datetime.now(timezone.utc) - timedelta(seconds=SETTLED_WINDOW_SECONDS),
+    )
     if caller.kind != "local":
-        rows = [
-            row
-            for row in rows
-            if any(name in (row.get("resolvers") or []) for name in names)
-        ]
-    return {"deferrals": rows}
+
+        def named(row: Mapping[str, Any]) -> bool:
+            return any(name in (row.get("resolvers") or []) for name in names)
+
+        rows = [row for row in rows if named(row)]
+        settled = [row for row in settled if named(row)]
+    return {"deferrals": rows, "settled": settled}
 
 
 @router.post("/{agent_uid}/aarm/deferrals/{deferral_id}/resolve")
