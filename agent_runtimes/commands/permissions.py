@@ -7,7 +7,9 @@ Your organizations, teams and your own personal policy each say which skills
 an agent may load (``skills``) and which guards must run or are turned off
 (``guards``), in IAM; agent-runtimes applies the strictest of them
 (:mod:`agent_runtimes.guardrails.agent_permissions`). ``show`` reads them
-with your credentials and says each, with the level that said it.
+with your credentials and says each, with the level that said it; with
+``--harness``, what applies to an agent on a coding-agent harness through
+the Shield's proxy, and what of that harness's steps the Shield does not see.
 
 They also say, tool by tool, what the Datalayer MCP gateway does with a call:
 ``tools`` lists every tool you reach there with its server, its class and
@@ -22,6 +24,7 @@ gateway is said in its own sentence.
 from __future__ import annotations
 
 import json
+from typing import Any
 
 import typer
 
@@ -42,9 +45,55 @@ def _levels(levels: list[str]) -> str:
     return " and ".join(levels)
 
 
+def harness_said(harness_id: str, permissions: Any) -> dict[str, Any]:
+    """What applies to an agent on a coding-agent harness, through the Shield's proxy.
+
+    Its skills and guards rules become documents of the policy the proxy
+    enforces (:mod:`agent_runtimes.guardrails.harness_permissions`); what
+    the harness runs without asking is said, read from its spec.
+    """
+    from agentspecs.harnesses import get_harness
+
+    from agent_runtimes.guardrails.harness_permissions import (
+        GUARD_DOCUMENTS,
+        GUARD_FORMS,
+        GUARD_RULES,
+        not_enforced,
+    )
+
+    harness = get_harness(harness_id)
+    if harness is None:
+        raise KeyError(harness_id)
+    guards: list[dict[str, Any]] = []
+    for guard, levels in sorted(permissions.required.items()):
+        held = guard in GUARD_RULES or guard in GUARD_DOCUMENTS
+        holds, unseen = GUARD_FORMS.get(guard, ("", ""))
+        guards.append(
+            {
+                "guard": guard,
+                "requiredBy": levels,
+                "enforced": held,
+                "holds": holds,
+                "notSeen": unseen,
+            }
+        )
+    return {
+        "id": harness.id,
+        "name": harness.name,
+        "skillsDir": harness.skills.dir,
+        "guards": guards,
+        "notEnforced": not_enforced(harness),
+    }
+
+
 @app.command("show")
 def show(
     as_json: bool = typer.Option(False, "--json", help="The permissions as JSON."),
+    harness: str = typer.Option(
+        "",
+        "--harness",
+        help="What applies to an agent on this harness (claude-code, codex, opencode).",
+    ),
 ) -> None:
     """Show the skills withheld and the guards required or disabled."""
     from agent_runtimes.agent.launch import NotSignedIn, make_client
@@ -65,11 +114,25 @@ def show(
     except PermissionsUnavailable as unavailable:
         typer.echo(str(unavailable), err=True)
         raise typer.Exit(1) from None
+    on_harness: dict[str, Any] | None = None
+    if harness:
+        try:
+            on_harness = harness_said(harness, permissions)
+        except KeyError:
+            typer.echo(
+                f"There is no harness named {harness!r} in the catalogue.", err=True
+            )
+            raise typer.Exit(2) from None
     if as_json:
-        typer.echo(json.dumps(permissions.to_json(), indent=2))
+        found = permissions.to_json()
+        if on_harness is not None:
+            found["harness"] = on_harness
+        typer.echo(json.dumps(found, indent=2))
         return
     if not permissions.layers:
         typer.echo("No organization, team or personal policy sets skills or guards.")
+        if on_harness is not None:
+            _harness_lines(on_harness)
         return
     denied, allow_lists = permissions.denied, permissions.allow_lists
     typer.echo("Skills withheld:")
@@ -97,6 +160,37 @@ def show(
         typer.echo("  none")
     for guard, levels in sorted(disabled.items()):
         typer.echo(f"  {guard}: disabled by {_levels(levels)}")
+    if on_harness is not None:
+        _harness_lines(on_harness)
+
+
+def _harness_lines(said: dict[str, Any]) -> None:
+    """What applies on a harness, in sentences: through the Shield, and what it does not see."""
+    name = said["name"]
+    typer.echo(f"On {name}, through the Shield's proxy:")
+    where = f"in {said['skillsDir']}" if said["skillsDir"] else "for it"
+    typer.echo(
+        f"  A withheld skill is not written {where}; reading it, running from it or "
+        "calling it by name is refused, with a receipt."
+    )
+    for row in said["guards"]:
+        levels = _levels(row["requiredBy"])
+        if row["enforced"]:
+            unseen = f"; not seen: {row['notSeen']}" if row["notSeen"] else ""
+            typer.echo(
+                f"  {row['guard']} (required by {levels}): {row['holds']}{unseen}."
+            )
+        else:
+            typer.echo(
+                f"  {row['guard']} (required by {levels}): the Shield cannot hold a "
+                f"harness to it, so {name} is not run."
+            )
+    typer.echo(
+        "  A required guard runs whatever the agent's spec says; a disabled one does not."
+    )
+    typer.echo("Not enforced:")
+    for line in said["notEnforced"]:
+        typer.echo(f"  {line}")
 
 
 # --- the gateway's tools -------------------------------------------------------------

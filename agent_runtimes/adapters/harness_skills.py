@@ -39,7 +39,7 @@ import importlib
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Collection, Sequence
 
 from agent_runtimes.types import HarnessSpec, SkillSpec
 
@@ -110,7 +110,9 @@ def _refused(sentence: str) -> Exception:
     return HarnessRefused(sentence)
 
 
-def skill_specs_of(app: Any, harness: HarnessSpec) -> list[SkillSpec]:
+def skill_specs_of(
+    app: Any, harness: HarnessSpec, withheld: Collection[str] = ()
+) -> list[SkillSpec]:
     """
     The catalogue's specs of the skills ``app`` names, each enabled; refused otherwise.
 
@@ -120,6 +122,9 @@ def skill_specs_of(app: Any, harness: HarnessSpec) -> list[SkillSpec]:
         The agent; its ``skills`` are ids, or ``id:version``.
     harness : HarnessSpec
         The harness; one that reads no skills refuses any.
+    withheld : Collection[str]
+        The skills its organization, teams or person withhold, by id: left
+        out, as if the agent did not name them.
 
     Returns
     -------
@@ -131,7 +136,7 @@ def skill_specs_of(app: Any, harness: HarnessSpec) -> list[SkillSpec]:
     wanted: list[str] = []
     for reference in getattr(app, "skills", None) or []:
         skill_id = str(reference).partition(":")[0].strip()
-        if skill_id and skill_id not in wanted:
+        if skill_id and skill_id not in wanted and skill_id not in withheld:
             wanted.append(skill_id)
     if not wanted:
         return []
@@ -296,7 +301,10 @@ def _rules_in_words(app: Any) -> list[str]:
 
 
 def instructions_markdown(
-    app: Any, harness: HarnessSpec, lent: Sequence[str] = ()
+    app: Any,
+    harness: HarnessSpec,
+    lent: Sequence[str] = (),
+    withheld: Collection[str] = (),
 ) -> str:
     """
     The harness's instructions file, generated from the agent spec.
@@ -310,6 +318,8 @@ def instructions_markdown(
         The harness it is written for.
     lent : Sequence[str]
         The gateway toolsets it is lent, by name.
+    withheld : Collection[str]
+        The skills withheld from it, by id: not named.
 
     Returns
     -------
@@ -326,7 +336,9 @@ def instructions_markdown(
         or ""
     ).strip()
     skills = [
-        str(item).partition(":")[0] for item in getattr(app, "skills", None) or []
+        str(item).partition(":")[0]
+        for item in getattr(app, "skills", None) or []
+        if str(item).partition(":")[0] not in withheld
     ]
     lines = [
         LENT_MARK,
@@ -511,7 +523,11 @@ def lend_repository(workspace: Path, app: Any) -> str | None:
 
 
 def write_lent_files(
-    workspace: Path, harness: HarnessSpec, app: Any, lent: Sequence[str] = ()
+    workspace: Path,
+    harness: HarnessSpec,
+    app: Any,
+    lent: Sequence[str] = (),
+    withheld: Collection[str] = (),
 ) -> LentFiles:
     """
     Write the agent's skills and instructions into the workspace for the harness.
@@ -526,6 +542,9 @@ def write_lent_files(
         The agent; ``None`` writes nothing (``agent --harness`` outside one).
     lent : Sequence[str]
         The gateway toolsets it is lent, named in the instructions.
+    withheld : Collection[str]
+        The skills its organization, teams or person withhold, by id: none
+        is written, nor named in the instructions.
 
     Returns
     -------
@@ -537,7 +556,7 @@ def write_lent_files(
     root = workspace.resolve()
     written: list[Path] = []
     protected: list[Path] = []
-    for spec in skill_specs_of(app, harness):
+    for spec in skill_specs_of(app, harness, withheld):
         folder = (root / harness.skills.dir / spec.id).resolve()
         if root not in folder.parents:
             raise _refused(
@@ -564,7 +583,9 @@ def write_lent_files(
         if instructions.exists() and not _is_datalayers(instructions):
             kept = instructions
             instructions = (root / LENT_DIR / harness.instructions_file).resolve()
-        _write_read_only(instructions, instructions_markdown(app, harness, lent))
+        _write_read_only(
+            instructions, instructions_markdown(app, harness, lent, withheld)
+        )
         protected.append(instructions)
     return LentFiles(
         skills=written, instructions=instructions, kept=kept, protected=protected

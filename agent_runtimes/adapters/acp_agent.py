@@ -907,6 +907,12 @@ class ACPAgent(BaseAgent, ShieldProxy):
         #: given the managed documents, the full set in force.
         self.policy_maker: Callable[[list[Policy]], list[Policy]] | None = policy_maker
         self._stop_listening: Callable[[], None] | None = None
+        #: The skills and guards rules of its organization, teams and person,
+        #: as documents of the policy (`harness_permissions`), and how they are
+        #: read again at each session's start; none outside an agent.
+        self.harness_permissions: Any = None
+        self.permissions_reader: Callable[[], Any] | None = None
+        self._permission_documents: list[Policy] = []
         # The authorizer and the subject: IAM's AuthZen
         # route with the run's credential, the deployment or the account the run
         # acts as; the lent tools of a company classed by agentspecs' table, the
@@ -1449,7 +1455,70 @@ class ACPAgent(BaseAgent, ShieldProxy):
     async def _session_for(
         self, context: AgentContext, queue: asyncio.Queue[Any]
     ) -> tuple[str, list[StreamEvent]]:
-        """The harness's session for the runtime's: kept, loaded, or new and said so."""
+        """The harness's session for the runtime's: kept, loaded, or new and said so.
+
+        A session opened (new or loaded) first reads the skills and guards
+        rules again (`_permissions_at_start`): an always-on agent takes a
+        changed rule at its next session, and what they change is said first.
+        """
+        known = self._acp_of.get(context.session_id)
+        if (
+            known
+            and known in self.sessions
+            and self._lent_authority.get(known) == self._authority_of(context)
+        ):
+            return known, []
+        said = self._permissions_at_start()
+        session, opening = await self._open_session_for(context, queue)
+        return session, [*(_said(sentence) for sentence in said), *opening]
+
+    def _permissions_at_start(self) -> list[str]:
+        """The skills and guards rules read again as a session opens; what they change, in sentences.
+
+        Fail closed: rules that cannot be read on a managed runtime, or a
+        required guard the Shield cannot hold a harness to, refuse the session.
+        A change is in force at once: the documents made of the rules are
+        replaced, the others kept.
+        """
+        if self.permissions_reader is None:
+            return []
+        from agent_runtimes.guardrails.agent_permissions import PermissionsUnavailable
+
+        try:
+            fresh = self.permissions_reader()
+        except PermissionsUnavailable as unavailable:
+            raise HarnessRefused(
+                f"{self.harness.name} starts no session: {str(unavailable).rstrip('.')}."
+            ) from None
+        if fresh.refused:
+            raise HarnessRefused(" ".join(fresh.refused))
+        if fresh != self.harness_permissions:
+            self.harness_permissions = fresh
+            others = [
+                policy
+                for policy in self.policies
+                if not any(policy is held for held in self._permission_documents)
+            ]
+            self.replace_policies(
+                [
+                    LoadedPolicy(policy=policy, origin=_origin_of(policy))
+                    for policy in self.with_permissions(others)
+                ]
+            )
+        return list(fresh.said)
+
+    def with_permissions(self, policies: list[Policy]) -> list[Policy]:
+        """The documents made of the skills and guards rules, before ``policies`` (`permitted_policies`)."""
+        if self.harness_permissions is None:
+            return policies
+        made, permitted = permitted_policies(self.harness_permissions, policies)
+        self._permission_documents = made
+        return permitted
+
+    async def _open_session_for(
+        self, context: AgentContext, queue: asyncio.Queue[Any]
+    ) -> tuple[str, list[StreamEvent]]:
+        """The harness's session for the runtime's, opened: loaded, or new and said so."""
         runtime_session = context.session_id
         # Whose authority the session's lent MCP carries: a delegated
         # execution's credential, or the runtime's own. A turn under another
@@ -1576,7 +1645,30 @@ class ACPAgent(BaseAgent, ShieldProxy):
     def decide(
         self, session: SessionState, action: Action, *, key: str | None = None
     ) -> Decision:
-        """The policies' decision, after one of the runtime's: the lent files are not the agent's to write."""
+        """The policies' decision, after one of the runtime's: the lent files are not the agent's to write.
+
+        A call that names a withheld skill in its arguments (a harness's skill
+        tool) is decided as the reading of that skill's folder: the rule that
+        withholds it refuses it, and the mediator writes its receipt.
+        """
+        held = self.harness_permissions
+        if (
+            held is not None
+            and action.path is None
+            and self.pinned_workspace is not None
+        ):
+            from agent_runtimes.guardrails.harness_permissions import (
+                SKILL_DIRS,
+                skill_named,
+            )
+
+            skill = skill_named(action, held.withheld)
+            if skill is not None:
+                folder = self.harness.skills.dir or SKILL_DIRS[0]
+                placed = self.pinned_workspace.place(f"{folder}/{skill}/SKILL.md")
+                action = action.model_copy(
+                    update={"path": placed.shown, "inside": placed.inside}
+                )
         if (
             action.kind in ("fs_write", "edit", "delete", "move")
             and action.path
@@ -2187,6 +2279,20 @@ class ACPAgent(BaseAgent, ShieldProxy):
         return {"action": "decline"}
 
 
+def permitted_policies(
+    held: Any, policies: Sequence[Policy]
+) -> tuple[list[Policy], list[Policy]]:
+    """The documents made of the skills and guards rules (`HarnessPermissions`), and them before ``policies``.
+
+    They say whose key runs a harness as ``policies`` do, so that being first
+    in their scope changes nothing else.
+    """
+    from agent_shield.policy import credentials_rule
+
+    made = held.documents(credentials_rule(policies))
+    return made, [*made, *policies]
+
+
 def _message_of(exc: RequestError) -> str:
     """The message of a JSON-RPC error, without its code."""
     return str(exc.args[1]) if len(exc.args) > 1 else str(exc)
@@ -2497,10 +2603,18 @@ def acp_harness_agent(
         managed_gateway,
         send_receipts,
     )
+    from agent_runtimes.guardrails.agent_permissions import (
+        PermissionsUnavailable,
+        agent_permissions,
+    )
+    from agent_runtimes.guardrails.harness_permissions import harness_permissions
 
     try:
         policies = policies_in_force(app, lent_names, token=credential or None)
-    except PolicyUnavailable as unavailable:
+        # The skills and guards rules of its organization, teams and person:
+        # fail closed on a managed runtime, before anything is lent.
+        permissions = agent_permissions()
+    except (PolicyUnavailable, PermissionsUnavailable) as unavailable:
         raise HarnessRefused(
             f"The harness {harness.id!r} is refused: {str(unavailable).rstrip('.')}."
         ) from None
@@ -2526,7 +2640,16 @@ def acp_harness_agent(
     lent_repository = lend_repository(root, app)
     if lent_repository:
         logger.info("Harness %s lent %s", harness.id, lent_repository)
-    lent_files = write_lent_files(root, harness, app, lent_names)
+    # The rules as documents of the proxy's policy, with the skill folders
+    # the workspace holds now: a required guard the Shield cannot hold it
+    # to refuses it; a withheld skill is not written for it.
+    held = harness_permissions(
+        app, permissions, workspace=root, skills_dir=harness.skills.dir
+    )
+    if held.refused:
+        raise HarnessRefused(" ".join(held.refused))
+    lent_files = write_lent_files(root, harness, app, lent_names, held.withheld)
+    made, policies = permitted_policies(held, policies)
     # The sidecar bridge: with the pod's `datalayer-harnesses`
     # container beside this one, the harness runs there, reached over the
     # WebSocket channel at `<url>/acp/<harness>`; the Shield here decides the
@@ -2539,7 +2662,9 @@ def acp_harness_agent(
         connect_url=f"{sidecar}/acp/{harness.id}" if sidecar else None,
         workspace=root,
         policies=policies,
-        policy_maker=lambda managed: policies_of(app, lent_names, managed=managed),
+        policy_maker=lambda managed: agent.with_permissions(
+            policies_of(app, lent_names, managed=managed)
+        ),
         environment=harness_environment(harness, environment),
         lent=lent,
         credential=credential,
@@ -2551,6 +2676,11 @@ def acp_harness_agent(
         state_store=state_store,
         companies=companies_of(app) if app is not None else (),
         spec_id=spec_id,
+    )
+    agent.harness_permissions = held
+    agent._permission_documents = made
+    agent.permissions_reader = lambda: harness_permissions(
+        app, agent_permissions(), workspace=root, skills_dir=harness.skills.dir
     )
     # Its receipts (the proxy writes them to the runtime's log) sent to the
     # gateway on a managed runtime, with the credential it decides with.
