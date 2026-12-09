@@ -542,14 +542,10 @@ specs-generate: ## generate all Python and TypeScript specs from YAML
 	  --python-output agent_runtimes/specs/protocols.py \
 	  --typescript-output src/specs/protocols.ts
 	$(call step,Generating Frame specifications)
-	@if [ -d "$(AGENTSPECS_DIR)/agentspecs/frames" ]; then \
-	  python scripts/codegen/generate_frames.py \
-	    --specs-dir $(AGENTSPECS_DIR)/agentspecs/frames \
-	    --python-output agent_runtimes/specs/frames.py \
-	    --typescript-output src/specs/frames.ts; \
-	else \
-	  echo "Skipping Frame specifications: $(AGENTSPECS_DIR)/agentspecs/frames not found (agentspecs < 0.0.12)"; \
-	fi
+	python scripts/codegen/generate_frames.py \
+	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/frames \
+	  --python-output agent_runtimes/specs/frames.py \
+	  --typescript-output src/specs/frames.ts
 	$(call step,Generating harness specifications)
 	python scripts/codegen/generate_harnesses.py \
 	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/harnesses \
