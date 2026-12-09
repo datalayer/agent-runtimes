@@ -1618,6 +1618,13 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         except Exception as exc:  # noqa: BLE001
             logger.warning("The held sessions were not paused: %s", exc)
 
+        # A managed runtime's receipts sent to the gateway before it goes, a
+        # bounded wait: what is still unsent stays in the log, sent by the
+        # next process of this log.
+        from .guardrails.aarm_gateway import flush_receipts
+
+        await asyncio.to_thread(flush_receipts)
+
         if _node_enabled:
             _agent_node_stop_event.set()
             if _agent_node_sync_task is not None and not _agent_node_sync_task.done():

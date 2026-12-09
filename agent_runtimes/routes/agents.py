@@ -2490,6 +2490,10 @@ async def _create_agent(
         from agent_shield.policy.files import PolicyRefused
 
         from agent_runtimes.guardrails.aarm import check_local_policy
+        from agent_runtimes.guardrails.aarm_gateway import (
+            ReceiptGatewayUnconfigured,
+            managed_gateway,
+        )
         from agent_runtimes.guardrails.agent_permissions import (
             PermissionsUnavailable,
             agent_permissions,
@@ -2500,7 +2504,13 @@ async def _create_agent(
             permissions = agent_permissions()
             # The Shield's local policy file, on a machine IAM does not manage.
             check_local_policy()
-        except (PermissionsUnavailable, PolicyRefused) as unavailable:
+            # Where a managed runtime sends its receipts: said now, not at the first one.
+            managed_gateway()
+        except (
+            PermissionsUnavailable,
+            PolicyRefused,
+            ReceiptGatewayUnconfigured,
+        ) as unavailable:
             raise HTTPException(status_code=503, detail=str(unavailable)) from None
         request.skills = withhold_skills(agent_id, request.skills, permissions)
         # Every server it named left out (a Tavily-only agent without the key,

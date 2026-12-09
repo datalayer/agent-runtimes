@@ -185,6 +185,12 @@ def app_capabilities(
     def credential() -> str:
         return token_for(recorder.deployment_uid)[0] or ""
 
+    # On a managed runtime its receipts are sent to the Datalayer MCP
+    # gateway, which keeps them after the runtime ends, with this credential;
+    # a managed runtime not given the gateway's address makes no agent.
+    from agent_runtimes.guardrails.aarm_gateway import send_receipts
+
+    send_receipts(credential)
     authorizer = shield_authorizer.runtime_authorizer(credential)
     authorize = hook_for(authorizer) if authorizer is not None else None
     # The mediator of each session decides every call (AARM): it asks

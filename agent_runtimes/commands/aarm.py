@@ -16,13 +16,17 @@ and each decision is a signed, chained receipt under ``~/.agent-shield`` (or
   on this machine or, with ``--agent`` (and ``--server``, else
   ``AGENT_RUNTIMES_URL``), of a running agent through its runtime's routes;
 - ``selftest`` runs AARM's conformance tests against the Shield's mediator;
-- ``status`` and ``key`` say what is in force on this machine;
+- ``status`` and ``key`` say what is in force on this machine, ``status``
+  with what of its receipts reached the Datalayer MCP gateway (a managed
+  runtime sends them there: :mod:`agent_runtimes.guardrails.aarm_gateway`);
 - ``components`` lists AARM's seven components with their tests and their
-  state, of this machine or, with ``--cloud``, of the Datalayer MCP gateway.
+  state — the gateway among the telemetry's destinations when this machine
+  sends there — of this machine or, with ``--cloud``, of the Datalayer MCP
+  gateway.
 
-The logic is the Shield's (:mod:`agent_shield.aarm`); ``selftest``,
-``status`` and ``key`` are its own commands, and so are ``deferrals`` and
-``resolve`` on this machine.
+The logic is the Shield's (:mod:`agent_shield.aarm`); ``selftest`` and
+``key`` are its own commands, and so are ``deferrals`` and ``resolve`` on
+this machine.
 """
 
 from __future__ import annotations
@@ -35,6 +39,7 @@ from agent_shield.aarm import LocalSigner, default_key_path, public_keys, verify
 from agent_shield.aarm import cli as shield_cli
 
 from agent_runtimes.guardrails.aarm import receipt_log, session_receipts
+from agent_runtimes.guardrails.aarm_gateway import gateway_state
 
 app = typer.Typer(
     name="aarm",
@@ -251,22 +256,32 @@ def components(
 ) -> None:
     """Show AARM's seven components: what each does, its tests and its state."""
     if not cloud:
-        shield_cli.components(as_json=as_json, no_tests=no_tests)
+        found = _shield_json(shield_cli.components, no_tests=no_tests)
+        sending = gateway_state(receipt_log().path)
+        if sending is not None:
+            for row in found["components"]:
+                if row["id"] == "telemetry":
+                    row["state"]["exporters"] = [
+                        *(row["state"].get("exporters") or []),
+                        sending,
+                    ]
+        if as_json:
+            typer.echo(json.dumps(found, indent=2))
+        else:
+            _components_said(found)
+            if not no_tests:
+                typer.echo("")
+                typer.echo(
+                    f"{found['passed']} of {len(found['components'])} components pass their tests."
+                )
+        if any(row["status"] == "fail" for row in found["components"]):
+            raise typer.Exit(1)
         return
     found = _gateway_components(level, org, team, not no_tests)
     if as_json:
         typer.echo(json.dumps(found, indent=2))
     else:
-        for row in found["components"]:
-            mark = shield_cli._MARK[row["status"]]
-            typer.echo(f"{mark} {row['name']} ({', '.join(row['requirements'])})")
-            typer.echo(f"    {row['does']}")
-            for test in row["tests"]:
-                typer.echo(
-                    f"    {shield_cli._MARK[test['status']]} {test['req']} {test['test']}"
-                )
-            for line in shield_cli._state_lines(row["id"], row["state"]):
-                typer.echo(f"    · {line}")
+        _components_said(found)
         window = found.get("window") or {}
         typer.echo("")
         typer.echo(
@@ -275,6 +290,86 @@ def components(
         )
     if any(row["status"] == "fail" for row in found["components"]):
         raise typer.Exit(1)
+
+
+def _shield_json(command: Any, **options: Any) -> dict[str, Any]:
+    """What one of the Shield's commands says as JSON, read here to add this runtime's own state."""
+    import contextlib
+    import io
+
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        try:
+            command(as_json=True, **options)
+        except typer.Exit:
+            # Its verdict is read again from what it said.
+            pass
+    return json.loads(said.getvalue())
+
+
+def gateway_lines(sending: dict[str, Any]) -> list[str]:
+    """What reached the Datalayer MCP gateway from this machine's log, in sentences."""
+    lines = [
+        f"to the gateway {sending['destination']}: {sending['sent']} sent "
+        f"({sending['stored']} stored, {sending['already']} already there), "
+        f"{sending['waiting']} waiting, {sending['refused']} refused"
+        + (
+            f", the last at {sending['last_sent_at']}"
+            if sending["last_sent_at"]
+            else ""
+        )
+    ]
+    if sending["last_error"]:
+        lines.append(f"not sent yet: {sending['last_error']}")
+    for refusal in sending["refusals"][-3:]:
+        lines.append(
+            f"refused: receipt {refusal.get('seq')} ({str(refusal.get('id'))[:8]}): "
+            f"{refusal.get('reason')}"
+        )
+    return lines
+
+
+def _components_said(found: dict[str, Any]) -> None:
+    for row in found["components"]:
+        mark = shield_cli._MARK[row["status"]]
+        typer.echo(f"{mark} {row['name']} ({', '.join(row['requirements'])})")
+        typer.echo(f"    {row['does']}")
+        for test in row["tests"]:
+            typer.echo(
+                f"    {shield_cli._MARK[test['status']]} {test['req']} {test['test']}"
+            )
+        state = dict(row["state"])
+        sent = []
+        if row["id"] == "telemetry":
+            exporters = state.get("exporters") or []
+            sent = [item for item in exporters if item.get("kind") == "gateway"]
+            state["exporters"] = [
+                item for item in exporters if item.get("kind") != "gateway"
+            ]
+        for line in shield_cli._state_lines(row["id"], state):
+            typer.echo(f"    · {line}")
+        for sending in sent:
+            for line in gateway_lines(sending):
+                typer.echo(f"    · {line}")
+
+
+@app.command("status")
+def status(as_json: bool = typer.Option(False, "--json")) -> None:
+    """Show the agent's key, the log of receipts, what waits and what reached the gateway."""
+    sending = gateway_state(receipt_log().path)
+    if as_json:
+        found = _shield_json(shield_cli.status)
+        found["gateway"] = sending
+        typer.echo(json.dumps(found, indent=2))
+        return
+    shield_cli.status(as_json=False)
+    if sending is None:
+        typer.echo("Gateway        nothing sent from this machine: it is not managed")
+        return
+    first, *rest = gateway_lines(sending)
+    typer.echo(f"Gateway        {first}")
+    for line in rest:
+        typer.echo(f"               {line}")
 
 
 def _on_a_runtime(server: Optional[str], agent: str) -> bool:
@@ -403,7 +498,6 @@ def resolve(
 
 
 app.command("selftest")(shield_cli.selftest)
-app.command("status")(shield_cli.status)
 app.command("key")(shield_cli.key)
 
 

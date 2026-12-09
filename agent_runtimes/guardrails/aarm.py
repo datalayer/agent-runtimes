@@ -16,7 +16,9 @@ says where, on this runtime, it finds what it needs:
 - **the receipts**: one chained log per process (``~/.agent-shield/receipts.jsonl``),
   which ``agent conformance aarm`` lists and verifies; on Datalayer each receipt is also
   an entry of its session's record (``AgentRecorder.receipted``), so the
-  platform lists them beside the decisions;
+  platform lists them beside the decisions, and a managed runtime sends each
+  to the Datalayer MCP gateway, which keeps them after the runtime ends
+  (:mod:`agent_runtimes.guardrails.aarm_gateway`);
 - **the deferrals**: a directory of files (``~/.agent-shield/deferrals``),
   which ``agent conformance aarm resolve`` resolves from outside the session;
 - **the documents**: the organization's and the teams' from IAM on a managed
@@ -263,12 +265,24 @@ def receipt_signer(
     return held
 
 
+class RuntimeReceiptLog(ReceiptLog):
+    """The Shield's log, which tells the gateway's sender of each receipt written
+    (:mod:`agent_runtimes.guardrails.aarm_gateway`): it is sent by a worker, never here."""
+
+    def append(self, body: Mapping[str, Any], signer: Signer) -> Dict[str, Any]:
+        from agent_runtimes.guardrails.aarm_gateway import wake_sender
+
+        receipt = super().append(body, signer)
+        wake_sender()
+        return receipt
+
+
 def receipt_log() -> ReceiptLog:
     """The process's one log of receipts: one chain, whichever session appends."""
     path = default_receipts_path()
     held = _LOGS.get(path)
     if held is None:
-        _LOGS[path] = held = ReceiptLog(path)
+        _LOGS[path] = held = RuntimeReceiptLog(path)
     return held
 
 
@@ -489,7 +503,10 @@ def check_local_policy() -> None:
 
 
 def forget_processes_keys() -> None:
-    """Forget the signers and logs held (a test's fresh ``AGENT_SHIELD_HOME``)."""
+    """Forget the signers, logs and sender held (a test's fresh ``AGENT_SHIELD_HOME``)."""
+    from agent_runtimes.guardrails.aarm_gateway import forget_sender
+
+    forget_sender()
     _SIGNERS.clear()
     _LOGS.clear()
     _LOCAL.clear()
@@ -504,6 +521,7 @@ __all__ = [
     "IAM_SIGN_PATH",
     "IamReceiptSigner",
     "ReceiptSigningUnavailable",
+    "RuntimeReceiptLog",
     "SessionMediators",
     "agent_document",
     "check_local_policy",

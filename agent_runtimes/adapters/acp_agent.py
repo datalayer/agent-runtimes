@@ -2492,11 +2492,17 @@ def acp_harness_agent(
     # The policies in force: IAM's documents for the account —
     # fail closed, in a sentence naming IAM, when none can be read —, the
     # agent's Rules, the platform's default; the harness admitted by them.
+    from agent_runtimes.guardrails.aarm_gateway import (
+        ReceiptGatewayUnconfigured,
+        managed_gateway,
+        send_receipts,
+    )
+
     try:
         policies = policies_in_force(app, lent_names, token=credential or None)
     except PolicyUnavailable as unavailable:
         raise HarnessRefused(
-            f"The harness {harness.id!r} is refused: {unavailable}."
+            f"The harness {harness.id!r} is refused: {str(unavailable).rstrip('.')}."
         ) from None
     refused = (
         admission_refusal(policies, admitted_as)
@@ -2507,6 +2513,13 @@ def acp_harness_agent(
         refused = harness_refusal(policies, admitted_as)
     if refused is not None:
         raise HarnessRefused(refused)
+    # Where a managed runtime sends its receipts: said now, not at the first one.
+    try:
+        managed_gateway()
+    except ReceiptGatewayUnconfigured as unconfigured:
+        raise HarnessRefused(
+            f"The harness {harness.id!r} is refused: {str(unconfigured).rstrip('.')}."
+        ) from None
     # The repository the agent is lent, checked out as the workspace,
     # then its skills and instructions, in the harness's format, before it
     # starts.
@@ -2519,7 +2532,7 @@ def acp_harness_agent(
     # WebSocket channel at `<url>/acp/<harness>`; the Shield here decides the
     # same. Without it, the adapter is launched in this container.
     sidecar = sidecar_url(environment)
-    return ACPAgent(
+    agent = ACPAgent(
         agent_id=agent_id,
         harness=harness,
         command=[] if sidecar else launch_command(harness),
@@ -2539,6 +2552,10 @@ def acp_harness_agent(
         companies=companies_of(app) if app is not None else (),
         spec_id=spec_id,
     )
+    # Its receipts (the proxy writes them to the runtime's log) sent to the
+    # gateway on a managed runtime, with the credential it decides with.
+    send_receipts(agent._decision_credential)
+    return agent
 
 
 __all__ = [

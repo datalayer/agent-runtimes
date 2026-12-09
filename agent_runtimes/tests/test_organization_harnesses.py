@@ -87,7 +87,9 @@ def organization(*admit: str) -> Policy:
 
 
 @pytest.fixture
-def iam() -> Iterator[FakeIam]:
+def iam(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeIam]:
+    # A managed runtime is given the gateway its receipts are sent to.
+    monkeypatch.setenv("DATALAYER_MCP_SERVER_URL", "http://127.0.0.1:9/mcp")
     fake = FakeIam(served(organization(REVIEWED)))
     managed_policies.use_source(fake)
     yield fake
