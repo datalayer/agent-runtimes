@@ -17,9 +17,57 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
+import { definePlugin } from '@datalayer/reactor';
 import { AgentEmbed } from '../embed/AgentEmbed';
 
 describe('the embed', () => {
+  it('passes the requested initial sidebar through to the workspace', async () => {
+    const panels = definePlugin({
+      name: 'test-embed-panels',
+      build: () => ({
+        components: [
+          {
+            slot: 'agent.leftPanel',
+            id: 'about',
+            Component: () => <p>About</p>,
+            panel: { openAtStart: true },
+          },
+          {
+            slot: 'agent.rightPanel',
+            id: 'sheet',
+            Component: () => <p>Spreadsheet</p>,
+          },
+        ],
+      }),
+    });
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(
+          <AgentEmbed
+            target="browser"
+            agentId="a"
+            plugins={[panels]}
+            initialSidePanel="right"
+          />,
+        );
+      });
+      expect(
+        container
+          .querySelector('[data-agent-right-panel]')
+          ?.hasAttribute('data-open'),
+      ).toBe(true);
+      expect(
+        container
+          .querySelector('[data-agent-left-panel]')
+          ?.hasAttribute('data-open'),
+      ).toBe(false);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+
   it('brings a view up rather than reporting none', async () => {
     const container = document.createElement('div');
     document.body.appendChild(container);

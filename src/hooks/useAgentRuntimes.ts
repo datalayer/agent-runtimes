@@ -297,18 +297,20 @@ function isStaleDeletedRuntime(runtime: AgentRuntimeData): boolean {
   return LIVE_RUNTIME_STATUSES.has(runtime.status as AgentStatus);
 }
 
-const RUNTIME_STATUS_MAP: Record<string, AgentStatus> = {
-  resume: 'resumed',
-  resumed: 'resumed',
-  resuming: 'resuming',
+/**
+ * A runtime's phase, as the runtimes service says it (`phase`: pending,
+ * starting, running, pausing, paused, resuming, stopping, ended), as the
+ * status an agent shows.
+ */
+const RUNTIME_PHASE_MAP: Record<string, AgentStatus> = {
+  pending: 'starting',
+  starting: 'starting',
+  running: 'running',
   pausing: 'pausing',
   paused: 'paused',
-  starting: 'starting',
-  pending: 'starting',
-  launching: 'starting',
-  terminated: 'terminated',
-  archived: 'archived',
-  running: 'running',
+  resuming: 'resuming',
+  stopping: 'terminated',
+  ended: 'terminated',
 };
 
 export interface AgentSandboxConnectionInfo {
@@ -572,8 +574,10 @@ export async function createServiceManagerFromAgentSandbox(
  * Map a raw backend runtime record to AgentRuntimeData.
  */
 function toAgentRuntimeData(raw: Record<string, any>): AgentRuntimeData {
-  const status = typeof raw.status === 'string' ? raw.status.toLowerCase() : '';
-  const normalizedStatus: AgentStatus = RUNTIME_STATUS_MAP[status] ?? 'running';
+  // The record's `phase`, never a `status` it does not carry: read as
+  // `running` by default, every paused runtime was counted as running.
+  const phase = typeof raw.phase === 'string' ? raw.phase.toLowerCase() : '';
+  const normalizedStatus: AgentStatus = RUNTIME_PHASE_MAP[phase] ?? 'idle';
   const environment = raw.environment as
     | {
         name?: string;
@@ -1050,13 +1054,13 @@ export function useAgentRuntimes(
         // Ensure auto-create fires for this reconnected runtime.
         hasCreatedAgentRef.current = false;
 
-        const latestRuntimeRecord = latestRuntime as { status?: unknown };
-        const latestRuntimeStatus =
-          typeof latestRuntimeRecord.status === 'string'
-            ? latestRuntimeRecord.status.toLowerCase()
+        const latestRuntimeRecord = latestRuntime as { phase?: unknown };
+        const latestRuntimePhase =
+          typeof latestRuntimeRecord.phase === 'string'
+            ? latestRuntimeRecord.phase.toLowerCase()
             : '';
         const normalizedLatestStatus: AgentStatus =
-          RUNTIME_STATUS_MAP[latestRuntimeStatus] ?? 'running';
+          RUNTIME_PHASE_MAP[latestRuntimePhase] ?? 'idle';
         const resolvedStatus: AgentStatus =
           normalizedLatestStatus === 'paused'
             ? 'paused'

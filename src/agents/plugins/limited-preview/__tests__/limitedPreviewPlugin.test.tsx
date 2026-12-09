@@ -130,8 +130,10 @@ describe('two anonymous embeds on one page', () => {
     const marketerBox = view.container.querySelector(
       '[data-embed="marketer"]',
     )!;
-    expect(shopperBox.textContent).toContain('Seven left');
-    expect(marketerBox.textContent).not.toContain('Seven left');
+    expect(
+      shopperBox.querySelector('[data-limited-preview-note="Seven left"]'),
+    ).toBeTruthy();
+    expect(marketerBox.querySelector('[data-limited-preview-note]')).toBeNull();
     expect(
       marketerBox.querySelector('[data-limited-preview-flash="on"]'),
     ).toBeNull();
@@ -203,7 +205,9 @@ describe('an exhausted preview, in the real composer', () => {
     const indicator = screen.getByRole('button', { name: /Limited preview/ });
     expect(reachable(indicator)).toBe(true);
     expect(indicator.closest('[aria-disabled="true"]')).toBeNull();
-    expect(screen.getByText('0/10 turns today')).toBeTruthy();
+    expect(indicator.getAttribute('data-limited-preview-turns')).toBe(
+      '10/10 turns used today',
+    );
     fireEvent.click(indicator);
     expect(screen.getByRole('alert').textContent).toBe(refused);
     const button = screen.getByRole('button', { name: 'Sign in' });

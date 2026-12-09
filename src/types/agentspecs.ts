@@ -489,6 +489,74 @@ export interface StandardSpec {
 }
 
 /**
+ * The agent a node of an Agent Flow runs (`agentspecs/flows`): a catalogue
+ * agentspec (`<id>` or `<id>:<version>`), the uid of one of the person's
+ * agents, or an agentspec of the node's own that `extends` one of them and
+ * overrides or adds fields — lists add (`"!replace"` starts from nothing,
+ * `"!remove x"` drops one), mappings merge, scalars override,
+ * `system_prompt_append` follows the parent's prompt.
+ */
+export type FlowNodeAgentspec =
+  string | ({ extends: string } & Record<string, unknown>);
+
+/** One agent of a flow and what it is asked (`agentspecs.flows.FlowNode`). */
+export interface FlowNode {
+  id: string;
+  agentspec: FlowNodeAgentspec;
+  label?: string;
+  /** What it is asked; the outputs of its upstream agents follow it. */
+  prompt?: string;
+  position?: { x: number; y: number } | null;
+}
+
+/**
+ * The output of `source` is an input of `target`. `start` as the source: the
+ * agent begins the flow; `end` as the target: its output is the flow's.
+ */
+export interface FlowEdge {
+  source: string;
+  target: string;
+}
+
+/** The flow's start or end: always there, never removed; where it is drawn. */
+export interface FlowTerminal {
+  position: { x: number; y: number };
+}
+
+/**
+ * An Agent Flow (`agentspecs.flows.Flow`): a DAG of agents, each given the
+ * outputs of the agents before it. What the scheduler keeps of a person's
+ * flow — it refuses one this model refuses.
+ */
+export interface Flow {
+  name: string;
+  description?: string;
+  tags?: string[];
+  /** Where the flow begins: its edges name `start` as their source. */
+  start: FlowTerminal;
+  /** Where the flow ends: its edges name `end` as their target; their outputs are the flow's. */
+  end: FlowTerminal;
+  nodes: FlowNode[];
+  edges: FlowEdge[];
+}
+
+/** The shapes a catalogue flow illustrates. */
+export type FlowPattern =
+  'sequential' | 'fan-out-fan-in' | 'diamond' | 'critic';
+
+/** A flow of the catalogue (`agentspecs/flows`): a {@link Flow} with an id, a version and its gallery fields. */
+export interface FlowSpec extends Flow {
+  id: string;
+  version: string;
+  description: string;
+  tags: string[];
+  enabled: boolean;
+  pattern: FlowPattern;
+  icon: string;
+  emoji: string;
+}
+
+/**
  * A harness of the register's *listed* tier: known to speak ACP,
  * its documented command, licence, terms and credential read and cited; not
  * drilled, so offered by nothing — naming one is refused *listed, not drilled yet*.

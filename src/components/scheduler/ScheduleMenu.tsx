@@ -22,6 +22,7 @@ import {
   updateSchedule,
   upsertSchedule,
   type ScheduleDoc,
+  type ScheduleTargetKind,
 } from '../../api/scheduler/schedules';
 import { DEFAULT_SERVICE_URLS } from '@datalayer/core/lib/api/constants';
 
@@ -34,22 +35,24 @@ export type SchedulePreset = 'every-minute' | 'hourly' | 'daily' | 'custom';
  * Props for the self-contained {@link ScheduleMenu} component.
  *
  * The component performs the scheduler service calls internally. Provide the
- * `notebookUid`, an authentication `token`, and the scheduler service
- * `baseUrl` (configurable via props) to enable scheduling.
+ * `targetUid` (and its `targetKind`), an authentication `token`, and the
+ * scheduler service `baseUrl` (configurable via props) to enable scheduling.
  */
 export type ScheduleMenuProps = {
-  /** Target notebook uid to schedule (used to create/update a schedule). */
-  notebookUid?: string;
+  /** Uid of what is scheduled — a notebook, an Agent Flow — used to create a schedule. */
+  targetUid?: string;
+  /** What `targetUid` names. Defaults to `notebook`. */
+  targetKind?: ScheduleTargetKind;
   /**
    * Existing schedule uid to update in place. When provided, changes are
-   * persisted with a PUT update instead of a notebook upsert.
+   * persisted with a PUT update instead of an upsert of the target.
    */
   scheduleUid?: string;
   /** Authentication token used for scheduler API calls. */
   token?: string;
   /** Base URL of the scheduler service. Defaults to the production service. */
   baseUrl?: string;
-  /** Force-disable the menu. When omitted, the menu is enabled if a token and notebook uid are present. */
+  /** Force-disable the menu. When omitted, the menu is enabled if a token and a target uid are present. */
   enabled?: boolean;
   /** Icon shown on the anchor button (replaced by a spinner while saving). */
   icon?: Icon;
@@ -89,14 +92,15 @@ const presetFromCron = (cronExpression: string): SchedulePreset => {
 
 /**
  * Self-contained schedule menu that lets a user pick a cron schedule for a
- * notebook and persists it to the scheduler service.
+ * notebook or an Agent Flow and persists it to the scheduler service.
  *
  * The component owns its loading state and renders a spinner in place of the
  * anchor icon while a save request is in flight. The scheduler service URL is
  * configurable through the `baseUrl` prop.
  */
 export const ScheduleMenu = ({
-  notebookUid,
+  targetUid,
+  targetKind = 'notebook',
   scheduleUid,
   token,
   baseUrl = DEFAULT_SERVICE_URLS.SCHEDULER,
@@ -131,7 +135,7 @@ export const ScheduleMenu = ({
     setCronExpression(
       nextHasExplicitCron ? nextProvidedCron : DEFAULT_CRON_EXPRESSION,
     );
-  }, [initialCronExpression, scheduleUid, notebookUid]);
+  }, [initialCronExpression, scheduleUid, targetUid]);
 
   const preset = useMemo(
     () => (hasExplicitCron ? presetFromCron(cronExpression) : 'custom'),
@@ -141,7 +145,7 @@ export const ScheduleMenu = ({
   const isEnabled =
     (enabled ?? true) &&
     Boolean(token) &&
-    Boolean(notebookUid || scheduleUid) &&
+    Boolean(targetUid || scheduleUid) &&
     !isSaving &&
     !isDeleting;
 
@@ -160,7 +164,7 @@ export const ScheduleMenu = ({
 
   const saveSchedule = async (nextPreset: SchedulePreset, nextCron: string) => {
     const cron = nextCron.trim();
-    if (!token || (!notebookUid && !scheduleUid) || !cron) {
+    if (!token || (!targetUid && !scheduleUid) || !cron) {
       return;
     }
     setIsSaving(true);
@@ -181,7 +185,8 @@ export const ScheduleMenu = ({
         const response = await upsertSchedule(
           token,
           {
-            notebookUid: notebookUid as string,
+            targetUid: targetUid as string,
+            targetKind,
             cronExpression: cron,
             preset: nextPreset,
             enabled: true,

@@ -134,6 +134,8 @@ export type AgentRuntimeData = {
   deployment_uid?: string;
   /** The agent it runs (kind `agent`), `''` for none. */
   agentspec_uid?: string;
+  /** The agent it runs, as the runtimes service names it (`agent_uid`); `''` for none. */
+  agent_uid?: string;
   /** Its deployment's slug, `''` for none. */
   deployment_slug?: string;
   /** For a preview deployment's runtime, the version previewed; `0` otherwise. */

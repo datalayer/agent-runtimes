@@ -378,17 +378,25 @@ def session_line(session: Dict[str, Any]) -> str:
 
 
 def print_sessions_table(sessions: List[Dict[str, Any]], out: Any = None) -> None:
-    """Print sessions as a markdown table on standard output: in a terminal, cut
-    to its width — the title with an ellipsis, a row one line; piped, with
-    nothing cut.
+    """Print sessions as a markdown table on standard output, those of one
+    agent together: in a terminal, cut to its width — the title with an
+    ellipsis, a row one line, an agent said on its first row; piped, with
+    nothing cut and every cell said.
     """
-    from agent_runtimes.agent.session_table import cells_of_session, table_lines
+    from agent_runtimes.agent.session_table import (
+        cells_of_session,
+        ditto_agents,
+        grouped_by_agent,
+        table_lines,
+    )
 
     out = out or console
     rows = [
         cells_of_session(session, number)
-        for number, session in enumerate(sessions, start=1)
+        for number, session in enumerate(grouped_by_agent(sessions), start=1)
     ]
+    if out.is_terminal:
+        rows = ditto_agents(rows)
     for line in table_lines(rows, out.width if out.is_terminal else None):
         out.print(
             line,
@@ -753,7 +761,7 @@ def ls(
     as_json: bool = typer.Option(False, "--json", help="Print them as JSON."),
     server: Optional[str] = _server_option(),
 ) -> None:
-    """List your sessions, newest first, each by its address.
+    """List your sessions grouped by agent, newest first, each by its address.
 
     Local ones from this machine's files, cloud ones as Datalayer says them
     (signed in).
@@ -764,6 +772,9 @@ def ls(
     except SessionsRefused as refused:
         _exit(refused)
         return
+    from agent_runtimes.agent.session_table import grouped_by_agent
+
+    listed = grouped_by_agent(listed)
     if as_json:
         print(json.dumps({"sessions": listed}, indent=1))
         return

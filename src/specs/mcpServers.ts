@@ -1159,6 +1159,38 @@ export const GOOGLE_WORKSPACE_MCP_SERVER_0_0_1: MCPServer = {
   },
 };
 
+export const HUBSPOT_MCP_SERVER_0_0_1: MCPServer = {
+  id: 'hubspot',
+  version: '0.0.1',
+  name: 'HubSpot',
+  description:
+    'HubSpot’s hosted CRM MCP server for authorized records and actions.',
+  icon: '@primer/octicons-react:plug',
+  emoji: '🤝',
+  url: 'https://mcp.hubspot.com',
+  args: [],
+  headers: { Authorization: 'Bearer ${HUBSPOT_MCP_ACCESS_TOKEN}' },
+  transport: 'streamable-http',
+  enabled: false,
+  isAvailable: false,
+  tools: [],
+  requiredEnvVars: ['HUBSPOT_MCP_ACCESS_TOKEN:0.0.1'],
+  tags: ['crm', 'sales', 'hubspot'],
+  documentationUrl: 'https://developers.hubspot.com/ai-tools/mcp',
+  signupUrl: 'https://www.hubspot.com',
+  setup:
+    'Create a HubSpot MCP connector under Development, then authorize your account with an OAuth client that supports PKCE and uses that connector’s credentials. Set `HUBSPOT_MCP_ACCESS_TOKEN` to the MCP OAuth access token obtained from that flow. Obtain a fresh token when it expires.',
+  install: {
+    type: 'remote',
+    command: '',
+    note: 'Hosted server. Obtain provider consent in an OAuth-capable client before connecting from the runtime.',
+  },
+  actions: {
+    tools: {},
+    note: 'Tool actions have not been verified against an authenticated MCP session.',
+  },
+};
+
 export const HUGGINGFACE_MCP_SERVER_0_0_1: MCPServer = {
   id: 'huggingface',
   version: '0.0.1',
@@ -1191,6 +1223,39 @@ export const HUGGINGFACE_MCP_SERVER_0_0_1: MCPServer = {
   },
 };
 
+export const IGNITION_MCP_SERVER_0_0_1: MCPServer = {
+  id: 'ignition',
+  version: '0.0.1',
+  name: 'Ignition',
+  description:
+    'Ignition practice workflows, including clients, proposals, billing and supported actions.',
+  icon: '@primer/octicons-react:plug',
+  emoji: '📄',
+  url: 'https://mcp.ignitionapp.com/mcp',
+  args: [],
+  headers: { Authorization: 'Bearer ${IGNITION_MCP_ACCESS_TOKEN}' },
+  transport: 'streamable-http',
+  enabled: false,
+  isAvailable: false,
+  tools: [],
+  requiredEnvVars: ['IGNITION_MCP_ACCESS_TOKEN:0.0.1'],
+  tags: ['accounting', 'practice-management', 'ignition'],
+  documentationUrl:
+    'https://support.ignitionapp.com/en/articles/15516480-using-the-ignition-mcp-with-your-ai-assistant',
+  signupUrl: 'https://www.ignitionapp.com',
+  setup:
+    'Authorize access in Ignition for the intended practice. Available tools depend on your Ignition role and plan. Set `IGNITION_MCP_ACCESS_TOKEN` to the MCP OAuth access token obtained from that flow. Obtain a fresh token when it expires.',
+  install: {
+    type: 'remote',
+    command: '',
+    note: 'Hosted server. Obtain provider consent in an OAuth-capable client before connecting from the runtime.',
+  },
+  actions: {
+    tools: {},
+    note: 'Tool actions have not been verified against an authenticated MCP session.',
+  },
+};
+
 export const KAGGLE_MCP_SERVER_0_0_1: MCPServer = {
   id: 'kaggle',
   version: '0.0.1',
@@ -1220,6 +1285,38 @@ export const KAGGLE_MCP_SERVER_0_0_1: MCPServer = {
   actions: {
     tools: {},
     note: 'Not read off the running server yet: its tools are unknown, and unknown is the most restricted. Run the server, list its tools, and class each one here.',
+  },
+};
+
+export const KARBON_MCP_SERVER_0_0_1: MCPServer = {
+  id: 'karbon',
+  version: '0.0.1',
+  name: 'Karbon',
+  description:
+    'Karbon’s hosted MCP server for authorized accounting practice data.',
+  icon: '@primer/octicons-react:plug',
+  emoji: '📋',
+  url: 'https://mcp.karbonhq.com/mcp',
+  args: [],
+  headers: { Authorization: 'Bearer ${KARBON_MCP_ACCESS_TOKEN}' },
+  transport: 'streamable-http',
+  enabled: false,
+  isAvailable: false,
+  tools: [],
+  requiredEnvVars: ['KARBON_MCP_ACCESS_TOKEN:0.0.1'],
+  tags: ['accounting', 'practice-management', 'karbon'],
+  documentationUrl: 'https://developers.karbonhq.com/llms.txt',
+  signupUrl: 'https://karbonhq.com',
+  setup:
+    'Use a Karbon-authorized MCP client. The endpoint advertises mcp:public:read and mcp:public:write. Start with read access and follow [Karbon’s API terms](https://karbonhq.com/karbon-api-terms-of-use/). Set `KARBON_MCP_ACCESS_TOKEN` to the MCP OAuth access token obtained from that flow. Obtain a fresh token when it expires.',
+  install: {
+    type: 'remote',
+    command: '',
+    note: 'Hosted server. Obtain provider consent in an OAuth-capable client before connecting from the runtime.',
+  },
+  actions: {
+    tools: {},
+    note: 'Tool actions have not been verified against an authenticated MCP session.',
   },
 };
 
@@ -1318,6 +1415,38 @@ export const LINKEDIN_MCP_SERVER_0_0_1: MCPServer = {
     },
     checked: '2026-11-07',
     note: "Read off the server's README: profiles, companies, jobs, the feed and the inbox are read; connect_with_person, send_message and reply_to_conversation send on the person's behalf (after confirmation, the README says); archive_conversation and close_session write; dismiss_job deletes, and cannot be undone.",
+  },
+};
+
+export const MERCURY_MCP_SERVER_0_0_1: MCPServer = {
+  id: 'mercury',
+  version: '0.0.1',
+  name: 'Mercury',
+  description:
+    'Mercury banking balances, transactions, recipients and supported account actions.',
+  icon: '@primer/octicons-react:plug',
+  emoji: '💳',
+  url: 'https://mcp.mercury.com/mcp',
+  args: [],
+  headers: { Authorization: 'Bearer ${MERCURY_MCP_ACCESS_TOKEN}' },
+  transport: 'streamable-http',
+  enabled: false,
+  isAvailable: false,
+  tools: [],
+  requiredEnvVars: ['MERCURY_MCP_ACCESS_TOKEN:0.0.1'],
+  tags: ['finance', 'banking', 'mercury'],
+  documentationUrl: 'https://docs.mercury.com/docs/what-is-mercury-mcp',
+  signupUrl: 'https://mercury.com',
+  setup:
+    'Authorize an OAuth client with PKCE and dynamic client registration using [Mercury’s connection guide](https://docs.mercury.com/docs/connecting-mercury-mcp). Start with the read scope. Payment and transfer requests still require approval in Mercury. Set `MERCURY_MCP_ACCESS_TOKEN` to the MCP OAuth access token obtained from that flow. Obtain a fresh token when it expires.',
+  install: {
+    type: 'remote',
+    command: '',
+    note: 'Hosted server. Obtain provider consent in an OAuth-capable client before connecting from the runtime.',
+  },
+  actions: {
+    tools: {},
+    note: 'Tool actions have not been verified against an authenticated MCP session.',
   },
 };
 
@@ -1525,6 +1654,37 @@ export const OVERTURE_MCP_SERVER_0_0_1: MCPServer = {
     },
     checked: '2026-11-19',
     note: "Read off the gateway's own code (datalayer-mcp-server's extensions/overture, its tool_policy): three reads of Overture's public release on S3 — places in an area, one place at its point, the categories of an area. Nothing here writes or sends.",
+  },
+};
+
+export const PIPEDRIVE_MCP_SERVER_0_0_1: MCPServer = {
+  id: 'pipedrive',
+  version: '0.0.1',
+  name: 'Pipedrive',
+  description:
+    'Pipedrive’s native MCP connector for deals, contacts, activities and sales pipelines.',
+  icon: '@primer/octicons-react:plug',
+  emoji: '📈',
+  url: '',
+  args: [],
+  transport: 'streamable-http',
+  enabled: false,
+  isAvailable: false,
+  tools: [],
+  requiredEnvVars: [],
+  tags: ['crm', 'sales', 'pipedrive'],
+  documentationUrl: 'https://support.pipedrive.com/en/article/mcp',
+  signupUrl: 'https://www.pipedrive.com/en/features/mcp-server',
+  setup:
+    'Pipedrive documents OAuth setup through its Claude and ChatGPT connectors. This catalogue entry is a reference until direct endpoint and client onboarding are documented.',
+  install: {
+    type: 'other',
+    command: '',
+    note: 'Use Pipedrive’s official connector in a supported client.',
+  },
+  actions: {
+    tools: {},
+    note: 'Tool actions have not been verified against an authenticated MCP session.',
   },
 };
 
@@ -1783,6 +1943,39 @@ export const X_MCP_SERVER_0_0_1: MCPServer = {
   },
 };
 
+export const XERO_MCP_SERVER_0_0_1: MCPServer = {
+  id: 'xero',
+  version: '0.0.1',
+  name: 'Xero',
+  description:
+    'Xero accounting records and actions for organizations that authorized your app.',
+  icon: '@primer/octicons-react:plug',
+  emoji: '🧾',
+  url: 'https://api.xero.com/mcp/v1',
+  args: [],
+  headers: { Authorization: 'Bearer ${XERO_MCP_ACCESS_TOKEN}' },
+  transport: 'streamable-http',
+  enabled: false,
+  isAvailable: false,
+  tools: [],
+  requiredEnvVars: ['XERO_MCP_ACCESS_TOKEN:0.0.1'],
+  tags: ['accounting', 'finance', 'xero'],
+  documentationUrl:
+    'https://developer.xero.com/documentation/guides/remote-mcp/overview/',
+  signupUrl: 'https://www.xero.com',
+  setup:
+    'Configure a Xero Developer app with remote MCP access and OAuth 2.0 with PKCE. Use a demo organization for testing and confirm the target organization before writes. Set `XERO_MCP_ACCESS_TOKEN` to the MCP OAuth access token obtained from that flow. Obtain a fresh token when it expires.',
+  install: {
+    type: 'remote',
+    command: '',
+    note: 'Hosted server. Obtain provider consent in an OAuth-capable client before connecting from the runtime.',
+  },
+  actions: {
+    tools: {},
+    note: 'Tool actions have not been verified against an authenticated MCP session.',
+  },
+};
+
 // ============================================================================
 // MCP Server Library
 // ============================================================================
@@ -1805,17 +1998,23 @@ export const MCP_SERVER_LIBRARY: Record<string, MCPServer> = {
   github: GITHUB_MCP_SERVER_0_0_1,
   'google-maps': GOOGLE_MAPS_MCP_SERVER_0_0_1,
   'google-workspace': GOOGLE_WORKSPACE_MCP_SERVER_0_0_1,
+  hubspot: HUBSPOT_MCP_SERVER_0_0_1,
   huggingface: HUGGINGFACE_MCP_SERVER_0_0_1,
+  ignition: IGNITION_MCP_SERVER_0_0_1,
   kaggle: KAGGLE_MCP_SERVER_0_0_1,
+  karbon: KARBON_MCP_SERVER_0_0_1,
   kiwi: KIWI_MCP_SERVER_0_0_1,
   linkedin: LINKEDIN_MCP_SERVER_0_0_1,
+  mercury: MERCURY_MCP_SERVER_0_0_1,
   'odoo-accounting': ODOO_ACCOUNTING_MCP_SERVER_0_0_1,
   odoo: ODOO_MCP_SERVER_0_0_1,
   overture: OVERTURE_MCP_SERVER_0_0_1,
+  pipedrive: PIPEDRIVE_MCP_SERVER_0_0_1,
   salesforce: SALESFORCE_MCP_SERVER_0_0_1,
   shopify: SHOPIFY_MCP_SERVER_0_0_1,
   slack: SLACK_MCP_SERVER_0_0_1,
   stripe: STRIPE_MCP_SERVER_0_0_1,
   tavily: TAVILY_MCP_SERVER_0_0_1,
   x: X_MCP_SERVER_0_0_1,
+  xero: XERO_MCP_SERVER_0_0_1,
 };

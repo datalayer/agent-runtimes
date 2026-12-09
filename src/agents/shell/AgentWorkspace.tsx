@@ -124,6 +124,8 @@ export type AgentWorkspaceProps = {
    * a service keeps the service, and the button is simply never mounted.
    */
   showHeader?: boolean;
+  /** Override the plugins' default open panels for this workspace. */
+  initialSidePanel?: 'left' | 'right';
   /**
    * Extra controls for the chat's own title bar.
    *
@@ -208,6 +210,7 @@ export function AgentWorkspace(props: AgentWorkspaceProps): JSX.Element {
     headerActions,
     headerContainer,
     sidebarRail = false,
+    initialSidePanel,
   } = props;
 
   // Building the platform is a one-time act: rebuilding it on every render
@@ -258,6 +261,7 @@ export function AgentWorkspace(props: AgentWorkspaceProps): JSX.Element {
       headerActions={headerActions}
       headerContainer={headerContainer}
       sidebarRail={sidebarRail}
+      initialSidePanel={initialSidePanel}
     />
   );
 }
@@ -292,6 +296,7 @@ function WorkspaceBody({
   headerActions,
   headerContainer,
   sidebarRail = false,
+  initialSidePanel,
   starting = false,
 }: BodyProps): JSX.Element {
   /*
@@ -343,7 +348,7 @@ function WorkspaceBody({
   // or the agent opens them; decided together, so that two never leave the
   // view too narrow (`useSidePanels`).
   const rowRef = useRef<HTMLDivElement | null>(null);
-  const sidePanels = useSidePanels(rowRef);
+  const sidePanels = useSidePanels(rowRef, initialSidePanel);
   const leftPanel = sidePanels.left;
   const rightPanel = sidePanels.right;
   const leftPanelToggle = useMemo(

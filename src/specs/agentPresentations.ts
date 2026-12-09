@@ -42,7 +42,7 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   'accountant-demo': {
     id: 'accountant-demo',
-    version: '0.0.12',
+    version: '0.0.13',
     name: 'Accountant Demo',
     emoji: '🧮',
     description:
@@ -150,6 +150,17 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
     presentation:
       "Works out how a system, a process or a plan fits together and draws it —\nMermaid diagrams checked by Mermaid's own parser, and Excalidraw drawings\nyou can draw on with it — then says what the picture shows and what it\nleaves open.\n\n- Asks what the parts are before it draws them\n- Writes flowcharts, sequences, class and entity models, states and timelines in Mermaid\n- Checks every diagram with Mermaid's parser, and fixes the line it names\n- Sketches freer pictures on an Excalidraw canvas, arrows bound to their shapes\n- Says what the diagram leaves out, and where it guessed\n\n*Try it here: describe a system, or ask for the example coffee shop's order\nflow. Everything is drawn in your page.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
   },
+  jupyter: {
+    id: 'jupyter',
+    version: '0.0.1',
+    name: 'Jupyter',
+    emoji: '🪐',
+    description:
+      'Works in a Jupyter notebook on its own sandbox, with every surface beside the conversation: the notebook, a document, a spreadsheet, a deck, Excalidraw, Mermaid and React Flow diagrams, and your Spaces.',
+    tagline: 'Every surface, on a Jupyter sandbox',
+    presentation:
+      "Works in a Jupyter notebook on its own sandbox, with every surface beside the\nconversation: the notebook, a document, a spreadsheet, a deck, Excalidraw,\nMermaid and React Flow diagrams, and your Spaces.\n\n- Writes the cells and runs them in the sandbox's kernel\n- Puts the figures in a spreadsheet, and charts them\n- Writes the findings up in a document\n- Draws the architecture in Excalidraw, Mermaid or React Flow\n- Presents it in a deck\n- Opens and saves the notebooks and documents of your Spaces",
+  },
   marketer: {
     id: 'marketer',
     version: '0.0.2',
@@ -171,6 +182,17 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
     tagline: 'Plans, drafts, reads the replies',
     presentation:
       "Plans and drafts social posts for X, Bluesky, LinkedIn and Discord in the\nbrand's voice, reads what comes back (on LinkedIn once signed in there from\nthe chat), remembers what worked, and publishes only with approval.\n\n- Plans a campaign around the goal you give it\n- Drafts each post for its network, in your brand’s voice\n- Reads what the audience says back\n- Remembers the voice, what was posted and what worked\n- Publishes nothing until you approve the exact text\n\n*Try it here: it plans and drafts for an example coffee roaster, or for your\nbrand, and posts nothing.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+  },
+  'mercury-bookkeeper': {
+    id: 'mercury-bookkeeper',
+    version: '0.0.1',
+    name: 'Mercury Bookkeeper',
+    emoji: '🧮',
+    description:
+      "Reads the company's Mercury accounts — balances, transactions, recipients — and answers with the bank side of the books for a period: every transaction with its date, amount, counterparty and a proposed category.",
+    tagline: 'Matches payments, checks balances',
+    presentation:
+      'Work with Odoo accounting data to reconcile invoices and payments, analyze\njournal balances, and prepare close-ready summaries.\n\n- Reads your Odoo books: invoices, payments, journals and ledgers\n- Lists unpaid invoices and the customers behind them\n- Matches payments against open invoices and flags what does not reconcile\n- Prepares a close summary with the balances that moved\n- Changes nothing in the books without a person\n\n[Watch it in the Sales and Accounting Stage](/stages?stage=sales-and-accounting)',
   },
   'model-choice': {
     id: 'model-choice',
@@ -262,7 +284,7 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   'terra-demo': {
     id: 'terra-demo',
-    version: '0.0.12',
+    version: '0.0.13',
     name: 'Terra Demo',
     emoji: '🌏',
     description:
@@ -292,6 +314,17 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
     tagline: 'Finds flights, stays and places, plans three options',
     presentation:
       "A travel companion: finds flights, stays, restaurants and things to do, and\nputs them together into three practical trip options, each with a map, a daily\nschedule, a budget with its total and the booking links. It books nothing: you\nbook on the provider's site.\n\n- Asks your dates, places, travellers, preferences and budget\n- Compares flights on Kiwi.com by fare, baggage, connections and travel time\n- Finds restaurants, cafés and sights in Overture Maps' open data, travel times with Google Maps, and stays on Booking.com with your partner access\n- Plans three options, each with a map, a daily schedule and a budget with its total\n- Hands you the booking links: it books and pays nothing\n\n*Try it here: it plans a weekend in Lisbon with real flights from Kiwi.com,\nreal restaurants and sights from Overture Maps on a map, and example stays,\nand books nothing.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+  },
+  'xero-bookkeeper': {
+    id: 'xero-bookkeeper',
+    version: '0.0.1',
+    name: 'Xero Bookkeeper',
+    emoji: '🧮',
+    description:
+      'Keeps the ledger in Xero: reads the bank transactions, invoices, bills and accounts of a period, matches them with the bank, and proposes the entries that are missing — posted only once a person approves them.',
+    tagline: 'Matches payments, checks balances',
+    presentation:
+      'Work with Odoo accounting data to reconcile invoices and payments, analyze\njournal balances, and prepare close-ready summaries.\n\n- Reads your Odoo books: invoices, payments, journals and ledgers\n- Lists unpaid invoices and the customers behind them\n- Matches payments against open invoices and flags what does not reconcile\n- Prepares a close summary with the balances that moved\n- Changes nothing in the books without a person\n\n[Watch it in the Sales and Accounting Stage](/stages?stage=sales-and-accounting)',
   },
 };
 

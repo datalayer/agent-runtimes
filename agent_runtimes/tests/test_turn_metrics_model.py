@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import logging
 from types import SimpleNamespace
-from typing import Any, Dict, Iterator, List
+from typing import Any, Dict, Iterator, List, cast
 
 import pytest
 
@@ -27,6 +27,15 @@ from agent_runtimes.routes import agents as agent_routes
 
 SONNET = "bedrock:us.anthropic.claude-sonnet-5-5"
 QWEN = "alibaba:qwen-max"
+
+
+def _pricing(model_id: str) -> Any:
+    """A catalogue model's list price; the test fails where it has none."""
+    from agent_runtimes.specs.models import get_model
+
+    model = get_model(model_id)
+    assert model is not None and model.pricing is not None, model_id
+    return model.pricing
 
 
 class _Recorder:
@@ -50,7 +59,13 @@ def recorded(monkeypatch: pytest.MonkeyPatch) -> _Recorder:
 
 @pytest.fixture()
 def desk(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
-    """An agent made on Sonnet, which may be switched to Qwen."""
+    """An agent made on Sonnet, which may be switched to Qwen.
+
+    Yields
+    ------
+    str
+        The agent's id.
+    """
     monkeypatch.setitem(
         agent_routes._agentspecs,
         "desk",
@@ -126,7 +141,7 @@ def _agui_run(agent_id: str, model: Any, agent_model: Any = None) -> Any:
     }
     if model is not None:
         run["model"] = model
-    app = AGUITransport(Adapter(), agent_id=agent_id).get_app()
+    app = AGUITransport(cast(Any, Adapter()), agent_id=agent_id).get_app()
     return TestClient(app).post("/", json=run)
 
 
@@ -178,7 +193,7 @@ def _vercel_run(
         _agent = Agent(agent_model or TestModel(custom_output_text="Hello back"))
         _agent_id = agent_id
 
-    transport = VercelAITransport(Adapter(), agent_id=agent_id)
+    transport = VercelAITransport(cast(Any, Adapter()), agent_id=agent_id)
 
     async def chat(request: Any) -> Any:
         return await transport.handle_vercel_request(request)
@@ -238,7 +253,8 @@ def test_a_vercel_ai_turn_naming_a_model_through_ai_inference_counts_under_it(
 
 def _switching_model(agent_id: str) -> Any:
     """A model that switches its agent to Qwen while it answers, as the
-    configure-from-spec route does: the stored spec names Qwen from then on."""
+    configure-from-spec route does: the stored spec names Qwen from then on.
+    """
     from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart
     from pydantic_ai.models.function import AgentInfo, FunctionModel
 
@@ -296,7 +312,6 @@ async def test_the_cost_counter_prices_a_run_through_ai_inference_by_the_catalog
 ) -> None:
     from agent_runtimes.monitoring import cost_monitoring
     from agent_runtimes.monitoring.cost_monitoring import CostMonitoringCapability
-    from agent_runtimes.specs.models import get_model
 
     kept: List[Dict[str, Any]] = []
 
@@ -318,7 +333,7 @@ async def test_the_cost_counter_prices_a_run_through_ai_inference_by_the_catalog
     await monitor.before_run(ctx)
     await monitor.after_run(ctx, result=None)
 
-    pricing = get_model(SONNET).pricing
+    pricing = _pricing(SONNET)
     assert kept[0]["model"] == SONNET
     assert kept[0]["pricing_resolved"] is True
     assert kept[0]["run_cost_usd"] == pytest.approx(
@@ -332,7 +347,6 @@ async def test_the_cost_counter_prices_each_run_by_its_own_model(
 ) -> None:
     from agent_runtimes.monitoring import cost_monitoring
     from agent_runtimes.monitoring.cost_monitoring import CostMonitoringCapability
-    from agent_runtimes.specs.models import get_model
 
     kept: List[Dict[str, Any]] = []
 
@@ -355,8 +369,7 @@ async def test_the_cost_counter_prices_each_run_by_its_own_model(
         await monitor.after_run(ctx, result=None)
     assert [k["model"] for k in kept] == [SONNET, QWEN]
     assert [k["run_cost_usd"] for k in kept] == [
-        pytest.approx(float(get_model(m).pricing.output_usd_per_million))
-        for m in (SONNET, QWEN)
+        pytest.approx(float(_pricing(m).output_usd_per_million)) for m in (SONNET, QWEN)
     ]
 
 

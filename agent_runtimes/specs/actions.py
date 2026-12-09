@@ -778,10 +778,19 @@ SERVER_ACTIONS: Dict[str, ServerActionsSpec] = {
             },
         }
     ),
+    "hubspot": ServerActionsSpec.model_validate(
+        {"checked": None, "default": [], "tools": {}, "conditions": {}, "signs": {}}
+    ),
     "huggingface": ServerActionsSpec.model_validate(
         {"checked": None, "default": [], "tools": {}, "conditions": {}, "signs": {}}
     ),
+    "ignition": ServerActionsSpec.model_validate(
+        {"checked": None, "default": [], "tools": {}, "conditions": {}, "signs": {}}
+    ),
     "kaggle": ServerActionsSpec.model_validate(
+        {"checked": None, "default": [], "tools": {}, "conditions": {}, "signs": {}}
+    ),
+    "karbon": ServerActionsSpec.model_validate(
         {"checked": None, "default": [], "tools": {}, "conditions": {}, "signs": {}}
     ),
     "kiwi": ServerActionsSpec.model_validate(
@@ -827,6 +836,9 @@ SERVER_ACTIONS: Dict[str, ServerActionsSpec] = {
             "conditions": {},
             "signs": {},
         }
+    ),
+    "mercury": ServerActionsSpec.model_validate(
+        {"checked": None, "default": [], "tools": {}, "conditions": {}, "signs": {}}
     ),
     "odoo": ServerActionsSpec.model_validate(
         {
@@ -947,6 +959,9 @@ SERVER_ACTIONS: Dict[str, ServerActionsSpec] = {
             "signs": {},
         }
     ),
+    "pipedrive": ServerActionsSpec.model_validate(
+        {"checked": None, "default": [], "tools": {}, "conditions": {}, "signs": {}}
+    ),
     "salesforce": ServerActionsSpec.model_validate(
         {"checked": None, "default": [], "tools": {}, "conditions": {}, "signs": {}}
     ),
@@ -1021,6 +1036,9 @@ SERVER_ACTIONS: Dict[str, ServerActionsSpec] = {
         }
     ),
     "x": ServerActionsSpec.model_validate(
+        {"checked": None, "default": [], "tools": {}, "conditions": {}, "signs": {}}
+    ),
+    "xero": ServerActionsSpec.model_validate(
         {"checked": None, "default": [], "tools": {}, "conditions": {}, "signs": {}}
     ),
 }
@@ -3008,6 +3026,7 @@ AGENT_BEHAVIOURS: Dict[str, Dict[str, str]] = {
         "tavily.tavily_research": "do_it",
         "tavily.tavily_search": "do_it",
     },
+    "jupyter": {},
     "jupyter-cell-fixer": {},
     "jupyter-notebook-compactor": {},
     "jupyter-notebook-reproducer": {},
@@ -3251,6 +3270,7 @@ AGENT_BEHAVIOURS: Dict[str, Dict[str, str]] = {
     "marketing-analytics": {},
     "medical-research-review": {},
     "memory-keeper": {},
+    "mercury-bookkeeper": {},
     "model-choice": {},
     "model-comparison": {
         "earthdata.download_earth_data_granules": "leave_to_me",
@@ -4257,6 +4277,7 @@ AGENT_BEHAVIOURS: Dict[str, Dict[str, str]] = {
     "weekly-executive-briefing": {},
     "world-clock": {},
     "writer-a2a": {},
+    "xero-bookkeeper": {},
 }
 
 #: Where what a tool is asked changes what an agent does about it: by
@@ -4393,6 +4414,7 @@ AGENT_ESCALATIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
     "interview-guide": {},
     "inventory-demand-planning": {},
     "job-hunter": {},
+    "jupyter": {},
     "jupyter-cell-fixer": {},
     "jupyter-notebook-compactor": {},
     "jupyter-notebook-reproducer": {},
@@ -4408,6 +4430,7 @@ AGENT_ESCALATIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
     "marketing-analytics": {},
     "medical-research-review": {},
     "memory-keeper": {},
+    "mercury-bookkeeper": {},
     "model-choice": {},
     "model-comparison": {},
     "monitor-sales-kpis": {},
@@ -4513,4 +4536,5 @@ AGENT_ESCALATIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
     "weekly-executive-briefing": {},
     "world-clock": {},
     "writer-a2a": {},
+    "xero-bookkeeper": {},
 }

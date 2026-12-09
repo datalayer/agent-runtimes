@@ -84,7 +84,11 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
         '"""',
         "",
         "import os",
-        "import tempfile",
+        *(
+            ["import tempfile"]
+            if any("$TMPDIR" in spec.get("args", []) for spec in specs)
+            else []
+        ),
         "from typing import Dict",
         "",
         "from agent_runtimes.types import "

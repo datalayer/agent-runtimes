@@ -44,9 +44,9 @@ import {
   type ReactorPlugin,
 } from '@datalayer/reactor';
 import {
-  registerReactor,
   useBackendPluginStream,
   useReactorPlatform,
+  useRegisterReactor,
   useSignalValue,
   type BackendPluginState,
 } from '@datalayer/reactor/react';
@@ -80,6 +80,7 @@ export function AgentRuntimePlugins({
   pageSide?: boolean;
 }): null {
   const reactor = useReactorPlatform();
+  const registerReactor = useRegisterReactor();
   const service = useOptionalSandboxService();
   const target = useSignalValue(service?.target ?? IDLE_SANDBOX_TARGET_SIGNAL);
   const snapshot = useSignalValue(
@@ -99,7 +100,7 @@ export function AgentRuntimePlugins({
     }
     registerReactor(reactor, runningOf([name]));
     void reactor.setBackendPlugins([name]);
-  }, [reactor, runtime, name]);
+  }, [reactor, runtime, name, registerReactor]);
 
   // On one: what it says, for the slots gated on it too.
   const onState = useCallback(
@@ -112,7 +113,7 @@ export function AgentRuntimePlugins({
             .map(plugin => plugin.name),
         ),
       ),
-    [reactor],
+    [reactor, registerReactor],
   );
   useBackendPluginStream(
     runtime ? agentPluginsBase(runtime, appId) : undefined,

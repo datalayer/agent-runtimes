@@ -78,10 +78,14 @@ describe('the limited-preview indicator', () => {
     expect(board.status).toBeNull();
   });
 
-  it('says the limited preview and the turns left today', () => {
+  it('is an icon, its tooltip the limited preview and the turns used today', () => {
     const { container, board } = draw(state());
-    expect(screen.getByText('Limited preview')).toBeTruthy();
-    expect(screen.getByText('7/10 turns today')).toBeTruthy();
+    expect(
+      screen.getByRole('button', {
+        name: 'Limited preview: 3/10 turns used today',
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Limited preview')).toBeNull();
     expect(
       container.querySelector('[data-limited-preview="open"]'),
     ).toBeTruthy();
@@ -98,14 +102,21 @@ describe('the limited-preview indicator', () => {
         </AnonymousChatProvider>,
       ),
     );
-    expect(screen.getByText('6/10 turns today')).toBeTruthy();
+    expect(
+      screen.getByRole('button', {
+        name: 'Limited preview: 4/10 turns used today',
+      }),
+    ).toBeTruthy();
     expect(board.status?.turnsLeft).toBe(6);
   });
 
   it('counts no turns when the host counts none', () => {
     draw(state({ config: {} }));
-    expect(screen.getByText('Limited preview')).toBeTruthy();
-    expect(screen.queryByText(/turns today/)).toBeNull();
+    expect(
+      screen.getByRole('button', {
+        name: 'Limited preview: what a visitor without an account can do',
+      }),
+    ).toBeTruthy();
   });
 
   it('opens onto the rest: save your work, what is disabled, Sign in', () => {
@@ -159,7 +170,11 @@ describe('the limited-preview indicator', () => {
     const { container } = draw(
       state({ taken: 10, refused: 'No turn is left.' }),
     );
-    expect(screen.getByText('0/10 turns today')).toBeTruthy();
+    expect(
+      screen.getByRole('button', {
+        name: 'Limited preview: 10/10 turns used today',
+      }),
+    ).toBeTruthy();
     expect(
       container.querySelector('[data-limited-preview="reached"]'),
     ).toBeTruthy();
@@ -172,7 +187,7 @@ describe('the limited-preview indicator', () => {
     expect(
       container.querySelector('[data-limited-preview="validating"]'),
     ).toBeTruthy();
-    expect(screen.queryByText(/turns today/)).toBeNull();
+    expect(container.querySelector('[data-limited-preview-turns]')).toBeNull();
   });
 
   it('holds the key’s clock when the chat draws no header', () => {
@@ -191,7 +206,11 @@ describe('the limited-preview indicator', () => {
     const board = new PreviewBoard();
     const { container } = draw(state(), board);
     act(() => board.update({ note: 'Seven left', flash: true }));
-    expect(screen.getByText('Seven left')).toBeTruthy();
+    expect(
+      screen.getByRole('button', {
+        name: 'Limited preview: 3/10 turns used today · Seven left',
+      }),
+    ).toBeTruthy();
     expect(
       container.querySelector('[data-limited-preview-flash="on"]'),
     ).toBeTruthy();

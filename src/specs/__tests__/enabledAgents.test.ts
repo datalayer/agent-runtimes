@@ -4,7 +4,7 @@
  */
 
 /**
- * The agents offered: the eight seed agents.
+ * The agents offered: the seed agents, and Jupyter, every panel on a Jupyter sandbox.
  * The new agent page, the chats, the assign menu and `agent`'s pickers offer what
  * the catalogue enables and lists (`isAgentspecOffered`), and nothing else, so
  * these flags are the whole list. `listed: false` (agentspecs 0.0.187) keeps
@@ -23,6 +23,7 @@ const SEED = [
   'clouder',
   'data-analyst',
   'functional-analyst',
+  'jupyter',
   'marketer',
   'shopper',
   'terra',
@@ -30,7 +31,7 @@ const SEED = [
 ];
 
 describe('the agents the catalogue offers', () => {
-  it('are the Marketer, the Shopper, the Accountant, the Traveller, Terra, Clouder, the Data Analyst, the Analyst, the Belgian Federal Assistant and Blank', () => {
+  it('are the Marketer, the Shopper, the Accountant, the Traveller, Terra, Clouder, the Data Analyst, the Analyst, the Belgian Federal Assistant, Jupyter and Blank', () => {
     const offered = listAgentspecs()
       .filter(isAgentspecOffered)
       .map(spec => spec.id)
