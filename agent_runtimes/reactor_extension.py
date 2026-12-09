@@ -49,6 +49,7 @@ manifest = PluginManifest(
 #: the host has already (`mcp`, `works`) joins it, the host's own commands
 #: kept. `commands.agents` is not a group: it is the `agents` program.
 COMMAND_GROUPS: tuple[str, ...] = (
+    "agent_runtimes.commands.aarm",
     "agent_runtimes.commands.agent_nodes",
     "agent_runtimes.commands.agentcore",
     "agent_runtimes.commands.benchmarks",

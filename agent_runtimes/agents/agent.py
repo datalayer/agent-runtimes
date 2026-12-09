@@ -175,6 +175,17 @@ def app_capabilities(
         return token_for(recorder.deployment_uid)[0] or ""
 
     authorizer = shield_authorizer.runtime_authorizer(credential)
+    authorize = hook_for(authorizer) if authorizer is not None else None
+    # The mediator of each session decides every call (AARM): it asks
+    # IAM's authorizer what the documents send it, as the run's subject;
+    # IAM signs its receipts with the agent's key when the runtime is given
+    # the route, and each receipt is an entry of the session's record.
+    rules.subject = lambda: shield_authorizer.runtime_subject(
+        credential(), recorder.deployment_uid
+    )
+    rules.authorize = authorize
+    rules.credential = credential
+    rules.receipted = recorder.receipted
     checks = AgentChecksCapability(
         checks=AgentChecks.of(app),
         agent_id=agent_id,
@@ -189,7 +200,7 @@ def app_capabilities(
         subject=lambda: shield_authorizer.runtime_subject(
             credential(), recorder.deployment_uid
         ),
-        authorize=hook_for(authorizer) if authorizer is not None else None,
+        authorize=authorize,
     )
     # The model budget and the spend limit of the policies in force, soft then
     # hard, on every model request: the organization's from

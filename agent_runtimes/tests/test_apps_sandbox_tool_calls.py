@@ -238,6 +238,31 @@ async def test_reading_is_done_and_the_person_who_approves_lets_it_through(
 
 
 @pytest.mark.asyncio
+async def test_every_call_the_code_makes_is_decided_by_the_session_s_mediator(
+    server: Server,
+) -> None:
+    person = Person()
+    rules = _rules(person)
+    receipts: List[Dict[str, Any]] = []
+    rules.receipted = receipts.append
+
+    async def body(sandbox: httpx.AsyncClient) -> None:
+        await sandbox.post(READ, json={"arguments": {"query": "x"}})
+        await sandbox.post(SEND, json={"arguments": {"to": "a@b.c"}})
+
+    await _runs_code(rules, body)
+    assert [(r["action"]["tool"], r["decision"]) for r in receipts] == [
+        ("execute_code", "ALLOW"),
+        ("google-workspace___search_gmail_messages", "ALLOW"),
+        ("google-workspace___send_gmail_message", "STEP_UP"),
+        ("google-workspace___send_gmail_message", "ALLOW"),
+    ]
+    # One session, one chain: the code's calls are of the turn that ran it.
+    assert len({r["session"] for r in receipts}) == 1
+    assert receipts[0]["action"]["class"] == "execute"
+
+
+@pytest.mark.asyncio
 async def test_what_the_person_approved_of_the_code_is_not_asked_again(
     server: Server,
 ) -> None:
