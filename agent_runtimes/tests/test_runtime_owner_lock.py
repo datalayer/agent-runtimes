@@ -97,6 +97,8 @@ AGENT_ROUTES = {
     ("GET", "/api/v1/agents/current"),
     ("GET", "/api/v1/agents/files/{scope}/{ref}"),
     ("GET", "/api/v1/agents/memories/{app}"),
+    # A running agent's deferrals, for the resolvers its policy names (AARM R4).
+    ("GET", "/api/v1/agents/{agent_uid}/aarm/deferrals"),
     ("GET", "/api/v1/agents/{agent_uid}/conversations"),
     ("GET", "/api/v1/agents/{agent_uid}/sessions"),
     ("GET", "/api/v1/agents/{agent_uid}/sessions/{session_uid}"),
@@ -122,6 +124,7 @@ AGENT_ROUTES = {
     ("POST", "/api/v1/agents/feedback"),
     ("POST", "/api/v1/agents/owner-secrets"),
     ("POST", "/api/v1/agents/principal"),
+    ("POST", "/api/v1/agents/{agent_uid}/aarm/deferrals/{deferral_id}/resolve"),
     ("POST", "/api/v1/agents/{agent_uid}/sessions"),
     ("POST", "/api/v1/agents/{agent_uid}/sessions/logout"),
     ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/agent"),

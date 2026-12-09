@@ -109,6 +109,10 @@ OWN = {
     ("GET", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/rules"),
     ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/rules"),
     ("DELETE", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/rules/{name}"),
+    # A running agent's deferrals, listed and resolved by the people its
+    # policy names as resolvers (AARM R4), each checked by the route.
+    ("GET", "/api/v1/agents/{agent_uid}/aarm/deferrals"),
+    ("POST", "/api/v1/agents/{agent_uid}/aarm/deferrals/{deferral_id}/resolve"),
     # The whole agent's conversations: the platform's alone, refused by the route.
     ("GET", "/api/v1/agents/{agent_uid}/conversations"),
     ("PUT", "/api/v1/agents/{agent_uid}/conversations"),

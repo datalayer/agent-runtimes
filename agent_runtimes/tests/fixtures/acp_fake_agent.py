@@ -80,6 +80,16 @@ class FakeAgent(Agent):
         self._servers: dict[str, list[Any]] = {}
         self._cancelled: set[str] = set()
         self._counter = 0
+        self._turns: dict[str, int] = {}
+
+    def _ids_of(self, session_id: str) -> dict[str, str]:
+        """This turn's tool call ids: unique within the session, as ACP says.
+
+        The first turn's calls are c0..c6; a later turn's are c1.2, c4.3, ...
+        """
+        turn = self._turns.get(session_id, 0) + 1
+        self._turns[session_id] = turn
+        return {f"c{n}": f"c{n}" if turn == 1 else f"c{n}.{turn}" for n in range(7)}
 
     def on_connect(self, conn: Client) -> None:
         self._client = conn
@@ -169,6 +179,7 @@ class FakeAgent(Agent):
         if session_id not in self._sessions:
             raise RequestError.resource_not_found(session_id)
         self._cancelled.discard(session_id)
+        ids = self._ids_of(session_id)
         texts = [
             block.text for block in prompt if getattr(block, "type", None) == "text"
         ]
@@ -187,7 +198,7 @@ class FakeAgent(Agent):
             await self._tool(session_id, json.loads(text.split(":", 1)[1]))
             return PromptResponse(stop_reason="end_turn")
         if text.startswith("shell:"):
-            await self._shell(session_id, text.split(":", 1)[1].strip())
+            await self._shell(session_id, text.split(":", 1)[1].strip(), ids["c6"])
             return PromptResponse(stop_reason="end_turn")
         if text.startswith("subagent:"):
             for line in await self._subagent(
@@ -199,7 +210,9 @@ class FakeAgent(Agent):
                 )
             return PromptResponse(stop_reason="end_turn")
         if "bad" in text:
-            await say(session_id=session_id, update=start_tool_call("c0", "Mystery"))
+            await say(
+                session_id=session_id, update=start_tool_call(ids["c0"], "Mystery")
+            )
         if "mcp" in text:
             await say(
                 session_id=session_id,
@@ -216,7 +229,7 @@ class FakeAgent(Agent):
             await say(
                 session_id=session_id,
                 update=start_tool_call(
-                    "c1",
+                    ids["c1"],
                     "Edit hello.txt",
                     kind="edit",
                     status="pending",
@@ -227,7 +240,7 @@ class FakeAgent(Agent):
             answer = await self.client.request_permission(
                 session_id=session_id,
                 tool_call=ToolCallUpdate(
-                    tool_call_id="c1",
+                    tool_call_id=ids["c1"],
                     title="Edit hello.txt",
                     kind="edit",
                     status="pending",
@@ -253,7 +266,7 @@ class FakeAgent(Agent):
                 await say(
                     session_id=session_id,
                     update=update_tool_call(
-                        "c1",
+                        ids["c1"],
                         status="completed",
                         content=[tool_diff_content("hello.txt", "hello, shield\n", "")],
                     ),
@@ -261,7 +274,7 @@ class FakeAgent(Agent):
             else:
                 await say(
                     session_id=session_id,
-                    update=update_tool_call("c1", status="failed"),
+                    update=update_tool_call(ids["c1"], status="failed"),
                 )
                 await say(
                     session_id=session_id,
@@ -275,7 +288,7 @@ class FakeAgent(Agent):
             await say(
                 session_id=session_id,
                 update=start_tool_call(
-                    "c2", f"Read {path}", kind="read", status="in_progress"
+                    ids["c2"], f"Read {path}", kind="read", status="in_progress"
                 ),
             )
             try:
@@ -285,7 +298,7 @@ class FakeAgent(Agent):
                 await say(
                     session_id=session_id,
                     update=update_tool_call(
-                        "c2",
+                        ids["c2"],
                         status="completed",
                         content=[tool_content(text_block(content.content[:40]))],
                     ),
@@ -293,7 +306,7 @@ class FakeAgent(Agent):
             except RequestError as exc:
                 await say(
                     session_id=session_id,
-                    update=update_tool_call("c2", status="failed"),
+                    update=update_tool_call(ids["c2"], status="failed"),
                 )
                 await say(
                     session_id=session_id,
@@ -333,7 +346,7 @@ class FakeAgent(Agent):
             await say(
                 session_id=session_id,
                 update=start_tool_call(
-                    "c3", f"Run {command}", kind="execute", status="pending"
+                    ids["c3"], f"Run {command}", kind="execute", status="pending"
                 ),
             )
             try:
@@ -343,7 +356,7 @@ class FakeAgent(Agent):
                 await say(
                     session_id=session_id,
                     update=update_tool_call(
-                        "c3",
+                        ids["c3"],
                         status="in_progress",
                         content=[tool_terminal_ref(terminal.id)],
                     ),
@@ -354,7 +367,7 @@ class FakeAgent(Agent):
                 await say(
                     session_id=session_id,
                     update=update_tool_call(
-                        "c3",
+                        ids["c3"],
                         status="completed",
                         raw_output={
                             "exit": exit_status.exit_code,
@@ -365,7 +378,7 @@ class FakeAgent(Agent):
             except RequestError as exc:
                 await say(
                     session_id=session_id,
-                    update=update_tool_call("c3", status="failed"),
+                    update=update_tool_call(ids["c3"], status="failed"),
                 )
                 await say(
                     session_id=session_id,
@@ -375,7 +388,7 @@ class FakeAgent(Agent):
             answer = await self.client.request_permission(
                 session_id=session_id,
                 tool_call=ToolCallUpdate(
-                    tool_call_id="c4",
+                    tool_call_id=ids["c4"],
                     title="git push origin main",
                     kind="execute",
                     status="pending",
@@ -398,7 +411,7 @@ class FakeAgent(Agent):
             await say(
                 session_id=session_id,
                 update=start_tool_call(
-                    "c5",
+                    ids["c5"],
                     "Fetch https://example.com/",
                     kind="fetch",
                     status="pending",
@@ -413,14 +426,14 @@ class FakeAgent(Agent):
         await say(session_id=session_id, update=update_agent_message_text("done"))
         return PromptResponse(stop_reason="end_turn")
 
-    async def _shell(self, session_id: str, command: str) -> None:
+    async def _shell(self, session_id: str, command: str, call_id: str) -> None:
         """A shell tool as OpenCode 1.19 says it: pending with no command, then asked with it."""
         say = self.client.session_update
         cwd = self._sessions[session_id]
         await say(
             session_id=session_id,
             update=start_tool_call(
-                "c6",
+                call_id,
                 "bash",
                 kind="execute",
                 status="pending",
@@ -431,7 +444,7 @@ class FakeAgent(Agent):
         answer = await self.client.request_permission(
             session_id=session_id,
             tool_call=ToolCallUpdate(
-                tool_call_id="c6",
+                tool_call_id=call_id,
                 title=command,
                 kind="execute",
                 status="pending",
@@ -449,14 +462,16 @@ class FakeAgent(Agent):
         if chosen == "once":
             await say(
                 session_id=session_id,
-                update=update_tool_call("c6", status="completed"),
+                update=update_tool_call(call_id, status="completed"),
             )
             await say(
                 session_id=session_id,
                 update=update_agent_message_text("shell: allowed"),
             )
             return
-        await say(session_id=session_id, update=update_tool_call("c6", status="failed"))
+        await say(
+            session_id=session_id, update=update_tool_call(call_id, status="failed")
+        )
         await say(
             session_id=session_id,
             update=update_agent_message_text(f"shell: refused {answer.outcome}"),

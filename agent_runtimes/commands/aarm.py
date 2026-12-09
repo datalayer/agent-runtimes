@@ -71,7 +71,7 @@ def receipts(
     org: str = _ORG,
     team: str = _TEAM,
 ) -> None:
-    """List the receipts of a session's decisions, or the latest: this machine's, or the gateway's."""
+    """List a session's receipts, or the latest, of this machine or of the gateway."""
     if cloud:
         found = gateway_call(
             "GET",

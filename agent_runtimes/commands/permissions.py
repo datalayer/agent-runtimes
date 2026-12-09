@@ -30,7 +30,7 @@ import typer
 
 app = typer.Typer(
     name="permissions",
-    help="Show which skills, guards and gateway tools apply to your agents; set a tool's decision.",
+    help="Show and set which skills, guards and gateway tools apply to your agents.",
     no_args_is_help=True,
     pretty_exceptions_show_locals=False,
 )
@@ -38,7 +38,7 @@ app = typer.Typer(
 
 @app.callback()
 def permissions() -> None:
-    """Show which skills, guards and gateway tools apply to your agents; set a tool's decision."""
+    """Show and set which skills, guards and gateway tools apply to your agents."""
 
 
 def _levels(levels: list[str]) -> str:
@@ -309,7 +309,7 @@ def set_tool(
     org: str = typer.Option("", "--org", help="With --level organization: its uid."),
     team: str = typer.Option("", "--team", help="With --level team: its uid."),
 ) -> None:
-    """Allow, ask about or deny a gateway tool at a level; inherit clears the level's word."""
+    """Allow, ask about, deny or inherit a gateway tool at a level."""
     from urllib.parse import quote
 
     from agent_runtimes.commands.aarm import gateway_call
