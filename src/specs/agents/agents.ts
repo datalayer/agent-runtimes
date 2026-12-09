@@ -576,9 +576,9 @@ This is Datalayer's public demo of the Accountant. You read Datalayer's demo Odo
   identity: 'datalayer-acting-agent',
 };
 
-export const ACCOUNTANT_AGENTSPEC_0_0_2: Agentspec = {
+export const ACCOUNTANT_AGENTSPEC_0_0_1: Agentspec = {
   id: 'accountant',
-  version: '0.0.2',
+  version: '0.0.1',
   name: 'Accountant',
   kind: 'chat',
   description: `Work with Odoo accounting data to reconcile invoices and payments, analyze journal balances, and prepare close-ready summaries.`,
@@ -13365,6 +13365,7 @@ You keep the bank side of the books from Mercury, which you reach through the me
     { plugin: 'notices' },
     { plugin: 'composer-portal' },
     { plugin: 'public-library' },
+    { plugin: 'chat' },
   ],
   protocols: [],
   triggers: [],
@@ -22743,9 +22744,9 @@ A signed-in visitor's Datalayer Spaces are in the Spaces tab of the right panel:
   identity: 'datalayer-acting-agent',
 };
 
-export const TERRA_AGENTSPEC_0_0_2: Agentspec = {
+export const TERRA_AGENTSPEC_0_0_1: Agentspec = {
   id: 'terra',
-  version: '0.0.2',
+  version: '0.0.1',
   name: 'Terra',
   kind: 'chat',
   description: `Analyses satellite images and Earth observation data: finds the scenes in NASA Earthdata, computes indices such as NDVI and change between dates in a notebook, and reports what the pixels show with their dates and cloud cover.`,
@@ -24772,6 +24773,7 @@ You keep the ledger in Xero, which you reach through the xero tools. For a perio
     { plugin: 'notices' },
     { plugin: 'composer-portal' },
     { plugin: 'public-library' },
+    { plugin: 'chat' },
   ],
   protocols: [],
   triggers: [],
@@ -24811,7 +24813,7 @@ You keep the ledger in Xero, which you reach through the xero tools. For a perio
 
 export const AGENTSPECS: Record<string, Agentspec> = {
   'accountant-demo': ACCOUNTANT_DEMO_AGENTSPEC_0_0_13,
-  accountant: ACCOUNTANT_AGENTSPEC_0_0_2,
+  accountant: ACCOUNTANT_AGENTSPEC_0_0_1,
   accounting: ACCOUNTING_AGENTSPEC_0_0_3,
   'agent-shell': AGENT_SHELL_AGENTSPEC_0_0_1,
   'ai-analyst': AI_ANALYST_AGENTSPEC_0_0_2,
@@ -25017,7 +25019,7 @@ export const AGENTSPECS: Record<string, Agentspec> = {
   'task-planner': TASK_PLANNER_AGENTSPEC_0_0_1,
   'telemetry-explorer': TELEMETRY_EXPLORER_AGENTSPEC_0_0_1,
   'terra-demo': TERRA_DEMO_AGENTSPEC_0_0_13,
-  terra: TERRA_AGENTSPEC_0_0_2,
+  terra: TERRA_AGENTSPEC_0_0_1,
   'text-normalizer-demo': TEXT_NORMALIZER_DEMO_AGENTSPEC_0_0_1,
   'text-normalizer-no-codemode-demo':
     TEXT_NORMALIZER_NO_CODEMODE_DEMO_AGENTSPEC_0_0_1,

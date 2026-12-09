@@ -31,7 +31,7 @@ export type AgentPresentation = {
 export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   accountant: {
     id: 'accountant',
-    version: '0.0.2',
+    version: '0.0.1',
     name: 'Accountant',
     emoji: '🧮',
     description:
@@ -273,7 +273,7 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   terra: {
     id: 'terra',
-    version: '0.0.2',
+    version: '0.0.1',
     name: 'Terra',
     emoji: '🌏',
     description:

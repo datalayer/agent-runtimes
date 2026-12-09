@@ -39,7 +39,9 @@ def load_flow_specs(specs_dir: Path) -> list[dict[str, Any]]:
         except ValueError as error:
             raise SystemExit(f"{yaml_file.name}: {error}") from None
         if spec.id != yaml_file.stem:
-            raise SystemExit(f"{yaml_file.name}: the file is named for {yaml_file.stem!r}, the spec says {spec.id!r}")
+            raise SystemExit(
+                f"{yaml_file.name}: the file is named for {yaml_file.stem!r}, the spec says {spec.id!r}"
+            )
         specs.append(spec.model_dump(mode="json", exclude_none=True))
     return specs
 
@@ -47,7 +49,9 @@ def load_flow_specs(specs_dir: Path) -> list[dict[str, Any]]:
 def load_schema(specs_dir: Path) -> dict[str, Any]:
     schema_path = specs_dir / "flow.schema.json"
     if not schema_path.exists():
-        raise SystemExit(f"{schema_path} is missing: run `python -m agentspecs.flows` in agentspecs")
+        raise SystemExit(
+            f"{schema_path} is missing: run `python -m agentspecs.flows` in agentspecs"
+        )
     return json.loads(schema_path.read_text())
 
 
@@ -87,7 +91,12 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
         "from agentspecs.flows import FlowSpec",
     ]
     for spec in specs:
-        lines += ["", f"{_const(spec)} = FlowSpec.model_validate(", f"    {_py(spec)}", ")"]
+        lines += [
+            "",
+            f"{_const(spec)} = FlowSpec.model_validate(",
+            f"    {_py(spec)}",
+            ")",
+        ]
     lines += [
         "",
         "",
@@ -113,7 +122,9 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
-def generate_typescript_code(specs: list[dict[str, Any]], schema: dict[str, Any]) -> str:
+def generate_typescript_code(
+    specs: list[dict[str, Any]], schema: dict[str, Any]
+) -> str:
     lines = [
         "/*",
         " * Copyright (c) 2025-2026 Datalayer, Inc.",
@@ -141,7 +152,10 @@ def generate_typescript_code(specs: list[dict[str, Any]], schema: dict[str, Any]
         f"export const FLOW_SPEC_SCHEMA: Record<string, unknown> = {_json(schema)};",
     ]
     for spec in specs:
-        lines += ["", f"export const {_const(spec)}: FlowSpec = {_json(spec)} as FlowSpec;"]
+        lines += [
+            "",
+            f"export const {_const(spec)}: FlowSpec = {_json(spec)} as FlowSpec;",
+        ]
     lines += [
         "",
         "export const FLOW_SPECS: Record<string, FlowSpec> = {",
@@ -224,7 +238,9 @@ def main() -> None:
     schema = load_schema(args.specs_dir)
     args.python_output.write_text(generate_python_code(specs))
     args.typescript_output.write_text(generate_typescript_code(specs, schema))
-    print(f"Generated {len(specs)} flows: {args.python_output}, {args.typescript_output}")
+    print(
+        f"Generated {len(specs)} flows: {args.python_output}, {args.typescript_output}"
+    )
 
 
 if __name__ == "__main__":

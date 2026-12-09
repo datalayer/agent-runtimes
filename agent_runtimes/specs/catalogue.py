@@ -19,11 +19,11 @@ from agent_runtimes.types import AgentSpec
 # Agent Definitions
 # ============================================================================
 
-ACCOUNTANT_AGENT_0_0_2 = AgentSpec.model_validate(
+ACCOUNTANT_AGENT_0_0_1 = AgentSpec.model_validate(
     {
         "schema": "agent/v1",
         "id": "accountant",
-        "version": "0.0.2",
+        "version": "0.0.1",
         "name": "Accountant",
         "kind": "chat",
         "description": "Work with Odoo accounting data to reconcile invoices and payments, analyze journal balances, and prepare close-ready summaries.",
@@ -15908,6 +15908,7 @@ MERCURY_BOOKKEEPER_AGENT_0_0_1 = AgentSpec.model_validate(
                 "placement": None,
                 "tab": None,
             },
+            {"plugin": "chat", "renderer": None, "placement": None, "tab": None},
         ],
         "pair": None,
         "rules": [
@@ -28647,11 +28648,11 @@ TELEMETRY_EXPLORER_AGENT_0_0_1 = AgentSpec.model_validate(
     }
 )
 
-TERRA_AGENT_0_0_2 = AgentSpec.model_validate(
+TERRA_AGENT_0_0_1 = AgentSpec.model_validate(
     {
         "schema": "agent/v1",
         "id": "terra",
-        "version": "0.0.2",
+        "version": "0.0.1",
         "name": "Terra",
         "kind": "chat",
         "description": "Analyses satellite images and Earth observation data: finds the scenes in NASA Earthdata, computes indices such as NDVI and change between dates in a notebook, and reports what the pixels show with their dates and cloud cover.",
@@ -31534,6 +31535,7 @@ XERO_BOOKKEEPER_AGENT_0_0_1 = AgentSpec.model_validate(
                 "placement": None,
                 "tab": None,
             },
+            {"plugin": "chat", "renderer": None, "placement": None, "tab": None},
         ],
         "pair": None,
         "rules": [
@@ -31635,7 +31637,7 @@ XERO_BOOKKEEPER_AGENT_0_0_1 = AgentSpec.model_validate(
 # ============================================================================
 
 AGENT_CATALOGUE: Dict[str, AgentSpec] = {
-    "accountant": ACCOUNTANT_AGENT_0_0_2,
+    "accountant": ACCOUNTANT_AGENT_0_0_1,
     "accountant-demo": ACCOUNTANT_DEMO_AGENT_0_0_13,
     "accounting": ACCOUNTING_AGENT_0_0_3,
     "agent-shell": AGENT_SHELL_AGENT_0_0_1,
@@ -31834,7 +31836,7 @@ AGENT_CATALOGUE: Dict[str, AgentSpec] = {
     "sync-crm-contacts": SYNC_CRM_CONTACTS_AGENT_0_0_2,
     "task-planner": TASK_PLANNER_AGENT_0_0_1,
     "telemetry-explorer": TELEMETRY_EXPLORER_AGENT_0_0_1,
-    "terra": TERRA_AGENT_0_0_2,
+    "terra": TERRA_AGENT_0_0_1,
     "terra-demo": TERRA_DEMO_AGENT_0_0_13,
     "text-normalizer-demo": TEXT_NORMALIZER_DEMO_AGENT_0_0_1,
     "text-normalizer-no-codemode-demo": TEXT_NORMALIZER_NO_CODEMODE_DEMO_AGENT_0_0_1,

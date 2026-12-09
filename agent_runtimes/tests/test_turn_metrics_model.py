@@ -59,7 +59,13 @@ def recorded(monkeypatch: pytest.MonkeyPatch) -> _Recorder:
 
 @pytest.fixture()
 def desk(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
-    """An agent made on Sonnet, which may be switched to Qwen."""
+    """An agent made on Sonnet, which may be switched to Qwen.
+
+    Yields
+    ------
+    str
+        The agent's id.
+    """
     monkeypatch.setitem(
         agent_routes._agentspecs,
         "desk",
@@ -247,7 +253,8 @@ def test_a_vercel_ai_turn_naming_a_model_through_ai_inference_counts_under_it(
 
 def _switching_model(agent_id: str) -> Any:
     """A model that switches its agent to Qwen while it answers, as the
-    configure-from-spec route does: the stored spec names Qwen from then on."""
+    configure-from-spec route does: the stored spec names Qwen from then on.
+    """
     from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart
     from pydantic_ai.models.function import AgentInfo, FunctionModel
 

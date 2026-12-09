@@ -20,10 +20,10 @@ import { renamedAgentRef } from './renamedAgents';
 
 export { RENAMED_AGENTS, renamedAgentRef } from './renamedAgents';
 
-export const ACCOUNTANT_AGENT_0_0_2: AgentSpec = {
+export const ACCOUNTANT_AGENT_0_0_1: AgentSpec = {
   schema: 'agent/v1',
   id: 'accountant',
-  version: '0.0.2',
+  version: '0.0.1',
   name: 'Accountant',
   kind: 'chat',
   description:
@@ -16306,6 +16306,9 @@ export const MERCURY_BOOKKEEPER_AGENT_0_0_1: AgentSpec = {
     {
       plugin: 'public-library',
     },
+    {
+      plugin: 'chat',
+    },
   ],
   rules: [
     {
@@ -29551,10 +29554,10 @@ export const TELEMETRY_EXPLORER_AGENT_0_0_1: AgentSpec = {
   ],
 };
 
-export const TERRA_AGENT_0_0_2: AgentSpec = {
+export const TERRA_AGENT_0_0_1: AgentSpec = {
   schema: 'agent/v1',
   id: 'terra',
-  version: '0.0.2',
+  version: '0.0.1',
   name: 'Terra',
   kind: 'chat',
   description:
@@ -32537,6 +32540,9 @@ export const XERO_BOOKKEEPER_AGENT_0_0_1: AgentSpec = {
     {
       plugin: 'public-library',
     },
+    {
+      plugin: 'chat',
+    },
   ],
   rules: [
     {
@@ -32638,7 +32644,7 @@ export const XERO_BOOKKEEPER_AGENT_0_0_1: AgentSpec = {
 };
 
 export const AGENT_CATALOGUE: Record<string, AgentSpec> = {
-  accountant: ACCOUNTANT_AGENT_0_0_2,
+  accountant: ACCOUNTANT_AGENT_0_0_1,
   'accountant-demo': ACCOUNTANT_DEMO_AGENT_0_0_13,
   accounting: ACCOUNTING_AGENT_0_0_3,
   'agent-shell': AGENT_SHELL_AGENT_0_0_1,
@@ -32839,7 +32845,7 @@ export const AGENT_CATALOGUE: Record<string, AgentSpec> = {
   'sync-crm-contacts': SYNC_CRM_CONTACTS_AGENT_0_0_2,
   'task-planner': TASK_PLANNER_AGENT_0_0_1,
   'telemetry-explorer': TELEMETRY_EXPLORER_AGENT_0_0_1,
-  terra: TERRA_AGENT_0_0_2,
+  terra: TERRA_AGENT_0_0_1,
   'terra-demo': TERRA_DEMO_AGENT_0_0_13,
   'text-normalizer-demo': TEXT_NORMALIZER_DEMO_AGENT_0_0_1,
   'text-normalizer-no-codemode-demo':
