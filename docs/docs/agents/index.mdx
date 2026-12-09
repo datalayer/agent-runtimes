@@ -623,6 +623,31 @@ A Guard judged by a Cog or a person is not run: `agent specs validate` and the
 Studio's instant checks say so (*Needs attention*), and `AgentChecks.unexecuted`
 is logged at each run's start — never passed in silence.
 
+### Receipts
+
+Every tool call an agent makes is decided by its session's AARM mediator,
+which writes a signed, chained receipt of the decision
+(`agent_runtimes.guardrails.aarm`; `agent conformance aarm` lists and
+verifies them). A harness's Shield proxy signs its receipts the same way
+([Harnesses](../harnesses/index.mdx)): one test of where it runs, one agent
+id, one signer.
+
+- **On Datalayer** (a managed runtime: it holds a credential and is given
+  `DATALAYER_IAM_URL`), receipts are signed by the key IAM keeps for the
+  agent (`/api/iam/v1/agents/{agent}/aarm/key|sign`, at
+  `AGENT_RUNTIMES_AARM_SIGNING_URL`, else `DATALAYER_IAM_URL`) and carry the
+  agent's id as IAM names it: its agent spec, else `user-<account>` for your
+  own agent. They go to the runtime's receipt log and are sent to the
+  Datalayer MCP gateway, which verifies them against the keys IAM publishes
+  for that agent and keeps them. IAM not answering, or not named, refuses
+  the call: no receipt is written and no key of the runtime's signs in its
+  place.
+- **On your own machine**, the agent signs with a local key
+  (`~/.agent-shield/keys/agent.ed25519`, or under `AGENT_SHIELD_HOME`) and its
+  receipts carry the agent's own id; nothing is sent. With
+  `AGENT_RUNTIMES_AARM_SIGNING_URL` set, IAM's key signs instead, as on
+  Datalayer.
+
 ### Tool results the model reads
 
 A tool result stays in the conversation: every later request of the turn, and

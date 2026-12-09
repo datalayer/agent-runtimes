@@ -399,9 +399,10 @@ _SENDER: Dict[str, Any] = {}
 
 
 def _managed() -> bool:
-    from agent_runtimes.guardrails.managed_policies import runtime_policies
+    # The one test of "managed" the receipts' signer reads too.
+    from agent_runtimes.guardrails import aarm
 
-    return runtime_policies().managed() is not None
+    return aarm.runtime_is_managed()
 
 
 def managed_gateway() -> Optional[str]:

@@ -169,6 +169,7 @@ from agent_runtimes.guardrails.aarm import (
     SessionMediators,
     agent_document,
     managed_documents,
+    receipt_agent_id,
     receipt_signer,
     runtime_authorize,
     shield_class,
@@ -548,7 +549,8 @@ class AgentRulesCapability(AbstractCapability[Any]):
 
     credential: Optional[Callable[[], str]] = None
     """The runtime's credential, read when IAM signs a receipt with the
-    agent's key (`guardrails.aarm.receipt_signer`)."""
+    agent's key (`guardrails.aarm.receipt_signer`), and naming the agent
+    of no agent spec IAM signs for (`guardrails.aarm.receipt_agent_id`)."""
 
     documents: Optional[Callable[[], List[Any]]] = None
     """The organization's and the teams' documents in force; IAM's on a
@@ -1117,9 +1119,16 @@ class AgentRulesCapability(AbstractCapability[Any]):
 
             credential = self.credential
             agentspec_uid = self.agentspec_uid or ""
+            # As a harness's proxy names and signs it: on a managed runtime
+            # the agent as IAM names it and IAM's key, which the gateway
+            # verifies; on a person's own machine its own id and a local key.
             self.mediators = SessionMediators(
                 AgentIdentity(
-                    id=self.agentspec_uid or self.agent_id or self.app.id,
+                    id=receipt_agent_id(
+                        agentspec_uid,
+                        credential() if credential is not None else "",
+                        local=agentspec_uid or self.agent_id or self.app.id,
+                    ),
                     role="agent",
                     privileges=tuple(sorted(classes_needed(self.app))),
                 ),

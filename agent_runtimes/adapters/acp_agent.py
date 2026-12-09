@@ -850,11 +850,12 @@ class ACPAgent(BaseAgent, ShieldProxy):
         """Build the agent on a harness, its command resolved (or the sidecar's URL), its policies given.
 
         ``managed_receipts`` (a managed runtime): the proxy's receipts are
-        signed by the key IAM keeps for the agent ``agentspec_uid`` names
-        (:func:`agent_runtimes.guardrails.aarm.receipt_tenant`), as the
-        pydantic-ai path's are, carry that agent's id and go to the
-        runtime's log, which the gateway is sent; no local key signs them.
-        Otherwise the proxy's own local key, beside its log.
+        signed by the pydantic-ai path's signer
+        (:func:`agent_runtimes.guardrails.aarm.receipt_signer`), the key IAM
+        keeps for the agent ``agentspec_uid`` names, carry that agent's id
+        as IAM names it (:func:`agent_runtimes.guardrails.aarm.receipt_agent_id`)
+        and go to the runtime's log, which the gateway is sent; no local key
+        signs them. Otherwise the proxy's own local key, beside its log.
         """
         self._agent_id = agent_id
         self.managed_receipts = managed_receipts
@@ -942,13 +943,15 @@ class ACPAgent(BaseAgent, ShieldProxy):
             from agent_shield.aarm import AgentIdentity  # noqa: PLC0415
 
             from agent_runtimes.guardrails.aarm import (  # noqa: PLC0415
+                receipt_agent_id,
                 receipt_log,
-                receipt_tenant,
             )
 
             # The agent IAM signs for is the one the gateway verifies with.
             identity = AgentIdentity(
-                id=receipt_tenant(agentspec_uid, held or credential),
+                id=receipt_agent_id(
+                    agentspec_uid, held or credential, local=agent_id, managed=True
+                ),
                 role="coding-agent",
             )
             receipts = receipt_log()
@@ -983,16 +986,19 @@ class ACPAgent(BaseAgent, ShieldProxy):
     def signer(self) -> Any:
         """The key each session's mediator signs with: IAM's on a managed runtime, else the proxy's local one.
 
-        Read as each session opens. On a managed runtime IAM's key alone
-        (:func:`agent_runtimes.guardrails.aarm.managed_receipt_signer`): IAM
-        not answering raises, and the session does not open.
+        Read as each session opens. On a managed runtime IAM's key alone,
+        as the pydantic-ai path signs
+        (:func:`agent_runtimes.guardrails.aarm.receipt_signer`): IAM not
+        answering, or not named, raises, and the session does not open.
         """
         if not self.managed_receipts:
             return ShieldProxy.signer.fget(self)  # type: ignore[attr-defined]
-        from agent_runtimes.guardrails.aarm import managed_receipt_signer
+        from agent_runtimes.guardrails.aarm import receipt_signer
 
-        return managed_receipt_signer(
-            self._decision_credential, agentspec_uid=self._agentspec_uid
+        return receipt_signer(
+            self._decision_credential,
+            agentspec_uid=self._agentspec_uid,
+            managed=True,
         )
 
     @property

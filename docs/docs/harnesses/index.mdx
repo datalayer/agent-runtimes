@@ -245,7 +245,9 @@ what needs the runtime.
   (`/api/iam/v1/agents/{agent}/aarm/key|sign`, at `AGENT_RUNTIMES_AARM_SIGNING_URL`,
   else the runtime's `DATALAYER_IAM_URL`), carry that agent's id, go to the
   runtime's receipt log and are sent to the Datalayer MCP gateway, which keeps
-  them: the same key and the same agent as a Python agent's. IAM not answering
+  them: the same signer, the same agent id and the same test of a managed
+  runtime (a credential and `DATALAYER_IAM_URL`) as a pydantic-ai agent's
+  ([Receipts](../agents/index.mdx#receipts)). IAM not answering, or not named,
   refuses the harness, or the session: no key of the runtime's signs in its
   place. On your own machine the proxy signs with its local key
   (`~/.agent-shield/keys/agent.ed25519`) and nothing is sent.

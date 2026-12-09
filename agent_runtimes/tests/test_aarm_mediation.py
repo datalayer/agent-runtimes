@@ -506,6 +506,144 @@ def test_a_runtime_without_the_route_signs_with_a_key_of_its_own() -> None:
     assert aarm.receipt_signer(environ={}) is signer
 
 
+# --- a managed runtime: the key IAM keeps for the agent, as a harness's -------------
+
+
+IAM_URL = "https://iam.example"
+
+
+def person_token(uid: str = "01PERSON") -> str:
+    claims = base64.urlsafe_b64encode(
+        json.dumps({"user": {"uid": uid}}).encode()
+    ).decode()
+    return f"e30.{claims.rstrip('=')}.sig"
+
+
+@pytest.fixture
+def managed_runtime(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A managed runtime (a credential and DATALAYER_IAM_URL), its signing route not named."""
+    monkeypatch.setattr(aarm, "runtime_is_managed", lambda: True)
+    monkeypatch.setenv("DATALAYER_IAM_URL", IAM_URL)
+    monkeypatch.delenv(aarm.SIGNING_URL_VARIABLE, raising=False)
+
+
+def iam_key_held(tenant: str, credential: str) -> Any:
+    """IAM's key for ``tenant``, read once as the runtime reads it at DATALAYER_IAM_URL."""
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+
+    key = ed25519.Ed25519PrivateKey.generate()
+    aarm.receipt_signer(
+        lambda: credential,
+        agentspec_uid="" if tenant.startswith("user-") else tenant,
+        managed=True,
+        environ={"DATALAYER_IAM_URL": IAM_URL},
+        transport=iam_route(key, tenant=tenant),
+    )
+    return key
+
+
+def iam_keys(key: Any) -> Dict[str, bytes]:
+    from agent_shield.aarm import key_id_of
+    from cryptography.hazmat.primitives import serialization
+
+    public = key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    return {key_id_of(public): public}
+
+
+def no_local_key() -> bool:
+    return not (aarm.shield_home() / "keys" / "agent.ed25519").exists()
+
+
+@pytest.mark.asyncio
+async def test_a_managed_runtime_signs_at_its_iam_with_the_agent_spec_s_key(
+    managed_runtime: None,
+) -> None:
+    """No signing route named: IAM at DATALAYER_IAM_URL signs, for the agent spec, never a local key."""
+    key = iam_key_held("app-1", "the-runtime-token")
+    desk = Desk(credential=lambda: "the-runtime-token", agentspec_uid="app-1")
+    await desk.call(SEARCH, {"query": "x"})
+    assert desk.decisions() == ["ALLOW"]
+    rows = ReceiptLog(default_receipts_path()).rows()
+    assert {row["agent"]["id"] for row in rows} == {"app-1"}
+    # As the gateway verifies them: against the keys IAM publishes for the agent.
+    assert verify(rows, iam_keys(key)).ok
+    assert no_local_key()
+
+
+@pytest.mark.asyncio
+async def test_a_managed_runtime_s_agent_of_no_spec_signs_as_the_person_s_agent(
+    managed_runtime: None,
+) -> None:
+    """The id IAM signs for and the gateway reads, ``user-<account>``: not the runtime's agent id."""
+    token = person_token()
+    key = iam_key_held("user-01PERSON", token)
+    desk = Desk(credential=lambda: token, agent_id="runtime-agent-7")
+    await desk.call(SEARCH, {"query": "x"})
+    rows = ReceiptLog(default_receipts_path()).rows()
+    assert {row["agent"]["id"] for row in rows} == {"user-01PERSON"}
+    assert verify(rows, iam_keys(key)).ok
+    assert no_local_key()
+
+
+@pytest.mark.asyncio
+async def test_a_managed_runtime_naming_no_iam_refuses_the_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(aarm, "runtime_is_managed", lambda: True)
+    monkeypatch.delenv("DATALAYER_IAM_URL", raising=False)
+    with pytest.raises(aarm.ReceiptSigningUnavailable, match="names no IAM"):
+        aarm.receipt_signer(lambda: "token", agentspec_uid="app-1")
+    desk = Desk(credential=lambda: "token", agentspec_uid="app-1")
+    with pytest.raises(AgentRuleBlockedError):
+        await desk.call(SEARCH, {"query": "x"})
+    assert desk.receipts == []
+    assert no_local_key()
+
+
+@pytest.mark.asyncio
+async def test_a_managed_runtime_whose_iam_does_not_answer_refuses_the_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(aarm, "runtime_is_managed", lambda: True)
+    monkeypatch.setenv("DATALAYER_IAM_URL", "http://127.0.0.1:9")
+    monkeypatch.delenv(aarm.SIGNING_URL_VARIABLE, raising=False)
+    desk = Desk(credential=lambda: "token", agentspec_uid="app-1")
+    with pytest.raises(AgentRuleBlockedError):
+        await desk.call(SEARCH, {"query": "x"})
+    assert desk.receipts == []
+    assert no_local_key()
+
+
+@pytest.mark.asyncio
+async def test_on_a_person_s_machine_the_local_key_signs_as_the_agent_s_own_id(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(aarm, "runtime_is_managed", lambda: False)
+    monkeypatch.setenv("DATALAYER_IAM_URL", IAM_URL)
+    desk = Desk(credential=person_token, agent_id="runtime-agent-7")
+    await desk.call(SEARCH, {"query": "x"})
+    rows = ReceiptLog(default_receipts_path()).rows()
+    assert {row["agent"]["id"] for row in rows} == {"runtime-agent-7"}
+    assert verify(rows, keys()).ok
+    assert isinstance(aarm.receipt_signer(), LocalSigner)
+
+
+def test_the_gateway_and_the_signer_read_one_test_of_managed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A runtime the receipts' signer holds managed sends them to the gateway, or makes no agent."""
+    from agent_runtimes.guardrails import aarm_gateway
+
+    monkeypatch.setattr(aarm, "runtime_is_managed", lambda: True)
+    monkeypatch.delenv(aarm_gateway.GATEWAY_URL_VARIABLE, raising=False)
+    with pytest.raises(aarm_gateway.ReceiptGatewayUnconfigured):
+        aarm_gateway.managed_gateway()
+    monkeypatch.setattr(aarm, "runtime_is_managed", lambda: False)
+    assert aarm_gateway.managed_gateway() is None
+
+
 # --- the CLI -----------------------------------------------------------------------
 
 

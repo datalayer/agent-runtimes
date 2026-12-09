@@ -6,13 +6,16 @@
 The mediator is the Shield's (:mod:`agent_shield.aarm`); this module only
 says where, on this runtime, it finds what it needs:
 
-- **the agent's key** (:func:`receipt_signer`): a key IAM holds in Vault's
-  transit engine when the runtime is given IAM's URL to sign with
-  (``AGENT_RUNTIMES_AARM_SIGNING_URL``) — IAM signs only for the runtime's
-  own agent, and a route that refuses or cannot be reached receipts nothing,
-  so the call is refused — else a key of its own in a file only its owner
-  reads (``~/.agent-shield/keys``, or under ``AGENT_SHIELD_HOME``): on a
-  laptop, the agent's key;
+- **the agent's key** (:func:`receipt_signer`, the same for a harness's
+  proxy): on a managed runtime (:func:`runtime_is_managed`), a key IAM holds
+  in Vault's transit engine, at ``AGENT_RUNTIMES_AARM_SIGNING_URL`` else
+  ``DATALAYER_IAM_URL``, for the agent as IAM names it
+  (:func:`receipt_agent_id`) — IAM signs only for the runtime's own agent,
+  and a route that refuses or cannot be reached, or no IAM named, receipts
+  nothing, so the call is refused; no local key signs in its place. On a
+  person's own machine, IAM's key when ``AGENT_RUNTIMES_AARM_SIGNING_URL`` is
+  set, else a key of its own in a file only its owner reads
+  (``~/.agent-shield/keys``, or under ``AGENT_SHIELD_HOME``);
 - **the receipts**: one chained log per process (``~/.agent-shield/receipts.jsonl``),
   which ``agent conformance aarm`` lists and verifies; on Datalayer each receipt is also
   an entry of its session's record (``AgentRecorder.receipted``), so the
@@ -72,7 +75,8 @@ from agent_shield.policy.authorize import Authorization, AuthorizeHook
 logger = logging.getLogger(__name__)
 
 #: IAM's URL (as ``DATALAYER_IAM_URL``), whose receipt routes sign a receipt's
-#: hash with the agent's key; unset, the runtime signs with a key of its own.
+#: hash with the agent's key; unset, a managed runtime signs at
+#: ``DATALAYER_IAM_URL`` and a person's own machine with a key of its own.
 SIGNING_URL_VARIABLE = "AGENT_RUNTIMES_AARM_SIGNING_URL"
 
 #: The label every session of this runtime carries from its start, so that the
@@ -91,7 +95,7 @@ _VERDICT_CONTEXT = {"ask": "step_up", "deny": "deny"}
 
 
 class ReceiptSigningUnavailable(RuntimeError):
-    """The agent's key cannot sign: the route is configured and does not answer."""
+    """The agent's key cannot sign: IAM does not answer, or a managed runtime names no IAM."""
 
 
 #: IAM's routes of an agent's receipt key, under IAM's URL.
@@ -224,27 +228,102 @@ _SIGNERS: Dict[Any, Signer] = {}
 _LOGS: Dict[Path, ReceiptLog] = {}
 
 
-def receipt_signer(
-    credential: Optional[Callable[[], str]] = None,
-    *,
-    agentspec_uid: str = "",
-    environ: Mapping[str, str] = os.environ,
-    transport: Any = None,
-) -> Signer:
-    """The agent's key on this runtime: IAM's when the signing route is configured, else a local one.
+def runtime_is_managed() -> bool:
+    """IAM manages this runtime: it holds a credential and is given IAM's URL (``DATALAYER_IAM_URL``).
 
-    With ``AGENT_RUNTIMES_AARM_SIGNING_URL`` set, the key IAM keeps for the
-    agent (:func:`receipt_tenant`) and nothing else: a route that refuses or
-    cannot be reached signs no receipt, and no key of the runtime's signs in
-    its place. Unset (a laptop), a key of the runtime's own, in a file only
-    its owner reads.
+    The one test of both paths, the pydantic-ai agent's and a harness's: what
+    makes the runtime read IAM's documents, send its receipts to the gateway
+    (:func:`agent_runtimes.guardrails.aarm_gateway.managed_gateway`) and sign
+    them with the key IAM keeps for the agent (:func:`receipt_signer`).
+    """
+    from agent_runtimes.guardrails.managed_policies import runtime_policies
+
+    return runtime_policies().managed() is not None
+
+
+def signing_url(
+    *, managed: Optional[bool] = None, environ: Mapping[str, str] = os.environ
+) -> str:
+    """IAM's URL the agent's key signs at; ``""`` where a key of the runtime's own signs.
+
+    On a managed runtime (:func:`runtime_is_managed`, unless ``managed``
+    says it), ``AGENT_RUNTIMES_AARM_SIGNING_URL``, else the IAM it reads its
+    policies from (``DATALAYER_IAM_URL``): never a local key, since the
+    gateway keeps only receipts signed by the key IAM keeps for the agent.
+    Elsewhere (a person's own machine), ``AGENT_RUNTIMES_AARM_SIGNING_URL``
+    when it is set, else ``""``.
 
     Raises
     ------
     ReceiptSigningUnavailable
-        The route is configured and refuses, or no credential is held.
+        A managed runtime that names no IAM.
     """
+    from agent_runtimes.guardrails.managed_policies import IAM_URL_VARIABLE
+
     url = (environ.get(SIGNING_URL_VARIABLE) or "").strip()
+    if managed is None:
+        managed = runtime_is_managed()
+    if not managed:
+        return url
+    url = url or (environ.get(IAM_URL_VARIABLE) or "").strip()
+    if not url:
+        raise ReceiptSigningUnavailable(
+            "The agent's key cannot sign: this runtime is managed and names no IAM "
+            f"({SIGNING_URL_VARIABLE} or {IAM_URL_VARIABLE}), and no local key signs in its place."
+        )
+    return url
+
+
+def receipt_agent_id(
+    agentspec_uid: str,
+    credential: str,
+    *,
+    local: str,
+    managed: Optional[bool] = None,
+    environ: Mapping[str, str] = os.environ,
+) -> str:
+    """The agent a receipt names: as IAM names it wherever IAM signs (:func:`receipt_tenant`), else ``local``.
+
+    The id the gateway reads a receipt's agent by and verifies it against
+    the keys IAM publishes for that agent; on a person's own machine, signed
+    by a local key, the agent's own id (``local``).
+
+    Raises
+    ------
+    ReceiptSigningUnavailable
+        A managed runtime that names no IAM, or an agent of no agent spec
+        whose credential names no account.
+    """
+    if signing_url(managed=managed, environ=environ):
+        return receipt_tenant(agentspec_uid, credential)
+    return local
+
+
+def receipt_signer(
+    credential: Optional[Callable[[], str]] = None,
+    *,
+    agentspec_uid: str = "",
+    managed: Optional[bool] = None,
+    environ: Mapping[str, str] = os.environ,
+    transport: Any = None,
+) -> Signer:
+    """The agent's key on this runtime: IAM's wherever IAM signs (:func:`signing_url`), else a local one.
+
+    One signer for both paths, the pydantic-ai agent's and a harness's
+    proxy's. Where IAM signs (a managed runtime, or
+    ``AGENT_RUNTIMES_AARM_SIGNING_URL`` set), the key IAM keeps for the agent
+    (:func:`receipt_tenant`) and nothing else: a route that refuses or cannot
+    be reached signs no receipt, and no key of the runtime's signs in its
+    place. Elsewhere (a person's own machine), a key of the runtime's own, in
+    a file only its owner reads.
+
+    Raises
+    ------
+    ReceiptSigningUnavailable
+        A managed runtime that names no IAM; IAM refuses or cannot be
+        reached; or no credential is held.
+    """
+    url = signing_url(managed=managed, environ=environ)
     if url:
         read = credential or (lambda: "")
         tenant = receipt_tenant(agentspec_uid, read())
@@ -263,44 +342,6 @@ def receipt_signer(
         publish_key(local)
         _SIGNERS[key] = held = local
     return held
-
-
-def managed_receipt_signer(
-    credential: Callable[[], str],
-    *,
-    agentspec_uid: str = "",
-    environ: Mapping[str, str] = os.environ,
-    transport: Any = None,
-) -> Signer:
-    """A managed runtime's key for a harness's receipts: IAM's, and never a local one.
-
-    IAM at ``AGENT_RUNTIMES_AARM_SIGNING_URL``, else the IAM the runtime reads
-    its policies from (``DATALAYER_IAM_URL``, what makes it managed), for the
-    agent :func:`receipt_tenant` names: the key the gateway verifies a
-    receipt of that agent with (:mod:`agent_runtimes.guardrails.aarm_gateway`).
-
-    Raises
-    ------
-    ReceiptSigningUnavailable
-        Neither URL is set, IAM refuses or cannot be reached, or no
-        credential is held: no receipt is signed, so nothing is decided.
-    """
-    from agent_runtimes.guardrails.managed_policies import IAM_URL_VARIABLE
-
-    url = (
-        environ.get(SIGNING_URL_VARIABLE) or environ.get(IAM_URL_VARIABLE) or ""
-    ).strip()
-    if not url:
-        raise ReceiptSigningUnavailable(
-            "The agent's key cannot sign: this runtime is managed and names no IAM "
-            f"({SIGNING_URL_VARIABLE} or {IAM_URL_VARIABLE}), and no local key signs in its place."
-        )
-    return receipt_signer(
-        credential,
-        agentspec_uid=agentspec_uid,
-        environ={**environ, SIGNING_URL_VARIABLE: url},
-        transport=transport,
-    )
 
 
 class RuntimeReceiptLog(ReceiptLog):
@@ -567,11 +608,13 @@ __all__ = [
     "local_documents",
     "local_policy_file",
     "managed_documents",
-    "managed_receipt_signer",
+    "receipt_agent_id",
     "receipt_log",
     "receipt_signer",
     "receipt_tenant",
     "runtime_authorize",
+    "runtime_is_managed",
     "session_receipts",
     "shield_class",
+    "signing_url",
 ]

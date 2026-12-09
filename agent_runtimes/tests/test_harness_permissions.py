@@ -701,6 +701,25 @@ class TestManagedReceipts:
         # The gateway is sent them with the credential the agent decides with.
         assert managed == [agent._decision_credential]
 
+    def test_the_same_signer_and_agent_id_as_a_pydantic_ai_agent_s(
+        self,
+        tmp_path: Path,
+        managed: list,
+        signing: Any,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """One construct for both paths: the key IAM keeps at DATALAYER_IAM_URL, the agent as IAM names it."""
+        from agent_runtimes.guardrails import aarm
+
+        monkeypatch.setattr(aarm, "runtime_is_managed", lambda: True)
+        monkeypatch.delenv(aarm.SIGNING_URL_VARIABLE, raising=False)
+        served()
+        agent = build_managed(tmp_path)
+        held = aarm.receipt_signer(lambda: "the-runtime-token", agentspec_uid="app-1")
+        assert agent.signer is held
+        assert agent.agent_identity.id == aarm.receipt_agent_id("app-1", "", local="a1")
+        assert agent.agent_identity.id == "app-1"
+
     def test_no_iam_no_harness_and_no_local_key(
         self, tmp_path: Path, managed: list, monkeypatch: pytest.MonkeyPatch
     ) -> None:
