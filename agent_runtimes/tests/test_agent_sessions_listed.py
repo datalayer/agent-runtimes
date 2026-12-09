@@ -383,6 +383,43 @@ def test_list_in_a_terminal_fits_its_width_and_piped_cuts_nothing() -> None:
     assert f"| {AGENT} | {UID} |" in piped[2]
 
 
+def test_list_groups_the_sessions_by_agent_and_says_an_agent_once_in_a_terminal() -> (
+    None
+):
+    other = "01M94TBFFKRB2B53A72QKTDTRS"
+
+    def session(agent: str, uid: str, name: str) -> dict:
+        return {
+            "address": f"{agent}:{uid}",
+            "state": "ended",
+            "agent": name,
+            "turns": 1,
+            "title": uid,
+        }
+
+    listed = [
+        session(AGENT, "s1", "Blank"),
+        session(other, "s2", "Assistant"),
+        session(AGENT, "s3", "Blank"),
+    ]
+    out = io.StringIO()
+    command.print_sessions_table(
+        listed, Console(file=out, width=160, force_terminal=True, color_system=None)
+    )
+    drawn = out.getvalue().splitlines()
+    # The agent of the newest session first, its sessions together, said once.
+    assert _column(drawn, "Session UID") == ["s1", "s3", "s2"]
+    assert _column(drawn, "Agent UID") == [AGENT, "", other]
+    assert _column(drawn, "Agent") == ["Blank", "", "Assistant"]
+    out = io.StringIO()
+    command.print_sessions_table(
+        listed, Console(file=out, width=80, force_terminal=False)
+    )
+    piped = out.getvalue().splitlines()
+    # Piped, every cell is said: a row copied alone still names its agent.
+    assert _column(piped, "Agent UID") == [AGENT, AGENT, other]
+
+
 def test_the_two_groups_are_two_tables_and_an_empty_group_says_so() -> None:
     here = _row("local-one", where=ON_THIS_MACHINE, title="Here")
     there = _row("cloud-one", title="There")

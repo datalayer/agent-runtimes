@@ -5,7 +5,9 @@
 groups, and the listing printed where nobody is at the terminal.
 
 One row a session, one line a row: its number, its agent's uid, its uid,
-its state, its agent, its turns, its age and its title. It is a markdown
+its state, its agent, its turns, its age and its title. `agent sessions ls`
+lists the sessions of one agent together (`grouped_by_agent`), the agent
+said on its first row alone in a terminal (`ditto_agents`). It is a markdown
 table (`table_lines`) wherever it is drawn:
 
 - in a terminal — `agent sessions ls`, and the picker, where a row can be
@@ -124,6 +126,41 @@ def cells_of_session(
     ]
 
 
+def _agent_of(session: Mapping[str, Any]) -> str:
+    """The agent a session is of: its uid, else the head of its address."""
+    head, colon, _ = str(session.get("address") or "").rpartition(":")
+    return str(session.get("agent_uid") or (head if colon else "")).upper()
+
+
+def grouped_by_agent(sessions: Sequence[Mapping[str, Any]]) -> List[Any]:
+    """The sessions, those of one agent together: the agents in the order of
+    their first session (the newest first, as the sessions are given), each
+    agent's sessions in the order given.
+    """
+    groups: dict[str, List[Any]] = {}
+    for session in sessions:
+        groups.setdefault(_agent_of(session), []).append(session)
+    return [session for group in groups.values() for session in group]
+
+
+def ditto_agents(rows: Sequence[Sequence[str]]) -> List[List[str]]:
+    """The rows of a grouped table with an agent said once: the agent's uid
+    and name are left empty on the rows after its first, so each group
+    reads as one block. For a terminal; a piped table keeps every cell.
+    """
+    uid, name = COLUMNS.index("Agent UID"), COLUMNS.index("Agent")
+    drawn: List[List[str]] = []
+    before = None
+    for row in rows:
+        cells = list(row)
+        if before is not None and cells[uid] and cells[uid] == before:
+            cells[uid], cells[name] = "", ""
+        else:
+            before = cells[uid]
+        drawn.append(cells)
+    return drawn
+
+
 def cut(text: str, width: int) -> str:
     """A text cut to a width, its last character an ellipsis when it was."""
     if len(text) <= width:
@@ -238,5 +275,7 @@ __all__ = [
     "cells_of_session",
     "cut",
     "cut_middle",
+    "ditto_agents",
+    "grouped_by_agent",
     "table_lines",
 ]
