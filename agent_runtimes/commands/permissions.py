@@ -52,13 +52,17 @@ def harness_said(harness_id: str, permissions: Any) -> dict[str, Any]:
     enforces (:mod:`agent_runtimes.guardrails.harness_permissions`); what
     the harness runs without asking is said, read from its spec.
     """
+    from agent_shield.aarm.receipts import shield_home
     from agentspecs.harnesses import get_harness
 
     from agent_runtimes.guardrails.harness_permissions import (
         GUARD_DOCUMENTS,
         GUARD_FORMS,
         GUARD_RULES,
+        SET_ASIDE_DIR,
+        SKILL_DIRS,
         not_enforced,
+        set_aside_kept,
     )
 
     harness = get_harness(harness_id)
@@ -77,11 +81,24 @@ def harness_said(harness_id: str, permissions: Any) -> dict[str, Any]:
                 "notSeen": unseen,
             }
         )
+    dirs = list(
+        dict.fromkeys(
+            [*SKILL_DIRS, *([harness.skills.dir] if harness.skills.dir else [])]
+        )
+    )
     return {
         "id": harness.id,
         "name": harness.name,
         "skillsDir": harness.skills.dir,
         "guards": guards,
+        # Where a Datalayer runtime sets a withheld skill's folder aside, and
+        # what this machine holds set aside (a runtime's own, read there).
+        "setAsideFrom": dirs,
+        "setAsideIn": str(shield_home() / SET_ASIDE_DIR),
+        "setAside": [
+            {"workspace": workspace, **item.to_json()}
+            for workspace, item in set_aside_kept()
+        ],
         "notEnforced": not_enforced(harness),
     }
 
@@ -186,8 +203,22 @@ def _harness_lines(said: dict[str, Any]) -> None:
                 f"harness to it, so {name} is not run."
             )
     typer.echo(
+        f"  On a Datalayer runtime, a withheld skill's folder already in the workspace "
+        f"({', '.join(said['setAsideFrom'])}) is set aside before {name} starts and at "
+        f"each session's start: moved, never deleted, to {said['setAsideIn']}, and put "
+        "back when the skill is allowed again."
+    )
+    typer.echo(
         "  A required guard runs whatever the agent's spec says; a disabled one does not."
     )
+    typer.echo("Set aside on this machine:")
+    if not said["setAside"]:
+        typer.echo("  none")
+    for row in said["setAside"]:
+        typer.echo(
+            f"  {row['skill']}: {row['workspace']}/{row['source']} -> {row['kept']}"
+            f" (since {row['at']})"
+        )
     typer.echo("Not enforced:")
     for line in said["notEnforced"]:
         typer.echo(f"  {line}")

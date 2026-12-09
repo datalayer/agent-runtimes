@@ -844,9 +844,21 @@ class ACPAgent(BaseAgent, ShieldProxy):
         connect_url: str | None = None,
         companies: Sequence[str] = (),
         spec_id: str = "",
+        managed_receipts: bool = False,
+        agentspec_uid: str = "",
     ) -> None:
-        """Build the agent on a harness, its command resolved (or the sidecar's URL), its policies given."""
+        """Build the agent on a harness, its command resolved (or the sidecar's URL), its policies given.
+
+        ``managed_receipts`` (a managed runtime): the proxy's receipts are
+        signed by the key IAM keeps for the agent ``agentspec_uid`` names
+        (:func:`agent_runtimes.guardrails.aarm.receipt_tenant`), as the
+        pydantic-ai path's are, carry that agent's id and go to the
+        runtime's log, which the gateway is sent; no local key signs them.
+        Otherwise the proxy's own local key, beside its log.
+        """
         self._agent_id = agent_id
+        self.managed_receipts = managed_receipts
+        self._agentspec_uid = agentspec_uid
         #: The agentspec bound: what a session's harness row is kept under
         #: (per (session, agent)), the runtime's agent id when none.
         self.spec_id = spec_id or agent_id
@@ -924,6 +936,22 @@ class ACPAgent(BaseAgent, ShieldProxy):
         # (``_decision_credential``): the deployment's principal token the
         # runtime holds now, not the creator's key kept from the start.
         held = self._decision_credential()
+        receipts: Any = None
+        identity: Any = None
+        if managed_receipts:
+            from agent_shield.aarm import AgentIdentity  # noqa: PLC0415
+
+            from agent_runtimes.guardrails.aarm import (  # noqa: PLC0415
+                receipt_log,
+                receipt_tenant,
+            )
+
+            # The agent IAM signs for is the one the gateway verifies with.
+            identity = AgentIdentity(
+                id=receipt_tenant(agentspec_uid, held or credential),
+                role="coding-agent",
+            )
+            receipts = receipt_log()
         ShieldProxy.__init__(
             self,
             list(command),
@@ -946,8 +974,26 @@ class ACPAgent(BaseAgent, ShieldProxy):
             subject=None,
             tool_class=shield_authorizer.lent_tool_class,
             companies=self.companies,
+            receipts=receipts,
+            agent=identity,
         )
         self._read_what_is_asked()
+
+    @property
+    def signer(self) -> Any:
+        """The key each session's mediator signs with: IAM's on a managed runtime, else the proxy's local one.
+
+        Read as each session opens. On a managed runtime IAM's key alone
+        (:func:`agent_runtimes.guardrails.aarm.managed_receipt_signer`): IAM
+        not answering raises, and the session does not open.
+        """
+        if not self.managed_receipts:
+            return ShieldProxy.signer.fget(self)  # type: ignore[attr-defined]
+        from agent_runtimes.guardrails.aarm import managed_receipt_signer
+
+        return managed_receipt_signer(
+            self._decision_credential, agentspec_uid=self._agentspec_uid
+        )
 
     @property
     def subject(self) -> Any:
@@ -1483,10 +1529,13 @@ class ACPAgent(BaseAgent, ShieldProxy):
         if self.permissions_reader is None:
             return []
         from agent_runtimes.guardrails.agent_permissions import PermissionsUnavailable
+        from agent_runtimes.guardrails.harness_permissions import SetAsideRefused
 
         try:
+            # On a managed runtime, a withheld skill's folder back in the
+            # workspace is set aside again, and an allowed one put back.
             fresh = self.permissions_reader()
-        except PermissionsUnavailable as unavailable:
+        except (PermissionsUnavailable, SetAsideRefused) as unavailable:
             raise HarnessRefused(
                 f"{self.harness.name} starts no session: {str(unavailable).rstrip('.')}."
             ) from None
@@ -2607,7 +2656,10 @@ def acp_harness_agent(
         PermissionsUnavailable,
         agent_permissions,
     )
-    from agent_runtimes.guardrails.harness_permissions import harness_permissions
+    from agent_runtimes.guardrails.harness_permissions import (
+        SetAsideRefused,
+        rules_for_harness,
+    )
 
     try:
         policies = policies_in_force(app, lent_names, token=credential or None)
@@ -2629,7 +2681,7 @@ def acp_harness_agent(
         raise HarnessRefused(refused)
     # Where a managed runtime sends its receipts: said now, not at the first one.
     try:
-        managed_gateway()
+        managed = managed_gateway() is not None
     except ReceiptGatewayUnconfigured as unconfigured:
         raise HarnessRefused(
             f"The harness {harness.id!r} is refused: {str(unconfigured).rstrip('.')}."
@@ -2642,10 +2694,20 @@ def acp_harness_agent(
         logger.info("Harness %s lent %s", harness.id, lent_repository)
     # The rules as documents of the proxy's policy, with the skill folders
     # the workspace holds now: a required guard the Shield cannot hold it
-    # to refuses it; a withheld skill is not written for it.
-    held = harness_permissions(
-        app, permissions, workspace=root, skills_dir=harness.skills.dir
-    )
+    # to refuses it; a withheld skill is not written for it, and on a managed
+    # runtime its folder already there is set aside before the harness starts.
+    try:
+        held = rules_for_harness(
+            app,
+            permissions,
+            workspace=root,
+            skills_dir=harness.skills.dir,
+            managed=managed,
+        )
+    except SetAsideRefused as refusal:
+        raise HarnessRefused(
+            f"The harness {harness.id!r} is refused: {str(refusal).rstrip('.')}."
+        ) from None
     if held.refused:
         raise HarnessRefused(" ".join(held.refused))
     lent_files = write_lent_files(root, harness, app, lent_names, held.withheld)
@@ -2655,32 +2717,50 @@ def acp_harness_agent(
     # WebSocket channel at `<url>/acp/<harness>`; the Shield here decides the
     # same. Without it, the adapter is launched in this container.
     sidecar = sidecar_url(environment)
-    agent = ACPAgent(
-        agent_id=agent_id,
-        harness=harness,
-        command=[] if sidecar else launch_command(harness),
-        connect_url=f"{sidecar}/acp/{harness.id}" if sidecar else None,
-        workspace=root,
-        policies=policies,
-        policy_maker=lambda managed: agent.with_permissions(
-            policies_of(app, lent_names, managed=managed)
-        ),
-        environment=harness_environment(harness, environment),
-        lent=lent,
-        credential=credential,
-        lent_files=lent_files,
-        approvals=approvals,
-        recorder=recorder,
-        name=name,
-        description=description,
-        state_store=state_store,
-        companies=companies_of(app) if app is not None else (),
-        spec_id=spec_id,
-    )
+    # On a managed runtime the proxy's receipts are signed by the key IAM
+    # keeps for the agent, as the pydantic-ai path's are: the gateway keeps
+    # only those. Said now, not at the first session; no local key stands in.
+    from agent_runtimes.guardrails.aarm import ReceiptSigningUnavailable
+
+    try:
+        agent = ACPAgent(
+            agent_id=agent_id,
+            harness=harness,
+            command=[] if sidecar else launch_command(harness),
+            connect_url=f"{sidecar}/acp/{harness.id}" if sidecar else None,
+            workspace=root,
+            policies=policies,
+            policy_maker=lambda managed: agent.with_permissions(
+                policies_of(app, lent_names, managed=managed)
+            ),
+            environment=harness_environment(harness, environment),
+            lent=lent,
+            credential=credential,
+            lent_files=lent_files,
+            approvals=approvals,
+            recorder=recorder,
+            name=name,
+            description=description,
+            state_store=state_store,
+            companies=companies_of(app) if app is not None else (),
+            spec_id=spec_id,
+            managed_receipts=managed,
+            agentspec_uid=str(getattr(recorder, "agentspec_uid", "") or ""),
+        )
+        if managed:
+            agent.signer  # noqa: B018 - IAM's key, read now
+    except ReceiptSigningUnavailable as unavailable:
+        raise HarnessRefused(
+            f"The harness {harness.id!r} is refused: {str(unavailable).rstrip('.')}."
+        ) from None
     agent.harness_permissions = held
     agent._permission_documents = made
-    agent.permissions_reader = lambda: harness_permissions(
-        app, agent_permissions(), workspace=root, skills_dir=harness.skills.dir
+    agent.permissions_reader = lambda: rules_for_harness(
+        app,
+        agent_permissions(),
+        workspace=root,
+        skills_dir=harness.skills.dir,
+        managed=managed,
     )
     # Its receipts (the proxy writes them to the runtime's log) sent to the
     # gateway on a managed runtime, with the credential it decides with.

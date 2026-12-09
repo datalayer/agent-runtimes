@@ -240,6 +240,31 @@ what needs the runtime.
   opens a new one, given the conversation so far as text with its first
   prompt, and **says** so — never pretends to continue. Deleting
   the agent (a paused deployment stops its runtime) ends the process.
+- **Receipts**: every decision of the Shield's proxy is an AARM receipt, signed
+  and chained. On Datalayer they are signed by the key IAM keeps for the agent
+  (`/api/iam/v1/agents/{agent}/aarm/key|sign`, at `AGENT_RUNTIMES_AARM_SIGNING_URL`,
+  else the runtime's `DATALAYER_IAM_URL`), carry that agent's id, go to the
+  runtime's receipt log and are sent to the Datalayer MCP gateway, which keeps
+  them: the same key and the same agent as a Python agent's. IAM not answering
+  refuses the harness, or the session: no key of the runtime's signs in its
+  place. On your own machine the proxy signs with its local key
+  (`~/.agent-shield/keys/agent.ed25519`) and nothing is sent.
+- **Skills and guards rules**: a skill your organization, a team or you
+  withhold is not written for the harness nor named in its instructions, and
+  reading its folder, running from it or calling it by name is refused with
+  a receipt. Its folder already in the workspace (`.claude/skills`,
+  `.agents/skills`, `.opencode/skills`, a lent repository's or your own) would
+  be read by the harness itself as it starts. On Datalayer it is **set
+  aside** before the harness starts and at each session's start: moved, never
+  deleted, to `~/.agent-shield/set-aside-skills/<workspace>/` (outside the
+  workspace), its tracked files hidden from git so a commit does not record
+  them removed, and put back when the skill is allowed again (unless the
+  workspace holds that folder again, then it stays set aside and that is
+  said). On your own machine your files are not moved, and that limit is said.
+  `agent permissions show --harness <id>` says what applies, what was set
+  aside on that machine and where, and what is not enforced: what the harness
+  runs without asking is seen only once reported, and a folder back during a
+  session is set aside only at the next session's start.
 - **Served over** `ag-ui` (`transports/agui_stream.py`: `BaseAgent.stream` as
   AG-UI events — the thinking events, `TOOL_CALL_*`, `TOOL_CALL_RESULT` with
   the displays, `datalayer.harness.<plan|commands|mode|tool_call>` custom

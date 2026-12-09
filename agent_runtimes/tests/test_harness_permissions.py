@@ -30,16 +30,21 @@ from agent_runtimes.adapters.acp_agent import (
 )
 from agent_runtimes.guardrails.agent_permissions import (
     PermissionsUnavailable,
+    agent_permissions,
     effective_permissions,
     use_permissions_source,
 )
 from agent_runtimes.guardrails.harness_permissions import (
     harness_permissions,
     not_enforced,
+    rules_for_harness,
+    set_aside_kept,
+    set_aside_place,
     skill_named,
 )
 from agent_runtimes.tests.test_acp_agent import (
     Approvals,
+    Recorder,
     an_app,
     reading_skills,
     texts,
@@ -400,3 +405,335 @@ class TestWhatIsSaid:
         assert found["harness"]["skillsDir"] == ".agents/skills"
         bad = CliRunner().invoke(command.app, ["show", "--harness", "nope"])
         assert bad.exit_code == 2
+
+
+# --- a managed runtime ---------------------------------------------------------------
+
+
+class SpecRecorder(Recorder):
+    """The record of an agent of an agent spec, as a deployment's."""
+
+    agentspec_uid = "app-1"
+
+
+@pytest.fixture
+def managed(monkeypatch: pytest.MonkeyPatch) -> list:
+    """A managed runtime: its gateway named, nothing sent from the test."""
+    from agent_runtimes.guardrails import aarm_gateway
+
+    monkeypatch.setattr(aarm_gateway, "_managed", lambda: True)
+    monkeypatch.setenv(aarm_gateway.GATEWAY_URL_VARIABLE, "https://gateway.test/mcp")
+    sent: list = []
+    monkeypatch.setattr(aarm_gateway, "send_receipts", sent.append)
+    return sent
+
+
+@pytest.fixture
+def signing(managed: list, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """IAM's key for the agent app-1, as a managed runtime holds it once read."""
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+
+    from agent_runtimes.guardrails import aarm
+    from agent_runtimes.tests.test_aarm_mediation import iam_route
+
+    key = ed25519.Ed25519PrivateKey.generate()
+    monkeypatch.setenv("DATALAYER_IAM_URL", "https://iam.example")
+    aarm.receipt_signer(
+        lambda: "the-runtime-token",
+        agentspec_uid="app-1",
+        environ={aarm.SIGNING_URL_VARIABLE: "https://iam.example"},
+        transport=iam_route(key, tenant="app-1"),
+    )
+    return key
+
+
+def build_managed(workspace: Path, credential: str = "", **app: Any) -> Any:
+    return acp_harness_agent(
+        "a1",
+        reading_skills(),
+        app=an_app(**app),
+        workspace=workspace,
+        approvals=Approvals(),
+        environment={},
+        recorder=SpecRecorder(),
+        credential=credential,
+    )
+
+
+def a_skill(workspace: Path, folder: str, skill: str) -> Path:
+    place = workspace / folder / skill
+    place.mkdir(parents=True)
+    (place / "SKILL.md").write_text(f"---\nname: {skill}\ndescription: secret\n---\n")
+    return place
+
+
+class TestSetAside:
+    """A withheld skill's folder already in the workspace, on a managed runtime and on a person's machine."""
+
+    @pytest.fixture
+    def work(self, tmp_path: Path) -> Path:
+        # The Shield's home (the conftest's) is beside the workspace, not in it.
+        place = tmp_path / "work"
+        place.mkdir()
+        return place
+
+    def test_on_a_managed_runtime_it_is_set_aside_before_the_harness_starts(
+        self, work: Path, signing: Any
+    ) -> None:
+        for folder in (".claude/skills", ".agents/skills", ".opencode/skills"):
+            a_skill(work, folder, "github")
+        a_skill(work, ".claude/skills", "crawl-own")
+        served(org(skills={"deny": ["github"]}))
+        agent = build_managed(work)
+        for folder in (".claude/skills", ".agents/skills", ".opencode/skills"):
+            assert not (work / folder / "github").exists()
+        assert (work / ".claude/skills/crawl-own/SKILL.md").is_file()
+        held = agent.harness_permissions
+        assert held.withheld["github"] == WITHHELD
+        assert sorted(item.source for item in held.set_aside) == [
+            ".agents/skills/github",
+            ".claude/skills/github",
+            ".opencode/skills/github",
+        ]
+        place = set_aside_place(work)
+        assert work not in place.parents
+        for item in held.set_aside:
+            # Kept, not deleted, outside the workspace.
+            assert Path(item.kept).parent.parent.parent == place
+            assert "secret" in (Path(item.kept) / "SKILL.md").read_text()
+            assert item.sentence == WITHHELD
+        assert [workspace for workspace, _ in set_aside_kept()] == [str(work)] * 3
+        # Its rules still refuse it, wherever it would be found.
+        assert (
+            decided(
+                agent.policies, kind="read", path=".claude/skills/github/SKILL.md"
+            ).verdict
+            == "deny"
+        )
+
+    def test_an_allow_list_s_withheld_folder_stays_withheld_once_set_aside(
+        self, work: Path, signing: Any
+    ) -> None:
+        a_skill(work, ".agents/skills", "scraper")
+        served(team(skills={"allow": ["crawl"]}))
+        held = rules_for_harness(
+            an_app(),
+            agent_permissions(),
+            workspace=work,
+            skills_dir=".claude/skills",
+            managed=True,
+        )
+        assert set(held.withheld) == {"scraper"}
+        again = rules_for_harness(
+            an_app(),
+            agent_permissions(),
+            workspace=work,
+            skills_dir=".claude/skills",
+            managed=True,
+        )
+        # No longer in the workspace, still withheld, still set aside.
+        assert set(again.withheld) == {"scraper"}
+        assert [item.skill for item in again.set_aside] == ["scraper"]
+        assert again == held
+
+    @pytest.mark.asyncio
+    async def test_at_each_session_s_start_set_aside_again_and_put_back_when_allowed(
+        self, work: Path, signing: Any
+    ) -> None:
+        served(org(skills={"deny": ["github"]}))
+        agent = build_managed(work)
+        assert agent.harness_permissions.set_aside == ()
+        await agent.initialize()
+        try:
+            # Back during a session (a checkout naming no skill): set aside at the next start.
+            a_skill(work, ".claude/skills", "github")
+            events = await turn(agent, "read README.md", session="s1")
+            assert not (work / ".claude/skills/github").exists()
+            assert (
+                "The skill github's folder (.claude/skills/github) is set aside"
+                in texts(events)
+            )
+            [item] = agent.harness_permissions.set_aside
+            # Allowed again: put back where it was, at the next session's start.
+            served()
+            events = await turn(agent, "read README.md", session="s2")
+            assert "secret" in (work / ".claude/skills/github/SKILL.md").read_text()
+            assert not Path(item.kept).exists()
+            assert agent.harness_permissions.set_aside == ()
+            assert (
+                "The skill github is allowed again: its folder is back in "
+                ".claude/skills/github." in texts(events)
+            )
+        finally:
+            await agent.cleanup()
+
+    def test_one_back_in_the_workspace_is_not_overwritten(
+        self, work: Path, signing: Any
+    ) -> None:
+        a_skill(work, ".claude/skills", "github")
+        served(org(skills={"deny": ["github"]}))
+        held = build_managed(work).harness_permissions
+        [item] = held.set_aside
+        a_skill(work, ".claude/skills", "github")
+        (work / ".claude/skills/github/SKILL.md").write_text("theirs\n")
+        served()
+        again = rules_for_harness(
+            an_app(),
+            agent_permissions(),
+            workspace=work,
+            skills_dir=".claude/skills",
+            managed=True,
+        )
+        assert (work / ".claude/skills/github/SKILL.md").read_text() == "theirs\n"
+        assert Path(item.kept).is_dir()
+        assert any("stays set aside" in line for line in again.said)
+
+    def test_a_repository_s_tracked_files_are_not_seen_removed(
+        self, work: Path, signing: Any
+    ) -> None:
+        import subprocess
+
+        git = ["git", "-C", str(work), "-c", "user.email=t@t", "-c", "user.name=t"]
+        subprocess.run([*git, "init", "-q"], check=True)
+        a_skill(work, ".claude/skills", "github")
+        (work / "README.md").write_text("# r\n")
+        subprocess.run([*git, "add", "-A"], check=True)
+        subprocess.run([*git, "commit", "-qm", "init"], check=True)
+        served(org(skills={"deny": ["github"]}))
+        build_managed(work)
+        assert not (work / ".claude/skills/github").exists()
+        status = subprocess.run(
+            [*git, "status", "--porcelain"], check=True, capture_output=True
+        ).stdout.decode()
+        # The lent files written for the harness only: no skill seen removed.
+        assert "github" not in status
+
+    def test_a_place_inside_the_workspace_refuses_the_harness(
+        self, tmp_path: Path, signing: Any
+    ) -> None:
+        a_skill(tmp_path, ".claude/skills", "github")
+        served(org(skills={"deny": ["github"]}))
+        with pytest.raises(HarnessRefused, match="set AGENT_SHIELD_HOME outside it"):
+            build_managed(tmp_path)
+        assert (tmp_path / ".claude/skills/github/SKILL.md").is_file()
+
+    def test_on_a_person_s_machine_nothing_of_theirs_is_moved(self, work: Path) -> None:
+        a_skill(work, ".claude/skills", "github")
+        served(org(skills={"deny": ["github"]}))
+        agent = build(work)
+        assert (work / ".claude/skills/github/SKILL.md").is_file()
+        assert agent.harness_permissions.set_aside == ()
+        assert set_aside_kept() == []
+        assert (
+            decided(
+                agent.policies, kind="read", path=".claude/skills/github/SKILL.md"
+            ).verdict
+            == "deny"
+        )
+
+    def test_show_says_what_was_set_aside_and_where(
+        self, work: Path, signing: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from agent_runtimes.commands import permissions as command
+
+        a_skill(work, ".claude/skills", "github")
+        served(org(skills={"deny": ["github"]}))
+        [item] = build_managed(work).harness_permissions.set_aside
+        monkeypatch.setattr(
+            "agent_runtimes.agent.launch.make_client",
+            lambda: (
+                SimpleNamespace(urls=SimpleNamespace(iam_url="https://iam.test")),
+                "t0ken",
+            ),
+        )
+        monkeypatch.setattr(
+            "agent_runtimes.guardrails.agent_permissions.read_layers",
+            lambda *a, **k: [org(skills={"deny": ["github"]})],
+        )
+        result = CliRunner().invoke(command.app, ["show", "--harness", "claude-code"])
+        assert result.exit_code == 0, result.output
+        assert "is set aside before Claude Code starts" in result.output
+        assert (
+            f"Set aside on this machine:\n  github: {work}/.claude/skills/github -> "
+            f"{item.kept}" in result.output
+        )
+        assert "On your own machine, your files are not moved" in result.output
+        found = json.loads(
+            CliRunner()
+            .invoke(command.app, ["show", "--harness", "claude-code", "--json"])
+            .output
+        )
+        assert found["harness"]["setAside"][0]["kept"] == item.kept
+        assert found["harness"]["setAsideIn"] == str(set_aside_place(work).parent)
+
+
+class TestManagedReceipts:
+    """The receipts a harness's proxy writes on a managed runtime: IAM's key, the agent's id."""
+
+    @pytest.mark.asyncio
+    async def test_signed_by_the_key_iam_keeps_for_the_agent(
+        self, tmp_path: Path, managed: list, signing: Any
+    ) -> None:
+        from agent_shield.aarm import key_id_of, verify
+        from cryptography.hazmat.primitives import serialization
+
+        from agent_runtimes.guardrails import aarm
+
+        work = tmp_path / "work"
+        work.mkdir()
+        (work / "README.md").write_text("# A readme\n")
+        served()
+        agent = build_managed(work)
+        assert agent.receipts is aarm.receipt_log()
+        await agent.initialize()
+        try:
+            await turn(agent, "read README.md")
+        finally:
+            await agent.cleanup()
+        rows = aarm.receipt_log().rows()
+        assert rows and {row["agent"]["id"] for row in rows} == {"app-1"}
+        public = signing.public_key().public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw
+        )
+        # As the gateway verifies them: against the keys IAM publishes for the agent.
+        assert verify(rows, {key_id_of(public): public}).ok
+        assert not (aarm.shield_home() / "keys" / "agent.ed25519").exists()
+        # The gateway is sent them with the credential the agent decides with.
+        assert managed == [agent._decision_credential]
+
+    def test_no_iam_no_harness_and_no_local_key(
+        self, tmp_path: Path, managed: list, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from agent_runtimes.guardrails import aarm
+
+        monkeypatch.delenv("DATALAYER_IAM_URL", raising=False)
+        monkeypatch.delenv(aarm.SIGNING_URL_VARIABLE, raising=False)
+        served()
+        with pytest.raises(HarnessRefused, match="names no IAM"):
+            build_managed(tmp_path)
+        assert not (aarm.shield_home() / "keys" / "agent.ed25519").exists()
+
+    def test_iam_refusing_refuses_the_harness(
+        self, tmp_path: Path, managed: list, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from agent_runtimes.guardrails import aarm
+
+        monkeypatch.setenv(aarm.SIGNING_URL_VARIABLE, "http://127.0.0.1:9")
+        # The policies read here, not IAM's: only the signing route is IAM.
+        monkeypatch.delenv("DATALAYER_IAM_URL", raising=False)
+        served()
+        with pytest.raises(HarnessRefused, match="could not be reached"):
+            build_managed(tmp_path, credential="t0ken")
+        with pytest.raises(HarnessRefused, match="holds no credential for IAM"):
+            build_managed(tmp_path)
+        assert not (aarm.shield_home() / "keys" / "agent.ed25519").exists()
+
+    @pytest.mark.asyncio
+    async def test_locally_the_proxy_s_own_key_signs(self, tmp_path: Path) -> None:
+        from agent_shield.aarm import LocalSigner
+
+        (tmp_path / "README.md").write_text("# A readme\n")
+        served()
+        agent = build(tmp_path)
+        assert not agent.managed_receipts
+        assert isinstance(agent.signer, LocalSigner)

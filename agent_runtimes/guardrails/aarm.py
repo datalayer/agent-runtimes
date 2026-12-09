@@ -265,6 +265,44 @@ def receipt_signer(
     return held
 
 
+def managed_receipt_signer(
+    credential: Callable[[], str],
+    *,
+    agentspec_uid: str = "",
+    environ: Mapping[str, str] = os.environ,
+    transport: Any = None,
+) -> Signer:
+    """A managed runtime's key for a harness's receipts: IAM's, and never a local one.
+
+    IAM at ``AGENT_RUNTIMES_AARM_SIGNING_URL``, else the IAM the runtime reads
+    its policies from (``DATALAYER_IAM_URL``, what makes it managed), for the
+    agent :func:`receipt_tenant` names: the key the gateway verifies a
+    receipt of that agent with (:mod:`agent_runtimes.guardrails.aarm_gateway`).
+
+    Raises
+    ------
+    ReceiptSigningUnavailable
+        Neither URL is set, IAM refuses or cannot be reached, or no
+        credential is held: no receipt is signed, so nothing is decided.
+    """
+    from agent_runtimes.guardrails.managed_policies import IAM_URL_VARIABLE
+
+    url = (
+        environ.get(SIGNING_URL_VARIABLE) or environ.get(IAM_URL_VARIABLE) or ""
+    ).strip()
+    if not url:
+        raise ReceiptSigningUnavailable(
+            "The agent's key cannot sign: this runtime is managed and names no IAM "
+            f"({SIGNING_URL_VARIABLE} or {IAM_URL_VARIABLE}), and no local key signs in its place."
+        )
+    return receipt_signer(
+        credential,
+        agentspec_uid=agentspec_uid,
+        environ={**environ, SIGNING_URL_VARIABLE: url},
+        transport=transport,
+    )
+
+
 class RuntimeReceiptLog(ReceiptLog):
     """The Shield's log, which tells the gateway's sender of each receipt written
     (:mod:`agent_runtimes.guardrails.aarm_gateway`): it is sent by a worker, never here."""
@@ -529,6 +567,7 @@ __all__ = [
     "local_documents",
     "local_policy_file",
     "managed_documents",
+    "managed_receipt_signer",
     "receipt_log",
     "receipt_signer",
     "receipt_tenant",

@@ -27,7 +27,7 @@ from agent_runtimes.adapters.acp_agent import HarnessRefused, harness_agent
 from agent_runtimes.adapters.base import AgentContext
 from agent_runtimes.guardrails import managed_policies
 from agent_runtimes.guardrails.session_rules import session_rules
-from agent_runtimes.tests.test_acp_agent import FAKE, Approvals
+from agent_runtimes.tests.test_acp_agent import FAKE, Approvals, Recorder
 from agent_runtimes.tests.test_shield_policies import FakeIam, served
 
 ORG = "org1"
@@ -90,6 +90,20 @@ def organization(*admit: str) -> Policy:
 def iam(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeIam]:
     # A managed runtime is given the gateway its receipts are sent to.
     monkeypatch.setenv("DATALAYER_MCP_SERVER_URL", "http://127.0.0.1:9/mcp")
+    # And its harness's receipts are signed by IAM's key for its agent,
+    # held as the runtime holds it once read.
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+
+    from agent_runtimes.guardrails import aarm
+    from agent_runtimes.tests.test_aarm_mediation import iam_route
+
+    monkeypatch.setenv(aarm.SIGNING_URL_VARIABLE, "https://iam.example")
+    aarm.receipt_signer(
+        lambda: "the-runtime-token",
+        agentspec_uid=AGENTSPEC,
+        environ={aarm.SIGNING_URL_VARIABLE: "https://iam.example"},
+        transport=iam_route(ed25519.Ed25519PrivateKey.generate(), tenant=AGENTSPEC),
+    )
     fake = FakeIam(served(organization(REVIEWED)))
     managed_policies.use_source(fake)
     yield fake
@@ -97,8 +111,19 @@ def iam(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeIam]:
     session_rules().clear()
 
 
+#: The agent spec the agent serves, whose key IAM signs its receipts with.
+AGENTSPEC = "app-1"
+
+
+class SpecRecorder(Recorder):
+    """The record of an agent of an agent spec."""
+
+    agentspec_uid = AGENTSPEC
+
+
 def build(tmp_path: Path, **overrides: Any) -> Any:
     fields: dict[str, Any] = dict(
+        recorder=SpecRecorder(),
         organization_uid=ORG,
         read_organization=catalogue_of(),
         workspace=tmp_path,
