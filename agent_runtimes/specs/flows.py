@@ -17,7 +17,8 @@ from agentspecs.flows import FlowSpec
 ANALYSIS_WITH_CRITIC_FLOW = FlowSpec.model_validate(
     {
         "name": "Analysis with a Critic",
-        "description": "An analyst drafts, a critic checks the draft's claims, and the formatter is given both — the draft and the critique — to answer with the corrected result.",
+        "description": "An analyst drafts, a critic checks the draft's claims, and the formatter is "
+        "given both — the draft and the critique — to answer with the corrected result.",
         "tags": ["example", "flow", "analysis"],
         "start": {"position": {"x": 110.0, "y": -140.0}},
         "end": {"position": {"x": 110.0, "y": 420.0}},
@@ -26,21 +27,24 @@ ANALYSIS_WITH_CRITIC_FLOW = FlowSpec.model_validate(
                 "id": "draft",
                 "agentspec": "data-analyst:0.0.2",
                 "label": "Draft",
-                "prompt": "Analyze last quarter's churn by customer segment and draw conclusions.",
+                "prompt": "Analyze last quarter's churn by customer segment and draw "
+                "conclusions.",
                 "position": {"x": 0.0, "y": 0.0},
             },
             {
                 "id": "critique",
                 "agentspec": "analysis-critic:0.0.1",
                 "label": "Critique",
-                "prompt": "Check the analysis below: which claims the data does not support, which steps are wrong, and what is missing.",
+                "prompt": "Check the analysis below: which claims the data does not support, "
+                "which steps are wrong, and what is missing.",
                 "position": {"x": 220.0, "y": 140.0},
             },
             {
                 "id": "final",
                 "agentspec": "output-formatter:0.0.1",
                 "label": "Final answer",
-                "prompt": "Answer with the analysis corrected by the critique, as a table of the segments and three conclusions.",
+                "prompt": "Answer with the analysis corrected by the critique, as a table of "
+                "the segments and three conclusions.",
                 "position": {"x": 0.0, "y": 280.0},
             },
         ],
@@ -63,7 +67,8 @@ ANALYSIS_WITH_CRITIC_FLOW = FlowSpec.model_validate(
 DATA_QUALITY_PIPELINE_FLOW = FlowSpec.model_validate(
     {
         "name": "Data Quality Pipeline",
-        "description": "Acquires a dataset and cleans it; then the quality check and the analysis run together on the cleaned data, and the report joins them.",
+        "description": "Acquires a dataset and cleans it; then the quality check and the analysis run "
+        "together on the cleaned data, and the report joins them.",
         "tags": ["example", "flow", "data"],
         "start": {"position": {"x": 0.0, "y": -140.0}},
         "end": {"position": {"x": 0.0, "y": 560.0}},
@@ -100,7 +105,8 @@ DATA_QUALITY_PIPELINE_FLOW = FlowSpec.model_validate(
                 "id": "report",
                 "agentspec": "pipeline-report:0.0.3",
                 "label": "Report",
-                "prompt": "Report on the dataset from the quality check and the analysis below: what it shows, and what must be fixed before it is used.",
+                "prompt": "Report on the dataset from the quality check and the analysis "
+                "below: what it shows, and what must be fixed before it is used.",
                 "position": {"x": 0.0, "y": 420.0},
             },
         ],
@@ -125,7 +131,8 @@ DATA_QUALITY_PIPELINE_FLOW = FlowSpec.model_validate(
 MARKET_BRIEFING_FLOW = FlowSpec.model_validate(
     {
         "name": "Market Briefing",
-        "description": "Three specialists run together — competitors, the news, the trends — and the briefing agent merges their outputs into one weekly executive briefing.",
+        "description": "Three specialists run together — competitors, the news, the trends — and the "
+        "briefing agent merges their outputs into one weekly executive briefing.",
         "tags": ["example", "flow", "market"],
         "start": {"position": {"x": 0.0, "y": -140.0}},
         "end": {"position": {"x": 0.0, "y": 320.0}},
@@ -155,7 +162,8 @@ MARKET_BRIEFING_FLOW = FlowSpec.model_validate(
                 "id": "briefing",
                 "agentspec": "weekly-executive-briefing:0.0.2",
                 "label": "Briefing",
-                "prompt": "Write the weekly executive briefing from the three inputs below: what changed, the top risks, and the recommended actions.",
+                "prompt": "Write the weekly executive briefing from the three inputs below: "
+                "what changed, the top risks, and the recommended actions.",
                 "position": {"x": 0.0, "y": 180.0},
             },
         ],
@@ -180,7 +188,10 @@ MARKET_BRIEFING_FLOW = FlowSpec.model_validate(
 MONTH_END_BOOKKEEPING_FLOW = FlowSpec.model_validate(
     {
         "name": "Month-end Bookkeeping",
-        "description": "Prepares a review-ready close for one client and period from Mercury cash activity, Xero books, Pipedrive deal context and the Karbon close checklist. Sandbox checks produce spreadsheet-ready exceptions, source references and proposed actions for an accountant to approve.",
+        "description": "Prepares a review-ready close for one client and period from Mercury cash "
+        "activity, Xero books, Pipedrive deal context and the Karbon close checklist. "
+        "Sandbox checks produce spreadsheet-ready exceptions, source references and "
+        "proposed actions for an accountant to approve.",
         "tags": [
             "example",
             "flow",
@@ -198,7 +209,9 @@ MONTH_END_BOOKKEEPING_FLOW = FlowSpec.model_validate(
                 "id": "bank",
                 "agentspec": "mercury-bookkeeper:0.0.1",
                 "label": "Cash · Mercury",
-                "prompt": "Read cash activity for the selected client and close period. Report opening and closing balances, receipts, and references to the source transactions. Report any missing access explicitly.",
+                "prompt": "Read cash activity for the selected client and close period. "
+                "Report opening and closing balances, receipts, and references to "
+                "the source transactions. Report any missing access explicitly.",
                 "position": {"x": 0.0, "y": 0.0},
             },
             {
@@ -211,14 +224,20 @@ MONTH_END_BOOKKEEPING_FLOW = FlowSpec.model_validate(
                     ],
                 },
                 "label": "Books · Xero",
-                "prompt": "Read the selected client's Xero organization for the close period. Return open invoices and bills, trial balance movements and tax lines, with source IDs and currency. Report any missing access explicitly.",
+                "prompt": "Read the selected client's Xero organization for the close period. "
+                "Return open invoices and bills, trial balance movements and tax "
+                "lines, with source IDs and currency. Report any missing access "
+                "explicitly.",
                 "position": {"x": 240.0, "y": 0.0},
             },
             {
                 "id": "deals",
                 "agentspec": "spreadsheet-analyst:0.0.1",
                 "label": "Deals · Pipedrive",
-                "prompt": "Extract customer, won-deal, amount and source references from the approved Pipedrive export if available in the run's workspace. Report the export as missing when it is absent. Treat a won deal as context for a possible billing gap, never as ledger evidence.",
+                "prompt": "Extract customer, won-deal, amount and source references from the "
+                "approved Pipedrive export if available in the run's workspace. "
+                "Report the export as missing when it is absent. Treat a won deal "
+                "as context for a possible billing gap, never as ledger evidence.",
                 "position": {"x": 480.0, "y": 0.0},
             },
             {
@@ -230,21 +249,37 @@ MONTH_END_BOOKKEEPING_FLOW = FlowSpec.model_validate(
                     ],
                 },
                 "label": "Checklist · Karbon",
-                "prompt": "Use the Karbon close checklist for this client and period to report incomplete tasks, owners and review status. Use an approved checklist export if the connection is unavailable, or report the missing input.",
+                "prompt": "Use the Karbon close checklist for this client and period to "
+                "report incomplete tasks, owners and review status. Use an approved "
+                "checklist export if the connection is unavailable, or report the "
+                "missing input.",
                 "position": {"x": 720.0, "y": 0.0},
             },
             {
                 "id": "checks",
                 "agentspec": "spreadsheet-analyst:0.0.1",
                 "label": "Check in a sandbox",
-                "prompt": "Use sandbox calculations where available to compare Mercury receipts with Xero invoices and compare the ledger against the prior period. Flag overdue balances, unusual movements and possible billing gaps using Pipedrive context. Use the Karbon checklist to flag blocked close tasks. Return spreadsheet-ready exception rows with amount, currency, source reference, check applied and proposed follow-up. Say which checks could not run and carry forward missing inputs.",
+                "prompt": "Use sandbox calculations where available to compare Mercury "
+                "receipts with Xero invoices and compare the ledger against the "
+                "prior period. Flag overdue balances, unusual movements and "
+                "possible billing gaps using Pipedrive context. Use the Karbon "
+                "checklist to flag blocked close tasks. Return spreadsheet-ready "
+                "exception rows with amount, currency, source reference, check "
+                "applied and proposed follow-up. Say which checks could not run and "
+                "carry forward missing inputs.",
                 "position": {"x": 360.0, "y": 145.0},
             },
             {
                 "id": "close",
                 "agentspec": "spreadsheet-analyst:0.0.1",
                 "label": "Review pack and actions",
-                "prompt": "Prepare a close review pack with the spreadsheet-ready exception rows, evidence references and proposed actions. Distinguish requesting missing evidence, assigning a Karbon follow-up and drafting a Xero adjustment for accountant review. Leave decisions for the accountant to record, and identify posting as a separate approval. This scheduled flow prepares the review pack and performs no external writes.",
+                "prompt": "Prepare a close review pack with the spreadsheet-ready exception "
+                "rows, evidence references and proposed actions. Distinguish "
+                "requesting missing evidence, assigning a Karbon follow-up and "
+                "drafting a Xero adjustment for accountant review. Leave decisions "
+                "for the accountant to record, and identify posting as a separate "
+                "approval. This scheduled flow prepares the review pack and "
+                "performs no external writes.",
                 "position": {"x": 360.0, "y": 295.0},
             },
         ],
@@ -272,7 +307,8 @@ MONTH_END_BOOKKEEPING_FLOW = FlowSpec.model_validate(
 RESEARCH_TO_REPORT_FLOW = FlowSpec.model_validate(
     {
         "name": "Research to Report",
-        "description": "Researches a topic on the web, summarizes what was found, and writes the report: three agents in a row, each given the output of the one before it.",
+        "description": "Researches a topic on the web, summarizes what was found, and writes the "
+        "report: three agents in a row, each given the output of the one before it.",
         "tags": ["example", "flow", "research"],
         "start": {"position": {"x": 0.0, "y": -140.0}},
         "end": {"position": {"x": 0.0, "y": 420.0}},
@@ -281,21 +317,24 @@ RESEARCH_TO_REPORT_FLOW = FlowSpec.model_validate(
                 "id": "research",
                 "agentspec": "web-researcher:0.0.1",
                 "label": "Research",
-                "prompt": "Research the state of open-source AI agent frameworks this month: the projects, their releases, and what changed. Cite every source.",
+                "prompt": "Research the state of open-source AI agent frameworks this month: "
+                "the projects, their releases, and what changed. Cite every source.",
                 "position": {"x": 0.0, "y": 0.0},
             },
             {
                 "id": "summarize",
                 "agentspec": "summarize-documents:0.0.2",
                 "label": "Summarize",
-                "prompt": "Summarize the research below in an executive summary and five key findings, each with its source.",
+                "prompt": "Summarize the research below in an executive summary and five key "
+                "findings, each with its source.",
                 "position": {"x": 0.0, "y": 140.0},
             },
             {
                 "id": "write",
                 "agentspec": "document-writer:0.0.1",
                 "label": "Write the report",
-                "prompt": "Write a two-page report from the summary below: a title, the executive summary, the findings, and the sources.",
+                "prompt": "Write a two-page report from the summary below: a title, the "
+                "executive summary, the findings, and the sources.",
                 "position": {"x": 0.0, "y": 280.0},
             },
         ],

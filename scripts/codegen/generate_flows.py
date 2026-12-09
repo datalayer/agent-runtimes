@@ -22,6 +22,7 @@ Usage:
 
 import argparse
 import json
+import pprint
 from pathlib import Path
 from typing import Any
 
@@ -64,12 +65,24 @@ def _json(value: Any, indent: int = 2) -> str:
 
 
 def _py(value: Any) -> str:
-    return (
-        _json(value, 4)
-        .replace(": true", ": True")
-        .replace(": false", ": False")
-        .replace(": null", ": None")
-    )
+    """
+    Write a value as a Python literal.
+
+    The value itself is serialized, never its JSON text rewritten: a prompt
+    that says ``flag: true`` keeps its words, and a boolean or a null inside
+    a list is written ``True``, ``False`` or ``None``.
+
+    Parameters
+    ----------
+    value : Any
+        A spec's value: a mapping, a list, a string, a number, a boolean or None.
+
+    Returns
+    -------
+    str
+        Its Python literal, laid out over several lines.
+    """
+    return pprint.pformat(value, indent=4, width=100, sort_dicts=False)
 
 
 def generate_python_code(specs: list[dict[str, Any]]) -> str:

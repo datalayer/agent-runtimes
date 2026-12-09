@@ -313,6 +313,23 @@ const RUNTIME_PHASE_MAP: Record<string, AgentStatus> = {
   ended: 'terminated',
 };
 
+/**
+ * The status a runtime record shows. An Operator's record always carries its
+ * `phase`. A row announced by a remote runtimes service (`location: 'remote'`)
+ * carries none and is listed only while it runs: it reads `running`, so it is
+ * shown live and a deleted one's stale echo is still filtered out.
+ */
+export function statusOfRuntimeRecord(raw: {
+  phase?: unknown;
+  location?: unknown;
+}): AgentStatus {
+  const phase = typeof raw.phase === 'string' ? raw.phase.toLowerCase() : '';
+  if (!phase && raw.location === 'remote') {
+    return 'running';
+  }
+  return RUNTIME_PHASE_MAP[phase] ?? 'idle';
+}
+
 export interface AgentSandboxConnectionInfo {
   baseUrl: string;
   agentId?: string;
@@ -576,8 +593,7 @@ export async function createServiceManagerFromAgentSandbox(
 function toAgentRuntimeData(raw: Record<string, any>): AgentRuntimeData {
   // The record's `phase`, never a `status` it does not carry: read as
   // `running` by default, every paused runtime was counted as running.
-  const phase = typeof raw.phase === 'string' ? raw.phase.toLowerCase() : '';
-  const normalizedStatus: AgentStatus = RUNTIME_PHASE_MAP[phase] ?? 'idle';
+  const normalizedStatus = statusOfRuntimeRecord(raw);
   const environment = raw.environment as
     | {
         name?: string;
@@ -1054,13 +1070,9 @@ export function useAgentRuntimes(
         // Ensure auto-create fires for this reconnected runtime.
         hasCreatedAgentRef.current = false;
 
-        const latestRuntimeRecord = latestRuntime as { phase?: unknown };
-        const latestRuntimePhase =
-          typeof latestRuntimeRecord.phase === 'string'
-            ? latestRuntimeRecord.phase.toLowerCase()
-            : '';
-        const normalizedLatestStatus: AgentStatus =
-          RUNTIME_PHASE_MAP[latestRuntimePhase] ?? 'idle';
+        const normalizedLatestStatus = statusOfRuntimeRecord(
+          latestRuntime as { phase?: unknown; location?: unknown },
+        );
         const resolvedStatus: AgentStatus =
           normalizedLatestStatus === 'paused'
             ? 'paused'
