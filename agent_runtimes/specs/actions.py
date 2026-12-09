@@ -3270,6 +3270,7 @@ AGENT_BEHAVIOURS: Dict[str, Dict[str, str]] = {
     "marketing-analytics": {},
     "medical-research-review": {},
     "memory-keeper": {},
+    "mercury-bookkeeper": {},
     "model-choice": {},
     "model-comparison": {
         "earthdata.download_earth_data_granules": "leave_to_me",
@@ -4276,6 +4277,7 @@ AGENT_BEHAVIOURS: Dict[str, Dict[str, str]] = {
     "weekly-executive-briefing": {},
     "world-clock": {},
     "writer-a2a": {},
+    "xero-bookkeeper": {},
 }
 
 #: Where what a tool is asked changes what an agent does about it: by
@@ -4428,6 +4430,7 @@ AGENT_ESCALATIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
     "marketing-analytics": {},
     "medical-research-review": {},
     "memory-keeper": {},
+    "mercury-bookkeeper": {},
     "model-choice": {},
     "model-comparison": {},
     "monitor-sales-kpis": {},
@@ -4533,4 +4536,5 @@ AGENT_ESCALATIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
     "weekly-executive-briefing": {},
     "world-clock": {},
     "writer-a2a": {},
+    "xero-bookkeeper": {},
 }

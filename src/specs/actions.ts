@@ -3381,6 +3381,7 @@ export const AGENT_BEHAVIOURS: Record<
   'marketing-analytics': {},
   'medical-research-review': {},
   'memory-keeper': {},
+  'mercury-bookkeeper': {},
   'model-choice': {},
   'model-comparison': {
     'earthdata.download_earth_data_granules': 'leave_to_me',
@@ -4388,6 +4389,7 @@ export const AGENT_BEHAVIOURS: Record<
   'weekly-executive-briefing': {},
   'world-clock': {},
   'writer-a2a': {},
+  'xero-bookkeeper': {},
 };
 
 /**
@@ -4545,6 +4547,7 @@ export const AGENT_ESCALATIONS: Record<
   'marketing-analytics': {},
   'medical-research-review': {},
   'memory-keeper': {},
+  'mercury-bookkeeper': {},
   'model-choice': {},
   'model-comparison': {},
   'monitor-sales-kpis': {},
@@ -4650,4 +4653,5 @@ export const AGENT_ESCALATIONS: Record<
   'weekly-executive-briefing': {},
   'world-clock': {},
   'writer-a2a': {},
+  'xero-bookkeeper': {},
 };

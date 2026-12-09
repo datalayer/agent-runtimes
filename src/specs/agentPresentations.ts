@@ -31,7 +31,7 @@ export type AgentPresentation = {
 export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   accountant: {
     id: 'accountant',
-    version: '0.0.1',
+    version: '0.0.2',
     name: 'Accountant',
     emoji: '🧮',
     description:
@@ -42,7 +42,7 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   'accountant-demo': {
     id: 'accountant-demo',
-    version: '0.0.12',
+    version: '0.0.13',
     name: 'Accountant Demo',
     emoji: '🧮',
     description:
@@ -183,6 +183,17 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
     presentation:
       "Plans and drafts social posts for X, Bluesky, LinkedIn and Discord in the\nbrand's voice, reads what comes back (on LinkedIn once signed in there from\nthe chat), remembers what worked, and publishes only with approval.\n\n- Plans a campaign around the goal you give it\n- Drafts each post for its network, in your brand’s voice\n- Reads what the audience says back\n- Remembers the voice, what was posted and what worked\n- Publishes nothing until you approve the exact text\n\n*Try it here: it plans and drafts for an example coffee roaster, or for your\nbrand, and posts nothing.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
   },
+  'mercury-bookkeeper': {
+    id: 'mercury-bookkeeper',
+    version: '0.0.1',
+    name: 'Mercury Bookkeeper',
+    emoji: '🧮',
+    description:
+      "Reads the company's Mercury accounts — balances, transactions, recipients — and answers with the bank side of the books for a period: every transaction with its date, amount, counterparty and a proposed category.",
+    tagline: 'Matches payments, checks balances',
+    presentation:
+      'Work with Odoo accounting data to reconcile invoices and payments, analyze\njournal balances, and prepare close-ready summaries.\n\n- Reads your Odoo books: invoices, payments, journals and ledgers\n- Lists unpaid invoices and the customers behind them\n- Matches payments against open invoices and flags what does not reconcile\n- Prepares a close summary with the balances that moved\n- Changes nothing in the books without a person\n\n[Watch it in the Sales and Accounting Stage](/stages?stage=sales-and-accounting)',
+  },
   'model-choice': {
     id: 'model-choice',
     version: '0.0.4',
@@ -262,7 +273,7 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   terra: {
     id: 'terra',
-    version: '0.0.1',
+    version: '0.0.2',
     name: 'Terra',
     emoji: '🌏',
     description:
@@ -273,7 +284,7 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   'terra-demo': {
     id: 'terra-demo',
-    version: '0.0.12',
+    version: '0.0.13',
     name: 'Terra Demo',
     emoji: '🌏',
     description:
@@ -303,6 +314,17 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
     tagline: 'Finds flights, stays and places, plans three options',
     presentation:
       "A travel companion: finds flights, stays, restaurants and things to do, and\nputs them together into three practical trip options, each with a map, a daily\nschedule, a budget with its total and the booking links. It books nothing: you\nbook on the provider's site.\n\n- Asks your dates, places, travellers, preferences and budget\n- Compares flights on Kiwi.com by fare, baggage, connections and travel time\n- Finds restaurants, cafés and sights in Overture Maps' open data, travel times with Google Maps, and stays on Booking.com with your partner access\n- Plans three options, each with a map, a daily schedule and a budget with its total\n- Hands you the booking links: it books and pays nothing\n\n*Try it here: it plans a weekend in Lisbon with real flights from Kiwi.com,\nreal restaurants and sights from Overture Maps on a map, and example stays,\nand books nothing.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+  },
+  'xero-bookkeeper': {
+    id: 'xero-bookkeeper',
+    version: '0.0.1',
+    name: 'Xero Bookkeeper',
+    emoji: '🧮',
+    description:
+      'Keeps the ledger in Xero: reads the bank transactions, invoices, bills and accounts of a period, matches them with the bank, and proposes the entries that are missing — posted only once a person approves them.',
+    tagline: 'Matches payments, checks balances',
+    presentation:
+      'Work with Odoo accounting data to reconcile invoices and payments, analyze\njournal balances, and prepare close-ready summaries.\n\n- Reads your Odoo books: invoices, payments, journals and ledgers\n- Lists unpaid invoices and the customers behind them\n- Matches payments against open invoices and flags what does not reconcile\n- Prepares a close summary with the balances that moved\n- Changes nothing in the books without a person\n\n[Watch it in the Sales and Accounting Stage](/stages?stage=sales-and-accounting)',
   },
 };
 
