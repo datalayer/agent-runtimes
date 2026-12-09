@@ -7,16 +7,22 @@ Every tool call of an agent run here is decided by its session's mediator,
 and each decision is a signed, chained receipt under ``~/.agent-shield`` (or
 ``AGENT_SHIELD_HOME``). These commands read them:
 
-- ``receipts`` lists them, of one session or the latest;
-- ``verify`` verifies the whole log offline, from the agent's public key;
-- ``deferrals`` and ``resolve`` are a resolver's side of a suspended call;
+- ``receipts`` lists them, of one session or the latest — with ``--cloud``,
+  the Datalayer MCP gateway's at a person's, a team's or an organization's
+  level;
+- ``verify`` verifies the whole log offline, from the agent's public key —
+  with ``--cloud``, one session's chain, verified by the gateway;
+- ``deferrals`` and ``resolve`` are a resolver's side of a suspended call,
+  on this machine or, with ``--agent`` (and ``--server``, else
+  ``AGENT_RUNTIMES_URL``), of a running agent through its runtime's routes;
 - ``selftest`` runs AARM's conformance tests against the Shield's mediator;
 - ``status`` and ``key`` say what is in force on this machine;
 - ``components`` lists AARM's seven components with their tests and their
   state, of this machine or, with ``--cloud``, of the Datalayer MCP gateway.
 
 The logic is the Shield's (:mod:`agent_shield.aarm`); ``selftest``,
-``deferrals``, ``resolve``, ``status`` and ``key`` are its own commands.
+``status`` and ``key`` are its own commands, and so are ``deferrals`` and
+``resolve`` on this machine.
 """
 
 from __future__ import annotations
@@ -38,6 +44,16 @@ app = typer.Typer(
 )
 
 
+_CLOUD = typer.Option(
+    False, "--cloud", help="The Datalayer MCP gateway's, not this machine's."
+)
+_LEVEL = typer.Option(
+    "personal", "--level", help="With --cloud: personal, team or organization."
+)
+_ORG = typer.Option("", "--org", help="With --cloud: the organization's uid.")
+_TEAM = typer.Option("", "--team", help="With --cloud: the team's uid.")
+
+
 @app.command("receipts")
 def receipts(
     session: Optional[str] = typer.Option(
@@ -45,8 +61,37 @@ def receipts(
     ),
     last: int = typer.Option(20, "--last", "-n", help="How many of the latest."),
     as_json: bool = typer.Option(False, "--json", help="The receipts as JSON."),
+    cloud: bool = _CLOUD,
+    level: str = _LEVEL,
+    org: str = _ORG,
+    team: str = _TEAM,
 ) -> None:
-    """List the receipts of a session's decisions, or the latest."""
+    """List the receipts of a session's decisions, or the latest: this machine's, or the gateway's."""
+    if cloud:
+        found = gateway_call(
+            "GET",
+            "/api/mcp/v1/aarm/receipts",
+            params={
+                "level": level,
+                "org": org,
+                "team": team,
+                "session": session or "",
+                "limit": max(1, last),
+            },
+            reading="read the gateway's receipts",
+        )
+        items = found.get("items") or []
+        if as_json:
+            typer.echo(json.dumps(items, indent=2))
+        elif not items:
+            typer.echo(f"No receipt at the {level} level of the gateway.")
+        for row in [] if as_json else items:
+            typer.echo(
+                f"{row.get('seq'):>6}  {row.get('at')}  {str(row.get('session') or '-')[:12]:<12} "
+                f"{row.get('decision'):<8} {row.get('actionClass') or '-':<8} "
+                f"{row.get('tool') or '-'}: {row.get('reason')}"
+            )
+        return
     rows = session_receipts(session) if session else receipt_log().rows()
     rows = rows[-last:] if last > 0 else rows
     if as_json:
@@ -70,8 +115,43 @@ def receipts(
 @app.command("verify")
 def verify_receipts(
     as_json: bool = typer.Option(False, "--json", help="The verification as JSON."),
+    cloud: bool = _CLOUD,
+    session: str = typer.Option(
+        "", "--session", "-s", help="With --cloud: the session whose chain is verified."
+    ),
+    level: str = _LEVEL,
+    org: str = _ORG,
+    team: str = _TEAM,
 ) -> None:
-    """Verify the receipts offline: hashes, signatures and chain."""
+    """Verify the receipts offline (hashes, signatures and chain), or a session's at the gateway."""
+    if cloud:
+        if not session:
+            typer.echo(
+                "Name the session whose receipts are verified: --session <id>.",
+                err=True,
+            )
+            raise typer.Exit(2)
+        found = gateway_call(
+            "POST",
+            "/api/mcp/v1/aarm/receipts/verify",
+            body={"session": session, "level": level, "org": org, "team": team},
+            reading="verify the gateway's receipts",
+        )
+        if as_json:
+            typer.echo(json.dumps(found, indent=2))
+        elif found.get("ok"):
+            typer.echo(
+                f"{found.get('receipts')} receipts of the session {session} verify at the gateway: "
+                f"none was changed, removed or reordered (signed by {', '.join(found.get('keys') or []) or 'no key'})."
+            )
+        else:
+            problems = found.get("problems") or []
+            typer.echo(f"{len(problems)} problems in the session {session}'s receipts:")
+            for problem in problems[:50]:
+                typer.echo(f"  - {problem}")
+        if not found.get("ok"):
+            raise typer.Exit(1)
+        return
     log = receipt_log()
     rows = log.rows()
     if not rows:
@@ -97,8 +177,18 @@ def verify_receipts(
         raise typer.Exit(1)
 
 
-def _gateway_components(level: str, org: str, team: str, tests: bool) -> dict[str, Any]:
-    """The seven components as the Datalayer MCP gateway has them, read with the person's credentials."""
+def gateway_call(
+    method: str,
+    path: str,
+    *,
+    params: Optional[dict[str, Any]] = None,
+    body: Any = None,
+    reading: str = "the gateway",
+) -> Any:
+    """One call of the Datalayer MCP gateway with the person's credentials; its refusal in its own sentence.
+
+    ``reading`` says what is read or done, for a person who is not signed in.
+    """
     import httpx
 
     from agent_runtimes.agent.launch import NotSignedIn, make_client
@@ -107,21 +197,18 @@ def _gateway_components(level: str, org: str, team: str, tests: bool) -> dict[st
     try:
         _, token = make_client()
     except NotSignedIn as error:
-        typer.echo(f"{error} Sign in to read the gateway's components.", err=True)
+        typer.echo(f"{error} Sign in to {reading}.", err=True)
         raise typer.Exit(2) from None
     base = gateway_url().split("?", 1)[0].rstrip("/").removesuffix("/mcp")
-    params = {"level": level, "tests": "true" if tests else "false"}
-    if org:
-        params["org"] = org
-    if team:
-        params["team"] = team
+    options: dict[str, Any] = {
+        "params": {key: value for key, value in (params or {}).items() if value},
+        "headers": {"Authorization": f"Bearer {token}"},
+        "timeout": 60,
+    }
+    if body is not None:
+        options["json"] = body
     try:
-        answer = httpx.get(
-            f"{base}/api/mcp/v1/aarm/components",
-            params=params,
-            headers={"Authorization": f"Bearer {token}"},
-            timeout=60,
-        )
+        answer = getattr(httpx, method.lower())(f"{base}{path}", **options)
     except httpx.HTTPError as error:
         typer.echo(f"The gateway at {base} could not be reached: {error}", err=True)
         raise typer.Exit(1) from None
@@ -136,18 +223,27 @@ def _gateway_components(level: str, org: str, team: str, tests: bool) -> dict[st
     return answer.json()
 
 
+def _gateway_components(level: str, org: str, team: str, tests: bool) -> dict[str, Any]:
+    """The seven components as the Datalayer MCP gateway has them, read with the person's credentials."""
+    return gateway_call(
+        "GET",
+        "/api/mcp/v1/aarm/components",
+        params={
+            "level": level,
+            "tests": "true" if tests else "false",
+            "org": org,
+            "team": team,
+        },
+        reading="read the gateway's components",
+    )
+
+
 @app.command("components")
 def components(
-    cloud: bool = typer.Option(
-        False,
-        "--cloud",
-        help="The Datalayer MCP gateway's components, not this machine's.",
-    ),
-    level: str = typer.Option(
-        "personal", "--level", help="With --cloud: personal, team or organization."
-    ),
-    org: str = typer.Option("", "--org", help="With --cloud: the organization's uid."),
-    team: str = typer.Option("", "--team", help="With --cloud: the team's uid."),
+    cloud: bool = _CLOUD,
+    level: str = _LEVEL,
+    org: str = _ORG,
+    team: str = _TEAM,
     as_json: bool = typer.Option(False, "--json", help="The components as JSON."),
     no_tests: bool = typer.Option(
         False, "--no-tests", help="Only the state: do not run the conformance tests."
@@ -181,8 +277,131 @@ def components(
         raise typer.Exit(1)
 
 
-app.command("deferrals")(shield_cli.deferrals)
-app.command("resolve")(shield_cli.resolve)
+def _on_a_runtime(server: Optional[str], agent: str) -> bool:
+    return bool(server or agent)
+
+
+def _runtime_call(
+    server: Optional[str], agent: str, method: str, path: str, body: Any = None
+) -> Any:
+    """One call of a running agent's AARM routes, as `agent sessions` reaches a runtime:
+    ``--server`` (else ``AGENT_RUNTIMES_URL``) and ``--agent``, with your Datalayer
+    token, else the runtime's own; the runtime's refusal said in its own sentence."""
+    import os
+
+    import httpx
+
+    from agent_runtimes.commands import sessions
+
+    base = (server or os.environ.get("AGENT_RUNTIMES_URL") or "").rstrip("/")
+    token = sessions._token()
+    try:
+        if not base and sessions._clients["make"] is None:
+            raise sessions.SessionsRefused(
+                "No runtime is named: say --server <url>, or set AGENT_RUNTIMES_URL."
+            )
+        agent_uid = sessions.runtime_agent_uid(base, agent, token)
+    except sessions.SessionsRefused as refused:
+        typer.echo(str(refused), err=True)
+        raise typer.Exit(2) from None
+    route = f"/api/v1/agents/{agent_uid}/aarm{path}"
+    try:
+        if sessions._clients["make"] is not None:
+            answer = sessions._clients["make"](base).request(method, route, json=body)
+        else:
+            answer = httpx.request(
+                method,
+                base + route,
+                json=body,
+                headers=sessions._headers(token),
+                timeout=30,
+            )
+    except httpx.HTTPError as error:
+        typer.echo(f"The runtime at {base} could not be reached: {error}", err=True)
+        raise typer.Exit(1) from None
+    if answer.status_code != 200:
+        detail = (
+            answer.json().get("detail")
+            if "json" in answer.headers.get("content-type", "")
+            else answer.text
+        )
+        typer.echo(f"The runtime refused ({answer.status_code}): {detail}", err=True)
+        raise typer.Exit(1)
+    return answer.json()
+
+
+_SERVER = typer.Option(
+    None,
+    "--server",
+    "-s",
+    help="A running agent's runtime, by its address (AGENT_RUNTIMES_URL when set).",
+)
+_AGENT = typer.Option(
+    "",
+    "--agent",
+    help="A running agent, by its ULID or its agentspec id: its deferrals, not this machine's.",
+)
+
+
+@app.command("deferrals")
+def deferrals(
+    as_json: bool = typer.Option(False, "--json"),
+    server: Optional[str] = _SERVER,
+    agent: str = _AGENT,
+) -> None:
+    """List the actions suspended on this machine, or of a running agent, waiting for a resolver."""
+    if not _on_a_runtime(server, agent):
+        shield_cli.deferrals(as_json=as_json)
+        return
+    rows = _runtime_call(server, agent, "GET", "/deferrals")["deferrals"]
+    if as_json:
+        typer.echo(json.dumps(rows, indent=2))
+        return
+    if not rows:
+        typer.echo("Nothing of this agent waits for you.")
+        return
+    for row in rows:
+        typer.echo(
+            f"{row['id']}  {row.get('class') or '-':<8} {row['title']} — {row['reason']} "
+            f"(until {row['expires_at']}; resolved by {', '.join(row.get('resolvers') or []) or 'nobody'})"
+        )
+
+
+@app.command("resolve")
+def resolve(
+    deferral_id: str = typer.Argument(
+        ..., help="The deferral's id, from `agent conformance aarm deferrals`."
+    ),
+    outcome: str = typer.Argument(..., help="allow or deny."),
+    by: Optional[str] = typer.Option(
+        None, "--by", help="On this machine: who resolves it; this account by default."
+    ),
+    note: Optional[str] = typer.Option(None, "--note", help="Why."),
+    server: Optional[str] = _SERVER,
+    agent: str = _AGENT,
+) -> None:
+    """Resolve a suspended action, allow or deny: on this machine, or of a running agent as you."""
+    if not _on_a_runtime(server, agent):
+        shield_cli.resolve(deferral_id=deferral_id, outcome=outcome, by=by, note=note)
+        return
+    if by:
+        typer.echo(
+            "A running agent's deferral is resolved as whoever your token is: --by is for this machine's.",
+            err=True,
+        )
+        raise typer.Exit(2)
+    row = _runtime_call(
+        server,
+        agent,
+        "POST",
+        f"/deferrals/{deferral_id}/resolve",
+        {"outcome": outcome, "note": note or ""},
+    )
+    typer.echo(
+        f"{row['title']}: resolved {row['resolution']['outcome']} by {row['resolution']['by']}."
+    )
+
+
 app.command("selftest")(shield_cli.selftest)
 app.command("status")(shield_cli.status)
 app.command("key")(shield_cli.key)

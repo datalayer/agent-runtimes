@@ -1116,13 +1116,14 @@ class AgentRulesCapability(AbstractCapability[Any]):
             from agent_runtimes.agents.guards import classes_needed
 
             credential = self.credential
+            agentspec_uid = self.agentspec_uid or ""
             self.mediators = SessionMediators(
                 AgentIdentity(
                     id=self.agentspec_uid or self.agent_id or self.app.id,
                     role="agent",
                     privileges=tuple(sorted(classes_needed(self.app))),
                 ),
-                signer=lambda: receipt_signer(credential),
+                signer=lambda: receipt_signer(credential, agentspec_uid=agentspec_uid),
             )
         return self.mediators
 

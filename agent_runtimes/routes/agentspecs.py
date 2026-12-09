@@ -51,7 +51,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -2738,6 +2738,138 @@ async def interrupt_session(
     except SessionRefused as refused:
         raise _refused(refused) from None
     return dict(live.describe())
+
+
+# --- AARM deferrals: what waits for a resolver, settled from outside the session ---
+
+
+class ResolveDeferralRequest(BaseModel):
+    """A deferral resolved: ``allow`` or ``deny``, and why."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    outcome: str
+    note: str = ""
+
+
+#: Said to a caller that is no person: a deferral waits for one its policy names.
+DEFERRALS_ARE_PEOPLES = (
+    "A deferral is listed and resolved by a person its policy names, "
+    "with their own Datalayer token."
+)
+
+
+def _resolver_names(caller: Caller) -> Tuple[str, ...]:
+    """How a policy's ``resolvers`` may name this caller: its uid, or ``user:<uid>``."""
+    uid = str(caller.uid or "").strip()
+    if caller.kind not in ("person", "principal") or not uid:
+        return ()
+    return (uid, f"user:{uid}")
+
+
+def _deferrals_of(agent_id: str) -> Tuple[Any, Set[str]]:
+    """The runtime's deferrals and the ids a receipt names this agent by
+    (its agent spec on Datalayer, else its id on the runtime)."""
+    from agent_shield.aarm import FileDeferrals
+
+    from agent_runtimes.agents.sessions import SessionRefused, session_app
+
+    try:
+        _, instance = session_app(agent_id)
+    except SessionRefused as refused:
+        raise _refused(refused) from None
+    ids = {str(instance.get("agentspec_uid") or ""), agent_id} - {""}
+    return FileDeferrals(), ids
+
+
+def _its_own(row: Mapping[str, Any], ids: Set[str]) -> bool:
+    return str((row.get("agent") or {}).get("id") or "") in ids
+
+
+@router.get("/{agent_uid}/aarm/deferrals")
+async def list_deferrals(agent_uid: str, request: Request) -> Dict[str, Any]:
+    """The agent's calls suspended until a resolver its policy names settles
+    them (AARM R4): the machine sees every one of its agent's, a person
+    those their uid (or ``user:<uid>``) is named to resolve.
+    """
+    agent_id, _ = _agent_of(agent_uid)
+    authorized = await _caller_of(agent_id, request)
+    caller = authorized.caller
+    names = _resolver_names(caller)
+    if caller.kind != "local" and not names:
+        raise HTTPException(status_code=403, detail=DEFERRALS_ARE_PEOPLES)
+    store, ids = _deferrals_of(agent_id)
+    rows = [row for row in store.pending() if _its_own(row, ids)]
+    if caller.kind != "local":
+        rows = [
+            row
+            for row in rows
+            if any(name in (row.get("resolvers") or []) for name in names)
+        ]
+    return {"deferrals": rows}
+
+
+@router.post("/{agent_uid}/aarm/deferrals/{deferral_id}/resolve")
+async def resolve_deferral(
+    agent_uid: str, deferral_id: str, body: ResolveDeferralRequest, request: Request
+) -> Dict[str, Any]:
+    """Resolve a suspended call of the agent, ``allow`` or ``deny`` with a
+    note: only a person its policy's ``resolvers`` names, by their uid or
+    ``user:<uid>``; a policy naming nobody leaves it to its time, which
+    denies it. The waiting call goes on, or is refused, as resolved.
+    """
+    from agent_shield.aarm.deferral import RESOLUTIONS, DeferralError, expired
+
+    agent_id, _ = _agent_of(agent_uid)
+    authorized = await _caller_of(agent_id, request)
+    names = _resolver_names(authorized.caller)
+    if not names:
+        raise HTTPException(status_code=403, detail=DEFERRALS_ARE_PEOPLES)
+    if body.outcome not in RESOLUTIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"A deferral is resolved allow or deny, not {body.outcome!r}.",
+        )
+    store, ids = _deferrals_of(agent_id)
+    try:
+        row = store.get(deferral_id)
+    except DeferralError as wrong:
+        raise HTTPException(status_code=404, detail=f"{wrong}.") from None
+    if row is None or not _its_own(row, ids):
+        raise HTTPException(
+            status_code=404,
+            detail=f"No deferral {deferral_id} of agent {agent_uid} waits here.",
+        )
+    if row.get("resolution"):
+        raise HTTPException(
+            status_code=409,
+            detail=f"The deferral {deferral_id} was already resolved "
+            f"{row['resolution'].get('outcome')} by {row['resolution'].get('by')}.",
+        )
+    if expired(row):
+        raise HTTPException(
+            status_code=409,
+            detail=f"The deferral {deferral_id} ran out of time: it is denied.",
+        )
+    resolvers = [str(entry) for entry in row.get("resolvers") or []]
+    named = next((entry for entry in resolvers if entry in names), None)
+    if named is None:
+        raise HTTPException(
+            status_code=403,
+            detail=f"{names[0]} may not resolve the deferral {deferral_id}: its policy names "
+            + (
+                ", ".join(resolvers)
+                if resolvers
+                else "no resolver, so it waits until its time denies it"
+            )
+            + ".",
+        )
+    try:
+        return store.resolve(
+            deferral_id, body.outcome, by=named, method="api", note=body.note or None
+        )
+    except DeferralError as refused:
+        raise HTTPException(status_code=409, detail=f"{refused}.") from None
 
 
 @router.post("/agents/{agent}/files")

@@ -7,20 +7,22 @@ The mediator is the Shield's (:mod:`agent_shield.aarm`); this module only
 says where, on this runtime, it finds what it needs:
 
 - **the agent's key** (:func:`receipt_signer`): a key IAM holds in Vault's
-  transit engine when the runtime is given the route that signs with it
-  (``AGENT_RUNTIMES_AARM_SIGNING_URL``), else a key of its own in a file
-  only its owner reads (``~/.agent-shield/keys``, or under
-  ``AGENT_SHIELD_HOME``) — on a laptop, the agent's key; in a runtime pod
-  without the route, a key of the pod's;
+  transit engine when the runtime is given IAM's URL to sign with
+  (``AGENT_RUNTIMES_AARM_SIGNING_URL``) — IAM signs only for the runtime's
+  own agent, and a route that refuses or cannot be reached receipts nothing,
+  so the call is refused — else a key of its own in a file only its owner
+  reads (``~/.agent-shield/keys``, or under ``AGENT_SHIELD_HOME``): on a
+  laptop, the agent's key;
 - **the receipts**: one chained log per process (``~/.agent-shield/receipts.jsonl``),
   which ``agent conformance aarm`` lists and verifies; on Datalayer each receipt is also
   an entry of its session's record (``AgentRecorder.receipted``), so the
   platform lists them beside the decisions;
 - **the deferrals**: a directory of files (``~/.agent-shield/deferrals``),
   which ``agent conformance aarm resolve`` resolves from outside the session;
-- **the documents**: the organization's and the teams' from IAM, beside the
-  agent's own decision on the call as a ``session`` document
-  (:func:`agent_document`).
+- **the documents**: the organization's and the teams' from IAM on a managed
+  runtime, the Shield's local policy file elsewhere (:func:`local_documents`,
+  the file ``agent-shield run`` reads), beside the agent's own decision on
+  the call as a ``session`` document (:func:`agent_document`).
 
 How the agent's decision becomes a document. Its Rules name tools
 (``server.tool``) and what a call asks of them, which a Shield Rule — on
@@ -42,7 +44,6 @@ what the call is and what its Rules decide of it, and that decision is the
 
 from __future__ import annotations
 
-import base64
 import logging
 import os
 from collections import OrderedDict
@@ -58,17 +59,18 @@ from agent_shield.aarm import (
     RemoteSigner,
     Signer,
     default_receipts_path,
+    key_id_of,
     publish_key,
 )
-from agent_shield.aarm.receipts import shield_home
+from agent_shield.aarm.receipts import shield_home, unb64
 from agent_shield.policy import ACTION_CLASSES, Policy, Rule, Subject, strictest
 from agent_shield.policy.aarm import Aarm, ContextRule
 from agent_shield.policy.authorize import Authorization, AuthorizeHook
 
 logger = logging.getLogger(__name__)
 
-#: The route of IAM that signs a receipt's hash with the agent's key; unset,
-#: the runtime signs with a key of its own.
+#: IAM's URL (as ``DATALAYER_IAM_URL``), whose receipt routes sign a receipt's
+#: hash with the agent's key; unset, the runtime signs with a key of its own.
 SIGNING_URL_VARIABLE = "AGENT_RUNTIMES_AARM_SIGNING_URL"
 
 #: The label every session of this runtime carries from its start, so that the
@@ -90,36 +92,74 @@ class ReceiptSigningUnavailable(RuntimeError):
     """The agent's key cannot sign: the route is configured and does not answer."""
 
 
+#: IAM's routes of an agent's receipt key, under IAM's URL.
+IAM_KEY_PATH = "/api/iam/v1/agents/{tenant}/aarm/key"
+IAM_SIGN_PATH = "/api/iam/v1/agents/{tenant}/aarm/sign"
+
+
+def receipt_tenant(agentspec_uid: str, credential: str) -> str:
+    """The agent a runtime signs as at IAM: its agent spec, else the person's own (``user-<uid>``).
+
+    As the gateway names it (``aarm_gateway.tenant_of``), and as IAM binds it
+    to the runtime's token: a deployment's principal signs for its agent
+    spec, a Preview for the one it tries, a person for their own agent.
+    """
+    if agentspec_uid.strip():
+        return agentspec_uid.strip()
+    from agent_runtimes.guardrails.managed_policies import account_of_token
+
+    account = account_of_token(credential) if credential else ""
+    if not account:
+        raise ReceiptSigningUnavailable(
+            "The agent's key cannot sign: the agent has no agent spec on Datalayer "
+            "and the runtime's credential names no account."
+        )
+    return f"user-{account}"
+
+
 class IamReceiptSigner:
     """A receipt signed by IAM with the agent's key, which stays in Vault's transit engine.
 
-    Two calls of the route ``url`` (``AGENT_RUNTIMES_AARM_SIGNING_URL``), with
-    the runtime's credential as a bearer token:
+    Two routes of IAM at ``iam_url`` (``AGENT_RUNTIMES_AARM_SIGNING_URL``),
+    with the runtime's credential as a bearer token; IAM signs only for the
+    agent the token is (``tenant``, :func:`receipt_tenant`):
 
-    - ``POST {url}/key`` → ``{"keyid", "public_key", "algorithm": "ed25519"}``,
-      the public key as standard base64 of its 32 raw bytes;
-    - ``POST {url}/sign`` with ``{"hash": "<64 hex>"}`` →
-      ``{"signature", "keyid"}``, the Ed25519 signature of the hash's 32
-      bytes as standard base64.
+    - ``POST /api/iam/v1/agents/{tenant}/aarm/key`` →
+      ``{"key_id", "public_key", "algorithm": "Ed25519"}``, the public key as
+      base64url of its 32 raw bytes;
+    - ``POST /api/iam/v1/agents/{tenant}/aarm/sign`` with ``{"hash": "<64 hex>"}`` →
+      ``{"signature", "key_id"}``, the Ed25519 signature of the hash's 32
+      bytes as base64url.
 
     A key that rotated between the two is refused rather than signed under.
     """
 
     def __init__(
         self,
-        url: str,
+        iam_url: str,
+        tenant: str,
         credential: Callable[[], str],
         *,
         transport: Any = None,
         timeout: float = 10.0,
     ) -> None:
-        self.url = url.rstrip("/")
+        from urllib.parse import quote
+
+        iam_url = iam_url.strip().rstrip("/")
+        if not iam_url.startswith(("https://", "http://")):
+            raise ReceiptSigningUnavailable(
+                f"The agent's key cannot sign: {SIGNING_URL_VARIABLE} is IAM's http(s) URL, not {iam_url!r}."
+            )
+        quoted = quote(tenant, safe="")
+        self.key_url = iam_url + IAM_KEY_PATH.format(tenant=quoted)
+        self.sign_url = iam_url + IAM_SIGN_PATH.format(tenant=quoted)
+        self.tenant = tenant
         self.credential = credential
         self.transport = transport
         self.timeout = timeout
-        self.keyid = ""
+        self.key_id = ""
 
-    def _post(self, path: str, body: Mapping[str, Any]) -> Dict[str, Any]:
+    def _post(self, url: str, body: Mapping[str, Any]) -> Dict[str, Any]:
         import httpx
 
         token = self.credential()
@@ -127,68 +167,91 @@ class IamReceiptSigner:
             raise ReceiptSigningUnavailable(
                 "The agent's key cannot sign: the runtime holds no credential for IAM."
             )
-        with httpx.Client(transport=self.transport, timeout=self.timeout) as client:
-            response = client.post(
-                f"{self.url}{path}",
-                json=dict(body),
-                headers={"Authorization": f"Bearer {token}"},
-            )
-        if response.status_code != 200:
+        try:
+            with httpx.Client(transport=self.transport, timeout=self.timeout) as client:
+                response = client.post(
+                    url,
+                    json=dict(body),
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+        except httpx.HTTPError as error:
             raise ReceiptSigningUnavailable(
-                f"The agent's key cannot sign: IAM answered {response.status_code} at {path}."
+                f"The agent's key cannot sign: IAM could not be reached at {url} ({error})."
+            ) from None
+        if response.status_code != 200:
+            detail = ""
+            try:
+                detail = str(response.json().get("detail") or "")
+            except ValueError:
+                pass
+            raise ReceiptSigningUnavailable(
+                f"The agent's key cannot sign: IAM answered {response.status_code} at {url}"
+                + (f": {detail}" if detail else ".")
             )
         answer = response.json()
         if not isinstance(answer, dict):
-            raise ReceiptSigningUnavailable(f"IAM answered {path} with no object.")
+            raise ReceiptSigningUnavailable(f"IAM answered {url} with no object.")
         return answer
 
     def signer(self) -> RemoteSigner:
-        key = self._post("/key", {})
+        key = self._post(self.key_url, {})
         if str(key.get("algorithm", "")).lower() != "ed25519":
             raise ReceiptSigningUnavailable(
                 "IAM holds no Ed25519 key for the agent's receipts."
             )
-        self.keyid = str(key.get("keyid") or "")
-        public = base64.b64decode(str(key.get("public_key") or ""), validate=True)
+        public = unb64(str(key.get("public_key") or ""))
         if len(public) != 32:
             raise ReceiptSigningUnavailable("IAM's public key is not an Ed25519 key.")
-        return RemoteSigner(public, self.sign)
+        self.key_id = str(key.get("key_id") or "")
+        if self.key_id != key_id_of(public):
+            raise ReceiptSigningUnavailable(
+                "IAM named the agent's key by an id that is not its own."
+            )
+        return RemoteSigner(public, self.sign, self.key_id)
 
     def sign(self, message: bytes) -> bytes:
-        answer = self._post("/sign", {"hash": message.hex()})
-        if str(answer.get("keyid") or "") != self.keyid:
+        answer = self._post(self.sign_url, {"hash": message.hex()})
+        if str(answer.get("key_id") or "") != self.key_id:
             raise ReceiptSigningUnavailable(
                 "IAM signed under another key: the agent's key rotated."
             )
-        return base64.b64decode(str(answer.get("signature") or ""), validate=True)
+        return unb64(str(answer.get("signature") or ""))
 
 
-_SIGNERS: Dict[str, Signer] = {}
+_SIGNERS: Dict[Any, Signer] = {}
 _LOGS: Dict[Path, ReceiptLog] = {}
 
 
 def receipt_signer(
     credential: Optional[Callable[[], str]] = None,
     *,
+    agentspec_uid: str = "",
     environ: Mapping[str, str] = os.environ,
     transport: Any = None,
 ) -> Signer:
     """The agent's key on this runtime: IAM's when the signing route is configured, else a local one.
 
+    With ``AGENT_RUNTIMES_AARM_SIGNING_URL`` set, the key IAM keeps for the
+    agent (:func:`receipt_tenant`) and nothing else: a route that refuses or
+    cannot be reached signs no receipt, and no key of the runtime's signs in
+    its place. Unset (a laptop), a key of the runtime's own, in a file only
+    its owner reads.
+
     Raises
     ------
     ReceiptSigningUnavailable
-        The route is configured and refuses, or no credential is held: no
-        receipt is signed by another key in its place.
+        The route is configured and refuses, or no credential is held.
     """
     url = (environ.get(SIGNING_URL_VARIABLE) or "").strip()
     if url:
-        held = _SIGNERS.get(url)
+        read = credential or (lambda: "")
+        tenant = receipt_tenant(agentspec_uid, read())
+        held = _SIGNERS.get((url, tenant))
         if held is None:
-            held = IamReceiptSigner(
-                url, credential or (lambda: ""), transport=transport
-            ).signer()
-            _SIGNERS[url] = held
+            held = IamReceiptSigner(url, tenant, read, transport=transport).signer()
+            # Written beside the other public keys, for whoever verifies the log here.
+            publish_key(held)
+            _SIGNERS[(url, tenant)] = held
         return held
     key = str(shield_home())
     held = _SIGNERS.get(key)
@@ -348,24 +411,88 @@ def runtime_authorize(
 
 
 def managed_documents() -> List[Policy]:
-    """The organization's and the teams' documents in force on this runtime: ``[]`` unmanaged.
+    """The documents in force on this runtime, beside the agent's own decision on a call.
 
-    The same read as a coding agent's sessions (``policies_in_force``):
-    IAM's documents, pulled or kept until they expire, the poll keeping them
-    fresh. Raises ``PolicyUnavailable`` on a managed runtime with none readable.
+    Managed (a Datalayer runtime): the organization's and the teams'
+    documents — the same read as a coding agent's sessions
+    (``policies_in_force``): IAM's documents, pulled or kept until they
+    expire, the poll keeping them fresh; ``PolicyUnavailable`` with none
+    readable. Unmanaged (a laptop): the Shield's local policy file, as
+    ``agent-shield run`` reads it (:func:`local_documents`), so one file
+    governs a coding agent behind the Shield and this machine's own agents.
     """
     from agent_runtimes.guardrails.managed_policies import runtime_policies
 
     policies = runtime_policies()
     documents = policies.in_force()
+    if not policies.is_managed:
+        return local_documents()
     policies.ensure_watching()
     return [document for document in documents if document.scope != "session"]
+
+
+_LOCAL: Dict[str, Any] = {}
+
+
+def local_policy_file(workspace: Optional[Path] = None) -> Optional[Path]:
+    """The Shield's local policy file, as ``agent-shield run`` finds it: the workspace's, else the home one.
+
+    The workspace is ``AGENT_RUNTIMES_WORKSPACE_ROOT``, else the working
+    directory; the home is ``~/.agent-shield`` (or ``AGENT_SHIELD_HOME``).
+    """
+    from agent_shield.config import find_policy_file
+
+    base = workspace or Path(
+        os.environ.get("AGENT_RUNTIMES_WORKSPACE_ROOT") or os.getcwd()
+    )
+    return find_policy_file(base.resolve())
+
+
+def local_documents(workspace: Optional[Path] = None) -> List[Policy]:
+    """Every document of the Shield's local policy file, read again when it changes; ``[]`` with none.
+
+    With no file, nothing is added: the agent's Rules decide each call, and
+    what no rule names is asked, as the Shield's engine decides it.
+
+    Raises
+    ------
+    agent_shield.policy.files.PolicyRefused
+        A file that is present and cannot be read, in the Shield's sentence:
+        nothing is decided without it.
+    """
+    from agent_shield.policy.files import load_policies
+
+    path = local_policy_file(workspace)
+    if path is None:
+        return []
+    stat = path.stat()
+    stamp = (str(path), stat.st_mtime_ns, stat.st_size)
+    held = _LOCAL.get("stamp")
+    if held != stamp:
+        documents = [item.policy for item in load_policies(path)]
+        _LOCAL.update(stamp=stamp, documents=documents)
+    return list(_LOCAL["documents"])
+
+
+def check_local_policy() -> None:
+    """At an agent's making: an unmanaged runtime's local policy file that cannot be read stops it.
+
+    Raises
+    ------
+    agent_shield.policy.files.PolicyRefused
+        In the Shield's sentence.
+    """
+    from agent_runtimes.guardrails.managed_policies import runtime_policies
+
+    if runtime_policies().managed() is None:
+        local_documents()
 
 
 def forget_processes_keys() -> None:
     """Forget the signers and logs held (a test's fresh ``AGENT_SHIELD_HOME``)."""
     _SIGNERS.clear()
     _LOGS.clear()
+    _LOCAL.clear()
 
 
 __all__ = [
@@ -373,14 +500,20 @@ __all__ = [
     "AGENT_RUNTIMES",
     "RUNTIME_LABEL",
     "SIGNING_URL_VARIABLE",
+    "IAM_KEY_PATH",
+    "IAM_SIGN_PATH",
     "IamReceiptSigner",
     "ReceiptSigningUnavailable",
     "SessionMediators",
     "agent_document",
+    "check_local_policy",
     "forget_processes_keys",
+    "local_documents",
+    "local_policy_file",
     "managed_documents",
     "receipt_log",
     "receipt_signer",
+    "receipt_tenant",
     "runtime_authorize",
     "session_receipts",
     "shield_class",

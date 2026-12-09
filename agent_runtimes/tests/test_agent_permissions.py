@@ -359,6 +359,81 @@ class TestGuards:
         assert checks.refused == [] and checks.permitted == []
 
 
+class TestARunningAgent:
+    """Rules read again at each session's start: an always-on agent takes a changed rule."""
+
+    def capability(self, recorded: list) -> Any:
+        from agent_runtimes.agents.guards import AgentChecksCapability
+
+        return AgentChecksCapability(
+            checks=AgentChecks.of(app(), agent_permissions(), withheld_of("a1")),
+            agent_id="a1",
+            permissions=agent_permissions,
+            record=lambda stage, verdict: recorded.append(verdict.sentence),
+        )
+
+    async def test_a_guard_required_since_it_was_made_stops_its_next_session(self):
+        from agent_runtimes.agents.guards import AgentCheckBlockedError
+
+        served: list = []
+        use_permissions_source(lambda: served)
+        recorded: list = []
+        capability = self.capability(recorded)
+        await capability.preflight("s1")
+        served.append(org(guards={"required": ["confidence-guard"], "disabled": []}))
+        # The session already started keeps going; the next one reads the rule.
+        await capability.preflight("s1")
+        with pytest.raises(
+            AgentCheckBlockedError, match="Confidence Guard is required"
+        ):
+            await capability.preflight("s2")
+        served.clear()
+        served.append(
+            org(guards={"required": ["sensitive-data-guard"], "disabled": []})
+        )
+        await capability.preflight("s3")
+        assert [guard.id for guard in capability.checks.guards] == [
+            "sensitive-data-guard"
+        ]
+
+    async def test_a_skill_withheld_since_it_was_made_is_refused_by_name(self):
+        served: list = []
+        use_permissions_source(lambda: served)
+        assert withhold_skills("a1", ["github", "pdf"]) == ["github", "pdf"]
+        recorded: list = []
+        capability = self.capability(recorded)
+        served.append(org(skills={"deny": ["github"], "allow": None}))
+        await capability.preflight("s1")
+        sentence = f"The skill github is withheld: the organization {ORG} denies it."
+        assert withheld_of("a1") == {"github": sentence}
+        assert sentence in recorded
+        refused = AgentPermissionsCapability(agent_id="a1")
+        assert refused.refusal("load_skill", {"skill_name": "github"}) == sentence
+        assert refused.refusal("load_skill", {"skill_name": "pdf"}) is None
+
+    async def test_a_read_that_fails_refuses_the_session_start_with_the_sentence(self):
+        from agent_runtimes.agents.guards import AgentCheckBlockedError
+
+        use_permissions_source(lambda: [])
+        recorded: list = []
+        capability = self.capability(recorded)
+
+        def unreadable() -> list:
+            raise PermissionsUnavailable(
+                "The agent permissions cannot be read: IAM at x answered 503"
+            )
+
+        use_permissions_source(unreadable)
+        with pytest.raises(AgentCheckBlockedError, match="answered 503"):
+            await capability.preflight("s1")
+        assert recorded == [
+            "The agent permissions cannot be read: IAM at x answered 503"
+        ]
+        # Not preflighted: its next turn reads them again.
+        use_permissions_source(lambda: [])
+        await capability.preflight("s1")
+
+
 class TestTheCommand:
     def test_show_says_each_rule_with_the_level_that_said_it(self, monkeypatch):
         from typer.testing import CliRunner

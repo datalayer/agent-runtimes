@@ -823,6 +823,13 @@ class AgentChecksCapability(AbstractCapability[Any]):
     class the Policy lists under ``authorize`` is put to; none means every
     such class is refused."""
 
+    permissions: Optional[Callable[[], Any]] = None
+    """The skills and guards rules of its organization, teams and person
+    (`agent_permissions`), read again at each session's start: the checks
+    are made again with them, so a running agent takes a changed rule at
+    its next session, and a read that fails refuses the start with its
+    sentence. Read once, when it was made, when unsaid."""
+
     _preflighted: Set[str] = field(default_factory=set, init=False, repr=False)
 
     async def before_run(self, ctx: RunContext[Any]) -> None:
@@ -843,6 +850,8 @@ class AgentChecksCapability(AbstractCapability[Any]):
         """
         if session in self._preflighted:
             return
+        if self.permissions is not None:
+            await self._read_permissions()
         verdicts = self.checks.preflight(
             {
                 "prompt": prompt,
@@ -861,6 +870,29 @@ class AgentChecksCapability(AbstractCapability[Any]):
                 " ".join(verdict.sentence for verdict in failed)
             )
         self._preflighted.add(session)
+
+    async def _read_permissions(self) -> None:
+        """The checks made again with the rules read now; a read that fails refuses the start."""
+        import asyncio
+
+        from agent_runtimes.guardrails.agent_permissions import (
+            PermissionsUnavailable,
+            withhold_again,
+        )
+
+        assert self.permissions is not None
+        try:
+            permissions = await asyncio.to_thread(self.permissions)
+        except PermissionsUnavailable as unavailable:
+            sentence = str(unavailable)
+            if self.record is not None:
+                self.record(PREFLIGHT, Verdict("stop", sentence, "", "", False))
+            raise AgentCheckBlockedError(sentence) from None
+        made = AgentChecks.of(
+            self.checks.app, permissions, withhold_again(self.agent_id, permissions)
+        )
+        made.retried = self.checks.retried
+        self.checks = made
 
     async def before_model_request(
         self, ctx: RunContext[Any], request_context: ModelRequestContext

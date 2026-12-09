@@ -359,43 +359,58 @@ async def test_each_receipt_is_an_entry_of_the_session_s_record_that_verifies() 
     assert verify([kept[0]["payload"]], keys(), prev=kept[0]["payload"]["prev"]).ok
 
 
-def iam_route(signing: Any, *, status: int = 200) -> httpx.MockTransport:
+def iam_route(
+    signing: Any, *, status: int = 200, tenant: str = "app-1"
+) -> httpx.MockTransport:
+    """IAM's receipt routes as IAM serves them: the agent's key, for that agent alone."""
+    from agent_shield.aarm import key_id_of
     from cryptography.hazmat.primitives import serialization
 
     public = signing.public_key().public_bytes(
         serialization.Encoding.Raw, serialization.PublicFormat.Raw
     )
+    key_id = key_id_of(public)
     seen: List[str] = []
+    paths: List[str] = []
+
+    def b64url(raw: bytes) -> str:
+        return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
 
     def handle(request: httpx.Request) -> httpx.Response:
         seen.append(request.headers["Authorization"])
+        paths.append(request.url.path)
         if status != 200:
             return httpx.Response(status, json={"detail": "refused"})
+        if not request.url.path.startswith(f"/api/iam/v1/agents/{tenant}/aarm/"):
+            return httpx.Response(
+                403,
+                json={"detail": "A runtime signs the receipts of its own agent alone."},
+            )
         if request.url.path.endswith("/key"):
             return httpx.Response(
                 200,
                 json={
-                    "keyid": "k-1",
-                    "public_key": base64.b64encode(public).decode(),
-                    "algorithm": "ed25519",
+                    "key_id": key_id,
+                    "public_key": b64url(public),
+                    "algorithm": "Ed25519",
                 },
             )
         digest = bytes.fromhex(json.loads(request.content)["hash"])
         return httpx.Response(
-            200,
-            json={
-                "keyid": "k-1",
-                "signature": base64.b64encode(signing.sign(digest)).decode(),
-            },
+            200, json={"key_id": key_id, "signature": b64url(signing.sign(digest))}
         )
 
     transport = httpx.MockTransport(handle)
     transport.seen = seen  # type: ignore[attr-defined]
+    transport.paths = paths  # type: ignore[attr-defined]
     return transport
 
 
+IAM = {aarm.SIGNING_URL_VARIABLE: "https://iam.example"}
+
+
 def test_a_runtime_given_the_signing_route_signs_with_the_key_iam_holds() -> None:
-    from agent_shield.aarm import AgentIdentity, Mediator
+    from agent_shield.aarm import AgentIdentity, Mediator, public_keys
     from agent_shield.policy import Action, Context
     from cryptography.hazmat.primitives.asymmetric import ed25519
 
@@ -403,11 +418,12 @@ def test_a_runtime_given_the_signing_route_signs_with_the_key_iam_holds() -> Non
     transport = iam_route(signing)
     signer = aarm.receipt_signer(
         lambda: "the-runtime-token",
-        environ={aarm.SIGNING_URL_VARIABLE: "https://iam.example/agents/a-1/receipts"},
+        agentspec_uid="app-1",
+        environ=IAM,
         transport=transport,
     )
     mediator = Mediator(
-        signer, AgentIdentity("a-1"), receipts=ReceiptLog(persist=False)
+        signer, AgentIdentity("app-1"), receipts=ReceiptLog(persist=False)
     )
     outcome = mediator.evaluate(
         Action(kind="tool", action_class="read", title="look"),
@@ -415,22 +431,73 @@ def test_a_runtime_given_the_signing_route_signs_with_the_key_iam_holds() -> Non
         [aarm.agent_document("allow", "read", "reading")],
     )
     assert outcome.decision == "ALLOW"
-    assert verify([outcome.receipt], {signer.key_id: signer.public_key()}).ok
+    # IAM's own routes, as IAM serves them.
+    assert transport.paths == [  # type: ignore[attr-defined]
+        "/api/iam/v1/agents/app-1/aarm/key",
+        "/api/iam/v1/agents/app-1/aarm/sign",
+    ]
     assert set(transport.seen) == {"Bearer the-runtime-token"}  # type: ignore[attr-defined]
+    # Its public half is beside the others, for `agent conformance aarm verify` here.
+    assert verify([outcome.receipt], public_keys()).ok
+
+
+def test_a_person_s_runtime_signs_as_their_own_agent() -> None:
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+
+    claims = base64.urlsafe_b64encode(b'{"user": {"uid": "01PERSON"}}').decode()
+    token = f"e30.{claims.rstrip('=')}.sig"
+    transport = iam_route(ed25519.Ed25519PrivateKey.generate(), tenant="user-01PERSON")
+    aarm.receipt_signer(lambda: token, environ=IAM, transport=transport)
+    assert transport.paths == ["/api/iam/v1/agents/user-01PERSON/aarm/key"]  # type: ignore[attr-defined]
 
 
 def test_a_signing_route_that_refuses_signs_nothing_in_its_place() -> None:
     from cryptography.hazmat.primitives.asymmetric import ed25519
 
-    environ = {aarm.SIGNING_URL_VARIABLE: "https://iam.example/agents/a-1/receipts"}
     with pytest.raises(aarm.ReceiptSigningUnavailable, match="403"):
         aarm.receipt_signer(
             lambda: "token",
-            environ=environ,
+            agentspec_uid="app-1",
+            environ=IAM,
             transport=iam_route(ed25519.Ed25519PrivateKey.generate(), status=403),
         )
+    # Another agent's key is IAM's refusal, said as IAM says it.
+    with pytest.raises(aarm.ReceiptSigningUnavailable, match="its own agent alone"):
+        aarm.receipt_signer(
+            lambda: "token",
+            agentspec_uid="app-2",
+            environ=IAM,
+            transport=iam_route(ed25519.Ed25519PrivateKey.generate()),
+        )
     with pytest.raises(aarm.ReceiptSigningUnavailable, match="no credential"):
-        aarm.receipt_signer(lambda: "", environ=environ)
+        aarm.receipt_signer(lambda: "", agentspec_uid="app-1", environ=IAM)
+
+
+def test_a_signing_route_that_cannot_be_reached_signs_nothing() -> None:
+    def unreachable(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused", request=request)
+
+    with pytest.raises(aarm.ReceiptSigningUnavailable, match="could not be reached"):
+        aarm.receipt_signer(
+            lambda: "token",
+            agentspec_uid="app-1",
+            environ=IAM,
+            transport=httpx.MockTransport(unreachable),
+        )
+    assert not (aarm.shield_home() / "keys" / "agent.ed25519").exists()
+
+
+@pytest.mark.asyncio
+async def test_with_the_route_set_and_unreachable_the_call_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No receipt, no action: the call is refused, and no key of the pod signs in IAM's place."""
+    monkeypatch.setenv(aarm.SIGNING_URL_VARIABLE, "http://127.0.0.1:9")
+    desk = Desk(credential=lambda: "the-runtime-token", agentspec_uid="app-1")
+    with pytest.raises(AgentRuleBlockedError):
+        await desk.call(SEARCH, {"query": "x"})
+    assert desk.receipts == []
+    assert not (aarm.shield_home() / "keys" / "agent.ed25519").exists()
 
 
 def test_a_runtime_without_the_route_signs_with_a_key_of_its_own() -> None:

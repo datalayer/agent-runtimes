@@ -2487,6 +2487,9 @@ async def _create_agent(
         # run, read from IAM now (fail closed on a managed runtime): the skills
         # they withhold left out before its model sees them, kept for its
         # record and for refusing a call that names one.
+        from agent_shield.policy.files import PolicyRefused
+
+        from agent_runtimes.guardrails.aarm import check_local_policy
         from agent_runtimes.guardrails.agent_permissions import (
             PermissionsUnavailable,
             agent_permissions,
@@ -2495,7 +2498,9 @@ async def _create_agent(
 
         try:
             permissions = agent_permissions()
-        except PermissionsUnavailable as unavailable:
+            # The Shield's local policy file, on a machine IAM does not manage.
+            check_local_policy()
+        except (PermissionsUnavailable, PolicyRefused) as unavailable:
             raise HTTPException(status_code=503, detail=str(unavailable)) from None
         request.skills = withhold_skills(agent_id, request.skills, permissions)
         # Every server it named left out (a Tavily-only agent without the key,

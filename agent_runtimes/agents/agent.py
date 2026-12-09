@@ -140,6 +140,11 @@ def app_capabilities(
     """
     from agent_runtimes.agents.notifications import AgentNotifier
 
+    # The Shield's local policy file, on a machine IAM does not manage: one that
+    # cannot be read stops the agent, in the Shield's sentence.
+    from agent_runtimes.guardrails.aarm import check_local_policy
+
+    check_local_policy()
     rules = rules_for(app, agent_id=agent_id, platform=platform)
     rules.record = recorder.decided
     # What the person answered when asked is an entry of its own.
@@ -205,6 +210,9 @@ def app_capabilities(
         ),
         agent_id=agent_id,
         agentspec_uid=recorder.agentspec_uid,
+        # Read again at each session's start, so an always-on agent takes a
+        # changed rule; those given here stand for its life.
+        permissions=agent_permissions if permissions is None else None,
         ask=ask_check,
         decide=rules.decide,
         record=recorder.checked,

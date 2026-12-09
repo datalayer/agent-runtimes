@@ -18,10 +18,13 @@ list; required = the union of ``required``; disabled = the union of
 
 Read from IAM for the account the runtime runs under
 (``GET /api/iam/v1/mcp-policies/agent-permissions/accounts/{account_uid}``),
-with the runtime's credential, at each agent's creation. **Fail closed**, as
+with the runtime's credential, at each agent's creation and again at each
+session's start, so a running (always-on) agent takes a changed rule at its
+next session. **Fail closed**, as
 the Shield's documents are read (:mod:`agent_runtimes.guardrails.managed_policies`):
 on a managed runtime (a credential and ``DATALAYER_IAM_URL``), documents that
-cannot be read are :class:`PermissionsUnavailable` and the agent is not made.
+cannot be read are :class:`PermissionsUnavailable`: the agent is not made,
+and a session's start is refused with the sentence.
 With no IAM (a laptop, a test), no rule applies.
 
 Applied in three places: the skills an agent is created with
@@ -61,6 +64,7 @@ __all__ = [
     "read_layers",
     "use_permissions_source",
     "withheld_of",
+    "withhold_again",
     "withhold_skills",
 ]
 
@@ -363,6 +367,9 @@ def agent_permissions() -> EffectivePermissions:
 # --- what each agent was made without -----------------------------------------------
 
 _WITHHELD: Dict[str, Dict[str, str]] = {}
+#: The skills each agent was made with, before any was withheld: what a
+#: session's start withholds from again (:func:`withhold_again`).
+_GIVEN: Dict[str, List[Any]] = {}
 
 
 def withhold_skills(
@@ -376,9 +383,28 @@ def withhold_skills(
     says so at each session's start, and a call naming one is refused with
     its sentence.
     """
-    kept, withheld = (permissions or agent_permissions()).withhold(skills)
+    given = list(skills)
+    kept, withheld = (permissions or agent_permissions()).withhold(given)
+    _GIVEN[str(agent_id or "")] = given
     _WITHHELD[str(agent_id or "")] = withheld
     return kept
+
+
+def withhold_again(
+    agent_id: Optional[str], permissions: EffectivePermissions
+) -> Dict[str, str]:
+    """The skills withheld from a running agent by the rules read now, by id with their sentence.
+
+    Read at each session's start (``AgentChecksCapability``): a skill its
+    levels withhold since it was made is refused by name from then on. One
+    withheld when it was made and admitted since stays out of its skills
+    toolset until the agent is made again. An agent made without
+    :func:`withhold_skills` keeps what it was made without.
+    """
+    key = str(agent_id or "")
+    if key in _GIVEN:
+        _WITHHELD[key] = permissions.withhold(_GIVEN[key])[1]
+    return withheld_of(agent_id)
 
 
 def withheld_of(agent_id: Optional[str]) -> Dict[str, str]:
@@ -388,6 +414,7 @@ def withheld_of(agent_id: Optional[str]) -> Dict[str, str]:
 
 def forget_withheld(agent_id: Optional[str]) -> None:
     _WITHHELD.pop(str(agent_id or ""), None)
+    _GIVEN.pop(str(agent_id or ""), None)
 
 
 #: The tools that name a skill, and the argument names they name it under.
