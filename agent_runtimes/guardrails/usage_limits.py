@@ -510,34 +510,18 @@ class ApiBudgetCapability(AbstractCapability[Any]):
         await self._alert_support(records["platform_month"], now)
         return records
 
-    async def top_spenders(self, month: str, most: int = 5) -> list[dict[str, Any]]:
-        """The people who spent most of a month, by uid: their spend and calls, never what they did."""
-        rows = await self._store().list(
-            API_BUDGET_KIND, prefix=f"{self.budget_id}:person:"
-        )
-        months = [
-            row
-            for row in rows
-            if row.get("scope") == "person_month" and row.get("period") == month
-        ]
-        months.sort(key=lambda row: int(row.get("micros") or 0), reverse=True)
-        return [
-            {
-                "person": str(row.get("person") or ""),
-                "micros": int(row.get("micros") or 0),
-                "calls": int(row.get("calls") or 0),
-            }
-            for row in months[:most]
-        ]
-
     def alert_words(
         self,
         share: float,
         platform: dict[str, Any],
-        top: list[dict[str, Any]],
         now: datetime,
     ) -> tuple[str, str]:
-        """The mail support is sent at a share of the platform's month: its subject and its text."""
+        """The mail support is sent at a share of the platform's month: its subject and its text.
+
+        The platform's month only: a runtime reads its own person's counters
+        and the platform's, never another person's, so who spent what is on
+        the platform's usage page, not in the mail.
+        """
         periods = budget_periods(now)
         month = periods["month"]
         cap = int(self._caps()["platform_month"] or 0)
@@ -561,14 +545,6 @@ class ApiBudgetCapability(AbstractCapability[Any]):
             lead,
             f"Month: {month}\nTotal: {_money(total, self.currency)}\nCap: {_money(cap, self.currency)}\n"
             f"Calls: {int(platform.get('calls') or 0)}\nResources: {int(platform.get('resources') or 0)}",
-            "Top spenders this month, by person:\n"
-            + (
-                "\n".join(
-                    f"{row['person']}: {_money(row['micros'], self.currency)} in {row['calls']} calls"
-                    for row in top
-                )
-                or "none recorded"
-            ),
             f"The budget is the agents' {self.budget_id} guardrail; the month's spend, per person, "
             "is on /admin/usage/platform (X spend).",
         ]
@@ -614,9 +590,7 @@ class ApiBudgetCapability(AbstractCapability[Any]):
             if int(mark.get("sent") or 0) != 1:
                 continue
             try:
-                subject, text = self.alert_words(
-                    share, platform, await self.top_spenders(month), now
-                )
+                subject, text = self.alert_words(share, platform, now)
                 answer = await (self.alert or _mail_support)(subject, text)
                 failed = isinstance(answer, str)
             except Exception as error:  # noqa: BLE001 - taken back below, tried again

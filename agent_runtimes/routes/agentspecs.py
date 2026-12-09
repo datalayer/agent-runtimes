@@ -3502,12 +3502,23 @@ async def _whose(request: Request) -> str:
     )
 
 
-def _memory_of(app: str, user_id: str) -> Any:
-    """What an agent remembers of a person, or a refusal."""
-    from agent_runtimes.agents.memory import MemoryNotKept, app_memory, key_of
+def _memory_of(app: str, user_id: str, request: Request) -> Any:
+    """What an agent remembers of a person, or a refusal.
 
+    A visitor's are asked for with the visitor's own bearer, the owner's with
+    the runtime's token: whose they are is the token's, never a uid sent.
+    """
+    from agent_runtimes.agents.callers import bearer_of
+    from agent_runtimes.agents.memory import MemoryNotKept, app_memory, key_of
+    from agent_runtimes.memory.identity import resolve_memory_identity
+
+    token = (
+        ""
+        if user_id == resolve_memory_identity().user_id
+        else bearer_of(request.headers.get("authorization"))
+    )
     try:
-        return app_memory(key_of(app), user_id)
+        return app_memory(key_of(app), user_id, token)
     except ValueError as refused:
         raise HTTPException(status_code=422, detail=str(refused)) from None
     except MemoryNotKept as missing:
@@ -3535,7 +3546,7 @@ async def app_memories(
     ``app`` is its uid — the `app` item it is kept as — or, for an
     agent run from its file, its id.
     """
-    memory = _memory_of(app, await _whose(request))
+    memory = _memory_of(app, await _whose(request), request)
     listed = await memory.list_all(limit=limit)
     return {
         "agentspec": app,
@@ -3547,7 +3558,7 @@ async def app_memories(
 @router.delete("/memories/{app}/{memory_id}", dependencies=_NO_STRANGERS_PAGE)
 async def forget_memory(app: str, memory_id: str, request: Request) -> Dict[str, Any]:
     """Forget one thing an agent remembers of the caller; somebody else's is not found."""
-    if not await _memory_of(app, await _whose(request)).forget(memory_id):
+    if not await _memory_of(app, await _whose(request), request).forget(memory_id):
         raise HTTPException(
             status_code=404, detail=f"{app} remembers nothing as {memory_id}."
         )
@@ -3585,7 +3596,7 @@ async def correct_memory(
             status_code=422,
             detail=f"A correction is at most {CORRECTION_LIMIT} characters, not {len(words)}.",
         )
-    memory = _memory_of(app, whose)
+    memory = _memory_of(app, whose, request)
     corrected = await memory.correct(memory_id, words, corrected_by=whose)
     if corrected is None:
         raise HTTPException(
@@ -3603,7 +3614,7 @@ async def forget_everything(
     ``count`` is what the caller was shown and confirmed: when it remembers
     more now, nothing is forgotten (409).
     """
-    memory = _memory_of(app, await _whose(request))
+    memory = _memory_of(app, await _whose(request), request)
     if len(await memory.list_all(limit=count + 1)) > count:
         raise HTTPException(
             status_code=409,

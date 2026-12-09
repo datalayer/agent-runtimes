@@ -12,7 +12,12 @@ import os
 from typing import Any
 
 from .base import BaseMemoryBackend
-from .config import MemoryNotConfigured, resolve_mem0_config
+from .config import (
+    UNOWNED_USER_ID,
+    MemoryNotConfigured,
+    on_datalayer_runtime,
+    resolve_mem0_config,
+)
 from .ephemeral import EphemeralMemory
 
 logger = logging.getLogger(__name__)
@@ -40,6 +45,30 @@ def _pgvector_config(user_id: str, agent_id: str | None) -> dict[str, Any] | Non
         ):
             return resolved
     return None
+
+
+def runtime_memory(user_id: str, agent_id: str | None) -> BaseMemoryBackend:
+    """The memory of an agent on a Datalayer runtime: kept by the runtimes service.
+
+    Asked with the runtime's token at each call (its owner's, given after a
+    pooled runtime starts, and renewed): the runtime holds no credential of the
+    memory database. A runtime nobody was named the owner of keeps none:
+    every person's memories would meet under its one id.
+    """
+    from ..models import offered
+    from .datalayer_backend import DatalayerMemory
+
+    if user_id == UNOWNED_USER_ID:
+        raise MemoryNotConfigured(
+            "Memories cannot be kept on this runtime: it was not told whose "
+            "it is, and memories are kept under the person whose runtime it is."
+        )
+    if not agent_id:
+        raise ValueError(
+            "An agent's memories are kept under its agentspec's id: none was given."
+        )
+    logger.info("Using Datalayer memory for agent=%s (the runtimes service)", agent_id)
+    return DatalayerMemory(agent_id=agent_id, token=lambda: offered.inference_token())
 
 
 def register_memory_backend(agent_id: str, backend: BaseMemoryBackend) -> None:
@@ -85,6 +114,9 @@ def create_memory_backend(
     if not memory_type or memory_type == "ephemeral":
         logger.info("Using ephemeral (in-memory) memory backend")
         return EphemeralMemory(user_id=user_id, agent_id=agent_id)
+
+    if memory_type in ("sqlite", "mem0") and not config and on_datalayer_runtime():
+        return runtime_memory(user_id=user_id, agent_id=agent_id)
 
     if memory_type == "sqlite":
         # On Kubernetes the pod filesystem is ephemeral, so route durable
@@ -137,20 +169,15 @@ def create_memory_backend(
             )
             return DatalayerMemory(agent_id=agent_id)
         try:
-            from .config import on_datalayer_runtime
             from .mem0_backend import Mem0Backend
 
             logger.info("Using Mem0 memory backend for user=%s", user_id)
             if config:
                 return Mem0Backend(user_id=user_id, agent_id=agent_id, config=config)
-            # Read at each use: on a Datalayer runtime the token mem0 embeds
-            # with is given after the agent is made, and renewed; a runtime
-            # that cannot keep memories says why at the first use.
             return Mem0Backend(
                 user_id=user_id,
                 agent_id=agent_id,
                 config=lambda: resolve_mem0_config(user_id=user_id, agent_id=agent_id),
-                infer=not on_datalayer_runtime(),
             )
         except ImportError:
             # Never an ephemeral memory in its place: what the agent is told

@@ -11,8 +11,10 @@ object over the same file, the way a restarted process reads it.
 from __future__ import annotations
 
 import asyncio
+import json
 from typing import Any
 
+import httpx
 import pytest
 
 from agent_runtimes.adapters.base import AgentContext
@@ -20,6 +22,7 @@ from agent_runtimes.protocol_state import acp as sessions
 from agent_runtimes.protocol_state.a2a import OWED, DurableBroker, DurableStorage
 from agent_runtimes.protocol_state.store import (
     PostgresProtocolStateStore,
+    ServiceProtocolStateStore,
     SqliteProtocolStateStore,
     create_protocol_state_store,
 )
@@ -79,6 +82,108 @@ class TestTheStore:
         chosen = create_protocol_state_store()
         assert isinstance(chosen, PostgresProtocolStateStore)
         assert "host=agent-memories.datalayer" in chosen._conninfo
+
+
+class TestOnADatalayerRuntime:
+    """The runtimes service keeps its records: the runtime holds no database credential."""
+
+    @pytest.fixture
+    def datalayer(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from agent_runtimes.models import models
+
+        for name in AGENT_MEMORIES:
+            monkeypatch.delenv(name, raising=False)
+        monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "10.0.0.1")
+        monkeypatch.setattr(models, "effective_inference_provider", lambda: "datalayer")
+
+    def test_it_is_the_runtimes_service_even_told_of_a_database(
+        self, datalayer: None, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("DATALAYER_RUNTIMES_URL", "https://run1.example")
+        monkeypatch.setenv(
+            "DATALAYER_POSTGRESQL_AGENT_MEMORIES_PASSWORD", "not-a-real-password"
+        )
+        chosen = create_protocol_state_store()
+        assert isinstance(chosen, ServiceProtocolStateStore)
+        assert chosen._url == "https://run1.example/api/runtimes/v1/protocol-state"
+
+    def test_without_the_runtimes_service_s_address_it_is_refused(
+        self, datalayer: None, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("DATALAYER_RUNTIMES_URL", raising=False)
+        with pytest.raises(RuntimeError, match="DATALAYER_RUNTIMES_URL"):
+            create_protocol_state_store()
+
+    @pytest.mark.asyncio
+    async def test_each_call_asks_with_the_runtime_s_token_of_the_moment(self) -> None:
+        asked: list[dict[str, Any]] = []
+        kept: dict[str, Any] = {}
+
+        def answer(request: httpx.Request) -> httpx.Response:
+            body = json.loads(request.content) if request.content else None
+            asked.append(
+                {
+                    "method": request.method,
+                    "path": request.url.path,
+                    "params": dict(request.url.params),
+                    "auth": request.headers.get("authorization"),
+                    "body": body,
+                }
+            )
+            if request.method == "PUT":
+                kept[body["key"]] = body["value"]
+                return httpx.Response(200, json={"success": True})
+            if request.url.path.endswith("/increment"):
+                return httpx.Response(200, json={"value": {"micros": 5}})
+            if request.url.path.endswith("/list"):
+                return httpx.Response(200, json={"values": list(kept.values())})
+            if request.method == "GET":
+                return httpx.Response(
+                    200, json={"value": kept.get(request.url.params["key"])}
+                )
+            return httpx.Response(200, json={"success": True})
+
+        token = {"value": "owner-token"}
+        store = ServiceProtocolStateStore(
+            "https://run1.example/", lambda: token["value"], httpx.MockTransport(answer)
+        )
+        await store.put("a2a.task", "agent-1/t1", {"state": "working"})
+        token["value"] = "renewed-token"
+        assert await store.get("a2a.task", "agent-1/t1") == {"state": "working"}
+        assert await store.list("a2a.task", prefix="agent-1/") == [{"state": "working"}]
+        assert await store.increment(
+            "guardrail.api_budget", "x:person:ada:day:2026-12-09", {"micros": 5}
+        ) == {"micros": 5}
+        await store.delete("a2a.task", "agent-1/t1")
+        assert [a["auth"] for a in asked] == ["Bearer owner-token"] + [
+            "Bearer renewed-token"
+        ] * 4
+        assert [(a["method"], a["path"]) for a in asked] == [
+            ("PUT", "/api/runtimes/v1/protocol-state"),
+            ("GET", "/api/runtimes/v1/protocol-state"),
+            ("GET", "/api/runtimes/v1/protocol-state/list"),
+            ("POST", "/api/runtimes/v1/protocol-state/increment"),
+            ("DELETE", "/api/runtimes/v1/protocol-state"),
+        ]
+
+    @pytest.mark.asyncio
+    async def test_no_token_yet_and_a_refusal_are_said(self) -> None:
+        store = ServiceProtocolStateStore(
+            "https://run1.example",
+            lambda: None,
+            httpx.MockTransport(lambda request: pytest.fail("nothing is asked")),
+        )
+        with pytest.raises(RuntimeError, match="no token"):
+            await store.get("a2a.task", "k")
+        refusing = ServiceProtocolStateStore(
+            "https://run1.example",
+            lambda: "owner-token",
+            httpx.MockTransport(
+                lambda request: httpx.Response(403, json={"detail": "nobody else's"})
+            ),
+        )
+        with pytest.raises(RuntimeError, match="403.*nobody else's"):
+            await refusing.get("guardrail.api_budget", "x:person:bob:day:2026-12-09")
 
 
 class TestA2ATasks:

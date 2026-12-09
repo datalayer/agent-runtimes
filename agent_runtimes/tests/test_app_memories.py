@@ -679,3 +679,20 @@ def test_without_a_token_it_reads_its_own_and_an_unknown_service_is_said(
     monkeypatch.delenv("DATALAYER_RUNTIMES_URL")
     with pytest.raises(SharesUnread, match="DATALAYER_RUNTIMES_URL"):
         found_by(Caller(kind="person", uid="ada"), "ada")
+
+
+def test_on_a_datalayer_runtime_a_visitor_s_memories_are_asked_with_their_bearer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The runtimes service decides whose they are from the token: no database credential on the runtime."""
+    from agent_runtimes.memory.datalayer_backend import DatalayerMemory
+    from agent_runtimes.models import models, offered
+
+    monkeypatch.setattr(models, "effective_inference_provider", lambda: "datalayer")
+    monkeypatch.setattr(offered, "inference_token", lambda: "owner-inference-token")
+    visitor = app_memory(key_of("app-1"), "bob", "bob-session-token")
+    owner = app_memory(key_of("app-1"), "ada")
+    assert isinstance(visitor, DatalayerMemory) and isinstance(owner, DatalayerMemory)
+    assert visitor.agent_id == owner.agent_id == "app:app-1"
+    assert visitor.token() == "bob-session-token"
+    assert owner.token() == "owner-inference-token"

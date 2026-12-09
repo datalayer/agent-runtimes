@@ -1,7 +1,13 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An agent's memory kept on Datalayer, for an agent run on a person's own machine.
+"""An agent's memory kept on Datalayer: on a Datalayer runtime, and on a person's own machine.
+
+On a Datalayer runtime every agent's memory is this one: the runtime holds no
+credential of the memory database, and asks the runtimes service with the
+token of the person it remembers for (the bearer of whoever opened the
+session, else its owner's inference token), which decides whose memories
+they are.
 
 An agent that remembers with mem0 keeps, on a Datalayer runtime, what it
 learns of its person in the platform's memory store. Run on their own
@@ -20,7 +26,7 @@ from __future__ import annotations
 
 import logging
 import os
-from typing import Any
+from typing import Any, Callable
 
 import httpx
 
@@ -57,6 +63,7 @@ class DatalayerMemory(BaseMemoryBackend):
         api_key: str | None = None,
         base_url: str | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
+        token: Callable[[], str | None] | None = None,
     ) -> None:
         agent_id = str(agent_id or "").strip()
         if not agent_id:
@@ -64,7 +71,12 @@ class DatalayerMemory(BaseMemoryBackend):
                 "An agent's memories are kept under its agentspec's id: none was given."
             )
         self.agent_id = agent_id
-        self.api_key = (api_key if api_key is not None else datalayer_api_key()).strip()
+        # On a Datalayer runtime the token is read at each call (`token`): it
+        # is given after a pooled runtime starts, renewed, and a turn's own.
+        self.token = token
+        self.api_key = (
+            "" if token is not None else (api_key if api_key is not None else datalayer_api_key())
+        ).strip()
         self.base_url = (base_url or runtimes_url()).rstrip("/")
         self.transport = transport
         # The person, as the service says: the key's, read from its answers.
@@ -78,9 +90,13 @@ class DatalayerMemory(BaseMemoryBackend):
         json: dict[str, Any] | None = None,
         params: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        if not self.api_key:
+        bearer = (self.token() or "").strip() if self.token is not None else self.api_key
+        if not bearer:
             raise MemoryNotConfigured(
-                "Memories cannot be kept here: this agent remembers on Datalayer, "
+                "Memories cannot be kept yet: this runtime has no token to ask "
+                "the runtimes service with."
+                if self.token is not None
+                else "Memories cannot be kept here: this agent remembers on Datalayer, "
                 "and DATALAYER_API_KEY is not set."
             )
         url = f"{self.base_url}{MEMORIES_PATH}{path}"
@@ -94,7 +110,7 @@ class DatalayerMemory(BaseMemoryBackend):
                     json=json,
                     params=params,
                     headers={
-                        "Authorization": f"Bearer {self.api_key}",
+                        "Authorization": f"Bearer {bearer}",
                         "Accept": "application/json",
                     },
                 )
@@ -110,7 +126,7 @@ class DatalayerMemory(BaseMemoryBackend):
                 detail = response.json().get("detail")
             except Exception:  # noqa: BLE001 - an answer that is not JSON
                 detail = None
-            if response.status_code in (401, 403):
+            if response.status_code in (401, 403) and self.token is None:
                 detail = (
                     "Datalayer refused your API key for your memories: check DATALAYER_API_KEY"
                     + (f" ({detail})." if detail else ".")

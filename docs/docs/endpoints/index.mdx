@@ -860,8 +860,10 @@ card with its routes as params, and at ACP `initialize` under
 
 The store is a SQLite file at
 `AGENT_RUNTIMES_PROTOCOL_STATE_PATH` (default
-`~/.datalayer/agent-runtimes/protocol-state.sqlite`), or, on Kubernetes, the
-agent-memories PostgreSQL the memory backends use.
+`~/.datalayer/agent-runtimes/protocol-state.sqlite`); on a Datalayer runtime,
+the runtimes service (`/api/runtimes/v1/protocol-state`), which keeps every
+record as the runtime's owner's — the runtime holds no database credential;
+on another Kubernetes, the agent-memories PostgreSQL it is configured with.
 
 ## MCP Servers
 

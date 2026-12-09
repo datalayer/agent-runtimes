@@ -134,7 +134,7 @@ Two things this arrangement insists on:
 An execution's checkpoints can outlive the process that made them:
 `create_checkpoint_store("protocol_state", scope=<execution id>)` keeps them in
 the same protocol state store as the runtime's A2A tasks and ACP sessions
-(SQLite locally, the agent-memories PostgreSQL on Kubernetes), keyed by the
+(SQLite locally, the runtimes service on a Datalayer runtime), keyed by the
 execution, so another process of the runtime — after a restart — reads them,
 and two executions of one agent never read each other's. The checkpoint
 capability, its middleware and the `save_checkpoint`, `list_checkpoints` and

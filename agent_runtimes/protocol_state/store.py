@@ -10,8 +10,11 @@ entries of a dictionary. A restarted runtime finds the task a client polls
 and the session a client loads, and runs again the work left running.
 
 Where the records live follows the rule the memory backends already follow
-(``memory/registry.py``): on Kubernetes, whose pod filesystem goes with the
-pod, the shared agent-memories PostgreSQL; anywhere else, a SQLite file.
+(``memory/registry.py``): on a Datalayer runtime, the runtimes service, which
+keeps them as the runtime's owner's (``/api/runtimes/v1/protocol-state``) —
+the runtime holds no database credential; on another Kubernetes, whose pod
+filesystem goes with the pod, the agent-memories PostgreSQL it is configured
+with; anywhere else, a SQLite file.
 """
 
 from __future__ import annotations
@@ -404,6 +407,114 @@ class PostgresProtocolStateStore(ProtocolStateStore):
             await self._connection.close()
 
 
+#: The runtimes service's records of a runtime.
+SERVICE_PATH = "/api/runtimes/v1/protocol-state"
+
+
+class ServiceProtocolStateStore(ProtocolStateStore):
+    """
+    The store of a Datalayer runtime: the runtimes service, as the runtime's owner.
+
+    Asked with the token the platform gave the runtime (its owner's, read at
+    each call: given after a pooled runtime starts, and renewed), it keeps
+    every record under that person, and the budget counters as the person's
+    own or the platform's. The runtime holds no database credential.
+
+    Parameters
+    ----------
+    base_url : str
+        The runtimes service (``DATALAYER_RUNTIMES_URL``).
+    token : Callable[[], str | None]
+        The runtime's token, at each call.
+    transport : httpx.AsyncBaseTransport | None
+        A transport of the tests' own.
+    """
+
+    def __init__(
+        self,
+        base_url: str,
+        token: Any,
+        transport: Any = None,
+    ) -> None:
+        self._url = base_url.rstrip("/") + SERVICE_PATH
+        self._token = token
+        self._transport = transport
+
+    async def _call(
+        self,
+        method: str,
+        path: str = "",
+        *,
+        params: dict[str, Any] | None = None,
+        json_body: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        import httpx  # noqa: PLC0415
+
+        token = (self._token() or "").strip()
+        if not token:
+            raise RuntimeError(
+                "This runtime keeps its records with the runtimes service, and "
+                "it was given no token to ask with yet."
+            )
+        async with httpx.AsyncClient(transport=self._transport, timeout=30.0) as client:
+            response = await client.request(
+                method,
+                self._url + path,
+                params=params,
+                json=json_body,
+                headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+            )
+        if response.status_code >= 400:
+            try:
+                detail = response.json().get("detail")
+            except Exception:  # noqa: BLE001 - an answer that is not JSON
+                detail = None
+            raise RuntimeError(
+                f"The runtimes service refused this runtime's records ({response.status_code})"
+                + (f": {detail}" if detail else ".")
+            )
+        answer = response.json()
+        return answer if isinstance(answer, dict) else {}
+
+    async def put(self, kind: str, key: str, value: dict[str, Any]) -> None:
+        await self._call("PUT", json_body={"kind": kind, "key": key, "value": value})
+
+    async def get(self, kind: str, key: str) -> dict[str, Any] | None:
+        value = (await self._call("GET", params={"kind": kind, "key": key})).get("value")
+        return dict(value) if isinstance(value, dict) else None
+
+    async def list(self, kind: str, *, prefix: str = "") -> list[dict[str, Any]]:
+        values = (
+            await self._call("GET", "/list", params={"kind": kind, "prefix": prefix})
+        ).get("values")
+        return [dict(value) for value in values or [] if isinstance(value, dict)]
+
+    async def delete(self, kind: str, key: str) -> None:
+        await self._call("DELETE", params={"kind": kind, "key": key})
+
+    async def increment(
+        self,
+        kind: str,
+        key: str,
+        amounts: dict[str, int],
+        fields: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        amounts = _checked_counters(amounts)
+        value = (
+            await self._call(
+                "POST",
+                "/increment",
+                json_body={
+                    "kind": kind,
+                    "key": key,
+                    "amounts": amounts,
+                    "fields": json.loads(json.dumps(fields or {}, default=str)),
+                },
+            )
+        ).get("value")
+        return dict(value) if isinstance(value, dict) else {}
+
+
 def _agent_memories_conninfo() -> str | None:
     """
     The agent-memories PostgreSQL, as the memory backends resolve it.
@@ -437,11 +548,26 @@ def create_protocol_state_store() -> ProtocolStateStore:
     Returns
     -------
     ProtocolStateStore
-        The agent-memories PostgreSQL on Kubernetes when it is configured, and
-        a SQLite file otherwise.
+        The runtimes service on a Datalayer runtime, the agent-memories
+        PostgreSQL on another Kubernetes when it is configured, and a SQLite
+        file otherwise.
     """
+    from ..memory.config import on_datalayer_runtime  # noqa: PLC0415
     from ..memory.registry import _running_on_kubernetes  # noqa: PLC0415
 
+    if _running_on_kubernetes() and on_datalayer_runtime():
+        from ..models import offered  # noqa: PLC0415
+
+        base_url = (os.environ.get("DATALAYER_RUNTIMES_URL") or "").strip()
+        if not base_url:
+            raise RuntimeError(
+                "A Datalayer runtime keeps its A2A tasks and ACP sessions with the "
+                "runtimes service, and DATALAYER_RUNTIMES_URL does not say where it is."
+            )
+        logger.info(
+            "Datalayer runtime: A2A tasks and ACP sessions are kept by the runtimes service"
+        )
+        return ServiceProtocolStateStore(base_url, lambda: offered.given_inference_token())
     if _running_on_kubernetes():
         conninfo = _agent_memories_conninfo()
         if conninfo is not None:
