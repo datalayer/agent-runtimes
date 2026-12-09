@@ -156,6 +156,48 @@ def _agent_node_inference_provider_override() -> str | None:
     return None
 
 
+def _configured_runtime_model() -> str | None:
+    """The model every agent of this runtime defaults to when ``AGENT_RUNTIMES_MODEL`` is set."""
+    configured = (os.environ.get("AGENT_RUNTIMES_MODEL") or "").strip()
+    return configured or None
+
+
+def _resolve_agent_model(
+    *,
+    explicit_request_model: str | None,
+    forwarded_spec: Mapping[str, Any] | None,
+    library_spec_model: str | None,
+) -> str:
+    """Resolve the effective model across route overrides, ``AGENT_RUNTIMES_MODEL``, and agent specs."""
+    if explicit_request_model:
+        return explicit_request_model
+
+    spec_dict = forwarded_spec or {}
+    raw_forwarded = spec_dict.get("model")
+    forwarded_model = (
+        raw_forwarded.strip()
+        if isinstance(raw_forwarded, str) and raw_forwarded.strip()
+        else None
+    )
+    base_library_model = (library_spec_model or "").strip() or None
+    forwarded_is_explicit_switch = bool(
+        forwarded_model
+        and (
+            (base_library_model is not None and forwarded_model != base_library_model)
+            or "agent_uid" in spec_dict
+            or "agent_spec_id" in spec_dict
+        )
+    )
+    if forwarded_is_explicit_switch and forwarded_model is not None:
+        return forwarded_model
+
+    env_model = _configured_runtime_model()
+    if env_model:
+        return env_model
+
+    return forwarded_model or base_library_model or DEFAULT_MODEL.value
+
+
 _APPROVAL_CAPABILITY_NAMES = frozenset(
     {
         "ToolsGuardrailCapability",
@@ -1894,6 +1936,14 @@ async def _create_agent(
         # Normalize optional UI-forwarded spec payload to make applying defaults easier.
         # This accepts both camelCase and snake_case keys.
         forwarded_spec = request.agent_spec or {}
+        explicit_request_model = (
+            request.model.strip()
+            if "model" in request.model_fields_set
+            and isinstance(request.model, str)
+            and request.model.strip()
+            else None
+        )
+        base_library_model: str | None = None
         # What it declares is read before anything is made of it.
         declared_by_it = declared_secrets(
             get_library_agent_spec(request.agent_spec_id)
@@ -1931,6 +1981,7 @@ async def _create_agent(
                     status_code=404,
                     detail=f"Agent spec '{request.agent_spec_id}' not found in library.",
                 )
+            base_library_model = library_spec.model
             if forwarded_spec:
                 # The launch's spec wins: the person's edits (a trigger's prompt among them).
                 library_spec = launch_over_library(library_spec, forwarded_spec)
@@ -1989,21 +2040,6 @@ async def _create_agent(
                 request.enable_skills = True
             if not request.description and library_spec.description:
                 request.description = library_spec.description
-            # Use the model from the spec if the request still has the default,
-            # or none at all: a caller that sends `model: ''` means the spec's
-            # model, not a model named ''. The spec forwarded with the request
-            # names it before the library's: a switch (`agent`'s `/models`, the
-            # chat's menu) is the library spec with another model.
-            forwarded_model = _spec_value("model")
-            spec_model = (
-                forwarded_model
-                if isinstance(forwarded_model, str) and forwarded_model
-                else library_spec.model
-            )
-            if (
-                not request.model or request.model == DEFAULT_MODEL.value
-            ) and spec_model:
-                request.model = spec_model
             if request.inference_provider == "local" and getattr(
                 library_spec, "inference_provider", None
             ):
@@ -2085,8 +2121,6 @@ async def _create_agent(
                 request.description = _spec_value("description") or request.description
             if request.goal is None:
                 request.goal = _spec_value("goal")
-            if not request.model or request.model == DEFAULT_MODEL.value:
-                request.model = _spec_value("model") or request.model
             if request.inference_provider == "local":
                 inferred_provider = _spec_value(
                     "inferenceProvider", "inference_provider"
@@ -2214,6 +2248,12 @@ async def _create_agent(
             forwarded_parameters = _spec_value("parameters")
             if isinstance(forwarded_parameters, dict):
                 parameter_schema = forwarded_parameters
+
+        request.model = _resolve_agent_model(
+            explicit_request_model=explicit_request_model,
+            forwarded_spec=forwarded_spec,
+            library_spec_model=base_library_model,
+        )
 
         if isinstance(request.pre_hooks, dict):
             resolved_pre_hooks = request.pre_hooks
@@ -6528,7 +6568,15 @@ async def configure_from_spec_endpoint(
             inference_refusal,
         )
 
-        wanted_model = body.model or (body.agent_spec or {}).get("model") or spec.model
+        wanted_model = _resolve_agent_model(
+            explicit_request_model=(
+                body.model.strip()
+                if isinstance(body.model, str) and body.model.strip()
+                else None
+            ),
+            forwarded_spec=body.agent_spec,
+            library_spec_model=spec.model,
+        )
         decision = (
             decision_refusal(str(wanted_model), switch=True) if wanted_model else None
         )
@@ -6687,6 +6735,7 @@ async def configure_from_spec_endpoint(
     # The model the agent runs on now: a switch's, not the library spec's.
     effective_model = (
         (_agentspecs.get(target_agent_name) or {}).get("model")
+        or _configured_runtime_model()
         or spec.model
         or DEFAULT_MODEL
     )
