@@ -1242,7 +1242,7 @@ class AgentRecorder:
     def receipted(self, receipt: Mapping[str, Any]) -> None:
         """A receipt of the mediator (AARM): the decision, signed and chained,
         whole — its hash and signature verify from the agent's public key
-        alone (``agent aarm verify``). It names the action by its digest and
+        alone (``agent conformance aarm verify``). It names the action by its digest and
         never carries its arguments.
         """
         action = receipt.get("action") or {}

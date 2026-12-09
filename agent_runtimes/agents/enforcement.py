@@ -63,7 +63,7 @@ organization's and the teams' documents from IAM, strictest first
 (`guardrails.aarm.agent_document`): it answers ALLOW (the call runs), MODIFY
 (it runs with the arguments the documents' modifications leave), STEP_UP
 (the person is asked, and nobody answering in time is a refusal), DEFER (the
-call waits for a resolver outside the session — `agent aarm resolve` — and
+call waits for a resolver outside the session — `agent conformance aarm resolve` — and
 is refused when its time runs out) or DENY, each with a signed, chained
 receipt; on Datalayer each receipt is also an entry of the session's record.
 Anything that fails on the way refuses the call. What the call returns is

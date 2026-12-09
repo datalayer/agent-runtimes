@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""``agent aarm components``: AARM's seven components, of this machine or of the gateway."""
+"""``agent conformance aarm components``: AARM's seven components, of this machine or of the gateway."""
 
 from __future__ import annotations
 

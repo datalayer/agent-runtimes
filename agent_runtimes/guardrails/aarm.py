@@ -13,11 +13,11 @@ says where, on this runtime, it finds what it needs:
   ``AGENT_SHIELD_HOME``) — on a laptop, the agent's key; in a runtime pod
   without the route, a key of the pod's;
 - **the receipts**: one chained log per process (``~/.agent-shield/receipts.jsonl``),
-  which ``agent aarm`` lists and verifies; on Datalayer each receipt is also
+  which ``agent conformance aarm`` lists and verifies; on Datalayer each receipt is also
   an entry of its session's record (``AgentRecorder.receipted``), so the
   platform lists them beside the decisions;
 - **the deferrals**: a directory of files (``~/.agent-shield/deferrals``),
-  which ``agent aarm resolve`` resolves from outside the session;
+  which ``agent conformance aarm resolve`` resolves from outside the session;
 - **the documents**: the organization's and the teams' from IAM, beside the
   agent's own decision on the call as a ``session`` document
   (:func:`agent_document`).

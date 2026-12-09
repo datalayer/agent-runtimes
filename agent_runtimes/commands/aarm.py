@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""``agent aarm``: verify, from a terminal, that a local agent conforms to AARM.
+"""``agent conformance aarm``: verify, from a terminal, that a local agent conforms to AARM.
 
 Every tool call of an agent run here is decided by its session's mediator,
 and each decision is a signed, chained receipt under ``~/.agent-shield`` (or

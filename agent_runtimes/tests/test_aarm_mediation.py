@@ -6,7 +6,7 @@
 The agent's Rules say what a call is and what they decide of it; the
 mediator decides it beside the organization's and the teams' documents,
 strictest first, in one of AARM's five decisions, and writes a signed,
-chained receipt of it — which a person verifies offline with ``agent aarm``.
+chained receipt of it — which a person verifies offline with ``agent conformance aarm``.
 """
 
 from __future__ import annotations
