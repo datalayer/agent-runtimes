@@ -58,7 +58,7 @@ dependencies = [
     # The specs and their checks (`agent specs validate`): one Agent spec,
     # agent/v1, its scenes, policies, standards, sessions and harnesses, and the
     # catalogue an agent is validated against.
-    "agentspecs>=0.5.30",
+    "agentspecs>=0.5.31",
     # The Datalayer orchestration extension`s wire-level constants
     # (`EXECUTION_FIELD`, `ENVELOPE_KEY`, ...), imported by
     # `context/delegation.py` and `guardrails/model_budget.py` rather than
@@ -75,7 +75,7 @@ dependencies = [
     # classes and the company role, the credential lending the adapter reuses,
     # and ShieldProxy.run_turn, the turn inside the `shield.turn` span the host
     # opened.
-    "datalayer-agent-shield>=0.2.29,<0.3",
+    "datalayer-agent-shield>=0.2.31,<0.3",
     # `CodeExecutionOutcome.outputs` — the mime bundles the A2UI converter
     # draws from; `code_sandboxes.environments`, the models the environments
     # client is typed with; one subpackage per provider, the typed Marimo
