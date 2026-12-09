@@ -11,8 +11,12 @@ from agent_runtimes.specs.standards import (
 )
 
 
-def test_the_catalogue_carries_aiuc_1_and_iso_42001_whole():
-    assert set(STANDARD_CATALOGUE) == {"aiuc-1", "iso-42001"}
+def test_the_catalogue_carries_aiuc_1_iso_42001_and_aarm_whole():
+    assert set(STANDARD_CATALOGUE) == {"aarm", "aiuc-1", "iso-42001"}
+    aarm = get_standard("aarm")
+    assert aarm is not None and aarm.version == "1.0"
+    assert [c["id"] for c in aarm.controls] == [f"R{n}" for n in range(1, 10)]
+    assert [d["id"] for d in aarm.domains] == ["core", "extended"]
     aiuc = get_standard("aiuc-1")
     assert aiuc is not None and aiuc.version == "2026.4" and len(aiuc.controls) == 55
     assert [d["id"] for d in aiuc.domains] == ["A", "B", "C", "D", "E", "F"]
@@ -32,4 +36,4 @@ def test_the_catalogue_carries_aiuc_1_and_iso_42001_whole():
     iso = get_standard("iso-42001")
     assert iso is not None and iso.maps_to == "aiuc-1" and len(iso.controls) == 70
     assert control_of("iso-42001", "A.10.3")["covered_by"] == ["E006"]
-    assert control_of("aiuc-1", "Z999") is None and len(list_standards()) == 2
+    assert control_of("aiuc-1", "Z999") is None and len(list_standards()) == 3
