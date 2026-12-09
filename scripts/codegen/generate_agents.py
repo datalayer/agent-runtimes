@@ -2075,6 +2075,7 @@ def ensure_specs_barrel(specs_dir: Path) -> None:
 
 export * from './agents';
 export * from './teams';
+export * from './flows';
 export * from './envvars';
 export * from './evals';
 export * from './strategies';

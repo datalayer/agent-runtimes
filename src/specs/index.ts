@@ -11,6 +11,7 @@
 
 export * from './agents';
 export * from './teams';
+export * from './flows';
 export * from './envvars';
 export * from './evals';
 export * from './strategies';
