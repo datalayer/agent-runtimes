@@ -37,7 +37,14 @@ class CostMonitoringCapability(AbstractCapability[Any]):
 
     _price_per_input: float | None = field(default=None, init=False, repr=False)
     _price_per_output: float | None = field(default=None, init=False, repr=False)
-    _prices_resolved: bool = field(default=False, init=False, repr=False)
+    #: The prices per token found for each model, by the run's model name:
+    #: a price found only, so a model whose price was not found is looked up
+    #: again at its next run.
+    _prices: dict[str, tuple[float, float]] = field(
+        default_factory=dict, init=False, repr=False
+    )
+    #: The models whose price was not found, warned of once each.
+    _unpriced_warned: set[str] = field(default_factory=set, init=False, repr=False)
     _emitters: dict[str, Any] = field(default_factory=dict, init=False, repr=False)
 
     def _get_emitter(self) -> Any:
@@ -63,20 +70,48 @@ class CostMonitoringCapability(AbstractCapability[Any]):
             self._emitters[user_uid] = emitter
         return emitter
 
-    def _resolve_prices(self, model_id: Any = None) -> None:
-        # Keep retrying until prices are actually resolved; model catalogs can
-        # lag and may become available later in a long-lived runtime.
-        if (
-            self._prices_resolved
-            and self._price_per_input is not None
-            and self._price_per_output is not None
-        ):
-            return
+    def _run_model(self, model: Any) -> str:
+        """The run's model by the catalogue's id; as pydantic-ai names it otherwise.
 
-        model_name = str(model_id) if model_id is not None else (self.model_name or "")
-        if not model_name:
-            self._prices_resolved = True
+        A call through ai-inference is an ``openai`` model named by the
+        catalogue's id (``openai:bedrock:…`` as its ``model_id``): read by its
+        name (`catalogue_id_of`), as ai-inference meters it.
+        """
+        from agent_runtimes.models.offered import catalogue_id_of
+
+        run_model = model if model is not None else self.model_name
+        found = catalogue_id_of(run_model) if run_model else None
+        if found is not None:
+            return found
+        return str(getattr(run_model, "model_id", None) or run_model or "unknown")
+
+    def _resolve_prices(self, model_id: str) -> None:
+        """Set the prices per token of ``model_id``: the catalogue's list price
+        (agentspecs, the one ai-inference meters every call with and OTEL
+        prices the turn tokens with), else ``genai-prices``'s for a model the
+        catalogue does not price; ``None`` for a model neither knows, and
+        nothing kept for it: the next run looks it up again.
+        """
+        prices = self._prices.get(model_id)
+        if prices is None:
+            found = self._prices_of(model_id)
+            if found[0] is not None and found[1] is not None:
+                prices = (found[0], found[1])
+                self._prices[model_id] = prices
+        if prices is None:
+            self._price_per_input = self._price_per_output = None
             return
+        self._price_per_input, self._price_per_output = prices
+
+    def _prices_of(self, model_name: str) -> tuple[float | None, float | None]:
+        from agent_runtimes.specs.models import get_model
+
+        spec = get_model(model_name)
+        if spec is not None and spec.pricing is not None:
+            return (
+                float(spec.pricing.input_usd_per_million) / 1_000_000.0,
+                float(spec.pricing.output_usd_per_million) / 1_000_000.0,
+            )
 
         def _model_ref_candidates(name: str) -> list[str]:
             ref = name
@@ -176,15 +211,18 @@ class CostMonitoringCapability(AbstractCapability[Any]):
                 resolved_input = _mtok_to_per_token(input_mtok)
                 resolved_output = _mtok_to_per_token(output_mtok)
                 if resolved_input is not None and resolved_output is not None:
-                    self._price_per_input = resolved_input
-                    self._price_per_output = resolved_output
-                    break
+                    return resolved_input, resolved_output
         except Exception:
             pass
 
-        self._prices_resolved = (
-            self._price_per_input is not None and self._price_per_output is not None
-        )
+        if model_name not in self._unpriced_warned:
+            self._unpriced_warned.add(model_name)
+            logger.warning(
+                "CostMonitoringCapability: no price is known for %s: its runs are "
+                "counted unpriced (pricingResolved false), looked up again at each run.",
+                model_name,
+            )
+        return None, None
 
     def _calculate_run_cost(self, input_tokens: int, output_tokens: int) -> float:
         if self._price_per_input is None or self._price_per_output is None:
@@ -198,8 +236,7 @@ class CostMonitoringCapability(AbstractCapability[Any]):
         if not self.enabled:
             return
 
-        if not self._prices_resolved:
-            self._resolve_prices(getattr(ctx.model, "model_id", None))
+        self._resolve_prices(self._run_model(ctx.model))
 
         # Keep budgets in sync in the shared store.
         store = get_cost_store()
@@ -216,9 +253,12 @@ class CostMonitoringCapability(AbstractCapability[Any]):
         usage = ctx.usage
         input_tokens = int(getattr(usage, "input_tokens", 0) or 0)
         output_tokens = int(getattr(usage, "output_tokens", 0) or 0)
+        model = self._run_model(ctx.model)
+        self._resolve_prices(model)
         run_cost_usd = self._calculate_run_cost(input_tokens, output_tokens)
-        model = str(
-            getattr(ctx.model, "model_id", None) or self.model_name or "unknown"
+        # A run with no price is said unpriced, never a cost of 0 alone.
+        pricing_resolved = (
+            self._price_per_input is not None and self._price_per_output is not None
         )
 
         store = get_cost_store()
@@ -230,9 +270,7 @@ class CostMonitoringCapability(AbstractCapability[Any]):
             run_cost_usd=run_cost_usd,
             price_per_input_token=self._price_per_input,
             price_per_output_token=self._price_per_output,
-            pricing_resolved=(
-                self._price_per_input is not None and self._price_per_output is not None
-            ),
+            pricing_resolved=pricing_resolved,
         )
 
         emitter = self._get_emitter()
@@ -244,6 +282,7 @@ class CostMonitoringCapability(AbstractCapability[Any]):
                 "gen_ai.usage.output_tokens": output_tokens,
                 "gen_ai.usage.total_tokens": input_tokens + output_tokens,
                 "gen_ai.usage.cost_usd": run_cost_usd,
+                "gen_ai.usage.pricing_resolved": pricing_resolved,
                 "agent.cost.cumulative_usd": tracked.cumulative_cost_usd,
             }
 

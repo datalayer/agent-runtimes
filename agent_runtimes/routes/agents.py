@@ -3704,6 +3704,7 @@ def _emit_initial_otel_baseline(agent_id: str, http_request: Request) -> None:
     This is fire-and-forget — failures are logged but never propagated.
     """
     try:
+        from ..models.offered import turn_model_id
         from ..otel.prompt_turn_metrics import (
             decode_user_uid,
             extract_bearer_token,
@@ -3727,7 +3728,8 @@ def _emit_initial_otel_baseline(agent_id: str, http_request: Request) -> None:
             protocol="baseline",
             stop_reason="agent_created",
             success=True,
-            model=None,
+            # The agent's own: no model-less series.
+            model=turn_model_id(agent_id, None),
             tool_call_count=0,
             input_tokens=0,
             output_tokens=0,

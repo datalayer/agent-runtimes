@@ -1134,6 +1134,11 @@ async def _handle_prompt(
     # What the turn spends, counted from here: answered with the turn, so the
     # control plane knows what its attempt cost, and kept in the metrics.
     turn = TurnSpend.begin(session_agent_id)
+    # The model the turn runs on, read before it runs: a switch during it
+    # recreates the agent under the same id.
+    from ..models.offered import turn_model_id
+
+    turn_model = turn_model_id(session_agent_id, model)
 
     session_user_id = session.context.user_id if session and session.context else None
     metric_user_provider = "acp-session"
@@ -1381,7 +1386,7 @@ async def _handle_prompt(
             protocol="acp",
             stop_reason=stop_reason,
             success=completed_without_error,
-            model=model if isinstance(model, str) else None,
+            model=turn_model,
             tool_call_count=tool_call_count,
             input_tokens=turn.input_tokens,
             output_tokens=turn.output_tokens,
