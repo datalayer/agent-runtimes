@@ -6318,7 +6318,7 @@ export const DATA_ANALYST_DEMO_AGENTSPEC_0_0_12: Agentspec = {
   color: 'green',
   tagline: 'Explores, charts and checks your data',
   presentation:
-    "Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n*Try it here: ask it to build the analysis notebook from the data already on\nthe page, or turn the notebook's profile into a spreadsheet.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    "Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n*Try it here: ask it to build the analysis notebook from the data already on\nthe page, or turn the notebook's profile into a spreadsheet.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
   suggestions: [
     {
       text: 'Create a complete exploratory Jupyter notebook from the current data, with quality checks, summary statistics, two useful charts, and conclusions.',
@@ -6623,7 +6623,7 @@ export const DATA_ANALYST_AGENTSPEC_0_0_2: Agentspec = {
   color: 'green',
   tagline: 'Explores, charts and checks your data',
   presentation:
-    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)',
+    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)',
   suggestions: [
     {
       text: 'Create a complete exploratory Jupyter notebook from the current data, with a title, data overview, quality checks, summary statistics, two useful charts, and a conclusions cell.',
@@ -6960,7 +6960,7 @@ export const DATA_QUALITY_AGENTSPEC_0_0_4: Agentspec = {
   color: 'green',
   tagline: 'Explores, charts and checks your data',
   presentation:
-    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)',
+    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)',
   suggestions: [
     {
       text: 'Create a complete exploratory Jupyter notebook from the current data, with a title, data overview, quality checks, summary statistics, two useful charts, and a conclusions cell.',
@@ -9509,7 +9509,7 @@ export const FUNCTIONAL_ANALYST_DEMO_AGENTSPEC_0_0_6: Agentspec = {
   color: 'purple',
   tagline: 'Works out how it fits, and draws it',
   presentation:
-    "Works out how a system, a process or a plan fits together and draws it —\nMermaid diagrams checked by Mermaid's own parser, and Excalidraw drawings\nyou can draw on with it — then says what the picture shows and what it\nleaves open.\n\n- Asks what the parts are before it draws them\n- Writes flowcharts, sequences, class and entity models, states and timelines in Mermaid\n- Checks every diagram with Mermaid's parser, and fixes the line it names\n- Sketches freer pictures on an Excalidraw canvas, arrows bound to their shapes\n- Says what the diagram leaves out, and where it guessed\n\n*Try it here: describe a system, or ask for the example coffee shop's order\nflow. Everything is drawn in your page.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    "Works out how a system, a process or a plan fits together and draws it —\nMermaid diagrams checked by Mermaid's own parser, and Excalidraw drawings\nyou can draw on with it — then says what the picture shows and what it\nleaves open.\n\n- Asks what the parts are before it draws them\n- Writes flowcharts, sequences, class and entity models, states and timelines in Mermaid\n- Checks every diagram with Mermaid's parser, and fixes the line it names\n- Sketches freer pictures on an Excalidraw canvas, arrows bound to their shapes\n- Says what the diagram leaves out, and where it guessed\n\n*Try it here: describe a system, or ask for the example coffee shop's order\nflow. Everything is drawn in your page.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
   suggestions: [
     {
       text: "Draw the example coffee shop's order flow as a flowchart, failures included.",
@@ -9762,7 +9762,7 @@ export const FUNCTIONAL_ANALYST_AGENTSPEC_0_0_1: Agentspec = {
   color: 'purple',
   tagline: 'Works out how it fits, and draws it',
   presentation:
-    "Works out how a system, a process or a plan fits together and draws it —\nMermaid diagrams checked by Mermaid's own parser, and Excalidraw drawings\nyou can draw on with it — then says what the picture shows and what it\nleaves open.\n\n- Asks what the parts are before it draws them\n- Writes flowcharts, sequences, class and entity models, states and timelines in Mermaid\n- Checks every diagram with Mermaid's parser, and fixes the line it names\n- Sketches freer pictures on an Excalidraw canvas, arrows bound to their shapes\n- Says what the diagram leaves out, and where it guessed\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    "Works out how a system, a process or a plan fits together and draws it —\nMermaid diagrams checked by Mermaid's own parser, and Excalidraw drawings\nyou can draw on with it — then says what the picture shows and what it\nleaves open.\n\n- Asks what the parts are before it draws them\n- Writes flowcharts, sequences, class and entity models, states and timelines in Mermaid\n- Checks every diagram with Mermaid's parser, and fixes the line it names\n- Sketches freer pictures on an Excalidraw canvas, arrows bound to their shapes\n- Says what the diagram leaves out, and where it guessed\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
   suggestions: [
     {
       text: 'Create a Mermaid flowchart of an online checkout, including payment refusal, stock shortage, fulfilment, and confirmation paths.',
@@ -12683,7 +12683,7 @@ export const MARKETER_DEMO_AGENTSPEC_0_0_13: Agentspec = {
   color: 'pink',
   tagline: 'Plans, drafts, reads the replies',
   presentation:
-    "Plans and drafts social posts for X, Bluesky, LinkedIn and Discord in the\nbrand's voice, reads what comes back (on LinkedIn once signed in there from\nthe chat), remembers what worked, and publishes only with approval.\n\n- Plans a campaign around the goal you give it\n- Drafts each post for its network, in your brand’s voice\n- Reads what the audience says back\n- Remembers the voice, what was posted and what worked\n- Publishes nothing until you approve the exact text\n\n*Try it here: it plans and drafts for an example coffee roaster, or for your\nbrand, and posts nothing.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    "Plans and drafts social posts for X, Bluesky, LinkedIn and Discord in the\nbrand's voice, reads what comes back (on LinkedIn once signed in there from\nthe chat), remembers what worked, and publishes only with approval.\n\n- Plans a campaign around the goal you give it\n- Drafts each post for its network, in your brand’s voice\n- Reads what the audience says back\n- Remembers the voice, what was posted and what worked\n- Publishes nothing until you approve the exact text\n\n*Try it here: it plans and drafts for an example coffee roaster, or for your\nbrand, and posts nothing.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
   suggestions: [
     {
       text: "Plan a two-week launch of Harbor & Pine's decaf bean box across X, Bluesky and Discord, with one goal and a post a day.",
@@ -12937,7 +12937,7 @@ export const MARKETER_AGENTSPEC_0_0_2: Agentspec = {
   color: 'pink',
   tagline: 'Plans, drafts, reads the replies',
   presentation:
-    "Plans and drafts social posts for X, Bluesky, LinkedIn and Discord in the\nbrand's voice, reads what comes back (on LinkedIn once signed in there from\nthe chat), remembers what worked, and publishes only with approval.\n\n- Plans a campaign around the goal you give it\n- Drafts each post for its network, in your brand’s voice\n- Reads what the audience says back\n- Remembers the voice, what was posted and what worked\n- Publishes nothing until you approve the exact text\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    "Plans and drafts social posts for X, Bluesky, LinkedIn and Discord in the\nbrand's voice, reads what comes back (on LinkedIn once signed in there from\nthe chat), remembers what worked, and publishes only with approval.\n\n- Plans a campaign around the goal you give it\n- Drafts each post for its network, in your brand’s voice\n- Reads what the audience says back\n- Remembers the voice, what was posted and what worked\n- Publishes nothing until you approve the exact text\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
   suggestions: [
     {
       text: 'Plan a two-week launch campaign for our new feature across X, Bluesky, LinkedIn and our Discord, with one goal and a post a day.',
@@ -13449,7 +13449,7 @@ export const MODEL_CHOICE_AGENTSPEC_0_0_4: Agentspec = {
   color: 'green',
   tagline: 'Explores, charts and checks your data',
   presentation:
-    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)',
+    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)',
   suggestions: [
     {
       text: 'Create a complete exploratory Jupyter notebook from the current data, with a title, data overview, quality checks, summary statistics, two useful charts, and a conclusions cell.',
@@ -17819,7 +17819,7 @@ export const QUOTE_CALCULATOR_AGENTSPEC_0_0_6: Agentspec = {
   color: 'green',
   tagline: 'Explores, charts and checks your data',
   presentation:
-    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)',
+    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)',
   suggestions: [
     {
       text: 'Create a complete exploratory Jupyter notebook from the current data, with a title, data overview, quality checks, summary statistics, two useful charts, and a conclusions cell.',
@@ -18243,7 +18243,7 @@ export const REPORT_FROM_A_FILE_AGENTSPEC_0_0_6: Agentspec = {
   color: 'green',
   tagline: 'Explores, charts and checks your data',
   presentation:
-    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)',
+    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)',
   suggestions: [
     {
       text: 'Create a complete exploratory Jupyter notebook from the current data, with a title, data overview, quality checks, summary statistics, two useful charts, and a conclusions cell.',
@@ -19900,7 +19900,7 @@ export const SHIP_OR_FIX_AGENTSPEC_0_0_4: Agentspec = {
   color: 'green',
   tagline: 'Explores, charts and checks your data',
   presentation:
-    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)',
+    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)',
   suggestions: [
     {
       text: 'Create a complete exploratory Jupyter notebook from the current data, with a title, data overview, quality checks, summary statistics, two useful charts, and a conclusions cell.',
@@ -21934,7 +21934,7 @@ export const SUPPLIER_COMPARISON_AGENTSPEC_0_0_4: Agentspec = {
   color: 'green',
   tagline: 'Explores, charts and checks your data',
   presentation:
-    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)',
+    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)',
   suggestions: [
     {
       text: 'Create a complete exploratory Jupyter notebook from the current data, with a title, data overview, quality checks, summary statistics, two useful charts, and a conclusions cell.',
@@ -23394,7 +23394,7 @@ export const TRAVELLER_DEMO_AGENTSPEC_0_0_12: Agentspec = {
   color: 'sky',
   tagline: 'Finds flights, stays and places, plans three options',
   presentation:
-    "A travel companion: finds flights, stays, restaurants and things to do, and\nputs them together into three practical trip options, each with a map, a daily\nschedule, a budget with its total and the booking links. It books nothing: you\nbook on the provider's site.\n\n- Asks your dates, places, travellers, preferences and budget\n- Compares flights on Kiwi.com by fare, baggage, connections and travel time\n- Finds restaurants, cafés and sights in Overture Maps' open data, travel times with Google Maps, and stays on Booking.com with your partner access\n- Plans three options, each with a map, a daily schedule and a budget with its total\n- Hands you the booking links: it books and pays nothing\n\n*Try it here: it plans a weekend in Lisbon with real flights from Kiwi.com,\nreal restaurants and sights from Overture Maps on a map, and example stays,\nand books nothing.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    "A travel companion: finds flights, stays, restaurants and things to do, and\nputs them together into three practical trip options, each with a map, a daily\nschedule, a budget with its total and the booking links. It books nothing: you\nbook on the provider's site.\n\n- Asks your dates, places, travellers, preferences and budget\n- Compares flights on Kiwi.com by fare, baggage, connections and travel time\n- Finds restaurants, cafés and sights in Overture Maps' open data, travel times with Google Maps, and stays on Booking.com with your partner access\n- Plans three options, each with a map, a daily schedule and a budget with its total\n- Hands you the booking links: it books and pays nothing\n\n*Try it here: it plans a weekend in Lisbon with real flights from Kiwi.com,\nreal restaurants and sights from Overture Maps on a map, and example stays,\nand books nothing.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
   suggestions: [
     {
       text: 'Plan our weekend in Lisbon for two under 900 EUR in total, in three options with the budget.',
@@ -23552,7 +23552,7 @@ export const TRAVELLER_AGENTSPEC_0_0_1: Agentspec = {
   color: 'sky',
   tagline: 'Finds flights, stays and places, plans three options',
   presentation:
-    "A travel companion: finds flights, stays, restaurants and things to do, and\nputs them together into three practical trip options, each with a map, a daily\nschedule, a budget with its total and the booking links. It books nothing: you\nbook on the provider's site.\n\n- Asks your dates, places, travellers, preferences and budget\n- Compares flights on Kiwi.com by fare, baggage, connections and travel time\n- Finds restaurants, cafés and sights in Overture Maps' open data, travel times with Google Maps, and stays on Booking.com with your partner access\n- Plans three options, each with a map, a daily schedule and a budget with its total\n- Hands you the booking links: it books and pays nothing\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    "A travel companion: finds flights, stays, restaurants and things to do, and\nputs them together into three practical trip options, each with a map, a daily\nschedule, a budget with its total and the booking links. It books nothing: you\nbook on the provider's site.\n\n- Asks your dates, places, travellers, preferences and budget\n- Compares flights on Kiwi.com by fare, baggage, connections and travel time\n- Finds restaurants, cafés and sights in Overture Maps' open data, travel times with Google Maps, and stays on Booking.com with your partner access\n- Plans three options, each with a map, a daily schedule and a budget with its total\n- Hands you the booking links: it books and pays nothing\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
   suggestions: [
     {
       text: 'Plan a long weekend in Lisbon for two from Brussels, 12 to 15 March, under 900 EUR in total: three options with flights, a stay, a day-by-day plan, a map and the budget.',
