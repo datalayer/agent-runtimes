@@ -1154,7 +1154,17 @@ def test_the_agent_host_serves_the_a2a_card_its_application_serves_at_its_own_ur
 
     async def card(_: Any) -> JSONResponse:
         return JSONResponse(
-            {"name": "Shop", "url": "http://inside/api/v1/a2a/agents/shop-agent"}
+            {
+                "name": "Shop",
+                "url": "http://inside/api/v1/a2a/agents/shop-agent",
+                "supportedInterfaces": [
+                    {
+                        "protocolBinding": "JSONRPC",
+                        "url": "https://elsewhere.test/deployments/at/shop/a2a/",
+                        "protocolVersion": "1.0",
+                    }
+                ],
+            }
         )
 
     served = Starlette(routes=[Route("/.well-known/agent-card.json", card)])
@@ -1165,7 +1175,18 @@ def test_the_agent_host_serves_the_a2a_card_its_application_serves_at_its_own_ur
     said = client.get(
         "/.well-known/agent-card.json", headers={"host": "shop.agent.datalayer.ai"}
     ).json()
-    assert said == {"name": "Shop", "url": "https://shop.agent.datalayer.ai/a2a/"}
+    # Its ``url`` and the interface an A2A 1.0 client calls: both this host's.
+    assert said == {
+        "name": "Shop",
+        "url": "https://shop.agent.datalayer.ai/a2a/",
+        "supportedInterfaces": [
+            {
+                "protocolBinding": "JSONRPC",
+                "url": "https://shop.agent.datalayer.ai/a2a/",
+                "protocolVersion": "1.0",
+            }
+        ],
+    }
 
 
 # --- a company's MCP server is an OAuth protected resource (PAP 1.0 §4.5, §7) -----------
