@@ -222,6 +222,26 @@ export const WEB_BOT_AUTH_PROTOCOL_0_0_1: ProtocolSpec = {
   agentspecBlock: 'signed_fetch',
 };
 
+export const X402_PROTOCOL_0_0_1: ProtocolSpec = {
+  id: 'x402',
+  version: '0.0.1',
+  name: 'x402',
+  description:
+    'Payment over HTTP: a server answers 402 Payment Required with what it asks, and the client pays and asks again with the payment in a header, settled in stablecoins. Planned, not in agents yet: when it is, each payment an exact proposal the person approves, made at most once.',
+  publisher: 'Coinbase, with the x402 Foundation',
+  layer: 'commerce',
+  specUrl: 'https://www.x402.org',
+  specVersion: 'v2',
+  status: 'planned',
+  connects: 'Websites and APIs that ask to be paid for a request',
+  roles: ['payer'],
+  packages: {
+    python: [],
+    typescript: [],
+  },
+  protocolTools: [],
+};
+
 export const PROTOCOL_CATALOGUE: Record<string, ProtocolSpec> = {
   a2a: A2A_PROTOCOL_0_0_1,
   a2ui: A2UI_PROTOCOL_0_0_1,
@@ -233,6 +253,7 @@ export const PROTOCOL_CATALOGUE: Record<string, ProtocolSpec> = {
   tap: TAP_PROTOCOL_0_0_1,
   ucp: UCP_PROTOCOL_0_0_1,
   'web-bot-auth': WEB_BOT_AUTH_PROTOCOL_0_0_1,
+  x402: X402_PROTOCOL_0_0_1,
 };
 
 /** A protocol by id. */
