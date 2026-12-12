@@ -52,6 +52,32 @@ from agent_runtimes.types import AgentSpec, Agentspec
 AgentFactory = Callable[[AgentSpec], Agent]
 
 
+def run_credential(deployment_uid: str) -> str:
+    """The credential an agent's Shield acts with: what it decides as, and what IAM signs its receipts for.
+
+    A deployment's is its principal's token and nothing else (``""`` when
+    there is none: never somebody else's in its place). Any other agent's
+    is the person's whose request it is, else the runtime's own token; and
+    where neither is held, the credential that made this runtime managed
+    (``DATALAYER_API_KEY`` with ``DATALAYER_IAM_URL``,
+    ``managed_policies.RuntimePolicies``): the one IAM's documents are read
+    with is the one IAM signs for. Without it, an agent played in a process
+    holding only an API key (a scene's member in the browser, rehearsed on
+    this machine) was managed, yet signed with nothing, and every call it
+    made was refused undecided.
+    """
+    from agent_runtimes.agents.record import token_for
+    from agent_runtimes.guardrails.managed_policies import runtime_policies
+
+    token = token_for(deployment_uid)[0]
+    if token or deployment_uid.strip():
+        return token or ""
+    policies = runtime_policies()
+    if policies.managed() is None:
+        return ""
+    return policies.credential_now()
+
+
 def unattended_when_woken(rules: AgentRulesCapability, recorder: AgentRecorder) -> None:
     """A session nobody opened — woken by a schedule — has nobody present: it
     only reads, unless a rule says otherwise.
@@ -179,11 +205,10 @@ def app_capabilities(
     # Shield's authorizer with the same credential, read at each decision.
     from agent_shield.policy import hook_for
 
-    from agent_runtimes.agents.record import token_for
     from agent_runtimes.guardrails import shield_authorizer
 
     def credential() -> str:
-        return token_for(recorder.deployment_uid)[0] or ""
+        return run_credential(recorder.deployment_uid)
 
     # On a managed runtime its receipts are sent to the Datalayer MCP
     # gateway, which keeps them after the runtime ends, with this credential;
