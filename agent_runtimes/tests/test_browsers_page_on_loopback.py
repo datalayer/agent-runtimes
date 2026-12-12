@@ -368,7 +368,7 @@ def test_a_script_still_reaches_what_an_application_remembers(
         return "u-owner"
 
     monkeypatch.setattr(apps, "_whose", whose)
-    monkeypatch.setattr(apps, "_memory_of", lambda app, user: Remembered())
+    monkeypatch.setattr(apps, "_memory_of", lambda app, user, request: Remembered())
     for headers in [{}, *OUR_OWN]:
         answered = _served(apps.router).get(
             "/api/v1/agents/memories/app-1", headers=headers
