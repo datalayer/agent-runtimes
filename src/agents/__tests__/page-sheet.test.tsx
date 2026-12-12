@@ -39,10 +39,18 @@ import {
 } from '../pageTools/sheet';
 import { sheetToolSpecs } from '../pageTools/sheetSchemas';
 import { AgentChatExtras } from '../core';
+import {
+  buildReactorFromPlugins,
+  configurePlugin,
+  defineExtension,
+} from '@datalayer/reactor';
+import { registerReactor } from '@datalayer/reactor/react';
 import { PAGE_TOOL_RESULTS } from '../toolCards/toolResults';
 import {
   PageSheetCard,
+  PageSheetPanel,
   PageSheetPlugin,
+  pageSheetSidePlugin,
   sheetCallSays,
 } from '../plugins/page-sheet';
 import { PAGE_SHEET, pageSheetTools } from '../plugins/page-sheet/store';
@@ -57,10 +65,11 @@ vi.mock('../plugins/page-sheet/SheetStage', async () => {
   >('../plugins/page-sheet/SheetStage');
   return {
     ...actual,
-    default: ({ model }: { model: CellsModel }) => (
+    default: ({ model, zoom }: { model: CellsModel; zoom?: number }) => (
       <div
         data-testid="sheet-stage"
         data-tab={model.sheet(model.selection.sheet).name}
+        data-zoom={zoom}
       />
     ),
   };
@@ -580,20 +589,63 @@ describe('the conversation’s workbook', () => {
 });
 
 describe('the page-sheet plugin', () => {
-  it('hands the chat the sheet tools with its extras', () => {
-    const contributes = (
-      PageSheetPlugin as unknown as {
-        contributes: { point: unknown; value: unknown }[];
-      }
-    ).contributes;
-    const extras = contributes.find(entry => entry.point === AgentChatExtras);
-    const tools = (
-      extras?.value as { extras: { value: { frontendTools: Tool[] } } }
-    ).extras.value.frontendTools;
-    expect(tools.map(tool => tool.name)).toEqual([...SHEET_TOOL_NAMES]);
-    expect((PageSheetPlugin as { name: string }).name).toBe(
-      '@datalayer/agent-plugin-page-sheet',
-    );
+  it('hands the chat the sheet tools with its extras', async () => {
+    const reactor = buildReactorFromPlugins([PageSheetPlugin]);
+    reactor.start();
+    try {
+      await reactor.whenReady();
+      const tools = reactor
+        .getContributions(AgentChatExtras)
+        .flatMap(entry => entry.value.extras.value.frontendTools ?? []);
+      expect(tools.map(tool => tool.name)).toEqual([...SHEET_TOOL_NAMES]);
+    } finally {
+      reactor.stop();
+    }
+  });
+
+  it('renders the host’s configured workbook before a tool call and lets tools edit it', async () => {
+    const plugin = configurePlugin(pageSheetSidePlugin('right'), {
+      zoom: 1.2,
+      initialContent: {
+        name: 'Close workbook',
+        columns: ['Invoice', 'Amount'],
+        rows: [['INV-01', 8400]],
+      },
+    });
+    const reactor = buildReactorFromPlugins([
+      defineExtension({
+        name: 'test-accountant',
+        plugins: [pageSheetSidePlugin('right')],
+      }),
+      plugin,
+    ]);
+    reactor.start();
+    try {
+      await reactor.whenReady();
+      registerReactor(reactor);
+      render(
+        <ThemeProvider>
+          <PageSheetPanel />
+        </ThemeProvider>,
+      );
+      const sheet = await screen.findByTestId('sheet-stage');
+      expect(sheet.getAttribute('data-tab')).toBe('Close workbook');
+      expect(sheet.getAttribute('data-zoom')).toBe('1.2');
+      const tools = reactor
+        .getContributions(AgentChatExtras)
+        .flatMap(entry => entry.value.extras.value.frontendTools ?? []);
+      await expect(
+        call(tools, 'sheet_read_range', { range: 'A2:B2' }),
+      ).resolves.toMatchObject({ values: [['INV-01', 8400]] });
+      await call(tools, 'sheet_write_range', { range: 'B2', values: [[8000]] });
+      await expect(
+        call(tools, 'sheet_read_range', { range: 'A2:B2' }),
+      ).resolves.toMatchObject({ values: [['INV-01', 8000]] });
+    } finally {
+      cleanup();
+      registerReactor(null);
+      reactor.stop();
+    }
   });
 
   it('draws the workbook at the last call that changed it, and a line at each call before', async () => {

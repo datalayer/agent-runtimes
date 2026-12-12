@@ -21,6 +21,12 @@
 import { Suspense, lazy, type JSX } from 'react';
 import { TableIcon } from '@primer/octicons-react';
 import { Box } from '@datalayer/primer-addons';
+import { signal } from '@datalayer/reactor';
+import {
+  useOptionalReactorPlatform,
+  type ReactorReactOutput,
+} from '@datalayer/reactor/react';
+import { AgentChatExtras, type AgentChatExtrasValue } from '../../core';
 import type { ToolCallRenderContext } from '../../../types/chat';
 import {
   CallLine,
@@ -36,9 +42,30 @@ import {
   type ToolCardPluginOptions,
 } from '../../toolCards/kit';
 import type { SidePlacement } from '../../toolCards/chrome';
-import { PAGE_SHEET, pageSheetTools } from './store';
+import {
+  PAGE_SHEET,
+  createPageSheet,
+  pageSheetTools,
+  type PageSheetInitialContent,
+} from './store';
 
 export const PAGE_SHEET_PLUGIN_NAME = '@datalayer/agent-plugin-page-sheet';
+
+export type PageSheetConfig = {
+  initialContent?: PageSheetInitialContent;
+  /** Initial grid zoom, from 0.5 to 4. */
+  zoom?: number;
+};
+type PageSheetState = { workbook: typeof PAGE_SHEET; zoom?: number };
+
+function usePageSheet() {
+  const reactor = useOptionalReactorPlatform();
+  return (
+    reactor?.getOutput<ReactorReactOutput & PageSheetState>(
+      PAGE_SHEET_PLUGIN_NAME,
+    ) ?? { workbook: PAGE_SHEET }
+  );
+}
 
 const SheetStage = lazy(() => import('./SheetStage'));
 
@@ -94,7 +121,8 @@ export function PageSheetCard({
 }: {
   context: ToolCallRenderContext;
 }): JSX.Element {
-  const { state, latest } = useConversationBound(PAGE_SHEET, SHEET_TOOL_NAMES);
+  const { workbook, zoom } = usePageSheet();
+  const { state, latest } = useConversationBound(workbook, SHEET_TOOL_NAMES);
   const tool = toolOf(context, SHEET_TOOL_NAMES);
   // Placed in a side panel, the sheet is drawn there: every call is a line here.
   const role = cardRole(context, latest, useCardSide());
@@ -115,7 +143,7 @@ export function PageSheetCard({
     <>
       {line}
       <Suspense fallback={<Box minHeight={420} aria-busy="true" />}>
-        <SheetStage model={state.model} />
+        <SheetStage model={state.model} zoom={zoom} />
       </Suspense>
     </>
   );
@@ -123,10 +151,11 @@ export function PageSheetCard({
 
 /** The sheet in a side panel, live and editable, when the UI is placed there. */
 export function PageSheetPanel(): JSX.Element {
-  const { state } = useConversationBound(PAGE_SHEET, SHEET_TOOL_NAMES);
+  const { workbook, zoom } = usePageSheet();
+  const { state } = useConversationBound(workbook, SHEET_TOOL_NAMES);
   return state ? (
     <Suspense fallback={<Box minHeight={420} aria-busy="true" />}>
-      <SheetStage model={state.model} />
+      <SheetStage model={state.model} zoom={zoom} />
     </Suspense>
   ) : (
     <PanelEmpty
@@ -148,15 +177,39 @@ const PAGE_SHEET_CARD: ToolCardPluginOptions = {
   emoji: '\u{1F4D1}',
   tools: SHEET_TOOL_NAMES,
   Card: PageSheetCard,
-  frontendTools: pageSheetTools(),
   Panel: PageSheetPanel,
   panelWidth: 600,
 };
 
-export const PageSheetPlugin = defineToolCardPlugin(PAGE_SHEET_CARD);
+function definePageSheetPlugin(side?: SidePlacement) {
+  return defineToolCardPlugin<PageSheetConfig, PageSheetState>(
+    {
+      ...PAGE_SHEET_CARD,
+      config: {},
+      build: config => ({
+        workbook: createPageSheet(config.initialContent),
+        zoom: config.zoom,
+      }),
+      register: ({ contribute, state }) => {
+        const tools = pageSheetTools(state.getOutput()?.workbook);
+        contribute(
+          AgentChatExtras,
+          {
+            id: 'page-sheet-tools',
+            extras: signal<AgentChatExtrasValue>({ frontendTools: tools }),
+          },
+          { id: 'page-sheet-tools' },
+        );
+      },
+    },
+    side,
+  );
+}
+
+export const PageSheetPlugin = definePageSheetPlugin();
 
 /** Placed in a side panel (`right`, `left`): the sheet there, a line per call here. */
 export const pageSheetSidePlugin = (side: SidePlacement) =>
-  defineToolCardPlugin(PAGE_SHEET_CARD, side);
+  definePageSheetPlugin(side);
 
 export default PageSheetPlugin;

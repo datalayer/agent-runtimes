@@ -36,7 +36,7 @@ export function BlockFrame({
 }) {
   return (
     <Box
-      as="section"
+      role="region"
       aria-label={title || label}
       data-testid={testId}
       display="flex"
