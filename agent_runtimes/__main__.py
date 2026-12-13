@@ -43,7 +43,10 @@ from agent_runtimes.commands.serve import (
     Target,
     serve_server,
 )
-from agent_runtimes.reactor_extension import COMMAND_GROUPS
+from agent_runtimes.reactor_extension import (
+    COMMAND_GROUPS,
+    register_agent_cli_plugins,
+)
 from agent_runtimes.utils.logs import configure_cli_logging
 
 configure_cli_logging(sys.argv, os.environ)
@@ -1026,6 +1029,11 @@ def serve(
     except ServeError as e:
         logger.error(str(e))
         raise typer.Exit(1)
+
+
+# Last, once every command of this package is declared: the groups other
+# distributions add under `agent.cli` (`agent ready`, from agent-ready).
+register_agent_cli_plugins(app)
 
 
 if __name__ == "__main__":
