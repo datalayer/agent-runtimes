@@ -83,20 +83,20 @@ describe('what an agent keeps, before the first message', () => {
 
   it('tells a visitor not signed in that nothing is kept', () => {
     expect(
-      keptBeforeFirstMessage(AGENT_CATALOGUE['web-research'], {
+      keptBeforeFirstMessage(AGENT_CATALOGUE['web-investigator'], {
         visitor: true,
       }),
     ).toBe('Nothing of this conversation is kept: you are not signed in.');
   });
 
   it('is said under the prompt at its address and embedded, not in the Preview', () => {
-    const app = AGENT_CATALOGUE['web-research'];
+    const app = AGENT_CATALOGUE['web-investigator'];
     expect(names(agentPreset(app).plugins)).not.toContain(
-      '@datalayer/agent-plugin-app-kept-web-research',
+      '@datalayer/agent-plugin-app-kept-web-investigator',
     );
     expect(
       names(agentPreset(app, { kept: { visitor: false } }).plugins),
-    ).toContain('@datalayer/agent-plugin-app-kept-web-research');
+    ).toContain('@datalayer/agent-plugin-app-kept-web-investigator');
     const plugin = defineAgentKeptPlugin(app, 'Kept for a year.');
     const panels = (plugin.contributes ?? []).filter(
       (item: { point?: unknown }) => item.point === AgentPromptPanel,

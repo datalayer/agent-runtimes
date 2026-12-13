@@ -4358,28 +4358,14 @@ export const AGENT_BEHAVIOURS: Record<
   'usage-monitor': {},
   'variant-analysis': {},
   'weather-forecaster': {},
-  'web-research': {
+  'web-investigator': {
     'tavily.tavily_crawl': 'do_it',
     'tavily.tavily_extract': 'do_it',
     'tavily.tavily_map': 'do_it',
     'tavily.tavily_research': 'do_it',
     'tavily.tavily_search': 'do_it',
   },
-  'web-research-demo': {
-    'tavily.tavily_crawl': 'do_it',
-    'tavily.tavily_extract': 'do_it',
-    'tavily.tavily_map': 'do_it',
-    'tavily.tavily_research': 'do_it',
-    'tavily.tavily_search': 'do_it',
-  },
-  'web-researcher': {
-    'tavily.tavily_crawl': 'do_it',
-    'tavily.tavily_extract': 'do_it',
-    'tavily.tavily_map': 'do_it',
-    'tavily.tavily_research': 'do_it',
-    'tavily.tavily_search': 'do_it',
-  },
-  'web-researcher-codemode-demo': {
+  'web-investigator-demo': {
     'tavily.tavily_crawl': 'do_it',
     'tavily.tavily_extract': 'do_it',
     'tavily.tavily_map': 'do_it',
@@ -4646,10 +4632,8 @@ export const AGENT_ESCALATIONS: Record<
   'usage-monitor': {},
   'variant-analysis': {},
   'weather-forecaster': {},
-  'web-research': {},
-  'web-research-demo': {},
-  'web-researcher': {},
-  'web-researcher-codemode-demo': {},
+  'web-investigator': {},
+  'web-investigator-demo': {},
   'weekly-executive-briefing': {},
   'world-clock': {},
   'writer-a2a': {},

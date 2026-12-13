@@ -189,7 +189,7 @@ def test_a_token_reaches_the_one_application_it_names(
 ) -> None:
     meet(visitors_runtime)
     # A token for anything but an address (an example's id) reaches no agent.
-    other = as_visitor("tab-ada-0001", "web-research")
+    other = as_visitor("tab-ada-0001", "web-investigator")
     refused = visitors_runtime.post(AGUI, headers=other, json=agui("thread-x"))
     assert refused.status_code == 403 and refused.json()["detail"] == OTHER_AGENT
     # The keeper's own agent is not the token's.
@@ -226,7 +226,7 @@ def test_nothing_is_kept_so_nothing_is_resumed_or_judged(
 def test_only_the_application_routes_answer_anybody_but_itself(
     visitors_runtime: TestClient,
 ) -> None:
-    assert path_answered("POST", "/api/v1/agents/agents/web-research/ag-ui/")
+    assert path_answered("POST", "/api/v1/agents/agents/web-investigator/ag-ui/")
     assert path_answered("GET", "/api/v1/configure/models")
     assert path_answered("GET", "/health/ready")
     assert not path_answered("PUT", "/api/v1/configure/inference/provider")
@@ -669,7 +669,7 @@ def test_an_address_this_runtime_does_not_serve_is_never_made_here(
     assert address.made == []
     # A token names an address and nothing else: an example's id reaches no agent.
     with pytest.raises(ValueError):
-        visitors.agent_of("web-research")
+        visitors.agent_of("web-investigator")
 
 
 def test_an_address_a_visitor_may_not_talk_to_is_refused_in_its_sentence(
@@ -872,7 +872,7 @@ def test_another_address_is_refused_on_this_runtime(
     chat = client.post(KEEPERS, headers=elsewhere, json=agui("thread-b2"))
     assert chat.status_code == 403
     # A token for an example of the catalogue, not an address: no agent's.
-    example = client.get(CURRENT, headers=as_visitor("tab-ada-0001", "web-research"))
+    example = client.get(CURRENT, headers=as_visitor("tab-ada-0001", "web-investigator"))
     assert example.status_code == 403 and example.json()["detail"] == OTHER_AGENT
     assert address.made == []
 

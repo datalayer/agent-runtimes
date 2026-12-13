@@ -90,7 +90,7 @@ class TestARuntimeOfAnExecutionTree:
 class TestAnApplicationIsLaunchedWithItsAppspec:
     """Its connections' secrets are given before its agent is made."""
 
-    APP = {"schema": "agent/v1", "id": "web-research", "mcp_servers": []}
+    APP = {"schema": "agent/v1", "id": "web-investigator", "mcp_servers": []}
 
     def _posted(self, **kwargs: Any) -> dict[str, Any]:
         transport = _Transport(_Response(payload={"success": True, "runtime": {}}))

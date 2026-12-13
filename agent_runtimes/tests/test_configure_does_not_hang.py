@@ -50,7 +50,7 @@ HANGING = MCPServer(
 
 APP = {
     "schema": "agent/v1",
-    "id": "web-research",
+    "id": "web-investigator",
     "name": "Web Research",
     "kind": "chat",
     "extends": "crawler:0.0.1",

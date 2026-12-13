@@ -31,13 +31,13 @@ const contributed = (
   ) as Array<{ value: Record<string, any> }>;
 
 describe('the agent plugin', () => {
-  const research = AGENT_CATALOGUE['web-research'];
+  const research = AGENT_CATALOGUE['web-investigator'];
   const plugin = defineAgentPlugin(research);
 
   it('creates the agent’s base agent with the agent in its payload', () => {
     const [blueprint] = contributed(plugin, AgentBlueprint);
-    expect(blueprint.value.specId).toBe('web-research');
-    expect(blueprint.value.createPayload.name).toBe('web-research');
+    expect(blueprint.value.specId).toBe('web-investigator');
+    expect(blueprint.value.createPayload.name).toBe('web-investigator');
     expect(blueprint.value.createPayload.agentspec).toEqual(
       dumpAgentspec(research),
     );
@@ -76,8 +76,10 @@ describe('the agent plugin', () => {
     const plain = defineAgentPlugin({ ...research, suggestions: [] });
     expect(contributed(plain, AgentChatSuggestion)).toEqual([]);
     // The name of the pair, which the runtime's plugin has too.
-    expect(plugin.name).toBe('agent-app-web-research');
-    expect(plugin.requiredBackendPlugins).toEqual(['agent-app-web-research']);
+    expect(plugin.name).toBe('agent-app-web-investigator');
+    expect(plugin.requiredBackendPlugins).toEqual([
+      'agent-app-web-investigator',
+    ]);
     expect(plugin.displayName).toBe('Web Investigator');
   });
 
@@ -90,7 +92,7 @@ describe('the agent plugin', () => {
 
 describe('the agent’s accent in its conversation', () => {
   it('is laid over the theme the chat wears, in both modes', () => {
-    const research = AGENT_CATALOGUE['web-research'];
+    const research = AGENT_CATALOGUE['web-investigator'];
     expect(research.interface.accent).toBe('sky');
     // The chat sets its theme again inside it: without this, its bubbles and
     // its links would wear the theme's mint whatever the page around it set.
@@ -104,7 +106,7 @@ describe('the agent’s accent in its conversation', () => {
   });
 
   it('lays nothing over an agent that names none', () => {
-    const research = AGENT_CATALOGUE['web-research'];
+    const research = AGENT_CATALOGUE['web-investigator'];
     const plain = {
       ...research,
       interface: { ...research.interface, accent: undefined },
@@ -115,7 +117,7 @@ describe('the agent’s accent in its conversation', () => {
   it('is the same over every theme: the accents are the theme system’s', () => {
     // The overrides do not depend on the theme the chat wears.
     expect(
-      agentThemeOverrides(AGENT_CATALOGUE['web-research'])?.light?.[
+      agentThemeOverrides(AGENT_CATALOGUE['web-investigator'])?.light?.[
         '--button-primary-bgColor-rest'
       ],
     ).toBe('#8CCBF9');
@@ -123,15 +125,15 @@ describe('the agent’s accent in its conversation', () => {
 });
 
 describe('the agent its chat speaks to', () => {
-  const research = AGENT_CATALOGUE['web-research'];
+  const research = AGENT_CATALOGUE['web-investigator'];
 
   it('is its own, under its id', () => {
-    expect(agentToSpeakToOf(research)).toEqual({ agentId: 'web-research' });
+    expect(agentToSpeakToOf(research)).toEqual({ agentId: 'web-investigator' });
   });
 
   it('is, for a visitor, the one their token reaches', () => {
-    expect(agentToSpeakToOf(research, 'web-research')).toEqual({
-      agentId: 'web-research',
+    expect(agentToSpeakToOf(research, 'web-investigator')).toEqual({
+      agentId: 'web-investigator',
     });
     // At its address, whatever the agent's id.
     expect(agentToSpeakToOf(research, 'at:desk')).toEqual({
@@ -142,7 +144,7 @@ describe('the agent its chat speaks to', () => {
   it('is a problem said, never another agent', () => {
     expect(agentToSpeakToOf(research, 'customer-interview')).toEqual({
       problem:
-        'This visitor’s token is for customer-interview, not for web-research.',
+        'This visitor’s token is for customer-interview, not for web-investigator.',
     });
     expect(agentToSpeakToOf(research, 'at:Not A Slug')).toEqual({
       problem: '“at:Not A Slug” is no agent’s address.',

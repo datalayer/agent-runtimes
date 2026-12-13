@@ -1171,7 +1171,7 @@ MONTH_END_CLOSE_SCENE_0_0_1 = SceneSpec.model_validate(
         "cast": [
             {
                 "member": "month-end-close",
-                "agent": "month-end-close:0.0.4",
+                "agent": "month-end-close:0.0.5",
                 "ref": "",
                 "server": "",
                 "role": "initiator",

@@ -380,7 +380,7 @@ describe('the balloon, as the configuration says', () => {
 describe('an approval waits in the balloon', () => {
   const asked = {
     id: 'ap-1',
-    agent_id: 'web-research',
+    agent_id: 'web-investigator',
     tool_name: 'send_email',
     tool_args: { _rule: 'Send anything: ask me first' },
     status: 'pending',
@@ -393,7 +393,7 @@ describe('an approval waits in the balloon', () => {
     const el = await mount([
       AssistantCharactersPlugin,
       TurnPlugin,
-      configurePlugin(AgentAssistantPlugin, { appId: 'web-research' }),
+      configurePlugin(AgentAssistantPlugin, { appId: 'web-investigator' }),
     ]);
     const balloon = el.querySelector('[data-balloon-approval]') as HTMLElement;
     expect(balloon.getAttribute('data-balloon-approval')).toBe('ap-1');
@@ -417,7 +417,7 @@ describe('an approval waits in the balloon', () => {
     const el = await mount([
       AssistantCharactersPlugin,
       TurnPlugin,
-      configurePlugin(AgentAssistantPlugin, { appId: 'web-research' }),
+      configurePlugin(AgentAssistantPlugin, { appId: 'web-investigator' }),
     ]);
     expect(el.querySelector('[data-balloon-approval]')).toBeNull();
     expect(document.body.textContent).toContain(ASSISTANT_WORDS.waiting);

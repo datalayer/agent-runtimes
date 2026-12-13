@@ -662,7 +662,7 @@ def test_what_a_server_s_scripts_read_is_offered_to_the_kernel_never_required() 
 
 WEB_APP = {
     "schema": "agent/v1",
-    "id": "web-research",
+    "id": "web-investigator",
     "name": "Web Research",
     "kind": "chat",
     # An agent that starts with nothing optional: Tavily is required of it.
@@ -780,7 +780,7 @@ def test_mcp_servers_start_sets_a_launched_application_s_secrets_before_its_agen
             json={**body, "env_vars": ACCOUNT},
         )
         assert refused.status_code == 422, refused.text
-        assert "needs TAVILY_API_KEY" in (agents.set_up_refused("web-research") or "")
+        assert "needs TAVILY_API_KEY" in (agents.set_up_refused("web-investigator") or "")
 
 
 # --- a running kernel gives back what a configure takes away -------------------

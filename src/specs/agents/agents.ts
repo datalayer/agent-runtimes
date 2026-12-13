@@ -449,8 +449,10 @@ export const ACCOUNTANT_DEMO_AGENTSPEC_0_0_13: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [MCP_SERVER_MAP['odoo-accounting:0.0.1']],
   skills: [
@@ -717,8 +719,10 @@ export const ACCOUNTING_AGENTSPEC_0_0_3: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [MCP_SERVER_MAP['odoo-accounting:0.0.1']],
   skills: [
@@ -2538,8 +2542,10 @@ export const BOOKKEEPING_DESK_AGENTSPEC_0_0_3: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -3383,8 +3389,10 @@ export const CLOUDER_DEMO_AGENTSPEC_0_0_17: Agentspec = {
   listed: false,
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -6293,8 +6301,10 @@ export const DATA_ANALYST_DEMO_AGENTSPEC_0_0_12: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -6594,8 +6604,10 @@ export const DATA_ANALYST_AGENTSPEC_0_0_2: Agentspec = {
   },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [
     MCP_SERVER_MAP['belgium-open-data:0.0.1'],
@@ -6935,8 +6947,10 @@ export const DATA_QUALITY_AGENTSPEC_0_0_4: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -7193,8 +7207,10 @@ export const DECIDE_AGENTSPEC_0_0_3: Agentspec = {
   listed: false,
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -8313,8 +8329,10 @@ export const ERRAND_RUNNER_AGENTSPEC_0_0_2: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -8692,8 +8710,10 @@ export const EXCHANGE_DESK_AGENTSPEC_0_0_3: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -9483,8 +9503,10 @@ export const FUNCTIONAL_ANALYST_DEMO_AGENTSPEC_0_0_6: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -10331,8 +10353,10 @@ export const GUEST_DESK_AGENTSPEC_0_0_2: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -11402,8 +11426,10 @@ export const JUPYTER_NOTEBOOK_COMPACTOR_AGENTSPEC_0_0_1: Agentspec = {
   listed: false,
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [].filter(Boolean) as SkillSpec[],
@@ -12131,8 +12157,10 @@ export const JUPYTER_AGENTSPEC_0_0_1: Agentspec = {
   listed: true,
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -12386,8 +12414,10 @@ export const LIVE_SHOP_CHAT_AGENTSPEC_0_0_3: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -12608,8 +12638,10 @@ export const MARKETER_DEMO_AGENTSPEC_0_0_13: Agentspec = {
   },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -13300,8 +13332,10 @@ export const MERCURY_BOOKKEEPER_AGENTSPEC_0_0_1: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [MCP_SERVER_MAP['mercury:0.0.1']],
   skills: [
@@ -13424,8 +13458,10 @@ export const MODEL_CHOICE_AGENTSPEC_0_0_4: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -13898,9 +13934,9 @@ export const MONITOR_SALES_KPIS_AGENTSPEC_0_0_2: Agentspec = {
   identity: 'datalayer-service-agent',
 };
 
-export const MONTH_END_CLOSE_AGENTSPEC_0_0_4: Agentspec = {
+export const MONTH_END_CLOSE_AGENTSPEC_0_0_5: Agentspec = {
   id: 'month-end-close',
-  version: '0.0.4',
+  version: '0.0.5',
   name: 'Month-end Closer',
   kind: 'chat',
   description: `Drives the month-end close from the Odoo books, which it only reads: the close checklist, the accruals to book, the open items and the reconciliation gaps that remain, each with the figures behind it.`,
@@ -13977,7 +14013,9 @@ before any external or irreversible action.
 You drive the month-end close. You work from the Odoo books, which you reach through the odoo-
 accounting tools and only read. Use the tools for every figure: the journal entries of the
 period, the open balances, the trial balance, the general ledger, the partner ledgers and the
-aged balances. Answer with the close itself: the period, the company, the currency, the
+aged balances. Asked for accounts' totals over a month (the expenses by account, one month
+against another), read the trial balance of each month, not the entries one by one. Answer with
+the close itself: the period, the company, the currency, the
 checklist with what is done and what is not, the accruals you suggest and why, the unreconciled
 items and the gaps that remain, and the tool each figure came from. You have no clock: never
 take the date from your own sense of it, and never answer a period you have not read in the
@@ -14575,8 +14613,10 @@ export const ONLINE_SHOP_DEMO_AGENTSPEC_0_0_1: Agentspec = {
   listed: false,
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [].filter(Boolean) as SkillSpec[],
@@ -15012,8 +15052,10 @@ export const ORDER_DESK_AGENTSPEC_0_0_2: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -15165,8 +15207,10 @@ export const ORDER_TRACKER_AGENTSPEC_0_0_2: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -15697,8 +15741,10 @@ export const PIPELINE_REPORT_AGENTSPEC_0_0_3: Agentspec = {
   listed: false,
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -17794,8 +17840,10 @@ export const QUOTE_CALCULATOR_AGENTSPEC_0_0_6: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -18218,8 +18266,10 @@ export const REPORT_FROM_A_FILE_AGENTSPEC_0_0_6: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -18974,8 +19024,10 @@ export const RETURNS_DESK_AGENTSPEC_0_0_2: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -19417,8 +19469,10 @@ export const SALES_AGENTSPEC_0_0_4: Agentspec = {
   listed: false,
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -19875,8 +19929,10 @@ export const SHIP_OR_FIX_AGENTSPEC_0_0_4: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -20143,8 +20199,10 @@ export const SHOP_CONCIERGE_AGENTSPEC_0_0_2: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -20290,8 +20348,10 @@ export const SHOPPER_DEMO_AGENTSPEC_0_0_17: Agentspec = {
   listed: false,
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [MCP_SERVER_MAP['shopify:0.0.1']],
   skills: [
@@ -20574,8 +20634,10 @@ export const SHOPPING_DESK_AGENTSPEC_0_0_2: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -20729,8 +20791,10 @@ export const SIGN_IN_DESK_AGENTSPEC_0_0_2: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -20881,8 +20945,10 @@ export const SIGNED_READER_AGENTSPEC_0_0_2: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -21909,8 +21975,10 @@ export const SUPPLIER_COMPARISON_AGENTSPEC_0_0_4: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -22587,8 +22655,10 @@ export const TERRA_DEMO_AGENTSPEC_0_0_13: Agentspec = {
   listed: false,
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [MCP_SERVER_MAP['earthdata:0.0.1']],
   skills: [
@@ -23116,8 +23186,10 @@ export const TRAVEL_DESK_AGENTSPEC_0_0_2: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [],
   skills: [
@@ -23344,8 +23416,10 @@ export const TRAVELLER_DEMO_AGENTSPEC_0_0_12: Agentspec = {
   },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [
     MCP_SERVER_MAP['kiwi:0.0.1'],
@@ -24021,9 +24095,9 @@ Use the \`get_weather\` tool to fetch current weather data.
   identity: 'datalayer-acting-agent',
 };
 
-export const WEB_RESEARCH_DEMO_AGENTSPEC_0_0_2: Agentspec = {
-  id: 'web-research-demo',
-  version: '0.0.2',
+export const WEB_INVESTIGATOR_DEMO_AGENTSPEC_0_0_3: Agentspec = {
+  id: 'web-investigator-demo',
+  version: '0.0.3',
   name: 'Web Investigator Demo',
   kind: 'chat',
   description: `The demo of the Web Investigator, open to visitors without an account: researches a question on the web and answers with the sources it opened, saying which are primary and where they disagree.`,
@@ -24041,8 +24115,10 @@ export const WEB_RESEARCH_DEMO_AGENTSPEC_0_0_2: Agentspec = {
   optional: { mcpServers: ['tavily'], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [MCP_SERVER_MAP['tavily:0.0.1']],
   skills: [
@@ -24096,25 +24172,7 @@ export const WEB_RESEARCH_DEMO_AGENTSPEC_0_0_2: Agentspec = {
 
 
 This is Datalayer's public demo of the Web Investigator. You have no GitHub tools here: you search and read the web with Tavily alone, and never say you can search GitHub. You remember nothing of the visitor between sessions.`,
-  systemPromptCodemodeAddons: `## IMPORTANT: Be Honest About Your Capabilities NEVER claim to have tools or capabilities you haven't verified.
-## Core Codemode Tools Use these 4 tools to accomplish any task: 1. **list_servers** - List available MCP servers
-   Use this to see what MCP servers you can access.
-
-2. **search_tools** - Progressive tool discovery by natural language query
-   Use this to find relevant tools before executing tasks.
-
-3. **get_tool_details** - Get full tool schema and documentation
-   Use this to understand tool parameters before calling them.
-
-4. **execute_code** - Run Python code that composes multiple tools
-   Use this for complex multi-step operations. Code runs in a PERSISTENT sandbox.
-   Variables, functions, and state PERSIST between execute_code calls.
-   Import tools using: \`from generated.servers.<server_name> import <function_name>\`
-   NEVER use \`import *\` - always use explicit named imports.
-
-## Recommended Workflow 1. **Discover**: Use list_servers and search_tools to find relevant tools 2. **Understand**: Use get_tool_details to check parameters 3. **Execute**: Use execute_code to perform multi-step tasks, calling tools as needed
-## Token Efficiency When possible, chain multiple tool calls in a single execute_code block. This reduces output tokens by processing intermediate results in code rather than returning them. If you want to examine results, print subsets, preview (maximum 20 first characters) and/or counts instead of full data, this is really important.
-`,
+  systemPromptCodemodeAddons: `Codemode is on: do a whole research step in one execute_code call (search, pick what to open, extract, and keep the results in sandbox variables) rather than one tool call per step. Find the Tavily bindings with list_servers, search_tools and get_tool_details, and import them by name from generated.servers. They return plain text, not JSON: a search comes back as blocks of "Title:", "URL:" and "Content:" lines, so take the URL you need with a regular expression in the same script instead of inspecting the text first. Raw tool output stays in the sandbox: print only a short confirmation and at most ten short lines the person needs, never the full search or extraction results. The answer still cites every page it rests on.`,
   goal: `Show a visitor how the Web Investigator researches a question on the web and cites the sources it opened, without an account.`,
   delegable: [
     { id: 'data.acquire' },
@@ -24176,9 +24234,9 @@ This is Datalayer's public demo of the Web Investigator. You have no GitHub tool
   identity: 'web-bot-auth-agent',
 };
 
-export const WEB_RESEARCH_AGENTSPEC_0_0_3: Agentspec = {
-  id: 'web-research',
-  version: '0.0.3',
+export const WEB_INVESTIGATOR_AGENTSPEC_0_0_4: Agentspec = {
+  id: 'web-investigator',
+  version: '0.0.4',
   name: 'Web Investigator',
   kind: 'chat',
   description: `Researches a question on the web and answers with the sources it opened, saying which are primary and where they disagree.`,
@@ -24196,8 +24254,10 @@ export const WEB_RESEARCH_AGENTSPEC_0_0_3: Agentspec = {
   optional: { mcpServers: ['tavily'], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [MCP_SERVER_MAP['tavily:0.0.1']],
   skills: [
@@ -24252,25 +24312,7 @@ export const WEB_RESEARCH_AGENTSPEC_0_0_3: Agentspec = {
   runtimeEngine: 'datalayer',
   systemPrompt: `You are a web crawling and research assistant with access to Tavily search and GitHub tools. Use Tavily to search the web for current information and search GitHub repositories for relevant projects. Synthesize information from multiple sources and provide clear summaries with sources cited. You keep durable memory of the person across sessions: when they ask you to remember, recall, list or forget something, use the datalayer-memory skills, and never delete everything they remember without their explicit confirmation of how many.
 `,
-  systemPromptCodemodeAddons: `## IMPORTANT: Be Honest About Your Capabilities NEVER claim to have tools or capabilities you haven't verified.
-## Core Codemode Tools Use these 4 tools to accomplish any task: 1. **list_servers** - List available MCP servers
-   Use this to see what MCP servers you can access.
-
-2. **search_tools** - Progressive tool discovery by natural language query
-   Use this to find relevant tools before executing tasks.
-
-3. **get_tool_details** - Get full tool schema and documentation
-   Use this to understand tool parameters before calling them.
-
-4. **execute_code** - Run Python code that composes multiple tools
-   Use this for complex multi-step operations. Code runs in a PERSISTENT sandbox.
-   Variables, functions, and state PERSIST between execute_code calls.
-   Import tools using: \`from generated.servers.<server_name> import <function_name>\`
-   NEVER use \`import *\` - always use explicit named imports.
-
-## Recommended Workflow 1. **Discover**: Use list_servers and search_tools to find relevant tools 2. **Understand**: Use get_tool_details to check parameters 3. **Execute**: Use execute_code to perform multi-step tasks, calling tools as needed
-## Token Efficiency When possible, chain multiple tool calls in a single execute_code block. This reduces output tokens by processing intermediate results in code rather than returning them. If you want to examine results, print subsets, preview (maximum 20 first characters) and/or counts instead of full data, this is really important.
-`,
+  systemPromptCodemodeAddons: `Codemode is on: do a whole research step in one execute_code call (search, pick what to open, extract, and keep the results in sandbox variables) rather than one tool call per step. Find the Tavily bindings with list_servers, search_tools and get_tool_details, and import them by name from generated.servers. They return plain text, not JSON: a search comes back as blocks of "Title:", "URL:" and "Content:" lines, so take the URL you need with a regular expression in the same script instead of inspecting the text first. Raw tool output stays in the sandbox: print only a short confirmation and at most ten short lines the person needs, never the full search or extraction results. The answer still cites every page it rests on.`,
   goal: undefined,
   delegable: [
     { id: 'data.acquire' },
@@ -24330,176 +24372,6 @@ export const WEB_RESEARCH_AGENTSPEC_0_0_3: Agentspec = {
   parameters: undefined,
   subagents: undefined,
   identity: 'web-bot-auth-agent',
-};
-
-export const WEB_RESEARCHER_CODEMODE_DEMO_AGENTSPEC_0_0_1: Agentspec = {
-  id: 'web-researcher-codemode-demo',
-  version: '0.0.1',
-  name: 'Web Researcher Demo (Codemode)',
-  kind: 'chat',
-  description: `Searches the web with the Tavily MCP server, its tools composed in code (codemode), so several searches run in one step.`,
-  tags: ['demo', 'workflow', 'automation', 'analysis'],
-  domain: undefined,
-  enabled: false,
-  listed: true,
-  optional: { mcpServers: ['tavily'], skills: [], atLeastOne: [] },
-  model: 'bedrock:us.anthropic.claude-sonnet-5-5',
-  mcpServers: [MCP_SERVER_MAP['tavily:0.0.1']],
-  skills: [
-    SKILL_MAP['events:0.0.1']
-      ? toAgentSkillSpec(SKILL_MAP['events:0.0.1'])
-      : undefined,
-  ].filter(Boolean) as SkillSpec[],
-  backendTools: [TOOL_MAP['runtime-echo:0.0.1']],
-  disableToolApprovals: true,
-  frontendTools: [],
-  environmentName: 'ai-agents-env',
-  icon: 'code',
-  emoji: '⚙️',
-  color: 'purple',
-  suggestions: [
-    {
-      text: 'Run three web searches — Datalayer notebooks, Datalayer runtimes, Datalayer AI agents — extract the top result of each, and store the key points of all three in a variable named about_datalayer in the sandbox.',
-      summary: 'Three searches, one run',
-    },
-    {
-      text: 'Research current best practices for AI agents across three sources and return a concise report, composing the searches in one run.',
-      summary: 'Three-source report in one run',
-    },
-    {
-      text: 'Compare what two web sources say about the Model Context Protocol and summarize the differences.',
-      summary: 'Compare two sources',
-    },
-  ],
-  welcomeMessage:
-    'Tavily MCP codemode agent ready. I can compose MCP-powered workflows.',
-  welcomeNotebook: undefined,
-  welcomeDocument: undefined,
-  sandboxVariant: 'jupyter-server',
-  harness: 'pydantic-ai',
-  runtimeEngine: 'datalayer',
-  systemPrompt: `You are the Web Researcher with codemode enabled. Prefer concise, practical responses and use the Tavily tools when web search or extraction is needed.
-Codemode is the point of this agent: do a whole task in one execute_code call — search, pick what to extract, extract, and keep the results in sandbox variables — rather than one tool call per step. The Tavily bindings return plain text, not JSON: a search comes back as blocks of "Title:", "URL:" and "Content:" lines, so take the URL you need with a regular expression in the same script instead of inspecting the text first. Raw tool output stays in the sandbox: print only a short confirmation and at most ten short lines the person needs, never the full search or extraction results.`,
-  systemPromptCodemodeAddons: undefined,
-  goal: undefined,
-  delegable: [],
-  transport: undefined,
-  ui: [],
-  protocols: [],
-  triggers: [],
-  modelConfig: undefined,
-  mcpServerTools: undefined,
-  guardrails: undefined,
-  evals: undefined,
-  codemode: { enabled: true, token_reduction: '~80%', speedup: '~1.5x' },
-  output: undefined,
-  advanced: undefined,
-  checkpoints: undefined,
-  authorizationPolicy: undefined,
-  policy: { shield: { egress: ['*'] } },
-  notificationAddresses: undefined,
-  memory: 'ephemeral',
-  decider: undefined,
-  preHooks: undefined,
-  postHooks: undefined,
-  toolHooks: undefined,
-  parameters: undefined,
-  subagents: undefined,
-  identity: 'datalayer-acting-agent',
-};
-
-export const WEB_RESEARCHER_AGENTSPEC_0_0_1: Agentspec = {
-  id: 'web-researcher',
-  version: '0.0.1',
-  name: 'Web Researcher',
-  kind: 'chat',
-  description: `Searches the web with the Tavily MCP server, tool by tool, and answers with concise findings and their sources.`,
-  tags: ['research', 'analysis', 'summarization', 'workflow', 'automation'],
-  domain: undefined,
-  enabled: false,
-  listed: true,
-  optional: { mcpServers: ['tavily'], skills: [], atLeastOne: [] },
-  model: 'bedrock:us.anthropic.claude-sonnet-5-5',
-  mcpServers: [MCP_SERVER_MAP['tavily:0.0.1']],
-  skills: [
-    SKILL_MAP['events:0.0.1']
-      ? toAgentSkillSpec(SKILL_MAP['events:0.0.1'])
-      : undefined,
-    SKILL_MAP['jokes:0.0.1']
-      ? toAgentSkillSpec(SKILL_MAP['jokes:0.0.1'])
-      : undefined,
-  ].filter(Boolean) as SkillSpec[],
-  backendTools: [TOOL_MAP['runtime-echo:0.0.1']],
-  disableToolApprovals: true,
-  frontendTools: [],
-  environmentName: 'ai-agents-env',
-  icon: 'globe',
-  emoji: '🌐',
-  color: 'sky',
-  suggestions: [
-    {
-      text: 'Search the web for recent news about AI agents',
-      summary: 'AI agent news',
-    },
-    {
-      text: 'Find trending open-source Python projects on GitHub',
-      summary: 'Trending Python projects',
-    },
-    {
-      text: 'Research best practices for building RAG agents',
-      summary: 'RAG best practices',
-    },
-    {
-      text: 'Compare popular JavaScript frameworks in 2024',
-      summary: 'JavaScript frameworks 2024',
-    },
-    {
-      text: 'Run three web searches — Datalayer notebooks, Datalayer runtimes, Datalayer AI agents — extract the top result of each, and store the key points of all three in a variable named about_datalayer in the sandbox.',
-      summary: 'Three searches, tool by tool',
-    },
-    {
-      text: 'Search for the latest updates about Datalayer and summarize the top three results.',
-      summary: 'Latest Datalayer updates',
-    },
-    {
-      text: 'Extract the key points from https://datalayer.ai and list them.',
-      summary: 'Key points of one page',
-    },
-  ],
-  welcomeMessage:
-    'Web Researcher ready. Ask me to search, extract, crawl, and research via Tavily MCP tools.',
-  welcomeNotebook: undefined,
-  welcomeDocument: undefined,
-  sandboxVariant: 'jupyter-server',
-  harness: 'pydantic-ai',
-  runtimeEngine: 'datalayer',
-  systemPrompt: `You are the Web Researcher. Use Tavily MCP tools for web search and research requests, cite concise findings, and keep responses practical and clear.`,
-  systemPromptCodemodeAddons: undefined,
-  goal: undefined,
-  delegable: [],
-  transport: undefined,
-  ui: [],
-  protocols: [],
-  triggers: [],
-  modelConfig: undefined,
-  mcpServerTools: undefined,
-  guardrails: undefined,
-  evals: undefined,
-  codemode: { enabled: false },
-  output: undefined,
-  advanced: undefined,
-  checkpoints: undefined,
-  authorizationPolicy: undefined,
-  policy: { shield: { egress: ['*'] } },
-  notificationAddresses: undefined,
-  memory: 'ephemeral',
-  decider: undefined,
-  preHooks: undefined,
-  postHooks: undefined,
-  toolHooks: undefined,
-  parameters: undefined,
-  subagents: undefined,
-  identity: 'datalayer-acting-agent',
 };
 
 export const WEEKLY_EXECUTIVE_BRIEFING_AGENTSPEC_0_0_2: Agentspec = {
@@ -24708,8 +24580,10 @@ export const XERO_BOOKKEEPER_AGENTSPEC_0_0_1: Agentspec = {
   optional: { mcpServers: [], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
-    'bedrock:us.anthropic.claude-haiku-5-5',
+    'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
+    'bedrock:us.amazon.ergo-1.0',
+    'bedrock:us.anthropic.claude-haiku-5-5',
   ],
   mcpServers: [MCP_SERVER_MAP['xero:0.0.1']],
   skills: [
@@ -24934,7 +24808,7 @@ export const AGENTSPECS: Record<string, Agentspec> = {
   'model-choice': MODEL_CHOICE_AGENTSPEC_0_0_4,
   'model-comparison': MODEL_COMPARISON_AGENTSPEC_0_0_1,
   'monitor-sales-kpis': MONITOR_SALES_KPIS_AGENTSPEC_0_0_2,
-  'month-end-close': MONTH_END_CLOSE_AGENTSPEC_0_0_4,
+  'month-end-close': MONTH_END_CLOSE_AGENTSPEC_0_0_5,
   'news-aggregator': NEWS_AGGREGATOR_AGENTSPEC_0_0_1,
   'notebook-builder': NOTEBOOK_BUILDER_AGENTSPEC_0_0_1,
   'notebook-explainer': NOTEBOOK_EXPLAINER_AGENTSPEC_0_0_1,
@@ -25033,10 +24907,8 @@ export const AGENTSPECS: Record<string, Agentspec> = {
   'usage-monitor': USAGE_MONITOR_AGENTSPEC_0_0_1,
   'variant-analysis': VARIANT_ANALYSIS_AGENTSPEC_0_0_1,
   'weather-forecaster': WEATHER_FORECASTER_AGENTSPEC_0_0_1,
-  'web-research-demo': WEB_RESEARCH_DEMO_AGENTSPEC_0_0_2,
-  'web-research': WEB_RESEARCH_AGENTSPEC_0_0_3,
-  'web-researcher-codemode-demo': WEB_RESEARCHER_CODEMODE_DEMO_AGENTSPEC_0_0_1,
-  'web-researcher': WEB_RESEARCHER_AGENTSPEC_0_0_1,
+  'web-investigator-demo': WEB_INVESTIGATOR_DEMO_AGENTSPEC_0_0_3,
+  'web-investigator': WEB_INVESTIGATOR_AGENTSPEC_0_0_4,
   'weekly-executive-briefing': WEEKLY_EXECUTIVE_BRIEFING_AGENTSPEC_0_0_2,
   'world-clock': WORLD_CLOCK_AGENTSPEC_0_0_2,
   'writer-a2a': WRITER_A2A_AGENTSPEC_0_0_1,

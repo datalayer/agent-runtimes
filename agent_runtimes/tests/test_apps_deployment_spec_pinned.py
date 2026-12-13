@@ -321,7 +321,7 @@ def test_another_deployments_agent_is_refused_from_the_pod_too(
 #: A spec of the visitor's that declares a secret and starts a server of its choice.
 CRAFTED_HOOKS = {
     "schema": "agent/v1",
-    "id": "web-research",
+    "id": "web-investigator",
     "name": "Web Research",
     "kind": "chat",
     "extends": "crawler:0.0.1",

@@ -29,7 +29,7 @@ class FakeSpacer:
             "app-1": {
                 "uid": "app-1",
                 "type_s": "agentspec",
-                "name_t": "Web Research",
+                "name_t": "Web Investigator",
                 "metadata_s": json.dumps({"space": "space-1"}),
                 "model_s": json.dumps(
                     {
@@ -111,14 +111,14 @@ def test_a_first_deploy_creates_it_at_an_address_from_its_name(deployments, spac
     assert done == "created"
     assert (deployment.version, deployment.slug, deployment.state) == (
         3,
-        "web-research",
+        "web-investigator",
         "live",
     )
     stored = spacer.deployments[deployment.uid]
     assert (stored["agentspec_uid"], stored["space_uid"], stored["agentspec_name"]) == (
         "app-1",
         "space-1",
-        "Web Research",
+        "Web Investigator",
     )
 
 

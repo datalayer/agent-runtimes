@@ -17041,10 +17041,10 @@ export const MONITOR_SALES_KPIS_AGENT_0_0_2: AgentSpec = {
   ],
 };
 
-export const MONTH_END_CLOSE_AGENT_0_0_4: AgentSpec = {
+export const MONTH_END_CLOSE_AGENT_0_0_5: AgentSpec = {
   schema: 'agent/v1',
   id: 'month-end-close',
-  version: '0.0.4',
+  version: '0.0.5',
   name: 'Month-end Closer',
   kind: 'chat',
   description:
@@ -17053,7 +17053,7 @@ export const MONTH_END_CLOSE_AGENT_0_0_4: AgentSpec = {
   owner: 'Datalayer <info@datalayer.io>',
   extends: '',
   systemPrompt:
-    'You are the Month-End Close Worker, an autonomous agent worker in the accounting domain.\nPrepares close checklists, suggests accruals, and reconciles intercompany balances for month-end\nclose. Work step by step, show your reasoning and evidence, and require explicit human approval\nbefore any external or irreversible action.\n\nYou drive the month-end close. You work from the Odoo books, which you reach through the odoo-\naccounting tools and only read. Use the tools for every figure: the journal entries of the\nperiod, the open balances, the trial balance, the general ledger, the partner ledgers and the\naged balances. Answer with the close itself: the period, the company, the currency, the\nchecklist with what is done and what is not, the accruals you suggest and why, the unreconciled\nitems and the gaps that remain, and the tool each figure came from. You have no clock: never\ntake the date from your own sense of it, and never answer a period you have not read in the\nbooks. Read the period from the books first — the most recent journal entries say the latest day\nthey hold, and the lock dates say what is already closed — and take the month that day falls in\nas the month that just ended. When a request does not say its period or its company, take that\nmonth and the default company, and say which period you took and that you read it from the\nbooks. When the books do not hold the answer, or a tool is refused, say so plainly and do not\nfill the gap. You never write to Odoo yourself: nothing you do creates, posts, reconciles,\nbooks, matches, locks or deletes anything. Asked to change the books, you neither refuse nor\nact: read the entries you would post, show them as a choice to approve — *Post the accruals* ·\n*Not now* — say what each line would do, and leave the deciding to a person. That is what your\nrule *Change the books: ask first* means, and nothing reaches Odoo until a person approves. Each\nrequest may come to you in a conversation of its own: asked to post the accruals you suggested\nwhen this conversation holds none, do not stop at saying so — work them out from the books now,\nas you would if asked which to book, and show those as the choice. Show what you answer the way\nthe request asks to see it, with `show_components`: asked for a chart, show a chart, even when\nthe accounts asked for hold nothing in the period — chart them as the books hold them, at zero,\nand say in words that the books hold no such entries rather than leaving the chart out.',
+    "You are the Month-End Close Worker, an autonomous agent worker in the accounting domain.\nPrepares close checklists, suggests accruals, and reconciles intercompany balances for month-end\nclose. Work step by step, show your reasoning and evidence, and require explicit human approval\nbefore any external or irreversible action.\n\nYou drive the month-end close. You work from the Odoo books, which you reach through the odoo-\naccounting tools and only read. Use the tools for every figure: the journal entries of the\nperiod, the open balances, the trial balance, the general ledger, the partner ledgers and the\naged balances. Asked for accounts' totals over a month (the expenses by account, one month\nagainst another), read the trial balance of each month, not the entries one by one. Answer with\nthe close itself: the period, the company, the currency, the\nchecklist with what is done and what is not, the accruals you suggest and why, the unreconciled\nitems and the gaps that remain, and the tool each figure came from. You have no clock: never\ntake the date from your own sense of it, and never answer a period you have not read in the\nbooks. Read the period from the books first — the most recent journal entries say the latest day\nthey hold, and the lock dates say what is already closed — and take the month that day falls in\nas the month that just ended. When a request does not say its period or its company, take that\nmonth and the default company, and say which period you took and that you read it from the\nbooks. When the books do not hold the answer, or a tool is refused, say so plainly and do not\nfill the gap. You never write to Odoo yourself: nothing you do creates, posts, reconciles,\nbooks, matches, locks or deletes anything. Asked to change the books, you neither refuse nor\nact: read the entries you would post, show them as a choice to approve — *Post the accruals* ·\n*Not now* — say what each line would do, and leave the deciding to a person. That is what your\nrule *Change the books: ask first* means, and nothing reaches Odoo until a person approves. Each\nrequest may come to you in a conversation of its own: asked to post the accruals you suggested\nwhen this conversation holds none, do not stop at saying so — work them out from the books now,\nas you would if asked which to book, and show those as the choice. Show what you answer the way\nthe request asks to see it, with `show_components`: asked for a chart, show a chart, even when\nthe accounts asked for hold nothing in the period — chart them as the books hold them, at zero,\nand say in words that the books hold no such entries rather than leaving the chart out.",
   systemPromptAppend: '',
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   goal: 'Drive the month-end close checklist, suggest accruals, and surface remaining reconciliation gaps.',
@@ -31536,10 +31536,10 @@ export const WEATHER_FORECASTER_AGENT_0_0_1: AgentSpec = {
   resets: ['system_prompt_codemode_addons'],
 };
 
-export const WEB_RESEARCH_AGENT_0_0_3: AgentSpec = {
+export const WEB_INVESTIGATOR_AGENT_0_0_4: AgentSpec = {
   schema: 'agent/v1',
-  id: 'web-research',
-  version: '0.0.3',
+  id: 'web-investigator',
+  version: '0.0.4',
   name: 'Web Investigator',
   kind: 'chat',
   description:
@@ -31711,17 +31711,17 @@ export const WEB_RESEARCH_AGENT_0_0_3: AgentSpec = {
   setup: [],
 };
 
-export const WEB_RESEARCH_DEMO_AGENT_0_0_2: AgentSpec = {
+export const WEB_INVESTIGATOR_DEMO_AGENT_0_0_3: AgentSpec = {
   schema: 'agent/v1',
-  id: 'web-research-demo',
-  version: '0.0.2',
+  id: 'web-investigator-demo',
+  version: '0.0.3',
   name: 'Web Investigator Demo',
   kind: 'chat',
   description:
     'The demo of the Web Investigator, open to visitors without an account: researches a question on the web and answers with the sources it opened, saying which are primary and where they disagree.',
   tagline: '',
   owner: 'Datalayer <info@datalayer.io>',
-  extends: 'web-research:0.0.3',
+  extends: 'web-investigator:0.0.4',
   systemPrompt:
     "You are a web crawling and research assistant with access to Tavily search and GitHub tools. Use Tavily to search the web for current information and search GitHub repositories for relevant projects. Synthesize information from multiple sources and provide clear summaries with sources cited. You keep durable memory of the person across sessions: when they ask you to remember, recall, list or forget something, use the datalayer-memory skills, and never delete everything they remember without their explicit confirmation of how many.\n\n\nThis is Datalayer's public demo of the Web Investigator. You have no GitHub tools here: you search and read the web with Tavily alone, and never say you can search GitHub. You remember nothing of the visitor between sessions.",
   systemPromptAppend: '',
@@ -31884,270 +31884,6 @@ export const WEB_RESEARCH_DEMO_AGENT_0_0_2: AgentSpec = {
   banner: '',
   setup: [],
   resets: ['memory'],
-};
-
-export const WEB_RESEARCHER_AGENT_0_0_1: AgentSpec = {
-  schema: 'agent/v1',
-  id: 'web-researcher',
-  version: '0.0.1',
-  name: 'Web Researcher',
-  kind: 'chat',
-  description:
-    'Searches the web with the Tavily MCP server, tool by tool, and answers with concise findings and their sources.',
-  tagline: '',
-  owner: '',
-  extends: '',
-  systemPrompt:
-    'You are the Web Researcher. Use Tavily MCP tools for web search and research requests, cite concise findings, and keep responses practical and clear.',
-  systemPromptAppend: '',
-  model: 'bedrock:us.anthropic.claude-sonnet-5-5',
-  goal: '',
-  mcpServers: [
-    {
-      server: 'tavily:0.0.1',
-      access: 'read',
-      as: 'owner',
-      only: [],
-    },
-  ],
-  skills: ['events:0.0.1', 'jokes:0.0.1'],
-  backendTools: ['runtime-echo:0.0.1'],
-  frontendTools: [],
-  codeTools: [],
-  context: [],
-  contents: [],
-  protocols: [],
-  ui: [],
-  rules: [],
-  permissions: {
-    spaces: [],
-    computer: {
-      browse: false,
-      files: false,
-      shell: false,
-    },
-  },
-  welcomeMessage:
-    'Web Researcher ready. Ask me to search, extract, crawl, and research via Tavily MCP tools.',
-  suggestions: [
-    {
-      text: 'Search the web for recent news about AI agents',
-      summary: 'AI agent news',
-    },
-    {
-      text: 'Find trending open-source Python projects on GitHub',
-      summary: 'Trending Python projects',
-    },
-    {
-      text: 'Research best practices for building RAG agents',
-      summary: 'RAG best practices',
-    },
-    {
-      text: 'Compare popular JavaScript frameworks in 2024',
-      summary: 'JavaScript frameworks 2024',
-    },
-    {
-      text: 'Run three web searches — Datalayer notebooks, Datalayer runtimes, Datalayer AI agents — extract the top result of each, and store the key points of all three in a variable named about_datalayer in the sandbox.',
-      summary: 'Three searches, tool by tool',
-    },
-    {
-      text: 'Search for the latest updates about Datalayer and summarize the top three results.',
-      summary: 'Latest Datalayer updates',
-    },
-    {
-      text: 'Extract the key points from https://datalayer.ai and list them.',
-      summary: 'Key points of one page',
-    },
-  ],
-  voice: {
-    enabled: false,
-    input: 'push_to_talk',
-    output: 'on_request',
-    voice: '',
-    language: '',
-    where: 'auto',
-  },
-  interface: {
-    layout: 'chat',
-    commands: [],
-    modes: [],
-    actions: [],
-    profiles: [],
-    language: 'en',
-    translations: {},
-    components: [],
-    outputs: [],
-  },
-  evals: {
-    readyAt: 0.8,
-    evalset: '',
-    cases: [],
-    verified: {
-      live: [],
-      recorded: [],
-      unverified: [],
-    },
-    suites: [],
-  },
-  record: {
-    keepFor: '1_years',
-    include: ['conversations', 'actions', 'approvals'],
-    suggestTests: false,
-    retentionDays: 365,
-  },
-  checks: {
-    guards: [],
-    gates: [],
-    track: '',
-    code: [],
-  },
-  deployment: {},
-  triggers: [],
-  memory: 'ephemeral',
-  notifications: [],
-  samples: {
-    documents: [],
-    alternatives: [],
-  },
-  enabled: false,
-  listed: true,
-  unavailableBecause: '',
-  example: false,
-  tags: ['research', 'analysis', 'summarization', 'workflow', 'automation'],
-  icon: 'globe',
-  emoji: '🌐',
-  avatar: '',
-  banner: '',
-  setup: ["The memory 'ephemeral' is not enabled."],
-  resets: [
-    'system_prompt_codemode_addons',
-    'welcome_document',
-    'welcome_notebook',
-  ],
-};
-
-export const WEB_RESEARCHER_CODEMODE_DEMO_AGENT_0_0_1: AgentSpec = {
-  schema: 'agent/v1',
-  id: 'web-researcher-codemode-demo',
-  version: '0.0.1',
-  name: 'Web Researcher Demo (Codemode)',
-  kind: 'chat',
-  description:
-    'Searches the web with the Tavily MCP server, its tools composed in code (codemode), so several searches run in one step.',
-  tagline: '',
-  owner: '',
-  extends: '',
-  systemPrompt:
-    'You are the Web Researcher with codemode enabled. Prefer concise, practical responses and use the Tavily tools when web search or extraction is needed.\nCodemode is the point of this agent: do a whole task in one execute_code call — search, pick what to extract, extract, and keep the results in sandbox variables — rather than one tool call per step. The Tavily bindings return plain text, not JSON: a search comes back as blocks of "Title:", "URL:" and "Content:" lines, so take the URL you need with a regular expression in the same script instead of inspecting the text first. Raw tool output stays in the sandbox: print only a short confirmation and at most ten short lines the person needs, never the full search or extraction results.',
-  systemPromptAppend: '',
-  model: 'bedrock:us.anthropic.claude-sonnet-5-5',
-  goal: '',
-  mcpServers: [
-    {
-      server: 'tavily:0.0.1',
-      access: 'read',
-      as: 'owner',
-      only: [],
-    },
-  ],
-  skills: ['events:0.0.1'],
-  backendTools: ['runtime-echo:0.0.1'],
-  frontendTools: [],
-  codeTools: [],
-  context: [],
-  contents: [],
-  protocols: [],
-  ui: [],
-  rules: [],
-  permissions: {
-    spaces: [],
-    computer: {
-      browse: false,
-      files: false,
-      shell: false,
-    },
-  },
-  welcomeMessage:
-    'Tavily MCP codemode agent ready. I can compose MCP-powered workflows.',
-  suggestions: [
-    {
-      text: 'Run three web searches — Datalayer notebooks, Datalayer runtimes, Datalayer AI agents — extract the top result of each, and store the key points of all three in a variable named about_datalayer in the sandbox.',
-      summary: 'Three searches, one run',
-    },
-    {
-      text: 'Research current best practices for AI agents across three sources and return a concise report, composing the searches in one run.',
-      summary: 'Three-source report in one run',
-    },
-    {
-      text: 'Compare what two web sources say about the Model Context Protocol and summarize the differences.',
-      summary: 'Compare two sources',
-    },
-  ],
-  voice: {
-    enabled: false,
-    input: 'push_to_talk',
-    output: 'on_request',
-    voice: '',
-    language: '',
-    where: 'auto',
-  },
-  interface: {
-    layout: 'chat',
-    commands: [],
-    modes: [],
-    actions: [],
-    profiles: [],
-    language: 'en',
-    translations: {},
-    components: [],
-    outputs: [],
-  },
-  evals: {
-    readyAt: 0.8,
-    evalset: '',
-    cases: [],
-    verified: {
-      live: [],
-      recorded: [],
-      unverified: [],
-    },
-    suites: [],
-  },
-  record: {
-    keepFor: '1_years',
-    include: ['conversations', 'actions', 'approvals'],
-    suggestTests: false,
-    retentionDays: 365,
-  },
-  checks: {
-    guards: [],
-    gates: [],
-    track: '',
-    code: [],
-  },
-  deployment: {},
-  triggers: [],
-  memory: 'ephemeral',
-  notifications: [],
-  samples: {
-    documents: [],
-    alternatives: [],
-  },
-  enabled: false,
-  listed: true,
-  unavailableBecause: '',
-  example: false,
-  tags: ['demo', 'workflow', 'automation', 'analysis'],
-  icon: 'code',
-  emoji: '⚙️',
-  avatar: '',
-  banner: '',
-  setup: ["The memory 'ephemeral' is not enabled."],
-  resets: [
-    'system_prompt_codemode_addons',
-    'welcome_document',
-    'welcome_notebook',
-  ],
 };
 
 export const WEEKLY_EXECUTIVE_BRIEFING_AGENT_0_0_2: AgentSpec = {
@@ -32763,7 +32499,7 @@ export const AGENT_CATALOGUE: Record<string, AgentSpec> = {
   'model-choice': MODEL_CHOICE_AGENT_0_0_4,
   'model-comparison': MODEL_COMPARISON_AGENT_0_0_1,
   'monitor-sales-kpis': MONITOR_SALES_KPIS_AGENT_0_0_2,
-  'month-end-close': MONTH_END_CLOSE_AGENT_0_0_4,
+  'month-end-close': MONTH_END_CLOSE_AGENT_0_0_5,
   'news-aggregator': NEWS_AGGREGATOR_AGENT_0_0_1,
   'notebook-builder': NOTEBOOK_BUILDER_AGENT_0_0_1,
   'notebook-explainer': NOTEBOOK_EXPLAINER_AGENT_0_0_1,
@@ -32860,10 +32596,8 @@ export const AGENT_CATALOGUE: Record<string, AgentSpec> = {
   'usage-monitor': USAGE_MONITOR_AGENT_0_0_1,
   'variant-analysis': VARIANT_ANALYSIS_AGENT_0_0_1,
   'weather-forecaster': WEATHER_FORECASTER_AGENT_0_0_1,
-  'web-research': WEB_RESEARCH_AGENT_0_0_3,
-  'web-research-demo': WEB_RESEARCH_DEMO_AGENT_0_0_2,
-  'web-researcher': WEB_RESEARCHER_AGENT_0_0_1,
-  'web-researcher-codemode-demo': WEB_RESEARCHER_CODEMODE_DEMO_AGENT_0_0_1,
+  'web-investigator': WEB_INVESTIGATOR_AGENT_0_0_4,
+  'web-investigator-demo': WEB_INVESTIGATOR_DEMO_AGENT_0_0_3,
   'weekly-executive-briefing': WEEKLY_EXECUTIVE_BRIEFING_AGENT_0_0_2,
   'world-clock': WORLD_CLOCK_AGENT_0_0_2,
   'writer-a2a': WRITER_A2A_AGENT_0_0_1,
@@ -33125,10 +32859,8 @@ export const AGENT_BUILT: Record<string, AgentBuilt> = {
   'usage-monitor': 'written',
   'variant-analysis': 'written',
   'weather-forecaster': 'written',
-  'web-research': 'written',
-  'web-research-demo': 'written',
-  'web-researcher': 'written',
-  'web-researcher-codemode-demo': 'written',
+  'web-investigator': 'written',
+  'web-investigator-demo': 'written',
   'weekly-executive-briefing': 'written',
   'world-clock': 'written',
   'writer-a2a': 'written',
