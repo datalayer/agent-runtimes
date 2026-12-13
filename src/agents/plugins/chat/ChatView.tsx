@@ -2824,7 +2824,10 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
               // placeholder does: a dead control with no explanation is worse
               // than an absent one.
               disabled={chatDisabled}
-              disableReason={disabledReason}
+              // While the visitor's key is asked for, the key's indicator
+              // says so (its icon glows, its tooltip has the words): no line
+              // that takes room under the title and then leaves.
+              disableReason={anonymousValidating ? undefined : disabledReason}
               protocol={protocol}
               /*
                 The page's own tools — a host page's functions, an
@@ -3040,9 +3043,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
                     ]
                   : []),
                 // The temporary key's clock.
-                ...(anonymousState &&
-                !anonymousState.validating &&
-                !anonymousState.refused
+                ...(anonymousState && !anonymousState.refused
                   ? [
                       {
                         key: 'anonymous-key-clock',

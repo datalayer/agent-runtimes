@@ -29,7 +29,10 @@ import { Text } from '@primer/react';
    sign-in form and the whole in-page harness, and a plugin that only draws a
    countdown should not put either in the graph of every host that mounts
    it. */
-import { AnonymousKeyTimer } from '@datalayer/core/lib/components/anonymous/AnonymousKeyTimer';
+import {
+  AnonymousKeyPending,
+  AnonymousKeyTimer,
+} from '@datalayer/core/lib/components/anonymous/AnonymousKeyTimer';
 import {
   useAnonymousSession,
   useAnonymousSessionStore,
@@ -94,13 +97,13 @@ export function AnonymousKeyBadge({
 
   // Before a key lands there is no clock to draw yet — only which way it went.
   if (!session.expiresAt) {
-    return (
-      <Text
-        sx={{ fontSize: 0, color: session.error ? 'danger.fg' : 'fg.muted' }}
-        title={session.error}
-      >
-        {session.error ? 'No trial key' : 'Getting a trial key…'}
+    return session.error ? (
+      <Text sx={{ fontSize: 0, color: 'danger.fg' }} title={session.error}>
+        No trial key
       </Text>
+    ) : (
+      // On its way: the indicator itself says so, glowing, with its tooltip.
+      <AnonymousKeyPending label="Getting a trial key…" />
     );
   }
 

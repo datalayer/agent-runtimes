@@ -190,6 +190,17 @@ describe('the limited-preview indicator', () => {
     expect(container.querySelector('[data-limited-preview-turns]')).toBeNull();
   });
 
+  it('says the key is on its way in the key’s own indicator, with no header', () => {
+    const { container } = draw(state({ validating: true, headerShown: false }));
+    const pending = container.querySelector(
+      '[data-anonymous-key-clock="validating"] [data-anonymous-key-pending]',
+    );
+    expect(pending?.getAttribute('aria-label')).toBe(
+      'Getting a visitor’s key…',
+    );
+    expect(pending?.getAttribute('title')).toContain('temporary key');
+  });
+
   it('holds the key’s clock when the chat draws no header', () => {
     const { container } = draw(state({ headerShown: false }));
     expect(
