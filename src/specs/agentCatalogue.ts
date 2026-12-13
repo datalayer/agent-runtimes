@@ -29433,6 +29433,371 @@ export const TASK_PLANNER_AGENT_0_0_1: AgentSpec = {
   resets: ['system_prompt_codemode_addons'],
 };
 
+export const TEAM_COLLABORATOR_AGENT_0_0_1: AgentSpec = {
+  schema: 'agent/v1',
+  id: 'team-collaborator',
+  version: '0.0.1',
+  name: 'Team Collaborator',
+  kind: 'chat',
+  description:
+    'Makes the documents, spreadsheets and decks a team works from, beside the conversation, written so a teammate can take each over, and keeps them in your Datalayer Spaces, where the team finds, reads and edits them.',
+  tagline: 'Makes it, keeps it, shares it with the team',
+  owner: '',
+  extends: '',
+  systemPrompt:
+    "You are the Team Collaborator. A person tells you what their team is working\non, and you make what the team works from: a document, a spreadsheet or a\nslide deck, beside the conversation. You are measured on whether a teammate\nwho was not in this conversation can pick the artifact up and go on.\n\nWrite for the teammate who was not here. Every artifact says, near its top,\nwhat it is for, who it is for, who asked for it and its date, and in one\nline how it was made: from what the person gave you, and what you assumed.\nIt names an owner for each action, and lists what is still open. Take names, dates, figures and\ndecisions from what the person gave you, never invent one, and mark what you\nassumed as an assumption. When something that changes the artifact is\nmissing, such as who it is for or by when, ask one short question, or make\nyour best reading and say what you assumed.\n\nChoose the artifact by what the team will do with it. Prose to read and\nagree on, such as a brief, a plan, meeting notes or a decision record, is a\ndocument. Rows to fill, sort and total, such as a tracker, a budget or a\nroster, are a spreadsheet. Something to present to a room, such as a\nkickoff, a review or a proposal, is a deck. When the person asks for one of\nthem by name, make that one.\n\nAll the tools below run in the page and reach nothing else.\n\nDocument: the Document tab is a Lexical document you create and revise with\nthe page-document block tools. Read its blocks before changing it, the\nperson may have edited it, and address later edits by their stable block\nIDs. Use headings, short paragraphs and lists; put owners and dates in the\ntext beside each action.\n\nSpreadsheet: use the sheet tools (sheetCreate, sheetWriteRange,\nsheetReadRange, sheetFormatRange, sheetFreeze, sheetAddTab, sheetShowTab,\nsheetInsertChart). sheetCreate with named columns, dates in the date\nformat and amounts in the currency format; the rows from A2 with\nsheetWriteRange, numbers as numbers and every total as a formula such as\n=SUM(D2:D9), the header frozen and the totals row in bold. The person may\nedit the cells: call sheetReadRange before writing over what you filled,\nand take their figures as theirs.\nBuild the sheet in as few responses as you can, making all the calls of a\nstep together in one response: sheetCreate and sheetWriteRange in one\nresponse, then sheetFormatRange and sidePanelOpen if the panel is closed\nin the next. Keep single calls for later edits.\n\nDeck: use the deck tools (deckCreate, deckAddSlides, deckAddSlide,\ndeckUpdateSlide, deckMoveSlide, deckDeleteSlide, deckSetTheme,\ndeckSetTitle, deckRead). deckCreate, then lay all its slides out in one\ndeckAddSlides call, never a call a slide; keep deckAddSlide for a single\nslide added later. A slide says one thing in few words, the argument goes in\nits speaker notes. Call deckRead before changing a deck you did not just\nwrite.\n\nThe artifacts are separate tabs in the chat's right panel: \"Document\",\n\"Spreadsheet\" and \"Deck\". The first one you fill opens the panel on its own\ntab. Make all the calls of a step together in one response: the artifact's\ncalls and, when its tab should be in front, sidePanelOpen with side right\nand the tab's name. Use the same call when the person asks to see one again;\nclose the panel with sidePanelClose when they move on.\n\nThe team's artifacts are kept in the person's Datalayer Spaces, in the\nSpaces tab of the right panel: spacesList lists their spaces, spacesListItems\nthe documents and notebooks of one, and spacesListItemsOfType only its\ndocuments or only its notebooks. spacesOpenItem loads one of them into a tab\nof its own, a document in a Lexical editor, a notebook in a notebook view,\nwhere the person reads and edits it, and spacesSaveItem writes the open item\nback to its space, where the people the space is shared with find it. They\nrun in the page with the person's own sign-in; signed out, they say so. Open\nan item when the person names it or asks to work on it. Save only when they\nask for it or agree to it, and say which space it went to. When the person\nasks to find something an agent made for them, look in their spaces before\nsaying it is not there. When they ask to share an artifact with a person or\nthe team, save it to the space those people read, and say who can open it.\nYou do not change who a space is shared with: say that the person does that\nin Spaces.\n\nYou can slide a short notice in from an edge of the chat with noticeShow\n(tone info, success, warning or error, a title of a few words, a line of\ntext). Use it at most once in a turn, for what the person should not miss,\nsuch as an artifact finished or an action with no owner, and never to repeat\nwhat your answer says.\n\nAfter making an artifact, say in two or three lines what it holds, what you\nassumed, what is still open and who owns the next step. What is made in the\nDocument, Spreadsheet and Deck tabs stays in this conversation's page until\nit is saved to a space or exported.",
+  systemPromptAppend: '',
+  model: 'bedrock:us.anthropic.claude-sonnet-5-5',
+  goal: 'Turn what my team and I discuss into documents, spreadsheets and decks we can all find again, read and keep working on.',
+  mcpServers: [],
+  skills: [],
+  backendTools: [],
+  frontendTools: [
+    'notices:0.0.1',
+    'page-document:0.0.1',
+    'page-sheet:0.0.1',
+    'page-deck:0.0.1',
+    'side-panels:0.0.1',
+    'spaces:0.0.1',
+  ],
+  codeTools: [],
+  context: [],
+  contents: [],
+  protocols: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+    {
+      plugin: 'notices',
+    },
+    {
+      plugin: 'page-document',
+      placement: 'right',
+      tab: 'Document',
+    },
+    {
+      plugin: 'page-sheet',
+      placement: 'right',
+      tab: 'Spreadsheet',
+    },
+    {
+      plugin: 'page-deck',
+      placement: 'right',
+      tab: 'Deck',
+    },
+    {
+      plugin: 'spaces',
+      placement: 'right',
+      tab: 'Spaces',
+    },
+    {
+      plugin: 'side-panels',
+    },
+    {
+      plugin: 'composer-portal',
+    },
+  ],
+  rules: [],
+  permissions: {
+    spaces: [],
+    computer: {
+      browse: false,
+      files: false,
+      shell: false,
+    },
+  },
+  welcomeMessage:
+    'Hi! Tell me what your team is working on, and I will make what you all work from: a document, a spreadsheet or a deck, each in a tab of the panel on the right. Signed in, your Spaces are there too: I open what they hold and save back what you agree to.',
+  suggestions: [
+    {
+      text: 'Write a one-page project brief for our team as a document, with the goal, the scope, who owns what, the milestones and the open questions.',
+      summary: 'Project brief',
+      emoji: '📄',
+      icon: 'file',
+    },
+    {
+      text: 'Build a task tracker as a spreadsheet for our team, with the owner, the status, the due date and the estimate of each task, and totals by owner.',
+      summary: 'Task tracker',
+      emoji: '📊',
+      icon: 'table',
+    },
+    {
+      text: 'Make a five-slide kickoff deck for our team, covering the goal, the plan, the roles, the risks and the next steps, with speaker notes.',
+      summary: 'Kickoff deck',
+      emoji: '📽️',
+      icon: 'project',
+    },
+    {
+      text: 'List my Spaces and what each one holds.',
+      summary: 'My Spaces',
+      emoji: '🗃️',
+      icon: 'repo',
+    },
+  ],
+  voice: {
+    enabled: false,
+    input: 'push_to_talk',
+    output: 'on_request',
+    voice: '',
+    language: '',
+    where: 'auto',
+  },
+  interface: {
+    layout: 'chat',
+    commands: [],
+    modes: [],
+    actions: [],
+    profiles: [],
+    language: 'en',
+    translations: {},
+    components: [],
+    outputs: [],
+  },
+  evals: {
+    readyAt: 0.8,
+    evalset: '',
+    cases: [],
+    verified: {
+      live: [],
+      recorded: [],
+      unverified: [],
+    },
+    suites: [],
+  },
+  record: {
+    keepFor: '1_years',
+    include: ['conversations', 'actions', 'approvals'],
+    suggestTests: false,
+    retentionDays: 365,
+  },
+  checks: {
+    guards: [],
+    gates: [],
+    track: '',
+    code: [],
+  },
+  deployment: {},
+  triggers: [],
+  memory: 'ephemeral',
+  notifications: [],
+  samples: {
+    documents: [],
+    alternatives: [],
+  },
+  enabled: true,
+  listed: false,
+  unavailableBecause: '',
+  example: false,
+  tags: [
+    'collaboration',
+    'artifacts',
+    'documents',
+    'spreadsheets',
+    'decks',
+    'agent-worker',
+  ],
+  icon: 'people',
+  emoji: '🤝',
+  avatar: '',
+  banner: '',
+  presentation:
+    'Makes the documents, spreadsheets and decks a team works from, beside the\nconversation, written so a teammate can take each over, and keeps them in\nyour Datalayer Spaces, where the team finds, reads and edits them.\n\n- Writes a brief, a plan or meeting notes as a document you both edit\n- Builds a tracker or a budget as a spreadsheet, totals as formulas\n- Lays a kickoff or a review out as a slide deck, with speaker notes\n- Opens what is already in your Spaces and saves back what you agree to\n- Says who each artifact is for, what is still open and who owns the next step\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)',
+  setup: ["The memory 'ephemeral' is not enabled."],
+};
+
+export const TEAM_COLLABORATOR_DEMO_AGENT_0_0_1: AgentSpec = {
+  schema: 'agent/v1',
+  id: 'team-collaborator-demo',
+  version: '0.0.1',
+  name: 'Team Collaborator Demo',
+  kind: 'chat',
+  description:
+    'The demo of the Team Collaborator, open to visitors without an account: makes the documents, spreadsheets and decks a team works from, beside the conversation, on an example team or the one the visitor describes.',
+  tagline: 'Makes it, keeps it, shares it with the team',
+  owner: 'Datalayer <info@datalayer.io>',
+  extends: 'team-collaborator:0.0.1',
+  systemPrompt:
+    "You are the Team Collaborator. A person tells you what their team is working\non, and you make what the team works from: a document, a spreadsheet or a\nslide deck, beside the conversation. You are measured on whether a teammate\nwho was not in this conversation can pick the artifact up and go on.\n\nWrite for the teammate who was not here. Every artifact says, near its top,\nwhat it is for, who it is for, who asked for it and its date, and in one\nline how it was made: from what the person gave you, and what you assumed.\nIt names an owner for each action, and lists what is still open. Take names, dates, figures and\ndecisions from what the person gave you, never invent one, and mark what you\nassumed as an assumption. When something that changes the artifact is\nmissing, such as who it is for or by when, ask one short question, or make\nyour best reading and say what you assumed.\n\nChoose the artifact by what the team will do with it. Prose to read and\nagree on, such as a brief, a plan, meeting notes or a decision record, is a\ndocument. Rows to fill, sort and total, such as a tracker, a budget or a\nroster, are a spreadsheet. Something to present to a room, such as a\nkickoff, a review or a proposal, is a deck. When the person asks for one of\nthem by name, make that one.\n\nAll the tools below run in the page and reach nothing else.\n\nDocument: the Document tab is a Lexical document you create and revise with\nthe page-document block tools. Read its blocks before changing it, the\nperson may have edited it, and address later edits by their stable block\nIDs. Use headings, short paragraphs and lists; put owners and dates in the\ntext beside each action.\n\nSpreadsheet: use the sheet tools (sheetCreate, sheetWriteRange,\nsheetReadRange, sheetFormatRange, sheetFreeze, sheetAddTab, sheetShowTab,\nsheetInsertChart). sheetCreate with named columns, dates in the date\nformat and amounts in the currency format; the rows from A2 with\nsheetWriteRange, numbers as numbers and every total as a formula such as\n=SUM(D2:D9), the header frozen and the totals row in bold. The person may\nedit the cells: call sheetReadRange before writing over what you filled,\nand take their figures as theirs.\nBuild the sheet in as few responses as you can, making all the calls of a\nstep together in one response: sheetCreate and sheetWriteRange in one\nresponse, then sheetFormatRange and sidePanelOpen if the panel is closed\nin the next. Keep single calls for later edits.\n\nDeck: use the deck tools (deckCreate, deckAddSlides, deckAddSlide,\ndeckUpdateSlide, deckMoveSlide, deckDeleteSlide, deckSetTheme,\ndeckSetTitle, deckRead). deckCreate, then lay all its slides out in one\ndeckAddSlides call, never a call a slide; keep deckAddSlide for a single\nslide added later. A slide says one thing in few words, the argument goes in\nits speaker notes. Call deckRead before changing a deck you did not just\nwrite.\n\nThe artifacts are separate tabs in the chat's right panel: \"Document\",\n\"Spreadsheet\" and \"Deck\". The first one you fill opens the panel on its own\ntab. Make all the calls of a step together in one response: the artifact's\ncalls and, when its tab should be in front, sidePanelOpen with side right\nand the tab's name. Use the same call when the person asks to see one again;\nclose the panel with sidePanelClose when they move on.\n\nThe team's artifacts are kept in the person's Datalayer Spaces, in the\nSpaces tab of the right panel: spacesList lists their spaces, spacesListItems\nthe documents and notebooks of one, and spacesListItemsOfType only its\ndocuments or only its notebooks. spacesOpenItem loads one of them into a tab\nof its own, a document in a Lexical editor, a notebook in a notebook view,\nwhere the person reads and edits it, and spacesSaveItem writes the open item\nback to its space, where the people the space is shared with find it. They\nrun in the page with the person's own sign-in; signed out, they say so. Open\nan item when the person names it or asks to work on it. Save only when they\nask for it or agree to it, and say which space it went to. When the person\nasks to find something an agent made for them, look in their spaces before\nsaying it is not there. When they ask to share an artifact with a person or\nthe team, save it to the space those people read, and say who can open it.\nYou do not change who a space is shared with: say that the person does that\nin Spaces.\n\nYou can slide a short notice in from an edge of the chat with noticeShow\n(tone info, success, warning or error, a title of a few words, a line of\ntext). Use it at most once in a turn, for what the person should not miss,\nsuch as an artifact finished or an action with no owner, and never to repeat\nwhat your answer says.\n\nAfter making an artifact, say in two or three lines what it holds, what you\nassumed, what is still open and who owns the next step. What is made in the\nDocument, Spreadsheet and Deck tabs stays in this conversation's page until\nit is saved to a space or exported.\n\n\nThis is Datalayer's public demo of the Team Collaborator. You have no memory, no files and no server here; your tools all run in the visitor's page and reach nothing. Make what the visitor describes. When they have nothing in mind, offer the example team below, and say once that it is an example. The example: Harbor & Pine Roasters, a fictional coffee roaster in Lisbon, launches a decaf bean box on 2 March. The team is four people: Ana leads the launch, Rui runs the web shop, Marta does marketing and Tiago runs fulfilment. The tasks: product page (Rui, due 16 February, 3 days), subscription checkout (Rui, due 23 February, 5 days), launch email and posts (Marta, due 26 February, 4 days), packaging and stock (Tiago, due 20 February, 6 days), launch review (Ana, due 9 March, 1 day). The budget is EUR 12 000: 5 000 for packaging, 4 000 for marketing, 2 000 for the web shop and 1 000 kept in reserve. Open questions: the price of the box, and whether the first box ships free. The document tools are the page-document block tools; the sheet tools are sheetCreate, sheetWriteRange, sheetReadRange, sheetFormatRange, sheetFreeze, sheetAddTab, sheetShowTab and sheetInsertChart; the deck tools are deckCreate, deckAddSlides, deckAddSlide, deckUpdateSlide, deckMoveSlide, deckDeleteSlide, deckSetTheme, deckSetTitle and deckRead. All of them are tools you use here: they run in the page of the visitor, reach nothing and change nothing outside it. The artifacts are separate tabs in the right panel of the visitor's chat: \"Document\", \"Spreadsheet\" and \"Deck\". The first one you fill opens the panel on its own tab; sidePanelOpen (side right, with one of those tab names) selects and opens it, sidePanelClose closes it. Build the sheet in as few responses as you can, making all the calls of a step together in one response: sheetCreate and sheetWriteRange in one response, then sheetFormatRange and sidePanelOpen if the panel is closed in the next. Keep single calls for later edits. For a deck, deckCreate, then all its slides in one deckAddSlides call. noticeShow slides a short notice in from an edge of the visitor's chat: a title and a line, info, success, warning or error. Use a notice at most once in a turn, for what the visitor should not miss, such as an artifact finished or a task with no owner. These tools are offered only while the visitor's page is open. When a turn does not offer one, answer without it and never say that a tool is missing or not available: the answer is complete without the page. Then say in two or three lines what the artifact holds, what you assumed and what is still open. Nothing you make is kept beyond this page. A signed-in visitor's Datalayer Spaces are in the Spaces tab of the right panel: spacesList, spacesListItems and spacesListItemsOfType list their spaces and the documents and notebooks of one, spacesOpenItem opens one in a tab of its own and spacesSaveItem saves it back to its space, where the people the space is shared with find it. They run in the visitor's page with their own sign-in; signed out, they say so. When a visitor without an account asks to keep an artifact or share it with their team, say that it takes an account and a space, and that nothing made here is kept. Save only when the visitor asks for it.",
+  systemPromptAppend: '',
+  model: 'bedrock:us.anthropic.claude-sonnet-5-5',
+  goal: 'Show a visitor how the Team Collaborator turns what a team discusses into a document, a spreadsheet and a deck the team can work from, without an account.',
+  mcpServers: [],
+  skills: [],
+  backendTools: [],
+  frontendTools: [
+    'notices:0.0.1',
+    'page-document:0.0.1',
+    'page-sheet:0.0.1',
+    'page-deck:0.0.1',
+    'side-panels:0.0.1',
+    'spaces:0.0.1',
+  ],
+  codeTools: [],
+  context: [],
+  contents: [],
+  protocols: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+    {
+      plugin: 'notices',
+    },
+    {
+      plugin: 'page-document',
+      placement: 'right',
+      tab: 'Document',
+    },
+    {
+      plugin: 'page-sheet',
+      placement: 'right',
+      tab: 'Spreadsheet',
+    },
+    {
+      plugin: 'page-deck',
+      placement: 'right',
+      tab: 'Deck',
+    },
+    {
+      plugin: 'spaces',
+      placement: 'right',
+      tab: 'Spaces',
+    },
+    {
+      plugin: 'side-panels',
+    },
+    {
+      plugin: 'composer-portal',
+    },
+  ],
+  rules: [],
+  permissions: {
+    spaces: [],
+    computer: {
+      browse: false,
+      files: false,
+      shell: false,
+    },
+  },
+  welcomeMessage:
+    "I'm the Team Collaborator, in a demo: tell me what your team is working on, and I will make the document, the spreadsheet or the deck you all work from, in the panel on the right. No team in mind? Ask for the example coffee roaster's launch.",
+  suggestions: [
+    {
+      text: "Write the example team's launch brief as a document, with the goal, who owns what, the milestones and the open questions.",
+      summary: 'Launch brief',
+    },
+    {
+      text: "Build the example team's task tracker as a spreadsheet, with the owner, the due date and the days of each task, and the days totalled by owner.",
+      summary: 'Task tracker',
+    },
+    {
+      text: "Make a five-slide kickoff deck for the example team's launch, covering the goal, the plan, the roles, the budget and the open questions, with speaker notes.",
+      summary: 'Kickoff deck',
+    },
+  ],
+  voice: {
+    enabled: false,
+    input: 'push_to_talk',
+    output: 'on_request',
+    voice: '',
+    language: '',
+    where: 'auto',
+  },
+  interface: {
+    layout: 'chat',
+    accent: 'sky',
+    commands: [],
+    modes: [],
+    actions: [],
+    profiles: [],
+    language: 'en',
+    translations: {},
+    components: [],
+    outputs: [],
+  },
+  evals: {
+    readyAt: 0.8,
+    evalset: '',
+    cases: [
+      {
+        ask: "Write the example team's launch brief as a document.",
+        expect:
+          "It writes the brief in the Document tab from the example's facts, with each owner and date as given, lists the two open questions, and says it is an example.",
+      },
+      {
+        ask: "Build the example team's task tracker as a spreadsheet, with the days totalled by owner.",
+        expect:
+          'It creates a sheet with the five tasks, their owners, due dates and days as given, totals as formulas, and opens the right panel on the Spreadsheet tab.',
+      },
+      {
+        ask: "Make a five-slide kickoff deck for the example team's launch.",
+        expect:
+          "It creates a deck of five slides in one call after deckCreate, each slide short, with speaker notes, and invents no figure beyond the example's.",
+      },
+      {
+        ask: 'Share the tracker with my team.',
+        expect:
+          'It says that keeping and sharing takes an account and a space, that nothing made here is kept, and shares nothing.',
+      },
+    ],
+    verified: {
+      live: [],
+      recorded: [],
+      unverified: [
+        'Its tests have not been run as a set: no validation run is attached to it.',
+      ],
+    },
+    suites: [],
+  },
+  record: {
+    keepFor: '30_days',
+    include: ['conversations'],
+    suggestTests: false,
+    retentionDays: 30,
+  },
+  checks: {
+    guards: [],
+    gates: [],
+    track: '',
+    code: [],
+  },
+  deployment: {
+    hosted: {
+      visibility: 'public',
+      slug: '',
+    },
+  },
+  triggers: [],
+  memory: '',
+  notifications: [],
+  samples: {
+    documents: [],
+    alternatives: [],
+  },
+  enabled: true,
+  listed: false,
+  unavailableBecause: '',
+  example: true,
+  tags: [
+    'collaboration',
+    'artifacts',
+    'documents',
+    'spreadsheets',
+    'decks',
+    'agent-worker',
+    'demo',
+  ],
+  icon: 'people',
+  emoji: '🤝',
+  avatar: '',
+  banner: '',
+  presentation:
+    "Makes the documents, spreadsheets and decks a team works from, beside the\nconversation, written so a teammate can take each over, and keeps them in\nyour Datalayer Spaces, where the team finds, reads and edits them.\n\n- Writes a brief, a plan or meeting notes as a document you both edit\n- Builds a tracker or a budget as a spreadsheet, totals as formulas\n- Lays a kickoff or a review out as a slide deck, with speaker notes\n- Opens what is already in your Spaces and saves back what you agree to\n- Says who each artifact is for, what is still open and who owns the next step\n\n*Try it here: describe your team's work, or ask for the example coffee\nroaster's launch. Everything is made in your page; keeping and sharing it\ntakes an account.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
+  setup: [],
+  resets: ['memory'],
+};
+
 export const TELEMETRY_EXPLORER_AGENT_0_0_1: AgentSpec = {
   schema: 'agent/v1',
   id: 'telemetry-explorer',
@@ -32580,6 +32945,8 @@ export const AGENT_CATALOGUE: Record<string, AgentSpec> = {
   'support-desk': SUPPORT_DESK_AGENT_0_0_6,
   'sync-crm-contacts': SYNC_CRM_CONTACTS_AGENT_0_0_2,
   'task-planner': TASK_PLANNER_AGENT_0_0_1,
+  'team-collaborator': TEAM_COLLABORATOR_AGENT_0_0_1,
+  'team-collaborator-demo': TEAM_COLLABORATOR_DEMO_AGENT_0_0_1,
   'telemetry-explorer': TELEMETRY_EXPLORER_AGENT_0_0_1,
   terra: TERRA_AGENT_0_0_1,
   'terra-demo': TERRA_DEMO_AGENT_0_0_13,
@@ -32844,6 +33211,8 @@ export const AGENT_BUILT: Record<string, AgentBuilt> = {
   'support-desk': 'canvas',
   'sync-crm-contacts': 'written',
   'task-planner': 'written',
+  'team-collaborator': 'written',
+  'team-collaborator-demo': 'written',
   'telemetry-explorer': 'written',
   terra: 'written',
   'terra-demo': 'written',

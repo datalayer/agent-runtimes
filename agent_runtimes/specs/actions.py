@@ -3936,6 +3936,8 @@ AGENT_BEHAVIOURS: Dict[str, Dict[str, str]] = {
         "slack.slack_reply_to_thread": "leave_to_me",
     },
     "task-planner": {},
+    "team-collaborator": {},
+    "team-collaborator-demo": {},
     "telemetry-explorer": {},
     "terra": {
         "earthdata.download_earth_data_granules": "leave_to_me",
@@ -4500,6 +4502,8 @@ AGENT_ESCALATIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
     "support-desk": {},
     "sync-crm-contacts": {},
     "task-planner": {},
+    "team-collaborator": {},
+    "team-collaborator-demo": {},
     "telemetry-explorer": {},
     "terra": {},
     "terra-demo": {},

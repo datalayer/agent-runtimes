@@ -4048,6 +4048,8 @@ export const AGENT_BEHAVIOURS: Record<
     'slack.slack_reply_to_thread': 'leave_to_me',
   },
   'task-planner': {},
+  'team-collaborator': {},
+  'team-collaborator-demo': {},
   'telemetry-explorer': {},
   terra: {
     'earthdata.download_earth_data_granules': 'leave_to_me',
@@ -4617,6 +4619,8 @@ export const AGENT_ESCALATIONS: Record<
   'support-desk': {},
   'sync-crm-contacts': {},
   'task-planner': {},
+  'team-collaborator': {},
+  'team-collaborator-demo': {},
   'telemetry-explorer': {},
   terra: {},
   'terra-demo': {},

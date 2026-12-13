@@ -271,6 +271,28 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
     presentation:
       'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)',
   },
+  'team-collaborator': {
+    id: 'team-collaborator',
+    version: '0.0.1',
+    name: 'Team Collaborator',
+    emoji: '🤝',
+    description:
+      'Makes the documents, spreadsheets and decks a team works from, beside the conversation, written so a teammate can take each over, and keeps them in your Datalayer Spaces, where the team finds, reads and edits them.',
+    tagline: 'Makes it, keeps it, shares it with the team',
+    presentation:
+      'Makes the documents, spreadsheets and decks a team works from, beside the\nconversation, written so a teammate can take each over, and keeps them in\nyour Datalayer Spaces, where the team finds, reads and edits them.\n\n- Writes a brief, a plan or meeting notes as a document you both edit\n- Builds a tracker or a budget as a spreadsheet, totals as formulas\n- Lays a kickoff or a review out as a slide deck, with speaker notes\n- Opens what is already in your Spaces and saves back what you agree to\n- Says who each artifact is for, what is still open and who owns the next step\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)',
+  },
+  'team-collaborator-demo': {
+    id: 'team-collaborator-demo',
+    version: '0.0.1',
+    name: 'Team Collaborator Demo',
+    emoji: '🤝',
+    description:
+      'The demo of the Team Collaborator, open to visitors without an account: makes the documents, spreadsheets and decks a team works from, beside the conversation, on an example team or the one the visitor describes.',
+    tagline: 'Makes it, keeps it, shares it with the team',
+    presentation:
+      "Makes the documents, spreadsheets and decks a team works from, beside the\nconversation, written so a teammate can take each over, and keeps them in\nyour Datalayer Spaces, where the team finds, reads and edits them.\n\n- Writes a brief, a plan or meeting notes as a document you both edit\n- Builds a tracker or a budget as a spreadsheet, totals as formulas\n- Lays a kickoff or a review out as a slide deck, with speaker notes\n- Opens what is already in your Spaces and saves back what you agree to\n- Says who each artifact is for, what is still open and who owns the next step\n\n*Try it here: describe your team's work, or ask for the example coffee\nroaster's launch. Everything is made in your page; keeping and sharing it\ntakes an account.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
+  },
   terra: {
     id: 'terra',
     version: '0.0.1',

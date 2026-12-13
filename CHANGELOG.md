@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.47
+
+- agentspecs 0.5.34 (the specs regenerated): the Team Collaborator (`team-collaborator`) and its public demo (`team-collaborator-demo`), which make the documents, spreadsheets and decks a team works from in tabs beside the conversation, and open and save the items of the person's Datalayer Spaces.
+
 ## 1.13.46
 
 - agentspecs 0.5.33 (the specs regenerated): an agent that extends or includes another keeps every model of one provider, where its Bedrock models collapsed into the last one.
