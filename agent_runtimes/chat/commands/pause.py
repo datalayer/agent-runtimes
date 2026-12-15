@@ -56,12 +56,10 @@ def resume_line(tux: "CliTux", address: str, agent: str) -> str:
     )
 
 
-#: Where a session on Datalayer is listed on the web.
-WEB_SESSIONS = "https://datalayer.ai/sessions"
-
-
 def web_line(tux: "CliTux") -> str:
     """Where it is on the web, when it is on Datalayer; '' on this machine."""
+    from agent_runtimes.agent.paused import WEB_SESSIONS
+
     on_platform = bool(getattr(tux, "cloud_runtime", None))
     return f"On the web: {WEB_SESSIONS}, under Paused sessions." if on_platform else ""
 

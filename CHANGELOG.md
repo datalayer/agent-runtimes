@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.51
+
+- **The CLI names the Sessions page where it is now** ([Sessions, CLI](https://agent-runtimes.datalayer.tech/docs/sessions/cli)). `agent` and the chat's `/sessions` commands say `https://datalayer.ai/agent-server/sessions`, from one constant (`agent_runtimes.agent.paused.WEB_SESSIONS`); the one in `chat/commands/pause.py` is removed, with no alias.
+
 ## 1.13.50
 
 - **Embedding an agent is embedding a Reactor application** ([Embedding, An agent is a Reactor application](https://agent-runtimes.datalayer.tech/docs/agents/embedding#an-agent-is-a-reactor-application)). The loader, the snippet's escaping, the custom element's base (shadow root, React root, stylesheet, `context`, `functions`, events) and the tools policy are now `@datalayer/reactor/embed`'s; `<datalayer-agent>` extends `ReactorEmbedElement` and `vite.embed.config.ts` writes Reactor's loader (4 kB budget, minified). Removed, with no alias: `src/agents/embed/loader.ts`, and `adoptPropertiesSetEarly` from `embedConfig` (import it from `@datalayer/reactor/embed`). The tag a host pastes and the text `embedSnippetOf` writes are unchanged. The loader's placeholder attribute is now `data-reactor-embed-skeleton`. Needs the `@datalayer/reactor` release that carries the `./embed` subpath.

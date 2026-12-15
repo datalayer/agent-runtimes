@@ -328,7 +328,8 @@ def test_on_datalayer_pause_gives_the_runtime_back_without_asking(
     )
     # Kept by the platform while it is paused: where it is on the web.
     assert (
-        said[-1] == "On the web: https://datalayer.ai/sessions, under Paused sessions."
+        said[-1]
+        == "On the web: https://datalayer.ai/agent-server/sessions, under Paused sessions."
     )
     assert launch._GIVEN_BACK == {"runtime-1"}
 

@@ -220,6 +220,10 @@ def resume_team_run(
 #: Where Datalayer serves an agent's address.
 SITE = "https://datalayer.ai"
 
+#: Where a person's sessions on Datalayer are listed on the web: the Sessions
+#: page of Agent Server.
+WEB_SESSIONS = f"{SITE}/agent-server/sessions"
+
 DEPLOYMENT_WHY_NOT = (
     "a session of somebody else's deployment: a terminal starts a runtime for a "
     "deployment of its owner's only"
