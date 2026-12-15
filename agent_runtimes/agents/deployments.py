@@ -456,6 +456,10 @@ def session_payload(
     from the deployment as the agent is made, and runs the sessions with it,
     so a ``@app.schedule`` handler runs on a tick.
 
+    The agent is made under the Operator Agent's own uid (``agent_uid``,
+    the ``agentspec_uid``): one id names it everywhere, and its sessions are
+    addressed ``<agentspec_uid>:<session_uid>``.
+
     `AgentNotRunnable` when the runtime's own loader refuses the agent spec;
     `DeployRefused` for an agent run by a team, which a woken session
     does not run yet.
@@ -469,6 +473,7 @@ def session_payload(
         )
     return {
         "name": app.id,
+        "agent_uid": agentspec_uid,
         "description": f"{app.name or app.id}, version {version}, woken by its {woken_by.get('kind') or 'trigger'}",
         "transport": "ag-ui",
         "agent_spec_id": agent_id_of(app),
@@ -508,6 +513,12 @@ def deployment_runtime_payload(
     `runs` is how its description says where it runs: a runtime launched for
     the deployment makes its agent from this too, whoever launched it.
 
+    The agent is made under the Operator Agent's own uid (``agent_uid``,
+    the ``agentspec_uid``): one id names it on the Agent, the Runtime, its
+    sessions' addresses (``<agentspec_uid>:<session_uid>``) and its
+    runtime's routes. A relaunch that gives back exported sessions names the
+    ULID recorded for them in its place.
+
     `AgentNotRunnable` when the runtime's own loader refuses the agent spec;
     `DeployRefused` for an agent run by a team, which is not kept yet.
     """
@@ -523,6 +534,7 @@ def deployment_runtime_payload(
         )
     return {
         "name": app.id,
+        "agent_uid": agentspec_uid,
         "description": f"{app.name or app.id}, version {version}, {runs}",
         "transport": "ag-ui",
         "agent_spec_id": agent_id_of(app),

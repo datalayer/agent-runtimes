@@ -673,6 +673,7 @@ agent scenes rehearse sales-and-accounting --beat open-invoices
 agent scenes rehearse sales-and-accounting --cloud --key accounting=<key>   # every runtime member on a cloud runtime, over A2A
 agent scenes rehearse sales-and-accounting --cloud -e ai-env -m 20 --keep   # the environment, the minutes reserved, left running
 agent scenes rehearse sales-and-accounting --cloud --address accounting=<A2A url> --key accounting=<key>   # at a runtime kept, or a deployment's stable address
+agent scenes rehearse coding-agent-behind-the-shield --cloud --address code-explainer=<deployment's A2A url>   # a public deployment, no key: played as a visitor
 agent scenes rehearse scenes/my-scene.yaml --json
 agent scenes rehearse scene.py                    # a scene written in Python (agent.scene, agent.stage)
 agent scenes build scene.py --out scene.yaml      # the scene spec it writes, agent.scene/v1
@@ -719,6 +720,14 @@ again at the always-on runtime with `--address <member>=<its A2A url>`, and no
 runtime is launched for it). The variable the scene's `deployment.addresses`
 names — `DATALAYER_DEMO_TEAM_ACCOUNTING_A2A_URL` — is read as that address
 too: a deployment's stable address is rehearsed as the page reaches it.
+A member at a public deployment's stable address
+(`…/api/ai-agents/v1/agents/deployments/at/<slug>/a2a`) given no key is
+played as a visitor without an account, as the home page plays it: the CLI
+asks ai-inference for a visitor's token for its agent (`POST
+/api/ai-inference/v1/anonymous/token`, `{"agent": "<its spec id>"}`) and asks
+the member with it. The verdict says *played as a visitor*; each beat spends
+one of that visitor's daily turns. A token ai-inference does not mint is the
+member's sentence, and its beats are not run.
 What happens is recorded as the spans the Agent Inspector reads and read
 back as the transcript by the one grammar (`agent_runtimes.agent.scenes.transcript`,
 the Python twin of the page's `sceneTranscript.ts`, both held to one fixture),

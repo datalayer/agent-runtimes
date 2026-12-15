@@ -7,6 +7,12 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.52
+
+- **One id names an agent everywhere** ([Sessions](https://agent-runtimes.datalayer.tech/docs/sessions)). An agent launched for an Operator Agent is made under the Agent's own uid: a deployment's payload (`deployment_runtime_payload`, `session_payload`) names `agent_uid`, and `configure-from-spec` makes the default agent under `launch_agentspec_instance.agentspec_uid`. Its sessions are addressed `<agent uid>:<session uid>`. A create naming a ULID another agent of the runtime holds is a 409. A relaunch giving back exported sessions still names the ULID recorded for them.
+- **A malformed A2A request is a 400** ([Stages](https://agent-runtimes.datalayer.tech/docs/scenes/stages)): a JSON-RPC error naming each field (-32700, -32600, -32601, -32602), never a 500.
+- **`agent scenes rehearse --cloud` plays a public agent as a visitor** ([Stages, As a visitor](https://agent-runtimes.datalayer.tech/docs/scenes/stages)). A member at a deployment's A2A address with no `--key` is played with a visitor token from ai-inference, as the home page plays it; each beat spends one of that visitor's daily turns.
+
 ## 1.13.51
 
 - **The CLI names the Sessions page where it is now** ([Sessions, CLI](https://agent-runtimes.datalayer.tech/docs/sessions/cli)). `agent` and the chat's `/sessions` commands say `https://datalayer.ai/agent-server/sessions`, from one constant (`agent_runtimes.agent.paused.WEB_SESSIONS`); the one in `chat/commands/pause.py` is removed, with no alias.

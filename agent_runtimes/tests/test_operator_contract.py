@@ -13,6 +13,8 @@ a drift on either side fails here or in the Operator's own tests.
   runtime names each recorded agent's ULID: an agent the pod's setup made
   already, holding no session, is answered under that ULID; one holding
   sessions is a 409.
+- One ULID names one agent of a runtime: a create naming a ULID another
+  agent there holds is a 409, made or re-keyed alike.
 - The whole-agent ``GET`` and ``PUT /api/v1/agents/{agent_uid}/conversations``
   take the runtime's own token (the one the Operator holds) and refuse a
   person with 403.
@@ -118,6 +120,33 @@ def test_the_create_needs_a_name_and_an_agent_made_already_takes_the_recorded_ui
         assert agent_uid_of("contract-rekey") == recorded
     finally:
         local.delete(f"{AGENTS}/contract-rekey")
+
+
+def test_one_ulid_names_one_agent_of_a_runtime(
+    local: TestClient,  # noqa: F811
+) -> None:
+    agent_uid = new_ulid()
+    first = _create(local, "contract-one", agent_uid=agent_uid)
+    assert first.status_code == 200, first.text
+    second = _create(local, "contract-two")
+    assert second.status_code == 200, second.text
+    try:
+        # Another agent made under it: refused, nothing made.
+        taken = _create(local, "contract-three", agent_uid=agent_uid.lower())
+        assert taken.status_code == 409, taken.text
+        assert "contract-one" in taken.json()["detail"]
+        assert all(
+            a["id"] != "contract-three" for a in local.get(AGENTS).json()["agents"]
+        )
+        # An agent made already, re-keyed to it: refused, its own ULID kept.
+        own = second.json()["agent_uid"]
+        rekeyed = _create(local, "contract-two", agent_uid=agent_uid)
+        assert rekeyed.status_code == 409, rekeyed.text
+        assert agent_uid_of("contract-two") == own
+        assert agent_uid_of("contract-one") == agent_uid
+    finally:
+        for name in ("contract-one", "contract-two", "contract-three"):
+            local.delete(f"{AGENTS}/{name}")
 
 
 def test_the_whole_agents_conversations_take_the_runtimes_own_token(

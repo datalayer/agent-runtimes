@@ -15,6 +15,7 @@ import json
 import os
 from typing import Any, Callable, Dict, List, Optional
 
+import httpx
 import pytest
 from pydantic_ai import Agent
 from pydantic_ai.messages import (
@@ -897,6 +898,137 @@ def test_a_member_at_an_address_is_not_launched(
     )
     assert asked["launches"] == []
     assert "DATALAYER_SCENE_KEY_ACCOUNTING" in stage.members["accounting"].reason
+
+
+DEPLOYED = "https://run1.example/api/ai-agents/v1/agents/deployments/at/books-stage/a2a"
+
+
+def _ai_inference(answer: httpx.Response, asked: List[httpx.Request]) -> Any:
+    """ai-inference faked: the mint answered, what it was asked kept."""
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        asked.append(request)
+        return answer
+
+    real = httpx.Client
+    return lambda *args, **kwargs: real(transport=httpx.MockTransport(handle))
+
+
+def test_a_public_deployment_given_no_key_is_played_as_a_visitor(
+    monkeypatch: pytest.MonkeyPatch, scene: Any
+) -> None:
+    asked = _cloud(monkeypatch)
+    minted: List[httpx.Request] = []
+    monkeypatch.setattr(
+        httpx,
+        "Client",
+        _ai_inference(
+            httpx.Response(
+                200, json={"token": "visitor-tok", "visitor": "v-1", "expires_in": 900}
+            ),
+            minted,
+        ),
+    )
+    said: List[str] = []
+    stage, launches = scenes_command.stage_in_cloud(
+        scene,
+        keys={},
+        addresses={"accounting": DEPLOYED},
+        environment=None,
+        minutes=None,
+        status=said.append,
+    )
+    assert asked["launches"] == [] and launches == []
+    # Minted as the home page mints it: ai-inference under the deployment's
+    # host, for the member's agent spec.
+    [request] = minted
+    assert str(request.url) == (
+        "https://run1.example/api/ai-inference/v1/anonymous/token"
+    )
+    assert json.loads(request.content) == {"agent": "accounting"}
+    accounting = stage.members["accounting"]
+    assert accounting.reason == "" and accounting.visitor is True
+    assert accounting.key == "visitor-tok"
+    assert said == [f"Bookkeeper is played as a visitor at {DEPLOYED}."]
+
+
+def test_a_visitor_s_token_refused_is_the_member_s_sentence(
+    monkeypatch: pytest.MonkeyPatch, scene: Any
+) -> None:
+    _cloud(monkeypatch)
+    monkeypatch.setattr(
+        httpx,
+        "Client",
+        _ai_inference(
+            httpx.Response(403, json={"detail": "It is not open to visitors."}), []
+        ),
+    )
+    stage, _ = scenes_command.stage_in_cloud(
+        scene,
+        keys={},
+        addresses={"accounting": DEPLOYED},
+        environment=None,
+        minutes=None,
+        status=lambda _m: None,
+    )
+    accounting = stage.members["accounting"]
+    assert accounting.visitor is False and accounting.key == ""
+    assert "no visitor plays it" in accounting.reason
+    assert "(403: It is not open to visitors.)" in accounting.reason
+    assert "--key accounting=<key>" in accounting.reason
+
+
+def test_a_key_given_is_never_a_visitor(
+    monkeypatch: pytest.MonkeyPatch, scene: Any
+) -> None:
+    _cloud(monkeypatch)
+    minted: List[httpx.Request] = []
+    monkeypatch.setattr(
+        httpx, "Client", _ai_inference(httpx.Response(500), minted)
+    )
+    stage, _ = scenes_command.stage_in_cloud(
+        scene,
+        keys={"accounting": "k"},
+        addresses={"accounting": DEPLOYED},
+        environment=None,
+        minutes=None,
+        status=lambda _m: None,
+    )
+    assert minted == []
+    assert stage.members["accounting"].key == "k"
+    assert stage.members["accounting"].visitor is False
+
+
+def test_the_verdict_and_the_help_say_played_as_a_visitor(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from agent_runtimes.agent.scenes.stage import Stage, members_of
+
+    monkeypatch.setattr(scenes, "write_played", lambda *_a, **_k: None)
+    monkeypatch.setattr(scenes_command, "_require_scenes", lambda: scenes)
+
+    def stage_in_cloud(scene: Any, **kwargs: Any) -> Any:
+        members, entry = members_of(scene)
+        for member in members:
+            if member.id == "accounting":
+                member.address, member.visitor = DEPLOYED, True
+        return Stage(members, entry, agent=cast()), []
+
+    monkeypatch.setattr(scenes_command, "stage_in_cloud", stage_in_cloud)
+    result = runner.invoke(
+        scenes_command.app,
+        ["rehearse", "sales-and-accounting", "--cloud", "--beat", "open-invoices", "--json"],
+    )
+    verdict = json.loads(result.stdout)
+    assert any(
+        note.startswith(f"Bookkeeper played as a visitor at {DEPLOYED}")
+        and "daily turns" in note
+        for note in verdict["notes"]
+    ), verdict["notes"]
+    shown = runner.invoke(
+        scenes_command.app, ["rehearse", "--help"], env={"COLUMNS": "400"}
+    )
+    assert "played as a visitor" in shown.output and "daily turns" in shown.output
 
 
 def test_addresses_are_read_from_the_option_and_the_scene_s_variable(

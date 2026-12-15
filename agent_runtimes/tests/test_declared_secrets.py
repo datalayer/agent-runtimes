@@ -1375,3 +1375,29 @@ def test_a_persons_own_runtime_keeps_its_kernel(runtime: Any) -> None:
     assert response.status_code == 200, response.text
     _settle()
     assert runtime.sandbox.kernel == {"R19_SKILL_TOKEN": SKILL_SECRET}
+
+
+def test_the_agent_a_runtime_is_launched_for_is_made_under_the_operator_agents_uid(
+    runtime: Any,
+) -> None:
+    """One id names it everywhere: the Operator Agent's uid, as the launch
+    names it, is the ULID its default agent is made under."""
+    from agent_runtimes.routes.agents import _agentspecs
+    from agent_runtimes.utils.ulid import new_ulid
+
+    agent_uid = new_ulid()
+    response = runtime.post(
+        "/api/v1/runtime-agents/configure-from-spec",
+        json={
+            "agent_spec_id": "r19-bare",
+            "launch_agentspec_instance": {
+                "agentspec_uid": agent_uid,
+                "deployment_uid": "",
+            },
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert _agentspecs["default"]["agent_uid"] == agent_uid
+    # A runtime launched for no Agent names none: a ULID of its own.
+    assert _configure(runtime, "r19-bare", []).status_code == 200
+    assert _agentspecs["default"]["agent_uid"] is None

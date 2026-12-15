@@ -1502,10 +1502,13 @@ class CreateAgentRequest(BaseModel):
         default=None,
         alias="agentUid",
         description=(
-            "The agent's ULID, what its sessions are addressed under: the one "
-            "recorded for it (the Operator resuming a paused runtime passes it, "
-            "so addresses survive the pause); unsaid, a new one on a cloud "
-            "runtime, the one its agentspec keeps on this machine."
+            "The agent's ULID, what its sessions are addressed under: the "
+            "Operator Agent's own uid for an agent launched for one (its "
+            "deployment's payload names it), or the one recorded for it (the "
+            "Operator resuming a paused runtime passes it, so addresses survive "
+            "the pause); unsaid, a new one on a cloud runtime, the one its "
+            "agentspec keeps on this machine. One ULID names one agent of a "
+            "runtime: another agent holding it is a 409."
         ),
     )
 
@@ -1626,8 +1629,9 @@ async def _as_deployed(
         {key: instance[key] for key in _INSTANCE_THE_CALLER_SAYS if key in instance}
     )
     # The ULID the create names is the agent's address, nothing it runs: the
-    # Operator relaunching an always-on agent names the recorded one,
-    # so the agent keeps it and its sessions their addresses.
+    # payload names the Operator Agent's own uid; the Operator relaunching an
+    # always-on agent names the recorded one, so the agent keeps it and its
+    # sessions their addresses.
     if str(request.agent_uid or "").strip():
         payload["agent_uid"] = str(request.agent_uid).strip()
     return CreateAgentRequest(**payload), answer
@@ -1696,14 +1700,33 @@ async def _harness_agent_of(
     return agent
 
 
+def _held_by_another(agent_id: str, agent_uid: str) -> None:
+    """A 409 when another agent of this runtime is addressed under ``agent_uid``:
+    one ULID names one agent, its sessions' addresses would name two."""
+    from agent_runtimes.sessions import agent_id_of
+
+    holder = agent_id_of(agent_uid) if agent_uid else None
+    if holder is not None and holder != agent_id:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"The agent {holder} of this runtime is addressed under "
+                f"{agent_uid.upper()} already: one ULID names one agent."
+            ),
+        )
+
+
 def _sessions_of_new_agent(agent_id: str, request: "CreateAgentRequest") -> Any:
     """The sessions capability of an agent being made, whatever runs it — a
-    Pydantic AI agent or a harness: under the ULID the create names (a
-    resume), else its agentspec's kept on this machine, else a new one (a
-    cloud runtime). A ULID that is none is a 422 in a sentence.
+    Pydantic AI agent or a harness: under the ULID the create names (the
+    Operator Agent's own uid, or the one recorded for a resume), else its
+    agentspec's kept on this machine, else a new one (a cloud runtime). A
+    ULID that is none is a 422 in a sentence; one another agent here holds,
+    a 409.
     """
     from agent_runtimes.sessions import NotAnAddress, new_sessions
 
+    _held_by_another(agent_id, str(request.agent_uid or "").strip())
     try:
         return new_sessions(
             agent_id,
@@ -1740,6 +1763,7 @@ async def _under_its_recorded_uid(
     if sessions.agent_uid != wanted:
         if await sessions.list(limit=1):
             return None
+        _held_by_another(agent_id, wanted)
         logger.info(
             "Agent %s is now addressed under %s, the ULID recorded for it (was %s).",
             agent_id,
@@ -6133,7 +6157,9 @@ class ConfigureFromSpecRequest(BaseModel):
     the Operator: declared with this spec, so its agent made later finds its
     connections' secrets. Not the agent's own ``agentspec``."""
     launch_agentspec_instance: dict[str, Any] | None = None
-    """Where that agent runs: its agentspec_uid and deployment_uid."""
+    """Where that agent runs: its agentspec_uid and deployment_uid. Its
+    ``agentspec_uid``, the Operator Agent's uid, is the ULID the default
+    agent is made under."""
     owner_uid: str | None = None
     """Who the runtime is assigned to, named by its companion alone, once: its
     agent's memories are kept under them (`_take_owner`)."""
@@ -6508,8 +6534,17 @@ async def configure_from_spec_endpoint(
     served_on = body.transport or (
         "ag-ui" if get_agui_adapter(target_agent_name) is not None else None
     )
+    # The agent the runtime was launched for (its default one) is made under
+    # the Operator Agent's own uid, as the launch names it: one id names it
+    # on the Agent, the Runtime and its sessions' addresses.
+    launched_uid = (
+        str((body.launch_agentspec_instance or {}).get("agentspec_uid") or "").strip()
+        if target_agent_name == "default"
+        else ""
+    )
     create_request = CreateAgentRequest(
         name=target_agent_name,
+        **({"agent_uid": launched_uid} if launched_uid else {}),
         **({"transport": served_on} if served_on else {}),
         agent_spec_id=body.agent_spec_id,
         agent_spec=body.agent_spec,

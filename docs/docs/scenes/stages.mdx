@@ -43,6 +43,31 @@ spec, in `<id>/rehearsal.json`, and a stage is *Live* when that rehearsal
 passed. Add `--transcript run.json` to also save what was played, as the
 same JSON a stage exports.
 
+### As a visitor
+
+A member served by a public deployment, at its stable address, is played as
+the home page plays it when no key is given: as a visitor without an
+account.
+
+```bash
+agent scenes rehearse coding-agent-behind-the-shield --cloud \
+  --address code-explainer=https://run1.datalayer.run/api/ai-agents/v1/agents/deployments/at/code-explainer-stage/a2a
+```
+
+The CLI asks ai-inference, under the deployment's host, for a visitor's token
+for the member's agent (`POST /api/ai-inference/v1/anonymous/token` with
+`{"agent": "code-explainer"}`), then asks the member over A2A with it. The
+verdict says the member was *played as a visitor*. Each beat spends one of
+that visitor's daily turns, and counts toward the deployment's daily ceiling
+for all its visitors: a rehearsal run too often is refused like any visitor
+who has used up their turns. Give `--key <member>=<key>` to play it with a key
+granted to its route instead. A visitor's run only reads, as every visitor's
+does.
+
+A request to an agent's A2A route that the A2A schema does not hold (a
+`message/send` without its message, an unknown method) is answered 400 with a
+JSON-RPC error naming each field that is wrong or missing.
+
 ## The nightly rehearsal
 
 Datalayer rehearses its demo stages every night, on its own platform. Each

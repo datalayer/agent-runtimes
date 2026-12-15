@@ -17,7 +17,7 @@ every surface — the terminal, the web, the routes, the Operator.
 | Field | Meaning |
 | --- | --- |
 | `address` | `<agent_uid>:<session_uid>`: the agent's ULID and the session's. ULIDs are 26 characters of Crockford's base32, minted uppercase and compared without regard to case. |
-| `agent_uid` | The agent's ULID. A local agent (`agent` on a machine) gets one the first time its agentspec is started on the machine and keeps it across restarts (`agents.json` in the sessions folder). A cloud agent gets one when its runtime creates it (`POST /api/v1/runtime-agents`), unless the body names `agent_uid` — the Operator passes the recorded one when it resumes a paused runtime, so addresses survive a pause. |
+| `agent_uid` | The agent's ULID. A local agent (`agent` on a machine) gets one the first time its agentspec is started on the machine and keeps it across restarts (`agents.json` in the sessions folder). A cloud agent launched for an Agent of the Operator is made under that Agent's own uid (`spec.agentUid`, the launch's `agentspec_uid`): one id names it on the Agent, the Runtime, its sessions' addresses and its runtime's routes (`/api/v1/agents/<agent_uid>/…`). The Operator passes the recorded one instead when it resumes a paused runtime, so addresses survive a pause. Any other cloud agent gets a new one when its runtime creates it (`POST /api/v1/runtime-agents`), unless the body names `agent_uid`. One ULID names one agent of a runtime: a create naming one another agent there holds is refused (409). |
 | `session_uid` | The session's ULID: its AG-UI thread id, its Vercel AI chat id ([a chat is a session](#a-chat-is-a-session)). |
 | `locality` | `local` (kept in files on this machine) or `cloud` (kept by its runtime on Datalayer, exported whole when the runtime pauses). A local agent may hold a cloud session, transferred from Datalayer; a cloud agent holds cloud ones. |
 | `scope` | Whose it is: the person who opened it. On a runtime shared with other people, each sees and drives **their own sessions only**; another person's is not said to exist (404). |
@@ -156,7 +156,8 @@ agentspec whose `harness` is not `pydantic-ai`) has sessions as a Pydantic AI
 agent has. The create route gives it its sessions capability and its ULID
 before the harness's process is launched: `POST /api/v1/runtime-agents`
 answers its `agent_uid` (a new one, or the one the body names — a ULID that
-is none is refused, 422, with nothing started),
+is none is refused, 422, one another agent there holds, 409, with nothing
+started),
 `GET /api/v1/runtime-agents` lists it, and the session routes answer under
 it: list, show, new, say, pause, resume, rename, export, import, end.
 
