@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.53
+
+- **A launched agent spec is read flat** ([Agents, composition](https://agent-runtimes.datalayer.tech/docs/agents)). A launch whose `agent_spec` is an agent/v1 document as written (`extends`, `includes`, a list opened with `!replace` or `!remove`) is resolved as the library resolves its own before it is read, so `agent --cloud --spec <x>` and `agent runtimes create --agent <x>` start the catalogue's agents again (they were refused with "says suggestions in a form an agent spec does not take"). One that does not resolve is a 422 naming why. A launch field equal to the library's is not counted as said.
+
 ## 1.13.52
 
 - **One id names an agent everywhere** ([Sessions](https://agent-runtimes.datalayer.tech/docs/sessions)). An agent launched for an Operator Agent is made under the Agent's own uid: a deployment's payload (`deployment_runtime_payload`, `session_payload`) names `agent_uid`, and `configure-from-spec` makes the default agent under `launch_agentspec_instance.agentspec_uid`. Its sessions are addressed `<agent uid>:<session uid>`. A create naming a ULID another agent of the runtime holds is a 409. A relaunch giving back exported sessions still names the ULID recorded for them.
