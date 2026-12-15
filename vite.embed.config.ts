@@ -8,8 +8,9 @@
  * tag and one element.
  *
  *   npm run build:embed  →  dist-embed/
- *     datalayer-agent.js        the script a host writes: a classic script of a
- *                             few hundred bytes that imports the module beside it
+ *     datalayer-agent.js        the script a host writes: Reactor's embed loader
+ *                             (`@datalayer/reactor/embed`), a classic script of
+ *                             about a kilobyte that imports the module beside it
  *     datalayer-agent-main.js   the element's module: React, the element,
  *                             AppRenderer and the conversation
  *     chunks/*.js             what is drawn only when shown — the notebook and
@@ -46,11 +47,12 @@ import {
   type UserConfig,
 } from 'vite';
 import base from './vite.config';
+import { embedLoaderSource } from '@datalayer/reactor/embed';
 import { secretsIn } from './src/agents/embed/embeddedSecrets';
 
 /** The script a host writes. */
 const EMBED_SCRIPT_FILE = 'datalayer-agent.js';
-/** The module it imports: `MODULE_FILE` in `src/agents/embed/loader.ts`. */
+/** The module the loader imports from beside itself. */
 const EMBED_MODULE_FILE = 'datalayer-agent-main.js';
 /** The stylesheet beside the script: `EMBED_STYLESHEET_PATH` in `embedConfig.ts`. */
 const EMBED_STYLESHEET_FILE = 'datalayer-agent.css';
@@ -87,23 +89,44 @@ const NOT_FOR_THE_EMBED = new Set([
   'flatten-html-output',
 ]);
 
-/** `datalayer-agent.js`: the loader, transpiled on its own, imported by nothing. */
+/**
+ * The loader may not grow past this, minified: it is fetched by every page
+ * that embeds an agent, before anything else.
+ */
+const LOADER_BUDGET = 4_000;
+
+/**
+ * `datalayer-agent.js`: Reactor's embed loader, written for this element
+ * and minified on its own, imported by nothing. Embedding an agent is
+ * embedding a Reactor application; nothing of the loader is the agent's
+ * but its options.
+ */
 function embedLoader(): Plugin {
   return {
     name: 'datalayer-agent-loader',
     apply: 'build',
     async generateBundle() {
       const esbuild = await import('esbuild');
-      const source = fs.readFileSync(
-        path.resolve(__dirname, 'src/agents/embed/loader.ts'),
-        'utf8',
-      );
+      const source = embedLoaderSource({
+        tag: 'datalayer-agent',
+        module: EMBED_MODULE_FILE,
+        noun: 'the agent',
+        // `@jupyter-widgets` assigns to a bare `__webpack_public_path__` at
+        // the top of the module: in an ES module that is a ReferenceError
+        // unless the global exists before the import.
+        globals: { __webpack_public_path__: '' },
+      });
       const { code } = await esbuild.transform(source, {
-        loader: 'ts',
+        loader: 'js',
         format: 'iife',
         target: 'es2020',
         minify: true,
       });
+      if (Buffer.byteLength(code) > LOADER_BUDGET) {
+        this.error(
+          `The embed's loader is ${Buffer.byteLength(code)} bytes minified, over its budget of ${LOADER_BUDGET}.`,
+        );
+      }
       this.emitFile({
         type: 'asset',
         fileName: EMBED_SCRIPT_FILE,

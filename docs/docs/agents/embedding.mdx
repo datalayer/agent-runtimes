@@ -600,6 +600,56 @@ FastAPI of your own — `app.mount(api, path="/assistant")` — and the page at
 written in the element, its origin named in `deployment.embedded.origins`.
 See [Mounted into your own FastAPI](./python-agents#mounted-into-your-own-fastapi).
 
+## An agent is a Reactor application
+
+Embedding an agent is embedding a Reactor application. The generic parts
+are Reactor's, in `@datalayer/reactor/embed`
+([Embedding a Reactor application](https://reactor.datalayer.tech/embedding)):
+
+| Reactor's | The agent's own (`src/agents/embed/`) |
+| --- | --- |
+| The loader the script tag loads (`embedLoaderSource`) | Its options: the tag `datalayer-agent`, the module beside it (`vite.embed.config.ts`) |
+| The snippet and its escaping (`embedSnippet`) | Which attributes are written (`embedSnippetOf`) |
+| The custom element's base: shadow root, React root, stylesheet, `context`, `functions`, events (`ReactorEmbedElement`) | What the element shows: an Agentspec, an address, a framed decision, the token (`element.tsx`) |
+| The tools policy and how it is read and applied (`readEmbedConfiguration`, `applyEmbedToolPolicy`) | Where the configuration is (ai-agents) and how the chat is handed it (`embedTools.ts`) |
+
+There is no loader, mount or bridge of the agent's own. The tag a host
+pastes did not change.
+
+## The tools of an embedded agent
+
+An agent's owner decides, under *Ship → Embedded*, which of its frontend
+tools are **available when embedded** and which are **exposed through
+WebMCP**. ai-agents keeps that with the embedded deployment and answers it,
+with no credentials, at:
+
+```
+GET /api/ai-agents/v1/agents/embedded/{agent}/config
+→ { "agent": { "uid", "name", "version" },
+    "tools": { "available": [...], "webmcp": [...], "unlisted": false } }
+```
+
+The route answers for a live embedded deployment only, refuses a page whose
+`Origin` is not one of the sites its owner allows, and says nothing else of
+the agent. The element reads it before it draws an embedded deployment (an
+element with a `token`), and the chat then:
+
+- offers its agent only the tools under `available` (and, when `unlisted`
+  is true, the tools of a set the catalogue does not name one by one);
+- registers through [WebMCP](../chat/webmcp) only the tools under `webmcp`,
+  whatever a tool says of `webmcp` itself; a tool a person must approve is
+  still never registered;
+- marks the host page's tools (`host_context`, `host_<name>`) with
+  `untrustedContentHint`: what the page passes is content, not instructions.
+
+Nothing of this is read from an attribute or a property of the element, so a
+page cannot grant itself a tool. When the configuration cannot be read, the
+agent is offered no frontend tool, and the console says why once.
+
+An element with no token (a public agent at its address, an inline
+Agentspec) runs no embedded deployment, and its tools are as its Agentspec
+says them.
+
 ## The snippet, from Ship
 
 `embedSnippetOf` writes the snippet a host pastes. It writes the mode only
@@ -660,7 +710,7 @@ SDK and the agentspecs catalogue. Taking those out is the way below the budget.
 
 ```bash
 npm run build:embed
-# dist-embed/datalayer-agent.js       — the script a host writes: it imports the module
+# dist-embed/datalayer-agent.js       — the script a host writes: Reactor's embed loader, which imports the module
 # dist-embed/datalayer-agent-main.js  — the element's module
 # dist-embed/chunks/                — what is fetched when shown
 # dist-embed/assets/                — fonts, images, WebAssembly, workers

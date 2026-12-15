@@ -7,6 +7,11 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.50
+
+- **Embedding an agent is embedding a Reactor application** ([Embedding, An agent is a Reactor application](https://agent-runtimes.datalayer.tech/docs/agents/embedding#an-agent-is-a-reactor-application)). The loader, the snippet's escaping, the custom element's base (shadow root, React root, stylesheet, `context`, `functions`, events) and the tools policy are now `@datalayer/reactor/embed`'s; `<datalayer-agent>` extends `ReactorEmbedElement` and `vite.embed.config.ts` writes Reactor's loader (4 kB budget, minified). Removed, with no alias: `src/agents/embed/loader.ts`, and `adoptPropertiesSetEarly` from `embedConfig` (import it from `@datalayer/reactor/embed`). The tag a host pastes and the text `embedSnippetOf` writes are unchanged. The loader's placeholder attribute is now `data-reactor-embed-skeleton`. Needs the `@datalayer/reactor` release that carries the `./embed` subpath.
+- **An embedded agent offers the tools its owner turned on** ([Embedding, The tools of an embedded agent](https://agent-runtimes.datalayer.tech/docs/agents/embedding#the-tools-of-an-embedded-agent)). An element running an embedded deployment reads its configuration from ai-agents (`GET /api/ai-agents/v1/agents/embedded/{agent}/config`, no credentials) and hands the chat a `toolPolicy` chat extra: only the tools listed are offered to the agent, only those named are registered through WebMCP, and the host page's tools say `untrustedContentHint`. Not read, the agent is offered no frontend tool. New: `src/agents/embed/embedTools.ts`. Tests: `embed-tools` (5), `embed-skeleton`, `embed-config`, `embed-element`.
+
 ## 1.13.49
 
 1.13.48 was tagged and never published: it needs `@datalayer/reactor` 1.5.3, which 1.13.49 requires.

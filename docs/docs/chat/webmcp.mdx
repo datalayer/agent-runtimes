@@ -94,6 +94,17 @@ A default that is on does not offer everything. In this order:
    when it says `webmcp: true` itself. A tool whose name misleads says
    `annotations: { consequentialHint: false }`.
 
+### In an embedded agent
+
+An agent embedded on somebody else's page (`<datalayer-agent>` running an
+embedded deployment) does not follow a default. Its owner turns WebMCP on
+tool by tool under *Ship → Embedded*; the server serves that list, and the
+chat sets `webmcp: true` on the tools it names and `webmcp: false` on every
+other before rule 3 is read. Rules 1 and 2 still hold: a tool a person must
+approve is not offered even when a list names it, and the server refuses to
+keep such a list. See
+[The tools of an embedded agent](../agents/embedding#the-tools-of-an-embedded-agent).
+
 `webMcpExposure(tool, byDefault)` (`tools/webmcp`) answers which rule
 applies to a tool: `exposed`, `off`, `no-handler`, `approval`, `streams`,
 `consequential` or `unnamed` (a name WebMCP refuses: other than 1 to 128

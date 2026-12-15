@@ -72,6 +72,7 @@ import {
 } from '../../agents/agent';
 import type { ProtocolConfig } from '../../../types/protocol';
 import { namedFrontendTools } from '../../../tools/frontendToolNames';
+import { embedPolicedTools } from '../../embed/embedTools';
 import {
   targetRunsAgentInPage,
   type SandboxTarget,
@@ -1288,16 +1289,22 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
    * spec names none of these: they follow the plugin.
    */
   const commandTools = useAgentCommandTools();
+  // Embedded, only what its owner offers, each exposed through WebMCP or
+  // not as they said (`embed/embedTools`): applied where the lists are
+  // made, so nothing downstream holds a tool the policy leaves out.
+  const toolPolicy = chatExtras.toolPolicy;
   const agentTools = useMemo(() => {
-    if (commandTools.length === 0) {
-      return namedFrontendTools(notebookTools);
-    }
     const taken = new Set(notebookTools.map(tool => tool.name));
-    return namedFrontendTools([
-      ...notebookTools,
-      ...commandTools.filter(tool => !taken.has(tool.name)),
-    ]);
-  }, [notebookTools, commandTools]);
+    const named = namedFrontendTools(
+      commandTools.length === 0
+        ? notebookTools
+        : [
+            ...notebookTools,
+            ...commandTools.filter(tool => !taken.has(tool.name)),
+          ],
+    );
+    return toolPolicy ? embedPolicedTools(named, toolPolicy) : named;
+  }, [notebookTools, commandTools, toolPolicy]);
   /*
    * The frontend tools for an agent on a server: the active surface's
    * contributions (the notebook's live cell tools, for example), a host
@@ -1313,19 +1320,19 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   const handedBundles = chatExtras.agentToolBundles;
   const pageTools = useMemo(() => {
     const own = notebookTools;
-    if (!handedBundles?.length) {
-      return namedFrontendTools(own);
-    }
-    const handed = agentBundleToolDefinitions(
-      bundles.filter(bundle => handedBundles.includes(bundle.id)),
-      reactor,
-    );
+    const handed = handedBundles?.length
+      ? agentBundleToolDefinitions(
+          bundles.filter(bundle => handedBundles.includes(bundle.id)),
+          reactor,
+        )
+      : [];
     const taken = new Set(own.map(tool => tool.name));
-    return namedFrontendTools([
+    const named = namedFrontendTools([
       ...own,
       ...handed.filter(tool => !taken.has(tool.name)),
     ]);
-  }, [notebookTools, handedBundles, bundles, reactor]);
+    return toolPolicy ? embedPolicedTools(named, toolPolicy) : named;
+  }, [notebookTools, handedBundles, bundles, reactor, toolPolicy]);
   // The page's sandbox, while the agent turned here runs its code in it.
   pageSandboxRef.current =
     inPage && holdsBrowserCodeTool(agentTools)
