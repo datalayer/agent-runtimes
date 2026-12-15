@@ -22265,14 +22265,20 @@ export const SUPPORT_DESK_AGENTSPEC_0_0_6: Agentspec = {
   emoji: '🛟',
   color: 'green',
   suggestions: [
-    { text: 'How do I reset my password?', summary: 'Reset my password' },
+    {
+      text: 'How do I reset my password?',
+      summary: 'Reset my password',
+      category: 'Account',
+    },
     {
       text: 'Can I return a product I bought six weeks ago?',
       summary: 'Returns',
+      category: 'Orders',
     },
     {
       text: 'What is the difference between the Team and the Business plan?',
       summary: 'Plans',
+      category: 'Account',
     },
   ],
   welcomeMessage:

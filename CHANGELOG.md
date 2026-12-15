@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.54
+
+- **A suggestion keeps its category in the generated specs** ([Agents](https://agent-runtimes.datalayer.tech/docs/agents)). A suggestion an agent spec writes under a `category` keeps it in the generated agent modules (`agent_runtimes/specs/agents/agents.py`, `src/specs/agents/agents.ts`) and team modules, so the spec a runtime serves carries it and a client can group the suggestions by it; one without a category has none. `AgentSuggestion` (TypeScript) gains an optional `category`, `TeamSuggestionSpec` (Python) a `category` defaulting to empty. Tests: `test_agent_suggestions`.
+
 ## 1.13.53
 
 - **A launched agent spec is read flat** ([Agents, composition](https://agent-runtimes.datalayer.tech/docs/agents)). A launch whose `agent_spec` is an agent/v1 document as written (`extends`, `includes`, a list opened with `!replace` or `!remove`) is resolved as the library resolves its own before it is read, so `agent --cloud --spec <x>` and `agent runtimes create --agent <x>` start the catalogue's agents again (they were refused with "says suggestions in a form an agent spec does not take"). One that does not resolve is a 422 naming why. A launch field equal to the library's is not counted as said.

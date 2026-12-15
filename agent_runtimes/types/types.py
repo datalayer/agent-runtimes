@@ -4438,13 +4438,17 @@ class TeamSuggestionSpec(BaseModel):
     The same shape as an agent's — see `AgentSuggestion`. Two classes rather
     than one because the runtime's team types are generated from a catalogue
     that the agent types are not, and a shared base would tie the two
-    generators together for the sake of three fields.
+    generators together for the sake of four fields.
     """
 
     text: str = Field(..., description="What is sent when the suggestion is taken")
     summary: Optional[str] = Field(
         default=None,
         description="A few words shown as the label; the text is then the tooltip",
+    )
+    category: str = Field(
+        default="",
+        description="The heading it is offered under; those without one first",
     )
     icon: Optional[str] = Field(
         default=None, description="Octicon name to show beside it"

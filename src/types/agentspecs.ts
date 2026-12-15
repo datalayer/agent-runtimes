@@ -44,6 +44,11 @@ export interface AgentSuggestion {
    * chip, a menu row. The text itself is then the tooltip.
    */
   summary?: string;
+  /**
+   * The heading it is offered under: the suggestions of one category
+   * together, those without one first. Absent when unsaid.
+   */
+  category?: string;
   /** Octicon name to show beside it. */
   icon?: string;
   /** Unicode emoji to show beside it. */

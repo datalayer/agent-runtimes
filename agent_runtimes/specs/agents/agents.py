@@ -20306,14 +20306,19 @@ SUPPORT_DESK_AGENTSPEC_0_0_6 = Agentspec(
     color="green",
     suggestions=[
         AgentSuggestion(
-            text="How do I reset my password?", summary="Reset my password"
+            text="How do I reset my password?",
+            summary="Reset my password",
+            category="Account",
         ),
         AgentSuggestion(
-            text="Can I return a product I bought six weeks ago?", summary="Returns"
+            text="Can I return a product I bought six weeks ago?",
+            summary="Returns",
+            category="Orders",
         ),
         AgentSuggestion(
             text="What is the difference between the Team and the Business plan?",
             summary="Plans",
+            category="Account",
         ),
     ],
     welcome_message="Ask me about the product. I answer from its documentation and show you where; when it does not say, I tell you.",
