@@ -16,9 +16,11 @@ They also say, tool by tool, what the Datalayer MCP gateway does with a call:
 today's decision with the level that decided (or, with ``--level``, one
 level's own words); ``set`` allows, asks about or denies a tool at a level
 (``inherit`` clears the level's word); ``approve`` approves a tool's changed
-definition. The gateway's receipts and their verification are
-``agent conformance aarm receipts|verify --cloud``. Each refusal of the
-gateway is said in its own sentence.
+definition. These are read and changed on Agent Server (ai-agents,
+``/api/ai-agents/v1/server/tools`` and ``/server/permissions``), which says
+when every gateway decides with a change. The gateway's receipts and their
+verification are ``agent conformance aarm receipts|verify --cloud``. Each
+refusal is said in its own sentence.
 """
 
 from __future__ import annotations
@@ -267,13 +269,13 @@ def tools(
     as_json: bool = typer.Option(False, "--json", help="The tools as JSON."),
 ) -> None:
     """List the gateway's tools: server, class, today's decision and the level that decided."""
-    from agent_runtimes.commands.aarm import gateway_call
+    from agent_runtimes.commands.aarm import server_call
 
     if level:
         subject = _level_subject(level, org, team)
-        found = gateway_call(
+        found = server_call(
             "GET",
-            "/api/mcp/v1/tools/permissions",
+            "/permissions",
             params={"level": level, "subject": subject},
             reading="read the gateway's tool permissions",
         )
@@ -295,9 +297,7 @@ def tools(
         if found.get("destructive"):
             typer.echo(f"  a destructive tool: {found['destructive']}")
         return
-    found = gateway_call(
-        "GET", "/api/mcp/v1/tools/inventory", reading="read the gateway's tools"
-    )
+    found = server_call("GET", "/tools", reading="read the gateway's tools")
     if as_json:
         typer.echo(json.dumps(found, indent=2))
         return
@@ -352,7 +352,7 @@ def set_tool(
     """Allow, ask about, deny or inherit a gateway tool at a level."""
     from urllib.parse import quote
 
-    from agent_runtimes.commands.aarm import gateway_call
+    from agent_runtimes.commands.aarm import server_call
 
     if decision not in DECISIONS:
         typer.echo(
@@ -360,19 +360,19 @@ def set_tool(
         )
         raise typer.Exit(2)
     subject = _level_subject(level, org, team) or _your_uid()
-    found = gateway_call(
+    found = server_call(
         "PUT",
-        f"/api/mcp/v1/tools/permissions/{level}/{quote(subject, safe='')}/{quote(tool, safe='')}",
+        f"/permissions/{level}/{quote(subject, safe='')}/{quote(tool, safe='')}",
         body={"decision": decision},
         reading="change your tool permissions",
     )
+    found = found if isinstance(found, dict) else {}
     typer.echo(
         f"{tool}: {decision} at the {level} level {subject}"
-        + (
-            f" (version {found['version']})."
-            if isinstance(found, dict) and found.get("version") is not None
-            else "."
-        )
+        + (f" (version {found['version']})" if found.get("version") is not None else "")
+        # What Agent Server says is true: stored now, and decided with by every
+        # gateway within the time a gateway keeps a policy it read.
+        + (f"; {found['effective']}." if found.get("effective") else ".")
     )
 
 
@@ -385,11 +385,9 @@ def approve(
     """Approve a gateway tool's current definition, so a changed tool stops being asked about."""
     from urllib.parse import quote
 
-    from agent_runtimes.commands.aarm import gateway_call
+    from agent_runtimes.commands.aarm import server_call
 
-    inventory = gateway_call(
-        "GET", "/api/mcp/v1/tools/inventory", reading="approve a tool"
-    )
+    inventory = server_call("GET", "/tools", reading="approve a tool")
     found = next(
         (item for item in inventory.get("items") or [] if item.get("name") == tool),
         None,
@@ -400,9 +398,9 @@ def approve(
             err=True,
         )
         raise typer.Exit(1)
-    approved = gateway_call(
+    approved = server_call(
         "POST",
-        f"/api/mcp/v1/tools/{quote(tool, safe='')}/approve",
+        f"/tools/{quote(tool, safe='')}/approve",
         body={"digest": found["fingerprint"]},
         reading="approve a tool",
     )

@@ -97,6 +97,7 @@ import type {
 } from '../../types/tools';
 import { ToolEventTurns } from '../../tools/toolEventTurns';
 import { runPageTool } from './pageTool';
+import { useWebMcpDefault, useWebMcpTools } from '../../hooks/useWebMcp';
 import {
   internalQueryClient,
   isToolCallMessage,
@@ -795,6 +796,7 @@ function ChatBaseInner({
   hideMessagesAfterToolUI = false,
   focusTrigger,
   frontendTools: frontendToolsProp,
+  webmcp: webmcpProp,
   enableEphemeralNotebook = false,
   enableEphemeralDocument = false,
   initialEphemeralSurfaceMode,
@@ -1112,6 +1114,11 @@ function ChatBaseInner({
     notebookTools,
     documentTools,
   ]);
+
+  // The same tools, offered to the agent of the browser the page is open in
+  // (WebMCP) when they say so or the default does: one definition, one
+  // handler, two callers. Nothing happens in a browser without WebMCP.
+  useWebMcpTools(frontendTools, useWebMcpDefault(webmcpProp));
 
   const aiAgentsBaseUrl = useMemo(
     () =>

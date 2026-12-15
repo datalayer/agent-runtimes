@@ -418,7 +418,7 @@ async def test_the_mcp_server_lists_one_tool_per_operation_and_answers_a_call() 
     async with served(mcp_app(addressed(Answers({"total": 9})))) as url:
         async with connected(f"{url}/mcp") as session:
             tools = {tool.name: tool for tool in (await session.list_tools()).tools}
-            assert set(tools) == {"getProduct", "quote"}
+            assert set(tools) == {"getProduct", "quote", "report_outcome"}
             assert tools["quote"].input_schema["required"] == ["items"]
             assert tools["quote"].output_schema["required"] == ["total"]
             assert "The total of a basket" in (tools["quote"].description or "")
@@ -1491,6 +1491,7 @@ async def test_a_public_companys_mcp_server_stays_open_to_anybody() -> None:
             assert {tool.name for tool in (await session.list_tools()).tools} == {
                 "getProduct",
                 "quote",
+                "report_outcome",
             }
             answer = await session.call_tool("quote", {"items": [1, 2]})
             assert answer.structured_content == {"total": 3}
@@ -1610,6 +1611,7 @@ async def test_another_mcp_client_calls_what_its_scopes_allow_as_the_person() ->
             assert {tool.name for tool in (await session.list_tools()).tools} == {
                 "getProduct",
                 "quote",
+                "report_outcome",
             }
             answer = await session.call_tool("getProduct", {"product_id": 7})
             assert answer.is_error is not True

@@ -270,9 +270,17 @@ def _with_credential(body: bytes, token: str) -> bytes:
     # not pick the identity its run acts as.
     ours[CREDENTIAL_FIELD] = token
     # Nor the Battle it is played for: only a visitor's token names one.
-    from agent_runtimes.agents.visitors import A2A_BATTLE_FIELD
+    from agent_runtimes.agents.visitors import (
+        A2A_BATTLE_FIELD,
+        A2A_VERIFIED_FIELD,
+        verified_mark,
+    )
 
     ours.pop(A2A_BATTLE_FIELD, None)
+    # A caller whose key the gate verified, whatever the message says of
+    # that: what its turn is counted as (`sessions.traffic`). A run the
+    # message marks a visitor's stays one (`visitors.verified_a2a`).
+    ours[A2A_VERIFIED_FIELD] = verified_mark()
     metadata[DELEGATION_META_KEY] = ours
     message["metadata"] = metadata
     return json.dumps(request).encode()
@@ -294,6 +302,7 @@ def as_visitors_run(
         return body
     from agent_runtimes.agents.visitors import (
         A2A_BATTLE_FIELD,
+        A2A_VERIFIED_FIELD,
         A2A_VISITOR_FIELD,
     )
     from agent_runtimes.context.delegation import (
@@ -313,6 +322,8 @@ def as_visitors_run(
     if key:
         ours[CREDENTIAL_FIELD] = key
     ours[A2A_VISITOR_FIELD] = visitor or "visitor"
+    # A visitor's, whatever the message says of who was verified.
+    ours.pop(A2A_VERIFIED_FIELD, None)
     ours.pop(A2A_BATTLE_FIELD, None)
     if battle:
         ours[A2A_BATTLE_FIELD] = battle

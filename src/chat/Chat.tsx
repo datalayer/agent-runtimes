@@ -418,6 +418,7 @@ export function Chat({
   chatViewMode,
   onChatViewModeChange,
   frontendTools,
+  webmcp,
   enableEphemeralNotebook,
   enableEphemeralDocument,
   initialEphemeralSurfaceMode,
@@ -1232,6 +1233,7 @@ export function Chat({
                     chatViewMode={chatViewMode}
                     onChatViewModeChange={onChatViewModeChange}
                     frontendTools={frontendTools}
+                    webmcp={webmcp}
                     enableEphemeralNotebook={enableEphemeralNotebook}
                     enableEphemeralDocument={enableEphemeralDocument}
                     initialEphemeralSurfaceMode={initialEphemeralSurfaceMode}

@@ -38,7 +38,12 @@ class OperationError(Exception):
     """Why an operation was not answered, with its HTTP status."""
 
     def __init__(
-        self, status: int, detail: str, errors: Sequence[str] = (), code: str = ""
+        self,
+        status: int,
+        detail: str,
+        errors: Sequence[str] = (),
+        code: str = "",
+        asked: bool = False,
     ) -> None:
         super().__init__(detail)
         self.status = status
@@ -46,6 +51,9 @@ class OperationError(Exception):
         self.errors = tuple(errors)
         #: The error's code, when a protocol names one (``approval_required``).
         self.code = code
+        #: Whether the agent was asked before this was said: an answer that
+        #: did not fit, asked twice, is a turn that failed, not a call refused.
+        self.asked = asked
 
     def as_dict(self) -> dict[str, Any]:
         """What a caller is answered."""
@@ -200,6 +208,7 @@ async def call_operation(
         422,
         f"The answer of {operation.operation_id} did not fit its schema, asked twice.",
         said or (),
+        asked=True,
     )
 
 

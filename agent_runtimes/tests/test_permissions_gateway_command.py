@@ -2,7 +2,8 @@
 # Distributed under the terms of the Modified BSD License.
 
 """The gateway's tools and permissions from the terminal: ``agent permissions tools|set|approve``,
-and its receipts with ``agent conformance aarm receipts|verify --cloud``."""
+and its receipts with ``agent conformance aarm receipts|verify --cloud``, read
+from Agent Server (ai-agents)."""
 
 from __future__ import annotations
 
@@ -60,14 +61,15 @@ def gateway(monkeypatch: pytest.MonkeyPatch) -> List[Dict[str, Any]]:
         "agent_runtimes.agent.launch.make_client", lambda: (object(), _jwt(PERSON))
     )
     monkeypatch.setenv("DATALAYER_MCP_SERVER_URL", "https://mcp.example/mcp")
+    monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://agents.example")
 
     def answer(method: str):
         def call(url: str, **options: Any) -> httpx.Response:
             calls.append({"method": method, "url": url, **options})
-            path = url.removeprefix("https://mcp.example")
-            if path == "/api/mcp/v1/tools/inventory":
+            path = url.removeprefix("https://agents.example/api/ai-agents/v1/server")
+            if path == "/tools":
                 return httpx.Response(200, json=INVENTORY)
-            if path == "/api/mcp/v1/tools/permissions":
+            if path == "/permissions":
                 return httpx.Response(
                     200,
                     json={
@@ -85,12 +87,20 @@ def gateway(monkeypatch: pytest.MonkeyPatch) -> List[Dict[str, Any]]:
                         "mayChange": False,
                     },
                 )
-            if path.startswith("/api/mcp/v1/tools/permissions/team/"):
+            if path.startswith("/permissions/team/"):
                 return httpx.Response(
                     403, json={"detail": "A team's tools are set by its owner."}
                 )
-            if path.startswith("/api/mcp/v1/tools/permissions/"):
-                return httpx.Response(200, json={"version": 7})
+            if path.startswith("/permissions/"):
+                return httpx.Response(
+                    200,
+                    json={
+                        "version": 7,
+                        "applied": True,
+                        "effectiveWithinSeconds": 30,
+                        "effective": "applied; every gateway decides with it within 30 s",
+                    },
+                )
             if path.endswith("/approve"):
                 return httpx.Response(
                     200,
@@ -102,7 +112,7 @@ def gateway(monkeypatch: pytest.MonkeyPatch) -> List[Dict[str, Any]]:
                         "approvedBy": PERSON,
                     },
                 )
-            if path == "/api/mcp/v1/aarm/receipts":
+            if url == "https://agents.example/api/ai-agents/v1/server/receipts":
                 return httpx.Response(
                     200,
                     json={
@@ -119,7 +129,7 @@ def gateway(monkeypatch: pytest.MonkeyPatch) -> List[Dict[str, Any]]:
                         ]
                     },
                 )
-            if path == "/api/mcp/v1/aarm/receipts/verify":
+            if url == "https://agents.example/api/ai-agents/v1/server/receipts/verify":
                 return httpx.Response(
                     200,
                     json={
@@ -143,7 +153,8 @@ def test_tools_lists_each_with_its_server_class_decision_and_level(
 ) -> None:
     result = CliRunner().invoke(command.app, ["tools"])
     assert result.exit_code == 0, result.output
-    assert gateway[0]["url"] == "https://mcp.example/api/mcp/v1/tools/inventory"
+    # Listed by Agent Server (ai-agents), never by the gateway, which decides each call.
+    assert gateway[0]["url"] == "https://agents.example/api/ai-agents/v1/server/tools"
     assert gateway[0]["headers"] == {"Authorization": f"Bearer {_jwt(PERSON)}"}
     lines = result.output.splitlines()
     assert "search_gmail" in lines[0] and "google-workspace" in lines[0]
@@ -179,17 +190,18 @@ def test_set_writes_a_decision_at_a_level_and_says_a_refusal_in_the_gateways_wor
     assert mine.exit_code == 0, mine.output
     assert gateway[-1]["method"] == "PUT"
     assert gateway[-1]["url"] == (
-        f"https://mcp.example/api/mcp/v1/tools/permissions/personal/{PERSON}/send_gmail"
+        f"https://agents.example/api/ai-agents/v1/server/permissions/personal/{PERSON}/send_gmail"
     )
     assert gateway[-1]["json"] == {"decision": "deny"}
     assert "send_gmail: deny at the personal level" in mine.output
+    assert "(version 7); applied; every gateway decides with it within 30 s." in mine.output
     refused = CliRunner().invoke(
         command.app,
         ["set", "send_gmail", "inherit", "--level", "team", "--team", "01TEAM"],
     )
     assert refused.exit_code == 1
     assert (
-        "The gateway refused (403): A team's tools are set by its owner."
+        "Agent Server refused (403): A team's tools are set by its owner."
         in refused.output
     )
     wrong = CliRunner().invoke(command.app, ["set", "send_gmail", "maybe"])
@@ -202,7 +214,7 @@ def test_approve_approves_the_definition_the_gateway_serves_now(
     result = CliRunner().invoke(command.app, ["approve", "send_gmail"])
     assert result.exit_code == 0, result.output
     assert (
-        gateway[-1]["url"] == "https://mcp.example/api/mcp/v1/tools/send_gmail/approve"
+        gateway[-1]["url"] == "https://agents.example/api/ai-agents/v1/server/tools/send_gmail/approve"
     )
     assert gateway[-1]["json"] == {"digest": "e" * 64}
     assert f"approved for user:{PERSON} by {PERSON}" in result.output
@@ -217,10 +229,13 @@ def test_the_gateways_receipts_and_their_verification_are_conformance_aarms(
         aarm.app, ["receipts", "--cloud", "--session", "s-1", "-n", "5"]
     )
     assert listed.exit_code == 0, listed.output
+    # Read from Agent Server (ai-agents), never from the gateway, which writes them.
+    assert gateway[-1]["url"] == "https://agents.example/api/ai-agents/v1/server/receipts"
     assert gateway[-1]["params"] == {"level": "personal", "session": "s-1", "limit": 5}
     assert "send_gmail: organization: toolDenylist" in listed.output
     verified = CliRunner().invoke(aarm.app, ["verify", "--cloud", "--session", "s-1"])
     assert verified.exit_code == 1
+    assert gateway[-1]["url"] == "https://agents.example/api/ai-agents/v1/server/receipts/verify"
     assert gateway[-1]["json"]["session"] == "s-1"
     assert "seq 2: bad signature" in verified.output
     unnamed = CliRunner().invoke(aarm.app, ["verify", "--cloud"])

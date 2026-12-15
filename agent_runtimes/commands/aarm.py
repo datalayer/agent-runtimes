@@ -8,10 +8,10 @@ and each decision is a signed, chained receipt under ``~/.agent-shield`` (or
 ``AGENT_SHIELD_HOME``). These commands read them:
 
 - ``receipts`` lists them, of one session or the latest — with ``--cloud``,
-  the Datalayer MCP gateway's at a person's, a team's or an organization's
-  level;
+  those the Datalayer MCP gateway signed, read from Agent Server (ai-agents)
+  at a person's, a team's or an organization's level;
 - ``verify`` verifies the whole log offline, from the agent's public key —
-  with ``--cloud``, one session's chain, verified by the gateway;
+  with ``--cloud``, one session's chain, verified by Agent Server;
 - ``deferrals`` and ``resolve`` are a resolver's side of a suspended call,
   on this machine or, with ``--agent`` (and ``--server``, else
   ``AGENT_RUNTIMES_URL``), of a running agent through its runtime's routes;
@@ -73,9 +73,9 @@ def receipts(
 ) -> None:
     """List a session's receipts, or the latest, of this machine or of the gateway."""
     if cloud:
-        found = gateway_call(
+        found = server_call(
             "GET",
-            "/api/mcp/v1/aarm/receipts",
+            "/receipts",
             params={
                 "level": level,
                 "org": org,
@@ -83,13 +83,13 @@ def receipts(
                 "session": session or "",
                 "limit": max(1, last),
             },
-            reading="read the gateway's receipts",
+            reading="read the receipts",
         )
         items = found.get("items") or []
         if as_json:
             typer.echo(json.dumps(items, indent=2))
         elif not items:
-            typer.echo(f"No receipt at the {level} level of the gateway.")
+            typer.echo(f"No receipt at the {level} level of Agent Server.")
         for row in [] if as_json else items:
             typer.echo(
                 f"{row.get('seq'):>6}  {row.get('at')}  {str(row.get('session') or '-')[:12]:<12} "
@@ -136,17 +136,17 @@ def verify_receipts(
                 err=True,
             )
             raise typer.Exit(2)
-        found = gateway_call(
+        found = server_call(
             "POST",
-            "/api/mcp/v1/aarm/receipts/verify",
+            "/receipts/verify",
             body={"session": session, "level": level, "org": org, "team": team},
-            reading="verify the gateway's receipts",
+            reading="verify the receipts",
         )
         if as_json:
             typer.echo(json.dumps(found, indent=2))
         elif found.get("ok"):
             typer.echo(
-                f"{found.get('receipts')} receipts of the session {session} verify at the gateway: "
+                f"{found.get('receipts')} receipts of the session {session} verify at Agent Server: "
                 f"none was changed, removed or reordered (signed by {', '.join(found.get('keys') or []) or 'no key'})."
             )
         else:
@@ -182,29 +182,26 @@ def verify_receipts(
         raise typer.Exit(1)
 
 
-def gateway_call(
+def _signed_call(
+    base: str,
+    name: str,
     method: str,
     path: str,
     *,
-    params: Optional[dict[str, Any]] = None,
-    body: Any = None,
-    reading: str = "the gateway",
+    params: Optional[dict[str, Any]],
+    body: Any,
+    reading: str,
 ) -> Any:
-    """One call of the Datalayer MCP gateway with the person's credentials; its refusal in its own sentence.
-
-    ``reading`` says what is read or done, for a person who is not signed in.
-    """
+    """One call with the person's credentials, to ``base``; its refusal in its own sentence."""
     import httpx
 
     from agent_runtimes.agent.launch import NotSignedIn, make_client
-    from agent_runtimes.mcp.datalayer_gateway import gateway_url
 
     try:
         _, token = make_client()
     except NotSignedIn as error:
         typer.echo(f"{error} Sign in to {reading}.", err=True)
         raise typer.Exit(2) from None
-    base = gateway_url().split("?", 1)[0].rstrip("/").removesuffix("/mcp")
     options: dict[str, Any] = {
         "params": {key: value for key, value in (params or {}).items() if value},
         "headers": {"Authorization": f"Bearer {token}"},
@@ -215,7 +212,7 @@ def gateway_call(
     try:
         answer = getattr(httpx, method.lower())(f"{base}{path}", **options)
     except httpx.HTTPError as error:
-        typer.echo(f"The gateway at {base} could not be reached: {error}", err=True)
+        typer.echo(f"{name} at {base} could not be reached: {error}", err=True)
         raise typer.Exit(1) from None
     if answer.status_code != 200:
         detail = (
@@ -223,9 +220,59 @@ def gateway_call(
             if "json" in answer.headers.get("content-type", "")
             else answer.text
         )
-        typer.echo(f"The gateway refused ({answer.status_code}): {detail}", err=True)
+        typer.echo(f"{name} refused ({answer.status_code}): {detail}", err=True)
         raise typer.Exit(1)
     return answer.json()
+
+
+def gateway_call(
+    method: str,
+    path: str,
+    *,
+    params: Optional[dict[str, Any]] = None,
+    body: Any = None,
+    reading: str = "the gateway",
+) -> Any:
+    """One call of the Datalayer MCP gateway with the person's credentials.
+
+    ``reading`` says what is read or done, for a person who is not signed in.
+    """
+    from agent_runtimes.mcp.datalayer_gateway import gateway_url
+
+    base = gateway_url().split("?", 1)[0].rstrip("/").removesuffix("/mcp")
+    return _signed_call(
+        base, "The gateway", method, path, params=params, body=body, reading=reading
+    )
+
+
+#: Agent Server's routes on ai-agents: what the gateway decided, read and verified there.
+SERVER_PATH = "/api/ai-agents/v1/server"
+
+
+def server_call(
+    method: str,
+    path: str,
+    *,
+    params: Optional[dict[str, Any]] = None,
+    body: Any = None,
+    reading: str = "Agent Server",
+) -> Any:
+    """One call of Agent Server (``/api/ai-agents/v1/server...``) with the person's credentials.
+
+    ai-agents is ``DATALAYER_AI_AGENTS_URL``, else the platform's default.
+    """
+    from datalayer_core.utils.urls import DatalayerURLs
+
+    base = str(DatalayerURLs.from_environment().ai_agents_url).rstrip("/")
+    return _signed_call(
+        base,
+        "Agent Server",
+        method,
+        f"{SERVER_PATH}{path}",
+        params=params,
+        body=body,
+        reading=reading,
+    )
 
 
 def _gateway_components(level: str, org: str, team: str, tests: bool) -> dict[str, Any]:

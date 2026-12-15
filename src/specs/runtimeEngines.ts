@@ -39,7 +39,7 @@ export const DATALAYER_RUNTIME_ENGINE_0_0_1: RuntimeEngineSpec = {
   name: 'Datalayer',
   description:
     "A Datalayer agent runtime, launched from the platform's pools or on your own machine, metered in credits and known by its uid.",
-  docsUrl: 'https://datalayer.ai/docs/agents',
+  docsUrl: 'https://datalayer.ai/docs/agents/runtimes-engines',
   position: 1,
   harnesses: null,
   enabled: true,

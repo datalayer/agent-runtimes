@@ -1493,18 +1493,18 @@ incidents and the Operator's session objects follow from one event:
 ```http
 POST {DATALAYER_AI_AGENTS_URL}/api/ai-agents/v1/agents/sessions/{address}/events
 Authorization: Bearer <the caller's token, else the runtime's>
-X-Datalayer-Runtime-Proof: <the runtime's proof, when no caller's token and it holds one>
+X-Datalayer-Runtime-Proof: <the runtime's proof, whenever it holds one>
 Content-Type: application/json
 
-{"kind": "turn.completed", "at": "2026-12-02T10:04:12Z", "turn": 2, "usage": {"input_tokens": 120, "…": "…"}, "title": "Tea"}
+{"kind": "turn.completed", "at": "2026-12-02T10:04:12Z", "turn": 2, "usage": {"input_tokens": 120, "…": "…"}, "title": "Tea", "via": "chat"}
 ```
 
 | Kind | When | Fields |
 | --- | --- | --- |
-| `turn.completed` | A turn of the person's ended | `turn` (its number), `usage` (so far), `title` (once set) |
+| `turn.completed` | A turn of the person's ended | `turn` (its number), `usage` (so far), `title` (once set), `via` (which way it came) |
 | `question.asked` | The agent waits for the person | `question` (`{kind, prompt, options?, accept?, …}`), `run` |
 | `question.answered` | The person answered it | `question`, `run` |
-| `run.failed` | A run ended in a refusal or an error | `error` (a sentence), `run` |
+| `run.failed` | A run ended in a refusal or an error | `error` (a sentence), `run`, `via` |
 | `run.finished` | A run ended | `run` |
 | `tool.called` | The agent called a tool | `tool` (its name), `outcome` (`ran`, `refused` by the person asked, `failed`, `against_rules` when a rule stopped it with nobody asked), `run`; when the agent's rules decided the call, `decision` (`do_it`, `ask_first`, `if_asked` or `leave_to_me`), `because` (which rule or reason decided) and `command` (what a code tool was to run) |
 
@@ -1515,11 +1515,94 @@ it ran or failed.
 Each event is sent in a task of its own, with a five-second timeout and one
 warning log on a failure: a session never waits on an event. A runtime with
 no `DATALAYER_AI_AGENTS_URL` configured (a machine's local runtime) emits
-nothing. The call carries the caller's bearer when the turn has one; without
-one, the token the runtime acts with and, on a runtime launched for a
-deployment, the proof of that launch in `X-Datalayer-Runtime-Proof` — the
-same header the runtime proves itself with on every other call to ai-agents.
+nothing. The call carries the caller's bearer when the turn has one, else
+the token the runtime acts with; and, on a runtime launched for a
+deployment, the proof of that launch in `X-Datalayer-Runtime-Proof` beside
+either — the same header the runtime proves itself with on every other call
+to ai-agents, by which ai-agents knows the event is the agent's side's.
 Module: `agent_runtimes.sessions.events`.
+
+`via` is one word of a closed vocabulary (`events.VIAS`), which ai-agents
+validates and refuses any other: `chat` (its chat: Datalayer's page, Studio,
+the chat at its agent host, a Vercel AI chat), `embed` (its chat on another
+website), `host` (a messaging app: Slack, Discord, WhatsApp), `voice` (spoken
+in its chat), `trigger` (a run the platform started: a schedule, an event,
+another agent, as its principal), `mcp`, `a2a`, `api`, `web` (its MCP server,
+A2A, its REST API, its web page), `pap` (an operation a person approved
+through their personal agent), `acp` (an editor, over ACP) and `unknown`. An
+event without it is the event of an older runtime, read as `unknown`.
+
+### Traffic without a session
+
+ai-agents takes a session's events only for a session the Operator holds.
+What reaches an agent without one is counted on the runtime a minute at a
+time instead (`agent_runtimes.sessions.traffic`): a visitor's turns (a
+signed-out visitor's, a messaging app's visitor who never linked, an embed's
+visitor), the turns that come with no session (its MCP server, its API, its
+web page, an approved PAP operation, A2A, ACP), and how a caller said its
+task went (`feedback.reported`). Only counts are kept, by minute, way (`via`)
+and audience (`visitor` or `signed_in`), never words or callers. Once a
+minute, a few seconds into it (each runtime at its own delay, 20 seconds at
+most, so that they do not all send at once), the minutes that are over are
+sent with the runtime's proof:
+
+```http
+POST {ai-agents}/api/ai-agents/v1/agents/internal/traffic/deployments/{deployment_uid}
+X-Datalayer-Runtime-Proof: <the runtime's proof>
+Content-Type: application/json
+
+{"minutes": [
+  {"minute": "2026-12-15T10:30:00Z", "via": "chat", "audience": "visitor",
+   "turns": 12, "failed": 1, "conversations": 4, "feedback": {"worked": 0, "partly": 0, "failed": 0}},
+  {"minute": "2026-12-15T10:30:00Z", "via": "mcp", "audience": "signed_in", "operation": "getProduct",
+   "turns": 3, "failed": 0, "conversations": 0, "feedback": {"worked": 0, "partly": 0, "failed": 0}}
+]}
+```
+
+One request a minute, however many visitors come, 2,000 rows at most (the
+rest goes with the next send); a minute ai-agents did not take is sent with
+the next (an hour of them at most), one it refused is dropped. Nothing is
+counted on a runtime launched for no deployment. Counting never fails what
+it counts: a turn, a call or a task goes on whatever becomes of its count,
+which is said in the log.
+
+**Whose a turn is.** `signed_in` is a caller this runtime verified: a key or
+a token its addresses checked, an A2A key its gate verified. Anybody else is
+a `visitor`: what a message or a prompt says of its own sender is not
+believed, so an ACP prompt, whose route verifies nobody, is always a
+visitor's.
+
+**What a caller came for.** A call of the agent's MCP server, its API or its
+web page, or an operation a person approved through their personal agent
+(`events.OPERATION_VIAS`: `mcp`, `api`, `web`, `pap`), is the call of one
+operation of the agent's own spec, so its row names it: `operation`, the
+`operationId` of its `openapi`. No classifier is involved, and nothing a
+caller wrote is counted: only a name of the spec, written as
+`events.OPERATION_PATTERN` (letters, digits, `_`, `.`, `-`, a letter or a
+digit first, 64 characters at most). A minute names at most 20 operations
+(`events.OPERATIONS_A_MINUTE`); the calls of any further one, and of a name
+written otherwise, are counted under `(other)` (`events.OTHER_OPERATION`). A
+row of no operation carries no `operation` key. A turn that came any other
+way (a chat, A2A, ACP) is words and carries none: it is not classified. A
+call the agent was asked and did not answer to its schema (422, asked twice)
+is a turn that failed; one refused before the agent was asked is no turn.
+
+**Feedback.** Every agent's MCP server offers the tool `report_outcome`
+(`{"outcome": "worked" | "partly" | "failed"}`): a caller says how the task it
+asked for went, and nothing else is kept. Only a caller who said who they are
+(an API key, a token) reports, once for each call the agent answered them
+(five held at most); an anonymous caller's report is refused (403), one with
+no answer left to report on too (429), so nobody can paint an agent as
+failing. A report is counted on the way of the call it is about, the newest
+the caller was answered and has not reported on: `mcp`, `api` or `web`. An
+agent spec whose `openapi` names an operation `report_outcome` is refused
+when the spec is read (`agents.loading.load_agent`), with the sentence that
+says to rename it, before any server is made.
+
+The answers a caller may still report on are held by the runtime that gave
+them, in its memory: with several runtimes behind one address, a report that
+reaches another runtime than the one that answered is refused there (429),
+and nothing is shared between them.
 
 ## History
 

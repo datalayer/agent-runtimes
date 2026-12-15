@@ -419,6 +419,7 @@ export function ChatFloating({
   offset = 20,
   animationDuration = 200,
   frontendTools,
+  webmcp,
   initialState: _initialState,
   suggestions,
   submitOnSuggestionClick = true,
@@ -1732,6 +1733,7 @@ export function ChatFloating({
           placeholder="Type a message..."
           backgroundColor="canvas.subtle"
           frontendTools={frontendTools}
+          webmcp={webmcp}
           showModelSelector={showModelSelector}
           availableModels={availableModels}
           showToolsMenu={showToolsMenu}

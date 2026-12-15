@@ -19,3 +19,7 @@ export {
   createToolExecutor,
   type ToolExecutionContext,
 } from './ToolExecutor';
+
+// Frontend tools offered to a browser's agent (WebMCP)
+export * from './webmcp';
+export { toolInputSchema } from './toolInputSchema';

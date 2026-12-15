@@ -803,6 +803,8 @@ class LiveSession:
         default_factory=dict, init=False, repr=False
     )
     """How many turns a protocol's own adapter runs now (`chat_turn`)."""
+    _turn_via: str = field(default="", init=False, repr=False)
+    """Which way the turn under way came, when not its opener's own (`via_of_caller`): spoken, ``voice``."""
 
     # --- what the session is -----------------------------------------------------
 
@@ -1564,19 +1566,57 @@ class LiveSession:
                             refused.reason,
                         )
                     # What the platform is told of the turn (`sessions.events`).
-                    self._turn_events(failed, turns_before, token)
+                    self._told_of_turn(failed, turns_before, token)
+                # Whatever became of the turn — a spoken one is cancelled
+                # when the person speaks over it — the next is its opener's
+                # way again, never this one's.
+                self._turn_via = ""
                 self._end_stream()
 
         self._task = asyncio.get_running_loop().create_task(runner())
         return self._drain(queue, head)
 
+    def _told_of_turn(self, failed: str, turns_before: int, bearer: str) -> None:
+        """`_turn_events`, never failing the turn it tells of: what goes
+        wrong telling the platform, or counting, is said in the log and left.
+        """
+        try:
+            self._turn_events(failed, turns_before, bearer)
+        except Exception as error:  # noqa: BLE001 - telling never fails a turn
+            logger.warning(
+                "Session %s: the platform was not told of its turn: %s",
+                self.uid,
+                error,
+            )
+
     def _turn_events(self, failed: str, turns_before: int, bearer: str) -> None:
         """The events of a turn that ended: ``run.failed`` with the sentence,
         else ``run.finished`` and, when the person had a turn, ``turn.completed``
-        with its number, the usage so far and the title.
+        with its number, the usage so far and the title; both say which way
+        the turn came (``via``, `sessions.events.VIAS`).
+
+        A session nobody's account holds (a visitor's, an embed's visitor's)
+        has no object of the Operator's, which ai-agents would take its events
+        for: its turn is counted with the minute's instead (`sessions.traffic`),
+        the first of its conversation said so, and nothing of what was said.
         """
+        from agent_runtimes.sessions.traffic import (
+            VISITOR,
+            count_turn,
+            nobodys,
+            via_of_caller,
+        )
+
+        via = self._turn_via or via_of_caller(self.opened_by)
+        self._turn_via = ""
         if self.turn == "waiting":
             # The run ended on a question: `ask` said so.
+            return
+        if nobodys(self.opened_by):
+            if failed:
+                count_turn(via, VISITOR, failed=True)
+            elif self.turns > turns_before:
+                count_turn(via, VISITOR, opened=turns_before == 0)
             return
         if failed:
             session_events.emit(
@@ -1586,6 +1626,7 @@ class LiveSession:
                 deployment_uid=self.deployment_uid,
                 error=failed,
                 run=self._run_id,
+                via=via,
             )
             return
         session_events.emit(
@@ -1603,6 +1644,7 @@ class LiveSession:
                 deployment_uid=self.deployment_uid,
                 turn=self.turns,
                 usage=dict(self.info.usage),
+                via=via,
                 **({"title": self.title} if self.title else {}),
             )
 
@@ -2540,6 +2582,8 @@ class LiveSession:
 
         async def work() -> None:
             """The turn: heard, then answered."""
+            # Spoken: what the platform is told of it says so (`_turn_events`).
+            self._turn_via = "voice"
             if self.host is not None:
                 if self.session is None:
                     await self._open_code()
@@ -2946,7 +2990,7 @@ class LiveSession:
             self.recorder.keep(self.uid)
         await self.recorder.settled(self.uid)
         self._run_id = turn.run_id
-        self._turn_events(failed, turn.turns_before, turn.bearer)
+        self._told_of_turn(failed, turn.turns_before, turn.bearer)
 
     def run_token(self, bearer: str) -> str:
         """The token a run of the session carries: the request's, but in a

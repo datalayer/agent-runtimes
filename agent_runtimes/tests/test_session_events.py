@@ -87,7 +87,7 @@ def test_each_kind_is_posted_to_the_agents_sessions_events_with_the_bearer(
         == f"https://ai-agents.test/api/ai-agents/v1/agents/sessions/{ADDRESS}/events"
     )
     assert posted["authorization"] == "Bearer ada-token"
-    # A person's bearer proves the call: the runtime's proof is not sent beside it.
+    # A runtime that holds no proof sends none beside the bearer.
     assert "x-datalayer-runtime-proof" not in posted["headers"]
     assert posted["body"]["kind"] == kind
     assert posted["body"]["at"].endswith("Z")

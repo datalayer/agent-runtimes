@@ -911,6 +911,7 @@ export function deckTools(
         required: ['slide'],
         additionalProperties: false,
       },
+      annotations: { consequentialHint: true },
       handler: async (args: Record<string, unknown>) => {
         only(args, ['slide'], 'A deletion');
         const state = handle.change(previous =>

@@ -55,7 +55,9 @@ export {
   usePendingToolCalls,
   ActionRegistrar,
   type UseFrontendToolFn,
+  type FrontendToolOptions,
 } from './useTools';
+export { useWebMcpDefault, useWebMcpTools } from './useWebMcp';
 
 /**
  * ChatBase infrastructure hooks.
