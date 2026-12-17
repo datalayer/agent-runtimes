@@ -215,6 +215,14 @@ export {
   usePendingApprovalCount,
   useApproveToolRequest,
   useRejectToolRequest,
+  useMarkToolApprovalRead,
+  useMarkToolApprovalUnread,
+  useDeleteToolApproval,
+  type ApprovalAnswer,
+  type ApprovalMutation,
+  type ApprovalRecord,
+  type ApprovalScope,
+  type ApprovalsQuery,
 } from './useToolApprovals';
 
 export {

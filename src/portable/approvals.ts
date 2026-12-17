@@ -3,11 +3,6 @@
  * Distributed under the terms of the Modified BSD License.
  */
 
-/*
- * Copyright (c) 2026 Datalayer, Inc.
- * Distributed under the terms of the Modified BSD License.
- */
-
 /**
  * Normalised approval record. Both snake_case (server-native) and
  * camelCase (TypeScript-idiomatic) keys are present so existing UI
@@ -46,7 +41,28 @@ export type ApprovalRecord = {
   /** The team and the seat that asked, when a team seat did. */
   team?: string;
   seat?: string;
+  /** What waits: an agent's question, or a call held until somebody its policy names settles it. */
+  kind: ApprovalKind;
+  /** Where a held call waits: at a connection, or on the agent's own runtime; `''` for a question. */
+  source: string;
+  /** The held call in words, or `''`: the tool names it then. */
+  title: string;
+  /** Why it was held, or `''`. */
+  reason: string;
+  /** The agent that asked, by name, or `''`. */
+  agentName: string;
+  /** Whom the policy names to settle it: `user:<uid>`, or a role. */
+  resolvers: string[];
+  /** When it stops waiting, or `''`. */
+  expiresAt: string;
+  orgUid: string;
+  teamUid: string;
 };
+
+/** An agent's question; a question the gateway holds a call for; a call deferred to whom its policy names. */
+export type ApprovalKind = 'tool' | 'step_up' | 'deferral';
+
+const KINDS: readonly string[] = ['tool', 'step_up', 'deferral'];
 
 function str(value: unknown): string {
   return typeof value === 'string' ? value : value == null ? '' : String(value);
@@ -125,6 +141,15 @@ export function normalizeApproval(raw: unknown): ApprovalRecord | null {
     executionId: executionId || undefined,
     team: asker?.team,
     seat: asker?.seat,
+    kind: (KINDS.includes(str(rec.kind)) ? rec.kind : 'tool') as ApprovalKind,
+    source: str(rec.source),
+    title: str(rec.title),
+    reason: str(rec.reason),
+    agentName: str(rec.agent_name ?? rec.agentName),
+    resolvers: Array.isArray(rec.resolvers) ? rec.resolvers.map(str) : [],
+    expiresAt: str(rec.expires_at ?? rec.expiresAt),
+    orgUid: str(rec.org_uid ?? rec.orgUid),
+    teamUid: str(rec.team_uid ?? rec.teamUid),
   };
 }
 

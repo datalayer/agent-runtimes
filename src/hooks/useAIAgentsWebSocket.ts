@@ -121,24 +121,6 @@ const OUTBOUND_QUEUE_TTL_MS = 30_000;
 const OUTBOUND_QUEUE_MAX = 50;
 const WS_DEFAULT_PATH = `${API_BASE_PATHS.AI_AGENTS}/ws`;
 
-const isDevTraceEnabled = (): boolean => {
-  try {
-    return Boolean(import.meta.env?.DEV);
-  } catch {
-    return false;
-  }
-};
-
-const logApprovalTrace = (
-  label: string,
-  details: Record<string, unknown>,
-): void => {
-  if (!isDevTraceEnabled()) {
-    return;
-  }
-  console.debug(`[approval-trace] ${label}`, details);
-};
-
 const isObject = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object';
 
@@ -308,21 +290,7 @@ export function useAIAgentsWebSocket(
           queryClient.invalidateQueries({ queryKey: ['agent-events'] });
         }
 
-        if (event.startsWith('tool_approval_')) {
-          const data = msg.data;
-          logApprovalTrace('recv_tool_approval_event', {
-            event,
-            channel: msg.channel,
-            approvalId:
-              typeof data?.id === 'string'
-                ? data.id
-                : typeof data?.approval_id === 'string'
-                  ? data.approval_id
-                  : undefined,
-            status: typeof data?.status === 'string' ? data.status : undefined,
-          });
-          queryClient.invalidateQueries({ queryKey: ['tool-approvals'] });
-        }
+        // The approvals have their own connection (`useToolApprovals`).
 
         if (event.startsWith('notification_')) {
           queryClient.invalidateQueries({ queryKey: ['agent-notifications'] });
