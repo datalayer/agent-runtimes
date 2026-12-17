@@ -63,7 +63,7 @@ organization's and the teams' documents from IAM, strictest first
 (`guardrails.aarm.agent_document`): it answers ALLOW (the call runs), MODIFY
 (it runs with the arguments the documents' modifications leave), STEP_UP
 (the person is asked, and nobody answering in time is a refusal), DEFER (the
-call waits for a resolver outside the session — `agent conformance aarm resolve` — and
+call waits for a resolver outside the session — at ai-agents with a person's token, else `agent conformance aarm resolve` — and
 is refused when its time runs out) or DENY, each with a signed, chained
 receipt; on Datalayer each receipt is also an entry of the session's record.
 Anything that fails on the way refuses the call. What the call returns is
@@ -1289,7 +1289,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
                 )
             elif outcome.decision == DEFER:
                 outcome = await self._deferred(
-                    mediator, outcome, tool_name, context, policies
+                    mediator, outcome, tool_name, call.tool_call_id, context, policies
                 )
             if not outcome.goes_on:
                 raise AgentRuleBlockedError(
@@ -1376,20 +1376,63 @@ class AgentRulesCapability(AbstractCapability[Any]):
         mediator: Mediator,
         outcome: Outcome,
         tool_name: str,
+        tool_call_id: Optional[str],
         context: Context,
         policies: List[Any],
     ) -> Outcome:
-        """The call suspended until a resolver outside the session resolves it; its time running out is a refusal."""
+        """The call suspended until a resolver outside the session resolves it; its time running out is a refusal.
+
+        It waits in the mediator's store. With a person's token, it is also
+        filed at ai-agents as an approval of kind ``deferral``, and the
+        decision heard there is written to that store (`file_deferral`).
+        Without one, on a local machine, it is resolved there alone
+        (``agent conformance aarm resolve``).
+        """
         if self.notify is not None and outcome.deferral is not None:
             await self.notify(
                 tool_name,
                 f"{outcome.sentence} — waiting for a resolver (deferral {outcome.deferral['id']}).",
             )
-        found = await mediator.await_deferral(
-            outcome, context=context, policies=policies
-        )
+        filed = await self._filed(mediator, outcome, tool_name, tool_call_id)
+        try:
+            found = await mediator.await_deferral(
+                outcome, context=context, policies=policies
+            )
+        finally:
+            if filed:
+                from agent_runtimes.routes.tool_approvals import forget_deferral
+
+                forget_deferral(filed)
         self._receipted(found)
         return found
+
+    async def _filed(
+        self,
+        mediator: Mediator,
+        outcome: Outcome,
+        tool_name: str,
+        tool_call_id: Optional[str],
+    ) -> Optional[str]:
+        """The deferral filed at ai-agents with the person's token: its id there, or ``None``."""
+        if outcome.deferral is None:
+            return None
+        from agent_runtimes.context.identities import get_request_user_jwt
+        from agent_runtimes.guardrails.tool_approvals import ToolApprovalConfig
+        from agent_runtimes.routes.tool_approvals import file_deferral
+
+        config = ToolApprovalConfig.from_env()
+        token = get_request_user_jwt() or config.user_jwt_token
+        if not token:
+            return None
+        return await file_deferral(
+            mediator.deferrals,
+            dict(outcome.deferral),
+            agent_id=self.agent_id or config.agent_id,
+            runtime_name=config.runtime_name,
+            tool_name=tool_name,
+            tool_call_id=tool_call_id,
+            user_jwt_token=token,
+        )
 
     async def after_tool_execute(
         self,

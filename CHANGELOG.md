@@ -7,6 +7,14 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.56
+
+- **A chat waits for its agent while its runtime starts**: it asks again until the agent is listed, and what was typed meanwhile is sent then. Tests: `runtimeAgent`.
+- **A tool server started before its secret came is started again with it**, so a tool launched from a page has its key at the first turn. Tests: `test_a_late_secret_starts_the_server_again`.
+- **An approval is asked once, for as long as the run waits** ([Agents](https://agent-runtimes.datalayer.tech/docs/agents)). It says its call and its deadline, and one decided in the chat before the platform had it is not filed again. Tests: `test_an_approval_is_filed_once`, `test_an_approval_says_its_deadline`.
+- **Approvals have one client, over the ai-agents websocket** (`lib/portable`): the list of a person, an organization or a team, and decisions, marks and deletions each answered. Tests: `approvalsSocket`.
+- **A call a policy defers is an approval at ai-agents**, settled by whom the policy names. `GET` and `POST /api/v1/agents/{agent_uid}/aarm/deferrals` are gone, and `agent conformance aarm deferrals|resolve` reads this machine's store alone. Tests: `test_aarm_deferrals_at_ai_agents`.
+
 ## 1.13.55
 
 - **A page can carry its own agent** (`@datalayer/agent-runtimes/lib/agents/plugins/page-agent`). `PageAgentPlugin` draws a chat whose loop runs in the page: its spec is held in memory by the host (`agent`), its tools are the commands the page's plugins offer an agent, and its answers come from Datalayer AI inference. Nobody is answered before signing in (password or API key), unless the host asks for `visitors: 'trial'`. No runtime is started. Tests: `page-agent`.

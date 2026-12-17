@@ -650,28 +650,20 @@ id, one signer.
 
 ### Deferrals
 
-A call the mediator defers waits in the runtime until a resolver its policy
-names settles it, and is denied when its time runs out. The runtime lists
-and settles its agent's deferrals at
-`/api/v1/agents/{agent_uid}/aarm/deferrals` (`agent conformance aarm
-deferrals|resolve --agent`, and the Waiting tab of Datalayer's Permissions
-page), with the agent routes' own authentication: the machine itself reads
-every one of its agent's, a person only those whose `resolvers` name their
-uid (or `user:<uid>`), and only such a person settles one
-(`POST …/{deferral_id}/resolve`, `{"outcome": "allow" | "deny", "note": "…"}`).
+A call the mediator defers waits until a resolver its policy names settles
+it, and is denied when its time runs out.
 
-The list answers two lists:
-
-- `deferrals`: those that wait;
-- `settled`: those settled in the last 24 hours, newest first, at most 50,
-  each with its `resolution` — `outcome` (`allow` or `deny`), `by` (the
-  resolver, as the policy names them, or `shield` when its time ran out),
-  `method` (`api`, `timeout`, …), `at`, and the `note` given.
-
-A deferral past its deadline that nobody settled — no call waits on it any
-longer, the runtime restarted — is denied by its time when the list is read,
-and listed as settled. Both are read from the runtime's deferral store (under
-`AGENT_SHIELD_HOME`), where a settled one is kept with its resolution.
+- **On Datalayer**, the runtime files it at Agent Server as an approval of
+  kind `deferral`: the tool, the reason the policy gives, the resolvers it
+  names (a uid, or `user:<uid>`) and the deadline; never the call's
+  arguments. It is listed on the Approvals page, in the inbox of each person
+  the policy names, and by `agent approvals ls`. Only those people settle it
+  (`agent approvals approve|reject <id> --note "…"`, or the page): the
+  decision reaches the runtime, and the call goes on or is refused.
+- **On your own machine**, with no Agent Server, it waits in the deferral
+  store under `AGENT_SHIELD_HOME`, and is settled there:
+  `agent conformance aarm deferrals` lists what waits,
+  `agent conformance aarm resolve <id> allow|deny --note "…"` settles one.
 
 ### Tool results the model reads
 

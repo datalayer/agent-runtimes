@@ -12,9 +12,9 @@ and each decision is a signed, chained receipt under ``~/.agent-shield`` (or
   at a person's, a team's or an organization's level;
 - ``verify`` verifies the whole log offline, from the agent's public key —
   with ``--cloud``, one session's chain, verified by Agent Server;
-- ``deferrals`` and ``resolve`` are a resolver's side of a suspended call,
-  on this machine or, with ``--agent`` (and ``--server``, else
-  ``AGENT_RUNTIMES_URL``), of a running agent through its runtime's routes;
+- ``deferrals`` and ``resolve`` are a resolver's side of a call suspended
+  on this machine; a running agent's deferrals are approvals of Agent Server
+  (``agent approvals``);
 - ``selftest`` runs AARM's conformance tests against the Shield's mediator;
 - ``status`` and ``key`` say what is in force on this machine, ``status``
   with what of its receipts reached the Datalayer MCP gateway (a managed
@@ -24,9 +24,8 @@ and each decision is a signed, chained receipt under ``~/.agent-shield`` (or
   sends there — of this machine or, with ``--cloud``, of the Datalayer MCP
   gateway.
 
-The logic is the Shield's (:mod:`agent_shield.aarm`); ``selftest`` and
-``key`` are its own commands, and so are ``deferrals`` and ``resolve`` on
-this machine.
+The logic is the Shield's (:mod:`agent_shield.aarm`); ``selftest``,
+``key``, ``deferrals`` and ``resolve`` are its own commands.
 """
 
 from __future__ import annotations
@@ -419,132 +418,8 @@ def status(as_json: bool = typer.Option(False, "--json")) -> None:
         typer.echo(f"               {line}")
 
 
-def _on_a_runtime(server: Optional[str], agent: str) -> bool:
-    return bool(server or agent)
-
-
-def _runtime_call(
-    server: Optional[str], agent: str, method: str, path: str, body: Any = None
-) -> Any:
-    """One call of a running agent's AARM routes, as `agent sessions` reaches a runtime:
-    ``--server`` (else ``AGENT_RUNTIMES_URL``) and ``--agent``, with your Datalayer
-    token, else the runtime's own; the runtime's refusal said in its own sentence.
-    """
-    import os
-
-    import httpx
-
-    from agent_runtimes.commands import sessions
-
-    base = (server or os.environ.get("AGENT_RUNTIMES_URL") or "").rstrip("/")
-    token = sessions._token()
-    try:
-        if not base and sessions._clients["make"] is None:
-            raise sessions.SessionsRefused(
-                "No runtime is named: say --server <url>, or set AGENT_RUNTIMES_URL."
-            )
-        agent_uid = sessions.runtime_agent_uid(base, agent, token)
-    except sessions.SessionsRefused as refused:
-        typer.echo(str(refused), err=True)
-        raise typer.Exit(2) from None
-    route = f"/api/v1/agents/{agent_uid}/aarm{path}"
-    try:
-        if sessions._clients["make"] is not None:
-            answer = sessions._clients["make"](base).request(method, route, json=body)
-        else:
-            answer = httpx.request(
-                method,
-                base + route,
-                json=body,
-                headers=sessions._headers(token),
-                timeout=30,
-            )
-    except httpx.HTTPError as error:
-        typer.echo(f"The runtime at {base} could not be reached: {error}", err=True)
-        raise typer.Exit(1) from None
-    if answer.status_code != 200:
-        detail = (
-            answer.json().get("detail")
-            if "json" in answer.headers.get("content-type", "")
-            else answer.text
-        )
-        typer.echo(f"The runtime refused ({answer.status_code}): {detail}", err=True)
-        raise typer.Exit(1)
-    return answer.json()
-
-
-_SERVER = typer.Option(
-    None,
-    "--server",
-    "-s",
-    help="A running agent's runtime, by its address (AGENT_RUNTIMES_URL when set).",
-)
-_AGENT = typer.Option(
-    "",
-    "--agent",
-    help="A running agent, by its ULID or its agentspec id: its deferrals, not this machine's.",
-)
-
-
-@app.command("deferrals")
-def deferrals(
-    as_json: bool = typer.Option(False, "--json"),
-    server: Optional[str] = _SERVER,
-    agent: str = _AGENT,
-) -> None:
-    """List the actions suspended on this machine, or of a running agent, waiting for a resolver."""
-    if not _on_a_runtime(server, agent):
-        shield_cli.deferrals(as_json=as_json)
-        return
-    rows = _runtime_call(server, agent, "GET", "/deferrals")["deferrals"]
-    if as_json:
-        typer.echo(json.dumps(rows, indent=2))
-        return
-    if not rows:
-        typer.echo("Nothing of this agent waits for you.")
-        return
-    for row in rows:
-        typer.echo(
-            f"{row['id']}  {row.get('class') or '-':<8} {row['title']} — {row['reason']} "
-            f"(until {row['expires_at']}; resolved by {', '.join(row.get('resolvers') or []) or 'nobody'})"
-        )
-
-
-@app.command("resolve")
-def resolve(
-    deferral_id: str = typer.Argument(
-        ..., help="The deferral's id, from `agent conformance aarm deferrals`."
-    ),
-    outcome: str = typer.Argument(..., help="allow or deny."),
-    by: Optional[str] = typer.Option(
-        None, "--by", help="On this machine: who resolves it; this account by default."
-    ),
-    note: Optional[str] = typer.Option(None, "--note", help="Why."),
-    server: Optional[str] = _SERVER,
-    agent: str = _AGENT,
-) -> None:
-    """Resolve a suspended action, allow or deny: on this machine, or of a running agent as you."""
-    if not _on_a_runtime(server, agent):
-        shield_cli.resolve(deferral_id=deferral_id, outcome=outcome, by=by, note=note)
-        return
-    if by:
-        typer.echo(
-            "A running agent's deferral is resolved as whoever your token is: --by is for this machine's.",
-            err=True,
-        )
-        raise typer.Exit(2)
-    row = _runtime_call(
-        server,
-        agent,
-        "POST",
-        f"/deferrals/{deferral_id}/resolve",
-        {"outcome": outcome, "note": note or ""},
-    )
-    typer.echo(
-        f"{row['title']}: resolved {row['resolution']['outcome']} by {row['resolution']['by']}."
-    )
-
-
+app.command("deferrals")(shield_cli.deferrals)
+app.command("resolve")(shield_cli.resolve)
 app.command("selftest")(shield_cli.selftest)
 app.command("key")(shield_cli.key)
 
