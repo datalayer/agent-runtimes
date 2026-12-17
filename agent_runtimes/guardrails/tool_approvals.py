@@ -648,7 +648,7 @@ class ToolApprovalManager:
             # Sync creation to ai-agents first so we can correlate future decisions
             # by its remote approval id even when tool_call_id is missing.
             remote_approval_id = await forward_approval_to_ai_agents(
-                record, effective_user_jwt
+                record, effective_user_jwt, waits_for=self.config.timeout
             )
             if remote_approval_id:
                 # Store the local→remote mapping so that a WS decision arriving

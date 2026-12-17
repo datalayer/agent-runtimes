@@ -213,6 +213,12 @@ function parsed(text: string): unknown {
   }
 }
 
+/**
+ * The runtime has no such session: one just started is opened as its first
+ * turn runs, a moment after the page shows it.
+ */
+export class SessionNotThereYet extends Error {}
+
 async function answered(
   response: Response,
   what: string,
@@ -223,7 +229,9 @@ async function answered(
       body && typeof body === 'object' && 'detail' in body
         ? String((body as { detail: unknown }).detail)
         : `${what} (${response.status})`;
-    throw new Error(detail);
+    throw response.status === 404
+      ? new SessionNotThereYet(detail)
+      : new Error(detail);
   }
   return body as RulesInForce;
 }

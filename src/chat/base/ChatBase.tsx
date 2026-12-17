@@ -223,6 +223,7 @@ const agentDetailsRefused = lazyViewRefused('agent details');
 const ephemeralNotebookRefused = lazyViewRefused('notebook');
 import { useNotebookTools } from '../../tools/adapters/agent-runtimes/notebookHooks';
 import type { AgentStreamToolApprovalPayload } from '../../types/stream';
+import { oneRowPerCall } from './pendingApprovals';
 import { useAgentInspectorTracer } from '../../components/inspector/agentSpans';
 import {
   chatSpanRecorder,
@@ -516,6 +517,7 @@ const normalizeApprovalPayload = (
 
   return {
     id,
+    platform: true,
     tool_name: toolName,
     tool_args: toolArgs,
     tool_call_id:
@@ -1229,18 +1231,19 @@ function ChatBaseInner({
   );
   const storePendingApprovals: PendingApproval[] = useMemo(() => {
     if (pendingApprovalsProp) return pendingApprovalsProp;
-    return storeApprovals
-      .filter(
+    return oneRowPerCall(
+      storeApprovals.filter(
         a => a.status === 'pending' && isApprovalForAgent(a, activeAgentId),
-      )
-      .map(a => ({
-        id: a.id,
-        toolName: a.tool_name,
-        toolDescription: a.note ?? undefined,
-        args: a.tool_args ?? {},
-        agentId: a.agent_id ?? '',
-        requestedAt: a.created_at ?? new Date().toISOString(),
-      }));
+      ),
+      a => approvalSignature(a.tool_name, a.tool_args ?? {}),
+    ).map(a => ({
+      id: a.id,
+      toolName: a.tool_name,
+      toolDescription: a.note ?? undefined,
+      args: a.tool_args ?? {},
+      agentId: a.agent_id ?? '',
+      requestedAt: a.created_at ?? new Date().toISOString(),
+    }));
   }, [pendingApprovalsProp, storeApprovals, activeAgentId]);
   const pendingApprovals = storePendingApprovals;
 

@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -629,6 +629,7 @@ async def forward_approval_to_ai_agents(
     user_jwt_token: str | None,
     *,
     deployment_uid: str = "",
+    waits_for: float | None = None,
 ) -> str | None:
     """Best-effort forward a pending approval to the datalayer-ai-agents backend.
 
@@ -642,6 +643,10 @@ async def forward_approval_to_ai_agents(
     the approval then goes to the address that token is put in for, on a
     runtime that does not hold it (`principal.principal_address`). A person's
     own token never says it, and goes to the usual address.
+
+    ``waits_for`` is how long the run waits for the answer, in seconds: past
+    it the run has been refused, and the approval reads ``expired`` rather
+    than inviting a decision that reaches nobody.
     """
     if not user_jwt_token:
         return None
@@ -677,6 +682,16 @@ async def forward_approval_to_ai_agents(
                     "tool_args": record.tool_args or {},
                     "tool_call_id": record.tool_call_id,
                     **({"session_uid": session_uid} if session_uid else {}),
+                    **(
+                        {
+                            "expires_at": (
+                                datetime.now(timezone.utc)
+                                + timedelta(seconds=waits_for)
+                            ).isoformat()
+                        }
+                        if waits_for is not None
+                        else {}
+                    ),
                 },
             )
             resp.raise_for_status()
