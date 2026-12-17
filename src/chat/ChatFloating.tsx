@@ -1571,7 +1571,9 @@ export function ChatFloating({
                     : popupHeight,
         display: 'flex',
         flexDirection: 'column',
-        bg: 'canvas.default',
+        // A window over the page is an overlay, opaque in every theme: a
+        // theme's panels may be glass, and the page would be read through it.
+        bg: viewMode === 'panel' ? 'canvas.default' : 'canvas.overlay',
         border: '1px solid',
         borderColor: 'border.default',
         borderRadius:
