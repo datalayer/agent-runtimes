@@ -254,6 +254,10 @@ type ChatControls = {
 
 /** No editor: the conversation on its own. */
 
+/** Said under the prompt while a message waits for its agent: sent by itself once the agent answers. */
+export const MESSAGE_WAITS =
+  'The agent is starting. Your message is sent as soon as it answers.';
+
 /**
  * How fast the full-screen control breathes once it starts asking.
  *
@@ -716,6 +720,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
       const send = controlsRef.current?.send;
       if (!send) {
         heldForAdapter.current.push([message, forwardedProps]);
+        setTransient(MESSAGE_WAITS);
         return;
       }
       send(message, forwardedProps);
@@ -766,6 +771,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
       0,
       heldForAdapter.current.length,
     );
+    setTransient(said => (said === MESSAGE_WAITS ? null : said));
     for (const [message, forwardedProps] of held) {
       sayThread();
       controlsRef.current?.send(message, forwardedProps);
@@ -1720,8 +1726,8 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   /*
    * The agent's ULID (`GET …/api/v1/runtime-agents`), under which its
    * sessions are addressed (`/api/v1/agents/{agent_uid}/sessions…`): asked
-   * once per runtime and agent, with the token the runtime takes. Until it
-   * is known, nothing of the agent's sessions is asked and the agent's
+   * until the runtime lists the agent, with the token the runtime takes. Until
+   * it is known, nothing of the agent's sessions is asked and the agent's
    * protocol is not made: the chat does not connect on a guess.
    */
   const agentUidFound = useAgentUid({
