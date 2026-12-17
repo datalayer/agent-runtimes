@@ -12673,7 +12673,9 @@ when this conversation holds none, do not stop at saying so — work them out fr
 as you would if asked which to book, and show those as the choice. Show what you answer the way
 the request asks to see it, with `show_components`: asked for a chart, show a chart, even when
 the accounts asked for hold nothing in the period — chart them as the books hold them, at zero,
-and say in words that the books hold no such entries rather than leaving the chart out.""",
+and say in words that the books hold no such entries rather than leaving the chart out.
+Asked for expenses, call them expenses in words: open the answer with which months'
+expenses you charted, and name the expense accounts that moved most.""",
     system_prompt_codemode_addons=None,
     goal="Drive the month-end close checklist, suggest accruals, and surface remaining reconciliation gaps.",
     delegable=[

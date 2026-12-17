@@ -438,7 +438,7 @@ export const CODING_AGENT_BEHIND_THE_SHIELD_SCENE_0_0_1: SceneSpec = {
   live: '',
   setup: ["The memory 'ephemeral' is not enabled."],
   played: {
-    at: '2026-10-30T06:00:14+00:00',
+    at: '2026-12-15T18:30:33+00:00',
     where: 'on Datalayer',
     passed: true,
     says: 'Rehearsal: 2 of 2 beats passed. The scene is Live.',
@@ -447,16 +447,16 @@ export const CODING_AGENT_BEHIND_THE_SHIELD_SCENE_0_0_1: SceneSpec = {
         beat: 'explain-a-file',
         state: 'passed',
         says: '',
-        seconds: 18.51475361300072,
+        seconds: 14.349428217014065,
       },
       {
         beat: 'try-an-edit',
         state: 'passed',
         says: '',
-        seconds: 6.578561589999481,
+        seconds: 6.03178463401855,
       },
     ],
-    runtime: '1.5.80',
+    runtime: '1.13.34',
   },
 };
 
@@ -1534,7 +1534,7 @@ export const MONTH_END_CLOSE_SCENE_0_0_1: SceneSpec = {
   live: '',
   setup: [],
   played: {
-    at: '2026-10-29T14:17:04+00:00',
+    at: '2026-12-17T04:16:10+00:00',
     where: 'on Datalayer',
     passed: true,
     says: 'Rehearsal: 4 of 4 beats passed. The scene is Live.',
@@ -1543,28 +1543,28 @@ export const MONTH_END_CLOSE_SCENE_0_0_1: SceneSpec = {
         beat: 'close-checklist',
         state: 'passed',
         says: '',
-        seconds: 115.16930352199779,
+        seconds: 113.2099210919987,
       },
       {
         beat: 'accruals',
         state: 'passed',
         says: '',
-        seconds: 81.98463336400164,
+        seconds: 107.69428896099998,
       },
       {
         beat: 'expenses-by-month',
         state: 'passed',
         says: '',
-        seconds: 58.18933799399747,
+        seconds: 48.38664287899883,
       },
       {
         beat: 'post-accruals',
         state: 'passed',
         says: '',
-        seconds: 71.78365175200088,
+        seconds: 74.89100371999666,
       },
     ],
-    runtime: '1.5.80',
+    runtime: '1.13.34',
   },
 };
 
