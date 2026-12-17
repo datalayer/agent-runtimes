@@ -83,7 +83,7 @@ class FakeAgent(Agent):
         self._turns: dict[str, int] = {}
 
     def _ids_of(self, session_id: str) -> dict[str, str]:
-        """This turn's tool call ids: unique within the session, as ACP says.
+        """Return this turn's tool call ids: unique within the session, as ACP says.
 
         The first turn's calls are c0..c6; a later turn's are c1.2, c4.3, ...
         """

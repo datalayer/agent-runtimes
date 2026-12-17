@@ -302,7 +302,7 @@ def read_layers(
         headers={"Authorization": f"Bearer {credential}", "Accept": "application/json"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as answer:  # noqa: S310
+        with urllib.request.urlopen(request, timeout=timeout) as answer:  # noqa: S310  # nosec B310 - IAM's own address
             body = json.loads(answer.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
         raise PermissionsUnavailable(
@@ -324,7 +324,7 @@ def read_layers(
 
 
 def _runtime_layers() -> Optional[List[Mapping[str, Any]]]:
-    """This runtime's layers from IAM; ``None`` with no IAM (no rule applies there).
+    """Return this runtime's layers from IAM; ``None`` with no IAM (no rule applies there).
 
     Managed as the Shield's documents are: a credential (the account's key, else
     the runtime's token) and ``DATALAYER_IAM_URL``; asked for the account the

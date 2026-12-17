@@ -780,7 +780,9 @@ def test_mcp_servers_start_sets_a_launched_application_s_secrets_before_its_agen
             json={**body, "env_vars": ACCOUNT},
         )
         assert refused.status_code == 422, refused.text
-        assert "needs TAVILY_API_KEY" in (agents.set_up_refused("web-investigator") or "")
+        assert "needs TAVILY_API_KEY" in (
+            agents.set_up_refused("web-investigator") or ""
+        )
 
 
 # --- a running kernel gives back what a configure takes away -------------------

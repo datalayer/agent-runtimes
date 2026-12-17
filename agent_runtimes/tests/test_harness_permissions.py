@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from agent_shield.aarm import ReceiptLog, default_receipts_path
@@ -35,11 +35,13 @@ from agent_runtimes.guardrails.agent_permissions import (
     use_permissions_source,
 )
 from agent_runtimes.guardrails.harness_permissions import (
+    SetAsideRefused,
     harness_permissions,
     not_enforced,
     rules_for_harness,
     set_aside_kept,
     set_aside_place,
+    set_aside_skills,
     skill_named,
 )
 from agent_runtimes.tests.test_acp_agent import (
@@ -80,7 +82,7 @@ def build(workspace: Path, **app: Any) -> Any:
         reading_skills(),
         app=an_app(**app),
         workspace=workspace,
-        approvals=Approvals(),
+        approvals=cast(Any, Approvals()),
         environment={},
     )
 
@@ -106,6 +108,7 @@ class TestSkills:
     ) -> None:
         served(org(skills={"deny": ["github"]}))
         agent = build(tmp_path)
+        action: dict[str, Any]
         for action in (
             {"kind": "read", "class": "read", "path": ".claude/skills/github/SKILL.md"},
             {"kind": "read", "class": "read", "path": "/home/me/.claude/skills/github"},
@@ -446,7 +449,7 @@ def managed(monkeypatch: pytest.MonkeyPatch) -> list:
 
 @pytest.fixture
 def signing(managed: list, monkeypatch: pytest.MonkeyPatch) -> Any:
-    """IAM's key for the agent app-1, as a managed runtime holds it once read."""
+    """Hold IAM's key for the agent app-1, as a managed runtime holds it once read."""
     from cryptography.hazmat.primitives.asymmetric import ed25519
 
     from agent_runtimes.guardrails import aarm
@@ -469,7 +472,7 @@ def build_managed(workspace: Path, credential: str = "", **app: Any) -> Any:
         reading_skills(),
         app=an_app(**app),
         workspace=workspace,
-        approvals=Approvals(),
+        approvals=cast(Any, Approvals()),
         environment={},
         recorder=SpecRecorder(),
         credential=credential,
@@ -623,6 +626,87 @@ class TestSetAside:
         ).stdout.decode()
         # The lent files written for the harness only: no skill seen removed.
         assert "github" not in status
+
+    def test_a_folder_that_cannot_be_moved_leaves_those_moved_before_it_said(
+        self, work: Path, signing: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import shutil
+
+        a_skill(work, ".claude/skills", "crawl")
+        a_skill(work, ".claude/skills", "github")
+        move = shutil.move
+
+        def only_the_first(at: str, to: str) -> Any:
+            if at.endswith("github"):
+                raise OSError("the disk is full")
+            return move(at, to)
+
+        monkeypatch.setattr(shutil, "move", only_the_first)
+        withheld = {"crawl": "Not this one.", "github": WITHHELD}
+        with pytest.raises(SetAsideRefused, match="the disk is full"):
+            set_aside_skills(work, withheld)
+        # The first is out of the workspace and said; the second is where it was.
+        assert [item.skill for _, item in set_aside_kept(work)] == ["crawl"]
+        assert (work / ".claude/skills/github/SKILL.md").is_file()
+        monkeypatch.setattr(shutil, "move", move)
+        held, _ = set_aside_skills(work, withheld)
+        assert [item.skill for item in held] == ["crawl", "github"]
+        # Allowed again: both are back, and nothing is said to be set aside.
+        held, said = set_aside_skills(work, {})
+        assert held == [] and set_aside_kept(work) == [] and len(said) == 2
+        for skill in withheld:
+            assert (
+                "secret" in (work / ".claude/skills" / skill / "SKILL.md").read_text()
+            )
+
+    def test_a_folder_is_not_moved_when_that_cannot_be_written(
+        self, work: Path, signing: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from agent_runtimes.guardrails import harness_permissions as module
+
+        a_skill(work, ".claude/skills", "github")
+
+        def full(*_: Any) -> None:
+            raise OSError("the disk is full")
+
+        monkeypatch.setattr(module.os, "replace", full)
+        with pytest.raises(SetAsideRefused, match="cannot be written"):
+            set_aside_skills(work, {"github": WITHHELD})
+        assert (work / ".claude/skills/github/SKILL.md").is_file()
+
+    def test_git_that_cannot_be_told_moves_the_folder_back(
+        self, work: Path, signing: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from agent_runtimes.guardrails import harness_permissions as module
+
+        a_skill(work, ".claude/skills", "github")
+
+        def refused(*_: Any, **__: Any) -> None:
+            raise SetAsideRefused("git could not mark the files")
+
+        monkeypatch.setattr(module, "_skip_worktree", refused)
+        with pytest.raises(SetAsideRefused, match="git could not mark"):
+            set_aside_skills(work, {"github": WITHHELD})
+        assert (work / ".claude/skills/github/SKILL.md").is_file()
+        assert set_aside_kept(work) == []
+
+    def test_one_said_and_never_moved_is_set_aside_at_the_next_start(
+        self, work: Path, signing: Any
+    ) -> None:
+        # The runtime stopped between the manifest and the move.
+        from agent_runtimes.guardrails.harness_permissions import (
+            SetAside,
+            _write_manifest,
+        )
+
+        a_skill(work, ".claude/skills", "github")
+        place = set_aside_place(work)
+        kept = place / ".claude/skills/github"
+        item = SetAside("github", ".claude/skills/github", str(kept), WITHHELD)
+        _write_manifest(place, work, [item])
+        held, _ = set_aside_skills(work, {"github": WITHHELD})
+        assert [item.kept for item in held] == [str(kept)]
+        assert kept.is_dir() and not (work / ".claude/skills/github").exists()
 
     def test_a_place_inside_the_workspace_refuses_the_harness(
         self, tmp_path: Path, signing: Any
@@ -874,6 +958,7 @@ class TestAskedBeforeItRuns:
         from agent_runtimes.adapters.acp_agent import _merged_meta
 
         meta = harness_inference.session_meta("claude-code")
+        assert meta is not None
         options = meta["claudeCode"]["options"]
         assert {"Bash", "Read", "Glob", "Grep", "Edit", "Write", "mcp__*"} <= set(
             options["settings"]["permissions"]["ask"]
@@ -902,6 +987,7 @@ class TestAskedBeforeItRuns:
 
         channel = _Channel([])
         meta = harness_inference.session_meta("claude-code")
+        assert meta is not None
         _load_with_meta(channel, meta)
         await channel.load_session("s1", "/w", [])
         [(method, request)] = channel.sent
@@ -955,7 +1041,7 @@ class TestAskedBeforeItRuns:
             reading_skills(),
             app=an_app(),
             workspace=tmp_path,
-            approvals=approvals,
+            approvals=cast(Any, approvals),
             environment={},
         )
         await agent.initialize()

@@ -724,7 +724,7 @@ describe('a part dragged from the toolbox: dropped on the node of its kind, nowh
     });
   });
 
-  it('offers the protocols, the UI and the avatars, none of the protocols planned', () => {
+  it('offers the protocols, the UI and the avatars, saying which protocol is planned', () => {
     draw();
     openToolbox();
     for (const group of ['protocol', 'ui', 'avatar']) {
@@ -733,14 +733,16 @@ describe('a part dragged from the toolbox: dropped on the node of its kind, nowh
         Boolean(host.querySelector(`[data-designer-tool-group="${group}"]`)),
       ]).toEqual([group, true]);
     }
-    // Every protocol of the catalogue ships since TAP did: none says it is not enabled.
+    // Every protocol of the catalogue ships but x402, which says it is not enabled.
     const protocols = [
       ...host.querySelectorAll('[data-designer-tool^="protocol:"]'),
     ];
     expect(protocols.length).toBeGreaterThan(0);
     expect(
-      protocols.filter(tool => tool.textContent?.includes('Not enabled today')),
-    ).toEqual([]);
+      protocols
+        .filter(tool => tool.textContent?.includes('Not enabled today'))
+        .map(tool => tool.getAttribute('data-designer-tool')),
+    ).toEqual(['protocol:x402']);
     fire(
       $('[data-designer-tool="protocol:poppy"]'),
       new MouseEvent('click', { bubbles: true }),

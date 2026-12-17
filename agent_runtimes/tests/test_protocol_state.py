@@ -120,7 +120,7 @@ class TestOnADatalayerRuntime:
         kept: dict[str, Any] = {}
 
         def answer(request: httpx.Request) -> httpx.Response:
-            body = json.loads(request.content) if request.content else None
+            body: Any = json.loads(request.content) if request.content else None
             asked.append(
                 {
                     "method": request.method,

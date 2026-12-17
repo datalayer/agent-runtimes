@@ -257,7 +257,15 @@ def test_it_asks_for_the_version_it_is_sent_and_ai_agents_decides(
     [
         (403, {"detail": "Not its runtime."}),
         (200, {"success": True, "code": None}),
-        (200, {"success": True, "code": None, "version": 3, "agentspec_uid": "01M9WCTJX6BXZBR0B7PZTGFBF7"}),
+        (
+            200,
+            {
+                "success": True,
+                "code": None,
+                "version": 3,
+                "agentspec_uid": "01M9WCTJX6BXZBR0B7PZTGFBF7",
+            },
+        ),
     ],
     ids=["refused", "an-ai-agents-that-says-only-its-code", "no-spec"],
 )
@@ -361,7 +369,11 @@ def test_given_its_proof_it_reads_what_it_runs_as_the_launcher(
     assert read.headers["authorization"] == "Bearer the-launchers"
     assert principal.launched_app() == (
         PINNED,
-        {"agentspec_uid": "01M9WCTJX6BXZBR0B7PZTGFBF7", "deployment_uid": DEPLOYMENT, "version": 3},
+        {
+            "agentspec_uid": "01M9WCTJX6BXZBR0B7PZTGFBF7",
+            "deployment_uid": DEPLOYMENT,
+            "version": 3,
+        },
     )
 
 

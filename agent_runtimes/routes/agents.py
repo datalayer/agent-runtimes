@@ -1755,7 +1755,8 @@ async def _harness_agent_of(
 
 def _held_by_another(agent_id: str, agent_uid: str) -> None:
     """A 409 when another agent of this runtime is addressed under ``agent_uid``:
-    one ULID names one agent, its sessions' addresses would name two."""
+    one ULID names one agent, its sessions' addresses would name two.
+    """
     from agent_runtimes.sessions import agent_id_of
 
     holder = agent_id_of(agent_uid) if agent_uid else None
@@ -2115,7 +2116,7 @@ async def _create_agent(
                 "acp",
                 "a2a",
             }:
-                request.transport = library_spec.transport  # type: ignore[assignment]
+                request.transport = library_spec.transport
             # Apply MCP servers from spec when not explicitly selected
             if (
                 not selected_mcp_servers_explicit
@@ -3302,14 +3303,14 @@ async def _create_agent(
                     agent_id,
                 )
 
-            # A call naming a skill its levels withhold is refused in their sentence.
+            # A call naming a skill its levels withhold is refused in their
+            # sentence. Always there: a skill none withholds now may be
+            # withheld at a later session's start, and it reads them at each call.
             from agent_runtimes.guardrails.agent_permissions import (
                 AgentPermissionsCapability,
-                withheld_of,
             )
 
-            if withheld_of(agent_id):
-                capabilities.append(AgentPermissionsCapability(agent_id=agent_id))
+            capabilities.append(AgentPermissionsCapability(agent_id=agent_id))
 
             # And always count what the runs cost.
             #

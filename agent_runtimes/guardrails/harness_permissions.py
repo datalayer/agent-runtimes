@@ -347,20 +347,41 @@ def _read_manifest(place: Path) -> List[SetAside]:
 
 
 def _write_manifest(place: Path, workspace: Path, items: Sequence[SetAside]) -> None:
-    place.mkdir(parents=True, exist_ok=True)
-    written = place / (_MANIFEST + ".tmp")
-    written.write_text(
-        json.dumps(
-            {
-                "workspace": str(workspace.resolve()),
-                "items": [item.to_json() for item in items],
-            },
-            indent=2,
-        )
-        + "\n",
-        encoding="utf-8",
+    said = json.dumps(
+        {
+            "workspace": str(workspace.resolve()),
+            "items": [item.to_json() for item in items],
+        },
+        indent=2,
     )
-    os.replace(written, place / _MANIFEST)
+    written = place / (_MANIFEST + ".tmp")
+    try:
+        place.mkdir(parents=True, exist_ok=True)
+        written.write_text(said + "\n", encoding="utf-8")
+        os.replace(written, place / _MANIFEST)
+    except OSError as error:
+        raise SetAsideRefused(
+            f"The record of the skills set aside ({place / _MANIFEST}) cannot be "
+            f"written ({error}): what it holds would be lost."
+        ) from None
+
+
+def _there(path: Path) -> bool:
+    """Whether something is at a path, a link to nothing included."""
+    return path.exists() or path.is_symlink()
+
+
+def _move(root: Path, source: str, at: Path, to: Path, *, hidden: bool) -> None:
+    """Move a withheld skill's folder, git told of it; moved back when git cannot be."""
+    to.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(at), str(to))
+    if source.startswith("~/"):
+        return
+    try:
+        _skip_worktree(root, source, hidden=hidden)
+    except SetAsideRefused:
+        shutil.move(str(to), str(at))
+        raise
 
 
 def set_aside_kept(workspace: Optional[Path] = None) -> List[Tuple[str, SetAside]]:
@@ -426,9 +447,10 @@ def set_aside_skills(
     """Set aside every withheld skill's folder in the workspace's skills directories, and in the harness's home's (``home``); put back those allowed again.
 
     Moved, never deleted, to :func:`set_aside_place` (outside the workspace),
-    and said in its manifest. A folder allowed again is put back where it
-    was, unless something is there now: then it stays set aside, and that is
-    said.
+    and said in its manifest before it is moved, so that no folder is ever
+    moved and unsaid, whatever fails or stops next. A folder allowed again is
+    put back where it was, unless something is there now: then it stays set
+    aside, and that is said.
 
     Returns
     -------
@@ -445,29 +467,28 @@ def set_aside_skills(
     place = set_aside_place(root)
     inside = place.resolve() == root or root in place.resolve().parents
     items = _read_manifest(place)
+    # Said and not there: the move it was said for did not happen, or it was
+    # put back and that could not be written.
+    held = [item for item in items if _there(Path(item.kept))]
     said: List[str] = []
-    held: List[SetAside] = []
-    for item in items:
+    for item in list(held):
         if item.skill in withheld:
-            held.append(item)
             continue
         back = _where(root, home, item.source)
-        if back.exists() or back.is_symlink():
-            held.append(item)
+        if _there(back):
             said.append(
                 f"The skill {item.skill} is allowed again, and {item.source} is there "
                 f"again: its folder stays set aside in {item.kept}."
             )
             continue
         try:
-            back.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(item.kept, str(back))
+            _move(root, item.source, Path(item.kept), back, hidden=False)
         except OSError as error:
             raise SetAsideRefused(
                 f"The skill {item.skill}'s folder could not be put back in {item.source} ({error})."
             ) from None
-        if not item.source.startswith("~/"):
-            _skip_worktree(root, item.source, hidden=False)
+        held.remove(item)
+        _write_manifest(place, root, held)
         said.append(
             f"The skill {item.skill} is allowed again: its folder is back in {item.source}."
         )
@@ -489,32 +510,34 @@ def set_aside_skills(
             )
             kept = under / found.name
             n = 1
-            while kept.exists() or kept.is_symlink():
+            while _there(kept):
                 n += 1
                 kept = under / f"{found.name}.{n}"
+            item = SetAside(
+                skill=found.name,
+                source=source,
+                kept=str(kept),
+                sentence=withheld[found.name],
+                at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            )
+            _write_manifest(place, root, [*held, item])
             try:
-                kept.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(found), str(kept))
-            except OSError as error:
+                _move(root, source, found, kept, hidden=True)
+            except (OSError, SetAsideRefused) as error:
+                # What was moved stays said; what was not is not.
+                if not _there(kept):
+                    _write_manifest(place, root, held)
+                if isinstance(error, SetAsideRefused):
+                    raise
                 raise SetAsideRefused(
                     f"The withheld skill {found.name}'s folder ({source}) could not be set "
                     f"aside ({error})."
                 ) from None
-            if not folder.startswith("~/"):
-                _skip_worktree(root, source, hidden=True)
-            held.append(
-                SetAside(
-                    skill=found.name,
-                    source=source,
-                    kept=str(kept),
-                    sentence=withheld[found.name],
-                    at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                )
-            )
+            held.append(item)
             logger.info(
                 "Set aside the withheld skill %s: %s -> %s", found.name, source, kept
             )
-    if held or items:
+    if held != items:
         _write_manifest(place, root, held)
     return held, said
 
@@ -549,7 +572,7 @@ class HarnessPermissions:
         harness: the first document of the strictest scope says it, so these
         say the same.
         """
-        said = Harnesses(credentials=credentials)  # type: ignore[arg-type]
+        said = Harnesses(credentials=credentials)
         documents: List[Policy] = []
         if self.required_rules:
             documents.append(

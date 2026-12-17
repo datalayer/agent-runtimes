@@ -359,7 +359,7 @@ process.stdin.on("end", () => {
 
 
 def codex_hooks(command: str) -> dict[str, Any]:
-    """Codex's ``hooks``: every command held by :data:`CODEX_HOOK`, run as ``command``."""
+    """Return Codex's ``hooks``: every command held by :data:`CODEX_HOOK`, run as ``command``."""
     return {
         "PreToolUse": [
             {

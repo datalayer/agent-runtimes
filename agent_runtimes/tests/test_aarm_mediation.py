@@ -362,7 +362,7 @@ async def test_each_receipt_is_an_entry_of_the_session_s_record_that_verifies() 
 def iam_route(
     signing: Any, *, status: int = 200, tenant: str = "app-1"
 ) -> httpx.MockTransport:
-    """IAM's receipt routes as IAM serves them: the agent's key, for that agent alone."""
+    """Serve IAM's receipt routes as IAM does: the agent's key, for that agent alone."""
     from agent_shield.aarm import key_id_of
     from cryptography.hazmat.primitives import serialization
 
@@ -401,8 +401,8 @@ def iam_route(
         )
 
     transport = httpx.MockTransport(handle)
-    transport.seen = seen  # type: ignore[attr-defined]
-    transport.paths = paths  # type: ignore[attr-defined]
+    transport.seen = seen
+    transport.paths = paths
     return transport
 
 
@@ -432,11 +432,11 @@ def test_a_runtime_given_the_signing_route_signs_with_the_key_iam_holds() -> Non
     )
     assert outcome.decision == "ALLOW"
     # IAM's own routes, as IAM serves them.
-    assert transport.paths == [  # type: ignore[attr-defined]
+    assert transport.paths == [
         "/api/iam/v1/agents/app-1/aarm/key",
         "/api/iam/v1/agents/app-1/aarm/sign",
     ]
-    assert set(transport.seen) == {"Bearer the-runtime-token"}  # type: ignore[attr-defined]
+    assert set(transport.seen) == {"Bearer the-runtime-token"}
     # Its public half is beside the others, for `agent conformance aarm verify` here.
     assert verify([outcome.receipt], public_keys()).ok
 
@@ -448,7 +448,7 @@ def test_a_person_s_runtime_signs_as_their_own_agent() -> None:
     token = f"e30.{claims.rstrip('=')}.sig"
     transport = iam_route(ed25519.Ed25519PrivateKey.generate(), tenant="user-01PERSON")
     aarm.receipt_signer(lambda: token, environ=IAM, transport=transport)
-    assert transport.paths == ["/api/iam/v1/agents/user-01PERSON/aarm/key"]  # type: ignore[attr-defined]
+    assert transport.paths == ["/api/iam/v1/agents/user-01PERSON/aarm/key"]
 
 
 def test_a_signing_route_that_refuses_signs_nothing_in_its_place() -> None:
@@ -528,7 +528,7 @@ def managed_runtime(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def iam_key_held(tenant: str, credential: str) -> Any:
-    """IAM's key for ``tenant``, read once as the runtime reads it at DATALAYER_IAM_URL."""
+    """Hold IAM's key for ``tenant``, read once as the runtime reads it at DATALAYER_IAM_URL."""
     from cryptography.hazmat.primitives.asymmetric import ed25519
 
     key = ed25519.Ed25519PrivateKey.generate()

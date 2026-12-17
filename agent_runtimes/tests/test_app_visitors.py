@@ -872,7 +872,9 @@ def test_another_address_is_refused_on_this_runtime(
     chat = client.post(KEEPERS, headers=elsewhere, json=agui("thread-b2"))
     assert chat.status_code == 403
     # A token for an example of the catalogue, not an address: no agent's.
-    example = client.get(CURRENT, headers=as_visitor("tab-ada-0001", "web-investigator"))
+    example = client.get(
+        CURRENT, headers=as_visitor("tab-ada-0001", "web-investigator")
+    )
     assert example.status_code == 403 and example.json()["detail"] == OTHER_AGENT
     assert address.made == []
 

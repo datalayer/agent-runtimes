@@ -201,7 +201,9 @@ class TrafficCounter:
         self.clock = clock
         self.deployment = deployment or _launched_for
         self.jitter = (
-            random.uniform(0.0, FLUSH_JITTER_SECONDS) if jitter is None else jitter
+            random.uniform(0.0, FLUSH_JITTER_SECONDS)  # nosec B311 - spreads the sends
+            if jitter is None
+            else jitter
         )
         self.minutes: Dict[Key, Dict[str, Any]] = {}
         #: The operations each minute not yet over names (`OPERATIONS_A_MINUTE` at most).
@@ -354,7 +356,7 @@ class TrafficCounter:
         return rows
 
     def _held_again(self, rows: List[Dict[str, Any]]) -> None:
-        """Minutes not taken, held to be sent with the next."""
+        """Hold the minutes not taken, to be sent with the next."""
         for row in rows:
             key = (
                 row["minute"],
@@ -454,7 +456,7 @@ _COUNTER = TrafficCounter()
 
 
 def traffic() -> TrafficCounter:
-    """This runtime's counter."""
+    """Return this runtime's counter."""
     return _COUNTER
 
 

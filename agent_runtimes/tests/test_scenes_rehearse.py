@@ -904,7 +904,7 @@ DEPLOYED = "https://run1.example/api/ai-agents/v1/agents/deployments/at/books-st
 
 
 def _ai_inference(answer: httpx.Response, asked: List[httpx.Request]) -> Any:
-    """ai-inference faked: the mint answered, what it was asked kept."""
+    """Fake ai-inference: the mint answered, what it was asked kept."""
 
     def handle(request: httpx.Request) -> httpx.Response:
         asked.append(request)
@@ -983,9 +983,7 @@ def test_a_key_given_is_never_a_visitor(
 ) -> None:
     _cloud(monkeypatch)
     minted: List[httpx.Request] = []
-    monkeypatch.setattr(
-        httpx, "Client", _ai_inference(httpx.Response(500), minted)
-    )
+    monkeypatch.setattr(httpx, "Client", _ai_inference(httpx.Response(500), minted))
     stage, _ = scenes_command.stage_in_cloud(
         scene,
         keys={"accounting": "k"},
@@ -1017,7 +1015,14 @@ def test_the_verdict_and_the_help_say_played_as_a_visitor(
     monkeypatch.setattr(scenes_command, "stage_in_cloud", stage_in_cloud)
     result = runner.invoke(
         scenes_command.app,
-        ["rehearse", "sales-and-accounting", "--cloud", "--beat", "open-invoices", "--json"],
+        [
+            "rehearse",
+            "sales-and-accounting",
+            "--cloud",
+            "--beat",
+            "open-invoices",
+            "--json",
+        ],
     )
     verdict = json.loads(result.stdout)
     assert any(

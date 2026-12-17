@@ -121,7 +121,9 @@ def test_an_application_is_read_validated_and_typed_for_the_runtime() -> None:
 
 
 def test_configure_runs_the_applications_agent_with_what_it_says(client: Any) -> None:
-    response = client.post("/api/v1/agents/configure", json={"agentspec": WEB_INVESTIGATOR})
+    response = client.post(
+        "/api/v1/agents/configure", json={"agentspec": WEB_INVESTIGATOR}
+    )
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["agentspec"] == {

@@ -111,9 +111,13 @@ class TestTheCatalogue:
             "inbox-triage",
             "pipeline-report",
         ]
-        assert get_catalogue_agent("web-investigator") is AGENT_CATALOGUE["web-investigator"]
         assert (
-            get_catalogue_agent("web-investigator:0.0.4") is AGENT_CATALOGUE["web-investigator"]
+            get_catalogue_agent("web-investigator")
+            is AGENT_CATALOGUE["web-investigator"]
+        )
+        assert (
+            get_catalogue_agent("web-investigator:0.0.4")
+            is AGENT_CATALOGUE["web-investigator"]
         )
         assert get_catalogue_agent("nope") is None
 

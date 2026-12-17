@@ -218,7 +218,10 @@ def verified_a2a(meta: Any) -> bool:
     if not isinstance(ours, Mapping) or ours.get(A2A_VISITOR_FIELD):
         return False
     mark = ours.get(A2A_VERIFIED_FIELD)
-    return isinstance(mark, str) and hmac.compare_digest(mark, _VERIFIED_MARK)
+    # As bytes: a mark of other than ASCII letters is refused, not an error.
+    return isinstance(mark, str) and hmac.compare_digest(
+        mark.encode("utf-8", "surrogatepass"), _VERIFIED_MARK.encode("utf-8")
+    )
 
 
 #: Where the gate marks a visitor's A2A run with the catalogue Battle their

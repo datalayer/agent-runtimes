@@ -237,7 +237,10 @@ async def answer(scope: dict, receive: Any, send: Any, *, host: str, name: str) 
         if (
             held is None
             or not query.get("code")
-            or not hmac.compare_digest(str(query.get("state") or ""), held["state"])
+            or not hmac.compare_digest(
+                str(query.get("state") or "").encode("utf-8", "surrogatepass"),
+                str(held["state"]).encode("utf-8"),
+            )
         ):
             await answer_json(
                 send,

@@ -3,7 +3,8 @@
 
 """The gateway's tools and permissions from the terminal: ``agent permissions tools|set|approve``,
 and its receipts with ``agent conformance aarm receipts|verify --cloud``, read
-from Agent Server (ai-agents)."""
+from Agent Server (ai-agents).
+"""
 
 from __future__ import annotations
 
@@ -194,7 +195,10 @@ def test_set_writes_a_decision_at_a_level_and_says_a_refusal_in_the_gateways_wor
     )
     assert gateway[-1]["json"] == {"decision": "deny"}
     assert "send_gmail: deny at the personal level" in mine.output
-    assert "(version 7); applied; every gateway decides with it within 30 s." in mine.output
+    assert (
+        "(version 7); applied; every gateway decides with it within 30 s."
+        in mine.output
+    )
     refused = CliRunner().invoke(
         command.app,
         ["set", "send_gmail", "inherit", "--level", "team", "--team", "01TEAM"],
@@ -214,7 +218,8 @@ def test_approve_approves_the_definition_the_gateway_serves_now(
     result = CliRunner().invoke(command.app, ["approve", "send_gmail"])
     assert result.exit_code == 0, result.output
     assert (
-        gateway[-1]["url"] == "https://agents.example/api/ai-agents/v1/server/tools/send_gmail/approve"
+        gateway[-1]["url"]
+        == "https://agents.example/api/ai-agents/v1/server/tools/send_gmail/approve"
     )
     assert gateway[-1]["json"] == {"digest": "e" * 64}
     assert f"approved for user:{PERSON} by {PERSON}" in result.output
@@ -230,12 +235,17 @@ def test_the_gateways_receipts_and_their_verification_are_conformance_aarms(
     )
     assert listed.exit_code == 0, listed.output
     # Read from Agent Server (ai-agents), never from the gateway, which writes them.
-    assert gateway[-1]["url"] == "https://agents.example/api/ai-agents/v1/server/receipts"
+    assert (
+        gateway[-1]["url"] == "https://agents.example/api/ai-agents/v1/server/receipts"
+    )
     assert gateway[-1]["params"] == {"level": "personal", "session": "s-1", "limit": 5}
     assert "send_gmail: organization: toolDenylist" in listed.output
     verified = CliRunner().invoke(aarm.app, ["verify", "--cloud", "--session", "s-1"])
     assert verified.exit_code == 1
-    assert gateway[-1]["url"] == "https://agents.example/api/ai-agents/v1/server/receipts/verify"
+    assert (
+        gateway[-1]["url"]
+        == "https://agents.example/api/ai-agents/v1/server/receipts/verify"
+    )
     assert gateway[-1]["json"]["session"] == "s-1"
     assert "seq 2: bad signature" in verified.output
     unnamed = CliRunner().invoke(aarm.app, ["verify", "--cloud"])

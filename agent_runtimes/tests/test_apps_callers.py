@@ -134,7 +134,9 @@ def test_a_task_grants_token_is_refused_once_its_grant_no_longer_stands() -> Non
 def test_an_embed_token_is_whom_spacer_accepts_for_its_application() -> None:
     platform = Platform()
     verifier = CallerVerifier(fetch=platform)
-    embed = token(sub="owner", aud=AGENT_EMBED_AUDIENCE, agentspec_uid="web-investigator")
+    embed = token(
+        sub="owner", aud=AGENT_EMBED_AUDIENCE, agentspec_uid="web-investigator"
+    )
     caller = asyncio.run(verifier.verify(embed, "web-investigator"))
     assert (caller.kind, caller.agentspec_uid) == ("embed", "web-investigator")
     assert platform.asked == [
@@ -308,7 +310,9 @@ def test_a_person_reads_and_an_embed_cannot_configure(remote: Any) -> None:
     )
     assert (
         remote.post(
-            "/api/v1/agents/configure", headers=embed, json={"agentspec": WEB_INVESTIGATOR}
+            "/api/v1/agents/configure",
+            headers=embed,
+            json={"agentspec": WEB_INVESTIGATOR},
         ).status_code
         == 403
     )

@@ -50,13 +50,19 @@ def test_an_application_of_its_own_wins_over_the_catalogue_and_goes_away() -> No
     registry = PluginPlatform()
     edited = load_agent(EDITED)
     manifest = register_app(edited, registry)
-    assert manifest.name == app_plugin_name("web-investigator") == "agent-app-web-investigator"
+    assert (
+        manifest.name
+        == app_plugin_name("web-investigator")
+        == "agent-app-web-investigator"
+    )
     assert (manifest.display_name, manifest.emoji) == (
         "Web research, edited",
         "\U0001f9ed",
     )
     assert find_app("web-investigator", registry) is edited
-    assert [app for app in list_apps(registry) if app.id == "web-investigator"] == [edited]
+    assert [app for app in list_apps(registry) if app.id == "web-investigator"] == [
+        edited
+    ]
     assert len(list_apps(registry)) == len(AGENT_CATALOGUE)
     # Configured again: replaced, not added.
     register_app(edited, registry)

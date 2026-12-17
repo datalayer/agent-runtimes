@@ -462,7 +462,10 @@ class ServiceProtocolStateStore(ProtocolStateStore):
                 self._url + path,
                 params=params,
                 json=json_body,
-                headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "Accept": "application/json",
+                },
             )
         if response.status_code >= 400:
             try:
@@ -480,7 +483,9 @@ class ServiceProtocolStateStore(ProtocolStateStore):
         await self._call("PUT", json_body={"kind": kind, "key": key, "value": value})
 
     async def get(self, kind: str, key: str) -> dict[str, Any] | None:
-        value = (await self._call("GET", params={"kind": kind, "key": key})).get("value")
+        value = (await self._call("GET", params={"kind": kind, "key": key})).get(
+            "value"
+        )
         return dict(value) if isinstance(value, dict) else None
 
     async def list(self, kind: str, *, prefix: str = "") -> list[dict[str, Any]]:
@@ -567,7 +572,9 @@ def create_protocol_state_store() -> ProtocolStateStore:
         logger.info(
             "Datalayer runtime: A2A tasks and ACP sessions are kept by the runtimes service"
         )
-        return ServiceProtocolStateStore(base_url, lambda: offered.given_inference_token())
+        return ServiceProtocolStateStore(
+            base_url, lambda: offered.given_inference_token()
+        )
     if _running_on_kubernetes():
         conninfo = _agent_memories_conninfo()
         if conninfo is not None:

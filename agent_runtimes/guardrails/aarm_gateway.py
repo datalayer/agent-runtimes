@@ -468,7 +468,7 @@ def wake_sender() -> None:
 
 
 def flush_receipts(seconds: float = SHUTDOWN_SECONDS) -> Optional[bool]:
-    """As the runtime stops: send what waits, a bounded wait; ``None`` when nothing sends here."""
+    """Send what waits as the runtime stops, a bounded wait; ``None`` when nothing sends here."""
     held: Optional[ReceiptSender] = _SENDER.get("sender")
     if held is None:
         return None

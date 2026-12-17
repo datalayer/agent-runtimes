@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from importlib.metadata import EntryPoint
 
+import pytest
 import typer
 from reactor import PluginManifest
 from typer.testing import CliRunner
@@ -30,18 +31,22 @@ class _Extension:
         cli.add_typer(greetings, name="greet")
 
 
-def _plugin():
-    return PluginManifest(name="greeter", version="1.0.0", description="Says hello."), _Extension()
+def _plugin() -> tuple[PluginManifest, _Extension]:
+    return PluginManifest(
+        name="greeter", version="1.0.0", description="Says hello."
+    ), _Extension()
 
 
 def test_the_group_is_the_agent_clis_own() -> None:
     assert AGENT_CLI_GROUP == "agent.cli"
 
 
-def test_a_plugin_under_agent_cli_adds_its_group(monkeypatch) -> None:
+def test_a_plugin_under_agent_cli_adds_its_group(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     asked: list[str] = []
 
-    def entry_points(*, group: str):
+    def entry_points(*, group: str) -> list[EntryPoint]:
         asked.append(group)
         return [EntryPoint(name="greeter", value=f"{__name__}:_plugin", group=group)]
 
@@ -56,15 +61,21 @@ def test_a_plugin_under_agent_cli_adds_its_group(monkeypatch) -> None:
     assert "hello from a plugin" in result.output
 
 
-def test_a_plugin_that_fails_does_not_cost_the_command_line(monkeypatch) -> None:
-    def broken():
+def test_a_plugin_that_fails_does_not_cost_the_command_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def broken() -> None:
         raise RuntimeError("cannot load")
 
     monkeypatch.setattr(reactor_extension, "_broken", broken, raising=False)
     monkeypatch.setattr(
         "importlib.metadata.entry_points",
         lambda *, group: [
-            EntryPoint(name="broken", value="agent_runtimes.reactor_extension:_broken", group=group)
+            EntryPoint(
+                name="broken",
+                value="agent_runtimes.reactor_extension:_broken",
+                group=group,
+            )
         ],
     )
     host = typer.Typer(name="agent")

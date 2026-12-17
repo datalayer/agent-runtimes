@@ -12,6 +12,12 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 - **A page can carry its own agent** (`@datalayer/agent-runtimes/lib/agents/plugins/page-agent`). `PageAgentPlugin` draws a chat whose loop runs in the page: its spec is held in memory by the host (`agent`), its tools are the commands the page's plugins offer an agent, and its answers come from Datalayer AI inference. Nobody is answered before signing in (password or API key), unless the host asks for `visitors: 'trial'`. No runtime is started. Tests: `page-agent`.
 - **The floating chat window is opaque in every theme**: under a theme with translucent panels the page was read through it.
 - **The Month-end Closer names expenses in its answers**, so the rehearsed scene `expenses-by-month` finds the word it listens for.
+- **A running agent takes a changed skills or guards rule at its next session.** An agent made by a runtime's create route kept, for its life, the rules it was made with, and one with no skill withheld when it was made refused none later. Its organization, teams and person's rules are now read again at each session's start, and a skill withheld since is refused by name. Tests: `test_app_route_capabilities`.
+- **A withheld skill's folder is said before it is moved**: a move, a write or git that fails leaves every folder where its record says it is, and is settled at the next start. Tests: `test_harness_permissions`.
+- **An agent's memories are asked for with the turn's own token**, where the first turn's was kept after it expired. Tests: `test_app_memories`.
+- **An A2A message claiming a mark of other than ASCII letters is nobody's**, where it failed the request. Tests: `test_traffic_counts`.
+- **An in-page agent's tools are offered to the browser's agent** through WebMCP when they say so, as any chat's. Tests: `webmcpProtocolTools`.
+- Needs `agentspecs` 0.5.35.
 
 ## 1.13.54
 

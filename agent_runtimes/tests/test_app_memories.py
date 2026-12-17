@@ -14,6 +14,7 @@ correction is embedded again: the embedder answers a fixed vector here.
 """
 
 import asyncio
+import contextvars
 import inspect
 import json
 import uuid
@@ -118,6 +119,7 @@ def learned(
 def remembered(store: Dict[str, Any]) -> Dict[str, str]:
     """Keep Ada's memories of two agents, and Bob's of the first."""
     backend = app_memory(key_of("app-1"), "ada")
+    assert isinstance(backend, Mem0Backend)
     return {
         "tone": learned(
             backend,
@@ -358,6 +360,7 @@ def test_correcting_one_changes_its_words_and_keeps_who_and_when(
     remembered: Dict[str, str],
 ) -> None:
     backend = app_memory(key_of("app-1"), "ada")
+    assert isinstance(backend, Mem0Backend)
     asked = embeds_corrections(backend)
     # Bob's, and another agent's, are not found by their id.
     assert asyncio.run(backend.correct(remembered["bob"], "x", "ada")) is None
@@ -694,5 +697,32 @@ def test_on_a_datalayer_runtime_a_visitor_s_memories_are_asked_with_their_bearer
     owner = app_memory(key_of("app-1"), "ada")
     assert isinstance(visitor, DatalayerMemory) and isinstance(owner, DatalayerMemory)
     assert visitor.agent_id == owner.agent_id == "app:app-1"
+    assert visitor.token is not None and owner.token is not None
     assert visitor.token() == "bob-session-token"
     assert owner.token() == "owner-inference-token"
+
+
+def test_memories_kept_open_are_asked_with_the_turn_s_own_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A person signed in again, or with a renewed token, is not asked for with the first one."""
+    from agent_runtimes.agents.memory import AgentMemory
+    from agent_runtimes.memory.datalayer_backend import DatalayerMemory
+    from agent_runtimes.models import models, offered
+
+    monkeypatch.setattr(models, "effective_inference_provider", lambda: "datalayer")
+    monkeypatch.setattr(offered, "inference_token", lambda: "owner-inference-token")
+    memory = AgentMemory(key_of("app-1"))
+
+    def turn(token: str) -> DatalayerMemory:
+        def run() -> DatalayerMemory:
+            remember_for(Caller(kind="person", uid="bob"), token)
+            store = memory._store("bob", memory.key)
+            assert isinstance(store, DatalayerMemory) and store.token is not None
+            assert store.token() == token
+            return store
+
+        return contextvars.copy_context().run(run)
+
+    # One store, kept open for both turns.
+    assert turn("bob-at-nine") is turn("bob-at-ten")

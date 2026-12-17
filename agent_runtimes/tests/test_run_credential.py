@@ -74,6 +74,8 @@ def test_a_deployment_acts_with_its_principal_s_token_alone(
     monkeypatch.setenv("DATALAYER_API_KEY", _token("01OWNER"))
     monkeypatch.setenv("DATALAYER_IAM_URL", "https://iam.example")
     monkeypatch.setattr(principal, "principal_token", lambda _uid: None)
-    monkeypatch.setattr(principal, "principal_token_refusal", lambda _uid: "no principal")
+    monkeypatch.setattr(
+        principal, "principal_token_refusal", lambda _uid: "no principal"
+    )
     # No principal's token: nothing, never the runtime's key in its place.
     assert agent_module.run_credential("dep-1") == ""

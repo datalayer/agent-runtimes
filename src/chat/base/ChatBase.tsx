@@ -1115,11 +1115,6 @@ function ChatBaseInner({
     documentTools,
   ]);
 
-  // The same tools, offered to the agent of the browser the page is open in
-  // (WebMCP) when they say so or the default does: one definition, one
-  // handler, two callers. Nothing happens in a browser without WebMCP.
-  useWebMcpTools(frontendTools, useWebMcpDefault(webmcpProp));
-
   const aiAgentsBaseUrl = useMemo(
     () =>
       normalizeAiAgentsBaseUrl(
@@ -1708,6 +1703,26 @@ function ChatBaseInner({
   // ProtocolConfig (or undefined).  Narrow the type for internal use.
   const protocol: ProtocolConfig | undefined =
     typeof protocolRaw === 'object' ? protocolRaw : undefined;
+
+  // The same tools, offered to the agent of the browser the page is open in
+  // (WebMCP) when they say so or the default does: one definition, one
+  // handler, two callers. Nothing happens in a browser without WebMCP.
+  //
+  // An in-page agent's tools are in its protocol's options rather than in the
+  // list this chat runs (its harness calls them, and both would run each one
+  // twice): they are offered all the same, the chat's first of a name.
+  const protocolTools = (
+    protocol?.options as
+      { frontendTools?: FrontendToolDefinition[] } | undefined
+  )?.frontendTools;
+  const offeredTools = useMemo(
+    () =>
+      protocolTools?.length
+        ? [...(frontendTools ?? []), ...protocolTools]
+        : frontendTools,
+    [frontendTools, protocolTools],
+  );
+  useWebMcpTools(offeredTools, useWebMcpDefault(webmcpProp));
 
   // Stabilize the protocol reference so that the adapter-init effect only
   // re-runs when the protocol *contents* actually change.

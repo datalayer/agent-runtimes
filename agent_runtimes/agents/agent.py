@@ -151,9 +151,10 @@ def app_capabilities(
         Frame Guard reads at a session's start; none known when unsaid.
     permissions : EffectivePermissions, optional
         The skills and guards rules of its organization, teams and person
-        (`agent_permissions`), read now when unsaid: the guards they require
-        run, those they disable do not, and the skills it was made without
-        are kept in its record.
+        (`agent_permissions`) it is made with, read now when unsaid: the
+        guards they require run, those they disable do not, and the skills it
+        was made without are kept in its record. Read again at each
+        session's start, whether given here or not.
 
     Returns
     -------
@@ -242,8 +243,8 @@ def app_capabilities(
         agent_id=agent_id,
         agentspec_uid=recorder.agentspec_uid,
         # Read again at each session's start, so an always-on agent takes a
-        # changed rule; those given here stand for its life.
-        permissions=agent_permissions if permissions is None else None,
+        # changed rule: those given here are only what it is made with.
+        permissions=agent_permissions,
         ask=ask_check,
         decide=rules.decide,
         record=recorder.checked,

@@ -428,7 +428,8 @@ def _runtime_call(
 ) -> Any:
     """One call of a running agent's AARM routes, as `agent sessions` reaches a runtime:
     ``--server`` (else ``AGENT_RUNTIMES_URL``) and ``--agent``, with your Datalayer
-    token, else the runtime's own; the runtime's refusal said in its own sentence."""
+    token, else the runtime's own; the runtime's refusal said in its own sentence.
+    """
     import os
 
     import httpx

@@ -2770,7 +2770,8 @@ def _resolver_names(caller: Caller) -> Tuple[str, ...]:
 
 def _deferrals_of(agent_id: str) -> Tuple[Any, Set[str]]:
     """The runtime's deferrals and the ids a receipt names this agent by
-    (its agent spec on Datalayer, else its id on the runtime)."""
+    (its agent spec on Datalayer, else its id on the runtime).
+    """
     from agent_shield.aarm import FileDeferrals
 
     from agent_runtimes.agents.sessions import SessionRefused, session_app
@@ -2795,7 +2796,8 @@ SETTLED_LIMIT = 50
 def _expire_waiting(store: Any, ids: Set[str]) -> None:
     """Deny, as their time says, the agent's deferrals past their deadline that
     nobody resolved: what the waiting call would write (``wait_for``) when no
-    call waits on them any longer — the runtime restarted, the run ended."""
+    call waits on them any longer — the runtime restarted, the run ended.
+    """
     from agent_shield.aarm.deferral import DeferralError, expired
 
     for row in store.pending():
@@ -2818,7 +2820,8 @@ def _settled_since(store: Any, ids: Set[str], since: datetime) -> List[Dict[str,
     """The agent's deferrals resolved since ``since`` — allowed, denied, or
     denied by their time — newest first, at most `SETTLED_LIMIT`: read from the
     store's own files, a file last written before ``since`` not read at all
-    (a resolution is the last write of one)."""
+    (a resolution is the last write of one).
+    """
     from agent_shield.aarm.deferral import DeferralError
 
     directory = store.directory

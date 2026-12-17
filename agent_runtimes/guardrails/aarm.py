@@ -244,7 +244,7 @@ def runtime_is_managed() -> bool:
 def signing_url(
     *, managed: Optional[bool] = None, environ: Mapping[str, str] = os.environ
 ) -> str:
-    """IAM's URL the agent's key signs at; ``""`` where a key of the runtime's own signs.
+    """Return IAM's URL the agent's key signs at; ``""`` where a key of the runtime's own signs.
 
     On a managed runtime (:func:`runtime_is_managed`, unless ``managed``
     says it), ``AGENT_RUNTIMES_AARM_SIGNING_URL``, else the IAM it reads its
@@ -346,7 +346,8 @@ def receipt_signer(
 
 class RuntimeReceiptLog(ReceiptLog):
     """The Shield's log, which tells the gateway's sender of each receipt written
-    (:mod:`agent_runtimes.guardrails.aarm_gateway`): it is sent by a worker, never here."""
+    (:mod:`agent_runtimes.guardrails.aarm_gateway`): it is sent by a worker, never here.
+    """
 
     def append(self, body: Mapping[str, Any], signer: Signer) -> Dict[str, Any]:
         from agent_runtimes.guardrails.aarm_gateway import wake_sender
@@ -454,9 +455,9 @@ def agent_document(
         [
             ContextRule(
                 name=name,
-                decision=_VERDICT_CONTEXT[verdict],  # type: ignore[arg-type]
+                decision=_VERDICT_CONTEXT[verdict],
                 after=[RUNTIME_LABEL],
-                classes=[action_class],  # type: ignore[list-item]
+                classes=[action_class],
                 reason="the agent's rules",
             )
         ]
@@ -468,12 +469,12 @@ def agent_document(
         rules=[
             Rule(
                 name=name,
-                decision=verdict,  # type: ignore[arg-type]
-                classes=[action_class],  # type: ignore[list-item]
+                decision=verdict,
+                classes=[action_class],
                 reason="the agent's rules",
             )
         ],
-        authorize=[action_class] if final else [],  # type: ignore[list-item]
+        authorize=[action_class] if final else [],
         aarm=Aarm(context=context) if context else None,
     )
 

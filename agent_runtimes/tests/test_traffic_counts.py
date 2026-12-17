@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 from types import SimpleNamespace
-from typing import Any, Dict, List
+from typing import Any, Dict, List, cast
 
 import httpx
 import pytest
@@ -48,7 +48,7 @@ class Clock:
 
 
 class Sent:
-    """ai-agents, as a sender: what it was sent, answered with ``status``."""
+    """The sender to ai-agents: what it was sent, answered with ``status``."""
 
     def __init__(self, status: int = 200) -> None:
         self.status = status
@@ -737,7 +737,7 @@ async def test_a_spoken_turn_cancelled_does_not_make_the_next_turn_spoken(
         heard.set()
         await asyncio.sleep(3600)
 
-    sessions.LiveSession._start_turn(live, spoken, wraps_run=False)
+    sessions.LiveSession._start_turn(cast(Any, live), spoken, wraps_run=False)
     await heard.wait()
     assert live._turn_via == "voice"
     # The person speaks over the agent: what runs is cancelled.
@@ -783,7 +783,7 @@ def test_an_a2a_turn_is_signed_in_only_when_the_gate_verified_its_caller() -> No
     assert not verified_a2a(None)
     assert not verified_a2a(_metadata(_a2a_message()))
     # What the message says of itself is its sender's word.
-    for claimed in (True, "true", "verified", 1, ""):
+    for claimed in (True, "true", "verified", 1, "", "vérifié", "\ud800"):
         said = {DELEGATION_META_KEY: {A2A_VERIFIED_FIELD: claimed}}
         assert not verified_a2a(_metadata(_a2a_message(said)))
     # The gate verified the caller's key: marked with this process's own mark.

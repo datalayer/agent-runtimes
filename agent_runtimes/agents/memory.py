@@ -40,7 +40,17 @@ import os
 from collections import OrderedDict
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional, Tuple
+from typing import (
+    Any,
+    Awaitable,
+    Callable,
+    Dict,
+    List,
+    Mapping,
+    Optional,
+    Tuple,
+    Union,
+)
 
 import httpx
 
@@ -232,13 +242,16 @@ def agent_memory(
     }
 
 
-def app_memory(key: str, user_id: str, token: str = "") -> BaseMemoryBackend:
+def app_memory(  # nosec B107 - an empty token says there is none
+    key: str, user_id: str, token: Union[str, Callable[[], str]] = ""
+) -> BaseMemoryBackend:
     """The memories kept under a key for a person.
 
     On a Datalayer runtime, the runtimes service's (`DatalayerMemory`), asked
-    with ``token`` — the bearer of whoever opened the session — else the
-    runtime's own (its owner's): the service decides whose they are from the
-    token, and the runtime holds no credential of the memory database.
+    with ``token`` — the bearer of whoever opened the session, or what reads
+    it at each call, for memories kept open from one turn to the next — else
+    the runtime's own (its owner's): the service decides whose they are from
+    the token, and the runtime holds no credential of the memory database.
     Anywhere else, mem0's; `MemoryNotKept` when mem0 is not installed.
     """
     from agent_runtimes.memory.config import on_datalayer_runtime
@@ -247,9 +260,11 @@ def app_memory(key: str, user_id: str, token: str = "") -> BaseMemoryBackend:
         from agent_runtimes.memory.datalayer_backend import DatalayerMemory
         from agent_runtimes.models import offered
 
-        return DatalayerMemory(
-            agent_id=key, token=lambda: token or offered.inference_token()
-        )
+        def bearer() -> str:
+            said = token() if callable(token) else token
+            return said or offered.inference_token() or ""
+
+        return DatalayerMemory(agent_id=key, token=bearer)
     try:
         import mem0  # noqa: F401
     except ImportError:
@@ -284,7 +299,9 @@ class AgentMemory(BaseMemoryBackend):
         """The person's memories of one agent, kept open for the next turn."""
         held = self._open.get((user_id, key))
         if held is None:
-            held = app_memory(key, user_id, rememberer().token)
+            # The token is the turn's, read at each call: a token kept from
+            # the first turn would expire, or have been signed out since.
+            held = app_memory(key, user_id, lambda: rememberer().token)
             self._open[(user_id, key)] = held
             while len(self._open) > KEPT_OPEN:
                 self._open.popitem(last=False)

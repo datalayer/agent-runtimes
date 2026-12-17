@@ -73,11 +73,7 @@ class _Memories(BaseHTTPRequestHandler):
         self.asked.append({"method": method, "path": url.path, "person": person})
         if not person:
             return self._answer(401, {"detail": "Invalid authentication token"})
-        mine = [
-            row
-            for row in self.rows.values()
-            if row["user_id"] == person
-        ]
+        mine = [row for row in self.rows.values() if row["user_id"] == person]
         base = "/api/runtimes/v1/memories"
         if method == "POST" and url.path == base:
             body = self._body()
@@ -106,8 +102,8 @@ class _Memories(BaseHTTPRequestHandler):
             return self._answer(200, {"memories": listed})
         if method == "DELETE" and url.path.startswith(base + "/"):
             memory_id = url.path.rsplit("/", 1)[1]
-            row = self.rows.get(memory_id)
-            if row is None or row["user_id"] != person:
+            found_row = self.rows.get(memory_id)
+            if found_row is None or found_row["user_id"] != person:
                 return self._answer(404, {"detail": "not found"})
             del self.rows[memory_id]
             return self._answer(200, {"forgotten": 1})

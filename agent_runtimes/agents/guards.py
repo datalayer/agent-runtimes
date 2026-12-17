@@ -518,9 +518,10 @@ class AgentChecks:
         permissions: Optional[Any] = None,
         withheld: Optional[Mapping[str, str]] = None,
     ) -> "AgentChecks":
-        """Its checks: the Guards it names, those its levels require (``permissions``,
+        """List its checks: the Guards it names, those its levels require (``permissions``,
         `EffectivePermissions`) added and those they disable (and none requires) left
-        out; ``withheld``, the skills it was made without, by id with their sentence."""
+        out; ``withheld``, the skills it was made without, by id with their sentence.
+        """
         from agent_runtimes.specs.gates import get_gate
         from agent_runtimes.specs.guards import get_guard
 

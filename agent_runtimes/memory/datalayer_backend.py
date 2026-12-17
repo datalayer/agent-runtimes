@@ -75,7 +75,9 @@ class DatalayerMemory(BaseMemoryBackend):
         # is given after a pooled runtime starts, renewed, and a turn's own.
         self.token = token
         self.api_key = (
-            "" if token is not None else (api_key if api_key is not None else datalayer_api_key())
+            ""
+            if token is not None
+            else (api_key if api_key is not None else datalayer_api_key())
         ).strip()
         self.base_url = (base_url or runtimes_url()).rstrip("/")
         self.transport = transport
@@ -90,7 +92,9 @@ class DatalayerMemory(BaseMemoryBackend):
         json: dict[str, Any] | None = None,
         params: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        bearer = (self.token() or "").strip() if self.token is not None else self.api_key
+        bearer = (
+            (self.token() or "").strip() if self.token is not None else self.api_key
+        )
         if not bearer:
             raise MemoryNotConfigured(
                 "Memories cannot be kept yet: this runtime has no token to ask "

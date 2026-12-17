@@ -63,7 +63,7 @@ _READ = ("name", "goal", "system_prompt", "model", "triggers")
 
 
 def _asked(spec) -> list[tuple[str, str]]:
-    """Its suggestions as a person sees them (a file may say more: their category)."""
+    """Return its suggestions as a person sees them (a file may say more: their category)."""
     return [(one.summary, one.text) for one in spec.suggestions]
 
 

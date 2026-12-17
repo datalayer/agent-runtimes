@@ -115,6 +115,11 @@ def _environment_prices_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> No
 def _shield_home_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> Iterator[None]:
     """Each test keeps the agent's key, its receipts and its deferrals in a
     directory of its own: never the person's ``~/.agent-shield``, read or written.
+
+    Yields
+    ------
+    None
+        While the test runs.
     """
     from agent_runtimes.guardrails import aarm
 

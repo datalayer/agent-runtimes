@@ -1038,7 +1038,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
         answering, or not named, raises, and the session does not open.
         """
         if not self.managed_receipts:
-            return ShieldProxy.signer.fget(self)  # type: ignore[attr-defined]
+            return ShieldProxy.signer.fget(self)
         from agent_runtimes.guardrails.aarm import receipt_signer
 
         return receipt_signer(
@@ -1256,7 +1256,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
             script.write_text(harness_inference.CODEX_HOOK, encoding="utf-8")
         with contextlib.suppress(FileNotFoundError):
             socket_path.unlink()
-        self._gate = await asyncio.start_unix_server(
+        self._gate: Optional[asyncio.AbstractServer] = await asyncio.start_unix_server(
             self._answer_gate, path=str(socket_path)
         )
         os.chmod(socket_path, 0o600)
