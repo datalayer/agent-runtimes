@@ -429,18 +429,6 @@ export function useAIAgentsWebSocket(
         return false;
       }
       try {
-        if (isObject(payload) && payload.type === 'tool_approval_decision') {
-          logApprovalTrace('send_tool_approval_decision', {
-            approvalId:
-              typeof payload.approvalId === 'string'
-                ? payload.approvalId
-                : undefined,
-            approved:
-              typeof payload.approved === 'boolean'
-                ? payload.approved
-                : undefined,
-          });
-        }
         ws.send(
           typeof payload === 'string' ? payload : JSON.stringify(payload),
         );

@@ -71,7 +71,7 @@ def deferring(seconds: int) -> Policy:
 
 @pytest.fixture
 def ai_agents(monkeypatch: pytest.MonkeyPatch) -> List[Dict[str, Any]]:
-    """ai-agents as the runtime reaches it: what is posted to it, kept."""
+    """Stand in for ai-agents as the runtime reaches it, keeping what is posted."""
     posted: List[Dict[str, Any]] = []
 
     def answer(request: httpx.Request) -> httpx.Response:
@@ -237,7 +237,7 @@ async def test_on_a_local_machine_with_no_token_it_waits_in_the_store_alone(
 
 
 class _Socket:
-    """ai-agents' WebSocket: what is sent, kept; answers given in turn."""
+    """Stand in for ai-agents' WebSocket: keep what is sent, give answers in turn."""
 
     def __init__(self, answers: List[Any]) -> None:
         self.sent: List[Dict[str, Any]] = []
