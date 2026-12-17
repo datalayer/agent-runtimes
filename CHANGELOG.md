@@ -7,6 +7,12 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.55
+
+- **A page can carry its own agent** (`@datalayer/agent-runtimes/lib/agents/plugins/page-agent`). `PageAgentPlugin` draws a chat whose loop runs in the page: its spec is held in memory by the host (`agent`), its tools are the commands the page's plugins offer an agent, and its answers come from Datalayer AI inference. Nobody is answered before signing in (password or API key), unless the host asks for `visitors: 'trial'`. No runtime is started. Tests: `page-agent`.
+- **The floating chat window is opaque in every theme**: under a theme with translucent panels the page was read through it.
+- **The Month-end Closer names expenses in its answers**, so the rehearsed scene `expenses-by-month` finds the word it listens for.
+
 ## 1.13.54
 
 - **A suggestion keeps its category in the generated specs** ([Agents](https://agent-runtimes.datalayer.tech/docs/agents)). A suggestion an agent spec writes under a `category` keeps it in the generated agent modules (`agent_runtimes/specs/agents/agents.py`, `src/specs/agents/agents.ts`) and team modules, so the spec a runtime serves carries it and a client can group the suggestions by it; one without a category has none. `AgentSuggestion` (TypeScript) gains an optional `category`, `TeamSuggestionSpec` (Python) a `category` defaulting to empty. Tests: `test_agent_suggestions`.
