@@ -523,7 +523,7 @@ class ToolApprovalManager:
             _APPROVALS_LOCK,
             ToolApprovalCreateRequest,
             _create_approval,
-            forward_approval_to_ai_agents,
+            file_approval_once,
             register_approval_credentials,
             register_pending_approval_event,
             register_remote_approval_mapping,
@@ -647,10 +647,11 @@ class ToolApprovalManager:
             register_approval_credentials(approval_id, effective_user_jwt)
             # Sync creation to ai-agents first so we can correlate future decisions
             # by its remote approval id even when tool_call_id is missing.
-            remote_approval_id = await forward_approval_to_ai_agents(
+            remote_approval_id = await file_approval_once(
                 record, effective_user_jwt, waits_for=self.config.timeout
             )
-            if remote_approval_id:
+            # Decided here meanwhile: there is nothing left to listen for.
+            if remote_approval_id and not event.is_set():
                 # Store the local→remote mapping so that a WS decision arriving
                 # on the runtime-local socket is relayed back to the ai-agents
                 # backend and becomes visible in the main UI tool-approvals view.

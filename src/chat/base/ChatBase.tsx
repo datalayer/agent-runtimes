@@ -562,7 +562,8 @@ const statusFromApprovalEvent = (
   return undefined;
 };
 
-const RESOLVED_TOOL_CALL_SUPPRESSION_MS = 15_000;
+/** How long a decision is remembered by its call: as long as a run waits for one. */
+const DECIDED_CALL_MS = 5 * 60_000;
 
 const isApprovalForAgent = (
   approval: AgentStreamToolApprovalPayload,
@@ -1125,9 +1126,11 @@ function ChatBaseInner({
     [configuredAiAgentsBaseUrl],
   );
   const aiAgentsApprovalWsRef = useRef<WebSocket | null>(null);
-  const resolvedToolCallSuppressionsRef = useRef<Map<string, number>>(
-    new Map(),
-  );
+  // The calls decided here, by their id: what the platform says of one of them
+  // later, as still waiting, is answered with that decision.
+  const decidedCallsRef = useRef<
+    Map<string, { approved: boolean; note?: string; until: number }>
+  >(new Map());
   const sendAiAgentsApprovalDecision = useCallback(
     (approvalId: string, approved: boolean, note?: string): boolean => {
       const ws = aiAgentsApprovalWsRef.current;
@@ -1177,32 +1180,31 @@ function ChatBaseInner({
       return false;
     }
   }, []);
-  const rememberResolvedToolCall = useCallback((toolCallId?: string): void => {
-    if (!toolCallId) {
-      return;
+  const rememberDecidedCall = useCallback(
+    (
+      toolCallId: string | undefined,
+      approved: boolean,
+      note?: string,
+    ): void => {
+      if (toolCallId) {
+        decidedCallsRef.current.set(toolCallId, {
+          approved,
+          note,
+          until: Date.now() + DECIDED_CALL_MS,
+        });
+      }
+    },
+    [],
+  );
+  const decidedCall = useCallback((toolCallId?: string) => {
+    const decided = toolCallId
+      ? decidedCallsRef.current.get(toolCallId)
+      : undefined;
+    if (toolCallId && decided && decided.until < Date.now()) {
+      decidedCallsRef.current.delete(toolCallId);
+      return undefined;
     }
-    resolvedToolCallSuppressionsRef.current.set(
-      toolCallId,
-      Date.now() + RESOLVED_TOOL_CALL_SUPPRESSION_MS,
-    );
-    logApprovalTrace('suppress_pending_for_tool_call', {
-      toolCallId,
-      windowMs: RESOLVED_TOOL_CALL_SUPPRESSION_MS,
-    });
-  }, []);
-  const isSuppressedPending = useCallback((toolCallId?: string): boolean => {
-    if (!toolCallId) {
-      return false;
-    }
-    const expiresAt = resolvedToolCallSuppressionsRef.current.get(toolCallId);
-    if (!expiresAt) {
-      return false;
-    }
-    if (expiresAt < Date.now()) {
-      resolvedToolCallSuppressionsRef.current.delete(toolCallId);
-      return false;
-    }
-    return true;
+    return decided;
   }, []);
   const queueApprovalDecisionRetry = useCallback(
     (approvalId: string, approved: boolean, note?: string): void => {
@@ -1339,7 +1341,7 @@ function ChatBaseInner({
         .getState()
         .approvals.find(a => a.id === approvalId);
       const resolvedToolCallId = approval?.tool_call_id ?? toolCallId;
-      rememberResolvedToolCall(resolvedToolCallId);
+      rememberDecidedCall(resolvedToolCallId, true, note);
       // The host owns the approvals (it passed pendingApprovals): it decides,
       // once, its own way. The chat's sockets would send the same decision a
       // second time, and the later one is answered elsewhere.
@@ -1390,7 +1392,7 @@ function ChatBaseInner({
     },
     [
       activeAgentId,
-      rememberResolvedToolCall,
+      rememberDecidedCall,
       onApproveApprovalProp,
       pendingApprovalsProp,
       persistApprovalDecision,
@@ -1405,7 +1407,7 @@ function ChatBaseInner({
         .getState()
         .approvals.find(a => a.id === approvalId);
       const resolvedToolCallId = approval?.tool_call_id ?? toolCallId;
-      rememberResolvedToolCall(resolvedToolCallId);
+      rememberDecidedCall(resolvedToolCallId, false, note);
       // The host owns the approvals (it passed pendingApprovals): it decides,
       // once, its own way. The chat's sockets would send the same decision a
       // second time, and the later one is answered elsewhere.
@@ -1451,7 +1453,7 @@ function ChatBaseInner({
     },
     [
       activeAgentId,
-      rememberResolvedToolCall,
+      rememberDecidedCall,
       onRejectApprovalProp,
       pendingApprovalsProp,
       queueApprovalDecisionRetry,
@@ -1640,15 +1642,18 @@ function ChatBaseInner({
           if (!isApprovalForAgent(scopedApproval, activeAgentId)) {
             continue;
           }
-          if (
-            scopedApproval.status === 'pending' &&
-            isSuppressedPending(scopedApproval.tool_call_id)
-          ) {
-            logApprovalTrace('drop_transient_pending', {
-              approvalId: scopedApproval.id,
-              toolCallId: scopedApproval.tool_call_id,
-              status: scopedApproval.status,
-            });
+          const decided =
+            scopedApproval.status === 'pending'
+              ? decidedCall(scopedApproval.tool_call_id)
+              : undefined;
+          if (decided) {
+            // Decided here before the platform had it: the platform is told
+            // now, by the person, so that it waits nowhere else.
+            sendAiAgentsApprovalDecision(
+              scopedApproval.id,
+              decided.approved,
+              decided.note,
+            );
             continue;
           }
           logApprovalTrace('apply_tool_approval_update', {
@@ -1698,7 +1703,8 @@ function ChatBaseInner({
     aiAgentsAuthToken,
     protocolConfig?.ownRoutesOnly,
     activeAgentId,
-    isSuppressedPending,
+    decidedCall,
+    sendAiAgentsApprovalDecision,
     reconcileResolvedApprovalInStore,
   ]);
 

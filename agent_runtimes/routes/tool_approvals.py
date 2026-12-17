@@ -122,6 +122,11 @@ _REMOTE_APPROVAL_REGISTRY: dict[str, tuple[str, str]] = {}
 # which surface made the decision.
 _APPROVAL_CREDENTIALS: dict[str, str] = {}
 
+# The filing of each approval at ai-agents, under way or done: a decision made
+# on this runtime before it ends waits for it, rather than filing it again.
+_FILINGS: dict[str, "asyncio.Task[str | None]"] = {}
+_FILINGS_REMEMBERED = 256
+
 
 def _normalize_tool_args_for_match(raw_args: Any) -> dict[str, str]:
     parsed_args = raw_args
@@ -302,8 +307,19 @@ async def _relay_decision_to_ai_agents_ws(
     """
     import json as _json
 
-    from agent_runtimes.routes.tool_approvals_listener import _no_websocket
+    from agent_runtimes.routes.tool_approvals_listener import (
+        _no_websocket,
+        is_narrowed,
+    )
 
+    if is_narrowed(user_jwt_token):
+        # An agent's own token decides nothing for a person: the page they
+        # decided on says it to ai-agents, as them.
+        logger.info(
+            "[tool-approval:relay] remote_id=%s is decided at ai-agents by the person",
+            remote_id,
+        )
+        return
     if _no_websocket():
         await _relay_decision_over_http(remote_id, approved, note, user_jwt_token)
         return
@@ -622,6 +638,28 @@ async def update_local_approval_status(
         # the ai-agents side, so no relay is needed from here.
         remove_remote_approval_mapping(approval_id)
         remove_approval_credentials(approval_id)
+
+
+async def file_approval_once(
+    record: "ToolApprovalRecord",
+    user_jwt_token: str,
+    *,
+    waits_for: float | None = None,
+) -> str | None:
+    """File a pending approval at ai-agents, once, and answer its id there.
+
+    Asked again while the first filing is under way, or after it: the same
+    answer. One that failed is tried again.
+    """
+    filing = _FILINGS.get(record.id)
+    if filing is None or (filing.done() and not filing.result()):
+        filing = asyncio.create_task(
+            forward_approval_to_ai_agents(record, user_jwt_token, waits_for=waits_for)
+        )
+        _FILINGS[record.id] = filing
+        while len(_FILINGS) > _FILINGS_REMEMBERED:
+            _FILINGS.pop(next(iter(_FILINGS)))
+    return await asyncio.shield(filing)
 
 
 async def forward_approval_to_ai_agents(
@@ -1021,7 +1059,7 @@ async def _lazy_forward_and_relay(
     ensuring observers always see the outcome.
     """
     try:
-        remote_id = await forward_approval_to_ai_agents(record, user_jwt_token)
+        remote_id = await file_approval_once(record, user_jwt_token)
     except Exception as exc:
         logger.warning(
             "[tool-approval:lazy-relay] forward failed for local_id=%s: %s",
