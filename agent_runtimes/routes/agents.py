@@ -5268,15 +5268,24 @@ async def _start_mcp_servers_for_agent(
             return
         is_config = getattr(selection, "origin", "catalog") == "config"
 
+        # Started before its secrets came: started again, with them.
+        late = lifecycle_manager.given_since(
+            server_id, {ev.name: ev.value for ev in env_vars}
+        )
+        if late:
+            logger.info(
+                f"_start_mcp_servers_for_agent: Server '{server_id}' was started without {sorted(late)}: started again"
+            )
+            await lifecycle_manager.stop_to_start_again(server_id, is_config=is_config)
         # Check if already running
-        if lifecycle_manager.is_server_running(server_id, is_config=is_config):
+        elif lifecycle_manager.is_server_running(server_id, is_config=is_config):
             logger.info(
                 f"_start_mcp_servers_for_agent: Server '{server_id}' is already running"
             )
             lifecycle_manager.withdraw(server_id)
             already_running.append(server_id)
             return
-        if lifecycle_manager.is_start_under_way(server_id):
+        elif lifecycle_manager.is_start_under_way(server_id):
             # Started once: another start of it is not asked for, its result
             # is the one said.
             logger.info(

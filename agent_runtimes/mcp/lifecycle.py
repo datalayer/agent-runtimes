@@ -26,7 +26,7 @@ from agent_runtimes.guardrails.credentials import (
     hold_expansion,
     redact,
 )
-from agent_runtimes.guardrails.declared_secrets import env_for_server
+from agent_runtimes.guardrails.declared_secrets import env_for_server, server_env_names
 from agent_runtimes.mcp.agentcore_gateway import gateway_auth_of
 from agent_runtimes.mcp.catalog_mcp_servers import MCP_SERVER_CATALOG
 from agent_runtimes.mcp.remote import remote_toolset
@@ -291,6 +291,8 @@ class MCPLifecycleManager:
         # tried again (`retry_in_background`).
         self._extra_envs: dict[str, dict[str, str] | None] = {}
         self._configs: dict[str, MCPServer] = {}
+        # server_id -> its own variables that had no value when it last started
+        self._started_without: dict[str, set[str]] = {}
         self._retried_at: dict[str, float] = {}
         self._expected_servers: set[str] = set()  # server_ids declared in mcp.json
         self._initialization_event: asyncio.Event | None = None
@@ -592,6 +594,27 @@ class MCPLifecycleManager:
         """A server announced whose start was not asked for after all."""
         self._announced.discard(server_id)
 
+    def given_since(self, server_id: str, given: dict[str, str]) -> set[str]:
+        """The server's own variables among ``given`` it was started without.
+
+        An agent made on a runtime before its owner's secrets reach it has its
+        servers started without them: such a server runs, and some say nothing
+        of the key they lack, so "running" is no reason to leave it.
+        """
+        return {
+            name for name in self._started_without.get(server_id, ()) if given.get(name)
+        }
+
+    async def stop_to_start_again(
+        self, server_id: str, is_config: bool = False
+    ) -> None:
+        """Stop a server about to be started again, said starting meanwhile:
+        a turn waits for it rather than running without it. A start under way
+        is let end first.
+        """
+        self._announced.add(server_id)
+        await self.stop_server(server_id, is_config=is_config)
+
     def is_start_under_way(self, server_id: str) -> bool:
         """Whether a start of the server has begun and not ended."""
         return server_id in self._starting_servers
@@ -778,6 +801,10 @@ class MCPLifecycleManager:
                     f"  Merged {len(extra_env)} extra env var(s): "
                     f"{list(extra_env.keys())}"
                 )
+
+            self._started_without[server_id] = {
+                name for name in server_env_names(config) if not env.get(name)
+            }
 
             if config.env:
                 # Expand environment variables in the env dict.
