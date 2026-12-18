@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.59
+
+- **The server keeps its API description to itself unless asked**: `/docs`, `/redoc` and `/openapi.json` are served only when `AGENT_RUNTIMES_API_DOCS` is `1`, `true`, `yes` or `on`; the dev app (`create_dev_app`) still serves them, and `app.openapi()` works in process either way. Tests: `test_api_docs`, `test_runtime_owner_lock`.
+
 ## 1.13.58
 
 - **The page agent's chat chooses how it is shown, signed in or not**: the header of the sign-in window carries the same view toggle as the chat's (full-height, floating, draggable, assistant, sidebar), and "Sidebar panel" docks the chat into the element the host's layout marks with `data-page-agent-sidebar` (`PAGE_AGENT_SIDEBAR_ATTRIBUTE`, `PAGE_AGENT_SIDEBAR_SELECTOR`); a host that marks none keeps that option greyed out. Tests: `chat-floating-conversation`, `page-agent`.
