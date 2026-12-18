@@ -1101,8 +1101,32 @@ async def _create_and_register_cli_agent(
     return startup_info
 
 
+#: Set to ``true`` to serve the API description: ``/docs``, ``/redoc`` and
+#: ``/openapi.json``. Off by default: a server exposed to others does not
+#: publish the map of its routes.
+API_DOCS = "AGENT_RUNTIMES_API_DOCS"
+
+
+def serves_api_docs() -> bool:
+    """Whether ``AGENT_RUNTIMES_API_DOCS`` asks for the API description.
+
+    Only ``1``, ``true``, ``yes`` or ``on`` turn it on; any other value, or
+    none, leaves it off.
+    """
+    return os.environ.get(API_DOCS, "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _api_docs_url(path: str) -> str | None:
+    return path if serves_api_docs() else None
+
+
 class ServerConfig(BaseModel):
-    """Configuration for the agent-runtimes server."""
+    """Configuration for the agent-runtimes server.
+
+    The API description (``docs_url``, ``redoc_url``, ``openapi_url``) is off
+    unless ``AGENT_RUNTIMES_API_DOCS`` is on, or the caller names the URLs.
+    ``app.openapi()`` still works in process either way.
+    """
 
     title: str = "Agent Runtimes Server"
     description: str = "FastAPI server for agent-runtimes with ACP protocol support"
@@ -1117,9 +1141,11 @@ class ServerConfig(BaseModel):
 
     # Server settings
     debug: bool = False
-    docs_url: str | None = "/docs"
-    redoc_url: str | None = "/redoc"
-    openapi_url: str | None = "/openapi.json"
+    docs_url: str | None = Field(default_factory=lambda: _api_docs_url("/docs"))
+    redoc_url: str | None = Field(default_factory=lambda: _api_docs_url("/redoc"))
+    openapi_url: str | None = Field(
+        default_factory=lambda: _api_docs_url("/openapi.json")
+    )
 
     # API prefix
     api_prefix: str = "/api/v1"
@@ -1842,7 +1868,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         return {
             "service": config.title,
             "version": config.version,
-            "docs": config.docs_url,
+            **({"docs": config.docs_url} if config.docs_url else {}),
             "endpoints": {
                 "health": "/health",
                 "runtime_agents": f"{config.api_prefix}/runtime-agents",
@@ -2027,6 +2053,9 @@ def create_dev_app() -> FastAPI:
     config = ServerConfig(
         debug=True,
         cors_origins=["*"],
+        docs_url="/docs",
+        redoc_url="/redoc",
+        openapi_url="/openapi.json",
     )
     return create_app(config)
 
