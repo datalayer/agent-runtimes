@@ -1997,6 +1997,39 @@ CHAT_UI_0_0_1 = UISpec(
                 "description": "The openers shown as labels by the composer, not only in its menu.",
                 "default": True,
             },
+            "emptyState": {
+                "type": "object",
+                "title": "Before the first message",
+                "description": "What the conversation shows before its first message.",
+                "properties": {
+                    "icon": {
+                        "type": "boolean",
+                        "title": "Icon",
+                        "description": "The agent's icon.",
+                    },
+                    "name": {
+                        "type": "boolean",
+                        "title": "Name",
+                        "description": "The agent's name.",
+                    },
+                    "description": {
+                        "type": "boolean",
+                        "title": "Description",
+                        "description": "The agent's description.",
+                    },
+                    "suggestions": {
+                        "type": "boolean",
+                        "title": "Suggestions",
+                        "description": "What the agent can be asked.",
+                    },
+                },
+                "default": {
+                    "icon": True,
+                    "name": True,
+                    "description": True,
+                    "suggestions": True,
+                },
+            },
             "fullScreenTopOffset": {
                 "type": ["number", "string"],
                 "title": "Room kept at the top",

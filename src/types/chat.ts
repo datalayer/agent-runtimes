@@ -273,10 +273,27 @@ export interface HeaderButtonsConfig {
   onSettings?: () => void;
 }
 
+/** The elements of an empty state a host may leave out; all are drawn by default. */
+export interface EmptyStateShow {
+  /** The icon (an agent's face, or the brand's). */
+  icon?: boolean;
+  /** The name: the empty state's title. */
+  name?: boolean;
+  /** The description under the name. */
+  description?: boolean;
+  /** The openers, as chips. */
+  suggestions?: boolean;
+}
+
 /**
  * Empty state configuration
  */
 export interface EmptyStateConfig {
+  /**
+   * Which of the empty state's elements are drawn: the icon, the name, the
+   * description and the suggestions. Each is drawn unless said `false`.
+   */
+  show?: EmptyStateShow;
   /** Custom empty state icon */
   icon?: ReactNode;
   /** Empty state title */

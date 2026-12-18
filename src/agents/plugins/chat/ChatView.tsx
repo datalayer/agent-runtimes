@@ -2915,6 +2915,8 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
                 ) : undefined
               }
               emptyState={{
+                // The host's choice of what is drawn (all four by default).
+                show: config?.emptyState,
                 // An agent's own face, at the page's size of the three:
                 // the thing a person's eye lands on first.
                 icon: presence?.face ? (

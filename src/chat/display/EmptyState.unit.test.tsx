@@ -184,3 +184,56 @@ describe('ChatEmptyState description', () => {
     expect(line.textContent).toBe(welcome);
   });
 });
+
+describe('ChatEmptyState, each element shown unless left out', () => {
+  const draw = (show?: {
+    icon?: boolean;
+    name?: boolean;
+    description?: boolean;
+    suggestions?: boolean;
+  }) =>
+    render(
+      <ChatEmptyState
+        emptyState={{
+          show,
+          icon: <span data-testid="face">F</span>,
+          title: 'Accountant Demo',
+          subtitle: 'I read the books and change nothing.',
+        }}
+        description="d"
+        suggestions={[
+          { title: 'Open invoices', message: 'List open invoices' },
+        ]}
+      />,
+    );
+
+  it('draws the icon, the name, the description and the suggestions by default', () => {
+    const { container } = draw();
+    const text = container.textContent ?? '';
+    expect(container.querySelector('[data-testid="face"]')).not.toBeNull();
+    expect(text).toContain('Accountant Demo');
+    expect(text).toContain('I read the books and change nothing.');
+    expect(text).toContain('Open invoices');
+  });
+
+  it('leaves the name out alone, when the host says so', () => {
+    const { container } = draw({ name: false });
+    const text = container.textContent ?? '';
+    expect(text).not.toContain('Accountant Demo');
+    expect(container.querySelector('[data-testid="face"]')).not.toBeNull();
+    expect(text).toContain('I read the books and change nothing.');
+    expect(text).toContain('Open invoices');
+  });
+
+  it('leaves the icon, the description or the suggestions out, each alone', () => {
+    expect(
+      draw({ icon: false }).container.querySelector('[data-testid="face"]'),
+    ).toBeNull();
+    expect(draw({ description: false }).container.textContent).not.toContain(
+      'I read the books',
+    );
+    const bare = draw({ suggestions: false }).container.textContent ?? '';
+    expect(bare).not.toContain('Open invoices');
+    expect(bare).toContain('Accountant Demo');
+  });
+});
