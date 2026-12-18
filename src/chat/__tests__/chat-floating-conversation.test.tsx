@@ -122,6 +122,43 @@ describe('ChatFloating, holding its host’s conversation', () => {
     ).not.toBeNull();
   });
 
+  it('carries the view toggle in that header, and docks into the host’s element', async () => {
+    const dock = document.createElement('aside');
+    dock.setAttribute('data-dock', '');
+    document.body.appendChild(dock);
+    const { container } = await render({
+      defaultViewMode: 'floating-small',
+      conversation: conversation(),
+      sidebarMountPoint: '[data-dock]',
+    });
+    const sidebar = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Sidebar panel"]',
+    );
+    expect(sidebar).not.toBeNull();
+    expect(sidebar?.getAttribute('aria-disabled')).toBeNull();
+    expect(
+      container
+        .querySelector('button[aria-label="Floating popup"]')
+        ?.getAttribute('aria-pressed'),
+    ).toBe('true');
+    await act(async () => sidebar?.click());
+    // The window is the host's element's now, the conversation with it.
+    expect(dock.querySelector('[data-testid="workspace"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="workspace"]')).toBeNull();
+  });
+
+  it('greys the sidebar out in that header when the host marks no element', async () => {
+    const { container } = await render({
+      defaultViewMode: 'floating-small',
+      conversation: conversation(),
+    });
+    expect(
+      container
+        .querySelector('button[aria-label="Sidebar panel"]')
+        ?.getAttribute('aria-disabled'),
+    ).toBe('true');
+  });
+
   it('opens and closes the window from the bubble, the conversation kept mounted', async () => {
     const { container } = await render({
       defaultViewMode: 'floating-small',

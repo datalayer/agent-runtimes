@@ -67,3 +67,15 @@ export function readPageAgentSandbox(
   }
   return { url, variant, root, tools: tools.map(String) };
 }
+
+/**
+ * The attribute a host's layout puts on the element the chat docks into when
+ * "Sidebar panel" is picked in its header: a flex item at the end of the row
+ * that holds the page's main area, so the page makes room for the chat.
+ * A host that marks no element keeps the floating modes; the sidebar option
+ * is then greyed out.
+ */
+export const PAGE_AGENT_SIDEBAR_ATTRIBUTE = 'data-page-agent-sidebar';
+
+/** The selector of that element. */
+export const PAGE_AGENT_SIDEBAR_SELECTOR = `[${PAGE_AGENT_SIDEBAR_ATTRIBUTE}]`;

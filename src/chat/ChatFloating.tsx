@@ -42,6 +42,7 @@ import { createPortal } from 'react-dom';
 import { ChatBase } from './base/ChatBase';
 import { ButtonGlow } from './display/ButtonGlow';
 import { useViewportDrag } from './useViewportDrag';
+import { ChatViewModeToggle } from './header/ChatViewModeToggle';
 import { disabledChatViewModes, resolveMountPoint } from './viewModes';
 import { AssistantStage } from './assistant/AssistantStage';
 import { ASSISTANT_CLEARANCE_VAR } from './assistant/clearance';
@@ -1673,6 +1674,13 @@ export function ChatFloating({
               >
                 {title}
               </Text>
+              {/* The same toggle the chat's own header carries: how the
+                  window is shown is chosen before signing in too. */}
+              <ChatViewModeToggle
+                value={chatViewMode}
+                onChange={handleChatViewModeChange}
+                disabledModes={disabledViewModes}
+              />
               {closeButton}
             </Box>
           ) : null}

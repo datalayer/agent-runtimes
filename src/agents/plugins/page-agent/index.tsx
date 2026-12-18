@@ -112,6 +112,10 @@ export type {
   PageAgentSpec,
   PageAgentVisitors,
 } from './spec';
-export { readPageAgentSandbox } from './spec';
+export {
+  PAGE_AGENT_SIDEBAR_ATTRIBUTE,
+  PAGE_AGENT_SIDEBAR_SELECTOR,
+  readPageAgentSandbox,
+} from './spec';
 
 export default PageAgentPlugin;

@@ -41,10 +41,11 @@ import {
   pageAgentSandboxTool,
   usesHostSandbox,
 } from './sandbox';
-import type {
-  PageAgentSandbox,
-  PageAgentSpec,
-  PageAgentVisitors,
+import {
+  PAGE_AGENT_SIDEBAR_SELECTOR,
+  type PageAgentSandbox,
+  type PageAgentSpec,
+  type PageAgentVisitors,
 } from './spec';
 
 /** Where an account is made and a password reset: the form stands on a page that has neither. */
@@ -255,6 +256,9 @@ function PageAgentChat({
       suggestions={suggestions}
       position="bottom-right"
       defaultViewMode="floating-small"
+      // Where the header's "Sidebar panel" docks the chat: the element the
+      // host's layout marks. Without one, that option is greyed out.
+      sidebarMountPoint={PAGE_AGENT_SIDEBAR_SELECTOR}
       width={440}
       height={620}
       showModelSelector={false}

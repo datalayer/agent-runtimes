@@ -9,6 +9,7 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 
 ## 1.13.58
 
+- **The page agent's chat chooses how it is shown, signed in or not**: the header of the sign-in window carries the same view toggle as the chat's (full-height, floating, draggable, assistant, sidebar), and "Sidebar panel" docks the chat into the element the host's layout marks with `data-page-agent-sidebar` (`PAGE_AGENT_SIDEBAR_ATTRIBUTE`, `PAGE_AGENT_SIDEBAR_SELECTOR`); a host that marks none keeps that option greyed out. Tests: `chat-floating-conversation`, `page-agent`.
 - **A discreet scrollbar, as a UI plugin** (`ui/scrollbar`, `@datalayer/agent-runtimes/lib/agents/plugins/scrollbar`). `AgentScrollbarPlugin` gives everything that scrolls in the page primer-addons' scrollbar, through its `ScrollbarPlugin` (`@datalayer/primer-addons` 1.0.63); switched off, the browser's own are back. Tests: `ui-specs`, `ui-plugin-catalogue`.
 - **A chat's first view is the host's to trim**: its icon, its name, its description and its suggestions are each shown unless left out, with `emptyState.show` on the chat, `emptyState` on the chat plugin's configuration and on the preset (`{ name: false }` for a page that says the agent's name itself). Tests: `EmptyState`.
 
