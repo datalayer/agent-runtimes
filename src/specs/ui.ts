@@ -3242,6 +3242,35 @@ export const PUBLIC_LIBRARY_UI_0_0_1: UISpec = {
   components: [],
 };
 
+export const SCROLLBAR_UI_0_0_1: UISpec = {
+  id: 'scrollbar',
+  version: '0.0.1',
+  name: 'Scrollbar',
+  description:
+    "A discreet scrollbar, thin and in the theme's colors, on everything that scrolls.",
+  emoji: '↕️',
+  octicon: 'unfold',
+  plugin: '@datalayer/agent-plugin-scrollbar',
+  folder: 'scrollbar',
+  implementation: {
+    package: '@datalayer/agent-runtimes',
+    module: 'lib/agents/plugins/scrollbar',
+    export: 'AgentScrollbarPlugin',
+    kind: 'plugin',
+  },
+  contributions: {
+    slots: [],
+    points: [],
+    commands: [],
+  },
+  contributionPoints: [],
+  settings: {},
+  renderers: [],
+  placements: [],
+  catalog: '',
+  components: [],
+};
+
 export const SHOP_HEADER_UI_0_0_1: UISpec = {
   id: 'shop-header',
   version: '0.0.1',
@@ -4100,6 +4129,7 @@ export const UI_CATALOGUE: Record<string, UISpec> = {
   'product-comparison': PRODUCT_COMPARISON_UI_0_0_1,
   prompt: PROMPT_UI_0_0_1,
   'public-library': PUBLIC_LIBRARY_UI_0_0_1,
+  scrollbar: SCROLLBAR_UI_0_0_1,
   'shop-header': SHOP_HEADER_UI_0_0_1,
   'shopping-basket': SHOPPING_BASKET_UI_0_0_1,
   'side-panels': SIDE_PANELS_UI_0_0_1,

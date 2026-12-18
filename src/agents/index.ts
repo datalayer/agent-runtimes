@@ -347,6 +347,10 @@ export {
   type WindowFrameProps,
 } from './plugins/window-frame';
 export { AgentCommandsPlugin, COMMANDS_PLUGIN_NAME } from './plugins/commands';
+export {
+  AgentScrollbarPlugin,
+  SCROLLBAR_PLUGIN_NAME,
+} from './plugins/scrollbar';
 export { PromptPlugin, PROMPT_PLUGIN_NAME } from './plugins/prompt';
 // Agent, ready to drop into somebody else's page.
 export { AgentEmbed, type AgentEmbedProps } from './embed/AgentEmbed';

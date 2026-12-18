@@ -7,6 +7,11 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.58
+
+- **A discreet scrollbar, as a UI plugin** (`ui/scrollbar`, `@datalayer/agent-runtimes/lib/agents/plugins/scrollbar`). `AgentScrollbarPlugin` gives everything that scrolls in the page primer-addons' scrollbar, through its `ScrollbarPlugin` (`@datalayer/primer-addons` 1.0.63); switched off, the browser's own are back. Tests: `ui-specs`, `ui-plugin-catalogue`.
+- **A chat's first view is the host's to trim**: its icon, its name, its description and its suggestions are each shown unless left out, with `emptyState.show` on the chat, `emptyState` on the chat plugin's configuration and on the preset (`{ name: false }` for a page that says the agent's name itself). Tests: `EmptyState`.
+
 ## 1.13.57
 
 - **The Spaces UI plugin browses a person's spaces** (`ui/spaces` 0.1.0, [Agent renderer](https://agent-runtimes.datalayer.tech/docs/agents/agent-renderer)). Signed in, their spaces are a tree or a list, with a filter and a wide view; an artifact opens in whatever plugin of the page opens its type (`ArtifactOpeners` of `@datalayer/reactor` 1.5.5) or, a document or a notebook, in a tab of the panel, and is saved back. Signed out, it offers to sign in. Tests: `spaces-plugin`, `spaces-browser-store`.
