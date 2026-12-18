@@ -23,6 +23,7 @@ import {
   contribution,
   defineAgentTools,
   definePlugin,
+  signal,
 } from '@datalayer/reactor';
 import { ReactorSlot, useReactor } from '@datalayer/reactor/react';
 
@@ -45,6 +46,7 @@ vi.mock('@datalayer/core/lib/views/iam', () => ({
 }));
 
 import { iamStore } from '../../../../state';
+import { AgentChatExtras } from '../../../core';
 import { PageAgentPlugin } from '..';
 
 const AGENT = {
@@ -104,9 +106,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function mount(config: Record<string, unknown> = {}) {
+async function mount(
+  config: Record<string, unknown> = {},
+  others: Parameters<typeof buildReactorFromPlugins>[0] = [],
+) {
   const reactor = buildReactorFromPlugins([
     NotesPlugin,
+    ...others,
     configurePlugin(PageAgentPlugin, { agent: AGENT, ...config }),
   ]);
   const Page = (): ReactElement => {
@@ -181,6 +187,44 @@ describe('the page agent', () => {
     ]);
     await tools[0].handler({ text: 'tea' });
     expect(ran).toEqual([{ text: 'tea' }]);
+  });
+
+  it('has the frontend tools plugins hand a chat with its extras', async () => {
+    iamStore.setState({ token: 'a-token' });
+    const handled: unknown[] = [];
+    const ExtrasPlugin = definePlugin({
+      name: 'extras',
+      contributes: [
+        contribution(
+          AgentChatExtras,
+          {
+            id: 'extras-tools',
+            extras: signal({
+              frontendTools: [
+                {
+                  name: 'listShelves',
+                  description: 'The shelves.',
+                  parameters: { type: 'object', properties: {} },
+                  handler: async (args: unknown) => {
+                    handled.push(args);
+                    return { shelves: [] };
+                  },
+                },
+              ],
+            }),
+          },
+          { id: 'extras-tools' },
+        ),
+      ],
+    });
+    await mount({}, [ExtrasPlugin]);
+    const tools = latest().protocol.options.frontendTools;
+    expect(tools.map((tool: { name: string }) => tool.name)).toEqual([
+      'notes_add',
+      'listShelves',
+    ]);
+    await tools[1].handler({});
+    expect(handled).toEqual([{}]);
   });
 
   it('computes in the host’s sandbox when its spec asks for one', async () => {

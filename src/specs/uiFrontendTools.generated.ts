@@ -335,23 +335,23 @@ export const UI_FRONTEND_TOOLS: Record<string, UiFrontendTool[]> = {
   "spaces": [
     {
       "name": "spacesList",
-      "description": "Lists the person's Datalayer Spaces (uid, name, handle, variant, description), read with their own sign-in. It reads and changes nothing else. Call it first to find the uid of the space whose documents and notebooks to list."
+      "description": "Lists the person's Datalayer Spaces (uid, name, handle, variant, description), read with their own sign-in. It reads and changes nothing else. Call it first to find the uid of the space whose artifacts to list."
     },
     {
       "name": "spacesListItems",
-      "description": "Lists the documents and the notebooks of one of the person's Datalayer Spaces (uid, type, name, description), given the space's uid from spacesList. It reads and changes nothing. Open one of them with spacesOpenItem."
+      "description": "Lists the artifacts of one of the person's Datalayer Spaces — its decks, documents, notebooks, spreadsheets and the rest — each with its uid, type, name, description and whether this page opens it (openable), given the space's uid from spacesList. It reads and changes nothing. Open one with spacesOpenItem."
     },
     {
       "name": "spacesListItemsOfType",
-      "description": "Lists the items of one type of one of the person's Datalayer Spaces: its documents (type document) or its notebooks (type notebook), each with its uid, name and description. It reads and changes nothing. Open one of them with spacesOpenItem."
+      "description": "Lists the artifacts of one type of one of the person's Datalayer Spaces: its decks, documents, notebooks or spreadsheets, each with its uid, name, description and whether this page opens it (openable). It reads and changes nothing. Open one with spacesOpenItem."
     },
     {
       "name": "spacesOpenItem",
-      "description": "Loads a document or a notebook from the person's Datalayer Spaces and opens it in its own tab of the Spaces side panel: a document in a Lexical editor, a notebook in a notebook view, where the person reads and edits it. Opening an item already open loads it again from its space. Nothing is written back until spacesSaveItem."
+      "description": "Opens an artifact of the person's Datalayer Spaces on this page: in the application of the page that opens its type (a deck in Decks, a document in Docs, a spreadsheet in Cells, a notebook in Notebooks), which saves the person's edits back to the space; else, when the Spaces panel is beside the conversation, a document in a Lexical editor or a notebook in a notebook view, in a tab of its own, written back only by spacesSaveItem. Opening an artifact already open loads it again from its space. It answers where it opened (openedIn), or why nothing here opens it."
     },
     {
       "name": "spacesSaveItem",
-      "description": "Saves a document or a notebook open in the Spaces side panel back to its Datalayer Space, as its tab holds it now, the person's edits included: its content replaces the one the space held. Without a uid it saves the item whose tab is shown. Save only when the person asks for it or agreed to it."
+      "description": "Saves a document or a notebook open in a tab of the Spaces panel back to its Datalayer Space, as its tab holds it now, the person's edits included: its content replaces the one the space held. Without a uid it saves the artifact whose tab is shown. An artifact opened in another application of the page is saved by that application, not by this tool. Save only when the person asks for it or agreed to it."
     }
   ],
   "trip-header": [

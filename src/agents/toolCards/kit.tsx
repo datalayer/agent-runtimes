@@ -525,10 +525,14 @@ export function defineToolCardPlugin<
     // Placed in a side panel: its live view there, opened by its first call.
     ...(side || options.components?.length || options.build
       ? {
-          build: ({ config }) =>
-            ({
-              ...options.build?.(config),
+          build: ({ config }) => {
+            const built = options.build?.(config) as
+              | (O & { components?: ReactorReactOutput['components'] })
+              | undefined;
+            return {
+              ...built,
               components: [
+                ...(built?.components ?? []),
                 ...(options.components ?? []),
                 ...(side && Panel
                   ? [
@@ -548,7 +552,8 @@ export function defineToolCardPlugin<
                     ]
                   : []),
               ],
-            }) as ReactorReactOutput & O,
+            } as ReactorReactOutput & O;
+          },
         }
       : {}),
   });

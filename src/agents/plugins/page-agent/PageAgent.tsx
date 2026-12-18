@@ -33,6 +33,8 @@ import {
 import { useBrowserInference } from '../../../hooks/useBrowserInference';
 import { browserProtocolConfig } from '../../../runtimes/browser/protocol';
 import { useAgentCommandTools } from '../../../tools/adapters/commands/frontendCommandTools';
+import { useContributions } from '@datalayer/reactor/react';
+import { AgentChatExtras } from '../../core';
 import {
   pageAgentSandboxNote,
   pageAgentSandboxProblem,
@@ -173,11 +175,24 @@ function PageAgentChat({
   // Every command the plugins on this page offer an agent, run through the
   // reactor: switch a plugin off and its tools go with it.
   const commandTools = useAgentCommandTools();
+  // The frontend tools plugins hand any chat of the page with its extras
+  // (the spaces' tools, for one), as the agent's chat elsewhere gets them.
+  const extrasEntries = useContributions(AgentChatExtras);
+  const extrasTools = useMemo(
+    () =>
+      extrasEntries.flatMap(
+        entry => entry.value.extras.value.frontendTools ?? [],
+      ),
+    [extrasEntries],
+  );
   // And the sandbox's, when the agent computes in code on the host's kernel.
   const tools = useMemo(
-    () =>
-      sandbox ? [...commandTools, pageAgentSandboxTool(sandbox)] : commandTools,
-    [commandTools, sandbox],
+    () => [
+      ...commandTools,
+      ...extrasTools,
+      ...(sandbox ? [pageAgentSandboxTool(sandbox)] : []),
+    ],
+    [commandTools, extrasTools, sandbox],
   );
   const { colorMode, theme } = useThemeStore();
 

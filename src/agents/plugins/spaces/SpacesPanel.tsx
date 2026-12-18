@@ -4,10 +4,12 @@
  */
 
 /**
- * The Spaces side panel: a tab listing the person's spaces and the documents
- * and notebooks of the one chosen, then a tab for each item open in the
- * conversation, opened by the person from the list or by the agent
- * (`spacesOpenItem`). An item's tab saves it back to its space and closes.
+ * The Spaces side panel: a tab browsing the person's spaces (as a tree or a
+ * list, with a filter and a wide view; a sign-in card when they are signed
+ * out), then a tab for each document or notebook open in the conversation,
+ * opened by the person from the browser or by the agent (`spacesOpenItem`).
+ * An artifact a plugin of the page opens (a deck in Decks…) opens there
+ * instead. An artifact's tab saves it back to its space and closes.
  *
  * The tabs are a tablist as primer-addons' `ViewTabs` draws one (which has no close
  * button on a tab): the shown tab alone in the Tab order, Left and Right
@@ -22,7 +24,6 @@ import {
   lazy,
   Suspense,
   useCallback,
-  useEffect,
   useId,
   useRef,
   useState,
@@ -30,14 +31,8 @@ import {
   type JSX,
   type KeyboardEvent,
 } from 'react';
-import {
-  ArrowLeftIcon,
-  FileIcon,
-  RepoIcon,
-  RowsIcon,
-  XIcon,
-} from '@primer/octicons-react';
-import { Button, IconButton, SegmentedControl, Text } from '@primer/react';
+import { FileIcon, RepoIcon, RowsIcon, XIcon } from '@primer/octicons-react';
+import { Button, IconButton, Text } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import {
   closeSpaceItem,
@@ -47,15 +42,10 @@ import {
   type OpenSpaceItem,
   type SpaceItemType,
 } from './openItems';
-import {
-  SPACES_WORDS,
-  listSpaceItems,
-  listSpaces,
-  loadSpaceItem,
-  saveSpaceItem,
-  type SpaceItemSummary,
-  type SpaceSummary,
-} from './tools';
+import { SPACES_WORDS, loadSpaceItem, saveSpaceItem } from './tools';
+import { SpacesTabsContext, type SpacesTabOpener } from './parts';
+import { SpacesSection } from './SpacesSection';
+import { SpacesDialogs } from './SpacesDialogs';
 
 const SpaceItemView = lazy(() => import('./SpaceItemView'));
 
@@ -71,211 +61,29 @@ export function useOpenSpaceItems(conversation: string) {
   );
 }
 
-const TYPE_FILTERS: ReadonlyArray<{
-  label: string;
-  type: SpaceItemType | undefined;
-}> = [
-  { label: 'All', type: undefined },
-  { label: 'Documents', type: 'document' },
-  { label: 'Notebooks', type: 'notebook' },
-];
-
 const iconOf = (type: SpaceItemType) =>
   type === 'document' ? FileIcon : RowsIcon;
 
-function Row({
-  icon: Glyph,
-  title,
-  detail,
-  onClick,
-  data,
-}: {
-  icon: typeof FileIcon;
-  title: string;
-  detail?: string;
-  onClick: () => void;
-  data: string;
-}): JSX.Element {
-  return (
-    <Box
-      as="li"
-      sx={{
-        listStyle: 'none',
-        borderBottom: '1px solid',
-        borderColor: 'border.muted',
-      }}
-    >
-      <Box
-        as="button"
-        type="button"
-        onClick={onClick}
-        data-spaces-row={data}
-        display="flex"
-        alignItems="flex-start"
-        width="100%"
-        px={2}
-        py={2}
-        sx={{
-          gap: 2,
-          bg: 'transparent',
-          border: 0,
-          textAlign: 'left',
-          cursor: 'pointer',
-          color: 'fg.default',
-          '&:hover': { bg: 'canvas.subtle' },
-        }}
-      >
-        <Box as="span" aria-hidden="true" sx={{ color: 'fg.muted', pt: '2px' }}>
-          <Glyph size={16} />
-        </Box>
-        <Box as="span" display="flex" flexDirection="column" minWidth={0}>
-          <Text sx={{ fontSize: 1, fontWeight: 'semibold' }}>
-            {title || 'Untitled'}
-          </Text>
-          {detail ? (
-            <Text sx={{ fontSize: 0, color: 'fg.muted' }}>{detail}</Text>
-          ) : null}
-        </Box>
-      </Box>
-    </Box>
-  );
-}
-
-/** The list of spaces, and the documents and notebooks of the one chosen. */
+/**
+ * The browser of the person's spaces, as the shell's sidebar draws it, with
+ * a document or a notebook no plugin of the page opens opened in a tab here.
+ */
 function SpacesBrowser({
   conversation,
 }: {
   conversation: string;
 }): JSX.Element {
-  const [spaces, setSpaces] = useState<SpaceSummary[]>();
-  const [space, setSpace] = useState<SpaceSummary>();
-  const [items, setItems] = useState<SpaceItemSummary[]>();
-  const [type, setType] = useState<SpaceItemType | undefined>();
-  const [said, setSaid] = useState<string>();
-  useEffect(() => {
-    let current = true;
-    listSpaces().then(
-      found => current && setSpaces(found),
-      error => current && setSaid(reasonOf(error)),
-    );
-    return () => {
-      current = false;
-    };
-  }, []);
-  useEffect(() => {
-    if (!space) {
-      setItems(undefined);
-      return;
-    }
-    let current = true;
-    setItems(undefined);
-    listSpaceItems(space.uid, type).then(
-      found => current && setItems(found),
-      error => current && setSaid(reasonOf(error)),
-    );
-    return () => {
-      current = false;
-    };
-  }, [space, type]);
-  const open = useCallback(
-    (item: SpaceItemSummary) => {
-      setSaid(undefined);
-      loadSpaceItem(item.uid, item.type, conversation).catch(error =>
-        setSaid(reasonOf(error)),
-      );
-    },
+  const openInTab = useCallback<SpacesTabOpener>(
+    artifact => loadSpaceItem(artifact.id, artifact.type, conversation),
     [conversation],
   );
   return (
-    <Box
-      display="flex"
-      flexDirection="column"
-      minHeight={0}
-      data-spaces-browser=""
-    >
-      {said ? (
-        <Text
-          as="p"
-          sx={{ m: 2, fontSize: 1, color: 'danger.fg' }}
-          role="alert"
-        >
-          {said}
-        </Text>
-      ) : null}
-      {space ? (
-        <>
-          <Box display="flex" alignItems="center" px={2} py={1} sx={{ gap: 2 }}>
-            <IconButton
-              icon={ArrowLeftIcon}
-              aria-label="Back to the spaces"
-              size="small"
-              variant="invisible"
-              onClick={() => setSpace(undefined)}
-            />
-            <Text sx={{ fontSize: 1, fontWeight: 'semibold', flex: 1 }}>
-              {space.name}
-            </Text>
-          </Box>
-          <Box px={2} pb={2}>
-            <SegmentedControl aria-label="Kind of item" size="small">
-              {TYPE_FILTERS.map(filter => (
-                <SegmentedControl.Button
-                  key={filter.label}
-                  selected={filter.type === type}
-                  onClick={() => setType(filter.type)}
-                >
-                  {filter.label}
-                </SegmentedControl.Button>
-              ))}
-            </SegmentedControl>
-          </Box>
-          {items === undefined ? (
-            <Box minHeight={120} aria-busy="true" />
-          ) : items.length === 0 ? (
-            <Text as="p" sx={{ m: 2, fontSize: 1, color: 'fg.muted' }}>
-              Nothing of this kind in this space.
-            </Text>
-          ) : (
-            <Box as="ul" m={0} p={0} aria-label={`Items of ${space.name}`}>
-              {items.map(item => (
-                <Row
-                  key={item.uid}
-                  icon={iconOf(item.type)}
-                  title={item.name}
-                  detail={item.description}
-                  onClick={() => open(item)}
-                  data={item.uid}
-                />
-              ))}
-            </Box>
-          )}
-        </>
-      ) : spaces === undefined ? (
-        said ? null : (
-          <Box minHeight={120} aria-busy="true" />
-        )
-      ) : spaces.length === 0 ? (
-        <Text as="p" sx={{ m: 2, fontSize: 1, color: 'fg.muted' }}>
-          No spaces yet.
-        </Text>
-      ) : (
-        <Box as="ul" m={0} p={0} aria-label="Your spaces">
-          {spaces.map(each => (
-            <Row
-              key={each.uid}
-              icon={RepoIcon}
-              title={each.name}
-              detail={each.description}
-              onClick={() => {
-                setSaid(undefined);
-                setSpace(each);
-              }}
-              data={each.uid}
-            />
-          ))}
-        </Box>
-      )}
-    </Box>
+    <SpacesTabsContext.Provider value={openInTab}>
+      <Box px={3} pb={3} data-spaces-browser="" sx={{ overflow: 'auto' }}>
+        <SpacesSection title="Your spaces" />
+      </Box>
+      <SpacesDialogs />
+    </SpacesTabsContext.Provider>
   );
 }
 
@@ -418,7 +226,7 @@ export default function SpacesPanel({
     >
       <Box
         role="tablist"
-        aria-label="Spaces and open items"
+        aria-label="Spaces and open artifacts"
         display="flex"
         alignItems="center"
         sx={{
@@ -451,7 +259,7 @@ export default function SpacesPanel({
               </Box>
               <IconButton
                 icon={XIcon}
-                aria-label={`Close ${item.name || 'the item'}`}
+                aria-label={`Close ${item.name || 'the artifact'}`}
                 size="small"
                 variant="invisible"
                 onClick={() => closeSpaceItem(item.uid, conversation)}
