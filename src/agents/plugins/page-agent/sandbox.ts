@@ -83,7 +83,7 @@ export function pageAgentSandboxNote(sandbox: PageAgentSandbox): string {
 /** The tool: Python run in the host's kernel, what it printed, returned and raised. */
 export function pageAgentSandboxTool(
   sandbox: PageAgentSandbox,
-  request: typeof fetch = (...args) => fetch(...args),
+  request: typeof fetch = (input, init) => fetch(input, init),
 ): FrontendToolDefinition {
   const endpoint = `${sandbox.url.replace(/\/+$/, '')}/execute`;
   return {
