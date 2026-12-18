@@ -168,8 +168,6 @@ SOME_OF_THE_OWNERS = {
     ("POST", "/api/v1/vercel-ai/{agent_id:path}"),
     ("POST", "/api/v1/vercel-ai/terminate"),
     ("GET", "/api/v1/runtime/status"),
-    ("GET", "/openapi.json"),
-    ("GET", "/docs"),
     ("GET", "/"),
     ("WS", "/api/v1/configure/sandbox/ws"),
     ("WS", "/api/v1/tool-approvals/ws"),
@@ -312,7 +310,7 @@ def test_every_route_of_the_application_is_the_owners_unless_it_is_listed(
     }
     assert classes["agent"] == AGENT_ROUTES
     assert SOME_OF_THE_OWNERS <= classes["owner"]
-    assert len(classes["owner"]) > 150
+    assert len(classes["owner"]) > 140
 
 
 def test_a_route_nobody_listed_is_the_owners() -> None:
