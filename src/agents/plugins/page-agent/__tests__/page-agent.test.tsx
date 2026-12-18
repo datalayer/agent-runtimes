@@ -183,6 +183,84 @@ describe('the page agent', () => {
     expect(ran).toEqual([{ text: 'tea' }]);
   });
 
+  it('computes in the host’s sandbox when its spec asks for one', async () => {
+    iamStore.setState({ token: 'a-token' });
+    const sandbox = {
+      url: '/sandbox',
+      variant: 'jupyter-server',
+      root: '/home/me/talks',
+      tools: ['execute_code'],
+    };
+    await mount({
+      agent: { ...AGENT, sandboxVariant: 'jupyter-server' },
+      sandbox,
+    });
+    const { protocol } = latest();
+    const tools = protocol.options.frontendTools;
+    expect(tools.map((tool: { name: string }) => tool.name)).toEqual([
+      'notes_add',
+      'execute_code',
+    ]);
+    expect(protocol.options.instructions).toContain('/home/me/talks');
+    fetched.mockImplementationOnce(
+      async () =>
+        new Response(
+          JSON.stringify({
+            code: 'print(1)',
+            success: true,
+            stdout: '1\n',
+            startedAt: 0,
+            finishedAt: 1,
+          }),
+          { status: 200 },
+        ),
+    );
+    expect(await tools[1].handler({ code: 'print(1)' })).toEqual({
+      success: true,
+      stdout: '1\n',
+    });
+    expect(fetched).toHaveBeenLastCalledWith(
+      '/sandbox/execute',
+      expect.objectContaining({ method: 'POST', body: '{"code":"print(1)"}' }),
+    );
+  });
+
+  it('says so, in the chat’s place, when the host serves no sandbox its spec asks for', async () => {
+    const reactor = buildReactorFromPlugins([
+      NotesPlugin,
+      configurePlugin(PageAgentPlugin, {
+        agent: { ...AGENT, sandboxVariant: 'jupyter-server' },
+      }),
+    ]);
+    const Page = (): ReactElement => {
+      useReactor(reactor);
+      return <ReactorSlot slot="root" />;
+    };
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    unmounts.push(() => act(() => root.unmount()));
+    await act(async () => root.render(<Page />));
+    await vi.waitFor(() =>
+      expect(
+        host.querySelector('[data-page-agent-sandbox-problem]'),
+      ).not.toBeNull(),
+    );
+    expect(host.textContent).toContain(
+      'The Notes agent computes in a code sandbox (jupyter-server), and this page’s host serves none.',
+    );
+    expect(host.querySelector('[data-testid="chat"]')).toBeNull();
+  });
+
+  it('leaves a sandbox that is not the host’s to its own spec, as before', async () => {
+    iamStore.setState({ token: 'a-token' });
+    await mount({ agent: { ...AGENT, sandboxVariant: 'browser' } });
+    const tools = latest().protocol.options.frontendTools;
+    expect(tools.map((tool: { name: string }) => tool.name)).toEqual([
+      'notes_add',
+    ]);
+  });
+
   it('goes with its plugin, as the manager switches it', async () => {
     const { host, reactor } = await mount();
     await act(async () => {

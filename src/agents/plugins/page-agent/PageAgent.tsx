@@ -33,7 +33,17 @@ import {
 import { useBrowserInference } from '../../../hooks/useBrowserInference';
 import { browserProtocolConfig } from '../../../runtimes/browser/protocol';
 import { useAgentCommandTools } from '../../../tools/adapters/commands/frontendCommandTools';
-import type { PageAgentSpec, PageAgentVisitors } from './spec';
+import {
+  pageAgentSandboxNote,
+  pageAgentSandboxProblem,
+  pageAgentSandboxTool,
+  usesHostSandbox,
+} from './sandbox';
+import type {
+  PageAgentSandbox,
+  PageAgentSpec,
+  PageAgentVisitors,
+} from './spec';
 
 /** Where an account is made and a password reset: the form stands on a page that has neither. */
 const DATALAYER_SITE = 'https://datalayer.ai';
@@ -45,6 +55,11 @@ export type PageAgentProps = {
   visitors: PageAgentVisitors;
   /** What the host adds to the agent's prompt: the page it is on. */
   instructions?: string;
+  /**
+   * The code sandbox the host serves, for an agent whose spec computes in
+   * one (`sandboxVariant`): its `execute_code` runs there.
+   */
+  sandbox?: PageAgentSandbox;
 };
 
 /** The sign-in form in the chat's window, and what the sign-in said when it failed. */
@@ -112,6 +127,43 @@ export function PageAgent({
   agent,
   visitors,
   instructions,
+  sandbox,
+}: PageAgentProps): JSX.Element {
+  // An agent that computes in code and a host with nothing to run it on:
+  // said in the chat's place, never answered without its sandbox.
+  const problem = pageAgentSandboxProblem(agent, sandbox);
+  if (problem) {
+    return (
+      <Flash
+        variant="danger"
+        data-page-agent-sandbox-problem=""
+        sx={{
+          position: 'fixed',
+          right: 20,
+          bottom: 20,
+          zIndex: 1001,
+          maxWidth: 440,
+        }}
+      >
+        {problem}
+      </Flash>
+    );
+  }
+  return (
+    <PageAgentChat
+      agent={agent}
+      visitors={visitors}
+      instructions={instructions}
+      sandbox={usesHostSandbox(agent) ? sandbox : undefined}
+    />
+  );
+}
+
+function PageAgentChat({
+  agent,
+  visitors,
+  instructions,
+  sandbox,
 }: PageAgentProps): JSX.Element {
   const trial = visitors === 'trial';
   const { inference, anonymous, needsSignIn } = useBrowserInference(
@@ -120,21 +172,31 @@ export function PageAgent({
   );
   // Every command the plugins on this page offer an agent, run through the
   // reactor: switch a plugin off and its tools go with it.
-  const tools = useAgentCommandTools();
+  const commandTools = useAgentCommandTools();
+  // And the sandbox's, when the agent computes in code on the host's kernel.
+  const tools = useMemo(
+    () =>
+      sandbox ? [...commandTools, pageAgentSandboxTool(sandbox)] : commandTools,
+    [commandTools, sandbox],
+  );
   const { colorMode, theme } = useThemeStore();
 
   const protocol = useMemo(
     () =>
       browserProtocolConfig({
         agentId: agent.id,
-        instructions: [agent.systemPrompt, instructions]
+        instructions: [
+          agent.systemPrompt,
+          sandbox ? pageAgentSandboxNote(sandbox) : undefined,
+          instructions,
+        ]
           .filter(Boolean)
           .join('\n\n'),
         model: agent.model,
         frontendTools: tools,
         inference,
       }),
-    [agent, inference, instructions, tools],
+    [agent, inference, instructions, sandbox, tools],
   );
   const suggestions = useMemo(
     () =>

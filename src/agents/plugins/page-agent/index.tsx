@@ -17,6 +17,10 @@
  * The agent is a spec in memory (`agent`), not an id: a page that ships its
  * own agent has nothing to add to the catalogue.
  *
+ * A spec that computes in code says so (`sandboxVariant`), and then the
+ * host has to serve that sandbox (`sandbox`): the agent's `execute_code`
+ * runs there. Without it the chat says why it cannot start.
+ *
  * @module agents/plugins/page-agent
  */
 
@@ -25,7 +29,11 @@ import { lazy, Suspense } from 'react';
 import { definePlugin } from '@datalayer/reactor';
 import type { ReactorReactOutput } from '@datalayer/reactor/react';
 import { coreStore } from '../../../state';
-import type { PageAgentSpec, PageAgentVisitors } from './spec';
+import type {
+  PageAgentSandbox,
+  PageAgentSpec,
+  PageAgentVisitors,
+} from './spec';
 
 // The chat and the harness are the heavy half of the page: they arrive when
 // the plugin is on, not with the host's first bytes.
@@ -44,6 +52,12 @@ export type PageAgentPluginConfig = {
   inferenceUrl?: string;
   /** What the host adds to the agent's prompt: the page it is on. */
   instructions?: string;
+  /**
+   * The code sandbox the host serves (its `/config`), for an agent whose spec
+   * computes in one: `docs serve`, `cells serve` and `decks serve` run a
+   * Jupyter kernel in the folder they were started in.
+   */
+  sandbox?: PageAgentSandbox;
 };
 
 export const PageAgentPlugin = definePlugin<
@@ -64,9 +78,10 @@ export const PageAgentPlugin = definePlugin<
     visitors: 'sign-in',
     inferenceUrl: undefined,
     instructions: undefined,
+    sandbox: undefined,
   },
   build: ({ config }) => {
-    const { agent, visitors, instructions, inferenceUrl } = config;
+    const { agent, visitors, instructions, inferenceUrl, sandbox } = config;
     if (!agent) {
       throw new Error(
         `${PAGE_AGENT_PLUGIN_NAME}: say which agent, as \`agent\` in its configuration.`,
@@ -82,6 +97,7 @@ export const PageAgentPlugin = definePlugin<
           agent={agent}
           visitors={visitors}
           instructions={instructions}
+          sandbox={sandbox}
         />
       </Suspense>
     );
@@ -91,6 +107,11 @@ export const PageAgentPlugin = definePlugin<
   },
 });
 
-export type { PageAgentSpec, PageAgentVisitors } from './spec';
+export type {
+  PageAgentSandbox,
+  PageAgentSpec,
+  PageAgentVisitors,
+} from './spec';
+export { readPageAgentSandbox } from './spec';
 
 export default PageAgentPlugin;
