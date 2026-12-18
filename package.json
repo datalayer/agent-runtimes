@@ -1,6 +1,6 @@
 {
   "name": "@datalayer/agent-runtimes",
-  "version": "1.13.56",
+  "version": "1.13.57",
   "type": "module",
   "workspaces": [
     ".",
@@ -173,7 +173,7 @@
     "@datalayer/primer-addons": "^1.0.61",
     "@datalayer/primer-rjsf": "^1.0.3",
     "@datalayer/personal-agent-protocol": "1.1.0-alpha.3",
-    "@datalayer/reactor": "^1.5.4",
+    "@datalayer/reactor": "^1.5.5",
     "@datalayer/reactor-excalidraw": "^1.3.11",
     "@datalayer/reactor-commands": "^1.0.4",
     "@datalayer/reactor-manager": "^1.0.4",

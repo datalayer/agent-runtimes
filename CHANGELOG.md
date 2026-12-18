@@ -7,6 +7,11 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.57
+
+- **The Spaces UI plugin browses a person's spaces** (`ui/spaces` 0.1.0, [Agent renderer](https://agent-runtimes.datalayer.tech/docs/agents/agent-renderer)). Signed in, their spaces are a tree or a list, with a filter and a wide view; an artifact opens in whatever plugin of the page opens its type (`ArtifactOpeners` of `@datalayer/reactor` 1.5.5) or, a document or a notebook, in a tab of the panel, and is saved back. Signed out, it offers to sign in. Tests: `spaces-plugin`, `spaces-browser-store`.
+- **A page agent computes in its host's code sandbox** when its agentspec asks for one (`sandboxVariant: jupyter-server`): `execute_code` runs on the kernel the host serves. It also gets the frontend tools the page's plugins hand a chat. Tests: `page-agent`.
+
 ## 1.13.56
 
 - **A chat waits for its agent while its runtime starts**: it asks again until the agent is listed, and what was typed meanwhile is sent then. Tests: `runtimeAgent`.
