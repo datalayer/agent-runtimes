@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.61
+
+- **A Battle's runs are counted apart from a visitor's own**: on an agent served over A2A open to visitors, a run whose visitor token names a Battle of the catalogue is counted against a visitor's Battle runs a day (`AGENT_RUNTIMES_A2A_BATTLE_VISITOR_TURNS`, 12), not against the few runs a visitor has without an account (`AGENT_RUNTIMES_A2A_VISITOR_TURNS`, 3). One play asks a scene's member once per racer, so a second play the same day left the racers without their member. A Battle's runs still count toward the owner's ceiling for all visitors, and `agents a2a` says the allowance (`battle_turns_a_visitor`).
+
 ## 1.13.60
 
 - **A runtime in a platform pod answers nothing until it holds its pod's secret**: a process that starts in a platform runtime pod (`DATALAYER_RUNTIME_ID` set) with no pod secret answers only its health routes and `PUT /api/v1/agents/pod-secret`; every other request, the loopback's and the address servers' included, is answered 503. Not given within five minutes, it logs one line and exits non-zero, so a process restarted in place in its container never serves on trust. Outside a platform pod nothing changes.

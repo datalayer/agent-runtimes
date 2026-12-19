@@ -627,7 +627,10 @@ VISITORS_KEY = _token(task_grant_uid="grant-v", task_id="a2a:local:accounting:v1
 
 
 def _visitor_token(
-    visitor: str = "tab-ada-0001", app: str = "accounting", unlimited: bool = False
+    visitor: str = "tab-ada-0001",
+    app: str = "accounting",
+    unlimited: bool = False,
+    battle: str = "",
 ) -> str:
     """A visitor's token, as ai-inference mints it (its audience is what is read)."""
     return jwt.encode(
@@ -638,6 +641,7 @@ def _visitor_token(
             "agent": app,
             "exp": int(time.time()) + 300,
             **({"turns_unlimited": True} if unlimited else {}),
+            **({"battle": battle} if battle else {}),
         },
         "ai-inferences-own-secret",
         algorithm="HS256",
@@ -658,12 +662,14 @@ def inference(monkeypatch: Any) -> list[str]:
             kind="visitor",
             uid=claims["visitor"],
             agentspec_uid=claims["agent"],
+            battle=str(claims.get("battle") or ""),
             turns_unlimited=claims.get("turns_unlimited") is True,
         )
 
     monkeypatch.setattr(VERIFIER, "verify_visitor", verify_visitor)
     monkeypatch.delenv(apps_a2a.VISITOR_TURNS_ENV, raising=False)
     monkeypatch.delenv(apps_a2a.VISITORS_DAY_ENV, raising=False)
+    monkeypatch.delenv(apps_a2a.BATTLE_TURNS_ENV, raising=False)
     return asked
 
 
@@ -824,6 +830,46 @@ class TestVisitors:
         assert [response.status_code for response in exempt] == [200, 200, 200]
         assert past_ceiling.status_code == 429
         assert "3 visitors' requests for today" in past_ceiling.json()["detail"]
+
+    @pytest.mark.asyncio
+    async def test_a_battles_runs_are_counted_apart_from_a_visitors_own(
+        self, state: Any, platform: list[str], inference: list[str], monkeypatch: Any
+    ) -> None:
+        """One play asks a scene's member once per racer: a second play the same
+        day is still answered, where a visitor's own few runs were spent."""
+        monkeypatch.setenv(apps_a2a.VISITOR_TURNS_ENV, "1")
+        monkeypatch.setenv(apps_a2a.BATTLE_TURNS_ENV, "4")
+        played = _visitor_token(battle="invoice-race")
+        async with (
+            served(state, True, VISITORS_KEY) as (app, agent),
+            _client(app, REMOTE) as client,
+        ):
+            plays = [await _ask_as(client, played) for _ in range(4)]
+            fifth = await _ask_as(client, played)
+            # The visitor's own run, with no Battle, has its own count.
+            own = await _ask_as(client, _visitor_token())
+            own_again = await _ask_as(client, _visitor_token())
+        assert [response.status_code for response in plays] == [200, 200, 200, 200]
+        assert fifth.status_code == 429
+        assert "4 times today in Battles" in fifth.json()["detail"]
+        assert own.status_code == 200 and own_again.status_code == 429
+        assert len(agent.contexts) == 5
+
+    @pytest.mark.asyncio
+    async def test_a_battles_runs_count_toward_the_ceiling_for_all_visitors(
+        self, state: Any, platform: list[str], inference: list[str], monkeypatch: Any
+    ) -> None:
+        monkeypatch.setenv(apps_a2a.VISITORS_DAY_ENV, "2")
+        played = _visitor_token(battle="invoice-race")
+        async with (
+            served(state, True, VISITORS_KEY) as (app, agent),
+            _client(app, REMOTE) as client,
+        ):
+            answered = [await _ask_as(client, played) for _ in range(2)]
+            past_ceiling = await _ask_as(client, played)
+        assert [response.status_code for response in answered] == [200, 200]
+        assert past_ceiling.status_code == 429
+        assert "2 visitors' requests for today" in past_ceiling.json()["detail"]
 
     @pytest.mark.asyncio
     async def test_all_visitors_together_have_a_ceiling_a_day(
