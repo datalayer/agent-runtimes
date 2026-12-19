@@ -249,7 +249,7 @@ export const SALES_AND_ACCOUNTING_STAGE_0_0_1: StageSpec = {
   enabled: true,
   tags: ['example', 'demo', 'scene'],
   icon: 'people',
-  emoji: '🤝',
+  emoji: '🧮',
 };
 
 export const UCP_A_PURCHASE_APPROVED_STAGE_0_0_1: StageSpec = {

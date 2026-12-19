@@ -2159,7 +2159,7 @@ SALES_AND_ACCOUNTING_SCENE_0_0_1 = SceneSpec.model_validate(
         "description": "A sales desk asks the Bookkeeper for the figures and hands them over; the Bookkeeper reads the Odoo books and answers, and changes nothing.",
         "tags": ["example", "scene", "odoo", "finance", "a2a"],
         "icon": "people",
-        "emoji": "🤝",
+        "emoji": "🧮",
         "kind": "team",
         "team": "sales-and-accounting:0.0.2",
         "entry": "sales",

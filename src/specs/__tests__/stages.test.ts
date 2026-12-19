@@ -53,7 +53,7 @@ describe('the Stage catalogue', () => {
     expect(stage).toBeDefined();
     expect([stage?.name, stage?.emoji, stage?.public]).toEqual([
       'Sales & Accounting',
-      '🤝',
+      '🧮',
       true,
     ]);
     expect(stage?.deployments).toEqual({ accounting: 'accounting-stage' });

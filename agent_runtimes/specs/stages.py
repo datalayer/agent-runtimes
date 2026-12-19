@@ -252,7 +252,7 @@ SALES_AND_ACCOUNTING_STAGE_0_0_1 = StageSpec.model_validate(
         "enabled": True,
         "tags": ["example", "demo", "scene"],
         "icon": "people",
-        "emoji": "🤝",
+        "emoji": "🧮",
     }
 )
 

@@ -669,7 +669,7 @@ def test_ls_lists_the_catalogue_with_faces_members_and_setup(
     result = runner.invoke(scenes_command.app, ["ls"])
     assert result.exit_code == 0, result.output
     assert (
-        "🤝  Sales & Accounting (sales-and-accounting)  Not verified yet"
+        "🧮  Sales & Accounting (sales-and-accounting)  Not verified yet"
         in result.output
     )
     assert "Sales Rep in the browser → accounting" in result.output
