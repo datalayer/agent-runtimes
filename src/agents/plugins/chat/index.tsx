@@ -291,6 +291,21 @@ export type ChatPluginConfig = {
   suggestionLabels: boolean;
 
   /**
+   * Which elements the chat's empty state draws before the first message:
+   * the agent's icon, its name, its description and its suggestions.
+   *
+   * All four by default. A host that already says the agent's name beside
+   * the chat (a landing page with a card of the agent) leaves the name out
+   * with `{ name: false }`.
+   */
+  emptyState: {
+    icon: boolean;
+    name: boolean;
+    description: boolean;
+    suggestions: boolean;
+  };
+
+  /**
    * Pixels to reserve at the top of the workspace when it goes full screen —
    * room for a host's own fixed header, drawn outside the workspace
    * entirely.
@@ -329,6 +344,12 @@ export const ChatPlugin = definePlugin<ChatPluginConfig>({
     promptPlacement: 'bottom',
     autoFocusPrompt: true,
     suggestionLabels: true,
+    emptyState: {
+      icon: true,
+      name: true,
+      description: true,
+      suggestions: true,
+    },
     fullScreenTopOffset: 0,
   },
   // Declared, not merely used: the registry knows who contributed to a point,

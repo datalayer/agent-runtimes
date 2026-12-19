@@ -65,7 +65,7 @@ const names = (plugins: unknown[]) =>
   plugins.map(ref => (ref as { name: string }).name);
 
 const app = (): AgentSpec => ({
-  ...AGENT_CATALOGUE['web-research'],
+  ...AGENT_CATALOGUE['web-investigator'],
   rules: [
     {
       action: 'Email a customer',
@@ -108,15 +108,15 @@ describe('the preset, asked for the sidebar', () => {
     const preset = agentPreset(app(), { sidebar: true, agentspecUid: 'app-1' });
     expect(names(preset.plugins)).toEqual(
       expect.arrayContaining([
-        '@datalayer/agent-plugin-app-rules-web-research',
-        '@datalayer/agent-plugin-app-activity-web-research',
+        '@datalayer/agent-plugin-app-rules-web-investigator',
+        '@datalayer/agent-plugin-app-activity-web-investigator',
       ]),
     );
     const reactor = buildReactorFromPlugins(preset.plugins);
     await reactor.start();
     const slots = [
-      '@datalayer/agent-plugin-app-rules-web-research',
-      '@datalayer/agent-plugin-app-activity-web-research',
+      '@datalayer/agent-plugin-app-rules-web-investigator',
+      '@datalayer/agent-plugin-app-activity-web-investigator',
     ]
       .flatMap(
         name =>
@@ -132,7 +132,7 @@ describe('the preset, asked for the sidebar', () => {
   it('mounts its computer alone when asked for it alone (its owner and editors at its address)', () => {
     const mounted = names(agentPreset(app(), { computer: true }).plugins);
     expect(mounted).toContain(
-      '@datalayer/agent-plugin-app-computer-web-research',
+      '@datalayer/agent-plugin-app-computer-web-investigator',
     );
     expect(mounted.some(name => /app-rules|app-activity/.test(name))).toBe(
       false,
@@ -165,7 +165,7 @@ describe('the rules and approvals card', () => {
     seen.waiting.push(
       {
         id: 'appr-1',
-        agent_id: 'web-research',
+        agent_id: 'web-investigator',
         tool_name: 'send_message',
         tool_args: { _rule: 'Email a customer: ask me first.' },
         status: 'pending',
@@ -173,9 +173,9 @@ describe('the rules and approvals card', () => {
       // A Gate of its deployment's agent, marked as its own.
       {
         id: 'appr-2',
-        agent_id: 'web-research-dep-1',
+        agent_id: 'web-investigator-dep-1',
         tool_name: 'publish_page',
-        tool_args: { _check: 'A review is asked.', _app: 'web-research' },
+        tool_args: { _check: 'A review is asked.', _app: 'web-investigator' },
         status: 'pending',
       },
       // Another agent's: not here.
@@ -207,7 +207,7 @@ describe('the rules and approvals card', () => {
     iamStore.setState({ token: 'jwt' } as never);
     seen.waiting.push({
       id: 'appr-9',
-      agent_id: 'web-research',
+      agent_id: 'web-investigator',
       tool_name: SAVE_TOOL,
       tool_args: {
         title: 'Weekly digest',
@@ -264,7 +264,7 @@ describe('the activity feed', () => {
                   agentspec_uid: 'app-1',
                   version: 3,
                   state: 'paused',
-                  agent: 'web-research',
+                  agent: 'web-investigator',
                   harness: '',
                   title: 'Three sources',
                   runs_on: null,
@@ -313,7 +313,7 @@ describe('the activity feed', () => {
     expect(container.textContent).toContain('version 3');
     // Its state and its agent, as the record lists them.
     expect(container.textContent).toContain('Paused');
-    expect(container.textContent).toContain('web-research');
+    expect(container.textContent).toContain('web-investigator');
     const details = container.querySelector('details')!;
     await act(async () => {
       details.open = true;

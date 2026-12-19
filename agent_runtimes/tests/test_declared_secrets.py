@@ -321,6 +321,9 @@ class FakeLifecycle:
     def is_server_running(self, server_id: str, is_config: bool = False) -> bool:
         return False
 
+    def given_since(self, server_id: str, given: dict[str, str]) -> set[str]:
+        return set()
+
     def is_start_under_way(self, server_id: str) -> bool:
         return False
 
@@ -662,7 +665,7 @@ def test_what_a_server_s_scripts_read_is_offered_to_the_kernel_never_required() 
 
 WEB_APP = {
     "schema": "agent/v1",
-    "id": "web-research",
+    "id": "web-investigator",
     "name": "Web Research",
     "kind": "chat",
     # An agent that starts with nothing optional: Tavily is required of it.
@@ -780,7 +783,9 @@ def test_mcp_servers_start_sets_a_launched_application_s_secrets_before_its_agen
             json={**body, "env_vars": ACCOUNT},
         )
         assert refused.status_code == 422, refused.text
-        assert "needs TAVILY_API_KEY" in (agents.set_up_refused("web-research") or "")
+        assert "needs TAVILY_API_KEY" in (
+            agents.set_up_refused("web-investigator") or ""
+        )
 
 
 # --- a running kernel gives back what a configure takes away -------------------
@@ -1118,6 +1123,9 @@ async def test_a_server_that_declares_one_is_not_started_with_it(
         def is_server_running(self, *_: Any, **__: Any) -> bool:
             return False
 
+        def given_since(self, *_: Any) -> set[str]:
+            return set()
+
         def is_start_under_way(self, *_: Any) -> bool:
             return False
 
@@ -1375,3 +1383,29 @@ def test_a_persons_own_runtime_keeps_its_kernel(runtime: Any) -> None:
     assert response.status_code == 200, response.text
     _settle()
     assert runtime.sandbox.kernel == {"R19_SKILL_TOKEN": SKILL_SECRET}
+
+
+def test_the_agent_a_runtime_is_launched_for_is_made_under_the_operator_agents_uid(
+    runtime: Any,
+) -> None:
+    """One id names it everywhere: the Operator Agent's uid, as the launch
+    names it, is the ULID its default agent is made under."""
+    from agent_runtimes.routes.agents import _agentspecs
+    from agent_runtimes.utils.ulid import new_ulid
+
+    agent_uid = new_ulid()
+    response = runtime.post(
+        "/api/v1/runtime-agents/configure-from-spec",
+        json={
+            "agent_spec_id": "r19-bare",
+            "launch_agentspec_instance": {
+                "agentspec_uid": agent_uid,
+                "deployment_uid": "",
+            },
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert _agentspecs["default"]["agent_uid"] == agent_uid
+    # A runtime launched for no Agent names none: a ULID of its own.
+    assert _configure(runtime, "r19-bare", []).status_code == 200
+    assert _agentspecs["default"]["agent_uid"] is None

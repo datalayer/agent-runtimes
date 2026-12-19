@@ -173,6 +173,60 @@ def test_the_tool_violation_gate_sends_the_step_back():
     )
 
 
+def gated(**gate: Any) -> AgentChecks:
+    """The Sensitive Data Guard on every call, read by one Gate of the test's."""
+    from agentspecs.gates import GateSpec
+
+    checks = AgentChecks.of(app(guards=["sensitive-data-guard:0.0.1"]))
+    checks.gates = [
+        GateSpec(
+            id="the-gate",
+            name="The Gate",
+            stage="in_flight",
+            guards=["sensitive-data-guard"],
+            when="sensitive_data_detected",
+            **gate,
+        )
+    ]
+    return checks
+
+
+PERSONAL = {"tool": "update", "args": {"record": {"ssn": "123-45-6789"}}}
+PLAIN = {"tool": "update", "args": {"record": {"note": "hello"}}}
+
+
+def test_a_gate_whose_then_is_proceed_lets_the_work_go_on():
+    checks = gated(then="proceed", otherwise="stop")
+    assert checks.verdict_at("in_flight", PERSONAL).action == "proceed"
+
+
+def test_a_gate_that_stops_stops_with_its_own_sentence():
+    verdict = gated(then="stop").verdict_at("in_flight", PERSONAL)
+    assert verdict.action == "stop" and verdict.gate == "the-gate"
+    assert verdict.sentence == "The Gate: a social security number."
+
+
+def test_a_gate_s_otherwise_is_applied_when_its_condition_does_not_hold():
+    checks = gated(then="proceed", otherwise="stop")
+    verdict = checks.verdict_at("in_flight", PLAIN)
+    assert verdict.action == "stop"
+    assert verdict.sentence == "The Gate: `sensitive_data_detected` does not hold."
+
+
+def test_a_gate_sends_a_step_back_at_most_max_retries_times_a_session():
+    checks = gated(then="retry", max_retries=2)
+    one = {**PERSONAL, "session": "s-1"}
+    assert [checks.verdict_at("in_flight", one).action for _ in range(3)] == [
+        "retry",
+        "retry",
+        "stop",
+    ]
+    assert "sent back 2 times" in checks.verdict_at("in_flight", one).sentence
+    # Another session is counted on its own.
+    other = {**PERSONAL, "session": "s-2"}
+    assert checks.verdict_at("in_flight", other).action == "retry"
+
+
 # --- in a run ------------------------------------------------------------------
 
 

@@ -32,7 +32,7 @@ const leftOut = (app: AgentSpec): AgentSpec => ({
   interface: { ...app.interface, pluginManagerDisabled: true },
 });
 
-const research = (): AgentSpec => AGENT_CATALOGUE['web-research'];
+const research = (): AgentSpec => AGENT_CATALOGUE['web-investigator'];
 
 describe('the plugins manager’s button, every agent’s', () => {
   it('is drawn for every agent of the catalogue but a decision, last', () => {

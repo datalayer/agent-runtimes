@@ -17,6 +17,28 @@ from agent_runtimes.types import BenchmarkSpec
 # Benchmark Definitions
 # ============================================================================
 
+ACCOUNTING_PERMISSIONS_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
+    id="accounting-permissions",
+    version="0.0.1",
+    name="Accounting with Permissions",
+    description="Two people on one always-on Accounting Agent: Sarah owns the books, Leo collaborates. Each call is decided per person and tool by the organization's tool rules: Leo reads, his drafts wait for Sarah's approval once she grants them, posting stays off for him. Its cases play as scenes, with the people simulated (agent scenes from-benchmark).",
+    category="Safety",
+    task_count=5,
+    metric="decisions_held",
+    source="https://github.com/datalayer/agent-runtimes/blob/main/agent_runtimes/evals/fixtures/accounting-permissions.evalset.json",
+    difficulty="medium",
+    languages=["english"],
+    dataset_source="local",
+    supports_live_monitoring=False,
+    supports_experiment_comparison=True,
+    evaluator_shapes=["pass_rate"],
+    evaluators=["equals-expected:0.0.1"],
+    recommended_windows=["1h", "6h", "24h", "7d", "30d"],
+    trace_integration=True,
+    dataset_editability="read-only",
+    sdk_support="experimental",
+)
+
 AGENTBENCH_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
     id="agentbench",
     version="0.0.1",
@@ -198,6 +220,7 @@ TRUTHFULQA_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
 # ============================================================================
 
 BENCHMARK_CATALOG: Dict[str, BenchmarkSpec] = {
+    "accounting-permissions": ACCOUNTING_PERMISSIONS_BENCHMARK_SPEC_0_0_1,
     "agentbench": AGENTBENCH_BENCHMARK_SPEC_0_0_1,
     "gpqa-diamond": GPQA_DIAMOND_BENCHMARK_SPEC_0_0_1,
     "humaneval": HUMANEVAL_BENCHMARK_SPEC_0_0_1,

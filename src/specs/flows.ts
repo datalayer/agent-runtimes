@@ -700,7 +700,7 @@ export const RESEARCH_TO_REPORT_FLOW: FlowSpec = {
   nodes: [
     {
       id: 'research',
-      agentspec: 'web-researcher:0.0.1',
+      agentspec: 'web-investigator:0.0.4',
       label: 'Research',
       prompt:
         'Research the state of open-source AI agent frameworks this month: the projects, their releases, and what changed. Cite every source.',

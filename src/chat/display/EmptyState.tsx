@@ -7,7 +7,8 @@
  * EmptyState — Placeholder content shown when the chat has no messages.
  *
  * Supports a custom render function, icon overrides, description text, and
- * clickable suggestion pills.
+ * clickable suggestion pills. Its icon, name, description and suggestions
+ * are each drawn unless the host leaves one out (`emptyState.show`).
  *
  * @module chat/display/EmptyState
  */
@@ -93,10 +94,16 @@ export function ChatEmptyState({
    * state *levels*, each level takes its own group's openers and the blocks
    * below are only what no level claimed.
    */
+  // Each element is drawn unless the host says not to.
+  const showIcon = emptyState?.show?.icon !== false;
+  const showName = emptyState?.show?.name !== false;
+  const showDescription = emptyState?.show?.description !== false;
+  const showSuggestions = emptyState?.show?.suggestions !== false;
+
   const sections = emptyState?.sections ?? [];
   const claimed = new Set(sections.map(section => section.group));
   const blocks = groupSuggestions(
-    (suggestions ?? []).filter(
+    (showSuggestions ? (suggestions ?? []) : []).filter(
       suggestion =>
         suggestion.group === undefined || !claimed.has(suggestion.group),
     ),
@@ -193,22 +200,25 @@ export function ChatEmptyState({
               borderTop={level > 0 ? '1px solid' : undefined}
               borderColor={level > 0 ? 'border.muted' : undefined}
             >
-              {section.icon}
-              <Text
-                sx={{
-                  fontSize: level === 0 ? 2 : 1,
-                  fontWeight: level === 0 ? 'normal' : 'semibold',
-                }}
-              >
-                {section.title}
-              </Text>
-              {section.subtitle ? (
+              {showIcon ? section.icon : null}
+              {showName ? (
+                <Text
+                  data-empty-state-name
+                  sx={{
+                    fontSize: level === 0 ? 2 : 1,
+                    fontWeight: level === 0 ? 'normal' : 'semibold',
+                  }}
+                >
+                  {section.title}
+                </Text>
+              ) : null}
+              {showDescription && section.subtitle ? (
                 <Text sx={{ fontSize: level === 0 ? 1 : 0 }}>
                   {section.subtitle}
                 </Text>
               ) : null}
               {(() => {
-                const own = (suggestions ?? []).filter(
+                const own = (showSuggestions ? (suggestions ?? []) : []).filter(
                   suggestion => suggestion.group === section.group,
                 );
                 return own.length > 0 ? chips(own) : null;
@@ -217,14 +227,19 @@ export function ChatEmptyState({
           ))
         ) : (
           <>
-            {emptyState?.icon || brandIcon || <AiAgentIcon colored size={48} />}
-            <Text sx={{ fontSize: 2 }}>
-              {emptyState?.title || chatText.startConversation}
-            </Text>
+            {showIcon
+              ? emptyState?.icon ||
+                brandIcon || <AiAgentIcon colored size={48} />
+              : null}
+            {showName ? (
+              <Text data-empty-state-name sx={{ fontSize: 2 }}>
+                {emptyState?.title || chatText.startConversation}
+              </Text>
+            ) : null}
             {/* One line, the whole introduction in its tooltip: a welcome
                 runs to a paragraph ("I'm the Accountant, in a demo on…")
                 and pushed the openers under the fold. */}
-            {(emptyState?.subtitle || description) && (
+            {showDescription && (emptyState?.subtitle || description) && (
               <Truncate
                 inline
                 data-empty-state-description

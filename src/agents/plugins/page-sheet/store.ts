@@ -18,6 +18,7 @@
 
 import type { CellsModel } from '@datalayer/cells';
 import type { FrontendToolDefinition } from '../../../types/tools';
+import type { SheetColumnArgs } from '../../pageTools/sheet';
 import { ConversationBound } from '../../pageTools/conversation';
 import {
   SHEET_TOOL_NAMES,
@@ -28,37 +29,64 @@ import { PAGE_TOOL_RESULTS } from '../../toolCards/toolResults';
 
 export type PageSheet = { model: CellsModel };
 
-/** The workbook of the conversation on the page; none until a tool is called. */
-export const PAGE_SHEET = new ConversationBound<PageSheet | null>({
-  fresh: () => null,
-  writes: SHEET_WRITE_TOOL_NAMES,
-  replay: async calls => {
+export type PageSheetInitialContent = {
+  name: string;
+  columns: Array<string | SheetColumnArgs>;
+  rows: Array<Array<string | number | boolean | null>>;
+};
+
+/** Create the workbook that the panel and its tools share. */
+export function createPageSheet(initialContent?: PageSheetInitialContent) {
+  const initialize = async (): Promise<PageSheet> => {
     const { applySheetCall, newWorkbook } = await import('./workbook');
     const model = newWorkbook();
-    for (const call of calls) {
-      try {
-        await applySheetCall(model, call.name, call.args);
-      } catch {
-        // What was refused then is refused now: the sheet stands without it.
+    if (initialContent) {
+      const { name, columns, rows } = initialContent;
+      await applySheetCall(model, 'sheet_create', { name, columns });
+      if (rows.length) {
+        await applySheetCall(model, 'sheet_write_range', {
+          range: 'A2',
+          values: rows,
+        });
       }
     }
     return { model };
-  },
-});
+  };
+  return new ConversationBound<PageSheet | null>({
+    fresh: () => null,
+    initialize: initialContent ? initialize : undefined,
+    writes: SHEET_WRITE_TOOL_NAMES,
+    replay: async calls => {
+      const { applySheetCall } = await import('./workbook');
+      const sheet = await initialize();
+      for (const call of calls) {
+        try {
+          await applySheetCall(sheet.model, call.name, call.args);
+        } catch {
+          // What was refused then is refused now: the sheet stands without it.
+        }
+      }
+      return sheet;
+    },
+  });
+}
+
+export const PAGE_SHEET = createPageSheet();
 
 /** The sheet's tools, bound to the conversation's workbook. */
-export function pageSheetTools(): FrontendToolDefinition[] {
+export function pageSheetTools(
+  workbook = PAGE_SHEET,
+): FrontendToolDefinition[] {
   return sheetToolSpecs(true).map(spec => ({
     ...spec,
     handler: async (args: Record<string, unknown>) => {
       // A restored conversation's workbook first, so that this call adds to it.
-      await PAGE_SHEET.sync(PAGE_TOOL_RESULTS.callsOf(SHEET_TOOL_NAMES));
+      await workbook.sync(PAGE_TOOL_RESULTS.callsOf(SHEET_TOOL_NAMES));
       const { applySheetCall, newWorkbook } = await import('./workbook');
-      const sheet =
-        PAGE_SHEET.read() ?? PAGE_SHEET.set({ model: newWorkbook() });
+      const sheet = workbook.read() ?? workbook.set({ model: newWorkbook() });
       const result = await applySheetCall(sheet!.model, spec.name, args);
       if ((SHEET_WRITE_TOOL_NAMES as readonly string[]).includes(spec.name)) {
-        PAGE_SHEET.touch();
+        workbook.touch();
       }
       return result;
     },

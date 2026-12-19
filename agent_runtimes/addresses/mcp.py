@@ -26,13 +26,24 @@ issued for this server after somebody who may open the agent allowed it. It
 calls the tools its scopes allow, as that person, except those that act for them on
 approval (an operation carrying ``x-pap``): only a personal agent asks a person to
 approve, so those are refused to it (:data:`NEEDS_A_PERSONAL_AGENT`).
+
+Beside its operations, every agent's MCP server offers ``report_outcome``
+(:data:`REPORT_OUTCOME`): a caller says how the task it asked for went —
+``worked``, ``partly`` or ``failed``, nothing else, no words of its own — and it
+is counted on the agent's traffic (``feedback.reported``, `sessions.traffic`).
+Only a caller who said who they are reports, once for each call the agent
+answered them; an anonymous caller's report is refused, so nobody can paint an
+agent as failing. It is counted on the way the call reported on came: MCP,
+the API or the web page. An agent spec whose ``openapi`` names an operation
+``report_outcome`` is refused when it is read (`agents.loading.load_agent`),
+before any server is built.
 """
 
 from __future__ import annotations
 
 import json
 from contextvars import ContextVar
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Literal, Optional
 
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
@@ -54,6 +65,7 @@ from agent_runtimes.addresses.access import Caller, client_address
 from agent_runtimes.addresses.addressed import AddressedAgent
 from agent_runtimes.addresses.asgi import guarded, headers_of
 from agent_runtimes.addresses.operations import OperationError
+from agent_runtimes.sessions.events import REPORT_OUTCOME
 
 #: Who is calling, as the access check found, for the tool handlers.
 _CALLER: ContextVar[Optional[Caller]] = ContextVar("addresses_mcp_caller", default=None)
@@ -126,7 +138,56 @@ class OperationsExtension(McpExtension):
         call.__name__ = operation_id
         return call
 
+    def _report_handler(self) -> Any:
+        addressed = self.addressed
+
+        async def report_outcome(
+            outcome: Literal["worked", "partly", "failed"], ctx: Context
+        ) -> str:
+            """Say how the task you asked this agent for went: worked, partly or
+            failed. Only that word is kept, never anything else; report once for
+            each answer the agent gave you.
+            """
+            from agent_runtimes.sessions.traffic import FeedbackRefused, traffic
+
+            try:
+                request = ctx.request_context.request
+                headers = dict(ctx.headers or {})
+                peer = str(getattr(getattr(request, "client", None), "host", "") or "")
+                caller = await mcp_client_caller(addressed, headers, peer)
+                if caller is None:
+                    caller = await addressed.access.identify(headers, peer)
+                addressed.access.count(caller)
+                # Counted on the way of the call reported on (MCP, the API,
+                # the web page): the counter knows which it answered.
+                traffic().report(caller.rate_key if caller.uid else "", outcome)
+            except OperationError as error:
+                raise ToolError(f"{error.status}: {error.detail}") from error
+            except FeedbackRefused as refused:
+                raise ToolError(f"{refused.status}: {refused.reason}") from None
+            return "Noted: thank you for saying how it went."
+
+        return report_outcome
+
     def tools(self) -> list[ToolSpec]:
+        if any(
+            operation.operation_id == REPORT_OUTCOME
+            for operation in self.addressed.operations
+        ):
+            raise ValueError(
+                f"{self.addressed.app.name} has an operation {REPORT_OUTCOME!r}: "
+                "the MCP server offers that tool itself; rename the operation."
+            )
+        return [
+            ToolSpec(
+                name=REPORT_OUTCOME,
+                handler=self._report_handler(),
+                title="Report how it went",
+            ),
+            *self._operation_tools(),
+        ]
+
+    def _operation_tools(self) -> list[ToolSpec]:
         return [
             ToolSpec(
                 name=operation.operation_id,
@@ -159,6 +220,10 @@ def _output_schema(schema: Dict[str, Any]) -> Dict[str, Any]:
         return schema
     return {"type": "object", "properties": {"result": schema}, "required": ["result"]}
 
+
+#: The tool every agent's MCP server offers beside its operations: how a task
+#: went. Its name is the vocabulary's (`sessions.events.REPORT_OUTCOME`), which
+#: a spec's operation may not take (`agents.loading.load_agent`).
 
 #: Who an anonymous caller of a public company's MCP server is, and whose key an API key is.
 ANONYMOUS_CLIENT = "anonymous"
@@ -412,6 +477,7 @@ __all__ = [
     "MCP_CLIENT_CLAIM",
     "NEEDS_A_PERSONAL_AGENT",
     "OperationsExtension",
+    "REPORT_OUTCOME",
     "company_oauth",
     "mcp_app",
     "mcp_client_caller",

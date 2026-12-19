@@ -29,7 +29,7 @@ class FakeSpacer:
             "app-1": {
                 "uid": "app-1",
                 "type_s": "agentspec",
-                "name_t": "Web Research",
+                "name_t": "Web Investigator",
                 "metadata_s": json.dumps({"space": "space-1"}),
                 "model_s": json.dumps(
                     {
@@ -111,14 +111,14 @@ def test_a_first_deploy_creates_it_at_an_address_from_its_name(deployments, spac
     assert done == "created"
     assert (deployment.version, deployment.slug, deployment.state) == (
         3,
-        "web-research",
+        "web-investigator",
         "live",
     )
     stored = spacer.deployments[deployment.uid]
     assert (stored["agentspec_uid"], stored["space_uid"], stored["agentspec_name"]) == (
         "app-1",
         "space-1",
-        "Web Research",
+        "Web Investigator",
     )
 
 
@@ -241,6 +241,8 @@ def test_a_woken_session_is_created_with_its_deployment_and_what_woke_it():
         "version": 4,
         "woken_by": woken,
     }
+    # Made under the Operator Agent's own uid: one id names it everywhere.
+    assert payload["agent_uid"] == "app-1"
     with pytest.raises(DeployRefused, match="extends no agent of the catalogue"):
         session_payload(
             {
@@ -506,6 +508,9 @@ def test_a_kept_deployment_is_made_as_its_hosted_page_would_make_it():
         "version": 4,
         "organization_uid": "org-1",
     }
+    # Made under the Operator Agent's own uid: its sessions are addressed
+    # `<agentspec_uid>:<session_uid>`, as the Agent and the Runtime name it.
+    assert payload["agent_uid"] == "app-1"
     assert (
         "organization_uid"
         not in deployment_runtime_payload(

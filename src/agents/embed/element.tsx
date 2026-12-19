@@ -65,8 +65,9 @@
  * @module agents/embed/element
  */
 
-import { createRoot, type Root } from 'react-dom/client';
 import { StyleSheetManager } from 'styled-components';
+import type { PluginRef } from '@datalayer/reactor';
+import { ReactorEmbedElement } from '@datalayer/reactor/embed';
 import { getThemeConfig } from '@datalayer/primer-addons';
 import { coreStore } from '@datalayer/core/lib/state/substates/CoreState';
 import type { AgentSpec } from '../../types/agentspecs';
@@ -81,7 +82,7 @@ import {
   visitorInferenceOf,
   type AgentRunsOn,
 } from '../Agent';
-import type { AgentEmbedHost, HostFunction, WindowPost } from './hostBridge';
+import type { AgentEmbedHost, WindowPost } from './hostBridge';
 import { WINDOW_NOT_YET } from './embedSession';
 import { MISSING_SENTENCE } from './visitorAgent';
 import {
@@ -89,8 +90,8 @@ import {
   EMBED_OBSERVED_ATTRIBUTES,
   EMBED_TAG,
   EMBED_TOKEN_NAMES_NO_DEPLOYMENT,
+  EMBED_PROPERTIES,
   EmbedAttributeError,
-  adoptPropertiesSetEarly,
   embedLookOf,
   embedTokenDeployment,
   frameInLanguage,
@@ -107,6 +108,7 @@ import {
   type EmbedLook,
 } from './embedConfig';
 import { embedShadowCss } from './embedTheme';
+import { embedToolsPlugin, readAgentEmbedTools } from './embedTools';
 
 export { frameInLanguage, frameSrcOf, runnable };
 
@@ -123,7 +125,16 @@ export const EMBED_MESSAGES = {
 /** Where an agent comes from, once read. */
 export type EmbedSource =
   /** An Agentspec to draw; with `visitors`, run as a visitor without an account on the agent's own runtime. */
-  | { kind: 'spec'; app: AgentSpec; visitors?: DatalayerVisitors }
+  | {
+      kind: 'spec';
+      app: AgentSpec;
+      visitors?: DatalayerVisitors;
+      /**
+       * For an embedded deployment: the plugin handing the chat the tools
+       * its owner offers when embedded (`embedTools`), made once per read.
+       */
+      plugins?: PluginRef[];
+    }
   | { kind: 'frame'; src: string }
   | { kind: 'said'; text: string; expired?: boolean }
   /** Nothing at the address: one sentence on screen, the detail in the console. */
@@ -262,46 +273,47 @@ export function defineDatalayerAgentElement(
     ? scriptUrl.replace(/\.js(\?.*)?$/, '.css')
     : '';
 
-  class DatalayerAgentElement extends HTMLElement {
+  // Embedding an agent is embedding a Reactor application: the shadow
+  // root, the React root in it, the stylesheet, the page's `context` and
+  // `functions` and the events raised to it are `ReactorEmbedElement`'s.
+  class DatalayerAgentElement extends ReactorEmbedElement {
     static get observedAttributes(): string[] {
       return EMBED_OBSERVED_ATTRIBUTES;
     }
 
-    private root: Root | null = null;
     private frame: HTMLIFrameElement | null = null;
     private source: EmbedSource | null = null;
     private loading = 0;
-    private passed: Record<string, unknown> = {};
-    /** One object, its functions replaced in place: the host below holds it. */
-    private readonly offered: Record<string, HostFunction> = {};
     /** How a window message reaches the agent's session, once it can. */
     private windowPort: WindowPost | null = null;
     /** What the page gives the agent, read at each call. */
     private readonly host: AgentEmbedHost = {
-      context: () => this.passed,
+      context: () => this.embedHost.context(),
       // Read as each run is sent: a renewed one goes with the next.
       userToken: () => this.getAttribute('user-token') || undefined,
-      functions: this.offered,
+      functions: this.embedHost.functions,
       onWindowPort: post => {
         this.windowPort = post;
       },
-      onEvent: event =>
-        this.dispatchEvent(
-          new CustomEvent(event.type, {
-            detail: event.detail,
-            bubbles: true,
-            composed: true,
-          }),
-        ),
+      onEvent: event => this.embedHost.emit(event.type, event.detail),
     };
 
-    /** The values the page passes: `user`, `page`, its own. */
-    get context(): Record<string, unknown> {
-      return this.passed;
+    constructor() {
+      super();
+      this.onMessage = this.onMessage.bind(this);
     }
 
-    set context(value: Record<string, unknown>) {
-      this.passed = { ...(value ?? {}) };
+    /** What the page may set before the element is defined: Reactor's, and the embed token. */
+    protected override embedProperties(): readonly string[] {
+      return EMBED_PROPERTIES;
+    }
+
+    protected override embedStylesheetUrl(): string {
+      return stylesheetUrl;
+    }
+
+    protected override embedCss(extra?: string): string {
+      return embedShadowCss(extra);
     }
 
     /**
@@ -315,26 +327,6 @@ export function defineDatalayerAgentElement(
       return post
         ? post(data)
         : Promise.reject(new Error(`datalayer-agent: ${WINDOW_NOT_YET}`));
-    }
-
-    /** The page's functions the agent may call, by name. */
-    get functions(): Record<string, HostFunction> {
-      return this.offered;
-    }
-
-    set functions(value: Record<string, HostFunction>) {
-      for (const name of Object.keys(this.offered)) {
-        delete this.offered[name];
-      }
-      Object.assign(this.offered, value ?? {});
-    }
-
-    constructor() {
-      super();
-      this.attachShadow({ mode: 'open' });
-      this.onMessage = this.onMessage.bind(this);
-      // What the page set before the element was defined.
-      adoptPropertiesSetEarly(this);
     }
 
     /** An embed token, the attribute's. Set it to hand a new one over. */
@@ -367,13 +359,8 @@ export function defineDatalayerAgentElement(
       }
     }
 
-    connectedCallback(): void {
+    protected override embedConnected(): void {
       window.addEventListener('message', this.onMessage);
-      // The loader's placeholder, drawn before this module arrived, is no
-      // longer seen under the shadow root: it goes.
-      this.querySelectorAll(':scope > [data-datalayer-skeleton]').forEach(
-        node => node.remove(),
-      );
       this.waiting();
       void this.load();
     }
@@ -391,7 +378,7 @@ export function defineDatalayerAgentElement(
         return;
       }
       this.setAttribute('data-embed-mode', 'inline');
-      const shadow = this.skeleton();
+      const shadow = this.embedReset();
       const box = document.createElement('div');
       box.className = 'datalayer-agent-waiting';
       box.setAttribute('role', 'status');
@@ -406,19 +393,15 @@ export function defineDatalayerAgentElement(
       shadow.appendChild(box);
     }
 
-    disconnectedCallback(): void {
+    protected override embedDisconnected(): void {
       window.removeEventListener('message', this.onMessage);
-      this.unmount();
     }
 
-    attributeChangedCallback(
+    protected override embedAttributeChanged(
       name: string,
-      before: string | null,
+      _before: string | null,
       after: string | null,
     ): void {
-      if (!this.isConnected || before === after) {
-        return;
-      }
       // The user's signed token is read as each run is sent: nothing
       // is drawn again for a new one.
       if (name === 'user-token') {
@@ -525,12 +508,23 @@ export function defineDatalayerAgentElement(
           },
         });
       }
-      return readEmbeddedAgent({
+      const embedded = await readEmbeddedAgent({
         api: this.spacerUrl(),
         origin: this.originUrl(),
         app,
         token,
       });
+      if (embedded.kind !== 'spec') {
+        return embedded;
+      }
+      // An embedded deployment offers the tools its owner turned on, and
+      // exposes through WebMCP those they said: read from ai-agents, never
+      // from the page. Not read, it offers none.
+      const tools = await readAgentEmbedTools({
+        api: this.agents(),
+        agent: app,
+      });
+      return { ...embedded, plugins: [embedToolsPlugin(app, tools)] };
     }
 
     /** Where its voice runs: ai-agents' speech service, as the platform's configuration says it; one object per address. */
@@ -603,37 +597,14 @@ export function defineDatalayerAgentElement(
       }
     }
 
-    private unmount(): void {
-      this.root?.unmount();
-      this.root = null;
+    protected override embedUnmount(): void {
+      super.embedUnmount();
       this.frame = null;
-    }
-
-    /** The shadow root's skeleton: the bundle's stylesheet, the element's own, and what goes in it. */
-    private skeleton(themeCss?: string): ShadowRoot {
-      const shadow = this.shadowRoot as ShadowRoot;
-      this.unmount();
-      shadow.replaceChildren();
-      if (stylesheetUrl) {
-        const link = document.createElement('link');
-        link.rel = 'stylesheet';
-        link.href = stylesheetUrl;
-        shadow.appendChild(link);
-      }
-      const style = document.createElement('style');
-      style.textContent = embedShadowCss(themeCss);
-      shadow.appendChild(style);
-      return shadow;
     }
 
     private say(text: string, className = 'datalayer-agent-said'): void {
       this.setAttribute('data-embed-mode', 'inline');
-      const shadow = this.skeleton();
-      const note = document.createElement('p');
-      note.className = className;
-      note.setAttribute('role', 'status');
-      note.textContent = text;
-      shadow.appendChild(note);
+      this.embedSay(text, className);
     }
 
     private draw(): void {
@@ -659,7 +630,7 @@ export function defineDatalayerAgentElement(
           return;
         }
         this.setAttribute('data-embed-mode', 'inline');
-        const shadow = this.skeleton();
+        const shadow = this.embedReset();
         const frame = document.createElement('iframe');
         frame.className = 'datalayer-agent-frame';
         frame.src = frameInLanguage(source.src, framedLanguage);
@@ -708,15 +679,6 @@ export function defineDatalayerAgentElement(
         }
       }
       this.setAttribute('data-embed-mode', look.mode);
-      // The theme's own stylesheet: `agent`'s, or the one the agent
-      // names.
-      const shadow = this.skeleton(
-        getThemeConfig(look.variant).themeStyles.css,
-      );
-      const mount = document.createElement('div');
-      mount.className = 'datalayer-agent-root';
-      shadow.appendChild(mount);
-      this.root = createRoot(mount);
       const server = this.getAttribute('server') || undefined;
       // Where it runs: for a visitor without an account, on the agent's own
       // runtime with a visitor's token, the limited preview unless the host
@@ -740,30 +702,38 @@ export function defineDatalayerAgentElement(
           : { kind: 'datalayer' };
       // One implementation: the element is `Agent` in its shadow root,
       // in its own theme, its overlays drawn there too.
-      this.root.render(
-        <StyleSheetManager target={shadow as unknown as HTMLElement}>
-          <Agent
-            agent={source.app}
-            runsOn={runsOn}
-            theme="own"
-            mode={look.mode}
-            accent={look.accent}
-            colorMode={look.colorMode}
-            font={look.font}
-            // Its voice, when its Agentspec says one: ai-agents'
-            // speech service; the microphone needs the page's
-            // Permissions-Policy to allow it.
-            speech={this.speech}
-            height={inlineHeightOf(this.getAttribute('height'))}
-            ownPortal
-            host={this.host}
-            // The visit's session kept in the page's storage, and picked
-            // up again after a reload, unless the host says not.
-            resume={resume}
-            // The visitor's language, when the host says it.
-            {...(language ? { language } : {})}
-          />
-        </StyleSheetManager>,
+      // The theme's own stylesheet: `agent`'s, or the one the agent names.
+      this.embedRender(
+        shadow => (
+          <StyleSheetManager target={shadow as unknown as HTMLElement}>
+            <Agent
+              agent={source.app}
+              runsOn={runsOn}
+              theme="own"
+              mode={look.mode}
+              accent={look.accent}
+              colorMode={look.colorMode}
+              font={look.font}
+              // Its voice, when its Agentspec says one: ai-agents'
+              // speech service; the microphone needs the page's
+              // Permissions-Policy to allow it.
+              speech={this.speech}
+              height={inlineHeightOf(this.getAttribute('height'))}
+              ownPortal
+              host={this.host}
+              {...(source.plugins ? { plugins: source.plugins } : {})}
+              // The visit's session kept in the page's storage, and picked
+              // up again after a reload, unless the host says not.
+              resume={resume}
+              // The visitor's language, when the host says it.
+              {...(language ? { language } : {})}
+            />
+          </StyleSheetManager>
+        ),
+        {
+          css: getThemeConfig(look.variant).themeStyles.css,
+          className: 'datalayer-agent-root',
+        },
       );
     }
 

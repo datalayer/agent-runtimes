@@ -603,10 +603,20 @@ def set_agent_turn_enabled_skills(
     agent_id: str | None,
     skill_refs: list[str],
 ) -> list[dict[str, Any]]:
-    """Apply per-turn skill enablement without changing tracked skill scope."""
+    """Apply per-turn skill enablement without changing tracked skill scope.
+
+    A skill its organization, team or person withholds is never enabled.
+    """
+    from agent_runtimes.guardrails.agent_permissions import withheld_of
+
     _seed_agent_skills(agent_id)
     key = _stream_key(agent_id)
-    enabled_ids = {_normalize_skill_ref(ref) for ref in skill_refs if ref}
+    withheld = withheld_of(agent_id)
+    enabled_ids = {
+        _normalize_skill_ref(ref)
+        for ref in skill_refs
+        if ref and _normalize_skill_ref(ref) not in withheld
+    }
 
     for skill_id in enabled_ids:
         if not skill_id:

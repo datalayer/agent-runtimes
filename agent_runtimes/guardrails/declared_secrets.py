@@ -196,9 +196,13 @@ RESERVED_NAMES: FrozenSet[str] = frozenset(
 _RESERVED_SUFFIXES: Tuple[str, ...] = ("_BASE_URL",)
 
 #: The reserved names the catalogue's own servers declare, for themselves: the
-#: person's key to the platform, sent in their requests' header, and the directory
-#: of the filesystem server. Declared by no other server, and no spec's.
-CATALOGUE_MAY_DECLARE: FrozenSet[str] = frozenset({"DATALAYER_API_KEY", "TMPDIR"})
+#: person's key to the platform, sent in their requests' header; the directory
+#: of the filesystem server; and the person's Odoo, which the gateway's odoo and
+#: odoo-accounting toolsets read of their secrets. Declared by no other server,
+#: and no spec's.
+CATALOGUE_MAY_DECLARE: FrozenSet[str] = frozenset(
+    {"DATALAYER_API_KEY", "DATALAYER_ODOO_API_KEY", "DATALAYER_ODOO_URL", "TMPDIR"}
+)
 
 
 class ReservedSecretName(ValueError):

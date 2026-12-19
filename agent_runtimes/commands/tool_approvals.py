@@ -1,10 +1,12 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""``agent approvals``: list, approve and reject what waits on your approval (tool calls today).
+"""``agent approvals``: list, approve and reject what waits on your approval.
 
 An agent whose tool call needs a person's approval asks ai-agents, and the run
-waits until that person decides. These commands read and decide those
+waits until that person decides. Each approval says its kind: ``tool``, a
+question to you, or ``deferral``, a call the agent's policy deferred until a
+person it names settles it, with the reason the policy gives. These commands read and decide those
 approvals with your own token, the way the approvals page of datalayer.ai
 does: ai-agents tells the waiting run first, so it goes on (or is refused) as
 soon as you decide.
@@ -27,7 +29,7 @@ from rich.table import Table
 
 app = typer.Typer(
     name="approvals",
-    help="List, approve and reject what waits on your approval (tool calls today).",
+    help="List, approve and reject what waits on your approval: tool calls and deferred calls.",
     invoke_without_command=True,
     pretty_exceptions_show_locals=False,
 )
@@ -166,16 +168,28 @@ def _render(approvals: list[dict[str, Any]], *, out: Console) -> None:
         out.print("No tool approvals.")
         return
     table = Table(show_header=True, header_style="bold")
-    for column in ("Id", "Status", "Tool", "Agent", "Runtime", "Asked", "Arguments"):
+    for column in (
+        "Id",
+        "Status",
+        "Kind",
+        "Tool",
+        "Agent",
+        "Runtime",
+        "Asked",
+        "Reason",
+        "Arguments",
+    ):
         table.add_column(column, overflow="fold")
     for a in approvals:
         table.add_row(
             str(a.get("id", "")),
             str(a.get("status", "")),
+            str(a.get("kind") or "tool"),
             str(a.get("tool_name", "")),
             str(a.get("agent_id", "")),
             str(a.get("runtime_name", "")),
             str(a.get("created_at", ""))[:19],
+            str(a.get("reason") or ""),
             _args_summary(a.get("tool_args")),
         )
     out.print(table)

@@ -14,8 +14,12 @@ them. Three things happen, at three moments:
   from the policies catalogue). A Guard this runtime knows how to execute is
   executed; one it does not (a Guard judged by a Cog or by a person) is said
   at the start of the session, never passed in silence;
-- **the Gates it names** read those signals and do what they say: stop, send
-  the step back, or ask a person.
+- **the Gates it names** read those signals and do what they say: let the
+  work go on, stop, send the step back (at most ``max_retries`` times a
+  session, then stop), or ask a person — their ``then`` when the condition
+  holds, their ``otherwise`` when it is known not to. ``additional_validation``
+  is not run yet, and stops; ``continuous`` Gates and ``reviewers`` are not
+  read here.
 
 The stages: **preflight**, at a session's start before its model is first
 asked — every preflight Guard it names runs once per session, each written
@@ -426,8 +430,10 @@ def holds(condition: str, signals: Mapping[str, Any]) -> Optional[bool]:
     }[operator]
 
 
-#: What a Gate may do, and what this runtime does for it.
-STOPS = {"stop_and_escalate", "pause"}
+#: What a Gate may do, and what this runtime does for it. ``proceed`` lets
+#: the work go on; ``additional_validation`` is not run yet, and stops.
+PROCEEDS = {"proceed"}
+STOPS = {"stop", "stop_and_escalate", "pause"}
 RETRIES = {"retry"}
 ASKS = {"human_approval_required", "human_review_required", "expert_review_required"}
 
@@ -496,14 +502,56 @@ class AgentChecks:
     gates: List[Any] = field(default_factory=list)
     #: The Guards named that this runtime cannot execute, in sentences.
     unexecuted: List[str] = field(default_factory=list)
+    #: How many times each Gate sent a step back, by session and Gate.
+    retried: Dict[Tuple[str, str], int] = field(default_factory=dict)
+    #: The guards its organization, team or person requires that this runtime
+    #: cannot run, in sentences: every session's start is refused with them.
+    refused: List[str] = field(default_factory=list)
+    #: What its levels changed — a guard turned off, a skill withheld — in
+    #: sentences, kept in the record at each session's start.
+    permitted: List[str] = field(default_factory=list)
 
     @classmethod
-    def of(cls, app: AgentSpec) -> "AgentChecks":
+    def of(
+        cls,
+        app: AgentSpec,
+        permissions: Optional[Any] = None,
+        withheld: Optional[Mapping[str, str]] = None,
+    ) -> "AgentChecks":
+        """List its checks: the Guards it names, those its levels require (``permissions``,
+        `EffectivePermissions`) added and those they disable (and none requires) left
+        out; ``withheld``, the skills it was made without, by id with their sentence.
+        """
         from agent_runtimes.specs.gates import get_gate
         from agent_runtimes.specs.guards import get_guard
 
         checks = cls(app=app)
-        for ref in app.checks.guards:
+        required: Dict[str, List[str]] = permissions.required if permissions else {}
+        disabled: Dict[str, List[str]] = permissions.disabled if permissions else {}
+        refs = list(app.checks.guards)
+        named = {_id_of(ref) for ref in refs}
+        for guard_id in sorted(set(required) - named):
+            levels = " and ".join(required[guard_id])
+            known = get_guard(guard_id)
+            if known is None:
+                checks.refused.append(
+                    f"The guard {guard_id} is required by {levels}, and this runtime "
+                    "does not know it: no session starts without it."
+                )
+            elif known.id not in EXECUTORS:
+                checks.refused.append(
+                    f"The {known.name} is required by {levels}, and this runtime "
+                    "cannot run it: no session starts without it."
+                )
+            else:
+                refs.append(guard_id)
+        checks.permitted.extend(withheld.values() if withheld else [])
+        for ref in refs:
+            if _id_of(ref) in disabled:
+                checks.permitted.append(
+                    f"The guard {_id_of(ref)} is turned off by {' and '.join(disabled[_id_of(ref)])}."
+                )
+                continue
             guard = get_guard(_id_of(ref))
             if guard is None:
                 checks.unexecuted.append(f"There is no Guard named {ref!r}.")
@@ -538,27 +586,68 @@ class AgentChecks:
             and any(signals.values.get(signal.name) is True for signal in guard.signals)
         )
 
-    def _gate_verdict(self, gate: Any, signals: Signals, guard: str) -> Verdict:
-        reasons = "; ".join(
-            text for name, text in signals.because.items() if text and name in gate.when
-        )
-        sentence = f"{gate.name}: {reasons or gate.when}."
-        if gate.then in STOPS:
+    def _gate_verdict(
+        self,
+        gate: Any,
+        signals: Signals,
+        guard: str,
+        *,
+        held: bool,
+        session: str,
+    ) -> Optional[Verdict]:
+        """What a Gate does: its ``then`` when its condition holds, its
+        ``otherwise`` when it is known not to; None when that lets the work
+        go on.
+
+        A ``retry`` sends the step back at most ``max_retries`` times per
+        session; the next time the Gate stops it.
+        """
+        chosen = gate.then if held else gate.otherwise
+        # An enum in agentspecs' model, its value in the runtime's.
+        action = str(getattr(chosen, "value", chosen))
+        if action in PROCEEDS:
+            return None
+        if held:
+            reasons = "; ".join(
+                text
+                for name, text in signals.because.items()
+                if text and name in gate.when
+            )
+            sentence = f"{gate.name}: {reasons or gate.when}."
+        else:
+            sentence = f"{gate.name}: `{gate.when}` does not hold."
+        if action in STOPS:
             return Verdict("stop", sentence, gate.id, guard, False)
-        if gate.then in RETRIES:
+        if action in RETRIES:
+            key = (session, gate.id)
+            done = self.retried.get(key, 0)
+            limit = int(getattr(gate, "max_retries", 0) or 0)
+            if done >= limit:
+                return Verdict(
+                    "stop",
+                    f"{sentence} It was sent back {done} times, its most: stopped.",
+                    gate.id,
+                    guard,
+                    False,
+                )
+            self.retried[key] = done + 1
             return Verdict("retry", sentence, gate.id, guard, False)
-        if gate.then in ASKS:
+        if action in ASKS:
             return Verdict("ask", sentence, gate.id, guard, False)
         return Verdict(
             "stop",
-            f"{sentence} ({gate.then} is not run yet: stopped.)",
+            f"{sentence} ({action} is not run yet: stopped.)",
             gate.id,
             guard,
             False,
         )
 
     def verdict_at(self, stage: str, seen: Mapping[str, Any]) -> Verdict:
-        """What the checks decide at a stage, built-ins first."""
+        """What the checks decide at a stage, built-ins first.
+
+        ``seen['session']`` names the session, which a Gate's retries are
+        counted in.
+        """
         built_in = credentials_in(
             seen.get("args") if stage == IN_FLIGHT else seen.get("output")
         )
@@ -578,6 +667,7 @@ class AgentChecks:
             )
         signals = self.signals_at(stage, seen)
         raised = self._raised_by(stage, signals)
+        session = str(seen.get("session") or "")
         for gate in self.gates:
             # A Gate before anything leaves reads the answer too: it leaves.
             if gate.stage != stage and not (
@@ -585,9 +675,14 @@ class AgentChecks:
             ):
                 continue
             held = holds(gate.when, signals.values)
-            if not held:
+            if held is None:
+                # A signal it reads is missing: neither branch is known.
                 continue
-            return self._gate_verdict(gate, signals, raised)
+            verdict = self._gate_verdict(
+                gate, signals, raised, held=held, session=session
+            )
+            if verdict is not None:
+                return verdict
         return PROCEED
 
     def preflight(self, seen: Mapping[str, Any]) -> List[Verdict]:
@@ -616,6 +711,12 @@ class AgentChecks:
                 self.app.context, seen.get("organization") or NO_ORGANIZATION
             )
         ]
+        # What its organization, team or person changed: a guard turned off,
+        # a skill withheld; and a guard they require that cannot run, which stops it.
+        verdicts.extend(Verdict("proceed", sentence) for sentence in self.permitted)
+        verdicts.extend(
+            Verdict("stop", sentence, "", "", False) for sentence in self.refused
+        )
         found = credentials_in(instructions_of(self.app))
         verdicts.append(
             Verdict(
@@ -664,6 +765,12 @@ class AgentChecks:
                 )
             )
         return verdicts
+
+
+def _session_key(ctx: Any) -> str:
+    """The session a check runs in, as its record names it."""
+    found = getattr(ctx, "conversation_id", None) or getattr(ctx, "run_id", None)
+    return str(found or "run")
 
 
 def _judge(method: str) -> str:
@@ -717,6 +824,13 @@ class AgentChecksCapability(AbstractCapability[Any]):
     class the Policy lists under ``authorize`` is put to; none means every
     such class is refused."""
 
+    permissions: Optional[Callable[[], Any]] = None
+    """The skills and guards rules of its organization, teams and person
+    (`agent_permissions`), read again at each session's start: the checks
+    are made again with them, so a running agent takes a changed rule at
+    its next session, and a read that fails refuses the start with its
+    sentence. Read once, when it was made, when unsaid."""
+
     _preflighted: Set[str] = field(default_factory=set, init=False, repr=False)
 
     async def before_run(self, ctx: RunContext[Any]) -> None:
@@ -737,6 +851,8 @@ class AgentChecksCapability(AbstractCapability[Any]):
         """
         if session in self._preflighted:
             return
+        if self.permissions is not None:
+            await self._read_permissions()
         verdicts = self.checks.preflight(
             {
                 "prompt": prompt,
@@ -756,6 +872,29 @@ class AgentChecksCapability(AbstractCapability[Any]):
             )
         self._preflighted.add(session)
 
+    async def _read_permissions(self) -> None:
+        """The checks made again with the rules read now; a read that fails refuses the start."""
+        import asyncio
+
+        from agent_runtimes.guardrails.agent_permissions import (
+            PermissionsUnavailable,
+            withhold_again,
+        )
+
+        assert self.permissions is not None
+        try:
+            permissions = await asyncio.to_thread(self.permissions)
+        except PermissionsUnavailable as unavailable:
+            sentence = str(unavailable)
+            if self.record is not None:
+                self.record(PREFLIGHT, Verdict("stop", sentence, "", "", False))
+            raise AgentCheckBlockedError(sentence) from None
+        made = AgentChecks.of(
+            self.checks.app, permissions, withhold_again(self.agent_id, permissions)
+        )
+        made.retried = self.checks.retried
+        self.checks = made
+
     async def before_model_request(
         self, ctx: RunContext[Any], request_context: ModelRequestContext
     ) -> ModelRequestContext:
@@ -773,7 +912,11 @@ class AgentChecksCapability(AbstractCapability[Any]):
         tool_def: ToolDefinition,
         args: dict[str, Any],
     ) -> dict[str, Any]:
-        seen: Dict[str, Any] = {"tool": call.tool_name, "args": args}
+        seen: Dict[str, Any] = {
+            "tool": call.tool_name,
+            "args": args,
+            "session": _session_key(ctx),
+        }
         if self.decide is not None:
             try:
                 seen["decision"] = self.decide(call.tool_name, args).decision
@@ -894,7 +1037,9 @@ class AgentChecksCapability(AbstractCapability[Any]):
     async def after_output_process(
         self, ctx: RunContext[Any], *, output_context: Any, output: Any
     ) -> Any:
-        verdict = self.checks.verdict_at(POST_RUN, {"output": output})
+        verdict = self.checks.verdict_at(
+            POST_RUN, {"output": output, "session": _session_key(ctx)}
+        )
         if verdict.action != "proceed" and self.record is not None:
             self.record(POST_RUN, verdict)
         if verdict.action == "retry":

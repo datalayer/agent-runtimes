@@ -297,8 +297,10 @@ describe('what the first save settles', () => {
 
 describe('writing a file afresh', () => {
   it('writes the canonical document: the spec’s keys in the spec’s order', () => {
-    const text = writeAgentspecYaml(AGENT_CATALOGUE['web-research']);
-    expect(text.startsWith('schema: agent/v1\nid: web-research\n')).toBe(true);
+    const text = writeAgentspecYaml(AGENT_CATALOGUE['web-investigator']);
+    expect(text.startsWith('schema: agent/v1\nid: web-investigator\n')).toBe(
+      true,
+    );
     expect(text.indexOf('\nname:')).toBeLessThan(
       text.indexOf('\nsystem_prompt:'),
     );

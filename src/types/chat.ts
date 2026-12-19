@@ -273,10 +273,27 @@ export interface HeaderButtonsConfig {
   onSettings?: () => void;
 }
 
+/** The elements of an empty state a host may leave out; all are drawn by default. */
+export interface EmptyStateShow {
+  /** The icon (an agent's face, or the brand's). */
+  icon?: boolean;
+  /** The name: the empty state's title. */
+  name?: boolean;
+  /** The description under the name. */
+  description?: boolean;
+  /** The openers, as chips. */
+  suggestions?: boolean;
+}
+
 /**
  * Empty state configuration
  */
 export interface EmptyStateConfig {
+  /**
+   * Which of the empty state's elements are drawn: the icon, the name, the
+   * description and the suggestions. Each is drawn unless said `false`.
+   */
+  show?: EmptyStateShow;
   /** Custom empty state icon */
   icon?: ReactNode;
   /** Empty state title */
@@ -592,6 +609,18 @@ export interface ChatCommonProps {
 
   /** Frontend tool definitions to register with the chat */
   frontendTools?: FrontendToolDefinition[];
+
+  /**
+   * Offer the chat's frontend tools to a browser's agent through WebMCP,
+   * by default: each tool that says nothing of `webmcp` is registered with
+   * the browser while the chat is mounted, and runs the same handler. A
+   * tool's own `webmcp` decides for itself; one a person must approve is
+   * never offered, and a consequential one only when it says `webmcp:
+   * true`. Left out, the reactor platform's `webmcp` option decides
+   * (`buildReactorFromPlugins(plugins, { webmcp: true })`), and that is off
+   * by default. A browser without WebMCP ignores it.
+   */
+  webmcp?: boolean;
 
   /**
    * Show an in-memory "ephemeral notebook" next to the chat, toggled from the
@@ -1516,6 +1545,18 @@ export interface ChatBaseProps {
    * These tools execute in the browser and their results are sent back to the agent.
    */
   frontendTools?: FrontendToolDefinition[];
+
+  /**
+   * Offer the chat's frontend tools to a browser's agent through WebMCP,
+   * by default: each tool that says nothing of `webmcp` is registered with
+   * the browser while the chat is mounted, and runs the same handler. A
+   * tool's own `webmcp` decides for itself; one a person must approve is
+   * never offered, and a consequential one only when it says `webmcp:
+   * true`. Left out, the reactor platform's `webmcp` option decides
+   * (`buildReactorFromPlugins(plugins, { webmcp: true })`), and that is off
+   * by default. A browser without WebMCP ignores it.
+   */
+  webmcp?: boolean;
 
   // ============ Ephemeral Notebook ============
 

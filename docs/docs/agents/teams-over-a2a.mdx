@@ -162,7 +162,10 @@ plays each beat's cue through the scene and judges it:
   served at (`--address <member>=<url>`, or the variable the scene's
   `deployment.addresses` names: a deployment's stable address, a runtime kept
   with `--keep`), asked with a key granted to its route (`--key
-  <member>=<key>`), its tool calls read off the working statuses of the
+  <member>=<key>`) or, a public deployment's address given no key, as a
+  visitor without an account with a visitor's token from ai-inference (which
+  spends that visitor's daily turns; the verdict says *played as a
+  visitor*), its tool calls read off the working statuses of the
   stream as `askA2APeer` reads them. A runtime Datalayer refuses or does not
   set up in time is the member's sentence; nothing crashes.
 - **One grammar**: what happens is recorded as the spans the Agent Inspector

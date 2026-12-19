@@ -21,7 +21,10 @@ and its rehearsal, the shape each beat's transcript must take.
   it is already served at (``--address member=URL``, or the variable the
   scene's ``deployment.addresses`` names: a deployment's stable address, a
   runtime kept with ``--keep``), asked with a key granted to its route
-  (``--key``) — reads the transcript from what happened and compares it to
+  (``--key``), or, a public deployment's address given no key, as a visitor
+  without an account, as the home page plays it (a visitor's token
+  ai-inference mints, which spends that visitor's daily turns; the verdict
+  says *played as a visitor*) — reads the transcript from what happened and compares it to
   the beat's expected lines, words and time. Each beat is **passed**,
   **failed** with what differed, or **not run** with why, in the Validate
   tab's words; the exit code is `agent specs validate`'s (1 when a beat failed,
@@ -38,6 +41,14 @@ and its rehearsal, the shape each beat's transcript must take.
   scene's recording beside the specs (``<id>/recording.json``) and names it
   in the scene's YAML (``rehearsal.recording``): what a stage plays, at its
   recorded pace, when the scene cannot play live.
+- ``agent scenes from-benchmark <evalset.json>`` makes a scene of each case
+  of a benchmark with people (``metadata.personas``), and with ``--stage``
+  the Stage that puts one on stage (`agent_runtimes.agent.scenes.benchmark`).
+  A scene with people is rehearsed whole, each person in their own name: on
+  this machine with agent-shield's tool rules deciding each call, with
+  ``--cloud`` at the entry's deployment with each person's key
+  (``--persona-key id=KEY``), a held call settled by the person who may
+  (`agent_runtimes.agent.scenes.personas`).
 - ``agent scenes build scene.py`` writes the scene spec a scene written in
   Python amounts to (``agent.scene``, ``agent.stage``), and
   ``agent scenes push`` keeps a scene in the person's Space as the Studio keeps
@@ -350,9 +361,18 @@ def _addresses_of(addresses: List[str], scene: Any) -> Dict[str, str]:
 
 
 def stage_here(scene: Any, *, agent: Optional[Callable[[Any], Any]] = None) -> Any:
-    """The scene's stage in this process: every member played here, or saying why it cannot be."""
+    """The scene's stage in this process: every member played here, or saying why it cannot be.
+
+    A scene with ``personas`` is played on this machine with no network
+    (`LocalDesk`): each person in their own name, each call decided by
+    agent-shield's tool rules over the scene's ``setting.policy``.
+    """
     from agent_runtimes.agent.scenes.stage import Stage, members_of, refused_here
 
+    if getattr(scene, "personas", None):
+        from agent_runtimes.agent.scenes.personas import LocalDesk, PersonaStage
+
+        return PersonaStage(scene, LocalDesk(scene))
     members, entry = members_of(scene)
     for member in members:
         if not member.reason:
@@ -375,13 +395,23 @@ def stage_in_cloud(
     that the runtime is given the secrets its connections declare and no
     other, then configured with it and served over A2A. One at an
     ``addresses`` entry is asked there instead, and nothing is launched for
-    it. A member the scene puts in the browser is played here, as the browser
+    it: with its key, or — a deployment's stable address given no key — as a
+    visitor without an account, with a visitor's token ai-inference mints as
+    the home page's (`visitor_token`), which spends that visitor's daily
+    turns. A member the scene puts in the browser is played here, as the browser
     plays it. A launch Datalayer refuses, or does not set up in time, is the
     member's sentence, never a crash; what its runtime says is to set up is
     the member's notes. Returns the stage and the launches, to finish.
     """
     from agent_runtimes.agent.launch import CloudRefused, NotSignedIn, launch_cloud
-    from agent_runtimes.agent.scenes.stage import Stage, members_of, refused_here
+    from agent_runtimes.agent.scenes.stage import (
+        Stage,
+        VisitorRefused,
+        deployment_origin,
+        members_of,
+        refused_here,
+        visitor_token,
+    )
     from agent_runtimes.client.agent_client import build_agent_runtimes_base_url
     from agent_runtimes.commands.agentspecs import BOOTSTRAP_AGENT_SPEC_ID, configure_on
 
@@ -400,12 +430,29 @@ def stage_in_cloud(
             member.reason = refused_here(member)
             continue
         if member.address:
-            if not member.key:
-                member.reason = (
-                    f"{member.name} is served at {member.address} and answers a key granted "
-                    f"to its route: give it with --key {member.id}=<key> "
-                    f"(or DATALAYER_SCENE_KEY_{member.id.upper().replace('-', '_')})."
-                )
+            if member.key:
+                continue
+            if deployment_origin(member.address):
+                # A deployment's stable address, and no key: played as a
+                # visitor without an account, as the home page plays it.
+                try:
+                    member.key = visitor_token(
+                        member.address, str(member.document.get("id") or member.id)
+                    )
+                except VisitorRefused as refused:
+                    member.reason = (
+                        f"{member.name} is served at {member.address}, and no visitor plays it: "
+                        f"{refused} Give a key granted to its route with --key {member.id}=<key>."
+                    )
+                    continue
+                member.visitor = True
+                status(f"{member.name} is played as a visitor at {member.address}.")
+                continue
+            member.reason = (
+                f"{member.name} is served at {member.address} and answers a key granted "
+                f"to its route: give it with --key {member.id}=<key> "
+                f"(or DATALAYER_SCENE_KEY_{member.id.upper().replace('-', '_')})."
+            )
             continue
         try:
             launch = launch_cloud(
@@ -448,6 +495,47 @@ def stage_in_cloud(
     return Stage(members, entry), launches
 
 
+def persona_stage_in_cloud(
+    scene: Any,
+    *,
+    keys: Dict[str, str],
+    addresses: Dict[str, str],
+    ai_agents_url: Optional[str] = None,
+) -> Any:
+    """Make the stage of a scene with people on Datalayer: the entry at its address, each person with their key.
+
+    The entry is asked where it is already served (``--address``, or the
+    variable the scene's deployment names): a deployment shared with every
+    person of the scene. A held call is settled at ai-agents with the
+    settling person's key. Refused in a sentence when the address or a key
+    is missing.
+    """
+    from agent_runtimes.agent.scenes.personas import (
+        CloudDesk,
+        DeskRefused,
+        PersonaStage,
+    )
+    from agent_runtimes.commands.tool_approvals import _resolve_base_url
+
+    entry = scene.entry_of()
+    address = addresses.get(entry, "")
+    if not address:
+        raise typer.BadParameter(
+            f"{scene.id} has people: its entry '{entry}' is asked at a deployment shared with them, "
+            f"given with --address {entry}=URL; no runtime is launched for it."
+        )
+    try:
+        desk = CloudDesk(
+            scene,
+            address=address,
+            keys=keys,
+            ai_agents_url=_resolve_base_url(ai_agents_url),
+        )
+    except DeskRefused as refused:
+        raise typer.BadParameter(str(refused)) from None
+    return PersonaStage(scene, desk)
+
+
 def say_beat(verdict: Any) -> None:
     """One beat's verdict, then its transcript, indented."""
     said = f" — {verdict.says}" if verdict.says else ""
@@ -483,7 +571,12 @@ def scenes_rehearse(
     keys: List[str] = typer.Option(
         None,
         "--key",
-        help="With --cloud: a key granted to a member's A2A route, as member=KEY (or DATALAYER_SCENE_KEY_<MEMBER>).",
+        help=(
+            "With --cloud: a key granted to a member's A2A route, as member=KEY (or DATALAYER_SCENE_KEY_<MEMBER>). "
+            "A member at a public deployment's address given no key is played as a visitor without an account, "
+            "as the home page plays it: ai-inference mints a visitor's token for its agent, and each beat spends "
+            "one of that visitor's daily turns."
+        ),
     ),
     addresses: List[str] = typer.Option(
         None,
@@ -511,10 +604,23 @@ def scenes_rehearse(
         dir_okay=False,
         help="Also write what was played as a transcript (JSON, version 1): what `agent scenes record` keeps.",
     ),
+    persona_key: List[str] = typer.Option(
+        None,
+        "--persona-key",
+        help=(
+            "With --cloud, on a scene with people: a person's key, as id=KEY (or DATALAYER_SCENE_PERSONA_KEY_<ID>). "
+            "Each person is asked in their own name, and settles a held call with their key."
+        ),
+    ),
 ) -> None:
     """Play each beat's cue through the scene and check the transcript.
 
     The transcript is compared to what the rehearsal expects.
+
+    With --cloud, a member at a public deployment's address (--address, or the
+    scene's variable) and no --key is played as a visitor without an account,
+    as the home page plays it: a visitor's token from ai-inference, and each
+    beat spends one of that visitor's daily turns. The verdict says so.
 
     Exit 1 when a beat failed, 3 when one was not run, 0 when every beat passed.
     """
@@ -554,8 +660,27 @@ def scenes_rehearse(
         if as_json
         else (lambda message: console.print(message, highlight=False))
     )
+    persons = [person.id for person in getattr(scene, "personas", None) or []]
+    if persona_key and not persons:
+        raise typer.BadParameter(
+            f"{scene.id} has no people: --persona-key names nobody."
+        )
+    if persona_key and not cloud:
+        raise typer.BadParameter(
+            "--persona-key is for --cloud: on this machine each person is named by a token in their name."
+        )
     try:
-        if cloud:
+        if persons and cloud:
+            from agent_runtimes.agent.scenes.personas import persona_keys
+
+            try:
+                given = persona_keys(persona_key or [], persons)
+            except ValueError as refused:
+                raise typer.BadParameter(str(refused)) from None
+            stage = persona_stage_in_cloud(
+                scene, keys=given, addresses=_addresses_of(addresses or [], scene)
+            )
+        elif cloud:
             stage, launches = stage_in_cloud(
                 scene,
                 keys=_keys_of(
@@ -571,6 +696,14 @@ def scenes_rehearse(
         else:
             stage = stage_here(scene)
         for member in stage.members.values():
+            if getattr(member, "visitor", False):
+                notes.append(
+                    f"{member.name} played as a visitor at {member.address}: a visitor's token "
+                    "from ai-inference, as the home page plays it; each beat spent one of that "
+                    "visitor's daily turns."
+                )
+                if not as_json:
+                    console.print(f"  · {notes[-1]}", highlight=False)
             for note in getattr(member, "notes", None) or []:
                 notes.append(f"{member.name}, on its runtime: {note}")
                 if not as_json:
@@ -765,6 +898,95 @@ def scenes_build(
     console.print(
         f"[green]✓[/green] {written.spec.name} written to {out}.", highlight=False
     )
+
+
+def benchmark_yaml(document: Dict[str, Any], source: str) -> str:
+    """Write a scene or a Stage made from a benchmark as YAML: its keys in their order, the same text each time."""
+    import yaml
+
+    header = (
+        "# Copyright (c) 2025-2026 Datalayer, Inc.\n"
+        "# Distributed under the terms of the Modified BSD License.\n\n"
+        f"# Made by `agent scenes from-benchmark` from {source}: change the benchmark, then make it again.\n\n"
+    )
+    return header + yaml.safe_dump(
+        document,
+        sort_keys=False,
+        allow_unicode=True,
+        width=100,
+        default_flow_style=False,
+    )
+
+
+@app.command(name="from-benchmark")
+def scenes_from_benchmark(
+    path: Path = typer.Argument(
+        ...,
+        dir_okay=False,
+        exists=True,
+        help="A benchmark with people: an evalset (*.evalset.json) that names metadata.personas.",
+    ),
+    out: Path = typer.Option(
+        None,
+        "--out",
+        "-o",
+        file_okay=False,
+        help="The folder the scenes are written to: the installed agentspecs' scenes when unsaid.",
+    ),
+    stage: bool = typer.Option(
+        False,
+        "--stage",
+        help="Also write the Stage that puts one of them on stage: stages/<benchmark>.yaml beside the scenes folder.",
+    ),
+) -> None:
+    """Make a scene of each case of a benchmark with people, and write them as YAML.
+
+    One scene per case, named <benchmark>-<case>: the turns are its beats, each
+    cued by the person who plays it (said, approved, declined or simulated),
+    the decisions it expects are its rehearsal's, its stage is drawn with the
+    hero backdrop. The same evalset writes the same files. Refused, in a
+    sentence, when the evalset stages nobody or a scene is not one.
+    """
+    from agent_runtimes.agent.scenes.benchmark import (
+        BenchmarkRefused,
+        benchmark_id,
+        scenes_of_benchmark,
+        stage_of_benchmark,
+    )
+
+    module = _require_scenes()
+    try:
+        spec = json.loads(path.read_text())
+    except ValueError:
+        console.print(f"[red]✗[/red] {path} is not JSON.", highlight=False)
+        raise typer.Exit(1)
+    if not isinstance(spec, dict):
+        console.print(f"[red]✗[/red] {path} is not an evalset.", highlight=False)
+        raise typer.Exit(1)
+    try:
+        documents = scenes_of_benchmark(spec)
+    except BenchmarkRefused as refused:
+        console.print(f"[red]✗[/red] {refused}", highlight=False)
+        raise typer.Exit(1)
+    folder = out or Path(module.__file__).parent
+    folder.mkdir(parents=True, exist_ok=True)
+    for document in documents:
+        written = folder / f"{document['id']}.yaml"
+        written.write_text(benchmark_yaml(document, path.name))
+        console.print(
+            f"[green]✓[/green] {document['emoji']}  {document['name']}: {written}",
+            highlight=False,
+        )
+    if stage:
+        stages = folder.parent / "stages" if folder.name == "scenes" else folder
+        stages.mkdir(parents=True, exist_ok=True)
+        staged = stage_of_benchmark(spec, documents)
+        written = stages / f"{benchmark_id(spec)}.yaml"
+        written.write_text(benchmark_yaml(staged, path.name))
+        console.print(
+            f"[green]✓[/green] The Stage {staged['id']}, staging {staged['scene']}: {written}",
+            highlight=False,
+        )
 
 
 @app.command(name="push")

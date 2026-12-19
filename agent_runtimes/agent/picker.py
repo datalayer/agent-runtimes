@@ -36,6 +36,7 @@ from agent_runtimes.agent.paused import (
     ON_DATALAYER,
     ON_THIS_MACHINE,
     PLACE_TITLES,
+    WEB_SESSIONS,
     Paused,
     _ago,
     grouped,
@@ -112,14 +113,14 @@ def why_not(action: str, row: Paused, *, signed_in: bool = True) -> str:
         if not here and row.state != "open":
             return (
                 f"Session {row.session_address} is paused on Datalayer, with no runtime running it: "
-                "resume it first, then fork it (`/sessions fork`), or on its page at https://datalayer.ai/sessions."
+                f"resume it first, then fork it (`/sessions fork`), or on its page at {WEB_SESSIONS}."
             )
         return ""
     if action == "export":
         if not here and row.state != "open":
             return (
                 f"Session {row.session_address} is paused on Datalayer, with no runtime running it: "
-                "its conversation is read on its page at https://datalayer.ai/sessions, or resume it first."
+                f"its conversation is read on its page at {WEB_SESSIONS}, or resume it first."
             )
         return ""
     if action == "delete":
@@ -133,7 +134,7 @@ def why_not(action: str, row: Paused, *, signed_in: bool = True) -> str:
         if not here and row.state != "open":
             return (
                 f"Session {row.session_address} is paused on Datalayer, with no runtime running it: "
-                "delete it on its page at https://datalayer.ai/sessions, or resume it first."
+                f"delete it on its page at {WEB_SESSIONS}, or resume it first."
             )
         return ""
     if action == "start_over":

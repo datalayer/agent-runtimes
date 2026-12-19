@@ -126,7 +126,7 @@ describe('what each layout asks of the workspace', () => {
 
   it('draws the catalogue as each agent says', () => {
     expect(
-      agentLayoutOptions(AGENT_CATALOGUE['web-research']).pageLayout,
+      agentLayoutOptions(AGENT_CATALOGUE['web-investigator']).pageLayout,
     ).toBeUndefined();
     expect(
       agentLayoutOptions(AGENT_CATALOGUE['quote-calculator'])

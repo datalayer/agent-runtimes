@@ -252,7 +252,11 @@ class StageMember:
     address: str = ""
     """Where it is served over A2A, when it is asked there rather than in this process."""
     key: str = ""
-    """A key granted to its A2A route, sent as a bearer token."""
+    """A key granted to its A2A route, sent as a bearer token; or, for a
+    member played as a visitor, the visitor's token ai-inference minted."""
+    visitor: bool = False
+    """It is played as a visitor without an account: a public deployment
+    asked with a visitor's token (`visitor_token`), as the home page plays it."""
     notes: List[str] = field(default_factory=list)
     """What its runtime says is to set up — an agent or a server the catalogue
     does not offer by default — kept as the verdict's notes; it plays all the
@@ -260,6 +264,9 @@ class StageMember:
     accepts: Tuple[str, ...] = ACCEPTED_OUTPUT_MODES
     """The formats it is asked for over A2A (``acceptedOutputModes``): the
     scene's own (`accepted_of`)."""
+    context_id: str = ""
+    """The conversation it is asked in over A2A (``contextId``), when the
+    asks are one conversation: a person's turns of a scene with personas."""
 
     @property
     def transcript_member(self) -> SceneMember:
@@ -298,6 +305,9 @@ class A2AAnswer:
     """The components of the catalogue its surfaces drew, when it drew any:
     what the answer was shown with, which only its surfaces say (its words
     hold a table at most)."""
+    ended: str = ""
+    """The task's last state, as the stream said it (``input-required``
+    when it waits on a person)."""
 
 
 @dataclass
@@ -417,6 +427,67 @@ def _steps_of(parts: Any, metadata: Any = None) -> List[A2AStep]:
     return steps
 
 
+#: A deployment's stable address over A2A: ai-agents' host, its slug.
+DEPLOYMENT_A2A = re.compile(
+    r"^(?P<origin>https?://[^/]+)/api/ai-agents/v1/agents/deployments/at/(?P<slug>[a-z0-9-]+)/a2a/?$"
+)
+
+#: Where ai-inference mints a visitor's token, under the deployment's host.
+ANONYMOUS_TOKEN_PATH = "/api/ai-inference/v1/anonymous/token"
+
+
+class VisitorRefused(RuntimeError):
+    """Why no visitor's token was minted for a member, in a sentence."""
+
+
+def deployment_origin(address: str) -> str:
+    """The host a deployment's stable A2A address is under, or ``""`` when it is none."""
+    matched = DEPLOYMENT_A2A.match(address.strip())
+    return matched.group("origin") if matched else ""
+
+
+def visitor_token(address: str, agent: str, *, client: Any = None) -> str:
+    """A visitor's token for the agent served at a deployment's stable address.
+
+    Minted by ai-inference under the same host (``POST /anonymous/token``,
+    ``{"agent": <its spec id>}``), as the home page mints it for a visitor
+    without an account: a new visitor, whose daily turns the rehearsal
+    spends. Held, never shown. `VisitorRefused` in a sentence when the
+    address is no deployment's or ai-inference mints none.
+    """
+    import httpx
+
+    origin = deployment_origin(address)
+    if not origin:
+        raise VisitorRefused(
+            f"{address} is not a deployment's address over A2A "
+            "(…/api/ai-agents/v1/agents/deployments/at/<slug>/a2a): no visitor plays it."
+        )
+    http = client or httpx.Client(timeout=30.0)
+    try:
+        answered = http.post(origin + ANONYMOUS_TOKEN_PATH, json={"agent": agent})
+    except httpx.HTTPError as error:
+        raise VisitorRefused(
+            f"ai-inference at {origin} did not answer ({type(error).__name__})."
+        ) from None
+    finally:
+        if client is None:
+            http.close()
+    try:
+        said = answered.json()
+    except ValueError:
+        said = {}
+    token = str((said or {}).get("token") or "") if isinstance(said, dict) else ""
+    if answered.status_code >= 300 or not token:
+        detail = (said or {}).get("detail") if isinstance(said, dict) else None
+        raise VisitorRefused(
+            f"ai-inference minted no visitor's token for {agent} ({answered.status_code}"
+            f"{': ' + str(detail) if detail else ''})."
+        )
+    hold(token)
+    return token
+
+
 async def ask_over_a2a(member: StageMember, request: str) -> A2AAnswer:
     """Ask a member served over A2A, streaming (``SendStreamingMessage``), as the page does.
 
@@ -435,6 +506,7 @@ async def ask_over_a2a(member: StageMember, request: str) -> A2AAnswer:
                 "messageId": uuid.uuid4().hex,
                 "role": "ROLE_USER",
                 "parts": [{"text": request}],
+                **({"contextId": member.context_id} if member.context_id else {}),
             },
             "configuration": {
                 "returnImmediately": False,
@@ -521,10 +593,11 @@ async def ask_over_a2a(member: StageMember, request: str) -> A2AAnswer:
             final,
             tuple(steps),
             failed=f"{member.name} {how}{': ' + final if final else '.'}",
+            ended=ended,
         )
     answer = "\n".join(text for text in texts.values() if text) or final
     drawn = tuple(node for nodes in shown.values() for node in nodes)
-    return A2AAnswer(answer, tuple(steps), components=drawn)
+    return A2AAnswer(answer, tuple(steps), components=drawn, ended=ended)
 
 
 class Stage:

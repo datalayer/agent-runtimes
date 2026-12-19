@@ -13,6 +13,7 @@ and how its agent is reached for a call.
 from __future__ import annotations
 
 import copy
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, List, Literal, Optional
@@ -34,6 +35,8 @@ from agent_runtimes.addresses.operations import (
     call_operation,
 )
 from agent_runtimes.types import AgentSpec
+
+logger = logging.getLogger(__name__)
 
 #: What an agent is to the people and agents that reach it (its `poppy.json` says).
 Role = Literal["company", "personal", "app"]
@@ -110,6 +113,7 @@ class AddressedAgent:
         elapsed = timed()
         usage: Dict[str, int] = {}
         status = 200
+        asked = False
         try:
             operation = self.operation(operation_id)
             if operation.pap and interface != APPROVED_INTERFACE:
@@ -119,11 +123,22 @@ class AddressedAgent:
             )
         except OperationError as error:
             status = error.status
+            asked = error.asked
             raise
         except Exception:
             status = 500
             raise
         finally:
+            _count_call(
+                interface,
+                caller,
+                status,
+                # A name of its own spec only, never what a caller wrote.
+                operation=operation_id
+                if any(known.operation_id == operation_id for known in self.operations)
+                else "",
+                asked=asked,
+            )
             if self.calls is not None:
                 self.calls.record(
                     CallRecord(
@@ -143,6 +158,50 @@ class AddressedAgent:
         if self.hosts is not None:
             document["servers"] = [{"url": self.hosts.api}]
         return document
+
+
+#: Which way a call of each address came, as Agent Server's Traffic says it
+#: (`sessions.events.VIAS`): the operation a person approved, performed at
+#: the agent host, came through their personal agent (PAP).
+VIA_OF_INTERFACE = {"mcp": "mcp", "api": "api", "web": "web", APPROVED_INTERFACE: "pap"}
+
+
+def _count_call(
+    interface: str,
+    caller: Optional[Caller],
+    status: int,
+    *,
+    operation: str = "",
+    asked: bool = False,
+) -> None:
+    """A call answered, or failed, counted with the minute's traffic
+    (`sessions.traffic`) under the operation it called: of a visitor when
+    nobody said who they are, else of a caller who did, who may then report
+    how it went, on the way their call came. A call refused before the agent
+    was asked (4xx) is no turn; one the agent was ``asked`` and did not
+    answer to its schema (422, asked twice) is a turn that failed.
+
+    Never raises: the call's own outcome and its record go on whatever
+    becomes of its count.
+    """
+    try:
+        from agent_runtimes.sessions.traffic import SIGNED_IN, VISITOR, traffic
+
+        if 400 <= status < 500 and not asked:
+            return
+        who = caller.rate_key if caller is not None and caller.uid else ""
+        via = VIA_OF_INTERFACE[interface]
+        counter = traffic()
+        counter.turn(
+            via,
+            SIGNED_IN if who else VISITOR,
+            failed=status >= 400,
+            operation=operation,
+        )
+        if who and status < 400:
+            counter.answered(who, via)
+    except Exception as error:  # noqa: BLE001 - counting never fails a call
+        logger.warning("A call by %r was not counted: %s", interface, error)
 
 
 def role_of(app: AgentSpec) -> Role:

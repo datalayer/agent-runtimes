@@ -66,8 +66,8 @@ describe('the instant checks', () => {
     for (const [id, check] of Object.entries(checks)) {
       expect(check.problems, id).toEqual([]);
     }
-    expect(checks['web-research'].verdict).toBe(PASSES);
-    expect(checks['web-research'].setup).toEqual([]);
+    expect(checks['web-investigator'].verdict).toBe(PASSES);
+    expect(checks['web-investigator'].setup).toEqual([]);
     // Its agent is out of the picker: it still runs it, and names it as setup.
     expect(checks['inbox-triage'].setup).toEqual([
       'The agent “mail-triage:0.0.1” is not enabled.',

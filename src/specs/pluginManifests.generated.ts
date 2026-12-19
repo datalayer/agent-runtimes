@@ -1737,6 +1737,60 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
         "*"
       ],
       "version": "1.0.0"
+    },
+    {
+      "activation_events": [],
+      "author": "",
+      "compatibility": {
+        "api_version": "v1",
+        "max_reactor_version": null,
+        "min_reactor_version": "0.1.0"
+      },
+      "config_schema": {},
+      "contribution_points": [],
+      "deactivation_events": [],
+      "dependencies": [],
+      "description": "Payment over HTTP: a server answers 402 Payment Required with what it asks, and the client pays and asks again with the payment in a header, settled in stablecoins. Planned, not in agents yet: when it is, each payment an exact proposal the person approves, made at most once.",
+      "display_name": "x402",
+      "emoji": "",
+      "extension": "agent-protocols",
+      "frontend_dependencies": [],
+      "metadata": {
+        "points": [],
+        "protocol": {
+          "agentspec_block": null,
+          "connects": "Websites and APIs that ask to be paid for a request",
+          "description": "Payment over HTTP: a server answers 402 Payment Required with what it asks, and the client pays and asks again with the payment in a header, settled in stablecoins. Planned, not in agents yet: when it is, each payment an exact proposal the person approves, made at most once.",
+          "id": "x402",
+          "layer": "commerce",
+          "name": "x402",
+          "packages": {
+            "python": [],
+            "typescript": []
+          },
+          "protocol_tools": [],
+          "publisher": "Coinbase, with the x402 Foundation",
+          "roles": [
+            "payer"
+          ],
+          "spec_url": "https://www.x402.org",
+          "spec_version": "v2",
+          "status": "planned",
+          "version": "0.0.1"
+        }
+      },
+      "name": "agent-runtimes.protocols.x402",
+      "octicon": "globe",
+      "optional_frontend_dependencies": [],
+      "package": "agent-runtimes",
+      "tags": [
+        "agent-protocols",
+        "commerce"
+      ],
+      "tenant_scopes": [
+        "*"
+      ],
+      "version": "1.0.0"
     }
   ]
 };

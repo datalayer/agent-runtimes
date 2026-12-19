@@ -70,6 +70,10 @@ def seconds_of(duration: str) -> Optional[float]:
 def scene_names(scene: Any) -> Dict[str, str]:
     """Every name a line may use, lowercased, to the id it stands for (agentspecs' ``_names``)."""
     names: Dict[str, str] = {PERSON.lower(): PERSON}
+    # A person of the scene speaks as the audience does: *Sarah → Accounting Agent*.
+    for person in getattr(scene, "personas", None) or []:
+        names[person.id.lower()] = person.id
+        names[person.name.lower()] = person.id
     for member in scene.cast_of():
         names[member.member.lower()] = member.member
         if member.persona.name:
@@ -548,6 +552,13 @@ async def rehearse(
     told : callable, optional
         Told each beat's verdict as it comes.
     """
+    if getattr(scene, "personas", None):
+        # People in it: played whole, as one story, and judged once it is over.
+        from agent_runtimes.agent.scenes.personas import rehearse_personas
+
+        return await rehearse_personas(
+            scene, stage, where=where, beats=beats, told=told
+        )
     names = scene_names(scene)
     verdict = RehearsalVerdict(scene=scene.id, name=scene.name, where=where)
     wanted = set(beats or [])

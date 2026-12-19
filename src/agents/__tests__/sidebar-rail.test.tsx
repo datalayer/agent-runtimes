@@ -114,7 +114,7 @@ describe('the rail', () => {
   });
 
   it("holds an agent's rules, activity and computer, each with its line icon", () => {
-    const app = AGENT_CATALOGUE['web-research'];
+    const app = AGENT_CATALOGUE['web-investigator'];
     const plugins = [
       defineAgentRulesPlugin(app),
       defineAgentActivityPlugin(app),

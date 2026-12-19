@@ -12,7 +12,8 @@
  * `/embed/`.
  *
  * A host does not load it: it loads `datalayer-agent.js`, the classic script
- * beside it (`loader.ts`), which imports this. A module has no
+ * beside it (Reactor's embed loader, `@datalayer/reactor/embed`, written by
+ * `vite.embed.config.ts`), which imports this. A module has no
  * `document.currentScript`, so where that script is — the default origin, and
  * the stylesheet beside it — is told from this module's own address.
  *

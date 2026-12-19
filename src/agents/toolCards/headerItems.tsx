@@ -499,7 +499,7 @@ export function HeaderItemsPanel({
 }): JSX.Element {
   return (
     <Box
-      as="section"
+      role="region"
       aria-label={title}
       data-header-panel=""
       display="flex"

@@ -72,6 +72,7 @@ import {
 } from '../../agents/agent';
 import type { ProtocolConfig } from '../../../types/protocol';
 import { namedFrontendTools } from '../../../tools/frontendToolNames';
+import { embedPolicedTools } from '../../embed/embedTools';
 import {
   targetRunsAgentInPage,
   type SandboxTarget,
@@ -252,6 +253,10 @@ type ChatControls = {
 };
 
 /** No editor: the conversation on its own. */
+
+/** Said under the prompt while a message waits for its agent: sent by itself once the agent answers. */
+export const MESSAGE_WAITS =
+  'The agent is starting. Your message is sent as soon as it answers.';
 
 /**
  * How fast the full-screen control breathes once it starts asking.
@@ -715,6 +720,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
       const send = controlsRef.current?.send;
       if (!send) {
         heldForAdapter.current.push([message, forwardedProps]);
+        setTransient(MESSAGE_WAITS);
         return;
       }
       send(message, forwardedProps);
@@ -765,6 +771,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
       0,
       heldForAdapter.current.length,
     );
+    setTransient(said => (said === MESSAGE_WAITS ? null : said));
     for (const [message, forwardedProps] of held) {
       sayThread();
       controlsRef.current?.send(message, forwardedProps);
@@ -1288,16 +1295,22 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
    * spec names none of these: they follow the plugin.
    */
   const commandTools = useAgentCommandTools();
+  // Embedded, only what its owner offers, each exposed through WebMCP or
+  // not as they said (`embed/embedTools`): applied where the lists are
+  // made, so nothing downstream holds a tool the policy leaves out.
+  const toolPolicy = chatExtras.toolPolicy;
   const agentTools = useMemo(() => {
-    if (commandTools.length === 0) {
-      return namedFrontendTools(notebookTools);
-    }
     const taken = new Set(notebookTools.map(tool => tool.name));
-    return namedFrontendTools([
-      ...notebookTools,
-      ...commandTools.filter(tool => !taken.has(tool.name)),
-    ]);
-  }, [notebookTools, commandTools]);
+    const named = namedFrontendTools(
+      commandTools.length === 0
+        ? notebookTools
+        : [
+            ...notebookTools,
+            ...commandTools.filter(tool => !taken.has(tool.name)),
+          ],
+    );
+    return toolPolicy ? embedPolicedTools(named, toolPolicy) : named;
+  }, [notebookTools, commandTools, toolPolicy]);
   /*
    * The frontend tools for an agent on a server: the active surface's
    * contributions (the notebook's live cell tools, for example), a host
@@ -1313,19 +1326,19 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   const handedBundles = chatExtras.agentToolBundles;
   const pageTools = useMemo(() => {
     const own = notebookTools;
-    if (!handedBundles?.length) {
-      return namedFrontendTools(own);
-    }
-    const handed = agentBundleToolDefinitions(
-      bundles.filter(bundle => handedBundles.includes(bundle.id)),
-      reactor,
-    );
+    const handed = handedBundles?.length
+      ? agentBundleToolDefinitions(
+          bundles.filter(bundle => handedBundles.includes(bundle.id)),
+          reactor,
+        )
+      : [];
     const taken = new Set(own.map(tool => tool.name));
-    return namedFrontendTools([
+    const named = namedFrontendTools([
       ...own,
       ...handed.filter(tool => !taken.has(tool.name)),
     ]);
-  }, [notebookTools, handedBundles, bundles, reactor]);
+    return toolPolicy ? embedPolicedTools(named, toolPolicy) : named;
+  }, [notebookTools, handedBundles, bundles, reactor, toolPolicy]);
   // The page's sandbox, while the agent turned here runs its code in it.
   pageSandboxRef.current =
     inPage && holdsBrowserCodeTool(agentTools)
@@ -1713,8 +1726,8 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   /*
    * The agent's ULID (`GET …/api/v1/runtime-agents`), under which its
    * sessions are addressed (`/api/v1/agents/{agent_uid}/sessions…`): asked
-   * once per runtime and agent, with the token the runtime takes. Until it
-   * is known, nothing of the agent's sessions is asked and the agent's
+   * until the runtime lists the agent, with the token the runtime takes. Until
+   * it is known, nothing of the agent's sessions is asked and the agent's
    * protocol is not made: the chat does not connect on a guess.
    */
   const agentUidFound = useAgentUid({
@@ -2824,7 +2837,10 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
               // placeholder does: a dead control with no explanation is worse
               // than an absent one.
               disabled={chatDisabled}
-              disableReason={disabledReason}
+              // While the visitor's key is asked for, the key's indicator
+              // says so (its icon glows, its tooltip has the words): no line
+              // that takes room under the title and then leaves.
+              disableReason={anonymousValidating ? undefined : disabledReason}
               protocol={protocol}
               /*
                 The page's own tools — a host page's functions, an
@@ -2899,6 +2915,8 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
                 ) : undefined
               }
               emptyState={{
+                // The host's choice of what is drawn (all four by default).
+                show: config?.emptyState,
                 // An agent's own face, at the page's size of the three:
                 // the thing a person's eye lands on first.
                 icon: presence?.face ? (
@@ -3040,9 +3058,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
                     ]
                   : []),
                 // The temporary key's clock.
-                ...(anonymousState &&
-                !anonymousState.validating &&
-                !anonymousState.refused
+                ...(anonymousState && !anonymousState.refused
                   ? [
                       {
                         key: 'anonymous-key-clock',

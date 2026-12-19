@@ -192,7 +192,7 @@ describe("the catalogue's pages", () => {
 
 describe('which agents have a page', () => {
   it('is a chat, a widget or a worker with a page or split layout', () => {
-    expect(hasAgentPage(AGENT_CATALOGUE['web-research'])).toBe(false);
+    expect(hasAgentPage(AGENT_CATALOGUE['web-investigator'])).toBe(false);
     expect(hasAgentPage(AGENT_CATALOGUE['quote-calculator'])).toBe(true);
     expect(hasAgentPage(AGENT_CATALOGUE['inbox-triage'])).toBe(true);
     expect(hasAgentPage(AGENT_CATALOGUE['ship-or-fix'])).toBe(false);

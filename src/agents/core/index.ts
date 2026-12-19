@@ -941,6 +941,13 @@ export type AgentChatExtrasValue = {
    */
   agentToolBundles?: string[];
   /**
+   * The tools an embedded agent offers, as its owner decided on the
+   * server (`@datalayer/reactor/embed`): the chat hands its agent, and
+   * registers through WebMCP, only what the policy lists. Left out, every
+   * tool is offered as it says itself.
+   */
+  toolPolicy?: import('@datalayer/reactor/embed').EmbedToolPolicy;
+  /**
    * Take the composer off the screen, live.
    *
    * The chat plugin's `hidePrompt` is configuration — set once when the

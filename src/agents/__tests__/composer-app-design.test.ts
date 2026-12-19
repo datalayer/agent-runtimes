@@ -240,13 +240,13 @@ describe('the toolbox: what the plugins contribute, each arriving with its examp
     expect(again.data).toBe(once.data);
     expect(again.id).toBe('protocol-0');
     expect(parseAgentspec(once.data).app.protocols).toEqual(['poppy']);
-    // No protocol is planned: TAP ships as a draft at test merchants,
-    // so every protocol is offered to add, and TAP added is taken.
+    // Planned, x402 is listed and not offered to add; every other is, TAP
+    // (a draft at test merchants) with them, and TAP added is taken.
     const protocols = OFFERED.filter(part => part.id.startsWith('protocol:'));
     expect(protocols.map(part => part.id)).toContain('protocol:tap');
     expect(
       protocols.filter(part => !part.enabled).map(part => part.id),
-    ).toEqual([]);
+    ).toEqual(['protocol:x402']);
     const tap = protocols.find(part => part.id === 'protocol:tap')!;
     expect(parseAgentspec(withPartAdded(fresh(), tap).data).problems).toEqual(
       [],

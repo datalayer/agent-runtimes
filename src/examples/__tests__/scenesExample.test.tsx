@@ -161,14 +161,15 @@ describe('the stage of a scene', () => {
   });
 
   it('serves each member on a runtime on a local port of its own, Accounting on 8767', () => {
+    // The accounting benchmark's scenes come first in the catalogue, and cast the Bookkeeper.
     expect(sceneRuntimeMembers()).toEqual([
+      'accounting',
       'online-shop-demo',
       'code-explainer',
       'crop-monitoring',
       'disaster-assessment',
       'change-detection',
       'month-end-close',
-      'accounting',
     ]);
     // What serve_scenes.py gives by the same rule.
     expect(sceneRuntimePorts()).toEqual({

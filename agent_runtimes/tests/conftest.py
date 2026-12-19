@@ -112,6 +112,37 @@ def _environment_prices_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> No
 
 
 @pytest.fixture(autouse=True)
+def _shield_home_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> Iterator[None]:
+    """Each test keeps the agent's key, its receipts and its deferrals in a
+    directory of its own: never the person's ``~/.agent-shield``, read or written.
+
+    Yields
+    ------
+    None
+        While the test runs.
+    """
+    from agent_runtimes.guardrails import aarm
+
+    monkeypatch.setenv("AGENT_SHIELD_HOME", str(tmp_path / "agent-shield"))
+    monkeypatch.delenv(aarm.SIGNING_URL_VARIABLE, raising=False)
+    aarm.forget_processes_keys()
+    yield
+    aarm.forget_processes_keys()
+
+
+@pytest.fixture(autouse=True)
+def _harness_home_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> None:
+    """Each test's harness reads its own skills from a home of its own: the
+    person's ``~/.claude/skills`` is never searched, nor set aside.
+    """
+    from agent_runtimes.guardrails import harness_permissions
+
+    # Beside the test's directory, not in it: a test may check that stays empty.
+    home = tmp_path.parent / f"{tmp_path.name}-harness-home"
+    monkeypatch.setattr(harness_permissions, "harness_home", lambda: home)
+
+
+@pytest.fixture(autouse=True)
 def _agent_preferences_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> None:
     """Each test keeps `agent`'s preferences (the default agentspec) in a file
     of its own: never the person's ``~/.datalayer/agent.json``, read or written.

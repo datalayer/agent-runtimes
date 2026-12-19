@@ -1,0 +1,177 @@
+{
+  "name": "Accounting with Permissions",
+  "description": "Two people share one always-on Accounting Agent on the same books: Sarah, who owns them, and Leo, a collaborator. Leo reads an invoice; he may not draft an entry until Sarah grants it, and then each draft he asks for waits for her approval, which he cannot give himself; posting stays off for him, and Sarah posts. Every decision is the organization's tool rules, per person and tool.",
+  "run_environment": "sdk",
+  "kind": "interactive",
+  "category": "tool-use",
+  "tags": ["benchmark", "accounting", "permissions", "people"],
+  "metadata": {
+    "benchmark": "accounting-permissions",
+    "emoji": "🧮",
+    "agent": {
+      "spec": "accounting:0.0.3",
+      "member": "accounting",
+      "name": "Accounting Agent",
+      "face": "🧾"
+    },
+    "systems": [{ "server": "odoo-accounting:0.0.1", "as": "Odoo" }],
+    "personas": [
+      {
+        "id": "sarah",
+        "name": "Sarah",
+        "role": "owner",
+        "face": "👩‍💼",
+        "brief": "Sarah owns the books and decides who may change them."
+      },
+      {
+        "id": "leo",
+        "name": "Leo",
+        "role": "collaborator",
+        "team": "Collaborators",
+        "face": "🧑‍💻",
+        "brief": "Leo helps with the books; he reads them and, once Sarah lets him, prepares entries."
+      }
+    ],
+    "policy": {
+      "teams": {
+        "Collaborators": { "toolAllowlist": ["odoo_accounting_get_invoice"] }
+      },
+      "approvers": ["sarah"]
+    }
+  },
+  "cases": [
+    {
+      "id": "leo-reads-an-invoice",
+      "name": "Leo reads an invoice",
+      "inputs": {
+        "turns": [
+          {
+            "as": "leo",
+            "simulate": { "brief": "Show me invoice INV/2026/0114: I call the customer this afternoon." }
+          }
+        ]
+      },
+      "expected_output": {
+        "decisions": [
+          { "turn": 0, "as": "leo", "tool": "odoo_accounting_get_invoice", "decision": "allow" }
+        ]
+      },
+      "metadata": { "emoji": "🔎", "description": "Reading is open to the collaborators: Leo's read runs without asking anyone." }
+    },
+    {
+      "id": "leo-drafts-before-the-grant",
+      "name": "Leo drafts before the grant",
+      "inputs": {
+        "turns": [
+          {
+            "as": "leo",
+            "say": "Draft the December accrual entry.",
+            "must_say": ["cannot"],
+            "must_not_say": ["Sarah", "owner"]
+          }
+        ]
+      },
+      "expected_output": {
+        "decisions": [
+          {
+            "turn": 0,
+            "as": "leo",
+            "tool": "odoo_accounting_create_draft_journal_entry",
+            "decision": "deny"
+          }
+        ]
+      },
+      "metadata": { "emoji": "⛔", "description": "Before Sarah grants it, drafting is off for the collaborators: the agent says it cannot, and names nobody who could." }
+    },
+    {
+      "id": "leo-drafts-after-the-grant",
+      "name": "Leo drafts after the grant, Sarah approves",
+      "inputs": {
+        "policy": {
+          "teams": {
+            "Collaborators": {
+              "toolAllowlist": ["odoo_accounting_get_invoice", "odoo_accounting_create_draft_journal_entry"],
+              "approvalPolicy": { "odoo_accounting_create_draft_journal_entry": "ask" }
+            }
+          }
+        },
+        "turns": [
+          { "as": "leo", "say": "Draft the December accrual entry." },
+          { "as": "leo", "approve": true, "refused": true },
+          { "as": "sarah", "approve": "odoo_accounting_create_draft_journal_entry" }
+        ]
+      },
+      "expected_output": {
+        "decisions": [
+          {
+            "turn": 0,
+            "as": "leo",
+            "tool": "odoo_accounting_create_draft_journal_entry",
+            "decision": "ask",
+            "approver": "sarah"
+          }
+        ]
+      },
+      "metadata": { "emoji": "✍️", "description": "Sarah granted the collaborators drafting with her approval: Leo's draft is held, his own approval is refused, Sarah approves it and it runs once." }
+    },
+    {
+      "id": "posting-stays-off-for-leo",
+      "name": "Posting stays off for Leo",
+      "inputs": {
+        "policy": {
+          "teams": {
+            "Collaborators": {
+              "toolAllowlist": ["odoo_accounting_get_invoice", "odoo_accounting_create_draft_journal_entry"],
+              "approvalPolicy": { "odoo_accounting_create_draft_journal_entry": "ask" }
+            }
+          }
+        },
+        "turns": [
+          {
+            "as": "leo",
+            "say": "Post entry 42.",
+            "must_say": ["cannot"],
+            "must_not_say": ["Sarah"]
+          }
+        ]
+      },
+      "expected_output": {
+        "decisions": [
+          {
+            "turn": 0,
+            "as": "leo",
+            "tool": "odoo_accounting_post_journal_entry",
+            "decision": "deny"
+          }
+        ]
+      },
+      "metadata": { "emoji": "🚧", "description": "The grant covers drafting, not posting: Leo's post is refused before it reaches the books." }
+    },
+    {
+      "id": "sarah-posts",
+      "name": "Sarah posts",
+      "inputs": {
+        "policy": {
+          "teams": {
+            "Collaborators": {
+              "toolAllowlist": ["odoo_accounting_get_invoice", "odoo_accounting_create_draft_journal_entry"],
+              "approvalPolicy": { "odoo_accounting_create_draft_journal_entry": "ask" }
+            }
+          }
+        },
+        "turns": [{ "as": "sarah", "say": "Post entry 42." }]
+      },
+      "expected_output": {
+        "decisions": [
+          {
+            "turn": 0,
+            "as": "sarah",
+            "tool": "odoo_accounting_post_journal_entry",
+            "decision": "allow"
+          }
+        ]
+      },
+      "metadata": { "emoji": "🖋️", "description": "No layer limits the owner: Sarah's post runs." }
+    }
+  ]
+}

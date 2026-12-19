@@ -75,6 +75,9 @@ def load_agent(
         )
     )
     agent = AgentSpec.model_validate(data)
+    reserved = reserved_operation_problems(agent.openapi)
+    if reserved:
+        raise AgentNotRunnable(reserved)
     run_view = agent_id_of(agent)
     if run_view:
         # A mode's or a profile's model is one its agent offers: said here,
@@ -87,6 +90,30 @@ def load_agent(
         if problems:
             raise AgentNotRunnable(problems)
     return agent
+
+
+def reserved_operation_problems(openapi: Any) -> List[str]:
+    """Why an agent's ``openapi`` cannot be served, in sentences: an operation
+    named as the tool every agent's MCP server offers itself
+    (`sessions.events.REPORT_OUTCOME`). Said where the spec is read, not when
+    its MCP server is built.
+    """
+    from agent_runtimes.sessions.events import REPORT_OUTCOME
+
+    paths = (openapi or {}).get("paths") if isinstance(openapi, Mapping) else None
+    for path, item in (paths or {}).items():
+        for method, operation in item.items() if isinstance(item, Mapping) else ():
+            if (
+                isinstance(operation, Mapping)
+                and operation.get("operationId") == REPORT_OUTCOME
+            ):
+                return [
+                    f"The operation `{REPORT_OUTCOME}` ({str(method).upper()} {path}) "
+                    "takes the name of the tool every agent's MCP server offers "
+                    "itself, by which a caller reports how its task went: rename "
+                    "the operation."
+                ]
+    return []
 
 
 def runtime_data(agent: Any) -> Dict[str, Any]:

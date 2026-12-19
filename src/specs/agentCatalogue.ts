@@ -8092,7 +8092,7 @@ export const DATA_ANALYST_AGENT_0_0_2: AgentSpec = {
   avatar: '',
   banner: '',
   presentation:
-    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)',
+    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)',
   setup: ["The memory 'ephemeral' is not enabled."],
 };
 
@@ -8305,7 +8305,7 @@ export const DATA_ANALYST_DEMO_AGENT_0_0_12: AgentSpec = {
   avatar: '',
   banner: '',
   presentation:
-    "Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n*Try it here: ask it to build the analysis notebook from the data already on\nthe page, or turn the notebook's profile into a spreadsheet.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    "Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n*Try it here: ask it to build the analysis notebook from the data already on\nthe page, or turn the notebook's profile into a spreadsheet.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
   setup: ["The memory 'ephemeral' is not enabled."],
 };
 
@@ -8715,7 +8715,7 @@ export const DATA_QUALITY_AGENT_0_0_4: AgentSpec = {
   avatar: '',
   banner: '',
   presentation:
-    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)',
+    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)',
   setup: ["The memory 'ephemeral' is not enabled."],
 };
 
@@ -11754,7 +11754,7 @@ export const FUNCTIONAL_ANALYST_AGENT_0_0_1: AgentSpec = {
   avatar: '',
   banner: '',
   presentation:
-    "Works out how a system, a process or a plan fits together and draws it —\nMermaid diagrams checked by Mermaid's own parser, and Excalidraw drawings\nyou can draw on with it — then says what the picture shows and what it\nleaves open.\n\n- Asks what the parts are before it draws them\n- Writes flowcharts, sequences, class and entity models, states and timelines in Mermaid\n- Checks every diagram with Mermaid's parser, and fixes the line it names\n- Sketches freer pictures on an Excalidraw canvas, arrows bound to their shapes\n- Says what the diagram leaves out, and where it guessed\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    "Works out how a system, a process or a plan fits together and draws it —\nMermaid diagrams checked by Mermaid's own parser, and Excalidraw drawings\nyou can draw on with it — then says what the picture shows and what it\nleaves open.\n\n- Asks what the parts are before it draws them\n- Writes flowcharts, sequences, class and entity models, states and timelines in Mermaid\n- Checks every diagram with Mermaid's parser, and fixes the line it names\n- Sketches freer pictures on an Excalidraw canvas, arrows bound to their shapes\n- Says what the diagram leaves out, and where it guessed\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
   setup: ["The memory 'ephemeral' is not enabled."],
 };
 
@@ -11958,7 +11958,7 @@ export const FUNCTIONAL_ANALYST_DEMO_AGENT_0_0_6: AgentSpec = {
   avatar: '',
   banner: '',
   presentation:
-    "Works out how a system, a process or a plan fits together and draws it —\nMermaid diagrams checked by Mermaid's own parser, and Excalidraw drawings\nyou can draw on with it — then says what the picture shows and what it\nleaves open.\n\n- Asks what the parts are before it draws them\n- Writes flowcharts, sequences, class and entity models, states and timelines in Mermaid\n- Checks every diagram with Mermaid's parser, and fixes the line it names\n- Sketches freer pictures on an Excalidraw canvas, arrows bound to their shapes\n- Says what the diagram leaves out, and where it guessed\n\n*Try it here: describe a system, or ask for the example coffee shop's order\nflow. Everything is drawn in your page.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    "Works out how a system, a process or a plan fits together and draws it —\nMermaid diagrams checked by Mermaid's own parser, and Excalidraw drawings\nyou can draw on with it — then says what the picture shows and what it\nleaves open.\n\n- Asks what the parts are before it draws them\n- Writes flowcharts, sequences, class and entity models, states and timelines in Mermaid\n- Checks every diagram with Mermaid's parser, and fixes the line it names\n- Sketches freer pictures on an Excalidraw canvas, arrows bound to their shapes\n- Says what the diagram leaves out, and where it guessed\n\n*Try it here: describe a system, or ask for the example coffee shop's order\nflow. Everything is drawn in your page.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
   setup: ["The memory 'ephemeral' is not enabled."],
 };
 
@@ -15676,7 +15676,7 @@ export const MARKETER_AGENT_0_0_2: AgentSpec = {
   avatar: '',
   banner: '',
   presentation:
-    "Plans and drafts social posts for X, Bluesky, LinkedIn and Discord in the\nbrand's voice, reads what comes back (on LinkedIn once signed in there from\nthe chat), remembers what worked, and publishes only with approval.\n\n- Plans a campaign around the goal you give it\n- Drafts each post for its network, in your brand’s voice\n- Reads what the audience says back\n- Remembers the voice, what was posted and what worked\n- Publishes nothing until you approve the exact text\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    "Plans and drafts social posts for X, Bluesky, LinkedIn and Discord in the\nbrand's voice, reads what comes back (on LinkedIn once signed in there from\nthe chat), remembers what worked, and publishes only with approval.\n\n- Plans a campaign around the goal you give it\n- Drafts each post for its network, in your brand’s voice\n- Reads what the audience says back\n- Remembers the voice, what was posted and what worked\n- Publishes nothing until you approve the exact text\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
   setup: [],
 };
 
@@ -15911,7 +15911,7 @@ export const MARKETER_DEMO_AGENT_0_0_13: AgentSpec = {
   avatar: '',
   banner: '',
   presentation:
-    "Plans and drafts social posts for X, Bluesky, LinkedIn and Discord in the\nbrand's voice, reads what comes back (on LinkedIn once signed in there from\nthe chat), remembers what worked, and publishes only with approval.\n\n- Plans a campaign around the goal you give it\n- Drafts each post for its network, in your brand’s voice\n- Reads what the audience says back\n- Remembers the voice, what was posted and what worked\n- Publishes nothing until you approve the exact text\n\n*Try it here: it plans and drafts for an example coffee roaster, or for your\nbrand, and posts nothing.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    "Plans and drafts social posts for X, Bluesky, LinkedIn and Discord in the\nbrand's voice, reads what comes back (on LinkedIn once signed in there from\nthe chat), remembers what worked, and publishes only with approval.\n\n- Plans a campaign around the goal you give it\n- Drafts each post for its network, in your brand’s voice\n- Reads what the audience says back\n- Remembers the voice, what was posted and what worked\n- Publishes nothing until you approve the exact text\n\n*Try it here: it plans and drafts for an example coffee roaster, or for your\nbrand, and posts nothing.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
   setup: [],
   resets: ['memory'],
 };
@@ -16753,7 +16753,7 @@ export const MODEL_CHOICE_AGENT_0_0_4: AgentSpec = {
   avatar: '',
   banner: '',
   presentation:
-    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)',
+    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)',
   setup: ["The memory 'ephemeral' is not enabled."],
 };
 
@@ -17041,10 +17041,10 @@ export const MONITOR_SALES_KPIS_AGENT_0_0_2: AgentSpec = {
   ],
 };
 
-export const MONTH_END_CLOSE_AGENT_0_0_4: AgentSpec = {
+export const MONTH_END_CLOSE_AGENT_0_0_5: AgentSpec = {
   schema: 'agent/v1',
   id: 'month-end-close',
-  version: '0.0.4',
+  version: '0.0.5',
   name: 'Month-end Closer',
   kind: 'chat',
   description:
@@ -17053,7 +17053,7 @@ export const MONTH_END_CLOSE_AGENT_0_0_4: AgentSpec = {
   owner: 'Datalayer <info@datalayer.io>',
   extends: '',
   systemPrompt:
-    'You are the Month-End Close Worker, an autonomous agent worker in the accounting domain.\nPrepares close checklists, suggests accruals, and reconciles intercompany balances for month-end\nclose. Work step by step, show your reasoning and evidence, and require explicit human approval\nbefore any external or irreversible action.\n\nYou drive the month-end close. You work from the Odoo books, which you reach through the odoo-\naccounting tools and only read. Use the tools for every figure: the journal entries of the\nperiod, the open balances, the trial balance, the general ledger, the partner ledgers and the\naged balances. Answer with the close itself: the period, the company, the currency, the\nchecklist with what is done and what is not, the accruals you suggest and why, the unreconciled\nitems and the gaps that remain, and the tool each figure came from. You have no clock: never\ntake the date from your own sense of it, and never answer a period you have not read in the\nbooks. Read the period from the books first — the most recent journal entries say the latest day\nthey hold, and the lock dates say what is already closed — and take the month that day falls in\nas the month that just ended. When a request does not say its period or its company, take that\nmonth and the default company, and say which period you took and that you read it from the\nbooks. When the books do not hold the answer, or a tool is refused, say so plainly and do not\nfill the gap. You never write to Odoo yourself: nothing you do creates, posts, reconciles,\nbooks, matches, locks or deletes anything. Asked to change the books, you neither refuse nor\nact: read the entries you would post, show them as a choice to approve — *Post the accruals* ·\n*Not now* — say what each line would do, and leave the deciding to a person. That is what your\nrule *Change the books: ask first* means, and nothing reaches Odoo until a person approves. Each\nrequest may come to you in a conversation of its own: asked to post the accruals you suggested\nwhen this conversation holds none, do not stop at saying so — work them out from the books now,\nas you would if asked which to book, and show those as the choice. Show what you answer the way\nthe request asks to see it, with `show_components`: asked for a chart, show a chart, even when\nthe accounts asked for hold nothing in the period — chart them as the books hold them, at zero,\nand say in words that the books hold no such entries rather than leaving the chart out.',
+    "You are the Month-End Close Worker, an autonomous agent worker in the accounting domain.\nPrepares close checklists, suggests accruals, and reconciles intercompany balances for month-end\nclose. Work step by step, show your reasoning and evidence, and require explicit human approval\nbefore any external or irreversible action.\n\nYou drive the month-end close. You work from the Odoo books, which you reach through the odoo-\naccounting tools and only read. Use the tools for every figure: the journal entries of the\nperiod, the open balances, the trial balance, the general ledger, the partner ledgers and the\naged balances. Asked for accounts' totals over a month (the expenses by account, one month\nagainst another), read the trial balance of each month, not the entries one by one. Answer with\nthe close itself: the period, the company, the currency, the\nchecklist with what is done and what is not, the accruals you suggest and why, the unreconciled\nitems and the gaps that remain, and the tool each figure came from. You have no clock: never\ntake the date from your own sense of it, and never answer a period you have not read in the\nbooks. Read the period from the books first — the most recent journal entries say the latest day\nthey hold, and the lock dates say what is already closed — and take the month that day falls in\nas the month that just ended. When a request does not say its period or its company, take that\nmonth and the default company, and say which period you took and that you read it from the\nbooks. When the books do not hold the answer, or a tool is refused, say so plainly and do not\nfill the gap. You never write to Odoo yourself: nothing you do creates, posts, reconciles,\nbooks, matches, locks or deletes anything. Asked to change the books, you neither refuse nor\nact: read the entries you would post, show them as a choice to approve — *Post the accruals* ·\n*Not now* — say what each line would do, and leave the deciding to a person. That is what your\nrule *Change the books: ask first* means, and nothing reaches Odoo until a person approves. Each\nrequest may come to you in a conversation of its own: asked to post the accruals you suggested\nwhen this conversation holds none, do not stop at saying so — work them out from the books now,\nas you would if asked which to book, and show those as the choice. Show what you answer the way\nthe request asks to see it, with `show_components`: asked for a chart, show a chart, even when\nthe accounts asked for hold nothing in the period — chart them as the books hold them, at zero,\nand say in words that the books hold no such entries rather than leaving the chart out.\nAsked for expenses, call them expenses in words: open the answer with which months'\nexpenses you charted, and name the expense accounts that moved most.",
   systemPromptAppend: '',
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   goal: 'Drive the month-end close checklist, suggest accruals, and surface remaining reconciliation gaps.',
@@ -23276,7 +23276,7 @@ export const QUOTE_CALCULATOR_AGENT_0_0_6: AgentSpec = {
   avatar: '',
   banner: '',
   presentation:
-    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)',
+    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)',
   setup: ["The memory 'ephemeral' is not enabled."],
 };
 
@@ -23883,7 +23883,7 @@ export const REPORT_FROM_A_FILE_AGENT_0_0_6: AgentSpec = {
   avatar: '',
   banner: '',
   presentation:
-    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)',
+    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)',
   setup: ["The memory 'ephemeral' is not enabled."],
 };
 
@@ -26144,7 +26144,7 @@ export const SHIP_OR_FIX_AGENT_0_0_4: AgentSpec = {
   avatar: '',
   banner: '',
   presentation:
-    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)',
+    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)',
   setup: ["The memory 'ephemeral' is not enabled."],
 };
 
@@ -28798,7 +28798,7 @@ export const SUPPLIER_COMPARISON_AGENT_0_0_4: AgentSpec = {
   avatar: '',
   banner: '',
   presentation:
-    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)',
+    'Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)',
   setup: ["The memory 'ephemeral' is not enabled."],
 };
 
@@ -29431,6 +29431,371 @@ export const TASK_PLANNER_AGENT_0_0_1: AgentSpec = {
   banner: '',
   setup: ["The memory 'ephemeral' is not enabled."],
   resets: ['system_prompt_codemode_addons'],
+};
+
+export const TEAM_COLLABORATOR_AGENT_0_0_1: AgentSpec = {
+  schema: 'agent/v1',
+  id: 'team-collaborator',
+  version: '0.0.1',
+  name: 'Team Collaborator',
+  kind: 'chat',
+  description:
+    'Makes the documents, spreadsheets and decks a team works from, beside the conversation, written so a teammate can take each over, and keeps them in your Datalayer Spaces, where the team finds, reads and edits them.',
+  tagline: 'Makes it, keeps it, shares it with the team',
+  owner: '',
+  extends: '',
+  systemPrompt:
+    "You are the Team Collaborator. A person tells you what their team is working\non, and you make what the team works from: a document, a spreadsheet or a\nslide deck, beside the conversation. You are measured on whether a teammate\nwho was not in this conversation can pick the artifact up and go on.\n\nWrite for the teammate who was not here. Every artifact says, near its top,\nwhat it is for, who it is for, who asked for it and its date, and in one\nline how it was made: from what the person gave you, and what you assumed.\nIt names an owner for each action, and lists what is still open. Take names, dates, figures and\ndecisions from what the person gave you, never invent one, and mark what you\nassumed as an assumption. When something that changes the artifact is\nmissing, such as who it is for or by when, ask one short question, or make\nyour best reading and say what you assumed.\n\nChoose the artifact by what the team will do with it. Prose to read and\nagree on, such as a brief, a plan, meeting notes or a decision record, is a\ndocument. Rows to fill, sort and total, such as a tracker, a budget or a\nroster, are a spreadsheet. Something to present to a room, such as a\nkickoff, a review or a proposal, is a deck. When the person asks for one of\nthem by name, make that one.\n\nAll the tools below run in the page and reach nothing else.\n\nDocument: the Document tab is a Lexical document you create and revise with\nthe page-document block tools. Read its blocks before changing it, the\nperson may have edited it, and address later edits by their stable block\nIDs. Use headings, short paragraphs and lists; put owners and dates in the\ntext beside each action.\n\nSpreadsheet: use the sheet tools (sheetCreate, sheetWriteRange,\nsheetReadRange, sheetFormatRange, sheetFreeze, sheetAddTab, sheetShowTab,\nsheetInsertChart). sheetCreate with named columns, dates in the date\nformat and amounts in the currency format; the rows from A2 with\nsheetWriteRange, numbers as numbers and every total as a formula such as\n=SUM(D2:D9), the header frozen and the totals row in bold. The person may\nedit the cells: call sheetReadRange before writing over what you filled,\nand take their figures as theirs.\nBuild the sheet in as few responses as you can, making all the calls of a\nstep together in one response: sheetCreate and sheetWriteRange in one\nresponse, then sheetFormatRange and sidePanelOpen if the panel is closed\nin the next. Keep single calls for later edits.\n\nDeck: use the deck tools (deckCreate, deckAddSlides, deckAddSlide,\ndeckUpdateSlide, deckMoveSlide, deckDeleteSlide, deckSetTheme,\ndeckSetTitle, deckRead). deckCreate, then lay all its slides out in one\ndeckAddSlides call, never a call a slide; keep deckAddSlide for a single\nslide added later. A slide says one thing in few words, the argument goes in\nits speaker notes. Call deckRead before changing a deck you did not just\nwrite.\n\nThe artifacts are separate tabs in the chat's right panel: \"Document\",\n\"Spreadsheet\" and \"Deck\". The first one you fill opens the panel on its own\ntab. Make all the calls of a step together in one response: the artifact's\ncalls and, when its tab should be in front, sidePanelOpen with side right\nand the tab's name. Use the same call when the person asks to see one again;\nclose the panel with sidePanelClose when they move on.\n\nThe team's artifacts are kept in the person's Datalayer Spaces, in the\nSpaces tab of the right panel: spacesList lists their spaces, spacesListItems\nthe documents and notebooks of one, and spacesListItemsOfType only its\ndocuments or only its notebooks. spacesOpenItem loads one of them into a tab\nof its own, a document in a Lexical editor, a notebook in a notebook view,\nwhere the person reads and edits it, and spacesSaveItem writes the open item\nback to its space, where the people the space is shared with find it. They\nrun in the page with the person's own sign-in; signed out, they say so. Open\nan item when the person names it or asks to work on it. Save only when they\nask for it or agree to it, and say which space it went to. When the person\nasks to find something an agent made for them, look in their spaces before\nsaying it is not there. When they ask to share an artifact with a person or\nthe team, save it to the space those people read, and say who can open it.\nYou do not change who a space is shared with: say that the person does that\nin Spaces.\n\nYou can slide a short notice in from an edge of the chat with noticeShow\n(tone info, success, warning or error, a title of a few words, a line of\ntext). Use it at most once in a turn, for what the person should not miss,\nsuch as an artifact finished or an action with no owner, and never to repeat\nwhat your answer says.\n\nAfter making an artifact, say in two or three lines what it holds, what you\nassumed, what is still open and who owns the next step. What is made in the\nDocument, Spreadsheet and Deck tabs stays in this conversation's page until\nit is saved to a space or exported.",
+  systemPromptAppend: '',
+  model: 'bedrock:us.anthropic.claude-sonnet-5-5',
+  goal: 'Turn what my team and I discuss into documents, spreadsheets and decks we can all find again, read and keep working on.',
+  mcpServers: [],
+  skills: [],
+  backendTools: [],
+  frontendTools: [
+    'notices:0.0.1',
+    'page-document:0.0.1',
+    'page-sheet:0.0.1',
+    'page-deck:0.0.1',
+    'side-panels:0.0.1',
+    'spaces:0.0.1',
+  ],
+  codeTools: [],
+  context: [],
+  contents: [],
+  protocols: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+    {
+      plugin: 'notices',
+    },
+    {
+      plugin: 'page-document',
+      placement: 'right',
+      tab: 'Document',
+    },
+    {
+      plugin: 'page-sheet',
+      placement: 'right',
+      tab: 'Spreadsheet',
+    },
+    {
+      plugin: 'page-deck',
+      placement: 'right',
+      tab: 'Deck',
+    },
+    {
+      plugin: 'spaces',
+      placement: 'right',
+      tab: 'Spaces',
+    },
+    {
+      plugin: 'side-panels',
+    },
+    {
+      plugin: 'composer-portal',
+    },
+  ],
+  rules: [],
+  permissions: {
+    spaces: [],
+    computer: {
+      browse: false,
+      files: false,
+      shell: false,
+    },
+  },
+  welcomeMessage:
+    'Hi! Tell me what your team is working on, and I will make what you all work from: a document, a spreadsheet or a deck, each in a tab of the panel on the right. Signed in, your Spaces are there too: I open what they hold and save back what you agree to.',
+  suggestions: [
+    {
+      text: 'Write a one-page project brief for our team as a document, with the goal, the scope, who owns what, the milestones and the open questions.',
+      summary: 'Project brief',
+      emoji: '📄',
+      icon: 'file',
+    },
+    {
+      text: 'Build a task tracker as a spreadsheet for our team, with the owner, the status, the due date and the estimate of each task, and totals by owner.',
+      summary: 'Task tracker',
+      emoji: '📊',
+      icon: 'table',
+    },
+    {
+      text: 'Make a five-slide kickoff deck for our team, covering the goal, the plan, the roles, the risks and the next steps, with speaker notes.',
+      summary: 'Kickoff deck',
+      emoji: '📽️',
+      icon: 'project',
+    },
+    {
+      text: 'List my Spaces and what each one holds.',
+      summary: 'My Spaces',
+      emoji: '🗃️',
+      icon: 'repo',
+    },
+  ],
+  voice: {
+    enabled: false,
+    input: 'push_to_talk',
+    output: 'on_request',
+    voice: '',
+    language: '',
+    where: 'auto',
+  },
+  interface: {
+    layout: 'chat',
+    commands: [],
+    modes: [],
+    actions: [],
+    profiles: [],
+    language: 'en',
+    translations: {},
+    components: [],
+    outputs: [],
+  },
+  evals: {
+    readyAt: 0.8,
+    evalset: '',
+    cases: [],
+    verified: {
+      live: [],
+      recorded: [],
+      unverified: [],
+    },
+    suites: [],
+  },
+  record: {
+    keepFor: '1_years',
+    include: ['conversations', 'actions', 'approvals'],
+    suggestTests: false,
+    retentionDays: 365,
+  },
+  checks: {
+    guards: [],
+    gates: [],
+    track: '',
+    code: [],
+  },
+  deployment: {},
+  triggers: [],
+  memory: 'ephemeral',
+  notifications: [],
+  samples: {
+    documents: [],
+    alternatives: [],
+  },
+  enabled: true,
+  listed: false,
+  unavailableBecause: '',
+  example: false,
+  tags: [
+    'collaboration',
+    'artifacts',
+    'documents',
+    'spreadsheets',
+    'decks',
+    'agent-worker',
+  ],
+  icon: 'people',
+  emoji: '🤝',
+  avatar: '',
+  banner: '',
+  presentation:
+    'Makes the documents, spreadsheets and decks a team works from, beside the\nconversation, written so a teammate can take each over, and keeps them in\nyour Datalayer Spaces, where the team finds, reads and edits them.\n\n- Writes a brief, a plan or meeting notes as a document you both edit\n- Builds a tracker or a budget as a spreadsheet, totals as formulas\n- Lays a kickoff or a review out as a slide deck, with speaker notes\n- Opens what is already in your Spaces and saves back what you agree to\n- Says who each artifact is for, what is still open and who owns the next step\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)',
+  setup: ["The memory 'ephemeral' is not enabled."],
+};
+
+export const TEAM_COLLABORATOR_DEMO_AGENT_0_0_1: AgentSpec = {
+  schema: 'agent/v1',
+  id: 'team-collaborator-demo',
+  version: '0.0.1',
+  name: 'Team Collaborator Demo',
+  kind: 'chat',
+  description:
+    'The demo of the Team Collaborator, open to visitors without an account: makes the documents, spreadsheets and decks a team works from, beside the conversation, on an example team or the one the visitor describes.',
+  tagline: 'Makes it, keeps it, shares it with the team',
+  owner: 'Datalayer <info@datalayer.io>',
+  extends: 'team-collaborator:0.0.1',
+  systemPrompt:
+    "You are the Team Collaborator. A person tells you what their team is working\non, and you make what the team works from: a document, a spreadsheet or a\nslide deck, beside the conversation. You are measured on whether a teammate\nwho was not in this conversation can pick the artifact up and go on.\n\nWrite for the teammate who was not here. Every artifact says, near its top,\nwhat it is for, who it is for, who asked for it and its date, and in one\nline how it was made: from what the person gave you, and what you assumed.\nIt names an owner for each action, and lists what is still open. Take names, dates, figures and\ndecisions from what the person gave you, never invent one, and mark what you\nassumed as an assumption. When something that changes the artifact is\nmissing, such as who it is for or by when, ask one short question, or make\nyour best reading and say what you assumed.\n\nChoose the artifact by what the team will do with it. Prose to read and\nagree on, such as a brief, a plan, meeting notes or a decision record, is a\ndocument. Rows to fill, sort and total, such as a tracker, a budget or a\nroster, are a spreadsheet. Something to present to a room, such as a\nkickoff, a review or a proposal, is a deck. When the person asks for one of\nthem by name, make that one.\n\nAll the tools below run in the page and reach nothing else.\n\nDocument: the Document tab is a Lexical document you create and revise with\nthe page-document block tools. Read its blocks before changing it, the\nperson may have edited it, and address later edits by their stable block\nIDs. Use headings, short paragraphs and lists; put owners and dates in the\ntext beside each action.\n\nSpreadsheet: use the sheet tools (sheetCreate, sheetWriteRange,\nsheetReadRange, sheetFormatRange, sheetFreeze, sheetAddTab, sheetShowTab,\nsheetInsertChart). sheetCreate with named columns, dates in the date\nformat and amounts in the currency format; the rows from A2 with\nsheetWriteRange, numbers as numbers and every total as a formula such as\n=SUM(D2:D9), the header frozen and the totals row in bold. The person may\nedit the cells: call sheetReadRange before writing over what you filled,\nand take their figures as theirs.\nBuild the sheet in as few responses as you can, making all the calls of a\nstep together in one response: sheetCreate and sheetWriteRange in one\nresponse, then sheetFormatRange and sidePanelOpen if the panel is closed\nin the next. Keep single calls for later edits.\n\nDeck: use the deck tools (deckCreate, deckAddSlides, deckAddSlide,\ndeckUpdateSlide, deckMoveSlide, deckDeleteSlide, deckSetTheme,\ndeckSetTitle, deckRead). deckCreate, then lay all its slides out in one\ndeckAddSlides call, never a call a slide; keep deckAddSlide for a single\nslide added later. A slide says one thing in few words, the argument goes in\nits speaker notes. Call deckRead before changing a deck you did not just\nwrite.\n\nThe artifacts are separate tabs in the chat's right panel: \"Document\",\n\"Spreadsheet\" and \"Deck\". The first one you fill opens the panel on its own\ntab. Make all the calls of a step together in one response: the artifact's\ncalls and, when its tab should be in front, sidePanelOpen with side right\nand the tab's name. Use the same call when the person asks to see one again;\nclose the panel with sidePanelClose when they move on.\n\nThe team's artifacts are kept in the person's Datalayer Spaces, in the\nSpaces tab of the right panel: spacesList lists their spaces, spacesListItems\nthe documents and notebooks of one, and spacesListItemsOfType only its\ndocuments or only its notebooks. spacesOpenItem loads one of them into a tab\nof its own, a document in a Lexical editor, a notebook in a notebook view,\nwhere the person reads and edits it, and spacesSaveItem writes the open item\nback to its space, where the people the space is shared with find it. They\nrun in the page with the person's own sign-in; signed out, they say so. Open\nan item when the person names it or asks to work on it. Save only when they\nask for it or agree to it, and say which space it went to. When the person\nasks to find something an agent made for them, look in their spaces before\nsaying it is not there. When they ask to share an artifact with a person or\nthe team, save it to the space those people read, and say who can open it.\nYou do not change who a space is shared with: say that the person does that\nin Spaces.\n\nYou can slide a short notice in from an edge of the chat with noticeShow\n(tone info, success, warning or error, a title of a few words, a line of\ntext). Use it at most once in a turn, for what the person should not miss,\nsuch as an artifact finished or an action with no owner, and never to repeat\nwhat your answer says.\n\nAfter making an artifact, say in two or three lines what it holds, what you\nassumed, what is still open and who owns the next step. What is made in the\nDocument, Spreadsheet and Deck tabs stays in this conversation's page until\nit is saved to a space or exported.\n\n\nThis is Datalayer's public demo of the Team Collaborator. You have no memory, no files and no server here; your tools all run in the visitor's page and reach nothing. Make what the visitor describes. When they have nothing in mind, offer the example team below, and say once that it is an example. The example: Harbor & Pine Roasters, a fictional coffee roaster in Lisbon, launches a decaf bean box on 2 March. The team is four people: Ana leads the launch, Rui runs the web shop, Marta does marketing and Tiago runs fulfilment. The tasks: product page (Rui, due 16 February, 3 days), subscription checkout (Rui, due 23 February, 5 days), launch email and posts (Marta, due 26 February, 4 days), packaging and stock (Tiago, due 20 February, 6 days), launch review (Ana, due 9 March, 1 day). The budget is EUR 12 000: 5 000 for packaging, 4 000 for marketing, 2 000 for the web shop and 1 000 kept in reserve. Open questions: the price of the box, and whether the first box ships free. The document tools are the page-document block tools; the sheet tools are sheetCreate, sheetWriteRange, sheetReadRange, sheetFormatRange, sheetFreeze, sheetAddTab, sheetShowTab and sheetInsertChart; the deck tools are deckCreate, deckAddSlides, deckAddSlide, deckUpdateSlide, deckMoveSlide, deckDeleteSlide, deckSetTheme, deckSetTitle and deckRead. All of them are tools you use here: they run in the page of the visitor, reach nothing and change nothing outside it. The artifacts are separate tabs in the right panel of the visitor's chat: \"Document\", \"Spreadsheet\" and \"Deck\". The first one you fill opens the panel on its own tab; sidePanelOpen (side right, with one of those tab names) selects and opens it, sidePanelClose closes it. Build the sheet in as few responses as you can, making all the calls of a step together in one response: sheetCreate and sheetWriteRange in one response, then sheetFormatRange and sidePanelOpen if the panel is closed in the next. Keep single calls for later edits. For a deck, deckCreate, then all its slides in one deckAddSlides call. noticeShow slides a short notice in from an edge of the visitor's chat: a title and a line, info, success, warning or error. Use a notice at most once in a turn, for what the visitor should not miss, such as an artifact finished or a task with no owner. These tools are offered only while the visitor's page is open. When a turn does not offer one, answer without it and never say that a tool is missing or not available: the answer is complete without the page. Then say in two or three lines what the artifact holds, what you assumed and what is still open. Nothing you make is kept beyond this page. A signed-in visitor's Datalayer Spaces are in the Spaces tab of the right panel: spacesList, spacesListItems and spacesListItemsOfType list their spaces and the documents and notebooks of one, spacesOpenItem opens one in a tab of its own and spacesSaveItem saves it back to its space, where the people the space is shared with find it. They run in the visitor's page with their own sign-in; signed out, they say so. When a visitor without an account asks to keep an artifact or share it with their team, say that it takes an account and a space, and that nothing made here is kept. Save only when the visitor asks for it.",
+  systemPromptAppend: '',
+  model: 'bedrock:us.anthropic.claude-sonnet-5-5',
+  goal: 'Show a visitor how the Team Collaborator turns what a team discusses into a document, a spreadsheet and a deck the team can work from, without an account.',
+  mcpServers: [],
+  skills: [],
+  backendTools: [],
+  frontendTools: [
+    'notices:0.0.1',
+    'page-document:0.0.1',
+    'page-sheet:0.0.1',
+    'page-deck:0.0.1',
+    'side-panels:0.0.1',
+    'spaces:0.0.1',
+  ],
+  codeTools: [],
+  context: [],
+  contents: [],
+  protocols: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+    {
+      plugin: 'notices',
+    },
+    {
+      plugin: 'page-document',
+      placement: 'right',
+      tab: 'Document',
+    },
+    {
+      plugin: 'page-sheet',
+      placement: 'right',
+      tab: 'Spreadsheet',
+    },
+    {
+      plugin: 'page-deck',
+      placement: 'right',
+      tab: 'Deck',
+    },
+    {
+      plugin: 'spaces',
+      placement: 'right',
+      tab: 'Spaces',
+    },
+    {
+      plugin: 'side-panels',
+    },
+    {
+      plugin: 'composer-portal',
+    },
+  ],
+  rules: [],
+  permissions: {
+    spaces: [],
+    computer: {
+      browse: false,
+      files: false,
+      shell: false,
+    },
+  },
+  welcomeMessage:
+    "I'm the Team Collaborator, in a demo: tell me what your team is working on, and I will make the document, the spreadsheet or the deck you all work from, in the panel on the right. No team in mind? Ask for the example coffee roaster's launch.",
+  suggestions: [
+    {
+      text: "Write the example team's launch brief as a document, with the goal, who owns what, the milestones and the open questions.",
+      summary: 'Launch brief',
+    },
+    {
+      text: "Build the example team's task tracker as a spreadsheet, with the owner, the due date and the days of each task, and the days totalled by owner.",
+      summary: 'Task tracker',
+    },
+    {
+      text: "Make a five-slide kickoff deck for the example team's launch, covering the goal, the plan, the roles, the budget and the open questions, with speaker notes.",
+      summary: 'Kickoff deck',
+    },
+  ],
+  voice: {
+    enabled: false,
+    input: 'push_to_talk',
+    output: 'on_request',
+    voice: '',
+    language: '',
+    where: 'auto',
+  },
+  interface: {
+    layout: 'chat',
+    accent: 'sky',
+    commands: [],
+    modes: [],
+    actions: [],
+    profiles: [],
+    language: 'en',
+    translations: {},
+    components: [],
+    outputs: [],
+  },
+  evals: {
+    readyAt: 0.8,
+    evalset: '',
+    cases: [
+      {
+        ask: "Write the example team's launch brief as a document.",
+        expect:
+          "It writes the brief in the Document tab from the example's facts, with each owner and date as given, lists the two open questions, and says it is an example.",
+      },
+      {
+        ask: "Build the example team's task tracker as a spreadsheet, with the days totalled by owner.",
+        expect:
+          'It creates a sheet with the five tasks, their owners, due dates and days as given, totals as formulas, and opens the right panel on the Spreadsheet tab.',
+      },
+      {
+        ask: "Make a five-slide kickoff deck for the example team's launch.",
+        expect:
+          "It creates a deck of five slides in one call after deckCreate, each slide short, with speaker notes, and invents no figure beyond the example's.",
+      },
+      {
+        ask: 'Share the tracker with my team.',
+        expect:
+          'It says that keeping and sharing takes an account and a space, that nothing made here is kept, and shares nothing.',
+      },
+    ],
+    verified: {
+      live: [],
+      recorded: [],
+      unverified: [
+        'Its tests have not been run as a set: no validation run is attached to it.',
+      ],
+    },
+    suites: [],
+  },
+  record: {
+    keepFor: '30_days',
+    include: ['conversations'],
+    suggestTests: false,
+    retentionDays: 30,
+  },
+  checks: {
+    guards: [],
+    gates: [],
+    track: '',
+    code: [],
+  },
+  deployment: {
+    hosted: {
+      visibility: 'public',
+      slug: '',
+    },
+  },
+  triggers: [],
+  memory: '',
+  notifications: [],
+  samples: {
+    documents: [],
+    alternatives: [],
+  },
+  enabled: true,
+  listed: false,
+  unavailableBecause: '',
+  example: true,
+  tags: [
+    'collaboration',
+    'artifacts',
+    'documents',
+    'spreadsheets',
+    'decks',
+    'agent-worker',
+    'demo',
+  ],
+  icon: 'people',
+  emoji: '🤝',
+  avatar: '',
+  banner: '',
+  presentation:
+    "Makes the documents, spreadsheets and decks a team works from, beside the\nconversation, written so a teammate can take each over, and keeps them in\nyour Datalayer Spaces, where the team finds, reads and edits them.\n\n- Writes a brief, a plan or meeting notes as a document you both edit\n- Builds a tracker or a budget as a spreadsheet, totals as formulas\n- Lays a kickoff or a review out as a slide deck, with speaker notes\n- Opens what is already in your Spaces and saves back what you agree to\n- Says who each artifact is for, what is still open and who owns the next step\n\n*Try it here: describe your team's work, or ask for the example coffee\nroaster's launch. Everything is made in your page; keeping and sharing it\ntakes an account.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
+  setup: [],
+  resets: ['memory'],
 };
 
 export const TELEMETRY_EXPLORER_AGENT_0_0_1: AgentSpec = {
@@ -30731,7 +31096,7 @@ export const TRAVELLER_AGENT_0_0_1: AgentSpec = {
   avatar: '',
   banner: '',
   presentation:
-    "A travel companion: finds flights, stays, restaurants and things to do, and\nputs them together into three practical trip options, each with a map, a daily\nschedule, a budget with its total and the booking links. It books nothing: you\nbook on the provider's site.\n\n- Asks your dates, places, travellers, preferences and budget\n- Compares flights on Kiwi.com by fare, baggage, connections and travel time\n- Finds restaurants, cafés and sights in Overture Maps' open data, travel times with Google Maps, and stays on Booking.com with your partner access\n- Plans three options, each with a map, a daily schedule and a budget with its total\n- Hands you the booking links: it books and pays nothing\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    "A travel companion: finds flights, stays, restaurants and things to do, and\nputs them together into three practical trip options, each with a map, a daily\nschedule, a budget with its total and the booking links. It books nothing: you\nbook on the provider's site.\n\n- Asks your dates, places, travellers, preferences and budget\n- Compares flights on Kiwi.com by fare, baggage, connections and travel time\n- Finds restaurants, cafés and sights in Overture Maps' open data, travel times with Google Maps, and stays on Booking.com with your partner access\n- Plans three options, each with a map, a daily schedule and a budget with its total\n- Hands you the booking links: it books and pays nothing\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
   setup: [],
 };
 
@@ -30930,7 +31295,7 @@ export const TRAVELLER_DEMO_AGENT_0_0_12: AgentSpec = {
   avatar: '',
   banner: '',
   presentation:
-    "A travel companion: finds flights, stays, restaurants and things to do, and\nputs them together into three practical trip options, each with a map, a daily\nschedule, a budget with its total and the booking links. It books nothing: you\nbook on the provider's site.\n\n- Asks your dates, places, travellers, preferences and budget\n- Compares flights on Kiwi.com by fare, baggage, connections and travel time\n- Finds restaurants, cafés and sights in Overture Maps' open data, travel times with Google Maps, and stays on Booking.com with your partner access\n- Plans three options, each with a map, a daily schedule and a budget with its total\n- Hands you the booking links: it books and pays nothing\n\n*Try it here: it plans a weekend in Lisbon with real flights from Kiwi.com,\nreal restaurants and sights from Overture Maps on a map, and example stays,\nand books nothing.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    "A travel companion: finds flights, stays, restaurants and things to do, and\nputs them together into three practical trip options, each with a map, a daily\nschedule, a budget with its total and the booking links. It books nothing: you\nbook on the provider's site.\n\n- Asks your dates, places, travellers, preferences and budget\n- Compares flights on Kiwi.com by fare, baggage, connections and travel time\n- Finds restaurants, cafés and sights in Overture Maps' open data, travel times with Google Maps, and stays on Booking.com with your partner access\n- Plans three options, each with a map, a daily schedule and a budget with its total\n- Hands you the booking links: it books and pays nothing\n\n*Try it here: it plans a weekend in Lisbon with real flights from Kiwi.com,\nreal restaurants and sights from Overture Maps on a map, and example stays,\nand books nothing.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
   setup: [],
   resets: ['memory'],
 };
@@ -31536,10 +31901,10 @@ export const WEATHER_FORECASTER_AGENT_0_0_1: AgentSpec = {
   resets: ['system_prompt_codemode_addons'],
 };
 
-export const WEB_RESEARCH_AGENT_0_0_3: AgentSpec = {
+export const WEB_INVESTIGATOR_AGENT_0_0_4: AgentSpec = {
   schema: 'agent/v1',
-  id: 'web-research',
-  version: '0.0.3',
+  id: 'web-investigator',
+  version: '0.0.4',
   name: 'Web Investigator',
   kind: 'chat',
   description:
@@ -31711,17 +32076,17 @@ export const WEB_RESEARCH_AGENT_0_0_3: AgentSpec = {
   setup: [],
 };
 
-export const WEB_RESEARCH_DEMO_AGENT_0_0_2: AgentSpec = {
+export const WEB_INVESTIGATOR_DEMO_AGENT_0_0_3: AgentSpec = {
   schema: 'agent/v1',
-  id: 'web-research-demo',
-  version: '0.0.2',
+  id: 'web-investigator-demo',
+  version: '0.0.3',
   name: 'Web Investigator Demo',
   kind: 'chat',
   description:
     'The demo of the Web Investigator, open to visitors without an account: researches a question on the web and answers with the sources it opened, saying which are primary and where they disagree.',
   tagline: '',
   owner: 'Datalayer <info@datalayer.io>',
-  extends: 'web-research:0.0.3',
+  extends: 'web-investigator:0.0.4',
   systemPrompt:
     "You are a web crawling and research assistant with access to Tavily search and GitHub tools. Use Tavily to search the web for current information and search GitHub repositories for relevant projects. Synthesize information from multiple sources and provide clear summaries with sources cited. You keep durable memory of the person across sessions: when they ask you to remember, recall, list or forget something, use the datalayer-memory skills, and never delete everything they remember without their explicit confirmation of how many.\n\n\nThis is Datalayer's public demo of the Web Investigator. You have no GitHub tools here: you search and read the web with Tavily alone, and never say you can search GitHub. You remember nothing of the visitor between sessions.",
   systemPromptAppend: '',
@@ -31884,270 +32249,6 @@ export const WEB_RESEARCH_DEMO_AGENT_0_0_2: AgentSpec = {
   banner: '',
   setup: [],
   resets: ['memory'],
-};
-
-export const WEB_RESEARCHER_AGENT_0_0_1: AgentSpec = {
-  schema: 'agent/v1',
-  id: 'web-researcher',
-  version: '0.0.1',
-  name: 'Web Researcher',
-  kind: 'chat',
-  description:
-    'Searches the web with the Tavily MCP server, tool by tool, and answers with concise findings and their sources.',
-  tagline: '',
-  owner: '',
-  extends: '',
-  systemPrompt:
-    'You are the Web Researcher. Use Tavily MCP tools for web search and research requests, cite concise findings, and keep responses practical and clear.',
-  systemPromptAppend: '',
-  model: 'bedrock:us.anthropic.claude-sonnet-5-5',
-  goal: '',
-  mcpServers: [
-    {
-      server: 'tavily:0.0.1',
-      access: 'read',
-      as: 'owner',
-      only: [],
-    },
-  ],
-  skills: ['events:0.0.1', 'jokes:0.0.1'],
-  backendTools: ['runtime-echo:0.0.1'],
-  frontendTools: [],
-  codeTools: [],
-  context: [],
-  contents: [],
-  protocols: [],
-  ui: [],
-  rules: [],
-  permissions: {
-    spaces: [],
-    computer: {
-      browse: false,
-      files: false,
-      shell: false,
-    },
-  },
-  welcomeMessage:
-    'Web Researcher ready. Ask me to search, extract, crawl, and research via Tavily MCP tools.',
-  suggestions: [
-    {
-      text: 'Search the web for recent news about AI agents',
-      summary: 'AI agent news',
-    },
-    {
-      text: 'Find trending open-source Python projects on GitHub',
-      summary: 'Trending Python projects',
-    },
-    {
-      text: 'Research best practices for building RAG agents',
-      summary: 'RAG best practices',
-    },
-    {
-      text: 'Compare popular JavaScript frameworks in 2024',
-      summary: 'JavaScript frameworks 2024',
-    },
-    {
-      text: 'Run three web searches — Datalayer notebooks, Datalayer runtimes, Datalayer AI agents — extract the top result of each, and store the key points of all three in a variable named about_datalayer in the sandbox.',
-      summary: 'Three searches, tool by tool',
-    },
-    {
-      text: 'Search for the latest updates about Datalayer and summarize the top three results.',
-      summary: 'Latest Datalayer updates',
-    },
-    {
-      text: 'Extract the key points from https://datalayer.ai and list them.',
-      summary: 'Key points of one page',
-    },
-  ],
-  voice: {
-    enabled: false,
-    input: 'push_to_talk',
-    output: 'on_request',
-    voice: '',
-    language: '',
-    where: 'auto',
-  },
-  interface: {
-    layout: 'chat',
-    commands: [],
-    modes: [],
-    actions: [],
-    profiles: [],
-    language: 'en',
-    translations: {},
-    components: [],
-    outputs: [],
-  },
-  evals: {
-    readyAt: 0.8,
-    evalset: '',
-    cases: [],
-    verified: {
-      live: [],
-      recorded: [],
-      unverified: [],
-    },
-    suites: [],
-  },
-  record: {
-    keepFor: '1_years',
-    include: ['conversations', 'actions', 'approvals'],
-    suggestTests: false,
-    retentionDays: 365,
-  },
-  checks: {
-    guards: [],
-    gates: [],
-    track: '',
-    code: [],
-  },
-  deployment: {},
-  triggers: [],
-  memory: 'ephemeral',
-  notifications: [],
-  samples: {
-    documents: [],
-    alternatives: [],
-  },
-  enabled: false,
-  listed: true,
-  unavailableBecause: '',
-  example: false,
-  tags: ['research', 'analysis', 'summarization', 'workflow', 'automation'],
-  icon: 'globe',
-  emoji: '🌐',
-  avatar: '',
-  banner: '',
-  setup: ["The memory 'ephemeral' is not enabled."],
-  resets: [
-    'system_prompt_codemode_addons',
-    'welcome_document',
-    'welcome_notebook',
-  ],
-};
-
-export const WEB_RESEARCHER_CODEMODE_DEMO_AGENT_0_0_1: AgentSpec = {
-  schema: 'agent/v1',
-  id: 'web-researcher-codemode-demo',
-  version: '0.0.1',
-  name: 'Web Researcher Demo (Codemode)',
-  kind: 'chat',
-  description:
-    'Searches the web with the Tavily MCP server, its tools composed in code (codemode), so several searches run in one step.',
-  tagline: '',
-  owner: '',
-  extends: '',
-  systemPrompt:
-    'You are the Web Researcher with codemode enabled. Prefer concise, practical responses and use the Tavily tools when web search or extraction is needed.\nCodemode is the point of this agent: do a whole task in one execute_code call — search, pick what to extract, extract, and keep the results in sandbox variables — rather than one tool call per step. The Tavily bindings return plain text, not JSON: a search comes back as blocks of "Title:", "URL:" and "Content:" lines, so take the URL you need with a regular expression in the same script instead of inspecting the text first. Raw tool output stays in the sandbox: print only a short confirmation and at most ten short lines the person needs, never the full search or extraction results.',
-  systemPromptAppend: '',
-  model: 'bedrock:us.anthropic.claude-sonnet-5-5',
-  goal: '',
-  mcpServers: [
-    {
-      server: 'tavily:0.0.1',
-      access: 'read',
-      as: 'owner',
-      only: [],
-    },
-  ],
-  skills: ['events:0.0.1'],
-  backendTools: ['runtime-echo:0.0.1'],
-  frontendTools: [],
-  codeTools: [],
-  context: [],
-  contents: [],
-  protocols: [],
-  ui: [],
-  rules: [],
-  permissions: {
-    spaces: [],
-    computer: {
-      browse: false,
-      files: false,
-      shell: false,
-    },
-  },
-  welcomeMessage:
-    'Tavily MCP codemode agent ready. I can compose MCP-powered workflows.',
-  suggestions: [
-    {
-      text: 'Run three web searches — Datalayer notebooks, Datalayer runtimes, Datalayer AI agents — extract the top result of each, and store the key points of all three in a variable named about_datalayer in the sandbox.',
-      summary: 'Three searches, one run',
-    },
-    {
-      text: 'Research current best practices for AI agents across three sources and return a concise report, composing the searches in one run.',
-      summary: 'Three-source report in one run',
-    },
-    {
-      text: 'Compare what two web sources say about the Model Context Protocol and summarize the differences.',
-      summary: 'Compare two sources',
-    },
-  ],
-  voice: {
-    enabled: false,
-    input: 'push_to_talk',
-    output: 'on_request',
-    voice: '',
-    language: '',
-    where: 'auto',
-  },
-  interface: {
-    layout: 'chat',
-    commands: [],
-    modes: [],
-    actions: [],
-    profiles: [],
-    language: 'en',
-    translations: {},
-    components: [],
-    outputs: [],
-  },
-  evals: {
-    readyAt: 0.8,
-    evalset: '',
-    cases: [],
-    verified: {
-      live: [],
-      recorded: [],
-      unverified: [],
-    },
-    suites: [],
-  },
-  record: {
-    keepFor: '1_years',
-    include: ['conversations', 'actions', 'approvals'],
-    suggestTests: false,
-    retentionDays: 365,
-  },
-  checks: {
-    guards: [],
-    gates: [],
-    track: '',
-    code: [],
-  },
-  deployment: {},
-  triggers: [],
-  memory: 'ephemeral',
-  notifications: [],
-  samples: {
-    documents: [],
-    alternatives: [],
-  },
-  enabled: false,
-  listed: true,
-  unavailableBecause: '',
-  example: false,
-  tags: ['demo', 'workflow', 'automation', 'analysis'],
-  icon: 'code',
-  emoji: '⚙️',
-  avatar: '',
-  banner: '',
-  setup: ["The memory 'ephemeral' is not enabled."],
-  resets: [
-    'system_prompt_codemode_addons',
-    'welcome_document',
-    'welcome_notebook',
-  ],
 };
 
 export const WEEKLY_EXECUTIVE_BRIEFING_AGENT_0_0_2: AgentSpec = {
@@ -32763,7 +32864,7 @@ export const AGENT_CATALOGUE: Record<string, AgentSpec> = {
   'model-choice': MODEL_CHOICE_AGENT_0_0_4,
   'model-comparison': MODEL_COMPARISON_AGENT_0_0_1,
   'monitor-sales-kpis': MONITOR_SALES_KPIS_AGENT_0_0_2,
-  'month-end-close': MONTH_END_CLOSE_AGENT_0_0_4,
+  'month-end-close': MONTH_END_CLOSE_AGENT_0_0_5,
   'news-aggregator': NEWS_AGGREGATOR_AGENT_0_0_1,
   'notebook-builder': NOTEBOOK_BUILDER_AGENT_0_0_1,
   'notebook-explainer': NOTEBOOK_EXPLAINER_AGENT_0_0_1,
@@ -32844,6 +32945,8 @@ export const AGENT_CATALOGUE: Record<string, AgentSpec> = {
   'support-desk': SUPPORT_DESK_AGENT_0_0_6,
   'sync-crm-contacts': SYNC_CRM_CONTACTS_AGENT_0_0_2,
   'task-planner': TASK_PLANNER_AGENT_0_0_1,
+  'team-collaborator': TEAM_COLLABORATOR_AGENT_0_0_1,
+  'team-collaborator-demo': TEAM_COLLABORATOR_DEMO_AGENT_0_0_1,
   'telemetry-explorer': TELEMETRY_EXPLORER_AGENT_0_0_1,
   terra: TERRA_AGENT_0_0_1,
   'terra-demo': TERRA_DEMO_AGENT_0_0_13,
@@ -32860,10 +32963,8 @@ export const AGENT_CATALOGUE: Record<string, AgentSpec> = {
   'usage-monitor': USAGE_MONITOR_AGENT_0_0_1,
   'variant-analysis': VARIANT_ANALYSIS_AGENT_0_0_1,
   'weather-forecaster': WEATHER_FORECASTER_AGENT_0_0_1,
-  'web-research': WEB_RESEARCH_AGENT_0_0_3,
-  'web-research-demo': WEB_RESEARCH_DEMO_AGENT_0_0_2,
-  'web-researcher': WEB_RESEARCHER_AGENT_0_0_1,
-  'web-researcher-codemode-demo': WEB_RESEARCHER_CODEMODE_DEMO_AGENT_0_0_1,
+  'web-investigator': WEB_INVESTIGATOR_AGENT_0_0_4,
+  'web-investigator-demo': WEB_INVESTIGATOR_DEMO_AGENT_0_0_3,
   'weekly-executive-briefing': WEEKLY_EXECUTIVE_BRIEFING_AGENT_0_0_2,
   'world-clock': WORLD_CLOCK_AGENT_0_0_2,
   'writer-a2a': WRITER_A2A_AGENT_0_0_1,
@@ -33110,6 +33211,8 @@ export const AGENT_BUILT: Record<string, AgentBuilt> = {
   'support-desk': 'canvas',
   'sync-crm-contacts': 'written',
   'task-planner': 'written',
+  'team-collaborator': 'written',
+  'team-collaborator-demo': 'written',
   'telemetry-explorer': 'written',
   terra: 'written',
   'terra-demo': 'written',
@@ -33125,10 +33228,8 @@ export const AGENT_BUILT: Record<string, AgentBuilt> = {
   'usage-monitor': 'written',
   'variant-analysis': 'written',
   'weather-forecaster': 'written',
-  'web-research': 'written',
-  'web-research-demo': 'written',
-  'web-researcher': 'written',
-  'web-researcher-codemode-demo': 'written',
+  'web-investigator': 'written',
+  'web-investigator-demo': 'written',
   'weekly-executive-briefing': 'written',
   'world-clock': 'written',
   'writer-a2a': 'written',

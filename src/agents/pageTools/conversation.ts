@@ -66,6 +66,8 @@ export const bareToolName = (
 export type ConversationBoundOptions<S> = {
   /** The state of a conversation that built nothing yet. */
   fresh: () => S;
+  /** Optional asynchronous content for a new conversation. */
+  initialize?: () => Promise<S>;
   /** The tools that change it, by bare name: what a restore replays. */
   writes: readonly string[];
   /** The state after these calls, applied in order to a fresh one. */
@@ -119,7 +121,9 @@ export class ConversationBound<S> {
    * One at a time, in the order asked.
    */
   sync(calls: readonly RecordedToolCall[]): Promise<void> {
-    this.syncing = this.syncing.then(() => this.follow(calls));
+    this.syncing = this.syncing
+      .catch(() => undefined)
+      .then(() => this.follow(calls));
     return this.syncing;
   }
 
@@ -142,6 +146,14 @@ export class ConversationBound<S> {
         this.seen = false;
         this.restored = '';
         this.tell();
+      }
+      if (this.live === 0 && this.restored === '' && this.options.initialize) {
+        const state = await this.options.initialize();
+        if (this.live === 0) {
+          this.state = state;
+          this.restored = 'initial';
+          this.tell();
+        }
       }
       return;
     }

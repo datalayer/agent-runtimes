@@ -42,6 +42,7 @@ import { createPortal } from 'react-dom';
 import { ChatBase } from './base/ChatBase';
 import { ButtonGlow } from './display/ButtonGlow';
 import { useViewportDrag } from './useViewportDrag';
+import { ChatViewModeToggle } from './header/ChatViewModeToggle';
 import { disabledChatViewModes, resolveMountPoint } from './viewModes';
 import { AssistantStage } from './assistant/AssistantStage';
 import { ASSISTANT_CLEARANCE_VAR } from './assistant/clearance';
@@ -419,6 +420,7 @@ export function ChatFloating({
   offset = 20,
   animationDuration = 200,
   frontendTools,
+  webmcp,
   initialState: _initialState,
   suggestions,
   submitOnSuggestionClick = true,
@@ -1570,7 +1572,9 @@ export function ChatFloating({
                     : popupHeight,
         display: 'flex',
         flexDirection: 'column',
-        bg: 'canvas.default',
+        // A window over the page is an overlay, opaque in every theme: a
+        // theme's panels may be glass, and the page would be read through it.
+        bg: viewMode === 'panel' ? 'canvas.default' : 'canvas.overlay',
         border: '1px solid',
         borderColor: 'border.default',
         borderRadius:
@@ -1670,6 +1674,13 @@ export function ChatFloating({
               >
                 {title}
               </Text>
+              {/* The same toggle the chat's own header carries: how the
+                  window is shown is chosen before signing in too. */}
+              <ChatViewModeToggle
+                value={chatViewMode}
+                onChange={handleChatViewModeChange}
+                disabledModes={disabledViewModes}
+              />
               {closeButton}
             </Box>
           ) : null}
@@ -1732,6 +1743,7 @@ export function ChatFloating({
           placeholder="Type a message..."
           backgroundColor="canvas.subtle"
           frontendTools={frontendTools}
+          webmcp={webmcp}
           showModelSelector={showModelSelector}
           availableModels={availableModels}
           showToolsMenu={showToolsMenu}

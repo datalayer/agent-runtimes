@@ -117,12 +117,12 @@ describe('a visitor’s agent', () => {
   });
 
   it('never talks to an example of the catalogue that is at no address: nothing is kept warm for visitors', async () => {
-    // web-research was kept warm on a runtime visitors shared: it is an
+    // web-investigator was kept warm on a runtime visitors shared: it is an
     // example like any other now, talked to signed out only where it is deployed.
     const fetcher = answer(404, { detail: 'No agent is at this address.' });
-    const read = await readVisitorAgent({ app: 'web-research', fetcher });
+    const read = await readVisitorAgent({ app: 'web-investigator', fetcher });
     expect(calledWith(fetcher)).toBe(
-      `${DEFAULT_API}/api/ai-agents/v1/agents/deployments/at/web-research`,
+      `${DEFAULT_API}/api/ai-agents/v1/agents/deployments/at/web-investigator`,
     );
     expect(read.kind).toBe('missing');
   });

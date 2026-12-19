@@ -58,6 +58,8 @@ def _suggestion_fields(item: Any) -> dict[str, Any]:
         "text": item.get("text", ""),
         # The label, when the text is too long to be one.
         "summary": item.get("summary"),
+        # The heading it is offered under; unsaid, it goes first.
+        "category": item.get("category"),
         "icon": item.get("icon"),
         "emoji": item.get("emoji"),
     }
@@ -71,7 +73,7 @@ def _fmt_py_suggestions(items: list[Any]) -> str:
     for item in items:
         fields = _suggestion_fields(item)
         parts = [f"text={_fmt_py_literal(fields['text'])}"]
-        for key in ("summary", "icon", "emoji"):
+        for key in ("summary", "category", "icon", "emoji"):
             if fields.get(key):
                 parts.append(f"{key}={_fmt_py_literal(fields[key])}")
         rendered.append(f"AgentSuggestion({', '.join(parts)})")
@@ -86,7 +88,7 @@ def _fmt_ts_suggestions(items: list[Any]) -> str:
     for item in items:
         fields = _suggestion_fields(item)
         parts = [f"text: {_fmt_ts_literal(fields['text'])}"]
-        for key in ("summary", "icon", "emoji"):
+        for key in ("summary", "category", "icon", "emoji"):
             if fields.get(key):
                 parts.append(f"{key}: {_fmt_ts_literal(fields[key])}")
         rendered.append("{ " + ", ".join(parts) + " }")

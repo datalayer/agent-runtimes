@@ -220,6 +220,7 @@ def place_of_address(
         For an address that is none, an agent nowhere, a paused cloud session
         (resumed first, or acted on from its web page).
     """
+    from agent_runtimes.agent.paused import WEB_SESSIONS
     from agent_runtimes.sessions.addresses import NotAnAddress, parse_address
     from agent_runtimes.sessions.agents import local_agent_uids
 
@@ -241,7 +242,7 @@ def place_of_address(
         raise SessionsRefused(
             f"Session {address} is paused on Datalayer, with no runtime running it: resume its runtime "
             f"(`agent runtimes resume {runtime_uid or '<uid>'} --wait`, or `agent --resume {address}`) "
-            "and act on it there, or on its page at https://datalayer.ai/sessions."
+            f"and act on it there, or on its page at {WEB_SESSIONS}."
         )
     return runtime_place(_runtime_base_of(token, runtime_uid), parsed.agent_uid, token)
 

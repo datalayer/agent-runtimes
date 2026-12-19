@@ -574,7 +574,7 @@ def test_an_application_is_configured_on_the_runtime_or_refused_in_sentences(
         )
 
     monkeypatch.setattr(httpx, "post", post)
-    assert commands.configure_on("http://relay", {"id": "web-research"}) == {
+    assert commands.configure_on("http://relay", {"id": "web-investigator"}) == {
         "setup": []
     }
     assert calls[0][0] == "http://relay/api/v1/agents/configure"

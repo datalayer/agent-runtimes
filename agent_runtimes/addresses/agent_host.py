@@ -6,8 +6,8 @@
 For people, the hosted chat at ``/``; for agents:
 
 - ``/.well-known/poppy.json`` — its ``poppy.json`` (:mod:`.poppy`), anybody;
-- ``/.well-known/agent-card.json`` — its A2A Agent Card, its ``url`` this host's
-  ``/a2a/``, anybody;
+- ``/.well-known/agent-card.json`` — its A2A Agent Card, its ``url`` and each of
+  its ``supportedInterfaces`` this host's ``/a2a/``, anybody;
 - ``/a2a/…`` — A2A, the agent's route on this runtime
   (``/api/v1/a2a/agents/{agent_id}/…``);
 - for a company, PAP sign-in, Sessions, conversations and operations: the SDK's
@@ -117,7 +117,13 @@ class AgentHost:
         card = answered.json()
         # The constructor refuses an agent without its hosts.
         assert self.addressed.hosts is not None
-        card["url"] = f"{self.addressed.hosts.agent}/a2a/"
+        here = f"{self.addressed.hosts.agent}/a2a/"
+        card["url"] = here
+        # A2A 1.0 clients read where to call from the card's interfaces: each names
+        # this host too, whichever address the agent was registered with.
+        for interface in card.get("supportedInterfaces") or []:
+            if isinstance(interface, dict):
+                interface["url"] = here
         return card
 
     async def __call__(self, scope: dict, receive: Any, send: Any) -> None:

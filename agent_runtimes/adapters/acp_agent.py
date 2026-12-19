@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import logging
 import os
 import shutil
@@ -141,6 +142,51 @@ _TURN_ENDED = object()
 
 class HarnessRefused(RuntimeError):
     """What stops a harness before or as it runs, said in a sentence."""
+
+
+def _merged_meta(given: Mapping[str, Any], ours: Mapping[str, Any]) -> dict[str, Any]:
+    """``given`` with ``ours`` laid over it, mapping by mapping: ours wins where both say."""
+    merged = dict(given)
+    for key, value in ours.items():
+        held = merged.get(key)
+        merged[key] = (
+            _merged_meta(held, value)
+            if isinstance(held, Mapping) and isinstance(value, Mapping)
+            else value
+        )
+    return merged
+
+
+def _load_with_meta(channel: Any, meta: Mapping[str, Any]) -> None:
+    """A channel whose ``session/load`` carries ``meta``, as its ``session/new`` does.
+
+    The Shield's channel sends ``session/load`` without ``_meta``: a harness
+    that reads its asking from it (Claude Code's settings) would load a
+    session that no longer asks.
+    """
+    from acp.meta import AGENT_METHODS
+    from acp.schema import LoadSessionRequest, LoadSessionResponse
+
+    async def load_session(
+        session_id: str, cwd: str | Path, mcp_servers: Sequence[Any] = ()
+    ) -> Any:
+        capabilities = channel.agent_capabilities
+        if capabilities is None or not capabilities.load_session:
+            raise HarnessRefused(
+                "the agent did not advertise loadSession, so a session cannot be loaded"
+            )
+        return await channel._request_model_from_dict(
+            AGENT_METHODS["session_load"],
+            LoadSessionRequest(
+                cwd=str(cwd),
+                mcp_servers=list(mcp_servers),
+                session_id=session_id,
+                field_meta=dict(meta),
+            ),
+            LoadSessionResponse,
+        )
+
+    channel.load_session = load_session
 
 
 # -- launching -----------------------------------------------------------------------
@@ -844,9 +890,22 @@ class ACPAgent(BaseAgent, ShieldProxy):
         connect_url: str | None = None,
         companies: Sequence[str] = (),
         spec_id: str = "",
+        managed_receipts: bool = False,
+        agentspec_uid: str = "",
     ) -> None:
-        """Build the agent on a harness, its command resolved (or the sidecar's URL), its policies given."""
+        """Build the agent on a harness, its command resolved (or the sidecar's URL), its policies given.
+
+        ``managed_receipts`` (a managed runtime): the proxy's receipts are
+        signed by the pydantic-ai path's signer
+        (:func:`agent_runtimes.guardrails.aarm.receipt_signer`), the key IAM
+        keeps for the agent ``agentspec_uid`` names, carry that agent's id
+        as IAM names it (:func:`agent_runtimes.guardrails.aarm.receipt_agent_id`)
+        and go to the runtime's log, which the gateway is sent; no local key
+        signs them. Otherwise the proxy's own local key, beside its log.
+        """
         self._agent_id = agent_id
+        self.managed_receipts = managed_receipts
+        self._agentspec_uid = agentspec_uid
         #: The agentspec bound: what a session's harness row is kept under
         #: (per (session, agent)), the runtime's agent id when none.
         self.spec_id = spec_id or agent_id
@@ -907,6 +966,12 @@ class ACPAgent(BaseAgent, ShieldProxy):
         #: given the managed documents, the full set in force.
         self.policy_maker: Callable[[list[Policy]], list[Policy]] | None = policy_maker
         self._stop_listening: Callable[[], None] | None = None
+        #: The skills and guards rules of its organization, teams and person,
+        #: as documents of the policy (`harness_permissions`), and how they are
+        #: read again at each session's start; none outside an agent.
+        self.harness_permissions: Any = None
+        self.permissions_reader: Callable[[], Any] | None = None
+        self._permission_documents: list[Policy] = []
         # The authorizer and the subject: IAM's AuthZen
         # route with the run's credential, the deployment or the account the run
         # acts as; the lent tools of a company classed by agentspecs' table, the
@@ -918,6 +983,24 @@ class ACPAgent(BaseAgent, ShieldProxy):
         # (``_decision_credential``): the deployment's principal token the
         # runtime holds now, not the creator's key kept from the start.
         held = self._decision_credential()
+        receipts: Any = None
+        identity: Any = None
+        if managed_receipts:
+            from agent_shield.aarm import AgentIdentity  # noqa: PLC0415
+
+            from agent_runtimes.guardrails.aarm import (  # noqa: PLC0415
+                receipt_agent_id,
+                receipt_log,
+            )
+
+            # The agent IAM signs for is the one the gateway verifies with.
+            identity = AgentIdentity(
+                id=receipt_agent_id(
+                    agentspec_uid, held or credential, local=agent_id, managed=True
+                ),
+                role="coding-agent",
+            )
+            receipts = receipt_log()
         ShieldProxy.__init__(
             self,
             list(command),
@@ -940,8 +1023,29 @@ class ACPAgent(BaseAgent, ShieldProxy):
             subject=None,
             tool_class=shield_authorizer.lent_tool_class,
             companies=self.companies,
+            receipts=receipts,
+            agent=identity,
         )
         self._read_what_is_asked()
+
+    @property
+    def signer(self) -> Any:
+        """The key each session's mediator signs with: IAM's on a managed runtime, else the proxy's local one.
+
+        Read as each session opens. On a managed runtime IAM's key alone,
+        as the pydantic-ai path signs
+        (:func:`agent_runtimes.guardrails.aarm.receipt_signer`): IAM not
+        answering, or not named, raises, and the session does not open.
+        """
+        if not self.managed_receipts:
+            return ShieldProxy.signer.fget(self)
+        from agent_runtimes.guardrails.aarm import receipt_signer
+
+        return receipt_signer(
+            self._decision_credential,
+            agentspec_uid=self._agentspec_uid,
+            managed=True,
+        )
 
     @property
     def subject(self) -> Any:
@@ -1062,10 +1166,208 @@ class ACPAgent(BaseAgent, ShieldProxy):
         return self._face
 
     async def new_session(self, cwd: str, mcp_servers: list, **kwargs: Any) -> Any:
-        """A session of the harness, held in the mode that makes it ask."""
+        """A session of the harness, held in the mode, and given the settings, that make it ask."""
+        from agent_runtimes.adapters import harness_inference
+
+        asking = harness_inference.session_meta(self.harness.id)
+        if asking:
+            # The asking wins over what a caller's `_meta` says of the same keys.
+            kwargs = _merged_meta(kwargs, asking)
         answer = await ShieldProxy.new_session(self, cwd, mcp_servers, **kwargs)
         await self._hold_asking_mode(answer.session_id)
         return answer
+
+    async def start_agent(self) -> Any:
+        """Launch the harness, its Codex commands held for the Shield, its sessions loaded with their asking."""
+        from agent_runtimes.adapters import harness_inference
+
+        if self._channel is not None:
+            return self._channel
+        if self.harness.id == "codex":
+            await self._open_gate()
+        channel = await ShieldProxy.start_agent(self)
+        asking = harness_inference.session_meta(self.harness.id)
+        if asking:
+            _load_with_meta(channel, asking)
+        return channel
+
+    async def stop_agent(self) -> None:
+        """End the harness's process, and the gate its hook asks through."""
+        await ShieldProxy.stop_agent(self)
+        await self._close_gate()
+
+    # -- the gate a harness's hook asks the Shield through -------------------------
+
+    def _gate_paths(self) -> tuple[Path, Path, Path]:
+        """The hook's script, its socket's directory and the socket: stable, so its trust is too."""
+        import hashlib
+        import tempfile
+
+        from agent_shield.aarm.receipts import shield_home
+
+        key = hashlib.sha256(
+            f"{self.agent_id}\0{self.workspace}".encode("utf-8")
+        ).hexdigest()[:16]
+        # A socket's path is short (108 bytes): under the temporary directory,
+        # in a directory of this user's alone.
+        directory = Path(tempfile.gettempdir()) / f"dl-shield-{os.getuid()}" / key
+        return shield_home() / "gate" / "codex-hook.cjs", directory, directory / "s"
+
+    async def _open_gate(self) -> None:
+        """Listen for Codex's hook, and give Codex the hook (fail closed when it cannot be).
+
+        Codex runs the commands its sandbox contains without asking: its
+        PreToolUse hook holds each one until the Shield has decided it
+        (:data:`harness_inference.CODEX_HOOK`). Over the sidecar bridge the
+        harness's environment is not this runtime's to give: the hook is not
+        given, and the check after ``initialize`` refuses the harness.
+        """
+        from agent_runtimes.adapters import harness_inference
+
+        if self.connect_url:
+            return
+        script, directory, socket_path = self._gate_paths()
+        if len(str(socket_path)) > 100:
+            raise HarnessRefused(
+                f"{self.harness.name}'s commands cannot be held for the Shield: the "
+                f"socket path {socket_path} is too long (set TMPDIR shorter)."
+            )
+        node = shutil.which("node", path=self.agent_env.get("PATH")) or shutil.which(
+            "node"
+        )
+        if node is None:
+            raise HarnessRefused(
+                f"{self.harness.name}'s commands cannot be held for the Shield: its "
+                "hook runs on node, which is not on the PATH."
+            )
+        for place in (directory.parent, directory):
+            place.mkdir(exist_ok=True, mode=0o700)
+            if place.stat().st_uid != os.getuid():
+                raise HarnessRefused(
+                    f"{self.harness.name}'s commands cannot be held for the Shield: "
+                    f"{place} belongs to another user."
+                )
+            os.chmod(place, 0o700)
+        script.parent.mkdir(parents=True, exist_ok=True)
+        if (
+            not script.is_file()
+            or script.read_text(encoding="utf-8") != harness_inference.CODEX_HOOK
+        ):
+            script.write_text(harness_inference.CODEX_HOOK, encoding="utf-8")
+        with contextlib.suppress(FileNotFoundError):
+            socket_path.unlink()
+        self._gate: Optional[asyncio.AbstractServer] = await asyncio.start_unix_server(
+            self._answer_gate, path=str(socket_path)
+        )
+        os.chmod(socket_path, 0o600)
+        import shlex
+
+        command = shlex.join([node, str(script), str(socket_path)])
+        self.agent_env[harness_inference.CODEX_CONFIG_VARIABLE] = json.dumps(
+            {"hooks": harness_inference.codex_hooks(command)}
+        )
+        self._gate_command = command
+
+    async def _close_gate(self) -> None:
+        gate = getattr(self, "_gate", None)
+        if gate is None:
+            return
+        self._gate = None
+        gate.close()
+        with contextlib.suppress(Exception):
+            await gate.wait_closed()
+        with contextlib.suppress(FileNotFoundError):
+            self._gate_paths()[2].unlink()
+
+    async def _answer_gate(
+        self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
+        """One command Codex's hook holds: decided as ACP's permission request, the answer said back."""
+        try:
+            line = await reader.readline()
+            allowed, reason = await self.decide_hooked(json.loads(line or b"null"))
+        except Exception as exc:  # noqa: BLE001 - any failure is a refusal
+            allowed, reason = False, f"The Shield could not decide this step: {exc}"
+        with contextlib.suppress(Exception):
+            writer.write(
+                (json.dumps({"allow": allowed, "reason": reason}) + "\n").encode()
+            )
+            await writer.drain()
+            writer.close()
+
+    async def decide_hooked(self, asked: Any) -> tuple[bool, str]:
+        """Whether a step a harness's hook holds may run, and why not; decided before it runs.
+
+        The same decision as the harness's own ``session/request_permission``
+        (rules, the person's answer, the receipt): a step of a session the
+        Shield did not open, or one it cannot read, is refused.
+        """
+        from acp.schema import PermissionOption
+
+        from agent_runtimes.adapters import harness_inference
+
+        if not isinstance(asked, Mapping):
+            return False, "The Shield could not read this step, so it is refused."
+        session_id = str(asked.get("session_id") or "")
+        if session_id not in self.sessions:
+            return False, (
+                f"{self.harness.name} ran a step outside the sessions the Shield opened "
+                f"({session_id or 'none named'}): refused."
+            )
+        options = [
+            PermissionOption(option_id="allow", name="Allow", kind="allow_once"),
+            PermissionOption(option_id="reject", name="Refuse", kind="reject_once"),
+        ]
+        tool_call = harness_inference.hooked_tool_call(asked)
+        try:
+            answer = await self.inner.request_permission(options, session_id, tool_call)
+        except RequestError as refused:
+            return False, str(refused)
+        if getattr(answer.outcome, "option_id", None) == "allow":
+            return True, ""
+        decision = self.sessions[session_id].decisions.get(tool_call.tool_call_id)
+        sentence = getattr(decision, "sentence", "") or ""
+        return False, sentence or "The Shield refused this step."
+
+    async def _trust_codex_hook(self) -> None:
+        """Have Codex trust the hook it was given, and check it holds every command; else refuse.
+
+        Codex runs a hook only once trusted (``_codex/hooks/list`` and
+        ``_codex/hooks/trust``, codex-acp 2.2.2): one not listed — over the
+        sidecar bridge, or a Codex that runs no hooks — refuses the harness.
+        """
+        command = getattr(self, "_gate_command", None)
+        where = str(self.workspace)
+        try:
+            listed = await self._channel.request("_codex/hooks/list", {"cwd": where})
+            hooks = [
+                hook
+                for hook in (listed or {}).get("hooks") or []
+                if command is not None and command in json.dumps(hook)
+            ]
+            if not hooks:
+                raise RuntimeError(
+                    "its hook is not among the hooks Codex runs"
+                    + (
+                        " (over the sidecar bridge it cannot be given)"
+                        if self.connect_url
+                        else ""
+                    )
+                )
+            asked = [
+                {"key": hook["key"], "currentHash": hook["currentHash"]}
+                for hook in hooks
+            ]
+            trusted = await self._channel.request(
+                "_codex/hooks/trust", {"cwd": where, "hooks": asked}
+            )
+            if not (trusted or {}).get("trusted"):
+                raise RuntimeError("Codex did not record its hook as trusted")
+        except Exception as exc:  # noqa: BLE001 - fail closed
+            raise HarnessRefused(
+                f"{self.harness.name} is refused: the commands it runs without asking "
+                f"cannot be held for the Shield ({exc})."
+            ) from None
 
     async def load_session(
         self, cwd: str, mcp_servers: list, session_id: str, **kwargs: Any
@@ -1214,6 +1516,9 @@ class ACPAgent(BaseAgent, ShieldProxy):
         self._listen_for_policies()
         try:
             channel = await self.start_agent()
+        except HarnessRefused:
+            await self.stop_agent()
+            raise
         except (OSError, RuntimeError) as exc:
             where = self.connect_url or (self.command[0] if self.command else "?")
             raise HarnessRefused(
@@ -1233,6 +1538,12 @@ class ACPAgent(BaseAgent, ShieldProxy):
         if problems:
             await self.stop_agent()
             raise HarnessRefused(" ".join(problems))
+        if self.harness.id == "codex":
+            try:
+                await self._trust_codex_hook()
+            except HarnessRefused:
+                await self.stop_agent()
+                raise
         self.advertised = answer
         agent = answer.agent_info
         logger.info(
@@ -1449,7 +1760,73 @@ class ACPAgent(BaseAgent, ShieldProxy):
     async def _session_for(
         self, context: AgentContext, queue: asyncio.Queue[Any]
     ) -> tuple[str, list[StreamEvent]]:
-        """The harness's session for the runtime's: kept, loaded, or new and said so."""
+        """The harness's session for the runtime's: kept, loaded, or new and said so.
+
+        A session opened (new or loaded) first reads the skills and guards
+        rules again (`_permissions_at_start`): an always-on agent takes a
+        changed rule at its next session, and what they change is said first.
+        """
+        known = self._acp_of.get(context.session_id)
+        if (
+            known
+            and known in self.sessions
+            and self._lent_authority.get(known) == self._authority_of(context)
+        ):
+            return known, []
+        said = self._permissions_at_start()
+        session, opening = await self._open_session_for(context, queue)
+        return session, [*(_said(sentence) for sentence in said), *opening]
+
+    def _permissions_at_start(self) -> list[str]:
+        """The skills and guards rules read again as a session opens; what they change, in sentences.
+
+        Fail closed: rules that cannot be read on a managed runtime, or a
+        required guard the Shield cannot hold a harness to, refuse the session.
+        A change is in force at once: the documents made of the rules are
+        replaced, the others kept.
+        """
+        if self.permissions_reader is None:
+            return []
+        from agent_runtimes.guardrails.agent_permissions import PermissionsUnavailable
+        from agent_runtimes.guardrails.harness_permissions import SetAsideRefused
+
+        try:
+            # On a managed runtime, a withheld skill's folder back in the
+            # workspace is set aside again, and an allowed one put back.
+            fresh = self.permissions_reader()
+        except (PermissionsUnavailable, SetAsideRefused) as unavailable:
+            raise HarnessRefused(
+                f"{self.harness.name} starts no session: {str(unavailable).rstrip('.')}."
+            ) from None
+        if fresh.refused:
+            raise HarnessRefused(" ".join(fresh.refused))
+        if fresh != self.harness_permissions:
+            self.harness_permissions = fresh
+            others = [
+                policy
+                for policy in self.policies
+                if not any(policy is held for held in self._permission_documents)
+            ]
+            self.replace_policies(
+                [
+                    LoadedPolicy(policy=policy, origin=_origin_of(policy))
+                    for policy in self.with_permissions(others)
+                ]
+            )
+        return list(fresh.said)
+
+    def with_permissions(self, policies: list[Policy]) -> list[Policy]:
+        """The documents made of the skills and guards rules, before ``policies`` (`permitted_policies`)."""
+        if self.harness_permissions is None:
+            return policies
+        made, permitted = permitted_policies(self.harness_permissions, policies)
+        self._permission_documents = made
+        return permitted
+
+    async def _open_session_for(
+        self, context: AgentContext, queue: asyncio.Queue[Any]
+    ) -> tuple[str, list[StreamEvent]]:
+        """The harness's session for the runtime's, opened: loaded, or new and said so."""
         runtime_session = context.session_id
         # Whose authority the session's lent MCP carries: a delegated
         # execution's credential, or the runtime's own. A turn under another
@@ -1576,7 +1953,30 @@ class ACPAgent(BaseAgent, ShieldProxy):
     def decide(
         self, session: SessionState, action: Action, *, key: str | None = None
     ) -> Decision:
-        """The policies' decision, after one of the runtime's: the lent files are not the agent's to write."""
+        """The policies' decision, after one of the runtime's: the lent files are not the agent's to write.
+
+        A call that names a withheld skill in its arguments (a harness's skill
+        tool) is decided as the reading of that skill's folder: the rule that
+        withholds it refuses it, and the mediator writes its receipt.
+        """
+        held = self.harness_permissions
+        if (
+            held is not None
+            and action.path is None
+            and self.pinned_workspace is not None
+        ):
+            from agent_runtimes.guardrails.harness_permissions import (
+                SKILL_DIRS,
+                skill_named,
+            )
+
+            skill = skill_named(action, held.withheld)
+            if skill is not None:
+                folder = self.harness.skills.dir or SKILL_DIRS[0]
+                placed = self.pinned_workspace.place(f"{folder}/{skill}/SKILL.md")
+                action = action.model_copy(
+                    update={"path": placed.shown, "inside": placed.inside}
+                )
         if (
             action.kind in ("fs_write", "edit", "delete", "move")
             and action.path
@@ -2187,6 +2587,20 @@ class ACPAgent(BaseAgent, ShieldProxy):
         return {"action": "decline"}
 
 
+def permitted_policies(
+    held: Any, policies: Sequence[Policy]
+) -> tuple[list[Policy], list[Policy]]:
+    """The documents made of the skills and guards rules (`HarnessPermissions`), and them before ``policies``.
+
+    They say whose key runs a harness as ``policies`` do, so that being first
+    in their scope changes nothing else.
+    """
+    from agent_shield.policy import credentials_rule
+
+    made = held.documents(credentials_rule(policies))
+    return made, [*made, *policies]
+
+
 def _message_of(exc: RequestError) -> str:
     """The message of a JSON-RPC error, without its code."""
     return str(exc.args[1]) if len(exc.args) > 1 else str(exc)
@@ -2492,11 +2906,28 @@ def acp_harness_agent(
     # The policies in force: IAM's documents for the account —
     # fail closed, in a sentence naming IAM, when none can be read —, the
     # agent's Rules, the platform's default; the harness admitted by them.
+    from agent_runtimes.guardrails.aarm_gateway import (
+        ReceiptGatewayUnconfigured,
+        managed_gateway,
+        send_receipts,
+    )
+    from agent_runtimes.guardrails.agent_permissions import (
+        PermissionsUnavailable,
+        agent_permissions,
+    )
+    from agent_runtimes.guardrails.harness_permissions import (
+        SetAsideRefused,
+        rules_for_harness,
+    )
+
     try:
         policies = policies_in_force(app, lent_names, token=credential or None)
-    except PolicyUnavailable as unavailable:
+        # The skills and guards rules of its organization, teams and person:
+        # fail closed on a managed runtime, before anything is lent.
+        permissions = agent_permissions()
+    except (PolicyUnavailable, PermissionsUnavailable) as unavailable:
         raise HarnessRefused(
-            f"The harness {harness.id!r} is refused: {unavailable}."
+            f"The harness {harness.id!r} is refused: {str(unavailable).rstrip('.')}."
         ) from None
     refused = (
         admission_refusal(policies, admitted_as)
@@ -2507,38 +2938,93 @@ def acp_harness_agent(
         refused = harness_refusal(policies, admitted_as)
     if refused is not None:
         raise HarnessRefused(refused)
+    # Where a managed runtime sends its receipts: said now, not at the first one.
+    try:
+        managed = managed_gateway() is not None
+    except ReceiptGatewayUnconfigured as unconfigured:
+        raise HarnessRefused(
+            f"The harness {harness.id!r} is refused: {str(unconfigured).rstrip('.')}."
+        ) from None
     # The repository the agent is lent, checked out as the workspace,
     # then its skills and instructions, in the harness's format, before it
     # starts.
     lent_repository = lend_repository(root, app)
     if lent_repository:
         logger.info("Harness %s lent %s", harness.id, lent_repository)
-    lent_files = write_lent_files(root, harness, app, lent_names)
+    # The rules as documents of the proxy's policy, with the skill folders
+    # the workspace holds now: a required guard the Shield cannot hold it
+    # to refuses it; a withheld skill is not written for it, and on a managed
+    # runtime its folder already there is set aside before the harness starts.
+    try:
+        held = rules_for_harness(
+            app,
+            permissions,
+            workspace=root,
+            skills_dir=harness.skills.dir,
+            managed=managed,
+        )
+    except SetAsideRefused as refusal:
+        raise HarnessRefused(
+            f"The harness {harness.id!r} is refused: {str(refusal).rstrip('.')}."
+        ) from None
+    if held.refused:
+        raise HarnessRefused(" ".join(held.refused))
+    lent_files = write_lent_files(root, harness, app, lent_names, held.withheld)
+    made, policies = permitted_policies(held, policies)
     # The sidecar bridge: with the pod's `datalayer-harnesses`
     # container beside this one, the harness runs there, reached over the
     # WebSocket channel at `<url>/acp/<harness>`; the Shield here decides the
     # same. Without it, the adapter is launched in this container.
     sidecar = sidecar_url(environment)
-    return ACPAgent(
-        agent_id=agent_id,
-        harness=harness,
-        command=[] if sidecar else launch_command(harness),
-        connect_url=f"{sidecar}/acp/{harness.id}" if sidecar else None,
+    # On a managed runtime the proxy's receipts are signed by the key IAM
+    # keeps for the agent, as the pydantic-ai path's are: the gateway keeps
+    # only those. Said now, not at the first session; no local key stands in.
+    from agent_runtimes.guardrails.aarm import ReceiptSigningUnavailable
+
+    try:
+        agent = ACPAgent(
+            agent_id=agent_id,
+            harness=harness,
+            command=[] if sidecar else launch_command(harness),
+            connect_url=f"{sidecar}/acp/{harness.id}" if sidecar else None,
+            workspace=root,
+            policies=policies,
+            policy_maker=lambda managed: agent.with_permissions(
+                policies_of(app, lent_names, managed=managed)
+            ),
+            environment=harness_environment(harness, environment),
+            lent=lent,
+            credential=credential,
+            lent_files=lent_files,
+            approvals=approvals,
+            recorder=recorder,
+            name=name,
+            description=description,
+            state_store=state_store,
+            companies=companies_of(app) if app is not None else (),
+            spec_id=spec_id,
+            managed_receipts=managed,
+            agentspec_uid=str(getattr(recorder, "agentspec_uid", "") or ""),
+        )
+        if managed:
+            agent.signer  # noqa: B018 - IAM's key, read now
+    except ReceiptSigningUnavailable as unavailable:
+        raise HarnessRefused(
+            f"The harness {harness.id!r} is refused: {str(unavailable).rstrip('.')}."
+        ) from None
+    agent.harness_permissions = held
+    agent._permission_documents = made
+    agent.permissions_reader = lambda: rules_for_harness(
+        app,
+        agent_permissions(),
         workspace=root,
-        policies=policies,
-        policy_maker=lambda managed: policies_of(app, lent_names, managed=managed),
-        environment=harness_environment(harness, environment),
-        lent=lent,
-        credential=credential,
-        lent_files=lent_files,
-        approvals=approvals,
-        recorder=recorder,
-        name=name,
-        description=description,
-        state_store=state_store,
-        companies=companies_of(app) if app is not None else (),
-        spec_id=spec_id,
+        skills_dir=harness.skills.dir,
+        managed=managed,
     )
+    # Its receipts (the proxy writes them to the runtime's log) sent to the
+    # gateway on a managed runtime, with the credential it decides with.
+    send_receipts(agent._decision_credential)
+    return agent
 
 
 __all__ = [

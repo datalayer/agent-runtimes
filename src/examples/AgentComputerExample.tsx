@@ -30,7 +30,7 @@ setupPrimerPortals();
 
 /** Web Research, given a computer with its files and its shell on. */
 function computerDesk(): AgentSpec {
-  const base = AGENT_CATALOGUE['web-research'];
+  const base = AGENT_CATALOGUE['web-investigator'];
   return {
     ...base,
     id: 'computer-desk',

@@ -844,10 +844,23 @@ class A2AWorker(_FastA2AWorker):
 
         token = context_inference_token(context_id)
         held = use_inference_token(token) if token else nullcontext()
+        # Counted with the minute's traffic (`sessions.traffic`): a caller's
+        # who said who they are only when this runtime's gate verified their
+        # key and marked the run so (`visitors.verified_a2a`); anybody
+        # else's — a visitor's, a run nobody verified — a visitor's.
+        # `count_turn` never raises: the task's outcome is its own.
+        from ..agents.visitors import verified_a2a
+        from ..sessions.traffic import SIGNED_IN, VISITOR, count_turn
+
+        audience = (
+            SIGNED_IN if verified_a2a(params["message"].get("metadata")) else VISITOR
+        )
         try:
             with held:
                 await self._run(task_id, context_id, params, turn)
+            count_turn("a2a", audience)
         except Exception as exc:
+            count_turn("a2a", audience, failed=True)
             # fasta2a marks the task failed and ends the stream, but says
             # nothing about why. Log it, and put the reason on the failed
             # status; closing here keeps the base's own failed status from

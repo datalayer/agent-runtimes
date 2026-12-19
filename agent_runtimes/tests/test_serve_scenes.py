@@ -33,14 +33,15 @@ def serve_scenes():
 def test_every_runtime_member_of_every_scene_is_served_once_in_order(
     serve_scenes,
 ) -> None:
+    # The accounting benchmark's scenes come first in the catalogue, and cast the Bookkeeper.
     assert serve_scenes.runtime_members() == [
+        "accounting",
         "online-shop-demo",
         "code-explainer",
         "crop-monitoring",
         "disaster-assessment",
         "change-detection",
         "month-end-close",
-        "accounting",
     ]
 
 

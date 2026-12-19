@@ -274,9 +274,10 @@ export const AGENT_UI_PLUGINS: Readonly<Record<string, AgentUiPlugin>> = {
     side: pageDocumentSidePlugin,
   },
   /*
-   * The person's Datalayer Spaces: their
-   * documents and notebooks listed, opened in tabs of a side panel and saved
-   * back, with their own sign-in. Kept from a visitor, who has no Spaces.
+   * The person's Datalayer Spaces: browsed in a side panel, each artifact
+   * opened in the application of the page that opens it or, a document or a
+   * notebook, in a tab of the panel, and saved back, with their own sign-in.
+   * Kept from a visitor, who has no Spaces.
    */
   spaces: {
     needsConnection: true,

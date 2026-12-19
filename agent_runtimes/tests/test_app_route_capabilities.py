@@ -12,7 +12,7 @@ by `creation_spy`.
 """
 
 import asyncio
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Mapping
 
 import pytest
 
@@ -123,3 +123,44 @@ def test_a_preview_without_a_granted_space_has_no_saving_tool(
     # An agent the platform knows still learns and keeps its record.
     assert any(isinstance(c, AgentLearningCapability) for c in capabilities)
     assert any(isinstance(c, AgentRecordCapability) for c in capabilities)
+
+
+def test_a_rule_changed_since_the_route_made_it_holds_at_its_next_session(
+    creation_spy: Dict[str, Any],  # noqa: F811 - the fixture
+) -> None:
+    """The runtime's agents read the rules again, and refuse a skill admitted when they were made."""
+    from agent_runtimes.guardrails.agent_permissions import (
+        AgentPermissionsCapability,
+        forget_withheld,
+        use_permissions_source,
+        withheld_of,
+        withhold_skills,
+    )
+
+    served: List[Mapping[str, Any]] = []
+    use_permissions_source(lambda: served)
+    try:
+        capabilities = _created(
+            creation_spy, "r25-live", NOTES, {"agentspec_uid": "app-25", "version": 2}
+        )
+        [checks] = [c for c in capabilities if isinstance(c, AgentChecksCapability)]
+        [refusing] = [
+            c for c in capabilities if isinstance(c, AgentPermissionsCapability)
+        ]
+        agent_id = checks.agent_id
+        withhold_skills(agent_id, ["github"])
+        asyncio.run(checks.preflight("s1"))
+        named = {"skill_name": "github"}
+        assert refusing.refusal("load_skill", named) is None
+        served.append(
+            {
+                "scope": "organization",
+                "subject": "org-1",
+                "skills": {"deny": ["github"]},
+            }
+        )
+        asyncio.run(checks.preflight("s2"))
+        assert refusing.refusal("load_skill", named) == withheld_of(agent_id)["github"]
+        forget_withheld(agent_id)
+    finally:
+        use_permissions_source(None)

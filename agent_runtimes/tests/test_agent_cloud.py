@@ -446,7 +446,7 @@ def test_a_new_runtime_asks_for_an_environment_and_runs_the_default_agentspec(
 
 
 def test_an_application_s_launch_carries_its_appspec(datalayer: FakeDatalayer) -> None:
-    app = {"schema": "agent/v1", "id": "web-research"}
+    app = {"schema": "agent/v1", "id": "web-investigator"}
     started = launch.launch_cloud(
         "assistant", reconnect=False, can_ask=False, minutes=5, agentspec=app
     )
@@ -473,7 +473,7 @@ def test_an_application_is_never_offered_a_running_runtime(
         "choose_start",
         lambda running, can_ask, **kwargs: _kept(offered, running, None),
     )
-    app = {"schema": "agent/v1", "id": "web-research"}
+    app = {"schema": "agent/v1", "id": "web-investigator"}
     started = launch.launch_cloud("assistant", can_ask=False, minutes=5, agentspec=app)
     try:
         assert offered == [] and not started.attached

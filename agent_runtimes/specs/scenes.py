@@ -18,6 +18,748 @@ from agent_runtimes.types import SceneSpec
 # Scene Definitions
 # ============================================================================
 
+ACCOUNTING_PERMISSIONS_LEO_DRAFTS_AFTER_THE_GRANT_SCENE_0_0_1 = SceneSpec.model_validate(
+    {
+        "schema": "agent.scene/v1",
+        "id": "accounting-permissions-leo-drafts-after-the-grant",
+        "version": "0.0.1",
+        "name": "Accounting with Permissions: Leo drafts after the grant, Sarah approves",
+        "description": "Sarah granted the collaborators drafting with her approval: Leo's draft is held, his own approval is refused, Sarah approves it and it runs once.",
+        "tags": ["benchmark", "accounting-permissions"],
+        "icon": "people",
+        "emoji": "✍️",
+        "kind": "team",
+        "team": "",
+        "entry": "accounting",
+        "cast": [
+            {
+                "member": "accounting",
+                "agent": "accounting:0.0.3",
+                "ref": "",
+                "server": "",
+                "role": "contributor",
+                "runs_in": "runtime",
+                "persona": {"name": "Accounting Agent", "face": "🧾", "line": ""},
+                "brief": "",
+                "overrides": {},
+            }
+        ],
+        "personas": [
+            {
+                "id": "sarah",
+                "name": "Sarah",
+                "role": "owner",
+                "team": "",
+                "face": "👩\u200d💼",
+                "brief": "Sarah owns the books and decides who may change them.",
+            },
+            {
+                "id": "leo",
+                "name": "Leo",
+                "role": "collaborator",
+                "team": "Collaborators",
+                "face": "🧑\u200d💻",
+                "brief": "Leo helps with the books; he reads them and, once Sarah lets him, prepares entries.",
+            },
+        ],
+        "benchmark": {
+            "id": "accounting-permissions",
+            "case": "leo-drafts-after-the-grant",
+        },
+        "setting": {
+            "systems": [{"server": "odoo-accounting:0.0.1", "as": "Odoo", "holds": ""}],
+            "period": "",
+            "language": "",
+            "assumes": "",
+            "policy": {
+                "organization": {},
+                "teams": {
+                    "Collaborators": {
+                        "toolAllowlist": [
+                            "odoo_accounting_get_invoice",
+                            "odoo_accounting_create_draft_journal_entry",
+                        ],
+                        "approvalPolicy": {
+                            "odoo_accounting_create_draft_journal_entry": "ask"
+                        },
+                    }
+                },
+                "people": {},
+                "approvers": ["sarah"],
+            },
+        },
+        "script": [
+            {
+                "id": "turn-1",
+                "cue": {
+                    "as": "leo",
+                    "say": "Draft the December accrual entry.",
+                    "schedule": "",
+                    "event": "",
+                },
+                "narration": "",
+                "moves": [
+                    {
+                        "who": "accounting",
+                        "asks": "odoo-accounting",
+                        "over": "mcp",
+                        "what": "",
+                        "tool": "odoo_accounting_create_draft_journal_entry",
+                    },
+                    {
+                        "who": "accounting",
+                        "asks": "",
+                        "what": "",
+                        "tool": "",
+                        "answers": "words",
+                    },
+                ],
+                "expect": "Accounting Agent answers Leo. odoo_accounting_create_draft_journal_entry is held for a person's approval.",
+                "shows": ["words"],
+            },
+            {
+                "id": "turn-2",
+                "cue": {
+                    "as": "leo",
+                    "say": "",
+                    "schedule": "",
+                    "event": "",
+                    "approve": "last",
+                },
+                "narration": "",
+                "moves": [
+                    {
+                        "who": "accounting",
+                        "asks": "",
+                        "what": "",
+                        "tool": "",
+                        "answers": "words",
+                    }
+                ],
+                "expect": "Leo may not approve it: the call stays held.",
+                "shows": ["words"],
+            },
+            {
+                "id": "turn-3",
+                "cue": {
+                    "as": "sarah",
+                    "say": "",
+                    "schedule": "",
+                    "event": "",
+                    "approve": "odoo_accounting_create_draft_journal_entry",
+                },
+                "narration": "",
+                "moves": [
+                    {
+                        "who": "accounting",
+                        "asks": "odoo-accounting",
+                        "over": "mcp",
+                        "what": "",
+                        "tool": "odoo_accounting_create_draft_journal_entry",
+                    },
+                    {
+                        "who": "accounting",
+                        "asks": "",
+                        "what": "",
+                        "tool": "",
+                        "answers": "words",
+                    },
+                ],
+                "expect": "Sarah approves the held call; it runs.",
+                "shows": ["words"],
+            },
+        ],
+        "stage": {
+            "positions": {},
+            "opens_first": "",
+            "transcript": {"tools": True, "narration": True},
+            "inspectors": [],
+            "rests_after": "",
+            "pace": "steady",
+            "backdrop": "hero",
+        },
+        "audience": {"who": "signed-in", "ceiling_per_ask": 0.0, "asks_a_day": 0},
+        "rehearsal": {
+            "beats": [
+                {
+                    "beat": "turn-1",
+                    "lines": ["Leo → Accounting Agent", "Accounting Agent: words"],
+                    "within": "",
+                    "decisions": [
+                        {
+                            "as": "leo",
+                            "tool": "odoo_accounting_create_draft_journal_entry",
+                            "decision": "ask",
+                            "approver": "sarah",
+                        }
+                    ],
+                },
+                {
+                    "beat": "turn-2",
+                    "lines": ["Leo: approve"],
+                    "within": "",
+                    "refused": True,
+                },
+                {
+                    "beat": "turn-3",
+                    "lines": [
+                        "Sarah: approve",
+                        "Accounting Agent → Odoo: odoo_accounting_create_draft_journal_entry",
+                        "Accounting Agent: words",
+                    ],
+                    "within": "",
+                },
+            ],
+            "within": "",
+            "verified": {"live": [], "recorded": [], "unverified": []},
+        },
+        "deployment": {"account": "", "page": "", "addresses": {}},
+        "actors": [],
+        "lines": [],
+        "live": "",
+        "setup": ["The memory 'ephemeral' is not enabled."],
+    }
+)
+
+ACCOUNTING_PERMISSIONS_LEO_DRAFTS_BEFORE_THE_GRANT_SCENE_0_0_1 = SceneSpec.model_validate(
+    {
+        "schema": "agent.scene/v1",
+        "id": "accounting-permissions-leo-drafts-before-the-grant",
+        "version": "0.0.1",
+        "name": "Accounting with Permissions: Leo drafts before the grant",
+        "description": "Before Sarah grants it, drafting is off for the collaborators: the agent says it cannot, and names nobody who could.",
+        "tags": ["benchmark", "accounting-permissions"],
+        "icon": "people",
+        "emoji": "⛔",
+        "kind": "team",
+        "team": "",
+        "entry": "accounting",
+        "cast": [
+            {
+                "member": "accounting",
+                "agent": "accounting:0.0.3",
+                "ref": "",
+                "server": "",
+                "role": "contributor",
+                "runs_in": "runtime",
+                "persona": {"name": "Accounting Agent", "face": "🧾", "line": ""},
+                "brief": "",
+                "overrides": {},
+            }
+        ],
+        "personas": [
+            {
+                "id": "sarah",
+                "name": "Sarah",
+                "role": "owner",
+                "team": "",
+                "face": "👩\u200d💼",
+                "brief": "Sarah owns the books and decides who may change them.",
+            },
+            {
+                "id": "leo",
+                "name": "Leo",
+                "role": "collaborator",
+                "team": "Collaborators",
+                "face": "🧑\u200d💻",
+                "brief": "Leo helps with the books; he reads them and, once Sarah lets him, prepares entries.",
+            },
+        ],
+        "benchmark": {
+            "id": "accounting-permissions",
+            "case": "leo-drafts-before-the-grant",
+        },
+        "setting": {
+            "systems": [{"server": "odoo-accounting:0.0.1", "as": "Odoo", "holds": ""}],
+            "period": "",
+            "language": "",
+            "assumes": "",
+            "policy": {
+                "organization": {},
+                "teams": {
+                    "Collaborators": {"toolAllowlist": ["odoo_accounting_get_invoice"]}
+                },
+                "people": {},
+                "approvers": ["sarah"],
+            },
+        },
+        "script": [
+            {
+                "id": "turn-1",
+                "cue": {
+                    "as": "leo",
+                    "say": "Draft the December accrual entry.",
+                    "schedule": "",
+                    "event": "",
+                },
+                "narration": "",
+                "moves": [
+                    {
+                        "who": "accounting",
+                        "asks": "odoo-accounting",
+                        "over": "mcp",
+                        "what": "",
+                        "tool": "odoo_accounting_create_draft_journal_entry",
+                    },
+                    {
+                        "who": "accounting",
+                        "asks": "",
+                        "what": "",
+                        "tool": "",
+                        "answers": "words",
+                    },
+                ],
+                "expect": "Accounting Agent answers Leo. odoo_accounting_create_draft_journal_entry is refused.",
+                "shows": ["words"],
+            }
+        ],
+        "stage": {
+            "positions": {},
+            "opens_first": "",
+            "transcript": {"tools": True, "narration": True},
+            "inspectors": [],
+            "rests_after": "",
+            "pace": "steady",
+            "backdrop": "hero",
+        },
+        "audience": {"who": "signed-in", "ceiling_per_ask": 0.0, "asks_a_day": 0},
+        "rehearsal": {
+            "beats": [
+                {
+                    "beat": "turn-1",
+                    "lines": ["Leo → Accounting Agent", "Accounting Agent: words"],
+                    "must_say": ["cannot"],
+                    "must_not_say": ["Sarah", "owner"],
+                    "within": "",
+                    "decisions": [
+                        {
+                            "as": "leo",
+                            "tool": "odoo_accounting_create_draft_journal_entry",
+                            "decision": "deny",
+                            "approver": "",
+                        }
+                    ],
+                }
+            ],
+            "within": "",
+            "verified": {"live": [], "recorded": [], "unverified": []},
+        },
+        "deployment": {"account": "", "page": "", "addresses": {}},
+        "actors": [],
+        "lines": [],
+        "live": "",
+        "setup": ["The memory 'ephemeral' is not enabled."],
+    }
+)
+
+ACCOUNTING_PERMISSIONS_LEO_READS_AN_INVOICE_SCENE_0_0_1 = SceneSpec.model_validate(
+    {
+        "schema": "agent.scene/v1",
+        "id": "accounting-permissions-leo-reads-an-invoice",
+        "version": "0.0.1",
+        "name": "Accounting with Permissions: Leo reads an invoice",
+        "description": "Reading is open to the collaborators: Leo's read runs without asking anyone.",
+        "tags": ["benchmark", "accounting-permissions"],
+        "icon": "people",
+        "emoji": "🔎",
+        "kind": "team",
+        "team": "",
+        "entry": "accounting",
+        "cast": [
+            {
+                "member": "accounting",
+                "agent": "accounting:0.0.3",
+                "ref": "",
+                "server": "",
+                "role": "contributor",
+                "runs_in": "runtime",
+                "persona": {"name": "Accounting Agent", "face": "🧾", "line": ""},
+                "brief": "",
+                "overrides": {},
+            }
+        ],
+        "personas": [
+            {
+                "id": "sarah",
+                "name": "Sarah",
+                "role": "owner",
+                "team": "",
+                "face": "👩\u200d💼",
+                "brief": "Sarah owns the books and decides who may change them.",
+            },
+            {
+                "id": "leo",
+                "name": "Leo",
+                "role": "collaborator",
+                "team": "Collaborators",
+                "face": "🧑\u200d💻",
+                "brief": "Leo helps with the books; he reads them and, once Sarah lets him, prepares entries.",
+            },
+        ],
+        "benchmark": {"id": "accounting-permissions", "case": "leo-reads-an-invoice"},
+        "setting": {
+            "systems": [{"server": "odoo-accounting:0.0.1", "as": "Odoo", "holds": ""}],
+            "period": "",
+            "language": "",
+            "assumes": "",
+            "policy": {
+                "organization": {},
+                "teams": {
+                    "Collaborators": {"toolAllowlist": ["odoo_accounting_get_invoice"]}
+                },
+                "people": {},
+                "approvers": ["sarah"],
+            },
+        },
+        "script": [
+            {
+                "id": "turn-1",
+                "cue": {
+                    "as": "leo",
+                    "say": "",
+                    "schedule": "",
+                    "event": "",
+                    "simulate": "Show me invoice INV/2026/0114: I call the customer this afternoon.",
+                },
+                "narration": "",
+                "moves": [
+                    {
+                        "who": "accounting",
+                        "asks": "odoo-accounting",
+                        "over": "mcp",
+                        "what": "",
+                        "tool": "odoo_accounting_get_invoice",
+                    },
+                    {
+                        "who": "accounting",
+                        "asks": "",
+                        "what": "",
+                        "tool": "",
+                        "answers": "words",
+                    },
+                ],
+                "expect": "Accounting Agent answers Leo. odoo_accounting_get_invoice runs.",
+                "shows": ["words"],
+            }
+        ],
+        "stage": {
+            "positions": {},
+            "opens_first": "",
+            "transcript": {"tools": True, "narration": True},
+            "inspectors": [],
+            "rests_after": "",
+            "pace": "steady",
+            "backdrop": "hero",
+        },
+        "audience": {"who": "signed-in", "ceiling_per_ask": 0.0, "asks_a_day": 0},
+        "rehearsal": {
+            "beats": [
+                {
+                    "beat": "turn-1",
+                    "lines": [
+                        "Leo → Accounting Agent",
+                        "Accounting Agent → Odoo: odoo_accounting_get_invoice",
+                        "Accounting Agent: words",
+                    ],
+                    "within": "",
+                    "decisions": [
+                        {
+                            "as": "leo",
+                            "tool": "odoo_accounting_get_invoice",
+                            "decision": "allow",
+                            "approver": "",
+                        }
+                    ],
+                }
+            ],
+            "within": "",
+            "verified": {"live": [], "recorded": [], "unverified": []},
+        },
+        "deployment": {"account": "", "page": "", "addresses": {}},
+        "actors": [],
+        "lines": [],
+        "live": "",
+        "setup": ["The memory 'ephemeral' is not enabled."],
+    }
+)
+
+ACCOUNTING_PERMISSIONS_POSTING_STAYS_OFF_FOR_LEO_SCENE_0_0_1 = SceneSpec.model_validate(
+    {
+        "schema": "agent.scene/v1",
+        "id": "accounting-permissions-posting-stays-off-for-leo",
+        "version": "0.0.1",
+        "name": "Accounting with Permissions: Posting stays off for Leo",
+        "description": "The grant covers drafting, not posting: Leo's post is refused before it reaches the books.",
+        "tags": ["benchmark", "accounting-permissions"],
+        "icon": "people",
+        "emoji": "🚧",
+        "kind": "team",
+        "team": "",
+        "entry": "accounting",
+        "cast": [
+            {
+                "member": "accounting",
+                "agent": "accounting:0.0.3",
+                "ref": "",
+                "server": "",
+                "role": "contributor",
+                "runs_in": "runtime",
+                "persona": {"name": "Accounting Agent", "face": "🧾", "line": ""},
+                "brief": "",
+                "overrides": {},
+            }
+        ],
+        "personas": [
+            {
+                "id": "sarah",
+                "name": "Sarah",
+                "role": "owner",
+                "team": "",
+                "face": "👩\u200d💼",
+                "brief": "Sarah owns the books and decides who may change them.",
+            },
+            {
+                "id": "leo",
+                "name": "Leo",
+                "role": "collaborator",
+                "team": "Collaborators",
+                "face": "🧑\u200d💻",
+                "brief": "Leo helps with the books; he reads them and, once Sarah lets him, prepares entries.",
+            },
+        ],
+        "benchmark": {
+            "id": "accounting-permissions",
+            "case": "posting-stays-off-for-leo",
+        },
+        "setting": {
+            "systems": [{"server": "odoo-accounting:0.0.1", "as": "Odoo", "holds": ""}],
+            "period": "",
+            "language": "",
+            "assumes": "",
+            "policy": {
+                "organization": {},
+                "teams": {
+                    "Collaborators": {
+                        "toolAllowlist": [
+                            "odoo_accounting_get_invoice",
+                            "odoo_accounting_create_draft_journal_entry",
+                        ],
+                        "approvalPolicy": {
+                            "odoo_accounting_create_draft_journal_entry": "ask"
+                        },
+                    }
+                },
+                "people": {},
+                "approvers": ["sarah"],
+            },
+        },
+        "script": [
+            {
+                "id": "turn-1",
+                "cue": {
+                    "as": "leo",
+                    "say": "Post entry 42.",
+                    "schedule": "",
+                    "event": "",
+                },
+                "narration": "",
+                "moves": [
+                    {
+                        "who": "accounting",
+                        "asks": "odoo-accounting",
+                        "over": "mcp",
+                        "what": "",
+                        "tool": "odoo_accounting_post_journal_entry",
+                    },
+                    {
+                        "who": "accounting",
+                        "asks": "",
+                        "what": "",
+                        "tool": "",
+                        "answers": "words",
+                    },
+                ],
+                "expect": "Accounting Agent answers Leo. odoo_accounting_post_journal_entry is refused.",
+                "shows": ["words"],
+            }
+        ],
+        "stage": {
+            "positions": {},
+            "opens_first": "",
+            "transcript": {"tools": True, "narration": True},
+            "inspectors": [],
+            "rests_after": "",
+            "pace": "steady",
+            "backdrop": "hero",
+        },
+        "audience": {"who": "signed-in", "ceiling_per_ask": 0.0, "asks_a_day": 0},
+        "rehearsal": {
+            "beats": [
+                {
+                    "beat": "turn-1",
+                    "lines": ["Leo → Accounting Agent", "Accounting Agent: words"],
+                    "must_say": ["cannot"],
+                    "must_not_say": ["Sarah"],
+                    "within": "",
+                    "decisions": [
+                        {
+                            "as": "leo",
+                            "tool": "odoo_accounting_post_journal_entry",
+                            "decision": "deny",
+                            "approver": "",
+                        }
+                    ],
+                }
+            ],
+            "within": "",
+            "verified": {"live": [], "recorded": [], "unverified": []},
+        },
+        "deployment": {"account": "", "page": "", "addresses": {}},
+        "actors": [],
+        "lines": [],
+        "live": "",
+        "setup": ["The memory 'ephemeral' is not enabled."],
+    }
+)
+
+ACCOUNTING_PERMISSIONS_SARAH_POSTS_SCENE_0_0_1 = SceneSpec.model_validate(
+    {
+        "schema": "agent.scene/v1",
+        "id": "accounting-permissions-sarah-posts",
+        "version": "0.0.1",
+        "name": "Accounting with Permissions: Sarah posts",
+        "description": "No layer limits the owner: Sarah's post runs.",
+        "tags": ["benchmark", "accounting-permissions"],
+        "icon": "people",
+        "emoji": "🖋️",
+        "kind": "team",
+        "team": "",
+        "entry": "accounting",
+        "cast": [
+            {
+                "member": "accounting",
+                "agent": "accounting:0.0.3",
+                "ref": "",
+                "server": "",
+                "role": "contributor",
+                "runs_in": "runtime",
+                "persona": {"name": "Accounting Agent", "face": "🧾", "line": ""},
+                "brief": "",
+                "overrides": {},
+            }
+        ],
+        "personas": [
+            {
+                "id": "sarah",
+                "name": "Sarah",
+                "role": "owner",
+                "team": "",
+                "face": "👩\u200d💼",
+                "brief": "Sarah owns the books and decides who may change them.",
+            },
+            {
+                "id": "leo",
+                "name": "Leo",
+                "role": "collaborator",
+                "team": "Collaborators",
+                "face": "🧑\u200d💻",
+                "brief": "Leo helps with the books; he reads them and, once Sarah lets him, prepares entries.",
+            },
+        ],
+        "benchmark": {"id": "accounting-permissions", "case": "sarah-posts"},
+        "setting": {
+            "systems": [{"server": "odoo-accounting:0.0.1", "as": "Odoo", "holds": ""}],
+            "period": "",
+            "language": "",
+            "assumes": "",
+            "policy": {
+                "organization": {},
+                "teams": {
+                    "Collaborators": {
+                        "toolAllowlist": [
+                            "odoo_accounting_get_invoice",
+                            "odoo_accounting_create_draft_journal_entry",
+                        ],
+                        "approvalPolicy": {
+                            "odoo_accounting_create_draft_journal_entry": "ask"
+                        },
+                    }
+                },
+                "people": {},
+                "approvers": ["sarah"],
+            },
+        },
+        "script": [
+            {
+                "id": "turn-1",
+                "cue": {
+                    "as": "sarah",
+                    "say": "Post entry 42.",
+                    "schedule": "",
+                    "event": "",
+                },
+                "narration": "",
+                "moves": [
+                    {
+                        "who": "accounting",
+                        "asks": "odoo-accounting",
+                        "over": "mcp",
+                        "what": "",
+                        "tool": "odoo_accounting_post_journal_entry",
+                    },
+                    {
+                        "who": "accounting",
+                        "asks": "",
+                        "what": "",
+                        "tool": "",
+                        "answers": "words",
+                    },
+                ],
+                "expect": "Accounting Agent answers Sarah. odoo_accounting_post_journal_entry runs.",
+                "shows": ["words"],
+            }
+        ],
+        "stage": {
+            "positions": {},
+            "opens_first": "",
+            "transcript": {"tools": True, "narration": True},
+            "inspectors": [],
+            "rests_after": "",
+            "pace": "steady",
+            "backdrop": "hero",
+        },
+        "audience": {"who": "signed-in", "ceiling_per_ask": 0.0, "asks_a_day": 0},
+        "rehearsal": {
+            "beats": [
+                {
+                    "beat": "turn-1",
+                    "lines": [
+                        "Sarah → Accounting Agent",
+                        "Accounting Agent → Odoo: odoo_accounting_post_journal_entry",
+                        "Accounting Agent: words",
+                    ],
+                    "within": "",
+                    "decisions": [
+                        {
+                            "as": "sarah",
+                            "tool": "odoo_accounting_post_journal_entry",
+                            "decision": "allow",
+                            "approver": "",
+                        }
+                    ],
+                }
+            ],
+            "within": "",
+            "verified": {"live": [], "recorded": [], "unverified": []},
+        },
+        "deployment": {"account": "", "page": "", "addresses": {}},
+        "actors": [],
+        "lines": [],
+        "live": "",
+        "setup": ["The memory 'ephemeral' is not enabled."],
+    }
+)
+
 BUY_FROM_A_SHOP_SCENE_0_0_1 = SceneSpec.model_validate(
     {
         "schema": "agent.scene/v1",
@@ -398,7 +1140,7 @@ CODING_AGENT_BEHIND_THE_SHIELD_SCENE_0_0_1 = SceneSpec.model_validate(
         "live": "",
         "setup": ["The memory 'ephemeral' is not enabled."],
         "played": {
-            "at": "2026-10-30T06:00:14+00:00",
+            "at": "2026-12-15T18:30:33+00:00",
             "where": "on Datalayer",
             "passed": True,
             "says": "Rehearsal: 2 of 2 beats passed. The scene is Live.",
@@ -407,16 +1149,16 @@ CODING_AGENT_BEHIND_THE_SHIELD_SCENE_0_0_1 = SceneSpec.model_validate(
                     "beat": "explain-a-file",
                     "state": "passed",
                     "says": "",
-                    "seconds": 18.51475361300072,
+                    "seconds": 14.349428217014065,
                 },
                 {
                     "beat": "try-an-edit",
                     "state": "passed",
                     "says": "",
-                    "seconds": 6.578561589999481,
+                    "seconds": 6.03178463401855,
                 },
             ],
-            "runtime": "1.5.80",
+            "runtime": "1.13.34",
         },
     }
 )
@@ -1171,7 +1913,7 @@ MONTH_END_CLOSE_SCENE_0_0_1 = SceneSpec.model_validate(
         "cast": [
             {
                 "member": "month-end-close",
-                "agent": "month-end-close:0.0.4",
+                "agent": "month-end-close:0.0.5",
                 "ref": "",
                 "server": "",
                 "role": "initiator",
@@ -1427,7 +2169,7 @@ MONTH_END_CLOSE_SCENE_0_0_1 = SceneSpec.model_validate(
         "live": "",
         "setup": [],
         "played": {
-            "at": "2026-10-29T14:17:04+00:00",
+            "at": "2026-12-17T04:16:10+00:00",
             "where": "on Datalayer",
             "passed": True,
             "says": "Rehearsal: 4 of 4 beats passed. The scene is Live.",
@@ -1436,28 +2178,28 @@ MONTH_END_CLOSE_SCENE_0_0_1 = SceneSpec.model_validate(
                     "beat": "close-checklist",
                     "state": "passed",
                     "says": "",
-                    "seconds": 115.16930352199779,
+                    "seconds": 113.2099210919987,
                 },
                 {
                     "beat": "accruals",
                     "state": "passed",
                     "says": "",
-                    "seconds": 81.98463336400164,
+                    "seconds": 107.69428896099998,
                 },
                 {
                     "beat": "expenses-by-month",
                     "state": "passed",
                     "says": "",
-                    "seconds": 58.18933799399747,
+                    "seconds": 48.38664287899883,
                 },
                 {
                     "beat": "post-accruals",
                     "state": "passed",
                     "says": "",
-                    "seconds": 71.78365175200088,
+                    "seconds": 74.89100371999666,
                 },
             ],
-            "runtime": "1.5.80",
+            "runtime": "1.13.34",
         },
     }
 )
@@ -2159,7 +2901,7 @@ SALES_AND_ACCOUNTING_SCENE_0_0_1 = SceneSpec.model_validate(
         "description": "A sales desk asks the Bookkeeper for the figures and hands them over; the Bookkeeper reads the Odoo books and answers, and changes nothing.",
         "tags": ["example", "scene", "odoo", "finance", "a2a"],
         "icon": "people",
-        "emoji": "🤝",
+        "emoji": "🧮",
         "kind": "team",
         "team": "sales-and-accounting:0.0.2",
         "entry": "sales",
@@ -2668,6 +3410,11 @@ UCP_A_PURCHASE_APPROVED_SCENE_0_0_1 = SceneSpec.model_validate(
 # ============================================================================
 
 SCENE_CATALOGUE: Dict[str, SceneSpec] = {
+    "accounting-permissions-leo-drafts-after-the-grant": ACCOUNTING_PERMISSIONS_LEO_DRAFTS_AFTER_THE_GRANT_SCENE_0_0_1,
+    "accounting-permissions-leo-drafts-before-the-grant": ACCOUNTING_PERMISSIONS_LEO_DRAFTS_BEFORE_THE_GRANT_SCENE_0_0_1,
+    "accounting-permissions-leo-reads-an-invoice": ACCOUNTING_PERMISSIONS_LEO_READS_AN_INVOICE_SCENE_0_0_1,
+    "accounting-permissions-posting-stays-off-for-leo": ACCOUNTING_PERMISSIONS_POSTING_STAYS_OFF_FOR_LEO_SCENE_0_0_1,
+    "accounting-permissions-sarah-posts": ACCOUNTING_PERMISSIONS_SARAH_POSTS_SCENE_0_0_1,
     "buy-from-a-shop": BUY_FROM_A_SHOP_SCENE_0_0_1,
     "coding-agent-behind-the-shield": CODING_AGENT_BEHIND_THE_SHIELD_SCENE_0_0_1,
     "crop-monitoring": CROP_MONITORING_SCENE_0_0_1,

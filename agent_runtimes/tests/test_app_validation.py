@@ -484,7 +484,8 @@ def test_an_answer_of_nothing_is_refused_by_the_agent_itself_and_the_case_not_ru
     app = desk(evals={"cases": [{"ask": "Hello", "expect": "It greets back."}]})
     report = _run(app, {"Hello": ""}, judge_saying({}))
     assert [(case.state, case.check) for case in report.cases] == [(NOT_RUN, "")]
-    assert report.cases[0].says.startswith("UnexpectedModelBehavior")
+    # By the library's version: UnexpectedModelBehavior, or OutputRetriesExceeded.
+    assert "xceeded maximum output retries" in report.cases[0].says
 
 
 # --- the command ---------------------------------------------------------------------

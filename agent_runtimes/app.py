@@ -267,6 +267,12 @@ async def _create_and_register_cli_agent(
 
     # Update the global codemode state so AgentDetails shows correct status
     _codemode_state["enabled"] = enable_codemode
+    # The skills its organization, teams and person withhold are left out
+    # (read from IAM on a managed runtime, which refuses to start unread).
+    from .guardrails.agent_permissions import withhold_skills
+
+    skills = withhold_skills(agent_id, list(skills or []))
+
     _codemode_state["skills"] = list(skills) if skills else []
 
     # Build list of non-MCP toolsets (codemode, skills)
@@ -1095,8 +1101,32 @@ async def _create_and_register_cli_agent(
     return startup_info
 
 
+#: Set to ``true`` to serve the API description: ``/docs``, ``/redoc`` and
+#: ``/openapi.json``. Off by default: a server exposed to others does not
+#: publish the map of its routes.
+API_DOCS = "AGENT_RUNTIMES_API_DOCS"
+
+
+def serves_api_docs() -> bool:
+    """Whether ``AGENT_RUNTIMES_API_DOCS`` asks for the API description.
+
+    Only ``1``, ``true``, ``yes`` or ``on`` turn it on; any other value, or
+    none, leaves it off.
+    """
+    return os.environ.get(API_DOCS, "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _api_docs_url(path: str) -> str | None:
+    return path if serves_api_docs() else None
+
+
 class ServerConfig(BaseModel):
-    """Configuration for the agent-runtimes server."""
+    """Configuration for the agent-runtimes server.
+
+    The API description (``docs_url``, ``redoc_url``, ``openapi_url``) is off
+    unless ``AGENT_RUNTIMES_API_DOCS`` is on, or the caller names the URLs.
+    ``app.openapi()`` still works in process either way.
+    """
 
     title: str = "Agent Runtimes Server"
     description: str = "FastAPI server for agent-runtimes with ACP protocol support"
@@ -1111,9 +1141,11 @@ class ServerConfig(BaseModel):
 
     # Server settings
     debug: bool = False
-    docs_url: str | None = "/docs"
-    redoc_url: str | None = "/redoc"
-    openapi_url: str | None = "/openapi.json"
+    docs_url: str | None = Field(default_factory=lambda: _api_docs_url("/docs"))
+    redoc_url: str | None = Field(default_factory=lambda: _api_docs_url("/redoc"))
+    openapi_url: str | None = Field(
+        default_factory=lambda: _api_docs_url("/openapi.json")
+    )
 
     # API prefix
     api_prefix: str = "/api/v1"
@@ -1195,6 +1227,22 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         """
         nonlocal _mcp_toolsets_task, _mcp_servers_task, _durable_lifecycle
         logger.info("Starting agent-runtimes server...")
+
+        # In a platform runtime pod, nothing but health and the giving of the
+        # pod's secret is answered until the companion gives it; not given in
+        # time, the process stops (`agents.pod_secret_awaited`).
+        from .agents.pod_secret_awaited import (
+            await_from_start,
+            stop_awaiting,
+            stop_unless_given,
+        )
+
+        _pod_secret_awaited = await_from_start()
+        if _pod_secret_awaited:
+            logger.info(
+                "This runtime awaits its pod's secret: it answers only its health "
+                "and the giving of it until then."
+            )
 
         # Where this runtime keeps its agents' sessions: in files on a
         # machine, in the process on Datalayer.
@@ -1593,7 +1641,17 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         if _addresses:
             await RUNTIME_ADDRESSES.start()
 
+        _pod_secret_wait = (
+            asyncio.create_task(stop_unless_given(), name="pod-secret-awaited")
+            if _pod_secret_awaited
+            else None
+        )
+
         yield
+
+        if _pod_secret_wait is not None and not _pod_secret_wait.done():
+            _pod_secret_wait.cancel()
+        stop_awaiting()
 
         if _addresses:
             await RUNTIME_ADDRESSES.stop()
@@ -1611,6 +1669,13 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                 logger.info("Paused %d session(s) as the runtime stops", len(paused))
         except Exception as exc:  # noqa: BLE001
             logger.warning("The held sessions were not paused: %s", exc)
+
+        # A managed runtime's receipts sent to the gateway before it goes, a
+        # bounded wait: what is still unsent stays in the log, sent by the
+        # next process of this log.
+        from .guardrails.aarm_gateway import flush_receipts
+
+        await asyncio.to_thread(flush_receipts)
 
         if _node_enabled:
             _agent_node_stop_event.set()
@@ -1738,6 +1803,12 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
 
     app.add_middleware(TraceContextMiddleware)
 
+    # Outside every gate: a process in a platform runtime pod that awaits its
+    # pod's secret answers only its health and the giving of it.
+    from .agents.pod_secret_awaited import PodSecretAwaited
+
+    app.add_middleware(PodSecretAwaited)
+
     # Add CORS middleware - outermost
     # Allow all origins for development and cross-origin agent runtimes
     app.add_middleware(
@@ -1829,7 +1900,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         return {
             "service": config.title,
             "version": config.version,
-            "docs": config.docs_url,
+            **({"docs": config.docs_url} if config.docs_url else {}),
             "endpoints": {
                 "health": "/health",
                 "runtime_agents": f"{config.api_prefix}/runtime-agents",
@@ -2014,6 +2085,9 @@ def create_dev_app() -> FastAPI:
     config = ServerConfig(
         debug=True,
         cors_origins=["*"],
+        docs_url="/docs",
+        redoc_url="/redoc",
+        openapi_url="/openapi.json",
     )
     return create_app(config)
 

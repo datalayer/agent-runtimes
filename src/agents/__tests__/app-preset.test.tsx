@@ -63,15 +63,15 @@ afterEach(() => {
 
 describe('the preset per kind', () => {
   it('runs a chat as its agent and the feedback its record keeps, laid out as a conversation', () => {
-    const preset = agentPreset(AGENT_CATALOGUE['web-research']);
+    const preset = agentPreset(AGENT_CATALOGUE['web-investigator']);
     expect(names(preset.plugins)).toEqual([
       // Its page plugin, named as its runtime's is, and what tells
       // it which of them its runtime holds.
-      'agent-app-web-research',
+      'agent-app-web-investigator',
       '@datalayer/agent-plugin-app-runtime',
       // Its code in the browser's sandbox, when it turns in the page.
-      '@datalayer/agent-plugin-app-browser-sandbox-web-research',
-      '@datalayer/agent-plugin-app-feedback-web-research',
+      '@datalayer/agent-plugin-app-browser-sandbox-web-investigator',
+      '@datalayer/agent-plugin-app-feedback-web-investigator',
       '@datalayer/agent-plugin-app-elements',
       // The Composer's button, every agent's unless it leaves it out.
       '@datalayer/agent-plugin-composer-portal',
@@ -202,7 +202,7 @@ describe('the UI plugins an agent of the catalogue lists', () => {
   // What every agent with a conversation is drawn with: the chat and
   // the plugins it comes with, the A2UI surfaces and the sign-in card idle
   // until an answer needs them.
-  const everyConversation = uiDrawnWith(AGENT_CATALOGUE['web-research']);
+  const everyConversation = uiDrawnWith(AGENT_CATALOGUE['web-investigator']);
 
   // The agents that say their kind.
   it.each(

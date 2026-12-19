@@ -2040,6 +2040,39 @@ export const CHAT_UI_0_0_1: UISpec = {
           'The openers shown as labels by the composer, not only in its menu.',
         default: true,
       },
+      emptyState: {
+        type: 'object',
+        title: 'Before the first message',
+        description: 'What the conversation shows before its first message.',
+        properties: {
+          icon: {
+            type: 'boolean',
+            title: 'Icon',
+            description: "The agent's icon.",
+          },
+          name: {
+            type: 'boolean',
+            title: 'Name',
+            description: "The agent's name.",
+          },
+          description: {
+            type: 'boolean',
+            title: 'Description',
+            description: "The agent's description.",
+          },
+          suggestions: {
+            type: 'boolean',
+            title: 'Suggestions',
+            description: 'What the agent can be asked.',
+          },
+        },
+        default: {
+          icon: true,
+          name: true,
+          description: true,
+          suggestions: true,
+        },
+      },
       fullScreenTopOffset: {
         type: ['number', 'string'],
         title: 'Room kept at the top',
@@ -3209,6 +3242,35 @@ export const PUBLIC_LIBRARY_UI_0_0_1: UISpec = {
   components: [],
 };
 
+export const SCROLLBAR_UI_0_0_1: UISpec = {
+  id: 'scrollbar',
+  version: '0.0.1',
+  name: 'Scrollbar',
+  description:
+    "A discreet scrollbar, thin and in the theme's colors, on everything that scrolls.",
+  emoji: '↕️',
+  octicon: 'unfold',
+  plugin: '@datalayer/agent-plugin-scrollbar',
+  folder: 'scrollbar',
+  implementation: {
+    package: '@datalayer/agent-runtimes',
+    module: 'lib/agents/plugins/scrollbar',
+    export: 'AgentScrollbarPlugin',
+    kind: 'plugin',
+  },
+  contributions: {
+    slots: [],
+    points: [],
+    commands: [],
+  },
+  contributionPoints: [],
+  settings: {},
+  renderers: [],
+  placements: [],
+  catalog: '',
+  components: [],
+};
+
 export const SHOP_HEADER_UI_0_0_1: UISpec = {
   id: 'shop-header',
   version: '0.0.1',
@@ -3458,12 +3520,12 @@ export const SOCIAL_HEADER_UI_0_0_1: UISpec = {
   components: [],
 };
 
-export const SPACES_UI_0_0_1: UISpec = {
+export const SPACES_UI_0_1_0: UISpec = {
   id: 'spaces',
-  version: '0.0.1',
+  version: '0.1.0',
   name: 'Datalayer Spaces',
   description:
-    "The person's Datalayer Spaces beside the conversation: their documents and notebooks listed, opened in tabs of a side panel (a document in a Lexical editor, a notebook in a notebook view) and saved back, by the agent or by the person.",
+    "The person's Datalayer Spaces on the page: browsed as a tree or a list, with a filter and a wide view, in the shell's sidebar or a side panel beside the conversation; each artifact opened in the application of the page that opens its type (a deck in Decks, a document in Docs, a spreadsheet in Cells, a notebook in Notebooks) or, in the side panel, a document or a notebook in a tab of its own (a Lexical editor, a notebook view), and saved back, by the agent or by the person.",
   emoji: '🗃️',
   octicon: 'repo',
   plugin: '@datalayer/agent-plugin-spaces',
@@ -3475,16 +3537,46 @@ export const SPACES_UI_0_0_1: UISpec = {
     kind: 'plugin',
   },
   contributions: {
-    slots: [],
+    slots: ['sidebar', 'root'],
     points: [
       'agent.chat.extras',
       'reactor.ui.renderer',
       'reactor.ui.toolBinding',
     ],
-    commands: [],
+    commands: ['spaces.browse', 'spaces.signIn'],
   },
   contributionPoints: [],
-  settings: {},
+  settings: {
+    type: 'object',
+    properties: {
+      slot: {
+        type: 'string',
+        title: 'Browser slot',
+        description: 'The shell slot the browser of the spaces renders in.',
+        default: 'sidebar',
+      },
+      order: {
+        type: 'number',
+        title: 'Order',
+        description:
+          "The browser's place among that slot's components; equal orders keep plugin order.",
+        default: 0,
+      },
+      title: {
+        type: 'string',
+        title: 'Heading',
+        description: 'The heading of the browser.',
+        default: 'Spaces',
+      },
+      dialogSlot: {
+        type: 'string',
+        title: 'Dialog slot',
+        description:
+          'The slot the sign-in and wide-view dialogs mount in, rendered once at the root.',
+        default: 'root',
+      },
+    },
+  },
   renderers: [],
   placements: ['right', 'left'],
   catalog: '',
@@ -4037,12 +4129,13 @@ export const UI_CATALOGUE: Record<string, UISpec> = {
   'product-comparison': PRODUCT_COMPARISON_UI_0_0_1,
   prompt: PROMPT_UI_0_0_1,
   'public-library': PUBLIC_LIBRARY_UI_0_0_1,
+  scrollbar: SCROLLBAR_UI_0_0_1,
   'shop-header': SHOP_HEADER_UI_0_0_1,
   'shopping-basket': SHOPPING_BASKET_UI_0_0_1,
   'side-panels': SIDE_PANELS_UI_0_0_1,
   'social-accounts': SOCIAL_ACCOUNTS_UI_0_0_1,
   'social-header': SOCIAL_HEADER_UI_0_0_1,
-  spaces: SPACES_UI_0_0_1,
+  spaces: SPACES_UI_0_1_0,
   'spreadsheet-view': SPREADSHEET_VIEW_UI_0_0_1,
   spreadsheet: SPREADSHEET_UI_0_0_1,
   'stripe-checkout': STRIPE_CHECKOUT_UI_0_0_1,

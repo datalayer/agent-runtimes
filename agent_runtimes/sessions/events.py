@@ -10,10 +10,11 @@ driven by events the runtime emits to ai-agents after each turn:
 
 ``POST {DATALAYER_AI_AGENTS_URL}/api/ai-agents/v1/agents/sessions/{address}/events``
 (`EVENTS_PATH`) with ``{kind, at, turn?, usage?, title?, question?, error?,
-run?, tool?, outcome?, decision?, because?, command?}`` and the kinds `KINDS`:
-``turn.completed`` (the turn's number, the usage so far, the title once
-set), ``question.asked`` (the agent waits for the person: the question's
-words and type), ``question.answered``, ``run.failed`` (a sentence),
+run?, tool?, outcome?, decision?, because?, command?, via?}`` and the kinds
+`KINDS`: ``turn.completed`` (the turn's number, the usage so far, the title
+once set, and ``via``, which way the turn came — one of `VIAS`),
+``question.asked`` (the agent waits for the person: the question's words
+and type), ``question.answered``, ``run.failed`` (a sentence, and ``via``),
 ``run.finished``, ``tool.called`` (the tool's name, its ``outcome`` — one
 of `OUTCOMES`: ``ran``, ``refused`` by the person asked, ``failed``,
 ``against_rules`` when a rule stopped it with nobody asked — and, when the
@@ -23,11 +24,20 @@ agent's rules decided the call, the ``decision`` the rules took, ``do_it``,
 
 Sent with the caller's bearer when the turn has one; else with the token
 the runtime acts on the platform with (`record.token_for`), else the
-runtime's own, beside the proof that this runtime was launched for its
-deployment (`principal.runtime_proof_header`, the ``X-Datalayer-Runtime-Proof``
-header) when it holds one. Fire-and-forget, a short timeout, one warning
-log on a failure — a session never waits on an event — and nothing at all
-on a runtime with no platform URL configured (a machine's local runtime).
+runtime's own; always beside the proof that this runtime was launched for
+its deployment (`principal.runtime_proof_header`, the
+``X-Datalayer-Runtime-Proof`` header) when it holds one, so that ai-agents
+knows the event is the agent's side's and not a person's own post.
+Fire-and-forget, a short timeout, one warning log on a failure — a session
+never waits on an event — and nothing at all on a runtime with no platform
+URL configured (a machine's local runtime).
+
+A session nobody's account holds (a visitor's, an embed's visitor's) has no
+object of the Operator's, so ai-agents takes none of its events: its turns
+are counted a minute at a time instead (`sessions.traffic`), as are the
+turns that come with no session at all (MCP, A2A, the API, the web page,
+ACP) and the feedback a caller reports; a call of one of the agent's own
+operations (`OPERATION_VIAS`) is counted under the operation's name.
 """
 
 from __future__ import annotations
@@ -35,6 +45,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional, Set
 
@@ -53,6 +64,80 @@ KINDS = (
 #: What came of a tool call (``tool.called``): it ran, the person asked refused
 #: it, it failed, or a rule stopped it with nobody asked.
 OUTCOMES = ("ran", "refused", "failed", "against_rules")
+
+#: Which way a turn came to the agent: the one vocabulary of the platform,
+#: which ai-agents validates against and Agent Server's Traffic counts by.
+#: ``chat`` — its chat (Datalayer's page, Studio, the chat at its agent host,
+#: a Vercel AI chat); ``embed`` — its chat on another website; ``host`` — a
+#: messaging app (Slack, Discord, WhatsApp…); ``voice`` — spoken in its chat;
+#: ``trigger`` — a run the platform started for it (a schedule, an event,
+#: another agent, as its principal); ``mcp``, ``a2a``, ``api``, ``web`` — its
+#: MCP server, A2A, its REST API, its web page; ``pap`` — an operation a
+#: person approved through their personal agent; ``acp`` — an editor, over
+#: ACP; ``unknown`` — what cannot be told (an event of a runtime that did
+#: not say it is read so).
+VIAS = (
+    "chat",
+    "embed",
+    "host",
+    "voice",
+    "trigger",
+    "mcp",
+    "a2a",
+    "api",
+    "web",
+    "pap",
+    "acp",
+    "unknown",
+)
+
+#: How a caller says its task went (``feedback.reported``), and nothing else:
+#: no words of theirs are kept.
+FEEDBACK = ("worked", "partly", "failed")
+
+#: Who a turn counted without a session is of (`sessions.traffic`): a
+#: visitor nobody knows, or a caller who said who they are.
+AUDIENCES = ("visitor", "signed_in")
+
+#: The ways whose turn is the call of one operation of the agent's own spec
+#: (its ``openapi``'s ``operationId``, a closed set): what the caller came
+#: for is known there with no classifier, and counted (`sessions.traffic`).
+#: A turn of any other way — a chat, A2A, ACP — is words, and is not classed.
+OPERATION_VIAS = ("mcp", "api", "web", "pap")
+
+#: What an operation's name is counted as: letters, digits, ``_``, ``.``
+#: and ``-``, a letter or a digit first, 64 characters at most. A name of
+#: the spec written otherwise is counted with `OTHER_OPERATION`.
+OPERATION_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
+
+#: Where the operations past `OPERATIONS_A_MINUTE`, and those whose name is
+#: not of `OPERATION_PATTERN`, are counted together.
+OTHER_OPERATION = "(other)"
+
+#: How many operations one minute names at most on a runtime, by name: the
+#: turns of any further one are counted with `OTHER_OPERATION`.
+OPERATIONS_A_MINUTE = 20
+
+#: How many rows of minutes one send carries at most: the rest goes with
+#: the next (`sessions.traffic`).
+MINUTE_ROWS_A_SEND = 2000
+
+#: The tool every agent's MCP server offers beside its operations
+#: (`addresses.mcp`): no operation of a spec takes its name
+#: (`agents.loading.load_agent` refuses it).
+REPORT_OUTCOME = "report_outcome"
+
+_OPERATION = re.compile(OPERATION_PATTERN)
+
+
+def operation_named(name: Any) -> bool:
+    """Whether ``name`` is one an operation is counted under: of
+    `OPERATION_PATTERN`, or `OTHER_OPERATION`.
+    """
+    return isinstance(name, str) and (
+        name == OTHER_OPERATION or _OPERATION.fullmatch(name) is not None
+    )
+
 
 #: Where ai-agents takes a session's events, under its URL.
 EVENTS_PATH = "/api/ai-agents/v1/agents/sessions/{address}/events"
@@ -113,8 +198,8 @@ def _destination(
     """Where an event goes and what it is sent with. With the caller's bearer,
     ai-agents' usual address. Without one, the call is made as the
     deployment's principal: to the address its token is put in for
-    (`principal.principal_address`), with the proof this runtime was launched
-    for its deployment when it holds one.
+    (`principal.principal_address`). Either way with the proof this runtime
+    was launched for its deployment, when it holds one.
     """
     from agent_runtimes.agents.principal import (
         principal_address,
@@ -123,8 +208,10 @@ def _destination(
 
     url = ai_agents_url()
     headers = {"Authorization": f"Bearer {_token(bearer, deployment_uid)}"}
+    # The proof beside any bearer: the event is the agent's side's, which
+    # Agent Server's Traffic counts, never a person's own post.
+    headers.update(runtime_proof_header(url))
     if not bearer:
-        headers.update(runtime_proof_header(url))
         if deployment_uid:
             url = principal_address(deployment_uid, url).rstrip("/")
     return url + EVENTS_PATH.format(address=address), headers
@@ -152,6 +239,11 @@ async def send_event(
     if kind not in KINDS:
         raise ValueError(
             f"There is no session event {kind!r}: one of {', '.join(KINDS)}."
+        )
+    via = fields.get("via")
+    if via is not None and via not in VIAS:
+        raise ValueError(
+            f"There is no way {via!r} a turn comes: one of {', '.join(VIAS)}."
         )
     outcome = fields.get("outcome")
     if outcome is not None and outcome not in OUTCOMES:
@@ -228,12 +320,22 @@ async def settled() -> None:
 
 __all__ = [
     "AI_AGENTS_URL_VARIABLE",
+    "AUDIENCES",
     "EVENTS_PATH",
+    "FEEDBACK",
     "KINDS",
+    "MINUTE_ROWS_A_SEND",
+    "OPERATIONS_A_MINUTE",
+    "OPERATION_PATTERN",
+    "OPERATION_VIAS",
+    "OTHER_OPERATION",
     "OUTCOMES",
+    "REPORT_OUTCOME",
+    "VIAS",
     "TIMEOUT_SECONDS",
     "ai_agents_url",
     "emit",
+    "operation_named",
     "send_event",
     "settled",
     "use_events_transport",

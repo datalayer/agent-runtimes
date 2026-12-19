@@ -129,6 +129,8 @@ export async function mountOf(spec: UISpec): Promise<Mount> {
  * agent's interface a Maker chooses.
  */
 export const NOT_UI: Record<string, string> = {
+  'page-agent':
+    'an agent beside a host page of another package (the decks, the documents, the spreadsheets), added by that page: no agent names it',
   'agent-identity':
     "A host's plugin: the page that shows an agent adds it (`renderer.plugins`) to name the agent in the chat's title bar from its presentation (`AgentSlots.chatHeaderTitle`); no Agentspec names it.",
   'agent-chooser':

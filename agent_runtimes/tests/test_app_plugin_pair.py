@@ -54,7 +54,7 @@ def test_the_pair_has_one_name_declared_each_way() -> None:
 
 def test_the_state_says_the_applications_own_plugin_once_it_is_held() -> None:
     registry = PluginPlatform()
-    app = AGENT_CATALOGUE["web-research"]
+    app = AGENT_CATALOGUE["web-investigator"]
     before = app_plugins_state(app.id, registry)
     # Known from the catalogue, not configured: its own plugin is not held.
     assert before["plugins"] == []
@@ -62,20 +62,20 @@ def test_the_state_says_the_applications_own_plugin_once_it_is_held() -> None:
     held = app_plugins_state(app.id, registry)
     assert held["plugins"] == [
         {
-            "name": "agent-app-web-research",
+            "name": "agent-app-web-investigator",
             "enabled": True,
             "activated": True,
             "display_name": app.name,
             "emoji": app.emoji,
-            "extension": "agent-app-web-research",
-            "frontend_dependencies": ["agent-app-web-research"],
+            "extension": "agent-app-web-investigator",
+            "frontend_dependencies": ["agent-app-web-investigator"],
         }
     ]
     assert held["revision"] > before["revision"]
     # Nothing of another agent, held or not.
     register_app(AGENT_CATALOGUE["inbox-triage"], registry)
     assert [p["name"] for p in app_plugins_state(app.id, registry)["plugins"]] == [
-        "agent-app-web-research"
+        "agent-app-web-investigator"
     ]
     assert app_plugins_state("support-desk", registry)["plugins"] == []
     revision = revision_of(registry)
@@ -91,14 +91,14 @@ def test_the_routes_answer_reactors_shape_for_one_application() -> None:
     api = FastAPI()
     api.include_router(router, prefix="/api/v1")
     client = TestClient(api)
-    app = AGENT_CATALOGUE["web-research"]
+    app = AGENT_CATALOGUE["web-investigator"]
     unregister_app(app.id)
     try:
         state = client.get(f"/api/v1/agents/{app.id}/plugins/state").json()
         assert state == {"revision": revision_of(PLATFORM), "plugins": []}
         register_app(app)
         state = client.get(f"/api/v1/agents/{app.id}/plugins/state").json()
-        assert [p["name"] for p in state["plugins"]] == ["agent-app-web-research"]
+        assert [p["name"] for p in state["plugins"]] == ["agent-app-web-investigator"]
         streamed = client.get(
             f"/api/v1/agents/{app.id}/events/stream",
             params={"poll_seconds": 0.01, "max_seconds": 0.05},

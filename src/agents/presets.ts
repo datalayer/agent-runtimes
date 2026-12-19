@@ -123,6 +123,12 @@ export type AgentPresetOptions = {
    */
   suggestionLabels?: boolean;
   /**
+   * Which elements the chat's empty state draws: the icon, the name, the
+   * description and the suggestions. Each is drawn unless said `false`. See
+   * `ChatPluginConfig.emptyState`.
+   */
+  emptyState?: import('../types/chat').EmptyStateShow;
+  /**
    * Pixels to reserve at the top of the workspace when it goes full screen,
    * for a host's own fixed header. Passed through to the chat plugin — see
    * `ChatPluginConfig.fullScreenTopOffset` for what it changes and why
@@ -369,6 +375,7 @@ export function agentPlugins(options: AgentPresetOptions = {}): PluginRef[] {
     promptPlacement,
     autoFocusPrompt = true,
     suggestionLabels = true,
+    emptyState,
     fullScreenTopOffset = 0,
     showAgentVariants = false,
     agentSummary = true,
@@ -451,6 +458,12 @@ export function agentPlugins(options: AgentPresetOptions = {}): PluginRef[] {
       promptPlacement: floatingPrompt ? 'floating' : promptPlacement,
       autoFocusPrompt,
       suggestionLabels,
+      emptyState: {
+        icon: emptyState?.icon !== false,
+        name: emptyState?.name !== false,
+        description: emptyState?.description !== false,
+        suggestions: emptyState?.suggestions !== false,
+      },
       fullScreenTopOffset,
       themeVariant,
       themeOverrides,

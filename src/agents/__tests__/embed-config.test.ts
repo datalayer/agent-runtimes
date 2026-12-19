@@ -11,6 +11,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { adoptPropertiesSetEarly } from '@datalayer/reactor/embed';
 import {
   getThemeConfig,
   themeAccentVars,
@@ -24,7 +25,6 @@ import {
   EMBED_MICROPHONE_NOTE,
   EMBED_OBSERVED_ATTRIBUTES,
   EmbedAttributeError,
-  adoptPropertiesSetEarly,
   checkedFont,
   embedListens,
   embedLookOf,
@@ -32,6 +32,7 @@ import {
   floatingViewOf,
   inlineHeightOf,
   languageOf,
+  EMBED_PROPERTIES,
 } from '../embed/embedConfig';
 import {
   embedShadowCss,
@@ -335,7 +336,10 @@ describe('properties a page sets before the element is defined', () => {
     });
     expect(Object.keys(offered)).toEqual([]);
 
-    expect(adoptPropertiesSetEarly(element)).toEqual(['context', 'functions']);
+    expect(adoptPropertiesSetEarly(element, EMBED_PROPERTIES)).toEqual([
+      'context',
+      'functions',
+    ]);
 
     expect(Object.getOwnPropertyNames(element)).toEqual([]);
     expect(offered).toEqual({ open_ticket: openTicket });
@@ -343,6 +347,6 @@ describe('properties a page sets before the element is defined', () => {
   });
 
   it('leaves an element nothing was set on as it is', () => {
-    expect(adoptPropertiesSetEarly({})).toEqual([]);
+    expect(adoptPropertiesSetEarly({}, EMBED_PROPERTIES)).toEqual([]);
   });
 });

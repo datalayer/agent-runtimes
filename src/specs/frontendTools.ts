@@ -363,8 +363,16 @@ export const SPACES_FRONTEND_TOOL_SPEC_0_0_1: FrontendToolSpec = {
   version: '0.0.1',
   name: 'Datalayer Spaces',
   description:
-    "List the person's Datalayer Spaces and their documents and notebooks, open an item in a tab of the Spaces side panel and save it back to its space — run in the page with the person's own sign-in.",
-  tags: ['frontend', 'page', 'spaces', 'document', 'notebook'],
+    "List the person's Datalayer Spaces and their artifacts, open an artifact in the application of the page that opens its type or in a tab of the Spaces side panel, and save it back to its space — run in the page with the person's own sign-in.",
+  tags: [
+    'frontend',
+    'page',
+    'spaces',
+    'deck',
+    'document',
+    'notebook',
+    'spreadsheet',
+  ],
   enabled: true,
   toolset: [
     'spacesList',

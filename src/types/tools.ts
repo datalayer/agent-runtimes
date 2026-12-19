@@ -110,6 +110,9 @@ export interface FrontendToolSpec {
 }
 
 import type { ReactNode } from 'react';
+import type { ToolAnnotations } from '@datalayer/reactor/tools';
+
+export type { ToolAnnotations };
 
 /**
  * Tool execution location
@@ -274,6 +277,37 @@ export interface FrontendToolDefinition<
   renderAndWaitForResponse?: (
     props: ToolRenderAndWaitProps<TArgs, TResult>,
   ) => ReactNode;
+
+  /**
+   * What it says of its own effects, in WebMCP's words: `readOnlyHint`,
+   * `untrustedContentHint`, `consequentialHint`. Hints for a caller, never
+   * a protection of the handler.
+   */
+  annotations?: ToolAnnotations;
+
+  /**
+   * The JSON Schema of what its handler returns, for a caller that reads
+   * one (WebMCP's `outputSchema`). Left out, any JSON value is announced.
+   */
+  outputSchema?: Record<string, unknown>;
+
+  /**
+   * A person must approve each call: the definition's
+   * `config.requiresConfirmation` (`@datalayer/reactor/tools`), as a host
+   * that confirms reads it. Such a tool, like one that waits for a person
+   * (`renderAndWaitForResponse`), is never registered with WebMCP,
+   * whatever `webmcp` says: a browser's agent has nobody to ask.
+   */
+  requiresApproval?: boolean;
+
+  /**
+   * Whether a browser's agent may call it too, through WebMCP, while the
+   * page is open, with this same `handler`: `true` registers it, `false`
+   * never does, and left out it follows the chat's default (`webmcp` on
+   * the chat, else on the reactor platform; see `tools/webmcp`). A
+   * consequential tool is registered only when it says `true` itself.
+   */
+  webmcp?: boolean;
 }
 
 /**

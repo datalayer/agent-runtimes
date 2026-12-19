@@ -106,6 +106,7 @@ export const UI_PLUGIN_MODULES: Record<
   'public-library': () => import('./plugins/public-library'),
   prompt: () => import('./plugins/prompt'),
   'shop-header': () => import('./plugins/shop-header'),
+  scrollbar: () => import('./plugins/scrollbar'),
   'shopping-basket': () => import('./plugins/shopping-basket'),
   'side-panels': () => import('./plugins/side-panels'),
   'social-accounts': () => import('./plugins/social-accounts'),

@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 import ast
-import json
 import re
 import sys
 import time
@@ -73,18 +72,6 @@ def _make_client(
 
 def _print_json(payload: dict[str, Any]) -> None:
     console.print_json(data=payload)
-
-
-def _load_json(raw: Optional[str], flag_name: str) -> dict[str, Any]:
-    if not raw:
-        return {}
-    try:
-        value = json.loads(raw)
-    except Exception as exc:
-        raise typer.BadParameter(f"Invalid JSON for {flag_name}: {exc}") from exc
-    if not isinstance(value, dict):
-        raise typer.BadParameter(f"{flag_name} must decode to a JSON object")
-    return value
 
 
 def _resolve_python_inline(raw: Optional[str]) -> Optional[str]:
@@ -242,15 +229,9 @@ def clusters_create(
     worker_replicas: int = typer.Option(1, "--worker-replicas", min=0),
     worker_min_replicas: int = typer.Option(1, "--worker-min-replicas", min=0),
     worker_max_replicas: int = typer.Option(3, "--worker-max-replicas", min=0),
-    custom_spec_json: Optional[str] = typer.Option(
-        None,
-        "--custom-spec-json",
-        help="Optional full RayCluster spec JSON object.",
-    ),
     token: Optional[str] = typer.Option(None, "--api-key", help="API key."),
 ) -> None:
     """Create a Ray cluster."""
-    custom_spec = _load_json(custom_spec_json, "--custom-spec-json")
     payload: dict[str, Any] = {
         "name": name,
         "namespace": namespace,
@@ -260,8 +241,6 @@ def clusters_create(
         "worker_min_replicas": worker_min_replicas,
         "worker_max_replicas": worker_max_replicas,
     }
-    if custom_spec:
-        payload["custom_spec"] = custom_spec
 
     client = _make_client(token=token)
     result = client.ray_create_cluster(payload)

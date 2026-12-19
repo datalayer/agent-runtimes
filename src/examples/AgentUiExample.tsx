@@ -10,7 +10,7 @@
  *
  * - **What** it shows: an Agentspec written here (Web Research of the
  *   catalogue, under another name, with a presentation of its own), or a catalogue
- *   agent by its id (`web-research`), read before it is drawn.
+ *   agent by its id (`web-investigator`), read before it is drawn.
  * - **Where** it runs: where the examples' header says (its runtime target,
  *   no selector of this page's own). *Local* is the local agent-runtimes
  *   server (`npm run examples` starts it on :8765; `runsOn: { kind: 'server' }`),
@@ -65,7 +65,7 @@ setupPrimerPortals();
 
 /** Web Research of the catalogue, as this page's own agent: a new name, a presentation, the plugins manager named. */
 function ownAgentspec(): AgentSpec {
-  const base = AGENT_CATALOGUE['web-research'];
+  const base = AGENT_CATALOGUE['web-investigator'];
   return {
     ...base,
     id: 'extensible-research',
@@ -210,7 +210,7 @@ const AgentUiExample: React.FC = () => {
   const target = useRuntimeTargetStore(state => state.target);
   const [what, setWhat] = useState<What>('own');
   const own = useMemo(ownAgentspec, []);
-  const app = what === 'own' ? own : 'web-research';
+  const app = what === 'own' ? own : 'web-investigator';
   const runsOn = useMemo(() => runsOnOf(target), [target]);
   return (
     <ThemedProvider>
@@ -244,7 +244,7 @@ const AgentUiExample: React.FC = () => {
               Agentspec written here
             </SegmentedControl.Button>
             <SegmentedControl.Button selected={what === 'catalogue'}>
-              Catalogue: web-research
+              Catalogue: web-investigator
             </SegmentedControl.Button>
           </SegmentedControl>
           <Text sx={{ color: 'fg.muted', fontSize: 1 }}>

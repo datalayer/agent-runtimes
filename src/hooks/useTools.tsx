@@ -18,7 +18,40 @@ import type {
   ToolRenderProps,
   ToolRenderAndWaitProps,
   ToolLocation,
+  ToolAnnotations,
 } from '../types/tools';
+import { useWebMcpDefault, useWebMcpTools } from './useWebMcp';
+
+/**
+ * What `useFrontendTool` takes: one definition for both of a tool's
+ * callers, the chat's agent and, with `webmcp`, the browser's.
+ */
+export type FrontendToolOptions<
+  TArgs = Record<string, unknown>,
+  TResult = unknown,
+> = {
+  name: string;
+  description: string;
+  parameters: ToolParameter[];
+  handler?: (args: TArgs) => Promise<TResult>;
+  render?: (props: ToolRenderProps<TArgs, TResult>) => React.ReactNode;
+  renderAndWaitForResponse?: (
+    props: ToolRenderAndWaitProps<TArgs, TResult>,
+  ) => React.ReactNode;
+  location?: ToolLocation;
+  /** What it says of its own effects: read-only, untrusted content, consequential. */
+  annotations?: ToolAnnotations;
+  /** The JSON Schema of what its handler returns. */
+  outputSchema?: Record<string, unknown>;
+  /** A person must approve each call; never registered with WebMCP. */
+  requiresApproval?: boolean;
+  /**
+   * Register it with WebMCP too, so a browser's agent calls the same
+   * handler: `true` registers it, `false` never does, and left out it
+   * follows the reactor platform's `webmcp` option.
+   */
+  webmcp?: boolean;
+};
 
 /**
  * Type signature for useFrontendTool hook
@@ -28,17 +61,7 @@ export type UseFrontendToolFn = <
   TArgs = Record<string, unknown>,
   TResult = unknown,
 >(
-  tool: {
-    name: string;
-    description: string;
-    parameters: ToolParameter[];
-    handler?: (args: TArgs) => Promise<TResult>;
-    render?: (props: ToolRenderProps<TArgs, TResult>) => React.ReactNode;
-    renderAndWaitForResponse?: (
-      props: ToolRenderAndWaitProps<TArgs, TResult>,
-    ) => React.ReactNode;
-    location?: ToolLocation;
-  },
+  tool: FrontendToolOptions<TArgs, TResult>,
   dependencies?: unknown[],
 ) => void;
 
@@ -58,7 +81,9 @@ export type UseFrontendToolFn = <
  *   handler: async ({ text, level }) => {
  *     // Execute the tool
  *     return `Inserted heading: ${text}`;
- *   }
+ *   },
+ *   // Also callable by the agent of the browser the page is open in (WebMCP).
+ *   webmcp: true,
  * }, []);
  * ```
  */
@@ -66,17 +91,7 @@ export function useFrontendTool<
   TArgs = Record<string, unknown>,
   TResult = unknown,
 >(
-  tool: {
-    name: string;
-    description: string;
-    parameters: ToolParameter[];
-    handler?: (args: TArgs) => Promise<TResult>;
-    render?: (props: ToolRenderProps<TArgs, TResult>) => React.ReactNode;
-    renderAndWaitForResponse?: (
-      props: ToolRenderAndWaitProps<TArgs, TResult>,
-    ) => React.ReactNode;
-    location?: ToolLocation;
-  },
+  tool: FrontendToolOptions<TArgs, TResult>,
   dependencies: unknown[] = [],
 ): void {
   const registerTool = useChatStore(state => state.registerTool);
@@ -92,10 +107,21 @@ export function useFrontendTool<
       handler: tool.handler as any,
       render: tool.render as any,
       renderAndWaitForResponse: tool.renderAndWaitForResponse as any,
+      annotations: tool.annotations,
+      outputSchema: tool.outputSchema,
+      requiresApproval: tool.requiresApproval,
+      webmcp: tool.webmcp,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [tool.name, ...dependencies],
   );
+
+  // The same definition, offered to the browser's agent when it says so.
+  const webMcpTools = useMemo(
+    () => [toolDefinition as unknown as FrontendToolDefinition],
+    [toolDefinition],
+  );
+  useWebMcpTools(webMcpTools, useWebMcpDefault());
 
   // Register on mount, unregister on unmount
   useEffect(() => {
@@ -202,17 +228,7 @@ export function ActionRegistrar<
   action,
   useFrontendTool: useToolFn,
 }: {
-  action: {
-    name: string;
-    description: string;
-    parameters: ToolParameter[];
-    handler?: (args: TArgs) => Promise<TResult>;
-    render?: (props: ToolRenderProps<TArgs, TResult>) => React.ReactNode;
-    renderAndWaitForResponse?: (
-      props: ToolRenderAndWaitProps<TArgs, TResult>,
-    ) => React.ReactNode;
-    location?: ToolLocation;
-  };
+  action: FrontendToolOptions<TArgs, TResult>;
   useFrontendTool: UseFrontendToolFn;
 }): null {
   useToolFn(action, [action]);

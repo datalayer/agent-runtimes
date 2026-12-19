@@ -16,7 +16,7 @@
  *   />
  *
  * **What** it shows (`agent`): an Agentspec, or a name — an example of the
- * catalogue (`web-research`), an agent at its address on Datalayer
+ * catalogue (`web-investigator`), an agent at its address on Datalayer
  * (`marketer-demo`), or a decision's id, framed from Datalayer's run page. A
  * name is read as the element reads one (`readVisitorAgent`), a skeleton in its
  * place meanwhile, never a sentence that says it loads; what cannot be run

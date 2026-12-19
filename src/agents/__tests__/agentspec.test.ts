@@ -506,13 +506,13 @@ describe('writing an Agentspec', () => {
     expect(said({ protocols: ['mcp', 'mcp'] })).toEqual([
       "It lists the protocol 'mcp' twice.",
     ]);
-    // TAP is shipped (a draft at test merchants): no protocol is planned.
+    // TAP is shipped (a draft at test merchants): x402 alone is planned.
     expect(said({ protocols: ['ucp', 'tap'] })).toEqual([]);
     expect(
-      Object.values(PROTOCOL_CATALOGUE).filter(
-        spec => spec.status === 'planned',
-      ),
-    ).toEqual([]);
+      Object.values(PROTOCOL_CATALOGUE)
+        .filter(spec => spec.status === 'planned')
+        .map(spec => spec.id),
+    ).toEqual(['x402']);
     // The rule, held on TAP made planned for the test.
     const shipped = PROTOCOL_CATALOGUE.tap;
     PROTOCOL_CATALOGUE.tap = { ...shipped, status: 'planned' };

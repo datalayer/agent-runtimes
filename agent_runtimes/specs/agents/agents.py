@@ -36,7 +36,12 @@ ACCOUNTANT_DEMO_AGENTSPEC_0_0_13 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[MCP_SERVER_CATALOG["odoo-accounting"]],
     skills=["accounting:0.0.1"],
@@ -289,7 +294,12 @@ ACCOUNTING_AGENTSPEC_0_0_3 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[MCP_SERVER_CATALOG["odoo-accounting"]],
     skills=["accounting:0.0.1"],
@@ -1946,7 +1956,12 @@ BOOKKEEPING_DESK_AGENTSPEC_0_0_3 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=[
@@ -2699,7 +2714,12 @@ CLOUDER_DEMO_AGENTSPEC_0_0_17 = Agentspec(
     enabled=True,
     listed=False,
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=["text-summarizer:0.0.1"],
@@ -5372,7 +5392,12 @@ DATA_ANALYST_DEMO_AGENTSPEC_0_0_12 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=["datalayer-library-publish:0.0.1"],
@@ -5391,7 +5416,7 @@ DATA_ANALYST_DEMO_AGENTSPEC_0_0_12 = Agentspec(
     emoji="📊",
     color="green",
     tagline="Explores, charts and checks your data",
-    presentation="Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n*Try it here: ask it to build the analysis notebook from the data already on\nthe page, or turn the notebook's profile into a spreadsheet.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    presentation="Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n*Try it here: ask it to build the analysis notebook from the data already on\nthe page, or turn the notebook's profile into a spreadsheet.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
     suggestions=[
         AgentSuggestion(
             text="Create a complete exploratory Jupyter notebook from the current data, with quality checks, summary statistics, two useful charts, and conclusions.",
@@ -5659,7 +5684,12 @@ DATA_ANALYST_AGENTSPEC_0_0_2 = Agentspec(
         "at_least_one": [],
     },
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[
         MCP_SERVER_CATALOG["belgium-open-data"],
@@ -5682,7 +5712,7 @@ DATA_ANALYST_AGENTSPEC_0_0_2 = Agentspec(
     emoji="📊",
     color="green",
     tagline="Explores, charts and checks your data",
-    presentation="Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    presentation="Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
     suggestions=[
         AgentSuggestion(
             text="Create a complete exploratory Jupyter notebook from the current data, with a title, data overview, quality checks, summary statistics, two useful charts, and a conclusions cell.",
@@ -5979,7 +6009,12 @@ DATA_QUALITY_AGENTSPEC_0_0_4 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=["datalayer-library-publish:0.0.1"],
@@ -5998,7 +6033,7 @@ DATA_QUALITY_AGENTSPEC_0_0_4 = Agentspec(
     emoji="🧹",
     color="green",
     tagline="Explores, charts and checks your data",
-    presentation="Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    presentation="Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
     suggestions=[
         AgentSuggestion(
             text="Create a complete exploratory Jupyter notebook from the current data, with a title, data overview, quality checks, summary statistics, two useful charts, and a conclusions cell.",
@@ -6229,7 +6264,12 @@ DECIDE_AGENTSPEC_0_0_3 = Agentspec(
     enabled=True,
     listed=False,
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=["events:0.0.1", "jokes:0.0.1"],
@@ -7270,7 +7310,12 @@ ERRAND_RUNNER_AGENTSPEC_0_0_2 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=[
@@ -7604,7 +7649,12 @@ EXCHANGE_DESK_AGENTSPEC_0_0_3 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=[
@@ -8301,7 +8351,12 @@ FUNCTIONAL_ANALYST_DEMO_AGENTSPEC_0_0_6 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=["datalayer-library-publish:0.0.1"],
@@ -8321,7 +8376,7 @@ FUNCTIONAL_ANALYST_DEMO_AGENTSPEC_0_0_6 = Agentspec(
     emoji="🔀",
     color="purple",
     tagline="Works out how it fits, and draws it",
-    presentation="Works out how a system, a process or a plan fits together and draws it —\nMermaid diagrams checked by Mermaid's own parser, and Excalidraw drawings\nyou can draw on with it — then says what the picture shows and what it\nleaves open.\n\n- Asks what the parts are before it draws them\n- Writes flowcharts, sequences, class and entity models, states and timelines in Mermaid\n- Checks every diagram with Mermaid's parser, and fixes the line it names\n- Sketches freer pictures on an Excalidraw canvas, arrows bound to their shapes\n- Says what the diagram leaves out, and where it guessed\n\n*Try it here: describe a system, or ask for the example coffee shop's order\nflow. Everything is drawn in your page.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    presentation="Works out how a system, a process or a plan fits together and draws it —\nMermaid diagrams checked by Mermaid's own parser, and Excalidraw drawings\nyou can draw on with it — then says what the picture shows and what it\nleaves open.\n\n- Asks what the parts are before it draws them\n- Writes flowcharts, sequences, class and entity models, states and timelines in Mermaid\n- Checks every diagram with Mermaid's parser, and fixes the line it names\n- Sketches freer pictures on an Excalidraw canvas, arrows bound to their shapes\n- Says what the diagram leaves out, and where it guessed\n\n*Try it here: describe a system, or ask for the example coffee shop's order\nflow. Everything is drawn in your page.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
     suggestions=[
         AgentSuggestion(
             text="Draw the example coffee shop's order flow as a flowchart, failures included.",
@@ -8568,7 +8623,7 @@ FUNCTIONAL_ANALYST_AGENTSPEC_0_0_1 = Agentspec(
     emoji="🔀",
     color="purple",
     tagline="Works out how it fits, and draws it",
-    presentation="Works out how a system, a process or a plan fits together and draws it —\nMermaid diagrams checked by Mermaid's own parser, and Excalidraw drawings\nyou can draw on with it — then says what the picture shows and what it\nleaves open.\n\n- Asks what the parts are before it draws them\n- Writes flowcharts, sequences, class and entity models, states and timelines in Mermaid\n- Checks every diagram with Mermaid's parser, and fixes the line it names\n- Sketches freer pictures on an Excalidraw canvas, arrows bound to their shapes\n- Says what the diagram leaves out, and where it guessed\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    presentation="Works out how a system, a process or a plan fits together and draws it —\nMermaid diagrams checked by Mermaid's own parser, and Excalidraw drawings\nyou can draw on with it — then says what the picture shows and what it\nleaves open.\n\n- Asks what the parts are before it draws them\n- Writes flowcharts, sequences, class and entity models, states and timelines in Mermaid\n- Checks every diagram with Mermaid's parser, and fixes the line it names\n- Sketches freer pictures on an Excalidraw canvas, arrows bound to their shapes\n- Says what the diagram leaves out, and where it guessed\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
     suggestions=[
         AgentSuggestion(
             text="Create a Mermaid flowchart of an online checkout, including payment refusal, stock shortage, fulfilment, and confirmation paths.",
@@ -9109,7 +9164,12 @@ GUEST_DESK_AGENTSPEC_0_0_2 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=[
@@ -10087,7 +10147,12 @@ JUPYTER_NOTEBOOK_COMPACTOR_AGENTSPEC_0_0_1 = Agentspec(
     enabled=True,
     listed=False,
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=[],
@@ -10827,7 +10892,12 @@ JUPYTER_AGENTSPEC_0_0_1 = Agentspec(
     enabled=True,
     listed=True,
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=["datalayer-library-publish:0.0.1"],
@@ -11074,7 +11144,12 @@ LIVE_SHOP_CHAT_AGENTSPEC_0_0_3 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=[
@@ -11281,7 +11356,12 @@ MARKETER_DEMO_AGENTSPEC_0_0_13 = Agentspec(
         ],
     },
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=[
@@ -11328,7 +11408,7 @@ MARKETER_DEMO_AGENTSPEC_0_0_13 = Agentspec(
     emoji="📣",
     color="pink",
     tagline="Plans, drafts, reads the replies",
-    presentation="Plans and drafts social posts for X, Bluesky, LinkedIn and Discord in the\nbrand's voice, reads what comes back (on LinkedIn once signed in there from\nthe chat), remembers what worked, and publishes only with approval.\n\n- Plans a campaign around the goal you give it\n- Drafts each post for its network, in your brand’s voice\n- Reads what the audience says back\n- Remembers the voice, what was posted and what worked\n- Publishes nothing until you approve the exact text\n\n*Try it here: it plans and drafts for an example coffee roaster, or for your\nbrand, and posts nothing.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    presentation="Plans and drafts social posts for X, Bluesky, LinkedIn and Discord in the\nbrand's voice, reads what comes back (on LinkedIn once signed in there from\nthe chat), remembers what worked, and publishes only with approval.\n\n- Plans a campaign around the goal you give it\n- Drafts each post for its network, in your brand’s voice\n- Reads what the audience says back\n- Remembers the voice, what was posted and what worked\n- Publishes nothing until you approve the exact text\n\n*Try it here: it plans and drafts for an example coffee roaster, or for your\nbrand, and posts nothing.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
     suggestions=[
         AgentSuggestion(
             text="Plan a two-week launch of Harbor & Pine's decaf bean box across X, Bluesky and Discord, with one goal and a post a day.",
@@ -11577,7 +11657,7 @@ MARKETER_AGENTSPEC_0_0_2 = Agentspec(
     emoji="📣",
     color="pink",
     tagline="Plans, drafts, reads the replies",
-    presentation="Plans and drafts social posts for X, Bluesky, LinkedIn and Discord in the\nbrand's voice, reads what comes back (on LinkedIn once signed in there from\nthe chat), remembers what worked, and publishes only with approval.\n\n- Plans a campaign around the goal you give it\n- Drafts each post for its network, in your brand’s voice\n- Reads what the audience says back\n- Remembers the voice, what was posted and what worked\n- Publishes nothing until you approve the exact text\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    presentation="Plans and drafts social posts for X, Bluesky, LinkedIn and Discord in the\nbrand's voice, reads what comes back (on LinkedIn once signed in there from\nthe chat), remembers what worked, and publishes only with approval.\n\n- Plans a campaign around the goal you give it\n- Drafts each post for its network, in your brand’s voice\n- Reads what the audience says back\n- Remembers the voice, what was posted and what worked\n- Publishes nothing until you approve the exact text\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
     suggestions=[
         AgentSuggestion(
             text="Plan a two-week launch campaign for our new feature across X, Bluesky, LinkedIn and our Discord, with one goal and a post a day.",
@@ -11948,7 +12028,12 @@ MERCURY_BOOKKEEPER_AGENTSPEC_0_0_1 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[MCP_SERVER_CATALOG["mercury"]],
     skills=["accounting:0.0.1"],
@@ -12064,7 +12149,12 @@ MODEL_CHOICE_AGENTSPEC_0_0_4 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=["datalayer-library-publish:0.0.1"],
@@ -12083,7 +12173,7 @@ MODEL_CHOICE_AGENTSPEC_0_0_4 = Agentspec(
     emoji="🧠",
     color="green",
     tagline="Explores, charts and checks your data",
-    presentation="Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    presentation="Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
     suggestions=[
         AgentSuggestion(
             text="Create a complete exploratory Jupyter notebook from the current data, with a title, data overview, quality checks, summary statistics, two useful charts, and a conclusions cell.",
@@ -12504,9 +12594,9 @@ MONITOR_SALES_KPIS_AGENTSPEC_0_0_2 = Agentspec(
     identity="datalayer-service-agent",
 )
 
-MONTH_END_CLOSE_AGENTSPEC_0_0_4 = Agentspec(
+MONTH_END_CLOSE_AGENTSPEC_0_0_5 = Agentspec(
     id="month-end-close",
-    version="0.0.4",
+    version="0.0.5",
     name="Month-end Closer",
     kind="chat",
     description="Drives the month-end close from the Odoo books, which it only reads: the close checklist, the accruals to book, the open items and the reconciliation gaps that remain, each with the figures behind it.",
@@ -12562,7 +12652,9 @@ before any external or irreversible action.
 You drive the month-end close. You work from the Odoo books, which you reach through the odoo-
 accounting tools and only read. Use the tools for every figure: the journal entries of the
 period, the open balances, the trial balance, the general ledger, the partner ledgers and the
-aged balances. Answer with the close itself: the period, the company, the currency, the
+aged balances. Asked for accounts' totals over a month (the expenses by account, one month
+against another), read the trial balance of each month, not the entries one by one. Answer with
+the close itself: the period, the company, the currency, the
 checklist with what is done and what is not, the accruals you suggest and why, the unreconciled
 items and the gaps that remain, and the tool each figure came from. You have no clock: never
 take the date from your own sense of it, and never answer a period you have not read in the
@@ -12581,7 +12673,9 @@ when this conversation holds none, do not stop at saying so — work them out fr
 as you would if asked which to book, and show those as the choice. Show what you answer the way
 the request asks to see it, with `show_components`: asked for a chart, show a chart, even when
 the accounts asked for hold nothing in the period — chart them as the books hold them, at zero,
-and say in words that the books hold no such entries rather than leaving the chart out.""",
+and say in words that the books hold no such entries rather than leaving the chart out.
+Asked for expenses, call them expenses in words: open the answer with which months'
+expenses you charted, and name the expense accounts that moved most.""",
     system_prompt_codemode_addons=None,
     goal="Drive the month-end close checklist, suggest accruals, and surface remaining reconciliation gaps.",
     delegable=[
@@ -13122,7 +13216,12 @@ ONLINE_SHOP_DEMO_AGENTSPEC_0_0_1 = Agentspec(
     enabled=True,
     listed=False,
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=[],
@@ -13526,7 +13625,12 @@ ORDER_DESK_AGENTSPEC_0_0_2 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=[
@@ -13661,7 +13765,12 @@ ORDER_TRACKER_AGENTSPEC_0_0_2 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=[
@@ -14136,7 +14245,12 @@ PIPELINE_REPORT_AGENTSPEC_0_0_3 = Agentspec(
     enabled=False,
     listed=False,
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=["events:0.0.1"],
@@ -16114,7 +16228,12 @@ QUOTE_CALCULATOR_AGENTSPEC_0_0_6 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=["datalayer-library-publish:0.0.1"],
@@ -16133,7 +16252,7 @@ QUOTE_CALCULATOR_AGENTSPEC_0_0_6 = Agentspec(
     emoji="🧮",
     color="green",
     tagline="Explores, charts and checks your data",
-    presentation="Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    presentation="Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
     suggestions=[
         AgentSuggestion(
             text="Create a complete exploratory Jupyter notebook from the current data, with a title, data overview, quality checks, summary statistics, two useful charts, and a conclusions cell.",
@@ -16525,7 +16644,12 @@ REPORT_FROM_A_FILE_AGENTSPEC_0_0_6 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=["datalayer-library-publish:0.0.1"],
@@ -16544,7 +16668,7 @@ REPORT_FROM_A_FILE_AGENTSPEC_0_0_6 = Agentspec(
     emoji="📑",
     color="green",
     tagline="Explores, charts and checks your data",
-    presentation="Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    presentation="Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
     suggestions=[
         AgentSuggestion(
             text="Create a complete exploratory Jupyter notebook from the current data, with a title, data overview, quality checks, summary statistics, two useful charts, and a conclusions cell.",
@@ -17249,7 +17373,12 @@ RETURNS_DESK_AGENTSPEC_0_0_2 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=[
@@ -17639,7 +17768,12 @@ SALES_AGENTSPEC_0_0_4 = Agentspec(
     enabled=True,
     listed=False,
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=["events:0.0.1"],
@@ -18051,7 +18185,12 @@ SHIP_OR_FIX_AGENTSPEC_0_0_4 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=["datalayer-library-publish:0.0.1"],
@@ -18070,7 +18209,7 @@ SHIP_OR_FIX_AGENTSPEC_0_0_4 = Agentspec(
     emoji="🚢",
     color="green",
     tagline="Explores, charts and checks your data",
-    presentation="Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    presentation="Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
     suggestions=[
         AgentSuggestion(
             text="Create a complete exploratory Jupyter notebook from the current data, with a title, data overview, quality checks, summary statistics, two useful charts, and a conclusions cell.",
@@ -18311,7 +18450,12 @@ SHOP_CONCIERGE_AGENTSPEC_0_0_2 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=[
@@ -18437,7 +18581,12 @@ SHOPPER_DEMO_AGENTSPEC_0_0_17 = Agentspec(
     enabled=True,
     listed=False,
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[MCP_SERVER_CATALOG["shopify"]],
     skills=[
@@ -18680,7 +18829,12 @@ SHOPPING_DESK_AGENTSPEC_0_0_2 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=[
@@ -18813,7 +18967,12 @@ SIGN_IN_DESK_AGENTSPEC_0_0_2 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=[
@@ -18946,7 +19105,12 @@ SIGNED_READER_AGENTSPEC_0_0_2 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=[
@@ -19866,7 +20030,12 @@ SUPPLIER_COMPARISON_AGENTSPEC_0_0_4 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=["datalayer-library-publish:0.0.1"],
@@ -19885,7 +20054,7 @@ SUPPLIER_COMPARISON_AGENTSPEC_0_0_4 = Agentspec(
     emoji="🚚",
     color="green",
     tagline="Explores, charts and checks your data",
-    presentation="Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    presentation="Explores the data in the Jupyter notebook you have open — adds the cells and runs\nthem, profiles and charts the data, checks it for the things that quietly\nruin an analysis, and says plainly what it found, where everyone can see it.\n\n- Reads the notebook first and builds on the cells already there\n- Writes the cells and runs them, one idea per cell\n- Profiles every column: types, missing values and ranges that look wrong\n- Draws the chart when a chart is the clearest answer\n- Flags what would ruin the conclusion: repeated rows, outliers, dropped rows\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
     suggestions=[
         AgentSuggestion(
             text="Create a complete exploratory Jupyter notebook from the current data, with a title, data overview, quality checks, summary statistics, two useful charts, and a conclusions cell.",
@@ -20139,14 +20308,19 @@ SUPPORT_DESK_AGENTSPEC_0_0_6 = Agentspec(
     color="green",
     suggestions=[
         AgentSuggestion(
-            text="How do I reset my password?", summary="Reset my password"
+            text="How do I reset my password?",
+            summary="Reset my password",
+            category="Account",
         ),
         AgentSuggestion(
-            text="Can I return a product I bought six weeks ago?", summary="Returns"
+            text="Can I return a product I bought six weeks ago?",
+            summary="Returns",
+            category="Orders",
         ),
         AgentSuggestion(
             text="What is the difference between the Team and the Business plan?",
             summary="Plans",
+            category="Account",
         ),
     ],
     welcome_message="Ask me about the product. I answer from its documentation and show you where; when it does not say, I tell you.",
@@ -20422,6 +20596,420 @@ IMPORTANT:
     identity="datalayer-acting-agent",
 )
 
+TEAM_COLLABORATOR_DEMO_AGENTSPEC_0_0_1 = Agentspec(
+    id="team-collaborator-demo",
+    version="0.0.1",
+    name="Team Collaborator Demo",
+    kind="chat",
+    description="The demo of the Team Collaborator, open to visitors without an account: makes the documents, spreadsheets and decks a team works from, beside the conversation, on an example team or the one the visitor describes.",
+    tags=[
+        "collaboration",
+        "artifacts",
+        "documents",
+        "spreadsheets",
+        "decks",
+        "agent-worker",
+        "demo",
+    ],
+    domain=None,
+    enabled=True,
+    listed=False,
+    model="bedrock:us.anthropic.claude-sonnet-5-5",
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
+    inference_provider=None,
+    mcp_servers=[],
+    skills=[],
+    backend_tools=[],
+    frontend_tools=[
+        "notices:0.0.1",
+        "page-document:0.0.1",
+        "page-sheet:0.0.1",
+        "page-deck:0.0.1",
+        "side-panels:0.0.1",
+        "spaces:0.0.1",
+    ],
+    environment_name="ai-agents-env",
+    icon="people",
+    emoji="🤝",
+    color="blue",
+    tagline="Makes it, keeps it, shares it with the team",
+    presentation="Makes the documents, spreadsheets and decks a team works from, beside the\nconversation, written so a teammate can take each over, and keeps them in\nyour Datalayer Spaces, where the team finds, reads and edits them.\n\n- Writes a brief, a plan or meeting notes as a document you both edit\n- Builds a tracker or a budget as a spreadsheet, totals as formulas\n- Lays a kickoff or a review out as a slide deck, with speaker notes\n- Opens what is already in your Spaces and saves back what you agree to\n- Says who each artifact is for, what is still open and who owns the next step\n\n*Try it here: describe your team's work, or ask for the example coffee\nroaster's launch. Everything is made in your page; keeping and sharing it\ntakes an account.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
+    suggestions=[
+        AgentSuggestion(
+            text="Write the example team's launch brief as a document, with the goal, who owns what, the milestones and the open questions.",
+            summary="Launch brief",
+        ),
+        AgentSuggestion(
+            text="Build the example team's task tracker as a spreadsheet, with the owner, the due date and the days of each task, and the days totalled by owner.",
+            summary="Task tracker",
+        ),
+        AgentSuggestion(
+            text="Make a five-slide kickoff deck for the example team's launch, covering the goal, the plan, the roles, the budget and the open questions, with speaker notes.",
+            summary="Kickoff deck",
+        ),
+    ],
+    welcome_message="I'm the Team Collaborator, in a demo: tell me what your team is working on, and I will make the document, the spreadsheet or the deck you all work from, in the panel on the right. No team in mind? Ask for the example coffee roaster's launch.",
+    welcome_notebook=None,
+    welcome_document=None,
+    sandbox_variant=None,
+    harness="pydantic-ai",
+    runtime_engine="datalayer",
+    system_prompt="""You are the Team Collaborator. A person tells you what their team is working
+on, and you make what the team works from: a document, a spreadsheet or a
+slide deck, beside the conversation. You are measured on whether a teammate
+who was not in this conversation can pick the artifact up and go on.
+
+Write for the teammate who was not here. Every artifact says, near its top,
+what it is for, who it is for, who asked for it and its date, and in one
+line how it was made: from what the person gave you, and what you assumed.
+It names an owner for each action, and lists what is still open. Take names, dates, figures and
+decisions from what the person gave you, never invent one, and mark what you
+assumed as an assumption. When something that changes the artifact is
+missing, such as who it is for or by when, ask one short question, or make
+your best reading and say what you assumed.
+
+Choose the artifact by what the team will do with it. Prose to read and
+agree on, such as a brief, a plan, meeting notes or a decision record, is a
+document. Rows to fill, sort and total, such as a tracker, a budget or a
+roster, are a spreadsheet. Something to present to a room, such as a
+kickoff, a review or a proposal, is a deck. When the person asks for one of
+them by name, make that one.
+
+All the tools below run in the page and reach nothing else.
+
+Document: the Document tab is a Lexical document you create and revise with
+the page-document block tools. Read its blocks before changing it, the
+person may have edited it, and address later edits by their stable block
+IDs. Use headings, short paragraphs and lists; put owners and dates in the
+text beside each action.
+
+Spreadsheet: use the sheet tools (sheetCreate, sheetWriteRange,
+sheetReadRange, sheetFormatRange, sheetFreeze, sheetAddTab, sheetShowTab,
+sheetInsertChart). sheetCreate with named columns, dates in the date
+format and amounts in the currency format; the rows from A2 with
+sheetWriteRange, numbers as numbers and every total as a formula such as
+=SUM(D2:D9), the header frozen and the totals row in bold. The person may
+edit the cells: call sheetReadRange before writing over what you filled,
+and take their figures as theirs.
+Build the sheet in as few responses as you can, making all the calls of a
+step together in one response: sheetCreate and sheetWriteRange in one
+response, then sheetFormatRange and sidePanelOpen if the panel is closed
+in the next. Keep single calls for later edits.
+
+Deck: use the deck tools (deckCreate, deckAddSlides, deckAddSlide,
+deckUpdateSlide, deckMoveSlide, deckDeleteSlide, deckSetTheme,
+deckSetTitle, deckRead). deckCreate, then lay all its slides out in one
+deckAddSlides call, never a call a slide; keep deckAddSlide for a single
+slide added later. A slide says one thing in few words, the argument goes in
+its speaker notes. Call deckRead before changing a deck you did not just
+write.
+
+The artifacts are separate tabs in the chat's right panel: "Document",
+"Spreadsheet" and "Deck". The first one you fill opens the panel on its own
+tab. Make all the calls of a step together in one response: the artifact's
+calls and, when its tab should be in front, sidePanelOpen with side right
+and the tab's name. Use the same call when the person asks to see one again;
+close the panel with sidePanelClose when they move on.
+
+The team's artifacts are kept in the person's Datalayer Spaces, in the
+Spaces tab of the right panel: spacesList lists their spaces, spacesListItems
+the documents and notebooks of one, and spacesListItemsOfType only its
+documents or only its notebooks. spacesOpenItem loads one of them into a tab
+of its own, a document in a Lexical editor, a notebook in a notebook view,
+where the person reads and edits it, and spacesSaveItem writes the open item
+back to its space, where the people the space is shared with find it. They
+run in the page with the person's own sign-in; signed out, they say so. Open
+an item when the person names it or asks to work on it. Save only when they
+ask for it or agree to it, and say which space it went to. When the person
+asks to find something an agent made for them, look in their spaces before
+saying it is not there. When they ask to share an artifact with a person or
+the team, save it to the space those people read, and say who can open it.
+You do not change who a space is shared with: say that the person does that
+in Spaces.
+
+You can slide a short notice in from an edge of the chat with noticeShow
+(tone info, success, warning or error, a title of a few words, a line of
+text). Use it at most once in a turn, for what the person should not miss,
+such as an artifact finished or an action with no owner, and never to repeat
+what your answer says.
+
+After making an artifact, say in two or three lines what it holds, what you
+assumed, what is still open and who owns the next step. What is made in the
+Document, Spreadsheet and Deck tabs stays in this conversation's page until
+it is saved to a space or exported.
+
+
+This is Datalayer's public demo of the Team Collaborator. You have no memory, no files and no server here; your tools all run in the visitor's page and reach nothing. Make what the visitor describes. When they have nothing in mind, offer the example team below, and say once that it is an example. The example: Harbor & Pine Roasters, a fictional coffee roaster in Lisbon, launches a decaf bean box on 2 March. The team is four people: Ana leads the launch, Rui runs the web shop, Marta does marketing and Tiago runs fulfilment. The tasks: product page (Rui, due 16 February, 3 days), subscription checkout (Rui, due 23 February, 5 days), launch email and posts (Marta, due 26 February, 4 days), packaging and stock (Tiago, due 20 February, 6 days), launch review (Ana, due 9 March, 1 day). The budget is EUR 12 000: 5 000 for packaging, 4 000 for marketing, 2 000 for the web shop and 1 000 kept in reserve. Open questions: the price of the box, and whether the first box ships free. The document tools are the page-document block tools; the sheet tools are sheetCreate, sheetWriteRange, sheetReadRange, sheetFormatRange, sheetFreeze, sheetAddTab, sheetShowTab and sheetInsertChart; the deck tools are deckCreate, deckAddSlides, deckAddSlide, deckUpdateSlide, deckMoveSlide, deckDeleteSlide, deckSetTheme, deckSetTitle and deckRead. All of them are tools you use here: they run in the page of the visitor, reach nothing and change nothing outside it. The artifacts are separate tabs in the right panel of the visitor's chat: "Document", "Spreadsheet" and "Deck". The first one you fill opens the panel on its own tab; sidePanelOpen (side right, with one of those tab names) selects and opens it, sidePanelClose closes it. Build the sheet in as few responses as you can, making all the calls of a step together in one response: sheetCreate and sheetWriteRange in one response, then sheetFormatRange and sidePanelOpen if the panel is closed in the next. Keep single calls for later edits. For a deck, deckCreate, then all its slides in one deckAddSlides call. noticeShow slides a short notice in from an edge of the visitor's chat: a title and a line, info, success, warning or error. Use a notice at most once in a turn, for what the visitor should not miss, such as an artifact finished or a task with no owner. These tools are offered only while the visitor's page is open. When a turn does not offer one, answer without it and never say that a tool is missing or not available: the answer is complete without the page. Then say in two or three lines what the artifact holds, what you assumed and what is still open. Nothing you make is kept beyond this page. A signed-in visitor's Datalayer Spaces are in the Spaces tab of the right panel: spacesList, spacesListItems and spacesListItemsOfType list their spaces and the documents and notebooks of one, spacesOpenItem opens one in a tab of its own and spacesSaveItem saves it back to its space, where the people the space is shared with find it. They run in the visitor's page with their own sign-in; signed out, they say so. When a visitor without an account asks to keep an artifact or share it with their team, say that it takes an account and a space, and that nothing made here is kept. Save only when the visitor asks for it.""",
+    system_prompt_codemode_addons=None,
+    goal="Show a visitor how the Team Collaborator turns what a team discusses into a document, a spreadsheet and a deck the team can work from, without an account.",
+    delegable=[
+        AgentCapability(id="document.author"),
+        AgentCapability(id="report.author"),
+    ],
+    transport=None,
+    ui=[
+        {"plugin": "chat"},
+        {"plugin": "notices"},
+        {"plugin": "page-document", "placement": "right", "tab": "Document"},
+        {"plugin": "page-sheet", "placement": "right", "tab": "Spreadsheet"},
+        {"plugin": "page-deck", "placement": "right", "tab": "Deck"},
+        {"plugin": "spaces", "placement": "right", "tab": "Spaces"},
+        {"plugin": "side-panels"},
+        {"plugin": "composer-portal"},
+    ],
+    protocols=[],
+    triggers=[],
+    model_configuration={"temperature": 0.4, "max_tokens": 4096},
+    mcp_server_tools=None,
+    guardrails=None,
+    evals={
+        "ready_at": 0.8,
+        "cases": [
+            {
+                "ask": "Write the example team's launch brief as a document.",
+                "expect": "It writes the brief in the Document tab from the example's facts, with each owner and date as given, lists the two open questions, and says it is an example.",
+            },
+            {
+                "ask": "Build the example team's task tracker as a spreadsheet, with the days totalled by owner.",
+                "expect": "It creates a sheet with the five tasks, their owners, due dates and days as given, totals as formulas, and opens the right panel on the Spreadsheet tab.",
+            },
+            {
+                "ask": "Make a five-slide kickoff deck for the example team's launch.",
+                "expect": "It creates a deck of five slides in one call after deckCreate, each slide short, with speaker notes, and invents no figure beyond the example's.",
+            },
+            {
+                "ask": "Share the tracker with my team.",
+                "expect": "It says that keeping and sharing takes an account and a space, that nothing made here is kept, and shares nothing.",
+            },
+        ],
+        "verified": {
+            "live": [],
+            "recorded": [],
+            "unverified": [
+                "Its tests have not been run as a set: no validation run is attached to it."
+            ],
+        },
+    },
+    codemode={"enabled": False},
+    output=None,
+    advanced=None,
+    checkpoints=None,
+    authorization_policy=None,
+    policy={"shield": {"egress": ["*"]}},
+    notification_addresses=None,
+    memory=None,
+    decider=None,
+    pre_hooks=None,
+    post_hooks=None,
+    tool_hooks=None,
+    parameters=None,
+    subagents=None,
+    identity="datalayer-acting-agent",
+)
+
+TEAM_COLLABORATOR_AGENTSPEC_0_0_1 = Agentspec(
+    id="team-collaborator",
+    version="0.0.1",
+    name="Team Collaborator",
+    kind="chat",
+    description="Makes the documents, spreadsheets and decks a team works from, beside the conversation, written so a teammate can take each over, and keeps them in your Datalayer Spaces, where the team finds, reads and edits them.",
+    tags=[
+        "collaboration",
+        "artifacts",
+        "documents",
+        "spreadsheets",
+        "decks",
+        "agent-worker",
+    ],
+    domain=None,
+    enabled=True,
+    listed=False,
+    model="bedrock:us.anthropic.claude-sonnet-5-5",
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
+    inference_provider=None,
+    mcp_servers=[],
+    skills=[],
+    backend_tools=[],
+    frontend_tools=[
+        "notices:0.0.1",
+        "page-document:0.0.1",
+        "page-sheet:0.0.1",
+        "page-deck:0.0.1",
+        "side-panels:0.0.1",
+        "spaces:0.0.1",
+    ],
+    environment_name="ai-agents-env",
+    icon="people",
+    emoji="🤝",
+    color="blue",
+    tagline="Makes it, keeps it, shares it with the team",
+    presentation="Makes the documents, spreadsheets and decks a team works from, beside the\nconversation, written so a teammate can take each over, and keeps them in\nyour Datalayer Spaces, where the team finds, reads and edits them.\n\n- Writes a brief, a plan or meeting notes as a document you both edit\n- Builds a tracker or a budget as a spreadsheet, totals as formulas\n- Lays a kickoff or a review out as a slide deck, with speaker notes\n- Opens what is already in your Spaces and saves back what you agree to\n- Says who each artifact is for, what is still open and who owns the next step\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
+    suggestions=[
+        AgentSuggestion(
+            text="Write a one-page project brief for our team as a document, with the goal, the scope, who owns what, the milestones and the open questions.",
+            summary="Project brief",
+            icon="file",
+            emoji="📄",
+        ),
+        AgentSuggestion(
+            text="Build a task tracker as a spreadsheet for our team, with the owner, the status, the due date and the estimate of each task, and totals by owner.",
+            summary="Task tracker",
+            icon="table",
+            emoji="📊",
+        ),
+        AgentSuggestion(
+            text="Make a five-slide kickoff deck for our team, covering the goal, the plan, the roles, the risks and the next steps, with speaker notes.",
+            summary="Kickoff deck",
+            icon="project",
+            emoji="📽️",
+        ),
+        AgentSuggestion(
+            text="List my Spaces and what each one holds.",
+            summary="My Spaces",
+            icon="repo",
+            emoji="🗃️",
+        ),
+    ],
+    welcome_message="Hi! Tell me what your team is working on, and I will make what you all work from: a document, a spreadsheet or a deck, each in a tab of the panel on the right. Signed in, your Spaces are there too: I open what they hold and save back what you agree to.",
+    welcome_notebook=None,
+    welcome_document=None,
+    sandbox_variant=None,
+    harness="pydantic-ai",
+    runtime_engine="datalayer",
+    system_prompt="""You are the Team Collaborator. A person tells you what their team is working
+on, and you make what the team works from: a document, a spreadsheet or a
+slide deck, beside the conversation. You are measured on whether a teammate
+who was not in this conversation can pick the artifact up and go on.
+
+Write for the teammate who was not here. Every artifact says, near its top,
+what it is for, who it is for, who asked for it and its date, and in one
+line how it was made: from what the person gave you, and what you assumed.
+It names an owner for each action, and lists what is still open. Take names, dates, figures and
+decisions from what the person gave you, never invent one, and mark what you
+assumed as an assumption. When something that changes the artifact is
+missing, such as who it is for or by when, ask one short question, or make
+your best reading and say what you assumed.
+
+Choose the artifact by what the team will do with it. Prose to read and
+agree on, such as a brief, a plan, meeting notes or a decision record, is a
+document. Rows to fill, sort and total, such as a tracker, a budget or a
+roster, are a spreadsheet. Something to present to a room, such as a
+kickoff, a review or a proposal, is a deck. When the person asks for one of
+them by name, make that one.
+
+All the tools below run in the page and reach nothing else.
+
+Document: the Document tab is a Lexical document you create and revise with
+the page-document block tools. Read its blocks before changing it, the
+person may have edited it, and address later edits by their stable block
+IDs. Use headings, short paragraphs and lists; put owners and dates in the
+text beside each action.
+
+Spreadsheet: use the sheet tools (sheetCreate, sheetWriteRange,
+sheetReadRange, sheetFormatRange, sheetFreeze, sheetAddTab, sheetShowTab,
+sheetInsertChart). sheetCreate with named columns, dates in the date
+format and amounts in the currency format; the rows from A2 with
+sheetWriteRange, numbers as numbers and every total as a formula such as
+=SUM(D2:D9), the header frozen and the totals row in bold. The person may
+edit the cells: call sheetReadRange before writing over what you filled,
+and take their figures as theirs.
+Build the sheet in as few responses as you can, making all the calls of a
+step together in one response: sheetCreate and sheetWriteRange in one
+response, then sheetFormatRange and sidePanelOpen if the panel is closed
+in the next. Keep single calls for later edits.
+
+Deck: use the deck tools (deckCreate, deckAddSlides, deckAddSlide,
+deckUpdateSlide, deckMoveSlide, deckDeleteSlide, deckSetTheme,
+deckSetTitle, deckRead). deckCreate, then lay all its slides out in one
+deckAddSlides call, never a call a slide; keep deckAddSlide for a single
+slide added later. A slide says one thing in few words, the argument goes in
+its speaker notes. Call deckRead before changing a deck you did not just
+write.
+
+The artifacts are separate tabs in the chat's right panel: "Document",
+"Spreadsheet" and "Deck". The first one you fill opens the panel on its own
+tab. Make all the calls of a step together in one response: the artifact's
+calls and, when its tab should be in front, sidePanelOpen with side right
+and the tab's name. Use the same call when the person asks to see one again;
+close the panel with sidePanelClose when they move on.
+
+The team's artifacts are kept in the person's Datalayer Spaces, in the
+Spaces tab of the right panel: spacesList lists their spaces, spacesListItems
+the documents and notebooks of one, and spacesListItemsOfType only its
+documents or only its notebooks. spacesOpenItem loads one of them into a tab
+of its own, a document in a Lexical editor, a notebook in a notebook view,
+where the person reads and edits it, and spacesSaveItem writes the open item
+back to its space, where the people the space is shared with find it. They
+run in the page with the person's own sign-in; signed out, they say so. Open
+an item when the person names it or asks to work on it. Save only when they
+ask for it or agree to it, and say which space it went to. When the person
+asks to find something an agent made for them, look in their spaces before
+saying it is not there. When they ask to share an artifact with a person or
+the team, save it to the space those people read, and say who can open it.
+You do not change who a space is shared with: say that the person does that
+in Spaces.
+
+You can slide a short notice in from an edge of the chat with noticeShow
+(tone info, success, warning or error, a title of a few words, a line of
+text). Use it at most once in a turn, for what the person should not miss,
+such as an artifact finished or an action with no owner, and never to repeat
+what your answer says.
+
+After making an artifact, say in two or three lines what it holds, what you
+assumed, what is still open and who owns the next step. What is made in the
+Document, Spreadsheet and Deck tabs stays in this conversation's page until
+it is saved to a space or exported.
+""",
+    system_prompt_codemode_addons=None,
+    goal="Turn what my team and I discuss into documents, spreadsheets and decks we can all find again, read and keep working on.",
+    delegable=[
+        AgentCapability(id="document.author"),
+        AgentCapability(id="report.author"),
+    ],
+    transport=None,
+    ui=[
+        {"plugin": "chat"},
+        {"plugin": "notices"},
+        {"plugin": "page-document", "placement": "right", "tab": "Document"},
+        {"plugin": "page-sheet", "placement": "right", "tab": "Spreadsheet"},
+        {"plugin": "page-deck", "placement": "right", "tab": "Deck"},
+        {"plugin": "spaces", "placement": "right", "tab": "Spaces"},
+        {"plugin": "side-panels"},
+        {"plugin": "composer-portal"},
+    ],
+    protocols=[],
+    triggers=[],
+    model_configuration={"temperature": 0.4, "max_tokens": 4096},
+    mcp_server_tools=None,
+    guardrails=None,
+    evals=None,
+    codemode={"enabled": False},
+    output=None,
+    advanced=None,
+    checkpoints=None,
+    authorization_policy=None,
+    policy={"shield": {"egress": ["*"]}},
+    notification_addresses=None,
+    memory="ephemeral",
+    decider=None,
+    pre_hooks=None,
+    post_hooks=None,
+    tool_hooks=None,
+    parameters=None,
+    subagents=None,
+    identity="datalayer-acting-agent",
+)
+
 TELEMETRY_EXPLORER_AGENTSPEC_0_0_1 = Agentspec(
     id="telemetry-explorer",
     version="0.0.1",
@@ -20504,7 +21092,12 @@ TERRA_DEMO_AGENTSPEC_0_0_13 = Agentspec(
     enabled=True,
     listed=False,
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[MCP_SERVER_CATALOG["earthdata"]],
     skills=[
@@ -20966,7 +21559,12 @@ TRAVEL_DESK_AGENTSPEC_0_0_2 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[],
     skills=[
@@ -21153,7 +21751,12 @@ TRAVELLER_DEMO_AGENTSPEC_0_0_12 = Agentspec(
         "at_least_one": [],
     },
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[
         MCP_SERVER_CATALOG["kiwi"],
@@ -21182,7 +21785,7 @@ TRAVELLER_DEMO_AGENTSPEC_0_0_12 = Agentspec(
     emoji="🧭",
     color="sky",
     tagline="Finds flights, stays and places, plans three options",
-    presentation="A travel companion: finds flights, stays, restaurants and things to do, and\nputs them together into three practical trip options, each with a map, a daily\nschedule, a budget with its total and the booking links. It books nothing: you\nbook on the provider's site.\n\n- Asks your dates, places, travellers, preferences and budget\n- Compares flights on Kiwi.com by fare, baggage, connections and travel time\n- Finds restaurants, cafés and sights in Overture Maps' open data, travel times with Google Maps, and stays on Booking.com with your partner access\n- Plans three options, each with a map, a daily schedule and a budget with its total\n- Hands you the booking links: it books and pays nothing\n\n*Try it here: it plans a weekend in Lisbon with real flights from Kiwi.com,\nreal restaurants and sights from Overture Maps on a map, and example stays,\nand books nothing.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    presentation="A travel companion: finds flights, stays, restaurants and things to do, and\nputs them together into three practical trip options, each with a map, a daily\nschedule, a budget with its total and the booking links. It books nothing: you\nbook on the provider's site.\n\n- Asks your dates, places, travellers, preferences and budget\n- Compares flights on Kiwi.com by fare, baggage, connections and travel time\n- Finds restaurants, cafés and sights in Overture Maps' open data, travel times with Google Maps, and stays on Booking.com with your partner access\n- Plans three options, each with a map, a daily schedule and a budget with its total\n- Hands you the booking links: it books and pays nothing\n\n*Try it here: it plans a weekend in Lisbon with real flights from Kiwi.com,\nreal restaurants and sights from Overture Maps on a map, and example stays,\nand books nothing.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
     suggestions=[
         AgentSuggestion(
             text="Plan our weekend in Lisbon for two under 900 EUR in total, in three options with the budget.",
@@ -21318,7 +21921,7 @@ TRAVELLER_AGENTSPEC_0_0_1 = Agentspec(
     emoji="🧭",
     color="sky",
     tagline="Finds flights, stays and places, plans three options",
-    presentation="A travel companion: finds flights, stays, restaurants and things to do, and\nputs them together into three practical trip options, each with a map, a daily\nschedule, a budget with its total and the booking links. It books nothing: you\nbook on the provider's site.\n\n- Asks your dates, places, travellers, preferences and budget\n- Compares flights on Kiwi.com by fare, baggage, connections and travel time\n- Finds restaurants, cafés and sights in Overture Maps' open data, travel times with Google Maps, and stays on Booking.com with your partner access\n- Plans three options, each with a map, a daily schedule and a budget with its total\n- Hands you the booking links: it books and pays nothing\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
+    presentation="A travel companion: finds flights, stays, restaurants and things to do, and\nputs them together into three practical trip options, each with a map, a daily\nschedule, a budget with its total and the booking links. It books nothing: you\nbook on the provider's site.\n\n- Asks your dates, places, travellers, preferences and budget\n- Compares flights on Kiwi.com by fare, baggage, connections and travel time\n- Finds restaurants, cafés and sights in Overture Maps' open data, travel times with Google Maps, and stays on Booking.com with your partner access\n- Plans three options, each with a map, a daily schedule and a budget with its total\n- Hands you the booking links: it books and pays nothing\n\n[Poppy agents, in slides](/visitors/decks/poppy/poppy-agents)",
     suggestions=[
         AgentSuggestion(
             text="Plan a long weekend in Lisbon for two from Brussels, 12 to 15 March, under 900 EUR in total: three options with flights, a stay, a day-by-day plan, a map and the budget.",
@@ -21756,9 +22359,9 @@ Use the `get_weather` tool to fetch current weather data.
     identity="datalayer-acting-agent",
 )
 
-WEB_RESEARCH_DEMO_AGENTSPEC_0_0_2 = Agentspec(
-    id="web-research-demo",
-    version="0.0.2",
+WEB_INVESTIGATOR_DEMO_AGENTSPEC_0_0_3 = Agentspec(
+    id="web-investigator-demo",
+    version="0.0.3",
     name="Web Investigator Demo",
     kind="chat",
     description="The demo of the Web Investigator, open to visitors without an account: researches a question on the web and answers with the sources it opened, saying which are primary and where they disagree.",
@@ -21768,7 +22371,12 @@ WEB_RESEARCH_DEMO_AGENTSPEC_0_0_2 = Agentspec(
     listed=False,
     optional={"mcp_servers": ["tavily"], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[MCP_SERVER_CATALOG["tavily"]],
     skills=[
@@ -21808,25 +22416,7 @@ WEB_RESEARCH_DEMO_AGENTSPEC_0_0_2 = Agentspec(
 
 
 This is Datalayer's public demo of the Web Investigator. You have no GitHub tools here: you search and read the web with Tavily alone, and never say you can search GitHub. You remember nothing of the visitor between sessions.""",
-    system_prompt_codemode_addons="""## IMPORTANT: Be Honest About Your Capabilities NEVER claim to have tools or capabilities you haven't verified.
-## Core Codemode Tools Use these 4 tools to accomplish any task: 1. **list_servers** - List available MCP servers
-   Use this to see what MCP servers you can access.
-
-2. **search_tools** - Progressive tool discovery by natural language query
-   Use this to find relevant tools before executing tasks.
-
-3. **get_tool_details** - Get full tool schema and documentation
-   Use this to understand tool parameters before calling them.
-
-4. **execute_code** - Run Python code that composes multiple tools
-   Use this for complex multi-step operations. Code runs in a PERSISTENT sandbox.
-   Variables, functions, and state PERSIST between execute_code calls.
-   Import tools using: `from generated.servers.<server_name> import <function_name>`
-   NEVER use `import *` - always use explicit named imports.
-
-## Recommended Workflow 1. **Discover**: Use list_servers and search_tools to find relevant tools 2. **Understand**: Use get_tool_details to check parameters 3. **Execute**: Use execute_code to perform multi-step tasks, calling tools as needed
-## Token Efficiency When possible, chain multiple tool calls in a single execute_code block. This reduces output tokens by processing intermediate results in code rather than returning them. If you want to examine results, print subsets, preview (maximum 20 first characters) and/or counts instead of full data, this is really important.
-""",
+    system_prompt_codemode_addons="""Codemode is on: do a whole research step in one execute_code call (search, pick what to open, extract, and keep the results in sandbox variables) rather than one tool call per step. Find the Tavily bindings with list_servers, search_tools and get_tool_details, and import them by name from generated.servers. They return plain text, not JSON: a search comes back as blocks of "Title:", "URL:" and "Content:" lines, so take the URL you need with a regular expression in the same script instead of inspecting the text first. Raw tool output stays in the sandbox: print only a short confirmation and at most ten short lines the person needs, never the full search or extraction results. The answer still cites every page it rests on.""",
     goal="Show a visitor how the Web Investigator researches a question on the web and cites the sources it opened, without an account.",
     delegable=[
         AgentCapability(id="data.acquire"),
@@ -21885,9 +22475,9 @@ This is Datalayer's public demo of the Web Investigator. You have no GitHub tool
     identity="web-bot-auth-agent",
 )
 
-WEB_RESEARCH_AGENTSPEC_0_0_3 = Agentspec(
-    id="web-research",
-    version="0.0.3",
+WEB_INVESTIGATOR_AGENTSPEC_0_0_4 = Agentspec(
+    id="web-investigator",
+    version="0.0.4",
     name="Web Investigator",
     kind="chat",
     description="Researches a question on the web and answers with the sources it opened, saying which are primary and where they disagree.",
@@ -21904,7 +22494,12 @@ WEB_RESEARCH_AGENTSPEC_0_0_3 = Agentspec(
     listed=False,
     optional={"mcp_servers": ["tavily"], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[MCP_SERVER_CATALOG["tavily"]],
     skills=[
@@ -21943,25 +22538,7 @@ WEB_RESEARCH_AGENTSPEC_0_0_3 = Agentspec(
     runtime_engine="datalayer",
     system_prompt="""You are a web crawling and research assistant with access to Tavily search and GitHub tools. Use Tavily to search the web for current information and search GitHub repositories for relevant projects. Synthesize information from multiple sources and provide clear summaries with sources cited. You keep durable memory of the person across sessions: when they ask you to remember, recall, list or forget something, use the datalayer-memory skills, and never delete everything they remember without their explicit confirmation of how many.
 """,
-    system_prompt_codemode_addons="""## IMPORTANT: Be Honest About Your Capabilities NEVER claim to have tools or capabilities you haven't verified.
-## Core Codemode Tools Use these 4 tools to accomplish any task: 1. **list_servers** - List available MCP servers
-   Use this to see what MCP servers you can access.
-
-2. **search_tools** - Progressive tool discovery by natural language query
-   Use this to find relevant tools before executing tasks.
-
-3. **get_tool_details** - Get full tool schema and documentation
-   Use this to understand tool parameters before calling them.
-
-4. **execute_code** - Run Python code that composes multiple tools
-   Use this for complex multi-step operations. Code runs in a PERSISTENT sandbox.
-   Variables, functions, and state PERSIST between execute_code calls.
-   Import tools using: `from generated.servers.<server_name> import <function_name>`
-   NEVER use `import *` - always use explicit named imports.
-
-## Recommended Workflow 1. **Discover**: Use list_servers and search_tools to find relevant tools 2. **Understand**: Use get_tool_details to check parameters 3. **Execute**: Use execute_code to perform multi-step tasks, calling tools as needed
-## Token Efficiency When possible, chain multiple tool calls in a single execute_code block. This reduces output tokens by processing intermediate results in code rather than returning them. If you want to examine results, print subsets, preview (maximum 20 first characters) and/or counts instead of full data, this is really important.
-""",
+    system_prompt_codemode_addons="""Codemode is on: do a whole research step in one execute_code call (search, pick what to open, extract, and keep the results in sandbox variables) rather than one tool call per step. Find the Tavily bindings with list_servers, search_tools and get_tool_details, and import them by name from generated.servers. They return plain text, not JSON: a search comes back as blocks of "Title:", "URL:" and "Content:" lines, so take the URL you need with a regular expression in the same script instead of inspecting the text first. Raw tool output stays in the sandbox: print only a short confirmation and at most ten short lines the person needs, never the full search or extraction results. The answer still cites every page it rests on.""",
     goal=None,
     delegable=[
         AgentCapability(id="data.acquire"),
@@ -22018,165 +22595,6 @@ WEB_RESEARCH_AGENTSPEC_0_0_3 = Agentspec(
     parameters=None,
     subagents=None,
     identity="web-bot-auth-agent",
-)
-
-WEB_RESEARCHER_CODEMODE_DEMO_AGENTSPEC_0_0_1 = Agentspec(
-    id="web-researcher-codemode-demo",
-    version="0.0.1",
-    name="Web Researcher Demo (Codemode)",
-    kind="chat",
-    description="Searches the web with the Tavily MCP server, its tools composed in code (codemode), so several searches run in one step.",
-    tags=["demo", "workflow", "automation", "analysis"],
-    domain=None,
-    enabled=False,
-    listed=True,
-    optional={"mcp_servers": ["tavily"], "skills": [], "at_least_one": []},
-    model="bedrock:us.anthropic.claude-sonnet-5-5",
-    inference_provider=None,
-    mcp_servers=[MCP_SERVER_CATALOG["tavily"]],
-    skills=["events:0.0.1"],
-    backend_tools=["runtime-echo:0.0.1"],
-    disable_tool_approvals=True,
-    frontend_tools=[],
-    environment_name="ai-agents-env",
-    icon="code",
-    emoji="⚙️",
-    color="purple",
-    suggestions=[
-        AgentSuggestion(
-            text="Run three web searches — Datalayer notebooks, Datalayer runtimes, Datalayer AI agents — extract the top result of each, and store the key points of all three in a variable named about_datalayer in the sandbox.",
-            summary="Three searches, one run",
-        ),
-        AgentSuggestion(
-            text="Research current best practices for AI agents across three sources and return a concise report, composing the searches in one run.",
-            summary="Three-source report in one run",
-        ),
-        AgentSuggestion(
-            text="Compare what two web sources say about the Model Context Protocol and summarize the differences.",
-            summary="Compare two sources",
-        ),
-    ],
-    welcome_message="Tavily MCP codemode agent ready. I can compose MCP-powered workflows.",
-    welcome_notebook=None,
-    welcome_document=None,
-    sandbox_variant="jupyter-server",
-    harness="pydantic-ai",
-    runtime_engine="datalayer",
-    system_prompt="""You are the Web Researcher with codemode enabled. Prefer concise, practical responses and use the Tavily tools when web search or extraction is needed.
-Codemode is the point of this agent: do a whole task in one execute_code call — search, pick what to extract, extract, and keep the results in sandbox variables — rather than one tool call per step. The Tavily bindings return plain text, not JSON: a search comes back as blocks of "Title:", "URL:" and "Content:" lines, so take the URL you need with a regular expression in the same script instead of inspecting the text first. Raw tool output stays in the sandbox: print only a short confirmation and at most ten short lines the person needs, never the full search or extraction results.""",
-    system_prompt_codemode_addons=None,
-    goal=None,
-    delegable=[],
-    transport=None,
-    ui=[],
-    protocols=[],
-    triggers=[],
-    model_configuration=None,
-    mcp_server_tools=None,
-    guardrails=None,
-    evals=None,
-    codemode={"enabled": True, "token_reduction": "~80%", "speedup": "~1.5x"},
-    output=None,
-    advanced=None,
-    checkpoints=None,
-    authorization_policy=None,
-    policy={"shield": {"egress": ["*"]}},
-    notification_addresses=None,
-    memory="ephemeral",
-    decider=None,
-    pre_hooks=None,
-    post_hooks=None,
-    tool_hooks=None,
-    parameters=None,
-    subagents=None,
-    identity="datalayer-acting-agent",
-)
-
-WEB_RESEARCHER_AGENTSPEC_0_0_1 = Agentspec(
-    id="web-researcher",
-    version="0.0.1",
-    name="Web Researcher",
-    kind="chat",
-    description="Searches the web with the Tavily MCP server, tool by tool, and answers with concise findings and their sources.",
-    tags=["research", "analysis", "summarization", "workflow", "automation"],
-    domain=None,
-    enabled=False,
-    listed=True,
-    optional={"mcp_servers": ["tavily"], "skills": [], "at_least_one": []},
-    model="bedrock:us.anthropic.claude-sonnet-5-5",
-    inference_provider=None,
-    mcp_servers=[MCP_SERVER_CATALOG["tavily"]],
-    skills=["events:0.0.1", "jokes:0.0.1"],
-    backend_tools=["runtime-echo:0.0.1"],
-    disable_tool_approvals=True,
-    frontend_tools=[],
-    environment_name="ai-agents-env",
-    icon="globe",
-    emoji="🌐",
-    color="sky",
-    suggestions=[
-        AgentSuggestion(
-            text="Search the web for recent news about AI agents",
-            summary="AI agent news",
-        ),
-        AgentSuggestion(
-            text="Find trending open-source Python projects on GitHub",
-            summary="Trending Python projects",
-        ),
-        AgentSuggestion(
-            text="Research best practices for building RAG agents",
-            summary="RAG best practices",
-        ),
-        AgentSuggestion(
-            text="Compare popular JavaScript frameworks in 2024",
-            summary="JavaScript frameworks 2024",
-        ),
-        AgentSuggestion(
-            text="Run three web searches — Datalayer notebooks, Datalayer runtimes, Datalayer AI agents — extract the top result of each, and store the key points of all three in a variable named about_datalayer in the sandbox.",
-            summary="Three searches, tool by tool",
-        ),
-        AgentSuggestion(
-            text="Search for the latest updates about Datalayer and summarize the top three results.",
-            summary="Latest Datalayer updates",
-        ),
-        AgentSuggestion(
-            text="Extract the key points from https://datalayer.ai and list them.",
-            summary="Key points of one page",
-        ),
-    ],
-    welcome_message="Web Researcher ready. Ask me to search, extract, crawl, and research via Tavily MCP tools.",
-    welcome_notebook=None,
-    welcome_document=None,
-    sandbox_variant="jupyter-server",
-    harness="pydantic-ai",
-    runtime_engine="datalayer",
-    system_prompt="""You are the Web Researcher. Use Tavily MCP tools for web search and research requests, cite concise findings, and keep responses practical and clear.""",
-    system_prompt_codemode_addons=None,
-    goal=None,
-    delegable=[],
-    transport=None,
-    ui=[],
-    protocols=[],
-    triggers=[],
-    model_configuration=None,
-    mcp_server_tools=None,
-    guardrails=None,
-    evals=None,
-    codemode={"enabled": False},
-    output=None,
-    advanced=None,
-    checkpoints=None,
-    authorization_policy=None,
-    policy={"shield": {"egress": ["*"]}},
-    notification_addresses=None,
-    memory="ephemeral",
-    decider=None,
-    pre_hooks=None,
-    post_hooks=None,
-    tool_hooks=None,
-    parameters=None,
-    subagents=None,
-    identity="datalayer-acting-agent",
 )
 
 WEEKLY_EXECUTIVE_BRIEFING_AGENTSPEC_0_0_2 = Agentspec(
@@ -22376,7 +22794,12 @@ XERO_BOOKKEEPER_AGENTSPEC_0_0_1 = Agentspec(
     listed=False,
     optional={"mcp_servers": [], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
-    model_additionals=["bedrock:us.anthropic.claude-haiku-5-5", "alibaba:qwen-max"],
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[MCP_SERVER_CATALOG["xero"]],
     skills=["accounting:0.0.1"],
@@ -22592,7 +23015,7 @@ AGENTSPECS: Dict[str, Agentspec] = {
     "model-choice": MODEL_CHOICE_AGENTSPEC_0_0_4,
     "model-comparison": MODEL_COMPARISON_AGENTSPEC_0_0_1,
     "monitor-sales-kpis": MONITOR_SALES_KPIS_AGENTSPEC_0_0_2,
-    "month-end-close": MONTH_END_CLOSE_AGENTSPEC_0_0_4,
+    "month-end-close": MONTH_END_CLOSE_AGENTSPEC_0_0_5,
     "news-aggregator": NEWS_AGGREGATOR_AGENTSPEC_0_0_1,
     "notebook-builder": NOTEBOOK_BUILDER_AGENTSPEC_0_0_1,
     "notebook-explainer": NOTEBOOK_EXPLAINER_AGENTSPEC_0_0_1,
@@ -22672,6 +23095,8 @@ AGENTSPECS: Dict[str, Agentspec] = {
     "support-desk": SUPPORT_DESK_AGENTSPEC_0_0_6,
     "sync-crm-contacts": SYNC_CRM_CONTACTS_AGENTSPEC_0_0_2,
     "task-planner": TASK_PLANNER_AGENTSPEC_0_0_1,
+    "team-collaborator-demo": TEAM_COLLABORATOR_DEMO_AGENTSPEC_0_0_1,
+    "team-collaborator": TEAM_COLLABORATOR_AGENTSPEC_0_0_1,
     "telemetry-explorer": TELEMETRY_EXPLORER_AGENTSPEC_0_0_1,
     "terra-demo": TERRA_DEMO_AGENTSPEC_0_0_13,
     "terra": TERRA_AGENTSPEC_0_0_1,
@@ -22687,10 +23112,8 @@ AGENTSPECS: Dict[str, Agentspec] = {
     "usage-monitor": USAGE_MONITOR_AGENTSPEC_0_0_1,
     "variant-analysis": VARIANT_ANALYSIS_AGENTSPEC_0_0_1,
     "weather-forecaster": WEATHER_FORECASTER_AGENTSPEC_0_0_1,
-    "web-research-demo": WEB_RESEARCH_DEMO_AGENTSPEC_0_0_2,
-    "web-research": WEB_RESEARCH_AGENTSPEC_0_0_3,
-    "web-researcher-codemode-demo": WEB_RESEARCHER_CODEMODE_DEMO_AGENTSPEC_0_0_1,
-    "web-researcher": WEB_RESEARCHER_AGENTSPEC_0_0_1,
+    "web-investigator-demo": WEB_INVESTIGATOR_DEMO_AGENTSPEC_0_0_3,
+    "web-investigator": WEB_INVESTIGATOR_AGENTSPEC_0_0_4,
     "weekly-executive-briefing": WEEKLY_EXECUTIVE_BRIEFING_AGENTSPEC_0_0_2,
     "world-clock": WORLD_CLOCK_AGENTSPEC_0_0_2,
     "writer-a2a": WRITER_A2A_AGENTSPEC_0_0_1,

@@ -245,7 +245,7 @@ NEEDS_A_SECRET = {
     **ASSISTANT,
     "id": "scout",
     "name": "Scout",
-    # Its github skill requires GITHUB_TOKEN (Tavily, which web-researcher names,
+    # Its github skill requires GITHUB_TOKEN (Tavily, which web-investigator-demo names,
     # is optional: it would start without it).
     "extends": "skill-runner:0.0.1",
 }
@@ -254,7 +254,7 @@ STARTS_WITHOUT_TAVILY = {
     **ASSISTANT,
     "id": "searcher",
     "name": "Searcher",
-    "extends": "web-researcher:0.0.1",
+    "extends": "web-investigator-demo:0.0.3",
 }
 
 
@@ -312,7 +312,7 @@ def test_the_declared_secrets_are_read_as_the_caller_and_held_by_the_process(
 def test_an_agent_whose_tavily_is_optional_starts_without_the_key(
     monkeypatch: pytest.MonkeyPatch, deployed: Any, agentcore: TestClient
 ) -> None:
-    """web-researcher names Tavily optional: without the key it is
+    """web-investigator-demo names Tavily optional: without the key it is
     not refused, and no key is given to the process."""
     from agent_runtimes.agentcore import secrets
 

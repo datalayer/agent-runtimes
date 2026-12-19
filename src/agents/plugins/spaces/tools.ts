@@ -8,29 +8,39 @@
  * their own sign-in.
  *
  * - `spacesList()`: the spaces the person belongs to;
- * - `spacesListItems({spaceUid})`: a space's documents and notebooks;
- * - `spacesListItemsOfType({spaceUid, type})`: its documents, or its notebooks;
- * - `spacesOpenItem({uid, type})`: load an item into a tab of the Spaces
- *   panel, a document in a Lexical editor, a notebook in a notebook view;
- * - `spacesSaveItem({uid?})`: write the open item back to its space.
+ * - `spacesListItems({spaceUid})`: the artifacts of a space, each saying
+ *   whether this page opens it;
+ * - `spacesListItemsOfType({spaceUid, type})`: its decks, documents,
+ *   notebooks or spreadsheets;
+ * - `spacesOpenItem({uid, type})`: open an artifact in the plugin of the
+ *   page that opens its type (Decks, Docs, Cells, Notebooks), else, when the
+ *   Spaces panel is beside the conversation, a document or a notebook in a
+ *   tab of it;
+ * - `spacesSaveItem({uid?})`: write an artifact open in a tab back to its
+ *   space. An artifact opened in another plugin is saved by that plugin.
  *
- * Everything goes through agent-runtimes' Spacer client
- * (`AgentRuntimesClient`), built for each call from the page's sign-in
- * (`iamStore`) and the platform's address (`coreStore`). Signed out, or when
- * Spacer refuses, a tool answers in a sentence and throws nothing.
+ * Everything goes through the plugin's source of spaces (`datalayerSpaces`,
+ * on `@datalayer/core`'s sign-in and Spacer address, unless the plugin was
+ * configured with another). Signed out, or when Spacer refuses, a tool
+ * answers in a sentence and throws nothing.
  *
  * @module agents/plugins/spaces/tools
  */
 
 import type { INotebookContent } from '@jupyterlab/nbformat';
-import { coreStore, iamStore } from '@datalayer/core/lib/state';
-import { AgentRuntimesClient } from '../../../client/AgentRuntimesClient';
+import type { OpenArtifactRequest } from '@datalayer/reactor';
 import { liveNotebookModel } from '../../../chat/notebook/liveNotebookModel';
 import type { FrontendToolDefinition } from '../../../types/tools';
 import { conversationOf } from '../../pageTools/conversationScope';
 import { revealPanelFor } from '../../shell/sidePanelReveal';
+import { datalayerSpaces } from './datalayer';
 import {
-  SPACE_ITEM_TYPES,
+  openArtifact,
+  platformOpening,
+  resolveSpacesOpening,
+  spacesOpeners,
+} from './opening';
+import {
   isSpaceItemType,
   openSpaceItem,
   openSpaceItemOf,
@@ -39,6 +49,15 @@ import {
   updateSpaceItemContent,
   type SpaceItemType,
 } from './openItems';
+import { SpacesRefusal, type SpacesSource } from './source';
+import { configuredSpacesSource, spaceById } from './store';
+import {
+  SPACE_ARTIFACT_TYPES,
+  SPACES_WORDS,
+  isSpaceArtifactType,
+} from './words';
+
+export { SPACES_WORDS } from './words';
 
 export const SPACES_LIST = 'spacesList';
 export const SPACES_LIST_ITEMS = 'spacesListItems';
@@ -54,34 +73,7 @@ export const SPACES_TOOL_NAMES = [
   SPACES_SAVE_ITEM,
 ] as const;
 
-export const SPACES_WORDS = {
-  signedOut:
-    'The person is not signed in to Datalayer, so their Spaces cannot be reached: ask them to sign in first.',
-  noSpacer:
-    'This page does not know where Datalayer Spaces are, so they cannot be reached.',
-  noSpace:
-    'Say which space: "spaceUid" is the uid of one of the spaces spacesList answers.',
-  noItem:
-    'Say which item: "uid" is the uid of a document or a notebook that spacesListItems answers.',
-  noType: (type: unknown) =>
-    `There is no item type "${String(type ?? '')}" to list or open here: choose ${SPACE_ITEM_TYPES.join(' or ')}.`,
-  nothingOpen:
-    'No Space item is open in this conversation: open one with spacesOpenItem first.',
-  notOpen: (uid: string) =>
-    `The item ${uid} is not open in this conversation: open it with spacesOpenItem first.`,
-  refused: (what: string, reason: string) =>
-    `Datalayer Spaces could not ${what}: ${reason}`,
-  listed: (count: number) => `Listed ${count} space${count === 1 ? '' : 's'}`,
-  listedItems: (count: number, type?: string) =>
-    `Listed ${count} ${type ?? 'item'}${count === 1 ? '' : 's'}`,
-  opened: (name: string) => `Opened ${name || 'the item'}`,
-  saved: (name: string) => `Saved ${name || 'the item'}`,
-  reading: 'Reading your Spaces…',
-  opening: 'Opening the item…',
-  saving: 'Saving the item…',
-} as const;
-
-/** An empty notebook: what an item without content opens as. */
+/** An empty notebook: what a notebook without content opens as in a tab. */
 const EMPTY_NOTEBOOK: INotebookContent = {
   cells: [],
   metadata: {},
@@ -89,23 +81,9 @@ const EMPTY_NOTEBOOK: INotebookContent = {
   nbformat_minor: 5,
 };
 
-/** A sentence: what a tool answers when it cannot do what it was asked. */
-class Refusal extends Error {}
-
-/** The Spacer client of the person signed in on this page. */
-export function spacesClient(): AgentRuntimesClient {
-  const token = String(iamStore.getState().token ?? '').trim();
-  if (!token) {
-    throw new Refusal(SPACES_WORDS.signedOut);
-  }
-  const spacerUrl = String(
-    coreStore.getState().configuration?.spacerUrl ?? '',
-  ).trim();
-  if (!spacerUrl) {
-    throw new Refusal(SPACES_WORDS.noSpacer);
-  }
-  return new AgentRuntimesClient({ token, spacerUrl });
-}
+/** The source the tools read: the plugin's, the Datalayer one by default. */
+export const toolSource = (): SpacesSource =>
+  configuredSpacesSource() ?? datalayerSpaces;
 
 /** A tool's handler answering a sentence for any refusal or failure. */
 function answering<A extends Record<string, unknown>>(
@@ -116,7 +94,7 @@ function answering<A extends Record<string, unknown>>(
     try {
       return await handler(args as A, conversationOf(context));
     } catch (error) {
-      if (error instanceof Refusal) {
+      if (error instanceof SpacesRefusal) {
         return error.message;
       }
       const reason = error instanceof Error ? error.message : String(error);
@@ -137,21 +115,23 @@ export type SpaceSummary = {
   description: string;
 };
 
-/** A document or notebook of a space, as the tools answer it. */
+/** An artifact of a space, as the tools answer it. */
 export type SpaceItemSummary = {
   uid: string;
-  type: SpaceItemType;
+  type: string;
   name: string;
   description: string;
+  /** Whether this page opens it: in a plugin of the page, or in a tab. */
+  openable: boolean;
 };
 
 /** The person's spaces. */
 export async function listSpaces(
-  client: AgentRuntimesClient = spacesClient(),
+  source: SpacesSource = toolSource(),
 ): Promise<SpaceSummary[]> {
-  const spaces = await client.getMySpaces();
+  const spaces = await source.listSpaces();
   return spaces.map(space => ({
-    uid: space.uid,
+    uid: space.id,
     name: space.name ?? '',
     handle: space.handle ?? '',
     variant: space.variant ?? '',
@@ -159,27 +139,27 @@ export async function listSpaces(
   }));
 }
 
-/** A space's documents and notebooks, or those of one type. */
+/** A space's artifacts, or those of one type, each saying whether this page opens it. */
 export async function listSpaceItems(
   spaceUid: string,
-  type?: SpaceItemType,
-  client: AgentRuntimesClient = spacesClient(),
+  type: string | undefined,
+  tabs: boolean,
+  source: SpacesSource = toolSource(),
 ): Promise<SpaceItemSummary[]> {
-  const items = await client.getSpaceItems(spaceUid);
-  // A document is the `document` item a LexicalDTO answers (core's
-  // ItemTypes.LEXICAL), a notebook the `notebook` one.
-  return items
-    .filter(item => isSpaceItemType(item.type))
-    .filter(item => !type || item.type === type)
-    .map(item => ({
-      uid: item.uid,
-      type: item.type as SpaceItemType,
-      name: item.name,
-      description: item.description ?? '',
+  const artifacts = await source.listArtifacts(spaceUid);
+  const openers = spacesOpeners();
+  return artifacts
+    .filter(artifact => !type || artifact.type === type)
+    .map(artifact => ({
+      uid: artifact.id,
+      type: artifact.type,
+      name: artifact.name,
+      description: artifact.description ?? '',
+      openable: resolveSpacesOpening(openers, artifact.type, tabs).ok,
     }));
 }
 
-/** A document's content, as its Lexical editor state in JSON. */
+/** A document's content in a tab: its Lexical editor state, as JSON text. */
 function documentContentOf(content: unknown): string {
   if (content === undefined || content === null || content === '') {
     return '';
@@ -187,7 +167,7 @@ function documentContentOf(content: unknown): string {
   return typeof content === 'string' ? content : JSON.stringify(content);
 }
 
-/** A notebook's content, as nbformat writes it. */
+/** A notebook's content in a tab, as nbformat writes it. */
 function notebookContentOf(content: unknown): INotebookContent {
   const parsed = typeof content === 'string' ? JSON.parse(content) : content;
   if (parsed && typeof parsed === 'object' && Array.isArray(parsed.cells)) {
@@ -196,22 +176,18 @@ function notebookContentOf(content: unknown): INotebookContent {
   return JSON.parse(JSON.stringify(EMPTY_NOTEBOOK)) as INotebookContent;
 }
 
-/** Load an item from its space and open it in a tab of the conversation. */
+/** Load a document or a notebook from its space and open it in a tab of the conversation. */
 export async function loadSpaceItem(
   uid: string,
   type: SpaceItemType,
   conversation = '',
-  client: AgentRuntimesClient = spacesClient(),
+  source: SpacesSource = toolSource(),
 ) {
-  const item =
-    type === 'document'
-      ? await client.getLexical(uid)
-      : await client.getNotebook(uid);
-  const content = await item.getContent();
+  const { artifact, content } = await source.fetchArtifact(uid, type);
   const common = {
     uid,
-    name: item.name,
-    spaceUid: item.spaceId || undefined,
+    name: artifact.name,
+    spaceUid: artifact.spaceId || undefined,
   };
   return openSpaceItem(
     type === 'document'
@@ -222,7 +198,47 @@ export async function loadSpaceItem(
 }
 
 /**
- * Write an open item back to its space, as its tab holds it now.
+ * Open an artifact in the plugin of the page that opens its type: what the
+ * plugin is handed reads the content read here and writes back to the space.
+ */
+async function openInPlugin(
+  uid: string,
+  type: string,
+  source: SpacesSource,
+): Promise<{ name: string; spaceUid: string }> {
+  const platform = platformOpening(type);
+  if (!platform) {
+    throw new Error(`Nothing on this page opens a ${type}.`);
+  }
+  const { artifact, content } = await source.fetchArtifact(uid, type);
+  const space = spaceById(artifact.spaceId);
+  const { write } = source.content(artifact);
+  const request: OpenArtifactRequest = {
+    id: artifact.id,
+    type: artifact.type,
+    name: artifact.name,
+    location: {
+      id: artifact.spaceId,
+      name: space?.name,
+      handle: space?.handle,
+    },
+    source: source.id,
+    content: {
+      read: async () => {
+        if (content === undefined) {
+          throw new Error(`Datalayer holds no content for this ${type}.`);
+        }
+        return content;
+      },
+      ...(write ? { write } : {}),
+    },
+  };
+  await openArtifact(platform, request);
+  return { name: artifact.name, spaceUid: artifact.spaceId };
+}
+
+/**
+ * Write an artifact open in a tab back to its space, as its tab holds it now.
  *
  * A notebook's view says its changes every half second, so the model of the
  * notebook drawn in its tab is read at the moment of the save; what it last
@@ -232,20 +248,32 @@ export async function loadSpaceItem(
 export async function saveSpaceItem(
   uid: string,
   conversation = '',
-  client: AgentRuntimesClient = spacesClient(),
+  source: SpacesSource = toolSource(),
 ) {
   const item = openSpaceItemOf(uid, conversation);
   if (!item) {
-    throw new Refusal(SPACES_WORDS.notOpen(uid));
+    throw new SpacesRefusal(SPACES_WORDS.notOpen(uid));
+  }
+  const artifact = {
+    id: uid,
+    type: item.type,
+    name: item.name,
+    spaceId: item.spaceUid ?? '',
+  };
+  const { write } = source.content(artifact);
+  if (!write) {
+    throw new SpacesRefusal(
+      `${item.name || 'This artifact'} cannot be written back to its space.`,
+    );
   }
   if (item.type === 'document') {
-    await client.updateLexicalModel(uid, item.current as string);
+    await write(item.current as string);
   } else {
     const live = liveNotebookModel(spaceItemViewId(uid, conversation));
     if (live) {
       updateSpaceItemContent(uid, live, conversation, item.loaded);
     }
-    await client.updateNotebookModel(uid, live ?? item.current);
+    await write(live ?? item.current);
   }
   return item;
 }
@@ -255,20 +283,28 @@ const SPACE_UID = {
   description: 'The uid of the space, as spacesList answers it.',
 };
 
-const ITEM_TYPE = {
+const ARTIFACT_TYPE = {
   type: 'string',
-  enum: [...SPACE_ITEM_TYPES],
+  enum: [...SPACE_ARTIFACT_TYPES],
   description:
-    'document (a Lexical rich-text document) or notebook (a Jupyter notebook).',
+    'deck (a slide deck), document (a Lexical rich-text document), notebook (a Jupyter notebook) or spreadsheet (a workbook of sheets).',
 };
 
-/** The five tools, run in the page with the person's sign-in. */
-export function spacesTools(): FrontendToolDefinition[] {
+/**
+ * The five tools, run in the page with the person's sign-in. `tabs`: the
+ * Spaces panel is placed beside the conversation, so a document or a notebook
+ * no plugin of the page opens is opened in a tab of it.
+ */
+export function spacesTools({
+  tabs,
+}: {
+  tabs: boolean;
+}): FrontendToolDefinition[] {
   return [
     {
       name: SPACES_LIST,
       description:
-        "Lists the person's Datalayer Spaces (uid, name, handle, variant, description), read with their own sign-in. It reads and changes nothing else. Call it first to find the uid of the space whose documents and notebooks to list.",
+        "Lists the person's Datalayer Spaces (uid, name, handle, variant, description), read with their own sign-in. It reads and changes nothing else. Call it first to find the uid of the space whose artifacts to list.",
       parameters: {
         type: 'object',
         properties: {},
@@ -283,72 +319,88 @@ export function spacesTools(): FrontendToolDefinition[] {
     {
       name: SPACES_LIST_ITEMS,
       description:
-        "Lists the documents and the notebooks of one of the person's Datalayer Spaces (uid, type, name, description), given the space's uid from spacesList. It reads and changes nothing. Open one of them with spacesOpenItem.",
+        "Lists the artifacts of one of the person's Datalayer Spaces — its decks, documents, notebooks, spreadsheets and the rest — each with its uid, type, name, description and whether this page opens it (openable), given the space's uid from spacesList. It reads and changes nothing. Open one with spacesOpenItem.",
       parameters: {
         type: 'object',
         properties: { spaceUid: SPACE_UID },
         required: ['spaceUid'],
         additionalProperties: false,
       },
-      handler: answering('list the items of this space', async args => {
+      handler: answering('list the artifacts of this space', async args => {
         const spaceUid = uidArg(args.spaceUid);
         if (!spaceUid) {
-          throw new Refusal(SPACES_WORDS.noSpace);
+          throw new SpacesRefusal(SPACES_WORDS.noSpace);
         }
-        const items = await listSpaceItems(spaceUid);
+        const items = await listSpaceItems(spaceUid, undefined, tabs);
         return { spaceUid, items, total: items.length };
       }),
-      summaryOf: () => 'Listed the items of a space',
+      summaryOf: () => 'Listed the artifacts of a space',
     },
     {
       name: SPACES_LIST_ITEMS_OF_TYPE,
       description:
-        "Lists the items of one type of one of the person's Datalayer Spaces: its documents (type document) or its notebooks (type notebook), each with its uid, name and description. It reads and changes nothing. Open one of them with spacesOpenItem.",
+        "Lists the artifacts of one type of one of the person's Datalayer Spaces: its decks, documents, notebooks or spreadsheets, each with its uid, name, description and whether this page opens it (openable). It reads and changes nothing. Open one with spacesOpenItem.",
       parameters: {
         type: 'object',
-        properties: { spaceUid: SPACE_UID, type: ITEM_TYPE },
+        properties: { spaceUid: SPACE_UID, type: ARTIFACT_TYPE },
         required: ['spaceUid', 'type'],
         additionalProperties: false,
       },
-      handler: answering('list the items of this space', async args => {
+      handler: answering('list the artifacts of this space', async args => {
         const spaceUid = uidArg(args.spaceUid);
         if (!spaceUid) {
-          throw new Refusal(SPACES_WORDS.noSpace);
+          throw new SpacesRefusal(SPACES_WORDS.noSpace);
         }
-        if (!isSpaceItemType(args.type)) {
-          throw new Refusal(SPACES_WORDS.noType(args.type));
+        if (!isSpaceArtifactType(args.type)) {
+          throw new SpacesRefusal(SPACES_WORDS.noType(args.type));
         }
-        const items = await listSpaceItems(spaceUid, args.type);
+        const items = await listSpaceItems(spaceUid, args.type, tabs);
         return { spaceUid, type: args.type, items, total: items.length };
       }),
-      summaryOf: () => 'Listed the items of a space',
+      summaryOf: () => 'Listed the artifacts of a space',
     },
     {
       name: SPACES_OPEN_ITEM,
       description:
-        "Loads a document or a notebook from the person's Datalayer Spaces and opens it in its own tab of the Spaces side panel: a document in a Lexical editor, a notebook in a notebook view, where the person reads and edits it. Opening an item already open loads it again from its space. Nothing is written back until spacesSaveItem.",
+        "Opens an artifact of the person's Datalayer Spaces on this page: in the application of the page that opens its type (a deck in Decks, a document in Docs, a spreadsheet in Cells, a notebook in Notebooks), which saves the person's edits back to the space; else, when the Spaces panel is beside the conversation, a document in a Lexical editor or a notebook in a notebook view, in a tab of its own, written back only by spacesSaveItem. Opening an artifact already open loads it again from its space. It answers where it opened (openedIn), or why nothing here opens it.",
       parameters: {
         type: 'object',
         properties: {
           uid: {
             type: 'string',
             description:
-              'The uid of the document or notebook, as spacesListItems answers it.',
+              'The uid of the artifact, as spacesListItems answers it.',
           },
-          type: ITEM_TYPE,
+          type: ARTIFACT_TYPE,
         },
         required: ['uid', 'type'],
         additionalProperties: false,
       },
-      handler: answering('open this item', async (args, conversation) => {
+      handler: answering('open this artifact', async (args, conversation) => {
         const uid = uidArg(args.uid);
         if (!uid) {
-          throw new Refusal(SPACES_WORDS.noItem);
+          throw new SpacesRefusal(SPACES_WORDS.noItem);
         }
-        if (!isSpaceItemType(args.type)) {
-          throw new Refusal(SPACES_WORDS.noType(args.type));
+        if (!isSpaceArtifactType(args.type)) {
+          throw new SpacesRefusal(SPACES_WORDS.noType(args.type));
         }
-        const item = await loadSpaceItem(uid, args.type, conversation);
+        const opening = resolveSpacesOpening(spacesOpeners(), args.type, tabs);
+        if (!opening.ok) {
+          throw new SpacesRefusal(opening.reason);
+        }
+        if (opening.where === 'opener') {
+          const opened = await openInPlugin(uid, args.type, toolSource());
+          return {
+            uid,
+            type: args.type,
+            name: opened.name,
+            spaceUid: opened.spaceUid,
+            opened: true,
+            // `Open in Decks`: where, in the words of the application's opener.
+            openedIn: opening.label.replace(/^Open in /, ''),
+          };
+        }
+        const item = await loadSpaceItem(uid, opening.type, conversation);
         revealPanelFor(SPACES_OPEN_ITEM);
         return {
           uid: item.uid,
@@ -356,35 +408,38 @@ export function spacesTools(): FrontendToolDefinition[] {
           name: item.name,
           spaceUid: item.spaceUid ?? '',
           opened: true,
+          openedIn: 'a tab of the Spaces panel',
         };
       }),
-      summaryOf: () => 'Opened a Space item',
+      summaryOf: () => 'Opened an artifact of a space',
     },
     {
       name: SPACES_SAVE_ITEM,
       description:
-        "Saves a document or a notebook open in the Spaces side panel back to its Datalayer Space, as its tab holds it now, the person's edits included: its content replaces the one the space held. Without a uid it saves the item whose tab is shown. Save only when the person asks for it or agreed to it.",
+        "Saves a document or a notebook open in a tab of the Spaces panel back to its Datalayer Space, as its tab holds it now, the person's edits included: its content replaces the one the space held. Without a uid it saves the artifact whose tab is shown. An artifact opened in another application of the page is saved by that application, not by this tool. Save only when the person asks for it or agreed to it.",
       parameters: {
         type: 'object',
         properties: {
           uid: {
             type: 'string',
             description:
-              'The uid of the open item to save; the item whose tab is shown when unsaid.',
+              'The uid of the open artifact to save; the one whose tab is shown when unsaid.',
           },
         },
         additionalProperties: false,
       },
-      handler: answering('save this item', async (args, conversation) => {
+      handler: answering('save this artifact', async (args, conversation) => {
         const held = openSpaceItemsOf(conversation);
         const uid = uidArg(args.uid) || held.selected || '';
         if (!uid) {
-          throw new Refusal(SPACES_WORDS.nothingOpen);
+          throw new SpacesRefusal(SPACES_WORDS.nothingOpen);
         }
         const item = await saveSpaceItem(uid, conversation);
         return { uid: item.uid, type: item.type, name: item.name, saved: true };
       }),
-      summaryOf: () => 'Saved a Space item',
+      summaryOf: () => 'Saved an artifact of a space',
     },
   ];
 }
+
+export { isSpaceItemType };

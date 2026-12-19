@@ -150,3 +150,74 @@ def test_the_chosen_suggestions_text_is_sent(
     monkeypatch.setattr("builtins.input", lambda prompt="": typed)
 
     assert asyncio.run(suggestions_command.execute(cast(Any, tux))) == sent
+
+
+def test_a_catalogue_agent_as_written_serves_its_own_suggestions(
+    runtime: FastAPI,  # noqa: F811
+) -> None:
+    """The companion forwards an agent's definition as written (`agent --cloud
+    --spec`, an Operator-declared agent): its suggestions opening with
+    `!replace` are configured as the agent's own, never refused (HTTP 422)."""
+    from agentspecs.agents import load_raw_agents
+
+    from agent_runtimes.routes.agents import (
+        ConfigureFromSpecRequest,
+        configure_from_spec_endpoint,
+    )
+
+    from .test_model_switch import _request
+
+    written = load_raw_agents()["customer-interview"]
+    assert written["suggestions"][0] == "!replace"
+    asyncio.run(
+        configure_from_spec_endpoint(
+            _request(runtime),
+            ConfigureFromSpecRequest(
+                agent_spec_id="customer-interview", agent_spec=written
+            ),
+        )
+    )
+
+    library = get_library_agent_spec("customer-interview")
+    assert library is not None
+    served = _served_spec(runtime, "default")
+    assert [(one["summary"], one["text"]) for one in served["suggestions"]] == [
+        (one.summary, one.text) for one in library.suggestions
+    ]
+
+
+def test_a_suggestions_category_reaches_the_served_spec(
+    runtime: FastAPI,  # noqa: F811
+) -> None:
+    """A suggestion written under a category keeps it in the generated
+    library spec and in the spec the runtime serves, so a client can group
+    the suggestions by it; one written without a category has none."""
+    library = get_library_agent_spec("support-desk")
+    assert library is not None
+    assert [(one.summary, one.category) for one in library.suggestions] == [
+        ("Reset my password", "Account"),
+        ("Returns", "Orders"),
+        ("Plans", "Account"),
+    ]
+    unsaid = get_library_agent_spec(SPEC)
+    assert unsaid is not None
+    assert {one.category for one in unsaid.suggestions} == {""}
+
+    from agent_runtimes.routes.agents import (
+        ConfigureFromSpecRequest,
+        configure_from_spec_endpoint,
+    )
+
+    from .test_model_switch import _request
+
+    asyncio.run(
+        configure_from_spec_endpoint(
+            _request(runtime), ConfigureFromSpecRequest(agent_spec_id="support-desk")
+        )
+    )
+    served = _served_spec(runtime, "default")
+    assert [one["category"] for one in served["suggestions"]] == [
+        "Account",
+        "Orders",
+        "Account",
+    ]

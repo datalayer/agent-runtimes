@@ -152,7 +152,7 @@ function Frame({
 }): ReactElement {
   return (
     <Box
-      as="section"
+      role="region"
       aria-label={RESULT_WORDS.label}
       data-tool-result=""
       my={2}

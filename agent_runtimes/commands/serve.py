@@ -837,4 +837,11 @@ def serve_server(
         log_level=log_level.value,
     )
 
+    # Stopped for want of the pod's secret (`agents.pod_secret_awaited`): the
+    # process exits non-zero, its reason already in the log.
+    from agent_runtimes.agents.pod_secret_awaited import refused_for_want_of_a_secret
+
+    if refused_for_want_of_a_secret():
+        raise SystemExit(1)
+
     return actual_port
