@@ -75,7 +75,7 @@ def in_a_platform_pod() -> bool:
 
 
 def await_from_start() -> bool:
-    """As the process starts: await the pod's secret when it runs in a platform
+    """Await the pod's secret as the process starts, when it runs in a platform
     runtime pod and holds none. Whether it is now awaited.
     """
     from agent_runtimes.agents.principal import holds_a_pod_secret

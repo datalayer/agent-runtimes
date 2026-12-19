@@ -43,7 +43,13 @@ POD = ("127.0.0.1", 50000)
 
 @pytest.fixture(autouse=True)
 def _fresh(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """No secret held, nothing awaited, the process never made private."""
+    """No secret held, nothing awaited, the process never made private.
+
+    Yields
+    ------
+    None
+        While the test runs.
+    """
     monkeypatch.setattr(principal, "_PROOF", {})
     monkeypatch.setattr(principal, "_keep_from_this_user", lambda: None)
     monkeypatch.setattr(awaited, "_STATE", {"awaited": False, "refused": False})
