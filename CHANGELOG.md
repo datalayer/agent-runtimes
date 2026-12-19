@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.60
+
+- **A runtime in a platform pod answers nothing until it holds its pod's secret**: a process that starts in a platform runtime pod (`DATALAYER_RUNTIME_ID` set) with no pod secret answers only its health routes and `PUT /api/v1/agents/pod-secret`; every other request, the loopback's and the address servers' included, is answered 503. Not given within five minutes, it logs one line and exits non-zero, so a process restarted in place in its container never serves on trust. Outside a platform pod nothing changes.
+
 ## 1.13.59
 
 - **The server keeps its API description to itself unless asked**: `/docs`, `/redoc` and `/openapi.json` are served only when `AGENT_RUNTIMES_API_DOCS` is `1`, `true`, `yes` or `on`; the dev app (`create_dev_app`) still serves them, and `app.openapi()` works in process either way. Tests: `test_api_docs`, `test_runtime_owner_lock`.

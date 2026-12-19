@@ -1228,6 +1228,22 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         nonlocal _mcp_toolsets_task, _mcp_servers_task, _durable_lifecycle
         logger.info("Starting agent-runtimes server...")
 
+        # In a platform runtime pod, nothing but health and the giving of the
+        # pod's secret is answered until the companion gives it; not given in
+        # time, the process stops (`agents.pod_secret_awaited`).
+        from .agents.pod_secret_awaited import (
+            await_from_start,
+            stop_awaiting,
+            stop_unless_given,
+        )
+
+        _pod_secret_awaited = await_from_start()
+        if _pod_secret_awaited:
+            logger.info(
+                "This runtime awaits its pod's secret: it answers only its health "
+                "and the giving of it until then."
+            )
+
         # Where this runtime keeps its agents' sessions: in files on a
         # machine, in the process on Datalayer.
         from .sessions import LOCAL, runtime_locality, sessions_root
@@ -1625,7 +1641,17 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         if _addresses:
             await RUNTIME_ADDRESSES.start()
 
+        _pod_secret_wait = (
+            asyncio.create_task(stop_unless_given(), name="pod-secret-awaited")
+            if _pod_secret_awaited
+            else None
+        )
+
         yield
+
+        if _pod_secret_wait is not None and not _pod_secret_wait.done():
+            _pod_secret_wait.cancel()
+        stop_awaiting()
 
         if _addresses:
             await RUNTIME_ADDRESSES.stop()
@@ -1776,6 +1802,12 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     from .monitoring.otel import TraceContextMiddleware
 
     app.add_middleware(TraceContextMiddleware)
+
+    # Outside every gate: a process in a platform runtime pod that awaits its
+    # pod's secret answers only its health and the giving of it.
+    from .agents.pod_secret_awaited import PodSecretAwaited
+
+    app.add_middleware(PodSecretAwaited)
 
     # Add CORS middleware - outermost
     # Allow all origins for development and cross-origin agent runtimes

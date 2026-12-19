@@ -153,6 +153,12 @@ class _Slot:
     async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
         if scope["type"] == "lifespan":
             return
+        from agent_runtimes.agents.pod_secret_awaited import NOT_GIVEN, secret_awaited
+
+        if secret_awaited():
+            if scope["type"] == "http":
+                await answer_json(send, 503, {"detail": NOT_GIVEN})
+            return
         if self.app is None:
             if scope["type"] == "http":
                 await answer_json(
