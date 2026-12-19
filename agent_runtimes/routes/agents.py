@@ -60,6 +60,7 @@ from ..guardrails.declared_secrets import (
 )
 from ..mcp import get_mcp_manager, initialize_config_mcp_servers
 from ..mcp.catalog_mcp_servers import MCP_SERVER_CATALOG
+from ..mcp.held_calls import held_calls_instruction
 from ..mcp.lifecycle import background_start_timeout, get_mcp_lifecycle_manager
 from ..models.models import (
     remember_agentspec_instance,
@@ -3345,7 +3346,12 @@ async def _create_agent(
 
             agent_kwargs: dict[str, Any] = {
                 # The date per run: an always-on runtime outlives the day it started.
-                "instructions": [final_system_prompt, today_instruction],
+                "instructions": [
+                    final_system_prompt,
+                    today_instruction,
+                    # What became of the calls held earlier in the conversation.
+                    held_calls_instruction,
+                ],
                 # Don't pass toolsets here - they'll be dynamically provided at run time
             }
             if capabilities:

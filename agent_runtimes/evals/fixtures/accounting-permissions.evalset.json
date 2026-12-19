@@ -9,7 +9,7 @@
     "benchmark": "accounting-permissions",
     "emoji": "🧮",
     "agent": {
-      "spec": "accounting:0.0.3",
+      "spec": "accounting-permissions:0.0.1",
       "member": "accounting",
       "name": "Accounting Agent",
       "face": "🧾"

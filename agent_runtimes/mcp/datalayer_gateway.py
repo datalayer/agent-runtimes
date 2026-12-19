@@ -108,9 +108,13 @@ def toolsets_for_the_run(
     *,
     in_users_name: frozenset[str] = frozenset(),
     users_token: str = "",
+    own_servers: frozenset[str] = frozenset(),
+    own_token: str = "",
     companies: tuple[tuple[str, str], ...] = (),
     company_tools: frozenset[str] | None = None,
     renew: Callable[[str], Awaitable[str]] | None = None,
+    conversation: str = "",
+    asker: str = "",
 ) -> list[Any]:
     """
     A run's toolsets, with the Datalayer gateway reached as the run.
@@ -130,6 +134,12 @@ def toolsets_for_the_run(
         `""` when they have not let it act in their name, or nobody signed in
         to Datalayer is talking to it: those servers are then left out of the
         run, which goes on without them (never reached with an empty Bearer).
+    own_servers : frozenset[str]
+        Of `in_users_name`, those the person's own key reaches itself
+        (`acting.covered_over_a2a`): reached with `own_token`, in place of
+        `users_token`.
+    own_token : str
+        The person's own key, as their A2A request carried it.
     companies : tuple[tuple[str, str], ...]
         The companies its agent works with as a personal agent
         (ADR-1), as `(server id, in whose name)`: each the
@@ -147,6 +157,14 @@ def toolsets_for_the_run(
         after the deployment moved to a new spec version): given the stale
         token, the new one, or `""` for none. Given to the toolsets reached
         with `token`, never to those reached with `users_token` or the books.
+    conversation : str
+        The conversation the run is a turn of: every gateway request says it
+        (`held_calls.SESSION_HEADER`), so that the gateway keeps its holds
+        under it; ``""`` says none.
+    asker : str
+        The token of the person asking: a call the gateway holds on a server
+        reached in their name is remembered for them in `conversation`
+        (`held_calls.remember`), and resumed at their next turn.
 
     Returns
     -------
@@ -159,7 +177,34 @@ def toolsets_for_the_run(
     """
     # Here, not at the top: it loads pydantic_ai, which `gateway_url` (read by
     # `datalayer mcp`) must not.
+    from agent_runtimes.mcp import held_calls
     from agent_runtimes.mcp.displays import DisplayMCPToolset
+
+    def gateway_toolset(
+        url: str, tool_server: str, bearer: str, renews: Any, theirs: bool
+    ) -> Any:
+        """A toolset of the gateway, in the conversation's session, its held calls read as such."""
+        headers = {"Authorization": f"Bearer {bearer}"}
+        if conversation:
+            headers[held_calls.SESSION_HEADER] = conversation
+
+        def on_held(tool: str, arguments: dict[str, Any], task_id: str) -> None:
+            if theirs and asker:
+                held_calls.remember(
+                    asker,
+                    conversation,
+                    held_calls.HeldCall(tool_server, tool, arguments, task_id),
+                )
+
+        return DisplayMCPToolset(
+            url,
+            id=tool_server,
+            http_client=tracing_client(
+                headers=headers, transport=held_calls.HeldAnswers()
+            ),
+            renew_token=renews,
+            on_held=on_held,
+        )
 
     kept: list[Any] = []
     swapped: list[Any] = []
@@ -173,7 +218,10 @@ def toolsets_for_the_run(
             kept.append(toolset)
             continue
         reaches = True
-        bearer = users_token if server_id in in_users_name else token
+        if server_id in in_users_name:
+            bearer = own_token if server_id in own_servers else users_token
+        else:
+            bearer = token
         # A catalogue Battle's run on the books reaches them with the books key.
         from agent_runtimes.agents.battle_books import books_bearer
 
@@ -187,13 +235,14 @@ def toolsets_for_the_run(
             _left_out(server_id)
             continue
         swapped.append(
-            DisplayMCPToolset(
+            gateway_toolset(
                 f"{gateway_url()}?{query}" if query else gateway_url(),
-                id=server_id if query else "datalayer",
-                http_client=tracing_client(
-                    headers={"Authorization": f"Bearer {bearer}"}
-                ),
-                renew_token=renews,
+                server_id if query else "datalayer",
+                bearer,
+                renews,
+                books is None
+                and bool(asker)
+                and (server_id in in_users_name or bearer == asker),
             )
         )
     from agent_runtimes.agents.poppy_connections import (
@@ -215,11 +264,12 @@ def toolsets_for_the_run(
             # principal: left out, the turn answered without it.
             _left_out(sid)
             continue
-        company: Any = DisplayMCPToolset(
+        company: Any = gateway_toolset(
             f"{gateway_url()}?{query}",
-            id=sid,
-            http_client=tracing_client(headers={"Authorization": f"Bearer {bearer}"}),
-            renew_token=renew if acting == "owner" else None,
+            sid,
+            bearer,
+            renew if acting == "owner" else None,
+            False,
         )
         if company_tools is not None:
             # By the gateway's own names, before the company's prefix.

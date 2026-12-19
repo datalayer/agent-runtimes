@@ -37,6 +37,7 @@ refusal again, is the tool's answer in a sentence, with no third call.
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 from contextlib import AsyncExitStack
 from contextvars import ContextVar
@@ -46,11 +47,13 @@ from typing import Any
 # them in `DISPLAY_TYPES` (PAP's sign-in, from the gateway's `pap_sign_in`).
 import personal_agent_protocol.ui  # noqa: F401
 from fastmcp.client.client import CallToolResult
-from fastmcp.exceptions import McpError
-from mcp.types import INVALID_REQUEST
+from fastmcp.exceptions import McpError, ToolError
+from mcp.types import INVALID_REQUEST, TextContent
 from pydantic_ai.mcp import MCPToolset
 from pydantic_ai.messages import ToolReturn, ToolReturnPart
 from reactor.ui import DISPLAY_META_KEY, DISPLAY_TYPES, DisplayWire
+
+from agent_runtimes.mcp.held_calls import HELD_META_KEY
 
 __all__ = [
     "MCP_INIT_TIMEOUT",
@@ -306,6 +309,7 @@ class DisplayMCPToolset(MCPToolset):
             kwargs.setdefault("init_timeout", MCP_INIT_TIMEOUT)
         self._init_timeout = kwargs.get("init_timeout")
         self._renew_token = kwargs.pop("renew_token", None)
+        on_held = kwargs.pop("on_held", None)
         self._bearer_client = kwargs.get("http_client")
         super().__init__(*args, **kwargs)
         call = self._once_more_on_a_renewed_token(
@@ -316,7 +320,32 @@ class DisplayMCPToolset(MCPToolset):
         )
 
         async def call_tool(*a: Any, **kw: Any) -> Any:
+            # A call the gateway holds comes marked an error (`held_calls.HeldAnswers`):
+            # read before anything raises, and given to the model as what it is.
+            raises = kw.get("raise_on_error", True)
+            kw["raise_on_error"] = False
             result = await call(*a, **kw)
+            if isinstance(result, CallToolResult) and result.is_error:
+                held = (result.meta or {}).get(HELD_META_KEY)
+                if isinstance(held, dict) and held.get("taskId"):
+                    if on_held is not None:
+                        on_held(
+                            str(kw.get("name") or (a[0] if a else "")),
+                            dict(
+                                kw.get("arguments")
+                                or (a[1] if len(a) > 1 else {})
+                                or {}
+                            ),
+                            str(held["taskId"]),
+                        )
+                    return dataclasses.replace(result, is_error=False)
+                if raises:
+                    first = result.content[0] if result.content else None
+                    raise ToolError(
+                        first.text
+                        if isinstance(first, TextContent)
+                        else f"Tool '{kw.get('name') or (a[0] if a else '')}' returned an error"
+                    )
             # A task's handle is not its result: a call run as a task keeps
             # pydantic-ai's mapping alone.
             if isinstance(result, CallToolResult):

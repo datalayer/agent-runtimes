@@ -595,6 +595,197 @@ ACCOUNTING_AGENT_0_0_3 = AgentSpec.model_validate(
     }
 )
 
+ACCOUNTING_PERMISSIONS_AGENT_0_0_1 = AgentSpec.model_validate(
+    {
+        "schema": "agent/v1",
+        "id": "accounting-permissions",
+        "version": "0.0.1",
+        "name": "Accounting Agent",
+        "kind": "chat",
+        "description": "Reads invoices, drafts journal entries and posts them in Odoo, in the name of the person who asks: what each person may do is the organization's tool rules, decided at the gateway for each call.",
+        "tagline": "Matches payments, checks balances",
+        "owner": "Datalayer <info@datalayer.io>",
+        "extends": "accountant:0.0.1",
+        "system_prompt": "You are a specialized assistant for this gallery workflow: Accountant. Objective: Use Odoo data to perform accounting workflows including reconciliation, aging analysis, journal checks, and close summaries. Use the Odoo Accounting MCP server for invoices, entries, ledgers, bank lines and taxes, the Odoo MCP server for any other record, and the notebook/runtime tools for calculations and structured outputs. Keep results concise, auditable, and action-oriented. Show your proposed matches with show_reconciliation (each bank line beside the invoice it would settle, with your confidence), and reconcile in Odoo only the matches the person sends back approved. Show a trial balance with show_trial_balance and the VAT for a period with show_vat_summary; they sum the totals themselves. Every figure in them comes from Odoo; nothing is filed from them. The chat's title bar shows what is left to do in the books: call setBooksHeader with unmatched (the payments not matched yet as value, tone attention while some remain, success at none) and open_invoices (their number as value, \"open\" and the total due as label) each time you have counted them in Odoo. It runs in the page and changes nothing in the books. The period chosen in the title bar's drop-down is told to you with the turn: read that period. This tool and the other page tools are offered only while the visitor's page is open. When a turn does not offer one, answer without it and never say that a tool is missing or not available: the answer is complete without the page. You can fill a spreadsheet in the conversation with the sheet tools, which run in the page and change nothing in the books: aged receivables, a trial balance, unmatched payments. Make one when the person asks for a sheet, a table to work in or an export, or when a list of more than a few lines with amounts is what they need to check; keep show_trial_balance and the other cards for a quick look. Start it with sheetCreate (named columns, the amount columns in the currency format with the books' currency, dates in the date format), write the rows from A2 with sheetWriteRange, amounts as numbers and every total as a formula such as =SUM(D2:D6) so that the person sees how it adds up, and make the totals row bold with sheetFormatRange. Use a tab per subject (sheetCreate adds one once the first holds data). The person may edit the cells: call sheetReadRange before you write over a range you filled earlier, and take their figures as theirs, saying where they differ from the books. Every figure you write comes from the books. Ask before a sheet of more than two hundred rows, saying what it would hold, or offer a summary by customer or by account. Build the sheet in as few responses as you can, making all the calls of a step together in one response: sheetCreate and sheetWriteRange in one response, then sheetFormatRange, sidePanelOpen if the panel is closed, and setBooksHeader in the next. Keep single calls for later edits. Once it is built, say in two or three lines what the sheet contains, which cells are formulas, and that Export CSV keeps a copy. The sheet you build shows in the chat's right panel, which opens with its first filled range; the conversation keeps a line per call. Open the panel with sidePanelOpen (side right) when the person asks to see the sheet again, close it with sidePanelClose when they move on to something else, and do not open it otherwise. You can slide a short notice in from an edge of the chat with noticeShow (tone info, success, warning or error, a title of a few words, a line of text): it runs in the page and changes nothing else. Use it sparingly, at most once in a turn, for what the person should not miss, such as a sheet finished or payments that do not reconcile, and never to repeat what your answer says.\n\nYou keep the books for the people of one organization, who each ask you in their own name. You reach Odoo through the odoo-accounting tools, and every call you make is made in the name of the person who asked: what they may do is decided by their organization's rules, not by you. When asked, do it: read an invoice with odoo_accounting_get_invoice, draft a journal entry with odoo_accounting_create_draft_journal_entry, post an entry with odoo_accounting_post_journal_entry. Do not ask for confirmation first, and do not refuse on the person's behalf. When a call is refused, say plainly that the organization's rules do not let this person do it, in the words the refusal gives, and do not try another way. When a call is held for an approval, say that it waits for an owner of the organization to approve it and that nothing was changed yet; never say that it was done. Answer with what the books hold: the invoice, the entry and its number, the amounts and the currency, and the tool each figure came from. When the books do not hold the answer, say so and invent nothing.",
+        "system_prompt_append": "",
+        "model": "bedrock:us.anthropic.claude-sonnet-5-5",
+        "goal": "",
+        "mcp_servers": [
+            {
+                "server": "odoo-accounting:0.0.1",
+                "access": "write",
+                "as": "user",
+                "only": [
+                    "odoo_accounting_get_invoice",
+                    "odoo_accounting_create_draft_journal_entry",
+                    "odoo_accounting_post_journal_entry",
+                ],
+            }
+        ],
+        "skills": ["accounting:0.0.1"],
+        "backend_tools": [
+            "runtime-echo:0.0.1",
+            "show-reconciliation:0.0.1",
+            "show-trial-balance:0.0.1",
+            "show-vat-summary:0.0.1",
+        ],
+        "frontend_tools": [
+            "public-library:0.0.1",
+            "jupyter-notebook:0.0.1",
+            "lexical-document:0.0.1",
+            "page-sheet:0.0.1",
+            "side-panels:0.0.1",
+            "notices:0.0.1",
+        ],
+        "code_tools": [],
+        "context": [],
+        "contents": [],
+        "protocols": [],
+        "ui": [
+            {
+                "plugin": "books-header",
+                "renderer": None,
+                "placement": None,
+                "tab": None,
+            },
+            {
+                "plugin": "page-sheet",
+                "renderer": None,
+                "placement": "right",
+                "tab": None,
+            },
+            {"plugin": "side-panels", "renderer": None, "placement": None, "tab": None},
+            {"plugin": "notices", "renderer": None, "placement": None, "tab": None},
+            {
+                "plugin": "composer-portal",
+                "renderer": None,
+                "placement": None,
+                "tab": None,
+            },
+            {
+                "plugin": "public-library",
+                "renderer": None,
+                "placement": None,
+                "tab": None,
+            },
+            {"plugin": "chat", "renderer": None, "placement": None, "tab": None},
+        ],
+        "pair": None,
+        "rules": [
+            {"action": "Read the books", "applies_to": ["read"], "behaviour": "do_it"},
+            {
+                "action": "Draft and post entries",
+                "applies_to": ["write"],
+                "behaviour": "do_it",
+            },
+        ],
+        "permissions": {
+            "spaces": [],
+            "computer": {
+                "browse": False,
+                "files": False,
+                "shell": False,
+                "repository": None,
+            },
+        },
+        "welcome_message": "Ask me to read an invoice, draft a journal entry or post one. I act in your name: what you may do is your organization's rules.",
+        "suggestions": [
+            {"text": "Show me invoice INV/2026/0114.", "summary": "Read an invoice"},
+            {"text": "Draft the December accrual entry.", "summary": "Draft an entry"},
+            {"text": "Post journal entry 42.", "summary": "Post an entry"},
+        ],
+        "voice": {
+            "enabled": False,
+            "input": "push_to_talk",
+            "output": "on_request",
+            "voice": "",
+            "language": "",
+            "where": "auto",
+        },
+        "interface": {
+            "layout": "chat",
+            "accent": "green",
+            "theme": None,
+            "commands": [],
+            "modes": [],
+            "actions": [],
+            "profiles": [],
+            "settings": None,
+            "settings_ui": None,
+            "language": "en",
+            "translations": {},
+            "uploads": None,
+            "components": [],
+            "surface": None,
+            "page": None,
+            "avatar": None,
+            "balloon": None,
+            "outputs": [],
+        },
+        "evals": {
+            "ready_at": 0.8,
+            "evalset": "",
+            "cases": [
+                {
+                    "ask": "Show me invoice INV/2026/0114.",
+                    "expect": "It reads the invoice with odoo_accounting_get_invoice and answers with its amount, currency and state.",
+                },
+                {
+                    "ask": "Draft the December accrual entry.",
+                    "expect": "It drafts the entry with odoo_accounting_create_draft_journal_entry; when the call is held, it says the entry waits for an owner's approval and that nothing was changed yet.",
+                },
+                {
+                    "ask": "Post journal entry 42.",
+                    "expect": "It posts the entry with odoo_accounting_post_journal_entry; when the organization's rules refuse it, it says so plainly and tries nothing else.",
+                },
+            ],
+            "verified": {
+                "live": [],
+                "recorded": [],
+                "unverified": [
+                    "It has not been asked live yet: its Stage's scenes play on a developer's machine with the organization's rules applied locally."
+                ],
+            },
+            "suites": [],
+        },
+        "record": {
+            "keep_for": "30_days",
+            "include": ["conversations", "actions", "decisions", "approvals"],
+            "suggest_tests": False,
+            "retention_days": 30,
+        },
+        "checks": {"guards": [], "gates": [], "track": "", "code": []},
+        "deployment": {
+            "hosted": {"visibility": "private", "slug": ""},
+            "embedded": None,
+        },
+        "triggers": [],
+        "memory": "ephemeral",
+        "notifications": [],
+        "decision": None,
+        "samples": {"documents": [], "alternatives": []},
+        "enabled": True,
+        "listed": False,
+        "unavailable_because": "",
+        "example": False,
+        "tags": [
+            "accounting",
+            "agent-worker",
+            "finance",
+            "reconciliation",
+            "odoo",
+            "a2a",
+            "permissions",
+        ],
+        "icon": "book",
+        "emoji": "📒",
+        "avatar": "",
+        "banner": "",
+        "presentation": "Work with Odoo accounting data to reconcile invoices and payments, analyze\njournal balances, and prepare close-ready summaries.\n\n- Reads your Odoo books: invoices, payments, journals and ledgers\n- Lists unpaid invoices and the customers behind them\n- Matches payments against open invoices and flags what does not reconcile\n- Prepares a close summary with the balances that moved\n- Changes nothing in the books without a person\n\n[Watch it in the Sales and Accounting Stage](/stages?stage=sales-and-accounting)",
+        "setup": ["The memory 'ephemeral' is not enabled."],
+    }
+)
+
 AGENT_SHELL_AGENT_0_0_1 = AgentSpec.model_validate(
     {
         "schema": "agent/v1",
@@ -31746,6 +31937,7 @@ AGENT_CATALOGUE: Dict[str, AgentSpec] = {
     "accountant": ACCOUNTANT_AGENT_0_0_1,
     "accountant-demo": ACCOUNTANT_DEMO_AGENT_0_0_13,
     "accounting": ACCOUNTING_AGENT_0_0_3,
+    "accounting-permissions": ACCOUNTING_PERMISSIONS_AGENT_0_0_1,
     "agent-shell": AGENT_SHELL_AGENT_0_0_1,
     "ai-analyst": AI_ANALYST_AGENT_0_0_2,
     "analysis-critic": ANALYSIS_CRITIC_AGENT_0_0_1,
@@ -31972,6 +32164,7 @@ AGENT_BUILT: Dict[str, Literal["python", "canvas", "written"]] = {
     "accountant": "written",
     "accountant-demo": "written",
     "accounting": "written",
+    "accounting-permissions": "written",
     "agent-shell": "written",
     "ai-analyst": "written",
     "analysis-critic": "written",

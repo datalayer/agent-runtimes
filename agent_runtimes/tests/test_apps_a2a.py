@@ -523,7 +523,7 @@ class TestTheRunReachesOdooWithTheKey:
 
         seen: dict[str, Any] = {}
 
-        def client(headers: dict[str, str]) -> Any:
+        def client(headers: dict[str, str], **_kwargs: Any) -> Any:
             seen["headers"] = headers
             return None
 

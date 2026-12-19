@@ -318,7 +318,7 @@ async def test_a_run_over_a2a_is_offered_the_tools_of_the_applications_code(
     application = load_agent_source(source.read_text(), "app.py")
     assert sessions.agent_code_toolset("a2a-desk") is None
 
-    async def gateway(agent_id, toolsets, user_token):
+    async def gateway(agent_id, toolsets, user_token, conversation=""):
         return list(toolsets)
 
     async def runtime_toolsets():

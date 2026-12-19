@@ -32,7 +32,7 @@ export const ACCOUNTING_PERMISSIONS_LEO_DRAFTS_AFTER_THE_GRANT_SCENE_0_0_1: Scen
     cast: [
       {
         member: 'accounting',
-        agent: 'accounting:0.0.3',
+        agent: 'accounting-permissions:0.0.1',
         ref: '',
         server: '',
         role: 'contributor',
@@ -262,7 +262,7 @@ export const ACCOUNTING_PERMISSIONS_LEO_DRAFTS_BEFORE_THE_GRANT_SCENE_0_0_1: Sce
     cast: [
       {
         member: 'accounting',
-        agent: 'accounting:0.0.3',
+        agent: 'accounting-permissions:0.0.1',
         ref: '',
         server: '',
         role: 'contributor',
@@ -422,7 +422,7 @@ export const ACCOUNTING_PERMISSIONS_LEO_READS_AN_INVOICE_SCENE_0_0_1: SceneSpec 
     cast: [
       {
         member: 'accounting',
-        agent: 'accounting:0.0.3',
+        agent: 'accounting-permissions:0.0.1',
         ref: '',
         server: '',
         role: 'contributor',
@@ -586,7 +586,7 @@ export const ACCOUNTING_PERMISSIONS_POSTING_STAYS_OFF_FOR_LEO_SCENE_0_0_1: Scene
     cast: [
       {
         member: 'accounting',
-        agent: 'accounting:0.0.3',
+        agent: 'accounting-permissions:0.0.1',
         ref: '',
         server: '',
         role: 'contributor',
@@ -750,7 +750,7 @@ export const ACCOUNTING_PERMISSIONS_SARAH_POSTS_SCENE_0_0_1: SceneSpec = {
   cast: [
     {
       member: 'accounting',
-      agent: 'accounting:0.0.3',
+      agent: 'accounting-permissions:0.0.1',
       ref: '',
       server: '',
       role: 'contributor',

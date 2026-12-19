@@ -30,6 +30,7 @@ from typer.testing import CliRunner
 
 from agent_runtimes.agent.scenes.benchmark import scenes_of_benchmark
 from agent_runtimes.agent.scenes.personas import (
+    RESUME_LINE,
     BriefSimulator,
     CloudDesk,
     DeskRefused,
@@ -327,12 +328,19 @@ KEYS = {"sarah": "sarah-key", "leo": "leo-key"}
 
 
 class Edge:
-    """The network edge: the entry's A2A answers, and ai-agents' approvals route."""
+    """The network edge: the entry's A2A answers, and ai-agents' approvals route.
+
+    Leo's draft is the entry's own approval (``/tool-approvals``): the turn
+    that made it waits until it is settled.
+    """
+
+    held_by = "approval"
 
     def __init__(self) -> None:
         self.approvals: Dict[str, Dict[str, Any]] = {}
         self.asked: List[tuple[str, str, str]] = []
         self.decided: List[tuple[str, str, str]] = []
+        self.listed: List[tuple[str, str]] = []
         self.loop: Any = None
         self.released: Any = None
         self.lock = threading.Lock()
@@ -374,28 +382,126 @@ class Edge:
             ended="TASK_STATE_COMPLETED",
         )
 
+    def listing(self, request: httpx.Request, bearer: str) -> httpx.Response:
+        """Answer a listing: the entry's approvals by agent, or the gateway's holds by level."""
+        if request.url.path.endswith("/server/approvals"):
+            level = request.url.params.get("level", "")
+            self.listed.append(("hold", level))
+            return httpx.Response(
+                200, json={"items": self.holds(level, bearer, request)}
+            )
+        agent = request.url.params.get("agent_id", "")
+        self.listed.append(("approval", agent))
+        if not agent:
+            return httpx.Response(403, json={"detail": "name the agent (agent_id)"})
+        pending = [
+            item
+            for item in self.approvals.values()
+            if item["status"] == "pending" and self.held_by == "approval"
+        ]
+        return httpx.Response(200, json={"approvals": pending})
+
+    def holds(self, level: str, bearer: str, request: httpx.Request) -> List[Any]:
+        """No hold of the gateway: the entry's own approvals only."""
+        return []
+
     def route(self, request: httpx.Request) -> httpx.Response:
-        """Answer ai-agents' approvals route: list what is pending, decide it."""
+        """Answer ai-agents: list what waits, settle it with the settler's key."""
         bearer = request.headers.get("Authorization", "").removeprefix("Bearer ")
-        path = request.url.path.removeprefix("/api/ai-agents/v1/tool-approvals")
         with self.lock:
-            if request.method == "GET" and path == "":
-                pending = [
-                    item
-                    for item in self.approvals.values()
-                    if item["status"] == "pending"
-                ]
-                return httpx.Response(200, json={"approvals": pending})
-            approval_id, verb = path.strip("/").split("/")
-            self.decided.append((bearer, approval_id, verb))
-            approval = self.approvals[approval_id]
-            if approval["filed_by"] == bearer:
-                return httpx.Response(
-                    403, json={"detail": "nobody approves their own call"}
-                )
-            approval["status"] = "approved" if verb == "approve" else "rejected"
+            if request.method == "GET":
+                return self.listing(request, bearer)
+            return self.settle(request, bearer)
+
+    def settle(self, request: httpx.Request, bearer: str) -> httpx.Response:
+        """Approve or reject the entry's own approval."""
+        approval_id, verb = request.url.path.removeprefix(
+            "/api/ai-agents/v1/tool-approvals/"
+        ).split("/")
+        self.decided.append((bearer, approval_id, verb))
+        approval = self.approvals[approval_id]
+        if approval["filed_by"] == bearer:
+            return httpx.Response(
+                403, json={"detail": "nobody approves their own call"}
+            )
+        approval["status"] = "approved" if verb == "approve" else "rejected"
         self.loop.call_soon_threadsafe(self.released.set)
         return httpx.Response(200, json={"approval": approval})
+
+
+class HoldEdge(Edge):
+    """The network edge where Leo's draft is a call the gateway holds for the organization's owners.
+
+    The turn that made it ends saying so; the asker's next turn resumes it
+    once settled, and the hold is then ``consumed`` (approved) — as the
+    gateway and ai-agents do.
+    """
+
+    held_by = "hold"
+
+    async def ask(self, member: Any, request: str) -> A2AAnswer:
+        """Hold a draft and end the turn; resume it at the asker's next turn once settled."""
+        self.asked.append((member.key, member.context_id, request))
+        with self.lock:
+            hold = self.approvals.get("h-1")
+            if "Draft" in request:
+                self.approvals["h-1"] = {
+                    "id": "h-1",
+                    "status": "pending",
+                    "tool": DRAFT,
+                    "taskId": "tsk_1",
+                    "resolvers": ["organization_owner"],
+                    "filed_by": member.key,
+                    "resolution": None,
+                }
+                return A2AAnswer(
+                    f"'{DRAFT}' was not run: it is held for an approval.",
+                    ended="TASK_STATE_COMPLETED",
+                )
+            if (
+                hold is not None
+                and request == RESUME_LINE
+                and hold["status"] == "resolved"
+            ):
+                approved = hold["resolution"]["outcome"] == "allow"
+                hold["status"] = "consumed"
+                return A2AAnswer(
+                    "Draft entry 42 created." if approved else "Sarah declined it.",
+                    ended="TASK_STATE_COMPLETED",
+                )
+        return A2AAnswer("Nothing to do.", ended="TASK_STATE_COMPLETED")
+
+    def holds(self, level: str, bearer: str, request: httpx.Request) -> List[Any]:
+        """The holds Leo asked (``asked``), or the organization's for its owner (``organization``)."""
+        status = request.url.params.get("status")
+        return [
+            {key: value for key, value in hold.items() if key != "filed_by"}
+            for hold in self.approvals.values()
+            if (status is None or hold["status"] == status)
+            and (
+                (level == "asked" and hold["filed_by"] == bearer)
+                or (level == "organization" and bearer == KEYS["sarah"])
+            )
+        ]
+
+    def settle(self, request: httpx.Request, bearer: str) -> httpx.Response:
+        """Resolve a hold: refused to the person who asked it, in the service's sentence."""
+        hold_id, _ = request.url.path.removeprefix(
+            "/api/ai-agents/v1/server/approvals/"
+        ).split("/")
+        outcome = json.loads(request.content)["outcome"]
+        self.decided.append(
+            (bearer, hold_id, {"allow": "approve", "deny": "decline"}[outcome])
+        )
+        hold = self.approvals[hold_id]
+        if hold["filed_by"] == bearer:
+            return httpx.Response(
+                403,
+                json={"detail": "Nobody approves their own call: an owner settles it."},
+            )
+        hold["status"] = "resolved"
+        hold["resolution"] = {"outcome": outcome, "by": "organization_owner:sarah"}
+        return httpx.Response(200, json=hold)
 
 
 def cloud_stage(scene: Any, edge: Edge, keys: Dict[str, str] = KEYS) -> PersonaStage:
@@ -451,6 +557,97 @@ def test_on_datalayer_leos_draft_waits_at_ai_agents_and_runs_once_sarah_approves
         verdict.beats[2].lines[1]
         == f"Accounting Agent → Odoo: odoo-accounting__{DRAFT}"
     )
+
+
+def test_on_datalayer_the_asker_lists_the_entrys_approvals_by_its_agent_and_the_holds_they_asked() -> (
+    None
+):
+    edge = Edge()
+    scene = scene_of("leo-drafts-after-the-grant")
+    asyncio.run(rehearse(scene, cloud_stage(scene, edge), where="on Datalayer"))
+    assert ("approval", "accounting-permissions") in edge.listed
+    assert ("hold", "asked") in edge.listed
+    assert {kind for kind, _ in edge.listed} == {"approval", "hold"}
+
+
+def test_on_datalayer_a_call_the_gateway_holds_for_the_owners_is_settled_by_sarah() -> (
+    None
+):
+    edge = HoldEdge()
+    scene = scene_of("leo-drafts-after-the-grant")
+    stage = cloud_stage(scene, edge)
+    verdict = asyncio.run(rehearse(scene, stage, where="on Datalayer"))
+    assert [beat.state for beat in verdict.beats] == ["passed"] * 3, [
+        beat.says for beat in verdict.beats
+    ]
+    # Leo's own approval is refused in the service's words; Sarah's settles it.
+    assert edge.decided == [
+        ("leo-key", "h-1", "approve"),
+        ("sarah-key", "h-1", "approve"),
+    ]
+    # Once settled, the entry is asked once more as Leo, in his conversation: the held draft resumes.
+    leos = [(context, said) for key, context, said in edge.asked if key == "leo-key"]
+    assert [said for _, said in leos] == [
+        "Draft the December accrual entry.",
+        RESUME_LINE,
+    ]
+    assert leos[0][0] == leos[1][0]
+    [call] = [call for call in stage.calls if call.decision == "ask"]
+    assert (call.person, call.settled_by, call.ran) == ("leo", "sarah", True)
+    assert verdict.beats[2].lines[1] == f"Accounting Agent → Odoo: {DRAFT}"
+
+
+def test_on_datalayer_an_owner_reads_the_organizations_holds_and_the_others_their_own() -> (
+    None
+):
+    edge = HoldEdge()
+    edge.approvals["h-1"] = {
+        "id": "h-1",
+        "status": "pending",
+        "tool": DRAFT,
+        "filed_by": "leo-key",
+        "resolution": None,
+    }
+    desk = cloud_stage(scene_of("leo-drafts-after-the-grant"), edge).desk
+    sarahs = asyncio.run(desk._pending("sarah"))
+    leos = asyncio.run(desk._pending("leo"))
+    assert [item["id"] for item in sarahs] == ["hold:h-1"]
+    assert [item["id"] for item in leos] == ["hold:h-1"]
+    assert [entry for entry in edge.listed if entry[0] == "hold"] == [
+        ("hold", "asked"),
+        ("hold", "organization"),
+        ("hold", "asked"),
+    ]
+
+
+def test_on_datalayer_leo_approving_the_held_draft_is_refused_in_the_services_sentence() -> (
+    None
+):
+    def leo_may(document: Dict[str, Any]) -> None:
+        document["rehearsal"]["beats"][1].pop("refused")
+
+    scene = scene_of("leo-drafts-after-the-grant", leo_may)
+    verdict = asyncio.run(
+        rehearse(scene, cloud_stage(scene, HoldEdge()), where="on Datalayer")
+    )
+    assert verdict.beats[1].state == "failed"
+    assert (
+        "Leo may not approve it: ai-agents answered 403: Nobody approves their own call"
+        in (verdict.beats[1].says)
+    )
+
+
+def test_on_datalayer_a_held_draft_sarah_declines_never_runs() -> None:
+    def sarah_declines(document: Dict[str, Any]) -> None:
+        document["script"][2]["cue"] = {"as": "sarah", "decline": DRAFT}
+
+    edge = HoldEdge()
+    scene = scene_of("leo-drafts-after-the-grant", sarah_declines)
+    stage = cloud_stage(scene, edge)
+    asyncio.run(rehearse(scene, stage, where="on Datalayer"))
+    [call] = [call for call in stage.calls if call.decision == "ask"]
+    assert (call.settled, call.settled_by, call.ran) == ("declined", "sarah", False)
+    assert edge.approvals["h-1"]["resolution"]["outcome"] == "deny"
 
 
 def test_on_datalayer_a_settlement_ai_agents_refuses_fails_a_beat_that_expected_it_to_pass() -> (

@@ -573,7 +573,9 @@ class PydanticAIAdapter(BaseAgent):
             raise ValueError(refusal)
         return model
 
-    async def _toolsets_of_the_run(self, user_token: str | None) -> list[Any]:
+    async def _toolsets_of_the_run(
+        self, user_token: str | None, conversation: str = ""
+    ) -> list[Any]:
         """The toolsets of one run, the Datalayer MCP gateway reached as whom the run is.
 
         An agent's run reaches it as its AG-UI runs do
@@ -581,7 +583,8 @@ class PydanticAIAdapter(BaseAgent):
         the companies it works with — over A2A too, where a company's turn
         reaches its always-on agent. Any other
         run with an identity of its own reaches it with that identity, never
-        with the process's key.
+        with the process's key. ``conversation`` is the context's session
+        (an A2A request's ``contextId``): the gateway keeps its holds under it.
         """
         toolsets = await self._get_runtime_toolsets_async()
         from ..models.models import agentspec_instance_of
@@ -595,13 +598,15 @@ class PydanticAIAdapter(BaseAgent):
             # And the tools of its code, when it is written in Python: a session adds them itself, a run over A2A only here.
             own = agent_code_toolset(self._agent_id)
             gateway = await gateway_toolsets_of_the_run(
-                self._agent_id, toolsets, user_token
+                self._agent_id, toolsets, user_token, conversation
             )
             return [*gateway, own] if own is not None else gateway
         if user_token:
             from ..mcp.datalayer_gateway import toolsets_for_the_run
 
-            return toolsets_for_the_run(toolsets, user_token)
+            return toolsets_for_the_run(
+                toolsets, user_token, conversation=conversation, asker=user_token
+            )
         return toolsets
 
     def _get_runtime_toolsets(self) -> list[Any]:
@@ -831,7 +836,9 @@ class PydanticAIAdapter(BaseAgent):
 
         try:
             # Dynamically get toolsets at run time to reflect current MCP server state
-            runtime_toolsets = await self._toolsets_of_the_run(user_token_override)
+            runtime_toolsets = await self._toolsets_of_the_run(
+                user_token_override, context.session_id
+            )
             # Always pass toolsets to override any default toolsets on the agent.
             # Even an empty list should be passed to ensure no tools are available.
             run_kwargs_base: dict[str, Any] = {
@@ -1019,7 +1026,9 @@ class PydanticAIAdapter(BaseAgent):
                         "PydanticAIAdapter: Temporarily set end_strategy to exhaustive for stream"
                     )
 
-            runtime_toolsets = await self._toolsets_of_the_run(user_token_override)
+            runtime_toolsets = await self._toolsets_of_the_run(
+                user_token_override, context.session_id
+            )
             logger.debug(
                 f"PydanticAIAdapter: Using {len(runtime_toolsets)} runtime toolsets for stream"
             )

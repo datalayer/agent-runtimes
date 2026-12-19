@@ -1360,7 +1360,10 @@ def _deployment_renewal(
 
 
 async def gateway_toolsets_of_the_run(
-    agent_id: Optional[str], toolsets: list[Any], bearer: Optional[str]
+    agent_id: Optional[str],
+    toolsets: list[Any],
+    bearer: Optional[str],
+    conversation: str = "",
 ) -> list[Any]:
     """
     An agent's run reaches the Datalayer MCP gateway as the agent, never with the runtime's key.
@@ -1379,12 +1382,34 @@ async def gateway_toolsets_of_the_run(
         Its toolsets, as the process holds them.
     bearer : str | None
         The token the run's request carries.
+    conversation : str
+        The conversation the run is a turn of: an A2A request's context, a
+        session's uid; the session the run records in when unsaid
+        (`record.current_session`). The gateway keeps its holds under it, and
+        the calls it held for this person in it are resumed now
+        (`held_calls.resume`).
 
     Returns
     -------
     list[Any]
         The toolsets, the gateway's reached with the agent's token.
     """
+    from agent_runtimes.agents.record import current_session
+    from agent_runtimes.mcp import held_calls
+
+    conversation = conversation or current_session()
+    reached = await _gateway_toolsets(agent_id, toolsets, bearer, conversation)
+    await held_calls.resume(bearer or "", conversation, reached)
+    return reached
+
+
+async def _gateway_toolsets(
+    agent_id: Optional[str],
+    toolsets: list[Any],
+    bearer: Optional[str],
+    conversation: str,
+) -> list[Any]:
+    """The toolsets of `gateway_toolsets_of_the_run`, before the held calls are resumed."""
     from agent_runtimes.agents.poppy_connections import companies_of_agent
     from agent_runtimes.mcp.datalayer_gateway import toolsets_for_the_run
     from agent_runtimes.models.models import agentspec_instance_of
@@ -1403,6 +1428,8 @@ async def gateway_toolsets_of_the_run(
             bearer or "",
             users_token=bearer or "",
             companies=companies_of_agent(agent_id),
+            conversation=conversation,
+            asker=bearer or "",
         )
     from agent_runtimes.agents.visitors import in_visitor_turn
 
@@ -1440,12 +1467,20 @@ async def gateway_toolsets_of_the_run(
             renew=renewer_after_execution_ended(
                 deployment, _deployment_renewal(deployment, None)
             ),
+            conversation=conversation,
         )
-    from agent_runtimes.agents.acting import acting_token, servers_in_users_name
+    from agent_runtimes.agents.acting import (
+        acting_token,
+        covered_over_a2a,
+        servers_in_users_name,
+    )
 
     in_users_name = servers_in_users_name(agent_id)
     companies = companies_of_agent(agent_id)
-    in_their_name = bool(in_users_name) or any(
+    # A person asked over A2A with their own key reaches the servers it
+    # covers with it, IAM asked nothing for them; the others as before.
+    own_servers = covered_over_a2a(bearer, in_users_name)
+    in_their_name = bool(in_users_name - own_servers) or any(
         acting != "owner" for _, acting in companies
     )
     return toolsets_for_the_run(
@@ -1453,10 +1488,14 @@ async def gateway_toolsets_of_the_run(
         principal_token(deployment) or "",
         in_users_name=in_users_name,
         users_token=(await acting_token(deployment, bearer) if in_their_name else ""),
+        own_servers=own_servers,
+        own_token=(bearer or "") if own_servers else "",
         companies=companies,
         renew=renewer_after_execution_ended(
             deployment, _deployment_renewal(deployment, bearer)
         ),
+        conversation=conversation,
+        asker=bearer or "",
     )
 
 

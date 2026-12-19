@@ -33,7 +33,7 @@ with `as`:
       },
       "approvers": ["sarah"]
     },
-    "agent": { "spec": "accounting:0.0.3", "name": "Accounting Agent" },
+    "agent": { "spec": "accounting-permissions:0.0.1", "name": "Accounting Agent" },
     "systems": [{ "server": "odoo-accounting:0.0.1", "as": "Odoo" }]
   },
   "cases": [
@@ -144,3 +144,42 @@ agent across their turns. A call held for approval waits at Datalayer; the
 person who settles it approves or declines it with their own key, and
 Datalayer says whether they may. The deployment must be shared with every
 person of the scene.
+
+### What a live scene with people needs
+
+On Datalayer the rules of the scene file are not what decides: each person's
+own rules on the platform are. For the accounting scenes to play live, you
+need:
+
+- **The agent, deployed and always-on**, served over A2A: the
+  `accounting-permissions` agent reaches the books in the name of whoever
+  asks it (`as: user` on its `odoo-accounting` connection), never in its
+  owner's. Its address is the one you give with `--address`.
+- **One account per person**, in one organization: Sarah as an owner of the
+  organization, Leo in its team *Collaborators*. The deployment is shared
+  with the organization, so that both may talk to it.
+- **The tool rules, on the platform**: the organization's, the team's and
+  each person's own, as the benchmark's `metadata.policy` describes them.
+  Datalayer's MCP gateway decides each call for the person who asked:
+  allowed, held for an owner's approval, or off.
+- **A key for each person**, granted to the agent's A2A route: a
+  short-lived key in their own name, for their organization and team, that
+  reaches the Datalayer MCP gateway. The agent reaches the books with that
+  key itself, for that person's turn; any other key reaches nothing in their
+  name.
+- **Books to write to**: a practice company, never real books. The scenes
+  draft and post entries.
+
+A call the gateway holds waits for an owner of the organization. The agent
+says so and ends its turn: nothing was changed yet. The stage finds the held
+call with the asker's key, and the person who settles it approves or
+declines it with their own key. A person who may not settle it, the one who
+asked it among them, is refused in a sentence, and the beat says so.
+
+Once it is settled, the stage asks the agent once more in the asker's
+conversation. At that turn the agent reads how the held call stands: an
+approved call is made once, with the same arguments, and the agent tells
+the person its result; a declined one is not made, and the agent says so.
+This works in the conversation the call was held in, while the runtime that
+held it runs: a runtime restarted forgets the calls it held, and they wait
+at the gateway until they expire.

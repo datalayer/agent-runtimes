@@ -34,10 +34,13 @@ Where the entry plays is a `Desk`:
   pydantic-ai's deferred call, resumed on its settlement;
 - `CloudDesk`, on Datalayer: the entry served over A2A, asked with each
   person's key in a conversation of their own (``contextId``); a held call
-  is the approval ai-agents keeps pending, read with the asker's key, and
-  settled with the settling person's
-  (``POST /api/ai-agents/v1/tool-approvals/{id}/approve|reject``): ai-agents
-  says whether they may.
+  is read with the asker's key — the entry's own approval ai-agents keeps
+  pending (``GET /api/ai-agents/v1/tool-approvals?agent_id=…``), or a call
+  the gateway holds for the organization's owners
+  (``GET /api/ai-agents/v1/server/approvals?level=asked``) — and settled
+  with the settling person's
+  (``POST …/tool-approvals/{id}/approve|reject``, ``POST
+  …/server/approvals/{id}/resolve``): ai-agents says whether they may.
 """
 
 from __future__ import annotations
@@ -59,6 +62,21 @@ from agent_runtimes.agent.scenes.transcript import (
     TranscriptLine,
     line_text,
 )
+
+#: What waits on a person, by where it is settled: the entry's own approval
+#: (``/tool-approvals``), or a call the gateway holds (``/server/approvals``).
+APPROVAL_SOURCE = "approval"
+HOLD_SOURCE = "hold"
+
+#: The level a person's key reads the gateway's holds of the calls they asked at.
+HOLDS_ASKED_LEVEL = "asked"
+
+#: The level an owner of the organization reads the holds they settle at.
+HOLDS_OWNER_LEVEL = "organization"
+
+#: What the person who asked a held call says once it is settled, so that the
+#: entry's next turn resumes it.
+RESUME_LINE = "It has been settled: go on."
 
 #: The variable a person's key is read from: ``DATALAYER_SCENE_PERSONA_KEY_<ID>``.
 PERSONA_KEY_VARIABLE = "DATALAYER_SCENE_PERSONA_KEY_"
@@ -640,6 +658,10 @@ class CloudDesk:
         self.entry_name = (
             (cast[entry].persona.name or entry) if entry in cast else entry
         )
+        # The agent the entry runs, by id: a person's key, narrowed to it, lists its approvals only.
+        ref = str(getattr(cast.get(entry), "agent", "") or entry)
+        base, _, version = ref.rpartition(":")
+        self.agent_id = base if base and "." in version else ref
         self._contexts: Dict[str, str] = {}
 
     def _approvals(self, person: str) -> Any:
@@ -651,15 +673,87 @@ class CloudDesk:
         )
 
     async def _pending(self, person: str) -> List[Dict[str, Any]]:
-        """Read the approvals pending that a person's key sees."""
+        """Read what waits on a person's approval that their key sees, as they asked it.
+
+        Two kinds, read with their key: the entry's own approvals
+        (``GET /tool-approvals?agent_id=…``: a key narrowed to the agent
+        names it), and the calls the gateway holds that they asked
+        (``GET /server/approvals?level=asked``) — an organization's or a
+        team's ``ask``, which the organization's owners settle. Each is
+        ``{"id", "tool", "reason"}``, its id saying where it is settled
+        (`_decide`). An owner of the organization also reads its holds
+        (``level=organization``): those they settle.
+        """
         from agent_runtimes.commands.tool_approvals import ApprovalsError
 
+        def read() -> List[Dict[str, Any]]:
+            client = self._approvals(person)
+            approvals = client.list(status="pending", agent_id=self.agent_id, limit=200)
+            holds = client.holds(level=HOLDS_ASKED_LEVEL, status="pending", limit=200)
+            if self._role(person) == "owner":
+                # An owner settles the holds of the organization they did not ask.
+                asked = {str(item.get("id")) for item in holds}
+                holds += [
+                    item
+                    for item in client.holds(
+                        level=HOLDS_OWNER_LEVEL, status="pending", limit=200
+                    )
+                    if str(item.get("id")) not in asked
+                ]
+            return [
+                {
+                    "id": f"{APPROVAL_SOURCE}:{item.get('id')}",
+                    "tool": str(item.get("tool_name") or ""),
+                    "reason": str(item.get("reason") or ""),
+                }
+                for item in approvals
+            ] + [
+                {
+                    "id": f"{HOLD_SOURCE}:{item.get('id')}",
+                    "tool": str(item.get("tool") or ""),
+                    "reason": str(item.get("reason") or ""),
+                }
+                for item in holds
+            ]
+
         try:
-            return await asyncio.to_thread(
-                lambda: self._approvals(person).list(status="pending", limit=200)
-            )
+            return await asyncio.to_thread(read)
         except ApprovalsError as refused:
             raise DeskRefused(str(refused)) from None
+
+    def _role(self, person: str) -> str:
+        """A person's role in the scene, by id."""
+        return next(
+            (str(one.role or "") for one in self.scene.personas if one.id == person), ""
+        )
+
+    def _hold_now(self, person: str, call_id: str) -> Dict[str, Any]:
+        """A hold as it stands now, read with the key of the person who asked it; ``{}`` when not found."""
+        remote = call_id.partition(":")[2]
+        return next(
+            (
+                dict(item)
+                for item in self._approvals(person).holds(
+                    level=HOLDS_ASKED_LEVEL, status=None, limit=200
+                )
+                if str(item.get("id")) == remote
+            ),
+            {},
+        )
+
+    def _held_server(self) -> str:
+        """The system a held call of the gateway went to: the scene's, when it has one."""
+        systems = list(getattr(self.scene.setting, "systems", None) or [])
+        return systems[0].id if len(systems) == 1 else ""
+
+    def _decide(self, call_id: str, person: str, approve: bool) -> None:
+        """Settle what waits, where it waits, with a person's key: ai-agents says whether they may."""
+        source, _, remote = call_id.partition(":")
+        client = self._approvals(person)
+        if source == HOLD_SOURCE:
+            client.resolve_hold(remote, approve=approve, note=None)
+        else:
+            client.decide(remote, approve=approve, note=None)
 
     def _member(self, person: str) -> Any:
         """Name the entry as asked in a person's name, in their conversation."""
@@ -699,7 +793,7 @@ class CloudDesk:
         """Make held calls of the approvals ai-agents keeps pending for a turn."""
         holds: List[Hold] = []
         for approval in approvals:
-            tool = str(approval.get("tool_name") or "")
+            tool = str(approval.get("tool") or "")
             holds.append(
                 Hold(
                     Call(
@@ -788,14 +882,14 @@ class CloudDesk:
         verb = "approve" if approve else "decline"
         try:
             await asyncio.to_thread(
-                lambda: self._approvals(person.id).decide(
-                    hold.call.id, approve=approve, note=None
-                )
+                lambda: self._decide(hold.call.id, person.id, approve)
             )
         except ApprovalsError as refused:
             return Settlement(refused=f"{person.name} may not {verb} it: {refused}")
         hold.call.settled = "approved" if approve else "declined"
         hold.call.settled_by = person.id
+        if hold.call.id.startswith(f"{HOLD_SOURCE}:"):
+            return Settlement(answer=await self._resumed(hold, beat))
         if hold.handle is None:
             return Settlement(answer=DeskAnswer(""))
         try:
@@ -815,6 +909,52 @@ class CloudDesk:
         )
         answer.calls = [hold.call] + [call for call in answer.calls if call not in its]
         return Settlement(answer=answer)
+
+    async def _resumed(self, hold: Hold, beat: str) -> DeskAnswer:
+        """The entry's next turn for the person who asked a call the gateway held, once settled.
+
+        The turn that made the hold ends saying so; the runtime resumes the
+        held call at the asker's next turn in the same conversation. So the
+        entry is asked once more, as the asker, with :data:`RESUME_LINE`; the
+        hold, read again with the asker's key, says whether the call ran
+        (``consumed``, approved) or not.
+        """
+        asker = hold.call.person
+        if hold.handle is not None:
+            try:
+                await asyncio.wait_for(hold.handle, self.wait)
+            except asyncio.TimeoutError:
+                raise DeskRefused(
+                    f"{self.entry_name} did not end the turn that made the hold in {self.wait:.0f} s."
+                ) from None
+        try:
+            answered = await asyncio.wait_for(
+                self._ask(self._member(asker), RESUME_LINE), self.wait
+            )
+        except asyncio.TimeoutError:
+            raise DeskRefused(
+                f"{self.entry_name} did not go on in {self.wait:.0f} s once the call was settled."
+            ) from None
+        if answered.failed:
+            raise DeskRefused(answered.failed)
+        answer = self._answer(asker, beat, answered)
+        from agent_runtimes.commands.tool_approvals import ApprovalsError
+
+        try:
+            now = await asyncio.to_thread(lambda: self._hold_now(asker, hold.call.id))
+        except ApprovalsError as refused:
+            raise DeskRefused(str(refused)) from None
+        outcome = str((now.get("resolution") or {}).get("outcome") or "")
+        its = [call for call in answer.calls if _same_tool(call.tool, hold.call.tool)]
+        hold.call.ran = (now.get("status") == "consumed" and outcome == "allow") or any(
+            call.ran for call in its
+        )
+        hold.call.server = next(
+            (call.server for call in its if call.server),
+            hold.call.server or self._held_server(),
+        )
+        answer.calls = [hold.call] + [call for call in answer.calls if call not in its]
+        return answer
 
 
 # --- the play and its verdict ---------------------------------------------------------

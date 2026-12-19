@@ -34,7 +34,7 @@ ACCOUNTING_PERMISSIONS_LEO_DRAFTS_AFTER_THE_GRANT_SCENE_0_0_1 = SceneSpec.model_
         "cast": [
             {
                 "member": "accounting",
-                "agent": "accounting:0.0.3",
+                "agent": "accounting-permissions:0.0.1",
                 "ref": "",
                 "server": "",
                 "role": "contributor",
@@ -237,7 +237,7 @@ ACCOUNTING_PERMISSIONS_LEO_DRAFTS_BEFORE_THE_GRANT_SCENE_0_0_1 = SceneSpec.model
         "cast": [
             {
                 "member": "accounting",
-                "agent": "accounting:0.0.3",
+                "agent": "accounting-permissions:0.0.1",
                 "ref": "",
                 "server": "",
                 "role": "contributor",
@@ -368,7 +368,7 @@ ACCOUNTING_PERMISSIONS_LEO_READS_AN_INVOICE_SCENE_0_0_1 = SceneSpec.model_valida
         "cast": [
             {
                 "member": "accounting",
-                "agent": "accounting:0.0.3",
+                "agent": "accounting-permissions:0.0.1",
                 "ref": "",
                 "server": "",
                 "role": "contributor",
@@ -499,7 +499,7 @@ ACCOUNTING_PERMISSIONS_POSTING_STAYS_OFF_FOR_LEO_SCENE_0_0_1 = SceneSpec.model_v
         "cast": [
             {
                 "member": "accounting",
-                "agent": "accounting:0.0.3",
+                "agent": "accounting-permissions:0.0.1",
                 "ref": "",
                 "server": "",
                 "role": "contributor",
@@ -638,7 +638,7 @@ ACCOUNTING_PERMISSIONS_SARAH_POSTS_SCENE_0_0_1 = SceneSpec.model_validate(
         "cast": [
             {
                 "member": "accounting",
-                "agent": "accounting:0.0.3",
+                "agent": "accounting-permissions:0.0.1",
                 "ref": "",
                 "server": "",
                 "role": "contributor",

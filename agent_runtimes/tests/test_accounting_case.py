@@ -501,6 +501,236 @@ async def test_the_catalogues_accounting_agent_reaches_the_books_as_itself_for_e
     assert gateway_bearers == [f"Bearer {PRINCIPAL}", f"Bearer {PRINCIPAL}"]
 
 
+#: The agent's A2A route on this runtime, as the gate admits a key granted to it.
+ROUTE = "accounting-permissions"
+
+
+def persona_key(
+    subject: str = "leo",
+    *,
+    task: str = f"a2a:runtime-books:{ROUTE}:n1",
+    acting_as: str = "owner",
+    server: str = "datalayer",
+    **claims: Any,
+) -> str:
+    """Make a person's own key granted to the agent's A2A route, as a Stage's persona holds one.
+
+    Parameters
+    ----------
+    subject : str
+        The person.
+    task : str
+        Its task: the route it was granted to, then a nonce.
+    acting_as : str
+        Its connection detail's ``as``.
+    server : str
+        The server its connection detail names.
+    **claims : Any
+        Other claims, or ones in place of these.
+
+    Returns
+    -------
+    str
+        The key.
+    """
+    import time
+
+    return _token(
+        **{
+            "sub": subject,
+            "user_uid": subject,
+            "org_uid": "org-books",
+            "team_uid": "team-collaborators",
+            "task_grant_uid": f"tg-{subject}",
+            "task_id": task,
+            "exp": time.time() + 600,
+            "authorization_details": [
+                {
+                    "type": "datalayer_connection",
+                    "server": server,
+                    "actions": ["read", "write"],
+                    "as": acting_as,
+                    "only": ["odoo_accounting_*"],
+                }
+            ],
+            **claims,
+        }
+    )
+
+
+@pytest.fixture
+def served(monkeypatch: pytest.MonkeyPatch) -> List[str]:
+    """Serve the agent's route over A2A on this runtime, and keep whom IAM is asked for.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        The test's patcher.
+
+    Returns
+    -------
+    list of str
+        The bearer of each question to IAM.
+    """
+    from agent_runtimes.agents import a2a
+
+    monkeypatch.setattr(a2a, "_SERVED", {ROUTE})
+    asked: List[str] = []
+
+    async def iam(deployment: str, bearer: str) -> Optional[Dict[str, Any]]:
+        asked.append(bearer)
+        token = ACTING.get(bearer)
+        return {"access_token": token, "expires_in": 900} if token else None
+
+    acting.use_iam(iam)
+    acting.remember_servers_in_users_name(AGENT, accounting_agent().mcp_servers)
+    return asked
+
+
+@pytest.mark.asyncio
+async def test_a_persons_own_key_over_a2a_reaches_the_books_itself_and_iam_is_asked_nothing(
+    gateway_bearers: List[str], served: List[str]
+) -> None:
+    """Leo's key for the route reaches the gateway as Leo: the gateway decides for him."""
+    leo = persona_key("leo")
+    toolsets = await gateway_toolsets_of_the_run(
+        AGENT, [SimpleNamespace(id="odoo-accounting")], leo
+    )
+    assert len(toolsets) == 1
+    assert gateway_bearers == [f"Bearer {leo}"]
+    assert served == []
+
+
+@pytest.mark.asyncio
+async def test_a_persons_key_naming_the_books_server_covers_it_and_no_other(
+    gateway_bearers: List[str], served: List[str]
+) -> None:
+    """A detail naming the books' server covers it; one naming another server covers nothing."""
+    books = persona_key("leo", server="odoo-accounting")
+    other = persona_key("leo", server="google-workspace")
+    await gateway_toolsets_of_the_run(
+        AGENT, [SimpleNamespace(id="odoo-accounting")], books
+    )
+    toolsets = await gateway_toolsets_of_the_run(
+        AGENT, [SimpleNamespace(id="odoo-accounting")], other
+    )
+    assert gateway_bearers == [f"Bearer {books}"]
+    # Not covered: IAM asked as before, which mints nothing for it, and the books are left out.
+    assert toolsets == [] and served == [other]
+
+
+@pytest.mark.parametrize(
+    "why,key",
+    [
+        ("another route's key", lambda: persona_key(task="a2a:runtime-books:other:n1")),
+        (
+            "another runtime's key",
+            lambda: persona_key(task=f"a2a:elsewhere:{ROUTE}:n1"),
+        ),
+        ("a detail in each user's name", lambda: persona_key(acting_as="user")),
+        ("no task grant", lambda: persona_key(task_grant_uid="")),
+        (
+            "an agent's own principal",
+            lambda: persona_key("p-books", agent_uid="p-books"),
+        ),
+        ("an ended key", lambda: persona_key(exp=1)),
+        ("a person's own session", lambda: LEO),
+    ],
+)
+@pytest.mark.asyncio
+async def test_any_other_key_keeps_the_acting_grant_and_never_the_principal(
+    gateway_bearers: List[str], served: List[str], why: str, key: Any
+) -> None:
+    """Any other key is asked IAM's acting grant, as before; the agent's principal never reaches the books."""
+    bearer = key()
+    await gateway_toolsets_of_the_run(
+        AGENT, [SimpleNamespace(id="odoo-accounting")], bearer
+    )
+    assert served == [bearer], why
+    assert gateway_bearers == (["Bearer leo-acting-token"] if bearer == LEO else []), (
+        why
+    )
+    assert f"Bearer {PRINCIPAL}" not in gateway_bearers
+
+
+@pytest.mark.asyncio
+async def test_a_persons_key_for_a_server_in_the_owners_name_reaches_nothing_as_them(
+    gateway_bearers: List[str], served: List[str]
+) -> None:
+    """The catalogue's ``as: owner`` connection is reached as the agent, whoever's key asks."""
+    acting.remember_servers_in_users_name(
+        AGENT, AGENT_CATALOGUE["accounting"].mcp_servers
+    )
+    await gateway_toolsets_of_the_run(
+        AGENT, [SimpleNamespace(id="odoo-accounting")], persona_key("leo")
+    )
+    assert gateway_bearers == [f"Bearer {PRINCIPAL}"]
+    assert served == []
+
+
+@pytest.mark.asyncio
+async def test_a_persons_own_key_is_never_logged(
+    gateway_bearers: List[str],
+    served: List[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Whatever happens to it, the key is in no log line."""
+    import logging
+
+    caplog.set_level(logging.DEBUG)
+    leo = persona_key("leo")
+    ended = persona_key("leo", exp=1)
+    for key in (leo, ended):
+        await gateway_toolsets_of_the_run(
+            AGENT, [SimpleNamespace(id="odoo-accounting")], key
+        )
+    logged = "\n".join(record.getMessage() for record in caplog.records)
+    assert leo not in logged and ended not in logged
+    assert leo.split(".")[1] not in logged
+
+
+@pytest.mark.asyncio
+async def test_a_persons_turn_reaches_the_books_in_their_conversation_and_resumes_what_was_held(
+    gateway_bearers: List[str],
+    served: List[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Leo's turn names his A2A conversation to the gateway; what it held for him is read at his next turn."""
+    from agent_runtimes.mcp import held_calls
+
+    headers: List[Dict[str, str]] = []
+
+    def client(**kwargs: Any) -> httpx.AsyncClient:
+        headers.append(dict(kwargs.get("headers") or {}))
+        return httpx.AsyncClient(headers=kwargs.get("headers"))
+
+    monkeypatch.setattr(datalayer_gateway, "tracing_client", client)
+    leo = persona_key("leo")
+    held_calls.remember(
+        leo,
+        "ctx-leo",
+        held_calls.HeldCall("odoo-accounting", DRAFT, {"memo": "Dec"}, "tsk_1"),
+    )
+    read: List[tuple[str, List[str]]] = []
+
+    async def status(bearer: str, tasks: Any) -> Dict[str, str]:
+        read.append((bearer, list(tasks)))
+        return {"tsk_1": held_calls.PENDING}
+
+    held_calls.use_status(status)
+    try:
+        await gateway_toolsets_of_the_run(
+            AGENT, [SimpleNamespace(id="odoo-accounting")], leo, "ctx-leo"
+        )
+        told = held_calls.held_calls_instruction()
+    finally:
+        held_calls.use_status(None)
+        held_calls.forget_held()
+    assert [h[held_calls.SESSION_HEADER] for h in headers] == ["ctx-leo"]
+    assert read == [(leo, ["tsk_1"])]
+    assert "still waits for an approval" in told
+
+
 # --- 2. Allow, Ask, Off ------------------------------------------------------------
 
 

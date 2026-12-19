@@ -353,4 +353,10 @@ class TestAnApplicationsRunOverA2AReachesItsCompanies:
             company.wrapped.id == "pap_manzanita_example"
             and company.prefix == "pap_manzanita_example"
         )
-        assert seen == [{"Authorization": "Bearer principal-token"}]
+        # In the A2A conversation's session at the gateway (`held_calls.SESSION_HEADER`).
+        assert seen == [
+            {
+                "Authorization": "Bearer principal-token",
+                "X-Datalayer-Agent-Session": "s1",
+            }
+        ]

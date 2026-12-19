@@ -46,6 +46,7 @@ from agent_runtimes.agents.loading import AgentNotRunnable
 from agent_runtimes.agents.plugins import rules_for
 from agent_runtimes.agents.record import AgentRecordCapability, AgentRecorder
 from agent_runtimes.agents.today import today_instruction
+from agent_runtimes.mcp.held_calls import held_calls_instruction
 from agent_runtimes.types import AgentSpec, Agentspec
 
 #: How a host builds the agent an agent runs, from its spec.
@@ -464,9 +465,9 @@ def _agent_from_spec(
     provider = spec.inference_provider if spec is not None else None
     return Agent(
         resolve_model_for_inference_provider(model, provider),
-        instructions=[instructions, today_instruction]
+        instructions=[instructions, today_instruction, held_calls_instruction]
         if instructions
-        else today_instruction,
+        else [today_instruction, held_calls_instruction],
     )
 
 
