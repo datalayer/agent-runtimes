@@ -40,12 +40,23 @@ PAP_STAGES = (
 )
 #: The other protocols' Stages, scripted.
 PROTOCOL_STAGES = ("ucp-a-purchase-approved", "pact-a-personal-agent-at-a-business")
+#: The scenes made from the accounting benchmark, one per case, with people.
+BENCHMARK_SCENES = tuple(
+    f"accounting-permissions-{case}"
+    for case in (
+        "leo-reads-an-invoice",
+        "leo-drafts-before-the-grant",
+        "leo-drafts-after-the-grant",
+        "posting-stays-off-for-leo",
+        "sarah-posts",
+    )
+)
 
 
 def test_the_catalogue_holds_the_four_scenes_with_their_faces() -> None:
     assert set(SCENE_CATALOGUE) == set(DEMO_SCENES) | set(PAP_STAGES) | set(
         PROTOCOL_STAGES
-    )
+    ) | set(BENCHMARK_SCENES)
     faces = [scene.emoji for scene in SCENE_CATALOGUE.values()]
     assert len(set(faces)) == len(faces) and "👀" not in faces
     for scene in SCENE_CATALOGUE.values():
@@ -98,7 +109,13 @@ def test_the_pap_stages_arrive_scripted_with_their_actors_and_lines() -> None:
 
 
 def test_each_beat_says_its_cue_its_moves_and_what_it_shows() -> None:
-    for scene in (scene for scene in SCENE_CATALOGUE.values() if scene.kind == "team"):
+    # A scene made from a benchmark plays its case's turns: test_scenes_from_benchmark.
+    staged = (
+        scene
+        for scene in SCENE_CATALOGUE.values()
+        if scene.kind == "team" and scene.id not in BENCHMARK_SCENES
+    )
+    for scene in staged:
         # The home page's scenes play four beats; buying from a shop three; the coding agent two.
         beats = (
             4 if scene.id in HOME_SCENES else 3 if scene.id == "buy-from-a-shop" else 2
@@ -120,7 +137,8 @@ def test_each_beat_says_its_cue_its_moves_and_what_it_shows() -> None:
 
 def test_the_demo_stages_say_the_hero_backdrop_and_the_others_the_studio() -> None:
     for scene in SCENE_CATALOGUE.values():
-        wanted = "hero" if scene.id in DEMO_SCENES else "studio"
+        # A scene made from a benchmark is drawn as the demo stages are.
+        wanted = "hero" if scene.id in (*DEMO_SCENES, *BENCHMARK_SCENES) else "studio"
         assert scene.stage.backdrop == wanted, scene.id
 
 

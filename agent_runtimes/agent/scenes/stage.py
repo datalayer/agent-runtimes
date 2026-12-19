@@ -264,6 +264,9 @@ class StageMember:
     accepts: Tuple[str, ...] = ACCEPTED_OUTPUT_MODES
     """The formats it is asked for over A2A (``acceptedOutputModes``): the
     scene's own (`accepted_of`)."""
+    context_id: str = ""
+    """The conversation it is asked in over A2A (``contextId``), when the
+    asks are one conversation: a person's turns of a scene with personas."""
 
     @property
     def transcript_member(self) -> SceneMember:
@@ -302,6 +305,9 @@ class A2AAnswer:
     """The components of the catalogue its surfaces drew, when it drew any:
     what the answer was shown with, which only its surfaces say (its words
     hold a table at most)."""
+    ended: str = ""
+    """The task's last state, as the stream said it (``input-required``
+    when it waits on a person)."""
 
 
 @dataclass
@@ -500,6 +506,7 @@ async def ask_over_a2a(member: StageMember, request: str) -> A2AAnswer:
                 "messageId": uuid.uuid4().hex,
                 "role": "ROLE_USER",
                 "parts": [{"text": request}],
+                **({"contextId": member.context_id} if member.context_id else {}),
             },
             "configuration": {
                 "returnImmediately": False,
@@ -586,10 +593,11 @@ async def ask_over_a2a(member: StageMember, request: str) -> A2AAnswer:
             final,
             tuple(steps),
             failed=f"{member.name} {how}{': ' + final if final else '.'}",
+            ended=ended,
         )
     answer = "\n".join(text for text in texts.values() if text) or final
     drawn = tuple(node for nodes in shown.values() for node in nodes)
-    return A2AAnswer(answer, tuple(steps), components=drawn)
+    return A2AAnswer(answer, tuple(steps), components=drawn, ended=ended)
 
 
 class Stage:

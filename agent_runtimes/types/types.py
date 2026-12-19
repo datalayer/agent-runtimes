@@ -4608,6 +4608,28 @@ class SceneSystemSpec(BaseModel):
     holds: str = Field(default="", description="What it holds in this scene")
 
 
+class ScenePersonSpec(BaseModel):
+    """A person of a scene: someone who talks to the entry or settles what it holds."""
+
+    id: str = Field(...)
+    name: str = Field(..., description="The name the audience sees")
+    role: str = Field(default="")
+    team: str = Field(default="", description="The team whose tool rules govern them")
+    face: str = Field(default="")
+    brief: str = Field(
+        default="", description="Who they are, for a model that plays them"
+    )
+
+
+class ScenePolicySpec(BaseModel):
+    """The tool rules in force for a scene's persons on this machine, by layer."""
+
+    organization: Dict[str, Any] = Field(default_factory=dict)
+    teams: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
+    people: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
+    approvers: List[str] = Field(default_factory=list)
+
+
 class SceneSettingSpec(BaseModel):
     """The stage: what is on it, and what the audience is told."""
 
@@ -4621,14 +4643,51 @@ class SceneSettingSpec(BaseModel):
     assumes: str = Field(
         default="", description="What the audience is told before it starts"
     )
+    policy: Optional[ScenePolicySpec] = Field(
+        default=None, description="The tool rules in force for the scene's persons"
+    )
 
 
 class SceneCueSpec(BaseModel):
-    """What starts a beat: one of the three is said."""
+    """What starts a beat: said, a schedule, an event, or a person settling a held call."""
 
+    model_config = ConfigDict(populate_by_name=True)
+
+    said_by: str = Field(
+        default="",
+        alias="as",
+        description="The person of the scene's personas who cues it; the audience when empty",
+    )
     say: str = Field(default="", description="An opener the audience may say")
     schedule: str = Field(default="")
     event: str = Field(default="")
+    approve: str = Field(
+        default="", description="The held call the person approves: its tool, or `last`"
+    )
+    decline: str = Field(
+        default="", description="The held call the person declines: its tool, or `last`"
+    )
+    simulate: str = Field(
+        default="", description="A brief the person is played from by a model"
+    )
+
+
+class SceneDecisionSpec(BaseModel):
+    """A decision a beat expects of a person's call of a tool."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    person: str = Field(..., alias="as", description="The person, by id")
+    tool: str = Field(...)
+    decision: Literal["allow", "ask", "deny"] = Field(...)
+    approver: str = Field(default="", description="With `ask`: who approved it")
+
+
+class SceneBenchmarkSpec(BaseModel):
+    """The benchmark and the case a scene was made from."""
+
+    id: str = Field(...)
+    case: str = Field(...)
 
 
 class SceneMoveSpec(BaseModel):
@@ -4750,6 +4809,12 @@ class SceneRehearsalBeatSpec(BaseModel):
         description="What no tool called in the beat may do: write, send, buy, delete, publish",
     )
     within: str = Field(default="")
+    decisions: List[SceneDecisionSpec] = Field(
+        default_factory=list, description="The decisions expected of the persons' calls"
+    )
+    refused: bool = Field(
+        default=False, description="A settling beat: the person may not settle the call"
+    )
 
 
 class SceneRecordingSpec(BaseModel):
@@ -4876,6 +4941,13 @@ class SceneSpec(BaseModel):
     team: str = Field(default="", description="The team it stages, `id:version`")
     entry: str = Field(default="", description="The member the audience talks to")
     cast: List[SceneCastMemberSpec] = Field(default_factory=list)
+    personas: List[ScenePersonSpec] = Field(
+        default_factory=list,
+        description="The people who talk to the entry or settle what it holds",
+    )
+    benchmark: Optional[SceneBenchmarkSpec] = Field(
+        default=None, description="The benchmark and the case it was made from"
+    )
     setting: SceneSettingSpec = Field(default_factory=SceneSettingSpec)
     script: List[SceneBeatSpec] = Field(default_factory=list)
     stage: SceneStageSpec = Field(default_factory=SceneStageSpec)

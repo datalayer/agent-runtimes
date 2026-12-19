@@ -22,10 +22,10 @@ const idOf = (ref: string): string => {
 };
 
 describe('the Stage catalogue', () => {
-  it('holds fourteen stages: twelve scenes, one agent, one battle', () => {
-    expect(Object.keys(STAGE_CATALOGUE)).toHaveLength(14);
+  it('holds fifteen stages: thirteen scenes, one agent, one battle', () => {
+    expect(Object.keys(STAGE_CATALOGUE)).toHaveLength(15);
     const kinds = listStages().map(stage => stageKindOf(stage));
-    expect(kinds.filter(kind => kind === 'scene')).toHaveLength(12);
+    expect(kinds.filter(kind => kind === 'scene')).toHaveLength(13);
     expect(kinds.filter(kind => kind === 'agent')).toEqual(['agent']);
     expect(kinds.filter(kind => kind === 'battle')).toEqual(['battle']);
   });
@@ -70,7 +70,21 @@ describe('the Stage catalogue', () => {
   });
 
   it('keeps the six demo stages public, with deployments', () => {
-    const demo = listStages().filter(stage => stage.tags.includes('demo'));
+    // A benchmark's Stage plays its people in their own names, at no deployment of the platform's yet.
+    const benchmarks = listStages().filter(stage =>
+      stage.tags.includes('benchmark'),
+    );
+    expect(
+      benchmarks.map(stage => [
+        stage.id,
+        stage.emoji,
+        stage.public,
+        stage.deployments,
+      ]),
+    ).toEqual([['accounting-permissions', '🧮', false, {}]]);
+    const demo = listStages().filter(
+      stage => stage.tags.includes('demo') && !stage.tags.includes('benchmark'),
+    );
     expect(demo.map(stage => stage.id).sort()).toEqual([
       'buy-from-a-shop',
       'coding-agent-behind-the-shield',

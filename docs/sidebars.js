@@ -51,7 +51,7 @@ const sidebars = {
       type: 'category',
       label: 'Scenes',
       link: { type: 'doc', id: 'scenes/index' },
-      items: ['scenes/stages'],
+      items: ['scenes/stages', 'scenes/benchmarks'],
     },
     { type: 'doc', id: 'cli/index', label: 'Agent CLI' },
     { type: 'doc', id: 'plugins/index', label: 'Plugins' },

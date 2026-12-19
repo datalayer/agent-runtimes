@@ -35,6 +35,23 @@ export const ACCOUNTING_STAGE_0_0_1: StageSpec = {
   emoji: '🧾',
 };
 
+export const ACCOUNTING_PERMISSIONS_STAGE_0_0_1: StageSpec = {
+  id: 'accounting-permissions',
+  version: '0.0.1',
+  name: 'Accounting with Permissions',
+  description:
+    "Two people share one always-on Accounting Agent on the same books: Sarah, who owns them, and Leo, a collaborator. Leo reads an invoice; he may not draft an entry until Sarah grants it, and then each draft he asks for waits for her approval, which he cannot give himself; posting stays off for him, and Sarah posts. Every decision is the organization's tool rules, per person and tool.",
+  scene: 'accounting-permissions-leo-drafts-after-the-grant:0.0.1',
+  agent: '',
+  battle: '',
+  deployments: {},
+  public: false,
+  enabled: true,
+  tags: ['example', 'demo', 'scene', 'benchmark'],
+  icon: 'people',
+  emoji: '🧮',
+};
+
 export const BUY_FROM_A_SHOP_STAGE_0_0_1: StageSpec = {
   id: 'buy-from-a-shop',
   version: '0.0.1',
@@ -271,6 +288,7 @@ export const UCP_A_PURCHASE_APPROVED_STAGE_0_0_1: StageSpec = {
 
 export const STAGE_CATALOGUE: Record<string, StageSpec> = {
   accounting: ACCOUNTING_STAGE_0_0_1,
+  'accounting-permissions': ACCOUNTING_PERMISSIONS_STAGE_0_0_1,
   'buy-from-a-shop': BUY_FROM_A_SHOP_STAGE_0_0_1,
   'coding-agent-behind-the-shield': CODING_AGENT_BEHIND_THE_SHIELD_STAGE_0_0_1,
   'crop-monitoring': CROP_MONITORING_STAGE_0_0_1,

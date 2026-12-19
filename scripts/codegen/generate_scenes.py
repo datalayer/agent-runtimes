@@ -66,7 +66,12 @@ OPTIONAL_LISTS = (
     "must_say",
     "must_not_say",
     "must_not_do",
+    "personas",
+    "decisions",
 )
+
+#: A cue's keys that only a scene with people says: written only when said.
+PERSON_CUE_KEYS = ("as", "approve", "decline", "simulate")
 
 
 def _flat(text: Any) -> str:
@@ -120,6 +125,13 @@ def load_specs(specs_dir: Path) -> list[dict[str, Any]]:
         spec["setting"]["assumes"] = _flat(spec["setting"].get("assumes"))
         for member in spec["cast"]:
             member["brief"] = _flat(member.get("brief"))
+        for beat in spec["script"]:
+            for key in PERSON_CUE_KEYS:
+                if not beat["cue"].get(key):
+                    beat["cue"].pop(key, None)
+        for rehearsed in spec["rehearsal"]["beats"]:
+            if not rehearsed.get("refused"):
+                rehearsed.pop("refused", None)
         for beat in spec["script"]:
             beat["expect"] = _flat(beat.get("expect"))
             for branch in beat.get("branch") or []:

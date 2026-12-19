@@ -680,7 +680,15 @@ agent scenes build scene.py --out scene.yaml      # the scene spec it writes, ag
 agent scenes push scene.py --space <space id>     # kept in your Space, where the Studio opens it
 agent scenes rehearse sales-and-accounting --cloud --transcript run.json   # also save what was played
 agent scenes record sales-and-accounting --from run.json                   # keep a passing rehearsal as the scene's recording
+agent scenes from-benchmark accounting-permissions.evalset.json --out scenes --stage   # a scene per case of a benchmark with people, and its Stage
+agent scenes rehearse accounting-permissions-leo-drafts-after-the-grant              # its people simulated, the tool rules decided on this machine
+agent scenes rehearse accounting-permissions-leo-drafts-after-the-grant --cloud --address accounting=<A2A url> --persona-key sarah=<key> --persona-key leo=<key>
 ```
+
+A benchmark that names its people (`metadata.personas`) becomes one scene per
+case with `from-benchmark`; each person plays in their own name, and a call
+held for approval waits for the person who may settle it. See
+[Benchmarks with people](/scenes/benchmarks).
 
 `record` keeps the transcript of a rehearsal that passed every beat as the
 scene's recording, `<id>/recording.json` beside its spec, and names it in the
