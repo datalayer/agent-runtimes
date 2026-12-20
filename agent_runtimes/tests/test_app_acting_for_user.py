@@ -156,3 +156,65 @@ def test_a_company_in_each_persons_name_is_left_out_of_a_turn_nobody_signed_in_t
         poppy_connections.forget()
     assert [toolset.wrapped.id for toolset in toolsets] == [owners]
     assert seen == [{"Authorization": f"Bearer {PRINCIPAL}"}]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("minted", [200, 403])
+async def test_iam_is_asked_with_the_persons_own_bearer_both_times(
+    monkeypatch: Any, minted: int
+) -> None:
+    """A member's session on a shared agent: their grant listed, then their token minted, as them.
+
+    IAM asks whom the agent is shown to with the same ``Authorization`` before
+    it mints a token for a connection its owner lends; refused, there is no token.
+    """
+    from datalayer_core.utils.urls import DatalayerURLs
+
+    asked: list[tuple[str, str, str]] = []
+
+    def iam(request: httpx.Request) -> httpx.Response:
+        asked.append(
+            (request.method, request.url.path, request.headers["Authorization"])
+        )
+        if request.method == "GET":
+            standing = {"deployment_uid": "dep-1", "state": "standing"}
+            return httpx.Response(
+                200,
+                json={
+                    "acting": [
+                        {**standing, "uid": "g-other", "deployment_uid": "dep-2"},
+                        {**standing, "uid": "g-ended", "state": "ended"},
+                        {**standing, "uid": "g-1"},
+                    ]
+                },
+            )
+        return httpx.Response(minted, json={"access_token": PERSON, "expires_in": 900})
+
+    client = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kwargs: client(transport=httpx.MockTransport(iam), **kwargs),
+    )
+    monkeypatch.setattr(
+        DatalayerURLs,
+        "from_environment",
+        lambda: SimpleNamespace(iam_url="https://iam.example"),
+    )
+    token = await acting.acting_token("dep-1", "members-bearer")
+    assert token == (PERSON if minted == 200 else "")
+    route = "/api/iam/v1/oauth/task-grants/acting"
+    assert asked == [
+        ("GET", route, "Bearer members-bearer"),
+        ("POST", f"{route}/g-1/token", "Bearer members-bearer"),
+    ]
+
+
+def test_a_lent_connection_is_one_in_each_users_name() -> None:
+    """The shared accounting agent's servers are reached with the token of whoever asks."""
+    from agent_runtimes.specs.catalogue import AGENT_CATALOGUE
+
+    shared = AGENT_CATALOGUE["shared-accounting"]
+    assert [(c.acts_as, c.lent) for c in shared.mcp_servers] == [("user", True)] * 2
+    acting.remember_servers_in_users_name("agent-1", shared.mcp_servers)
+    assert acting.servers_in_users_name("agent-1") == {"odoo", "odoo-accounting"}

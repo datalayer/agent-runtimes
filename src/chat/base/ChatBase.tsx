@@ -63,7 +63,7 @@ import type { ChatMessage } from '../../types/messages';
 import { askedOf } from '../../portable/records';
 import { extractChatMessagesFromFullContext } from './fullContextMessages';
 import {
-  ToolCardSendContext,
+  CardChatProvider,
   type ToolCardSend,
 } from '../../agents/toolCards/kit';
 import {
@@ -4584,10 +4584,15 @@ function ChatBaseInner({
   // (*Choose this trip*, *Approve these matches*): `agents/toolCards`.
   const sendFromCard = useCallback<ToolCardSend>(
     message => {
+      // Refused while the chat answers or before it is connected: `handleSend`
+      // would drop it, and the button would say it was sent.
+      if (isLoading || (!adapterRef.current && !onSendMessage)) {
+        return false;
+      }
       void handleSend(message);
       return true;
     },
-    [handleSend],
+    [handleSend, isLoading, onSendMessage],
   );
 
   // ---- handleNewChat ----
@@ -5168,7 +5173,7 @@ function ChatBaseInner({
       mx="auto"
       bg="canvas.default"
     >
-      <ToolCardSendContext.Provider value={sendFromCard}>
+      <CardChatProvider send={sendFromCard} busy={isLoading || isStreaming}>
         <ChatMessageList
           displayItems={welcomedItems}
           actOn={protocol?.uiSocket ? actOnDisplay : undefined}
@@ -5205,10 +5210,17 @@ function ChatBaseInner({
             )
           }
         />
-      </ToolCardSendContext.Provider>
+      </CardChatProvider>
       {trailingContent}
     </Box>
   );
+
+  // Its buttons speak as the person, as a card's do.
+  const footerBand = footerContent ? (
+    <CardChatProvider send={sendFromCard} busy={isLoading || isStreaming}>
+      {footerContent}
+    </CardChatProvider>
+  ) : null;
 
   // The microphone, in the composer's footer.
   const voiceControl =
@@ -5718,7 +5730,7 @@ function ChatBaseInner({
               >
                 {messagesContent}
               </Box>
-              {footerContent}
+              {footerBand}
               {inputToolbar}
             </Box>
           )}
@@ -5759,7 +5771,7 @@ function ChatBaseInner({
           </Box>
 
           {/* Footer content */}
-          {footerContent}
+          {footerBand}
 
           {/* Input */}
           {inputToolbar}

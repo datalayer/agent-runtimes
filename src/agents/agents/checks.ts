@@ -586,6 +586,18 @@ function referenceProblems(
     if (!own(MCP_SERVER_LIBRARY, idOf(connection.server))) {
       missing('MCP server', connection.server);
     }
+    if (connection.lent && connection.as !== 'user') {
+      problems.push(
+        `The connection to ${connection.server} is lent only in the name of who uses the agent (as: user): an as: owner connection is the owner's already.`,
+      );
+    } else if (
+      connection.lent &&
+      !own(MCP_SERVER_LIBRARY, idOf(connection.server))?.lendable
+    ) {
+      problems.push(
+        `The connection to ${connection.server} cannot be lent: the catalogue does not say its server is lendable.`,
+      );
+    }
   }
   for (const ref of app.skills) {
     if (!getSkillSpec(idOf(ref))) missing('skill', ref);
@@ -1050,7 +1062,7 @@ function shapeProblemsOf(document: unknown): string[] {
     at('listed', 'is true or false');
   if (d.enabled !== undefined && typeof d.enabled !== 'boolean')
     at('enabled', 'is true or false');
-  // Its MCP servers: each a ref, or `{server, access, as, only}`.
+  // Its MCP servers: each a ref, or `{server, access, as, only, lent}`.
   const servers = entries(d.mcp_servers);
   if (servers !== undefined && !Array.isArray(servers)) {
     at('mcp_servers', 'is a list');
@@ -1059,7 +1071,7 @@ function shapeProblemsOf(document: unknown): string[] {
       const where = `mcp_servers.${index}`;
       if (typeof item === 'string') return;
       if (!isRaw(item)) {
-        at(where, 'is a ref, or a mapping `{server, access, as, only}`');
+        at(where, 'is a ref, or a mapping `{server, access, as, only, lent}`');
         return;
       }
       required(item, 'server', where);
@@ -1067,9 +1079,11 @@ function shapeProblemsOf(document: unknown): string[] {
       oneOf(item.access, ENUMS.access, `${where}.access`);
       oneOf(item.as, ENUMS.as, `${where}.as`);
       texts(item.only, `${where}.only`);
+      if (item.lent !== undefined && typeof item.lent !== 'boolean')
+        at(`${where}.lent`, 'is true or false');
       unknownKeys(
         item,
-        ['server', 'access', 'as', 'only'],
+        ['server', 'access', 'as', 'only', 'lent'],
         where,
         'an MCP server',
       );

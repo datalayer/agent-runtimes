@@ -1,0 +1,555 @@
+# Copyright (c) 2025-2026 Datalayer, Inc.
+# Distributed under the terms of the Modified BSD License.
+
+"""The whole life of a hosted agent from the `agent` CLI, against a fake platform.
+
+An agent made from a file for a team (`agent specs deploy --run-for`), at its
+addresses, shared with the team (`agent share`), listed (`agent ls`, `agent
+get`) and asked at its address (`agent ask`, `agent connect`): the Operator's
+agents, ai-agents' deployments, IAM and the agent's own host, each as it
+answers. Nothing reaches the network.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, Dict, Iterator, List
+
+import httpx
+import pytest
+from typer.testing import CliRunner
+
+from agent_runtimes.agents import hosted
+from agent_runtimes.agents.hosted import HostedRefused, People
+from agent_runtimes.agents.store import AgentStore
+from agent_runtimes.commands import agent_list, agentspecs, runtimes
+from agent_runtimes.tests.test_apps_deployments import FakePlatform
+from agent_runtimes.utils.ulid import new_ulid
+
+pytest.importorskip("agentspecs.agents")
+
+runner = CliRunner()
+
+ME, TEAM, OTHER_TEAM, ORG = new_ulid(), new_ulid(), new_ulid(), new_ulid()
+TOKEN = "the-caller-s-key"
+SESSION = new_ulid()
+
+MEMBERSHIPS = (
+    {"type": "organization", "uid": ORG, "handle": "acme"},
+    {"type": "team", "uid": TEAM, "handle": "finance", "organization_uid": ORG},
+    {"type": "team", "uid": OTHER_TEAM, "handle": "sales", "organization_uid": ORG},
+)
+PEOPLE = People(uid=ME, handle="ana", memberships=MEMBERSHIPS)
+
+SPEC = """\
+schema: agent/v1
+id: books
+name: Books
+kind: chat
+description: Answers about the books.
+goal: Answer about the books.
+extends: shared-accounting:0.0.1
+mcp_servers:
+  - {server: "odoo:0.0.1", as: user, lent: true}
+"""
+
+
+def _answer(status: int, **body: Any) -> httpx.Response:
+    return httpx.Response(status, json=body)
+
+
+class Hosted(FakePlatform):
+    """The platform as a hosted agent's owner, or somebody it is shared with, reaches it."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.acting: List[Dict[str, Any]] = []
+        self.asked: List[httpx.Request] = []
+        self.visitor = False
+        self.session = {"opens": True, "reason": ""}
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        assert request.headers.get("Authorization") == f"Bearer {TOKEN}"
+        self.asked.append(request)
+        path = request.url.path
+        if request.url.host.endswith(".agent.datalayer.ai"):
+            return self.at_its_host(request)
+        if path == "/api/iam/v1/memberships":
+            return _answer(
+                200, profile={"uid": ME, "handle_s": "ana"}, memberships=MEMBERSHIPS
+            )
+        if path.startswith("/api/iam/v1/users/public/"):
+            found = {"ben": "ben-uid", "by-uid/ben-uid": "ben-uid"}.get(
+                path.removeprefix("/api/iam/v1/users/public/")
+            )
+            return _answer(200, profile={"uid": found} if found else None)
+        if path == "/api/iam/v1/oauth/task-grants/acting":
+            if request.method == "POST":
+                given = {**json.loads(request.content), "state": "standing"}
+                self.acting.append(given)
+                return _answer(200, success=True, acting=given)
+            return _answer(200, success=True, acting=self.acting)
+        uid, _, rest = path.removeprefix("/api/runtimes/v1/agents/").partition("/")
+        if rest.startswith("versions/"):
+            return _answer(200, success=True, definition=self.drafts[uid])
+        return super().handle(request)
+
+    def agents(self, request: httpx.Request, rest: str) -> httpx.Response:
+        if rest.startswith("/slugs/"):
+            slug = rest.removeprefix("/slugs/")
+            free = slug != "taken"
+            return _answer(
+                200,
+                available=free,
+                taken=not free,
+                problem="" if free else "“taken” is another agent's.",
+            )
+        if rest.startswith("/at/"):
+            slug = rest.removeprefix("/at/")
+            found = next(
+                (d for d in self.deployments.values() if d["slug"] == slug), None
+            )
+            if found is None:
+                return _answer(404, detail="There is nothing at this address.")
+            if not self.visitor:
+                return _answer(200, success=True, deployment=found, visitor=False)
+            seen = {k: v for k, v in found.items() if k != "addresses"}
+            return _answer(
+                200,
+                success=True,
+                deployment=seen,
+                visitor=True,
+                session=self.session,
+                spec=self.drafts[found["agent_uid"]]["spec"],
+            )
+        uid, _, what = rest.strip("/").partition("/")
+        if what == "sharing":
+            agent = self.objects[self.deployments[uid]["agent_uid"]]
+            if request.method == "PUT":
+                agent["sharing"] = json.loads(request.content)
+            return _answer(
+                200,
+                success=True,
+                sharing=agent["sharing"],
+                audience="shared",
+                running=True,
+            )
+        if what == "always-on":
+            kept = self.deployments[uid]
+            return _answer(
+                200,
+                success=True,
+                always_on=kept.get("always_on", False),
+                always_on_record={"state": "running"} if kept.get("always_on") else {},
+                limit=kept.get("spend_limit", 0),
+                addresses={"on": bool(kept.get("addresses"))},
+            )
+        answered = super().agents(request, rest)
+        if request.method == "POST" and answered.status_code == 200:
+            made = list(self.deployments.values())[-1]
+            made.update(principal_uid="principal-1", addresses=False)
+        return answered
+
+    def at_its_host(self, request: httpx.Request) -> httpx.Response:
+        """The agent's host: its session API, which opens a session of its deployment alone."""
+        body = json.loads(request.content)
+        deployment = next(iter(self.deployments.values()))
+        if (
+            request.url.path.endswith("/sessions")
+            and body.get("deployment_uid") != (deployment["uid"])
+        ):
+            return _answer(409, detail="It runs as a deployment.")
+        said = body.get("opener") or body.get("text")
+        events = [
+            {"type": "CUSTOM", "name": "agent.session", "value": {"uid": SESSION}},
+            {"type": "TEXT_MESSAGE_CONTENT", "messageId": "m", "delta": f"To {said}"},
+            {"type": "RUN_FINISHED", "threadId": SESSION, "runId": "r"},
+        ]
+        return httpx.Response(
+            200, text="".join(f"data: {json.dumps(e)}\n\n" for e in events)
+        )
+
+    # --- the SDK's client ---
+
+    def create_agent(self, **asked: Any) -> Dict[str, Any]:
+        uid = new_ulid()
+        self.keep(uid, asked["name"], {**asked["beside_spec"], "spec": asked["spec"]})
+        self.objects[uid].update(
+            access="owner",
+            phase="draft",
+            launch={
+                "billing_entity": asked["billing_entity"],
+                "max_credits": asked["max_credits"],
+                "engine": {"name": "datalayer"},
+            },
+        )
+        return self.objects[uid]
+
+    def delete_agent(self, uid: str) -> None:
+        del self.objects[uid]
+
+    def list_agents(self, phase: Any = None) -> List[Dict[str, Any]]:
+        return [self.view(uid) for uid in self.objects if uid != "app-1"]
+
+    def _get_api_key(self) -> str:
+        return TOKEN
+
+    urls = SimpleNamespace(
+        iam_url="http://platform",
+        runtimes_url="http://platform",
+        ai_agents_url="http://platform",
+        spacer_url="http://platform",
+    )
+
+
+@pytest.fixture
+def platform(monkeypatch: pytest.MonkeyPatch) -> Iterator[Hosted]:
+    from agent_runtimes.agent import launch
+
+    monkeypatch.delenv("DATALAYER_COMPANY_HOSTS_DOMAIN", raising=False)
+    monkeypatch.delenv("DATALAYER_UI_URL", raising=False)
+    fake = Hosted()
+    http = httpx.Client(
+        transport=httpx.MockTransport(fake.handle),
+        headers={"Authorization": f"Bearer {TOKEN}"},
+    )
+
+    def store(*_: Any) -> AgentStore:
+        return AgentStore("http://platform", TOKEN, client=http)
+
+    monkeypatch.setattr(launch, "make_client", lambda: (fake, TOKEN))
+    monkeypatch.setattr(agentspecs, "_store", store)
+    monkeypatch.setattr(agent_list, "_hosted_by", store)
+    runtimes.use_clients(datalayer=fake, runtime=http)
+    yield fake
+    runtimes.use_clients()
+
+
+def _cli(*args: str, **more: Any) -> Any:
+    from agent_runtimes.__main__ import app
+
+    return runner.invoke(app, list(args), **more)
+
+
+def _file(tmp_path: Path) -> str:
+    path = tmp_path / "books.yaml"
+    path.write_text(SPEC)
+    return str(path)
+
+
+def _deployed(tmp_path: Path, *more: str) -> Dict[str, Any]:
+    result = _cli(
+        "specs",
+        "deploy",
+        _file(tmp_path),
+        *("--slug", "books", "--run-for", "team:finance"),
+        *("--always-on", "--spend-limit", "20", "--addresses", "--json"),
+        *more,
+    )
+    assert result.exit_code == 0, result.output
+    said: Dict[str, Any] = json.loads(result.stdout)
+    return said
+
+
+# --- who it runs for ----------------------------------------------------------------
+
+
+def test_an_agent_runs_for_me_an_organization_or_a_team_of_mine() -> None:
+    assert hosted.run_for("me", PEOPLE) == {"type": "user", "uid": ME, "handle": "ana"}
+    team = {
+        "type": "team",
+        "uid": TEAM,
+        "handle": "finance",
+        # A team's organization is named: its policies apply too.
+        "source_organization_uid": ORG,
+        "source_organization_handle": "acme",
+    }
+    assert hosted.run_for("team:finance", PEOPLE) == team
+    assert hosted.run_for(f"team:{TEAM.lower()}", PEOPLE) == team
+    assert hosted.run_for("organization:@acme", PEOPLE)["uid"] == ORG
+    assert hosted.entity_says(team) == "@finance (team of @acme)"
+
+
+@pytest.mark.parametrize(
+    ("said", "why"),
+    [
+        ("team:legal", "not a member of the team “legal”. Your teams: finance, sales."),
+        ("team:acme", "not a member of the team “acme”"),
+        ("organization:other", "Your organizations: acme."),
+        ("finance", "An agent runs for me, team:"),
+        ("team:", "not a member of the team “”"),
+    ],
+)
+def test_who_i_am_not_a_member_of_is_refused(said: str, why: str) -> None:
+    with pytest.raises(HostedRefused) as refused:
+        hosted.run_for(said, PEOPLE)
+    assert why in str(refused.value)
+
+
+def test_two_teams_of_one_name_are_told_apart_by_their_uid() -> None:
+    twins = People(
+        ME, "ana", (*MEMBERSHIPS, {"type": "team", "uid": "T2", "handle": "finance"})
+    )
+    with pytest.raises(HostedRefused, match="name one by its uid"):
+        hosted.run_for("team:finance", twins)
+
+
+# --- deploy -------------------------------------------------------------------------
+
+
+def test_a_file_is_deployed_for_a_team_private_at_its_addresses(
+    platform: Hosted, tmp_path: Path
+) -> None:
+    said = _deployed(tmp_path)
+    uid = said["agent_uid"]
+    agent = platform.objects[uid]
+    # The Operator's agent holds who it runs for; its definition keeps what is lent.
+    assert agent["launch"]["billing_entity"]["uid"] == TEAM
+    assert agent["launch"]["billing_entity"]["source_organization_uid"] == ORG
+    assert agent["launch"]["max_credits"] == 20
+    assert platform.drafts[uid]["spec"]["mcp_servers"] == [
+        {"server": "odoo:0.0.1", "as": "user", "lent": True}
+    ]
+    assert platform.drafts[uid]["source"] == SPEC
+    # Its deployment holds its address, always on and the limit.
+    [kept] = platform.deployments.values()
+    assert (kept["agent_uid"], kept["slug"], kept["version"]) == (uid, "books", 1)
+    assert (kept["always_on"], kept["spend_limit"], kept["addresses"]) == (
+        True,
+        20,
+        True,
+    )
+    assert "visibility" not in kept
+    assert agent["sharing"] == {"public": False, "access": {}}
+    assert said["addresses"] == {
+        "agent": "https://books.agent.datalayer.ai",
+        "mcp": "https://books.mcp.datalayer.ai/mcp",
+        "api": "https://books.api.datalayer.ai",
+        "web": "https://books.web.datalayer.ai",
+        "a2a": "https://books.agent.datalayer.ai/a2a/",
+    }
+    # Again by its uid: the same agent, for the same team; for another, refused.
+    again = _cli("specs", "deploy", uid, "--run-for", "team:finance")
+    assert again.exit_code == 0, again.output
+    assert "Already at version 1." in again.output
+    assert "runs for @finance (team of @acme)" in again.output
+    assert "Shared with: private" in again.output
+    other = _cli("specs", "deploy", uid, "--run-for", "team:sales")
+    assert other.exit_code == 1
+    assert "chosen when it was made and never changed" in other.output
+    assert len(platform.deployments) == 1
+
+
+def test_one_spec_is_deployed_once_per_team(platform: Hosted, tmp_path: Path) -> None:
+    first = _deployed(tmp_path, "--name", "Books of finance")
+    result = _cli(
+        "specs",
+        "deploy",
+        _file(tmp_path),
+        *("--slug", "books-sales", "--run-for", "team:sales", "--max-credits", "2"),
+    )
+    assert result.exit_code == 0, result.output
+    teams = {
+        a["launch"]["billing_entity"]["uid"]
+        for uid, a in platform.objects.items()
+        if uid != "app-1"
+    }
+    assert teams == {TEAM, OTHER_TEAM}
+    assert platform.objects[first["agent_uid"]]["name"] == "Books of finance"
+
+
+@pytest.mark.parametrize(
+    ("more", "why"),
+    [
+        (("--run-for", "team:legal", "--spend-limit", "5"), "not a member of the team"),
+        (("--slug", "taken", "--spend-limit", "5"), "is another agent's"),
+        (("--slug", "books"), "Say the most a new agent may reserve"),
+    ],
+)
+def test_what_is_refused_makes_nothing(
+    platform: Hosted, tmp_path: Path, more: tuple, why: str
+) -> None:
+    result = _cli("specs", "deploy", _file(tmp_path), *more)
+    assert result.exit_code == 1 and why in result.output
+    assert list(platform.objects) == ["app-1"] and not platform.deployments
+
+
+def test_an_agent_made_for_a_deployment_refused_is_not_left(
+    platform: Hosted, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refused(*_: Any) -> None:
+        raise HostedRefused("Refused there.")
+
+    monkeypatch.setattr(AgentStore, "create", refused)
+    result = _cli("specs", "deploy", _file(tmp_path), "--spend-limit", "5")
+    assert result.exit_code == 1 and "Refused there." in result.output
+    assert "was deleted" in result.output and list(platform.objects) == ["app-1"]
+
+
+# --- share, ls, get -----------------------------------------------------------------
+
+
+def test_it_is_shared_with_the_team_listed_and_shared_no_more(
+    platform: Hosted, tmp_path: Path
+) -> None:
+    uid = _deployed(tmp_path)["agent_uid"]
+    shown = _cli("share", "books")
+    assert shown.stdout.strip() == "Books is shared with: private."
+    shared = _cli("share", "books", "--team", "finance")
+    assert shared.exit_code == 0, shared.output
+    assert shared.stdout.strip() == "Books is shared with: team @finance (execute)."
+    access = platform.objects[uid]["sharing"]["access"]
+    assert access["execute"]["teamUids"] == [TEAM]
+    assert platform.objects[uid]["sharing"]["public"] is False
+
+    listed = _cli("ls")
+    assert "finance (team)" in listed.stdout
+    assert "https://books.agent.datalayer.ai" in listed.stdout
+    assert "team @finance (execute)" in listed.stdout
+    got = json.loads(_cli("get", "https://books.agent.datalayer.ai", "--json").stdout)
+    assert (got["uid"], got["runs_for"]["uid"]) == (uid, TEAM)
+    assert got["addresses"]["api"] == "https://books.api.datalayer.ai"
+    assert "Runs for:    @finance (team of @acme)" in _cli("get", uid).stdout
+
+    # At one level: named at another, it moves; a person beside it.
+    _cli("share", uid, "--team", "finance", "--user", "@ben", "--level", "view")
+    access = platform.objects[uid]["sharing"]["access"]
+    assert access["execute"]["teamUids"] == []
+    assert (access["view"]["teamUids"], access["view"]["userUids"]) == (
+        [TEAM],
+        ["ben-uid"],
+    )
+    gone = _cli("share", uid, "--team", "finance", "--user", "ben", "--remove")
+    assert gone.stdout.strip() == "Books is shared with: private."
+
+
+def test_a_sharing_is_refused_in_a_sentence(platform: Hosted, tmp_path: Path) -> None:
+    uid = _deployed(tmp_path)["agent_uid"]
+    before = json.dumps(platform.objects[uid]["sharing"])
+    for args, why in [
+        (("books", "--team", "legal"), "not a member of the team"),
+        (("books", "--team", "finance", "--level", "own"), "view, execute or update"),
+        (("books", "--team", "finance", "--remove"), "It is not shared with the team"),
+        (("books", "--user", "nobody"), "Nobody on Datalayer is “nobody”."),
+        (("books", "--remove"), "Say who it is shared with no more"),
+        (("books", "--team", "finance", "--show"), "--show changes nothing"),
+        (("elsewhere", "--show"), "None of your agents is deployed at"),
+    ]:
+        result = _cli("share", *args)
+        assert result.exit_code == 1, args
+        assert why in result.output, result.output
+    assert json.dumps(platform.objects[uid]["sharing"]) == before
+
+
+# --- asking it at its address ---------------------------------------------------------
+
+
+def test_the_key_is_sent_to_an_agent_s_address_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("DATALAYER_COMPANY_HOSTS_DOMAIN", raising=False)
+    assert hosted.slug_of_address("https://books.agent.datalayer.ai/") == "books"
+    for elsewhere in (
+        "http://books.agent.datalayer.ai",
+        "https://books.agent.datalayer.ai.example.com",
+        "https://books.agent.example.com",
+        "https://books.mcp.datalayer.ai/mcp",
+        "https://books.agent.datalayer.ai:8443",
+        "https://books.agent.datalayer.ai@example.com",
+        "https://a.b.agent.datalayer.ai",
+        "http://localhost:8000/api/v1/ag-ui/chat/",
+    ):
+        assert hosted.slug_of_address(elsewhere) is None, elsewhere
+
+
+def test_a_member_asks_it_in_a_session_of_theirs(
+    platform: Hosted, tmp_path: Path
+) -> None:
+    said = _deployed(tmp_path)
+    platform.visitor = True
+    platform.asked.clear()
+    url = "https://books.agent.datalayer.ai"
+    asked = _cli("ask", url, "which bills?", "--json")
+    assert asked.exit_code == 0, asked.output
+    turn = json.loads(asked.stdout)
+    assert (turn["answer"], turn["status"]) == ("To which bills?", "completed")
+    assert (turn["transport"], turn["session_uid"]) == ("ag-ui", SESSION)
+    there = platform.asked[-1]
+    assert str(there.url) == f"{url}/api/v1/agents/{said['agent_uid']}/sessions"
+    assert json.loads(there.content)["deployment_uid"] == said["deployment_uid"]
+    # Not let act in their name: said, nothing given for them.
+    assert "goes without odoo:0.0.1" in asked.output and platform.acting == []
+
+    next_turn = _cli("ask", "books", "and then?", "--session", SESSION, "--in-my-name")
+    assert next_turn.exit_code == 0, next_turn.output
+    assert platform.asked[-1].url.path.endswith(f"/sessions/{SESSION}/messages")
+    assert platform.acting == [
+        {
+            "principal_uid": "principal-1",
+            "deployment_uid": said["deployment_uid"],
+            "state": "standing",
+        }
+    ]
+    assert "goes without" not in _cli("ask", "books", "again").output
+
+
+def test_its_owner_is_told_what_it_goes_without_too(
+    platform: Hosted, tmp_path: Path
+) -> None:
+    _deployed(tmp_path)
+    asked = _cli("ask", "books", "which bills?")
+    assert asked.exit_code == 0, asked.output
+    assert "goes without odoo:0.0.1" in asked.output
+
+
+def test_who_may_not_talk_to_it_is_told_why_and_it_is_not_asked(
+    platform: Hosted, tmp_path: Path
+) -> None:
+    _deployed(tmp_path)
+    platform.visitor = True
+    platform.session = {"opens": False, "reason": "You may see it, not talk to it."}
+    refused = _cli("ask", "books", "hello")
+    assert refused.exit_code == 1
+    assert "You may see it, not talk to it." in refused.output
+    assert "nothing at this address" in _cli("ask", "nobody", "hello").output
+    assert not any(r.url.host.endswith("datalayer.ai") for r in platform.asked)
+
+
+def test_its_owner_is_told_its_addresses_are_off(
+    platform: Hosted, tmp_path: Path
+) -> None:
+    said = _deployed(tmp_path)
+    platform.deployments[said["deployment_uid"]]["addresses"] = False
+    refused = _cli("ask", "books", "hello")
+    assert refused.exit_code == 1 and "--addresses" in refused.output
+
+
+def test_connect_holds_a_conversation_at_an_address(
+    platform: Hosted, tmp_path: Path
+) -> None:
+    _deployed(tmp_path)
+    platform.visitor = True
+    # Let it act in their name: yes; then two turns of one session.
+    result = _cli(
+        "connect",
+        "https://books.agent.datalayer.ai",
+        input="y\nwhich bills?\nand then?\nquit\n",
+    )
+    assert result.exit_code == 0, result.output
+    assert "To which bills?" in result.output and "To and then?" in result.output
+    assert len(platform.acting) == 1
+    paths = [r.url.path for r in platform.asked if r.url.host.endswith("datalayer.ai")]
+    assert paths[0].endswith("/sessions")
+    assert paths[1].endswith(f"/sessions/{SESSION}/messages")
+
+
+def test_connect_lets_nothing_act_without_a_yes(
+    platform: Hosted, tmp_path: Path
+) -> None:
+    _deployed(tmp_path)
+    platform.visitor = True
+    result = _cli("connect", "https://books.agent.datalayer.ai", input="\nquit\n")
+    assert result.exit_code == 0, result.output
+    assert platform.acting == [] and "goes without odoo:0.0.1" in result.output

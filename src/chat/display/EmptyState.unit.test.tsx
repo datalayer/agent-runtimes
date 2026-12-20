@@ -48,6 +48,34 @@ describe('groupSuggestions', () => {
 });
 
 describe('ChatEmptyState', () => {
+  it('offers an opener that says what it does as a button, its words in full', () => {
+    const submit = vi.fn();
+    const { container, getByRole } = render(
+      <ChatEmptyState
+        description="d"
+        suggestions={[
+          {
+            title: 'Overdue bills',
+            message: 'Show the overdue bills',
+            description: 'Oldest first',
+            group: 'Bills',
+            Icon: () => <svg data-testid="icon" />,
+          },
+        ]}
+        onSuggestionSubmit={submit}
+      />,
+    );
+    const choice = getByRole('button', {
+      name: /Overdue bills\s*Oldest first/,
+    });
+    expect(choice.tagName).toBe('BUTTON');
+    expect(container.querySelector('[data-chat-choices]')).toBeTruthy();
+    fireEvent.click(choice);
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Show the overdue bills' }),
+    );
+  });
+
   it('draws the team’s openers, then the member’s own under its name', () => {
     const submit = vi.fn();
     const { container, getByText } = render(

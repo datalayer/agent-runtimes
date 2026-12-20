@@ -104,7 +104,7 @@ export function agentParts(data: unknown): AgentPart[] {
     if (typeof connection === 'string' && connection.startsWith('!')) {
       return;
     }
-    // A ref, or `{server, access, as, only}`.
+    // A ref, or `{server, access, as, only, lent}`.
     const c = (
       typeof connection === 'string'
         ? { server: connection }
@@ -120,6 +120,7 @@ export function agentParts(data: unknown): AgentPart[] {
         Array.isArray(c.only) && c.only.length
           ? `only ${(c.only as string[]).join(', ')}`
           : '',
+        c.lent === true ? 'lent by its owner' : '',
       ]
         .filter(Boolean)
         .join(' · '),

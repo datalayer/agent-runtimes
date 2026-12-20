@@ -548,10 +548,15 @@ except Exception as exc:  # noqa: BLE001
 for _group in COMMAND_GROUPS:
     app.add_typer(import_module(_group).app)
 
-# `agent ls`: your agents on Datalayer (the Operator's `Agent` objects you own).
-app.command("ls")(
-    import_module("agent_runtimes.commands.agent_list").list_agents_command
-)
+# `agent ls`, `agent get`, `agent share`: your agents on Datalayer (the Operator's
+# `Agent` objects you own), where each is deployed and who may reach it.
+_agent_list = import_module("agent_runtimes.commands.agent_list")
+app.command("ls")(_agent_list.list_agents_command)
+app.command("get")(_agent_list.get_agent_command)
+app.command("share")(_agent_list.share_command)
+
+# `agent ask`: one question to an agent at its address, as yourself.
+app.command("ask")(import_module("agent_runtimes.commands.ask").ask)
 
 
 @app.command()

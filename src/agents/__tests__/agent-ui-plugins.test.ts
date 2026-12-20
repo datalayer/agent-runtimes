@@ -18,6 +18,7 @@ import {
   agentUiChoicesOf,
   agentUiChromeOf,
   agentUiIdsOf,
+  agentUiOpenersOf,
   agentUiPluginsFor,
   lockedUiOf,
   lockedUiPluginsFor,
@@ -104,6 +105,20 @@ describe('the chat’s UI, merged', () => {
     }).map(nameOf);
     expect(shopper).toContain('@datalayer/agent-plugin-shopping-basket');
     expect(shopper).not.toContain('@datalayer/agent-plugin-poppy-purchase');
+  });
+
+  it('gives a UI the settings its choice says, over its defaults', () => {
+    const settings = { language: 'fr' };
+    const choice = { plugin: 'accounting-actions', settings } as never;
+    const [ref] = agentUiPluginsFor([choice]);
+    expect(nameOf(ref)).toBe('@datalayer/agent-plugin-accounting-actions');
+    expect((ref as { config?: unknown }).config).toEqual(settings);
+    // The same for the openers of a `Chat`, in the chat's language unsaid.
+    expect(agentUiOpenersOf([choice], 'en')[0].text).toBe('Factures à payer');
+    expect(agentUiOpenersOf(['accounting-actions'], 'en')[0].text).toBe(
+      'Unpaid bills',
+    );
+    expect(agentUiOpenersOf(['invoice-approval', 'nope'], 'en')).toEqual([]);
   });
 
   it('passes over the UI every chat has and an id it does not know', () => {

@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from agent_runtimes.specs.backend_tools import get_backend_tool_spec
 from agent_runtimes.tools import cards
 
@@ -149,6 +151,75 @@ def test_the_invoices_card_names_its_company_and_sums_the_drafts_here():
     assert shown["invoices"][1]["currency"] == "EUR"
     assert shown["drafts"] == 2
     assert shown["draft_totals"] == [{"currency": "EUR", "total": 1310.0}]
+
+
+def test_the_invoices_card_says_what_is_still_due_and_how_late_it_is(monkeypatch):
+    monkeypatch.setattr(cards, "_today", lambda: date(2026, 12, 20))
+    bill = {"state": "posted", "move_type": "in_invoice", "currency": "EUR"}
+    shown = cards.show_invoices(
+        [
+            # Late by 10 days, partly paid: what is left on it, not its total.
+            {
+                **bill,
+                "id": 1,
+                "total": 300,
+                "amount_due": 100.5,
+                "payment_state": "partial",
+                "due_date": "2026-12-10",
+            },
+            # Due today: not late yet.
+            {
+                **bill,
+                "id": 2,
+                "total": 50,
+                "payment_state": "not_paid",
+                "due_date": "2026-12-20",
+            },
+            # A credit note lowers what is due, and is never late.
+            {
+                **bill,
+                "id": 3,
+                "total": 20,
+                "move_type": "in_refund",
+                "payment_state": "not_paid",
+                "due_date": "2026-11-01",
+            },
+            # Paid, and a draft past its date: nothing due on either.
+            {
+                **bill,
+                "id": 4,
+                "total": 9,
+                "payment_state": "paid",
+                "due_date": "2026-01-01",
+            },
+            # Odoo says an unset field as false.
+            {
+                **bill,
+                "id": 5,
+                "total": 7,
+                "state": "draft",
+                "due_date": "2026-01-01",
+                "number": False,
+                "payment_state": "not_paid",
+            },
+            # Partly paid, what is left not given: late, and in no total.
+            {
+                **bill,
+                "id": 6,
+                "total": 1000,
+                "payment_state": "partial",
+                "due_date": "2026-12-19",
+            },
+        ],
+        "Sample Company A",
+    )
+    assert shown["as_of"] == "2026-12-20"
+    assert [row["days_overdue"] for row in shown["invoices"]] == [10, 0, 0, 0, 0, 1]
+    assert shown["overdue"] == 2
+    assert shown["due_totals"] == [{"currency": "EUR", "total": 130.5}]
+    assert shown["overdue_totals"] == [{"currency": "EUR", "total": 100.5}]
+    assert shown["draft_totals"] == [{"currency": "EUR", "total": 7.0}]
+    assert shown["invoices"][4]["number"] == ""
 
 
 def test_the_invoices_card_shows_an_empty_company():

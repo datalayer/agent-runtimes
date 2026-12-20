@@ -47,6 +47,14 @@ def test_what_an_application_uses():
     assert protocols_used({}) == {}
 
 
+def test_a_connection_its_owner_lends_is_said():
+    lent = {"server": "odoo:0.0.1", "as": "user", "lent": True}
+    used = protocols_used({"mcp_servers": [lent, "tavily:0.0.1"]})
+    assert used["mcp"] == (
+        "reaches 2 connection(s): odoo:0.0.1 (as: user, lent by its owner), tavily:0.0.1"
+    )
+
+
 def test_what_an_application_uses_of_pact_and_a2a():
     used = protocols_used(
         {

@@ -32,9 +32,14 @@
  */
 
 import type { ComponentType } from 'react';
-import type { PluginRef } from '@datalayer/reactor';
+import {
+  configurePlugin,
+  type PluginRef,
+  type ReactorPlugin,
+} from '@datalayer/reactor';
 import { UI_CATALOGUE } from '../specs/ui';
 import type { UiChoice } from '../types/agentspecs';
+import type { ChatSuggestionItem } from './core';
 import { ANONYMOUS_WORDS } from '../chat/anonymous/anonymousMode';
 import {
   CHROME_SLOTS,
@@ -44,6 +49,11 @@ import {
   type ChromeComponentProps,
   type ChromePlacement,
 } from './toolCards/chrome';
+import {
+  AccountingActions,
+  accountingActionsPlugin,
+  accountingOpeners,
+} from './plugins/accounting-actions';
 import { awsHeaderPlugin } from './plugins/aws-header';
 import { AwsSavingsPlugin } from './plugins/aws-savings';
 import {
@@ -139,6 +149,15 @@ export type AgentUiPlugin = {
   chrome?: (placement: ChromePlacement, tab?: string) => PluginRef;
   /** What it draws in the chat's chrome (`Chat`, outside an Agent workspace). */
   Chrome?: ComponentType<ChromeComponentProps>;
+  /**
+   * What it offers to ask on the empty conversation of a `Chat`, in the
+   * language the chat speaks. In an Agent workspace its plugin contributes
+   * the same to `AgentChatSuggestion`.
+   */
+  openers?: (
+    language: string,
+    settings?: Record<string, unknown>,
+  ) => ChatSuggestionItem[];
 };
 
 /** Each agent UI plugin, by its UI spec's id. */
@@ -212,6 +231,13 @@ export const AGENT_UI_PLUGINS: Readonly<Record<string, AgentUiPlugin>> = {
   'invoice-approval': {
     needsConnection: false,
     message: InvoiceApprovalPlugin,
+  },
+  // The same agent's buttons: each sends its request as the person's turn.
+  'accounting-actions': {
+    needsConnection: false,
+    chrome: accountingActionsPlugin,
+    Chrome: AccountingActions,
+    openers: accountingOpeners,
   },
   'trial-balance': { needsConnection: false, message: TrialBalancePlugin },
   'vat-summary': { needsConnection: false, message: VatSummaryPlugin },
@@ -359,7 +385,7 @@ export const PRESET_UI_LOCKED: Readonly<Record<string, string>> = {
   'browser-session': ANONYMOUS_WORDS.locked.linkedin,
 };
 
-import { placementOf, type AgentUiChoice } from './agentUiChoices';
+import { placementOf, settingsOf, type AgentUiChoice } from './agentUiChoices';
 
 // The agent's UI choices, read from its spec without loading any plugin
 // (`agents/agentUiChoices`): kept apart so that a page listing them (the
@@ -442,7 +468,10 @@ export function agentUiPluginsFor(
     }
     if (plugin) {
       seen.add(choice.plugin);
-      plugins.push(plugin);
+      const settings = settingsOf(choice);
+      plugins.push(
+        settings ? configurePlugin(plugin as ReactorPlugin, settings) : plugin,
+      );
     }
   }
   return plugins;
@@ -480,6 +509,30 @@ export function agentUiChromeOf(
     }
   }
   return placed;
+}
+
+/**
+ * What these choices offer to ask on the empty conversation of a `Chat`, in
+ * the order named; none when no UI offers any, and the chat's own stand.
+ */
+export function agentUiOpenersOf(
+  given: ReadonlyArray<string | UiChoice | AgentUiChoice> | undefined,
+  language: string,
+  options: { anonymous?: boolean } = {},
+): ChatSuggestionItem[] {
+  const seen = new Set<string>();
+  return (given ?? []).map(asChoice).flatMap(choice => {
+    const entry = AGENT_UI_PLUGINS[choice.plugin];
+    if (
+      !entry?.openers ||
+      seen.has(choice.plugin) ||
+      (options.anonymous && entry.needsConnection)
+    ) {
+      return [];
+    }
+    seen.add(choice.plugin);
+    return entry.openers(language, settingsOf(choice));
+  });
 }
 
 /**

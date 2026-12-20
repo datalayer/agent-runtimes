@@ -1139,6 +1139,105 @@ export const A2UI_VIEW_UI_0_0_1: UISpec = {
   components: [],
 };
 
+export const ACCOUNTING_ACTIONS_UI_0_0_1: UISpec = {
+  id: 'accounting-actions',
+  version: '0.0.1',
+  name: 'Accounting actions',
+  description:
+    'Buttons for the accounting requests made every day (unpaid bills, overdue bills, drafts to approve, unpaid customer invoices, this month, the company): choices on the empty conversation, then one line over the composer. Each sends its request as your turn; the plugin calls no tool. In French and English.',
+  emoji: '🔘',
+  octicon: 'checklist',
+  plugin: '@datalayer/agent-plugin-accounting-actions',
+  folder: 'accounting-actions',
+  implementation: {
+    package: '@datalayer/agent-runtimes',
+    module: 'lib/agents/plugins/accounting-actions',
+    export: 'accountingActionsPlugin',
+    kind: 'factory',
+  },
+  contributions: {
+    slots: [],
+    points: ['agent.chat.suggestion', 'agent.prompt.panel'],
+    commands: [],
+  },
+  contributionPoints: [],
+  settings: {
+    type: 'object',
+    properties: {
+      language: {
+        type: 'string',
+        title: 'Language',
+        description:
+          'The language of the buttons and of their requests, fr or en; empty, the language the chat speaks.',
+        enum: ['', 'en', 'fr'],
+        default: '',
+      },
+      actions: {
+        type: 'array',
+        title: 'Buttons',
+        description:
+          "The buttons, in order, in place of the plugin's own; empty, its own. One that names the id of one of its own (unpaid-bills, overdue-bills, drafts, unpaid-customer-invoices, this-month, company) changes only what it says; a new one has a label and a prompt.",
+        default: [],
+        items: {
+          type: 'object',
+          properties: {
+            id: {
+              type: 'string',
+              title: 'Id',
+              description:
+                "One of the plugin's own, to keep or change it, or a new one's.",
+            },
+            label: {
+              type: 'string',
+              title: 'Label',
+              description: 'Its words on the button.',
+            },
+            description: {
+              type: 'string',
+              title: 'Description',
+              description:
+                'What it shows, in a line, on the empty conversation.',
+            },
+            prompt: {
+              type: 'string',
+              title: 'Request',
+              description:
+                "What is sent as the person's turn; {today}, {month_start} and {month_end} are filled with their dates.",
+            },
+            icon: {
+              type: 'string',
+              title: 'Icon',
+              description: 'Its octicon.',
+              enum: [
+                'alert',
+                'calendar',
+                'checklist',
+                'clock',
+                'credit-card',
+                'file',
+                'organization',
+                'people',
+                'question',
+                'search',
+              ],
+            },
+            group: {
+              type: 'string',
+              title: 'Group',
+              description:
+                'The heading it stands under on the empty conversation; the line over the composer is divided between groups.',
+            },
+          },
+        },
+      },
+    },
+  },
+  renderers: [],
+  placements: ['footer'],
+  catalog: '',
+  components: [],
+};
+
 export const AGENTSPECS_UI_0_0_1: UISpec = {
   id: 'agentspecs',
   version: '0.0.1',
@@ -2419,7 +2518,7 @@ export const INVOICE_APPROVAL_UI_0_0_1: UISpec = {
   version: '0.0.1',
   name: 'Invoice approval',
   description:
-    "The invoices of the session's company as the agent read them in Odoo, with Approve on each draft; each approval is sent back as your next turn and the agent posts that invoice through its tools (show_invoices).",
+    "The invoices of the session's company as the agent read them in Odoo, the overdue first, with what is still due, Details on each and Approve on each draft; each press is sent back as your next turn and the agent posts an approved invoice through its tools (show_invoices). What a policy refuses, or an approval holds, is said in a sentence.",
   emoji: '🧾',
   octicon: 'file',
   plugin: '@datalayer/agent-plugin-invoice-approval',
@@ -4101,6 +4200,7 @@ export const X_POST_PREVIEW_UI_0_0_1: UISpec = {
 export const UI_CATALOGUE: Record<string, UISpec> = {
   'a2ui-surface': A2UI_SURFACE_UI_0_0_1,
   'a2ui-view': A2UI_VIEW_UI_0_0_1,
+  'accounting-actions': ACCOUNTING_ACTIONS_UI_0_0_1,
   agentspecs: AGENTSPECS_UI_0_0_1,
   'analysis-header': ANALYSIS_HEADER_UI_0_0_1,
   'app-activity': APP_ACTIVITY_UI_0_0_1,

@@ -25919,6 +25919,7 @@ export const SHARED_ACCOUNTING_AGENT_0_0_1: AgentSpec = {
       access: 'read',
       as: 'user',
       only: ['odoo_list_companies', 'odoo_get_context'],
+      lent: true,
     },
     {
       server: 'odoo-accounting:0.0.1',
@@ -25929,6 +25930,7 @@ export const SHARED_ACCOUNTING_AGENT_0_0_1: AgentSpec = {
         'odoo_accounting_get_invoice',
         'odoo_accounting_post_invoice',
       ],
+      lent: true,
     },
   ],
   skills: [],

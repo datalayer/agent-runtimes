@@ -130,6 +130,10 @@ class RuntimePlace(Place):
     where: str = "cloud"
     client: Any = None
     """An ``httpx`` client standing in for the network (a test)."""
+    deployment_uid: str = ""
+    """The deployment its agent serves, when the caller knows it: the runtime
+    says it to its owner alone, and somebody it is shared with learns it where
+    they learn its address (`agents.hosted.at_address`)."""
 
     @property
     def url(self) -> str:
@@ -198,6 +202,8 @@ class RuntimePlace(Place):
         SessionsRefused
             When the runtime cannot say (it does not answer, or IAM does not).
         """
+        if self.deployment_uid:
+            return {"deployment_uid": self.deployment_uid}
         listed = await self._read("/api/v1/runtime-agents")
         agents = (
             (listed.json() or {}).get("agents") or []

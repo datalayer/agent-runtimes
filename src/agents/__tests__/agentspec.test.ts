@@ -91,6 +91,24 @@ describe('reading an Agentspec', () => {
     expect(dumpAgentspec(plain).interface ?? {}).not.toHaveProperty('actions');
   });
 
+  it('reads and writes a connection its owner lends, said only when it is', () => {
+    const lent = { server: 'odoo:0.0.1', as: 'user', lent: true };
+    const own = { server: 'odoo-accounting:0.0.1', as: 'user', lent: false };
+    const { app, problems } = parseAgentspec({
+      id: 'a',
+      name: 'A',
+      kind: 'chat',
+      mcp_servers: [lent, own],
+    });
+    expect(problems).toEqual([]);
+    expect(app.mcpServers[0].lent).toBe(true);
+    expect(app.mcpServers[1]).not.toHaveProperty('lent');
+    expect(dumpAgentspec(app).mcp_servers).toEqual([
+      lent,
+      { server: 'odoo-accounting:0.0.1', as: 'user' },
+    ]);
+  });
+
   it('gives a kind its layout, and a retention its days', () => {
     const { app } = parseAgentspec({ id: 'w', name: 'W', kind: 'worker' });
     expect(app.interface.layout).toBe('split');

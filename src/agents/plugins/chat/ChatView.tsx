@@ -172,6 +172,7 @@ import {
   AgentFrontendTool,
   AgentRunProps,
   mergeChatExtras,
+  type ChatSuggestionItem,
   AgentSlots,
   agentServerOf,
   noRuntimeSaid,
@@ -230,7 +231,7 @@ import {
   newestIsAnswer,
   type AssistantSaying,
 } from '../../../chat/assistant/state';
-import { useChatWords } from '../../../chat/ChatLanguage';
+import { useChatLanguage, useChatWords } from '../../../chat/ChatLanguage';
 import { ComposerVoice } from '../../../voice/ComposerVoice';
 import { settledVoice, voiceAskedAs } from '../../../voice/chatVoice';
 import { useVoiceSettings } from '../../../voice/useVoiceSettings';
@@ -277,6 +278,7 @@ const NO_ANONYMOUS: ChatAnonymous = {};
 
 export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   const chatText = useChatWords();
+  const chatLanguage = useChatLanguage();
   /* The active theme's own colours. Read from the store rather than a
      provider, so a workspace mounted without the addons theme still gets the
      default palette instead of throwing. */
@@ -1159,7 +1161,8 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   const hiddenOpeners = chatExtras.hiddenOpeners;
   const hideOpeners = chatExtras.hideOpeners;
   const liveOpeners = chatExtras.openers;
-  const suggestions = useMemo((): (AgentSuggestion & { group?: string })[] => {
+  const suggestions = useMemo((): (AgentSuggestion &
+    Pick<ChatSuggestionItem, 'group' | 'description' | 'Icon'>)[] => {
     if (hideOpeners) {
       return [];
     }
@@ -1174,7 +1177,8 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
       return offered(liveOpeners);
     }
     const contributed = suggestionEntries.flatMap(
-      entry => entry.value.suggestions,
+      entry =>
+        entry.value.suggestionsIn?.(chatLanguage) ?? entry.value.suggestions,
     );
     if (contributed.length > 0) {
       return offered(contributed);
@@ -1197,6 +1201,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
     ];
   }, [
     suggestionEntries,
+    chatLanguage,
     team,
     spec,
     member,
@@ -1220,6 +1225,8 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
         title: item.summary ?? item.text,
         message: (item as { message?: string }).message ?? item.text,
         group: item.group,
+        ...(item.description ? { description: item.description } : {}),
+        ...(item.Icon ? { Icon: item.Icon } : {}),
       })),
     [suggestions],
   );

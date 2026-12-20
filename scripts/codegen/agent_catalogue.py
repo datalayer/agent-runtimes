@@ -168,6 +168,10 @@ def load_specs(specs_dir: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         # What it says `null`: what it extends is reset, not inherited.
         if written[identity].resets:
             spec["resets"] = list(written[identity].resets)
+        # A connection says `lent` only when its owner lends it, as TypeScript does.
+        for connection in spec.get("mcp_servers") or []:
+            if not connection["lent"]:
+                del connection["lent"]
         # What TypeScript reads only when it is said: off, or none.
         deployment = spec.get("deployment") or {}
         if (deployment.get("hosted") or {}).get("avatar_alone") is False:

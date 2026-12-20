@@ -19,6 +19,8 @@ ROWS = [
         "phase": "paused",
         "engine": "datalayer",
         "billed_to": "eric (user)",
+        "address": "",
+        "shared_with": "private",
     }
 ]
 

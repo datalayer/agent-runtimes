@@ -711,20 +711,15 @@ def test_a_run_is_read_by_case_and_one_that_did_not_hold_says_so() -> None:
 
 class FakeStore:
     def __init__(self, spec: Dict[str, Any]) -> None:
-        from agent_runtimes.agents.deployments import AGENTSPEC_ITEM_FORMAT
         from agent_runtimes.agents.store import AgentItem
 
         self.app = AgentItem(
-            uid="app-1",
-            name="Desk",
-            description="",
-            space_id="s",
-            model={
-                "format": AGENTSPEC_ITEM_FORMAT,
-                "spec": spec,
-                "state": {"revision": 2},
-            },
+            uid="app-1", name="Desk", version=2, cut=1, model={"spec": spec}
         )
+        self.cut: List[Any] = []
+
+    def ensure_version(self, app: Any, version: int, reason: str) -> None:
+        self.cut.append((app.uid, version, reason))
 
     def item(self, uid: str) -> Any:
         return self.app
@@ -732,12 +727,14 @@ class FakeStore:
 
 def _cloud(
     monkeypatch: pytest.MonkeyPatch, engine: FakeEvals, saved: Dict[str, Any]
-) -> None:
+) -> FakeStore:
     from agent_runtimes.agent import launch
 
     monkeypatch.setattr(launch, "make_client", lambda: (engine, "token"))
-    monkeypatch.setattr(apps_command, "_store", lambda: FakeStore(saved))
+    store = FakeStore(saved)
+    monkeypatch.setattr(apps_command, "_store", lambda: store)
     monkeypatch.setattr(launch, "interactive", lambda: False)
+    return store
 
 
 def test_validate_on_datalayer_runs_the_saved_version(
@@ -745,7 +742,7 @@ def test_validate_on_datalayer_runs_the_saved_version(
 ) -> None:
     path = write(tmp_path, BASE)
     engine = FakeEvals(outcome="failed")
-    _cloud(monkeypatch, engine, BASE)
+    store = _cloud(monkeypatch, engine, BASE)
     result = runner.invoke(
         apps_command.app,
         ["validate", str(path), "--safety", "--cloud", "--agent", "app-1", "--yes"],
@@ -756,6 +753,8 @@ def test_validate_on_datalayer_runs_the_saved_version(
     )
     assert "Safety: 1 of 2 held. It cannot ship" in result.output
     assert engine.experiment["config"]["subject"]["version"] == 2
+    # The engine runs a version kept: the draft was cut as it.
+    assert store.cut == [("app-1", 2, "tested")]
 
 
 def test_on_datalayer_nothing_is_launched_without_a_yes_or_for_another_version(
@@ -763,7 +762,7 @@ def test_on_datalayer_nothing_is_launched_without_a_yes_or_for_another_version(
 ) -> None:
     path = write(tmp_path, BASE)
     engine = FakeEvals()
-    _cloud(monkeypatch, engine, BASE)
+    store = _cloud(monkeypatch, engine, BASE)
     unasked = runner.invoke(
         apps_command.app,
         ["validate", str(path), "--safety", "--cloud", "--agent", "app-1"],
@@ -771,7 +770,7 @@ def test_on_datalayer_nothing_is_launched_without_a_yes_or_for_another_version(
     assert unasked.exit_code == 3, unasked.output
     assert "Not without a yes: --yes launches it." in unasked.output
     assert "the launch was not made" in unasked.output
-    assert "create_launch" not in engine.calls
+    assert "create_launch" not in engine.calls and store.cut == []
 
     _cloud(monkeypatch, FakeEvals(), {**BASE, "name": "Desk, as saved"})
     other = runner.invoke(

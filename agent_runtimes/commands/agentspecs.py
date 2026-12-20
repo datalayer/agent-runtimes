@@ -746,6 +746,8 @@ def _attach_report(path: Path, report: Report, agentspec_uid: str) -> bool:
     # ai-agents' own origin: Spacer and ai-agents need not share one.
     base_url = str(make_client()[0].urls.ai_agents_url).rstrip("/")
     try:
+        # A report is kept against a version: the draft it was run on is cut first.
+        store.ensure_version(item, item.version, "tested")
         validation.attach(
             store.http,
             base_url,
@@ -753,7 +755,7 @@ def _attach_report(path: Path, report: Report, agentspec_uid: str) -> bool:
             version=item.version,
             report=ran,
         )
-    except validation.AttachRefused as refused:
+    except (DeployRefused, httpx.HTTPError, validation.AttachRefused) as refused:
         report.tests_says += f" Not attached: {refused}"
         return False
     report.tests_says += f" Attached to version {item.version} of {item.name}."
@@ -992,6 +994,13 @@ def _safety_in_cloud(
         return True
 
     def confirm(plan: Dict[str, Any]) -> bool:
+        if not agreed(plan):
+            return False
+        # The engine runs a version kept: the draft is cut as it first.
+        store.ensure_version(item, version, "tested")
+        return True
+
+    def agreed(plan: Dict[str, Any]) -> bool:
         if yes:
             return True
         estimate = plan.get("estimate") or {}
@@ -1023,7 +1032,12 @@ def _safety_in_cloud(
             confirm=confirm,
             log=None if quiet else (lambda line: console.print(line, highlight=False)),
         )
-    except (_safety.SafetyCloudRefused, httpx.HTTPError, TimeoutError) as refused:
+    except (
+        DeployRefused,
+        _safety.SafetyCloudRefused,
+        httpx.HTTPError,
+        TimeoutError,
+    ) as refused:
         report.safety_says = f"Safety: not asked. {refused}"
         return True
     if reading is None:
@@ -1908,8 +1922,11 @@ def apps_address(
 
 @app.command(name="deploy")
 def apps_deploy(
-    agentspec_uid: str = typer.Argument(
-        ..., help="The agent's id, as the Studio shows it."
+    agent: str = typer.Argument(
+        ...,
+        metavar="AGENT|FILE",
+        help="An agent of yours by its uid, or a spec file, an app.py or a catalogue "
+        "agentspec's id: a new agent is then made from it.",
     ),
     version: int = typer.Option(
         None,
@@ -1918,7 +1935,23 @@ def apps_deploy(
         help="The version to deploy; the latest saved by default.",
     ),
     slug: str = typer.Option(
-        None, "--slug", help="Its address, /apps/<slug>, on a first deploy."
+        None, "--slug", help="Its address, /agents/<slug>, on a first deploy."
+    ),
+    run_for: str = typer.Option(
+        None,
+        "--run-for",
+        metavar="me|team:NAME|organization:NAME",
+        help="Who a new agent runs for and is billed to, by uid or handle: that team's or "
+        "organization's policies then apply. Chosen when it is made, never changed.",
+    ),
+    name: str = typer.Option(
+        None, "--name", help="A new agent's name; its spec's unsaid."
+    ),
+    max_credits: float = typer.Option(
+        None,
+        "--max-credits",
+        min=0.01,
+        help="The most each launch of a new agent reserves; --spend-limit unsaid.",
     ),
     site: str = typer.Option(
         None,
@@ -1929,7 +1962,8 @@ def apps_deploy(
     visibility: str = typer.Option(
         None,
         "--visibility",
-        help="Who may open it: private, link or public (as the Ship tab says it).",
+        help="Who may open it: private, link or public (as the Ship tab says it). "
+        "A team, an organization or a person: agent share.",
     ),
     always_on: bool = typer.Option(
         None,
@@ -1941,6 +1975,12 @@ def apps_deploy(
         "--spend-limit",
         min=0,
         help="The most it may spend in a day, in credits.",
+    ),
+    addresses: bool = typer.Option(
+        None,
+        "--addresses/--no-addresses",
+        help="Answer at its four addresses, https://<slug>.agent|mcp|api|web.datalayer.ai, "
+        "for whoever it is shared with. Keeps it always on.",
     ),
     a2a: bool = typer.Option(
         None,
@@ -1955,54 +1995,118 @@ def apps_deploy(
         "--visitors/--no-visitors",
         help="Served over A2A and open to anyone with the link: visitors may ask it too.",
     ),
+    as_json: bool = typer.Option(
+        False, "--json", help="Print what was deployed as JSON."
+    ),
 ) -> None:
     """Deploy a version at the agent's hosted address.
 
     The deployment the Studio's Ship tab shows: deploying another version
-    moves it, and deploying a paused one resumes it. Prints the address and
-    the snippet that embeds it. With --visibility, --always-on,
-    --spend-limit, --a2a or --visitors, the deployment is then changed as
-    the Ship tab would change it, and where it answers over A2A is printed.
+    moves it, and deploying a paused one resumes it. Given a file, or a
+    catalogue agentspec, a new agent is made first, running for who --run-for
+    names. With --visibility, --always-on, --spend-limit, --addresses, --a2a
+    or --visitors, the deployment is then changed as the Ship tab would change
+    it. It is private until it is shared (agent share). Prints where it is.
     """
-    import logging
-
     import httpx
 
-    from agent_runtimes.agent.launch import NotSignedIn, make_client
+    from agent_runtimes.agent.launch import CloudRefused, NotSignedIn, make_client
     from agent_runtimes.agents.deployments import (
-        Deployments,
         DeployRefused,
         deploy,
         deployment_path,
     )
+    from agent_runtimes.agents.hosted import (
+        HostedRefused,
+        addresses_of,
+        entity_says,
+        sharing_says,
+    )
+    from agent_runtimes.client.agent_client import AgentRefusedError
 
-    logging.getLogger("httpx").setLevel(logging.WARNING)
-    try:
-        client, token = make_client()
-    except NotSignedIn as refused:
-        console.print(f"[red]✗[/red] {refused} Sign in with `datalayer sign in`.")
-        raise typer.Exit(1)
+    refusals = (
+        AgentRefusedError,
+        CloudRefused,
+        DeployRefused,
+        HostedRefused,
+        httpx.HTTPError,
+    )
     if visibility is not None and visibility not in ("private", "link", "public"):
         console.print(
-            "[red]✗[/red] --visibility is private, link or public; invite people in the Ship tab."
+            "[red]✗[/red] --visibility is private, link or public; share it with a team, "
+            "an organization or a person with `agent share`."
         )
         raise typer.Exit(1)
-    deployments = Deployments(
-        client.urls.spacer_url,
-        token,
-        ai_agents_url=client.urls.ai_agents_url,
-    )
+    deployments = _store()
+    made = ""
+    client: Any = None
     try:
-        deployment, done = deploy(
+        client, _ = make_client()
+        uid, made = _agent_to_deploy(
+            client,
             deployments,
-            agentspec_uid,
-            version,
-            slug,
+            agent,
+            slug=slug,
+            run_for=run_for,
+            name=name,
+            max_credits=max_credits or spend_limit,
         )
-    except (DeployRefused, httpx.HTTPError) as refused:
+        deployment, done = deploy(deployments, uid, version, slug)
+    except (*refusals, NotSignedIn) as refused:
         console.print(f"[red]✗[/red] {refused}")
+        if made:
+            from agent_runtimes.agent.launch import draft_left
+
+            # Made for this deployment alone: no draft is left behind it.
+            console.print(f"  {draft_left(client, made)}", highlight=False)
         raise typer.Exit(1)
     origin = (site or "https://datalayer.ai").rstrip("/")
+    changes = {
+        "visibility": visibility,
+        "always_on": always_on,
+        "spend_limit": spend_limit,
+        "addresses": addresses,
+        "a2a": a2a,
+        "a2a_visitors": visitors,
+    }
+    try:
+        if any(value is not None for value in changes.values()):
+            deployments.change(deployment.uid, **changes)
+        now_on = deployments.always_on(deployment.uid)
+        view = deployments.app(uid).view
+    except (DeployRefused, httpx.HTTPError) as refused:
+        console.print(
+            f"[red]✗[/red] Deployed as version {deployment.version} at "
+            f"{deployment_path(deployment.slug)} (agent {uid}), but: {refused}"
+        )
+        raise typer.Exit(1)
+    entity = (view.get("launch") or {}).get("billing_entity") or {}
+    record = now_on.get("always_on_record") or {}
+    served = now_on.get("a2a") or {}
+    answers = bool((now_on.get("addresses") or {}).get("on"))
+    if as_json:
+        print(
+            json.dumps(
+                {
+                    "agent_uid": uid,
+                    "deployment_uid": deployment.uid,
+                    "done": done,
+                    "made": bool(made),
+                    "version": deployment.version,
+                    "slug": deployment.slug,
+                    "url": f"{origin}{deployment_path(deployment.slug)}",
+                    "runs_for": entity,
+                    "sharing": view.get("sharing") or {},
+                    "always_on": bool(now_on.get("always_on")),
+                    "state": str(record.get("state") or "off"),
+                    "spend_limit": now_on.get("limit"),
+                    "addresses": addresses_of(deployment.slug) if answers else {},
+                },
+                ensure_ascii=False,
+                indent=1,
+            )
+        )
+        return
     said = {
         "created": "Deployed",
         "moved": "Moved to",
@@ -2010,48 +2114,132 @@ def apps_deploy(
         "unchanged": "Already at",
     }[done]
     console.print(f"[green]✓[/green] {said} version {deployment.version}.")
-    changes = {
-        "visibility": visibility,
-        "always_on": always_on,
-        "spend_limit": spend_limit,
-        "a2a": a2a,
-        "a2a_visitors": visitors,
-    }
-    if any(value is not None for value in changes.values()):
-        try:
-            changed = deployments.change(deployment.uid, **changes)
-            now_on = deployments.always_on(deployment.uid)
-        except (DeployRefused, httpx.HTTPError) as refused:
-            console.print(f"[red]✗[/red] {refused}")
-            raise typer.Exit(1)
-        record = now_on.get("always_on_record") or {}
-        state = record.get("state") or "off"
-        why = record.get("why") or ""
+    console.print(
+        f"  Agent {uid}, runs for {entity_says(entity)}.",
+        markup=False,
+        highlight=False,
+    )
+    state, why = record.get("state") or "off", record.get("why") or ""
+    console.print(
+        f"  Shared with: {sharing_says(view.get('sharing') or {})}; always on: "
+        f"{'yes' if now_on.get('always_on') else 'no'} ({state}{': ' + why if why else ''}); "
+        f"limit {now_on.get('limit')} credits a day.",
+        markup=False,
+        highlight=False,
+    )
+    if served.get("url"):
         console.print(
-            f"  Open to: {changed.get('visibility', 'private')}; always on: "
-            f"{'yes' if now_on.get('always_on') else 'no'} ({state}{': ' + why if why else ''}); "
-            f"limit {now_on.get('limit')} credits a day.",
+            f"  A2A: {served['url']}"
+            + ("  (open to visitors)" if served.get("visitors") else ""),
             highlight=False,
         )
-        served = now_on.get("a2a") or {}
-        if served.get("url"):
-            console.print(
-                f"  A2A: {served['url']}"
-                + ("  (open to visitors)" if served.get("visitors") else ""),
-                highlight=False,
-            )
+    console.print(f"  {origin}{deployment_path(deployment.slug)}", highlight=False)
+    if answers:
+        for kind, url in addresses_of(deployment.slug).items():
+            console.print(f"  {kind + ':':<6} {url}", markup=False, highlight=False)
     console.print(
-        f"  {origin}{deployment_path(deployment.slug)}  (private to you until it is shared)"
+        f"  Share it: agent share {deployment.slug} --team <team>. "
+        f'Ask it: agent ask {deployment.slug} "<question>".',
+        markup=False,
+        highlight=False,
     )
     console.print(
         "  To embed it (a private agent also needs an embed token, from the Ship tab):"
     )
     console.print(
         f'  <script src="{origin}/embed/datalayer-agent.js" async></script>\n'
-        f'  <datalayer-agent app="{agentspec_uid}" origin="{origin}"></datalayer-agent>',
+        f'  <datalayer-agent app="{uid}" origin="{origin}"></datalayer-agent>',
         markup=False,
         highlight=False,
     )
+
+
+def _agent_to_deploy(
+    client: Any,
+    deployments: Any,
+    agent: str,
+    *,
+    slug: Optional[str],
+    run_for: Optional[str],
+    name: Optional[str],
+    max_credits: Optional[float],
+) -> Tuple[str, str]:
+    """The agent a deploy is of, and its uid again when it was made now.
+
+    One named by its uid is used as it is: --run-for then only checks who it
+    runs for. A file, or a catalogue agentspec, makes one, its address asked
+    first so that nothing is made for one that is taken.
+    """
+    from agent_runtimes.agents import hosted
+    from agent_runtimes.agents.build import is_python
+    from agent_runtimes.agents.deployments import DeployRefused, slug_of, slug_problem
+    from agent_runtimes.agents.store import definition_of
+    from agent_runtimes.utils.ulid import is_ulid
+
+    entity = (
+        hosted.run_for(
+            run_for, hosted.read_people(deployments.http, client.urls.iam_url)
+        )
+        if run_for
+        else None
+    )
+    if is_ulid(agent.upper()):
+        if name:
+            raise DeployRefused("An agent's name is chosen when it is made.")
+        if entity:
+            kept = deployments.app(agent)
+            hosted.refuse_another_run_for(
+                kept.name, kept.view.get("launch") or {}, entity
+            )
+        return agent, ""
+    path = Path(agent)
+    beside: Optional[Dict[str, Any]] = None
+    if path.is_file():
+        report = validate_file(path)
+        if report.verdict == NOT_READY:
+            raise DeployRefused("; ".join(report.problems))
+        made_by, spec = "spec", read_document(path)
+        code = (
+            {"file": path.name, "text": path.read_text()} if is_python(path) else None
+        )
+        beside = definition_of(_spec_text(path), spec, code)
+    else:
+        from agent_runtimes.agent.launch import agent_definition
+
+        made_by, spec = agent_definition(agent)
+    if not max_credits:
+        raise DeployRefused(
+            "Say the most a new agent may reserve: --max-credits, or --spend-limit."
+        )
+    called = (name or str(spec.get("name") or "")).strip()
+    wanted = slug or slug_of(called)
+    mine = deployments.list()
+    taken = slug_problem(wanted, mine)
+    if taken:
+        own = next((d for d in mine if d.slug == wanted), None)
+        raise DeployRefused(
+            f"{taken} To move it: agent specs push <file> --agent {own.agentspec_uid}, "
+            f"then agent specs deploy {own.agentspec_uid}."
+            if own
+            else taken
+        )
+    free = deployments.address(wanted)
+    if not free["available"]:
+        raise DeployRefused(free["problem"] or f"“{wanted}” cannot be had.")
+    made = client.create_agent(
+        made_by=made_by,
+        name=called,
+        description=str(spec.get("description") or ""),
+        tags=[str(tag) for tag in spec.get("tags") or []],
+        spec=spec,
+        max_credits=max_credits,
+        billing_entity=entity,
+        beside_spec=beside,
+    )
+    uid = str(made.get("uid") or "")
+    if not uid:
+        raise DeployRefused(f"Datalayer made the agent {called} but named no uid.")
+    return uid, uid
 
 
 def organization_frames(
@@ -2498,7 +2686,7 @@ def resume_agent_session(
 
 
 def _store() -> Any:
-    """The caller's agents on the Spacer, or a said exit."""
+    """The caller's agents on Datalayer, or a said exit."""
     import logging
 
     from agent_runtimes.agent.launch import NotSignedIn, make_client
@@ -2510,11 +2698,12 @@ def _store() -> Any:
     except NotSignedIn as refused:
         console.print(f"[red]✗[/red] {refused} Sign in with `datalayer sign in`.")
         raise typer.Exit(1)
-    # Its deployments are ai-agents', which does not live where the Spacer does.
+    # Its agents are the Operator's, through Runtimes; its deployments are ai-agents'.
     return AgentStore(
         client.urls.spacer_url,
         token,
         ai_agents_url=getattr(client.urls, "ai_agents_url", "") or "",
+        runtimes_url=client.urls.runtimes_url,
     )
 
 
@@ -2583,7 +2772,12 @@ def protocols_used(spec: Dict[str, Any]) -> Dict[str, str]:
         if not (isinstance(entry, str) and entry.startswith("!"))
     ]
     if connections:
-        names = ", ".join(str(c.get("server", "")) for c in connections)
+        names = ", ".join(
+            str(c.get("server", ""))
+            # Its owner lends it: each call is still decided for whoever asks.
+            + (" (as: user, lent by its owner)" if c.get("lent") is True else "")
+            for c in connections
+        )
         used["mcp"] = f"reaches {len(connections)} connection(s): {names}"
     pap = spec.get("pap") or {}
     companies = [c.get("company", "") for c in pap.get("connections") or []]
@@ -2665,10 +2859,10 @@ def apps_push(
 ) -> None:
     """Save a file as an agent, as the Studio saves it.
 
-    A file that is not ready is refused. A changed specification is the next
-    version, and the one left behind is kept; the same one is not. An app.py
-    is kept in the agent's item beside the spec it builds, and a
-    changed app.py is the next version too.
+    A file that is not ready is refused. A changed file is the agent's draft:
+    the next version, cut when it is deployed, the versions before it kept.
+    The same file changes nothing. An app.py is kept beside the spec it
+    builds. The agent is made by `agent specs deploy` with a file.
     """
     import httpx
 
@@ -2691,7 +2885,7 @@ def apps_push(
         raise typer.Exit(1)
     said = {
         "saved": f"Saved as version {version}; the one before is kept.",
-        "rewritten": f"Saved; still version {version}, the specification is the same.",
+        "rewritten": f"Saved as version {version}, which was not deployed yet.",
         "unchanged": f"Nothing to save: version {version} is this file.",
     }[done]
     console.print(f"[green]✓[/green] {said}")

@@ -1966,8 +1966,12 @@ class AgentClient(
         home_folder: bool = False,
         volume_uids: Optional[list[str]] = None,
         fork_of: Optional[str] = None,
+        beside_spec: Optional[dict[str, Any]] = None,
     ) -> dict[str, Any]:
         """Make an Agent with its launch choices — ``POST /api/runtimes/v1/agents``.
+
+        ``beside_spec`` is the rest of its definition, as `agents.store.definition_of`
+        writes it: the text its spec was written as, its ``app.py``.
 
         ``billing_entity`` unsaid, the account the CLI bills
         (`billing_entity`). Answers the Agent (``AgentView``); a refusal
@@ -1991,7 +1995,7 @@ class AgentClient(
                     "volume_uids": list(volume_uids or []),
                 },
             },
-            "definition": {"spec": spec},
+            "definition": {**(beside_spec or {}), "spec": spec},
         }
         if fork_of:
             body["fork_of"] = fork_of

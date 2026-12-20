@@ -797,8 +797,11 @@ class AgentChecksCapability(AbstractCapability[Any]):
     ask: Optional[Ask] = None
     """How a person is asked, when a Gate says so: the tool-approval path when unsaid."""
 
-    decide: Optional[Callable[[str, Dict[str, Any]], Any]] = None
+    decide: Optional[Callable[[str, Dict[str, Any], Optional[str]], Any]] = None
     """The rules' decision on a call, which some Guards read."""
+
+    server_of: Optional[Callable[[Any], Optional[str]]] = None
+    """The MCP server a run's tool is of, as the rules tell it: given to `decide`."""
 
     record: Optional[Callable[[str, Verdict], None]] = None
     """Told of every verdict that does not let a step pass, by stage."""
@@ -919,7 +922,11 @@ class AgentChecksCapability(AbstractCapability[Any]):
         }
         if self.decide is not None:
             try:
-                seen["decision"] = self.decide(call.tool_name, args).decision
+                seen["decision"] = self.decide(
+                    call.tool_name,
+                    args,
+                    self.server_of(tool_def) if self.server_of else None,
+                ).decision
             except Exception:  # noqa: BLE001 - a Guard that cannot read the rules reads nothing
                 pass
         verdict = self.checks.verdict_at(IN_FLIGHT, seen)

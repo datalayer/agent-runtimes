@@ -220,6 +220,10 @@ export interface Suggestion {
   title: string;
   /** Message to send when clicked */
   message: string;
+  /** What it does, in a line: with it or an icon, a larger choice than a chip. */
+  description?: string;
+  /** Its icon, an octicon. */
+  Icon?: ComponentType<{ size?: number }>;
   /**
    * A heading this opener is offered under, where a surface draws headings.
    *

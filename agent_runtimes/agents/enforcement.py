@@ -618,6 +618,35 @@ class AgentRulesCapability(AbstractCapability[Any]):
             return True
         return any(_serves(server, name) for server in self._connected_servers())
 
+    def server_of(self, tool_def: Any) -> Optional[str]:
+        """The MCP server a run's tool comes from, as its toolset says it.
+
+        A server lists what it has, and the catalogue's table of actions may
+        not know all of it: the toolset a tool came from says whose it is, so
+        a server's tool never passes for one of the runtime's own. ``None``
+        for a tool that is of no MCP server.
+        """
+        said = str(getattr(tool_def, "toolset_id", None) or "")
+        if not said:
+            return None
+        server = _catalogue_server(said)
+        if server in self._connected_servers() or server in SERVER_ACTIONS:
+            return server
+        from agent_runtimes.mcp.catalog_mcp_servers import get_catalog_server
+        from agent_runtimes.mcp.datalayer_gateway import gateway_query
+
+        if get_catalog_server(said) is None and gateway_query(said) is None:
+            return None
+        return server
+
+    @staticmethod
+    def _ref_on(server: str, name: str) -> str:
+        """A tool a server's own toolset lists, as `server.tool`."""
+        prefix, separator, tool = name.partition("__")
+        if separator and _catalogue_server(prefix) == server:
+            return f"{server}.{tool}"
+        return f"{server}.{name}"
+
     def _catalogue_ids(self, name: str) -> Set[str]:
         if not self._catalogue:
             try:
@@ -631,7 +660,12 @@ class AgentRulesCapability(AbstractCapability[Any]):
 
     # --- deciding ----------------------------------------------------------------
 
-    def decide(self, tool_name: str, args: Mapping[str, Any]) -> Enforced:
+    def decide(
+        self,
+        tool_name: str,
+        args: Mapping[str, Any],
+        server: Optional[str] = None,
+    ) -> Enforced:
         """What the agent does about a call: the decision, and its parts.
 
         What reaches the outside world is resolved first — an MCP tool, the
@@ -640,8 +674,12 @@ class AgentRulesCapability(AbstractCapability[Any]):
         agent does not have. Last, the rules a person added to the
         running session tighten it: the strictest of the
         agent's behaviour and theirs on the call's classes.
+
+        `server` is the MCP server the tool's toolset is of (`server_of`),
+        when the call is of a run's tool: it is then that server's, whatever
+        its name.
         """
-        return self._tightened(self._decide_app(tool_name, args))
+        return self._tightened(self._decide_app(tool_name, args, server))
 
     def _tightened(self, enforced: Enforced) -> Enforced:
         from agent_runtimes.agents.record import current_session
@@ -660,8 +698,18 @@ class AgentRulesCapability(AbstractCapability[Any]):
             ),
         )
 
-    def _decide_app(self, tool_name: str, args: Mapping[str, Any]) -> Enforced:
+    def _decide_app(
+        self,
+        tool_name: str,
+        args: Mapping[str, Any],
+        server: Optional[str] = None,
+    ) -> Enforced:
         """The agent's own decision, before the session's rules."""
+        if server is not None and company_classes(tool_name) is None:
+            return Enforced(
+                tool_name,
+                decision_for(self.app, self._ref_on(server, tool_name), arguments=args),
+            )
         if tool_name == "call_tool":
             requested = args.get("tool_name") or args.get("tool")
             inner = args.get("arguments")
@@ -830,7 +878,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
             "given": self.given(tool_name),
         }
 
-    def given(self, tool_name: str) -> bool:
+    def given(self, tool_name: str, server: Optional[str] = None) -> bool:
         """Whether the agent is given a tool, by its runtime name.
 
         A tool of an MCP server is given by a connection, at its level: one
@@ -838,8 +886,12 @@ class AgentRulesCapability(AbstractCapability[Any]):
         whose server cannot be told is not given: it could never run. A tool
         of its computer is given only when its part is on. The
         runtime's own tools and the catalogue's are given, and decided when
-        they are called.
+        they are called. A tool a server's toolset lists (`server`,
+        `server_of`) is that server's and never the runtime's own, whether
+        or not the catalogue knows it.
         """
+        if server is not None and company_actions(self.app, tool_name) is None:
+            return gives(self.app, self._ref_on(server, tool_name))
         if not computer_gives(self.app, tool_name):
             return False
         if tool_name.startswith(HOST_TOOL_PREFIX):
@@ -866,7 +918,45 @@ class AgentRulesCapability(AbstractCapability[Any]):
         self, ctx: RunContext[Any], tool_defs: list[ToolDefinition]
     ) -> list[ToolDefinition]:
         """Give the agent only the tools its connections and its computer give."""
-        return [tool_def for tool_def in tool_defs if self.given(tool_def.name)]
+        return [
+            tool_def
+            for tool_def in tool_defs
+            if self.given(tool_def.name, self.server_of(tool_def))
+        ]
+
+    async def before_model_request(
+        self, ctx: RunContext[Any], request_context: Any
+    ) -> Any:
+        """Send the model no native tool that reaches out which its spec does not give.
+
+        A request naming one is refused before its run (`ceiling.narrow_request`);
+        one that reached the run another way stops it here, in the same
+        sentence, before the provider is asked: never dropped in silence.
+        """
+        from agent_runtimes.agents.ceiling import (
+            NATIVE_PERMISSIONS,
+            ceiling_of_spec,
+            native_refusal,
+        )
+
+        parameters = getattr(request_context, "model_request_parameters", None)
+        native = list(getattr(parameters, "native_tools", None) or [])
+        reaching = [
+            tool
+            for tool in native
+            if getattr(tool, "kind", "") in NATIVE_PERMISSIONS
+            or getattr(tool, "kind", "") == "mcp_server"
+        ]
+        if reaching:
+            ceiling = ceiling_of_spec(self.agent_id or self.app.id, self.app)
+            for tool in reaching:
+                refused = native_refusal(ceiling, str(tool.kind))
+                if refused:
+                    raise AgentRuleBlockedError(
+                        Decision(LEAVE_TO_ME, str(tool.kind), ("write",), "native"),
+                        refused,
+                    )
+        return request_context
 
     def get_toolset(self) -> Any:
         """
@@ -1008,7 +1098,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
         """The call decided and, when it is let run, its arguments; raised
         when it is not.
         """
-        enforced = self.decide(call.tool_name, args)
+        enforced = self.decide(call.tool_name, args, self.server_of(tool_def))
         decision = enforced.decision
         # Asked by a personal agent through the company service: a declared operation is proposed rather than made, and made
         # only in the turn its confirmation was redeemed for, with the confirmed
@@ -1159,7 +1249,9 @@ class AgentRulesCapability(AbstractCapability[Any]):
             mediator.state_intent(intent)
         tool_name = call.tool_name
         action_class = shield_class(decision.classes, runs_code=tool_name in CODE_TOOLS)
-        is_mcp = tool_name not in CODE_TOOLS and self._is_mcp_tool(tool_name)
+        is_mcp = self.server_of(tool_def) is not None or (
+            tool_name not in CODE_TOOLS and self._is_mcp_tool(tool_name)
+        )
         action = Action(
             kind="mcp" if is_mcp else "tool",
             action_class=action_class,

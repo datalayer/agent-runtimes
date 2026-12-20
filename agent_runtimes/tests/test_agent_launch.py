@@ -875,6 +875,26 @@ def test_a_catalogue_agent_is_sent_as_the_catalogue_writes_it() -> None:
         launch.agent_definition("nobody")
 
 
+def test_a_lent_connection_is_sent_as_lent_at_launch() -> None:
+    """What the launch makes the Agent with says which connections its owner lends."""
+    sent: dict[str, Any] = {}
+
+    class Client:
+        def create_agent(self, **kwargs: Any) -> dict[str, Any]:
+            sent.update(kwargs)
+            return {"uid": "agent-1"}
+
+    launch.make_agent(Client(), "shared-accounting", max_credits=1.0)
+    said = [(c["server"], c["as"], c["lent"]) for c in sent["spec"]["mcp_servers"]]
+    assert said == [
+        ("odoo:0.0.1", "user", True),
+        ("odoo-accounting:0.0.1", "user", True),
+    ]
+    # A spec given whole, as the Studio's or a file's, the same.
+    launch.make_agent(Client(), "mine", max_credits=1.0, agentspec=dict(sent["spec"]))
+    assert [c["lent"] for c in sent["spec"]["mcp_servers"]] == [True, True]
+
+
 def test_a_failed_agent_ends_the_wait_for_its_set_up_with_its_reason(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

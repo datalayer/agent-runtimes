@@ -1178,6 +1178,13 @@ export interface AgentConnectionSpec {
   as: 'owner' | 'user';
   /** The tools it may use, by name or pattern; all when empty. */
   only: string[];
+  /**
+   * Its owner lends it: an `as: user` connection to a server the catalogue
+   * says is `lendable`, reached with the owner's secrets for whoever opens a
+   * session on the agent, each call still decided for the person who asks.
+   * Said only when it is.
+   */
+  lent?: boolean;
 }
 
 /** How a Personal Agent Protocol company is reached (PAP §3.1). */

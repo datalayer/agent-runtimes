@@ -22,6 +22,7 @@ balance's, a VAT return's, a trip's.
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
@@ -273,7 +274,9 @@ class _Invoice(_Row):
     date: str = ""
     due_date: str = ""
     total: float
+    amount_due: Optional[float] = None
     currency: str = ""
+    move_type: Literal["in_invoice", "in_refund", "out_invoice", "out_refund", ""] = ""
     state: Literal["draft", "posted", "cancel"]
     payment_state: Literal[
         "not_paid", "in_payment", "paid", "partial", "reversed", "invoicing_legacy", ""
@@ -286,6 +289,55 @@ class _Invoice(_Row):
         # Odoo's record ids are numbers: a card keeps them as words.
         return str(value) if isinstance(value, int) else value
 
+    @field_validator(
+        "number",
+        "partner",
+        "date",
+        "due_date",
+        "currency",
+        "move_type",
+        "payment_state",
+        "company",
+        mode="before",
+    )
+    @classmethod
+    def _unset_is_empty(cls, value: Any) -> Any:
+        # Odoo answers an unset field as false.
+        return "" if value is None or value is False else value
+
+    @property
+    def sign(self) -> int:
+        """Tell whether it adds to a total, or is a credit note that lowers it."""
+        return -1 if self.move_type.endswith("_refund") else 1
+
+    @property
+    def remaining(self) -> Optional[float]:
+        """Give what is still to settle: 0 when nothing is, None when it is not known."""
+        if self.state != "posted" or self.payment_state not in ("not_paid", "partial"):
+            return 0.0
+        if self.amount_due is not None:
+            return _cents(self.amount_due)
+        return _cents(self.total) if self.payment_state == "not_paid" else None
+
+
+def _today() -> date:
+    return date.today()
+
+
+def _days_overdue(row: _Invoice, today: date) -> int:
+    """Count the days an unsettled invoice is past its due date; 0 when it is not."""
+    if row.sign < 0 or row.remaining == 0:
+        return 0
+    try:
+        due = date.fromisoformat(row.due_date[:10])
+    except ValueError:
+        return 0
+    return max(0, (today - due).days)
+
+
+def _per_currency(totals: Dict[str, float]) -> List[Dict[str, Any]]:
+    return [{"currency": key, "total": total} for key, total in totals.items()]
+
 
 def show_invoices(
     invoices: List[Dict[str, Any]], company: str, currency: str = ""
@@ -294,22 +346,32 @@ def show_invoices(
 
     An approval comes back as the person's next turn, naming the invoice's
     Odoo id: post it then, and only then, with ``odoo_accounting_post_invoice``.
-    The card posts nothing, and it offers no other company.
+    The card posts nothing, and it offers no other company. It puts the overdue
+    ones first, says how many days each is late and sums what is still due.
+
+    Unpaid is two lists in Odoo: read ``state="posted"`` once with
+    ``payment_state="not_paid"`` and once with ``"partial"``. Overdue is those
+    of them whose ``invoice_date_due`` is before today. Supplier bills are
+    ``kind="vendor"``, customer invoices ``kind="customer"``. Ask for
+    ``limit=50``, the most a card holds, and say so when there are more.
 
     Args:
-        invoices: ``{id, number, partner, date, due_date, total, currency,
-            state, payment_state, company}`` each, as
+        invoices: ``{id, number, partner, date, due_date, total, amount_due,
+            currency, move_type, state, payment_state, company}`` each, as
             ``odoo_accounting_list_invoices`` gave them: ``id`` Odoo's record
-            id, ``state`` ``draft``, ``posted`` or ``cancel``. Empty when the
-            company has none.
+            id, ``due_date`` its ``invoice_date_due``, ``amount_due`` its
+            ``amount_residual``, ``move_type`` as it is (a credit note lowers
+            the totals), ``state`` ``draft``, ``posted`` or ``cancel``. Empty
+            when the company has none.
         company: The session's company, as Odoo named it: the card's header.
             Every invoice that names a company names this one.
         currency: The currency of an invoice that does not say its own.
 
     Returns:
-        ``{"shown": "invoices", "company", "invoices", "drafts",
-        "draft_totals"}`` — the drafts' totals summed here, per currency —, or
-        a sentence starting ``Refused``.
+        ``{"shown": "invoices", "company", "as_of", "invoices", "drafts",
+        "draft_totals", "overdue", "due_totals", "overdue_totals"}`` — each
+        invoice with its ``days_overdue``, the totals summed here, per
+        currency —, or a sentence starting ``Refused``.
     """
     company = (company or "").strip()
     if not company:
@@ -338,26 +400,44 @@ def show_invoices(
             f"{company} only, and some name {', '.join(others)})."
         )
     fallback = (currency or "").strip()
+    today = _today()
     shown = []
-    totals: Dict[str, float] = {}
+    drafts: Dict[str, float] = {}
+    due: Dict[str, float] = {}
+    late: Dict[str, float] = {}
+
+    def add(totals: Dict[str, float], key: str, value: float) -> None:
+        totals[key] = _cents(totals.get(key, 0.0) + value)
+
     for row in rows:
-        invoice = row.model_dump()
-        invoice["currency"] = row.currency or fallback
-        invoice["total"] = _cents(row.total)
-        invoice["company"] = company
-        shown.append(invoice)
+        key = row.currency or fallback
+        days = _days_overdue(row, today)
+        shown.append(
+            {
+                **row.model_dump(),
+                "currency": key,
+                "total": _cents(row.total),
+                "company": company,
+                "days_overdue": days,
+            }
+        )
         if row.state == "draft":
-            key = invoice["currency"]
-            totals[key] = _cents(totals.get(key, 0.0) + row.total)
+            add(drafts, key, row.sign * row.total)
+        if row.remaining:
+            add(due, key, row.sign * row.remaining)
+            if days:
+                add(late, key, row.remaining)
     return {
         "shown": "invoices",
         "company": company,
+        "as_of": today.isoformat(),
         "currency": fallback,
         "invoices": shown,
         "drafts": sum(1 for row in rows if row.state == "draft"),
-        "draft_totals": [
-            {"currency": key, "total": total} for key, total in totals.items()
-        ],
+        "draft_totals": _per_currency(drafts),
+        "overdue": sum(1 for invoice in shown if invoice["days_overdue"]),
+        "due_totals": _per_currency(due),
+        "overdue_totals": _per_currency(late),
     }
 
 

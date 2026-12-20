@@ -82,6 +82,33 @@ export function useToolCardSend(): ToolCardSend | undefined {
   return useContext(ToolCardSendContext);
 }
 
+/** Whether the chat is answering: it takes no other turn until it is done. */
+export const ToolCardBusyContext = createContext(false);
+
+/** Whether the chat a card is drawn in is answering. */
+export function useToolCardBusy(): boolean {
+  return useContext(ToolCardBusyContext);
+}
+
+/** What a chat gives the cards and the buttons drawn in it: its send, and whether it is answering. */
+export function CardChatProvider({
+  send,
+  busy,
+  children,
+}: {
+  send: ToolCardSend;
+  busy: boolean;
+  children?: ReactNode;
+}): JSX.Element {
+  return (
+    <ToolCardSendContext.Provider value={send}>
+      <ToolCardBusyContext.Provider value={busy}>
+        {children}
+      </ToolCardBusyContext.Provider>
+    </ToolCardSendContext.Provider>
+  );
+}
+
 /** Sends a form submission as the person's next turn. */
 export function submitCard(
   send: ToolCardSend | undefined,

@@ -23,7 +23,8 @@ import {
   reconciliationCard,
 } from '../plugins/bank-reconciliation';
 import {
-  INVOICE_APPROVAL_WORDS,
+  APPROVAL_FORM,
+  INVOICE_WORDS,
   InvoiceApprovalCard,
   invoiceApproval,
   readInvoices,
@@ -154,6 +155,8 @@ describe('a message drawn by the A2UI renderer', () => {
   });
 });
 
+const WORDS = INVOICE_WORDS.en;
+
 const INVOICES = {
   shown: 'invoices',
   company: 'Sample Company A',
@@ -197,25 +200,16 @@ describe('the invoice approval card', () => {
     expect(
       region.querySelector('[data-invoice-company]')?.textContent,
     ).toContain('Sample Company A');
-    expect(view.getByText('INV/2026/0042')).toBeTruthy();
+    expect(view.getByText(/INV\/2026\/0042/)).toBeTruthy();
     expect(view.getByText('Draft')).toBeTruthy();
-    expect(view.getByText('Not paid')).toBeTruthy();
-    // The row's total, and the drafts' total under the table.
+    expect(view.getByText('Paid')).toBeTruthy();
+    // The row's total, and the drafts' total on their group's line.
     expect(view.getAllByText('EUR 1,210.00')).toHaveLength(2);
-    expect(view.getByText(INVOICE_APPROVAL_WORDS.draftsTotal)).toBeTruthy();
+    expect(view.getByText(`${WORDS.groups.drafts} (1)`)).toBeTruthy();
     expect(view.getAllByRole('columnheader').map(th => th.textContent)).toEqual(
-      [
-        'Number',
-        'Partner',
-        'Date',
-        'Due',
-        'Total',
-        'State',
-        'Payment',
-        'Action',
-      ],
+      ['Invoice', 'Due', 'Amount', 'State'],
     );
-    // No company switch: the card offers nothing but Approve.
+    // No company switch: the card offers none.
     expect(view.queryByRole('combobox')).toBeNull();
     expect(view.queryByRole('listbox')).toBeNull();
   });
@@ -229,23 +223,21 @@ describe('the invoice approval card', () => {
         />
       </ToolCardSendContext.Provider>,
     );
-    // One button: the posted invoice is approved already, and has none.
-    const buttons = view.getAllByRole('button');
-    expect(buttons).toHaveLength(1);
+    // One Approve: the posted invoice is approved already, and has none.
+    expect(view.getAllByRole('button', { name: /^Approve/ })).toHaveLength(1);
     const approve = view.getByRole('button', {
       name: 'Approve INV/2026/0042',
     });
-    expect(view.getByText('Approved')).toBeTruthy();
     await act(async () => {
       fireEvent.click(approve);
     });
     expect(send).toHaveBeenCalledTimes(1);
     const turn = (send.mock.calls[0] as unknown as [string])[0];
-    expect(turn).toContain(INVOICE_APPROVAL_WORDS.form);
+    expect(turn).toContain(APPROVAL_FORM);
     expect(turn).toContain('"invoice_id": "42"');
     expect(turn).toContain('odoo_accounting_post_invoice');
-    expect(view.queryByRole('button')).toBeNull();
-    expect(view.getByText(INVOICE_APPROVAL_WORDS.sent)).toBeTruthy();
+    expect(view.queryByRole('button', { name: /^Approve/ })).toBeNull();
+    expect(view.getByText(WORDS.sent)).toBeTruthy();
   });
 
   it('offers no Approve while the call runs or without a chat to send in', () => {
@@ -276,7 +268,7 @@ describe('the invoice approval card', () => {
         })}
       />,
     );
-    expect(empty.getByText(INVOICE_APPROVAL_WORDS.empty)).toBeTruthy();
+    expect(empty.getByText(WORDS.empty)).toBeTruthy();
     expect(
       empty.container.querySelector('[data-invoice-company]')?.textContent,
     ).toContain('Sample Company B');

@@ -1782,6 +1782,12 @@ class MCPServer(BaseModel):
     model_config = ConfigDict(populate_by_name=True, by_alias=True)
 
     id: str = Field(..., description="Unique server identifier")
+    lendable: bool = Field(
+        default=False,
+        description=(
+            "Whether an agent's owner may lend an `as: user` connection to it (`lent: true`)"
+        ),
+    )
     version: str = Field(default="0.0.1", description="MCP server version")
     name: str = Field(..., description="Display name for the server")
     description: str = Field(
@@ -3200,6 +3206,14 @@ class AgentConnectionSpec(BaseModel):
     only: List[str] = Field(
         default_factory=list,
         description="The tools it may use, by name or pattern; all when empty",
+    )
+    lent: bool = Field(
+        default=False,
+        strict=True,
+        description=(
+            "Whether its owner lends it (`as: user` to a lendable server): reached "
+            "with the owner's secrets for whoever uses the agent, each call theirs"
+        ),
     )
 
 

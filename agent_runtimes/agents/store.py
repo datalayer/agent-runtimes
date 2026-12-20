@@ -1,18 +1,18 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An agent's file, between the Studio and a repository.
+"""An agent's file, between the platform and a repository.
 
-`pull` writes the agent spec the Studio keeps — the text its builder wrote,
-comments included — and `push` saves a file back the way the Studio's
-own save does: the version left behind is kept as an `agentspecversion` item, and a
-changed specification is the next version; the same one is not.
+`pull` writes the agent spec the agent is defined by — the text its builder
+wrote, comments included — and `push` saves a file back the way the Studio's
+own save does: as the draft of the Operator's `Agent` object
+(``/api/runtimes/v1/agents/{uid}/definition``), which is cut as a version,
+never changed again, when it is deployed, tested or launched.
 
-An agent written in Python keeps its ``app.py`` in its item, beside
+An agent written in Python keeps its ``app.py`` in its definition, beside
 the agent spec it builds: ``code`` —
 ``{"file": "app.py", "text": ...}`` — saved by ``push`` of the file,
-versioned with the spec (a changed file is the next version, and the one
-left behind keeps its own), written back by ``pull``, and read by the
+versioned with the spec, written back by ``pull``, and read by the
 Studio, whose Canvas links to its lines.
 """
 
@@ -26,14 +26,9 @@ from urllib.parse import quote
 import yaml
 
 from agent_runtimes.agents.deployments import (
-    AGENTSPEC_ITEM_FORMAT,
-    AGENTSPEC_ITEM_TYPE,
     Deployments,
     DeployRefused,
-    version_of_model,
 )
-
-AGENTSPEC_VERSION_ITEM_TYPE = "agentspecversion"
 
 
 def _canonical(value: Any) -> str:
@@ -44,83 +39,40 @@ def _canonical(value: Any) -> str:
 class AgentItem:
     uid: str
     name: str
-    description: str
-    space_id: str
-    #: The item's content, as the Studio wrote it.
+    #: The version its draft is (`deployments.stored_app_of`).
+    version: int
+    #: Its draft definition, as it was written: ``{spec, source, state, code}``.
     model: dict[str, Any]
-
-    @property
-    def version(self) -> int:
-        return version_of_model(self.model)
+    #: The last version cut, 0 when none is.
+    cut: int = 0
 
 
 class AgentStore(Deployments):
-    """The caller's agents, on the Spacer."""
+    """The caller's agents and their definitions, the Operator's."""
 
     def item(self, uid: str) -> AgentItem:
+        """Read one agent with its draft definition."""
+        app = self.app(uid)
         body = self._answer(
-            self.http.get(f"{self.base}/lexicals/{quote(uid, safe='')}"),
-            "The agent could not be read",
+            self.http.get(f"{self.objects}/{quote(uid, safe='')}/definition"),
+            "The agent's definition could not be read",
         )
-        document = body.get("document") or {}
-        if document.get("type_s") != AGENTSPEC_ITEM_TYPE:
-            raise DeployRefused(f"{uid} is not an agent.")
-        try:
-            metadata = json.loads(document.get("metadata_s") or "{}")
-            model = json.loads(document.get("model_s") or "{}")
-        except ValueError:
-            raise DeployRefused(f"{uid} holds no agent the CLI can read.")
+        model = body.get("definition")
         return AgentItem(
             uid=uid,
-            name=document.get("name_t") or "App",
-            description=document.get("description_t") or "",
-            space_id=metadata.get("space", "") if isinstance(metadata, dict) else "",
+            name=app.name,
+            version=app.version,
             model=model if isinstance(model, dict) else {},
-        )
-
-    def keep_version(self, app: AgentItem) -> None:
-        """The version being left behind, kept as it was."""
-        if not app.space_id:
-            raise DeployRefused("The agent's space is not known.")
-        self._answer(
-            self.http.post(
-                f"{self.base}/lexicals",
-                data={
-                    "spaceId": app.space_id,
-                    "documentType": AGENTSPEC_VERSION_ITEM_TYPE,
-                    "name": f"{app.name} v{app.version}",
-                    "description": app.description,
-                    "metadata": json.dumps(
-                        {"agentspec": app.uid, "version": app.version}
-                    ),
-                },
-                files={
-                    "file": (
-                        "app-version.json",
-                        json.dumps(app.model),
-                        "application/json",
-                    )
-                },
-            ),
-            "The version could not be kept",
+            cut=app.cut,
         )
 
     def save(self, uid: str, model: dict[str, Any]) -> None:
+        """Replace the agent's draft definition."""
         self._answer(
             self.http.put(
-                f"{self.base}/lexicals/{quote(uid, safe='')}/model",
-                json={"model": json.dumps(model)},
+                f"{self.objects}/{quote(uid, safe='')}/definition", json=model
             ),
             "The agent could not be saved",
-        )
-
-    def rename(self, uid: str, name: str, description: str) -> None:
-        self._answer(
-            self.http.put(
-                f"{self.base}/lexicals/{quote(uid, safe='')}",
-                json={"name": name, "description": description},
-            ),
-            "The agent could not be renamed",
         )
 
 
@@ -142,12 +94,8 @@ def pull(store: AgentStore, uid: str) -> tuple[str, int, Optional[dict[str, str]
     ``app.py`` when it is written in Python (``{file, text}``).
     """
     app = store.item(uid)
-    if app.model.get("format") != AGENTSPEC_ITEM_FORMAT or not isinstance(
-        app.model.get("spec"), dict
-    ):
-        raise DeployRefused(
-            f"{app.name} is kept in an older form: open it in the Studio and save it once."
-        )
+    if not isinstance(app.model.get("spec"), dict):
+        raise DeployRefused(f"{app.name} holds no agent spec.")
     code = code_of(app.model)
     source = app.model.get("source")
     if isinstance(source, str) and source.strip():
@@ -166,14 +114,13 @@ def push(
     spec: Optional[dict[str, Any]] = None,
     code: Optional[dict[str, str]] = None,
 ) -> tuple[int, str]:
-    """Save a file as the agent. Returns its version and what was done:
-    ``saved`` (the next version), ``rewritten`` (the same specification,
-    written differently) or ``unchanged``.
+    """Save a file as the agent's draft. Returns the version it is and what was
+    done: ``saved`` (the next version, the last one cut being kept),
+    ``rewritten`` (the same version, not cut yet) or ``unchanged``.
 
     ``code`` is the ``app.py`` the text was built from, ``{file, text}``:
-    kept beside it, and a changed file is the next version too. An
-    agent kept with its code is refused a spec without one: its code
-    is pushed, not the spec it builds.
+    kept beside it. An agent kept with its code is refused a spec without
+    one: its code is pushed, not the spec it builds.
     """
     if spec is None:
         loaded = yaml.safe_load(text)
@@ -181,34 +128,46 @@ def push(
             raise DeployRefused("The file is not an agent.")
         spec = loaded
     app = store.item(uid)
-    if app.model.get("format") != AGENTSPEC_ITEM_FORMAT:
-        raise DeployRefused(
-            f"{app.name} is kept in an older form: open it in the Studio and save it once."
-        )
     kept_code = code_of(app.model)
     if kept_code is not None and code is None:
         raise DeployRefused(
             f"{app.name} is written in Python: push its {kept_code['file']}, "
             "which builds this spec."
         )
-    same = _canonical(spec) == _canonical(app.model.get("spec")) and code == kept_code
-    if same and app.model.get("source") == text:
+    if (
+        _canonical(spec) == _canonical(app.model.get("spec"))
+        and code == kept_code
+        and app.model.get("source") == text
+    ):
         return app.version, "unchanged"
-    state = dict(app.model.get("state") or {})
-    if not same:
-        store.keep_version(app)
-        state["revision"] = app.version + 1
-    store.save(
-        uid,
-        {
-            "format": AGENTSPEC_ITEM_FORMAT,
-            "spec": spec,
-            "state": state,
-            "source": text,
-            **({"code": code} if code is not None else {}),
-        },
-    )
-    name = spec.get("name")
-    if isinstance(name, str) and name.strip() and name.strip() != app.name:
-        store.rename(uid, name.strip(), app.description)
-    return int(state.get("revision") or app.version), "rewritten" if same else "saved"
+    version = app.cut + 1
+    store.save(uid, definition_of(text, spec, code, version, app.model.get("state")))
+    return version, "saved" if version != app.version else "rewritten"
+
+
+def definition_of(
+    text: str,
+    spec: dict[str, Any],
+    code: Optional[dict[str, str]] = None,
+    version: int = 1,
+    state: Any = None,
+) -> dict[str, Any]:
+    """An agent's definition as the platform keeps it: its spec, the text it was
+    written as, its ``app.py``, and what the Studio keeps beside them.
+    """
+    return {
+        "spec": spec,
+        "source": text,
+        "state": {**(state if isinstance(state, dict) else {}), "revision": version},
+        **({"code": code} if code is not None else {}),
+    }
+
+
+__all__ = [
+    "AgentItem",
+    "AgentStore",
+    "code_of",
+    "definition_of",
+    "pull",
+    "push",
+]

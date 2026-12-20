@@ -33,11 +33,13 @@ import {
   AGENT_UI_PLUGINS,
   agentUiChoicesOf,
   agentUiChromeOf,
+  agentUiOpenersOf,
   agentUiPluginsFor,
   lockedUiOf,
   placementOf,
   type AgentUiChoice,
 } from '../agents/agentUiPlugins';
+import { useChatLanguage } from './ChatLanguage';
 import { uiChromeHeaderItems } from './header/uiChromeItems';
 import type { ChromePlacement } from '../agents/toolCards/chrome';
 import {
@@ -866,6 +868,20 @@ export function Chat({
     () => agentUiChromeOf(uiChoices, { anonymous: uiPluginsAnonymous }),
     [uiChoices, uiPluginsAnonymous],
   );
+  // What the agent's UI offers to ask: in place of the chat's own openers,
+  // as an Agent workspace does with what is contributed.
+  const chatLanguage = useChatLanguage();
+  const uiOpeners = useMemo(
+    () =>
+      agentUiOpenersOf(uiChoices, chatLanguage, {
+        anonymous: uiPluginsAnonymous,
+      }).map(({ text, message, ...item }) => ({
+        ...item,
+        title: text,
+        message: message ?? text,
+      })),
+    [uiChoices, chatLanguage, uiPluginsAnonymous],
+  );
   // This chat's answered calls, for its chrome to read.
   const toolResults = useMemo(() => new ToolResultsStore(), []);
   const chromeOf = (placement: ChromePlacement) => {
@@ -885,6 +901,9 @@ export function Chat({
               key={id}
               placement={placement}
               agentSpecId={uiAgentSpecId}
+              settings={
+                uiChoices.find(choice => choice.plugin === id)?.settings
+              }
             />
           ) : null;
         })}
@@ -1185,7 +1204,7 @@ export function Chat({
                     protocol={protocolConfig}
                     placeholder={placeholder}
                     description={description}
-                    suggestions={suggestions}
+                    suggestions={uiOpeners.length > 0 ? uiOpeners : suggestions}
                     submitOnSuggestionClick={submitOnSuggestionClick}
                     autoFocus={autoFocus}
                     runtimeId={runtimeId}

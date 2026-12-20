@@ -25143,6 +25143,7 @@ SHARED_ACCOUNTING_AGENT_0_0_1 = AgentSpec.model_validate(
                 "access": "read",
                 "as": "user",
                 "only": ["odoo_list_companies", "odoo_get_context"],
+                "lent": True,
             },
             {
                 "server": "odoo-accounting:0.0.1",
@@ -25153,6 +25154,7 @@ SHARED_ACCOUNTING_AGENT_0_0_1 = AgentSpec.model_validate(
                     "odoo_accounting_get_invoice",
                     "odoo_accounting_post_invoice",
                 ],
+                "lent": True,
             },
         ],
         "skills": [],

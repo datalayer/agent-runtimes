@@ -1166,14 +1166,30 @@ class VercelAITransport(BaseTransport):
                 model or "<agent-default>",
             )
 
-        # Determine which builtin_tools to use:
-        # 1. If request specifies builtinTools, use those (allows per-request tool selection)
-        # 2. Otherwise fall back to self._builtin_tools (initialized at adapter creation)
-        builtin_tools_input = (
-            builtin_tools_from_request
-            if builtin_tools_from_request is not None
-            else self._builtin_tools
-        )
+        # What the request names — native tools, MCP tools to turn on, tools
+        # of its own — narrowed to the agent's spec (`agents.ceiling`): the
+        # request's `builtinTools`, else those the adapter was made with. A
+        # native tool the spec does not give, or a file attached by its web
+        # address to an agent that does not browse, is refused in a sentence,
+        # before anything runs; a page's tool it does not declare is left out.
+        from starlette.responses import JSONResponse as _Refusal
+
+        from ..agents.ceiling import RequestRefused, narrow_request
+
+        try:
+            narrowed = narrow_request(
+                self._agent_id,
+                builtin_tools=(
+                    builtin_tools_from_request
+                    if builtin_tools_from_request is not None
+                    else list(self._builtin_tools)
+                ),
+                frontend_tools=frontend_tools_from_request,
+                messages=body.get("messages") if isinstance(body, dict) else None,
+            )
+        except RequestRefused as refused:
+            return _Refusal({"detail": refused.sentence}, status_code=refused.status)
+        frontend_tools_from_request = narrowed.frontend_tools
 
         # Apply per-turn enablement to backend guardrail state.
         try:
@@ -1182,10 +1198,11 @@ class VercelAITransport(BaseTransport):
                 set_agent_turn_enabled_skills,
             )
 
-            if isinstance(builtin_tools_from_request, list):
-                set_agent_enabled_mcp_tool_names(
-                    self._agent_id, builtin_tools_from_request
-                )
+            if (
+                isinstance(builtin_tools_from_request, list)
+                and narrowed.mcp_selection is not None
+            ):
+                set_agent_enabled_mcp_tool_names(self._agent_id, narrowed.mcp_selection)
             if isinstance(skills_from_request, list):
                 set_agent_turn_enabled_skills(self._agent_id, skills_from_request)
         except Exception as exc:
@@ -1193,47 +1210,13 @@ class VercelAITransport(BaseTransport):
                 "Vercel AI: Could not apply per-turn tool/skill state: %s", exc
             )
 
-        # Convert string tool IDs to pydantic-ai v2 native tool capabilities.
-        # The page names them `builtinTools`.
-        request_native_capabilities = []
-        if builtin_tools_input:
-            try:
-                from pydantic_ai.capabilities import NativeTool
-                from pydantic_ai.native_tools import (
-                    NATIVE_TOOL_TYPES,
-                    AbstractNativeTool,
-                )
+        # The native tools offered, as pydantic-ai v2 capabilities.
+        from pydantic_ai.capabilities import NativeTool
+        from pydantic_ai.native_tools import NATIVE_TOOL_TYPES
 
-                tool_instances: list[AbstractNativeTool] = []
-                for tool_id in builtin_tools_input:
-                    if isinstance(tool_id, str):
-                        tool_cls = NATIVE_TOOL_TYPES.get(tool_id)
-                        if tool_cls is not None:
-                            tool_instances.append(tool_cls())
-                            logger.debug(
-                                f"Vercel AI: Converted builtin tool '{tool_id}' to native {tool_cls.__name__}"
-                            )
-                        else:
-                            logger.warning(
-                                f"Vercel AI: Unknown native tool '{tool_id}', skipping"
-                            )
-                    elif isinstance(tool_id, AbstractNativeTool):
-                        # Already an instance
-                        tool_instances.append(tool_id)
-                    else:
-                        logger.warning(
-                            f"Vercel AI: Invalid native tool type: {type(tool_id)}, skipping"
-                        )
-                request_native_capabilities = [
-                    NativeTool(tool_instance) for tool_instance in tool_instances
-                ]
-                logger.info(
-                    "Vercel AI: Converted %d builtin tool names to %d native capabilities",
-                    len(builtin_tools_input),
-                    len(request_native_capabilities),
-                )
-            except ImportError as e:
-                logger.error(f"Vercel AI: Could not import native_tools: {e}")
+        request_native_capabilities = [
+            NativeTool(NATIVE_TOOL_TYPES[kind]()) for kind in narrowed.native
+        ]
 
         # Extract identity/JWT hints for OTEL metric attribution
         metric_user_id: str | None = None
@@ -1427,6 +1410,11 @@ class VercelAITransport(BaseTransport):
                     runtime_toolsets,
                     extract_jwt_token(request.headers.get("authorization"), None),
                 )
+
+                # Never a tool its spec's server config turns off.
+                from ..agents.ceiling import within_spec
+
+                runtime_toolsets = within_spec(self._agent_id, runtime_toolsets)
 
                 # Filter MCP toolsets to only expose tools the user has enabled.
                 # We check if each tool's name is in the known MCP tool inventory;

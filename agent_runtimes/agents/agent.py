@@ -248,6 +248,7 @@ def app_capabilities(
         permissions=agent_permissions,
         ask=ask_check,
         decide=rules.decide,
+        server_of=rules.server_of,
         record=recorder.checked,
         notify=notifier.approval_asked,
         answered=recorder.answered,

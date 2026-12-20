@@ -26,7 +26,19 @@ export type AgentUiChoice = {
   placement: UiPlacement;
   renderer?: string;
   tab?: string;
+  /** Its settings, over the plugin's defaults (its UI spec's `settings`). */
+  settings?: Record<string, unknown>;
 };
+
+/** The settings a choice gives its plugin, when it gives any. */
+export function settingsOf(
+  choice: UiChoice | AgentUiChoice,
+): Record<string, unknown> | undefined {
+  const { settings } = choice as { settings?: unknown };
+  return settings && typeof settings === 'object' && !Array.isArray(settings)
+    ? (settings as Record<string, unknown>)
+    : undefined;
+}
 
 /** Where a UI goes: its declaration's placement, else its spec's first, else a message. */
 export function placementOf(choice: UiChoice): UiPlacement {
@@ -97,11 +109,13 @@ export function agentUiChoicesOf(
       continue;
     }
     seen.add(choice.plugin);
+    const settings = settingsOf(choice);
     choices.push({
       plugin: choice.plugin,
       placement: placementOf(choice),
       ...(choice.renderer ? { renderer: choice.renderer } : {}),
       ...(choice.tab ? { tab: choice.tab } : {}),
+      ...(settings ? { settings } : {}),
     });
   }
   return choices;

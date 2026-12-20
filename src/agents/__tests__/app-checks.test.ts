@@ -373,6 +373,23 @@ describe('the instant checks', () => {
     );
   });
 
+  it('refuse a lent connection agentspecs refuses, and no other', () => {
+    const problemsOf = (connection: Record<string, unknown>) =>
+      checkAgentspec({ ...BASE, mcp_servers: [connection] }).problems.join(' ');
+    expect(problemsOf({ server: 'odoo:0.0.1', as: 'user', lent: true })).toBe(
+      '',
+    );
+    expect(problemsOf({ server: 'odoo:0.0.1', lent: true })).toContain(
+      'lent only in the name of who uses the agent',
+    );
+    expect(
+      problemsOf({ server: 'tavily:0.0.1', as: 'user', lent: true }),
+    ).toContain('cannot be lent');
+    expect(
+      problemsOf({ server: 'odoo:0.0.1', as: 'user', lent: 'true' }),
+    ).toContain('mcp_servers.0.lent: is true or false.');
+  });
+
   it('read an avatar and a banner chosen as a person chooses theirs, and refuse one misnamed', () => {
     const chosen = parseAgentspec({
       ...BASE,

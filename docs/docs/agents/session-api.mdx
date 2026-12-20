@@ -51,7 +51,11 @@ routes, said `kind: runtime-agent` wherever a session is described.
   A runtime launched for a deployment proves it beside that token.
 - **Its connections in the name of each person who uses it** (`as: user`) to
   the Datalayer MCP gateway are reached with **the person's** token, never
-  the principal's.
+  the principal's. The person first lets the agent act in their name (*In
+  your name*, at the agent's address); until they do, the session runs
+  without those servers. One its owner **lends** (`lent: true`) is reached the
+  same way, for a person the agent is shared with: the gateway reads the
+  owner's secrets and decides each call for the person.
 - **A Preview** (no deployment) runs as the person, held to its agent's
   grants: the token its runs carry is theirs, narrowed to the Spaces and the
   companies the agent spec grants; without one it runs nothing.

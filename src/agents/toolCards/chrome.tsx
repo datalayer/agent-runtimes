@@ -77,6 +77,8 @@ export type ChromeComponentProps = {
    * (`Chat`'s `uiAgentSpecId`): what a chrome UI reads of the agent then.
    */
   agentSpecId?: string;
+  /** The settings its agent gives it, over its own defaults. */
+  settings?: Record<string, unknown>;
 };
 
 export type ChromePluginOptions = {

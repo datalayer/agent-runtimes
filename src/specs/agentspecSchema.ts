@@ -403,6 +403,13 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
           title: 'Only',
           type: 'array',
         },
+        lent: {
+          default: false,
+          description:
+            "Whether its owner lends it: an `as: user` connection to a server the catalogue says is `lendable`, reached with the owner's secrets for whoever opens a session on the agent, each call still decided for the person who asks",
+          title: 'Lent',
+          type: 'boolean',
+        },
       },
       required: ['server'],
       title: 'AgentConnection',
@@ -3106,7 +3113,7 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
     },
     mcp_servers: {
       description:
-        "The MCP servers it reaches: each a ref (`tavily:0.0.1`, read, in the builder's name, every tool) or `{server, access, as, only}`",
+        "The MCP servers it reaches: each a ref (`tavily:0.0.1`, read, in the builder's name, every tool) or `{server, access, as, only, lent}`",
       items: {
         anyOf: [
           {

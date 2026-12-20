@@ -397,15 +397,23 @@ refused before anything is launched. See
 
 ### Deploy: an agent at its address
 
-`agent specs deploy <app id>` deploys a saved version at the agent's
-hosted address, `/agents/<slug>`, as the Ship tab does — and, kept
-always on, serves it over A2A at a **stable address** that names the
+`agent specs deploy` deploys a version of an agent at its hosted address,
+`/agents/<slug>`, as the Ship tab does: an agent of yours by its uid, or a
+spec file, an `app.py` or a catalogue agentspec, which makes a new agent first.
+`--run-for` says who that agent runs for and is billed to: you, an
+organization or a team of yours, whose policies then apply to it (a team's
+organization's too). That is chosen when the agent is made and never changed,
+so one agent per team is one deploy per team, each at its own address. With
+`--addresses` it answers at its [four addresses](#an-agent-at-its-address).
+Always on, it also serves it over A2A at a **stable address** that names the
 deployment and no runtime:
 `/api/ai-agents/v1/agents/deployments/at/<slug>/a2a/`. The address stays the
 same when its runtime is started again or the deployment moves to another
 version; ai-agents passes each request to its always-on runtime now.
 
 ```bash
+agent specs deploy books.yaml --slug books-finance --run-for team:finance \
+  --always-on --spend-limit 20 --addresses                            # a new agent, for a team of yours
 agent specs deploy <id> --slug desk                                   # version: the latest saved; who may open it: private
 agent specs deploy <id> --slug desk --visibility public               # anybody
 agent specs deploy <id> --slug desk --always-on --spend-limit 50 --a2a          # always on, on a runtime of its own, served over A2A
@@ -417,15 +425,23 @@ agent specs deploy <id> --no-a2a                                      # stop ser
 | --- | --- |
 | `--version`, `-v` | The version to deploy; the latest saved by default. |
 | `--slug` | Its address, `/agents/<slug>`, on a first deploy. |
+| `--run-for` | Who a new agent runs for: `me` (by default), `team:<uid or handle>` or `organization:<uid or handle>`. Refused for one you are not a member of, and for an agent made to run for somebody else. |
+| `--name` | A new agent's name; its spec's by default. |
+| `--max-credits` | The most each launch of a new agent reserves; `--spend-limit` by default. One of the two is needed to make an agent. |
 | `--site` | The site its address is on (`DATALAYER_SITE_URL`). |
-| `--visibility` | Who may open it: `private`, `link` or `public`, as the Ship tab says it. |
+| `--visibility` | Who may open it: `private`, `link` or `public`, as the Ship tab says it. Private unless said; for a team, an organization or a person, see [`agent share`](#share-an-agent). |
 | `--always-on` / `--not-always-on` | Set, or unset, the agent's always-on attribute (the Ship tab's *Always on*): kept on a runtime of its own, paid by you, within `--spend-limit`. |
 | `--spend-limit` | The most it may spend in a day, in credits (from midnight UTC). Required with `--always-on`; a public deployment without one has 50. |
+| `--addresses` / `--no-addresses` | Answer, or not, at its four addresses, for whoever it is shared with (the Ship tab's *Answer at its addresses*). It keeps the agent always on, so it needs a `--spend-limit`. |
 | `--a2a` / `--no-a2a` | Always on, serve it over A2A at its stable address. |
 | `--visitors` / `--no-visitors` | Served over A2A and open to anyone with the link: visitors without an account may ask it too — their runs only read, a few a day each. |
+| `--json` | Print what was deployed: `agent_uid`, `deployment_uid`, `version`, `slug`, `runs_for`, `sharing`, `always_on`, `spend_limit`, `addresses`. |
 
-It prints the address, the `A2A:` line when it is served, and the embed
-snippet for the site. Pause, resume, roll back and take down stay on the Ship
+An address that is taken, or a team you are not in, is refused before anything
+is made; an agent made for a deployment that is then refused is deleted.
+
+It prints who the agent runs for and is shared with, its addresses, the `A2A:`
+line when it is served, and the embed snippet for the site. Pause, resume, roll back and take down stay on the Ship
 tab and on `/studio/deployments`. See
 [A team of agents over A2A, At a stable address: an always-on agent](/agents/teams-over-a2a#at-a-stable-address-an-always-on-agent).
 
@@ -442,6 +458,83 @@ agent specs address protocols     # “protocols” is the address of a page of 
 agent specs address desk --json
 ```
 
+### An agent at its address
+
+Deployed with `--addresses`, an agent answers at four hosts named by its slug,
+and other agents ask it over A2A under the first:
+
+| Address | What answers |
+| --- | --- |
+| `https://<slug>.agent.datalayer.ai` | The agent itself: its sessions, for `agent ask` and `agent connect`. |
+| `https://<slug>.mcp.datalayer.ai/mcp` | The agent as an MCP server. |
+| `https://<slug>.api.datalayer.ai` | Its HTTP API. |
+| `https://<slug>.web.datalayer.ai` | Its page. |
+| `https://<slug>.agent.datalayer.ai/a2a/` | The agent over A2A. |
+
+Each answers who the agent is shared with, and nobody else.
+
+### List and show agents
+
+`agent ls` lists your agents: who each runs for, its address and who it is
+shared with. `agent get` shows one, by its uid, its slug or its address.
+
+```bash
+agent ls
+agent get books-finance
+agent get books-finance --json
+```
+
+### Share an agent
+
+An agent is private until it is shared. `agent share` shares it with a team, an
+organization or a person, or says who it is shared with.
+
+```bash
+agent share books-finance --team finance              # its members may use it
+agent share books-finance --user ana --level view     # one person may open it
+agent share books-finance                             # who it is shared with
+agent share books-finance --team finance --remove     # no more
+```
+
+| Option | What it does |
+| --- | --- |
+| `--team`, `--organization` | A team or an organization of yours, by uid or handle. Repeat it for several. |
+| `--user` | A person, by uid or handle. Repeat it for several. |
+| `--level` | `execute` by default: they may use it. `view`: they may open it. `update`: they may change it. Each is at one level; shared again at another, they move to it. |
+| `--remove` | Stop sharing it with those named. |
+| `--show` | Say who it is shared with, as no option does. |
+| `--json` | Print the sharing as JSON. |
+
+It never makes an agent public: that is `agent specs deploy --visibility public`.
+
+### Ask an agent at its address
+
+`agent ask` asks an agent one question as yourself: one of yours, or one shared
+with you at `execute`. Your own Datalayer key is sent, to that address only, and
+the session is yours, under the agent's policies.
+
+```bash
+agent ask https://books-finance.agent.datalayer.ai "Which bills are due this week?"
+agent ask books-finance "And next week?" --session <session uid>      # the next turn
+agent ask books-finance "Which bills are due?" --json
+agent connect https://books-finance.agent.datalayer.ai                # a conversation
+```
+
+| Option | What it does |
+| --- | --- |
+| `--session` | The session it is the next turn of; a new one by default. |
+| `--title` | The new session's title. |
+| `--in-my-name` | Let the agent act in your name, for 90 days. |
+| `--timeout` | How many seconds to wait for the answer (600). |
+| `--json` | Print the turn: `answer`, `status`, `session_uid`, `transport` and the rest. |
+
+An agent with a connection `as: user` — its owner's account among them, when
+the connection is [`lent`](/agents/session-api) — reaches it only for a person
+who let it act in their name. Until then it goes without, and `agent ask` says
+so. `--in-my-name` lets it; `agent connect` asks you. End it in
+*Settings → In your name*. Both speak AG-UI over the
+[session API](/agents/session-api).
+
 ### Eject: an agent into Python
 
 `agent specs eject app.yaml` writes an agent built by spec or on the
@@ -456,7 +549,7 @@ written without it), never writes over a file (`--force`), and writes
 ```bash
 agent specs pull <id>                      # its spec, as the Studio keeps it
 agent specs eject app.yaml --yes           # app.py, which builds it the same
-agent specs push app.py --agent <id>         # the next version; the versions so far are kept
+agent specs push app.py --agent <id>         # its draft, the next version; cut when it is deployed
 ```
 
 Your conversations with an agent are its sessions, listed, shown, exported and
@@ -814,6 +907,9 @@ agent connect http://localhost:8000/api/v1/ag-ui/chat/
 # ACP (WebSocket)
 agent connect ws://localhost:8000/api/v1/acp/ws/chat -t acp
 
+# An agent at its address, as yourself
+agent connect https://books-finance.agent.datalayer.ai
+
 # A runtime on Datalayer, at the address `agent` printed for it
 agent connect https://run1.datalayer.run/agent-runtimes/ai-agents-pool/<uid>/api/v1/ag-ui/default/
 ```
@@ -1131,7 +1227,10 @@ The CLI includes server/control commands plus runtime-management command groups.
 | `apps` | Agents: `init`, `build`, `eject`, `validate`, `run`, `deploy`, `pull`, `push`, `threads`, `feedback` (see above) |
 | `scenes` | Scenes: `ls` the catalogue, `rehearse` a scene (see above) |
 | `specs` | Agent specs: `ls` the catalogue, the enabled first, `search` it for every word given, or show and set your `default` (see above) |
-| `ls` | Your agents on Datalayer (yours only, never those shared with you nor the demos): uid (a link to its run page), name, phase (`draft`, `starting`, `running`, `pausing`, `paused`, `resuming`, `failed`), engine, billed to. An agent has no Stopped phase: every stop is a pause, and a paused agent resumes its runtime, or is launched again when it has none. Under an agent paused with no runtime, or failed, the Operator's reason (`Its runtime ended (expired) without a pause: its conversation could not be kept.`). `--phase draft\|running\|paused\|failed` lists one: `running` holds starting and resuming, `paused` holds pausing. `--json` gives each with its `reason` |
+| `ls` | Your agents on Datalayer (yours only, never those shared with you nor the demos): uid (a link to its run page), name, phase (`draft`, `starting`, `running`, `pausing`, `paused`, `resuming`, `failed`), engine, who it runs for, its address and who it is shared with. An agent has no Stopped phase: every stop is a pause, and a paused agent resumes its runtime, or is launched again when it has none. Under an agent paused with no runtime, or failed, the Operator's reason (`Its runtime ended (expired) without a pause: its conversation could not be kept.`). `--phase draft\|running\|paused\|failed` lists one: `running` holds starting and resuming, `paused` holds pausing. `--json` gives each with its `reason` |
+| `get` | One agent of yours, by its uid, its slug or its address (see [List and show agents](#list-and-show-agents)) |
+| `share` | Share an agent with a team, an organization or a person, or say who it is shared with (see [Share an agent](#share-an-agent)) |
+| `ask` | Ask an agent one question at its address, as yourself (see [Ask an agent at its address](#ask-an-agent-at-its-address)) |
 | `runtimes` | Agent runtimes: `ls`, `create`, `get`, `say`, `pause`, `resume`, `delete`, `update`, `inspect`, `health` |
 | `nodes` | Agent Node commands |
 | `benchmarks` | Benchmarking commands |

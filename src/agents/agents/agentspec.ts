@@ -898,7 +898,7 @@ function parseTool(data: Data): AgentCodeToolSpec {
   };
 }
 
-/** An MCP server it reaches: a ref, or `{server, access, as, only}`. */
+/** An MCP server it reaches: a ref, or `{server, access, as, only, lent}`. */
 function parseConnection(entry: Data | string): AgentConnectionSpec {
   const data: Data = typeof entry === 'string' ? { server: entry } : entry;
   return {
@@ -906,6 +906,8 @@ function parseConnection(entry: Data | string): AgentConnectionSpec {
     access: oneOf(data.access, ['read', 'write'] as const, 'read'),
     as: oneOf(data.as, ['owner', 'user'] as const, 'owner'),
     only: texts(data.only),
+    // Lent by its owner: said only when it is (agentspecs refuses it off an `as: user` connection).
+    ...(data.lent === true ? { lent: true } : {}),
   };
 }
 
@@ -2673,7 +2675,8 @@ export function dumpAgentspec(app: AgentSpec): Data {
           .text('server', connection.server, '\u0000')
           .value<string>('access', connection.access, 'read')
           .value<string>('as', connection.as, 'owner')
-          .list('only', connection.only).data;
+          .list('only', connection.only)
+          .value<boolean>('lent', connection.lent === true, false).data;
         // Nothing but its server said: a ref, as a person writes it.
         return Object.keys(written).length === 1 ? connection.server : written;
       }),

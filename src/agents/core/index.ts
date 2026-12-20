@@ -826,6 +826,10 @@ export type ChatSuggestionItem = {
    * its name, those without one first — an agent's starter's category.
    */
   group?: string;
+  /** What it does, in a line: with it or an icon, the empty chat offers a larger choice than a chip. */
+  description?: string;
+  /** Its icon, an octicon. */
+  Icon?: ComponentType<{ size?: number }>;
 };
 
 /**
@@ -838,6 +842,8 @@ export type ChatSuggestionContribution = {
   /** Stable id, for the registry and the graph. */
   id: string;
   suggestions: ChatSuggestionItem[];
+  /** The same in the language the chat speaks, read in place of `suggestions` when given. */
+  suggestionsIn?: (language: string) => ChatSuggestionItem[];
 };
 
 export const AgentChatSuggestion =

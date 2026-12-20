@@ -2407,7 +2407,13 @@ def connect(
     ``agent --runtime <uid>`` does: through a relay with your Datalayer token,
     with every slash command.
 
+    An agent's own address (``https://<slug>.agent.datalayer.ai``) is a
+    conversation with it as yourself, with your Datalayer key, when it is
+    yours or shared with you; ``agent ask`` asks it one question.
+
     Examples:
+
+        agent connect https://my-agent.agent.datalayer.ai
 
         agent connect http://localhost:8000/api/v1/ag-ui/my-agent/
 
@@ -2416,7 +2422,17 @@ def connect(
         agent connect https://run1.datalayer.run/agent-runtimes/ai-agents-pool/<uid>/api/v1/ag-ui/default/
     """
     from agent_runtimes.agent.launch import runtime_of_url
+    from agent_runtimes.agents.hosted import slug_of_address
 
+    if slug_of_address(url) is not None:
+        if transport != Transport.ag_ui:
+            raise typer.BadParameter(
+                "An agent's address is asked over AG-UI: drop --transport."
+            )
+        from agent_runtimes.commands.ask import converse
+
+        converse(url)
+        return
     on_datalayer = runtime_of_url(url)
     if on_datalayer is not None:
         if transport != Transport.ag_ui:

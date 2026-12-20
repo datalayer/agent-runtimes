@@ -5,19 +5,23 @@
 
 /**
  * `@datalayer/agent-plugin-invoice-approval` — the invoices of the session's
- * company, as the agent read them in Odoo: one row each, its number, partner,
- * dates, total and states, and **Approve** on each draft. Each press sends
- * that invoice back as the person's next turn, asking the agent to post it;
- * the card itself calls no tool, so the post goes through the gateway under
- * the person's session and its approval hold. A posted invoice is approved:
- * it has no button. The company is the one the agent names, never one the
- * card lets the person switch to. Draws `show_invoices`.
+ * company, as the agent read them in Odoo: what is still due and what of it is
+ * overdue, then each invoice, the overdue ones first, with **Details** and, on
+ * a draft, **Approve**. Each press is the person's next turn; the card itself
+ * calls no tool, so a post goes through the gateway under the person's session
+ * and its approval hold. A posted invoice has no Approve. The company is the
+ * one the agent names, never one the card lets the person switch to. Under the
+ * last list, the two or three requests that fit it.
+ *
+ * Draws `show_invoices`, and how the calls to Odoo it goes with ended: an
+ * invoice posted, one that waits, what a policy refuses, each in a sentence
+ * (`OdooCallCard`). In French or English, as the chat speaks.
  *
  * @module agents/plugins/invoice-approval
  */
 
 import type { JSX } from 'react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Box, Card } from '@datalayer/primer-addons';
 import { Button, Label, Text } from '@primer/react';
 import {
@@ -26,137 +30,78 @@ import {
   OrganizationIcon,
   PaperAirplaneIcon,
 } from '@primer/octicons-react';
+import { useChatLanguage } from '../../../chat/ChatLanguage';
 import type { ToolCallRenderContext } from '../../../types/chat';
 import {
   CardSkeleton,
-  CardTable,
   cardData,
   defineToolCardPlugin,
-  money,
   submitCard,
+  toolPattern,
+  useToolCardBusy,
   useToolCardSend,
+  words as text,
 } from '../../toolCards/kit';
+import { useLatestToolCall, useToolCalls } from '../../toolCards/toolResults';
+import { accountingActions } from '../accounting-actions/actions';
+import { InvoiceTable, Totals, nameOfInvoice } from './InvoiceTable';
+import { OdooCallCard, POST_TOOL } from './OdooCallCard';
 import {
+  callOutcome,
   canApprove,
+  followUpsOf,
   invoiceApproval,
   readInvoices,
+  type CallOutcome,
+  type FollowUp,
   type Invoice,
-  type InvoiceState,
-  type PaymentState,
+  type Invoices,
 } from './read';
+import {
+  APPROVAL_FORM,
+  INVOICE_WORDS,
+  invoiceLanguage,
+  type InvoiceLanguage,
+  type InvoiceWords,
+} from './words';
 
 export const INVOICE_APPROVAL_PLUGIN_NAME =
   '@datalayer/agent-plugin-invoice-approval';
 
-type LabelVariant =
-  | 'default'
-  | 'accent'
-  | 'success'
-  | 'attention'
-  | 'severe'
-  | 'danger'
-  | 'done'
-  | 'secondary';
-
-export const INVOICE_APPROVAL_WORDS = {
-  title: 'Invoices',
-  region: (company: string) =>
-    company ? `Invoices of ${company}` : 'Invoices',
-  subtitle:
-    'Approve a draft to have the agent post it in Odoo. Nothing is posted before you do.',
-  writing: 'Reading the invoices…',
-  empty: 'No invoices to show.',
-  emptyHint: 'The agent found no invoice for this company in Odoo.',
-  caption: (count: number, drafts: number) =>
-    `${count} ${count === 1 ? 'invoice' : 'invoices'}, ${drafts} to approve`,
-  draftsTotal: 'Drafts to approve',
-  approve: 'Approve',
-  approveLabel: (invoice: string) => `Approve ${invoice}`,
-  sent: 'Sent to the agent',
-  draftNumber: 'Draft',
-  form: 'Invoice approval',
-  columns: {
-    number: 'Number',
-    partner: 'Partner',
-    date: 'Date',
-    due: 'Due',
-    total: 'Total',
-    state: 'State',
-    payment: 'Payment',
-    action: 'Action',
-  },
-} as const;
-
-/** How each state of an invoice reads, and its tone. */
-export const INVOICE_STATE_LABELS: Record<
-  Exclude<InvoiceState, ''>,
-  { text: string; variant: LabelVariant }
-> = {
-  draft: { text: 'Draft', variant: 'attention' },
-  posted: { text: 'Approved', variant: 'success' },
-  cancel: { text: 'Cancelled', variant: 'secondary' },
-};
-
-/** How each payment state reads, and its tone. */
-export const PAYMENT_STATE_LABELS: Record<
-  Exclude<PaymentState, ''>,
-  { text: string; variant: LabelVariant }
-> = {
-  not_paid: { text: 'Not paid', variant: 'default' },
-  partial: { text: 'Partly paid', variant: 'attention' },
-  in_payment: { text: 'In payment', variant: 'accent' },
-  paid: { text: 'Paid', variant: 'success' },
-  reversed: { text: 'Reversed', variant: 'secondary' },
-  invoicing_legacy: { text: 'Legacy', variant: 'secondary' },
-};
-
-const numeric = { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
-
-function StateLabel({ state }: { state: InvoiceState }): JSX.Element | null {
-  if (!state) {
-    return null;
-  }
-  const { text, variant } = INVOICE_STATE_LABELS[state];
-  return <Label variant={variant}>{text}</Label>;
-}
-
-function PaymentLabel({ state }: { state: PaymentState }): JSX.Element | null {
-  if (!state) {
-    return null;
-  }
-  const { text, variant } = PAYMENT_STATE_LABELS[state];
-  return <Label variant={variant}>{text}</Label>;
-}
+const SHOWS = toolPattern('show_invoices');
 
 function InvoicesHeader({
-  company,
-  drafts,
+  shown,
+  words,
 }: {
-  company: string;
-  drafts: number;
+  shown: Invoices;
+  words: InvoiceWords;
 }): JSX.Element {
   return (
     <Box
       display="flex"
       alignItems="center"
+      flexWrap="wrap"
       px={3}
       py={2}
       borderBottom="1px solid"
       borderColor="border.muted"
-      sx={{ gap: 2, minWidth: 0, flexWrap: 'wrap' }}
+      sx={{ gap: 2, minWidth: 0 }}
     >
-      <Box sx={{ color: 'fg.muted', display: 'flex' }}>
+      <Box color="fg.muted" display="flex" aria-hidden="true">
         <FileIcon size={16} />
       </Box>
       <Text as="h4" sx={{ m: 0, fontSize: 2, fontWeight: 'semibold' }}>
-        {INVOICE_APPROVAL_WORDS.title}
+        {words.title[shown.kind]}
       </Text>
-      {company ? (
+      {shown.company ? (
         <Box
           data-invoice-company=""
           display="flex"
           alignItems="center"
-          sx={{ gap: 1, color: 'fg.muted', minWidth: 0 }}
+          color="fg.muted"
+          minWidth={0}
+          sx={{ gap: 1 }}
         >
           <OrganizationIcon size={14} />
           <Text
@@ -167,48 +112,238 @@ function InvoicesHeader({
               whiteSpace: 'nowrap',
             }}
           >
-            {company}
+            {shown.company}
           </Text>
         </Box>
       ) : null}
       <Box flex={1} />
-      {drafts > 0 ? (
-        <Label variant="attention">{`${drafts} to approve`}</Label>
+      {shown.overdue > 0 ? (
+        <Label variant="danger">{words.overdue(shown.overdue)}</Label>
+      ) : null}
+      {shown.drafts > 0 ? (
+        <Label variant="attention">{words.toApprove(shown.drafts)}</Label>
       ) : null}
     </Box>
   );
 }
 
-export function InvoiceApprovalCard({
+/** What is still due, and the overdue part of it. */
+function DueSummary({
+  shown,
+  words,
+  language,
+}: {
+  shown: Invoices;
+  words: InvoiceWords;
+  language: InvoiceLanguage;
+}): JSX.Element | null {
+  // Bills and customer invoices together: one is paid, the other received, and no sum of the two says anything.
+  if (shown.dueTotals.length === 0 || shown.kind === 'mixed') {
+    return null;
+  }
+  return (
+    <Box px={3} pt={3} pb={2}>
+      <Box as="dl" display="flex" flexWrap="wrap" m={0} sx={{ gap: 4 }}>
+        {[
+          { says: words.stillDue, totals: shown.dueTotals },
+          { says: words.ofWhichOverdue, totals: shown.overdueTotals },
+        ]
+          .filter(({ totals }) => totals.length > 0)
+          .map(({ says, totals }) => (
+            <div key={says}>
+              <Text as="dt" sx={{ fontSize: 0, color: 'fg.muted' }}>
+                {says}
+              </Text>
+              <Text as="dd" sx={{ m: 0, fontSize: 3, fontWeight: 'semibold' }}>
+                <Totals totals={totals} language={language} />
+              </Text>
+            </div>
+          ))}
+      </Box>
+      {shown.someUnknown ? (
+        <Text as="p" sx={{ mt: 1, mb: 0, fontSize: 0, color: 'fg.muted' }}>
+          {words.someUnknown}
+        </Text>
+      ) : null}
+    </Box>
+  );
+}
+
+/** Where an approval the person sent is: on its way, then as Odoo or a policy answered it. */
+function ApprovalSent({
+  end,
+  words,
+}: {
+  end?: CallOutcome['end'];
+  words: InvoiceWords;
+}): JSX.Element {
+  if (end === 'data') {
+    return <Label variant="success">{words.posted}</Label>;
+  }
+  return (
+    <Box
+      display="inline-flex"
+      alignItems="center"
+      sx={{ gap: 1, color: 'fg.muted', fontSize: 0 }}
+    >
+      <PaperAirplaneIcon size={12} />
+      <span>{words.sent}</span>
+    </Box>
+  );
+}
+
+function NoInvoice({ words }: { words: InvoiceWords }): JSX.Element {
+  return (
+    <Box
+      data-invoice-empty=""
+      display="flex"
+      flexDirection="column"
+      alignItems="center"
+      px={3}
+      py={4}
+      sx={{ gap: 1, textAlign: 'center' }}
+    >
+      <Box color="fg.muted" display="flex" aria-hidden="true">
+        <FileIcon size={24} />
+      </Box>
+      <Text sx={{ fontSize: 1, fontWeight: 'semibold' }}>{words.empty}</Text>
+      <Text sx={{ fontSize: 1, color: 'fg.muted' }}>{words.emptyHint}</Text>
+    </Box>
+  );
+}
+
+/** The follow-up's words and request, in the card's language. */
+function followUpOf(
+  next: FollowUp,
+  shown: Invoices,
+  words: InvoiceWords,
+  language: InvoiceLanguage,
+): { label: string; prompt: string } {
+  switch (next) {
+    case 'overdue':
+      return {
+        label: words.onlyOverdue,
+        prompt: words.onlyOverduePrompt(shown.kind),
+      };
+    case 'partner':
+      return {
+        label: words.byPartner[shown.kind],
+        prompt: words.byPartnerPrompt(shown.kind),
+      };
+    default: {
+      // The same request as its button over the composer.
+      const id = next === 'drafts' ? 'drafts' : 'unpaid-bills';
+      const [action] = accountingActions({ actions: [{ id }] }, language);
+      return action;
+    }
+  }
+}
+
+export function InvoicesCard({
   context,
 }: {
   context: ToolCallRenderContext;
 }): JSX.Element {
   const send = useToolCardSend();
+  const busy = useToolCardBusy();
+  const language = invoiceLanguage(useChatLanguage());
+  const words = INVOICE_WORDS[language];
+  const latest = useLatestToolCall(['show_invoices']);
+  const posts = useToolCalls([POST_TOOL]);
   const [approved, setApproved] = useState<Set<string>>(new Set());
+  // How the last post of each invoice ended, by its Odoo id.
+  const ends = useMemo(
+    () =>
+      new Map(
+        posts.map(call => [
+          text(call.args.invoice_id),
+          callOutcome(call.result).end,
+        ]),
+      ),
+    [posts],
+  );
   const read = cardData(context);
   if (!read) {
     return <>{context.defaultUI}</>;
   }
   const shown = readInvoices(read.data);
   if (shown.invoices.length === 0 && !read.done) {
-    return <CardSkeleton label={INVOICE_APPROVAL_WORDS.writing} />;
+    return <CardSkeleton label={words.writing} />;
   }
-  const approvable = Boolean(send) && read.done;
+  const speaks = Boolean(send) && read.done;
+  const ask = (prompt: string) => {
+    if (!busy) {
+      send?.(prompt);
+    }
+  };
   const approve = (invoice: Invoice) => {
     if (
+      !busy &&
       submitCard(send, {
-        title: INVOICE_APPROVAL_WORDS.form,
-        values: invoiceApproval(invoice, shown.company),
+        title: APPROVAL_FORM,
+        values: invoiceApproval(
+          invoice,
+          shown.company,
+          language === 'fr' ? 'French' : undefined,
+        ),
       })
     ) {
       setApproved(current => new Set(current).add(invoice.id));
     }
   };
+  const actions = (invoice: Invoice) => {
+    const name = nameOfInvoice(invoice, words);
+    const end = ends.get(invoice.id);
+    // Refused or not finished: it may be approved again.
+    const over = end === 'refused' || end === 'failed';
+    const sent = approved.has(invoice.id) && !over;
+    const isDraft = invoice.state === 'draft';
+    return (
+      <Box
+        display="inline-flex"
+        alignItems="center"
+        flexWrap="wrap"
+        justifyContent="flex-end"
+        sx={{ gap: 2 }}
+      >
+        {isDraft && end === 'refused' ? (
+          <Label variant="attention">{words.refusedRow}</Label>
+        ) : null}
+        {isDraft && (sent || end === 'data') ? (
+          <ApprovalSent end={end} words={words} />
+        ) : null}
+        <Button
+          size="small"
+          variant="invisible"
+          aria-disabled={busy || undefined}
+          aria-label={words.detailsLabel(name)}
+          onClick={() => ask(words.detailsPrompt(name, invoice.id))}
+        >
+          {words.details}
+        </Button>
+        {end !== 'data' && canApprove(invoice, sent ? approved : new Set()) ? (
+          <Button
+            size="small"
+            leadingVisual={CheckIcon}
+            aria-disabled={busy || undefined}
+            aria-label={words.approveLabel(name)}
+            onClick={() => approve(invoice)}
+          >
+            {words.approve}
+          </Button>
+        ) : null}
+      </Box>
+    );
+  };
+  // Under the last list only: what fitted an older one is stale.
+  const next =
+    speaks && (!latest || latest.toolCallId === context.toolCallId)
+      ? followUpsOf(shown).map(each => followUpOf(each, shown, words, language))
+      : [];
   return (
     <Card
       as="section"
-      aria-label={INVOICE_APPROVAL_WORDS.region(shown.company)}
+      aria-label={words.region(words.title[shown.kind], shown.company)}
       data-invoice-approval=""
       border
       shadow="none"
@@ -216,163 +351,73 @@ export function InvoiceApprovalCard({
       my={2}
       width="100%"
       maxWidth={860}
+      sx={{
+        // The table is laid out for the card's own width, a phone's or a side panel's.
+        containerType: 'inline-size',
+        '& button[aria-disabled="true"]': { opacity: 0.5, cursor: 'default' },
+      }}
     >
-      <InvoicesHeader company={shown.company} drafts={shown.drafts} />
+      <InvoicesHeader shown={shown} words={words} />
       {shown.invoices.length === 0 ? (
-        <Box
-          data-invoice-empty=""
-          display="flex"
-          flexDirection="column"
-          alignItems="center"
-          px={3}
-          py={4}
-          sx={{ gap: 1, textAlign: 'center' }}
-        >
-          <Box sx={{ color: 'fg.muted', display: 'flex' }}>
-            <FileIcon size={24} />
-          </Box>
-          <Text sx={{ fontSize: 1, fontWeight: 'semibold' }}>
-            {INVOICE_APPROVAL_WORDS.empty}
-          </Text>
-          <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
-            {INVOICE_APPROVAL_WORDS.emptyHint}
-          </Text>
-        </Box>
+        <NoInvoice words={words} />
       ) : (
-        <Box px={3} pt={2} pb={3}>
-          <Text as="p" sx={{ mt: 0, mb: 2, fontSize: 1, color: 'fg.muted' }}>
-            {INVOICE_APPROVAL_WORDS.subtitle}
-          </Text>
-          <CardTable<Invoice>
-            caption={INVOICE_APPROVAL_WORDS.caption(
-              shown.invoices.length,
-              shown.drafts,
-            )}
-            rows={shown.invoices}
-            rowKey={invoice => invoice.id}
-            columns={[
-              {
-                key: 'number',
-                title: INVOICE_APPROVAL_WORDS.columns.number,
-                cell: invoice => (
-                  <Text
-                    sx={{
-                      fontWeight: 'semibold',
-                      color: invoice.number ? 'fg.default' : 'fg.muted',
-                      ...numeric,
-                    }}
-                  >
-                    {invoice.number || INVOICE_APPROVAL_WORDS.draftNumber}
-                  </Text>
-                ),
-              },
-              {
-                key: 'partner',
-                title: INVOICE_APPROVAL_WORDS.columns.partner,
-                cell: invoice => invoice.partner,
-              },
-              {
-                key: 'date',
-                title: INVOICE_APPROVAL_WORDS.columns.date,
-                cell: invoice => <Text sx={numeric}>{invoice.date}</Text>,
-              },
-              {
-                key: 'due',
-                title: INVOICE_APPROVAL_WORDS.columns.due,
-                cell: invoice => <Text sx={numeric}>{invoice.dueDate}</Text>,
-              },
-              {
-                key: 'total',
-                title: INVOICE_APPROVAL_WORDS.columns.total,
-                align: 'right',
-                cell: invoice => (
-                  <Text sx={numeric}>
-                    {money(invoice.total, invoice.currency)}
-                  </Text>
-                ),
-              },
-              {
-                key: 'state',
-                title: INVOICE_APPROVAL_WORDS.columns.state,
-                cell: invoice => <StateLabel state={invoice.state} />,
-              },
-              {
-                key: 'payment',
-                title: INVOICE_APPROVAL_WORDS.columns.payment,
-                cell: invoice => <PaymentLabel state={invoice.paymentState} />,
-              },
-              {
-                key: 'action',
-                title: INVOICE_APPROVAL_WORDS.columns.action,
-                align: 'right',
-                cell: invoice => {
-                  if (approved.has(invoice.id) && invoice.state === 'draft') {
-                    return (
-                      <Box
-                        display="inline-flex"
-                        alignItems="center"
-                        sx={{ gap: 1, color: 'fg.muted', fontSize: 0 }}
-                      >
-                        <PaperAirplaneIcon size={12} />
-                        <span>{INVOICE_APPROVAL_WORDS.sent}</span>
-                      </Box>
-                    );
-                  }
-                  if (approvable && canApprove(invoice, approved)) {
-                    return (
-                      <Button
-                        size="small"
-                        variant="primary"
-                        leadingVisual={CheckIcon}
-                        aria-label={INVOICE_APPROVAL_WORDS.approveLabel(
-                          invoice.number ||
-                            `${INVOICE_APPROVAL_WORDS.draftNumber} ${invoice.id}`,
-                        )}
-                        onClick={() => approve(invoice)}
-                      >
-                        {INVOICE_APPROVAL_WORDS.approve}
-                      </Button>
-                    );
-                  }
-                  return null;
-                },
-              },
-            ]}
-            footer={
-              shown.draftTotals.length > 0 ? (
-                <tr>
-                  <Box
-                    as="td"
-                    colSpan={4}
-                    px={2}
-                    py={1}
-                    sx={{ fontWeight: 'semibold', fontSize: 1 }}
-                  >
-                    {INVOICE_APPROVAL_WORDS.draftsTotal}
-                  </Box>
-                  <Box
-                    as="td"
-                    px={2}
-                    py={1}
-                    sx={{
-                      textAlign: 'right',
-                      fontWeight: 'semibold',
-                      fontSize: 1,
-                      ...numeric,
-                    }}
-                  >
-                    {shown.draftTotals.map(({ currency, total }) => (
-                      <Box key={currency || '-'}>{money(total, currency)}</Box>
-                    ))}
-                  </Box>
-                  <Box as="td" colSpan={3} />
-                </tr>
-              ) : undefined
-            }
+        <>
+          <DueSummary shown={shown} words={words} language={language} />
+          {shown.drafts > 0 ? (
+            <Text
+              as="p"
+              sx={{ px: 3, pt: 2, m: 0, fontSize: 1, color: 'fg.muted' }}
+            >
+              {words.subtitle}
+            </Text>
+          ) : null}
+          <InvoiceTable
+            shown={shown}
+            words={words}
+            language={language}
+            actions={speaks ? actions : undefined}
           />
-        </Box>
+        </>
       )}
+      {next.length > 0 ? (
+        <Box
+          role="group"
+          aria-label={words.followUps}
+          data-invoice-follow-ups=""
+          display="flex"
+          flexWrap="wrap"
+          px={3}
+          py={2}
+          borderTop="1px solid"
+          borderColor="border.muted"
+          sx={{ gap: 2 }}
+        >
+          {next.map(({ label, prompt }) => (
+            <Button
+              key={label}
+              size="small"
+              aria-disabled={busy || undefined}
+              onClick={() => ask(prompt)}
+            >
+              {label}
+            </Button>
+          ))}
+        </Box>
+      ) : null}
     </Card>
+  );
+}
+
+/** The list, or how the call to Odoo ended. */
+export function InvoiceApprovalCard({
+  context,
+}: {
+  context: ToolCallRenderContext;
+}): JSX.Element {
+  return SHOWS.test(context.toolName) ? (
+    <InvoicesCard context={context} />
+  ) : (
+    <OdooCallCard context={context} />
   );
 }
 
@@ -380,15 +425,24 @@ export const InvoiceApprovalPlugin = defineToolCardPlugin({
   id: 'invoice-approval',
   displayName: 'Invoice approval',
   description:
-    'The invoices of the session’s company, with Approve on each draft; the agent posts the approved ones.',
+    'The invoices of the session’s company, the overdue first, with Approve on each draft; the agent posts the approved ones.',
   octicon: 'file',
   emoji: '\u{1F9FE}',
-  tools: ['show_invoices'],
+  tools: [
+    'show_invoices',
+    POST_TOOL,
+    'odoo_accounting_list_invoices',
+    'odoo_accounting_get_invoice',
+    'odoo_list_companies',
+    'odoo_get_context',
+  ],
   Card: InvoiceApprovalCard,
 });
 
 export {
+  callOutcome,
   canApprove,
+  followUpsOf,
   invoiceApproval,
   readInvoices,
   type Invoice,
@@ -396,4 +450,5 @@ export {
   type InvoiceState,
   type PaymentState,
 } from './read';
+export { APPROVAL_FORM, INVOICE_WORDS } from './words';
 export default InvoiceApprovalPlugin;

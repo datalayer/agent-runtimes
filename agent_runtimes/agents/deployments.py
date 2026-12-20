@@ -3,12 +3,15 @@
 
 """Deployments, from the terminal.
 
-The same deployments the Studio's Ship tab keeps. An agent's
-definition is Spacer's — its `app` item, read here for its name, its space
-and its latest version; what runs is kept by ai-agents
-(`/api/ai-agents/v1/agents/deployments`). A deployment points at one
-version; deploying moves the pointer; a hosted deployment has its address on
-the main site, `/agents/<slug>`.
+The same deployments the Studio's Ship tab keeps. An agent is an Operator's
+`Agent` object, reached through Runtimes (`/api/runtimes/v1/agents`): its name,
+its launch choices (who it runs for among them, said once when it is made), its
+draft definition, the versions cut from it and its sharing. Where it is
+deployed is kept by ai-agents (`/api/ai-agents/v1/agents/deployments`): the
+version it runs, its address, whether it is always on and its spend limit. A
+deployment points at one version; deploying moves the pointer, and cuts the
+draft as that version first when it never was; a hosted deployment has its
+address on the main site, `/agents/<slug>`.
 
 And a session of a deployment that nobody opened: woken by one of its
 schedules, the scheduler launches a runtime, creates the
@@ -28,16 +31,14 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any, Iterable, Mapping, Optional
 from urllib.parse import quote
 
 import httpx
 
-AGENTSPEC_ITEM_TYPE = "agentspec"
-
-#: How a slug is written: lower-case letters, digits and hyphens, at most 64.
-SLUG = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
+#: How a slug is written, one DNS label: lower-case letters, digits and hyphens, at most 63.
+SLUG = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 
 
 class DeployRefused(RuntimeError):
@@ -59,9 +60,13 @@ class Deployment:
 class StoredApp:
     uid: str
     name: str
-    space_id: str
-    #: The version saved last: what a deploy runs unless told otherwise.
+    #: The version its draft is: what a deploy runs unless told otherwise.
     version: int
+    #: The last version cut, 0 when none is: `version`, or the one before it
+    #: when the draft was saved since and is not cut yet.
+    cut: int = 0
+    #: The Operator's view of it, whole: its launch choices, its sharing, its phase.
+    view: Mapping[str, Any] = field(default_factory=dict)
 
 
 def deployment_path(slug: str) -> str:
@@ -71,7 +76,7 @@ def deployment_path(slug: str) -> str:
 def slug_of(name: str) -> str:
     """An address from a name, as the Studio proposes one."""
     slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
-    return slug[:64].strip("-")
+    return slug[:63].strip("-")
 
 
 def slug_problem(slug: str, taken: list[Deployment], own: str = "") -> str:
@@ -79,7 +84,7 @@ def slug_problem(slug: str, taken: list[Deployment], own: str = "") -> str:
     if not slug:
         return "Choose the address it is reached at."
     if not SLUG.match(slug):
-        return "An address is lower-case letters, digits and hyphens, at most 64."
+        return "An address is lower-case letters, digits and hyphens, at most 63."
     if any(d.slug == slug and d.uid != own for d in taken):
         return f"“{slug}” is already the address of another of your agents."
     return ""
@@ -94,7 +99,7 @@ def deployment_of(raw: Any) -> Deployment:
         version = 1
     return Deployment(
         uid=str(data.get("uid") or ""),
-        agentspec_uid=str(data.get("agentspec_uid") or ""),
+        agentspec_uid=str(data.get("agent_uid") or ""),
         version=version,
         target="embedded" if data.get("target") == "embedded" else "hosted",
         state="paused" if data.get("state") == "paused" else "live",
@@ -103,34 +108,30 @@ def deployment_of(raw: Any) -> Deployment:
     )
 
 
-AGENTSPEC_ITEM_FORMAT = "agentspec.item/v1"
+def stored_app_of(view: Mapping[str, Any]) -> StoredApp:
+    """An agent as the Operator answers it: its name, and the version its draft is.
 
-
-def version_of_model(model: Any) -> int:
-    """The saved version an app item's content holds (`state.revision`).
-
-    Refused for an item in another form: it is said, not guessed at.
+    The draft is the last version cut when their hashes are the same, else the
+    one after it, which is cut when it is deployed (`Deployments.ensure_version`).
     """
-    try:
-        data = json.loads(model) if isinstance(model, str) else model
-    except ValueError:
-        data = None
-    state = data.get("state") if isinstance(data, dict) else None
-    revision = state.get("revision") if isinstance(state, dict) else None
-    if (
-        not isinstance(data, dict)
-        or data.get("format") != AGENTSPEC_ITEM_FORMAT
-        or not isinstance(revision, int)
-        or revision < 1
-    ):
-        raise DeployRefused(
-            "This agent is kept in an older form: open it in the Studio and save it once."
-        )
-    return revision
+    definition = view.get("definition") or {}
+    versions = sorted(
+        (v for v in definition.get("versions") or [] if isinstance(v, Mapping)),
+        key=lambda v: int(v.get("number") or 0),
+    )
+    cut = int(versions[-1].get("number") or 0) if versions else 0
+    same = bool(versions) and versions[-1].get("hash") == definition.get("draft_hash")
+    return StoredApp(
+        uid=str(view.get("uid") or ""),
+        name=str(view.get("name") or ""),
+        version=cut if same else cut + 1,
+        cut=cut,
+        view=view,
+    )
 
 
 class Deployments:
-    """The caller's agents on the Spacer, and their deployments on ai-agents."""
+    """The caller's agents, the Operator's, and their deployments on ai-agents."""
 
     def __init__(
         self,
@@ -138,9 +139,13 @@ class Deployments:
         token: str,
         client: Optional[httpx.Client] = None,
         ai_agents_url: str = "",
+        runtimes_url: str = "",
     ):
         self.base = f"{spacer_url.rstrip('/')}/api/spacer/v1"
         self.agents = f"{(ai_agents_url or spacer_url).rstrip('/')}/api/ai-agents/v1/agents/deployments"
+        self.objects = (
+            f"{(runtimes_url or spacer_url).rstrip('/')}/api/runtimes/v1/agents"
+        )
         self.http = client or httpx.Client(
             headers={"Authorization": f"Bearer {token}"}, timeout=30.0
         )
@@ -158,39 +163,72 @@ class Deployments:
         return body
 
     def app(self, uid: str) -> StoredApp:
+        """Read one agent (`GET /api/runtimes/v1/agents/{uid}`)."""
         body = self._answer(
-            self.http.get(f"{self.base}/lexicals/{quote(uid, safe='')}"),
+            self.http.get(f"{self.objects}/{quote(uid, safe='')}"),
             "The agent could not be read",
         )
-        document = body.get("document") or {}
-        if document.get("type_s") != AGENTSPEC_ITEM_TYPE:
-            raise DeployRefused(f"{uid} is not an agent.")
-        try:
-            metadata = json.loads(document.get("metadata_s") or "{}")
-        except ValueError:
-            metadata = {}
-        return StoredApp(
-            uid=uid,
-            name=document.get("name_t") or document.get("name") or "App",
-            space_id=metadata.get("space", "") if isinstance(metadata, dict) else "",
-            version=version_of_model(document.get("model_s")),
+        return stored_app_of(body.get("agent") or {})
+
+    def ensure_version(self, app: Any, version: int, reason: str = "shipped") -> None:
+        """Cut the draft as ``version`` when it never was: what runs or is tested is a version kept.
+
+        ``app`` is the agent as it was read (`StoredApp`, or the store's
+        `AgentItem`), ``reason`` is ``shipped`` or ``tested``.
+
+        Raises
+        ------
+        DeployRefused
+            When the version cut is another: the draft was cut meanwhile.
+        """
+        if version <= app.cut:
+            return
+        body = self._answer(
+            self.http.post(
+                f"{self.objects}/{quote(app.uid, safe='')}/versions",
+                json={"reason": reason},
+            ),
+            "The version could not be cut",
         )
+        number = int((body.get("version") or {}).get("number") or 0)
+        if number != version:
+            raise DeployRefused(
+                f"{app.name} was cut as version {number} meanwhile, not {version}: deploy it again."
+            )
 
     def list(self, agentspec_uid: str = "") -> list[Deployment]:
-        params = {"agentspec_uid": agentspec_uid} if agentspec_uid else None
+        return [deployment_of(raw) for raw in self.records(agentspec_uid)]
+
+    def records(self, agent_uid: str = "") -> list[dict[str, Any]]:
+        """The caller's deployments, whole as ai-agents answers them; one agent's alone when named."""
+        params = {"agent_uid": agent_uid} if agent_uid else None
         body = self._answer(
             self.http.get(self.agents, params=params),
             "The deployments could not be listed",
         )
-        return [deployment_of(raw) for raw in body.get("deployments") or []]
+        return [d for d in body.get("deployments") or [] if isinstance(d, dict)]
+
+    def sharing(
+        self, uid: str, sharing: Optional[Mapping[str, Any]] = None
+    ) -> dict[str, Any]:
+        """Who may reach a deployment's agent, ``{sharing, audience, running}``: read, or said whole.
+
+        ai-agents writes it on the Operator's agent, the one place it is kept
+        (``GET|PUT …/deployments/{uid}/sharing``), with what follows from it.
+        """
+        url = f"{self.agents}/{quote(uid, safe='')}/sharing"
+        if sharing is None:
+            return self._answer(self.http.get(url), "The sharing could not be read")
+        return self._answer(
+            self.http.put(url, json=dict(sharing)), "The sharing could not be saved"
+        )
 
     def create(self, app: StoredApp, version: int, slug: str) -> Deployment:
         body = self._answer(
             self.http.post(
                 self.agents,
                 json={
-                    "agentspec_uid": app.uid,
-                    "space_uid": app.space_id,
+                    "agent_uid": app.uid,
                     "agentspec_name": app.name,
                     "version": version,
                     "target": "hosted",
@@ -290,6 +328,7 @@ def deploy(
         problem = slug_problem(chosen, mine)
         if problem:
             raise DeployRefused(problem)
+        deployments.ensure_version(app, target)
         return deployments.create(app, target, chosen), "created"
     if slug and slug != hosted.slug:
         raise DeployRefused(
@@ -299,6 +338,7 @@ def deploy(
     if hosted.version == target and hosted.state == "live":
         return hosted, "unchanged"
     done = "moved" if hosted.version != target else "resumed"
+    deployments.ensure_version(app, target)
     return deployments.update(replace(hosted, version=target, state="live")), done
 
 

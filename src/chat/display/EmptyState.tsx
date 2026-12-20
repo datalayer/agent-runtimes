@@ -15,7 +15,7 @@
 
 import { type KeyboardEvent, type ReactNode } from 'react';
 import { Text, LabelGroup, Label, ThemeProvider } from '@primer/react';
-import { Box, Truncate } from '@datalayer/primer-addons';
+import { Box, Card, Truncate } from '@datalayer/primer-addons';
 import { AiAgentIcon } from '@datalayer/icons-react';
 
 import type { EmptyStateConfig, Suggestion } from '../../types/chat';
@@ -165,6 +165,68 @@ export function ChatEmptyState({
     </LabelGroup>
   );
 
+  /*
+   * The openers that say what they do, or have an icon, as larger choices:
+   * the words in full, a line under them, the whole surface pressed. Three
+   * across at most, one under the other on a phone.
+   */
+  const choices = (items: Suggestion[]) => (
+    <Box
+      display="grid"
+      width="100%"
+      data-chat-choices=""
+      sx={{
+        gap: 2,
+        gridTemplateColumns:
+          'repeat(auto-fit, minmax(max(200px, calc((100% - 16px) / 3)), 1fr))',
+      }}
+    >
+      {items.map(({ Icon, ...item }, index) => (
+        <Card
+          key={index}
+          as="button"
+          type="button"
+          interactive
+          shadow="none"
+          title={item.message}
+          onClick={() => handleSuggestionClick(item)}
+          display="flex"
+          alignItems="flex-start"
+          p={3}
+          sx={{ gap: 2, width: '100%', minWidth: 0 }}
+        >
+          {Icon ? (
+            <Box color="fg.muted" flexShrink={0} pt="2px" aria-hidden="true">
+              <Icon size={16} />
+            </Box>
+          ) : null}
+          <Box as="span" minWidth={0}>
+            <Text
+              as="span"
+              sx={{
+                display: 'block',
+                fontSize: 1,
+                fontWeight: 'semibold',
+                color: 'fg.default',
+              }}
+            >
+              {item.title}
+            </Text>
+            {item.description ? (
+              <Text
+                as="span"
+                sx={{ display: 'block', fontSize: 0, color: 'fg.muted' }}
+              >
+                {item.description}
+              </Text>
+            ) : null}
+          </Box>
+        </Card>
+      ))}
+    </Box>
+  );
+  const isChoice = (item: Suggestion) => Boolean(item.description || item.Icon);
+
   return (
     <ThemeProvider>
       <Box
@@ -252,21 +314,29 @@ export function ChatEmptyState({
             )}
           </>
         )}
-        {blocks.map(block => (
-          <Box
-            key={block.group ?? ''}
-            display="flex"
-            flexDirection="column"
-            alignItems="center"
-            gap={1}
-            mt={2}
-          >
-            {block.group ? (
-              <Text sx={{ fontSize: 0, color: 'fg.muted' }}>{block.group}</Text>
-            ) : null}
-            {chips(block.items)}
-          </Box>
-        ))}
+        {blocks.map(block => {
+          const large = block.items.some(isChoice);
+          return (
+            <Box
+              key={block.group ?? ''}
+              display="flex"
+              flexDirection="column"
+              alignItems={large ? 'stretch' : 'center'}
+              gap={large ? 2 : 1}
+              mt={2}
+              {...(large
+                ? { width: '100%', maxWidth: 720, textAlign: 'left' }
+                : {})}
+            >
+              {block.group ? (
+                <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
+                  {block.group}
+                </Text>
+              ) : null}
+              {large ? choices(block.items) : chips(block.items)}
+            </Box>
+          );
+        })}
       </Box>
     </ThemeProvider>
   );
