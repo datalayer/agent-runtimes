@@ -17,9 +17,13 @@ import re
 from typing import Any, Callable
 
 from agent_runtimes.evals.common import as_dict
+from agent_runtimes.evals.spec_schema import report_arguments_problem
 
 CaseEvaluator = Callable[[Any, Any, dict[str, Any]], dict[str, Any]]
 ReportEvaluator = Callable[[list[dict[str, Any]], dict[str, Any]], dict[str, Any]]
+
+#: The pass rate a benchmark is held to when `pass_rate_threshold` names none.
+DEFAULT_MIN_PASS_RATE = 0.8
 
 
 def _coerce_text(value: Any) -> str:
@@ -98,8 +102,15 @@ def _evaluate_pass_rate_threshold(
     total = len(case_results)
     passed = sum(1 for case in case_results if case.get("passed"))
     rate = passed / total if total else 0.0
-    min_pass_rate = arguments.get("min_pass_rate", 0.8)
-    threshold = float(min_pass_rate) if isinstance(min_pass_rate, (int, float)) else 0.8
+    problem = report_arguments_problem("pass_rate_threshold", arguments)
+    if problem:
+        return {
+            "passed": False,
+            "score": round(rate, 4),
+            "observed": round(rate, 4),
+            "summary": problem,
+        }
+    threshold = float(arguments.get("min_pass_rate", DEFAULT_MIN_PASS_RATE))
     ok = total > 0 and rate >= threshold
     return {
         "passed": ok,

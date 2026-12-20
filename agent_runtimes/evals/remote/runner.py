@@ -40,6 +40,7 @@ from agent_runtimes.evals.remote.evals import (
     write_eval_reports,
 )
 from agent_runtimes.evals.remote.evaluators import evaluate_evalset
+from agent_runtimes.evals.spec_schema import refuse_people
 from agent_runtimes.utils.agent_utils import teardown_agent_execution_resources
 
 DEFAULT_ENVIRONMENT_NAME = "ai-agents-env"
@@ -88,6 +89,9 @@ def resolve_evalset(
     Returns ``{evalset_id, evalset, imported, unsupported_evaluators}``. The
     evaluators the platform cannot run are dropped by the import and named
     here, so a benchmark never claims a grade it will not compute.
+
+    A benchmark with people is refused (`BenchmarkNeedsStage`) before anything
+    is created: it is played as a Stage.
     """
     spec: Optional[dict[str, Any]] = None
     if isinstance(spec_or_id, dict):
@@ -100,12 +104,22 @@ def resolve_evalset(
         evalset_id = str(spec_or_id).strip()
         if not evalset_id:
             raise ValueError("Provide an evalset spec file or an evalset id.")
+        refuse_people(
+            as_dict(
+                client.evals_export_eval(
+                    evalset_id,
+                    billing_entity_uid=billing_entity_uid,
+                    account_uid=account_uid,
+                )
+            )
+        )
         return {
             "evalset_id": evalset_id,
             "evalset": None,
             "imported": False,
             "unsupported_evaluators": [],
         }
+    refuse_people(spec)
     if name:
         spec["name"] = str(name)
     payload = client.evals_import_eval(

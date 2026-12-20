@@ -189,7 +189,7 @@ Evalset-level evaluators run for each case; report-level evaluators run once aft
 [
   {
     "arguments": {
-      "threshold": 0.6
+      "min_pass_rate": 0.6
     },
     "name": "pass_rate_threshold"
   }

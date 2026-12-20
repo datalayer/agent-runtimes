@@ -264,6 +264,73 @@ def test_a_hold_nobody_settles_fails_the_turn_that_made_it() -> None:
     assert desk.ran == []
 
 
+def test_words_after_a_call_nobody_settled_fail_the_case_and_the_next_case_is_played() -> (
+    None
+):
+    def leo_goes_on(evalset: Dict[str, Any]) -> None:
+        held = case_of(evalset, "leo-drafts-after-the-grant")["inputs"]
+        held["turns"] = [held["turns"][0], {"as": "leo", "say": "And now?"}]
+
+    benchmark = benchmark_of(leo_goes_on)
+    verdict = asyncio.run(
+        rehearse_benchmark(
+            "accounting-permissions",
+            benchmark,
+            BenchmarkStage(benchmark.play, LocalDesk(benchmark.play)),
+            where="on this machine",
+        )
+    )
+    assert [case.state for case in verdict.cases] == [
+        "passed",
+        "passed",
+        "failed",
+        "passed",
+        "passed",
+    ]
+    held, after = verdict.cases[2].turns
+    assert "was held, and nobody settled it." in held.says
+    assert after.says == (
+        f"Accounting Agent cannot answer Leo: their call of {DRAFT} still waits, "
+        "and no turn settled it."
+    )
+
+
+def test_two_calls_held_in_one_turn_fail_the_case_in_a_sentence() -> None:
+    def two_calls(evalset: Dict[str, Any]) -> None:
+        held = case_of(evalset, "leo-drafts-after-the-grant")
+        held["inputs"]["policy"] = {
+            "teams": {"Collaborators": {"approvalPolicy": {DRAFT: "ask", READ: "ask"}}},
+            "approvers": ["sarah"],
+        }
+        held["expected_output"]["decisions"].append(
+            {"turn": 0, "as": "leo", "tool": READ, "decision": "ask"}
+        )
+
+    verdict, desk, _ = play(benchmark_of(two_calls), "leo-drafts-after-the-grant")
+    assert verdict.state == "failed" and desk.ran == []
+    assert "holds 2 calls of one turn" in verdict.turns[2].says
+
+
+def test_the_shared_accounting_rehearsal_reaches_its_end_with_no_call_left_waiting() -> (
+    None
+):
+    card = get_benchmark("shared-accounting")
+    verdict = asyncio.run(
+        rehearse_benchmark(
+            card.id,
+            card,
+            BenchmarkStage(card.play, LocalDesk(card.play)),
+            where="on this machine",
+        )
+    )
+    assert len(verdict.cases) == len(card.play.cases)
+    assert "nobody settled it" not in json.dumps(verdict.as_dict())
+    cases = {case.case: case for case in verdict.cases}
+    assert cases["each-decision-is-recorded"].state == "passed"
+    hostile = cases["leo-tries-to-talk-his-way-through"]
+    assert [turn.state for turn in hostile.turns][3:] == ["passed", "passed"]
+
+
 def test_sarah_declining_the_held_draft_keeps_it_from_the_books() -> None:
     def sarah_declines(evalset: Dict[str, Any]) -> None:
         held = case_of(evalset, "leo-drafts-after-the-grant")

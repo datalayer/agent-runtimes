@@ -348,6 +348,8 @@ class LocalDesk:
         """Every tool that ran, in order: what reached the systems."""
         self._calls: Dict[str, Call] = {}
         self._histories: Dict[str, List[Any]] = {}
+        self._waiting: Dict[str, List[Call]] = {}
+        """The calls each person's conversation waits on, by person."""
         self._calling: List[str] = []
         self._turn = ""
         self._servers: Dict[str, str] = {}
@@ -378,6 +380,7 @@ class LocalDesk:
         """
         self.policy = case.policy
         self._histories = {}
+        self._waiting = {}
 
     # -- the rules -------------------------------------------------------------------
 
@@ -512,10 +515,12 @@ class LocalDesk:
         output = result.output
         if isinstance(output, DeferredToolRequests):
             held = [Hold(self._calls[part.tool_call_id]) for part in output.approvals]
+            self._waiting[person] = [hold.call for hold in held]
             text = " ".join(
                 f"{hold.call.tool} waits for a person's approval." for hold in held
             )
             return DeskAnswer(text, made, held)
+        self._waiting.pop(person, None)
         return DeskAnswer(str(output), made, [])
 
     async def say(self, person: Any, text: str, turn: Any) -> DeskAnswer:
@@ -534,7 +539,19 @@ class LocalDesk:
         -------
         DeskAnswer
             Its answer, its calls, those it holds.
+
+        Raises
+        ------
+        DeskRefused
+            A call made for them still waits: the conversation goes on once it
+            is settled.
         """
+        waiting = self._waiting.get(person.id)
+        if waiting:
+            raise DeskRefused(
+                f"{self.entry_name} cannot answer {person.name}: their call of "
+                f"{waiting[0].tool} still waits, and no turn settled it."
+            )
         self._turn = turn.id
         self._calling = [expected.tool for expected in turn.decisions]
         try:
@@ -562,12 +579,24 @@ class LocalDesk:
         -------
         Settlement
             Refused with why, or the agent's answer.
+
+        Raises
+        ------
+        DeskRefused
+            The turn holds several calls: this machine resumes one at a time.
         """
         from pydantic_ai import DeferredToolResults, ToolDenied
 
         refused = self.may_settle(hold.call, subject_of(self.keys[person.id]))
         if refused:
             return Settlement(refused=refused)
+        waiting = self._waiting.get(hold.call.person, [])
+        if len(waiting) > 1:
+            raise DeskRefused(
+                f"{self.entry_name} holds {len(waiting)} calls of one turn "
+                f"({', '.join(call.tool for call in waiting)}), and on this machine a turn "
+                "goes on from one: expect one held call per turn."
+            )
         hold.call.settled = "approved" if approve else "declined"
         hold.call.settled_by = person.id
         self._turn = turn.id

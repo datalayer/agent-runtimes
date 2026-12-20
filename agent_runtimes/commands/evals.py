@@ -59,6 +59,7 @@ from agent_runtimes.evals.report import (
     _timestamp_slug,
     _write_report_csv,
 )
+from agent_runtimes.evals.spec_schema import BenchmarkNeedsStage
 from agent_runtimes.evals.status import is_terminal_run_status
 
 app = typer.Typer(
@@ -1051,6 +1052,8 @@ def evals_run(
     launch completed, 1 when it failed, was cancelled, or ended blocked. With
     --execution-target local the tasks run on this machine through a local
     agent-runtimes server and the runs are recorded on the platform.
+
+    A benchmark with people is refused: `stages rehearse` plays it.
     """
     execution = str(execution_target or "cloud").strip().lower()
     if execution not in {"cloud", "local"}:
@@ -1087,20 +1090,23 @@ def evals_run(
                 raise typer.BadParameter(
                     f"{target} is neither a spec file nor an evalset with cases"
                 )
-        execution_result = execute_evalset_spec(
-            client,
-            spec=spec,
-            agentspec_ids=agents,
-            run_environment=run_environment,
-            backend_run_environment=run_environment,
-            execution_target="local",
-            local_agent_base_url=local_agent_base_url,
-            auto_start_local_agent_runtime=True,
-            request_timeout_seconds=request_timeout_seconds,
-            launch_source="datalayer-cli",
-            billing_entity_uid=billing_entity_uid,
-            log=lambda message: console.print(message),
-        )
+        try:
+            execution_result = execute_evalset_spec(
+                client,
+                spec=spec,
+                agentspec_ids=agents,
+                run_environment=run_environment,
+                backend_run_environment=run_environment,
+                execution_target="local",
+                local_agent_base_url=local_agent_base_url,
+                auto_start_local_agent_runtime=True,
+                request_timeout_seconds=request_timeout_seconds,
+                launch_source="datalayer-cli",
+                billing_entity_uid=billing_entity_uid,
+                log=lambda message: console.print(message),
+            )
+        except BenchmarkNeedsStage as refused:
+            raise typer.BadParameter(str(refused)) from None
         if raw:
             console.print_json(json.dumps(execution_result))
         else:
@@ -1110,13 +1116,16 @@ def evals_run(
             console.print(f"Open: {execution_result.get('view_url', '')}")
         return
 
-    resolved = resolve_evalset(
-        client,
-        target,
-        run_environment=run_environment,
-        billing_entity_uid=billing_entity_uid,
-        log=lambda message: console.print(message),
-    )
+    try:
+        resolved = resolve_evalset(
+            client,
+            target,
+            run_environment=run_environment,
+            billing_entity_uid=billing_entity_uid,
+            log=lambda message: console.print(message),
+        )
+    except BenchmarkNeedsStage as refused:
+        raise typer.BadParameter(str(refused)) from None
     evalset_id = str(resolved["evalset_id"])
     experiment_ids = ensure_experiments(
         client,

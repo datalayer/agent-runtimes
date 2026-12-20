@@ -13,6 +13,18 @@ a flag that drifts from the code is what this fails on.
 from agent_runtimes.evals.remote.evaluators import CASE_EVALUATORS, REPORT_EVALUATORS
 from agent_runtimes.specs.evals import list_eval_specs
 
+THRESHOLD = REPORT_EVALUATORS["pass_rate_threshold"]
+ONE_OF_TWO = [{"passed": True}, {"passed": False}]
+
+
+def test_the_threshold_reads_min_pass_rate_and_nothing_else():
+    assert THRESHOLD(ONE_OF_TWO, {"min_pass_rate": 0.5})["passed"] is True
+    assert THRESHOLD(ONE_OF_TWO, {})["threshold"] == 0.8
+    for arguments in ({"threshold": 0.5}, {"min_pass_rate": "0.5"}):
+        refused = THRESHOLD(ONE_OF_TWO, arguments)
+        assert refused["passed"] is False and refused["observed"] == 0.5
+        assert "min_pass_rate" in refused["summary"] and "threshold" not in refused
+
 
 def _runner_name(spec_id: str) -> str:
     return spec_id.strip().lower().replace("-", "_")

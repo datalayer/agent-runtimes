@@ -34,7 +34,7 @@ SPEC = {
     "kind": "batch",
     "evalset_evaluators": [],
     "report_evaluators": [
-        {"name": "pass_rate_threshold", "arguments": {"threshold": 0.6}}
+        {"name": "pass_rate_threshold", "arguments": {"min_pass_rate": 0.6}}
     ],
     "cases": [
         {
@@ -331,6 +331,47 @@ def test_run_takes_models_as_subjects(fake: FakeClient):
         == {"kind": "model", "ref": "anthropic.claude-sonnet-4"}
         and "agent_spec_id" not in created["config"]
     )
+
+
+PEOPLE = {
+    "name": "Shared Books",
+    "metadata": {
+        "benchmark": "shared-books",
+        "personas": [{"id": "sarah", "name": "Sarah", "role": "owner"}],
+    },
+    "cases": [
+        {
+            "name": "reads",
+            "inputs": {"turns": [{"as": "sarah", "say": "Open the invoice."}]},
+        }
+    ],
+}
+
+
+@pytest.mark.parametrize("execution", ["cloud", "local"])
+@pytest.mark.parametrize("given", ["file", "id"])
+def test_a_benchmark_with_people_is_refused_before_anything_is_created(
+    fake: FakeClient, execution: str, given: str
+):
+    fake.spec_path.write_text(json.dumps(PEOPLE), encoding="utf-8")
+    fake.evals_export_eval = lambda evalset_id, **kwargs: dict(PEOPLE)
+    target = str(fake.spec_path) if given == "file" else "evalset-1"
+    result = runner.invoke(
+        app,
+        [
+            "evals",
+            "run",
+            target,
+            "--agent-spec-ids",
+            "a",
+            "--execution-target",
+            execution,
+        ],
+    )
+    said = " ".join(result.output.replace("│", " ").split())
+    assert result.exit_code == 2, result.output
+    assert "agent-runtimes stages rehearse shared-books" in said
+    assert _names(fake) == []
 
 
 def test_run_needs_a_subject():

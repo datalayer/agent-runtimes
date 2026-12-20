@@ -28,6 +28,9 @@ __all__ = [
     "validate_evalset_spec",
     "evalset_payload_from_spec",
     "persona_problem",
+    "report_arguments_problem",
+    "BenchmarkNeedsStage",
+    "refuse_people",
 ]
 
 _EVALUATOR_REF = {
@@ -105,10 +108,49 @@ def validate_evalset_spec(spec: Any, *, source: str = "spec") -> dict[str, Any]:
         first = errors[0]
         path = "/".join(str(part) for part in first.absolute_path) or "(root)"
         raise EvalsetSpecError(f"{source}: {path}: {first.message}")
-    problem = persona_problem(spec)
+    problem = persona_problem(spec) or _report_evaluators_problem(spec)
     if problem:
         raise EvalsetSpecError(f"{source}: {problem}")
     return spec
+
+
+# --- the report evaluators' arguments ----------------------------------------------
+
+#: What each report evaluator takes; one not listed is not checked here.
+REPORT_ARGUMENTS: dict[str, frozenset[str]] = {
+    "pass_rate_threshold": frozenset({"min_pass_rate"}),
+}
+
+
+def report_arguments_problem(name: str, arguments: dict[str, Any]) -> str:
+    """What is wrong with a report evaluator's arguments, in a sentence; empty when nothing is.
+
+    An argument it does not take would leave its default in force unsaid.
+    """
+    known = REPORT_ARGUMENTS.get(name.strip().lower().replace("-", "_"))
+    if known is None:
+        return ""
+    unknown = sorted(set(arguments) - known)
+    if unknown:
+        return f"{name} does not take {', '.join(unknown)}: it takes {', '.join(sorted(known))}"
+    rate = arguments.get("min_pass_rate", 0)
+    if isinstance(rate, bool) or not isinstance(rate, (int, float)):
+        return f"{name}: min_pass_rate is a number from 0 to 1, not {rate!r}"
+    if not 0 <= rate <= 1:
+        return f"{name}: min_pass_rate is a number from 0 to 1, not {rate!r}"
+    return ""
+
+
+def _report_evaluators_problem(spec: dict[str, Any]) -> str:
+    """What is wrong with the report evaluators' arguments, as a path and a sentence, or empty."""
+    for index, evaluator in enumerate(spec.get("report_evaluators") or []):
+        said = report_arguments_problem(
+            evaluator["name"],
+            evaluator.get("arguments") or evaluator.get("config") or {},
+        )
+        if said:
+            return f"report_evaluators/{index}: {said}"
+    return ""
 
 
 # --- a benchmark with people -------------------------------------------------------
@@ -166,6 +208,29 @@ def _uses_persons(spec: dict[str, Any]) -> bool:
         if isinstance(expected, dict) and "decisions" in expected:
             return True
     return False
+
+
+class BenchmarkNeedsStage(ValueError):
+    """A benchmark with people, given to what runs cases as one identity."""
+
+
+def refuse_people(spec: dict[str, Any]) -> None:
+    """Refuse to launch a benchmark that stages people, naming the command that plays it.
+
+    A launch asks every case as one identity and settles no held call; the
+    cases of such a benchmark carry no evaluator, so they would pass unchecked.
+
+    Raises :class:`BenchmarkNeedsStage` when the evalset stages people.
+    """
+    if not _uses_persons(spec):
+        return
+    metadata = spec.get("metadata") or {}
+    stage = str(metadata.get("benchmark") or "").split(":")[0] or "<stage>"
+    raise BenchmarkNeedsStage(
+        f"The benchmark {spec.get('name') or stage} is played by several people, each in "
+        "their own name; a launch has one identity and would pass its cases unchecked. "
+        f"Play it as a Stage: agent-runtimes stages rehearse {stage}"
+    )
 
 
 def _rules_problem(rules: Any, where: str) -> str:

@@ -93,6 +93,18 @@ def test_a_bad_spec_names_the_path():
         validate_evalset_spec({"description": "no name"})
 
 
+@pytest.mark.parametrize(
+    "evaluator",
+    [
+        {"name": "pass_rate_threshold", "arguments": {"threshold": 0.6}},
+        {"name": "pass-rate-threshold", "config": {"min_pass_rate": 60}},
+    ],
+)
+def test_a_threshold_it_would_not_read_is_refused(evaluator: dict):
+    with pytest.raises(EvalsetSpecError, match=r"report_evaluators/0: .*min_pass_rate"):
+        validate_evalset_spec({"name": "x", "report_evaluators": [evaluator]})
+
+
 class _Client(EvalsMixin):
     """Captures the body the SDK would send."""
 

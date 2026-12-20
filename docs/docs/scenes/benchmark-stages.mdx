@@ -159,6 +159,14 @@ when a person settles a call they may not, when its answer lacks the words
 it must say, or when a held call is never settled. A case passes when every
 turn does.
 
+On your machine a person's conversation waits on their held call: what they
+say before it is settled is not played, the case fails with that reason, and
+the next case is played.
+
+A benchmark with people is played here, not launched: `agent evals run`
+refuses it and names the command above, since a launch asks every case as one
+identity.
+
 ## Play it on Datalayer
 
 ```bash
