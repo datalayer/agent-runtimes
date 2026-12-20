@@ -107,7 +107,7 @@ class TestWordmark:
     def test_the_terminal_writes_the_librarys_name(self) -> None:
         assert AGENT_WORDMARK == "Agent Runtimes"
 
-    def test_the_title_is_the_box_s_first_line_never_its_border(self) -> None:
+    def test_the_title_is_the_first_line_in_the_welcome_box_and_bare_in_about(self) -> None:
         from io import StringIO
 
         from rich.console import Console
@@ -129,8 +129,9 @@ class TestWordmark:
             _about_panel(Text("tagline"))
         )
         lines = out.getvalue().splitlines()
-        assert set(lines[0][1:-1]) == {"─"}
-        assert f"🤖 Agent Runtimes {AGENT_VERSION}" in lines[1]
+        # The about page has no box: its title is its first line, at the left.
+        assert lines[0] == f"🤖 Agent Runtimes {AGENT_VERSION}"
+        assert not any(set(line) & set("╭╮╰╯│") for line in lines)
 
     def test_the_wordmark_is_written_in_one_place(self) -> None:
         for path in CHAT_DIR.rglob("*.py"):
