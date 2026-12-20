@@ -175,7 +175,7 @@ def test_the_invoices_card_refuses_another_company_and_what_it_cannot_show():
     assert "at most" in cards.show_invoices(
         [{**_INVOICES[0], "id": n} for n in range(51)], "Sample Company A"
     )
-    assert "is a list" in cards.show_invoices("INV/1", "Sample Company A")  # type: ignore[arg-type]
+    assert "is a list" in cards.show_invoices("INV/1", "Sample Company A")
 
 
 def test_the_traveller_and_terra_cards_order_and_complete_their_data():

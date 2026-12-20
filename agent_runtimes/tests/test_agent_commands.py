@@ -375,17 +375,26 @@ class TestPrograms:
         from typer.main import get_command
 
         from agent_runtimes.__main__ import app
-        from agent_runtimes.reactor_extension import plugin
+        from agent_runtimes.reactor_extension import (
+            plugin,
+            register_agent_cli_plugins,
+        )
 
         host = typer.Typer(name="datalayer")
         plugin()[1].provide_cli(host)
         hosted = set(get_command(host).commands)
+        # What other distributions add to `agent` (`agent shield`, `agent
+        # ready`) they add to `datalayer` themselves: not this plugin's to carry.
+        others = typer.Typer(name="others")
+        others.command("placeholder")(lambda: None)
+        register_agent_cli_plugins(others)
+        brought = set(get_command(others).commands) - {"placeholder"}
         agent_groups = {
             name
             for name, command in get_command(app).commands.items()
             if hasattr(command, "commands") and name != "chat"
         }
-        assert agent_groups - hosted == set()
+        assert agent_groups - hosted - brought == set()
 
 
 def test_about_is_a_built_in_command_without_the_eggs() -> None:
