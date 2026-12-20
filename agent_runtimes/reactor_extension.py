@@ -73,6 +73,7 @@ COMMAND_GROUPS: tuple[str, ...] = (
     "agent_runtimes.commands.sessions",
     "agent_runtimes.commands.snapshots",
     "agent_runtimes.commands.specs",
+    "agent_runtimes.commands.stages",
     "agent_runtimes.commands.tool_approvals",
 )
 

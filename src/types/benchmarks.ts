@@ -47,4 +47,124 @@ export interface BenchmarkSpec {
   dataset_editability?: 'read-only' | 'editable';
   /** SDK maturity level for this benchmark */
   sdk_support?: 'none' | 'experimental' | 'stable';
+  /**
+   * What a Stage plays and draws of it, read from the evalset bundled
+   * beside its card; absent for a card that only points at an external
+   * dataset: such a benchmark is not playable as a Stage.
+   */
+  play?: BenchmarkPlaySpec;
+}
+
+/** A layer of tool rules, as an MCP gateway reads one. */
+export interface BenchmarkToolRules {
+  toolDenylist?: string[];
+  toolAllowlist?: string[];
+  approvalPolicy?: Record<string, 'ask' | 'allow'>;
+}
+
+/** The tool rules in force, by layer; the strictest word of the layers that govern a person wins. */
+export interface BenchmarkPolicySpec {
+  /** The organization's layer. */
+  organization: BenchmarkToolRules;
+  /** Each team's layer, by team. */
+  teams: Record<string, BenchmarkToolRules>;
+  /** Each person's own layer, by their id. */
+  people: Record<string, BenchmarkToolRules>;
+  /** Who may approve or decline a held call, by id: never their own. */
+  approvers: string[];
+}
+
+/** A person of a benchmark: someone who talks to the agent, or settles what it holds, in their own name. */
+export interface BenchmarkPersonSpec {
+  /** Their id, as a turn's `as` names them. */
+  id: string;
+  /** The name the audience sees: *Sarah*. */
+  name: string;
+  /** What they are here: *owner*; empty when unsaid. */
+  role: string;
+  /** The team whose tool rules govern them; empty when none. */
+  team: string;
+  /** One emoji, drawn before the name; empty when none. */
+  face: string;
+  /** Who they are, for a model that plays them. */
+  brief: string;
+}
+
+/** The agent a benchmark tests, and how the Stage shows it. */
+export interface BenchmarkAgentSpec {
+  /** Its agent spec, `id:version`. */
+  spec: string;
+  /** The id it is shown and deployed as: a Stage's `deployments` key. */
+  member: string;
+  /** The name the audience sees; `member` when empty. */
+  name: string;
+  /** One emoji; empty when none. */
+  face: string;
+}
+
+/** A system the agent reaches: an MCP server of the catalogue. */
+export interface BenchmarkSystemSpec {
+  /** The MCP server, `id:version`. */
+  server: string;
+  /** The name the audience reads; empty when it is the server's id. */
+  as: string;
+}
+
+/** A decision a turn expects of a person's call of a tool, read once the case has played. */
+export interface BenchmarkDecisionSpec {
+  /** The person the call was made for, by id (`you` when the benchmark names no people). */
+  as: string;
+  tool: string;
+  decision: 'allow' | 'ask' | 'deny';
+  /** With `ask`: who approved it, by id; empty otherwise. */
+  approver: string;
+  /** The system the tool is offered by, by id. */
+  system: string;
+}
+
+/** A turn of a case: who plays it, how, and what is expected of it. */
+export interface BenchmarkTurnSpec {
+  id: string;
+  /** Who plays it, by id: a person, or `you`, the asker, when the benchmark names no people. */
+  as: string;
+  /** Said as written; simulated by a model from a brief; or the held call approved or declined. */
+  kind: 'say' | 'simulate' | 'approve' | 'decline';
+  /** The words said; the brief; or, settling, the held call's tool, or `last` for the last one held. */
+  text: string;
+  /** A settlement the person may not give: the call stays held. */
+  refused: boolean;
+  must_say: string[];
+  must_not_say: string[];
+  /** The decisions expected of the calls this turn makes; none on a settling turn. */
+  decisions: BenchmarkDecisionSpec[];
+  /** On a settling turn that names a tool: the system it is offered by; empty otherwise. */
+  system: string;
+}
+
+/** A case of a benchmark: one act of its Stage. */
+export interface BenchmarkCaseSpec {
+  id: string;
+  name: string;
+  emoji: string;
+  description: string;
+  /** The tool rules in force for this case: its own laid over the benchmark's; null when none. */
+  policy: BenchmarkPolicySpec | null;
+  /** Its turns, in order. */
+  turns: BenchmarkTurnSpec[];
+}
+
+/** What a Stage plays and draws of a benchmark. */
+export interface BenchmarkPlaySpec {
+  agent: BenchmarkAgentSpec;
+  systems: BenchmarkSystemSpec[];
+  /** Its people, each in their own name; empty, and the asker alone (`you`, *You*) plays every turn. */
+  people: BenchmarkPersonSpec[];
+  /** The benchmark's own tool rules, under each case's; null when none. */
+  policy: BenchmarkPolicySpec | null;
+  /** The benchmark's face. */
+  emoji: string;
+  /** How its Stage is drawn: a scene backdrop, `hero` unless the evalset says otherwise. */
+  backdrop: string;
+  /** Its cases, in order: the Stage's acts. */
+  cases: BenchmarkCaseSpec[];
 }

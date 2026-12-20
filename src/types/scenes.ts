@@ -74,72 +74,14 @@ export interface SceneSettingSpec {
   language: string;
   /** What the audience is told before it starts: the line under the title. */
   assumes: string;
-  /** The tool rules in force for the scene's persons; absent when it has none. */
-  policy?: ScenePolicySpec;
 }
 
 /** What starts a beat: one of the three is said. */
 export interface SceneCueSpec {
-  /** The person of the scene's `personas` who cues it, by id; absent when the audience does. */
-  as?: string;
   /** An opener the audience may say: the entry's suggestion on the page. */
   say: string;
   schedule: string;
   event: string;
-  /** The person approves the held call: its tool, or `last` for the last one held; absent otherwise. */
-  approve?: string;
-  /** The person declines the held call: its tool, or `last` for the last one held; absent otherwise. */
-  decline?: string;
-  /** A brief the person is played from, by a model; absent otherwise. */
-  simulate?: string;
-}
-
-/** A person of a scene: someone who talks to the entry, or settles what it holds, in their own name. */
-export interface ScenePersonSpec {
-  /** Their id, as a cue's `as` names them. */
-  id: string;
-  /** The name the audience sees: *Sarah*. */
-  name: string;
-  /** What they are here, in a few words: *owner*. */
-  role: string;
-  /** The team whose tool rules govern them; empty when none. */
-  team: string;
-  /** One emoji, drawn before the name; empty when none. */
-  face: string;
-  /** Who they are, for a model that plays them. */
-  brief: string;
-}
-
-/** A layer of tool rules, as an MCP gateway reads one. */
-export interface SceneToolRules {
-  toolDenylist?: string[];
-  toolAllowlist?: string[];
-  approvalPolicy?: Record<string, 'ask' | 'allow'>;
-}
-
-/** The tool rules in force for a scene's persons when it plays on this machine, by layer. */
-export interface ScenePolicySpec {
-  organization: SceneToolRules;
-  teams: Record<string, SceneToolRules>;
-  people: Record<string, SceneToolRules>;
-  /** Who may settle a held call, by id: never their own. */
-  approvers: string[];
-}
-
-/** A decision a beat expects of a person's call of a tool. */
-export interface SceneDecisionSpec {
-  /** The person the call was made for, by id. */
-  as: string;
-  tool: string;
-  decision: 'allow' | 'ask' | 'deny';
-  /** With `ask`: who approved it, by id; empty otherwise. */
-  approver: string;
-}
-
-/** The benchmark and the case a scene was made from. */
-export interface SceneBenchmarkSpec {
-  id: string;
-  case: string;
 }
 
 /** What kind of answer comes back, and what the page shows. */
@@ -266,10 +208,6 @@ export interface SceneRehearsalBeatSpec {
   /** What no tool called in the beat may do: `write`, `send`, `buy`, `delete`, `publish`. */
   mustNotDo?: string[];
   within: string;
-  /** The decisions expected of the persons' calls; absent when none. */
-  decisions?: SceneDecisionSpec[];
-  /** A settling beat whose person may not settle the call; absent otherwise. */
-  refused?: boolean;
 }
 
 /** A transcript recorded once, played when the scene cannot play live. */
@@ -435,10 +373,6 @@ export interface SceneSpec {
   entry: string;
   /** The cast, resolved: every member of the team with its persona filled. */
   cast: SceneCastMemberSpec[];
-  /** The people who talk to the entry or settle what it holds, each in their own name; absent when none. */
-  personas?: ScenePersonSpec[];
-  /** The benchmark and the case it was made from; absent otherwise. */
-  benchmark?: SceneBenchmarkSpec;
   setting: SceneSettingSpec;
   script: SceneBeatSpec[];
   stage: SceneStageSpec;

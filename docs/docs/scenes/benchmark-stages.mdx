@@ -1,0 +1,265 @@
+---
+title: Benchmarks on stage
+---
+
+# Benchmarks on stage
+
+Some agents work for more than one person. An always-on Accounting Agent
+may answer the owner of the books and a collaborator, and what it may do
+depends on who asks: the collaborator reads, his drafts wait for the
+owner's approval, posting stays off for him. A **benchmark with people**
+describes such a case, turn by turn, and a [Stage](./stages.mdx) plays it
+directly, case by case, with the people simulated: no scene is made of it.
+
+## Which benchmarks play as a Stage
+
+A benchmark of the catalogue is a card (`agentspecs/benchmarks/<id>.yaml`).
+A card whose cases are bundled beside it names its evalset:
+
+```yaml
+id: accounting-permissions
+name: Accounting with Permissions
+evalset: accounting-permissions.evalset.json
+```
+
+Such a benchmark is **playable**: the catalogue reads from its evalset
+everything a Stage needs to play and draw it, its `play`: the agent it
+tests, the systems it reaches, its people, the tool rules, and its cases in
+order. A card that only points at an external dataset is not playable, and
+no Stage can name it.
+
+A playable benchmark is a Stage on its own, under its own id. A Stage spec
+that names it puts it on the always-on list with a name, a face,
+deployments and who may watch:
+
+```yaml
+id: accounting-permissions
+benchmark: accounting-permissions:0.0.1
+public: false
+tags: [example, demo, benchmark]
+emoji: 🧮
+```
+
+A Stage names exactly one of `scene`, `agent`, `battle` and `benchmark`. Its
+`deployments` name the agent the benchmark tests, by its `member` id
+(`metadata.agent.member`), and nothing else. It is drawn on the
+[hero backdrop](./index.mdx#the-backdrop), unless the evalset says
+`metadata.backdrop`.
+
+## Describe the people and their turns
+
+A benchmark is an evalset (`*.evalset.json`). To stage people, it names
+them in `metadata.personas`, and each turn of a case says who plays it
+with `as`:
+
+```json
+{
+  "metadata": {
+    "personas": [
+      { "id": "sarah", "name": "Sarah", "role": "owner" },
+      { "id": "leo", "name": "Leo", "role": "collaborator", "team": "Collaborators" }
+    ],
+    "policy": {
+      "teams": {
+        "Collaborators": {
+          "toolAllowlist": ["odoo_accounting_get_invoice", "odoo_accounting_create_draft_journal_entry"],
+          "approvalPolicy": { "odoo_accounting_create_draft_journal_entry": "ask" }
+        }
+      },
+      "approvers": ["sarah"]
+    },
+    "agent": { "spec": "accounting-permissions:0.0.1", "name": "Accounting Agent" },
+    "systems": [{ "server": "odoo-accounting:0.0.1", "as": "Odoo" }]
+  },
+  "cases": [
+    {
+      "id": "leo-drafts",
+      "name": "Leo drafts, Sarah approves",
+      "inputs": {
+        "turns": [
+          { "as": "leo", "say": "Draft the December accrual entry." },
+          { "as": "leo", "approve": true, "refused": true },
+          { "as": "sarah", "approve": "odoo_accounting_create_draft_journal_entry" }
+        ]
+      },
+      "expected_output": {
+        "decisions": [
+          {
+            "turn": 0,
+            "as": "leo",
+            "tool": "odoo_accounting_create_draft_journal_entry",
+            "decision": "ask",
+            "approver": "sarah"
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+A turn is exactly one of:
+
+- `say`: the person's words;
+- `simulate: {brief}`: what the person wants; a model says it in their
+  words;
+- `approve` or `decline`: the person settles the call the agent holds, the
+  last one (`true`) or the one whose tool they name. `refused: true` says
+  that this person may not settle it: the call stays held;
+- `choose` and `press`, as in a benchmark with one person.
+
+A turn may also say `must_say` and `must_not_say`: words the agent's answer
+must hold, and words it must not.
+
+`expected_output.decisions` says what the tool rules should decide of each
+call, per person and tool: `allow` (it runs), `ask` (it waits for a person,
+and `approver` says who approved it) or `deny` (it is refused). `turn` says
+which turn made the call; without it, the decision is read on the whole case.
+
+`metadata.policy` holds the tool rules in force when the Stage plays on your
+machine, by layer: the organization's, each team's (`teams`), each person's
+own (`people`). The strictest word of the layers that govern a person wins.
+`approvers` may settle a held call, never their own. A case may lay its own
+`inputs.policy` over it: a grant given before the case, for example.
+
+A benchmark that names no persona is played by one person, the one asking
+(*You*): its turns say, and expect words; decisions need people.
+
+## Play it on your machine
+
+```bash
+agent stages show accounting-permissions          # its agent, its people, each case with its policy
+agent stages rehearse accounting-permissions      # every case, in order
+agent stages rehearse accounting-permissions --case leo-drafts-after-the-grant
+```
+
+```text
+  ✓ ✍️ Leo drafts after the grant, Sarah approves (leo-drafts-after-the-grant)
+      ✓ turn-1: passed
+          Leo → Accounting Agent: Draft the December accrual entry.
+          Accounting Agent → Odoo: odoo_accounting_create_draft_journal_entry…
+          Accounting Agent: odoo_accounting_create_draft_journal_entry waits for a person's approval.
+      ✓ turn-2: passed
+          Leo: Approve odoo_accounting_create_draft_journal_entry
+      ✓ turn-3: passed
+          Sarah: Approve odoo_accounting_create_draft_journal_entry
+          Accounting Agent → Odoo: odoo_accounting_create_draft_journal_entry
+          Accounting Agent: odoo_accounting_create_draft_journal_entry ran.
+  Rehearsal: 5 of 5 cases passed. The Stage is Live.
+```
+
+Each case is an act: it starts anew, each person in a new conversation,
+under the tool rules in force for it (the benchmark's `metadata.policy`,
+with the case's `inputs.policy` laid over it). On your machine nothing
+reaches the network: the agent calls the tools whose decisions each turn
+expects, and the tool rules decide, for each person, whether the call runs,
+waits or is refused. A call that waits is a pause, not a failure: a later
+turn settles it. A turn fails when a decision differs from what it expects,
+when a person settles a call they may not, when its answer lacks the words
+it must say, or when a held call is never settled. A case passes when every
+turn does.
+
+## Play it on Datalayer
+
+```bash
+agent stages rehearse accounting-permissions --cloud \
+  --address accounting=<the deployment's A2A address> \
+  --persona-key sarah=<Sarah's key> --persona-key leo=<Leo's key>
+```
+
+The address may also be given as `DATALAYER_STAGE_ADDRESS_<MEMBER>`, and
+each person's key as `DATALAYER_STAGE_PERSONA_KEY_<ID>`. Each person is
+asked in their own name, with their own key, and keeps one conversation
+with the agent across their turns of a case. A call held for approval
+waits at Datalayer; the person who settles it approves or declines it with
+their own key, and Datalayer says whether they may. The deployment must be
+shared with every person of the benchmark.
+
+On Datalayer the tool rules in force are the organization's own: before a
+case plays, set them to the case's `policy`. `agent stages show <stage>
+--json` gives each case's, and so does the verdict. Play one case at a time
+with `--case` when the rules change between cases.
+
+## The verdict
+
+`--json` prints the verdict, and nothing else on standard output:
+
+```json
+{
+  "stage": "accounting-permissions",
+  "benchmark": "accounting-permissions",
+  "name": "Accounting with Permissions",
+  "where": "on this machine",
+  "cases": [
+    {
+      "case": "sarah-posts",
+      "name": "Sarah posts",
+      "emoji": "🖋️",
+      "policy": { "teams": { "Collaborators": { "toolAllowlist": ["…"] } }, "approvers": ["sarah"] },
+      "state": "passed",
+      "word": "passed",
+      "says": "",
+      "beats": [
+        {
+          "beat": "turn-1",
+          "cue": "Post entry 42.",
+          "state": "passed",
+          "says": "",
+          "lines": ["Sarah → Accounting Agent: Post entry 42.", "…"],
+          "seconds": 0.01,
+          "word": "passed"
+        }
+      ]
+    }
+  ],
+  "passed": 1,
+  "total": 1,
+  "notes": [],
+  "says": "Rehearsal: 1 of 1 cases passed. The Stage is Live.",
+  "live": true,
+  "exit_code": 0
+}
+```
+
+Each case's `beats` are its turns, in the shape a scene's rehearsal gives
+its beats, so a page draws both alike. The exit code is 1 when a case
+failed, 3 when one was not played, 0 when every case passed.
+
+### What a live benchmark Stage needs
+
+On Datalayer the rules of the benchmark are not what decides: each person's
+own rules on the platform are. For the accounting Stage to play live, you
+need:
+
+- **The agent, deployed and always-on**, served over A2A: the
+  `accounting-permissions` agent reaches the books in the name of whoever
+  asks it (`as: user` on its `odoo-accounting` connection), never in its
+  owner's. Its address is the one you give with `--address`.
+- **One account per person**, in one organization: Sarah as an owner of the
+  organization, Leo in its team *Collaborators*. The deployment is shared
+  with the organization, so that both may talk to it.
+- **The tool rules, on the platform**: the organization's, the team's and
+  each person's own, as the benchmark's `metadata.policy` describes them.
+  Datalayer's MCP gateway decides each call for the person who asked:
+  allowed, held for an owner's approval, or off.
+- **A key for each person**, granted to the agent's A2A route: a
+  short-lived key in their own name, for their organization and team, that
+  reaches the Datalayer MCP gateway. The agent reaches the books with that
+  key itself, for that person's turn; any other key reaches nothing in their
+  name.
+- **Books to write to**: a practice company, never real books. The Stage
+  drafts and posts entries.
+
+A call the gateway holds waits for an owner of the organization. The agent
+says so and ends its turn: nothing was changed yet. The stage finds the held
+call with the asker's key, and the person who settles it approves or
+declines it with their own key. A person who may not settle it, the one who
+asked it among them, is refused in a sentence, and the turn says so.
+
+Once it is settled, the stage asks the agent once more in the asker's
+conversation. At that turn the agent reads how the held call stands: an
+approved call is made once, with the same arguments, and the agent tells
+the person its result; a declined one is not made, and the agent says so.
+This works in the conversation the call was held in, while the runtime that
+held it runs: a runtime restarted forgets the calls it held, and they wait
+at the gateway until they expire.

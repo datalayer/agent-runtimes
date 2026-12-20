@@ -139,22 +139,6 @@ export const SCENE_SCHEMA: JsonSchema = {
           title: 'Within',
           type: 'string',
         },
-        decisions: {
-          description:
-            "The decisions expected of the persons' calls: `{as, tool, decision, approver}`",
-          items: {
-            $ref: '#/$defs/SceneDecision',
-          },
-          title: 'Decisions',
-          type: 'array',
-        },
-        refused: {
-          default: false,
-          description:
-            'A beat whose cue settles a held call: the person may not settle it, and the call stays held',
-          title: 'Refused',
-          type: 'boolean',
-        },
       },
       required: ['beat'],
       title: 'RehearsalBeat',
@@ -281,26 +265,6 @@ export const SCENE_SCHEMA: JsonSchema = {
       },
       required: ['id', 'cue', 'expect'],
       title: 'SceneBeat',
-      type: 'object',
-    },
-    SceneBenchmark: {
-      additionalProperties: false,
-      description:
-        'The benchmark a scene was made from: its id, and the case the scene plays.',
-      properties: {
-        id: {
-          description: 'The benchmark, by id: *accounting-permissions*',
-          title: 'Id',
-          type: 'string',
-        },
-        case: {
-          description: 'The case of it the scene plays, by id',
-          title: 'Case',
-          type: 'string',
-        },
-      },
-      required: ['id', 'case'],
-      title: 'SceneBenchmark',
       type: 'object',
     },
     SceneBranch: {
@@ -469,15 +433,8 @@ export const SCENE_SCHEMA: JsonSchema = {
     SceneCue: {
       additionalProperties: false,
       description:
-        "What starts a beat: something said, a schedule, an event, or a person settling a held call.\n\nOn a scene with ``personas``, ``as`` says which person cues the beat: they\nsay it (``say``), an approver approves or declines the call that is held\n(``approve`` / ``decline``: the tool's name, or ``last`` for the last one\nheld), or the person is played from a brief (``simulate``). Without\n``as`` the audience says it (*You*).",
+        'What starts a beat: something the audience says, a schedule, or an event.',
       properties: {
-        as: {
-          default: '',
-          description:
-            "The person of the scene's `personas` who cues it, by id; the audience when unsaid",
-          title: 'As',
-          type: 'string',
-        },
         say: {
           default: '',
           description:
@@ -497,59 +454,8 @@ export const SCENE_SCHEMA: JsonSchema = {
           title: 'Event',
           type: 'string',
         },
-        approve: {
-          default: '',
-          description:
-            'The person approves the held call: its tool, or `last` for the last one held',
-          title: 'Approve',
-          type: 'string',
-        },
-        decline: {
-          default: '',
-          description:
-            'The person declines the held call: its tool, or `last` for the last one held',
-          title: 'Decline',
-          type: 'string',
-        },
-        simulate: {
-          default: '',
-          description:
-            'A brief the person is played from: what they want, in their words; a model says it',
-          title: 'Simulate',
-          type: 'string',
-        },
       },
       title: 'SceneCue',
-      type: 'object',
-    },
-    SceneDecision: {
-      additionalProperties: false,
-      description:
-        "A decision a beat expects: of a person's call of a tool, and who settled it when it was held.\n\nIt is read on the last call of the tool made for that person up to the\nend of the beat, once the scene has played: an ``ask`` settled later\nnames its ``approver`` all the same.",
-      properties: {
-        as: {
-          description: 'The person the call was made for, by id',
-          title: 'As',
-          type: 'string',
-        },
-        tool: {
-          description: 'The tool, by name',
-          title: 'Tool',
-          type: 'string',
-        },
-        decision: {
-          $ref: '#/$defs/ToolDecision',
-          description: '`allow`, `ask` or `deny`',
-        },
-        approver: {
-          default: '',
-          description: 'With `ask`: the person who approved it, by id',
-          title: 'Approver',
-          type: 'string',
-        },
-      },
-      required: ['as', 'tool', 'decision'],
-      title: 'SceneDecision',
       type: 'object',
     },
     SceneDeployment: {
@@ -716,50 +622,6 @@ export const SCENE_SCHEMA: JsonSchema = {
       title: 'SceneMove',
       type: 'object',
     },
-    ScenePerson: {
-      additionalProperties: false,
-      description:
-        'A person of the scene: someone who talks to the agent, or settles what it holds.\n\nNot a member of the cast: a person is played — said by a script, or by a\nmodel from a brief — and, on Datalayer, signs in with a key of their own.',
-      properties: {
-        id: {
-          description: "Their id, as a cue's `as` names them",
-          title: 'Id',
-          type: 'string',
-        },
-        name: {
-          description: 'The name the audience sees: *Sarah*',
-          title: 'Name',
-          type: 'string',
-        },
-        role: {
-          default: '',
-          description: 'What they are here, in a few words: *owner*',
-          title: 'Role',
-          type: 'string',
-        },
-        team: {
-          default: '',
-          description: 'The team they belong to, whose tool rules govern them',
-          title: 'Team',
-          type: 'string',
-        },
-        face: {
-          default: '',
-          description: 'One emoji, drawn before the name',
-          title: 'Face',
-          type: 'string',
-        },
-        brief: {
-          default: '',
-          description: 'Who they are, for a model that plays them',
-          title: 'Brief',
-          type: 'string',
-        },
-      },
-      required: ['id', 'name'],
-      title: 'ScenePerson',
-      type: 'object',
-    },
     ScenePersona: {
       additionalProperties: false,
       description: 'How a member appears to the audience, in this scene.',
@@ -784,47 +646,6 @@ export const SCENE_SCHEMA: JsonSchema = {
         },
       },
       title: 'ScenePersona',
-      type: 'object',
-    },
-    ScenePolicy: {
-      additionalProperties: false,
-      description:
-        "The tool rules in force while the scene plays on this machine, by layer.\n\nEach layer is the document an MCP gateway reads (``toolDenylist``,\n``toolAllowlist``, ``approvalPolicy``): the organization's, each team's,\neach person's; the strictest word of the layers that govern a person\nwins. ``approvers`` may settle a held call — never their own. On\nDatalayer the organization's own documents decide instead.",
-      properties: {
-        organization: {
-          additionalProperties: true,
-          description: "The organization's layer",
-          title: 'Organization',
-          type: 'object',
-        },
-        teams: {
-          additionalProperties: {
-            additionalProperties: true,
-            type: 'object',
-          },
-          description: "Each team's layer, by team",
-          title: 'Teams',
-          type: 'object',
-        },
-        people: {
-          additionalProperties: {
-            additionalProperties: true,
-            type: 'object',
-          },
-          description: "Each person's own layer, by their id",
-          title: 'People',
-          type: 'object',
-        },
-        approvers: {
-          description: 'The persons who may settle a held call, by id',
-          items: {
-            type: 'string',
-          },
-          title: 'Approvers',
-          type: 'array',
-        },
-      },
-      title: 'ScenePolicy',
       type: 'object',
     },
     SceneRecording: {
@@ -942,19 +763,6 @@ export const SCENE_SCHEMA: JsonSchema = {
           description: 'What the audience is told before it starts, one line',
           title: 'Assumes',
           type: 'string',
-        },
-        policy: {
-          anyOf: [
-            {
-              $ref: '#/$defs/ScenePolicy',
-            },
-            {
-              type: 'null',
-            },
-          ],
-          default: null,
-          description:
-            "The tool rules in force for the scene's persons, when it plays on this machine",
         },
       },
       title: 'SceneSetting',
@@ -1165,13 +973,6 @@ export const SCENE_SCHEMA: JsonSchema = {
       title: 'TeamRole',
       type: 'string',
     },
-    ToolDecision: {
-      description:
-        'What the tool rules decided of a call: it ran, it waited for a person, or it was refused.',
-      enum: ['allow', 'ask', 'deny'],
-      title: 'ToolDecision',
-      type: 'string',
-    },
     Watchers: {
       description: 'Who may watch and ask.',
       enum: ['visitors', 'signed-in', 'nobody'],
@@ -1262,27 +1063,6 @@ export const SCENE_SCHEMA: JsonSchema = {
       },
       title: 'Cast',
       type: 'array',
-    },
-    personas: {
-      description:
-        'The people who talk to the entry or settle what it holds, each in their own name; the audience alone when none',
-      items: {
-        $ref: '#/$defs/ScenePerson',
-      },
-      title: 'Personas',
-      type: 'array',
-    },
-    benchmark: {
-      anyOf: [
-        {
-          $ref: '#/$defs/SceneBenchmark',
-        },
-        {
-          type: 'null',
-        },
-      ],
-      default: null,
-      description: 'The benchmark and the case the scene was made from',
     },
     setting: {
       $ref: '#/$defs/SceneSetting',

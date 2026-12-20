@@ -680,15 +680,24 @@ agent scenes build scene.py --out scene.yaml      # the scene spec it writes, ag
 agent scenes push scene.py --space <space id>     # kept in your Space, where the Studio opens it
 agent scenes rehearse sales-and-accounting --cloud --transcript run.json   # also save what was played
 agent scenes record sales-and-accounting --from run.json                   # keep a passing rehearsal as the scene's recording
-agent scenes from-benchmark accounting-permissions.evalset.json --out scenes --stage   # a scene per case of a benchmark with people, and its Stage
-agent scenes rehearse accounting-permissions-leo-drafts-after-the-grant              # its people simulated, the tool rules decided on this machine
-agent scenes rehearse accounting-permissions-leo-drafts-after-the-grant --cloud --address accounting=<A2A url> --persona-key sarah=<key> --persona-key leo=<key>
 ```
 
-A benchmark that names its people (`metadata.personas`) becomes one scene per
-case with `from-benchmark`; each person plays in their own name, and a call
-held for approval waits for the person who may settle it. See
-[Benchmarks with people](/scenes/benchmarks).
+### A benchmark Stage's rehearsal
+
+A Stage that puts a benchmark on stage (`benchmark:`), or a playable
+benchmark itself (its cases bundled in the catalogue), is played case by
+case, each person in their own name; a call held for approval waits for the
+person who may settle it. A scene's Stage is rehearsed by its scene.
+
+```bash
+agent stages ls                                   # every Stage, and the playable benchmarks
+agent stages show accounting-permissions --json   # its agent, people, and each case with the policy in force
+agent stages rehearse accounting-permissions      # every case in order, on this machine
+agent stages rehearse accounting-permissions --case sarah-posts --json
+agent stages rehearse accounting-permissions --cloud --address accounting=<A2A url> --persona-key sarah=<key> --persona-key leo=<key>
+```
+
+See [Benchmarks on stage](/scenes/benchmark-stages).
 
 `record` keeps the transcript of a rehearsal that passed every beat as the
 scene's recording, `<id>/recording.json` beside its spec, and names it in the

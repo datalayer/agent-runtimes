@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import json
 import os
-from typing import Any, Optional
+from typing import Any, Dict, List, Optional
 
 import httpx
 import typer
@@ -158,7 +158,7 @@ class ApprovalsClient:
 
     def holds(
         self, *, level: str, status: Optional[str] = "pending", limit: int = 50
-    ) -> list[dict[str, Any]]:
+    ) -> List[Dict[str, Any]]:
         """The calls the gateway holds that this token reads at a level (``personal``, ``organization``, ...)."""
         params: dict[str, Any] = {"level": level, "limit": limit}
         if status:

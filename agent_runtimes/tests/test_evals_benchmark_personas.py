@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict
 
 import pytest
+from agentspecs.benchmarks import get_benchmark, load_evalset
 
 from agent_runtimes.evals.spec_schema import (
     EvalsetSpecError,
@@ -25,18 +26,17 @@ from agent_runtimes.evals.spec_schema import (
 )
 
 FIXTURES = Path(__file__).resolve().parents[1] / "evals" / "fixtures"
-ACCOUNTING = FIXTURES / "accounting-permissions.evalset.json"
 
 
 def accounting() -> Dict[str, Any]:
-    """Read the accounting benchmark, a fresh copy each time.
+    """Read the accounting benchmark's evalset, bundled in the catalogue beside its card, a fresh copy each time.
 
     Returns
     -------
     dict
         The evalset spec.
     """
-    return json.loads(ACCOUNTING.read_text())
+    return load_evalset(get_benchmark("accounting-permissions"))
 
 
 def test_the_accounting_benchmark_is_an_evalset_and_its_payload_keeps_the_people() -> (

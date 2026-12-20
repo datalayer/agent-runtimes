@@ -41,15 +41,6 @@ const DEMO_SCENES = [
   'buy-from-a-shop',
 ];
 
-/** The scenes made from the accounting benchmark, one per case, with people. */
-const BENCHMARK_SCENES = [
-  'leo-reads-an-invoice',
-  'leo-drafts-before-the-grant',
-  'leo-drafts-after-the-grant',
-  'posting-stays-off-for-leo',
-  'sarah-posts',
-].map(caseId => `accounting-permissions-${caseId}`);
-
 /** The beats each demo stage plays: four on the home page's, three at the shop, two for the coding agent. */
 const beatsOf = (id: string): number =>
   id in HOME_SCENES ? 4 : id === 'buy-from-a-shop' ? 3 : 2;
@@ -63,7 +54,7 @@ describe('the scene catalogue', () => {
         .filter(scene => scene.kind === 'team')
         .map(scene => scene.id)
         .sort(),
-    ).toEqual([...DEMO_SCENES, ...BENCHMARK_SCENES].sort());
+    ).toEqual([...DEMO_SCENES].sort());
     const faces = listSceneSpecs().map(scene => scene.emoji);
     expect(new Set(faces).size).toBe(faces.length);
     expect(faces).not.toContain('👀');
@@ -117,10 +108,7 @@ describe('the scene catalogue', () => {
   });
 
   it('says each beat’s cue, its moves and what it shows', () => {
-    // A scene made from a benchmark plays its case's turns, cued by its people.
-    for (const scene of listSceneSpecs().filter(
-      s => s.kind === 'team' && !BENCHMARK_SCENES.includes(s.id),
-    )) {
+    for (const scene of listSceneSpecs().filter(s => s.kind === 'team')) {
       expect(scene.script).toHaveLength(beatsOf(scene.id));
       for (const beat of scene.script) {
         expect(beat.cue.say).toBeTruthy();
@@ -159,40 +147,9 @@ describe('the scene catalogue', () => {
     expect(pair.stage.transcript.withhold).toEqual(['ids']);
   });
 
-  it('carries the people of a scene made from a benchmark, and who cues each beat', () => {
-    const held =
-      SCENE_CATALOGUE['accounting-permissions-leo-drafts-after-the-grant'];
-    expect(held.personas?.map(person => person.name)).toEqual(['Sarah', 'Leo']);
-    expect(held.script.map(beat => beat.cue.as)).toEqual([
-      'leo',
-      'leo',
-      'sarah',
-    ]);
-    expect(held.script[1].cue.approve).toBe('last');
-    expect(held.rehearsal.beats[1].refused).toBe(true);
-    expect(held.rehearsal.beats[0].decisions?.[0]).toEqual({
-      as: 'leo',
-      tool: 'odoo_accounting_create_draft_journal_entry',
-      decision: 'ask',
-      approver: 'sarah',
-    });
-    expect(held.benchmark).toEqual({
-      id: 'accounting-permissions',
-      case: 'leo-drafts-after-the-grant',
-    });
-    // A scene without people says nothing of them.
-    const plain = SCENE_CATALOGUE['sales-and-accounting'];
-    expect(plain.personas).toBeUndefined();
-    expect(plain.script[0].cue.as).toBeUndefined();
-    expect(plain.setting.policy).toBeUndefined();
-    expect(plain.rehearsal.beats[0].refused).toBeUndefined();
-  });
-
   it('draws every demo stage on the hero backdrop, and every other on the studio', () => {
     for (const scene of listSceneSpecs()) {
-      const wanted = [...DEMO_SCENES, ...BENCHMARK_SCENES].includes(scene.id)
-        ? 'hero'
-        : 'studio';
+      const wanted = DEMO_SCENES.includes(scene.id) ? 'hero' : 'studio';
       expect(stageBackdropOf(scene), scene.id).toBe(wanted);
     }
     // A stage whose scene says none, or one no backdrop has, is drawn on the studio.

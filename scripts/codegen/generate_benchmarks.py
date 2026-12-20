@@ -11,14 +11,23 @@ Usage:
     --eval-specs-dir specs/evals \
       --python-output agent_runtimes/specs/benchmarks.py \
       --typescript-output src/specs/benchmarks.ts
+
+A benchmark whose card names a bundled evalset (``evalset:``) is playable as
+a Stage: its ``play`` — the agent, its systems, its people, the tool rules
+and its cases with their turns and expectations — is read by agentspecs
+(`agentspecs.benchmarks.play_of_evalset`, from the clone the cards are read
+from) and written into both catalogues. The evalset is checked first as the
+evals runner checks it (`agent_runtimes.evals.spec_schema`).
 """
 
 import argparse
+import json
 import sys
 from pathlib import Path
 from typing import Any
 
 import yaml
+from agentspecs_clone import import_from_clone
 from versioning import ensure_spec_version, version_suffix
 
 ALLOWED_BENCHMARK_CATEGORIES = {
@@ -192,7 +201,26 @@ def load_specs(specs_dir: Path) -> list[dict[str, Any]]:
     return specs
 
 
-def generate_python_code(specs: list[dict[str, Any]], eval_ids: set[str]) -> str:
+def load_plays(specs_dir: Path) -> dict[str, dict[str, Any]]:
+    """The play of each playable benchmark, by id, as plain data (its JSON names)."""
+    from agent_runtimes.evals.spec_schema import validate_evalset_spec
+
+    module = import_from_clone(specs_dir, "benchmarks")
+    plays: dict[str, dict[str, Any]] = {}
+    for identity, card in module.load_benchmarks(specs_dir).items():
+        if card.play is None:
+            continue
+        evalset = module.load_evalset(card, specs_dir)
+        validate_evalset_spec(evalset, source=card.evalset)
+        plays[identity] = card.play.model_dump(mode="json", by_alias=True)
+    return plays
+
+
+def generate_python_code(
+    specs: list[dict[str, Any]],
+    eval_ids: set[str],
+    plays: dict[str, dict[str, Any]],
+) -> str:
     """Generate Python code from benchmark specifications."""
     lines = [
         "# Copyright (c) 2025-2026 Datalayer, Inc.",
@@ -208,7 +236,7 @@ def generate_python_code(specs: list[dict[str, Any]], eval_ids: set[str]) -> str
         "",
         "from typing import Dict, List",
         "",
-        "from agent_runtimes.types import BenchmarkSpec",
+        "from agent_runtimes.types import BenchmarkPlaySpec, BenchmarkSpec",
         "",
         "",
         "# " + "=" * 76,
@@ -246,6 +274,13 @@ def generate_python_code(specs: list[dict[str, Any]], eval_ids: set[str]) -> str
                 f"    trace_integration={str(spec.get('trace_integration', True))},",
                 f'    dataset_editability="{validated["dataset_editability"]}",',
                 f'    sdk_support="{validated["sdk_support"]}",',
+                *(
+                    [
+                        f"    play=BenchmarkPlaySpec.model_validate({plays[benchmark_id]!r}),"
+                    ]
+                    if benchmark_id in plays
+                    else []
+                ),
                 ")",
                 "",
             ]
@@ -290,7 +325,11 @@ def generate_python_code(specs: list[dict[str, Any]], eval_ids: set[str]) -> str
     return "\n".join(lines)
 
 
-def generate_typescript_code(specs: list[dict[str, Any]], eval_ids: set[str]) -> str:
+def generate_typescript_code(
+    specs: list[dict[str, Any]],
+    eval_ids: set[str],
+    plays: dict[str, dict[str, Any]],
+) -> str:
     """Generate TypeScript code from benchmark specifications."""
     lines = [
         "/*",
@@ -344,6 +383,11 @@ def generate_typescript_code(specs: list[dict[str, Any]], eval_ids: set[str]) ->
                 f"  trace_integration: {str(spec.get('trace_integration', True)).lower()},",
                 f"  dataset_editability: '{validated['dataset_editability']}',",
                 f"  sdk_support: '{validated['sdk_support']}',",
+                *(
+                    [f"  play: {json.dumps(plays[benchmark_id], ensure_ascii=False)},"]
+                    if benchmark_id in plays
+                    else []
+                ),
                 "};",
                 "",
             ]
@@ -422,14 +466,17 @@ def main():
         print("Error: No eval specifications found for benchmark evaluator validation")
         sys.exit(1)
 
+    plays = load_plays(args.specs_dir)
+    print(f"Read the play of {len(plays)} playable benchmark(s)")
+
     print("Generating Python code...")
-    python_code = generate_python_code(specs, eval_ids)
+    python_code = generate_python_code(specs, eval_ids, plays)
     args.python_output.parent.mkdir(parents=True, exist_ok=True)
     args.python_output.write_text(python_code)
     print(f"✓ Generated {args.python_output}")
 
     print("Generating TypeScript code...")
-    typescript_code = generate_typescript_code(specs, eval_ids)
+    typescript_code = generate_typescript_code(specs, eval_ids, plays)
     args.typescript_output.parent.mkdir(parents=True, exist_ok=True)
     args.typescript_output.write_text(typescript_code)
     print(f"✓ Generated {args.typescript_output}")

@@ -896,13 +896,15 @@ export interface StageSpec {
   version: string;
   name: string;
   description: string;
-  /** A scene of the catalogue, `id` or `id:version`, played whole. One of `scene`, `agent` and `battle`; the others empty. */
+  /** A scene of the catalogue, `id` or `id:version`, played whole. One of `scene`, `agent`, `battle` and `benchmark`; the others empty. */
   scene: string;
   /** An agent of the catalogue, `id` or `id:version`. */
   agent: string;
   /** A Battle of the catalogue, `id` or `id:version`. */
   battle: string;
-  /** Each member on a runtime to the slug of the deployment that answers for it on Datalayer; none for a scripted scene or a Battle. */
+  /** A playable benchmark of the catalogue, `id` or `id:version`, played case by case: its `play` is what the Stage draws. */
+  benchmark: string;
+  /** Each member on a runtime to the slug of the deployment that answers for it on Datalayer (for a benchmark, the agent it tests); none for a scripted scene or a Battle. */
   deployments: Record<string, string>;
   /** Whether it has a page of its own that needs no account. */
   public: boolean;
@@ -984,17 +986,24 @@ export interface IdentitySpec {
 }
 
 /** What is on a Stage. */
-export type StageKind = 'scene' | 'agent' | 'battle';
+export type StageKind = 'scene' | 'agent' | 'battle' | 'benchmark';
 
-/** What is on a Stage: the one of `scene`, `agent` and `battle` it names. */
+/** What is on a Stage: the one of `scene`, `agent`, `battle` and `benchmark` it names. */
 export const stageKindOf = (
-  stage: Pick<StageSpec, 'scene' | 'agent' | 'battle'>,
-): StageKind => (stage.scene ? 'scene' : stage.agent ? 'agent' : 'battle');
+  stage: Pick<StageSpec, 'scene' | 'agent' | 'battle' | 'benchmark'>,
+): StageKind =>
+  stage.scene
+    ? 'scene'
+    : stage.agent
+      ? 'agent'
+      : stage.battle
+        ? 'battle'
+        : 'benchmark';
 
-/** What a Stage stages: the scene's, the agent's or the Battle's reference. */
+/** What a Stage stages: the scene's, the agent's, the Battle's or the benchmark's reference. */
 export const stagedRefOf = (
-  stage: Pick<StageSpec, 'scene' | 'agent' | 'battle'>,
-): string => stage.scene || stage.agent || stage.battle;
+  stage: Pick<StageSpec, 'scene' | 'agent' | 'battle' | 'benchmark'>,
+): string => stage.scene || stage.agent || stage.battle || stage.benchmark;
 
 /** An agent as an Op names it. */
 export interface OpAgentSpec {
