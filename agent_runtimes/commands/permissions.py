@@ -308,7 +308,7 @@ def _level_subject(level: str, org: str, team: str, agent: str = "") -> str:
 
 
 def _agent_layers() -> Any:
-    """IAM's policy layers, with your credentials: where an agent's own layer is kept."""
+    """Return IAM's policy layers, with your credentials: where an agent's own layer is kept."""
     from agent_shield.saas.layers import LayerRefused, Layers
 
     from agent_runtimes.agent.launch import NotSignedIn, make_client

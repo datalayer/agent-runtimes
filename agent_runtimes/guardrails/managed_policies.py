@@ -138,7 +138,7 @@ def agent_of_runtime() -> str:
 
 
 def shield_agent_policies_path(agent_uid: str) -> str:
-    """IAM's path for the Shield documents that apply to one agent."""
+    """Return IAM's path for the Shield documents that apply to one agent."""
     return _AGENTS_ROUTE.format(agent_uid=urllib.parse.quote(agent_uid, safe=""))
 
 
