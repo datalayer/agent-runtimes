@@ -59,7 +59,11 @@ def benchmark_report_url(evalset_id: str) -> str:
 
 def launch_url(launch_id: str) -> str:
     """The launch's page: its runs, and the live report of each."""
-    return f"{ui_base_url()}/runs/{_segment(launch_id)}" if _named(launch_id) else ""
+    return (
+        f"{ui_base_url()}/benchmark/runs/{_segment(launch_id)}"
+        if _named(launch_id)
+        else ""
+    )
 
 
 def run_url(launch_id: str, run_id: str) -> str:

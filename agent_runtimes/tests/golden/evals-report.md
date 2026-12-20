@@ -356,11 +356,11 @@ Evalset run details: [Open run page](https://datalayer.app/benchmarks/evalset-re
 
 #### Run Timeline
 
-| # | Run ID                                                               | Status    | Pass Rate | Total Tokens | ASCII Trend                    | Failure Cause |
-| --: | :------------------------------------------------------------------- | :-------- | --------: | -----------: | :----------------------------- | :------------ |
-| 1 | [run-1-3](https://datalayer.app/runs/launch-123/experiments/run-1-3) | completed |     83.3% |        9,000 | `███████████████████████░░░░░` | -             |
-| 2 | [run-1-2](https://datalayer.app/runs/launch-122/experiments/run-1-2) | completed |     66.7% |        9,000 | `███████████████████░░░░░░░░░` | -             |
-| 3 | [run-1-1](https://datalayer.app/runs/launch-121/experiments/run-1-1) | completed |     50.0% |        9,000 | `██████████████░░░░░░░░░░░░░░` | -             |
+| # | Run ID                                                                         | Status    | Pass Rate | Total Tokens | ASCII Trend                    | Failure Cause |
+| --: | :----------------------------------------------------------------------------- | :-------- | --------: | -----------: | :----------------------------- | :------------ |
+| 1 | [run-1-3](https://datalayer.app/benchmark/runs/launch-123/experiments/run-1-3) | completed |     83.3% |        9,000 | `███████████████████████░░░░░` | -             |
+| 2 | [run-1-2](https://datalayer.app/benchmark/runs/launch-122/experiments/run-1-2) | completed |     66.7% |        9,000 | `███████████████████░░░░░░░░░` | -             |
+| 3 | [run-1-1](https://datalayer.app/benchmark/runs/launch-121/experiments/run-1-1) | completed |     50.0% |        9,000 | `██████████████░░░░░░░░░░░░░░` | -             |
 
 Pass-rate sparkline: `█▄▁`
 Token usage sparkline: `▇▇▇`
@@ -379,10 +379,10 @@ Evalset run details: [Open run page](https://datalayer.app/benchmarks/evalset-re
 
 #### Run Timeline
 
-| # | Run ID                                                               | Status    | Pass Rate | Total Tokens | ASCII Trend                    | Failure Cause |
-| --: | :------------------------------------------------------------------- | :-------- | --------: | -----------: | :----------------------------- | :------------ |
-| 1 | [run-2-2](https://datalayer.app/runs/launch-122/experiments/run-2-2) | completed |     33.3% |        9,000 | `█████████░░░░░░░░░░░░░░░░░░░` | -             |
-| 2 | [run-2-1](https://datalayer.app/runs/launch-121/experiments/run-2-1) | completed |     50.0% |        9,000 | `██████████████░░░░░░░░░░░░░░` | -             |
+| # | Run ID                                                                         | Status    | Pass Rate | Total Tokens | ASCII Trend                    | Failure Cause |
+| --: | :----------------------------------------------------------------------------- | :-------- | --------: | -----------: | :----------------------------- | :------------ |
+| 1 | [run-2-2](https://datalayer.app/benchmark/runs/launch-122/experiments/run-2-2) | completed |     33.3% |        9,000 | `█████████░░░░░░░░░░░░░░░░░░░` | -             |
+| 2 | [run-2-1](https://datalayer.app/benchmark/runs/launch-121/experiments/run-2-1) | completed |     50.0% |        9,000 | `██████████████░░░░░░░░░░░░░░` | -             |
 
 Pass-rate sparkline: `▁█`
 Token usage sparkline: `▇▇`
@@ -401,11 +401,11 @@ Per-run detail for every run fetched in the window above. Each Run ID opens the 
 
 Agentspec: data-analyst
 
-| # | Run ID                                                               | Status    | Pass Rate | Cases (pass/total) | Avg Score | Total Tokens | Credits | Created              | Failure Cause |
-| --: | :------------------------------------------------------------------- | :-------- | --------: | -----------------: | --------: | -----------: | ------: | :------------------- | :------------ |
-| 1 | [run-1-3](https://datalayer.app/runs/launch-123/experiments/run-1-3) | completed |     83.3% |                5/6 |     0.833 |         9000 |     3.2 | 2026-09-03T10:18:24Z | -             |
-| 2 | [run-1-2](https://datalayer.app/runs/launch-122/experiments/run-1-2) | completed |     66.7% |                4/6 |     0.667 |         9000 |     3.2 | 2026-09-02T10:18:24Z | -             |
-| 3 | [run-1-1](https://datalayer.app/runs/launch-121/experiments/run-1-1) | completed |     50.0% |                3/6 |     0.500 |         9000 |     3.2 | 2026-09-01T10:18:24Z | -             |
+| # | Run ID                                                                         | Status    | Pass Rate | Cases (pass/total) | Avg Score | Total Tokens | Credits | Created              | Failure Cause |
+| --: | :----------------------------------------------------------------------------- | :-------- | --------: | -----------------: | --------: | -----------: | ------: | :------------------- | :------------ |
+| 1 | [run-1-3](https://datalayer.app/benchmark/runs/launch-123/experiments/run-1-3) | completed |     83.3% |                5/6 |     0.833 |         9000 |     3.2 | 2026-09-03T10:18:24Z | -             |
+| 2 | [run-1-2](https://datalayer.app/benchmark/runs/launch-122/experiments/run-1-2) | completed |     66.7% |                4/6 |     0.667 |         9000 |     3.2 | 2026-09-02T10:18:24Z | -             |
+| 3 | [run-1-1](https://datalayer.app/benchmark/runs/launch-121/experiments/run-1-1) | completed |     50.0% |                3/6 |     0.500 |         9000 |     3.2 | 2026-09-01T10:18:24Z | -             |
 
 #### Full Run Detail (as shown in the UI)
 
@@ -1541,10 +1541,10 @@ Raw usage payload:
 
 Agentspec: text-normalizer-demo
 
-| # | Run ID                                                               | Status    | Pass Rate | Cases (pass/total) | Avg Score | Total Tokens | Credits | Created              | Failure Cause |
-| --: | :------------------------------------------------------------------- | :-------- | --------: | -----------------: | --------: | -----------: | ------: | :------------------- | :------------ |
-| 1 | [run-2-2](https://datalayer.app/runs/launch-122/experiments/run-2-2) | completed |     33.3% |                2/6 |     0.333 |         9000 |     3.2 | 2026-09-02T10:18:24Z | -             |
-| 2 | [run-2-1](https://datalayer.app/runs/launch-121/experiments/run-2-1) | completed |     50.0% |                3/6 |     0.500 |         9000 |     3.2 | 2026-09-01T10:18:24Z | -             |
+| # | Run ID                                                                         | Status    | Pass Rate | Cases (pass/total) | Avg Score | Total Tokens | Credits | Created              | Failure Cause |
+| --: | :----------------------------------------------------------------------------- | :-------- | --------: | -----------------: | --------: | -----------: | ------: | :------------------- | :------------ |
+| 1 | [run-2-2](https://datalayer.app/benchmark/runs/launch-122/experiments/run-2-2) | completed |     33.3% |                2/6 |     0.333 |         9000 |     3.2 | 2026-09-02T10:18:24Z | -             |
+| 2 | [run-2-1](https://datalayer.app/benchmark/runs/launch-121/experiments/run-2-1) | completed |     50.0% |                3/6 |     0.500 |         9000 |     3.2 | 2026-09-01T10:18:24Z | -             |
 
 #### Full Run Detail (as shown in the UI)
 
