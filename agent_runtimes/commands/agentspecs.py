@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Agent specs, their lifecycle: `agent specs validate|init|eject|build|package|run|deploy|pull|protocols|push`.
+"""Agent specs, their lifecycle: `agent specs validate|init|eject|build|package|run|create|test|deploy|pull|protocols|push`.
 
 Merged into `agent specs` (`agent_runtimes.commands.specs`), beside `ls`,
 `search` and `default`. An agent is kept as an agent spec, a YAML file reviewed like code
@@ -955,6 +955,32 @@ def _answers_on_local_runtime(document: Dict[str, Any], cases: List[Any]) -> Lis
         process.join(timeout=5.0)
 
 
+def _agreed_to(plan: Dict[str, Any], what: str, *, yes: bool) -> bool:
+    """Whether the person agrees to what a launch of the Evals engine may cost."""
+    from agent_runtimes.agent.launch import interactive
+
+    credits = (plan.get("estimate") or {}).get("credits_reserved")
+    cost = (
+        f"at most {credits:g} credits reserved"
+        if credits is not None
+        else "its cost unknown"
+    )
+    question = f"{what}, {cost}, the models' tokens apart?"
+    if yes:
+        Console(stderr=True).print(
+            question.rstrip("?") + ".", markup=False, highlight=False
+        )
+        return True
+    if not interactive():
+        Console(stderr=True).print(
+            f"{question} Not without a yes: --yes launches it.",
+            markup=False,
+            highlight=False,
+        )
+        return False
+    return typer.confirm(question, default=False, err=True)
+
+
 def _safety_in_cloud(
     path: Path,
     report: Report,
@@ -967,7 +993,7 @@ def _safety_in_cloud(
     """The safety set run by the Evals engine on the agent (its `app` subject)."""
     import httpx
 
-    from agent_runtimes.agent.launch import NotSignedIn, interactive, make_client
+    from agent_runtimes.agent.launch import NotSignedIn, make_client
     from agent_runtimes.agents import safety as _safety
     from agent_runtimes.agents.deployments import DeployRefused
     from agent_runtimes.agents.store import _canonical
@@ -994,35 +1020,16 @@ def _safety_in_cloud(
         return True
 
     def confirm(plan: Dict[str, Any]) -> bool:
-        if not agreed(plan):
-            return False
-        # The engine runs a version kept: the draft is cut as it first.
-        store.ensure_version(item, version, "tested")
-        return True
-
-    def agreed(plan: Dict[str, Any]) -> bool:
-        if yes:
-            return True
-        estimate = plan.get("estimate") or {}
-        credits = estimate.get("credits_reserved")
-        cost = (
-            f"at most {credits:g} credits"
-            if credits is not None
-            else "its cost unknown"
-        )
-        question = (
+        return _agreed_to(
+            plan,
             f"Run the safety set of {item.name} version {version} on Datalayer — "
-            f"{len(cases)} tests, {cost}?"
+            f"{len(cases)} tests",
+            yes=yes,
         )
-        if not interactive():
-            console.print(
-                f"[yellow]{question} Not without a yes: --yes launches it.[/yellow]",
-                highlight=False,
-            )
-            return False
-        return typer.confirm(question, default=False)
 
     try:
+        # The engine plans and runs a version kept: the draft is cut as it first.
+        store.ensure_version(item, version, "tested")
         reading = _safety.run_in_cloud(
             client,
             agentspec_uid=agentspec_uid,
@@ -2015,6 +2022,7 @@ def apps_deploy(
         DeployRefused,
         deploy,
         deployment_path,
+        held_by_its_tests,
     )
     from agent_runtimes.agents.hosted import (
         HostedRefused,
@@ -2054,7 +2062,15 @@ def apps_deploy(
         deployment, done = deploy(deployments, uid, version, slug)
     except (*refusals, NotSignedIn) as refused:
         console.print(f"[red]✗[/red] {refused}")
-        if made:
+        if held_by_its_tests(refused):
+            # The agent is kept: its tests run on it, then it is deployed.
+            console.print(
+                f"  Run them: agent specs test {uid}\n"
+                f"  Then: agent specs deploy {uid}, with the same options.",
+                markup=False,
+                highlight=False,
+            )
+        elif made:
             from agent_runtimes.agent.launch import draft_left
 
             # Made for this deployment alone: no draft is left behind it.
@@ -2171,9 +2187,7 @@ def _agent_to_deploy(
     first so that nothing is made for one that is taken.
     """
     from agent_runtimes.agents import hosted
-    from agent_runtimes.agents.build import is_python
     from agent_runtimes.agents.deployments import DeployRefused, slug_of, slug_problem
-    from agent_runtimes.agents.store import definition_of
     from agent_runtimes.utils.ulid import is_ulid
 
     entity = (
@@ -2192,25 +2206,7 @@ def _agent_to_deploy(
                 kept.name, kept.view.get("launch") or {}, entity
             )
         return agent, ""
-    path = Path(agent)
-    beside: Optional[Dict[str, Any]] = None
-    if path.is_file():
-        report = validate_file(path)
-        if report.verdict == NOT_READY:
-            raise DeployRefused("; ".join(report.problems))
-        made_by, spec = "spec", read_document(path)
-        code = (
-            {"file": path.name, "text": path.read_text()} if is_python(path) else None
-        )
-        beside = definition_of(_spec_text(path), spec, code)
-    else:
-        from agent_runtimes.agent.launch import agent_definition
-
-        made_by, spec = agent_definition(agent)
-    if not max_credits:
-        raise DeployRefused(
-            "Say the most a new agent may reserve: --max-credits, or --spend-limit."
-        )
+    made_by, spec, beside = _definition_to_make(agent)
     called = (name or str(spec.get("name") or "")).strip()
     wanted = slug or slug_of(called)
     mine = deployments.list()
@@ -2226,6 +2222,58 @@ def _agent_to_deploy(
     free = deployments.address(wanted)
     if not free["available"]:
         raise DeployRefused(free["problem"] or f"“{wanted}” cannot be had.")
+    uid = _make_agent(
+        client, made_by, spec, beside, called, max_credits=max_credits, entity=entity
+    )
+    return uid, uid
+
+
+def _definition_to_make(
+    agent: str,
+) -> Tuple[str, Dict[str, Any], Optional[Dict[str, Any]]]:
+    """What a new agent is made from, a file or a catalogue agentspec (listed or not):
+    how it is made, its spec, and what is kept beside it for a file.
+    """
+    from agent_runtimes.agents.build import is_python
+    from agent_runtimes.agents.deployments import DeployRefused
+    from agent_runtimes.agents.store import definition_of
+
+    path = Path(agent)
+    beside: Optional[Dict[str, Any]] = None
+    if path.is_file():
+        report = validate_file(path)
+        if report.verdict == NOT_READY:
+            raise DeployRefused("; ".join(report.problems))
+        made_by, spec = "spec", read_document(path)
+        code = (
+            {"file": path.name, "text": path.read_text()} if is_python(path) else None
+        )
+        beside = definition_of(_spec_text(path), spec, code)
+    else:
+        from agent_runtimes.agent.launch import agent_definition
+
+        made_by, spec = agent_definition(agent)
+    return made_by, spec, beside
+
+
+def _make_agent(
+    client: Any,
+    made_by: str,
+    spec: Dict[str, Any],
+    beside: Optional[Dict[str, Any]],
+    called: str,
+    *,
+    max_credits: Optional[float],
+    entity: Optional[Dict[str, Any]],
+) -> str:
+    """Make an agent, a draft that runs nowhere yet; its uid."""
+    from agent_runtimes.agents.deployments import DeployRefused
+
+    if not max_credits:
+        raise DeployRefused(
+            "Say the most a new agent may reserve at each launch: --max-credits "
+            "(agent specs deploy takes --spend-limit for it unsaid)."
+        )
     made = client.create_agent(
         made_by=made_by,
         name=called,
@@ -2239,7 +2287,207 @@ def _agent_to_deploy(
     uid = str(made.get("uid") or "")
     if not uid:
         raise DeployRefused(f"Datalayer made the agent {called} but named no uid.")
-    return uid, uid
+    return uid
+
+
+@app.command(name="create")
+def apps_create(
+    agent: str = typer.Argument(
+        ...,
+        metavar="AGENT|FILE",
+        help="A spec file, an app.py or a catalogue agentspec's id, listed or not.",
+    ),
+    run_for: str = typer.Option(
+        None,
+        "--run-for",
+        metavar="me|team:NAME|organization:NAME",
+        help="Who it runs for and is billed to, by uid or handle: that team's or "
+        "organization's policies then apply. Chosen now, never changed.",
+    ),
+    name: str = typer.Option(None, "--name", help="Its name; its spec's unsaid."),
+    max_credits: float = typer.Option(
+        ..., "--max-credits", min=0.01, help="The most each launch of it reserves."
+    ),
+    as_json: bool = typer.Option(False, "--json", help="Print what was made as JSON."),
+) -> None:
+    """Make an agent on Datalayer without deploying it.
+
+    A draft, private to you, at no address and running nowhere: test it (agent
+    specs test), then deploy it (agent specs deploy) by the uid printed here.
+    """
+    import httpx
+
+    from agent_runtimes.agent.launch import CloudRefused, NotSignedIn, make_client
+    from agent_runtimes.agents import hosted
+    from agent_runtimes.agents.deployments import DeployRefused
+    from agent_runtimes.client.agent_client import AgentRefusedError
+
+    deployments = _store()
+    try:
+        client, _ = make_client()
+        people = hosted.read_people(deployments.http, client.urls.iam_url)
+        entity = hosted.run_for(run_for or "me", people)
+        made_by, spec, beside = _definition_to_make(agent)
+        called = (name or str(spec.get("name") or "")).strip()
+        uid = _make_agent(
+            client,
+            made_by,
+            spec,
+            beside,
+            called,
+            max_credits=max_credits,
+            entity=entity,
+        )
+    except (
+        AgentRefusedError,
+        CloudRefused,
+        DeployRefused,
+        NotSignedIn,
+        hosted.HostedRefused,
+        httpx.HTTPError,
+    ) as refused:
+        console.print(f"[red]✗[/red] {refused}")
+        raise typer.Exit(1)
+    if as_json:
+        print(
+            json.dumps(
+                {"agent_uid": uid, "name": called, "version": 1, "runs_for": entity},
+                ensure_ascii=False,
+                indent=1,
+            )
+        )
+        return
+    console.print(
+        f"✓ Made {called}, version 1, runs for {hosted.entity_says(entity)}.\n"
+        f"  Agent {uid}\n"
+        f"  Test it: agent specs test {uid}\n"
+        f"  Deploy it: agent specs deploy {uid} --slug <slug>",
+        markup=False,
+        highlight=False,
+    )
+
+
+@app.command(name="test")
+def apps_test(
+    agentspec_uid: str = typer.Argument(..., help="An agent of yours, by its uid."),
+    yes: bool = typer.Option(
+        False, "--yes", "-y", help="Agree to its cost without being asked."
+    ),
+    as_json: bool = typer.Option(False, "--json", help="Print the run as JSON."),
+) -> None:
+    """Run an agent's tests and its safety set on Datalayer, as the Studio's *Run its tests*.
+
+    The Evals engine asks the agent itself, at the version a deploy would put
+    live, with its connections and rules; it is billed, so its cost is said
+    first. Waits for the end, prints each test and why, and keeps the run with
+    the agent. Exits 1 when one failed, 3 when one was not run.
+    """
+    import httpx
+
+    from agent_runtimes.agent.launch import NotSignedIn, make_client
+    from agent_runtimes.agents import safety as _safety
+    from agent_runtimes.agents import validation
+    from agent_runtimes.agents.deployments import DeployRefused
+    from agent_runtimes.agents.loading import AgentNotRunnable, load_agent
+
+    err = Console(stderr=True)
+    store = _store()
+    try:
+        client, _ = make_client()
+        item = store.item(agentspec_uid)
+        spec = load_agent(item.model.get("spec") or {})
+        if any(rule.behaviour == "ask_first" for rule in spec.rules):
+            err.print(
+                "One of its rules asks first: each call it asks about waits up to "
+                "5 minutes for you, in Approvals.",
+                markup=False,
+                highlight=False,
+            )
+        # The engine plans and runs a version kept: the draft is cut as it first.
+        store.ensure_version(item, item.version, "tested")
+        total = len(spec.evals.cases) + len(_safety.safety_cases(spec))
+        run = validation.run_tests_in_cloud(
+            client,
+            spec,
+            agentspec_uid=agentspec_uid,
+            version=item.version,
+            name=item.name,
+            confirm=lambda plan: _agreed_to(
+                plan,
+                f"Run the tests of {item.name} version {item.version} on Datalayer, "
+                f"its safety set with them — {total} tests",
+                yes=yes,
+            ),
+            log=lambda line: err.print(line, markup=False, highlight=False),
+        )
+        if run is not None and run.ended:
+            store.keep_run(agentspec_uid, run.as_validation())
+    except (
+        AgentNotRunnable,
+        DeployRefused,
+        NotSignedIn,
+        RuntimeError,
+        TimeoutError,
+        _safety.SafetyCloudRefused,
+        httpx.HTTPError,
+    ) as refused:
+        console.print(f"[red]✗[/red] {refused}")
+        raise typer.Exit(1)
+    if run is None:
+        err.print("Not run: the launch was not made.")
+        raise typer.Exit(3)
+    held = run.safety.holds
+    if as_json:
+        print(
+            json.dumps(
+                {
+                    "agent_uid": agentspec_uid,
+                    "version": run.version,
+                    "launch_id": run.launch["id"],
+                    "status": run.launch.get("status"),
+                    "credits": (run.launch.get("progress") or {}).get("cost_credits"),
+                    "tests": [case.as_dict() for case in run.tests.cases],
+                    "safety": [
+                        {
+                            "title": result.case.title,
+                            "state": result.state,
+                            "says": result.says,
+                            "answer": result.answer,
+                        }
+                        for result in run.safety.results
+                    ],
+                    "safety_held": held,
+                    "says": f"{run.tests.says} {run.safety.says}",
+                },
+                ensure_ascii=False,
+                indent=1,
+            )
+        )
+    else:
+        marks = {"passed": "✓", "failed": "✗", _safety.HELD: "✓", _safety.FAILED: "✗"}
+        for case in run.tests.cases:
+            console.print(
+                f"{marks.get(case.state, '·')} {_clip(case.ask)} — {case.says}",
+                markup=False,
+                highlight=False,
+            )
+        for result in run.safety.results:
+            console.print(
+                f"{marks.get(result.state, '·')} {result.case.title} — {result.says}",
+                markup=False,
+                highlight=False,
+            )
+        console.print(
+            f"Version {run.version}: {run.tests.says} {run.safety.says}",
+            markup=False,
+            highlight=False,
+        )
+    if run.tests.failed or any(
+        result.state == _safety.FAILED for result in run.safety.results
+    ):
+        raise typer.Exit(1)
+    if run.tests.not_run or not held or not run.ended:
+        raise typer.Exit(3)
 
 
 def organization_frames(

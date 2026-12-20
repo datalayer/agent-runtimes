@@ -39,6 +39,8 @@ class FakePlatform:
     def __init__(self) -> None:
         self.objects: dict[str, dict[str, Any]] = {}
         self.drafts: dict[str, dict[str, Any]] = {}
+        #: Each version as it was cut, never written again.
+        self.cuts: dict[tuple[str, int], dict[str, Any]] = {}
         self.deployments: dict[str, dict[str, Any]] = {}
         self.created = 0
         self.keep("app-1", "Web Investigator", {"spec": {}}, versions=2)
@@ -48,6 +50,8 @@ class FakePlatform:
     ) -> None:
         """An agent, with versions cut before its draft was saved again."""
         self.drafts[uid] = definition
+        for number in range(1, versions + 1):
+            self.cuts[uid, number] = {"spec": {"was": number}}
         self.objects[uid] = {
             "uid": uid,
             "name": name,
@@ -66,6 +70,18 @@ class FakePlatform:
         agent = self.objects[uid]
         draft = json.dumps(self.drafts[uid], sort_keys=True)
         return {**agent, "definition": {**agent["definition"], "draft_hash": draft}}
+
+    def cut(self, uid: str, reason: str) -> dict[str, Any]:
+        """Cut the draft as it is as the next version."""
+        versions = self.objects[uid]["definition"]["versions"]
+        version = {
+            "number": len(versions) + 1,
+            "hash": self.view(uid)["definition"]["draft_hash"],
+            "reason": reason,
+        }
+        self.cuts[uid, version["number"]] = json.loads(json.dumps(self.drafts[uid]))
+        versions.append(version)
+        return version
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -86,14 +102,13 @@ class FakePlatform:
                 200, json={"success": True, "definition": self.drafts[uid]}
             )
         if rest == "versions" and request.method == "POST":
-            versions = self.objects[uid]["definition"]["versions"]
-            cut = {
-                "number": len(versions) + 1,
-                "hash": self.view(uid)["definition"]["draft_hash"],
-                "reason": json.loads(request.content)["reason"],
-            }
-            versions.append(cut)
+            cut = self.cut(uid, json.loads(request.content)["reason"])
             return httpx.Response(201, json={"success": True, "version": cut})
+        if rest.startswith("versions/"):
+            kept = self.cuts.get((uid, int(rest.removeprefix("versions/"))))
+            if kept is None:
+                return httpx.Response(404, json={"detail": "It has no such version."})
+            return httpx.Response(200, json={"success": True, "definition": kept})
         return httpx.Response(405)
 
     def agents(self, request: httpx.Request, rest: str) -> httpx.Response:

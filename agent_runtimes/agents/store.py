@@ -75,6 +75,17 @@ class AgentStore(Deployments):
             "The agent could not be saved",
         )
 
+    def keep_run(self, uid: str, validation: dict[str, Any]) -> None:
+        """Keep a run of its tests beside the agent's draft, as the Studio does (``state.validation``).
+
+        The spec is not touched: the version its tests ran on stays its version.
+        """
+        model = self.item(uid).model
+        state = model.get("state") if isinstance(model.get("state"), dict) else {}
+        held = state.get("validation")
+        kept = {**(held if isinstance(held, dict) else {}), **validation}
+        self.save(uid, {**model, "state": {**state, "validation": kept}})
+
 
 def code_of(model: dict[str, Any]) -> Optional[dict[str, str]]:
     """The ``app.py`` an agent's item keeps, ``{file, text}``, or None."""

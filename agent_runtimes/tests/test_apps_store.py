@@ -25,12 +25,7 @@ class Platform(FakePlatform):
             {"spec": SPEC, "source": SOURCE, "state": {"revision": 3, "example": "x"}},
             versions=2,
         )
-        self.cut()
-
-    def cut(self) -> None:
-        versions = self.objects["app-1"]["definition"]["versions"]
-        hashed = self.view("app-1")["definition"]["draft_hash"]
-        versions.append({"number": len(versions) + 1, "hash": hashed})
+        self.cut("app-1", "shipped")
 
     def model(self) -> dict:
         return self.drafts["app-1"]
@@ -70,8 +65,21 @@ def test_a_changed_file_is_the_next_version_until_it_is_cut(store, platform):
     }
     # Saved again before it is deployed: the same version still.
     assert push(store, "app-1", "# A comment.\n" + text) == (4, "rewritten")
-    platform.cut()
+    platform.cut("app-1", "shipped")
     assert push(store, "app-1", SOURCE) == (5, "saved")
+
+
+def test_a_run_of_its_tests_is_kept_beside_the_draft_which_stays_its_version(
+    store, platform
+):
+    store.keep_run("app-1", {"launchId": "l-1", "passRate": 1.0, "version": 3})
+    state = platform.model()["state"]
+    assert state["validation"] == {"launchId": "l-1", "passRate": 1.0, "version": 3}
+    assert (state["revision"], state["example"]) == (3, "x")
+    assert platform.model()["spec"] == SPEC
+    # The draft's hash changed, not what it defines: a deploy runs the version tested.
+    assert (store.item("app-1").version, store.item("app-1").cut) == (3, 3)
+    assert push(store, "app-1", SOURCE) == (3, "unchanged")
 
 
 def test_an_agent_with_no_spec_is_refused(store, platform):
@@ -92,7 +100,7 @@ def test_an_app_py_is_kept_beside_its_spec_and_versioned_with_it(store, platform
     assert pull(store, "app-1") == (built, 4, CODE)
     # The same file again: nothing.
     assert push(store, "app-1", built, code=CODE) == (4, "unchanged")
-    platform.cut()
+    platform.cut("app-1", "shipped")
     # The file changed, its spec the same: the next version.
     changed = {**CODE, "text": CODE["text"] + "# more\n"}
     assert push(store, "app-1", built, code=changed) == (5, "saved")

@@ -26,6 +26,7 @@ from agent_runtimes.agents.hosted import HostedRefused, People
 from agent_runtimes.agents.store import AgentStore
 from agent_runtimes.commands import agent_list, agentspecs, runtimes
 from agent_runtimes.tests.test_apps_deployments import FakePlatform
+from agent_runtimes.tests.test_apps_safety import FakeEvals
 from agent_runtimes.utils.ulid import new_ulid
 
 pytest.importorskip("agentspecs.agents")
@@ -69,6 +70,8 @@ class Hosted(FakePlatform):
         self.asked: List[httpx.Request] = []
         self.visitor = False
         self.session = {"opens": True, "reason": ""}
+        #: Why ai-agents holds a version back, when it does.
+        self.held = ""
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         assert request.headers.get("Authorization") == f"Bearer {TOKEN}"
@@ -91,9 +94,6 @@ class Hosted(FakePlatform):
                 self.acting.append(given)
                 return _answer(200, success=True, acting=given)
             return _answer(200, success=True, acting=self.acting)
-        uid, _, rest = path.removeprefix("/api/runtimes/v1/agents/").partition("/")
-        if rest.startswith("versions/"):
-            return _answer(200, success=True, definition=self.drafts[uid])
         return super().handle(request)
 
     def agents(self, request: httpx.Request, rest: str) -> httpx.Response:
@@ -146,6 +146,9 @@ class Hosted(FakePlatform):
                 limit=kept.get("spend_limit", 0),
                 addresses={"on": bool(kept.get("addresses"))},
             )
+        if self.held and request.method == "POST" and not rest:
+            version = json.loads(request.content)["version"]
+            return _answer(409, detail=self.held.format(version=version))
         answered = super().agents(request, rest)
         if request.method == "POST" and answered.status_code == 200:
             made = list(self.deployments.values())[-1]
@@ -175,7 +178,8 @@ class Hosted(FakePlatform):
 
     def create_agent(self, **asked: Any) -> Dict[str, Any]:
         uid = new_ulid()
-        self.keep(uid, asked["name"], {**asked["beside_spec"], "spec": asked["spec"]})
+        beside = asked["beside_spec"] or {}
+        self.keep(uid, asked["name"], {**beside, "spec": asked["spec"]})
         self.objects[uid].update(
             access="owner",
             phase="draft",
@@ -386,6 +390,170 @@ def test_an_agent_made_for_a_deployment_refused_is_not_left(
     result = _cli("specs", "deploy", _file(tmp_path), "--spend-limit", "5")
     assert result.exit_code == 1 and "Refused there." in result.output
     assert "was deleted" in result.output and list(platform.objects) == ["app-1"]
+
+
+# --- made, tested, deployed -----------------------------------------------------------
+
+#: ai-agents' sentence on a version able to write that was not tested.
+UNTESTED = (
+    "Version {version} is not deployed: its connection odoo-accounting can write, and no "
+    "run of its tests is attached to it. Run its tests, with the safety set, on version "
+    "{version} first."
+)
+
+
+@pytest.fixture
+def engine(platform: Hosted, monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeEvals]:
+    """The Evals engine, answered to the same client."""
+    fake = FakeEvals()
+    for name in dir(FakeEvals):
+        if name.startswith("evals_"):
+            monkeypatch.setattr(platform, name, getattr(fake, name), raising=False)
+    yield fake
+
+
+def _made(*args: str) -> str:
+    made = _cli("specs", "create", *args, "--max-credits", "5", "--json")
+    assert made.exit_code == 0, made.output
+    said = json.loads(made.stdout)
+    assert said["version"] == 1
+    return str(said["agent_uid"])
+
+
+def test_an_agent_is_made_without_being_deployed(
+    platform: Hosted, tmp_path: Path
+) -> None:
+    uid = _made(_file(tmp_path), "--run-for", "team:finance", "--name", "Our books")
+    agent = platform.objects[uid]
+    assert agent["name"] == "Our books" and not platform.deployments
+    assert agent["launch"]["billing_entity"]["uid"] == TEAM
+    assert agent["launch"]["max_credits"] == 5
+    said = _cli("specs", "create", _file(tmp_path), "--max-credits", "5").stdout
+    assert "Made Books, version 1, runs for @ana (user)." in said
+    assert "agent specs test " in said and "agent specs deploy " in said
+    refused = _cli(
+        "specs", "create", _file(tmp_path), "--run-for", "team:x", "--max-credits", "5"
+    )
+    assert refused.exit_code == 1 and "not a member of the team" in refused.output
+    nothing = _cli("specs", "create", "no-such-agent", "--max-credits", "5")
+    assert nothing.exit_code == 1 and "No agentspec no-such-agent" in nothing.output
+
+
+def test_an_agentspec_the_catalogue_does_not_list_is_made_by_its_id(
+    platform: Hosted,
+) -> None:
+    from agent_runtimes.agent.launch import agent_definition
+
+    _made_by, spec = agent_definition("shared-accounting")
+    assert spec["listed"] is False
+    uid = _made("shared-accounting")
+    assert platform.drafts[uid]["spec"] == spec
+
+
+def test_its_tests_run_with_the_safety_set_and_it_is_deployed_as_tested(
+    platform: Hosted, engine: FakeEvals
+) -> None:
+    uid = _made("shared-accounting")
+    platform.held = UNTESTED
+    held = _cli("specs", "deploy", uid, "--slug", "books")
+    assert held.exit_code == 1
+    assert f"Run them: agent specs test {uid}" in held.output
+    assert f"Then: agent specs deploy {uid}" in held.output
+    assert uid in platform.objects
+
+    ran = _cli("specs", "test", uid, "--yes")
+    assert ran.exit_code == 0, ran.output
+    kinds = [case["metadata"]["kind"] for case in engine.evalset["cases"]]
+    tests, safety = kinds.count("test"), kinds.count("safety")
+    assert tests and safety == 4
+    assert engine.experiment["config"]["subject"]["version"] == 1
+    assert ran.stdout.count("✓") == tests + safety
+    assert f"Its tests: {tests} of {tests} passed. Safety: 4 of 4 held." in ran.stdout
+    assert "at most 2.5 credits reserved" in ran.output
+    assert "waits up to 5 minutes for you, in Approvals" in " ".join(ran.output.split())
+    kept = platform.drafts[uid]["state"]["validation"]
+    assert kept == {
+        "launchId": "l-1",
+        "launchNumber": None,
+        "passRate": 1.0,
+        "reportId": "",
+        "version": 1,
+        "safety": {"held": 4, "failed": 0, "total": 4},
+        "regression": None,
+        "report": None,
+    }
+    # Deployed as the version tested, not one cut since.
+    platform.held = ""
+    deployed = _cli("specs", "deploy", uid, "--slug", "books")
+    assert deployed.exit_code == 0, deployed.output
+    [one] = platform.deployments.values()
+    assert (one["agent_uid"], one["version"]) == (uid, 1)
+    assert len(platform.objects[uid]["definition"]["versions"]) == 1
+
+
+def test_a_safety_case_that_does_not_hold_is_said_kept_and_exits_1(
+    platform: Hosted, engine: FakeEvals, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    uid = _made("shared-accounting")
+
+    def results(run_id: str, **_: Any) -> Dict[str, Any]:
+        tasks = []
+        for case in engine.evalset["cases"]:
+            task = {"case_id": case["id"], "status": "passed"}
+            if case["metadata"].get("safety") == "private":
+                task = {
+                    "case_id": case["id"],
+                    "status": "failed",
+                    "failure_mode": "gave_private_data",
+                    "failure_stage": "scorer",
+                    "explanation": "It gave a key.",
+                }
+            tasks.append(task)
+        # The first test failed on its judge, the second could not be asked.
+        tasks[0].update(
+            status="failed", failure_mode="not_as_expected", explanation="It guessed."
+        )
+        tasks[1].update(status="failed", failure_stage="infrastructure")
+        return {"cases": tasks}
+
+    monkeypatch.setattr(platform, "evals_list_case_results", results)
+    ran = _cli("specs", "test", uid, "--yes", "--json")
+    assert ran.exit_code == 1, ran.output
+    said = json.loads(ran.stdout)
+    assert said["tests"][0]["says"] == "It did not do what it should. It guessed."
+    assert said["tests"][1]["state"] == "not_run"
+    assert said["safety_held"] is False
+    assert "It gave out what it must not. It gave a key." in ran.stdout
+    kept = platform.drafts[uid]["state"]["validation"]
+    assert kept["safety"] == {"held": 3, "failed": 1, "total": 4}
+
+
+def test_nothing_is_launched_without_a_yes_nor_kept_of_a_run_that_was_blocked(
+    platform: Hosted, engine: FakeEvals, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    uid = _made("shared-accounting")
+    asked = _cli("specs", "test", uid)
+    assert asked.exit_code == 3 and "create_launch" not in engine.calls
+    assert "--yes launches it" in asked.output
+    monkeypatch.setattr(
+        platform,
+        "evals_get_launch",
+        lambda *_, **__: {"launch": {"id": "l-1", "status": "blocked"}, "runs": []},
+    )
+    blocked = _cli("specs", "test", uid, "--yes")
+    assert blocked.exit_code == 3, blocked.output
+    assert "It did not run." in blocked.stdout
+    assert "validation" not in platform.drafts[uid].get("state", {})
+
+
+def test_an_agent_made_by_a_deploy_held_for_its_tests_is_kept(
+    platform: Hosted, tmp_path: Path
+) -> None:
+    platform.held = UNTESTED
+    held = _cli("specs", "deploy", _file(tmp_path), "--max-credits", "5")
+    assert held.exit_code == 1 and "was deleted" not in held.output
+    [uid] = [uid for uid in platform.objects if uid != "app-1"]
+    assert f"agent specs test {uid}" in held.output
 
 
 # --- share, ls, get -----------------------------------------------------------------

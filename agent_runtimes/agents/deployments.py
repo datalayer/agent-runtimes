@@ -73,6 +73,14 @@ def deployment_path(slug: str) -> str:
     return f"/agents/{quote(slug, safe='')}"
 
 
+def held_by_its_tests(refused: Exception) -> bool:
+    """Whether a deployment was refused for want of its tests: a version able to send or
+    write goes live only once the safety set held on that exact version.
+    """
+    said = str(refused)
+    return bool(re.search(r"Version \d+ is not deployed: ", said)) and "test" in said
+
+
 def slug_of(name: str) -> str:
     """An address from a name, as the Studio proposes one."""
     slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
@@ -168,7 +176,23 @@ class Deployments:
             self.http.get(f"{self.objects}/{quote(uid, safe='')}"),
             "The agent could not be read",
         )
-        return stored_app_of(body.get("agent") or {})
+        app = stored_app_of(body.get("agent") or {})
+        if app.cut and app.version != app.cut:
+            # A run of its tests is kept beside its spec, in its draft: the
+            # draft is another version only when what it defines changed.
+            at = f"{self.objects}/{quote(uid, safe='')}"
+            draft, cut = (
+                self._answer(
+                    self.http.get(f"{at}/{path}"), "The agent could not be read"
+                ).get("definition")
+                or {}
+                for path in ("definition", f"versions/{app.cut}")
+            )
+            if all(
+                draft.get(key) == cut.get(key) for key in ("spec", "source", "code")
+            ):
+                return replace(app, version=app.cut)
+        return app
 
     def ensure_version(self, app: Any, version: int, reason: str = "shipped") -> None:
         """Cut the draft as ``version`` when it never was: what runs or is tested is a version kept.

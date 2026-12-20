@@ -598,6 +598,12 @@ def test_validate_judges_a_worded_test_here_with_a_judge_and_attaches_the_report
         def item(self, uid: str) -> Item:
             return Item()
 
+        def ensure_version(self, item: Item, version: int, reason: str) -> None:
+            # Before the report, which is kept against it.
+            assert not kept
+            cut.append((version, reason))
+
+    cut: List[Any] = []
     monkeypatch.setattr(apps_command, "_store", lambda: Store())
     # ai-agents answers at its own origin, not Spacer's (run1 and core1).
     from types import SimpleNamespace
@@ -630,6 +636,7 @@ def test_validate_judges_a_worded_test_here_with_a_judge_and_attaches_the_report
     assert attached.exit_code == 3, attached.output
     report = json.loads(attached.output)[0]
     assert report["tests_says"].endswith("Attached to version 4 of Greeter.")
+    assert cut == [(4, "tested")]
     assert kept[0]["version"] == 4 and kept[0]["report"]["app"] == "greeter"
     assert urls == [
         "https://run1.datalayer.run/api/ai-agents/v1/evals/agents/app-1/validation"

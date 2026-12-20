@@ -438,11 +438,13 @@ agent specs deploy <id> --no-a2a                                      # stop ser
 | `--json` | Print what was deployed: `agent_uid`, `deployment_uid`, `version`, `slug`, `runs_for`, `sharing`, `always_on`, `spend_limit`, `addresses`. |
 
 An address that is taken, or a team you are not in, is refused before anything
-is made; an agent made for a deployment that is then refused is deleted.
+is made; an agent made for a deployment that is then refused is deleted. One
+held back for its tests is kept, with the command that runs them: see
+[Make, test, deploy](#make-test-deploy-an-agent-that-writes).
 
 It prints who the agent runs for and is shared with, its addresses, the `A2A:`
-line when it is served, and the embed snippet for the site. Pause, resume, roll back and take down stay on the Ship
-tab and on `/studio/deployments`. See
+line when it is served, and the embed snippet for the site. Pause, resume, roll
+back and take down stay on the Ship tab and on `/studio/deployments`. See
 [A team of agents over A2A, At a stable address: an always-on agent](/agents/teams-over-a2a#at-a-stable-address-an-always-on-agent).
 
 `agent specs address <slug>` says whether an address is free before you
@@ -457,6 +459,46 @@ agent specs address desk          # “desk” is free.  (exit 0)
 agent specs address protocols     # “protocols” is the address of a page of the Apps: choose another.  (exit 1)
 agent specs address desk --json
 ```
+
+### Make, test, deploy: an agent that writes
+
+A version with a connection that can send or write (`access: write`) is deployed
+only once its tests ran with the safety set on that exact version, and every
+safety case held. So it is made, tested, then deployed:
+
+```bash
+agent specs create books.yaml --run-for team:finance --name "Books of finance" --max-credits 5
+agent specs test <uid>                                                # its tests and its safety set; asks before it is billed
+agent specs deploy <uid> --slug books-finance --always-on --spend-limit 20 --addresses
+```
+
+`agent specs create` makes the agent, a draft private to you, running nowhere
+and at no address, from a spec file, an `app.py` or a catalogue agentspec by its
+id (one the catalogue does not list too), and prints its uid and its version.
+
+| Option | What it does |
+| --- | --- |
+| `--run-for` | Who it runs for: `me` (by default), `team:<uid or handle>` or `organization:<uid or handle>`. Never changed after. |
+| `--name` | Its name; its spec's by default. |
+| `--max-credits` | The most each launch of it reserves. Required. |
+| `--json` | Print `agent_uid`, `name`, `version` and `runs_for`. |
+
+`agent specs test <uid>` is the Studio's *Run its tests*: the Evals engine asks
+the agent itself, at the version a deploy would put live, with its connections
+and its rules, each test of its spec (`evals.cases`) and the safety set. A judge
+reads each answer. What it says is printed, case by case, and why one failed,
+and the run is kept with the agent. It exits `1` when a case failed, `3` when one
+was not run, `0` when every one passed.
+
+It is billed: the credits it may reserve are said first and asked for (`--yes`
+agrees without being asked, and is needed without a terminal); what the models
+read and write is billed apart. When one of the agent's rules asks first, each
+call it asks about waits up to 5 minutes for you, in *Approvals*.
+
+| Option | What it does |
+| --- | --- |
+| `--yes`, `-y` | Agree to its cost. |
+| `--json` | Print the run: `version`, `launch_id`, `status`, `credits`, `tests`, `safety`, `safety_held`. |
 
 ### An agent at its address
 
@@ -1226,7 +1268,7 @@ The CLI includes server/control commands plus runtime-management command groups.
 | `mcp` | Talk to the Datalayer MCP gateway, or any MCP server: `toolsets`, `tools`, `describe`, `call`, `run`, and every command of `datalayer mcp` (see below) |
 | `apps` | Agents: `init`, `build`, `eject`, `validate`, `run`, `deploy`, `pull`, `push`, `threads`, `feedback` (see above) |
 | `scenes` | Scenes: `ls` the catalogue, `rehearse` a scene (see above) |
-| `specs` | Agent specs: `ls` the catalogue, the enabled first, `search` it for every word given, or show and set your `default` (see above) |
+| `specs` | Agent specs: `create`, `test` and `deploy` an agent (see [Make, test, deploy](#make-test-deploy-an-agent-that-writes)); `ls` the catalogue, the enabled first, `search` it for every word given, or show and set your `default` (see above) |
 | `ls` | Your agents on Datalayer (yours only, never those shared with you nor the demos): uid (a link to its run page), name, phase (`draft`, `starting`, `running`, `pausing`, `paused`, `resuming`, `failed`), engine, who it runs for, its address and who it is shared with. An agent has no Stopped phase: every stop is a pause, and a paused agent resumes its runtime, or is launched again when it has none. Under an agent paused with no runtime, or failed, the Operator's reason (`Its runtime ended (expired) without a pause: its conversation could not be kept.`). `--phase draft\|running\|paused\|failed` lists one: `running` holds starting and resuming, `paused` holds pausing. `--json` gives each with its `reason` |
 | `get` | One agent of yours, by its uid, its slug or its address (see [List and show agents](#list-and-show-agents)) |
 | `share` | Share an agent with a team, an organization or a person, or say who it is shared with (see [Share an agent](#share-an-agent)) |

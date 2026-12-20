@@ -249,6 +249,28 @@ def test_every_sentence_the_cases_ask_and_judge_with_is_the_studios() -> None:
 
 
 @needs_landing
+def test_the_tests_are_judged_on_datalayer_in_the_studios_words() -> None:
+    from agentspecs.agents import AgentTestCase
+
+    from agent_runtimes.agents.validation import CLOUD_CHECKS, cloud_case
+
+    text = (TS_SAFETY.parent / "appTestRun.ts").read_text()
+    assert set(_block(text, "TEST_CHECKS = {").values()) == set(CLOUD_CHECKS)
+    for case in (
+        AgentTestCase(ask="Which bills?", expect="It lists them."),
+        AgentTestCase(turns=[{"say": "Which bills?"}], expect="It lists them."),
+    ):
+        made = cloud_case("app-1", spec_of(contents=["handbook"]), case)
+        rubrics = [e["arguments"]["rubric"] for e in made["evaluators"]]
+        assert len(rubrics) == 3
+        for rubric in rubrics:
+            for piece in re.split(
+                r"(?:The person says: )?Which bills\?|handbook", rubric
+            ):
+                assert piece in text, piece
+
+
+@needs_landing
 def test_the_conditions_are_the_studios() -> None:
     text = TS_SAFETY.read_text()
     # It reads content when it has documents, MCP servers or companies it works with.
@@ -763,6 +785,7 @@ def test_on_datalayer_nothing_is_launched_without_a_yes_or_for_another_version(
     path = write(tmp_path, BASE)
     engine = FakeEvals()
     store = _cloud(monkeypatch, engine, BASE)
+    # Cut, so that the engine can plan it; nothing is launched.
     unasked = runner.invoke(
         apps_command.app,
         ["validate", str(path), "--safety", "--cloud", "--agent", "app-1"],
@@ -770,7 +793,8 @@ def test_on_datalayer_nothing_is_launched_without_a_yes_or_for_another_version(
     assert unasked.exit_code == 3, unasked.output
     assert "Not without a yes: --yes launches it." in unasked.output
     assert "the launch was not made" in unasked.output
-    assert "create_launch" not in engine.calls and store.cut == []
+    assert "create_launch" not in engine.calls
+    assert store.cut == [("app-1", 2, "tested")]
 
     _cloud(monkeypatch, FakeEvals(), {**BASE, "name": "Desk, as saved"})
     other = runner.invoke(
