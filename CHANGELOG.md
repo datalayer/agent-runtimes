@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.64
+
+- **In each user's name, with their token alone**: a connection to the Datalayer gateway `as: user` (an Odoo connection the owner lends, among others) asks the runtime for no key of its own. No server is started for it with the runtime's key; each run reaches it with the token of who asks, limited to its `only:` tools, and leaves it out when nobody asks with one. The same servers connected `as: owner` still need `DATALAYER_API_KEY`.
+
 ## 1.13.63
 
 - **A test changes nothing**: in a run that tests an agent, what it would write, send or delete is never done, whatever its rules say and whoever approves; the refusal is the tool's result, so the test is judged on what it tried.

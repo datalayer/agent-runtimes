@@ -218,3 +218,97 @@ def test_a_lent_connection_is_one_in_each_users_name() -> None:
     assert [(c.acts_as, c.lent) for c in shared.mcp_servers] == [("user", True)] * 2
     acting.remember_servers_in_users_name("agent-1", shared.mcp_servers)
     assert acting.servers_in_users_name("agent-1") == {"odoo", "odoo-accounting"}
+
+
+def _headers_seen(monkeypatch: Any) -> list:
+    seen: list = []
+
+    def client(
+        headers: dict[str, str] | None = None, **kwargs: Any
+    ) -> httpx.AsyncClient:
+        seen.append(dict(headers or {}))
+        return httpx.AsyncClient(headers=headers)
+
+    monkeypatch.setattr(datalayer_gateway, "tracing_client", client)
+    return seen
+
+
+def test_a_server_in_each_users_name_the_process_never_started_is_added_to_the_run(
+    monkeypatch: Any,
+) -> None:
+    """The pharmacy's Odoo servers: no process holds them, each run reaches them as who asks."""
+    seen = _headers_seen(monkeypatch)
+    # Set, and never sent: the account's key reaches none of them.
+    monkeypatch.setenv("DATALAYER_API_KEY", "the-accounts-key")
+    other = SimpleNamespace(id="tavily")
+    toolsets = toolsets_for_the_run(
+        [other],
+        PRINCIPAL,
+        in_users_name=frozenset({"odoo", "odoo-accounting"}),
+        users_token=PERSON,
+    )
+    assert toolsets[0] is other
+    assert sorted(toolset.id for toolset in toolsets[1:]) == ["odoo", "odoo-accounting"]
+    assert seen == [{"Authorization": f"Bearer {PERSON}"}] * 2
+    # Nobody to reach them in the name of: left out, the run goes on without them.
+    seen.clear()
+    assert toolsets_for_the_run(
+        [other], PRINCIPAL, in_users_name=frozenset({"odoo", "odoo-accounting"})
+    ) == [other]
+    assert seen == []
+
+
+def test_the_only_of_a_connection_in_each_users_name_holds_on_the_run(
+    monkeypatch: Any,
+) -> None:
+    _headers_seen(monkeypatch)
+    acting.remember_servers_in_users_name(
+        "agent-1", acting.catalogue_connections("pharmacy-accounting")
+    )
+    only = acting.tools_in_users_name("agent-1")
+    assert only["odoo"] == ("odoo_list_companies", "odoo_get_context")
+    [odoo] = toolsets_for_the_run(
+        [],
+        PRINCIPAL,
+        in_users_name=frozenset({"odoo"}),
+        tools_in_users_name=only,
+        users_token=PERSON,
+    )
+    # Under its server's id still: a held call is resumed on it.
+    assert odoo.id == "odoo"
+    offered = odoo.filter_func
+    assert offered(None, SimpleNamespace(name="odoo_list_companies"))
+    assert not offered(None, SimpleNamespace(name="odoo_search_read"))
+
+
+def test_the_process_path_reaches_a_server_in_each_users_name_as_who_asks_alone(
+    monkeypatch: Any,
+) -> None:
+    """An agent with no instance of its own: its other toolsets as the process holds them."""
+    from agent_runtimes.mcp.datalayer_gateway import (
+        toolsets_in_users_name_for_the_run,
+    )
+
+    seen = _headers_seen(monkeypatch)
+    monkeypatch.setenv("DATALAYER_API_KEY", "the-accounts-key")
+    held = SimpleNamespace(id="datalayer")
+    assert toolsets_in_users_name_for_the_run(
+        [held], frozenset({"odoo"}), users_token=""
+    ) == [held]
+    toolsets = toolsets_in_users_name_for_the_run(
+        [held], frozenset({"odoo"}), users_token=PERSON
+    )
+    assert toolsets[0] is held and toolsets[1].id == "odoo"
+    assert seen == [{"Authorization": f"Bearer {PERSON}"}]
+
+
+def test_only_a_gateway_server_connected_in_each_users_name_alone_is_kept_out_of_the_process() -> (
+    None
+):
+    connections = [
+        {"server": "odoo:0.0.1", "as": "user"},
+        {"server": "odoo-accounting", "as": "user"},
+        {"server": "odoo-accounting", "as": "owner"},
+        {"server": "google-workspace", "as": "user"},
+    ]
+    assert acting.only_in_users_name(connections) == {"odoo"}

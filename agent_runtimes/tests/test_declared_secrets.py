@@ -1452,3 +1452,82 @@ def test_the_agent_a_runtime_is_launched_for_is_made_under_the_operator_agents_u
     # A runtime launched for no Agent names none: a ULID of its own.
     assert _configure(runtime, "r19-bare", []).status_code == 200
     assert _agentspecs["default"]["agent_uid"] is None
+
+
+# --- the gateway's servers in each user's name ----------------------------------
+
+
+def _pharmacy(acts_as: str) -> Dict[str, Any]:
+    return {
+        "id": "my-pharmacy",
+        "name": "My pharmacy",
+        "kind": "chat",
+        "extends": "pharmacy-accounting:0.0.1",
+        "mcp_servers": [
+            "!replace",
+            {"server": "odoo:0.0.1", "as": acts_as},
+            {"server": "odoo-accounting:0.0.1", "as": acts_as, "access": "write"},
+        ],
+    }
+
+
+@pytest.mark.parametrize("agent_id", ["pharmacy-accounting", "shared-accounting"])
+def test_a_gateway_server_in_each_users_name_declares_no_account_key(
+    agent_id: str,
+) -> None:
+    """Reached with the token of who asks: the runtime is given no key for it."""
+    from agent_runtimes.specs.library import get_library_agent_spec
+
+    library = get_library_agent_spec(agent_id)
+    assert {server.id for server in library.mcp_servers} == {
+        "odoo",
+        "odoo-accounting",
+    }
+    for declared in (
+        declared_secrets(library, resolve_agent=get_library_agent_spec),
+        # The servers named again by a selection, by id: nothing more.
+        declared_secrets(
+            library,
+            mcp_servers=["odoo", "odoo-accounting:0.0.1"],
+            resolve_agent=get_library_agent_spec,
+        ),
+        # Its agent spec, as the platform sends it, said over the library's.
+        declared_secrets(
+            library,
+            agentspec=_pharmacy("user"),
+            resolve_agent=get_library_agent_spec,
+        ),
+    ):
+        assert "DATALAYER_API_KEY" not in declared.runtime
+        assert not declared.servers
+        assert declared.missing(lambda name: False, agent_id) == []
+
+
+def test_the_same_servers_in_the_owners_name_still_need_the_account_key() -> None:
+    from agent_runtimes.specs.library import get_library_agent_spec
+
+    declared = declared_secrets(
+        get_library_agent_spec("pharmacy-accounting"),
+        agentspec=_pharmacy("owner"),
+        resolve_agent=get_library_agent_spec,
+    )
+    assert "DATALAYER_API_KEY" in declared.runtime
+    assert declared.servers["odoo"] == {"DATALAYER_API_KEY"}
+    sentences = declared.missing(lambda name: False, "My pharmacy")
+    assert sentences and all("DATALAYER_API_KEY" in one for one in sentences)
+    # A server, not a connection, says no one's name: the owner's.
+    plain = declared_secrets(BARE_AGENT, mcp_servers=["odoo"])
+    assert plain.servers["odoo"] == {"DATALAYER_API_KEY"}
+
+
+def test_the_pharmacy_is_configured_with_no_secret_on_the_runtime(
+    runtime: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A pooled runtime is never given an account key: the pharmacy's agent configures."""
+    from agent_runtimes.routes import agents
+    from agent_runtimes.specs.library import get_library_agent_spec
+
+    monkeypatch.setattr(agents, "get_library_agent_spec", get_library_agent_spec)
+    response = _configure(runtime, "pharmacy-accounting", [])
+    assert response.status_code == 200, response.text
+    assert "DATALAYER_API_KEY" not in os.environ

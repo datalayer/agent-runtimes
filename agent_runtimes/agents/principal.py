@@ -1410,14 +1410,27 @@ async def _gateway_toolsets(
     conversation: str,
 ) -> list[Any]:
     """The toolsets of `gateway_toolsets_of_the_run`, before the held calls are resumed."""
+    from agent_runtimes.agents.acting import servers_in_users_name, tools_in_users_name
     from agent_runtimes.agents.poppy_connections import companies_of_agent
-    from agent_runtimes.mcp.datalayer_gateway import toolsets_for_the_run
+    from agent_runtimes.mcp.datalayer_gateway import (
+        toolsets_for_the_run,
+        toolsets_in_users_name_for_the_run,
+    )
     from agent_runtimes.models.models import agentspec_instance_of
 
     instance = agentspec_instance_of(agent_id)
     if not instance or not str(instance.get("agentspec_uid") or "").strip():
-        # As the process holds them.
-        return toolsets
+        # As the process holds them, but the gateway's servers in each user's
+        # name: reached with the token of who asks, never the process's key,
+        # left out when nobody asks with one.
+        return toolsets_in_users_name_for_the_run(
+            toolsets,
+            servers_in_users_name(agent_id),
+            tools_in_users_name=tools_in_users_name(agent_id),
+            users_token=bearer or "",
+            conversation=conversation,
+            asker=bearer or "",
+        )
     deployment = deployment_of(instance)
     if not deployment:
         # A Preview: its session's run carries the person's token narrowed to
@@ -1426,6 +1439,8 @@ async def _gateway_toolsets(
         return toolsets_for_the_run(
             toolsets,
             bearer or "",
+            in_users_name=servers_in_users_name(agent_id),
+            tools_in_users_name=tools_in_users_name(agent_id),
             users_token=bearer or "",
             companies=companies_of_agent(agent_id),
             conversation=conversation,
@@ -1445,7 +1460,6 @@ async def _gateway_toolsets(
         # `pap_mcp_call` could reach the company's order operation around the
         # approval the gateway records, so the model never sees it.
         from agent_runtimes.agents import visitors_poppy
-        from agent_runtimes.agents.acting import servers_in_users_name
         from agent_runtimes.agents.poppy_connections import domain_of
 
         let_in: dict[str, tuple[str, ...]] = {}
@@ -1456,6 +1470,7 @@ async def _gateway_toolsets(
             toolsets,
             principal_token(deployment) or "",
             in_users_name=servers_in_users_name(agent_id),
+            tools_in_users_name=tools_in_users_name(agent_id),
             users_token="",
             companies=tuple(
                 (sid, acting)
@@ -1469,11 +1484,7 @@ async def _gateway_toolsets(
             ),
             conversation=conversation,
         )
-    from agent_runtimes.agents.acting import (
-        acting_token,
-        covered_over_a2a,
-        servers_in_users_name,
-    )
+    from agent_runtimes.agents.acting import acting_token, covered_over_a2a
 
     in_users_name = servers_in_users_name(agent_id)
     companies = companies_of_agent(agent_id)
@@ -1487,6 +1498,7 @@ async def _gateway_toolsets(
         toolsets,
         principal_token(deployment) or "",
         in_users_name=in_users_name,
+        tools_in_users_name=tools_in_users_name(agent_id),
         users_token=(await acting_token(deployment, bearer) if in_their_name else ""),
         own_servers=own_servers,
         own_token=(bearer or "") if own_servers else "",

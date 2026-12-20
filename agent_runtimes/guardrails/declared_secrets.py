@@ -831,6 +831,31 @@ def declared_secrets(
     skill_offered: Set[str] = set()
     seen_agents: Set[str] = set()
     for_a_deployment = on_a_deployment(agentspec_instance)
+    # The gateway's servers connected in each user's name (`as: user`) and in
+    # its owner's: one connected in each user's name alone is reached with the
+    # token of who asks, never with a key the runtime is given, so it declares
+    # nothing here, whichever spec or selection names it.
+    in_users_name: Set[str] = set()
+    in_owners_name: Set[str] = set()
+
+    def add_connections(connections: Any) -> None:
+        from agent_runtimes.agents.acting import (
+            connection_acts_as,
+            connection_server,
+        )
+        from agent_runtimes.mcp.datalayer_gateway import gateway_query
+
+        for connection in connections or []:
+            if isinstance(connection, str) or _get(connection, "server") is None:
+                continue  # A server, not a connection: in the owner's name.
+            server_id = connection_server(connection)
+            if connection_acts_as(connection) != "user":
+                in_owners_name.add(server_id)
+            elif gateway_query(server_id) is not None:
+                in_users_name.add(server_id)
+
+    def only_in_users_name(server_id: str) -> bool:
+        return server_id in in_users_name and server_id not in in_owners_name
 
     def add_server(server: Any) -> None:
         if isinstance(server, str) or (
@@ -838,7 +863,7 @@ def declared_secrets(
             and set(server) <= {"id", "origin", "session_uid"}
         ):
             server_id = _ref_id(server if isinstance(server, str) else server.get("id"))
-            if not server_id or server_id in servers:
+            if not server_id or server_id in servers or only_in_users_name(server_id):
                 return
             resolved = _catalog_server(server_id)
             if resolved is None:
@@ -856,7 +881,7 @@ def declared_secrets(
             server = resolved
         else:
             server_id = _ref_id(_get(server, "id"))
-            if not server_id:
+            if not server_id or only_in_users_name(server_id):
                 return
             if _get(server, "enabled") is False:
                 return
@@ -941,6 +966,12 @@ def declared_secrets(
             if identity in seen_agents:
                 return
             seen_agents.add(identity)
+        if identity:
+            from agent_runtimes.agents.acting import catalogue_connections
+
+            # The library's run view says no connection: the catalogue's agent does.
+            add_connections(catalogue_connections(identity))
+        add_connections(_get(spec, "mcp_servers", "mcpServers"))
         for server in _get(spec, "mcp_servers", "mcpServers") or []:
             add_server(server)
         for server in _get(spec, "selected_mcp_servers") or []:
@@ -973,6 +1004,23 @@ def declared_secrets(
             if ref and resolve_agent is not None:
                 add_agent(resolve_agent(_ref_id(ref)))
 
+    connections: List[Any] = []
+    optional_servers: List[str] = []
+    app: Any = None
+    if agentspec is not None:
+        from agent_runtimes.agents.loading import connections_of, optional_servers_of
+
+        if hasattr(agentspec, "model_dump"):
+            app = agentspec.model_dump(by_alias=True)
+            connections = list(app.get("mcp_servers") or [])
+        else:
+            app = agentspec
+            connections = connections_of(app)
+            optional_servers = optional_servers_of(app)
+        add_connections(connections)
+    if forwarded_spec:
+        add_connections(_get(forwarded_spec, "mcp_servers", "mcpServers"))
+
     add_agent(agent_spec)
     if forwarded_spec:
         # The platform's copy, read as well: a field it adds is declared too.
@@ -983,16 +1031,6 @@ def declared_secrets(
         add_skill(skill)
 
     if agentspec is not None:
-        from agent_runtimes.agents.loading import connections_of, optional_servers_of
-
-        if hasattr(agentspec, "model_dump"):
-            app = agentspec.model_dump(by_alias=True)
-            connections = list(app.get("mcp_servers") or [])
-            optional_servers: List[str] = []
-        else:
-            app = agentspec
-            connections = connections_of(app)
-            optional_servers = optional_servers_of(app)
         for connection in connections:
             add_server(_ref_id(_get(connection, "server")))
         optional.update(server_consumer(server) for server in optional_servers)

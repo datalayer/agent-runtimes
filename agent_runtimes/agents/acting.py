@@ -59,12 +59,17 @@ __all__ = [
     "REFRESH_MARGIN_SECONDS",
     "CONNECTION_DETAIL",
     "acting_token",
+    "catalogue_connections",
+    "connection_acts_as",
+    "connection_server",
     "covered_over_a2a",
     "forget_acting",
     "given",
+    "only_in_users_name",
     "person_woken_for",
     "remember_servers_in_users_name",
     "servers_in_users_name",
+    "tools_in_users_name",
     "use_iam",
 ]
 
@@ -77,6 +82,9 @@ REFRESH_MARGIN_SECONDS = 120
 #: agent id -> the gateway's servers its agent reaches in each user's name.
 _IN_USERS_NAME: dict[str, frozenset[str]] = {}
 
+#: agent id -> server -> the tools its connections in each user's name offer (`only`).
+_ONLY: dict[str, dict[str, tuple[str, ...]]] = {}
+
 #: (person's token digest, deployment) -> {"token", "expires_at"}. Process memory only.
 _HELD: dict[tuple[str, str], dict[str, Any]] = {}
 
@@ -86,27 +94,114 @@ def _id_of(ref: str) -> str:
     return base if base and "." in version else str(ref)
 
 
+def _field(connection: Any, *keys: str) -> Any:
+    for key in keys:
+        value = (
+            connection.get(key)
+            if isinstance(connection, Mapping)
+            else getattr(connection, key, None)
+        )
+        if value is not None:
+            return value
+    return None
+
+
+def connection_acts_as(connection: Any) -> str:
+    """In whose name a connection (a model or its dict) acts: ``owner`` when it says nothing."""
+    value = _field(connection, "acts_as", "as")
+    return str(getattr(value, "value", value) or "owner")
+
+
+def connection_server(connection: Any) -> str:
+    """The server a connection (a model, its dict or a ref) reaches, without its version."""
+    if isinstance(connection, str):
+        return _id_of(connection)
+    return _id_of(str(_field(connection, "server") or ""))
+
+
+def _on_the_gateway_in_users_name(connections: Iterable[Any] | None) -> list[Any]:
+    from agent_runtimes.mcp.datalayer_gateway import gateway_query
+
+    return [
+        connection
+        for connection in connections or ()
+        if connection_acts_as(connection) == "user"
+        and connection_server(connection)
+        and gateway_query(connection_server(connection)) is not None
+    ]
+
+
+def only_in_users_name(connections: Iterable[Any] | None) -> frozenset[str]:
+    """The gateway's servers an agent connects to in each user's name and never in its owner's.
+
+    The runtime starts no process for them and is given no key for them: each
+    run reaches them with the token of who asks (`toolsets_for_the_run`).
+    """
+    listed = list(connections or ())
+    owners = {
+        connection_server(connection)
+        for connection in listed
+        if connection_acts_as(connection) != "user"
+    }
+    return (
+        frozenset(
+            connection_server(connection)
+            for connection in _on_the_gateway_in_users_name(listed)
+        )
+        - owners
+    )
+
+
+def catalogue_connections(agent_id: str | None) -> list[Any]:
+    """The connections of a catalogue agent, flat over what it extends; none for an id it lacks."""
+    if not agent_id:
+        return []
+    from agentspecs import agents as spec
+
+    found = spec.get_agent(str(agent_id))
+    if found is None:
+        return []
+    return list(spec.resolve_agent(found).mcp_servers)
+
+
 def remember_servers_in_users_name(
     agent_id: str, connections: Iterable[Any] | None
 ) -> None:
-    """Keep which of an agent's connections reach the gateway in each user's name; none forgets."""
-    from agent_runtimes.mcp.datalayer_gateway import gateway_query
+    """Keep which of an agent's connections reach the gateway in each user's name; none forgets.
 
-    servers = frozenset(
-        _id_of(connection.server)
-        for connection in connections or ()
-        if getattr(connection, "acts_as", "owner") == "user"
-        and gateway_query(_id_of(connection.server)) is not None
-    )
+    With them, the tools each may offer (its ``only``): none kept is every tool.
+    """
+    users = _on_the_gateway_in_users_name(connections)
+    servers = frozenset(connection_server(connection) for connection in users)
+    only: dict[str, tuple[str, ...]] = {}
+    unrestricted: set[str] = set()
+    for connection in users:
+        server = connection_server(connection)
+        patterns = tuple(str(pattern) for pattern in _field(connection, "only") or ())
+        if not patterns:
+            unrestricted.add(server)
+        else:
+            only[server] = (*only.get(server, ()), *patterns)
     if servers:
         _IN_USERS_NAME[agent_id] = servers
+        _ONLY[agent_id] = {
+            server: patterns
+            for server, patterns in only.items()
+            if server not in unrestricted
+        }
     else:
         _IN_USERS_NAME.pop(agent_id, None)
+        _ONLY.pop(agent_id, None)
 
 
 def servers_in_users_name(agent_id: str | None) -> frozenset[str]:
     """The gateway's servers the agent an agent extends reaches in each user's name."""
     return _IN_USERS_NAME.get(agent_id or "", frozenset())
+
+
+def tools_in_users_name(agent_id: str | None) -> dict[str, tuple[str, ...]]:
+    """Of those servers, the tools each may offer (its connections' ``only``); unlisted, every tool."""
+    return dict(_ONLY.get(agent_id or "", {}))
 
 
 def forget_acting() -> None:

@@ -601,13 +601,28 @@ class PydanticAIAdapter(BaseAgent):
                 self._agent_id, toolsets, user_token, conversation
             )
             return [*gateway, own] if own is not None else gateway
-        if user_token:
-            from ..mcp.datalayer_gateway import toolsets_for_the_run
+        from ..agents.acting import servers_in_users_name, tools_in_users_name
+        from ..mcp.datalayer_gateway import (
+            toolsets_for_the_run,
+            toolsets_in_users_name_for_the_run,
+        )
 
+        # The gateway's servers in each user's name: with the token of who
+        # asks, never the process's key; left out when nobody asks with one.
+        in_users_name = servers_in_users_name(self._agent_id)
+        if user_token:
             return toolsets_for_the_run(
-                toolsets, user_token, conversation=conversation, asker=user_token
+                toolsets,
+                user_token,
+                in_users_name=in_users_name,
+                tools_in_users_name=tools_in_users_name(self._agent_id),
+                users_token=user_token,
+                conversation=conversation,
+                asker=user_token,
             )
-        return toolsets
+        return toolsets_in_users_name_for_the_run(
+            toolsets, in_users_name, conversation=conversation
+        )
 
     def _get_runtime_toolsets(self) -> list[Any]:
         """

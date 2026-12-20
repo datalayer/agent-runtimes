@@ -2637,16 +2637,41 @@ async def _create_agent(
         ) as unavailable:
             raise HTTPException(status_code=503, detail=str(unavailable)) from None
         request.skills = withhold_skills(agent_id, request.skills, permissions)
+        # The gateway's servers it connects to in each user's name alone: no
+        # process is started for them, with no key of the runtime's; each run
+        # reaches them with the token of who asks (`toolsets_for_the_run`).
+        from agent_runtimes.agents.acting import (
+            catalogue_connections,
+            only_in_users_name,
+        )
+
+        its_connections = (
+            list(running_app.mcp_servers)
+            if running_app is not None
+            else catalogue_connections(request.agent_spec_id)
+        )
+        in_their_name = only_in_users_name(its_connections)
         # Every server it named left out (a Tavily-only agent without the key,
         # or on Kagent): it reaches none, never every server the runtime knows.
         every_server_left_out = False
+        if in_their_name:
+            in_process = [
+                server
+                for server in selected_mcp_servers
+                if _ref_id_of(server.id) not in in_their_name
+            ]
+            every_server_left_out = bool(selected_mcp_servers) and not in_process
+            selected_mcp_servers = in_process
+            request.selected_mcp_servers = selected_mcp_servers
         if left_out.servers:
             kept_servers = [
                 server
                 for server in selected_mcp_servers
                 if _ref_id_of(server.id) not in left_out.servers
             ]
-            every_server_left_out = bool(selected_mcp_servers) and not kept_servers
+            every_server_left_out = every_server_left_out or (
+                bool(selected_mcp_servers) and not kept_servers
+            )
             selected_mcp_servers = kept_servers
             request.selected_mcp_servers = selected_mcp_servers
 
@@ -3492,9 +3517,7 @@ async def _create_agent(
             # with the token of who talks to it.
             from agent_runtimes.agents.acting import remember_servers_in_users_name
 
-            remember_servers_in_users_name(
-                agent_id, running_app.mcp_servers if running_app is not None else None
-            )
+            remember_servers_in_users_name(agent_id, its_connections)
             # The companies it works with as a personal agent, each the
             # gateway's `pap` toolset for it (ADR-1).
             from agent_runtimes.agents.poppy_connections import remember_agent
