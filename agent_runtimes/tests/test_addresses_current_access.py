@@ -511,7 +511,7 @@ async def test_an_agent_served_without_a_deployment_keeps_its_configuration() ->
 
 
 def _agent_host(deployment: _Deployment) -> TestClient:
-    """Its agent host: the page, the session API and ``/a2a/`` behind one door."""
+    """The agent host it has: the page, the session API and ``/a2a/`` behind one door."""
     from starlette.applications import Starlette
     from starlette.responses import PlainTextResponse
     from starlette.routing import Route

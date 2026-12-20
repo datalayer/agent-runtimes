@@ -32,7 +32,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field, replace
-from typing import Any, Iterable, Mapping, Optional
+from typing import Any, Iterable, List, Mapping, Optional
 from urllib.parse import quote
 
 import httpx
@@ -220,10 +220,10 @@ class Deployments:
                 f"{app.name} was cut as version {number} meanwhile, not {version}: deploy it again."
             )
 
-    def list(self, agentspec_uid: str = "") -> list[Deployment]:
+    def list(self, agentspec_uid: str = "") -> List[Deployment]:
         return [deployment_of(raw) for raw in self.records(agentspec_uid)]
 
-    def records(self, agent_uid: str = "") -> list[dict[str, Any]]:
+    def records(self, agent_uid: str = "") -> List[dict[str, Any]]:
         """The caller's deployments, whole as ai-agents answers them; one agent's alone when named."""
         params = {"agent_uid": agent_uid} if agent_uid else None
         body = self._answer(

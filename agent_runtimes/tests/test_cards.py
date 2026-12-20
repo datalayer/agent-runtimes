@@ -222,6 +222,52 @@ def test_the_invoices_card_says_what_is_still_due_and_how_late_it_is(monkeypatch
     assert shown["invoices"][4]["number"] == ""
 
 
+def test_the_invoices_card_reads_the_rows_as_odoo_gave_them(monkeypatch):
+    monkeypatch.setattr(cards, "_today", lambda: date(2026, 12, 20))
+    draft = {
+        "id": 41,
+        "name": "/",
+        "move_type": "in_invoice",
+        "partner_id": [7, "Sample Supplies"],
+        "invoice_date": False,
+        "invoice_date_due": "2026-12-31",
+        "currency_id": [1, "EUR"],
+        "amount_untaxed": 100.0,
+        "amount_tax": 21.0,
+        "amount_total": 121.0,
+        "amount_residual": 121.0,
+        "state": "draft",
+        "payment_state": "not_paid",
+    }
+    posted = {
+        **draft,
+        "id": 42,
+        "name": "BILL/2026/12/0042",
+        "partner_id": False,
+        "invoice_date_due": "2026-12-18",
+        "amount_residual": 21.0,
+        "state": "posted",
+        "payment_state": "partial",
+    }
+    shown = cards.show_invoices([draft, posted], "Sample Company A")
+    first, second = shown["invoices"]
+    assert (first["id"], first["number"], first["partner"]) == (
+        "41",
+        "",
+        "Sample Supplies",
+    )
+    assert (first["date"], first["due_date"]) == ("", "2026-12-31")
+    assert (first["currency"], first["total"]) == ("EUR", 121.0)
+    assert (second["number"], second["partner"]) == ("BILL/2026/12/0042", "")
+    assert (second["amount_due"], second["days_overdue"]) == (21.0, 2)
+    assert shown["due_totals"] == [{"currency": "EUR", "total": 21.0}]
+    # A row naming another company is still refused.
+    other = cards.show_invoices(
+        [{**draft, "company_id": [2, "Sample Company B"]}], "Sample Company A"
+    )
+    assert other.startswith("Refused")
+
+
 def test_the_invoices_card_shows_an_empty_company():
     shown = cards.show_invoices([], "Sample Company B")
     assert shown["invoices"] == [] and shown["drafts"] == 0

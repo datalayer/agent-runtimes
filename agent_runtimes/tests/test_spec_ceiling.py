@@ -54,7 +54,7 @@ def with_computer(**on: bool) -> Any:
 
 @pytest.fixture(autouse=True)
 def no_documents(monkeypatch: pytest.MonkeyPatch) -> Iterator[List[Policy]]:
-    """No Shield document in force unless a test puts one."""
+    # No Shield document in force unless a test puts one.
     documents: List[Policy] = []
     monkeypatch.setattr(aarm, "managed_documents", lambda: list(documents))
     yield documents

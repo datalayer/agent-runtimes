@@ -464,7 +464,8 @@ agent specs address desk --json
 
 A version with a connection that can send or write (`access: write`) is deployed
 only once its tests ran with the safety set on that exact version, and every
-safety case held. So it is made, tested, then deployed:
+safety case held, as the Evals engine recorded it: a report made on your machine
+and attached does not count. So it is made, tested, then deployed:
 
 ```bash
 agent specs create books.yaml --run-for team:finance --name "Books of finance" --max-credits 5

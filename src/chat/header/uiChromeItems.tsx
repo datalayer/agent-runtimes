@@ -9,7 +9,8 @@
  * Each header chrome UI (`AGENT_UI_PLUGINS[id].Chrome`, placed `header` by
  * its spec) is one item, and so is each UI a visitor could sign in for (the
  * locked chips): a narrow chat moves them into the toolbar's "…" menu one by
- * one, before the chat's own controls (`priority: -1`).
+ * one, before the chat's own controls (`priority: -1`), but for a button that
+ * stays (`pinned`).
  *
  * @module chat/header/uiChromeItems
  */
@@ -26,11 +27,12 @@ export function uiChromeHeaderItems(
   const items: ToolbarItem[] = ids
     .filter(id => id !== 'browser-session' && AGENT_UI_PLUGINS[id]?.Chrome)
     .map(id => {
-      const Chrome = AGENT_UI_PLUGINS[id].Chrome!;
+      const { Chrome: Drawn, pinned } = AGENT_UI_PLUGINS[id];
+      const Chrome = Drawn!;
       return {
         key: `ui-${id}`,
         type: 'custom' as const,
-        priority: -1,
+        ...(pinned ? { pinned } : { priority: -1 }),
         render: () => (
           <Box
             display="inline-flex"

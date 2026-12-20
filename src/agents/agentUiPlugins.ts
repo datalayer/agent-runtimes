@@ -85,6 +85,10 @@ import { notebookHeaderPlugin } from './plugins/notebook-header';
 import { analysisHeaderPlugin } from './plugins/analysis-header';
 import { OdooContextChip, odooContextPlugin } from './plugins/odoo-context';
 import { NoticesPlugin } from './plugins/notices';
+import {
+  OpenInvoicesButton,
+  openInvoicesPlugin,
+} from './plugins/open-invoices';
 import { pageNotebookSidePlugin } from './plugins/page-notebook';
 import { pageDocumentSidePlugin } from './plugins/page-document';
 import { PageDeckPlugin, pageDeckSidePlugin } from './plugins/page-deck';
@@ -149,6 +153,8 @@ export type AgentUiPlugin = {
   chrome?: (placement: ChromePlacement, tab?: string) => PluginRef;
   /** What it draws in the chat's chrome (`Chat`, outside an Agent workspace). */
   Chrome?: ComponentType<ChromeComponentProps>;
+  /** In the header of a `Chat`: it stays on a narrow bar, never in its "…" menu. */
+  pinned?: boolean;
   /**
    * What it offers to ask on the empty conversation of a `Chat`, in the
    * language the chat speaks. In an Agent workspace its plugin contributes
@@ -238,6 +244,13 @@ export const AGENT_UI_PLUGINS: Readonly<Record<string, AgentUiPlugin>> = {
     chrome: accountingActionsPlugin,
     Chrome: AccountingActions,
     openers: accountingOpeners,
+  },
+  // The request it answers with those invoices, in the title bar.
+  'open-invoices': {
+    needsConnection: false,
+    chrome: openInvoicesPlugin,
+    Chrome: OpenInvoicesButton,
+    pinned: true,
   },
   'trial-balance': { needsConnection: false, message: TrialBalancePlugin },
   'vat-summary': { needsConnection: false, message: VatSummaryPlugin },
@@ -470,7 +483,9 @@ export function agentUiPluginsFor(
       seen.add(choice.plugin);
       const settings = settingsOf(choice);
       plugins.push(
-        settings ? configurePlugin(plugin as ReactorPlugin, settings) : plugin,
+        settings
+          ? configurePlugin(plugin as ReactorPlugin<any, any, any>, settings)
+          : plugin,
       );
     }
   }

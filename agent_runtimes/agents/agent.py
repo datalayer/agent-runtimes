@@ -91,6 +91,15 @@ def unattended_when_woken(rules: AgentRulesCapability, recorder: AgentRecorder) 
     rules.unattended = lambda: bool(recorder.woken(current_session()))
 
 
+def nothing_done_in_a_test(
+    rules: AgentRulesCapability, recorder: AgentRecorder
+) -> None:
+    """A session that tests the agent changes nothing: it reads, and what it
+    would write, send or delete is refused, whatever its rules say.
+    """
+    rules.testing = lambda: recorder.purpose == "test"
+
+
 def signed_as_recorded(rules: AgentRulesCapability, recorder: AgentRecorder) -> None:
     """What it sends through a connection is signed with its byline: the agent, and the person it acts for in the current
     session, by name — or *on its own* in a session nobody opened.
@@ -179,6 +188,7 @@ def app_capabilities(
     rules.answered = recorder.answered
     rules.agentspec_uid = recorder.agentspec_uid
     unattended_when_woken(rules, recorder)
+    nothing_done_in_a_test(rules, recorder)
     signed_as_recorded(rules, recorder)
     if ask_rule is not None:
         rules.ask = ask_rule

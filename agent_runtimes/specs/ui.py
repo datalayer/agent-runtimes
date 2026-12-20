@@ -14,6 +14,7 @@ from typing import Any, Callable, Dict, List, Literal, Mapping, Optional, Union
 from agent_runtimes.types import (
     ComponentBindingsSpec,
     ComponentSpec,
+    UiBackendImplementationSpec,
     UiContributionsSpec,
     UiImplementationSpec,
     UISpec,
@@ -2819,6 +2820,37 @@ ODOO_CONTEXT_UI_0_0_1 = UISpec(
     components=[],
 )
 
+OPEN_INVOICES_UI_0_0_1 = UISpec(
+    id="open-invoices",
+    version="0.0.1",
+    name="Open invoices",
+    description="A button in the chat's title bar that asks for the open invoices, the drafts to approve and those posted and not fully paid, as your turn; the plugin calls no tool. In French and English.",
+    emoji="📂",
+    octicon="file",
+    plugin="@datalayer/agent-plugin-open-invoices",
+    folder="open-invoices",
+    implementation=UiImplementationSpec(
+        package="@datalayer/agent-runtimes",
+        module="lib/agents/plugins/open-invoices",
+        export="openInvoicesPlugin",
+        kind="factory",
+    ),
+    per=None,
+    contributions=UiContributionsSpec(
+        slots=["agent.chatHeader.action"],
+        points=[],
+        commands=[],
+    ),
+    contribution_points=[],
+    settings={},
+    renderers=[],
+    placements=["header"],
+    header=None,
+    supersedes=[],
+    catalog="",
+    components=[],
+)
+
 PAGE_DECK_UI_0_0_1 = UISpec(
     id="page-deck",
     version="0.0.1",
@@ -4209,6 +4241,7 @@ UI_CATALOGUE: Dict[str, UISpec] = {
     "notebook": NOTEBOOK_UI_0_0_1,
     "notices": NOTICES_UI_0_0_1,
     "odoo-context": ODOO_CONTEXT_UI_0_0_1,
+    "open-invoices": OPEN_INVOICES_UI_0_0_1,
     "page-deck": PAGE_DECK_UI_0_0_1,
     "page-document": PAGE_DOCUMENT_UI_0_0_1,
     "page-excalidraw": PAGE_EXCALIDRAW_UI_0_0_1,

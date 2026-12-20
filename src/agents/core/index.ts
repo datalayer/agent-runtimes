@@ -1333,6 +1333,14 @@ export const AgentSlots = {
    */
   chatHeaderEnd: 'agent.chatHeader.end',
   /**
+   * A button in the chat's title bar that acts in the conversation: it stands
+   * among the chat's own and stays on the bar however narrow it is (pinned,
+   * never in its "…" menu), so it draws itself as an icon alone there. It
+   * speaks as the person through the chat it stands in (`useToolCardSend`,
+   * `useToolCardBusy`), as a card does.
+   */
+  chatHeaderAction: 'agent.chatHeader.action',
+  /**
    * Above the conversation, under the chat's title bar: a band, as the
    * anonymous preview's box stands (the `banner` placement of an agent's UI:
    * *Link LinkedIn in Settings*). Empty, nothing drawn.

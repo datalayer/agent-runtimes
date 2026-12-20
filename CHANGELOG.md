@@ -7,6 +7,15 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.63
+
+- **A test changes nothing**: in a run that tests an agent, what it would write, send or delete is never done, whatever its rules say and whoever approves; the refusal is the tool's result, so the test is judged on what it tried.
+- **The spec is the ceiling**: a request to an agent adds no native, page or MCP tool its spec does not give. With `only:`, a tool that is not named is neither offered nor called. A file attached by its web address is refused by an agent that may not browse.
+- **The pharmacy and the shared accounting agents**: open invoices as a message of the chat with Approve on each draft (`invoice-approval`), a button of the title bar that asks for them (`open-invoices`), and the everyday accounting requests (`accounting-actions`). A plugin may put an action in the chat's title bar (`agent.chatHeader.action`).
+- **Addresses**: the members of a team or an organization an agent is shared with are admitted at the level of the share, asked for each caller.
+- **CLI**: `agent specs create` makes an agent without deploying it, `agent specs test` runs its tests with the safety set, and `agent specs deploy` takes an agent already made.
+- **Evals**: an agent is reused only for the same agentspec and transport; a benchmark with people names its stage. Needs `agentspecs>=0.5.37`.
+
 ## 1.13.62
 
 - **Benchmarks run as Stages**: a Stage may name a benchmark (`benchmark:`) and plays it case by case, its people simulated, with `agent stages ls|show|rehearse` (locally, or on Datalayer with `--cloud`, an address per member and a key per person); the verdict counts cases. Documented at <https://agent-runtimes.datalayer.tech/scenes/benchmark-stages>. `agent scenes from-benchmark` is gone. Needs `agentspecs>=0.5.36`.

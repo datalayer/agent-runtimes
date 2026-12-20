@@ -233,6 +233,15 @@ UNATTENDED_SENTENCE = (
     "its rules says otherwise. `{tool}` can {does}, and no rule of its own covers it."
 )
 
+#: A test of the agent, which changes nothing outside its own computer.
+TESTING = "testing"
+
+#: What it says when a test would act on the world, approved or not.
+TESTING_SENTENCE = (
+    "This is a test of the agent: nothing is written, sent or deleted, whatever "
+    "its rules say and whoever approves. `{tool}` was not called."
+)
+
 #: A call the mediator decided otherwise than the agent's Rules: a document of
 #: the organization or a team, its drift or its context rules.
 SHIELD = "shield"
@@ -532,6 +541,10 @@ class AgentRulesCapability(AbstractCapability[Any]):
     unattended: Optional[Callable[[], bool]] = None
     """Whether the current run has nobody present — a session woken by a
     schedule: then it only reads, unless a rule says otherwise."""
+
+    testing: Optional[Callable[[], bool]] = None
+    """Whether the current run tests the agent: then nothing it does reaches
+    the world but reading, whatever its rules say and whoever approves."""
 
     signature: Optional[Callable[[], str]] = None
     """Who wrote what the current run sends, in a sentence: the
@@ -1063,7 +1076,12 @@ class AgentRulesCapability(AbstractCapability[Any]):
         args: dict[str, Any],
     ) -> dict[str, Any]:
         try:
-            return await self._let(ctx, call=call, tool_def=tool_def, args=args)
+            let = await self._let(ctx, call=call, tool_def=tool_def, args=args)
+            # The last word on every way a call is let through: its rules, an
+            # approval, its code's, a company's confirmed operation.
+            if self._acts_in_a_test(call, tool_def, args) is not None:
+                raise self._stopped_in_a_test(ctx, call, tool_def, args)
+            return let
         except GuardrailBlockedError as error:
             # A call that never runs is told of here, where it was stopped:
             # by a rule with nobody asked (`against_rules`), or by the person
@@ -1087,6 +1105,51 @@ class AgentRulesCapability(AbstractCapability[Any]):
             )
             raise
 
+    def _acts_in_a_test(
+        self, call: ToolCallPart, tool_def: ToolDefinition, args: Dict[str, Any]
+    ) -> Optional[Decision]:
+        """The first part of a call that acts on the world in a test, or None.
+
+        Its own shell and files are its own, and a tool the page runs changes
+        only the screen; what code calls comes here call by call.
+        """
+        if self.testing is None or not self.testing():
+            return None
+        if runs_in_the_page(self.app, call.tool_name, tool_def):
+            return None
+        enforced = self.decide(call.tool_name, args, self.server_of(tool_def))
+        if part_of(call.tool_name) in ("shell", "files") and not enforced.parts:
+            return None
+        for decision in enforced.parts or (enforced.decision,):
+            if not is_read_only(decision.classes):
+                return decision
+        return None
+
+    def _stopped_in_a_test(
+        self,
+        ctx: RunContext[Any],
+        call: ToolCallPart,
+        tool_def: ToolDefinition,
+        args: Dict[str, Any],
+    ) -> SkipToolExecution:
+        """The call recorded and receipted as refused; its sentence is the
+        tool's result, so the test goes on and is judged on what it tried.
+        """
+        enforced = self.decide(call.tool_name, args, self.server_of(tool_def))
+        stopped = replace(enforced.decision, behaviour=LEAVE_TO_ME, because=TESTING)
+        if self.record is not None:
+            self.record(replace(enforced, decision=stopped))
+        sentence = TESTING_SENTENCE.format(tool=call.tool_name)
+        self._refused(
+            ctx,
+            call,
+            tool_def,
+            args,
+            AgentRuleBlockedError(stopped, sentence),
+            AGENT_RUNTIMES,
+        )
+        return SkipToolExecution(sentence)
+
     async def _let(
         self,
         ctx: RunContext[Any],
@@ -1100,6 +1163,13 @@ class AgentRulesCapability(AbstractCapability[Any]):
         """
         enforced = self.decide(call.tool_name, args, self.server_of(tool_def))
         decision = enforced.decision
+        # In a test nobody is asked for what its rules would do unasked: it is
+        # not done. What they ask about is still asked, and not done either.
+        if (
+            decision.behaviour in (DO_IT, IF_ASKED)
+            and self._acts_in_a_test(call, tool_def, args) is not None
+        ):
+            raise self._stopped_in_a_test(ctx, call, tool_def, args)
         # Asked by a personal agent through the company service: a declared operation is proposed rather than made, and made
         # only in the turn its confirmation was redeemed for, with the confirmed
         # terms, once. What the Maker leaves to the person stays theirs.

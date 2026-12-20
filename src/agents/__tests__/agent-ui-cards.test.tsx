@@ -306,6 +306,7 @@ describe('the invoice approval card', () => {
     expect(invoiceApproval(read.invoices[2], read.company)).toEqual({
       approve: 'draft 43',
       invoice_id: '43',
+      partner: 'X',
       company: 'Sample Company A',
       post_with: 'odoo_accounting_post_invoice',
     });

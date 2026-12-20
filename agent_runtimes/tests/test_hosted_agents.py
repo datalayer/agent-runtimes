@@ -404,7 +404,7 @@ UNTESTED = (
 
 @pytest.fixture
 def engine(platform: Hosted, monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeEvals]:
-    """The Evals engine, answered to the same client."""
+    # The Evals engine, answered to the same client.
     fake = FakeEvals()
     for name in dir(FakeEvals):
         if name.startswith("evals_"):

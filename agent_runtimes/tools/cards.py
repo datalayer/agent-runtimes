@@ -25,7 +25,14 @@ from __future__ import annotations
 from datetime import date
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 __all__ = [
     "show_basket",
@@ -267,6 +274,19 @@ def show_reconciliation(lines: List[Dict[str, Any]], currency: str) -> Any:
     }
 
 
+#: Odoo's own names of an invoice's fields (``account.move``), and the card's.
+_ODOO_FIELDS = {
+    "name": "number",
+    "partner_id": "partner",
+    "invoice_date": "date",
+    "invoice_date_due": "due_date",
+    "amount_total": "total",
+    "amount_residual": "amount_due",
+    "currency_id": "currency",
+    "company_id": "company",
+}
+
+
 class _Invoice(_Row):
     id: str = Field(min_length=1)
     number: str = ""
@@ -282,6 +302,23 @@ class _Invoice(_Row):
         "not_paid", "in_payment", "paid", "partial", "reversed", "invoicing_legacy", ""
     ] = ""
     company: str = ""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _as_odoo_gave_it(cls, value: Any) -> Any:
+        # A row of odoo_accounting_list_invoices as it is: its fields by their
+        # own names, a relation as [id, name].
+        if not isinstance(value, dict):
+            return value
+        row = dict(value)
+        for theirs, ours in _ODOO_FIELDS.items():
+            if theirs in row and row.get(ours) in (None, ""):
+                row[ours] = row[theirs]
+        for field in ("partner", "currency", "company"):
+            if isinstance(row.get(field), (list, tuple)):
+                row[field] = str(row[field][1]) if len(row[field]) > 1 else ""
+        # Odoo calls a draft it has not numbered "/".
+        return {**row, "number": ""} if row.get("number") == "/" else row
 
     @field_validator("id", mode="before")
     @classmethod
@@ -351,9 +388,11 @@ def show_invoices(
 
     Unpaid is two lists in Odoo: read ``state="posted"`` once with
     ``payment_state="not_paid"`` and once with ``"partial"``. Overdue is those
-    of them whose ``invoice_date_due`` is before today. Supplier bills are
+    of them whose ``invoice_date_due`` is before today. Open is the unpaid and
+    the drafts (``state="draft"``), in one call of this tool. Supplier bills are
     ``kind="vendor"``, customer invoices ``kind="customer"``. Ask for
-    ``limit=50``, the most a card holds, and say so when there are more.
+    ``limit=50``, the most a card holds, and say so when there are more. Pass
+    the rows as that tool gave them: their own field names are read too.
 
     Args:
         invoices: ``{id, number, partner, date, due_date, total, amount_due,

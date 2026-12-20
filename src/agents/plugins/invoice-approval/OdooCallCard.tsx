@@ -19,6 +19,7 @@ import {
   CheckCircleIcon,
   ClockIcon,
   ShieldLockIcon,
+  XCircleIcon,
 } from '@primer/octicons-react';
 import { Box, Card, type CardVariant } from '@datalayer/primer-addons';
 import { useChatLanguage } from '../../../chat/ChatLanguage';
@@ -31,13 +32,13 @@ import {
   words as text,
 } from '../../toolCards/kit';
 import { useToolCalls } from '../../toolCards/toolResults';
-import { callOutcome } from './read';
+import { callOutcome, readingFailed } from './read';
 import { INVOICE_WORDS, invoiceLanguage } from './words';
 
 /** The tool that posts a draft. */
 export const POST_TOOL = 'odoo_accounting_post_invoice';
 
-const POSTS = toolPattern(POST_TOOL);
+export const POSTS = toolPattern(POST_TOOL);
 
 function Said({
   icon: Icon,
@@ -134,10 +135,20 @@ export function OdooCallCard({
       <Said tone="fg.muted" says={words.post.posting} busy end="running" />
     );
   }
-  const { end, reason } = callOutcome(
-    context.result,
-    context.status === 'error' ? context.error || 'failed' : undefined,
-  );
+  const error =
+    context.status === 'error' ? context.error || 'failed' : undefined;
+  const { end, reason } = callOutcome(context.result, error);
+  if (end === 'declined') {
+    return (
+      <Said
+        icon={XCircleIcon}
+        tone="fg.muted"
+        says={posts ? words.post.declined : words.declined}
+        more={[reason]}
+        end={end}
+      />
+    );
+  }
   if (end === 'refused') {
     return (
       <Said
@@ -151,7 +162,20 @@ export function OdooCallCard({
     );
   }
   if (!posts) {
-    return <>{context.defaultUI}</>;
+    // What the tool said stays one press away, in the chat's own row.
+    return readingFailed(context.result, error) ? (
+      <>
+        <Said
+          icon={AlertIcon}
+          tone="danger.fg"
+          says={words.failed}
+          end="failed"
+        />
+        {context.defaultUI}
+      </>
+    ) : (
+      <>{context.defaultUI}</>
+    );
   }
   if (end === 'waiting') {
     return (

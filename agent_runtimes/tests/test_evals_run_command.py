@@ -351,10 +351,12 @@ PEOPLE = {
 @pytest.mark.parametrize("execution", ["cloud", "local"])
 @pytest.mark.parametrize("given", ["file", "id"])
 def test_a_benchmark_with_people_is_refused_before_anything_is_created(
-    fake: FakeClient, execution: str, given: str
+    fake: FakeClient, execution: str, given: str, monkeypatch: pytest.MonkeyPatch
 ):
     fake.spec_path.write_text(json.dumps(PEOPLE), encoding="utf-8")
-    fake.evals_export_eval = lambda evalset_id, **kwargs: dict(PEOPLE)
+    monkeypatch.setattr(
+        fake, "evals_export_eval", lambda evalset_id, **kwargs: dict(PEOPLE)
+    )
     target = str(fake.spec_path) if given == "file" else "evalset-1"
     result = runner.invoke(
         app,

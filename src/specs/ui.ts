@@ -2836,6 +2836,35 @@ export const ODOO_CONTEXT_UI_0_0_1: UISpec = {
   components: [],
 };
 
+export const OPEN_INVOICES_UI_0_0_1: UISpec = {
+  id: 'open-invoices',
+  version: '0.0.1',
+  name: 'Open invoices',
+  description:
+    "A button in the chat's title bar that asks for the open invoices, the drafts to approve and those posted and not fully paid, as your turn; the plugin calls no tool. In French and English.",
+  emoji: '📂',
+  octicon: 'file',
+  plugin: '@datalayer/agent-plugin-open-invoices',
+  folder: 'open-invoices',
+  implementation: {
+    package: '@datalayer/agent-runtimes',
+    module: 'lib/agents/plugins/open-invoices',
+    export: 'openInvoicesPlugin',
+    kind: 'factory',
+  },
+  contributions: {
+    slots: ['agent.chatHeader.action'],
+    points: [],
+    commands: [],
+  },
+  contributionPoints: [],
+  settings: {},
+  renderers: [],
+  placements: ['header'],
+  catalog: '',
+  components: [],
+};
+
 export const PAGE_DECK_UI_0_0_1: UISpec = {
   id: 'page-deck',
   version: '0.0.1',
@@ -4244,6 +4273,7 @@ export const UI_CATALOGUE: Record<string, UISpec> = {
   notebook: NOTEBOOK_UI_0_0_1,
   notices: NOTICES_UI_0_0_1,
   'odoo-context': ODOO_CONTEXT_UI_0_0_1,
+  'open-invoices': OPEN_INVOICES_UI_0_0_1,
   'page-deck': PAGE_DECK_UI_0_0_1,
   'page-document': PAGE_DOCUMENT_UI_0_0_1,
   'page-excalidraw': PAGE_EXCALIDRAW_UI_0_0_1,

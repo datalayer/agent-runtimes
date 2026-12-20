@@ -21,7 +21,7 @@
  */
 
 import type { JSX } from 'react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Box, Card } from '@datalayer/primer-addons';
 import { Button, Label, Text } from '@primer/react';
 import {
@@ -31,6 +31,7 @@ import {
   PaperAirplaneIcon,
 } from '@primer/octicons-react';
 import { useChatLanguage } from '../../../chat/ChatLanguage';
+import { useAgentRuntimeStore } from '../../../stores/agentRuntimeStore';
 import type { ToolCallRenderContext } from '../../../types/chat';
 import {
   CardSkeleton,
@@ -45,7 +46,7 @@ import {
 import { useLatestToolCall, useToolCalls } from '../../toolCards/toolResults';
 import { accountingActions } from '../accounting-actions/actions';
 import { InvoiceTable, Totals, nameOfInvoice } from './InvoiceTable';
-import { OdooCallCard, POST_TOOL } from './OdooCallCard';
+import { OdooCallCard, POSTS, POST_TOOL } from './OdooCallCard';
 import {
   callOutcome,
   canApprove,
@@ -169,25 +170,53 @@ function DueSummary({
   );
 }
 
-/** Where an approval the person sent is: on its way, then as Odoo or a policy answered it. */
-function ApprovalSent({
-  end,
+type RowState = CallOutcome['end'] | 'sent';
+
+/** Where the approval of an invoice is: on its way, then as a person, a policy or Odoo answered it. */
+function ApprovalState({
+  state,
+  reason,
   words,
 }: {
-  end?: CallOutcome['end'];
+  state: RowState;
+  reason: string;
   words: InvoiceWords;
 }): JSX.Element {
-  if (end === 'data') {
-    return <Label variant="success">{words.posted}</Label>;
+  if (state === 'sent') {
+    return (
+      <Box
+        display="inline-flex"
+        alignItems="center"
+        sx={{ gap: 1, color: 'fg.muted', fontSize: 0 }}
+      >
+        <PaperAirplaneIcon size={12} />
+        <span>{words.sent}</span>
+      </Box>
+    );
   }
+  const [variant, says] = {
+    data: ['success', words.posted],
+    waiting: ['attention', words.waitingRow],
+    declined: ['secondary', words.declinedRow],
+    refused: ['attention', words.refusedRow],
+    failed: ['danger', words.failedRow],
+  }[state] as ['success' | 'attention' | 'secondary' | 'danger', string];
   return (
-    <Box
-      display="inline-flex"
-      alignItems="center"
-      sx={{ gap: 1, color: 'fg.muted', fontSize: 0 }}
-    >
-      <PaperAirplaneIcon size={12} />
-      <span>{words.sent}</span>
+    <Box display="inline-block" maxWidth={240}>
+      <Label variant={variant}>{says}</Label>
+      {reason ? (
+        <Text
+          sx={{
+            display: 'block',
+            mt: 1,
+            fontSize: 0,
+            color: 'fg.muted',
+            overflowWrap: 'anywhere',
+          }}
+        >
+          {reason}
+        </Text>
+      ) : null}
     </Box>
   );
 }
@@ -249,18 +278,30 @@ export function InvoicesCard({
   const language = invoiceLanguage(useChatLanguage());
   const words = INVOICE_WORDS[language];
   const latest = useLatestToolCall(['show_invoices']);
-  const posts = useToolCalls([POST_TOOL]);
-  const [approved, setApproved] = useState<Set<string>>(new Set());
-  // How the last post of each invoice ended, by its Odoo id.
-  const ends = useMemo(
-    () =>
-      new Map(
-        posts.map(call => [
-          text(call.args.invoice_id),
-          callOutcome(call.result).end,
-        ]),
-      ),
+  const posts = useToolCalls([POST_TOOL], { ended: true });
+  const approvals = useAgentRuntimeStore(state => state.approvals);
+  // The approvals sent from this card, by the invoice's Odoo id: the last post of it known then.
+  const [sent, setSent] = useState<ReadonlyMap<string, number>>(new Map());
+  // The same at once: a second press lands before the card is drawn again.
+  const inFlight = useRef(new Map<string, number>());
+  // The last post of each invoice, by its Odoo id.
+  const ended = useMemo(
+    () => new Map(posts.map(call => [text(call.args.invoice_id), call])),
     [posts],
+  );
+  // The invoices whose post waits for a confirmation.
+  const held = useMemo(
+    () =>
+      new Set(
+        approvals
+          .filter(
+            approval =>
+              approval.status === 'pending' &&
+              POSTS.test(approval.tool_name ?? ''),
+          )
+          .map(approval => text(approval.tool_args?.invoice_id)),
+      ),
+    [approvals],
   );
   const read = cardData(context);
   if (!read) {
@@ -276,7 +317,30 @@ export function InvoicesCard({
       send?.(prompt);
     }
   };
+  /** Where the approval of an invoice is; nothing when none was sent. */
+  const stateOf = (
+    invoice: Invoice,
+  ): { state: RowState; reason: string } | undefined => {
+    if (held.has(invoice.id)) {
+      return { state: 'waiting', reason: '' };
+    }
+    const call = ended.get(invoice.id);
+    const since = sent.get(invoice.id);
+    if (since !== undefined && (call?.order ?? 0) <= since) {
+      return { state: 'sent', reason: '' };
+    }
+    if (!call) {
+      return undefined;
+    }
+    const { end, reason } = callOutcome(call.result, call.error);
+    return { state: end, reason };
+  };
   const approve = (invoice: Invoice) => {
+    const last = ended.get(invoice.id)?.order ?? 0;
+    const since = inFlight.current.get(invoice.id);
+    if (since !== undefined && last <= since) {
+      return;
+    }
     if (
       !busy &&
       submitCard(send, {
@@ -288,16 +352,17 @@ export function InvoicesCard({
         ),
       })
     ) {
-      setApproved(current => new Set(current).add(invoice.id));
+      inFlight.current.set(invoice.id, last);
+      setSent(current => new Map(current).set(invoice.id, last));
     }
   };
   const actions = (invoice: Invoice) => {
     const name = nameOfInvoice(invoice, words);
-    const end = ends.get(invoice.id);
-    // Refused or not finished: it may be approved again.
-    const over = end === 'refused' || end === 'failed';
-    const sent = approved.has(invoice.id) && !over;
-    const isDraft = invoice.state === 'draft';
+    const approval = canApprove(invoice) ? stateOf(invoice) : undefined;
+    // One at a time: again only once a person, a policy or Odoo said no.
+    const may =
+      canApprove(invoice) &&
+      (!approval || ['declined', 'refused', 'failed'].includes(approval.state));
     return (
       <Box
         display="inline-flex"
@@ -306,12 +371,7 @@ export function InvoicesCard({
         justifyContent="flex-end"
         sx={{ gap: 2 }}
       >
-        {isDraft && end === 'refused' ? (
-          <Label variant="attention">{words.refusedRow}</Label>
-        ) : null}
-        {isDraft && (sent || end === 'data') ? (
-          <ApprovalSent end={end} words={words} />
-        ) : null}
+        {approval ? <ApprovalState {...approval} words={words} /> : null}
         <Button
           size="small"
           variant="invisible"
@@ -321,7 +381,7 @@ export function InvoicesCard({
         >
           {words.details}
         </Button>
-        {end !== 'data' && canApprove(invoice, sent ? approved : new Set()) ? (
+        {may ? (
           <Button
             size="small"
             leadingVisual={CheckIcon}

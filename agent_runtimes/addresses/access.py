@@ -76,7 +76,8 @@ class AddressPolicy:
 
     def admits(self, uid: str) -> bool:
         """Whether the account ``uid`` may call, by its uid alone: a member of one of
-        :attr:`groups` is asked about (:meth:`AddressAccess.level`)."""
+        :attr:`groups` is asked about (:meth:`AddressAccess.level`).
+        """
         return self.level(uid) is not None
 
     def level(self, uid: str) -> Optional[str]:

@@ -199,6 +199,8 @@ def test_a_persons_end_goes_through_runtimes_and_the_platforms_token_deletes_her
     # once it is theirs here; a stranger's is not said to exist.
     _opened(remote, uid("cloud-0004"))
     remote.post(f"{S()}/{uid('cloud-0004')}/stop", headers=as_("ada"))
+    # The pause is reported in a task of its own: waited for, not to be taken for what follows.
+    _soon(lambda: any((c["body"] or {}).get("state") == "paused" for c in cloud.calls))
     sessions._SESSIONS.pop(uid("cloud-0004"))
     cloud.calls.clear()
     assert (

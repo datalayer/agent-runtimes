@@ -143,6 +143,27 @@ const byDueDate = (left: Invoice, right: Invoice): number =>
     ? 0
     : (dayOf(left.dueDate) ?? Infinity) - (dayOf(right.dueDate) ?? Infinity);
 
+/** Odoo's own names of the fields (`account.move`), under the card's. */
+const ODOO_FIELDS: Record<string, string> = {
+  number: 'name',
+  partner: 'partner_id',
+  date: 'invoice_date',
+  due_date: 'invoice_date_due',
+  total: 'amount_total',
+  amount_due: 'amount_residual',
+  currency: 'currency_id',
+  company: 'company_id',
+};
+
+/** An invoice's field by the card's name or Odoo's: a relation `[id, name]` by its name, an unset one (`false`) empty. */
+function fieldOf(invoice: Data, name: string): unknown {
+  const value = invoice[name] ?? invoice[ODOO_FIELDS[name]];
+  if (value === false) {
+    return undefined;
+  }
+  return Array.isArray(value) ? value[1] : value;
+}
+
 export function readInvoices(data: Data): Invoices {
   const fallbackCurrency = words(data.currency);
   // The day the runtime read them: an answer opened again says what it said.
@@ -156,13 +177,14 @@ export function readInvoices(data: Data): Invoices {
       const move = words(invoice.move_type).toLowerCase();
       const read: Invoice = {
         id: words(invoice.id) || `invoice-${index + 1}`,
-        number: words(invoice.number),
-        partner: words(invoice.partner),
-        date: words(invoice.date),
-        dueDate: words(invoice.due_date),
-        total: amount(invoice.total),
-        amountDue: amount(invoice.amount_due),
-        currency: words(invoice.currency) || fallbackCurrency,
+        // Odoo calls a draft it has not numbered `/`.
+        number: words(fieldOf(invoice, 'number')).replace(/^\/$/, ''),
+        partner: words(fieldOf(invoice, 'partner')),
+        date: words(fieldOf(invoice, 'date')),
+        dueDate: words(fieldOf(invoice, 'due_date')),
+        total: amount(fieldOf(invoice, 'total')),
+        amountDue: amount(fieldOf(invoice, 'amount_due')),
+        currency: words(fieldOf(invoice, 'currency')) || fallbackCurrency,
         side: move.startsWith('in_')
           ? 'supplier'
           : move.startsWith('out_')
@@ -171,7 +193,7 @@ export function readInvoices(data: Data): Invoices {
         refund: move.endsWith('_refund'),
         state: STATES.has(state) ? state : '',
         paymentState: PAYMENT_STATES.has(payment) ? payment : '',
-        company: words(invoice.company),
+        company: words(fieldOf(invoice, 'company')),
         remaining: 0,
         daysOverdue: 0,
       };
@@ -218,12 +240,9 @@ export function readInvoices(data: Data): Invoices {
   };
 }
 
-/** Whether the person may approve an invoice: a draft, not approved yet. */
-export function canApprove(
-  invoice: Invoice,
-  approved: ReadonlySet<string>,
-): boolean {
-  return invoice.state === 'draft' && !approved.has(invoice.id);
+/** Whether an invoice is one the person may approve: a draft, which waits for its posting. */
+export function canApprove(invoice: Invoice): boolean {
+  return invoice.state === 'draft';
 }
 
 /**
@@ -237,10 +256,12 @@ export function invoiceApproval(
   company: string,
   answerIn?: string,
 ): Record<string, string> {
+  const named = invoice.company || company;
   return {
     approve: invoice.number || `draft ${invoice.id}`,
     invoice_id: invoice.id,
-    company: invoice.company || company,
+    ...(invoice.partner ? { partner: invoice.partner } : {}),
+    ...(named ? { company: named } : {}),
     post_with: 'odoo_accounting_post_invoice',
     ...(answerIn ? { answer_in: answerIn } : {}),
   };
@@ -272,15 +293,18 @@ export function followUpsOf(shown: Invoices): FollowUp[] {
 
 /** How a call to Odoo ended, for the person: `data` when it answered what was asked. */
 export type CallOutcome = {
-  end: 'data' | 'waiting' | 'refused' | 'failed';
+  end: 'data' | 'waiting' | 'declined' | 'refused' | 'failed';
   /** Why, in the gateway's or the reviewer's words, when they read as a sentence. */
   reason: string;
 };
 
 const WAITING =
   /is suspended until|waiting for (?:an |your )?approval|approval (?:is )?(?:pending|required)/i;
+/** A person said no to it, where a policy had it wait. */
+const DECLINED =
+  /rejected by (?:a )?human(?: reviewer)?|denied by (?:the )?reviewer|refused it/i;
 const REFUSED =
-  /not allowed|is not permitted|access (?:denied|rights)|rejected by human|denied by (?:the )?reviewer|refused it|nobody answered in time|left to you|no rule of its own covers/i;
+  /not allowed|is not permitted|access (?:denied|rights)|nobody answered in time|left to you|no rule of its own covers/i;
 
 /** The sentence a call answered, when it did not answer data. */
 function sentenceOf(result: unknown, error: string | undefined): string {
@@ -327,7 +351,28 @@ export function callOutcome(result: unknown, error?: string): CallOutcome {
   if (WAITING.test(sentence)) {
     return { end: 'waiting', reason: '' };
   }
+  const declined = DECLINED.exec(sentence);
+  if (declined) {
+    // What the person wrote with it, when they did.
+    const note = /^\s*:\s*(.+)$/s.exec(
+      sentence.slice(declined.index + declined[0].length),
+    )?.[1];
+    return { end: 'declined', reason: note ? plainReason(note) : '' };
+  }
   return REFUSED.test(sentence)
     ? { end: 'refused', reason: plainReason(sentence) }
     : { end: 'failed', reason: '' };
+}
+
+/** Whether a call that only reads failed, rather than answered in words. */
+export function readingFailed(result: unknown, error?: string): boolean {
+  return (
+    Boolean(error) ||
+    (typeof result === 'string'
+      ? !/^\s*[[{]/.test(result) &&
+        /^\s*(?:error|failed|http \d{3})\b|fix the errors and try again|traceback/i.test(
+          result,
+        )
+      : callOutcome(result).end === 'failed')
+  );
 }

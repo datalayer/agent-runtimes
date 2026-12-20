@@ -121,7 +121,7 @@ def make(
     documents: List[Policy],
     monkeypatch: pytest.MonkeyPatch,
 ) -> Iterator[Make]:
-    """Make the agent of a record, served on every transport, its servers running."""
+    # Make the agent of a record, served on every transport, its servers running.
     from agent_runtimes.adapters.pydantic_ai_adapter import PydanticAIAdapter
     from agent_runtimes.transports import AGUITransport, VercelAITransport
 
@@ -518,7 +518,7 @@ async def _jupyter(
         finish=lambda said=None: answered.__setitem__("body", said),
         _finished=False,
     )
-    await chat_handler.VercelAIChatHandler.post(handler)  # type: ignore[arg-type]
+    await chat_handler.VercelAIChatHandler.post(handler)
     said = answered["body"]
     return answered["status"], json.loads(said) if said else None, runs
 
@@ -588,7 +588,7 @@ async def test_the_platforms_instance_of_a_spec_is_made_with_nothing_more(
             CreateAgentRequest(
                 name=AGENT, agentspec_instance=INSTANCE, **{**base, **more}
             ),
-            _DummyRequest(),  # type: ignore[arg-type]
+            _DummyRequest(),
         )
     assert unmade.value.status_code == 422
     assert named in str(unmade.value.detail)
@@ -605,7 +605,7 @@ async def test_the_instance_as_its_spec_says_is_made(created: Dict[str, Any]) ->
         agentspec_instance=INSTANCE,
         enable_codemode=False,
     )
-    await create_agent(request, _DummyRequest())  # type: ignore[arg-type]
+    await create_agent(request, _DummyRequest())
     assert created["adapter_kwargs"] is not None
     assert request.enable_codemode is False
 
@@ -620,6 +620,6 @@ async def test_a_person_still_authors_an_agent_on_their_own_runtime(
         enable_codemode=True,
         backend_tools=["runtime-echo:0.0.1"],
     )
-    await create_agent(request, _DummyRequest())  # type: ignore[arg-type]
+    await create_agent(request, _DummyRequest())
     assert request.enable_codemode is True
     assert created["adapter_kwargs"] is not None

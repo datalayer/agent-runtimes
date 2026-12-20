@@ -92,6 +92,7 @@ export const UI_PLUGIN_MODULES: Record<
   'notebook-view': () => import('./plugins/notebook-view'),
   notices: () => import('./plugins/notices'),
   'odoo-context': () => import('./plugins/odoo-context'),
+  'open-invoices': () => import('./plugins/open-invoices'),
   'page-deck': () => import('./plugins/page-deck'),
   'page-document': () => import('./plugins/page-document'),
   'page-excalidraw': () => import('./plugins/page-excalidraw'),

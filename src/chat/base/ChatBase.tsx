@@ -5439,12 +5439,15 @@ function ChatBaseInner({
     ephemeralSurfaceMode,
     onEphemeralSurfaceModeChange: handleEphemeralSurfaceModeChange,
   };
+  // A button a plugin puts in it speaks as the person, as a card's does.
   const chatHeaderElement = showHeader ? (
-    renderHeader ? (
-      renderHeader(chatHeaderProps)
-    ) : (
-      <ChatBaseHeader {...chatHeaderProps} />
-    )
+    <CardChatProvider send={sendFromCard} busy={isLoading || isStreaming}>
+      {renderHeader ? (
+        renderHeader(chatHeaderProps)
+      ) : (
+        <ChatBaseHeader {...chatHeaderProps} />
+      )}
+    </CardChatProvider>
   ) : null;
 
   // ========================================================================

@@ -256,6 +256,10 @@ export function InvoiceTable({
                 <Text sx={{ display: 'block', fontSize: 0, color: 'fg.muted' }}>
                   {[
                     invoice.partner ? nameOfInvoice(invoice, words) : '',
+                    // Bills and customer invoices in one list: which it is.
+                    shown.kind === 'mixed' && invoice.side
+                      ? words.sides[invoice.side]
+                      : '',
                     dateIn(language, invoice.date),
                   ]
                     .filter(Boolean)

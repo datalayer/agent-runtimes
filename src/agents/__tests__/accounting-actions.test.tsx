@@ -387,6 +387,12 @@ describe('how a call to Odoo ended', () => {
     });
     expect(callOutcome({ error: { message: POLICY } }).end).toBe('refused');
     expect(callOutcome('HTTP 500: Traceback {…}').end).toBe('failed');
+    // A person said no: told apart from what a policy refuses.
+    expect(
+      callOutcome(
+        `Tool '${POST}' was rejected by human reviewer: not this one`,
+      ),
+    ).toEqual({ end: 'declined', reason: 'not this one' });
     // A refusal that is a dump is said without it.
     expect(callOutcome('not allowed {"code": -32003}').reason).toBe('');
   });
@@ -405,6 +411,15 @@ describe('how a call to Odoo ended', () => {
     );
     expect(list.getByRole('status').textContent).toContain(
       INVOICE_WORDS.en.refused,
+    );
+    cleanup();
+    const failed = draw(
+      contextOf('odoo_accounting_list_invoices', undefined, 'error', {
+        error: 'HTTP 500: Traceback',
+      }),
+    );
+    expect(failed.getByRole('status').textContent).toBe(
+      INVOICE_WORDS.en.failed,
     );
     cleanup();
     // What a reading answered keeps the chat's own row.

@@ -83,7 +83,11 @@ const ENGLISH = {
   detailsLabel: (invoice: string) => `Details of ${invoice}`,
   sent: 'Sent to the agent',
   posted: 'Posted',
+  waitingRow: 'Waiting for confirmation',
+  declinedRow: 'Declined',
   refusedRow: 'Refused',
+  failedRow: 'Not posted',
+  sides: { supplier: 'Supplier bill', customer: 'Customer invoice' },
   detailsPrompt: (invoice: string, id: string) =>
     `Show me the details of ${invoice} (Odoo id ${id}): its lines, its taxes, its due date and what is still due on it.`,
   followUps: 'What next?',
@@ -106,11 +110,14 @@ const ENGLISH = {
     waiting: 'Waiting for an approval. Nothing is posted yet.',
     posted: (invoice: string) =>
       invoice ? `${invoice} is posted in Odoo.` : 'The invoice is posted.',
+    declined: 'The invoice was not posted: the confirmation was declined.',
     refused: 'The invoice was not posted: you are not allowed to do this.',
     failed:
       'Posting did not finish. Check the invoice before you approve it again.',
   },
   refused: 'You are not allowed to do this, so the agent did not do it.',
+  declined: 'This was declined, so the agent did not do it.',
+  failed: 'The invoices could not be read in Odoo. Ask again in a moment.',
   ask: 'Ask the person who shared this agent if you need it.',
 };
 
@@ -172,7 +179,11 @@ const FRENCH: InvoiceWords = {
   detailsLabel: invoice => `Détails de ${invoice}`,
   sent: 'Envoyé à l’agent',
   posted: 'Comptabilisée',
+  waitingRow: 'En attente de confirmation',
+  declinedRow: 'Non confirmée',
   refusedRow: 'Refusé',
+  failedRow: 'Non comptabilisée',
+  sides: { supplier: 'Facture fournisseur', customer: 'Facture client' },
   detailsPrompt: (invoice, id) =>
     `Montrez-moi le détail de ${invoice} (identifiant Odoo ${id}) : ses lignes, ses taxes, son échéance et ce qui reste dû.`,
   followUps: 'Et ensuite ?',
@@ -201,12 +212,17 @@ const FRENCH: InvoiceWords = {
       invoice
         ? `${invoice} est comptabilisée dans Odoo.`
         : 'La facture est comptabilisée.',
+    declined:
+      'La facture n’a pas été comptabilisée : la confirmation a été refusée.',
     refused:
       'La facture n’a pas été comptabilisée : vous n’y êtes pas autorisé.',
     failed:
       'La comptabilisation n’a pas abouti. Vérifiez la facture avant de l’approuver à nouveau.',
   },
   refused: 'Vous n’y êtes pas autorisé : l’agent ne l’a donc pas fait.',
+  declined: 'La confirmation a été refusée : l’agent ne l’a donc pas fait.',
+  failed:
+    'Les factures n’ont pas pu être lues dans Odoo. Redemandez dans un instant.',
   ask: 'Demandez à la personne qui a partagé cet agent si vous en avez besoin.',
 };
 

@@ -81,7 +81,8 @@ class AgentStore(Deployments):
         The spec is not touched: the version its tests ran on stays its version.
         """
         model = self.item(uid).model
-        state = model.get("state") if isinstance(model.get("state"), dict) else {}
+        said = model.get("state")
+        state: dict[str, Any] = said if isinstance(said, dict) else {}
         held = state.get("validation")
         kept = {**(held if isinstance(held, dict) else {}), **validation}
         self.save(uid, {**model, "state": {**state, "validation": kept}})

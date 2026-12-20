@@ -16,6 +16,10 @@
  * | `left`    | `agent.leftPanel`          | none (no side panels)                |
  * | `right`   | `agent.rightPanel`         | none (no side panels)                |
  *
+ * A header button that must stay on a narrow bar takes `agent.chatHeader.action`
+ * instead (`slots`), and `pinned` where the chat registers it
+ * (`agents/agentUiPlugins`).
+ *
  * A `message` UI is a card in the conversation (`defineToolCardPlugin`).
  *
  * @module agents/toolCards/chrome

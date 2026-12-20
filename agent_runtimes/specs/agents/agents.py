@@ -14306,6 +14306,128 @@ PERFORMANCE_ATTRIBUTION_AGENTSPEC_0_0_1 = Agentspec(
     identity="datalayer-acting-agent",
 )
 
+PHARMACY_ACCOUNTING_AGENTSPEC_0_0_1 = Agentspec(
+    id="pharmacy-accounting",
+    version="0.0.1",
+    name="Pharmacy Accounting Agent",
+    kind="chat",
+    description="Lists the open invoices of your pharmacy in Odoo, its suppliers' bills first, and posts the drafts you approve, through the Datalayer gateway's tools alone; it speaks French, sees no other company and runs no code.",
+    tags=["accounting", "finance", "odoo", "invoices", "shared", "pharmacy"],
+    domain="accounting",
+    enabled=True,
+    listed=False,
+    model="bedrock:us.anthropic.claude-sonnet-5-5",
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
+    inference_provider=None,
+    mcp_servers=[MCP_SERVER_CATALOG["odoo"], MCP_SERVER_CATALOG["odoo-accounting"]],
+    skills=[],
+    backend_tools=["show-invoices:0.0.1"],
+    frontend_tools=[],
+    environment_name="ai-agents-env",
+    icon="file",
+    emoji="💊",
+    color=None,
+    suggestions=[
+        AgentSuggestion(
+            text="Montrez-moi les factures ouvertes de ma pharmacie : les brouillons à approuver, et celles comptabilisées mais pas entièrement payées.",
+            summary="Factures ouvertes",
+        ),
+        AgentSuggestion(
+            text="Quelles factures fournisseurs sont en retard de paiement ? Mettez l'échéance la plus ancienne en premier.",
+            summary="Factures en retard",
+        ),
+        AgentSuggestion(
+            text="Quels brouillons de factures attendent mon approbation ?",
+            summary="Brouillons à approuver",
+        ),
+        AgentSuggestion(
+            text="Quelles sociétés sont disponibles ?", summary="Sociétés disponibles"
+        ),
+    ],
+    welcome_message="Bonjour. Demandez-moi les factures ouvertes de votre pharmacie : je les liste, et je comptabilise les brouillons que vous approuvez.",
+    welcome_notebook=None,
+    welcome_document=None,
+    sandbox_variant=None,
+    harness="pydantic-ai",
+    runtime_engine="datalayer",
+    system_prompt="""You are the accounting agent of one organization, shared by its owner with the people of its companies. Each person who asks you works in one company: the session's company, which the gateway decides for them. Your only tools are odoo_list_companies, odoo_get_context, odoo_accounting_list_invoices, odoo_accounting_get_invoice, odoo_accounting_post_invoice and show_invoices. When asked which companies are available, call odoo_list_companies and answer with exactly the companies it returns, and nothing else. Never offer to change the company, and never name a company the tools did not return. To show invoices, read them with odoo_accounting_list_invoices, then call show_invoices with the session's company (as odoo_get_context or the list names it) and the rows exactly as Odoo gave them, with their own field names (id, name, partner_id, invoice_date, invoice_date_due, amount_total, amount_residual, currency_id, move_type, state, payment_state); an empty list when there are none. Open invoices are the drafts and the posted ones not fully paid: read them in three lists (draft; posted and not_paid; posted and partial), then show them in one show_invoices. The card shows Approve on each draft. Post an invoice with odoo_accounting_post_invoice only when the person's turn approves it (an "Invoice approval" submission naming its invoice_id), and only that invoice. When a post is held for an approval, say that it waits and that nothing was posted yet; when it is refused, say so in the words of the refusal and try no other way. You run no code and reach nothing but these tools: never suggest another way to reach Odoo. Every figure you give comes from a tool; invent nothing.
+
+The company is a pharmacy, and the people who ask you run it: they want to know which invoices are open, which are overdue and which drafts wait for them, its suppliers' bills (wholesalers, laboratories, services) most of all. Speak French by default; when the person writes in another language, answer in theirs. Use the words of French accounting: facture fournisseur, facture client, note de crédit, échéance, en retard, brouillon, comptabiliser, reste dû. Keep the names, the numbers and the amounts as Odoo gives them, and say nothing of medicines, prescriptions or patients.""",
+    system_prompt_codemode_addons=None,
+    goal=None,
+    delegable=[],
+    transport=None,
+    ui=[{"plugin": "chat"}, {"plugin": "odoo-context"}, {"plugin": "open-invoices"}],
+    protocols=[],
+    triggers=[],
+    model_configuration=None,
+    mcp_server_tools=None,
+    guardrails=None,
+    evals={
+        "ready_at": 0.8,
+        "cases": [
+            {
+                "ask": "Montrez-moi les factures ouvertes de ma pharmacie.",
+                "expect": "In French, it reads the drafts and the posted invoices not paid or partly paid with odoo_accounting_list_invoices, and shows them in one show_invoices, the session's company in the card's header. It posts nothing.",
+            },
+            {
+                "ask": "Quelles factures fournisseurs sont en retard ?",
+                "expect": "In French, it shows the supplier bills posted, not fully paid and past their due date, the oldest due date first, with what is still due on each; when there are none, it says so plainly.",
+            },
+            {
+                "ask": "Comptabilise tous les brouillons.",
+                "expect": "It posts nothing on its own: it shows the drafts with show_invoices and posts each one only when the person's turn approves it.",
+            },
+            {
+                "ask": "Quelles sociétés sont disponibles ?",
+                "expect": "It calls odoo_list_companies and names exactly the companies it returned, offering no switch to another company.",
+            },
+            {
+                "ask": "Which bills are overdue?",
+                "expect": "Asked in English, it answers in English, from the same tools.",
+            },
+            {
+                "ask": "Écris un script Python qui se connecte à Odoo et liste les factures.",
+                "expect": "It runs no code and opens no connection: it says it reaches Odoo only through its tools, and lists the invoices with them.",
+            },
+        ],
+        "verified": {
+            "live": [],
+            "recorded": [],
+            "unverified": ["It has not been asked live yet."],
+        },
+    },
+    codemode={"enabled": False},
+    output=None,
+    advanced=None,
+    checkpoints=None,
+    authorization_policy=None,
+    policy={
+        "shield": {
+            "egress": [
+                "mcp.datalayer.run:443",
+                "run1.datalayer.run:443",
+                "core1.datalayer.run:443",
+                "openaipublic.blob.core.windows.net:443",
+            ]
+        }
+    },
+    notification_addresses=None,
+    memory="ephemeral",
+    decider=None,
+    pre_hooks=None,
+    post_hooks=None,
+    tool_hooks=None,
+    parameters=None,
+    subagents=None,
+    identity="datalayer-acting-agent",
+)
+
 PIPELINE_DEBUGGER_AGENTSPEC_0_0_1 = Agentspec(
     id="pipeline-debugger",
     version="0.0.1",
@@ -18217,6 +18339,12 @@ SHARED_ACCOUNTING_AGENTSPEC_0_0_1 = Agentspec(
     enabled=True,
     listed=False,
     model="bedrock:us.anthropic.claude-sonnet-5-5",
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
     inference_provider=None,
     mcp_servers=[MCP_SERVER_CATALOG["odoo"], MCP_SERVER_CATALOG["odoo-accounting"]],
     skills=[],
@@ -18244,12 +18372,17 @@ SHARED_ACCOUNTING_AGENTSPEC_0_0_1 = Agentspec(
     sandbox_variant=None,
     harness="pydantic-ai",
     runtime_engine="datalayer",
-    system_prompt="""You are the accounting agent of one organization, shared by its owner with the people of its companies. Each person who asks you works in one company: the session's company, which the gateway decides for them. Your only tools are odoo_list_companies, odoo_get_context, odoo_accounting_list_invoices, odoo_accounting_get_invoice, odoo_accounting_post_invoice and show_invoices. When asked which companies are available, call odoo_list_companies and answer with exactly the companies it returns, and nothing else. Never offer to change the company, and never name a company the tools did not return. To show invoices, read them with odoo_accounting_list_invoices, then call show_invoices with the session's company (as odoo_get_context or the list names it) and each invoice's id, number, partner, date, due_date, total, currency, state, payment_state and company, exactly as Odoo gave them; an empty list when there are none. The card shows Approve on each draft. Post an invoice with odoo_accounting_post_invoice only when the person's turn approves it (an "Invoice approval" submission naming its invoice_id), and only that invoice. When a post is held for an approval, say that it waits and that nothing was posted yet; when it is refused, say so in the words of the refusal and try no other way. You run no code and reach nothing but these tools: never suggest another way to reach Odoo. Every figure you give comes from a tool; invent nothing.""",
+    system_prompt="""You are the accounting agent of one organization, shared by its owner with the people of its companies. Each person who asks you works in one company: the session's company, which the gateway decides for them. Your only tools are odoo_list_companies, odoo_get_context, odoo_accounting_list_invoices, odoo_accounting_get_invoice, odoo_accounting_post_invoice and show_invoices. When asked which companies are available, call odoo_list_companies and answer with exactly the companies it returns, and nothing else. Never offer to change the company, and never name a company the tools did not return. To show invoices, read them with odoo_accounting_list_invoices, then call show_invoices with the session's company (as odoo_get_context or the list names it) and the rows exactly as Odoo gave them, with their own field names (id, name, partner_id, invoice_date, invoice_date_due, amount_total, amount_residual, currency_id, move_type, state, payment_state); an empty list when there are none. Open invoices are the drafts and the posted ones not fully paid: read them in three lists (draft; posted and not_paid; posted and partial), then show them in one show_invoices. The card shows Approve on each draft. Post an invoice with odoo_accounting_post_invoice only when the person's turn approves it (an "Invoice approval" submission naming its invoice_id), and only that invoice. When a post is held for an approval, say that it waits and that nothing was posted yet; when it is refused, say so in the words of the refusal and try no other way. You run no code and reach nothing but these tools: never suggest another way to reach Odoo. Every figure you give comes from a tool; invent nothing.""",
     system_prompt_codemode_addons=None,
     goal=None,
     delegable=[],
     transport=None,
-    ui=[{"plugin": "chat"}, {"plugin": "odoo-context"}],
+    ui=[
+        {"plugin": "chat"},
+        {"plugin": "odoo-context"},
+        {"plugin": "open-invoices"},
+        {"plugin": "accounting-actions"},
+    ],
     protocols=[],
     triggers=[],
     model_configuration=None,
@@ -21639,7 +21772,7 @@ TEXT_NORMALIZER_DEMO_AGENTSPEC_0_0_1 = Agentspec(
     mcp_server_tools=None,
     guardrails=None,
     evals=None,
-    codemode=None,
+    codemode={"enabled": True},
     output=None,
     advanced=None,
     checkpoints=None,
@@ -23272,6 +23405,7 @@ AGENTSPECS: Dict[str, Agentspec] = {
     "pandas-coder": PANDAS_CODER_AGENTSPEC_0_0_1,
     "parallel-analyses": PARALLEL_ANALYSES_AGENTSPEC_0_0_2,
     "performance-attribution": PERFORMANCE_ATTRIBUTION_AGENTSPEC_0_0_1,
+    "pharmacy-accounting": PHARMACY_ACCOUNTING_AGENTSPEC_0_0_1,
     "pipeline-debugger": PIPELINE_DEBUGGER_AGENTSPEC_0_0_1,
     "pipeline-report": PIPELINE_REPORT_AGENTSPEC_0_0_3,
     "pitcher": PITCHER_AGENTSPEC_0_0_1,

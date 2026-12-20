@@ -1651,6 +1651,8 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   const promptStatus = useSlotComponents(AgentSlots.promptStatus);
   // Same question for the chat's own title bar, which plugins may add to.
   const chatHeaderItems = useSlotComponents(AgentSlots.chatHeader);
+  // The buttons that stay on it (`AgentSlots.chatHeaderAction`).
+  const chatHeaderActionItems = useSlotComponents(AgentSlots.chatHeaderAction);
   // Its trailing end, after full screen (`AgentSlots.chatHeaderEnd`), and who
   // answers, when a plugin names the agent (`AgentSlots.chatHeaderTitle`).
   const chatHeaderEndItems = useSlotComponents(AgentSlots.chatHeaderEnd);
@@ -3106,6 +3108,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
                    each contribution its own item — the slot's own list, so a
                    contribution that draws nothing takes no room. */
                 ...headerSlotItems(chatHeaderItems, workspace, 'items'),
+                ...headerSlotItems(chatHeaderActionItems, workspace, 'action'),
                 /* The right panel's toggle, trailing the bar on the side
                    its panel opens from (`chatHeaderTrailing`): pinned, as
                    the left one leads it. */
