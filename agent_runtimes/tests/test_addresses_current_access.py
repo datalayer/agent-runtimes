@@ -11,12 +11,15 @@ addresses. Somebody removed is refused on their next request after that window, 
 sign-ins at the company end once, and a conversation they stream ends. When ai-agents
 does not answer, a private deployment answers from its last read for
 ``POLICY_GRACE_SECONDS``, then admits its owner alone; a public one stays open.
+
+A member of a team or an organization it is shared with is let in at that share's level,
+asked of ai-agents (which asks IAM) for each caller; not answered, they are refused.
 """
 
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import pytest
 from fastapi.testclient import TestClient
@@ -60,9 +63,14 @@ class _Deployment:
             "uid": "deployment-1",
             "visibility": visibility,
             "owner": {"uid": "owner"},
-            "allowed": [{"uid": uid} for uid in allowed],
+            "allowed": [{"uid": uid, "level": "execute"} for uid in allowed],
+            "groups": [],
             "mcp_clients": False,
         }
+        #: What ai-agents says each member of those groups may do, and who it was asked about.
+        self.members: Dict[str, str] = {}
+        self.asked: List[str] = []
+        self.unread = False
         self.reads: List[str] = []
         self.now = 0.0
         self.down = False
@@ -73,14 +81,30 @@ class _Deployment:
             raise AddressRecordUnread("ai-agents did not answer")
         return dict(self.record)
 
+    async def read_caller(self, slug: str, uid: str) -> Optional[str]:
+        self.asked.append(uid)
+        if self.down or self.unread:
+            raise AddressRecordUnread("ai-agents did not answer")
+        return self.members.get(uid)
+
+    def share(self, *groups: str, **members: str) -> "_Deployment":
+        self.record["groups"], self.members = list(groups), members
+        return self
+
     def clock(self) -> float:
         return self.now
 
     def source(self) -> DeploymentPolicy:
-        return DeploymentPolicy("shop", self.record, read=self.read, clock=self.clock)
+        return DeploymentPolicy(
+            "shop",
+            self.record,
+            read=self.read,
+            read_caller=self.read_caller,
+            clock=self.clock,
+        )
 
     def allow(self, *uids: str) -> None:
-        self.record["allowed"] = [{"uid": uid} for uid in uids]
+        self.record["allowed"] = [{"uid": uid, "level": "execute"} for uid in uids]
 
     def later(self, seconds: float = POLICY_READ_SECONDS) -> None:
         self.now += seconds
@@ -402,7 +426,11 @@ async def test_reads_are_one_at_a_time_and_at_most_one_a_window() -> None:
         return dict(deployment.record)
 
     source = DeploymentPolicy(
-        "shop", deployment.record, read=slow, clock=deployment.clock
+        "shop",
+        deployment.record,
+        read=slow,
+        read_caller=deployment.read_caller,
+        clock=deployment.clock,
     )
     access = AddressAccess(source=source)
     deployment.later()
@@ -477,3 +505,193 @@ async def test_an_agent_served_without_a_deployment_keeps_its_configuration() ->
     assert await DatalayerAccounts(access).signed_out_before("friend") is None
     with pytest.raises(ValueError):
         AddressAccess(policy, source=_Deployment().source())
+
+
+# --- a team and an organization it is shared with ---------------------------------------
+
+
+def _agent_host(deployment: _Deployment) -> TestClient:
+    """Its agent host: the page, the session API and ``/a2a/`` behind one door."""
+    from starlette.applications import Starlette
+    from starlette.responses import PlainTextResponse
+    from starlette.routing import Route
+
+    from agent_runtimes.addresses.agent_host import AgentHost
+
+    async def behind(_: Any) -> PlainTextResponse:
+        return PlainTextResponse("inside")
+
+    main = Starlette(routes=[Route("/{rest:path}", behind, methods=["GET", "POST"])])
+    return TestClient(AgentHost(main, _app_agent(deployment), "shop-agent"))
+
+
+def _called(client: TestClient, path: str, uid: str) -> int:
+    headers = {"host": "shop.agent.datalayer.ai", "X-API-Key": f"key-{uid}"}
+    return client.post(path, headers=headers, json={}).status_code
+
+
+SESSIONS = "/api/v1/agents/shop-agent/sessions"
+
+
+@pytest.mark.parametrize("group", ["team-1", "org-1"])
+@pytest.mark.parametrize("path", ["/page", SESSIONS, "/a2a/"])
+def test_a_member_of_what_it_is_shared_with_is_let_in_at_its_agent_host(
+    group: str, path: str
+) -> None:
+    deployment = _Deployment(allowed=()).share(group, friend="execute")
+    client = _agent_host(deployment)
+    assert _called(client, path, "friend") == 200
+    # Somebody of another team: ai-agents says they may do nothing.
+    assert _called(client, path, "other") == 403
+    assert _called(client, path, "owner") == 200
+    assert deployment.asked == ["friend", "other"]
+
+
+@pytest.mark.parametrize("path", ["/page", SESSIONS, "/a2a/"])
+def test_a_former_member_is_refused_after_the_window(path: str) -> None:
+    deployment = _Deployment(allowed=()).share("team-1", friend="execute")
+    client = _agent_host(deployment)
+    assert _called(client, path, "friend") == 200
+    deployment.members.clear()
+    deployment.later(POLICY_READ_SECONDS / 2)
+    assert _called(client, path, "friend") == 200
+    deployment.later(POLICY_READ_SECONDS / 2)
+    assert _called(client, path, "friend") == 403
+
+
+def test_a_team_it_is_no_longer_shared_with_is_refused() -> None:
+    deployment = _Deployment(allowed=()).share("team-1", friend="execute")
+    client = _agent_host(deployment)
+    assert _called(client, "/page", "friend") == 200
+    deployment.share()
+    deployment.later()
+    assert _called(client, "/page", "friend") == 403
+
+
+@pytest.mark.parametrize("named", [True, False], ids=["by name", "by team"])
+def test_a_view_only_share_opens_the_page_and_asks_nothing(named: bool) -> None:
+    from agent_runtimes.addresses.mcp import mcp_app
+
+    deployment = _Deployment(allowed=())
+    if named:
+        deployment.record["allowed"] = [{"uid": "friend", "level": "view"}]
+    else:
+        deployment.share("team-1", friend="view")
+    client = _agent_host(deployment)
+    assert _called(client, "/page", "friend") == 200
+    assert _called(client, "/a2a/", "friend") == 403
+    access = _app_agent(deployment).access
+    with pytest.raises(OperationError) as refused:
+        asyncio.run(access.admit({"X-API-Key": "key-friend"}))
+    assert (refused.value.status, refused.value.detail) == (
+        403,
+        "Its owner lets you see it, not talk to it.",
+    )
+    agent = _company(deployment)
+    agent.mcp_clients = True
+    with TestClient(mcp_app(agent)) as mcp:
+        headers = {**ACCEPT, "Authorization": "Bearer key-friend"}
+        assert mcp.post("/mcp", json=HELLO, headers=headers).status_code == 403
+
+
+def test_a_member_named_at_view_talks_with_their_teams_level() -> None:
+    deployment = _Deployment(allowed=()).share("team-1", friend="execute")
+    deployment.record["allowed"] = [{"uid": "friend", "level": "view"}]
+    assert _called(_agent_host(deployment), "/a2a/", "friend") == 200
+
+
+def test_a_member_is_let_in_at_the_companys_mcp_server() -> None:
+    from agent_runtimes.addresses.mcp import mcp_app
+
+    deployment = _Deployment(allowed=()).share("team-1", friend="execute")
+    agent = _company(deployment)
+    agent.mcp_clients = True
+    with TestClient(mcp_app(agent)) as client:
+        for token in ("key-friend", "for-the-mcp-server", "another-clients"):
+            headers = {**ACCEPT, "Authorization": f"Bearer {token}"}
+            assert client.post("/mcp", json=HELLO, headers=headers).is_success, token
+        deployment.members.clear()
+        deployment.later()
+        for token in ("key-friend", "for-the-mcp-server", "another-clients"):
+            headers = {**ACCEPT, "Authorization": f"Bearer {token}"}
+            assert client.post("/mcp", json=HELLO, headers=headers).status_code == 403
+
+
+def test_memberships_not_read_lets_no_member_in_and_everybody_named() -> None:
+    deployment = _Deployment().share("team-1", other="execute")
+    deployment.unread = True
+    client = _agent_host(deployment)
+    assert _called(client, "/page", "other") == 503
+    assert _called(client, "/a2a/", "other") == 503
+    assert _called(client, "/page", "friend") == 200
+    assert _called(client, "/page", "owner") == 200
+    # Not remembered: they are let in as soon as it is answered.
+    deployment.unread = False
+    assert _called(client, "/page", "other") == 200
+
+
+def test_ai_agents_down_lets_no_member_in_past_the_window() -> None:
+    deployment = _Deployment(allowed=()).share("team-1", friend="execute")
+    client = _agent_host(deployment)
+    assert _called(client, "/page", "friend") == 200
+    deployment.down = True
+    deployment.later()
+    assert _called(client, "/page", "friend") == 503
+    deployment.later(POLICY_GRACE_SECONDS + 1)
+    assert _called(client, "/page", "friend") == 403
+    assert _called(client, "/page", "owner") == 200
+
+
+@pytest.mark.asyncio
+async def test_a_members_sign_ins_end_when_they_leave_and_not_in_an_outage() -> None:
+    from types import SimpleNamespace
+
+    from agent_runtimes.addresses.servers import CompanyAsDeployed
+
+    deployment = _Deployment(allowed=("other",)).share("team-1", friend="execute")
+    agent = _company(deployment)
+    accounts = DatalayerAccounts(agent.access)
+    client_id = "https://atlas.example/agent"
+    service = _Service([(client_id, "friend"), (client_id, "other")])
+    agent.company = SimpleNamespace(service=service)
+    deployed = CompanyAsDeployed(agent, "agent-1")
+    # Somebody named is removed: theirs end, the member's do not.
+    deployment.allow()
+    deployment.later()
+    await deployed.current()
+    assert service.disconnected == [(client_id, "other")]
+    assert await accounts.signed_out_before("friend") is None
+    deployment.unread = True
+    deployment.later()
+    assert await accounts.signed_out_before("friend") is None
+    deployment.unread = False
+    deployment.members.clear()
+    assert await accounts.signed_out_before("friend") is not None
+    # The team is no longer shared with: the member's sign-ins end with it.
+    deployment.share()
+    deployment.later()
+    await deployed.current()
+    assert service.disconnected[-1] == (client_id, "friend")
+
+
+@pytest.mark.asyncio
+async def test_what_a_caller_may_do_is_asked_of_ai_agents_with_the_runtimes_proof(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from agent_runtimes.addresses import access
+
+    asked: List[tuple[str, str]] = []
+    said: Dict[str, Any] = {"success": True, "level": "execute"}
+
+    async def address_asked(slug: str, path: str = "") -> tuple[str, Dict[str, Any]]:
+        asked.append((slug, path))
+        return "deployment-1", said
+
+    monkeypatch.setattr(access, "_address_asked", address_asked)
+    assert await access.read_caller_level("shop", "a/b") == "execute"
+    assert asked == [("shop", "/callers/a%2Fb")]
+    said["level"] = ""
+    assert await access.read_caller_level("shop", "friend") is None
+    said.pop("level")
+    with pytest.raises(AddressRecordUnread):
+        await access.read_caller_level("shop", "friend")

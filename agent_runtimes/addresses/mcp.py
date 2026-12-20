@@ -118,7 +118,7 @@ class OperationsExtension(McpExtension):
                 peer = str(getattr(getattr(request, "client", None), "host", "") or "")
                 caller = await mcp_client_caller(addressed, headers, peer)
                 if caller is None:
-                    caller = await addressed.access.identify(headers, peer)
+                    caller = await addressed.access.identify(headers, peer, talk=True)
                 elif addressed.operation(operation_id).pap:
                     # What a person approves is asked of them by their personal agent:
                     # another MCP client has no way to, so it is not done for it.
@@ -156,7 +156,7 @@ class OperationsExtension(McpExtension):
                 peer = str(getattr(getattr(request, "client", None), "host", "") or "")
                 caller = await mcp_client_caller(addressed, headers, peer)
                 if caller is None:
-                    caller = await addressed.access.identify(headers, peer)
+                    caller = await addressed.access.identify(headers, peer, talk=True)
                 addressed.access.count(caller)
                 # Counted on the way of the call reported on (MCP, the API,
                 # the web page): the counter knows which it answered.
@@ -273,12 +273,12 @@ async def mcp_client_caller(
     if scheme.lower() != "bearer":
         return None
     # Who may call, as the deployment says now: the switch and the people both.
-    policy = await addressed.access.current_policy()
+    await addressed.access.refresh()
     issued = await mcp_client_token(addressed, token.strip())
     if issued is None:
         return None
     uid = str(issued.account_id)
-    if not addressed.mcp_clients or not policy.admits(uid):
+    if not addressed.mcp_clients or not await addressed.access.admits(uid, talk=True):
         raise OperationError(403, NOT_ALLOWED)
     return Caller(kind="token", uid=uid, address=client_address(headers, peer))
 
@@ -347,7 +347,7 @@ def company_oauth(addressed: AddressedAgent) -> OAuthExtension:
 
     async def admitted(uid: str) -> None:
         # Who may call, as the deployment says now: never a copy kept from before.
-        if not (await addressed.access.current_policy()).admits(uid):
+        if not await addressed.access.admits(uid, talk=True):
             raise Forbidden(NOT_ALLOWED)
 
     async def verify(token: str) -> Optional[AccessToken]:

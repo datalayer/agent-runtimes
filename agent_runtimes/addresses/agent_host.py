@@ -158,10 +158,11 @@ class AgentHost:
                     {**scope, "client": (address, 0)}, receive, send
                 )
                 return
+            over_a2a = path == "/a2a" or path.startswith("/a2a/")
             caller = await self.addressed.access.identify(
-                headers_of(scope), peer_of(scope)
+                headers_of(scope), peer_of(scope), talk=over_a2a
             )
-            if path == "/a2a" or path.startswith("/a2a/"):
+            if over_a2a:
                 self.addressed.access.count(caller)
                 rest = path[len("/a2a") :].lstrip("/")
                 routed = f"/api/v1/a2a/agents/{self.agent_id}/{rest}"
@@ -173,6 +174,7 @@ class AgentHost:
                     send,
                     self.addressed.access,
                     caller.uid,
+                    talk=True,
                 )
                 return
             if path == "/" and scope.get("method") in ("GET", "HEAD"):

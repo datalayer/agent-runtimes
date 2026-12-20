@@ -56,18 +56,26 @@ class _AccessEnded(Exception):
 
 
 async def while_admitted(
-    app: Any, scope: dict, receive: Any, send: Any, access: Any, uid: str
+    app: Any,
+    scope: dict,
+    receive: Any,
+    send: Any,
+    access: Any,
+    uid: str,
+    *,
+    talk: bool = False,
 ) -> None:
     """The answer of ``app``; a streamed one (a conversation's events) ends before its next
     chunk once ``access`` (an ``AddressAccess``) no longer admits ``uid`` — somebody
-    removed from "People I invite", anybody nobody names once it turned private. The
+    removed from "People I invite" or from a team it is shared with, anybody nobody names
+    once it turned private (``talk``: somebody who may now only open it, too). The
     policy is asked as at every request (read again at most every
     ``POLICY_READ_SECONDS``): the stream closes, and asking again is refused.
     """
 
     async def checked(message: dict) -> None:
         if message.get("type") == "http.response.body" and message.get("more_body"):
-            if not (await access.current_policy()).admits(uid):
+            if not await access.admits(uid, talk=talk):
                 await send(
                     {"type": "http.response.body", "body": b"", "more_body": False}
                 )

@@ -37,7 +37,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from agent_runtimes.addresses import browser_sign_in
-from agent_runtimes.addresses.access import Caller
+from agent_runtimes.addresses.access import VIEW_ONLY, Caller
 from agent_runtimes.addresses.addressed import AddressedAgent
 from agent_runtimes.addresses.asgi import guarded
 from agent_runtimes.addresses.operations import OperationError
@@ -232,6 +232,8 @@ def web_app(addressed: AddressedAgent) -> Any:
         caller = _CALLER.get()
         try:
             if caller is not None:
+                if not await addressed.access.admits(caller.uid, talk=True):
+                    raise OperationError(403, VIEW_ONLY)
                 addressed.access.count(caller)
             return JSONResponse(await gallery.answer(caller))
         except OperationError as error:

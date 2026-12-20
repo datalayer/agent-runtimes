@@ -41,6 +41,7 @@ from agent_runtimes.addresses.access import (
     iam_token_checker,
     lost_access,
     policy_from_environment,
+    read_caller_level,
     read_deployment_record,
 )
 from agent_runtimes.addresses.addressed import (
@@ -431,7 +432,7 @@ class CompanyAsDeployed:
                 "lets" if said else "no longer lets",
             )
         if lost_access(before, after):
-            ended = await end_sign_ins_not_admitted(addressed.company, after)
+            ended = await end_sign_ins_not_admitted(addressed.company, addressed.access)
             if ended:
                 logger.info(
                     "%s: the sign-ins of %d people no longer allowed ended",
@@ -440,8 +441,8 @@ class CompanyAsDeployed:
                 )
 
 
-async def end_sign_ins_not_admitted(company: Any, policy: AddressPolicy) -> set[str]:
-    """End every sign-in at ``company`` of an account ``policy`` does not admit, each
+async def end_sign_ins_not_admitted(company: Any, access: AddressAccess) -> set[str]:
+    """End every sign-in at ``company`` of an account ``access`` lets in no more, each
     agent's as its Disconnect does; the accounts whose sign-ins ended.
     """
     if company is None:
@@ -449,7 +450,7 @@ async def end_sign_ins_not_admitted(company: Any, policy: AddressPolicy) -> set[
     service = company.service
     ended: set[str] = set()
     for client_id, account_id in (await service.open_work()).sign_ins:
-        if policy.admits(str(account_id)):
+        if not await access.lost(str(account_id)):
             continue
         await service.disconnect(client_id, account_id)
         ended.add(str(account_id))
@@ -504,7 +505,10 @@ async def addressed_in_runtime(
     if slug and launched_for():
         # Who may call is its deployment's, read again while it runs.
         source = DeploymentPolicy(
-            slug, await read_deployment_record(slug), read=read_deployment_record
+            slug,
+            await read_deployment_record(slug),
+            read=read_deployment_record,
+            read_caller=read_caller_level,
         )
         mcp_clients = mcp_clients_of(source.record, source.policy)
         access = AddressAccess(

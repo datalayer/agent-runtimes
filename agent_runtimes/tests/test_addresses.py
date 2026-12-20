@@ -300,14 +300,19 @@ def test_the_policy_is_the_deployments_or_the_configurations(
         {
             "visibility": "private",
             "owner": {"uid": "o"},
-            "allowed": [{"uid": "a", "handle": "ann"}],
+            "allowed": [
+                {"uid": "a", "handle": "ann", "level": "execute"},
+                {"uid": "v", "handle": "vic", "level": "view"},
+            ],
+            "groups": ["team-1"],
         }
     )
     assert (policy.visibility, policy.owner_uid, policy.allowed) == (
         "private",
         "o",
-        frozenset({"a"}),
+        frozenset({"a", "v"}),
     )
+    assert (policy.level("v"), policy.groups) == ("view", frozenset({"team-1"}))
     monkeypatch.delenv("AGENT_RUNTIMES_ADDRESS_VISIBILITY", raising=False)
     assert policy_from_environment().visibility == "private"
     monkeypatch.setenv("AGENT_RUNTIMES_ADDRESS_VISIBILITY", "public")
