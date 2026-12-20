@@ -3,7 +3,8 @@
 
 """Which skills an agent may load and which guards must run, as its organization, teams and person say.
 
-IAM stores two rules in each policy layer (organization, team, personal):
+IAM stores two rules in each policy layer (organization, team, personal,
+and an agent's own):
 
 - ``skills``: ``{"deny": [ids], "allow": [ids] | null}``; ``deny`` withholds
   skills, ``allow``, when a list, is the only set admitted at that level;
@@ -18,6 +19,10 @@ list; required = the union of ``required``; disabled = the union of
 
 Read from IAM for the account the runtime runs under
 (``GET /api/iam/v1/mcp-policies/agent-permissions/accounts/{account_uid}``),
+or, on a runtime launched for an Agent (``DATALAYER_AGENT_UID``), for that
+agent (``GET /api/iam/v1/mcp-policies/agent-permissions/agents/{agent_uid}``:
+the layers of the one entity it runs for, then its own, the innermost, which
+only narrows; a refusal there is never a reason to read the account's),
 with the runtime's credential, at each agent's creation and again at each
 session's start, so a running (always-on) agent takes a changed rule at its
 next session. **Fail closed**, as
@@ -51,6 +56,7 @@ from pydantic_ai.tools import ToolDefinition
 from agent_runtimes.guardrails.common import GuardrailBlockedError
 
 __all__ = [
+    "AGENT_PERMISSIONS_AGENT_PATH",
     "AGENT_PERMISSIONS_PATH",
     "AgentPermissionsCapability",
     "EffectivePermissions",
@@ -72,9 +78,14 @@ __all__ = [
 AGENT_PERMISSIONS_PATH = (
     "/api/iam/v1/mcp-policies/agent-permissions/accounts/{account_uid}"
 )
+#: IAM's route for the layers in force for one agent: its entity's, then its own.
+AGENT_PERMISSIONS_AGENT_PATH = (
+    "/api/iam/v1/mcp-policies/agent-permissions/agents/{agent_uid}"
+)
 
 #: The levels, strictest first: what a level above says, a level below cannot undo.
-LEVELS = ("organization", "team", "personal")
+#: The agent's own layer is the innermost: it only narrows.
+LEVELS = ("organization", "team", "personal", "agent")
 
 _SKILLS_FIELDS = ("deny", "allow")
 _GUARDS_FIELDS = ("required", "disabled")
@@ -274,25 +285,35 @@ def use_permissions_source(source: Optional[PermissionsSource]) -> None:
 
 
 def read_layers(
-    iam_url: str, credential: str, account: str = "", *, timeout: float = 10.0
+    iam_url: str,
+    credential: str,
+    account: str = "",
+    *,
+    agent: str = "",
+    timeout: float = 10.0,
 ) -> List[Mapping[str, Any]]:
-    """The layers IAM serves for an account (the credential's when unsaid).
+    """The layers IAM serves for an agent when named, else for an account (the credential's when unsaid).
 
     Raises
     ------
     PermissionsUnavailable
         IAM answered with an error, could not be reached, or answered no layers.
     """
+    from urllib.parse import quote
+
     from agent_runtimes.guardrails.managed_policies import account_of_token
 
-    account = account or account_of_token(credential)
-    if not account:
-        raise PermissionsUnavailable(
-            "The agent permissions cannot be read: the token names no account, "
-            "so IAM cannot be asked for them"
-        )
+    if agent:
+        path = AGENT_PERMISSIONS_AGENT_PATH.format(agent_uid=quote(agent, safe=""))
+    else:
+        account = account or account_of_token(credential)
+        if not account:
+            raise PermissionsUnavailable(
+                "The agent permissions cannot be read: the token names no account, "
+                "so IAM cannot be asked for them"
+            )
+        path = AGENT_PERMISSIONS_PATH.format(account_uid=account)
     iam_url = iam_url.strip().rstrip("/")
-    path = AGENT_PERMISSIONS_PATH.format(account_uid=account)
     if not iam_url.startswith(("https://", "http://")):
         raise PermissionsUnavailable(
             f"The agent permissions cannot be read: IAM's URL is http(s), not {iam_url!r}"
@@ -329,13 +350,15 @@ def _runtime_layers() -> Optional[List[Mapping[str, Any]]]:
     Managed as the Shield's documents are: a credential (the account's key, else
     the runtime's token) and ``DATALAYER_IAM_URL``; asked for the account the
     first credential names, with the credential held now (a deployment's
-    principal token, renewed by its keeper).
+    principal token, renewed by its keeper). On a runtime launched for an
+    Agent, the agent's layers (``DATALAYER_AGENT_UID``), never the account's.
     """
     from agent_runtimes.guardrails.managed_policies import (
         API_KEY_VARIABLE,
         IAM_URL_VARIABLE,
         TOKEN_VARIABLE,
         account_of_token,
+        agent_of_runtime,
         runtime_policies,
     )
 
@@ -347,7 +370,9 @@ def _runtime_layers() -> Optional[List[Mapping[str, Any]]]:
         return None
     policies = runtime_policies()
     held = policies.credential_now() if policies.is_managed else ""
-    return read_layers(iam_url, held or first, account_of_token(first))
+    return read_layers(
+        iam_url, held or first, account_of_token(first), agent=agent_of_runtime()
+    )
 
 
 def agent_permissions() -> EffectivePermissions:

@@ -451,7 +451,7 @@ class TestTheCommand:
             personal(guards={"required": [], "disabled": ["sensitive-data-guard"]}),
         ]
         monkeypatch.setattr(
-            permissions_module, "read_layers", lambda iam_url, token: served
+            permissions_module, "read_layers", lambda iam_url, token, agent="": served
         )
         result = CliRunner().invoke(command.app, ["show"])
         assert result.exit_code == 0, result.output
@@ -475,7 +475,7 @@ class TestTheCommand:
         client = SimpleNamespace(urls=SimpleNamespace(iam_url="http://iam.test"))
         monkeypatch.setattr(launch, "make_client", lambda: (client, _jwt(USER)))
 
-        def unreadable(iam_url, token):
+        def unreadable(iam_url, token, agent=""):
             raise PermissionsUnavailable(
                 "The agent permissions cannot be read: IAM at x answered 500"
             )

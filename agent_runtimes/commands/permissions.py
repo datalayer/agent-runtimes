@@ -9,7 +9,9 @@ an agent may load (``skills``) and which guards must run or are turned off
 (:mod:`agent_runtimes.guardrails.agent_permissions`). ``show`` reads them
 with your credentials and says each, with the level that said it; with
 ``--harness``, what applies to an agent on a coding-agent harness through
-the Shield's proxy, and what of that harness's steps the Shield does not see.
+the Shield's proxy, and what of that harness's steps the Shield does not see;
+with ``--agent``, what applies to one agent: the layers of the one entity it
+runs for, then its own, and the Shield's documents in force for it.
 
 They also say, tool by tool, what the Datalayer MCP gateway does with a call:
 ``tools`` lists every tool you reach there with its server, its class and
@@ -18,7 +20,10 @@ level's own words); ``set`` allows, asks about or denies a tool at a level
 (``inherit`` clears the level's word); ``approve`` approves a tool's changed
 definition. These are read and changed on Agent Server (ai-agents,
 ``/api/ai-agents/v1/server/tools`` and ``/server/permissions``), which says
-when every gateway decides with a change. The gateway's receipts and their
+when every gateway decides with a change. An agent's own layer
+(``--level agent --agent <uid>``), which its owner writes and which only
+narrows what its entity says, is read and written on IAM's layer route
+(``/api/iam/v1/mcp-policies/agent/{uid}``). The gateway's receipts and their
 verification are ``agent conformance aarm receipts|verify --cloud``. Each
 refusal is said in its own sentence.
 """
@@ -117,6 +122,11 @@ def show(
         "--harness",
         help="What applies to an agent on this harness (claude-code, codex, opencode).",
     ),
+    agent: str = typer.Option(
+        "",
+        "--agent",
+        help="What applies to this agent (its uid): its entity's layers, then its own.",
+    ),
 ) -> None:
     """Show the skills withheld and the guards required or disabled."""
     from agent_runtimes.agent.launch import NotSignedIn, make_client
@@ -133,10 +143,15 @@ def show(
         typer.echo(f"{error} Sign in to read your agents' permissions.", err=True)
         raise typer.Exit(2) from None
     try:
-        permissions = effective_permissions(read_layers(client.urls.iam_url, token))
+        permissions = effective_permissions(
+            read_layers(client.urls.iam_url, token, agent=agent)
+        )
     except PermissionsUnavailable as unavailable:
         typer.echo(str(unavailable), err=True)
         raise typer.Exit(1) from None
+    shield: list[dict[str, Any]] | None = None
+    if agent:
+        shield = _agent_shield_documents(client.urls.iam_url, str(token), agent)
     on_harness: dict[str, Any] | None = None
     if harness:
         try:
@@ -148,12 +163,25 @@ def show(
             raise typer.Exit(2) from None
     if as_json:
         found = permissions.to_json()
+        if shield is not None:
+            found["agent"] = agent
+            found["shield"] = shield
         if on_harness is not None:
             found["harness"] = on_harness
         typer.echo(json.dumps(found, indent=2))
         return
+    if shield is not None:
+        typer.echo(f"The Shield's documents in force for the agent {agent}:")
+        if not shield:
+            typer.echo("  none")
+        for row in shield:
+            typer.echo(f"  {row['document']} (version {row['version']})")
     if not permissions.layers:
-        typer.echo("No organization, team or personal policy sets skills or guards.")
+        typer.echo(
+            "No organization, team, personal or agent policy sets skills or guards."
+            if agent
+            else "No organization, team or personal policy sets skills or guards."
+        )
         if on_harness is not None:
             _harness_lines(on_harness)
         return
@@ -185,6 +213,25 @@ def show(
         typer.echo(f"  {guard}: disabled by {_levels(levels)}")
     if on_harness is not None:
         _harness_lines(on_harness)
+
+
+def _agent_shield_documents(
+    iam_url: str, token: str, agent: str
+) -> list[dict[str, Any]]:
+    """The Shield's documents in force for one agent, strictest first, its own last."""
+    from agent_shield.saas import PolicyUnavailable
+
+    from agent_runtimes.guardrails.managed_policies import IamAgentPolicySource
+
+    try:
+        served = IamAgentPolicySource(iam_url, token, agent).fetch()
+    except (PolicyUnavailable, ValueError) as unavailable:
+        typer.echo(f"The Shield's documents cannot be read: {unavailable}.", err=True)
+        raise typer.Exit(1) from None
+    return [
+        {"document": document, "version": version}
+        for document, version in served.versions.items()
+    ]
 
 
 def _harness_lines(said: dict[str, Any]) -> None:
@@ -238,13 +285,13 @@ def _harness_lines(said: dict[str, Any]) -> None:
 # --- the gateway's tools -------------------------------------------------------------
 
 #: The levels a tool's decision is read and written at.
-LEVELS = ("personal", "team", "organization")
+LEVELS = ("personal", "team", "organization", "agent")
 #: What a level says of a tool; ``inherit`` clears its word.
 DECISIONS = ("allow", "ask", "deny", "inherit")
 
 
-def _level_subject(level: str, org: str, team: str) -> str:
-    """The subject a level's decisions are kept for: your uid, the team's or the organization's."""
+def _level_subject(level: str, org: str, team: str, agent: str = "") -> str:
+    """The subject a level's decisions are kept for: your uid, the team's, the organization's or the agent's."""
     if level not in LEVELS:
         typer.echo(f"A level is one of {', '.join(LEVELS)}, not {level!r}.", err=True)
         raise typer.Exit(2)
@@ -254,7 +301,39 @@ def _level_subject(level: str, org: str, team: str) -> str:
     if level == "team" and not team:
         typer.echo("Name the team: --team <uid>.", err=True)
         raise typer.Exit(2)
-    return {"organization": org, "team": team}.get(level, "")
+    if level == "agent" and not agent:
+        typer.echo("Name the agent: --agent <uid>.", err=True)
+        raise typer.Exit(2)
+    return {"organization": org, "team": team, "agent": agent}.get(level, "")
+
+
+def _agent_layers() -> Any:
+    """IAM's policy layers, with your credentials: where an agent's own layer is kept."""
+    from agent_shield.saas.layers import LayerRefused, Layers
+
+    from agent_runtimes.agent.launch import NotSignedIn, make_client
+
+    try:
+        client, token = make_client()
+    except NotSignedIn as error:
+        typer.echo(f"{error} Sign in to read your agents' tool permissions.", err=True)
+        raise typer.Exit(2) from None
+    try:
+        return Layers(str(client.urls.iam_url), str(token or ""))
+    except LayerRefused as refused:
+        typer.echo(f"The agent's layer cannot be reached: {refused}.", err=True)
+        raise typer.Exit(2) from None
+
+
+def _agent_layer(layers: Any, agent: str) -> Any:
+    """The agent's own layer as IAM keeps it (version 0 when nobody wrote one)."""
+    from agent_shield.saas.layers import AGENT, LayersUnavailable, Subject
+
+    try:
+        return layers.read(Subject(AGENT, agent))
+    except LayersUnavailable as refused:
+        typer.echo(f"IAM refused: {refused}.", err=True)
+        raise typer.Exit(1) from None
 
 
 @app.command("tools")
@@ -262,15 +341,19 @@ def tools(
     level: str = typer.Option(
         "",
         "--level",
-        help="One level's own words (personal, team or organization), not the decision in force.",
+        help="One level's own words (personal, team, organization or agent), not the decision in force.",
     ),
     org: str = typer.Option("", "--org", help="With --level organization: its uid."),
     team: str = typer.Option("", "--team", help="With --level team: its uid."),
+    agent: str = typer.Option("", "--agent", help="With --level agent: its uid."),
     as_json: bool = typer.Option(False, "--json", help="The tools as JSON."),
 ) -> None:
     """List the gateway's tools: server, class, today's decision and the level that decided."""
     from agent_runtimes.commands.aarm import server_call
 
+    if level == "agent":
+        _agent_level_tools(_level_subject(level, org, team, agent), as_json)
+        return
     if level:
         subject = _level_subject(level, org, team)
         found = server_call(
@@ -321,6 +404,63 @@ def tools(
         typer.echo(f"Not listed: {found['sourcesError']}.", err=True)
 
 
+def _agent_level_tools(agent: str, as_json: bool) -> None:
+    """The agent's own words of each tool, read on IAM's layer route."""
+    from agent_shield.policy.tools import DESTRUCTIVE_SENTINEL, layer_tools
+
+    layer = _agent_layer(_agent_layers(), agent)
+    rules = layer.rules
+    found = {
+        "level": "agent",
+        "subject": agent,
+        "version": layer.version or None,
+        "tools": layer_tools(rules),
+        "allowlist": sorted(str(entry) for entry in rules.get("toolAllowlist") or [])
+        or None,
+        "destructive": (rules.get("approvalPolicy") or {}).get(DESTRUCTIVE_SENTINEL),
+    }
+    if as_json:
+        typer.echo(json.dumps(found, indent=2))
+        return
+    typer.echo(
+        f"The agent level {agent} (version {layer.version if layer.written else 'none'}):"
+    )
+    if not found["tools"]:
+        typer.echo("  no tool is decided here: each inherits")
+    for row in found["tools"]:
+        typer.echo(f"  {row['tool']}: {row['decision']} ({row['rule']})")
+    if found["allowlist"]:
+        typer.echo(f"  only these tools: {', '.join(found['allowlist'])}")
+    if found["destructive"]:
+        typer.echo(f"  a destructive tool: {found['destructive']}")
+
+
+def _set_agent_level(agent: str, tool: str, decision: str) -> None:
+    """Change one tool's word on the agent's own layer, on IAM's layer route, replacing the version read."""
+    from agent_shield.policy.tools import edited_rules
+    from agent_shield.saas.layers import AGENT, LayerRefused, LayersUnavailable, Subject
+
+    layers = _agent_layers()
+    layer = _agent_layer(layers, agent)
+    try:
+        version = layers.write(
+            Subject(AGENT, agent),
+            edited_rules(layer.rules, tool, decision),
+            replaces=layer.version,
+        )
+    except LayerRefused as refused:
+        typer.echo(f"The agent's layer is not sent: {refused}.", err=True)
+        raise typer.Exit(2) from None
+    except LayersUnavailable as refused:
+        typer.echo(f"IAM refused: {refused}.", err=True)
+        raise typer.Exit(1) from None
+    typer.echo(
+        f"{tool}: {decision} at the agent level {agent}"
+        + (f" (version {version})" if version else "")
+        + "; it narrows what the agent's organization, team or person says, never widens it."
+    )
+
+
 def _your_uid() -> str:
     from agent_runtimes.agent.launch import NotSignedIn, make_client
     from agent_runtimes.guardrails.managed_policies import account_of_token
@@ -344,10 +484,13 @@ def set_tool(
     ),
     decision: str = typer.Argument(..., help="allow, ask, deny or inherit."),
     level: str = typer.Option(
-        "personal", "--level", help="personal, team or organization."
+        "personal", "--level", help="personal, team, organization or agent."
     ),
     org: str = typer.Option("", "--org", help="With --level organization: its uid."),
     team: str = typer.Option("", "--team", help="With --level team: its uid."),
+    agent: str = typer.Option(
+        "", "--agent", help="With --level agent: its uid (you own it)."
+    ),
 ) -> None:
     """Allow, ask about, deny or inherit a gateway tool at a level."""
     from urllib.parse import quote
@@ -359,6 +502,9 @@ def set_tool(
             f"A decision is one of {', '.join(DECISIONS)}, not {decision!r}.", err=True
         )
         raise typer.Exit(2)
+    if level == "agent":
+        _set_agent_level(_level_subject(level, org, team, agent), tool, decision)
+        return
     subject = _level_subject(level, org, team) or _your_uid()
     found = server_call(
         "PUT",
