@@ -107,7 +107,9 @@ class TestWordmark:
     def test_the_terminal_writes_the_librarys_name(self) -> None:
         assert AGENT_WORDMARK == "Agent Runtimes"
 
-    def test_the_title_is_the_first_line_in_the_welcome_box_and_bare_in_about(self) -> None:
+    def test_the_title_is_the_first_line_in_the_welcome_box_and_bare_in_about(
+        self,
+    ) -> None:
         from io import StringIO
 
         from rich.console import Console
