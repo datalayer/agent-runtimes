@@ -35,7 +35,11 @@ describe('a benchmark as a Stage', () => {
     expect(benchmarkStageOf('nobody')).toBeUndefined();
     expect(listBenchmarkStages().map(stage => stage.id)).toEqual([
       'accounting-permissions',
+      'shared-accounting',
     ]);
+    expect(isPlayableBenchmark(getBenchmarkSpec('shared-accounting'))).toBe(
+      true,
+    );
   });
 
   it('reads the same through its Stage, its id, or the benchmark itself', () => {

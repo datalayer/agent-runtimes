@@ -837,7 +837,8 @@ def test_the_generated_catalogue_carries_the_play_and_the_stage_names_its_benchm
         mode="json", by_alias=True
     )
     assert [one.id for one in list_benchmark_specs() if one.play is not None] == [
-        "accounting-permissions"
+        "accounting-permissions",
+        "shared-accounting",
     ]
     stage = get_stage("accounting-permissions")
     assert stage is not None

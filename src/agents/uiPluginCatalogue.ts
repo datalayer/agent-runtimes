@@ -81,6 +81,7 @@ export const UI_PLUGIN_MODULES: Record<
   'earth-index': () => import('./plugins/earth-index'),
   'earth-scenes': () => import('./plugins/earth-scenes'),
   'input-prompt': () => import('./plugins/input-prompt'),
+  'invoice-approval': () => import('./plugins/invoice-approval'),
   'linkedin-link': () => import('./plugins/linkedin-link'),
   'linkedin-post-preview': () => import('./plugins/linkedin-post-preview'),
   models: () => import('./plugins/models'),

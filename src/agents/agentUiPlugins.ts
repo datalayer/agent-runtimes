@@ -51,6 +51,7 @@ import {
   awsSavingsBadgePlugin,
 } from './plugins/aws-savings-badge';
 import { BankReconciliationPlugin } from './plugins/bank-reconciliation';
+import { InvoiceApprovalPlugin } from './plugins/invoice-approval';
 import { BelgianFederalPlugin } from './plugins/belgian-federal';
 import {
   ComposerPortalButton,
@@ -206,6 +207,11 @@ export const AGENT_UI_PLUGINS: Readonly<Record<string, AgentUiPlugin>> = {
   'bank-reconciliation': {
     needsConnection: false,
     message: BankReconciliationPlugin,
+  },
+  // The shared accounting agent: one company's invoices, approved per draft.
+  'invoice-approval': {
+    needsConnection: false,
+    message: InvoiceApprovalPlugin,
   },
   'trial-balance': { needsConnection: false, message: TrialBalancePlugin },
   'vat-summary': { needsConnection: false, message: VatSummaryPlugin },

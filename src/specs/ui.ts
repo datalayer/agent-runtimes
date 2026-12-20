@@ -2414,6 +2414,35 @@ export const INPUT_PROMPT_UI_0_0_1: UISpec = {
   components: [],
 };
 
+export const INVOICE_APPROVAL_UI_0_0_1: UISpec = {
+  id: 'invoice-approval',
+  version: '0.0.1',
+  name: 'Invoice approval',
+  description:
+    "The invoices of the session's company as the agent read them in Odoo, with Approve on each draft; each approval is sent back as your next turn and the agent posts that invoice through its tools (show_invoices).",
+  emoji: '🧾',
+  octicon: 'file',
+  plugin: '@datalayer/agent-plugin-invoice-approval',
+  folder: 'invoice-approval',
+  implementation: {
+    package: '@datalayer/agent-runtimes',
+    module: 'lib/agents/plugins/invoice-approval',
+    export: 'InvoiceApprovalPlugin',
+    kind: 'plugin',
+  },
+  contributions: {
+    slots: [],
+    points: ['reactor.ui.renderer', 'reactor.ui.toolBinding'],
+    commands: [],
+  },
+  contributionPoints: [],
+  settings: {},
+  renderers: [],
+  placements: ['message'],
+  catalog: '',
+  components: [],
+};
+
 export const LINKEDIN_LINK_UI_0_0_1: UISpec = {
   id: 'linkedin-link',
   version: '0.0.1',
@@ -4105,6 +4134,7 @@ export const UI_CATALOGUE: Record<string, UISpec> = {
   'earth-index': EARTH_INDEX_UI_0_0_1,
   'earth-scenes': EARTH_SCENES_UI_0_0_1,
   'input-prompt': INPUT_PROMPT_UI_0_0_1,
+  'invoice-approval': INVOICE_APPROVAL_UI_0_0_1,
   'linkedin-link': LINKEDIN_LINK_UI_0_0_1,
   'linkedin-post-preview': LINKEDIN_POST_PREVIEW_UI_0_0_1,
   models: MODELS_UI_0_0_1,

@@ -14,6 +14,7 @@ from typing import Any, Callable, Dict, List, Literal, Mapping, Optional, Union
 from agent_runtimes.types import (
     ComponentBindingsSpec,
     ComponentSpec,
+    UiBackendImplementationSpec,
     UiContributionsSpec,
     UiImplementationSpec,
     UISpec,
@@ -2385,6 +2386,37 @@ INPUT_PROMPT_UI_0_0_1 = UISpec(
     components=[],
 )
 
+INVOICE_APPROVAL_UI_0_0_1 = UISpec(
+    id="invoice-approval",
+    version="0.0.1",
+    name="Invoice approval",
+    description="The invoices of the session's company as the agent read them in Odoo, with Approve on each draft; each approval is sent back as your next turn and the agent posts that invoice through its tools (show_invoices).",
+    emoji="🧾",
+    octicon="file",
+    plugin="@datalayer/agent-plugin-invoice-approval",
+    folder="invoice-approval",
+    implementation=UiImplementationSpec(
+        package="@datalayer/agent-runtimes",
+        module="lib/agents/plugins/invoice-approval",
+        export="InvoiceApprovalPlugin",
+        kind="plugin",
+    ),
+    per=None,
+    contributions=UiContributionsSpec(
+        slots=[],
+        points=["reactor.ui.renderer", "reactor.ui.toolBinding"],
+        commands=[],
+    ),
+    contribution_points=[],
+    settings={},
+    renderers=[],
+    placements=["message"],
+    header=None,
+    supersedes=[],
+    catalog="",
+    components=[],
+)
+
 LINKEDIN_LINK_UI_0_0_1 = UISpec(
     id="linkedin-link",
     version="0.0.1",
@@ -4072,6 +4104,7 @@ UI_CATALOGUE: Dict[str, UISpec] = {
     "earth-index": EARTH_INDEX_UI_0_0_1,
     "earth-scenes": EARTH_SCENES_UI_0_0_1,
     "input-prompt": INPUT_PROMPT_UI_0_0_1,
+    "invoice-approval": INVOICE_APPROVAL_UI_0_0_1,
     "linkedin-link": LINKEDIN_LINK_UI_0_0_1,
     "linkedin-post-preview": LINKEDIN_POST_PREVIEW_UI_0_0_1,
     "models": MODELS_UI_0_0_1,

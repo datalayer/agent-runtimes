@@ -274,7 +274,7 @@ def test_a_member_that_cannot_play_makes_the_beat_not_run_with_why(scene: Any) -
     stage = stage_of(scene, cast())
     stage.members[
         "accounting"
-    ].reason = "Bookkeeper is not set up: The MCP server odoo-accounting needs DATALAYER_ODOO_URL."
+    ].reason = "Bookkeeper is not set up: The MCP server odoo-accounting needs DATALAYER_API_KEY."
     verdict = asyncio.run(rehearse(scene, stage, where="here"))
     assert [beat.state for beat in verdict.beats] == [NOT_RUN] * 4
     assert verdict.beats[0].says == stage.members["accounting"].reason

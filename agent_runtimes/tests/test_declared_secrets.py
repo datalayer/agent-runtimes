@@ -938,6 +938,43 @@ def test_the_catalogue_declares_nothing_reserved_but_what_it_may() -> None:
         assert not any(is_reserved(env_name(n)) for n in spec.envvars), skill
 
 
+#: The person's Odoo: read by the gateway of their secrets in IAM, never a runtime's.
+_ODOO_SECRET = re.compile(r"ODOO", re.IGNORECASE)
+
+
+def test_no_server_declares_an_odoo_secret_for_the_runtime() -> None:
+    """The gateway reads the Odoo url and key; a runtime is never given them."""
+    import yaml
+
+    for server, names in _catalogue_declares().items():
+        odoo = sorted(name for name in names if _ODOO_SECRET.search(name))
+        assert not odoo, f"{server} declares {odoo} as runtime envvars"
+    specs = (
+        Path(__file__).resolve().parents[2]
+        / "agentspecs"
+        / "agentspecs"
+        / "mcp-servers"
+    )
+    read = sorted(specs.glob("*.yaml"))
+    assert read, specs
+    for path in read:
+        spec = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        declared = [env_name(ref) for ref in spec.get("envvars") or []]
+        declared += list((spec.get("env") or {}).keys())
+        declared += [env_name(ref) for ref in spec.get("optional_envvars") or []]
+        odoo = sorted(name for name in declared if _ODOO_SECRET.search(str(name)))
+        assert not odoo, f"{path.name} declares {odoo} as runtime envvars"
+    assert not {n for n in CATALOGUE_MAY_DECLARE if _ODOO_SECRET.search(n)}
+
+
+@pytest.mark.parametrize("name", ["DATALAYER_ODOO_API_KEY", "DATALAYER_ODOO_URL"])
+def test_a_catalogue_server_declaring_the_odoo_key_is_refused_on_a_deployment(
+    name: str,
+) -> None:
+    with pytest.raises(ReservedSecretName):
+        refuse_server_names("odoo-accounting", [name], from_catalogue=True, held=True)
+
+
 @pytest.mark.parametrize(
     "server",
     [

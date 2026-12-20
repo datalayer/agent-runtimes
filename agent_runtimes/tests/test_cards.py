@@ -106,6 +106,78 @@ def test_the_accountants_cards_compute_their_figures():
     assert (vat["due"], vat["deductible"], vat["net"]) == (210.0, 60.0, 150.0)
 
 
+_INVOICES = [
+    {
+        "id": 42,
+        "number": "INV/2026/0042",
+        "partner": "Sample Supplies",
+        "date": "2026-12-01",
+        "due_date": "2026-12-31",
+        "total": 1210,
+        "currency": "EUR",
+        "state": "draft",
+        "payment_state": "not_paid",
+        "company": "Sample Company A",
+    },
+    {
+        "id": 43,
+        "number": "INV/2026/0043",
+        "partner": "Sample Services",
+        "total": 99.999,
+        "state": "draft",
+        "company": "Sample Company A",
+    },
+    {
+        "id": 41,
+        "number": "INV/2026/0041",
+        "partner": "Sample Supplies",
+        "total": 50,
+        "currency": "EUR",
+        "state": "posted",
+        "payment_state": "paid",
+    },
+]
+
+
+def test_the_invoices_card_names_its_company_and_sums_the_drafts_here():
+    shown = cards.show_invoices(_INVOICES, "Sample Company A", currency="EUR")
+    assert shown["shown"] == "invoices"
+    assert shown["company"] == "Sample Company A"
+    assert [invoice["id"] for invoice in shown["invoices"]] == ["42", "43", "41"]
+    # An invoice that does not name its company or currency takes the session's.
+    assert {invoice["company"] for invoice in shown["invoices"]} == {"Sample Company A"}
+    assert shown["invoices"][1]["currency"] == "EUR"
+    assert shown["drafts"] == 2
+    assert shown["draft_totals"] == [{"currency": "EUR", "total": 1310.0}]
+
+
+def test_the_invoices_card_shows_an_empty_company():
+    shown = cards.show_invoices([], "Sample Company B")
+    assert shown["invoices"] == [] and shown["drafts"] == 0
+    assert shown["draft_totals"] == []
+
+
+def test_the_invoices_card_refuses_another_company_and_what_it_cannot_show():
+    other = [*_INVOICES, {**_INVOICES[0], "id": 50, "company": "Sample Company B"}]
+    refused = cards.show_invoices(other, "Sample Company A")
+    assert refused.startswith("Refused: the invoices")
+    assert "Sample Company B" in refused and "Sample Company A only" in refused
+    assert "session's company" in cards.show_invoices(_INVOICES, " ")
+    assert "own id" in cards.show_invoices(
+        [_INVOICES[0], _INVOICES[0]], "Sample Company A"
+    )
+    assert "state" in cards.show_invoices(
+        [{**_INVOICES[0], "state": "approved"}], "Sample Company A"
+    )
+    assert "total" in cards.show_invoices(
+        [{"id": 1, "state": "draft"}], "Sample Company A"
+    )
+    assert "at most" in cards.show_invoices(
+        [{**_INVOICES[0], "id": n} for n in range(51)], "Sample Company A"
+    )
+    assert "is a list" in cards.show_invoices("INV/1", "Sample Company A")  # type: ignore[arg-type]
+
+
 def test_the_traveller_and_terra_cards_order_and_complete_their_data():
     options = cards.show_trip_options(
         [{"title": "Lisbon"}, {"title": "Porto", "currency": "USD"}], "EUR"
@@ -205,6 +277,7 @@ def test_each_show_tool_is_a_catalogue_backend_tool_bringing_its_card():
         ("show-comparison", "show_comparison", "product-comparison"),
         ("show-basket", "show_basket", "shopping-basket"),
         ("show-reconciliation", "show_reconciliation", "bank-reconciliation"),
+        ("show-invoices", "show_invoices", "invoice-approval"),
         ("show-trial-balance", "show_trial_balance", "trial-balance"),
         ("show-vat-summary", "show_vat_summary", "vat-summary"),
         ("show-trip-options", "show_trip_options", "trip-options"),

@@ -23,13 +23,16 @@ const idOf = (ref: string): string => {
 };
 
 describe('the Stage catalogue', () => {
-  it('holds fifteen stages: twelve scenes, one agent, one battle, one benchmark', () => {
-    expect(Object.keys(STAGE_CATALOGUE)).toHaveLength(15);
+  it('holds sixteen stages: twelve scenes, one agent, one battle, two benchmarks', () => {
+    expect(Object.keys(STAGE_CATALOGUE)).toHaveLength(16);
     const kinds = listStages().map(stage => stageKindOf(stage));
     expect(kinds.filter(kind => kind === 'scene')).toHaveLength(12);
     expect(kinds.filter(kind => kind === 'agent')).toEqual(['agent']);
     expect(kinds.filter(kind => kind === 'battle')).toEqual(['battle']);
-    expect(kinds.filter(kind => kind === 'benchmark')).toEqual(['benchmark']);
+    expect(kinds.filter(kind => kind === 'benchmark')).toEqual([
+      'benchmark',
+      'benchmark',
+    ]);
   });
 
   it('stages what the catalogue holds, one thing each', () => {
@@ -113,5 +116,16 @@ describe('the Stage catalogue', () => {
       {},
       ['example', 'demo', 'benchmark'],
     ]);
+  });
+
+  it('puts the shared accounting benchmark on stage, private, at no deployment yet', () => {
+    const stage = getStage('shared-accounting');
+    expect([
+      stage?.benchmark,
+      stage?.scene,
+      stage?.emoji,
+      stage?.public,
+      stage?.deployments,
+    ]).toEqual(['shared-accounting:0.0.1', '', '📋', false, {}]);
   });
 });

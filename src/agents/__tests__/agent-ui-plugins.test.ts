@@ -150,6 +150,9 @@ describe('the seed agents’ UI', () => {
     expect(agentUiIdsOf('terra')).toEqual(
       expect.arrayContaining(['earth-scenes', 'earth-index']),
     );
+    expect(agentUiIdsOf('shared-accounting')).toEqual(
+      expect.arrayContaining(['invoice-approval', 'odoo-context']),
+    );
     expect(agentUiIdsOf('clouder')).toContain('aws-savings');
   });
 

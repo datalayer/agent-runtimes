@@ -1425,13 +1425,10 @@ ODOO_ACCOUNTING_MCP_SERVER_0_0_1 = MCPServer(
     headers={
         "Authorization": "Bearer ${DATALAYER_API_KEY}",
     },
-    required_env_vars=[
-        "DATALAYER_API_KEY:0.0.1",
-        "DATALAYER_ODOO_URL:0.0.1",
-        "DATALAYER_ODOO_API_KEY:0.0.1",
-    ],
+    required_env_vars=["DATALAYER_API_KEY:0.0.1"],
     ui=[
         {"plugin": "bank-reconciliation", "renderer": "a2ui"},
+        {"plugin": "invoice-approval"},
         {"plugin": "trial-balance"},
         {"plugin": "vat-summary"},
         {"plugin": "odoo-context"},
@@ -1543,11 +1540,7 @@ ODOO_MCP_SERVER_0_0_1 = MCPServer(
     headers={
         "Authorization": "Bearer ${DATALAYER_API_KEY}",
     },
-    required_env_vars=[
-        "DATALAYER_API_KEY:0.0.1",
-        "DATALAYER_ODOO_URL:0.0.1",
-        "DATALAYER_ODOO_API_KEY:0.0.1",
-    ],
+    required_env_vars=["DATALAYER_API_KEY:0.0.1"],
     ui=[
         {"plugin": "bank-reconciliation", "renderer": "a2ui"},
         {"plugin": "trial-balance"},

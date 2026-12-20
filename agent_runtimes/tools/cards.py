@@ -5,7 +5,7 @@
 
 Each tool takes what the agent wants the person to see — the Shopper's
 comparison and basket, the Accountant's reconciliation, trial balance and VAT,
-the Traveller's options, their map, itinerary and budget, Terra's scenes and index — checks
+the shared accounting agent's invoices, the Traveller's options, their map, itinerary and budget, Terra's scenes and index — checks
 it, and answers it normalized under ``shown``. The page draws the call with the
 agent's own UI plugin (agent-runtimes ``src/agents/plugins/<id>``, bound to the
 tool by name), from the arguments while the call runs and from the answer once
@@ -30,6 +30,7 @@ __all__ = [
     "show_basket",
     "show_comparison",
     "show_index_result",
+    "show_invoices",
     "show_itinerary",
     "show_reconciliation",
     "show_scenes",
@@ -262,6 +263,101 @@ def show_reconciliation(lines: List[Dict[str, Any]], currency: str) -> Any:
         "lines": shown,
         "currency": currency.strip(),
         "matched": sum(1 for row in rows if row.invoice),
+    }
+
+
+class _Invoice(_Row):
+    id: str = Field(min_length=1)
+    number: str = ""
+    partner: str = ""
+    date: str = ""
+    due_date: str = ""
+    total: float
+    currency: str = ""
+    state: Literal["draft", "posted", "cancel"]
+    payment_state: Literal[
+        "not_paid", "in_payment", "paid", "partial", "reversed", "invoicing_legacy", ""
+    ] = ""
+    company: str = ""
+
+    @field_validator("id", mode="before")
+    @classmethod
+    def _id_as_words(cls, value: Any) -> Any:
+        # Odoo's record ids are numbers: a card keeps them as words.
+        return str(value) if isinstance(value, int) else value
+
+
+def show_invoices(
+    invoices: List[Dict[str, Any]], company: str, currency: str = ""
+) -> Any:
+    """Show the person the invoices of the session's company, Approve on each draft.
+
+    An approval comes back as the person's next turn, naming the invoice's
+    Odoo id: post it then, and only then, with ``odoo_accounting_post_invoice``.
+    The card posts nothing, and it offers no other company.
+
+    Args:
+        invoices: ``{id, number, partner, date, due_date, total, currency,
+            state, payment_state, company}`` each, as
+            ``odoo_accounting_list_invoices`` gave them: ``id`` Odoo's record
+            id, ``state`` ``draft``, ``posted`` or ``cancel``. Empty when the
+            company has none.
+        company: The session's company, as Odoo named it: the card's header.
+            Every invoice that names a company names this one.
+        currency: The currency of an invoice that does not say its own.
+
+    Returns:
+        ``{"shown": "invoices", "company", "invoices", "drafts",
+        "draft_totals"}`` — the drafts' totals summed here, per currency —, or
+        a sentence starting ``Refused``.
+    """
+    company = (company or "").strip()
+    if not company:
+        return (
+            "Refused: the invoices were not shown (company is the session's company)."
+        )
+    if not isinstance(invoices, list):
+        return "Refused: the invoices were not shown (invoices is a list)."
+    rows: List[_Invoice] = []
+    if invoices:
+        try:
+            rows = _rows(invoices, _Invoice, "invoices")
+        except ValidationError as error:
+            return _refusal("The invoices", error)
+        except ValueError as error:
+            return f"Refused: the invoices were not shown ({error})."
+    ids = [row.id for row in rows]
+    if len(set(ids)) != len(ids):
+        return "Refused: the invoices were not shown (each invoice has its own id)."
+    others = sorted(
+        {row.company for row in rows if row.company and row.company != company}
+    )
+    if others:
+        return (
+            "Refused: the invoices were not shown (they are the invoices of "
+            f"{company} only, and some name {', '.join(others)})."
+        )
+    fallback = (currency or "").strip()
+    shown = []
+    totals: Dict[str, float] = {}
+    for row in rows:
+        invoice = row.model_dump()
+        invoice["currency"] = row.currency or fallback
+        invoice["total"] = _cents(row.total)
+        invoice["company"] = company
+        shown.append(invoice)
+        if row.state == "draft":
+            key = invoice["currency"]
+            totals[key] = _cents(totals.get(key, 0.0) + row.total)
+    return {
+        "shown": "invoices",
+        "company": company,
+        "currency": fallback,
+        "invoices": shown,
+        "drafts": sum(1 for row in rows if row.state == "draft"),
+        "draft_totals": [
+            {"currency": key, "total": total} for key, total in totals.items()
+        ],
     }
 
 
