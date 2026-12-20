@@ -7,6 +7,13 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.62
+
+- **Benchmarks run as Stages**: a Stage may name a benchmark (`benchmark:`) and plays it case by case, its people simulated, with `agent stages ls|show|rehearse` (locally, or on Datalayer with `--cloud`, an address per member and a key per person); the verdict counts cases. Documented at <https://agent-runtimes.datalayer.tech/scenes/benchmark-stages>. `agent scenes from-benchmark` is gone. Needs `agentspecs>=0.5.36`.
+- **A person's own key reaches the gateway**: over A2A, a spec connection declared `as: user` is called with the person's bearer, so the gateway decides each call for the person who asked.
+- **Held calls**: a call the gateway holds for an approval ends the turn with a plain sentence; at the person's next turn it is resumed once if it was approved.
+- **Tests**: no test leaves its run's session to the next.
+
 ## 1.13.61
 
 - **A Battle's runs are counted apart from a visitor's own**: on an agent served over A2A open to visitors, a run whose visitor token names a Battle of the catalogue is counted against a visitor's Battle runs a day (`AGENT_RUNTIMES_A2A_BATTLE_VISITOR_TURNS`, 12), not against the few runs a visitor has without an account (`AGENT_RUNTIMES_A2A_VISITOR_TURNS`, 3). One play asks a scene's member once per racer, so a second play the same day left the racers without their member. A Battle's runs still count toward the owner's ceiling for all visitors, and `agents a2a` says the allowance (`battle_turns_a_visitor`).
