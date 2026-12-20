@@ -1,7 +1,7 @@
 name: Fix License Headers
 
 on:
-  pull_request_target:
+  pull_request:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -9,6 +9,8 @@ concurrency:
     
 jobs:
   header-license-fix:
+    # Only for branches of this repository: a fork's pull request has no write token.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
 
     permissions:
