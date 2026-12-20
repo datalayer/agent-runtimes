@@ -206,6 +206,25 @@ def _no_start_lists_datalayer_s_sessions(monkeypatch: Any) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _no_test_leaves_its_session_to_the_next() -> Iterator[None]:
+    """No test leaves the session of its run to the next test.
+
+    A recorder started in a test sets the run's session for the rest of the
+    process; the next test's gateway requests then carried that session.
+
+    Yields
+    ------
+    None
+        Control to the test; after it, the session is the default again.
+    """
+    from agent_runtimes.agents import record
+
+    token = record._SESSION.set("")
+    yield
+    record._SESSION.reset(token)
+
+
+@pytest.fixture(autouse=True)
 def _no_test_writes_a_scene_s_rehearsal() -> Iterator[None]:
     """No test writes a scene's kept rehearsal in the installed agentspecs.
 

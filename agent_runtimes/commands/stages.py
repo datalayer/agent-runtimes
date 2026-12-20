@@ -165,7 +165,7 @@ def stages_show(
         help="Print the play as JSON: agent, systems, people, policy, cases.",
     ),
 ) -> None:
-    """What a benchmark Stage plays: its agent, its people, each case with its policy and its turns."""
+    """What a benchmark Stage plays: its agent, its people, and each case with its policy."""
     stage_id, card = benchmark_stage_of(stage_name)
     play = card.play
     if as_json:

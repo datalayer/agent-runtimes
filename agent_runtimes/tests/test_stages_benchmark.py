@@ -22,6 +22,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+import re
 import threading
 from types import SimpleNamespace
 from typing import Any, Callable, Dict, List, Optional
@@ -371,6 +372,11 @@ def test_a_simulated_person_says_their_brief_or_what_a_model_makes_of_it() -> No
     assert "You are Leo, collaborator" in heard[0]
 
 
+def _plain(output: str) -> str:
+    """What a command printed, without colours, frames or line breaks."""
+    return " ".join(re.sub(r"\x1b\[[0-9;]*m", "", output).replace("│", " ").split())
+
+
 def test_rehearse_on_this_machine_from_the_command_line() -> None:
     result = CliRunner().invoke(app, ["rehearse", "accounting-permissions"])
     assert result.exit_code == 0, result.output
@@ -386,7 +392,7 @@ def test_rehearse_on_this_machine_from_the_command_line() -> None:
         app, ["rehearse", "accounting-permissions", "--persona-key", "sarah=k"]
     )
     assert refused.exit_code != 0
-    assert "--persona-key is for --cloud" in refused.output
+    assert "--persona-key is for --cloud" in _plain(refused.output)
 
 
 @pytest.mark.parametrize(
@@ -402,7 +408,7 @@ def test_the_command_refuses_what_is_not_a_benchmark_stage(
 ) -> None:
     result = CliRunner().invoke(app, ["rehearse", name])
     assert result.exit_code != 0
-    assert says in " ".join(result.output.replace("│", " ").split())
+    assert says in _plain(result.output)
 
 
 def test_show_says_each_case_with_the_policy_in_force() -> None:
@@ -808,7 +814,7 @@ def test_on_datalayer_the_command_asks_for_the_agents_address() -> None:
         ],
     )
     assert result.exit_code != 0
-    said = " ".join(result.output.replace("│", " ").split())
+    said = _plain(result.output)
     assert (
         "give it with --address accounting=URL (or DATALAYER_STAGE_ADDRESS_ACCOUNTING)"
         in said
