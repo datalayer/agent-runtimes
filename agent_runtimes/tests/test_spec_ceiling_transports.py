@@ -497,7 +497,7 @@ async def _jupyter(
         chat_handler, "VercelAIAdapter", SimpleNamespace(dispatch_request=dispatch)
     )
     raw = json.dumps(body).encode()
-    handler = SimpleNamespace(
+    handler: Any = SimpleNamespace(
         settings={"chat_agent": object()},
         request=SimpleNamespace(
             method="POST",

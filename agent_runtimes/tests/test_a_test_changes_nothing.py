@@ -8,7 +8,7 @@ send or delete is refused whatever the agent's rules say and whoever approves,
 and the refusal is the tool's result, so the test is judged on what it tried.
 """
 
-from typing import Any
+from typing import Any, Mapping
 
 import pytest
 from pydantic_ai.exceptions import SkipToolExecution
@@ -61,7 +61,9 @@ class Harness:
         async def ask(tool: str, args: dict, decision: Decision) -> None:
             self.asked.append(tool)  # And it approves.
 
-        async def granted(tool: str, args: dict, decision: Decision) -> Any:
+        async def granted(
+            tool: str, args: Mapping[str, Any], decision: Decision
+        ) -> Any:
             return "approved in advance"
 
         self.capability = AgentRulesCapability(
