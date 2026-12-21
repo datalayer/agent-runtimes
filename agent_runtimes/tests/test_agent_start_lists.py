@@ -377,7 +377,7 @@ class Client:
 
 @pytest.fixture()
 def datalayer(monkeypatch: pytest.MonkeyPatch) -> Any:
-    """Runtimes and ai-agents stood in by one transport, each call recorded."""
+    """Stand in for runtimes and ai-agents with one transport, recording each call."""
     monkeypatch.setenv("DATALAYER_RUNTIMES_URL", "http://runtimes.test")
     monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "http://ai-agents.test")
     world: Dict[str, Any] = {

@@ -2461,7 +2461,7 @@ async def export_conversation(
     whose = str((exported.get("details") or {}).get("scope") or "")
     if readonly:
         return {**exported, "owner_uid": whose, "readonly": True}
-    if held:
+    if held and live is not None:
         reader = live.opened_by
     return _told_owner_reads(exported, instance, reader)
 

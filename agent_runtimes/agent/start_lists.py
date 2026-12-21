@@ -146,8 +146,12 @@ class StartLists:
 
 
 class GoOnWith(Exception):
-    """A pick `agent` goes on with as ``agent <arguments>`` (``--resume <address>``):
-    a session or an agent whose runtime the start does not reach itself."""
+    """
+    A pick `agent` goes on with as ``agent <arguments>``.
+
+    The arguments are ``--resume <address>``: a session, or an agent whose
+    runtime the start does not reach itself.
+    """
 
     def __init__(self, arguments: List[str]) -> None:
         super().__init__(" ".join(arguments))
@@ -483,9 +487,12 @@ def _table(
     flex: int,
     width: int,
 ) -> List[str]:
-    """Rows as aligned columns, two spaces apart, the whole no wider than
-    ``width``: each column as wide as its widest cell up to its cap, the
-    ``flex`` column taking what is left (at least 8), each cut with an ellipsis.
+    """
+    Lay rows out as aligned columns, two spaces apart.
+
+    The whole is no wider than ``width``: each column as wide as its widest
+    cell up to its cap, the ``flex`` column taking what is left (at least 8),
+    each cut with an ellipsis.
     """
     natural = [
         max([len(header[i])] + [len(row[i]) for row in rows])
@@ -514,8 +521,11 @@ def _table(
 
 
 def _reachable(running: Sequence[Any]) -> Dict[str, Any]:
-    """The agent runtimes a terminal reaches, by lowercase uid: never a
-    deployment's, which serves that agent's own address only."""
+    """
+    Index the agent runtimes a terminal reaches by lowercase uid.
+
+    Never a deployment's, which serves that agent's own address only.
+    """
     from agent_runtimes.agent.launch import is_agent_runtime
 
     return {
@@ -631,14 +641,18 @@ def start_choices_of(
         # Two agents of one name are told apart by the end of their uid.
         names = Counter(row.name for row in lists.agents)
         cells = []
-        for row in lists.agents:
-            action, why = agent_action(row, running)
+        for agent_row in lists.agents:
+            action, why = agent_action(agent_row, running)
             cells.append(
                 [
-                    state_said(row.state, row.phase),
-                    f"{row.name} ·{row.uid[-5:]}" if names[row.name] > 1 else row.name,
+                    state_said(agent_row.state, agent_row.phase),
+                    (
+                        f"{agent_row.name} ·{agent_row.uid[-5:]}"
+                        if names[agent_row.name] > 1
+                        else agent_row.name
+                    ),
                     "you",
-                    row.runs_for,
+                    agent_row.runs_for,
                     why or action,
                 ]
             )
@@ -650,12 +664,12 @@ def start_choices_of(
             room,
         )
         choices.append((header, SEPARATOR))
-        for row, text in zip(lists.agents, lines):
-            value = f"agent:{row.uid}"
-            why = agent_action(row, running)[1]
+        for agent_row, text in zip(lists.agents, lines):
+            value = f"agent:{agent_row.uid}"
+            why = agent_action(agent_row, running)[1]
             add(text, value, why)
             if not why:
-                picks[value] = ("agent", row)
+                picks[value] = ("agent", agent_row)
     else:
         choices.append(("No agent of yours on Datalayer yet.", SEPARATOR))
 
