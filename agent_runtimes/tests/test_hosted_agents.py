@@ -474,6 +474,7 @@ def test_its_tests_run_with_the_safety_set_and_it_is_deployed_as_tested(
     kept = platform.drafts[uid]["state"]["validation"]
     assert kept == {
         "launchId": "l-1",
+        "evalsetId": "es-1",
         "launchNumber": None,
         "passRate": 1.0,
         "reportId": "",

@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.73
+
+- What 1.13.72 said: its release did not publish (one Python test still expected a validation record without its `evalsetId`).
+
 ## 1.13.72
 
 - Sessions: the agent's owner joins any session of the agent and posts in it (rename, fork and delete stay with its opener); every user message carries its author, stamped on the server, and the chat shows each one's face and name. Session rows say `joinable` (`readonly` is gone).
