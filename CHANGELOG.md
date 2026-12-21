@@ -7,6 +7,11 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.72
+
+- Sessions: the agent's owner joins any session of the agent and posts in it (rename, fork and delete stay with its opener); every user message carries its author, stamped on the server, and the chat shows each one's face and name. Session rows say `joinable` (`readonly` is gone).
+- A model answer stopped by its content filter ends the turn with a saved refusal, not an error.
+
 ## 1.13.71
 
 - What 1.13.70 said: its release did not publish (the embed's first load, 2,709.4 kB gzipped, was over its 2.7 MB budget). The budget is 2.8 MB: the growth is the composer's attachments and the regenerated catalogue, no new library.
