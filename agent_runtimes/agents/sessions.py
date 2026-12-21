@@ -64,6 +64,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextvars
 import hashlib
 import json
 import logging
@@ -87,6 +88,7 @@ from typing import (
     Mapping,
     Optional,
     Sequence,
+    Set,
     Tuple,
 )
 
@@ -175,6 +177,14 @@ from agent_runtimes.sessions import (
     turns_of,
 )
 from agent_runtimes.sessions import events as session_events
+from agent_runtimes.sessions.authors import (
+    AUTHOR_KEY,
+    author_of,
+    author_said,
+    enter_posting,
+    posting_as,
+    stamp_asked,
+)
 from agent_runtimes.sessions.capability import ulid_or_refused
 from agent_runtimes.types import AgentRecordSpec, AgentSpec
 from agent_runtimes.voice import VOICE_INTERRUPTED_EVENT, VOICE_SAY_EVENT
@@ -710,6 +720,47 @@ def _shows_id(message_id: str) -> str:
     return f"{message_id}-shows"
 
 
+#: Who posts the turn the current request drives: set by the route that
+#: authorized them (`set_request_poster`), read as a turn starts.
+_REQUEST_POSTER: "contextvars.ContextVar[Optional[Caller]]" = contextvars.ContextVar(
+    "session_request_poster", default=None
+)
+
+
+def set_request_poster(caller: Optional[Caller]) -> None:
+    """Say who posts the turns the current request drives.
+
+    The session's creator, or the agent's owner who joined it: the person's
+    messages of the turn are stamped with them (`sessions.authors`), and the
+    turn's tools act in their name (`LiveSession.acts_as`, set by the same
+    route).
+
+    Parameters
+    ----------
+    caller : Caller or None
+        The request's authorized caller; ``None`` says nobody (the turn is
+        then its opener's).
+    """
+    _REQUEST_POSTER.set(caller)
+
+
+def request_poster(live: "LiveSession") -> Caller:
+    """Who posts the turn the current request drives in ``live``: the caller
+    its route said (`set_request_poster`), else who opened it.
+
+    Parameters
+    ----------
+    live : LiveSession
+        The session the turn is of.
+
+    Returns
+    -------
+    Caller
+        The turn's poster.
+    """
+    return _REQUEST_POSTER.get() or live.opened_by
+
+
 # --- the session ----------------------------------------------------------------
 
 
@@ -804,6 +855,8 @@ class LiveSession:
     )
     """How many turns a protocol's own adapter runs now (`chat_turn`)."""
     _turn_via: str = field(default="", init=False, repr=False)
+    _joiners: Set[str] = field(default_factory=set, init=False, repr=False)
+    """The persons the agent's owner check let join it (`joined_by`): they press in it on the ui socket too."""
     """Which way the turn under way came, when not its opener's own (`via_of_caller`): spoken, ``voice``."""
 
     # --- what the session is -----------------------------------------------------
@@ -1313,13 +1366,15 @@ class LiveSession:
     # --- what its code says, in the conversation ----------------------------------
 
     def _said_by_person(self, text: str, message_id: str = "") -> None:
-        """The person's words, in the conversation; saved as the turn ends."""
-        self.history.messages.append(
-            ModelRequest(
-                parts=[UserPromptPart(text)],
-                metadata={"id": message_id or _new_id(), "agent": self.agent_spec},
-            )
+        """The person's words, in the conversation, stamped with the turn's
+        author (`sessions.authors`); saved as the turn ends.
+        """
+        said = ModelRequest(
+            parts=[UserPromptPart(text)],
+            metadata={"id": message_id or _new_id(), "agent": self.agent_spec},
         )
+        stamp_asked([said])
+        self.history.messages.append(said)
         self._unsaved = True
 
     def _said_by_agent(
@@ -1378,6 +1433,42 @@ class LiveSession:
             self.opened_by.kind,
             self.opened_by.uid,
             self.opened_by.visit,
+        )
+
+    def joined_by(self, caller: Caller) -> None:
+        """Say the agent's owner joined the session: a person the route found
+        to own its agent (`routes.agentspecs._may_drive`), who then presses
+        in it on the ui socket as its opener does. Its store scope stays its
+        opener's.
+
+        Parameters
+        ----------
+        caller : Caller
+            The agent's owner, a person.
+        """
+        if caller.kind == "person" and caller.uid:
+            self._joiners.add(caller.uid)
+
+    def pressed_by(self, caller: Caller) -> bool:
+        """Whether a caller presses in this session: who drives it
+        (`answers_to`), or the agent's owner who joined it (`joined_by`).
+
+        Parameters
+        ----------
+        caller : Caller
+            Who pressed.
+
+        Returns
+        -------
+        bool
+            True when the press is theirs to make.
+        """
+        if self.answers_to(caller):
+            return True
+        return (
+            caller.kind == "person"
+            and bool(caller.uid)
+            and (caller.uid in self._joiners)
         )
 
     # --- streaming -----------------------------------------------------------------
@@ -1496,6 +1587,8 @@ class LiveSession:
         # The caller's token, set by the route: what they allow is read with it.
         token = get_request_user_jwt() or ""
         turns_before = self.turns
+        # Who posted it: the person's messages of the turn are theirs.
+        author = author_of(request_poster(self))
 
         async def runner() -> None:
             """The turn, framed, its failure said on the stream."""
@@ -1507,6 +1600,7 @@ class LiveSession:
                 use_turn_token,
             )
 
+            enter_posting(author)
             # It remembers for whoever opened the session, each person apart,
             # a visitor not signed in nothing.
             remember_for(self.opened_by, token)
@@ -1921,7 +2015,7 @@ class LiveSession:
         (403 not offered, 422 unknown) — and kept for the run that runs it,
         which names it (``forwardedProps.agent.press``). Nothing runs here.
         """
-        if not self.answers_to(caller):
+        if not self.pressed_by(caller):
             raise UiActionRefused(f"Session {self.uid} is not yours to press in.")
         self.check_press(press)
         key = press.idempotency_id or secrets.token_urlsafe(12)
@@ -2953,6 +3047,7 @@ class LiveSession:
             bearer=bearer,
             turns_before=self.turns,
             run_id=_new_id(),
+            author=author_of(request_poster(self)),
         )
         self._title_from_turn(asked)
         self._chat_runs[turn.run_id] = turn
@@ -2974,7 +3069,9 @@ class LiveSession:
         try:
             conversation = await self.sessions.conversation(self.uid)
             conversation.messages.extend(earlier)
-            self.info = await self.sessions.save(conversation)
+            # The past a client holds is its poster's: never an author it says.
+            with posting_as(author_of(request_poster(self))):
+                self.info = await self.sessions.save(conversation)
             await self._reload()
         except SessionsRefused as refused:
             raise SessionRefused(refused.status, refused.reason) from None
@@ -3437,6 +3534,8 @@ class ChatTurn:
     bearer: str
     turns_before: int
     run_id: str
+    #: Who posted it (`sessions.authors.author_of`): its person's message is theirs.
+    author: Optional[Dict[str, Any]] = None
     #: Whether the session cancelled it (`stop`): stopped, interrupted, ended.
     stopped: bool = field(default=False, init=False)
     _ended: bool = field(default=False, init=False, repr=False)
@@ -3510,6 +3609,8 @@ class ChatTurn:
             # The adapter saves the run to the store: the capability's own
             # hook leaves it to it.
             _SAVING_ELSEWHERE.set(True)
+            # What the person asked is its poster's, whatever the client said.
+            enter_posting(self.author)
             try:
                 async for chunk in body:
                     failed = failed or _stream_error(chunk)
@@ -3610,7 +3711,7 @@ def owner_can_read(instance: Optional[Mapping[str, Any]], person: Caller) -> boo
 
     A person's or a host's person's session of an agent that is another
     account's (a collaborator's, on the owner's runtime): its owner reads it,
-    read-only, so the chat tells them.
+    and joins it to post in it, so the chat tells them.
     """
     if person.kind not in ("person", "host") or not person.uid:
         return False
@@ -3619,11 +3720,17 @@ def owner_can_read(instance: Optional[Mapping[str, Any]], person: Caller) -> boo
 
 
 def thread_of(messages: Sequence[Any]) -> List[Dict[str, Any]]:
-    """A conversation's messages as AG-UI messages, as a snapshot says them."""
-    return [
-        message.model_dump(mode="json", by_alias=True, exclude_none=True)
-        for message in _snapshot(messages)
-    ]
+    """A conversation's messages as AG-UI messages, as a snapshot says them:
+    each of the person's with its ``author`` (``null`` for one kept before
+    authors were stamped) and AG-UI's ``name``, the author's.
+    """
+    thread: List[Dict[str, Any]] = []
+    for message in _snapshot(messages):
+        said = message.model_dump(mode="json", by_alias=True, exclude_none=True)
+        if said.get("role") == "user":
+            said[AUTHOR_KEY] = getattr(message, AUTHOR_KEY, None)
+        thread.append(said)
+    return thread
 
 
 def _id_of(message: Any) -> str:
@@ -3681,7 +3788,17 @@ def _snapshot(messages: Sequence[Any]) -> List[Any]:
         if isinstance(message, ModelRequest) and any(
             isinstance(part, UserPromptPart) for part in message.parts
         ):
-            shown.append(UserMessage(id=message_id, content=_words_of(message)))
+            # Who said it (`sessions.authors`): AG-UI's own ``name``, and the
+            # whole author beside it; none for a message kept before.
+            author = author_said(message)
+            shown.append(
+                UserMessage(
+                    id=message_id,
+                    content=_words_of(message),
+                    name=(author or {}).get("name") or None,
+                    **{AUTHOR_KEY: author},
+                )
+            )
         elif isinstance(message, ModelResponse):
             text = _words_of(message)
             if text:

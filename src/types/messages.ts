@@ -92,6 +92,51 @@ export interface MessageSpeaker {
   initials?: string;
 }
 
+/** Who wrote a person's message: a signed-in person, or the local user of a runtime with no accounts. */
+export type MessageAuthorKind = 'person' | 'local';
+
+/**
+ * Who wrote a user message, stamped by the runtime on every message a person
+ * sends (`author` on the session's messages, the ui socket's full context,
+ * and Vercel AI's `metadata.author`). Several people write in one session
+ * when the agent's owner joins another person's: each message is drawn with
+ * its own author. Assistant messages have none.
+ */
+export interface MessageAuthor {
+  kind: MessageAuthorKind;
+  /** The person's uid (IAM), or the local user's id. */
+  uid: string;
+  /** The name shown beside the message. */
+  name: string;
+  /** Their handle, when they have one. */
+  handle: string | null;
+}
+
+/**
+ * An author as the runtime says it (`{kind, uid, name, handle}`), or `null`
+ * for anything else: a message stored before messages had authors.
+ */
+export function messageAuthorOf(raw: unknown): MessageAuthor | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return null;
+  }
+  const { kind, uid, name, handle } = raw as Record<string, unknown>;
+  if (
+    (kind !== 'person' && kind !== 'local') ||
+    typeof uid !== 'string' ||
+    !uid ||
+    typeof name !== 'string'
+  ) {
+    return null;
+  }
+  return {
+    kind,
+    uid,
+    name: name || uid,
+    handle: typeof handle === 'string' && handle ? handle : null,
+  };
+}
+
 /**
  * Core message interface
  */
@@ -123,6 +168,14 @@ export interface ChatMessage {
    * "<speaker> asks/steers <directedTo>"; ignored without `speaker`.
    */
   directedTo?: MessageSpeaker;
+
+  /**
+   * Who wrote this user message, as the runtime stamped it; `null` for a
+   * message stored before messages had authors, and none on an assistant's.
+   * `ChatMessageList` draws the author's avatar and name beside it, so the
+   * people writing in one session read apart.
+   */
+  author?: MessageAuthor | null;
 
   /**
    * `true` for a person's instruction to an agent already working, `false`

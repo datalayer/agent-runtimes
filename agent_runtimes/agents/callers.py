@@ -102,6 +102,9 @@ class Caller:
     #: For a person: their name, as their verified token's profile says it
     #: (`person_name`); ``""`` when it says none — never their uid.
     name: str = ""
+    #: For a person: their handle, as their verified token's profile says it
+    #: (`person_handle`); ``""`` when it says none.
+    handle: str = ""
     #: For a visitor: the catalogue Battle their token is played for, as
     #: ai-inference says it; ``""`` for none.
     battle: str = ""
@@ -227,6 +230,26 @@ def person_name(claims: Dict[str, Any]) -> str:
         return ""
     parts = [str(user.get(key) or "").strip() for key in ("firstName", "lastName")]
     return " ".join(part for part in parts if part)
+
+
+def person_handle(claims: Dict[str, Any]) -> str:
+    """A person's handle, as the profile their token carries says it
+    (``user.handle``); ``""`` when it says none.
+
+    Parameters
+    ----------
+    claims : dict
+        The claims of a token IAM accepted.
+
+    Returns
+    -------
+    str
+        The handle, or ``""``.
+    """
+    user = claims.get("user")
+    if not isinstance(user, dict):
+        return ""
+    return str(user.get("handle") or "").strip()
 
 
 def _platform_url(name: str) -> str:
@@ -367,6 +390,7 @@ class CallerVerifier:
                     kind="person",
                     uid=str(claims.get("sub") or claims.get("uid") or ""),
                     name=person_name(claims),
+                    handle=person_handle(claims),
                 )
         if status in (401, 403, 404):
             raise CallerRefused(401, "The platform does not accept this token.")

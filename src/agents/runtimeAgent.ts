@@ -142,21 +142,34 @@ export type RuntimeSessions = {
   agentUid: string;
   /** Whether the agent keeps its conversations as sessions. */
   capable: boolean;
-  /** The most recently active session, to go on with; `''` when there is none yet. */
+  /** The caller's own most recently active session, to go on with; `''` when there is none yet. */
   held: string;
-  /** The caller's sessions of the agent, most recently active first. */
+  /**
+   * The caller's sessions of the agent, most recently active first; with
+   * `everyone` (the agent's owner), every person's, another's `joinable`.
+   */
   sessions: AgentSessionInfo[];
 };
 
-/** The caller's sessions of an agent, most recently active first (`GET …/api/v1/agents/{agent_uid}/sessions`). */
+/**
+ * The caller's sessions of an agent, most recently active first
+ * (`GET …/api/v1/agents/{agent_uid}/sessions`). With `everyone`, for the
+ * agent's owner alone, every person's (`?everyone=true`): the owner may
+ * join another's and write in it.
+ */
 export async function readAgentSessions({
   baseUrl,
   agentUid,
   token,
+  everyone = false,
   fetcher = fetch,
-}: Asked & { agentUid: string }): Promise<AgentSessionInfo[]> {
+}: Asked & {
+  agentUid: string;
+  everyone?: boolean;
+}): Promise<AgentSessionInfo[]> {
   const base = baseUrl.replace(/\/+$/, '');
-  const listed = await fetcher(`${base}${sessionsPathOf(agentUid)}`, {
+  const query = everyone ? '?everyone=true' : '';
+  const listed = await fetcher(`${base}${sessionsPathOf(agentUid)}${query}`, {
     headers: headersOf(token),
   });
   if (!listed.ok) {
@@ -186,8 +199,13 @@ export async function readRuntimeSessions({
   baseUrl,
   token,
   recordAgentId = '',
+  everyone = false,
   fetcher,
-}: Asked & { recordAgentId?: string }): Promise<RuntimeSessions> {
+}: Asked & {
+  recordAgentId?: string;
+  /** The agent's owner: every person's sessions listed, so one is joined by its address. */
+  everyone?: boolean;
+}): Promise<RuntimeSessions> {
   const entries = await readRuntimeAgents({ baseUrl, token, fetcher });
   const agentId = runtimeAgentAnswering(
     entries.map(entry => entry.id),
@@ -204,13 +222,15 @@ export async function readRuntimeSessions({
     baseUrl,
     agentUid,
     token,
+    everyone,
     fetcher,
   });
   return {
     agentId,
     agentUid,
     capable: true,
-    held: sessions[0]?.sessionUid ?? '',
+    // The caller's own: another person's is gone on with only when named.
+    held: sessions.find(each => each.joinable !== true)?.sessionUid ?? '',
     sessions,
   };
 }

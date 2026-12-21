@@ -1,0 +1,125 @@
+/*
+ * Copyright (c) 2025-2026 Datalayer, Inc.
+ * Distributed under the terms of the Modified BSD License.
+ */
+
+/**
+ * A person's message with its `author` — who wrote it, as the runtime
+ * stamped it. When the agent's owner joins another person's session, both
+ * write in it: each message is drawn with its own author's face and name.
+ * Outside core's query context (here) the name is the runtime's and the
+ * face its initials. A message with no author, or `null` (stored before
+ * authors), keeps today's look.
+ */
+
+// @vitest-environment jsdom
+
+import React, { act, createRef } from 'react';
+import { createRoot } from 'react-dom/client';
+import { describe, expect, it } from 'vitest';
+import { ChatMessageList } from '../ChatMessageList';
+import { initialsOfName } from '../MessageAuthorFace';
+import type { DisplayItem } from '../../../types/chat';
+import type { ChatMessage } from '../../../types/messages';
+
+function message(
+  overrides: Partial<ChatMessage> & { id: string },
+): ChatMessage {
+  return {
+    role: 'user',
+    content: '',
+    createdAt: new Date('2026-12-21T09:00:00Z'),
+    ...overrides,
+  } as ChatMessage;
+}
+
+async function render(displayItems: DisplayItem[]) {
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(
+      <ChatMessageList
+        displayItems={displayItems}
+        isLoading={false}
+        isStreaming={false}
+        showLoadingIndicator={false}
+        hideMessagesAfterToolUI={false}
+        avatarConfig={{
+          userAvatar: 'me',
+          assistantAvatar: 'ai',
+          showAvatars: true,
+          avatarSize: 24,
+          userAvatarBg: 'accent.subtle',
+          assistantAvatarBg: 'accent.emphasis',
+        }}
+        padding={3}
+        emptyContent={null}
+        messagesEndRef={createRef<HTMLDivElement>() as never}
+        onRespond={async () => {}}
+      />,
+    );
+  });
+  return { container, root };
+}
+
+describe('a message’s author', () => {
+  it('draws each person’s name and initials on their own messages', async () => {
+    const { container, root } = await render([
+      message({
+        id: 'm1',
+        content: 'Is the jacket in stock?',
+        author: {
+          kind: 'person',
+          uid: 'bob',
+          name: 'Bob Marley',
+          handle: 'bob',
+        },
+      }),
+      message({ id: 'm2', role: 'assistant', content: 'Yes, in size L.' }),
+      message({
+        id: 'm3',
+        content: 'Joining to help.',
+        author: { kind: 'person', uid: 'ada', name: 'Ada', handle: null },
+      }),
+    ]);
+    const names = Array.from(
+      container.querySelectorAll('[data-message-author]'),
+    ).map(each => [each.getAttribute('data-message-author'), each.textContent]);
+    expect(names).toEqual([
+      ['bob', 'Bob Marley'],
+      ['ada', 'Ada'],
+    ]);
+    const faces = Array.from(
+      container.querySelectorAll('[data-message-author-avatar]'),
+    ).map(each => [
+      each.getAttribute('data-message-author-avatar'),
+      each.textContent,
+    ]);
+    expect(faces).toEqual([
+      ['bob', 'BM'],
+      ['ada', 'A'],
+    ]);
+    // The answer has no author.
+    expect(container.textContent).toContain('Yes, in size L.');
+    await act(async () => root.unmount());
+  });
+
+  it('keeps today’s look for a message with no author, or one stored before authors', async () => {
+    const { container, root } = await render([
+      message({ id: 'm1', content: 'plot it' }),
+      message({ id: 'm2', content: 'and again', author: null }),
+    ]);
+    expect(container.querySelector('[data-message-author]')).toBeNull();
+    expect(container.querySelector('[data-message-author-avatar]')).toBeNull();
+    // The configured user avatar, as before.
+    expect(container.textContent).toContain('me');
+    await act(async () => root.unmount());
+  });
+
+  it('takes up to two letters of a name', () => {
+    expect(initialsOfName('Ada Lovelace Byron')).toBe('AB');
+    expect(initialsOfName('  eric ')).toBe('E');
+    expect(initialsOfName('')).toBe('?');
+  });
+});

@@ -60,6 +60,7 @@ import { TurnFooter } from './TurnFooter';
 import { parseFormSubmission } from './formSubmission';
 import { FormSubmissionMessage } from './FormSubmissionMessage';
 import { FileChip } from '../prompt/PromptAttachments';
+import { MessageAuthorAvatar, MessageAuthorName } from './MessageAuthorFace';
 
 import { isToolCallMessage, getMessageText } from '../../utils';
 import { A2AAgentDialog, a2aAgentDetails } from '../tools/A2AAgentDialog';
@@ -1045,6 +1046,10 @@ export function ChatMessageList({
     const message = item as ChatMessage;
     const isUser = message.role === 'user';
     const speaker = message.speaker;
+    // Who wrote a person's message, as the runtime stamped it: drawn with
+    // their face and name, so several people in one session read apart.
+    // None (or `null`, stored before authors) keeps the plain look.
+    const author = isUser && !speaker ? (message.author ?? null) : null;
 
     /*
      * A note — a wait, a failure, a stop — is not a speaker's turn: no
@@ -1199,7 +1204,13 @@ export function ChatMessageList({
           width="100%"
         >
           {/* Avatar */}
-          {avatarConfig.showAvatars && (
+          {avatarConfig.showAvatars && author ? (
+            <MessageAuthorAvatar
+              author={author}
+              size={avatarConfig.avatarSize}
+            />
+          ) : null}
+          {avatarConfig.showAvatars && !author && (
             <Box
               width={avatarConfig.avatarSize}
               height={avatarConfig.avatarSize}
@@ -1280,6 +1291,26 @@ export function ChatMessageList({
                 ) : speaker.role ? (
                   <Label size="small">{speaker.role}</Label>
                 ) : null}
+                {message.createdAt ? (
+                  <RelativeTime
+                    datetime={message.createdAt.toISOString()}
+                    sx={{ fontSize: 0, color: 'fg.muted' }}
+                  />
+                ) : null}
+              </Box>
+            ) : null}
+
+            {/* Author header — who wrote a person's message */}
+            {author ? (
+              <Box
+                display="flex"
+                gap={2}
+                alignItems="baseline"
+                flexWrap="wrap"
+                flexDirection="row-reverse"
+                mb={1}
+              >
+                <MessageAuthorName author={author} />
                 {message.createdAt ? (
                   <RelativeTime
                     datetime={message.createdAt.toISOString()}

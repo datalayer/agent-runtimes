@@ -3543,10 +3543,13 @@ async def _create_agent(
             )
             # Credentials are never shown to the model: last, so
             # it wraps every tool call innermost and reads every request last.
+            # A content filter that leaves the model silent is answered with
+            # a refusal, the turn kept (`capabilities.content_filter`).
+            from agent_runtimes.capabilities.content_filter import with_refusal
             from agent_runtimes.guardrails.credentials import credentials_withheld
 
             agent_kwargs["capabilities"] = credentials_withheld(
-                list(agent_kwargs.get("capabilities") or [])
+                with_refusal(list(agent_kwargs.get("capabilities") or []))
             )
             resolved_model = resolve_model_for_inference_provider(
                 request.model,
@@ -6738,9 +6741,9 @@ async def configure_from_spec_endpoint(
         mcp_servers_in_background=True,
         **(
             (
-                {"skills": [str(s) for s in spec.skills]}
+                cast(dict[str, Any], {"skills": [str(s) for s in spec.skills]})
                 if spec.skills
-                else {"enable_skills": False}
+                else cast(dict[str, Any], {"enable_skills": False})
             )
             if body.without_skills
             else {}

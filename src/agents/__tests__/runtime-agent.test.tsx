@@ -183,6 +183,42 @@ describe('what a runtime keeps of an agent', () => {
     ]);
   });
 
+  it('lists every person’s for the agent’s owner, and goes on with the owner’s own', async () => {
+    const { calls, fetcher } = runtime(
+      [DEFAULT],
+      [
+        {
+          ...session('S-BOB', '2026-12-21T10:00:00Z'),
+          owner_uid: 'bob',
+          yours: false,
+          joinable: true,
+        },
+        {
+          ...session('S-ADA', '2026-12-20T10:00:00Z'),
+          owner_uid: 'ada',
+          yours: true,
+        },
+      ],
+    );
+    const said = await readRuntimeSessions({
+      baseUrl: 'https://x/rt',
+      fetcher,
+      token: 'ada',
+      everyone: true,
+    });
+    // Bob's is the most recent: the one gone on with unnamed is Ada's own.
+    expect(said.held).toBe('S-ADA');
+    expect(said.sessions.map(each => [each.sessionUid, each.joinable])).toEqual(
+      [
+        ['S-BOB', true],
+        ['S-ADA', undefined],
+      ],
+    );
+    expect(calls[1]).toBe(
+      `https://x/rt/api/v1/agents/${AGENT_UID}/sessions?everyone=true`,
+    );
+  });
+
   it('guesses nothing: a runtime that does not answer is an error', async () => {
     await expect(
       readRuntimeSessions({

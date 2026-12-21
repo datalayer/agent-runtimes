@@ -235,6 +235,8 @@ class MessageDetailSnapshot:
     tool_call_id: str | None = None
     is_tool_call: bool = False
     is_tool_result: bool = False
+    # Who said a person's message of a session (`sessions.authors`), or None.
+    author: dict[str, Any] | None = None
 
 
 @dataclass
@@ -1008,6 +1010,7 @@ class FullContextSnapshot:
                     "toolCallId": m.tool_call_id,
                     "isToolCall": m.is_tool_call,
                     "isToolResult": m.is_tool_result,
+                    "author": m.author,
                 }
                 for m in self.messages
             ],
@@ -1743,10 +1746,14 @@ def extract_full_context_snapshot(
                     message_kind = message.get("kind")
                     message_timestamp = message.get("timestamp")
                     parts = message.get("parts", [])
+                    message_author = message.get("author")
                 else:
                     message_kind = getattr(message, "kind", None)
                     message_timestamp = str(getattr(message, "timestamp", None))
                     parts = getattr(message, "parts", [])
+                    message_author = (getattr(message, "metadata", None) or {}).get(
+                        "author"
+                    )
 
                 if message_kind == "request":
                     for part in parts:
@@ -1775,6 +1782,9 @@ def extract_full_context_snapshot(
                                     estimated_tokens=tokens,
                                     timestamp=message_timestamp,
                                     in_context=in_context,
+                                    author=dict(message_author)
+                                    if isinstance(message_author, dict)
+                                    else None,
                                 )
                             )
                         elif part_kind == "system-prompt":

@@ -66,7 +66,8 @@ def serialize_messages(messages: list[Any]) -> list[dict[str, Any]]:
 
     The form the usage tracker stores, the history route serves and a
     conversation checkpoint snapshots: ``kind``, ``timestamp`` and ``parts``
-    with their kind, content and tool fields.
+    with their kind, content and tool fields; a request's ``author`` when
+    its person's message was stamped with one.
     """
     serialized: list[dict[str, Any]] = []
     for msg in messages:
@@ -82,6 +83,12 @@ def serialize_messages(messages: list[Any]) -> list[dict[str, Any]]:
             timestamp = getattr(msg, "timestamp", None)
             if timestamp:
                 msg_dict["timestamp"] = str(timestamp)
+
+            # Who said a person's message of a session (`sessions.authors`).
+            if msg_kind == "request":
+                author = (getattr(msg, "metadata", None) or {}).get("author")
+                if isinstance(author, dict):
+                    msg_dict["author"] = dict(author)
 
             # Process parts
             parts = getattr(msg, "parts", [])

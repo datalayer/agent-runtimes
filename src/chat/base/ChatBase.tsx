@@ -56,10 +56,11 @@ import { AlertIcon, PersonIcon, UnmuteIcon } from '@primer/octicons-react';
 import { AiAgentIcon } from '@datalayer/icons-react';
 import { QueryClientProvider, QueryClientContext } from '@tanstack/react-query';
 import { useCoreStore } from '@datalayer/core';
+import { useIAMStore } from '@datalayer/core/lib/state';
 import { DEFAULT_SERVICE_URLS } from '@datalayer/core/lib/api/constants';
 import { useChatStore } from '../../stores/chatStore';
 import { useConversationStore } from '../../stores/conversationStore';
-import type { ChatMessage } from '../../types/messages';
+import type { ChatMessage, MessageAuthor } from '../../types/messages';
 import { askedOf } from '../../portable/records';
 import { extractChatMessagesFromFullContext } from './fullContextMessages';
 import {
@@ -877,6 +878,21 @@ function ChatBaseInner({
   );
   const activeAgentId = protocolConfig?.agentId || runtimeId;
   const historyScopeId = runtimeId || activeAgentId;
+  // The signed-in viewer, who writes the messages sent here: their message is
+  // drawn with who wrote it at once, as the runtime stamps it.
+  const viewer = useIAMStore(state => state.user);
+  const viewerAuthor = useMemo<MessageAuthor | undefined>(() => {
+    const uid = viewer ? viewer.uid || viewer.id : '';
+    if (!viewer || !uid) {
+      return undefined;
+    }
+    return {
+      kind: 'person',
+      uid,
+      name: viewer.displayName || viewer.handle || uid,
+      handle: viewer.handle || null,
+    };
+  }, [viewer]);
   // The platform's approvals stream takes its own token when the protocol
   // names one (`aiAgentsToken`, `null` for none): a host's token for its own
   // server is not presented there.
@@ -4320,6 +4336,10 @@ function ChatBaseInner({
             }
           : undefined,
       );
+      if (viewerAuthor) {
+        // Drawn with who wrote it; the runtime stamps its own from the token.
+        userMessage.author = viewerAuthor;
+      }
       const currentMessages = displayItems.filter(
         (item): item is ChatMessage => !isToolCallMessage(item),
       );
@@ -4477,6 +4497,7 @@ function ChatBaseInner({
       changeConversation,
       changeLayer,
       reduce,
+      viewerAuthor,
     ],
   );
   // What a streaming tool's event turn is sent through: the same send as a person's message.

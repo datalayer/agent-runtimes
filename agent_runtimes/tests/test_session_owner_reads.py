@@ -1,16 +1,17 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The agent's owner reads every person's sessions of it, read-only.
+"""The agent's owner reads every person's sessions of it, and may join them.
 
 Collaborators talk to the owner's agent on the owner's runtime, each in a
 session of their own. `GET /{agent_uid}/sessions?everyone=true` lists every
 person's for the agent's owner alone (as the token of the deployment's
 principal held here says, `its_owner`; a Preview's, the runtime's owner),
-each said ``yours`` or ``readonly`` with whose it is (``owner_uid``); the
+each said ``yours`` or ``joinable`` with whose it is (``owner_uid``); the
 owner reads another person's session, its conversation and its messages,
-held here or kept, and drives nothing of it. A collaborator's own session
-says ``owner_can_read``.
+held here or kept, joins it to post in it (`test_session_owner_joins`), and
+never renames, forks, deletes or imports over it. A collaborator's own
+session says ``owner_can_read``.
 """
 
 from __future__ import annotations
@@ -110,7 +111,7 @@ def _spent(operation: str, person: str) -> int:
     return len(held_sessions._SPENT.get((operation, f"person:{person}"), ()))
 
 
-def test_the_owner_lists_everyones_sessions_each_said_yours_or_readonly(
+def test_the_owner_lists_everyones_sessions_each_said_yours_or_joinable(
     owned: Runtime,
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
@@ -129,9 +130,9 @@ def test_the_owner_lists_everyones_sessions_each_said_yours_or_readonly(
         rows[uid("own-bob")],
         rows[uid("kept-carol")],
     )
-    assert (ada["owner_uid"], ada["yours"], ada["readonly"]) == ("ada", True, False)
-    assert (bob["owner_uid"], bob["yours"], bob["readonly"]) == ("bob", False, True)
-    assert (carol["owner_uid"], carol["yours"], carol["readonly"]) == (
+    assert (ada["owner_uid"], ada["yours"], ada["joinable"]) == ("ada", True, False)
+    assert (bob["owner_uid"], bob["yours"], bob["joinable"]) == ("bob", False, True)
+    assert (carol["owner_uid"], carol["yours"], carol["joinable"]) == (
         "carol",
         False,
         True,
@@ -147,7 +148,7 @@ def test_the_owner_lists_everyones_sessions_each_said_yours_or_readonly(
     # Without everyone, her own alone, said as ever.
     own = remote.get(S(), headers=as_("ada")).json()["sessions"]
     assert [row["uid"] for row in own] == [uid("own-ada")]
-    assert "readonly" not in own[0] and "yours" not in own[0]
+    assert "joinable" not in own[0] and "yours" not in own[0]
 
 
 def test_a_collaborator_asking_for_everyones_is_refused_in_a_sentence(
@@ -167,7 +168,7 @@ def test_a_collaborator_asking_for_everyones_is_refused_in_a_sentence(
     ] == [uid("own-bob")]
 
 
-def test_the_owner_reads_a_collaborators_session_read_only(
+def test_the_owner_reads_a_collaborators_session_said_joinable(
     owned: Runtime,
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
@@ -178,11 +179,11 @@ def test_the_owner_reads_a_collaborators_session_read_only(
     assert held is not None
     acted_as = dict(held.acts_as)
     said = remote.get(f"{S()}/{bob}", headers=as_("ada")).json()
-    assert (said["uid"], said["owner_uid"], said["readonly"]) == (bob, "bob", True)
+    assert (said["uid"], said["owner_uid"], said["joinable"]) == (bob, "bob", True)
     assert "actions" not in said and "harness_session" not in said
     before = (_spent("export", "ada"), _spent("export", "bob"))
     exported = remote.get(f"{S()}/{bob}/conversation", headers=as_("ada")).json()
-    assert (exported["session_uid"], exported["owner_uid"], exported["readonly"]) == (
+    assert (exported["session_uid"], exported["owner_uid"], exported["joinable"]) == (
         bob,
         "bob",
         True,
@@ -194,7 +195,7 @@ def test_the_owner_reads_a_collaborators_session_read_only(
         before[1],
     )
     thread = remote.get(f"{S()}/{bob}/messages", headers=as_("ada")).json()
-    assert (thread["uid"], thread["owner_uid"], thread["readonly"]) == (
+    assert (thread["uid"], thread["owner_uid"], thread["joinable"]) == (
         bob,
         "bob",
         True,
@@ -207,15 +208,15 @@ def test_the_owner_reads_a_collaborators_session_read_only(
     # A paused one the store keeps, read the same way.
     carol = uid("kept-carol")
     kept = remote.get(f"{S()}/{carol}", headers=as_("ada")).json()
-    assert (kept["owner_uid"], kept["readonly"], kept["state"]) == (
+    assert (kept["owner_uid"], kept["joinable"], kept["state"]) == (
         "carol",
         True,
         "paused",
     )
     kept_export = remote.get(f"{S()}/{carol}/conversation", headers=as_("ada")).json()
-    assert (kept_export["owner_uid"], kept_export["readonly"]) == ("carol", True)
+    assert (kept_export["owner_uid"], kept_export["joinable"]) == ("carol", True)
     kept_thread = remote.get(f"{S()}/{carol}/messages", headers=as_("ada")).json()
-    assert (kept_thread["owner_uid"], kept_thread["readonly"]) == ("carol", True)
+    assert (kept_thread["owner_uid"], kept_thread["joinable"]) == ("carol", True)
     assert kept_thread["messages"] == []
     # Nobody else reads it: a collaborator reading another's is told nothing exists.
     assert remote.get(f"{S()}/{bob}", headers=as_("carol")).status_code == 404
@@ -226,7 +227,7 @@ def test_the_owner_reads_a_collaborators_session_read_only(
     )
 
 
-def test_the_owner_drives_nothing_of_a_collaborators_session(
+def test_the_owner_never_renames_forks_or_deletes_a_collaborators_session(
     owned: Runtime,
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
@@ -243,13 +244,6 @@ def test_the_owner_drives_nothing_of_a_collaborators_session(
         )
         assert remote.delete(at, headers=as_("ada")).status_code == 404
     bob = f"{S()}/{uid('own-bob')}"
-    assert (
-        remote.post(
-            f"{bob}/messages", headers=as_("ada"), json={"text": "Hi"}
-        ).status_code
-        == 404
-    )
-    assert remote.post(f"{bob}/stop", headers=as_("ada")).status_code == 404
     # Nor is it written over by an import, with replace or without.
     for query in ("?replace=true", ""):
         written = remote.put(
@@ -280,7 +274,7 @@ def test_a_collaborators_own_session_says_the_owner_reads_it(
     _keep("kept-bob", "bob")
     for session in (uid("own-bob"), uid("kept-bob")):
         said = remote.get(f"{S()}/{session}", headers=as_("bob")).json()
-        assert said["owner_can_read"] is True and "readonly" not in said
+        assert said["owner_can_read"] is True and "joinable" not in said
         exported = remote.get(
             f"{S()}/{session}/conversation", headers=as_("bob")
         ).json()
@@ -317,11 +311,11 @@ def test_a_previews_owner_is_the_runtimes_owner(
     )
     assert started[0]["value"]["owner_can_read"] is True
     rows = remote.get(f"{S()}?everyone=true", headers=as_("ada")).json()["sessions"]
-    assert [(row["uid"], row["readonly"]) for row in rows] == [
+    assert [(row["uid"], row["joinable"]) for row in rows] == [
         (uid("preview-bob"), True)
     ]
     assert remote.get(f"{S()}?everyone=true", headers=as_("bob")).status_code == 403
     thread = remote.get(
         f"{S()}/{uid('preview-bob')}/messages", headers=as_("ada")
     ).json()
-    assert thread["readonly"] is True
+    assert thread["joinable"] is True

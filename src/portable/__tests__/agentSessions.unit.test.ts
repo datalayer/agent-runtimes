@@ -315,11 +315,11 @@ describe('everyone’s sessions, for the agent’s owner', () => {
       fetch: fetcher,
     });
 
-  it('lists every person’s with whose it is, and reads another’s read-only', async () => {
+  it('lists every person’s with whose it is, and reads another’s the owner may join', async () => {
     const { asked, fetcher } = fakeFetch({
       '/sessions?everyone=true': {
         sessions: [
-          { ...ROW, owner_uid: '01jq', yours: true, readonly: false },
+          { ...ROW, owner_uid: '01jq', yours: true },
           {
             ...ROW,
             session_uid: FORKED,
@@ -327,7 +327,7 @@ describe('everyone’s sessions, for the agent’s owner', () => {
             scope: 'bob',
             owner_uid: 'bob',
             yours: false,
-            readonly: true,
+            joinable: true,
           },
         ],
       },
@@ -335,14 +335,31 @@ describe('everyone’s sessions, for the agent’s owner', () => {
         ...EXPORT,
         session_uid: FORKED,
         owner_uid: 'bob',
-        readonly: true,
+        joinable: true,
       },
       [`/sessions/${FORKED}/messages`]: {
         uid: FORKED,
         address: `${AGENT}:${FORKED}`,
-        messages: [{ id: 'm1', role: 'user', content: 'Hi' }],
+        messages: [
+          {
+            id: 'm1',
+            role: 'user',
+            content: 'Hi',
+            name: 'Bob',
+            author: { kind: 'person', uid: 'bob', name: 'Bob', handle: 'bob' },
+          },
+          { id: 'm2', role: 'assistant', content: 'Hello Bob' },
+          {
+            id: 'm3',
+            role: 'user',
+            content: 'Joining',
+            name: 'Ada',
+            author: { kind: 'person', uid: 'ada', name: 'Ada', handle: null },
+          },
+          { id: 'm4', role: 'user', content: 'Before authors', author: null },
+        ],
         owner_uid: 'bob',
-        readonly: true,
+        joinable: true,
       },
       [`/sessions/${SESSION}/messages`]: {
         uid: SESSION,
@@ -358,23 +375,29 @@ describe('everyone’s sessions, for the agent’s owner', () => {
         one.sessionUid,
         one.ownerUid,
         one.yours,
-        one.readonly,
+        one.joinable,
       ]),
     ).toEqual([
-      [SESSION, '01jq', true, false],
+      [SESSION, '01jq', true, undefined],
       [FORKED, 'bob', false, true],
     ]);
     expect(await sessions.exportConversation(FORKED)).toMatchObject({
       owner_uid: 'bob',
-      readonly: true,
+      joinable: true,
     });
     const read = await sessions.thread(FORKED);
     expect(read).toMatchObject({
       uid: FORKED,
       ownerUid: 'bob',
-      readonly: true,
+      joinable: true,
     });
-    expect(read.messages).toHaveLength(1);
+    expect(read).not.toHaveProperty('readonly');
+    expect(read.messages.map(one => [one.id, one.author])).toEqual([
+      ['m1', { kind: 'person', uid: 'bob', name: 'Bob', handle: 'bob' }],
+      ['m2', undefined],
+      ['m3', { kind: 'person', uid: 'ada', name: 'Ada', handle: null }],
+      ['m4', null],
+    ]);
     expect(await sessions.thread(SESSION)).toMatchObject({
       ownerCanRead: true,
     });
@@ -386,7 +409,7 @@ describe('everyone’s sessions, for the agent’s owner', () => {
     expect(
       agentSessionInfoOf({ ...ROW, owner_can_read: true }).ownerCanRead,
     ).toBe(true);
-    expect(agentSessionInfoOf(ROW)).not.toHaveProperty('readonly');
+    expect(agentSessionInfoOf(ROW)).not.toHaveProperty('joinable');
     const { fetcher } = fakeFetch({
       '/sessions?everyone=true': { sessions: [ROW] },
     });

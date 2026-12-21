@@ -118,8 +118,11 @@ export type AgentSessionInfo = {
   ownerName?: string;
   /** In everyone's list: whether it is the caller's own. */
   yours?: boolean;
-  /** Another person's, read by the agent's owner: nothing of it is driven. */
-  readonly?: boolean;
+  /**
+   * Another person's, for the agent's owner: the owner may join it and
+   * write in it, each message said with who wrote it.
+   */
+  joinable?: boolean;
   /** The caller's own session of another account's agent: that agent's owner reads it. */
   ownerCanRead?: boolean;
 };
@@ -178,13 +181,13 @@ export function agentSessionInfoOf(raw: unknown): AgentSessionInfo {
 function ownershipOf(raw: Record<string, unknown>): {
   ownerUid?: string;
   yours?: boolean;
-  readonly?: boolean;
+  joinable?: boolean;
   ownerCanRead?: boolean;
 } {
   return {
     ...(raw.owner_uid === undefined ? {} : { ownerUid: said(raw.owner_uid) }),
     ...(typeof raw.yours === 'boolean' ? { yours: raw.yours } : {}),
-    ...(typeof raw.readonly === 'boolean' ? { readonly: raw.readonly } : {}),
+    ...(typeof raw.joinable === 'boolean' ? { joinable: raw.joinable } : {}),
     ...(raw.owner_can_read === true ? { ownerCanRead: true } : {}),
   };
 }
@@ -205,8 +208,8 @@ export type ConversationExport = {
   /** Whose it is, when the agent's owner reads another person's. */
   owner_uid?: string;
   owner_name?: string;
-  /** Another person's, read by the agent's owner. */
-  readonly?: boolean;
+  /** Another person's, which the agent's owner may join. */
+  joinable?: boolean;
   /** The caller's own session of another account's agent: its owner reads it. */
   owner_can_read?: boolean;
 };
@@ -214,7 +217,7 @@ export type ConversationExport = {
 /**
  * A session's conversation as AG-UI messages, read
  * (`GET …/sessions/{session_uid}/messages`): the caller's own, or, for the
- * agent's owner, another person's, read-only.
+ * agent's owner, another person's, which the owner may join.
  */
 export type SessionThread = {
   uid: string;
@@ -223,7 +226,7 @@ export type SessionThread = {
   /** Whose it is, when the agent's owner reads one not held here or another person's. */
   ownerUid?: string;
   ownerName?: string;
-  readonly?: boolean;
+  joinable?: boolean;
   ownerCanRead?: boolean;
 };
 
@@ -243,7 +246,7 @@ export function conversationExportOf(raw: unknown): ConversationExport {
     messages: raw.messages,
     usage: isRecord(raw.usage) ? raw.usage : {},
     ...(raw.owner_uid === undefined ? {} : { owner_uid: said(raw.owner_uid) }),
-    ...(typeof raw.readonly === 'boolean' ? { readonly: raw.readonly } : {}),
+    ...(typeof raw.joinable === 'boolean' ? { joinable: raw.joinable } : {}),
     ...(raw.owner_can_read === true ? { owner_can_read: true } : {}),
   };
 }
@@ -459,7 +462,7 @@ export function agentSessionsClient(options: AgentSessionsClientOptions) {
      * (`?state=open|paused`, `?locality=`, `?q=`, `?limit=`). With
      * `everyone`, every person's, for the agent's owner alone (a
      * `RuntimeRefusal` 403 for anybody else): each says `ownerUid`, `yours`
-     * and `readonly`.
+     * and, for another person's, `joinable`.
      */
     list: async (
       params: {
@@ -546,7 +549,7 @@ export function agentSessionsClient(options: AgentSessionsClientOptions) {
       messagesOfThread((await json(`${at(uid)}/messages`)).messages),
     /**
      * Its conversation as a person reads it, and whose it is: the caller's
-     * own, or another person's read by the agent's owner (`readonly`), held
+     * own, or another person's the agent's owner joins (`joinable`), held
      * here or kept, open or paused.
      */
     thread: async (uid: string): Promise<SessionThread> => {
@@ -559,9 +562,9 @@ export function agentSessionsClient(options: AgentSessionsClientOptions) {
         ...(ownership.ownerUid === undefined
           ? {}
           : { ownerUid: ownership.ownerUid }),
-        ...(ownership.readonly === undefined
+        ...(ownership.joinable === undefined
           ? {}
-          : { readonly: ownership.readonly }),
+          : { joinable: ownership.joinable }),
         ...(ownership.ownerCanRead ? { ownerCanRead: true } : {}),
       };
     },

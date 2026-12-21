@@ -188,7 +188,13 @@ def _caller_of(credential: Optional[str]) -> Any:
     session is in; the platform is not asked a second time (a pool pod's
     worker has no IAM to ask in every setting).
     """
-    from ..agents.callers import LOCAL, Caller, _unverified_claims, person_name
+    from ..agents.callers import (
+        LOCAL,
+        Caller,
+        _unverified_claims,
+        person_handle,
+        person_name,
+    )
 
     if not credential:
         return LOCAL
@@ -205,7 +211,12 @@ def _caller_of(credential: Optional[str]) -> Any:
             uid=agent,
             agentspec_uid=str(claims.get("agentspec_uid") or ""),
         )
-    return Caller(kind="person", uid=subject, name=person_name(claims))
+    return Caller(
+        kind="person",
+        uid=subject,
+        name=person_name(claims),
+        handle=person_handle(claims),
+    )
 
 
 async def seat_run(

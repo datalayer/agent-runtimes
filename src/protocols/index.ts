@@ -12,7 +12,11 @@
 export { BaseProtocolAdapter } from './BaseProtocolAdapter';
 export { AGUIAdapter, type AGUIAdapterConfig } from './AGUIAdapter';
 export { A2AAdapter, type A2AAdapterConfig } from './A2AAdapter';
-export { VercelAIAdapter, type VercelAIAdapterConfig } from './VercelAIAdapter';
+export {
+  VercelAIAdapter,
+  chatMessageOfVercel,
+  type VercelAIAdapterConfig,
+} from './VercelAIAdapter';
 export {
   BrowserAgentAdapter,
   type BrowserAgentAdapterConfig,

@@ -17,7 +17,7 @@
  * @module portable/thread
  */
 
-import type { ChatMessage } from '../types/messages';
+import { messageAuthorOf, type ChatMessage } from '../types/messages';
 import { eventsOfStream, REACTOR_UI_NAME } from './agui';
 import { askedOf } from './records';
 
@@ -35,7 +35,8 @@ export const THREAD_WORDS = {
  * without what the runtime told the application before the person's words
  * (`askedOf`). What its messages showed comes on the
  * conversation's ui socket (RU-W), never here: a `reactor.ui`
- * activity in a thread is refused.
+ * activity in a thread is refused. Each person's message keeps who wrote it
+ * (`author`), so a session several people wrote in reads apart.
  */
 export function messagesOfThread(messages: unknown): ChatMessage[] {
   if (!Array.isArray(messages)) {
@@ -46,11 +47,12 @@ export function messagesOfThread(messages: unknown): ChatMessage[] {
     if (!message || typeof message !== 'object') {
       continue;
     }
-    const { id, role, content, activityType } = message as {
+    const { id, role, content, activityType, author } = message as {
       id?: unknown;
       role?: unknown;
       content?: unknown;
       activityType?: unknown;
+      author?: unknown;
     };
     if (role === 'activity' && activityType === REACTOR_UI_NAME) {
       throw new Error(
@@ -63,12 +65,18 @@ export function messagesOfThread(messages: unknown): ChatMessage[] {
       typeof content === 'string' &&
       content.trim()
     ) {
-      drawn.push({
-        id,
-        role,
-        content: role === 'user' ? askedOf(content) : content,
-        createdAt: new Date(),
-      });
+      drawn.push(
+        role === 'user'
+          ? {
+              id,
+              role,
+              content: askedOf(content),
+              createdAt: new Date(),
+              // Who wrote it, as the runtime stamped it; `null` before authors.
+              author: messageAuthorOf(author),
+            }
+          : { id, role, content, createdAt: new Date() },
+      );
     }
   }
   return drawn;

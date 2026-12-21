@@ -15,7 +15,7 @@
  */
 
 import { askedOf } from '../../portable/records';
-import type { ChatMessage } from '../../types/messages';
+import { messageAuthorOf, type ChatMessage } from '../../types/messages';
 
 export function extractChatMessagesFromFullContext(
   fullContext: Record<string, unknown> | null,
@@ -124,6 +124,8 @@ export function extractChatMessagesFromFullContext(
         role,
         content: role === 'user' ? askedOf(rawContent) : rawContent,
         createdAt,
+        // Who wrote a person's message, as the runtime stamped it.
+        ...(role === 'user' ? { author: messageAuthorOf(msg.author) } : {}),
       } as ChatMessage;
     })
     .filter((m): m is ChatMessage => m !== null);

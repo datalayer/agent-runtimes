@@ -173,7 +173,8 @@ def app_capabilities(
         checked, and a Guard reads what the rules decided — then its record,
         what was ``given``, the tool that searches its documents when it
         names some, the tool that saves a result when a Space is granted to
-        write, and what it learns when it is saved on Datalayer.
+        write, what it learns when it is saved on Datalayer, and the
+        refusal a content filter's silence is answered with.
     """
     from agent_runtimes.agents.notifications import AgentNotifier
 
@@ -366,10 +367,14 @@ def app_capabilities(
                 deployment_uid=recorder.deployment_uid,
             )
         )
+    # A content filter that leaves the model silent is answered with a
+    # refusal, the turn kept (`capabilities.content_filter`).
+    from agent_runtimes.capabilities.content_filter import with_refusal
+
     # Credentials are never shown to the model, last of all.
     from agent_runtimes.guardrails.credentials import credentials_withheld
 
-    return credentials_withheld(capabilities)
+    return credentials_withheld(with_refusal(capabilities))
 
 
 def _agent_spec(reference: str) -> Optional[Agentspec]:

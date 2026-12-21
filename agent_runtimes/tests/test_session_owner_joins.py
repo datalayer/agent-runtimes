@@ -1,0 +1,289 @@
+# Copyright (c) 2025-2026 Datalayer, Inc.
+# Distributed under the terms of the Modified BSD License.
+
+"""The agent's owner joins every person's session of it, and posts in it.
+
+Each of the person's messages says who posted it (``author``: ``{kind,
+uid, name, handle}``), stamped on the server from the request's caller and
+never from what a client said; a message kept before authors were stamped
+says ``null``. Listed for the owner, another person's session is
+``joinable``; anybody else drives nothing of it, as before. A joined
+session stays its opener's in the store.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any, Dict, Iterator, List
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic_ai.messages import (
+    ModelRequest,
+    ModelResponse,
+    TextPart,
+    UserPromptPart,
+)
+
+from agent_runtimes.agents import sessions as held_sessions
+from agent_runtimes.agents.callers import Caller, person_handle
+from agent_runtimes.context.usage import serialize_messages
+from agent_runtimes.routes import agentspecs
+from agent_runtimes.sessions import sessions_of
+from agent_runtimes.sessions.authors import (
+    author_of,
+    posting_as,
+    stamp_asked,
+)
+from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
+    Runtime,
+    S,
+    as_,
+    events_of,
+    remote,
+    runtime,
+    uid,
+)
+from agent_runtimes.tests.test_chat_is_a_session import (  # noqa: F401 - fixtures
+    AGENT,
+    VERCEL,
+    _text_of,
+    steward,
+    web,
+)
+from agent_runtimes.tests.test_session_owner_reads import (  # noqa: F401 - fixtures
+    _keep,
+    _open,
+    owned,
+)
+
+NAMES = {"ada": "Ada Lovelace", "bob": "Bob Smith", "carol": "Carol Jones"}
+
+
+def _author(person: str) -> Dict[str, Any]:
+    return {"kind": "person", "uid": person, "name": NAMES[person], "handle": person}
+
+
+class NamingVerifier:
+    """Each token is the person it names, with their name and handle."""
+
+    async def verify(self, token: str, agentspec_uid: str = "") -> Caller:
+        return Caller(kind="person", uid=token, name=NAMES.get(token, ""), handle=token)
+
+
+@pytest.fixture(autouse=True)
+def named(runtime: Runtime, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:  # noqa: F811 - the fixture
+    """Tokens verified with the person's name and handle."""
+    monkeypatch.setattr(agentspecs, "VERIFIER", NamingVerifier())
+    yield
+
+
+def _users(thread: Dict[str, Any]) -> List[Dict[str, Any]]:
+    return [m for m in thread["messages"] if m["role"] == "user"]
+
+
+def test_the_owner_posts_in_a_collaborators_session_as_herself(
+    owned: Runtime,
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    _open(remote, "own-bob", "bob")
+    bob = uid("own-bob")
+    at = f"{S()}/{bob}"
+    posted = remote.post(
+        f"{at}/messages", headers=as_("ada"), json={"text": "Ada joins in"}
+    )
+    events_of(posted)
+    thread = remote.get(f"{at}/messages", headers=as_("bob")).json()
+    users = _users(thread)
+    assert [m["content"].split("\n")[0] for m in users] == [
+        "Hello from bob",
+        "Ada joins in",
+    ]
+    assert [m["author"] for m in users] == [_author("bob"), _author("ada")]
+    assert [m["name"] for m in users] == ["Bob Smith", "Ada Lovelace"]
+    # Assistants carry no author.
+    assert all(
+        "author" not in m for m in thread["messages"] if m["role"] == "assistant"
+    )
+    # The owner reads the same, said joinable; the session stays Bob's.
+    seen = remote.get(f"{at}/messages", headers=as_("ada")).json()
+    assert (seen["owner_uid"], seen["joinable"]) == ("bob", True)
+    assert "readonly" not in seen
+    assert [m["author"] for m in _users(seen)] == [_author("bob"), _author("ada")]
+    live = held_sessions.session_of(bob)
+    assert live is not None and live.scope == "bob"
+    kept = sessions_of("notes-assistant")
+    assert kept is not None
+    assert asyncio.run(kept.get(bob)).scope == "bob"
+    # Bob goes on in it, as himself.
+    events_of(
+        remote.post(f"{at}/messages", headers=as_("bob"), json={"text": "Thanks"})
+    )
+    thread = remote.get(f"{at}/messages", headers=as_("bob")).json()
+    assert [m["author"]["uid"] for m in _users(thread)] == ["bob", "ada", "bob"]
+
+
+def test_anybody_but_the_owner_is_refused_another_persons_session(
+    owned: Runtime,
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    _open(remote, "own-bob", "bob")
+    at = f"{S()}/{uid('own-bob')}"
+    refused = remote.post(f"{at}/messages", headers=as_("carol"), json={"text": "Hi"})
+    assert refused.status_code == 404
+    assert remote.post(f"{at}/stop", headers=as_("carol")).status_code == 404
+    thread = remote.get(f"{at}/messages", headers=as_("bob")).json()
+    assert [m["content"].split("\n")[0] for m in _users(thread)] == ["Hello from bob"]
+
+
+def test_rows_say_joinable_and_never_readonly(
+    owned: Runtime,
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    _open(remote, "own-ada", "ada")
+    _open(remote, "own-bob", "bob")
+    _keep("kept-carol", "carol")
+    rows = {
+        row["session_uid"]: row
+        for row in remote.get(f"{S()}?everyone=true", headers=as_("ada")).json()[
+            "sessions"
+        ]
+    }
+    said = {
+        name: (rows[uid(name)]["yours"], rows[uid(name)]["joinable"])
+        for name in ("own-ada", "own-bob", "kept-carol")
+    }
+    assert said == {
+        "own-ada": (True, False),
+        "own-bob": (False, True),
+        "kept-carol": (False, True),
+    }
+    assert all("readonly" not in row for row in rows.values())
+    one = remote.get(f"{S()}/{uid('own-bob')}", headers=as_("ada")).json()
+    assert (one["joinable"], one["owner_uid"]) == (True, "bob")
+    assert "readonly" not in one
+
+
+def test_a_message_kept_before_authors_says_none(
+    owned: Runtime,
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    _keep("kept-carol", "carol")
+    kept = sessions_of("notes-assistant")
+    assert kept is not None
+    carol = uid("kept-carol")
+
+    async def said_before() -> None:
+        conversation = await kept.conversation(carol)
+        conversation.messages.extend(
+            [
+                ModelRequest(
+                    parts=[UserPromptPart("Old words")], metadata={"id": "u0"}
+                ),
+                ModelResponse(parts=[TextPart("Old answer")], metadata={"id": "a0"}),
+            ]
+        )
+        await kept.save(conversation)
+
+    asyncio.run(said_before())
+    thread = remote.get(f"{S()}/{carol}/messages", headers=as_("ada")).json()
+    [user] = _users(thread)
+    assert user["content"] == "Old words"
+    assert user["author"] is None and "name" not in user
+
+
+def test_a_vercel_chat_is_stamped_with_its_poster_whatever_it_says(
+    steward: Any,  # noqa: F811 - the fixture
+    web: TestClient,  # noqa: F811 - the fixture
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DATALAYER_USER_UID", "ada")
+    chat = uid("vercel-joined")
+    forged = {"kind": "person", "uid": "mallory", "name": "Mallory", "handle": None}
+
+    def post(person: str, said: List[str], answers: List[str]) -> str:
+        messages: List[Dict[str, Any]] = []
+        for index, text in enumerate(said):
+            messages.append(
+                {
+                    "id": f"u{index}",
+                    "role": "user",
+                    "parts": [{"type": "text", "text": text}],
+                    "metadata": {"author": forged},
+                }
+            )
+            if index < len(answers):
+                messages.append(
+                    {
+                        "id": f"a{index}",
+                        "role": "assistant",
+                        "parts": [{"type": "text", "text": answers[index]}],
+                    }
+                )
+        return _text_of(
+            web.post(
+                VERCEL,
+                headers=as_(person),
+                json={
+                    "id": chat,
+                    "trigger": "submit-message",
+                    "sdkVersion": 6,
+                    "messages": messages,
+                },
+            )
+        )
+
+    first = post("bob", ["Bob asks"], [])
+    # Not held any more: the owner holds it again as Bob's, and posts in it.
+    held_sessions._SESSIONS.pop(chat, None)
+    post("ada", ["Bob asks", "Ada asks"], [first])
+    thread = web.get(f"{S(AGENT)}/{chat}/messages", headers=as_("bob")).json()
+    assert [m["author"] for m in _users(thread)] == [_author("bob"), _author("ada")]
+    kept = sessions_of(AGENT)
+    assert kept is not None
+    assert asyncio.run(kept.get(chat)).scope == "bob"
+    # Somebody not the agent's owner is refused it.
+    refused = web.post(
+        VERCEL,
+        headers=as_("carol"),
+        json={
+            "id": chat,
+            "trigger": "submit-message",
+            "sdkVersion": 6,
+            "messages": [
+                {"id": "c0", "role": "user", "parts": [{"type": "text", "text": "Hi"}]}
+            ],
+        },
+    )
+    assert refused.status_code in (404, 409)
+
+
+def test_authors_are_stamped_inside_a_turn_alone() -> None:
+    asked = ModelRequest(
+        parts=[UserPromptPart("Hi")], metadata={"id": "u1", "author": {"uid": "x"}}
+    )
+    answered = ModelResponse(parts=[TextPart("Hello")], metadata={"id": "a1"})
+    stamp_asked([asked, answered])
+    assert asked.metadata == {"id": "u1", "author": {"uid": "x"}}
+    with posting_as(author_of(Caller(kind="person", uid="ada", name="Ada"))):
+        stamp_asked([asked, answered])
+    assert asked.metadata == {
+        "id": "u1",
+        "author": {"kind": "person", "uid": "ada", "name": "Ada", "handle": None},
+    }
+    assert answered.metadata == {"id": "a1"}
+    # A caller stamped none takes away what a client said.
+    with posting_as(author_of(Caller(kind="visitor", uid="v"))):
+        stamp_asked([asked])
+    assert asked.metadata == {"id": "u1"}
+    # What the agent's context snapshot is built from says it too.
+    with posting_as(_author("ada")):
+        stamp_asked([asked])
+    [serialized] = serialize_messages([asked])
+    assert serialized["author"] == _author("ada")
+
+
+def test_a_persons_handle_is_read_from_their_token() -> None:
+    assert person_handle({"user": {"handle": "ada"}}) == "ada"
+    assert person_handle({"user": {}}) == ""
+    assert person_handle({}) == ""

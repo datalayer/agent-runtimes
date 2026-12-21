@@ -17,8 +17,9 @@
  * (`requested`), else the most recently active.
  *
  * With `everyone`, for the agent's owner: every person's sessions are
- * listed (`?everyone=true`), each said `yours` or `readonly`; the current
- * one unsaid is the owner's own, and another person's is read, never driven. Every refusal is the
+ * listed (`?everyone=true`), each said `yours`, another's `joinable`; the
+ * current one unsaid is the owner's own, and another person's is joined
+ * when switched to: the owner writes in it. Every refusal is the
  * runtime's or the platform's sentence, in `error`; nothing is guessed.
  *
  * @module hooks/useAgentSessions
@@ -210,8 +211,8 @@ export function useAgentSessions({
             }
           }
           if (!next) {
-            // Unsaid, the current one is the caller's own: another person's is read, never driven.
-            const own = listed.filter(each => each.readonly !== true);
+            // Unsaid, the current one is the caller's own: another person's is joined only when asked.
+            const own = listed.filter(each => each.joinable !== true);
             const owned = new Set(own.map(each => each.sessionUid));
             const remembered = kept();
             next =
@@ -413,9 +414,9 @@ export function useAgentSessions({
     ended: endedSessions,
     /** The current live session's uid; `''` when the agent has none. */
     current,
-    /** Whether the current session is another person's, read by the agent's owner. */
-    currentReadonly:
-      sessions.find(each => each.sessionUid === current)?.readonly === true,
+    /** Whether the current session is another person's, joined by the agent's owner. */
+    currentJoined:
+      sessions.find(each => each.sessionUid === current)?.joinable === true,
     /** The ended conversation open as a transcript, if one is. */
     transcript,
     /** The address being read as a transcript, while it is. */

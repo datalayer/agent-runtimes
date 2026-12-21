@@ -56,6 +56,31 @@ describe('a conversation drawn from the agent it is held by', () => {
     ).toThrow(/never closes/);
   });
 
+  it("keeps who wrote each person's message, and none on an answer", () => {
+    const messages = extractChatMessagesFromFullContext({
+      messages: [
+        {
+          role: 'user',
+          content: 'Is the jacket in stock?',
+          author: { kind: 'person', uid: 'bob', name: 'Bob', handle: 'bob' },
+        },
+        { role: 'assistant', content: 'Yes.' },
+        {
+          role: 'user',
+          content: 'Joining to help.',
+          author: { kind: 'person', uid: 'ada', name: 'Ada', handle: null },
+        },
+        { role: 'user', content: 'Said before authors.', author: null },
+      ],
+    });
+    expect(messages.map(one => one.author)).toEqual([
+      { kind: 'person', uid: 'bob', name: 'Bob', handle: 'bob' },
+      undefined,
+      { kind: 'person', uid: 'ada', name: 'Ada', handle: null },
+      null,
+    ]);
+  });
+
   it('leaves system messages out', () => {
     expect(drawn([{ role: 'system', content: 'You are…' }])).toEqual([]);
   });
