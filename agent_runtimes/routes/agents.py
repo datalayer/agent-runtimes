@@ -2033,9 +2033,20 @@ async def _create_agent(
                     status_code=404,
                     detail=f"Agent spec '{request.agent_spec_id}' not found in library.",
                 )
-            if forwarded_spec:
-                # The launch's spec wins: the person's edits (a trigger's prompt among them).
-                library_spec = launch_over_library(library_spec, forwarded_spec)
+            # The launch's spec wins: the person's edits (a trigger's prompt among
+            # them). A saved agent's version comes as `agentspec` (the Evals
+            # engine, a deployment): saved under the library agent's own id,
+            # its prompt, welcome and suggestions are its own, never the
+            # library's. Under another id it runs on that agent's view, and
+            # what it says over it is added after its contexts (below).
+            launch_spec = forwarded_spec or (
+                launch_spec_flat(request.agentspec)
+                if request.agentspec
+                and request.agentspec.get("id") == request.agent_spec_id
+                else {}
+            )
+            if launch_spec:
+                library_spec = launch_over_library(library_spec, launch_spec)
                 logger.info(
                     f"Using the launch's spec for agent '{agent_id}', over library spec '{request.agent_spec_id}'"
                 )
