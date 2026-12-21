@@ -109,6 +109,19 @@ export type AgentSessionInfo = {
   held: boolean;
   /** While held: `idle`, `running` or `waiting` (a question asked); `''` otherwise. */
   turn: string;
+  /**
+   * Whose it is (`owner_uid`, its scope), said when the agent's owner lists
+   * everyone's (`list({ everyone: true })`) or reads another person's.
+   */
+  ownerUid?: string;
+  /** Their name, when the caller knows it: the runtime says uids alone. */
+  ownerName?: string;
+  /** In everyone's list: whether it is the caller's own. */
+  yours?: boolean;
+  /** Another person's, read by the agent's owner: nothing of it is driven. */
+  readonly?: boolean;
+  /** The caller's own session of another account's agent: that agent's owner reads it. */
+  ownerCanRead?: boolean;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -157,6 +170,22 @@ export function agentSessionInfoOf(raw: unknown): AgentSessionInfo {
     forkedFrom: raw.forked_from ? said(raw.forked_from) : null,
     held: raw.held === true,
     turn: said(raw.turn),
+    ...ownershipOf(raw),
+  };
+}
+
+/** Whose a session is and who reads it, as the runtime says it: only what it said. */
+function ownershipOf(raw: Record<string, unknown>): {
+  ownerUid?: string;
+  yours?: boolean;
+  readonly?: boolean;
+  ownerCanRead?: boolean;
+} {
+  return {
+    ...(raw.owner_uid === undefined ? {} : { ownerUid: said(raw.owner_uid) }),
+    ...(typeof raw.yours === 'boolean' ? { yours: raw.yours } : {}),
+    ...(typeof raw.readonly === 'boolean' ? { readonly: raw.readonly } : {}),
+    ...(raw.owner_can_read === true ? { ownerCanRead: true } : {}),
   };
 }
 
@@ -173,6 +202,29 @@ export type ConversationExport = {
   revision: string;
   messages: unknown[];
   usage: Record<string, unknown>;
+  /** Whose it is, when the agent's owner reads another person's. */
+  owner_uid?: string;
+  owner_name?: string;
+  /** Another person's, read by the agent's owner. */
+  readonly?: boolean;
+  /** The caller's own session of another account's agent: its owner reads it. */
+  owner_can_read?: boolean;
+};
+
+/**
+ * A session's conversation as AG-UI messages, read
+ * (`GET …/sessions/{session_uid}/messages`): the caller's own, or, for the
+ * agent's owner, another person's, read-only.
+ */
+export type SessionThread = {
+  uid: string;
+  address: string;
+  messages: ChatMessage[];
+  /** Whose it is, when the agent's owner reads one not held here or another person's. */
+  ownerUid?: string;
+  ownerName?: string;
+  readonly?: boolean;
+  ownerCanRead?: boolean;
 };
 
 /** An export as the runtime or ai-agents answers it; a sentence when it is not one. */
@@ -190,6 +242,9 @@ export function conversationExportOf(raw: unknown): ConversationExport {
     revision: said(raw.revision),
     messages: raw.messages,
     usage: isRecord(raw.usage) ? raw.usage : {},
+    ...(raw.owner_uid === undefined ? {} : { owner_uid: said(raw.owner_uid) }),
+    ...(typeof raw.readonly === 'boolean' ? { readonly: raw.readonly } : {}),
+    ...(raw.owner_can_read === true ? { owner_can_read: true } : {}),
   };
 }
 
@@ -399,19 +454,36 @@ export function agentSessionsClient(options: AgentSessionsClientOptions) {
     /** The session's details (`agentSessionInfoOf`). */
     info: async (uid: string): Promise<AgentSessionInfo> =>
       agentSessionInfoOf(await json(at(uid))),
-    /** The caller's sessions of the agent, most recently active first (`?state=open|paused`, `?locality=`, `?q=`, `?limit=`). */
+    /**
+     * The caller's sessions of the agent, most recently active first
+     * (`?state=open|paused`, `?locality=`, `?q=`, `?limit=`). With
+     * `everyone`, every person's, for the agent's owner alone (a
+     * `RuntimeRefusal` 403 for anybody else): each says `ownerUid`, `yours`
+     * and `readonly`.
+     */
     list: async (
       params: {
         state?: AgentSessionState | '';
         locality?: SessionLocality | '';
         q?: string;
         limit?: number;
+        everyone?: boolean;
       } = {},
     ): Promise<AgentSessionInfo[]> => {
       const body = await json(`${sessions()}${query(params)}`);
-      return Array.isArray(body.sessions)
+      const listed = Array.isArray(body.sessions)
         ? body.sessions.map(agentSessionInfoOf)
         : [];
+      if (params.everyone) {
+        for (const one of listed) {
+          if (one.ownerUid === undefined || one.yours === undefined) {
+            throw new Error(
+              `The runtime listed everyone's sessions without saying whose ${one.address} is: it predates ?everyone=true.`,
+            );
+          }
+        }
+      }
+      return listed;
     },
     /** Rename the session (at most 200 characters; `''` takes the title back). */
     rename: async (uid: string, title: string): Promise<AgentSessionInfo> =>
@@ -472,6 +544,27 @@ export function agentSessionsClient(options: AgentSessionsClientOptions) {
     /** Its conversation as a person reads it (`messagesOfThread`). */
     messages: async (uid: string): Promise<ChatMessage[]> =>
       messagesOfThread((await json(`${at(uid)}/messages`)).messages),
+    /**
+     * Its conversation as a person reads it, and whose it is: the caller's
+     * own, or another person's read by the agent's owner (`readonly`), held
+     * here or kept, open or paused.
+     */
+    thread: async (uid: string): Promise<SessionThread> => {
+      const body = await json(`${at(uid)}/messages`);
+      const ownership = ownershipOf(body);
+      return {
+        uid: said(body.uid) || uid,
+        address: said(body.address),
+        messages: messagesOfThread(body.messages),
+        ...(ownership.ownerUid === undefined
+          ? {}
+          : { ownerUid: ownership.ownerUid }),
+        ...(ownership.readonly === undefined
+          ? {}
+          : { readonly: ownership.readonly }),
+        ...(ownership.ownerCanRead ? { ownerCanRead: true } : {}),
+      };
+    },
   };
 }
 

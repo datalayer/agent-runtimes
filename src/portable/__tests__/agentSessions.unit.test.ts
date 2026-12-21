@@ -306,6 +306,96 @@ describe('an agent’s sessions client', () => {
   });
 });
 
+describe('everyone’s sessions, for the agent’s owner', () => {
+  const client = (fetcher: typeof fetch) =>
+    agentSessionsClient({
+      baseUrl: 'https://r/agent-runtimes/rt',
+      agentUid: AGENT,
+      getAccessToken: () => 'tok',
+      fetch: fetcher,
+    });
+
+  it('lists every person’s with whose it is, and reads another’s read-only', async () => {
+    const { asked, fetcher } = fakeFetch({
+      '/sessions?everyone=true': {
+        sessions: [
+          { ...ROW, owner_uid: '01jq', yours: true, readonly: false },
+          {
+            ...ROW,
+            session_uid: FORKED,
+            address: `${AGENT}:${FORKED}`,
+            scope: 'bob',
+            owner_uid: 'bob',
+            yours: false,
+            readonly: true,
+          },
+        ],
+      },
+      [`/sessions/${FORKED}/conversation`]: {
+        ...EXPORT,
+        session_uid: FORKED,
+        owner_uid: 'bob',
+        readonly: true,
+      },
+      [`/sessions/${FORKED}/messages`]: {
+        uid: FORKED,
+        address: `${AGENT}:${FORKED}`,
+        messages: [{ id: 'm1', role: 'user', content: 'Hi' }],
+        owner_uid: 'bob',
+        readonly: true,
+      },
+      [`/sessions/${SESSION}/messages`]: {
+        uid: SESSION,
+        address: `${AGENT}:${SESSION}`,
+        messages: [],
+        owner_can_read: true,
+      },
+    });
+    const sessions = client(fetcher);
+    const listed = await sessions.list({ everyone: true });
+    expect(
+      listed.map(one => [
+        one.sessionUid,
+        one.ownerUid,
+        one.yours,
+        one.readonly,
+      ]),
+    ).toEqual([
+      [SESSION, '01jq', true, false],
+      [FORKED, 'bob', false, true],
+    ]);
+    expect(await sessions.exportConversation(FORKED)).toMatchObject({
+      owner_uid: 'bob',
+      readonly: true,
+    });
+    const read = await sessions.thread(FORKED);
+    expect(read).toMatchObject({
+      uid: FORKED,
+      ownerUid: 'bob',
+      readonly: true,
+    });
+    expect(read.messages).toHaveLength(1);
+    expect(await sessions.thread(SESSION)).toMatchObject({
+      ownerCanRead: true,
+    });
+    const base = `https://r/agent-runtimes/rt/api/v1/agents/${AGENT}/sessions`;
+    expect(asked[0].url).toBe(`${base}?everyone=true`);
+  });
+
+  it('says a session of the agent’s owner’s, and refuses a list that does not say whose', async () => {
+    expect(
+      agentSessionInfoOf({ ...ROW, owner_can_read: true }).ownerCanRead,
+    ).toBe(true);
+    expect(agentSessionInfoOf(ROW)).not.toHaveProperty('readonly');
+    const { fetcher } = fakeFetch({
+      '/sessions?everyone=true': { sessions: [ROW] },
+    });
+    await expect(client(fetcher).list({ everyone: true })).rejects.toThrow(
+      'without saying whose',
+    );
+  });
+});
+
 describe('the platform’s ended sessions', () => {
   it('are listed through ai-agents by agent, newest first, each with its address', async () => {
     const { asked, fetcher } = fakeFetch({

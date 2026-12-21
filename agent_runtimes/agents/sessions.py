@@ -1296,16 +1296,19 @@ class LiveSession:
             "python": self.written_in_python,
             "started_at": self.started_at,
             "resumed": self.resumed,
+            # Its person told the agent's owner reads it (`owner_can_read`).
+            **(
+                {"owner_can_read": True}
+                if owner_can_read(self.instance, self.opened_by)
+                else {}
+            ),
         }
 
     def thread(self) -> List[Dict[str, Any]]:
         """The conversation as AG-UI messages, as a snapshot says it: what a
         page reloaded draws again.
         """
-        return [
-            message.model_dump(mode="json", by_alias=True, exclude_none=True)
-            for message in _snapshot(self.history.messages)
-        ]
+        return thread_of(self.history.messages)
 
     # --- what its code says, in the conversation ----------------------------------
 
@@ -3551,6 +3554,41 @@ def scope_of(caller: Caller) -> str:
 def scope_for(caller: Caller) -> Optional[str]:
     """What a caller reads sessions of: their own scope; the machine itself every session."""
     return None if caller.kind == "local" else scope_of(caller)
+
+
+def agent_owner_uid(instance: Optional[Mapping[str, Any]]) -> str:
+    """The account the agent a session is of belongs to, or ``""`` when unknown.
+
+    A deployment's: its owner, as the token of its principal held here says
+    (`principal.owner_of`), never as a caller says. A Preview's: the account
+    the runtime is assigned to (`callers.runtime_owner_uid`).
+    """
+    from agent_runtimes.agents.callers import runtime_owner_uid
+    from agent_runtimes.agents.principal import deployment_of, owner_of
+
+    deployment = deployment_of(instance)
+    return owner_of(deployment) if deployment else runtime_owner_uid()
+
+
+def owner_can_read(instance: Optional[Mapping[str, Any]], person: Caller) -> bool:
+    """Whether the agent's owner, somebody other than ``person``, reads ``person``'s session of it.
+
+    A person's or a host's person's session of an agent that is another
+    account's (a collaborator's, on the owner's runtime): its owner reads it,
+    read-only, so the chat tells them.
+    """
+    if person.kind not in ("person", "host") or not person.uid:
+        return False
+    owner = agent_owner_uid(instance)
+    return bool(owner) and owner != person.uid
+
+
+def thread_of(messages: Sequence[Any]) -> List[Dict[str, Any]]:
+    """A conversation's messages as AG-UI messages, as a snapshot says them."""
+    return [
+        message.model_dump(mode="json", by_alias=True, exclude_none=True)
+        for message in _snapshot(messages)
+    ]
 
 
 def _id_of(message: Any) -> str:

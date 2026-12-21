@@ -363,6 +363,7 @@ export {
   type SessionAddress,
   type SessionLocality,
   type SessionStart,
+  type SessionThread,
   type StreamOptions,
 } from './sessions';
 
