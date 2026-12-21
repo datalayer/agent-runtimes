@@ -59,6 +59,7 @@ import { TypingDots } from '../indicators/TypingDots';
 import { TurnFooter } from './TurnFooter';
 import { parseFormSubmission } from './formSubmission';
 import { FormSubmissionMessage } from './FormSubmissionMessage';
+import { FileChip } from '../prompt/PromptAttachments';
 
 import { isToolCallMessage, getMessageText } from '../../utils';
 import { A2AAgentDialog, a2aAgentDetails } from '../tools/A2AAgentDialog';
@@ -1392,6 +1393,28 @@ export function ChatMessageList({
                 />
               )}
             </Box>
+            {/* The files sent with it: a chip each, its details on hover. */}
+            {isUser && Array.isArray(message.metadata?.files) ? (
+              <Box
+                data-message-files=""
+                display="flex"
+                flexWrap="wrap"
+                justifyContent="flex-end"
+                gap={1}
+                mt={1}
+                aria-label="Files sent"
+              >
+                {(
+                  message.metadata.files as Array<{
+                    name: string;
+                    type: string;
+                    size: number;
+                  }>
+                ).map((file, fileIndex) => (
+                  <FileChip key={`${file.name}-${fileIndex}`} file={file} />
+                ))}
+              </Box>
+            ) : null}
             {/* What it shows besides its words: each
                 display drawn by its type's renderer, else its text. */}
             {message.displays?.length ? (

@@ -102,11 +102,9 @@ def test_a_kind_is_a_media_type_a_family_or_an_extension() -> None:
     assert uploads.unasked_refused(app, [big]) == (
         "photo.png is 1.0 MB: Notes Assistant takes image/* of at most 1 MB."
     )
+    # An agent spec that names no uploads takes the default kinds.
     plain = load_agent({**ASSISTANT, "interface": {}})
-    assert uploads.unasked_refused(plain, [big]) == (
-        "Notes Assistant takes no file sent with a message: its agent spec names "
-        "none it takes (interface.uploads)."
-    )
+    assert uploads.unasked_refused(plain, [big]) is None
     # A page with a File upload asks by its block's kinds; one without, by the spec's.
     report = load_agent(REPORT)
     assert uploads.page_asks(report) == [((".csv",), 25.0)]
@@ -214,29 +212,46 @@ def test_what_the_spec_does_not_take_is_refused_when_the_page_was_bypassed(
     assert model.prompts == []
 
 
-def test_an_application_that_names_no_uploads_takes_no_file_with_a_message(
-    runtime: Runtime,  # noqa: F811 - the fixture
+def test_an_agent_that_names_no_uploads_takes_the_default_kinds(
+    seeing: Runtime,
     local: TestClient,  # noqa: F811 - the fixture
 ) -> None:
-    runtime.make(
+    seeing.make(
         "notes-assistant", {**ASSISTANT, "interface": {}}, {"agentspec_uid": "app-1"}
     )
+    events = events_of(
+        local.post(
+            "/api/v1/agents/agents/notes-assistant/ag-ui/",
+            json=composed(
+                uid("thread-0103"),
+                "Look.",
+                uploaded(
+                    local,
+                    "notes-assistant",
+                    uid("thread-0103"),
+                    [file("p.png", "image/png", b"\x89PNG\r\n\x1a\n")],
+                ),
+            ),
+        )
+    )
+    assert "RUN_ERROR" not in [event["type"] for event in events]
+    assert Seen.seen == ["image/png"]
     refused = local.post(
         "/api/v1/agents/agents/notes-assistant/ag-ui/",
         json=composed(
-            uid("thread-0103"),
+            uid("thread-0105"),
             "Look.",
             uploaded(
                 local,
                 "notes-assistant",
-                uid("thread-0103"),
-                [file("a.csv", "text/csv")],
+                uid("thread-0105"),
+                [file("a.zip", "application/zip")],
             ),
         ),
     )
     assert refused.status_code == 422
     assert refused.json()["detail"].startswith(
-        "Notes Assistant takes no file sent with a message"
+        "a.zip is not a kind of file Notes Assistant takes: it takes image/*"
     )
 
 

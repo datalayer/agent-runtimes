@@ -21,6 +21,7 @@ import type { OtelLiveTracer } from '@datalayer/core/lib/otel/live';
 import type { McpServerSelection } from './inference';
 import type { MCPServerTool } from './mcp';
 import type { AgentRuntimeConfig } from './config';
+import type { AgentUploadsSpec } from './agentspecs';
 import type { ContextSnapshotData } from './context';
 import type { InputPromptVariant } from '../chat/prompt/InputPromptBase';
 import type { MentionableAgent } from '../chat/prompt/plugins/AgentMentionPlugin';
@@ -940,6 +941,14 @@ export type ResumedThread = {
 };
 
 export interface ChatBaseProps {
+  /**
+   * What the composer's paper clip takes: the agent's `interface.uploads`.
+   * The default kinds (`DEFAULT_UPLOADS`: images, recordings, PDFs, text
+   * files) unless said; `null` offers no paper clip. Offered only where the
+   * chat can carry a file: a conversation with an upload route
+   * (`protocol.uiFiles`), else AG-UI, the files in the message itself.
+   */
+  uploads?: AgentUploadsSpec | null;
   /**
    * Hands an imperative send function to the host, once the chat is able to
    * send.

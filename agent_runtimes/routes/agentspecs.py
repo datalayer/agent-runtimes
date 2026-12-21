@@ -3012,7 +3012,9 @@ async def upload_file(agent: str, request: Request) -> Any:
         try:
             if live is None:
                 await _visitors_agent(agent, request)
-            app, instance = sessions.agent_app(agent)
+            # An agent's, or an agent run as such: each takes files in its
+            # conversation, as its session route does.
+            app, instance = sessions.session_app(agent)
             authorized = await _authorize(
                 request, False, app, str(instance.get("agentspec_uid") or "")
             )

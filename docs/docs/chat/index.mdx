@@ -104,6 +104,44 @@ Sonnet 4.6 · 4 to choose from*), an agent's mode switch by its mode and
 the option it is on (*Depth: Quick*) — as a screen reader reads them
 (`chat/prompt/__tests__/toolbarNames`).
 
+### Attaching files
+
+The prompt takes files with a message. The paper clip beside the send
+button picks one or several; a file dropped on the prompt or pasted in it is
+attached too. Each file attached shows as a chip above the typing: its name,
+cut short when long, a tooltip with its whole name, type and size, and a
+button (*Remove &lt;name&gt;*) that takes it off before the message is sent.
+Once the message is sent the chips clear, and the files show under the
+message in the conversation, by name.
+
+What may be attached is the agent's: its Agentspec's `interface.uploads`
+when it names them, else the default kinds — images, recordings and PDFs of
+10 MB each, text files (`text/*`, JSON, YAML, `.csv`, `.md`…) of 0.5 MB,
+five at once. The files sent with one message weigh 25 MB together at most.
+A file the agent does not take is refused in a sentence under the chips
+(*a.zip is not a kind of file Desk takes: it takes image/\*, …*) and never
+read; the runtime refuses it again, in the same sentence, when a client sent
+it around the page.
+
+How the files reach the agent depends on the chat's address:
+
+- **An agent's session** (`protocol.uiFiles`): each file is uploaded to the
+  conversation first, and the run names its reference
+  (`forwardedProps.agent.files`) — its bytes never ride in the run.
+- **A runtime's agent over AG-UI**: the files go in the message itself. An
+  image, a recording or a PDF is AG-UI's typed part (`image`, `audio`,
+  `document`), its bytes inline in base64, which pydantic-ai gives the model
+  whole (`BinaryContent`); a text file goes after the words, fenced. The
+  runtime refuses, with 422 and a sentence, a part its model would never
+  see — a video, a document that is not a PDF — rather than dropping it.
+- **An agent turned in the page**: the files are put in its browser
+  sandbox, and the message says where.
+
+A chat reached over another protocol offers no paper clip. A host sets what
+the paper clip takes with `ChatBase`'s `uploads` (`null` offers none); in the
+Agent workspace the agent's composer plugin tells it
+(`AgentChatExtras.uploads`).
+
 ### Prompt regions
 
 Four regions surround the input, each a *list* of bands rather than a single

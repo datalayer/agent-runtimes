@@ -2856,20 +2856,49 @@ class LiveSession:
         }
         await self.forward(body, bearer=bearer)
 
+    async def _said_with_files(
+        self, messages: List[Dict[str, Any]], text: str, files: List[UploadedFile]
+    ) -> List[Dict[str, Any]]:
+        """The conversation with the files given in its last message: what the
+        agent is told of them after the words, and what its model is given
+        whole beside them (`_files_for_agent`). The messages as they came
+        when no file was given.
+        """
+        if not files or not messages:
+            return messages
+        words, parts = await asyncio.to_thread(self._files_for_agent, files)
+        content: Any = f"{text}\n\n{words}" if words else text
+        if parts:
+            # What its model is given whole: an image, a recording, a PDF.
+            content = [{"type": "text", "text": content}, *parts]
+        return [*messages[:-1], {**messages[-1], "content": content}]
+
     async def _agent_turn(
-        self, asked: str, body: Dict[str, Any], bearer: str, *, told: str = ""
+        self,
+        asked: str,
+        body: Dict[str, Any],
+        bearer: str,
+        *,
+        told: str = "",
+        files: Optional[List[UploadedFile]] = None,
     ) -> None:
         """A turn of an agent run as such: the run is its agent's, as the
         chat sent it, and the session keeps the turn — what was asked and
         what it answered — since its agent was made with no record of an
-        agent. ``told`` is what the chat's title bar says for this run.
+        agent. ``told`` is what the chat's title bar says for this run;
+        ``files`` those given with it, in its last message
+        (`_said_with_files`).
         """
         forwarded = body.get("forwardedProps")
         if isinstance(forwarded, Mapping):
             forwarded = {
                 key: value for key, value in forwarded.items() if key != "agent"
             }
-        said = [dict(m) for m in body.get("messages") or [] if isinstance(m, Mapping)]
+        said = await self._said_with_files(
+            [dict(m) for m in body.get("messages") or [] if isinstance(m, Mapping)],
+            asked,
+            list(files or []),
+        )
         self._title_from_turn(asked)
         self.recorder.start(self.uid, facts=self.facts())
         answered = ""
@@ -3146,6 +3175,13 @@ class LiveSession:
             await app(scope, receive, send)
         if status >= 300:
             said = b"".join(refused).decode("utf-8", errors="replace")[:500]
+            # Its sentence, when it answered one (``{"detail": ...}``).
+            try:
+                detail = json.loads(said).get("detail")
+            except (ValueError, AttributeError):
+                detail = None
+            if isinstance(detail, str) and detail:
+                said = detail
             raise SessionRefused(
                 status, f"The agent refused the turn ({status}): {said}"
             )
@@ -3295,14 +3331,11 @@ class LiveSession:
         async def work() -> None:
             """The turn."""
             if self.kind == "runtime-agent":
-                await self._agent_turn(text, body, bearer, told=header_told)
+                await self._agent_turn(
+                    text, body, bearer, told=header_told, files=files
+                )
                 return
-            words, parts = await asyncio.to_thread(self._files_for_agent, files)
-            content: Any = f"{text}\n\n{words}" if words else text
-            if parts:
-                # What its model is given whole: an image, a recording, a PDF.
-                content = [{"type": "text", "text": content}, *parts]
-            said = [*messages[:-1], {**last, "content": content}] if words else messages
+            said = await self._said_with_files(messages, text, files)
             # What the page answered `host_context`, its `user` the one the
             # host's server signed: never what the page says.
             if reads_user(self.app):

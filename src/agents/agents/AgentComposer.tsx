@@ -15,11 +15,10 @@
  *   `forwardedProps.agent.modes` (`AgentRunProps`), and the runtime tells the
  *   agent its instructions, on the model it names, for that run.
  * - What a person may **send** without being asked
- *   (`interface.uploads`): a paper clip beside the composer takes images,
- *   files and recordings of the kinds and sizes the Agentspec says — one it
- *   does not take is refused in a sentence and never read — and the files
- *   held go with the next message as `forwardedProps.agent.files`, then are
- *   let go. The runtime refuses again what was sent all the same.
+ *   (`interface.uploads`): told to the chat (`AgentChatExtras.uploads`),
+ *   whose paper clip takes the kinds and sizes the Agentspec says
+ *   (`chat/prompt/PromptAttachments`) — none for an agent whose page asks
+ *   for its files. The runtime refuses again what was sent all the same.
  * - Its **profiles** (`interface.profiles`): a picker beside the
  *   composer, on the first unless another is picked. The profile picked goes
  *   with every run as `forwardedProps.agent.profile`, and its starters (else
@@ -34,9 +33,8 @@
  * @module agents/agents/AgentComposer
  */
 
-import { useRef, type JSX } from 'react';
-import { ActionList, ActionMenu, IconButton, Text, Token } from '@primer/react';
-import { PaperclipIcon } from '@primer/octicons-react';
+import { type JSX } from 'react';
+import { ActionList, ActionMenu, Text } from '@primer/react';
 import {
   computed,
   contribution,
@@ -45,10 +43,6 @@ import {
 } from '@datalayer/reactor';
 import { useSignalValue } from '@datalayer/reactor/react';
 import type { AgentSpec, AgentSuggestionSpec } from '../../types/agentspecs';
-import {
-  readFile,
-  type GivenFile,
-} from '../../components/a2ui/datalayer/FileUpload';
 import {
   AgentChatExtras,
   AgentCommand,
@@ -66,38 +60,7 @@ import {
 } from './composer';
 import { interfaceWords } from './language';
 import { useChatLanguage } from '../../chat/ChatLanguage';
-import { uploadsAccept, uploadsInWords, uploadsRefusal } from './uploads';
-
-/** What the composer holds to send: the files, and why the last were refused. */
-export type HeldUploads = { files: GivenFile[]; refused: string | null };
-
-/**
- * Files chosen in the composer, held for the next message: the refusal the
- * runtime would say for what the agent does not take, else the files
- * read. Nothing is read when one is refused.
- */
-export async function holdUploads(
-  app: Pick<AgentSpec, 'name' | 'interface'>,
-  held: readonly GivenFile[],
-  chosen: readonly File[],
-  read: (file: File) => Promise<GivenFile> = readFile,
-): Promise<HeldUploads> {
-  const refused = uploadsRefusal(app, [
-    ...held,
-    ...chosen.map(file => ({
-      name: file.name,
-      type: file.type,
-      size: file.size,
-    })),
-  ]);
-  if (refused) {
-    return { files: [...held], refused };
-  }
-  return {
-    files: [...held, ...(await Promise.all(chosen.map(read)))],
-    refused: null,
-  };
-}
+import { pageAsksFiles, uploadsOf } from './uploads';
 
 /** The plugin's name, before the agent's id. */
 export const AGENT_COMPOSER_PLUGIN_NAME =
@@ -122,7 +85,8 @@ export const needsAgentComposer = (app: AgentSpec): boolean =>
   (app.interface.commands ?? []).length > 0 ||
   (app.interface.modes ?? []).length > 0 ||
   (app.interface.profiles ?? []).length > 0 ||
-  Boolean(app.interface.uploads);
+  Boolean(app.interface.uploads) ||
+  pageAsksFiles(app);
 
 /**
  * The plugin that puts an agent's commands in the composer's `/` menu
@@ -245,62 +209,11 @@ export function defineAgentComposerPlugin(app: AgentSpec) {
     );
   }
 
-  const uploads = app.interface.uploads;
-  /** The files held for the next message, and the last refusal. */
-  const held = signal<HeldUploads>({ files: [], refused: null });
-
-  function Attach(): JSX.Element | null {
-    const words = interfaceWords(useChatLanguage());
-    const now = useSignalValue(held);
-    const input = useRef<HTMLInputElement>(null);
-    if (!uploads) {
-      return null;
-    }
-    return (
-      <>
-        <IconButton
-          icon={PaperclipIcon}
-          size="small"
-          variant="invisible"
-          aria-label={`${words.attach}. ${uploadsInWords(uploads)}`}
-          onClick={() => input.current?.click()}
-        />
-        <input
-          ref={input}
-          type="file"
-          hidden
-          multiple={uploads.maxFiles > 1}
-          accept={uploadsAccept(uploads)}
-          aria-label={words.attach}
-          onChange={event => {
-            const chosen = Array.from(event.target.files ?? []);
-            event.target.value = '';
-            void holdUploads(app, held.peek().files, chosen).then(next => {
-              held.value = next;
-            });
-          }}
-        />
-        {now.files.map(file => (
-          <Token
-            key={file.name}
-            text={file.name}
-            size="small"
-            onRemove={() => {
-              held.value = {
-                files: held.peek().files.filter(kept => kept !== file),
-                refused: null,
-              };
-            }}
-          />
-        ))}
-        {now.refused ? (
-          <Text role="alert" sx={{ fontSize: 0, color: 'danger.fg' }}>
-            {now.refused}
-          </Text>
-        ) : null}
-      </>
-    );
-  }
+  /** What its composer's paper clip takes, told to the chat; none when its page asks for its files. */
+  const tellsUploads = Boolean(app.interface.uploads) || pageAsksFiles(app);
+  const uploadsTold = computed<AgentChatExtrasValue>(() => ({
+    uploads: uploadsOf(app),
+  }));
 
   return definePlugin({
     name: `${AGENT_COMPOSER_PLUGIN_NAME}-${app.id}`,
@@ -355,22 +268,11 @@ export function defineAgentComposerPlugin(app: AgentSpec) {
             ),
           ]
         : []),
-      ...(uploads
+      ...(tellsUploads
         ? [
             contribution(
-              AgentRunProps,
-              {
-                id: 'app-uploads',
-                // The files held go with this message, once, and are let go.
-                props: () => {
-                  const files = held.peek().files;
-                  if (files.length === 0) {
-                    return {};
-                  }
-                  held.value = { files: [], refused: null };
-                  return { agent: { files } };
-                },
-              },
+              AgentChatExtras,
+              { id: 'app-uploads', extras: uploadsTold },
               { id: 'app-uploads' },
             ),
           ]
@@ -395,16 +297,6 @@ export function defineAgentComposerPlugin(app: AgentSpec) {
                 slot: AgentSlots.promptAction,
                 order: 5,
                 Component: ModeSwitches,
-              },
-            ]
-          : []),
-        ...(uploads
-          ? [
-              {
-                id: 'app-uploads',
-                slot: AgentSlots.promptAction,
-                order: 4,
-                Component: Attach,
               },
             ]
           : []),

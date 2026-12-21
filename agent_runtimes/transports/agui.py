@@ -479,6 +479,16 @@ class AGUITransport(BaseTransport):
                         from starlette.responses import JSONResponse
 
                         return JSONResponse({"detail": str(refused)}, status_code=422)
+                    # The files the chat put in its message: what an agent
+                    # is given whole, or refused in a sentence — never
+                    # dropped on the way to its model.
+                    from agent_runtimes.agents.uploads import inline_refused
+
+                    file_refused = inline_refused(body.get("messages"))
+                    if file_refused:
+                        from starlette.responses import JSONResponse
+
+                        return JSONResponse({"detail": file_refused}, status_code=422)
                     # An empty model is none: the agent's own.
                     model = body.get("model") or None
                     if model:

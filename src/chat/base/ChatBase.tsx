@@ -240,10 +240,16 @@ import {
   withUiOp,
 } from './uiOps';
 import {
+  heldFilesOf,
+  inlineContent,
   namesFiles,
+  sentFileNotes,
+  withoutFiles,
   withUploadedFiles,
   type UploadToConversation,
 } from './uiFiles';
+import { usePromptAttachments } from '../prompt/PromptAttachments';
+import { DEFAULT_UPLOADS } from '../../agents/agents/uploads';
 import { useChatWords } from '../ChatLanguage';
 
 // Tracks pending prompts already auto-sent for a given conversation scope.
@@ -698,6 +704,7 @@ export function ChatBase(props: ChatBaseProps) {
 
 function ChatBaseInner({
   title,
+  uploads,
   subtitle,
   showHeader = false,
   showTokenUsage = true,
@@ -2429,6 +2436,16 @@ function ChatBaseInner({
       });
     },
     [uiFilesUrl],
+  );
+  /*
+   * Files attached in its composer, sent with the next message: offered
+   * where the chat can carry them — uploaded to the conversation first
+   * (`uiFiles`), else in the AG-UI message itself (`inlineContent`).
+   */
+  const attachable = Boolean(uiFilesUrl) || protocol?.type === 'ag-ui';
+  const attachments = usePromptAttachments(
+    title || 'This agent',
+    attachable ? (uploads === undefined ? DEFAULT_UPLOADS : uploads) : null,
   );
 
   /** The messages as a ui op reads them: their ids, what they show, who said them. */
@@ -4195,6 +4212,36 @@ function ChatBaseInner({
       const messageContent = (messageOverride ?? input).trim();
       if (!messageContent || isLoading) return;
       if (!adapterRef.current && !onSendMessage) return;
+      // What the message says of its files: their names, types and sizes.
+      const fileNotes = sentFileNotes(forwardedPropsGiven);
+      // With no upload route, the files go in the AG-UI message itself.
+      let inlined: ReturnType<typeof inlineContent> | undefined;
+      if (
+        forwardedPropsGiven &&
+        namesFiles(forwardedPropsGiven) &&
+        !uiFilesUrl
+      ) {
+        if (protocol?.type !== 'ag-ui') {
+          setError(
+            new Error(
+              'This chat carries no file: its agent is reached over a protocol that takes none.',
+            ),
+          );
+          return;
+        }
+        try {
+          inlined = inlineContent(
+            messageContent,
+            heldFilesOf(forwardedPropsGiven),
+          );
+        } catch (failure) {
+          setError(
+            failure instanceof Error ? failure : new Error(String(failure)),
+          );
+          return;
+        }
+        forwardedPropsGiven = withoutFiles(forwardedPropsGiven);
+      }
       // Its files are uploaded first: the run names their refs.
       if (forwardedPropsGiven && namesFiles(forwardedPropsGiven)) {
         try {
@@ -4265,12 +4312,24 @@ function ChatBaseInner({
       }
       const userMessage = createUserMessage(
         messageContent,
-        heardAs ? { ...heardAs } : undefined,
+        heardAs || fileNotes.length > 0
+          ? {
+              ...(heardAs ?? {}),
+              // Shown with the message as chips: never their bytes.
+              ...(fileNotes.length > 0 ? { files: fileNotes } : {}),
+            }
+          : undefined,
       );
       const currentMessages = displayItems.filter(
         (item): item is ChatMessage => !isToolCallMessage(item),
       );
-      const allMessages = [...currentMessages, userMessage];
+      // The run's last message carries the files in it, when inlined.
+      const allMessages = [
+        ...currentMessages,
+        inlined === undefined
+          ? userMessage
+          : ({ ...userMessage, content: inlined } as ChatMessage),
+      ];
 
       {
         const { id, role: _role, content: _content, ...extras } = userMessage;
@@ -4413,6 +4472,8 @@ function ChatBaseInner({
       noteThreadStarted,
       chatText,
       uploadToConversation,
+      uiFilesUrl,
+      protocol?.type,
       changeConversation,
       changeLayer,
       reduce,
@@ -5320,7 +5381,16 @@ function ChatBaseInner({
       autoFocus={autoFocus}
       focusTrigger={focusTrigger}
       padding={padding}
-      onSend={() => handleSend()}
+      onSend={() => {
+        // The files attached go with this message, and the chips clear.
+        const files =
+          attachments && input.trim() && !isLoading ? attachments.take() : [];
+        void handleSend(
+          undefined,
+          files.length > 0 ? { agent: { files } } : undefined,
+        );
+      }}
+      attachments={attachments}
       onStop={handleStop}
       // Each thread a session (`agentSessions`): its turn stopped is its
       // session paused, until resumed.

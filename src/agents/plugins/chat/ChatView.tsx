@@ -236,6 +236,11 @@ import { ComposerVoice } from '../../../voice/ComposerVoice';
 import { settledVoice, voiceAskedAs } from '../../../voice/chatVoice';
 import { useVoiceSettings } from '../../../voice/useVoiceSettings';
 import type { SpokenMetadata } from '../../../voice/types';
+import {
+  usePromptAttachments,
+  type PromptAttachments,
+} from '../../../chat/prompt/PromptAttachments';
+import { DEFAULT_UPLOADS } from '../../agents/uploads';
 
 type ChatControls = {
   send: (message: string, forwardedProps?: Record<string, unknown>) => void;
@@ -644,6 +649,8 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   const runProps = useContributions(AgentRunProps);
   const runPropsRef = useRef(runProps);
   runPropsRef.current = runProps;
+  /** The files attached in the composer: they go with the next message sent. */
+  const attachmentsRef = useRef<PromptAttachments | undefined>(undefined);
   /*
    * Every message that goes to the agent goes through here: the composer's
    * (through the workspace's dispatch and the prompt channel), a host's, and
@@ -669,8 +676,20 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
       // run, and the chat marks the message spoken.
       const spoken = spokenRef.current;
       spokenRef.current = undefined;
+      // The files attached in the composer go with it, and its chips clear.
+      const attached = attachmentsRef.current?.take() ?? [];
       const forwardedProps = runForwardedProps(
-        runPropsRef.current.map(entry => entry.value),
+        [
+          ...runPropsRef.current.map(entry => entry.value),
+          ...(attached.length > 0
+            ? [
+                {
+                  id: 'chat-attachments',
+                  props: () => ({ agent: { files: attached } }),
+                },
+              ]
+            : []),
+        ],
         spoken ? { ...(given ?? {}), voice: spoken } : given,
       );
       // The page's files, or those attached in the composer.
@@ -2411,8 +2430,25 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
         signIn: signInAnonymous,
       }
     : null;
+  /*
+   * Files attached in the composer: what the agent takes
+   * (`AgentChatExtras.uploads`, its Agentspec's), else the default kinds;
+   * offered where the chat can carry them — over AG-UI (uploaded to its
+   * session, else in the message), or into the sandbox of an agent turned in
+   * this page.
+   */
+  const attachments = usePromptAttachments(
+    member?.name ?? spec?.name ?? 'This agent',
+    protocol?.type === 'ag-ui' || inPage
+      ? chatExtras.uploads === undefined
+        ? DEFAULT_UPLOADS
+        : chatExtras.uploads
+      : null,
+  );
+  attachmentsRef.current = attachments;
   const composerProps: InputPromptProps = {
     onSend: () => void handleSend(draft),
+    attachments,
     input: draft,
     setInput: setDraft,
     focusTrigger:

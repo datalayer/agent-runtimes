@@ -965,6 +965,13 @@ export type AgentChatExtrasValue = {
    */
   hidePrompt?: boolean;
   /**
+   * What the composer's paper clip takes: an agent's own
+   * (`interface.uploads`), contributed by its composer plugin; `null` when it
+   * takes none there (its page asks for its files). The default kinds
+   * (`DEFAULT_UPLOADS`) unless said.
+   */
+  uploads?: import('../../types/agentspecs').AgentUploadsSpec | null;
+  /**
    * Whether the composer draws its usage band — context, session, turn.
    * True unless a host says otherwise: a public page turns the counters off,
    * because they answer questions a visitor is not asking.

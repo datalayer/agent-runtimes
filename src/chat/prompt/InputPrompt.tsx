@@ -49,6 +49,12 @@ import { equipmentLists } from './menus/equipmentRows';
 import type { Equipment } from '../../hooks/useEquipment';
 import type { MentionableAgent } from './plugins/AgentMentionPlugin';
 import type { PromptCommand } from './plugins/CommandPlugin';
+import {
+  PromptAttachButton,
+  PromptAttachedFiles,
+  attachOnDropAndPaste,
+  type PromptAttachments,
+} from './PromptAttachments';
 
 /*
  * The context-window pie, fetched when there is usage to draw.
@@ -208,6 +214,13 @@ export interface InputPromptProps {
   promptHistory?: readonly string[];
   /** Rendered inside the prompt, above where the typing goes. */
   headerContent?: ReactNode;
+  /**
+   * Files attached to the next message (`usePromptAttachments`): a paper
+   * clip beside the send button, a chip per file above the typing, and a
+   * file dropped on the prompt or pasted in it attached. None where the
+   * chat cannot carry a file.
+   */
+  attachments?: PromptAttachments;
 
   // ---- Agents ----
   /**
@@ -402,6 +415,7 @@ export function InputPrompt({
   promptCommands,
   promptHistory,
   headerContent,
+  attachments,
   showAgentsMenu = false,
   showInlineAgentsMenu = true,
   agents = [],
@@ -587,6 +601,10 @@ export function InputPrompt({
       // Words still being heard, greyed until final; the same Box
       // either way, so the editor is never mounted again.
       data-voice-interim={interim ? '' : undefined}
+      // A file dropped on the prompt or pasted in it is attached.
+      {...(attachments && !disableInputPrompt
+        ? attachOnDropAndPaste(attachments)
+        : {})}
       sx={
         interim
           ? {
@@ -611,8 +629,11 @@ export function InputPrompt({
           should not lose the one control that says who is being addressed.
         */
         headerContent={
-          inlineAgents || headerContent ? (
+          inlineAgents || headerContent || attachments ? (
             <>
+              {attachments ? (
+                <PromptAttachedFiles attachments={attachments} />
+              ) : null}
               {inlineAgents ? (
                 <InlineAgentsMenu
                   agents={agents}
@@ -639,9 +660,16 @@ export function InputPrompt({
         value={input}
         onChange={setInput}
         footerRightContent={
-          showInlineEquipmentMenus && (mcpOffered || skillsOffered) ? (
+          attachments ||
+          (showInlineEquipmentMenus && (mcpOffered || skillsOffered)) ? (
             <>
-              {mcpOffered ? (
+              {attachments ? (
+                <PromptAttachButton
+                  attachments={attachments}
+                  disabled={disableInputPrompt}
+                />
+              ) : null}
+              {showInlineEquipmentMenus && mcpOffered ? (
                 <EquipmentMenu
                   kind="servers"
                   trigger="dot"
@@ -649,7 +677,7 @@ export function InputPrompt({
                   switches={switches}
                 />
               ) : null}
-              {skillsOffered ? (
+              {showInlineEquipmentMenus && skillsOffered ? (
                 <EquipmentMenu
                   kind="skills"
                   trigger="dot"
