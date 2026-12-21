@@ -77,7 +77,13 @@ def _filtered(messages: List[ModelMessage], info: AgentInfo) -> ModelResponse:
 async def _filtered_stream(
     messages: List[ModelMessage], info: AgentInfo
 ) -> AsyncIterator[Dict[int, Any]]:
-    """The same, streamed: nothing (`FunctionStreamedResponse` says why it stopped)."""
+    """Stream the same: nothing (`FunctionStreamedResponse` says why it stopped).
+
+    Yields
+    ------
+    Dict[int, Any]
+        No delta.
+    """
     yield {}
 
 

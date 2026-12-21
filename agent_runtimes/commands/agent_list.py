@@ -269,7 +269,9 @@ def remove_agents_command(
         _refuse(f"Your agents could not be listed: {refused.reason}")
         return
     if unknown:
-        _refuse(f"None of your agents has the uid {', '.join(unknown)}: `agent ls` lists them.")
+        _refuse(
+            f"None of your agents has the uid {', '.join(unknown)}: `agent ls` lists them."
+        )
         return
     if not chosen:
         console.print(f"No agent of yours is {said}.", markup=False)
@@ -293,7 +295,11 @@ def remove_agents_command(
             failed += 1
             _say(f"{uid} could not be deleted: {refused.reason}")
             continue
-        console.print(f"Deleted {agent.get('name') or uid} ({uid}).", markup=False, highlight=False)
+        console.print(
+            f"Deleted {agent.get('name') or uid} ({uid}).",
+            markup=False,
+            highlight=False,
+        )
     if failed:
         raise typer.Exit(1)
 

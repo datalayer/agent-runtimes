@@ -73,7 +73,13 @@ class NamingVerifier:
 
 @pytest.fixture(autouse=True)
 def named(runtime: Runtime, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:  # noqa: F811 - the fixture
-    """Tokens verified with the person's name and handle."""
+    """Verify tokens with the person's name and handle.
+
+    Yields
+    ------
+    None
+        While the test runs.
+    """
     monkeypatch.setattr(agentspecs, "VERIFIER", NamingVerifier())
     yield
 
@@ -82,7 +88,7 @@ def _users(thread: Dict[str, Any]) -> List[Dict[str, Any]]:
     return [m for m in thread["messages"] if m["role"] == "user"]
 
 
-def test_the_owner_posts_in_a_collaborators_session_as_herself(
+def test_the_owner_posts_in_a_collaborators_session_as_themselves(
     owned: Runtime,
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
@@ -115,7 +121,7 @@ def test_the_owner_posts_in_a_collaborators_session_as_herself(
     kept = sessions_of("notes-assistant")
     assert kept is not None
     assert asyncio.run(kept.get(bob)).scope == "bob"
-    # Bob goes on in it, as himself.
+    # Bob goes on in it, as Bob.
     events_of(
         remote.post(f"{at}/messages", headers=as_("bob"), json={"text": "Thanks"})
     )

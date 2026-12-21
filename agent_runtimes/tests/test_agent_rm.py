@@ -13,9 +13,24 @@ from agent_runtimes.__main__ import app
 from agent_runtimes.commands import agent_list
 
 AGENTS = [
-    {"uid": "01AAAAAAAAAAAAAAAAAAAAAAAA", "name": "Draft one", "phase": "draft", "access": "owner"},
-    {"uid": "01BBBBBBBBBBBBBBBBBBBBBBBB", "name": "Paused one", "phase": "paused", "access": "owner"},
-    {"uid": "01CCCCCCCCCCCCCCCCCCCCCCCC", "name": "Shared draft", "phase": "draft", "access": "use"},
+    {
+        "uid": "01AAAAAAAAAAAAAAAAAAAAAAAA",
+        "name": "Draft one",
+        "phase": "draft",
+        "access": "owner",
+    },
+    {
+        "uid": "01BBBBBBBBBBBBBBBBBBBBBBBB",
+        "name": "Paused one",
+        "phase": "paused",
+        "access": "owner",
+    },
+    {
+        "uid": "01CCCCCCCCCCCCCCCCCCCCCCCC",
+        "name": "Shared draft",
+        "phase": "draft",
+        "access": "use",
+    },
 ]
 
 
@@ -69,4 +84,9 @@ def test_refuses_an_uid_not_its_own_and_deletes_nothing(monkeypatch) -> None:
 
 def test_needs_uids_or_a_phase_not_both(monkeypatch) -> None:
     assert _run(monkeypatch, "--yes")[0].exit_code == 1
-    assert _run(monkeypatch, "01AAAAAAAAAAAAAAAAAAAAAAAA", "--phase", "draft", "--yes")[0].exit_code == 1
+    assert (
+        _run(monkeypatch, "01AAAAAAAAAAAAAAAAAAAAAAAA", "--phase", "draft", "--yes")[
+            0
+        ].exit_code
+        == 1
+    )
