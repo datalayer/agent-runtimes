@@ -706,7 +706,7 @@ specs-generate: ## generate all Python and TypeScript specs from YAML
 
 specs-format: ## format generated specs and refresh MCP catalogs
 	$(call step,Formatting generated Python with ruff)
-	ruff check --select I --fix $(RUFF_TARGETS)
+	ruff check --select I,F401 --fix $(RUFF_TARGETS)
 	ruff format $(RUFF_TARGETS)
 	$(call step,Formatting generated TypeScript with prettier)
 	npm run format

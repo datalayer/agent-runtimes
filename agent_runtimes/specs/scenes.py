@@ -2073,7 +2073,7 @@ POPPY_YOUR_APPLICATION_A_COMPANY_SCENE_0_0_1 = SceneSpec.model_validate(
                 "says": "Turns on Lets personal agents work with it, offers orders:read and orders:write, and names what it does once a person confirms: orders.exchange.",
                 "card": {
                     "kind": "found",
-                    "title": "What becomes public at Ship",
+                    "title": "What becomes public at Deploy",
                     "rows": [],
                     "lines": [
                         "Its own domain, exchange-desk.agent.datalayer.ai, with the page personal agents read first.",

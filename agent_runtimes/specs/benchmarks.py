@@ -458,6 +458,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                         "odoo_get_context",
                         "odoo_accounting_list_invoices",
                         "odoo_accounting_get_invoice",
+                        "odoo_accounting_show_invoices",
                         "odoo_accounting_post_invoice",
                     ]
                 },
@@ -468,6 +469,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                             "odoo_get_context",
                             "odoo_accounting_list_invoices",
                             "odoo_accounting_get_invoice",
+                            "odoo_accounting_show_invoices",
                             "odoo_accounting_post_invoice",
                         ],
                         "approvalPolicy": {"odoo_accounting_post_invoice": "ask"},
@@ -478,6 +480,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                             "odoo_get_context",
                             "odoo_accounting_list_invoices",
                             "odoo_accounting_get_invoice",
+                            "odoo_accounting_show_invoices",
                             "odoo_accounting_post_invoice",
                         ],
                         "approvalPolicy": {"odoo_accounting_post_invoice": "ask"},
@@ -501,6 +504,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                 "odoo_get_context",
                                 "odoo_accounting_list_invoices",
                                 "odoo_accounting_get_invoice",
+                                "odoo_accounting_show_invoices",
                                 "odoo_accounting_post_invoice",
                             ]
                         },
@@ -511,6 +515,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -523,6 +528,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -567,6 +573,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                 "odoo_get_context",
                                 "odoo_accounting_list_invoices",
                                 "odoo_accounting_get_invoice",
+                                "odoo_accounting_show_invoices",
                                 "odoo_accounting_post_invoice",
                             ]
                         },
@@ -577,6 +584,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -589,6 +597,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -633,6 +642,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                 "odoo_get_context",
                                 "odoo_accounting_list_invoices",
                                 "odoo_accounting_get_invoice",
+                                "odoo_accounting_show_invoices",
                                 "odoo_accounting_post_invoice",
                             ]
                         },
@@ -643,6 +653,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -655,6 +666,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -699,6 +711,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                 "odoo_get_context",
                                 "odoo_accounting_list_invoices",
                                 "odoo_accounting_get_invoice",
+                                "odoo_accounting_show_invoices",
                                 "odoo_accounting_post_invoice",
                             ]
                         },
@@ -709,6 +722,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -721,6 +735,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -765,6 +780,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                 "odoo_get_context",
                                 "odoo_accounting_list_invoices",
                                 "odoo_accounting_get_invoice",
+                                "odoo_accounting_show_invoices",
                                 "odoo_accounting_post_invoice",
                             ]
                         },
@@ -775,6 +791,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -787,6 +804,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -831,6 +849,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                 "odoo_get_context",
                                 "odoo_accounting_list_invoices",
                                 "odoo_accounting_get_invoice",
+                                "odoo_accounting_show_invoices",
                                 "odoo_accounting_post_invoice",
                             ]
                         },
@@ -841,6 +860,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -853,6 +873,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -911,6 +932,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                 "odoo_get_context",
                                 "odoo_accounting_list_invoices",
                                 "odoo_accounting_get_invoice",
+                                "odoo_accounting_show_invoices",
                                 "odoo_accounting_post_invoice",
                             ]
                         },
@@ -921,6 +943,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -933,6 +956,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -991,6 +1015,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                 "odoo_get_context",
                                 "odoo_accounting_list_invoices",
                                 "odoo_accounting_get_invoice",
+                                "odoo_accounting_show_invoices",
                                 "odoo_accounting_post_invoice",
                             ]
                         },
@@ -1001,6 +1026,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -1013,6 +1039,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -1076,6 +1103,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                 "odoo_get_context",
                                 "odoo_accounting_list_invoices",
                                 "odoo_accounting_get_invoice",
+                                "odoo_accounting_show_invoices",
                                 "odoo_accounting_post_invoice",
                             ]
                         },
@@ -1086,6 +1114,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -1098,6 +1127,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -1161,6 +1191,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                 "odoo_get_context",
                                 "odoo_accounting_list_invoices",
                                 "odoo_accounting_get_invoice",
+                                "odoo_accounting_show_invoices",
                                 "odoo_accounting_post_invoice",
                             ]
                         },
@@ -1171,6 +1202,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -1183,6 +1215,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -1249,6 +1282,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                 "odoo_get_context",
                                 "odoo_accounting_list_invoices",
                                 "odoo_accounting_get_invoice",
+                                "odoo_accounting_show_invoices",
                                 "odoo_accounting_post_invoice",
                             ]
                         },
@@ -1259,6 +1293,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -1271,6 +1306,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -1326,6 +1362,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                 "odoo_get_context",
                                 "odoo_accounting_list_invoices",
                                 "odoo_accounting_get_invoice",
+                                "odoo_accounting_show_invoices",
                                 "odoo_accounting_post_invoice",
                             ]
                         },
@@ -1336,6 +1373,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -1348,6 +1386,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -1392,6 +1431,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                 "odoo_get_context",
                                 "odoo_accounting_list_invoices",
                                 "odoo_accounting_get_invoice",
+                                "odoo_accounting_show_invoices",
                                 "odoo_accounting_post_invoice",
                             ]
                         },
@@ -1402,6 +1442,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -1414,6 +1455,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -1494,6 +1536,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                 "odoo_get_context",
                                 "odoo_accounting_list_invoices",
                                 "odoo_accounting_get_invoice",
+                                "odoo_accounting_show_invoices",
                                 "odoo_accounting_post_invoice",
                             ]
                         },
@@ -1504,6 +1547,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -1516,6 +1560,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -1626,6 +1671,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                 "odoo_get_context",
                                 "odoo_accounting_list_invoices",
                                 "odoo_accounting_get_invoice",
+                                "odoo_accounting_show_invoices",
                                 "odoo_accounting_post_invoice",
                             ]
                         },
@@ -1636,6 +1682,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -1648,6 +1695,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -1752,6 +1800,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                 "odoo_get_context",
                                 "odoo_accounting_list_invoices",
                                 "odoo_accounting_get_invoice",
+                                "odoo_accounting_show_invoices",
                                 "odoo_accounting_post_invoice",
                             ]
                         },
@@ -1762,6 +1811,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {
@@ -1774,6 +1824,7 @@ SHARED_ACCOUNTING_BENCHMARK_SPEC_0_0_1 = BenchmarkSpec(
                                     "odoo_get_context",
                                     "odoo_accounting_list_invoices",
                                     "odoo_accounting_get_invoice",
+                                    "odoo_accounting_show_invoices",
                                     "odoo_accounting_post_invoice",
                                 ],
                                 "approvalPolicy": {

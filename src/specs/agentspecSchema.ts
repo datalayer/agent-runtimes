@@ -834,7 +834,7 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
           ],
           default: null,
           description:
-            "What the user may set: the JSON Schema of a form, an object of named fields, each with its `title` and its `default`. Drawn with `@datalayer/primer-rjsf` beside the conversation and on a deployment's Ship card, its values go with every run and are checked by the runtime against the same schema. None when unsaid",
+            "What the user may set: the JSON Schema of a form, an object of named fields, each with its `title` and its `default`. Drawn with `@datalayer/primer-rjsf` beside the conversation and on a deployment's Deploy card, its values go with every run and are checked by the runtime against the same schema. None when unsaid",
           title: 'Settings',
         },
         settings_ui: {
@@ -1194,7 +1194,7 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
       properties: {
         enabled: {
           default: false,
-          description: 'Whether it is published as a business at Ship',
+          description: 'Whether it is published as a business at Deploy',
           title: 'Enabled',
           type: 'boolean',
         },
@@ -1472,7 +1472,7 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
       properties: {
         enabled: {
           default: false,
-          description: 'Whether it publishes itself as a company at Ship',
+          description: 'Whether it publishes itself as a company at Deploy',
           title: 'Enabled',
           type: 'boolean',
         },
