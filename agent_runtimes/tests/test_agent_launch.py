@@ -1014,7 +1014,7 @@ def test_the_agents_of_the_spec_are_offered_with_their_phase_and_a_new_one() -> 
         HeldRuntime("01cc", "ai-agents-env", [{"agentSpecId": "crawler"}]),
     ]
     client = FakeClient()
-    client.list_agents = lambda phase=None: [
+    client.list_agents = lambda phase=None: [  # type: ignore[method-assign]
         {
             "phase": "paused",
             "runtimes": [{"object": "runtime-01bb", "phase": "paused"}],
@@ -1370,7 +1370,7 @@ def test_a_paused_runtime_named_is_resumed_before_it_is_reached(
 
     held = HeldRuntime("01old", "ai-agents-env", [{"agentSpecId": "blank"}])
     client, _ = _start_recorded(monkeypatch, {}, [held])
-    client.list_agents = lambda phase=None: [
+    client.list_agents = lambda phase=None: [  # type: ignore[method-assign]
         {
             "phase": "paused",
             "runtimes": [{"object": "runtime-01old", "phase": "paused"}],
@@ -1398,7 +1398,7 @@ def test_a_paused_runtime_named_is_resumed_before_it_is_reached(
 
     # Running: reached, nothing resumed.
     resumed.clear()
-    client.list_agents = lambda phase=None: [
+    client.list_agents = lambda phase=None: [  # type: ignore[method-assign]
         {"phase": "running", "runtimes": [{"object": "runtime-01old"}]}
     ]
     back = launch.launch_cloud(None, runtime="01old", can_ask=False)

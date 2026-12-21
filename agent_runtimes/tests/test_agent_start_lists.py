@@ -111,7 +111,7 @@ AGENTS = [
     ),
 ]
 
-OWN = [
+OWN: List[Dict[str, Any]] = [
     {
         "uid": "S1",
         "agent_uid": "01AAA",
@@ -158,7 +158,7 @@ OWN = [
     {"uid": "S0", "agent_uid": "01AAA", "state": "ended"},
 ]
 
-COLLABORATORS = [
+COLLABORATORS: List[Dict[str, Any]] = [
     {
         "uid": "S3",
         "agent_uid": "01EEE",

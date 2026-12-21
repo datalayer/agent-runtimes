@@ -84,6 +84,7 @@ async def test_a_saved_agent_of_a_library_id_runs_with_its_own_prompt(
     from agent_runtimes.specs.agents import get_agent_spec
 
     library = get_agent_spec("blank")
+    assert library is not None
     spec = {
         "schema": "agent/v1",
         "id": "blank",

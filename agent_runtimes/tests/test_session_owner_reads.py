@@ -174,7 +174,9 @@ def test_the_owner_reads_a_collaborators_session_read_only(
     _open(remote, "own-bob", "bob")
     _keep("kept-carol", "carol")
     bob = uid("own-bob")
-    acted_as = dict(held_sessions.session_of(bob).acts_as)
+    held = held_sessions.session_of(bob)
+    assert held is not None
+    acted_as = dict(held.acts_as)
     said = remote.get(f"{S()}/{bob}", headers=as_("ada")).json()
     assert (said["uid"], said["owner_uid"], said["readonly"]) == (bob, "bob", True)
     assert "actions" not in said and "harness_session" not in said
@@ -200,7 +202,8 @@ def test_the_owner_reads_a_collaborators_session_read_only(
     assert [m["role"] for m in thread["messages"]] == ["user", "assistant"]
     assert thread["messages"][0]["content"].startswith("Hello from bob")
     # Reading takes nothing of it in hand: it still acts as it did for Bob.
-    assert held_sessions.session_of(bob).acts_as == acted_as
+    again = held_sessions.session_of(bob)
+    assert again is not None and again.acts_as == acted_as
     # A paused one the store keeps, read the same way.
     carol = uid("kept-carol")
     kept = remote.get(f"{S()}/{carol}", headers=as_("ada")).json()

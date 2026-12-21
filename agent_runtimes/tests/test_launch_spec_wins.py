@@ -137,6 +137,7 @@ def test_a_saved_version_of_a_library_agent_says_its_own_prompt() -> None:
     from agent_runtimes.routes.agents import launch_spec_flat
 
     library = get_agent_spec("pharmacy-accounting")
+    assert library is not None
     saved = {
         "schema": "agent/v1",
         "id": "pharmacy-accounting",
