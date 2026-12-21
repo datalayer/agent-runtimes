@@ -2076,6 +2076,58 @@ export interface AgentSamplesSpec {
   alternatives: AgentSampleAlternativeSpec[];
 }
 
+/** How a custom UI shows a value it reads (`agents/plugins/custom-ui`). */
+export type CustomUiFormat = 'text' | 'number' | 'money' | 'percent' | 'date';
+
+/** A field of a custom message card: a label and the value at `path` of the tool's result. */
+export interface CustomUiField {
+  label: string;
+  /** A dotted path into the tool's result: `total`, `invoice.amount`, `items.0.name`. */
+  path: string;
+  format?: CustomUiFormat;
+}
+
+/**
+ * A button of a custom message card: the turn it sends in the person's
+ * name, each `{{path}}` filled from the tool's result as plain text.
+ */
+export interface CustomUiAction {
+  label: string;
+  send: string;
+}
+
+/**
+ * A UI plugin a builder defines in the Studio, without code: data only,
+ * drawn by the generic plugin of its kind (`agents/plugins/custom-ui`).
+ *
+ * - `message`: a card shown with `tool`'s result, its `fields` and `actions`;
+ * - `button`: a button at its `placement` that sends `send` as the person's turn;
+ * - `indicator`: a chip at its `placement` with the value at `path` of `tool`'s latest result.
+ */
+export interface CustomUi {
+  /** `^[a-z][a-z0-9-]{1,47}$`, unique within the agent. */
+  id: string;
+  kind: 'message' | 'button' | 'indicator';
+  /** 1 to 60 characters. */
+  name: string;
+  /** Message and indicator: the tool whose result it reads (required for those). */
+  tool?: string;
+  /** Message: up to 12. */
+  fields?: CustomUiField[];
+  /** Message: up to 3. */
+  actions?: CustomUiAction[];
+  /** Button and indicator: an octicon of `CUSTOM_UI_ICONS`. */
+  icon?: string;
+  /** Button: the turn it sends (required), up to 2000 characters, no `{{}}`. */
+  send?: string;
+  /** Indicator: the value it shows (required). */
+  path?: string;
+  /** Indicator: how it shows it. */
+  format?: CustomUiFormat;
+  /** Button and indicator: `header` by default for an indicator, `toolbar` for a button. */
+  placement?: 'header' | 'toolbar' | 'footer';
+}
+
 /**
  * An agent (`agentspecs/agents`): the Agentspec. An agent with an interface,
  * rules, tests and a place to run — a chat, a widget, a decision or a worker.
@@ -2127,6 +2179,8 @@ export interface AgentSpec {
   protocols: string[];
   /** Its UI plugins, each with the renderer it is exposed through, when it is (R8). */
   ui: UiChoice[];
+  /** The UI plugins its builder defined in the Studio, without code: at most 12. */
+  customUi?: CustomUi[];
   /** Personal Agent Protocol; absent, the agent has none. */
   pap?: AgentPapSpec;
   /** PACT: the businesses it asks for each person. */
@@ -2418,6 +2472,8 @@ export interface Agentspec {
   protocols?: string[];
   /** Its UI plugins, each with the renderer it is exposed through, when it is (R8). */
   ui?: UiChoice[];
+  /** The UI plugins its builder defined in the Studio, without code: at most 12. */
+  customUi?: CustomUi[];
   /** What starts it without a person: each trigger (type, cron, event source, prompt). */
   triggers?: AgentTriggerConfig[];
   /** Model configuration (temperature, max_tokens) */

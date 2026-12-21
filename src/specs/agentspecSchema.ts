@@ -2624,6 +2624,252 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
       title: 'CriterionKind',
       type: 'string',
     },
+    CustomUi: {
+      additionalProperties: false,
+      description:
+        'A UI plugin its builder defined in the Studio, without code: data only.',
+      properties: {
+        id: {
+          description: 'Its id, unique within the agent',
+          pattern: '^[a-z][a-z0-9-]{1,47}$',
+          title: 'Id',
+          type: 'string',
+        },
+        kind: {
+          description:
+            "`message` (a card with a tool's result), `button` or `indicator`",
+          enum: ['message', 'button', 'indicator'],
+          title: 'Kind',
+          type: 'string',
+        },
+        name: {
+          description: 'What it is called',
+          maxLength: 60,
+          minLength: 1,
+          title: 'Name',
+          type: 'string',
+        },
+        tool: {
+          anyOf: [
+            {
+              type: 'string',
+            },
+            {
+              type: 'null',
+            },
+          ],
+          default: null,
+          description: 'Message and indicator: the tool whose result it reads',
+          title: 'Tool',
+        },
+        fields: {
+          anyOf: [
+            {
+              items: {
+                $ref: '#/$defs/CustomUiField',
+              },
+              maxItems: 12,
+              type: 'array',
+            },
+            {
+              type: 'null',
+            },
+          ],
+          default: null,
+          description: 'Message: the values it shows, up to 12',
+          title: 'Fields',
+        },
+        actions: {
+          anyOf: [
+            {
+              items: {
+                $ref: '#/$defs/CustomUiAction',
+              },
+              maxItems: 3,
+              type: 'array',
+            },
+            {
+              type: 'null',
+            },
+          ],
+          default: null,
+          description: 'Message: its buttons, up to 3',
+          title: 'Actions',
+        },
+        icon: {
+          anyOf: [
+            {
+              enum: [
+                'alert',
+                'bell',
+                'briefcase',
+                'calendar',
+                'check',
+                'check-circle',
+                'clock',
+                'comment',
+                'credit-card',
+                'database',
+                'file',
+                'globe',
+                'graph',
+                'heart',
+                'inbox',
+                'info',
+                'list-unordered',
+                'location',
+                'package',
+                'paper-airplane',
+                'people',
+                'person',
+                'rocket',
+                'search',
+                'shield-check',
+                'star',
+                'sync',
+                'tag',
+                'tasklist',
+                'trophy',
+                'x-circle',
+                'zap',
+              ],
+              type: 'string',
+            },
+            {
+              type: 'null',
+            },
+          ],
+          default: null,
+          description: 'Button and indicator: an octicon of the fixed list',
+          title: 'Icon',
+        },
+        send: {
+          anyOf: [
+            {
+              maxLength: 2000,
+              type: 'string',
+            },
+            {
+              type: 'null',
+            },
+          ],
+          default: null,
+          description:
+            "Button: the turn it sends in the person's name, with no `{{path}}`",
+          title: 'Send',
+        },
+        path: {
+          anyOf: [
+            {
+              maxLength: 200,
+              type: 'string',
+            },
+            {
+              type: 'null',
+            },
+          ],
+          default: null,
+          description: 'Indicator: the value it shows',
+          title: 'Path',
+        },
+        format: {
+          anyOf: [
+            {
+              enum: ['text', 'number', 'money', 'percent', 'date'],
+              type: 'string',
+            },
+            {
+              type: 'null',
+            },
+          ],
+          default: null,
+          description: 'Indicator: how the value is shown',
+          title: 'Format',
+        },
+        placement: {
+          anyOf: [
+            {
+              enum: ['header', 'toolbar', 'footer'],
+              type: 'string',
+            },
+            {
+              type: 'null',
+            },
+          ],
+          default: null,
+          description:
+            'Button and indicator: `header` by default for an indicator, `toolbar` for a button',
+          title: 'Placement',
+        },
+      },
+      required: ['id', 'kind', 'name'],
+      title: 'CustomUi',
+      type: 'object',
+    },
+    CustomUiAction: {
+      additionalProperties: false,
+      description:
+        "A button of a custom message card: the turn it sends in the person's name.",
+      properties: {
+        label: {
+          description: 'What the button says',
+          maxLength: 60,
+          minLength: 1,
+          title: 'Label',
+          type: 'string',
+        },
+        send: {
+          description:
+            "The turn it sends in the person's name, each `{{path}}` filled from the result as plain text",
+          maxLength: 2000,
+          minLength: 1,
+          title: 'Send',
+          type: 'string',
+        },
+      },
+      required: ['label', 'send'],
+      title: 'CustomUiAction',
+      type: 'object',
+    },
+    CustomUiField: {
+      additionalProperties: false,
+      description:
+        "A field of a custom message card: a label and the value at ``path`` of the tool's result.",
+      properties: {
+        label: {
+          description: 'What it is called',
+          maxLength: 60,
+          minLength: 1,
+          title: 'Label',
+          type: 'string',
+        },
+        path: {
+          description:
+            "A dotted path into the tool's result: `total`, `invoice.amount`, `items.0.name`",
+          maxLength: 200,
+          minLength: 1,
+          title: 'Path',
+          type: 'string',
+        },
+        format: {
+          anyOf: [
+            {
+              enum: ['text', 'number', 'money', 'percent', 'date'],
+              type: 'string',
+            },
+            {
+              type: 'null',
+            },
+          ],
+          default: null,
+          description: 'How the value is shown; as text when unsaid',
+          title: 'Format',
+        },
+      },
+      required: ['label', 'path'],
+      title: 'CustomUiField',
+      type: 'object',
+    },
     EmbedMode: {
       description: "How an agent sits in another product's page.",
       enum: ['inline', 'bubble', 'panel', 'assistant'],
@@ -3265,6 +3511,16 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
         $ref: '#/$defs/UiChoice',
       },
       title: 'Ui',
+      type: 'array',
+    },
+    custom_ui: {
+      description:
+        "The UI plugins its builder defined in the Studio, without code, at most 12: each a `message` card drawn with a tool's result (its `fields` and `actions`), a `button` sending a turn in the person's name, or an `indicator` showing a value of a tool's latest result. Data only: no HTML, no link, no address",
+      items: {
+        $ref: '#/$defs/CustomUi',
+      },
+      maxItems: 12,
+      title: 'Custom Ui',
       type: 'array',
     },
     pap: {

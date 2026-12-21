@@ -85,6 +85,7 @@ import { PROTOCOL_CATALOGUE } from '../../specs/protocols';
 import { UI_CATALOGUE } from '../../specs/ui';
 import { UI_RENDERER_CATALOGUE } from '../../specs/uiRenderers';
 import { DEFAULT_MAX_FILES, DEFAULT_UPLOAD_MB } from './uploads';
+import { validateCustomUi } from '../plugins/custom-ui/customUi';
 
 /** The version of the spec itself. */
 export const AGENT_SCHEMA = 'agent/v1';
@@ -752,6 +753,7 @@ const KNOWN_KEYS = [
   'transport',
   'protocols',
   'ui',
+  'custom_ui',
   'pap',
   'pact',
   'commerce',
@@ -2111,6 +2113,15 @@ export function parseAgentspec(document: unknown): ParsedAgentspec {
   if (isData(data.a2a)) {
     app.a2a = parseA2A(data.a2a);
   }
+  // The UI its builder defined without code: data only, each definition
+  // checked by the rules the plugins draw it by (`validateCustomUi`), kept
+  // as written so that an editor shows what is wrong.
+  if (data.custom_ui !== undefined && data.custom_ui !== null) {
+    problems.push(...validateCustomUi(data.custom_ui));
+    if (Array.isArray(data.custom_ui)) {
+      app.customUi = JSON.parse(JSON.stringify(data.custom_ui));
+    }
+  }
   problems.push(...protocolsProblems(app), ...uiProblems(app));
   return { app, problems };
 }
@@ -2690,6 +2701,12 @@ export function dumpAgentspec(app: AgentSpec): Data {
         ...(choice.placement ? { placement: choice.placement } : {}),
         ...(choice.tab ? { tab: choice.tab } : {}),
       })),
+    )
+    .list(
+      'custom_ui',
+      (app.customUi ?? []).map(definition =>
+        JSON.parse(JSON.stringify(definition)),
+      ),
     )
     .part('pap', dumpPap(app.pap))
     .part('pact', dumpPact(app.pact))

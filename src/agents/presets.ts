@@ -78,6 +78,8 @@ import {
 } from './agentUiPlugins';
 import type { AgentUiChoice } from './agentUiChoices';
 import { limitedPreviewPlugin } from './plugins/limited-preview';
+import { customUiPluginsFor } from './plugins/custom-ui';
+import { getAgentspecs } from '../specs/agents';
 import type { UiChoice } from '../types/agentspecs';
 
 export type AgentPresetOptions = {
@@ -512,6 +514,15 @@ export function agentPlugins(options: AgentPresetOptions = {}): PluginRef[] {
     // The agent's own: what its spec names under `ui` — each draws one of
     // its tools or one fact, so every other chat stays as it was.
     ...agentUiPluginsFor(agentUi, { anonymous: visitorUi }),
+    // The UI its builder defined in the Studio, without code (`customUi`):
+    // cards, buttons and indicators that only show and send turns, so a
+    // visitor has them too.
+    ...customUiPluginsFor(
+      datalayerAgentSpecId || localAgentSpec
+        ? getAgentspecs((datalayerAgentSpecId || localAgentSpec) as string)
+            ?.customUi
+        : undefined,
+    ),
     // To a visitor, what of it needs their own connection, locked in the
     // title bar: *Sign in to LinkedIn*, *Sign in to post on X*…
     ...(visitorUi ? lockedUiPluginsFor(agentUi) : []),

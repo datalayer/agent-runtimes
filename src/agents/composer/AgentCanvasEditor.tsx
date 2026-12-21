@@ -106,6 +106,7 @@ import {
 } from './DesignerShell';
 import { exampleDesigner, mockDesigner } from './designerMock';
 import { SchemaProperties } from './SchemaProperties';
+import { CustomUiSection } from './CustomUiEditor';
 import { getAgentspecs } from '../../specs/agents';
 import type { Agentspec } from '../../types/agentspecs';
 import { getHarness } from '../../specs/harnesses';
@@ -1735,6 +1736,21 @@ function Designer({
                   }
                 >
                   <Box data-designer-tool-group={group.kind}>
+                    {group.kind === 'ui' && definition.spec && !pictured ? (
+                      // Its own cards, buttons and indicators, built from a form: where its UI is chosen.
+                      <CustomUiSection
+                        spec={definition.spec}
+                        disabled={disabled}
+                        onChange={(next, says) => {
+                          setRefusal('');
+                          setSaid(says);
+                          onChange(
+                            { ...definition, spec: next },
+                            'designer:custom-ui',
+                          );
+                        }}
+                      />
+                    ) : null}
                     {current ? null : editor}
                     {partFamilies(group.parts).map(family => (
                       <Box

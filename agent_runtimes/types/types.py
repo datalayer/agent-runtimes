@@ -16,6 +16,8 @@ from pydantic import (
     model_validator,
 )
 
+from .custom_ui import CustomUi, checked_custom_ui
+
 
 class EnvvarSpec(BaseModel):
     """
@@ -2627,6 +2629,22 @@ class Agentspec(BaseModel):
             "and the renderer of `agentspecs/ui-renderers` it is exposed through, when it is."
         ),
     )
+    custom_ui: List[CustomUi] = Field(
+        default_factory=list,
+        alias="customUi",
+        max_length=12,
+        description=(
+            "The UI plugins its builder defined in the Studio, without code: cards, "
+            "buttons and indicators, data only (`custom_ui.custom_ui_problems`)"
+        ),
+    )
+
+    @field_validator("custom_ui", mode="before")
+    @classmethod
+    def _custom_ui_rules(cls, value: Any) -> Any:
+        """The rules the page draws them by, in its sentences, before the models."""
+        return checked_custom_ui(value)
+
     protocols: List[str] = Field(
         default_factory=list,
         description=(
@@ -4143,6 +4161,21 @@ class AgentSpec(BaseModel):
         default_factory=list,
         description="Its UI plugins, each `{plugin, renderer}` (R8)",
     )
+    custom_ui: List[CustomUi] = Field(
+        default_factory=list,
+        max_length=12,
+        description=(
+            "The UI plugins its builder defined in the Studio, without code: cards, "
+            "buttons and indicators, data only (`custom_ui.custom_ui_problems`)"
+        ),
+    )
+
+    @field_validator("custom_ui", mode="before")
+    @classmethod
+    def _custom_ui_rules(cls, value: Any) -> Any:
+        """The rules the page draws them by, in its sentences, before the models."""
+        return checked_custom_ui(value)
+
     pap: AgentPapSpec = Field(default_factory=AgentPapSpec)
     pact: AgentPactSpec = Field(default_factory=AgentPactSpec)
     commerce: AgentCommerceSpec = Field(default_factory=AgentCommerceSpec)
