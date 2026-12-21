@@ -6,7 +6,7 @@
 /**
  * Which frontend tools an embedded agent offers, as its owner decided.
  *
- * Under *Ship → Embedded*, an agent's owner says for each of its frontend
+ * Under *Deploy → Embedded*, an agent's owner says for each of its frontend
  * tools whether it is available when embedded and whether it is exposed
  * through WebMCP. ai-agents keeps that with the embedded deployment and
  * serves it as the embed's configuration; the element reads it before it

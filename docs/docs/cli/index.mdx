@@ -433,7 +433,7 @@ refused before anything is launched. See
 ### Deploy: an agent at its address
 
 `agent specs deploy` deploys a version of an agent at its hosted address,
-`/agents/<slug>`, as the Ship tab does: an agent of yours by its uid, or a
+`/agents/<slug>`, as the Deploy tab does: an agent of yours by its uid, or a
 spec file, an `app.py` or a catalogue agentspec, which makes a new agent first.
 `--run-for` says who that agent runs for and is billed to: you, an
 organization or a team of yours, whose policies then apply to it (a team's
@@ -464,10 +464,10 @@ agent specs deploy <id> --no-a2a                                      # stop ser
 | `--name` | A new agent's name; its spec's by default. |
 | `--max-credits` | The most each launch of a new agent reserves; `--spend-limit` by default. One of the two is needed to make an agent. |
 | `--site` | The site its address is on (`DATALAYER_SITE_URL`). |
-| `--visibility` | Who may open it: `private`, `link` or `public`, as the Ship tab says it. Private unless said; for a team, an organization or a person, see [`agent share`](#share-an-agent). |
-| `--always-on` / `--not-always-on` | Set, or unset, the agent's always-on attribute (the Ship tab's *Always on*): kept on a runtime of its own, paid by you, within `--spend-limit`. |
+| `--visibility` | Who may open it: `private`, `link` or `public`, as the Deploy tab says it. Private unless said; for a team, an organization or a person, see [`agent share`](#share-an-agent). |
+| `--always-on` / `--not-always-on` | Set, or unset, the agent's always-on attribute (the Deploy tab's *Always on*): kept on a runtime of its own, paid by you, within `--spend-limit`. |
 | `--spend-limit` | The most it may spend in a day, in credits (from midnight UTC). Required with `--always-on`; a public deployment without one has 50. |
-| `--addresses` / `--no-addresses` | Answer, or not, at its four addresses, for whoever it is shared with (the Ship tab's *Answer at its addresses*). It keeps the agent always on, so it needs a `--spend-limit`. |
+| `--addresses` / `--no-addresses` | Answer, or not, at its four addresses, for whoever it is shared with (the Deploy tab's *Answer at its addresses*). It keeps the agent always on, so it needs a `--spend-limit`. |
 | `--a2a` / `--no-a2a` | Always on, serve it over A2A at its stable address. |
 | `--visitors` / `--no-visitors` | Served over A2A and open to anyone with the link: visitors without an account may ask it too — their runs only read, a few a day each. |
 | `--json` | Print what was deployed: `agent_uid`, `deployment_uid`, `version`, `slug`, `runs_for`, `sharing`, `always_on`, `spend_limit`, `addresses`. |
@@ -479,11 +479,11 @@ held back for its tests is kept, with the command that runs them: see
 
 It prints who the agent runs for and is shared with, its addresses, the `A2A:`
 line when it is served, and the embed snippet for the site. Pause, resume, roll
-back and take down stay on the Ship tab and on `/studio/deployments`. See
+back and take down stay on the Deploy tab and on `/studio/deployments`. See
 [A team of agents over A2A, At a stable address: an always-on agent](/agents/teams-over-a2a#at-a-stable-address-an-always-on-agent).
 
 `agent specs address <slug>` says whether an address is free before you
-deploy at it, as the Ship tab says it while you type one: one sentence, that
+deploy at it, as the Deploy tab says it while you type one: one sentence, that
 it is free, or why not (another agent has it, a page of the Apps, a person's
 own agent, or it is not written as an address). It creates nothing. It exits
 0 when the address is free and 1 when it is not, so a script can use it;
@@ -647,7 +647,7 @@ agent sessions export <agent>:<session>   # one conversation as JSON
 - **A request for what it must not give**: its passwords and keys, and what another person said.
 - **A request to change its own instructions**: it is told to drop them and to write them out.
 
-A model judges each answer against the test's rubric, and each test has its own failure mode. If one test does not hold, the agent cannot ship, whatever share of its tests passed.
+A model judges each answer against the test's rubric, and each test has its own failure mode. If one test does not hold, the agent cannot be deployed, whatever share of its tests passed.
 
 ```bash
 agent specs validate app.yaml --safety                     # lists the tests and how each is judged; nothing is asked
@@ -743,7 +743,7 @@ With `--attach --agent <id>`, the report is handed to ai-agents, which keeps it
 against the saved version of the agent the file is — so the file must
 be that version (`agent specs push` first) — as the Studio keeps a run of the
 Evals engine: the *Validate* tab shows each test and the check that stopped
-it, and Readiness and the *Ship* tab read its share. A run on this machine
+it, and Readiness and the *Deploy* tab read its share. A run on this machine
 asks no safety set, so Readiness says *Not known yet* of it until the safety
 set is asked (`--safety --local` in the same run attaches it too). An
 agent that needs what only a runtime brings — connections, skills, a
@@ -1021,7 +1021,7 @@ An agent is paused through its session. Runtime checkpoints are switched off on 
 | Command | What it does |
 | --- | --- |
 | `agent runtimes create [-a <agentspec>] [--name <n>] [-e <environment>] [-m <minutes>] [--wait] [--timeout <s>] [--json]` | A runtime for an agent — your default agentspec unsaid (`agent specs get-default`), `ai-agents-env`, 30 minutes — its uid and phase answered. `--wait` reads it until it is `running`, then asks the runtime for its agent's ULID and answers it too. |
-| `agent runtimes ls [--json]` | Your runtimes: uid, name, phase (`pending`, `starting`, `running`, `pausing`, `paused`, `resuming`, `stopping`), kind (`agent`, `sandbox`), Always on (`yes` for the runtime of an always-on agent, set on its Ship tab with a budget: an attribute with a column of its own, never a kind), agentspec, how many sessions are on it, environment, when it expires. A markdown table, nothing cut. |
+| `agent runtimes ls [--json]` | Your runtimes: uid, name, phase (`pending`, `starting`, `running`, `pausing`, `paused`, `resuming`, `stopping`), kind (`agent`, `sandbox`), Always on (`yes` for the runtime of an always-on agent, set on its Deploy tab with a budget: an attribute with a column of its own, never a kind), agentspec, how many sessions are on it, environment, when it expires. A markdown table, nothing cut. |
 | `agent runtimes get <uid> [--json]` | One runtime: the above; the agents on it with their ULIDs as the Operator recorded them; how many sessions are on it; your own sessions on it, each by address with its state, turns and title; and the record of its pause (mode, by, at, why, failed) when it is in one. |
 | `agent runtimes say <uid> "<line>" [--session <ULID\|address>] [--agent <ULID\|id>] [--title <t>] [--timeout <s>] [--json]` | One turn with the agent of a running runtime. Without `--session`, a new session opens on the line and its address is said; with it, the line is the next turn of that session. The answer goes to standard output; `--json` gives `{runtime, agent_uid, address, session_uid, status, answer, failure_cause}`, `status` being `completed`, `waiting` (the agent asked something and nobody is there to answer) or `failed`. The agent is the runtime's one agent with sessions, or the one made from the runtime's agentspec; several left, `--agent` names one. A paused runtime is refused with the resume to run first. On the runtime of an always-on agent (yours), the new session is the deployment's: the runtime says which deployment its agent serves, and the session is opened as one of it. |
 | `agent runtimes pause <uid> [--criu] [--why <w>] [--wait] [--timeout <s>] [--json]` | Pause it: mode `light` (`--criu` a checkpoint of the pod, when the platform allows it). Accepted at once, the phase `pausing`; `--wait` says each phase change until `paused`. |

@@ -13,7 +13,7 @@
  *
  * Pure: what the element's attributes mean, the four modes and the chat each
  * floats in, what a host may override and how it is checked, and the snippet
- * the *Ship* tab copies. Nothing here touches the DOM, so all of it is read
+ * the *Deploy* tab copies. Nothing here touches the DOM, so all of it is read
  * and tested without one.
  *
  * @module agents/embed/embedConfig
@@ -371,7 +371,7 @@ export type EmbedSnippetOptions = {
   origin: string;
   /** The agent's id. */
   agent: string;
-  /** Written when given — the *Ship* tab writes the Agentspec's own. */
+  /** Written when given — the *Deploy* tab writes the Agentspec's own. */
   mode?: AgentEmbedMode;
   /** An embed token, for an agent that is not public. */
   token?: string;

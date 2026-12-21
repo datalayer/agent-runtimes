@@ -1213,7 +1213,7 @@ class TestTheDeploymentsSpendLimit:
             in said
         )
         assert said.endswith(
-            "the owner raising the limit under Ship, or a person's word, would let it go on"
+            "the owner raising the limit under Deploy, or a person's word, would let it go on"
         )
         assert "in the team policy" not in said
         assert recorded[-1]["sentence"] == said and recorded[-1]["limit"] == "spend"

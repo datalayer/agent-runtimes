@@ -31,7 +31,7 @@ export type AgentRuntime = {
   deploymentUid: string;
   /**
    * Always on, as the Operator says it (`always_on`): an attribute of
-   * the agent, set on its Ship tab, never a kind.
+   * the agent, set on its Deploy tab, never a kind.
    */
   alwaysOn: boolean;
 };

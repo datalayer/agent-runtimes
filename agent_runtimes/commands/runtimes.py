@@ -477,7 +477,7 @@ def ls(
     The phase is the Operator's (pending, starting, running, pausing, paused,
     resuming, stopping), the sessions how many are on the runtime. Always on
     (yes) is a column of its own: the runtime of an always-on agent,
-    set on its Ship tab with a budget, whose kind is agent like any other. With
+    set on its Deploy tab with a budget, whose kind is agent like any other. With
     ``--local``, the agents running on a server on this machine instead.
     """
     if local:

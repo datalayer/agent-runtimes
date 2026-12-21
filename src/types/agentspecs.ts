@@ -1261,7 +1261,7 @@ export interface AgentPapConnectionSpec {
 
 /** The agent as a company personal agents work with. */
 export interface AgentPapCompanySpec {
-  /** Whether it publishes itself as a company at Ship. */
+  /** Whether it publishes itself as a company at Deploy. */
   enabled: boolean;
   /** Whether a personal agent may ask before signing in. */
   signedOut: boolean;
@@ -1273,7 +1273,7 @@ export interface AgentPapCompanySpec {
   /**
    * Whether it publishes the agent's skills to personal agents as a
    * `skill_index` (PAP 0.3 §9.4): only the public, secret-free ones, which the
-   * platform decides at Ship.
+   * platform decides at Deploy.
    */
   publishSkills: boolean;
   /**
@@ -1365,7 +1365,7 @@ export interface AgentPactRegisteredAgentSpec {
  * offers through their Datalayer sign-in.
  */
 export interface AgentPactBusinessSpec {
-  /** Whether it is published as a business at Ship. */
+  /** Whether it is published as a business at Deploy. */
   enabled: boolean;
   /** The Brand's name on its card: the agent's `owner` when empty. */
   brand: string;
@@ -1773,7 +1773,7 @@ export interface AgentInterfaceSpec {
   profiles?: AgentProfileSpec[];
   /**
    * What a person may set: the JSON Schema of a form, drawn beside the
-   * conversation and on a deployment's Ship card; none when unsaid.
+   * conversation and on a deployment's Deploy card; none when unsaid.
    */
   settings?: AgentFormSchema;
   /**

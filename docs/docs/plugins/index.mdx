@@ -164,7 +164,7 @@ class MyAgentPlugin:
     def provide_slash_commands(self, registry) -> None:
         registry.try_register(SlashCommandSpec(
             name="deploy",
-            description="Ship it",
+            description="Deploy it",
             handler=deploy,
             source="my-package",
         ))

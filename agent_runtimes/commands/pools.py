@@ -181,7 +181,7 @@ def assigned_table(rows: list[dict[str, Any]], now: Optional[float] = None) -> T
     state (and why, when its record says one), runtime, age and spend today
     against its limit.
 
-    Always on is an attribute of an agent, set on its Ship tab with a budget:
+    Always on is an attribute of an agent, set on its Deploy tab with a budget:
     it has a column of its own, and is never a runtime's kind.
     """
     import time

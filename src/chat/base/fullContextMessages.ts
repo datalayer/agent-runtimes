@@ -8,7 +8,7 @@
  * the `agent.snapshot` it sends), drawn as messages — kept out of `ChatBase`
  * so it can be read and tested without rendering a chat.
  *
- * A shipped agent's page opens on this conversation, so a turn a
+ * A deployed agent's page opens on this conversation, so a turn a
  * personal agent asked over PAP or PACT is drawn through `askedOf`: the
  * preamble the runtime told the agent (`<asked-for>…</asked-for>`) is
  * kept in the record for the builder and never shown to the person.

@@ -142,7 +142,7 @@ export type AgentRuntimeData = {
   deployment_preview_version?: number;
   /**
    * Always on: the runtime of an always-on agent, as the
-   * Operator says it. An attribute of the agent, set on its Ship tab, never
+   * Operator says it. An attribute of the agent, set on its Deploy tab, never
    * a kind (its kind is `agent`).
    */
   always_on?: boolean;

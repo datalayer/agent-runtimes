@@ -1021,7 +1021,7 @@ def attach(
 ) -> Dict[str, Any]:
     """Hand the report to ai-agents, which keeps it against that saved version
     of the agent — the version this file is — as the Studio keeps a run
-    of the Evals engine, so Readiness and the Ship tab read it.
+    of the Evals engine, so Readiness and the Deploy tab read it.
 
     Parameters
     ----------

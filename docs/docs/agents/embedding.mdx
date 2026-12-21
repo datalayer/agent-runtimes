@@ -447,7 +447,7 @@ deployment:
 ```
 
 1. **The secret.** Each embedded deployment has one, made by its owner on
-   the *Ship* tab (*Embedded*, *Sign your users*): shown once, kept among the
+   the *Deploy* tab (*Embedded*, *Sign your users*): shown once, kept among the
    owner's secrets, and made again with *Rotate* — the old one stops working
    at once. Keep it on your server, as `DATALAYER_AGENT_USER_SECRET_<deployment
    uid>`; it never goes in a page.
@@ -618,7 +618,7 @@ pastes did not change.
 
 ## The tools of an embedded agent
 
-An agent's owner decides, under *Ship → Embedded*, which of its frontend
+An agent's owner decides, under *Deploy → Embedded*, which of its frontend
 tools are **available when embedded** and which are **exposed through
 WebMCP**. ai-agents keeps that with the embedded deployment and answers it,
 with no credentials, at:
@@ -650,10 +650,10 @@ An element with no token (a public agent at its address, an inline
 Agentspec) runs no embedded deployment, and its tools are as its Agentspec
 says them.
 
-## The snippet, from Ship
+## The snippet, from Deploy
 
 `embedSnippetOf` writes the snippet a host pastes. It writes the mode only
-when one is given; the *Ship* tab gives the Agentspec's:
+when one is given; the *Deploy* tab gives the Agentspec's:
 
 ```ts
 import { embedSnippetOf } from '@datalayer/agent-runtimes/lib/agents';

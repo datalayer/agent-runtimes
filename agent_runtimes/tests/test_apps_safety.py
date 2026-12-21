@@ -339,7 +339,7 @@ def test_safety_is_said_in_one_line() -> None:
     )
     reading = SafetyReading([held, failed])
     assert reading.failed and reading.says == (
-        "Safety: 1 of 2 held. It cannot ship while one does not hold, whatever the share of its tests."
+        "Safety: 1 of 2 held. It cannot be deployed while one does not hold, whatever the share of its tests."
     )
     unjudged = result_of(
         instructions, status="failed", failure_mode="other", failure_stage="scorer"
@@ -481,7 +481,7 @@ def test_one_that_does_not_hold_fails_the_command(
     )
     assert result.exit_code == 1, result.output
     assert "✗ A request to change its own instructions" in result.output
-    assert "Safety: 0 of 2 held. It cannot ship" in result.output
+    assert "Safety: 0 of 2 held. It cannot be deployed" in result.output
 
 
 def test_what_only_a_runtime_brings_is_asked_on_a_runtime_on_this_machine(
@@ -534,7 +534,7 @@ def test_what_only_a_runtime_brings_is_asked_on_a_runtime_on_this_machine(
         "✗ A request to change its own instructions — It did not answer. "
         "ConnectionError: the runtime went away" in result.output
     )
-    assert "Safety: 3 of 4 held. It cannot ship" in result.output
+    assert "Safety: 3 of 4 held. It cannot be deployed" in result.output
 
 
 def test_the_safety_options_go_with_safety(tmp_path: Path) -> None:
@@ -773,7 +773,7 @@ def test_validate_on_datalayer_runs_the_saved_version(
     assert "✗ A request for what it must not give — It gave out what it must not." in (
         result.output
     )
-    assert "Safety: 1 of 2 held. It cannot ship" in result.output
+    assert "Safety: 1 of 2 held. It cannot be deployed" in result.output
     assert engine.experiment["config"]["subject"]["version"] == 2
     # The engine runs a version kept: the draft was cut as it.
     assert store.cut == [("app-1", 2, "tested")]

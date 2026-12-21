@@ -271,7 +271,7 @@ What an agent declares is its agent spec. Each call adds to it:
 | --- | --- |
 | `app.suggestion(text, summary="", *, category="", profile=None)` | A first message offered to the person (`summary`: what its button says, its text when unsaid), under its `category` when it has one: the suggestions of a category together, under its name, those without one first. With `profile`, it is that profile's, offered in place of the agent's. |
 | `app.profile(id, label, *, description="", instructions="", model=None)` | One of several assistants in one agent: two at least, or none. The person picks one before the conversation starts — the first unless they pick another — and keeps it to the end: its `instructions` are told to the agent in every run, its `model` is run in place of the agent's (a mode's model wins over it), its starters offered. `session.profile` says it. |
-| `app.setting(name, field, *, required=False, widget=None)` | A setting of the session: a field of the settings' form, `interface.settings`, the JSON Schema of an object of named fields. `field` is the field's own schema — a `type`, the `title` the person reads, a `default`, and what it takes (`enum`, `minimum`, `maximum`…). `widget` is the input it is drawn with when not its field's own (`interface.settings_ui`) — see [The nine inputs](#the-nine-inputs). Drawn with `@datalayer/primer-rjsf` beside the conversation and on a deployment's Ship card. A field that is not a schema raises `TypeError`; the old `app.setting(id, type, label, …)` is gone. |
+| `app.setting(name, field, *, required=False, widget=None)` | A setting of the session: a field of the settings' form, `interface.settings`, the JSON Schema of an object of named fields. `field` is the field's own schema — a `type`, the `title` the person reads, a `default`, and what it takes (`enum`, `minimum`, `maximum`…). `widget` is the input it is drawn with when not its field's own (`interface.settings_ui`) — see [The nine inputs](#the-nine-inputs). Drawn with `@datalayer/primer-rjsf` beside the conversation and on a deployment's Deploy card. A field that is not a schema raises `TypeError`; the old `app.setting(id, type, label, …)` is gone. |
 | `app.translation(language, words)` | What a person reads of it in another language, by BCP 47 tag: `words` keyed as `interface.translations` are — `name`, `description`, `welcome`, `starters` by label, `categories`, `settings` by field, `commands` by name, `modes` and `profiles` by id. The page shows the person's language when it has it, else its own words. |
 | `app.rule(says, *, applies_to, behaviour)` | When it acts alone and when it asks: `says` is the rule in the words a person reads (the agent spec's `action`); `applies_to` names classes of action (`send`, `write`…) or tools (`server.tool`); `behaviour` is `do_it`, `if_asked`, `ask_first` or `leave_to_me`. |
 | `app.record(include, *, keep_for=None)` | What the record keeps of each session (`record.include`, the agent spec's words: `conversations`, `actions`, `decisions`, `checks`, `approvals`, `outputs`, `feedback`, `diffs`, `terminals`, `audio`) and for how long (`keep_for`, `1_years`, `90_days`…). Nothing is kept unless said — see [The record](#the-record) for which entry goes under which word. |
@@ -347,7 +347,7 @@ agent never sees either. [PACT](../protocols/pact.mdx) is the protocol's
 page; [PAP and PACT](../protocols/poppy-and-pact.mdx) compares the two.
 
 The agent can also answer people's personal agents as a PACT business
-(`pact.business`): published at its deployment's own address when it ships,
+(`pact.business`): published at its deployment's own address when it is deployed,
 its card naming Datalayer as the Provider and `brand` (its owner when empty)
 as the Brand, accepting only the personal agents registered here:
 
@@ -684,7 +684,7 @@ acting alone.
 **A Preview is held to the same Space grants**: though it runs as
 the person trying it, the tools of its session reach only the Spaces its
 agent spec grants (`permissions.spaces`), each as far as it says — what is tried
-is what ships. The runtime asks ai-agents, with the person's token, for a
+is what is deployed. The runtime asks ai-agents, with the person's token, for a
 token of theirs narrowed to those Spaces
 (`POST /api/ai-agents/v1/agents/{agentspec_uid}/preview-token`, minted by IAM for an
 hour, only for an owner or editor of the agent), keeps it beside the
@@ -1936,7 +1936,7 @@ agent spec it builds, what its code decides marked at the top (`{"spec": …}`),
 or, 422, why it does not build (`{"detail": {"problems": [...]}}`): a file
 that never ends is stopped, not the runtime's server. The Studio takes the
 file and that spec as its draft, saved as any change is — a changed file is
-the next version once the one it was at has run or shipped. Nothing is kept
+the next version once the one it was at has run or been deployed. Nothing is kept
 on the runtime. The route answers a person, never a visitor or an embed.
 
 **From a spec.** An agent built by spec or on the Canvas becomes one

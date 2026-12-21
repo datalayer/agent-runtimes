@@ -17,7 +17,7 @@
  *   register's terms **accepted once per organization** (IAM keeps the acceptance on the organization,
  *   `/organizations/{uid}/harness-terms`), and the Shield's report — the
  *   Conformance card.
- * - **Ship** is unchanged: hosted, always on, embedded as any
+ * - **Deploy** is unchanged: hosted, always on, embedded as any
  *   agent; the runtime launches the harness behind the Shield.
  *
  * Pure: no React, no network; the catalogue is read through the lookups
@@ -117,10 +117,11 @@ export const HARNESS_WORDS = {
   noOrganization:
     'Its terms are accepted once per organization; this agent belongs to none, so you answer for them.',
   accept: 'Accept its terms for the organization',
-  refused: 'Its terms refuse serving it to others: it cannot be shipped.',
+  refused: 'Its terms refuse serving it to others: it cannot be deployed.',
   report:
     'The Shield’s report — the rules in force, its tests, the approvals and refusals, its limits — is the Conformance card below.',
-  ship: 'Ship is unchanged: hosted, always on or embedded, it runs behind the Shield on its own computer.',
+  deploy:
+    'Deploy is unchanged: hosted, always on or embedded, it runs behind the Shield on its own computer.',
 } as const;
 
 /** The lines of the harness's Properties: what it is, its terms, its credential, what it honours. */

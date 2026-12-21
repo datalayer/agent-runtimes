@@ -34,7 +34,7 @@ function its code names (``@app.test``) or by a judge (``--judge``, or
 ``DATALAYER_AI_INFERENCE_URL``). A failed case names the check that stopped
 it. With ``--attach --agent <uid>`` the report is kept by ai-agents against the
 saved version the file is, as the Studio keeps a run of the Evals engine, so
-Readiness and the Ship tab read it.
+Readiness and the Deploy tab read it.
 
 An agent written in Python, an ``app.py``, is built to its agent spec
 first (`agent specs build`): `validate`, `run` and `push` take one
@@ -370,7 +370,7 @@ def apps_validate(
     attach: bool = typer.Option(
         False,
         "--attach",
-        help="With --tests --local --agent: keep the report against the saved version, for Readiness and the Ship tab.",
+        help="With --tests --local --agent: keep the report against the saved version, for Readiness and the Deploy tab.",
     ),
     organization: str = typer.Option(
         None,
@@ -1867,7 +1867,7 @@ def apps_address(
 ) -> None:
     """Say whether an address is free for a deployment.
 
-    Asks ai-agents, as the Ship tab does while an address is typed, and
+    Asks ai-agents, as the Deploy tab does while an address is typed, and
     creates nothing. Prints one sentence: that it is free, or why not
     (another agent has it, a page of the Apps, a person's own agent, or it
     is not written as an address). Exits 0 when it is free, 1 when it is
@@ -1969,7 +1969,7 @@ def apps_deploy(
     visibility: str = typer.Option(
         None,
         "--visibility",
-        help="Who may open it: private, link or public (as the Ship tab says it). "
+        help="Who may open it: private, link or public (as the Deploy tab says it). "
         "A team, an organization or a person: agent share.",
     ),
     always_on: bool = typer.Option(
@@ -2008,11 +2008,11 @@ def apps_deploy(
 ) -> None:
     """Deploy a version at the agent's hosted address.
 
-    The deployment the Studio's Ship tab shows: deploying another version
+    The deployment the Studio's Deploy tab shows: deploying another version
     moves it, and deploying a paused one resumes it. Given a file, or a
     catalogue agentspec, a new agent is made first, running for who --run-for
     names. With --visibility, --always-on, --spend-limit, --addresses, --a2a
-    or --visitors, the deployment is then changed as the Ship tab would change
+    or --visitors, the deployment is then changed as the Deploy tab would change
     it. It is private until it is shared (agent share). Prints where it is.
     """
     import httpx
@@ -2160,7 +2160,7 @@ def apps_deploy(
         highlight=False,
     )
     console.print(
-        "  To embed it (a private agent also needs an embed token, from the Ship tab):"
+        "  To embed it (a private agent also needs an embed token, from the Deploy tab):"
     )
     console.print(
         f'  <script src="{origin}/embed/datalayer-agent.js" async></script>\n'

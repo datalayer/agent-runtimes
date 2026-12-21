@@ -282,7 +282,7 @@ export class DevelopmentCredentials<P> implements HostCredentials<P> {
         409,
         alwaysOn?.why
           ? `The deployment is not answering now: ${alwaysOn.why}`
-          : 'The deployment is not always on: turn it on under Ship.',
+          : 'The deployment is not always on: turn it on under Deploy.',
         'The deployment',
       );
     }

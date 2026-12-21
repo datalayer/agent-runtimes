@@ -3,7 +3,7 @@
 
 """Deployments, from the terminal.
 
-The same deployments the Studio's Ship tab keeps. An agent is an Operator's
+The same deployments the Studio's Deploy tab keeps. An agent is an Operator's
 `Agent` object, reached through Runtimes (`/api/runtimes/v1/agents`): its name,
 its launch choices (who it runs for among them, said once when it is made), its
 draft definition, the versions cut from it and its sharing. Where it is
@@ -304,7 +304,7 @@ class Deployments:
         ``taken`` (somebody or something has it: another agent, a page of the
         Apps, a person's own agent) and ``problem``, its sentence when not.
 
-        Read only (``GET …/deployments/slugs/{slug}``), as the Ship field asks
+        Read only (``GET …/deployments/slugs/{slug}``), as the Deploy field asks
         it while its address is typed.
         """
         body = self._answer(

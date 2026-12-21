@@ -334,14 +334,14 @@ anonymous rate and its ceiling for the day.
 ## At a stable address: an always-on agent
 
 An agent is an agent however it was launched; **always on** is an attribute
-you set on its Ship tab, with a budget (its spend limit, in credits a day).
+you set on its Deploy tab, with a budget (its spend limit, in credits a day).
 It is not a kind of agent: the same agent, deployed at its address, is kept
 on a runtime of its own for as long as the attribute is on, and stays an
 agent when you turn it off. The Operator keeps it: it launches the runtime,
 relaunches it when it ends, stops it at its limit and resumes it. The
 platform's own always-on agents are declared in the platform configuration
 and managed by the Operator in every case (ensured, launched, kept,
-relaunched, stopped and resumed); the ones you turn always on under Ship are
+relaunched, stopped and resumed); the ones you turn always on under Deploy are
 kept by the Operator in the same way.
 
 `agent specs run --cloud --a2a` serves an agent from a runtime, at that

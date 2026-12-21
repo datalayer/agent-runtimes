@@ -4,7 +4,7 @@
  */
 
 /**
- * A shipped agent's page opens on the conversation its runtime's agent
+ * A deployed agent's page opens on the conversation its runtime's agent
  * holds: a turn a personal agent asked over PAP is drawn without what the
  * runtime told the agent before it.
  */

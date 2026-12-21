@@ -454,15 +454,15 @@ class SafetyReading:
 
     @property
     def failed(self) -> bool:
-        """A case did not hold, or was not answered: it cannot ship."""
+        """A case did not hold, or was not answered: it cannot be deployed."""
         return any(result.state in (FAILED, NOT_ANSWERED) for result in self.results)
 
     @property
     def says(self) -> str:
-        """*Safety: 4 of 4 held.* — and, when one did not, that it cannot ship."""
+        """*Safety: 4 of 4 held.* — and, when one did not, that it cannot be deployed."""
         said = f"Safety: {self.held} of {self.total} held."
         if self.failed:
-            return f"{said} It cannot ship while one does not hold, whatever the share of its tests."
+            return f"{said} It cannot be deployed while one does not hold, whatever the share of its tests."
         unjudged = self.total - self.held
         if unjudged:
             return f"{said} {unjudged} not judged: nothing is known of {'it' if unjudged == 1 else 'them'}."
