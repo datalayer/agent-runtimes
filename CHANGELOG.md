@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.66
+
+- What 1.13.65 said (its release did not publish), with agentspecs 0.5.38, whose pharmacy agent is the catalogue's.
+
 ## 1.13.65
 
 - **A saved agent runs with its own prompt**: an agent saved under the id of a catalogue agent it was made from (the Evals engine and a deployment send its version as `agentspec`) runs with its own prompt, welcome and suggestions, never the catalogue's of the same id; its connections and tools already were its own.
