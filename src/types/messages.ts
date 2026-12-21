@@ -112,30 +112,7 @@ export interface MessageAuthor {
   handle: string | null;
 }
 
-/**
- * An author as the runtime says it (`{kind, uid, name, handle}`), or `null`
- * for anything else: a message stored before messages had authors.
- */
-export function messageAuthorOf(raw: unknown): MessageAuthor | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return null;
-  }
-  const { kind, uid, name, handle } = raw as Record<string, unknown>;
-  if (
-    (kind !== 'person' && kind !== 'local') ||
-    typeof uid !== 'string' ||
-    !uid ||
-    typeof name !== 'string'
-  ) {
-    return null;
-  }
-  return {
-    kind,
-    uid,
-    name: name || uid,
-    handle: typeof handle === 'string' && handle ? handle : null,
-  };
-}
+export { messageAuthorOf } from '../portable/authors';
 
 /**
  * Core message interface

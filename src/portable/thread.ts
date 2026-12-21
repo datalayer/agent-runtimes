@@ -17,7 +17,8 @@
  * @module portable/thread
  */
 
-import { messageAuthorOf, type ChatMessage } from '../types/messages';
+import type { ChatMessage } from '../types/messages';
+import { messageAuthorOf } from './authors';
 import { eventsOfStream, REACTOR_UI_NAME } from './agui';
 import { askedOf } from './records';
 

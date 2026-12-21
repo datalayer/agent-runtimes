@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.75
+
+- What 1.13.74 said: its release did not publish (the portable entry reached `types/messages` at run time; `messageAuthorOf` now lives in `portable/authors`).
+
 ## 1.13.74
 
 - What 1.13.73 said: its release did not publish (a turn-metrics test counted an OTEL exporter's log line on Python 3.11).
