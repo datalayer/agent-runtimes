@@ -6,6 +6,18 @@
 /**
  * Evaluation benchmark specification.
  */
+/** An example test of a benchmark card: what a new benchmark made from it starts with. */
+export interface BenchmarkTestSpec {
+  /** The test's name */
+  name: string;
+  /** The question put to the agent */
+  prompt: string;
+  /** What a good answer holds */
+  expected: string;
+  /** How the answer is checked against what is expected */
+  check: 'contains' | 'equals' | 'llm-judge';
+}
+
 export interface BenchmarkSpec {
   /** Unique benchmark identifier */
   id: string;
@@ -53,6 +65,8 @@ export interface BenchmarkSpec {
    * dataset: such a benchmark is not playable as a Stage.
    */
   play?: BenchmarkPlaySpec;
+  /** Example tests in its style: what a new benchmark made from it starts with */
+  tests: BenchmarkTestSpec[];
 }
 
 /** A layer of tool rules, as an MCP gateway reads one. */

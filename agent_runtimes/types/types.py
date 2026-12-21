@@ -1173,6 +1173,19 @@ class BenchmarkPlaySpec(BaseModel):
     cases: List[BenchmarkCaseSpec] = Field(default_factory=list)
 
 
+class BenchmarkTestSpec(BaseModel):
+    """An example test of a benchmark card: what a new benchmark made from it starts with."""
+
+    model_config = ConfigDict(populate_by_name=True, by_alias=True)
+
+    name: str = Field(..., min_length=1, description="The test's name")
+    prompt: str = Field(..., min_length=1, description="The question put to the agent")
+    expected: str = Field(..., min_length=1, description="What a good answer holds")
+    check: Literal["contains", "equals", "llm-judge"] = Field(
+        ..., description="How the answer is checked against what is expected"
+    )
+
+
 class BenchmarkSpec(BaseModel):
     """Evaluation benchmark specification."""
 
@@ -1222,6 +1235,11 @@ class BenchmarkSpec(BaseModel):
     )
     sdk_support: Literal["none", "experimental", "stable"] = Field(
         default="experimental", description="SDK support level"
+    )
+    tests: List[BenchmarkTestSpec] = Field(
+        ...,
+        min_length=1,
+        description="Example tests in its style: what a new benchmark made from it starts with",
     )
     play: Optional[BenchmarkPlaySpec] = Field(
         default=None,

@@ -46,6 +46,39 @@ ALLOWED_DATASET_EDITABILITY = {"read-only", "editable"}
 
 ALLOWED_SDK_SUPPORT = {"none", "experimental", "stable"}
 
+ALLOWED_TEST_CHECKS = {"contains", "equals", "llm-judge"}
+
+
+def _required_tests(spec: dict[str, Any]) -> list[dict[str, str]]:
+    """Return the card's example tests, each a name, a prompt, what is expected and its check."""
+    spec_id = str(spec.get("id") or "<unknown>")
+    tests = spec.get("tests")
+    if not isinstance(tests, list) or not tests:
+        raise ValueError(
+            f"Invalid benchmark spec '{spec_id}': tests must list at least one example test"
+        )
+    out: list[dict[str, str]] = []
+    for index, test in enumerate(tests):
+        if not isinstance(test, dict):
+            raise ValueError(
+                f"Invalid benchmark spec '{spec_id}': tests[{index}] must be a mapping"
+            )
+        item: dict[str, str] = {}
+        for key in ("name", "prompt", "expected", "check"):
+            value = test.get(key)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(
+                    f"Invalid benchmark spec '{spec_id}': tests[{index}].{key} is required"
+                )
+            item[key] = value.strip()
+        if item["check"] not in ALLOWED_TEST_CHECKS:
+            raise ValueError(
+                f"Invalid benchmark spec '{spec_id}': tests[{index}].check '{item['check']}' not in {sorted(ALLOWED_TEST_CHECKS)}"
+            )
+        out.append(item)
+    return out
+
+
 ALLOWED_EVALUATOR_SHAPES = {
     "pass_rate",
     "numeric",
@@ -163,6 +196,7 @@ def _validate_benchmark_spec(
         "sdk_support": sdk_support,
         "evaluators": evaluators,
         "evaluator_shapes": evaluator_shapes,
+        "tests": _required_tests(spec),
     }
 
 
@@ -236,7 +270,7 @@ def generate_python_code(
         "",
         "from typing import Dict, List",
         "",
-        "from agent_runtimes.types import BenchmarkPlaySpec, BenchmarkSpec",
+        "from agent_runtimes.types import BenchmarkPlaySpec, BenchmarkSpec, BenchmarkTestSpec",
         "",
         "",
         "# " + "=" * 76,
@@ -274,6 +308,7 @@ def generate_python_code(
                 f"    trace_integration={str(spec.get('trace_integration', True))},",
                 f'    dataset_editability="{validated["dataset_editability"]}",',
                 f'    sdk_support="{validated["sdk_support"]}",',
+                f"    tests=[BenchmarkTestSpec.model_validate(test) for test in {validated['tests']!r}],",
                 *(
                     [
                         f"    play=BenchmarkPlaySpec.model_validate({plays[benchmark_id]!r}),"
@@ -383,6 +418,7 @@ def generate_typescript_code(
                 f"  trace_integration: {str(spec.get('trace_integration', True)).lower()},",
                 f"  dataset_editability: '{validated['dataset_editability']}',",
                 f"  sdk_support: '{validated['sdk_support']}',",
+                f"  tests: {json.dumps(validated['tests'], ensure_ascii=False)},",
                 *(
                     [f"  play: {json.dumps(plays[benchmark_id], ensure_ascii=False)},"]
                     if benchmark_id in plays

@@ -21,6 +21,7 @@ export type {
   AgentRuntimeData,
   Agentspec,
   BenchmarkSpec,
+  BenchmarkTestSpec,
   ChatCommonProps,
   TeamSpec,
   AgentGuardrail,
