@@ -7,6 +7,11 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.69
+
+- Chat: several files attached to a prompt (images, audio, PDF up to 10 MB each, text up to 0.5 MB; 5 files, 25 MB in all), shown as chips with their details, removable before sending; the agent's model receives them whole, or the prompt is refused with the reason.
+- Specs: the step is Deploy, not Ship; the shared-accounting agent's invoices card is `odoo_accounting_show_invoices`; the tool catalogues gain `odoo_accounting_show_invoices`, `odoo_winauditor_attach_documents` and `use_notebook_by_name`.
+
 ## 1.13.67
 
 - What 1.13.66 said: its release did not publish (agentspecs 0.5.38 was not yet seen by the installer).
