@@ -493,7 +493,6 @@ def test_an_agent_v1_spec_is_made_with_nothing_it_does_not_name() -> None:
         create_refusal(
             {
                 "enable_codemode": False,
-                "backend_tools": ["show-invoices"],
                 "selected_mcp_servers": [{"id": "odoo"}],
             },
             app=app,
@@ -511,7 +510,8 @@ def test_an_agent_v1_spec_is_made_with_nothing_it_does_not_name() -> None:
         app=app,
     ) == (
         "The agent is made from the spec shared-accounting, which does not declare "
-        "codemode; the sandbox eval; skills crawl; backend tools runtime-echo; "
+        "codemode; the sandbox eval; skills crawl; backend tools runtime-echo, "
+        "show-invoices; "
         "MCP servers github: a request cannot add to its spec. Nothing was made."
     )
     # Its shell gives codemode and a sandbox.

@@ -29,7 +29,13 @@ AGENT = "01KA0000000000000000000001"
 
 @pytest.fixture()
 def in_session() -> Iterator[None]:
-    """The run under way is in session S1."""
+    """The run under way is in session S1.
+
+    Yields
+    ------
+    None
+        While the test runs.
+    """
     token = record._SESSION.set(S1)
     yield
     record._SESSION.reset(token)

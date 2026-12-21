@@ -27,7 +27,7 @@ The rules are agentspecs' (``AgentUploads.kind_of``, ``refusal``, ``too_many``,
 
 from __future__ import annotations
 
-from typing import Any, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from agent_runtimes.types import AgentSpec, AgentUploadKindSpec, AgentUploadsSpec
 
@@ -277,6 +277,34 @@ INLINE_PARTS: Mapping[str, Tuple[str, ...]] = {
 }
 
 
+def _binary_source(part: Mapping[str, Any]) -> Tuple[Dict[str, Any], str]:
+    """An AG-UI ``binary`` part as the media parts say it: its source, and
+    the kind its media type makes it (``image``, ``audio``, ``document``).
+    """
+    media_type = str(part.get("mimeType") or "")
+    kind = next(
+        (
+            name
+            for name, taken in INLINE_PARTS.items()
+            if accepts(taken, "", media_type)
+        ),
+        "binary",
+    )
+    data = part.get("data")
+    url = part.get("url")
+    if isinstance(data, str) and data:
+        return {"type": "data", "value": data, "mimeType": media_type}, kind
+    if isinstance(url, str) and url.startswith("data:") and "," in url:
+        return {
+            "type": "data",
+            "value": url.split(",", 1)[1],
+            "mimeType": media_type,
+        }, kind
+    if isinstance(url, str) and url:
+        return {"type": "url", "value": url, "mimeType": media_type}, kind
+    return {"mimeType": media_type}, kind
+
+
 def inline_refused(messages: Any) -> Optional[str]:
     """Why the files a chat put in its last user message are refused, in a
     sentence; None when every one is taken.
@@ -286,8 +314,9 @@ def inline_refused(messages: Any) -> Optional[str]:
     (`media_part`; a text file as text): an image, a recording or a PDF,
     its bytes inline (or a URL its model's provider fetches): `MAX_FILE_MB` each and `MAX_TOTAL_MB` together at
     most, `MAX_FILES` at once — the ceilings; the chat holds the files to what
-    the agent takes before they are sent. Any other part — a video, the older ``binary``
-    part, a document that is not a PDF — is refused rather than dropped:
+    the agent takes before they are sent. AG-UI's ``binary`` part is read the
+    same way, by its ``mimeType``. Any other part — a video, a document that
+    is not a PDF — is refused rather than dropped:
     pydantic-ai would drop it, and the model never see it.
     """
     if not isinstance(messages, list):
@@ -309,6 +338,10 @@ def inline_refused(messages: Any) -> Optional[str]:
             continue
         kind = str(part.get("type") or "")
         source = part.get("source")
+        if kind == "binary":
+            # AG-UI's own file part: its type in `mimeType`, its bytes in
+            # `data` or at `url` (a `data:` URL carries them too).
+            source, kind = _binary_source(part)
         media_type = (
             str(source.get("mimeType") or "") if isinstance(source, Mapping) else ""
         )

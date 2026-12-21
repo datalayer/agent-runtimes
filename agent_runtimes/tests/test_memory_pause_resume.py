@@ -50,7 +50,13 @@ S2 = "01KS0000000000000000000002"
 
 @pytest.fixture(autouse=True)
 def in_session() -> Iterator[None]:
-    """Every turn here runs in session S1."""
+    """Every turn here runs in session S1.
+
+    Yields
+    ------
+    None
+        While the test runs.
+    """
     token = record._SESSION.set(S1)
     yield
     record._SESSION.reset(token)

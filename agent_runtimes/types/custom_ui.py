@@ -301,7 +301,8 @@ def custom_ui_problems(value: Any) -> List[str]:
                 f"The custom UI #{index + 1} is not a definition: {_js(entry)}."
             )
             continue
-        ui_id = entry.get("id") if isinstance(entry.get("id"), str) else ""
+        given_id = entry.get("id")
+        ui_id: str = given_id if isinstance(given_id, str) else ""
         named = f"The custom UI {ui_id!r}" if ui_id else f"The custom UI #{index + 1}"
         if not _ID.match(ui_id):
             problems.append(

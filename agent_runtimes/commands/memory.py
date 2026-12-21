@@ -21,7 +21,6 @@ from datalayer_core.utils.urls import DatalayerURLs
 from rich.console import Console
 
 from agent_runtimes.displays.memories import display_memories, display_memory
-from agent_runtimes.sessions.addresses import NotAnAddress, parse_address, ulid_of
 
 # Create a Typer app for memory commands.
 app = typer.Typer(
@@ -42,6 +41,10 @@ SESSION_HELP = (
 
 def session_ulid(session: str) -> str:
     """The session's ULID from its address or its ULID; `NotAnAddress` otherwise."""
+    # Here, not at the top: the sessions package loads pydantic_ai, and every
+    # `datalayer` command registers this group before it runs.
+    from agent_runtimes.sessions.addresses import parse_address, ulid_of
+
     given = str(session or "").strip()
     if ":" in given:
         return parse_address(given).session_uid
@@ -52,6 +55,8 @@ def _session_param(session: Optional[str]) -> Optional[str]:
     """``--session`` as the service takes it, or exit 2 with why."""
     if session is None:
         return None
+    from agent_runtimes.sessions.addresses import NotAnAddress
+
     try:
         return session_ulid(session)
     except NotAnAddress as wrong:

@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.70
+
+- What 1.13.69 said: its release did not publish (its Python tests failed). With it: a file attached in AG-UI's own `binary` part is taken by its `mimeType` (a file at an address still meets the browsing check first); `agent memory` registers without loading pydantic-ai.
+
 ## 1.13.69
 
 - Chat: several files attached to a prompt (images, audio, PDF up to 10 MB each, text up to 0.5 MB; 5 files, 25 MB in all), shown as chips with their details, removable before sending; the agent's model receives them whole, or the prompt is refused with the reason.
