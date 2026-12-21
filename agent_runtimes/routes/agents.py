@@ -4171,9 +4171,12 @@ async def list_agents(agent_spec_id: str = "") -> AgentListResponse:
 
 
 @router.get("/{agent_id}/memory", dependencies=_NO_STRANGERS_PAGE)
-async def list_agent_memory(agent_id: str) -> dict[str, Any]:
-    """List durable memories stored for an agent.
+async def list_agent_memory(
+    agent_id: str, session: str | None = Query(None)
+) -> dict[str, Any]:
+    """List durable memories stored for an agent, each with its session.
 
+    ``?session=`` (a session's ULID or address) lists that session's only.
     Returns an empty list when the agent has no durable memory backend, so the
     UI can degrade gracefully.
     """
@@ -4183,7 +4186,7 @@ async def list_agent_memory(agent_id: str) -> dict[str, Any]:
     if backend is None:
         return {"memories": []}
     try:
-        memories = await backend.list_all()
+        memories = await backend.list_all(session=session)
     except Exception as exc:
         logger.warning("Failed to list memory for %s: %s", agent_id, exc)
         memories = []
@@ -4192,7 +4195,11 @@ async def list_agent_memory(agent_id: str) -> dict[str, Any]:
 
 @router.post("/{agent_id}/memory/search", dependencies=_NO_STRANGERS_PAGE)
 async def search_agent_memory(agent_id: str, request: Request) -> dict[str, Any]:
-    """Search an agent's durable memory for a query string."""
+    """Search an agent's durable memory for a query string.
+
+    ``{"query", "session"}``: the session's memories (its ULID or address);
+    every session's when none is named.
+    """
     from ..memory import get_memory_backend
 
     backend = get_memory_backend(agent_id)
@@ -4205,8 +4212,9 @@ async def search_agent_memory(agent_id: str, request: Request) -> dict[str, Any]
     query = str(payload.get("query", "")).strip() if isinstance(payload, dict) else ""
     if not query:
         return {"results": []}
+    session = str(payload.get("session") or "").strip() or None
     try:
-        memories = await backend.search(query)
+        memories = await backend.search(query, session=session)
     except Exception as exc:
         logger.warning("Failed to search memory for %s: %s", agent_id, exc)
         memories = []
@@ -4218,8 +4226,9 @@ MEMORY_TEXT_LIMIT = 2000
 
 
 class MemoryToKeep(BaseModel):
-    """What the agent is to remember of the person."""
+    """What the agent is to remember of the person, in a session (its ULID or address)."""
 
+    session: str
     content: str
     metadata: dict[str, Any] | None = None
 
@@ -4267,7 +4276,9 @@ async def add_agent_memory(agent_id: str, memory: MemoryToKeep) -> dict[str, Any
     backend = _durable_memory_of(agent_id)
     try:
         await backend.add(
-            [{"role": "user", "content": words}], metadata=memory.metadata
+            [{"role": "user", "content": words}],
+            metadata=memory.metadata,
+            session=memory.session,
         )
     except Exception as exc:
         raise _memory_refusal(exc) from exc
@@ -4298,9 +4309,11 @@ async def forget_agent_memory(agent_id: str, memory_id: str) -> dict[str, Any]:
 
 @router.delete("/{agent_id}/memory", dependencies=_NO_STRANGERS_PAGE)
 async def forget_all_agent_memory(
-    agent_id: str, count: int = Query(..., ge=0)
+    agent_id: str, count: int = Query(..., ge=0), session: str | None = Query(None)
 ) -> dict[str, Any]:
     """Forget everything the agent remembers of the person — no more than ``count``.
+
+    ``?session=`` forgets what was remembered in that session only.
 
     ``count`` is what the person was shown and confirmed: when it remembers
     more now, nothing is forgotten (409).
@@ -4313,13 +4326,13 @@ async def forget_all_agent_memory(
             detail=f"The memory of {agent_id} cannot forget everything.",
         )
     try:
-        if len(await backend.list_all(limit=count + 1)) > count:
+        if len(await backend.list_all(limit=count + 1, session=session)) > count:
             raise HTTPException(
                 status_code=409,
                 detail=f"It remembers more than the {count} you confirmed now. "
                 "Nothing was forgotten.",
             )
-        forgotten = await forget_all()
+        forgotten = await forget_all(session=session)
     except HTTPException:
         raise
     except Exception as exc:

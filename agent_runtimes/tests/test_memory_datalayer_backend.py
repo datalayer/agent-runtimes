@@ -21,6 +21,10 @@ from agent_runtimes.memory import registry
 from agent_runtimes.memory.config import MemoryNotConfigured
 from agent_runtimes.memory.datalayer_backend import DatalayerMemory
 
+#: Two sessions of the marketer: their ULIDs.
+S1 = "01KS0000000000000000000001"
+S2 = "01KS0000000000000000000002"
+
 
 class Service:
     """The runtimes service's memories, one person's, kept in a list."""
@@ -44,6 +48,7 @@ class Service:
                 "memory": body["content"],
                 "user_id": "ada",
                 "agent_id": body["agent_id"],
+                "session_id": body["session_id"],
                 "created_at": f"2026-11-10T0{len(self.rows)}:00:00+00:00",
                 "metadata": {},
             }
@@ -55,6 +60,7 @@ class Service:
                 {**row, "score": 0.9}
                 for row in self.rows
                 if row["agent_id"] == body["agent_id"]
+                and body["session_id"] in (None, row["session_id"])
                 and any(
                     w in row["memory"].lower() for w in body["query"].lower().split()
                 )
@@ -62,7 +68,12 @@ class Service:
             return httpx.Response(200, json={"results": found[: body["limit"]]})
         if request.method == "GET":
             agent = request.url.params["agent_id"]
-            mine = [row for row in reversed(self.rows) if row["agent_id"] == agent]
+            session = request.url.params.get("session_id")
+            mine = [
+                row
+                for row in reversed(self.rows)
+                if row["agent_id"] == agent and session in (None, row["session_id"])
+            ]
             return httpx.Response(200, json={"memories": mine})
         if request.method == "DELETE" and rest.startswith("/"):
             memory_id = rest[1:]
@@ -73,9 +84,14 @@ class Service:
             return httpx.Response(200, json={"forgotten": 1})
         if request.method == "DELETE":
             agent = request.url.params["agent_id"]
-            gone = [row for row in self.rows if row["agent_id"] == agent]
+            session = request.url.params.get("session_id")
+            gone = [
+                row
+                for row in self.rows
+                if row["agent_id"] == agent and session in (None, row["session_id"])
+            ]
             assert int(request.url.params["count"]) == len(gone)
-            self.rows = [row for row in self.rows if row["agent_id"] != agent]
+            self.rows = [row for row in self.rows if row not in gone]
             return httpx.Response(200, json={"forgotten": len(gone)})
         if request.method == "PATCH":
             memory_id = rest[1:]
@@ -104,14 +120,20 @@ def test_it_keeps_finds_lists_corrects_and_forgets_the_persons_own():
     other = _backend(service, agent_id="other-agent")
 
     async def run():
-        await memory.add([{"role": "user", "content": "  Brand mascot is   Quill "}])
+        await memory.add(
+            [{"role": "user", "content": "  Brand mascot is   Quill "}], session=S1
+        )
         await memory.add(
             [{"role": "user", "content": "No posts on Sundays"}],
             metadata={"source": "agent"},
+            session=S1,
         )
-        await other.add([{"role": "user", "content": "Mascot is a fox"}])
-        found = await memory.search("mascot")
-        listed = await memory.list_all()
+        await other.add([{"role": "user", "content": "Mascot is a fox"}], session=S1)
+        found = await memory.search("mascot", session=S1)
+        # Another session of the agent does not find them.
+        assert await memory.search("mascot", session=S2) == []
+        listed = await memory.list_all(session=S1)
+        assert await memory.list_all(session=S2) == []
         corrected = await memory.correct(
             "m1", "Brand mascot is Quill the octopus", corrected_by="ada"
         )
@@ -123,6 +145,7 @@ def test_it_keeps_finds_lists_corrects_and_forgets_the_persons_own():
 
     found, listed, corrected, forgotten = asyncio.run(run())
     assert [m["content"] for m in found] == ["Brand mascot is Quill"]
+    assert {m["session_id"] for m in listed} == {S1}
     assert found[0]["score"] == 0.9
     assert [m["content"] for m in listed] == [
         "No posts on Sundays",
@@ -137,6 +160,7 @@ def test_it_keeps_finds_lists_corrects_and_forgets_the_persons_own():
     assert first.headers["Authorization"] == "Bearer ada-key"
     assert json.loads(first.content) == {
         "agent_id": "marketer",
+        "session_id": S1,
         "content": "Brand mascot is Quill",
         "metadata": None,
     }
@@ -153,14 +177,28 @@ def test_without_a_key_nothing_is_asked():
     service = Service()
     memory = _backend(service, key="")
     with pytest.raises(MemoryNotConfigured):
-        asyncio.run(memory.add([{"role": "user", "content": "x"}]))
+        asyncio.run(memory.add([{"role": "user", "content": "x"}], session=S1))
     assert service.seen == []
 
 
 def test_an_empty_search_asks_nothing():
     service = Service()
-    assert asyncio.run(_backend(service).search("   ")) == []
+    assert asyncio.run(_backend(service).search("   ", session=S1)) == []
     assert service.seen == []
+
+
+def test_a_session_forgets_its_own_only():
+    service = Service()
+    memory = _backend(service)
+
+    async def run():
+        await memory.add([{"role": "user", "content": "one"}], session=S1)
+        await memory.add([{"role": "user", "content": "two"}], session=S2)
+        return await memory.forget_all(session=S1)
+
+    assert asyncio.run(run()) == 1
+    assert [row["session_id"] for row in service.rows] == [S2]
+    assert service.seen[-1].url.params["session_id"] == S1
 
 
 def test_on_a_persons_machine_with_a_key_mem0_remembers_on_datalayer(monkeypatch):

@@ -3568,10 +3568,11 @@ def _memory_of(app: str, user_id: str, request: Request) -> Any:
 
 
 def _remembered(entry: Dict[str, Any]) -> Dict[str, Any]:
-    """One memory as an agent's page shows it: what, and when it was learned."""
+    """One memory as an agent's page shows it: what, in which session, and when it was learned."""
     return {
         "id": entry["id"],
         "memory": entry["content"],
+        "session_id": entry.get("session_id"),
         "created_at": entry["created_at"],
         "updated_at": entry["updated_at"],
         "corrected_by": entry["metadata"].get("corrected_by"),
@@ -3581,17 +3582,22 @@ def _remembered(entry: Dict[str, Any]) -> Dict[str, Any]:
 
 @router.get("/memories/{app}", dependencies=_NO_STRANGERS_PAGE)
 async def app_memories(
-    app: str, request: Request, limit: int = Query(500, ge=1, le=1000)
+    app: str,
+    request: Request,
+    limit: int = Query(500, ge=1, le=1000),
+    session: Optional[str] = Query(None),
 ) -> Dict[str, Any]:
-    """What an agent remembers of the caller, newest first.
+    """What an agent remembers of the caller, newest first, each with its session.
 
     ``app`` is its uid — the `app` item it is kept as — or, for an
-    agent run from its file, its id.
+    agent run from its file, its id. ``?session=`` (a session's ULID or
+    address) lists what was remembered in that session only.
     """
     memory = _memory_of(app, await _whose(request), request)
-    listed = await memory.list_all(limit=limit)
+    listed = await memory.list_all(limit=limit, session=session)
     return {
         "agentspec": app,
+        "session": session,
         "count": len(listed),
         "memories": [_remembered(entry) for entry in listed],
     }
@@ -3649,18 +3655,21 @@ async def correct_memory(
 
 @router.delete("/memories/{app}", dependencies=_NO_STRANGERS_PAGE)
 async def forget_everything(
-    app: str, request: Request, count: int = Query(..., ge=0)
+    app: str,
+    request: Request,
+    count: int = Query(..., ge=0),
+    session: Optional[str] = Query(None),
 ) -> Dict[str, Any]:
-    """Forget everything an agent remembers — no more than ``count``.
+    """Forget everything an agent remembers (in a session) — no more than ``count``.
 
     ``count`` is what the caller was shown and confirmed: when it remembers
     more now, nothing is forgotten (409).
     """
     memory = _memory_of(app, await _whose(request), request)
-    if len(await memory.list_all(limit=count + 1)) > count:
+    if len(await memory.list_all(limit=count + 1, session=session)) > count:
         raise HTTPException(
             status_code=409,
             detail=f"It remembers more than the {count} you confirmed now. "
             "Nothing was forgotten.",
         )
-    return {"forgotten": await memory.forget_all()}
+    return {"forgotten": await memory.forget_all(session=session)}

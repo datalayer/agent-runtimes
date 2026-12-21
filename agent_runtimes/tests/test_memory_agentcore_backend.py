@@ -40,6 +40,9 @@ NOW = datetime(2026, 11, 11, tzinfo=timezone.utc)
 STRATEGY = "semantic-AbCdEf1234"
 R1 = "mem-" + "1" * 40
 R2 = "mem-" + "2" * 40
+#: A session of the agent (its ULID), and its AgentCore session.
+S1 = "01KS0000000000000000000001"
+SID = f"{AGENT}-{S1}"
 
 
 def _client(service: str) -> Any:
@@ -89,7 +92,7 @@ def _event(
     return {
         "memoryId": MEMORY,
         "actorId": USER,
-        "sessionId": AGENT,
+        "sessionId": SID,
         "eventId": event_id,
         "eventTimestamp": when,
         "payload": [
@@ -106,10 +109,24 @@ def _listed(stub: Stubber, events: list[dict[str, Any]], max_results: int) -> No
         {
             "memoryId": MEMORY,
             "actorId": USER,
-            "sessionId": AGENT,
+            "sessionId": SID,
             "includePayloads": True,
             "maxResults": max_results,
         },
+    )
+
+
+def _sessions(stub: Stubber) -> None:
+    """The person's AgentCore sessions: one of this agent, one of another."""
+    stub.add_response(
+        "list_sessions",
+        {
+            "sessionSummaries": [
+                {"sessionId": SID, "actorId": USER, "createdAt": NOW},
+                {"sessionId": f"other-agent-{S1}", "actorId": USER, "createdAt": NOW},
+            ]
+        },
+        {"memoryId": MEMORY, "actorId": USER, "maxResults": 100},
     )
 
 
@@ -142,7 +159,7 @@ class TestConfiguration:
         monkeypatch.setenv("AWS_REGION", REGION)
         backend = create_memory_backend("agentcore", user_id=USER, agent_id=AGENT)
         assert isinstance(backend, AgentCoreMemory)
-        assert (backend.actor_id, backend.session_id) == (USER, AGENT)
+        assert (backend.actor_id, backend.agent_part) == (USER, AGENT)
         monkeypatch.delenv(MEMORY_ID_ENV)
         with pytest.raises(MemoryNotConfigured):
             create_memory_backend("agentcore", user_id=USER, agent_id=AGENT)
@@ -152,7 +169,12 @@ class TestConfiguration:
         with pytest.raises(MemoryNotConfigured, match="across people"):
             _memory(client, namespaces=["/facts"])
 
-    def test_the_session_is_the_agent_in_the_words_agentcore_takes(self, data):
+    def test_a_namespace_not_of_the_session_is_refused(self, data):
+        client, _ = data
+        with pytest.raises(MemoryNotConfigured, match="across sessions"):
+            _memory(client, namespaces=["/facts/{actorId}"])
+
+    def test_the_session_names_the_agent_in_the_words_agentcore_takes(self, data):
         client, _ = data
         memory = AgentCoreMemory(
             user_id=USER,
@@ -160,7 +182,7 @@ class TestConfiguration:
             config={"memory_id": MEMORY, "region": REGION},
             data_client=client,
         )
-        assert memory.session_id == "team-agent-v2"
+        assert memory.agent_part == "team-agent-v2"
         with pytest.raises(MemoryNotConfigured, match="person's id"):
             AgentCoreMemory(
                 user_id="someone@example.com",
@@ -179,7 +201,7 @@ class TestShortTerm:
             {
                 "memoryId": MEMORY,
                 "actorId": USER,
-                "sessionId": AGENT,
+                "sessionId": SID,
                 "eventTimestamp": ANY,
                 "payload": [
                     {
@@ -206,12 +228,13 @@ class TestShortTerm:
                     {"role": "user", "content": "   "},
                 ],
                 metadata={"topic": "drinks", "nothing": None},
+                session=S1,
             )
         )
 
     def test_nothing_to_keep_calls_nothing(self, data):
         client, _ = data
-        asyncio.run(_memory(client).add([{"role": "user", "content": ""}]))
+        asyncio.run(_memory(client).add([{"role": "user", "content": ""}], session=S1))
 
     def test_list_all_reads_the_events_newest_first(self, data):
         client, stub = data
@@ -224,21 +247,24 @@ class TestShortTerm:
             ],
             50,
         )
-        listed = asyncio.run(_memory(client).list_all())
+        listed = asyncio.run(_memory(client).list_all(session=S1))
         assert [(m["id"], m["content"]) for m in listed] == [
             ("e-2", "second"),
             ("e-1", "first"),
         ]
         assert listed[0]["created_at"] == later.isoformat()
+        assert listed[0]["session_id"] == S1
 
-    def test_forget_deletes_an_event_of_its_own_session_only(self, data):
+    def test_forget_deletes_an_event_of_the_agents_sessions_only(self, data):
         client, stub = data
+        _sessions(stub)
         _listed(stub, [_event("e-1", [("USER", "first")])], 100)
         stub.add_response(
             "delete_event",
             {"eventId": "e-1"},
-            {"memoryId": MEMORY, "actorId": USER, "sessionId": AGENT, "eventId": "e-1"},
+            {"memoryId": MEMORY, "actorId": USER, "sessionId": SID, "eventId": "e-1"},
         )
+        _sessions(stub)
         _listed(stub, [], 100)
         memory = _memory(client)
         assert asyncio.run(memory.forget("e-1")) is True
@@ -256,12 +282,12 @@ class TestShortTerm:
                 {
                     "memoryId": MEMORY,
                     "actorId": USER,
-                    "sessionId": AGENT,
+                    "sessionId": SID,
                     "eventId": event_id,
                 },
             )
         _listed(stub, [], 100)
-        assert asyncio.run(_memory(client).forget_all()) == 2
+        assert asyncio.run(_memory(client).forget_all(session=S1)) == 2
 
 
 class TestLongTerm:
@@ -295,10 +321,10 @@ class TestLongTerm:
                             "name": "facts",
                             "type": "SEMANTIC",
                             "namespaces": [
-                                "/strategies/{memoryStrategyId}/actors/{actorId}"
+                                "/strategies/{memoryStrategyId}/actors/{actorId}/sessions/{sessionId}"
                             ],
                             "namespaceTemplates": [
-                                "/strategies/{memoryStrategyId}/actors/{actorId}"
+                                "/strategies/{memoryStrategyId}/actors/{actorId}/sessions/{sessionId}"
                             ],
                         },
                         {
@@ -315,8 +341,8 @@ class TestLongTerm:
             },
             {"memoryId": MEMORY},
         )
-        facts = f"/strategies/{STRATEGY}/actors/{USER}"
-        prefs = f"/preferences/{USER}/{AGENT}"
+        facts = f"/strategies/{STRATEGY}/actors/{USER}/sessions/{SID}"
+        prefs = f"/preferences/{USER}/{SID}"
         for namespace, records in (
             (facts, [self._record(R1, "likes tea", 0.4, facts)]),
             (prefs, [self._record(R2, "prefers green tea", 0.9, prefs)]),
@@ -352,18 +378,20 @@ class TestLongTerm:
             },
         )
         memory = _memory(client, control_client)
-        found = asyncio.run(memory.search("tea", limit=5))
+        found = asyncio.run(memory.search("tea", limit=5, session=S1))
         assert [(m["id"], m["content"], m["score"]) for m in found] == [
             (R2, "prefers green tea", 0.9),
             (R1, "likes tea", 0.4),
         ]
         assert found[0]["metadata"] == {"strategy_id": STRATEGY, "namespaces": [prefs]}
-        assert asyncio.run(memory.search("coffee", limit=5)) == []
-        assert asyncio.run(memory.search("   ")) == []
+        assert asyncio.run(memory.search("coffee", limit=5, session=S1)) == []
+        assert asyncio.run(memory.search("   ", session=S1)) == []
+        with pytest.raises(MemoryNotConfigured, match="one session at a time"):
+            asyncio.run(memory.search("tea", session=None))
 
     def test_configured_namespaces_need_no_control_plane(self, data):
         client, stub = data
-        namespace = f"/facts/{USER}"
+        namespace = f"/facts/{USER}/{SID}"
         stub.add_response(
             "retrieve_memory_records",
             {
@@ -381,7 +409,9 @@ class TestLongTerm:
             },
         )
         found = asyncio.run(
-            _memory(client, namespaces=["/facts/{actorId}"]).search("tea")
+            _memory(client, namespaces=["/facts/{actorId}/{sessionId}"]).search(
+                "tea", session=S1
+            )
         )
         assert [m["id"] for m in found] == [R1]
 
@@ -405,4 +435,4 @@ class TestLongTerm:
             {"memoryId": MEMORY},
         )
         with pytest.raises(MemoryNotConfigured, match="no long-term strategy"):
-            asyncio.run(_memory(client, control_client).search("tea"))
+            asyncio.run(_memory(client, control_client).search("tea", session=S1))

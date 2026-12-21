@@ -71,12 +71,17 @@ class Memory:
 
     def __init__(self, refuses: str = "") -> None:
         self.given: List[List[Dict[str, Any]]] = []
+        #: The session each was given in: memory belongs to its session.
+        self.sessions: List[str] = []
         self.refuses = refuses
 
-    async def add(self, messages: List[Dict[str, Any]], metadata: Any = None) -> None:
+    async def add(
+        self, messages: List[Dict[str, Any]], metadata: Any = None, *, session: str
+    ) -> None:
         if self.refuses:
             raise RuntimeError(self.refuses)
         self.given.append([dict(m) for m in messages])
+        self.sessions.append(session)
 
 
 def _make(agent_id: str, model: Said) -> None:

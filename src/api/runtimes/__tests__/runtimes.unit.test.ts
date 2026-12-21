@@ -57,6 +57,21 @@ describe('Runtimes API', () => {
     expect(result.memories).toHaveLength(1);
   });
 
+  it("lists one session's memories by its ULID", async () => {
+    vi.mocked(requestDatalayerAPI).mockResolvedValue({
+      success: true,
+      count: 0,
+      memories: [],
+    });
+    await runtimes.listRuntimeMemories(MOCK_JWT_TOKEN, {
+      sessionId: '01KS0000000000000000000001',
+    });
+    const call = vi.mocked(requestDatalayerAPI).mock.calls.at(-1)?.[0] as any;
+    expect(String(call?.url || '')).toContain(
+      'session_id=01KS0000000000000000000001',
+    );
+  });
+
   it('forgets one memory of the caller by its id', async () => {
     vi.mocked(requestDatalayerAPI).mockResolvedValue({
       success: true,

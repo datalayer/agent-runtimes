@@ -230,7 +230,11 @@ def test_a_skills_script_still_mails_its_person(
 AGENT_MEMORY = (
     ("GET", "/api/v1/runtime-agents/crawler/memory", None),
     ("POST", "/api/v1/runtime-agents/crawler/memory/search", {"query": "tea"}),
-    ("POST", "/api/v1/runtime-agents/crawler/memory", {"content": "Likes tea."}),
+    (
+        "POST",
+        "/api/v1/runtime-agents/crawler/memory",
+        {"session": "01KS0000000000000000000001", "content": "Likes tea."},
+    ),
     ("DELETE", "/api/v1/runtime-agents/crawler/memory/m-1", None),
     ("DELETE", "/api/v1/runtime-agents/crawler/memory?count=0", None),
 )
@@ -257,7 +261,7 @@ class _Memory:
         self.reached.append("forget")
         return True
 
-    async def forget_all(self) -> int:
+    async def forget_all(self, **_: Any) -> int:
         self.reached.append("forget_all")
         return 0
 

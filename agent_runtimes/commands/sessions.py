@@ -426,6 +426,8 @@ def show_lines(session: Dict[str, Any]) -> List[str]:
         f"forked     {session.get('forked_from') or 'no'}",
         f"opened     {session.get('opened_at')}",
         f"active     {session.get('last_activity_at')}",
+        # Memory belongs to the session it was made in: listed by its address.
+        f"memory     agent memory ls --session {session.get('address') or session.get('uid')}",
     ]
     row = session.get("harness_session")
     if row:

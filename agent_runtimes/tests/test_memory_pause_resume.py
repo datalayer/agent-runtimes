@@ -4,7 +4,9 @@
 """An agent's memories outlive its runtime, and the runtime holds no database credential.
 
 Pausing an agent stops its runtime; resuming it launches a new one, with a
-new uid, for the same agent and user. On a Datalayer runtime the memories are
+new uid, for the same agent, user and session: memory belongs to the session
+it was made in, so the resumed session reads back what it was told, and
+another session of the agent reads none of it. On a Datalayer runtime the memories are
 kept by the runtimes service (``/api/runtimes/v1/memories``), asked with the
 runtime's token: the service decides whose they are from the token, under the
 agent's own id — its agentspec's, never the runtime's — so the new runtime
@@ -28,6 +30,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
+from agent_runtimes.agents import record
 from agent_runtimes.capabilities.factory import build_capabilities_from_agent_spec
 from agent_runtimes.memory import (
     MemoryCapability,
@@ -39,6 +42,18 @@ from agent_runtimes.memory.config import MemoryNotConfigured
 from agent_runtimes.memory.datalayer_backend import DatalayerMemory
 
 BRAND_FACT = "Our brand voice is playful and we never use emojis."
+
+#: The session the turns run in, and another of the same agent (their ULIDs).
+S1 = "01KS0000000000000000000001"
+S2 = "01KS0000000000000000000002"
+
+
+@pytest.fixture(autouse=True)
+def in_session() -> Iterator[None]:
+    """Every turn here runs in session S1."""
+    token = record._SESSION.set(S1)
+    yield
+    record._SESSION.reset(token)
 
 
 # ── The runtimes service, keeping each person's memories by their token ──
@@ -82,6 +97,7 @@ class _Memories(BaseHTTPRequestHandler):
                 "memory": body["content"],
                 "user_id": person,
                 "agent_id": body["agent_id"],
+                "session_id": body["session_id"],
                 "metadata": body.get("metadata") or {},
                 "created_at": f"{time.time():.6f}",
             }
@@ -94,11 +110,17 @@ class _Memories(BaseHTTPRequestHandler):
                 {**row, "score": 1.0}
                 for row in mine
                 if row["agent_id"] == body["agent_id"]
+                and body["session_id"] in (None, row["session_id"])
                 and words & {w.strip(".,?").lower() for w in row["memory"].split()}
             ]
             return self._answer(200, {"results": found[: body.get("limit", 10)]})
         if method == "GET" and url.path == base:
-            listed = [row for row in mine if row["agent_id"] == query.get("agent_id")]
+            listed = [
+                row
+                for row in mine
+                if row["agent_id"] == query.get("agent_id")
+                and query.get("session_id") in (None, row["session_id"])
+            ]
             return self._answer(200, {"memories": listed})
         if method == "DELETE" and url.path.startswith(base + "/"):
             memory_id = url.path.rsplit("/", 1)[1]
@@ -182,7 +204,7 @@ def test_a_runtime_without_its_token_is_refused(
     datalayer_runtime["value"] = ""
     backend = create_memory_backend("mem0", user_id="user-ada", agent_id="marketer")
     with pytest.raises(MemoryNotConfigured, match="no token"):
-        asyncio.run(backend.search("voice"))
+        asyncio.run(backend.search("voice", session=S1))
     assert runtimes_service.asked == []
 
 
@@ -294,7 +316,11 @@ def test_a_resumed_agent_reads_back_what_it_was_told_before_its_pause(
     assert said == "Stored in memory."
     [row] = runtimes_service.rows.values()
     # Kept under the user the token names and the agent's own id: nothing of the runtime's.
-    assert (row["user_id"], row["agent_id"]) == ("user-ada", agent_spec_id)
+    assert (row["user_id"], row["agent_id"], row["session_id"]) == (
+        "user-ada",
+        agent_spec_id,
+        S1,
+    )
     assert "01runtimebeforepause000000" not in json.dumps(row)
 
     # Paused: the runtime stops, its process with it.
@@ -306,8 +332,16 @@ def test_a_resumed_agent_reads_back_what_it_was_told_before_its_pause(
     assert after.backend is not before.backend
     answer = asyncio.run(_tool(after, "search_memory")("What is the brand voice?"))
     assert BRAND_FACT in answer
-    listed = asyncio.run(after.backend.list_all())
+    listed = asyncio.run(after.backend.list_all(session=S1))
     assert [entry["content"] for entry in listed] == [BRAND_FACT]
+    # Another session of the same agent reads none of it.
+    token = record._SESSION.set(S2)
+    try:
+        assert asyncio.run(_tool(after, "search_memory")("brand voice")) == (
+            "No relevant memories found."
+        )
+    finally:
+        record._SESSION.reset(token)
 
 
 def test_another_user_reads_none_of_it(
@@ -336,18 +370,18 @@ def test_another_agent_of_the_same_user_reads_none_of_it(
     other = create_memory_backend(
         "mem0", user_id="user-ada", agent_id="worker-researcher"
     )
-    asyncio.run(marketer.add([{"role": "user", "content": BRAND_FACT}]))
-    assert asyncio.run(other.search("brand voice")) == []
-    assert len(asyncio.run(marketer.search("brand voice"))) == 1
+    asyncio.run(marketer.add([{"role": "user", "content": BRAND_FACT}], session=S1))
+    assert asyncio.run(other.search("brand voice", session=S1)) == []
+    assert len(asyncio.run(marketer.search("brand voice", session=S1))) == 1
 
 
 def test_the_renewed_token_is_the_one_asked_with(
     datalayer_runtime: Dict[str, str], runtimes_service: type[_Memories]
 ) -> None:
     backend = create_memory_backend("mem0", user_id="user-ada", agent_id="marketer")
-    asyncio.run(backend.add([{"role": "user", "content": BRAND_FACT}]))
+    asyncio.run(backend.add([{"role": "user", "content": BRAND_FACT}], session=S1))
     datalayer_runtime["value"] = "token-user-ada-renewed"
-    asyncio.run(backend.search("voice"))
+    asyncio.run(backend.search("voice", session=S1))
     assert [asked["person"] for asked in runtimes_service.asked] == [
         "user-ada",
         "user-ada-renewed",

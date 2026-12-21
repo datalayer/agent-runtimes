@@ -3,10 +3,14 @@
 
 """Persisted memory management commands for the Datalayer CLI.
 
-These commands call the protected admin endpoints exposed by the datalayer-runtimes
-service, which query the pgvector memory database that backs the Datalayer AI
-agents (mem0ai). Only users with the ``platform_admin`` role are authorized; the
-endpoints reject everyone else.
+These commands call the memory endpoints of the datalayer-runtimes service,
+which query the pgvector memory database that backs the Datalayer AI agents
+(mem0ai). A person lists and inspects their own memories; a platform
+administrator may list anyone's and read the statistics of all.
+
+Memory belongs to the session it was made in: ``--session`` takes a session's
+address (``<AGENT_ULID>:<SESSION_ULID>``, as ``agent sessions`` lists it) or
+its ULID, and reads that session's memories only.
 """
 
 import os
@@ -17,6 +21,7 @@ from datalayer_core.utils.urls import DatalayerURLs
 from rich.console import Console
 
 from agent_runtimes.displays.memories import display_memories, display_memory
+from agent_runtimes.sessions.addresses import NotAnAddress, parse_address, ulid_of
 
 # Create a Typer app for memory commands.
 app = typer.Typer(
@@ -27,6 +32,31 @@ app = typer.Typer(
 )
 
 console = Console()
+
+#: What ``--session`` takes, in its help.
+SESSION_HELP = (
+    "Only the memories of this session: its address <AGENT_ULID>:<SESSION_ULID> "
+    "(as 'agent sessions' lists it) or its ULID."
+)
+
+
+def session_ulid(session: str) -> str:
+    """The session's ULID from its address or its ULID; `NotAnAddress` otherwise."""
+    given = str(session or "").strip()
+    if ":" in given:
+        return parse_address(given).session_uid
+    return ulid_of(given, "A session's uid")
+
+
+def _session_param(session: Optional[str]) -> Optional[str]:
+    """``--session`` as the service takes it, or exit 2 with why."""
+    if session is None:
+        return None
+    try:
+        return session_ulid(session)
+    except NotAnAddress as wrong:
+        console.print(f"[red]{wrong}[/red]")
+        raise typer.Exit(2)
 
 
 def _resolve_token(token: Optional[str] = None) -> str:
@@ -92,6 +122,12 @@ def memory_list(
         "-a",
         help="Filter memories by agent id.",
     ),
+    session: Optional[str] = typer.Option(
+        None,
+        "--session",
+        "-s",
+        help=SESSION_HELP,
+    ),
     limit: int = typer.Option(
         100,
         "--limit",
@@ -114,19 +150,26 @@ def memory_list(
         help="Datalayer Runtimes server URL.",
     ),
 ) -> None:
-    """List persisted agent memories."""
+    """List persisted agent memories, each with the session it was made in."""
+    session_id = _session_param(session)
     try:
         params: dict[str, Any] = {"limit": limit, "offset": offset}
         if user_id:
             params["user_id"] = user_id
         if agent_id:
             params["agent_id"] = agent_id
+        if session_id:
+            params["session_id"] = session_id
         data = _fetch_api(
             "/memories", params=params, token=token, runtimes_url=runtimes_url
         )
         memories = data.get("memories", [])
         if not memories:
-            console.print("[yellow]No memories found.[/yellow]")
+            console.print(
+                f"[yellow]No memories found in session {session_id}.[/yellow]"
+                if session_id
+                else "[yellow]No memories found.[/yellow]"
+            )
             raise typer.Exit(0)
         display_memories(memories)
     except typer.Exit:
@@ -139,6 +182,13 @@ def memory_list(
 @app.command(name="inspect")
 def memory_inspect(
     memory_id: str = typer.Argument(..., help="Memory id to inspect."),
+    session: Optional[str] = typer.Option(
+        None,
+        "--session",
+        "-s",
+        help="The session it must belong to: its address or ULID. "
+        "One of another session is not found.",
+    ),
     token: Optional[str] = typer.Option(
         None,
         "--api-key",
@@ -151,9 +201,13 @@ def memory_inspect(
     ),
 ) -> None:
     """Inspect a single persisted memory by id."""
+    session_id = _session_param(session)
     try:
         data = _fetch_api(
-            f"/memories/{memory_id}", token=token, runtimes_url=runtimes_url
+            f"/memories/{memory_id}",
+            params={"session_id": session_id} if session_id else None,
+            token=token,
+            runtimes_url=runtimes_url,
         )
         memory = data.get("memory")
         if not memory:
@@ -169,6 +223,13 @@ def memory_inspect(
 
 @app.command(name="stats")
 def memory_stats(
+    session: Optional[str] = typer.Option(
+        None,
+        "--session",
+        "-s",
+        help="Count the memories of this session (its address or ULID): "
+        "your own, for anyone; without it, everyone's, for platform administrators.",
+    ),
     token: Optional[str] = typer.Option(
         None,
         "--api-key",
@@ -180,15 +241,23 @@ def memory_stats(
         help="Datalayer Runtimes server URL.",
     ),
 ) -> None:
-    """Show aggregate statistics about persisted memories."""
+    """Show aggregate statistics about persisted memories, or one session's."""
+    session_id = _session_param(session)
     try:
-        data = _fetch_api("/memories/stats", token=token, runtimes_url=runtimes_url)
+        data = _fetch_api(
+            "/memories/stats",
+            params={"session_id": session_id} if session_id else None,
+            token=token,
+            runtimes_url=runtimes_url,
+        )
         stats = data.get("stats", {})
         console.print(
-            f"[cyan]Collection:[/cyan] {stats.get('collection')}\n"
+            (f"[cyan]Session:[/cyan] {session_id}\n" if session_id else "")
+            + f"[cyan]Collection:[/cyan] {stats.get('collection')}\n"
             f"[cyan]Total memories:[/cyan] {stats.get('total')}\n"
             f"[cyan]Distinct users:[/cyan] {stats.get('distinct_users')}\n"
-            f"[cyan]Distinct agents:[/cyan] {stats.get('distinct_agents')}"
+            f"[cyan]Distinct agents:[/cyan] {stats.get('distinct_agents')}\n"
+            f"[cyan]Distinct sessions:[/cyan] {stats.get('distinct_sessions')}"
         )
     except typer.Exit:
         raise

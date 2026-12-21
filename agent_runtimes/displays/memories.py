@@ -26,6 +26,7 @@ def _new_memories_table(title: str = "Persisted Memories") -> Table:
     table.add_column("ID", style="cyan", no_wrap=True)
     table.add_column("User", style="green", no_wrap=True)
     table.add_column("Agent", style="magenta", no_wrap=True)
+    table.add_column("Session", style="yellow", no_wrap=True)
     table.add_column("Scope", style="blue", no_wrap=True)
     table.add_column("Memory", style="white")
     table.add_column("Updated", style="dim", no_wrap=True)
@@ -38,6 +39,7 @@ def _add_memory_to_table(table: Table, memory: dict[str, Any]) -> None:
         _truncate(memory.get("id"), 38),
         _truncate(memory.get("user_id"), 24),
         _truncate(memory.get("agent_id"), 20),
+        _truncate(memory.get("session_id"), 26),
         _truncate(memory.get("scope"), 8),
         _truncate(memory.get("memory"), 60),
         _truncate(memory.get("updated_at") or memory.get("created_at"), 26),
@@ -63,7 +65,7 @@ def display_memory(memory: dict[str, Any]) -> None:
         "id",
         "user_id",
         "agent_id",
-        "run_id",
+        "session_id",
         "actor_id",
         "role",
         "scope",

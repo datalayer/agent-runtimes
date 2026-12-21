@@ -12,7 +12,8 @@ content.
 
 Memories are keyed by the composite ``(user_id, agent_id)``: the user is the
 ownership boundary that memories never cross, and the agent uid namespaces
-memories per agent within that user.
+memories per agent within that user. Each carries the session it was made in
+(``session_id``), and a session searches its own only.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from .base import BaseMemoryBackend
+from .base import BaseMemoryBackend, session_of, sessions_of
 
 logger = logging.getLogger(__name__)
 
@@ -103,6 +104,7 @@ class SqliteMemory(BaseMemoryBackend):
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     user_id TEXT NOT NULL,
                     agent_id TEXT,
+                    session_id TEXT NOT NULL,
                     role TEXT,
                     content TEXT NOT NULL,
                     metadata TEXT,
@@ -110,10 +112,20 @@ class SqliteMemory(BaseMemoryBackend):
                 )
                 """
             )
+            columns = {
+                row["name"] for row in self._conn.execute("PRAGMA table_info(memories)")
+            }
+            if "session_id" not in columns:
+                raise RuntimeError(
+                    f"The memory database {self._path} keeps no session with its "
+                    "memories: memory now belongs to the session it was made in. "
+                    "Move the file away (or set AGENT_RUNTIMES_MEMORY_SQLITE_PATH) "
+                    "to start a new one."
+                )
             self._conn.execute(
                 """
                 CREATE INDEX IF NOT EXISTS memories_scope_idx
-                ON memories (user_id, agent_id)
+                ON memories (user_id, agent_id, session_id)
                 """
             )
             self._conn.commit()
@@ -124,18 +136,29 @@ class SqliteMemory(BaseMemoryBackend):
             return "agent_id IS NULL", []
         return "agent_id = ?", [self.agent_id]
 
+    @staticmethod
+    def _session_match(session_id: str | None) -> tuple[str, list[Any]]:
+        """The session scope predicate: every session's for ``None``."""
+        if session_id is None:
+            return "1 = 1", []
+        return "session_id = ?", [session_id]
+
     async def add(
         self,
         messages: list[dict],
         metadata: dict[str, Any] | None = None,
+        *,
+        session: str,
     ) -> None:
-        """Persist messages to the SQLite database."""
+        """Persist messages to the SQLite database, in a session."""
+        session_id = session_of(session)
         meta_json = json.dumps(metadata or {})
         now = time.time()
         rows = [
             (
                 self.user_id,
                 self.agent_id,
+                session_id,
                 msg.get("role", "user"),
                 str(msg.get("content", "")),
                 meta_json,
@@ -150,8 +173,8 @@ class SqliteMemory(BaseMemoryBackend):
             self._conn.executemany(
                 """
                 INSERT INTO memories
-                    (user_id, agent_id, role, content, metadata, created_at)
-                VALUES (?, ?, ?, ?, ?, ?)
+                    (user_id, agent_id, session_id, role, content, metadata, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
                 rows,
             )
@@ -169,6 +192,7 @@ class SqliteMemory(BaseMemoryBackend):
             "role": row["role"],
             "user_id": row["user_id"],
             "agent_id": row["agent_id"],
+            "session_id": row["session_id"],
             "metadata": metadata,
         }
 
@@ -176,6 +200,8 @@ class SqliteMemory(BaseMemoryBackend):
         self,
         query: str,
         limit: int = 10,
+        *,
+        session: str | None,
     ) -> list[dict[str, Any]]:
         """Token-based, case-insensitive search over stored content.
 
@@ -191,6 +217,7 @@ class SqliteMemory(BaseMemoryBackend):
         if not tokens:
             return []
         agent_pred, agent_params = self._agent_match()
+        session_pred, session_params = self._session_match(sessions_of(session))
         # Over-fetch candidates matching any token, then rank in Python.
         like_clause = " OR ".join("content LIKE ? COLLATE NOCASE" for _ in tokens)
         like_params = [f"%{token}%" for token in tokens]
@@ -198,10 +225,11 @@ class SqliteMemory(BaseMemoryBackend):
             cursor = self._conn.execute(
                 f"""
                 SELECT * FROM memories
-                WHERE user_id = ? AND {agent_pred} AND ({like_clause})
+                WHERE user_id = ? AND {agent_pred} AND {session_pred}
+                AND ({like_clause})
                 ORDER BY created_at DESC
-                """,  # nosec B608 - both predicates are fixed literals built above
-                [self.user_id, *agent_params, *like_params],
+                """,  # nosec B608 - the predicates are fixed literals built above
+                [self.user_id, *agent_params, *session_params, *like_params],
             )
             rows = cursor.fetchall()
 
@@ -217,18 +245,21 @@ class SqliteMemory(BaseMemoryBackend):
         scored.sort(key=lambda item: item[0], reverse=True)
         return [entry for _, entry in scored[:limit]]
 
-    async def list_all(self, limit: int = 50) -> list[dict[str, Any]]:
-        """Return the most recent stored entries for this user/agent."""
+    async def list_all(
+        self, limit: int = 50, *, session: str | None = None
+    ) -> list[dict[str, Any]]:
+        """Return the most recent stored entries for this user/agent (of a session)."""
         agent_pred, agent_params = self._agent_match()
+        session_pred, session_params = self._session_match(sessions_of(session))
         with self._lock:
             cursor = self._conn.execute(
                 f"""
                 SELECT * FROM memories
-                WHERE user_id = ? AND {agent_pred}
+                WHERE user_id = ? AND {agent_pred} AND {session_pred}
                 ORDER BY created_at DESC
                 LIMIT ?
-                """,  # nosec B608 - `agent_pred` is a fixed literal; values are bound
-                [self.user_id, *agent_params, limit],
+                """,  # nosec B608 - the predicates are fixed literals; values are bound
+                [self.user_id, *agent_params, *session_params, limit],
             )
             rows = cursor.fetchall()
         return [self._row_to_entry(row) for row in rows]

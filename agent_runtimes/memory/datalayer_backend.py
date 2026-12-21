@@ -20,6 +20,9 @@ Whose memories they are is the key's: the service takes the person from the
 token, never from anything sent. Which agent's is the agentspec's id, as on
 a Datalayer runtime. The words are embedded through ai-inference with the
 same key, metered on the person.
+
+Each memory is kept in the session it was made in (``session_id``, the
+session's ULID): a session searches its own only.
 """
 
 from __future__ import annotations
@@ -30,7 +33,7 @@ from typing import Any, Callable
 
 import httpx
 
-from .base import BaseMemoryBackend
+from .base import BaseMemoryBackend, session_of, sessions_of
 from .config import MemoryNotConfigured
 
 logger = logging.getLogger(__name__)
@@ -145,8 +148,11 @@ class DatalayerMemory(BaseMemoryBackend):
         self,
         messages: list[dict],
         metadata: dict[str, Any] | None = None,
+        *,
+        session: str,
     ) -> None:
-        """Keep each message's words as one memory of the agent, the person's own."""
+        """Keep each message's words as one memory of the agent, the person's own, in a session."""
+        session_id = session_of(session)
         for message in messages:
             words = " ".join(str(message.get("content") or "").split())
             if not words:
@@ -155,6 +161,7 @@ class DatalayerMemory(BaseMemoryBackend):
                 "POST",
                 json={
                     "agent_id": self.agent_id,
+                    "session_id": session_id,
                     "content": words,
                     "metadata": metadata,
                 },
@@ -163,22 +170,37 @@ class DatalayerMemory(BaseMemoryBackend):
                 (answer.get("memory") or {}).get("user_id") or self.user_id
             )
 
-    async def search(self, query: str, limit: int = 10) -> list[dict[str, Any]]:
-        """The person's memories of the agent nearest ``query``, nearest first."""
+    async def search(
+        self, query: str, limit: int = 10, *, session: str | None
+    ) -> list[dict[str, Any]]:
+        """The person's memories of the agent in a session nearest ``query``, nearest first."""
+        session_id = sessions_of(session)
         if not " ".join(str(query or "").split()):
             return []
         answer = await self._call(
             "POST",
             "/search",
-            json={"agent_id": self.agent_id, "query": query, "limit": limit},
+            json={
+                "agent_id": self.agent_id,
+                "session_id": session_id,
+                "query": query,
+                "limit": limit,
+            },
         )
         return [_normalized(item) for item in answer.get("results") or []]
 
-    async def list_all(self, limit: int = 50) -> list[dict[str, Any]]:
-        """Every memory of the person and agent, newest first, up to ``limit``."""
-        answer = await self._call(
-            "GET", params={"agent_id": self.agent_id, "limit": max(1, min(limit, 1000))}
-        )
+    async def list_all(
+        self, limit: int = 50, *, session: str | None = None
+    ) -> list[dict[str, Any]]:
+        """Every memory of the person and agent (of a session), newest first, up to ``limit``."""
+        params: dict[str, Any] = {
+            "agent_id": self.agent_id,
+            "limit": max(1, min(limit, 1000)),
+        }
+        session_id = sessions_of(session)
+        if session_id is not None:
+            params["session_id"] = session_id
+        answer = await self._call("GET", params=params)
         return [_normalized(item) for item in answer.get("memories") or []]
 
     async def forget(self, memory_id: str) -> bool:
@@ -202,14 +224,16 @@ class DatalayerMemory(BaseMemoryBackend):
         corrected = answer.get("memory")
         return _normalized(corrected) if isinstance(corrected, dict) else None
 
-    async def forget_all(self, batch: int = 500) -> int:
-        """Forget every memory of the person and agent; answers how many."""
-        count = len(await self.list_all(limit=1000))
+    async def forget_all(self, batch: int = 500, *, session: str | None = None) -> int:
+        """Forget every memory of the person and agent (of a session); answers how many."""
+        count = len(await self.list_all(limit=1000, session=session))
         if not count:
             return 0
-        answer = await self._call(
-            "DELETE", params={"agent_id": self.agent_id, "count": count}
-        )
+        params: dict[str, Any] = {"agent_id": self.agent_id, "count": count}
+        session_id = sessions_of(session)
+        if session_id is not None:
+            params["session_id"] = session_id
+        answer = await self._call("DELETE", params=params)
         return int(answer.get("forgotten") or 0)
 
 
@@ -220,6 +244,7 @@ def _normalized(item: dict[str, Any]) -> dict[str, Any]:
         "content": item.get("memory", item.get("content", "")) or "",
         "score": item.get("score") or 0.0,
         "metadata": item.get("metadata") or {},
+        "session_id": item.get("session_id"),
         "created_at": item.get("created_at"),
         "updated_at": item.get("updated_at"),
     }

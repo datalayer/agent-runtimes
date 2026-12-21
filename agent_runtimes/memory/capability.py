@@ -13,6 +13,10 @@ lifecycle:
 - tools: ``search_memory`` and ``remember`` let the model inspect and write
   memory explicitly.
 
+Memory belongs to the session: every read and write is of the session the
+run is in (`agent_runtimes.agents.record.current_session`), and a run in no
+session reads and keeps nothing, told so in a sentence (`base.NO_SESSION`).
+
 All backend calls are guarded so a memory backend failure (for example a
 missing API key) degrades gracefully instead of breaking the agent run.
 """
@@ -27,7 +31,7 @@ from pydantic_ai import RunContext
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.toolsets import AgentToolset, FunctionToolset
 
-from .base import BaseMemoryBackend
+from .base import NO_SESSION, BaseMemoryBackend
 from .config import MemoryNotConfigured
 from .ephemeral import EphemeralMemory
 from .registry import create_memory_backend, register_memory_backend
@@ -46,6 +50,13 @@ if TYPE_CHECKING:
     from pydantic_ai.run import AgentRunResult
 
 logger = logging.getLogger(__name__)
+
+
+def run_session() -> str:
+    """The session the run under way is in, or ``""`` outside one."""
+    from agent_runtimes.agents.record import current_session
+
+    return current_session()
 
 
 def _prompt_text(ctx: RunContext[Any]) -> str:
@@ -102,14 +113,19 @@ class MemoryCapability(AbstractCapability[Any]):
 
     def _withheld(self) -> str:
         """Why this run may not read and write memory; '' when it may."""
-        return self.withheld() if self.withheld is not None else ""
+        why = self.withheld() if self.withheld is not None else ""
+        if why:
+            return why
+        return "" if run_session() else NO_SESSION
 
     async def before_run(self, ctx: RunContext[Any]) -> None:
         query = _prompt_text(ctx)
         if not query or self._withheld():
             return
         try:
-            context = await self.backend.get_relevant_context(query)
+            context = await self.backend.get_relevant_context(
+                query, session=run_session()
+            )
         except Exception as exc:  # noqa: BLE001 - memory must not break the run
             logger.warning("Memory retrieval failed: %s", exc)
             return
@@ -139,7 +155,7 @@ class MemoryCapability(AbstractCapability[Any]):
 
         if messages:
             try:
-                await self.backend.add(messages)
+                await self.backend.add(messages, session=run_session())
             except Exception as exc:  # noqa: BLE001 - memory must not break the run
                 logger.warning("Memory persistence failed: %s", exc)
         return result
@@ -151,7 +167,7 @@ class MemoryCapability(AbstractCapability[Any]):
         toolset: FunctionToolset[Any] = FunctionToolset()
 
         async def search_memory(query: str) -> str:
-            """Search durable memory for facts relevant to a query.
+            """Search this session's memory for facts relevant to a query.
 
             Parameters
             ----------
@@ -162,7 +178,9 @@ class MemoryCapability(AbstractCapability[Any]):
             if why:
                 return why
             try:
-                results = await self.backend.search(query, limit=self.max_memories)
+                results = await self.backend.search(
+                    query, limit=self.max_memories, session=run_session()
+                )
             except MemoryNotConfigured as why_not:
                 return str(why_not)
             except Exception as exc:  # noqa: BLE001 - degrade gracefully
@@ -178,7 +196,7 @@ class MemoryCapability(AbstractCapability[Any]):
             return "\n".join(lines)
 
         async def remember(content: str) -> str:
-            """Store a durable fact or user preference in memory.
+            """Store a fact or user preference in this session's memory.
 
             Parameters
             ----------
@@ -189,7 +207,9 @@ class MemoryCapability(AbstractCapability[Any]):
             if why:
                 return why
             try:
-                await self.backend.add([{"role": "user", "content": content}])
+                await self.backend.add(
+                    [{"role": "user", "content": content}], session=run_session()
+                )
             except MemoryNotConfigured as why_not:
                 return str(why_not)
             except Exception as exc:  # noqa: BLE001 - degrade gracefully
@@ -218,7 +238,8 @@ def build_memory_capability(
     ``user_id`` must be the trusted personal-account identity of the runtime
     owner (see ``memory.identity.resolve_memory_identity``). Memories are
     persisted under the composite ``(user_id, agent_id)`` key: the user is
-    the ownership boundary and the agent uid namespaces memories per agent.
+    the ownership boundary and the agent uid namespaces memories per agent;
+    each carries the session it was made in, and a session reads its own.
     ``withheld``, when given, is asked at each run why memory may not be used.
     ``register_as`` is the agent's name on this runtime, which the memory
     routes look its backend up by, when it is not ``agent_id``.

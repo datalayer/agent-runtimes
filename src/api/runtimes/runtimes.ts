@@ -370,7 +370,8 @@ export interface RuntimeMemory {
   hash?: string | null;
   user_id?: string | null;
   agent_id?: string | null;
-  run_id?: string | null;
+  /** The session it was made in (its ULID): memory belongs to its session. */
+  session_id?: string | null;
   actor_id?: string | null;
   role?: string | null;
   scope?: string | null;
@@ -411,6 +412,8 @@ export interface GetRuntimeMemoryResponse {
 export interface ListRuntimeMemoriesOptions {
   userId?: string;
   agentId?: string;
+  /** A session's ULID: only the memories made in that session. */
+  sessionId?: string;
   limit?: number;
   offset?: number;
 }
@@ -434,6 +437,9 @@ export const listRuntimeMemories = async (
   }
   if (options.agentId?.trim()) {
     query.set('agent_id', options.agentId.trim());
+  }
+  if (options.sessionId?.trim()) {
+    query.set('session_id', options.sessionId.trim());
   }
   if (typeof options.limit === 'number' && Number.isFinite(options.limit)) {
     query.set(

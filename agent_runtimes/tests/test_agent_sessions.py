@@ -62,12 +62,17 @@ class Memory:
 
     def __init__(self, refuses: str = "") -> None:
         self.given: List[List[Dict[str, Any]]] = []
+        #: The session each was given in: memory belongs to its session.
+        self.sessions: List[str] = []
         self.refuses = refuses
 
-    async def add(self, messages: List[Dict[str, Any]], metadata: Any = None) -> None:
+    async def add(
+        self, messages: List[Dict[str, Any]], metadata: Any = None, *, session: str
+    ) -> None:
         if self.refuses:
             raise RuntimeError(self.refuses)
         self.given.append([dict(m) for m in messages])
+        self.sessions.append(session)
 
 
 @pytest.fixture()
@@ -315,6 +320,8 @@ def test_pausing_gives_the_memory_the_turns_it_was_not_given_yet(
             {"role": "assistant", "content": first},
         ]
     ]
+    # Kept in the session it was said in.
+    assert memory.sessions == [uid("session-a004")]
 
     # Resumed here and paused again with nothing new: nothing given twice.
     events_of(

@@ -2703,7 +2703,9 @@ class LiveSession:
         if not fresh:
             return {"saved": 0, "turns": self.remembered_turns}
         try:
-            await backend.add(fresh, metadata={"session": self.uid, "on": "pause"})
+            await backend.add(
+                fresh, metadata={"session": self.uid, "on": "pause"}, session=self.uid
+            )
         except Exception as error:  # noqa: BLE001 - said; the session is paused all the same
             logger.warning(
                 "Session %s: its memory took nothing on pause: %s",
