@@ -153,6 +153,9 @@ def toolsets_for_the_run(
         The gateway's servers an agent reaches in the name of each
         person who uses it: reached with `users_token`, never
         with the run's.
+    tools_in_users_name : dict[str, tuple[str, ...]] | None
+        Of `in_users_name`, the tools each offers, by name or pattern (its
+        connection's ``only``); a server not listed offers every tool.
     users_token : str
         The token of the person talking to it, naming the agent;
         `""` when they have not let it act in their name, or nobody signed in
@@ -161,9 +164,6 @@ def toolsets_for_the_run(
         One of `in_users_name` the process holds no toolset for (connected in
         each user's name alone, no process is started for it with a key of
         the runtime's) is added to the run, reached the same way.
-    tools_in_users_name : dict[str, tuple[str, ...]] | None
-        Of `in_users_name`, the tools each offers, by name or pattern (its
-        connection's ``only``); a server not listed offers every tool.
     own_servers : frozenset[str]
         Of `in_users_name`, those the person's own key reaches itself
         (`acting.covered_over_a2a`): reached with `own_token`, in place of
