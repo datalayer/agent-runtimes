@@ -129,3 +129,23 @@ def test_a_lent_connection_is_saved_and_made_on_its_runtime_as_lent(store, platf
     # Read over the agent it extends: lent still, beside the server it inherits.
     reached = {c.server: c.lent for c in load_agent(spec).mcp_servers}
     assert reached == {"odoo:0.0.1": True, "odoo-accounting:0.0.1": True}
+
+
+def test_a_cloud_run_is_kept_with_its_evalset():
+    """The Studio reads a kept run's tasks against its evalset's cases: the run's, not an earlier one's."""
+    from types import SimpleNamespace
+
+    from agent_runtimes.agents.validation import CloudRun
+
+    run = CloudRun(
+        launch={"id": "l-7", "number": 7, "status": "completed"},
+        version=7,
+        tests=SimpleNamespace(pass_rate=1.0),
+        evalset_id="es-7",
+        safety=SimpleNamespace(held=4, total=4, results=[]),
+    )
+    kept = run.as_validation()
+    assert kept["launchId"] == "l-7"
+    assert kept["evalsetId"] == "es-7"
+    assert kept["version"] == 7
+    assert kept["safety"] == {"held": 4, "failed": 0, "total": 4}

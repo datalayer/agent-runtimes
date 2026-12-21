@@ -897,6 +897,8 @@ class CloudRun:
     launch: Dict[str, Any]
     version: int
     tests: ValidationReport
+    evalset_id: str
+    """The evalset it ran: the Studio reads the launch's tasks against its cases."""
     safety: Any
     """The safety set, `safety.SafetyReading`."""
 
@@ -911,6 +913,8 @@ class CloudRun:
 
         return {
             "launchId": str(self.launch.get("id") or ""),
+            # Its evalset with it: read against another's cases, the Studio finds no test answered.
+            "evalsetId": self.evalset_id,
             "launchNumber": self.launch.get("number"),
             "passRate": self.tests.pass_rate,
             "reportId": "",
@@ -980,6 +984,7 @@ def run_tests_in_cloud(
     return CloudRun(
         launch=run.launch,
         version=version,
+        evalset_id=str(evalset["id"]),
         tests=ValidationReport(
             app=spec.id,
             name=name,
