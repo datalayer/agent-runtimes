@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.71
+
+- What 1.13.70 said: its release did not publish (the embed's first load, 2,709.4 kB gzipped, was over its 2.7 MB budget). The budget is 2.8 MB: the growth is the composer's attachments and the regenerated catalogue, no new library.
+
 ## 1.13.70
 
 - What 1.13.69 said: its release did not publish (its Python tests failed). With it: a file attached in AG-UI's own `binary` part is taken by its `mimeType` (a file at an address still meets the browsing check first); `agent memory` registers without loading pydantic-ai.

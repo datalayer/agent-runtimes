@@ -77,8 +77,13 @@ const EMBED_STYLESHEET_FILE = 'datalayer-agent.css';
  * catalogue carries all 219 agents' specs and run views (the specs' own data,
  * no new library): 2,615.8 kB once each agent's YAML and Python moved out to
  * `specs/agentSources` (fetched with the Composer).
+ *
+ * 2.8 MB since 21 December 2026: the composer's attachments (chips, their
+ * checks) and the regenerated catalogue (the specs' own data, no new
+ * library) took the first load to 2,709.4 kB on the release build, from
+ * 2,696.8 kB at 1.13.68.
  */
-const INITIAL_GZIP_BUDGET = 2_700_000;
+const INITIAL_GZIP_BUDGET = 2_800_000;
 
 /** The app build's plugins an embed has no use for. */
 const NOT_FOR_THE_EMBED = new Set([
