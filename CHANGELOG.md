@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.67
+
+- What 1.13.66 said: its release did not publish (agentspecs 0.5.38 was not yet seen by the installer).
+
 ## 1.13.66
 
 - What 1.13.65 said (its release did not publish), with agentspecs 0.5.38, whose pharmacy agent is the catalogue's.
