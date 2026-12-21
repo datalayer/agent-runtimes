@@ -1,0 +1,72 @@
+# Copyright (c) 2025-2026 Datalayer, Inc.
+# Distributed under the terms of the Modified BSD License.
+
+"""`agent rm`: deletes the caller's own agents, by uid or by phase, never one shared with them."""
+
+from __future__ import annotations
+
+from typing import Any, Optional
+
+from typer.testing import CliRunner
+
+from agent_runtimes.__main__ import app
+from agent_runtimes.commands import agent_list
+
+AGENTS = [
+    {"uid": "01AAAAAAAAAAAAAAAAAAAAAAAA", "name": "Draft one", "phase": "draft", "access": "owner"},
+    {"uid": "01BBBBBBBBBBBBBBBBBBBBBBBB", "name": "Paused one", "phase": "paused", "access": "owner"},
+    {"uid": "01CCCCCCCCCCCCCCCCCCCCCCCC", "name": "Shared draft", "phase": "draft", "access": "use"},
+]
+
+
+class FakeClient:
+    def __init__(self) -> None:
+        self.deleted: list[str] = []
+
+    def list_agents(self, phase: Optional[str] = None) -> list[dict[str, Any]]:
+        return [a for a in AGENTS if not phase or a["phase"] == phase]
+
+    def delete_agent(self, uid: str) -> None:
+        self.deleted.append(uid)
+
+
+def _run(monkeypatch, *args: str) -> tuple[Any, FakeClient]:
+    client = FakeClient()
+    monkeypatch.setattr(agent_list, "_make_client", lambda **_: client)
+    return CliRunner().invoke(app, ["rm", *args]), client
+
+
+def test_to_remove_takes_own_agents_only() -> None:
+    chosen, unknown = agent_list.to_remove(AGENTS, [], "draft")
+    assert [a["uid"] for a in chosen] == ["01AAAAAAAAAAAAAAAAAAAAAAAA"]
+    chosen, unknown = agent_list.to_remove(
+        AGENTS, ["01bbbbbbbbbbbbbbbbbbbbbbbb", "01CCCCCCCCCCCCCCCCCCCCCCCC"], None
+    )
+    assert [a["uid"] for a in chosen] == ["01BBBBBBBBBBBBBBBBBBBBBBBB"]
+    assert unknown == ["01CCCCCCCCCCCCCCCCCCCCCCCC"]
+
+
+def test_removes_every_draft_with_yes(monkeypatch) -> None:
+    result, client = _run(monkeypatch, "--phase", "draft", "--yes")
+    assert result.exit_code == 0, result.output
+    assert client.deleted == ["01AAAAAAAAAAAAAAAAAAAAAAAA"]
+    assert "Deleted Draft one (01AAAAAAAAAAAAAAAAAAAAAAAA)." in result.output
+
+
+def test_asks_first_and_deletes_nothing_on_no(monkeypatch) -> None:
+    client = FakeClient()
+    monkeypatch.setattr(agent_list, "_make_client", lambda **_: client)
+    result = CliRunner().invoke(app, ["rm", "--phase", "draft"], input="n\n")
+    assert result.exit_code == 1
+    assert client.deleted == []
+
+
+def test_refuses_an_uid_not_its_own_and_deletes_nothing(monkeypatch) -> None:
+    result, client = _run(monkeypatch, "01CCCCCCCCCCCCCCCCCCCCCCCC", "--yes")
+    assert result.exit_code == 1
+    assert client.deleted == []
+
+
+def test_needs_uids_or_a_phase_not_both(monkeypatch) -> None:
+    assert _run(monkeypatch, "--yes")[0].exit_code == 1
+    assert _run(monkeypatch, "01AAAAAAAAAAAAAAAAAAAAAAAA", "--phase", "draft", "--yes")[0].exit_code == 1

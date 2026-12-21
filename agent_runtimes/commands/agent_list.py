@@ -207,6 +207,97 @@ def list_agents_command(
     print_rows(rows)
 
 
+def to_remove(
+    agents: List[Dict[str, Any]], named: List[str], phase: Optional[str]
+) -> Tuple[List[Dict[str, Any]], List[str]]:
+    """The caller's own agents to delete, and the names said that are none of them.
+
+    By uid (any case), or every agent of ``phase``: never one shared with the
+    caller, nor a demo.
+    """
+    mine = own_agents(agents)
+    if phase:
+        return [a for a in mine if str(a.get("phase") or "") == phase], []
+    by_uid = {str(a.get("uid") or "").upper(): a for a in mine}
+    chosen: List[Dict[str, Any]] = []
+    unknown: List[str] = []
+    for said in named:
+        agent = by_uid.get(said.strip().upper())
+        if agent is None:
+            unknown.append(said)
+        elif agent not in chosen:
+            chosen.append(agent)
+    return chosen, unknown
+
+
+def remove_agents_command(
+    agents: List[str] = typer.Argument(
+        None, help="The agents to delete, by uid (`agent ls` lists them)."
+    ),
+    phase: Optional[str] = typer.Option(
+        None,
+        "--phase",
+        help="Every agent of yours in this phase instead: draft, running, paused or failed.",
+    ),
+    yes: bool = typer.Option(
+        False, "--yes", "-y", help="Delete without asking: there is no undo."
+    ),
+    token: Optional[str] = _API_KEY,
+    iam_url: Optional[str] = _IAM_URL,
+    runtimes_url: Optional[str] = _RUNTIMES_URL,
+) -> None:
+    """Delete agents of yours, as the Studio's Delete: their runtimes end, their definition goes.
+
+    By uid, or every agent of one phase with --phase (``agent rm --phase
+    draft`` removes your drafts). Yours only: an agent shared with you, or a
+    demo, is never deleted. Asks once for all of them, unless --yes.
+    """
+    said = str(phase or "").strip().lower()
+    if said and said not in AGENT_PHASES:
+        _refuse(f"An agent's phase is one of {', '.join(AGENT_PHASES)}.")
+        return
+    named = list(agents or [])
+    if bool(said) == bool(named):
+        _refuse("Name the agents by uid, or give --phase: one or the other.")
+        return
+    try:
+        client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
+        chosen, unknown = to_remove(
+            client.list_agents(phase=said or None), named, said or None
+        )
+    except AgentRefusedError as refused:
+        _refuse(f"Your agents could not be listed: {refused.reason}")
+        return
+    if unknown:
+        _refuse(f"None of your agents has the uid {', '.join(unknown)}: `agent ls` lists them.")
+        return
+    if not chosen:
+        console.print(f"No agent of yours is {said}.", markup=False)
+        return
+    for agent in chosen:
+        console.print(
+            f"  {agent.get('uid')}  {agent.get('name') or ''}  ({agent.get('phase') or ''})",
+            markup=False,
+            highlight=False,
+        )
+    if not yes and not typer.confirm(
+        f"Delete these {len(chosen)} agent(s)? There is no undo.", default=False
+    ):
+        raise typer.Exit(1)
+    failed = 0
+    for agent in chosen:
+        uid = str(agent.get("uid") or "")
+        try:
+            client.delete_agent(uid)
+        except AgentRefusedError as refused:
+            failed += 1
+            _say(f"{uid} could not be deleted: {refused.reason}")
+            continue
+        console.print(f"Deleted {agent.get('name') or uid} ({uid}).", markup=False, highlight=False)
+    if failed:
+        raise typer.Exit(1)
+
+
 def _where_and_who(
     client: Any, agents: List[Dict[str, Any]]
 ) -> Tuple[Dict[str, Dict[str, Any]], Optional[People]]:

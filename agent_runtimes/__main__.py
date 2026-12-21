@@ -554,6 +554,7 @@ _agent_list = import_module("agent_runtimes.commands.agent_list")
 app.command("ls")(_agent_list.list_agents_command)
 app.command("get")(_agent_list.get_agent_command)
 app.command("share")(_agent_list.share_command)
+app.command("rm")(_agent_list.remove_agents_command)
 
 # `agent ask`: one question to an agent at its address, as yourself.
 app.command("ask")(import_module("agent_runtimes.commands.ask").ask)
