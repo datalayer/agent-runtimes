@@ -167,6 +167,12 @@ def as_listed(answer: Mapping[str, Any]) -> Dict[str, Any]:
         "started_at": str(answer.get("opened_at") or answer.get("started_at") or "")
         or last_activity,
         "locality": "cloud",
+        # Whose it is: the account it is held under, and the person who
+        # opened it (a visitor on one of your agents is not you).
+        "owner_uid": str((answer.get("owner") or {}).get("userUid") or ""),
+        "opened_by": str(answer.get("opened_by") or ""),
+        # ``test`` for a session a test opened: the web lists real use only.
+        "purpose": str(answer.get("purpose") or ""),
     }
 
 

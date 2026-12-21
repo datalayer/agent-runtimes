@@ -1272,6 +1272,7 @@ def _launch_on_datalayer(
         offer_lines,
         read_offer,
     )
+    from agent_runtimes.agent.start_lists import GoOnWith
     from agent_runtimes.chat.activity import Activity
     from agent_runtimes.chat.welcome import stop_waiting
 
@@ -1327,6 +1328,14 @@ def _launch_on_datalayer(
         activity.stop(failed=True)
         console.print(f"[red]✗[/red] {refused}")
         raise typer.Exit(1)
+    except GoOnWith as going:
+        # A session or an agent picked at the start that its runtime does not
+        # let the start reach itself: gone on with as `agent --resume` does.
+        from agent_runtimes.commands.sessions import _run_loop
+
+        activity.stop()
+        _run_loop(going.arguments)
+        raise typer.Exit(0)
     # The agent's name leads; the runtime's uid is said once, dimmed, for
     # `agent runtimes pause`.
     if launch.unmetered:

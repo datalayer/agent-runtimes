@@ -56,9 +56,9 @@ For several lines in one session, slash commands among them, see [Run without in
 
 ### Here, or on Datalayer
 
-`agent` alone starts your **default agentspec on Datalayer**: a cloud runtime, billed by the second, with Datalayer's models. Nothing is asked about where: `--local` runs the agent on this machine instead (a local server, with your own model keys), where `agent` lists the agentspecs your local model keys allow to pick one. Signed out (`datalayer sign in`, or `DATALAYER_API_KEY`), the cloud launch says so in one line and offers this machine. The sessions to go on with are not drawn as `agent` starts: [`agents`](#agents-join-a-session-or-start-one) lists them.
+`agent` alone starts your **default agentspec on Datalayer**: a cloud runtime, billed by the second, with Datalayer's models. Nothing is asked about where: `--local` runs the agent on this machine instead (a local server, with your own model keys), where `agent` lists the agentspecs your local model keys allow to pick one. Signed out (`datalayer sign in`, or `DATALAYER_API_KEY`), the cloud launch says so in one line and offers this machine. Signed in, `agent` starts with your sessions and your agents on Datalayer ([Your sessions and agents, at the start](#your-sessions-and-agents-at-the-start)); the sessions on this machine are listed by [`agents`](#agents-join-a-session-or-start-one).
 
-The default agentspec is the one you set with `agent specs set-default <id>` ([The default agentspec](#the-default-agentspec)); `--spec <agentspec>` (`-a`) names another for one launch. `agent` first asks one question: each of your agents running or paused on Datalayer to go back to, *Launch default agent (🧾 Accountant)* when a default is set, and *Launch a new agent*, which lists the agentspecs, every enabled one selectable (the runtime reaches its model through Datalayer, not your keys). With no agent to go back to and no default, the list comes straight away. Launching an agent in the cloud then needs an environment that supports it, so you pick one, the default selected (`-e` names it without asking). The list is read through the Datalayer SDK (`AgentClient.list_environments`):
+The default agentspec is the one you set with `agent specs set-default <id>` ([The default agentspec](#the-default-agentspec)); `--spec <agentspec>` (`-a`) names another for one launch. `agent` first asks one question: your sessions and your agents on Datalayer to go on with (below), *Launch default agent (🧾 Accountant)* when a default is set, and *Launch a new agent*, which lists the agentspecs, every enabled one selectable (the runtime reaches its model through Datalayer, not your keys). With no session, no agent of yours and no default, the list comes straight away. Launching an agent in the cloud then needs an environment that supports it, so you pick one, the default selected (`-e` names it without asking). The list is read through the Datalayer SDK (`AgentClient.list_environments`):
 
 ```text
 $ agent
@@ -85,7 +85,7 @@ Every line names the agent (its agentspec's name, `Assistant` for `assistant`); 
 
 - **Environments**: those that can launch an agent are listed first; *Show disabled environments* adds the ones that say they cannot (greyed, with why) and *Show hidden environments* the ones that say nothing of their capabilities (a user environment, tried when picked). Every environment that declares its capabilities is listed, with its description and its cost per minute. Only those with the `agent` capability (`ai-agents-env` today) can be picked; the others are greyed out with the reason. The default is the first that can launch an agent. Without anybody to ask, `ai-agents-env` is taken, or the only environment that can hold an agent; when several others could, `agent` asks you to name one with `--env`. Your own environments declare no capabilities, so they are not listed, but you can still name one with `--env`. Naming one that says it cannot hold an agent is refused.
 - **The agent**: the platform configures a runtime's agent only from an agentspec. Without `--spec`, it is your default agentspec (*Launch default agent*), or one picked from the list (*Launch a new agent*); without a terminal, or with a query, your default agentspec, else `assistant`, the shipped one, nothing asked. `--spec <agentspec>` picks another; your local API keys never filter it.
-- **Your sessions**: if you already have an agent running or paused, `agent` lists its open and paused sessions before offering a new launch, so you do not pay twice. Each names its agent, its title, its turns, its environment and phase, then its address (`Resume Assistant — Quarterly numbers, 3 turns, ai-agents-env · 01k…:01m…`); picked, you go on with that session, as `agent --resume <agent-ulid>:<session-ulid>` does. An agent with no session listed is offered itself (`Reconnect to Assistant — 0 sessions, ai-agents-env, running, 25 min left · 01k…`); a paused one reads *Resume*, and is resumed on a runtime of the pool, then reached there. With `--spec`, only that agentspec's agents are offered. `--resume <agent-ulid>` opens a new session on that agent without asking, on the runtime that runs it; `--resume <agent-ulid>:<session-ulid>` goes on with that session.
+- **Your sessions and agents**: `agent` alone lists them first, so you go on with what you have rather than pay twice ([Your sessions and agents, at the start](#your-sessions-and-agents-at-the-start)). With `--spec`, only that agentspec's running or paused agents are offered (`Reconnect to Assistant — 0 sessions, ai-agents-env, running, 25 min left · 01k…`), each open or paused session of one first (`Resume Assistant — Quarterly numbers, 3 turns, ai-agents-env · 01k…:01m…`). `--resume <agent-ulid>` opens a new session on that agent without asking, on the runtime that runs it; `--resume <agent-ulid>:<session-ulid>` goes on with that session.
 - **Cost**: a minute costs the environment's burning rate. The reservation (`--minutes`, 30 by default) caps what the runtime can cost, and it is checked against the credits you have left before the launch.
 - **Unmetered**: with `DATALAYER_MAGIC_API_KEY` set in the environment (the platform's magic key, a secret), every runtime the client creates is sent it (`magic_api_key` on `POST /runtimes`), and the platform starts it unmetered: it consumes no credits and never expires. No minutes are asked and no credit is checked; `--minutes` is still validated and sent, and ignored. The launch says so: `Launching Assistant on Datalayer (ai-agents-env; unmetered: no credits used, no time limit)…`, and `● Assistant is running on Datalayer — ai-agents-env (unmetered: no credits used, no time limit) · 01k…`, never a cap of 0.00 credits. Unset, nothing is sent. The key is never printed or logged.
 - **At the end**: `agent` asks whether to pause the agent, because its runtime is billed until it is paused or its reservation ends. Every stop is a pause: the runtime is paused as `agent runtimes pause` pauses it, its conversations kept, and `agent runtimes resume <uid>` or the Datalayer UI carries on with it. `--keep` (or answering No) leaves it running, and `agent` prints, each on its own line, how to open a new session on the agent (`agent --resume <agent-ulid>`), how to go on with the session the prompt was in (`agent --resume <agent-ulid>:<session-ulid>`; the picker, `agent --resume` alone, when neither is known) and how to pause it (`agent runtimes pause <uid>`):
@@ -111,6 +111,41 @@ agent --resume 01M…                    # a new session on that agent
 agent --resume 01M…:01M…               # back to that session
 agent -a crawler -q "Summarize the news"  # one query, then the runtime is paused
 ```
+
+#### Your sessions and agents, at the start
+
+Signed in, `agent` starts with what is yours on Datalayer, as the web lists it: two groups, then the launches.
+
+```text
+$ agent
+
+Credits: 12,808.98 left.
+
+? Your sessions and agents on Datalayer: go on with one, or launch a new agent. (Use arrow keys)
+     ── Sessions · 4 ────────────────────────────────────────────────────────
+     STATE     AGENT                   TITLE                    AGE  WHOSE                 WHERE IT RUNS
+ »   ● open    Assistant               Quarterly numbers for…   5m   you                   personal
+     ◐ paused  Pharmacy Accounting A…  Close November: bank l…  3h   you                   team pharmacie-bayart-hensi…
+     ◐ paused  Support desk            Where is my refund?      1d   @01kx7q2z, read only  organization acme
+     ◐ paused  Data Analyst Demo       Sales by region          3d   you                   personal, @datalayer-demo
+     ── Agents · 5 ──────────────────────────────────────────────────────────
+     STATE      AGENT                      OWNER  WHERE IT RUNS
+     ● running  Assistant                  you    personal                       new session
+     ● running  Support desk               you    organization acme              always-on: open it on the web
+     ◐ paused   Pharmacy Accounting Agent  you    team pharmacie-bayart-hensies  resume it
+     ○ draft    Website helper             you    organization acme              draft: launch it first
+     ✗ failed   Crawler                    you    personal                       failed: The image could not be pulled.
+     ── New ─────────────────────────────────────────────────────────────────
+     Launch default agent (🧾 Accountant)
+     Launch a new agent
+```
+
+- **Sessions**: your open and paused sessions on Datalayer, the most recently active first — the ones the home page's *Sessions* lists. For each agent of yours that is published (deployed, not a preview), your collaborators' open and paused sessions with it are listed too, read only: greyed, never picked, read on the web at [Your sessions](https://datalayer.ai/agent-server/sessions). Each row says its state, its agent, its title, how old it is, whose it is (*you*, or the person's handle) and where its agent runs.
+- **Agents**: your own agents, running first, then paused, drafts and failed ones — the ones the Studio's agents page lists, never an agent shared with you nor a demo (`agent ls` lists the same). Each row says its state, that you own it and where it runs.
+- **Where it runs**: who the agent runs for, and is billed to: *personal* for your own account, *team &lt;handle&gt;* or *organization &lt;handle&gt;* for one of yours; somebody else's agent names its owner (*personal, @datalayer-demo*).
+- **Picked**: an open session is opened where it runs; a paused one is resumed, its runtime first. A running agent opens a new session on it; a paused one is resumed on a runtime of the pool, then reached there. A session or an agent the terminal does not reach itself (an always-on agent's session, a team run's seat, a runtime gone) goes on as `agent --resume <address>` does. A draft has never run: it is greyed, launched from its page on the web first (`agent ls --phase draft` lists them). A failed agent is greyed with the reason Datalayer gives; an always-on agent is opened on the web, at its address.
+- **Nothing to list**: with no session, no agent of yours and no default agentspec, the agentspecs are listed at once.
+- **A list that cannot be read**: `agent` says which, in one sentence, and stops: it never offers half of what is yours.
 
 #### Models on a cloud runtime
 

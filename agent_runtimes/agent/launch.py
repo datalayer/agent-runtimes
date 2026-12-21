@@ -1781,7 +1781,29 @@ def launch_cloud(
     if reconnect and not agentspec:
         phases: dict[str, str] = {}
         sessions: list[dict[str, Any]] = []
-        if asking:
+        bare = asking and pick_agent is not None and not agent_id
+        if bare:
+            # A bare `agent`: your sessions and your agents, as the web lists
+            # them (`start_lists`), then a launch. A list that cannot be read
+            # refuses; a pick the start does not reach itself is gone on with
+            # as `agent --resume` (`GoOnWith`).
+            from agent_runtimes.agent.start_lists import (
+                choose_at_start,
+                read_start_lists,
+            )
+
+            with spinning("Reading your sessions and agents…"):
+                lists = read_start_lists(client, token)
+            phases = lists.phases
+            started = choose_at_start(
+                lists,
+                offer.running,
+                can_ask=asking,
+                default=default_agent_label(offered_default)
+                if offered_default
+                else None,
+            )
+        elif asking:
             # The agents' phases and sessions are read before the question: said,
             # with a spinner, so the wait reads as work.
             from agent_runtimes.agent.cloud_sessions import (
@@ -1795,14 +1817,17 @@ def launch_cloud(
                     sessions = asyncio.run(live_sessions(token))
                 except CloudSessionsRefused as refused:
                     raise CloudRefused(str(refused)) from None
-        started = choose_start(
-            offer.running,
-            can_ask=asking,
-            agent_id=agent_id,
-            phases=phases,
-            default=default_agent_label(offered_default) if offered_default else None,
-            sessions=sessions,
-        )
+        if not bare:
+            started = choose_start(
+                offer.running,
+                can_ask=asking,
+                agent_id=agent_id,
+                phases=phases,
+                default=default_agent_label(offered_default)
+                if offered_default
+                else None,
+                sessions=sessions,
+            )
         # A session picked: its runtime reached, the session gone on with.
         session_pick = started if isinstance(started, SessionPick) else None
         if session_pick is not None:

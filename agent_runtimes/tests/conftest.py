@@ -204,6 +204,18 @@ def _no_start_lists_datalayer_s_sessions(monkeypatch: Any) -> None:
 
     monkeypatch.setattr(cloud_sessions, "live_sessions", none)
 
+    # Nor your collaborators' sessions, read from ai-agents (`start_lists`).
+    from agent_runtimes.agent import start_lists
+
+    real_collaborators = start_lists.collaborators_sessions
+
+    async def no_collaborators(token: str) -> list:
+        if cloud_sessions._TRANSPORT is not None:
+            return await real_collaborators(token)
+        return []
+
+    monkeypatch.setattr(start_lists, "collaborators_sessions", no_collaborators)
+
 
 @pytest.fixture(autouse=True)
 def _no_test_leaves_its_session_to_the_next() -> Iterator[None]:
