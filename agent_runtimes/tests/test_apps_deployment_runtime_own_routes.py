@@ -354,7 +354,7 @@ def _through_the_gate_with(method: str, path: str, token: str) -> Any:
         sent.append(message)
 
     websocket = method == "WS"
-    scope = {
+    scope: dict[str, Any] = {
         "type": "websocket" if websocket else "http",
         "path": path,
         "method": "GET" if websocket else method,
