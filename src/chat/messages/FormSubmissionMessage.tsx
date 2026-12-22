@@ -18,7 +18,7 @@
 import type { JSX } from 'react';
 import { useState } from 'react';
 import { Text } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import {
   ChecklistIcon,
   ChevronDownIcon,
@@ -40,14 +40,13 @@ export function FormSubmissionMessage({
   const count = entries.length;
 
   return (
-    <Box
+    <Card
+      border
+      shadow="none"
       width="100%"
       minWidth={280}
-      border="1px solid"
-      borderColor="border.default"
       borderRadius="12px"
       overflow="hidden"
-      backgroundColor="canvas.default"
       color="fg.default"
     >
       <Box
@@ -120,7 +119,7 @@ export function FormSubmissionMessage({
           </Box>
         </Box>
       ) : null}
-    </Box>
+    </Card>
   );
 }
 

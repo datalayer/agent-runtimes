@@ -21,7 +21,7 @@ import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
 import { Button, Flash, Heading, Text } from '@primer/react';
 import { CopyIcon, LinkExternalIcon } from '@primer/octicons-react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import QRCode from 'react-qr-code';
 import { organizationMonogram } from '@datalayer/personal-agent-protocol';
 import type { ToolCallRenderContext } from '../../../types/chat';
@@ -108,15 +108,14 @@ export function PoppySignInCard({
         ? PAP_SIGN_IN_WORDS.titleFor(org.name, org.domain, read.host)
         : PAP_SIGN_IN_WORDS.title(named);
   return (
-    <Box
+    <Card
+      border
+      shadow="none"
+      variant="subtle"
       as="section"
       aria-label={title}
       my={2}
       p={3}
-      border="1px solid"
-      borderColor="border.default"
-      borderRadius={2}
-      bg="canvas.subtle"
       maxWidth={480}
     >
       <Box display="flex" alignItems="center" sx={{ gap: 2, mb: 1 }}>
@@ -233,7 +232,7 @@ export function PoppySignInCard({
           {PAP_SIGN_IN_WORDS.tellMe}
         </Text>
       )}
-    </Box>
+    </Card>
   );
 }
 

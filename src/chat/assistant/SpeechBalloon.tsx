@@ -34,7 +34,7 @@
 import type { JSX, KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Button, IconButton, Text, TextInput } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { CheckIcon, CopyIcon, XIcon } from '@primer/octicons-react';
 import type { BalloonApproval } from './state';
 import type { DisplayItem } from '../../types/chat';
@@ -467,15 +467,15 @@ export function SpeechBalloon({
   // History with messages to list: all of them, not the newest line alone.
   const listed = !current && history && history.length > 0 ? history : null;
   return (
-    <Box
+    <Card
+      border
+      shadow="medium"
+      variant="overlay"
+      rounded="bubble"
       data-speech-balloon=""
       data-balloon-display={display}
       px={3}
       py={2}
-      color="fg.default"
-      border="1px solid"
-      borderRadius="bubble"
-      boxShadow="shadow.medium"
       fontSize={1}
       textAlign="left"
       // Pixels, as strings: a number here is read as the theme's space
@@ -490,7 +490,6 @@ export function SpeechBalloon({
         // The window, not the containing block: the balloon is absolute in
         // an avatar's box, a few dozen pixels wide.
         maxWidth: 'calc(100vw - 32px)',
-        bg: 'canvas.overlay',
         // The current balloon is the agent's voice now: its accent's edge.
         borderColor: current ? 'accent.muted' : 'border.default',
         // The tail, toward what speaks.
@@ -720,7 +719,7 @@ export function SpeechBalloon({
       {!current ? <ToolLineAnnouncer line={tool} /> : null}
       {decide && <DecisionAsk ask={decide} onActiveChange={onDecisionActive} />}
       {prompt ? <BalloonPrompt {...prompt} /> : null}
-    </Box>
+    </Card>
   );
 }
 

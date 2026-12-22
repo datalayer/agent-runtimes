@@ -31,7 +31,7 @@
 import type { JSX } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, IconButton, Text, Tooltip } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { HEARING_RATE, openMicrophone, type Capture } from './capture';
 import {
   CONSENT_SENTENCE,
@@ -440,7 +440,10 @@ export function HandsFree({
         </Text>
       ) : null}
       {asking ? (
-        <Box
+        <Card
+          border
+          shadow="large"
+          variant="overlay"
           role="dialog"
           aria-label="The microphone"
           data-hands-free-consent=""
@@ -449,11 +452,6 @@ export function HandsFree({
           left={0}
           width={280}
           p={3}
-          bg="canvas.overlay"
-          border="1px solid"
-          borderColor="border.default"
-          borderRadius={2}
-          boxShadow="shadow.large"
           zIndex={10}
         >
           <Text as="p" sx={{ fontSize: 1, mb: 2 }}>
@@ -485,7 +483,7 @@ export function HandsFree({
               Use the microphone
             </Button>
           </Box>
-        </Box>
+        </Card>
       ) : null}
     </Box>
   );

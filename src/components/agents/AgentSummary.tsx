@@ -5,7 +5,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Spinner } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { strip } from '@datalayer/core/lib/utils';
 import {
   isCreatingAgent,
@@ -125,7 +125,9 @@ export const AgentSummary: React.FC<AgentSummaryProps> = ({
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
-      <Box
+      <Card
+        border
+        shadow="none"
         as="button"
         type="button"
         title={badgeLabel}
@@ -133,14 +135,13 @@ export const AgentSummary: React.FC<AgentSummaryProps> = ({
         py="6px"
         maxWidth={280}
         minWidth={0}
-        border="1px solid"
+        variant={hasError ? 'danger' : 'default'}
         borderColor={hasError ? 'danger.emphasis' : 'border.default'}
-        borderRadius={2}
-        bg={hasError ? 'danger.subtle' : 'canvas.default'}
         color={hasError ? 'danger.fg' : 'fg.default'}
         fontSize={0}
         cursor="default"
         display="flex"
+        flexDirection="row"
         alignItems="center"
         gap={1}
       >
@@ -156,19 +157,17 @@ export const AgentSummary: React.FC<AgentSummaryProps> = ({
         >
           {badgeLabelShort}
         </Box>
-      </Box>
+      </Card>
 
       {isHovering && (
-        <Box
+        <Card
+          border
+          shadow="large"
+          variant="overlay"
           position="absolute"
           top="calc(100% + 8px)"
           width={OVERLAY_WIDTH}
           p={2}
-          border="1px solid"
-          borderColor="border.default"
-          borderRadius={2}
-          bg="canvas.overlay"
-          boxShadow="shadow.large"
           zIndex={120}
           fontSize={0}
           color="fg.default"
@@ -260,20 +259,20 @@ export const AgentSummary: React.FC<AgentSummaryProps> = ({
             )}
           </Box>
           {hasError && (
-            <Box
+            <Card
+              border
+              shadow="none"
+              variant="danger"
+              display="block"
               mt={1}
               p={1}
-              border="1px solid"
-              borderColor="danger.muted"
-              borderRadius={2}
-              bg="danger.subtle"
               color="danger.fg"
               wordBreak="break-word"
             >
               Error: {summary.error}
-            </Box>
+            </Card>
           )}
-        </Box>
+        </Card>
       )}
     </Box>
   );

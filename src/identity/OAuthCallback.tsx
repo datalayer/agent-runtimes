@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { Text, Spinner, Flash, Button } from '@primer/react';
 import {
   CheckCircleFillIcon,
@@ -258,14 +258,13 @@ export const OAuthCallback: React.FC<OAuthCallbackProps> = ({
       padding={4}
       backgroundColor="canvas.default"
     >
-      <Box
+      <Card
+        border
+        shadow="none"
+        variant="subtle"
         maxWidth={400}
         width="100%"
         padding={4}
-        borderRadius={2}
-        border="1px solid"
-        borderColor="border.default"
-        backgroundColor="canvas.subtle"
         textAlign="center"
       >
         {status === 'processing' && (
@@ -394,7 +393,7 @@ export const OAuthCallback: React.FC<OAuthCallbackProps> = ({
             )}
           </>
         )}
-      </Box>
+      </Card>
     </Box>
   );
 };

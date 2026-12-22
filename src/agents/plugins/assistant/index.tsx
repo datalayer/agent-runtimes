@@ -37,7 +37,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { definePlugin, signal } from '@datalayer/reactor';
 import { useContributions, useSignalValue } from '@datalayer/reactor/react';
 import { Text } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Card } from '@datalayer/primer-addons';
 import { useIAMStore } from '@datalayer/core/lib/state/substates/IAMState';
 import {
   pageLayoutPanelOpen,
@@ -549,7 +549,10 @@ export function AgentAssistant({
   if ('problem' in chosen) {
     // Not replaced by another: what was named is said, where it would stand.
     return (
-      <Box
+      <Card
+        border
+        shadow="medium"
+        variant="attention"
         role="status"
         data-assistant-problem={chosen.saidBy}
         position="fixed"
@@ -558,14 +561,9 @@ export function AgentAssistant({
         zIndex={1000}
         maxWidth={320}
         p={2}
-        borderRadius={2}
-        border="1px solid"
-        borderColor="attention.muted"
-        bg="attention.subtle"
-        boxShadow="shadow.medium"
       >
         <Text sx={{ fontSize: 1 }}>{chosen.problem}</Text>
-      </Box>
+      </Card>
     );
   }
 

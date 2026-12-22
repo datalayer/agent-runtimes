@@ -23,7 +23,7 @@ import {
   SearchIcon,
 } from '@primer/octicons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import type { McpServerSelection } from '../types';
 import { runtimeAuthHeaders } from '../hooks/ownRoutes';
 import { useRuntimeQuery } from '../hooks/runtimeAuth';
@@ -546,14 +546,15 @@ function ServerCard({
     !isAvailable && server.requiredEnvVars && server.requiredEnvVars.length > 0;
 
   return (
-    <Box
+    <Card
+      border
+      shadow="none"
       display="flex"
+      flexDirection="row"
       alignItems="flex-start"
       gap={2}
       padding={2}
-      borderRadius={2}
-      backgroundColor="canvas.subtle"
-      border="1px solid"
+      variant="subtle"
       borderColor={isSelected ? 'accent.emphasis' : 'border.default'}
       opacity={disabled || !isAvailable ? 0.6 : 1}
       cursor={onSelect && !disabled && isAvailable ? 'pointer' : 'default'}
@@ -727,7 +728,7 @@ function ServerCard({
           </Text>
         )}
       </Box>
-    </Box>
+    </Card>
   );
 }
 

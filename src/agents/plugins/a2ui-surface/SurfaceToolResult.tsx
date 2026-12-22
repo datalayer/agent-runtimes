@@ -20,7 +20,7 @@
 import type { JSX } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Spinner, Text } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import type { A2uiClientAction, A2uiMessage } from '@a2ui/web_core/v0_9';
 import type { ToolCallRenderContext } from '../../../types/chat';
 import { encodeFormSubmission } from '../../../chat/messages/formSubmission';
@@ -122,14 +122,13 @@ export function SurfaceToolResult({
 
   if (!parsed?.messages || parsed.messages.length === 0) {
     return (
-      <Box
-        border="1px solid"
-        borderColor="border.default"
-        borderRadius={2}
+      <Card
+        border
+        shadow="none"
         px={3}
         py={2}
-        bg="canvas.default"
         display="flex"
+        flexDirection="row"
         alignItems="center"
         gap={2}
       >
@@ -137,7 +136,7 @@ export function SurfaceToolResult({
         <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
           Rendering A2UI surface...
         </Text>
-      </Box>
+      </Card>
     );
   }
 

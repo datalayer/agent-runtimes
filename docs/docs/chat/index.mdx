@@ -107,19 +107,51 @@ the option it is on (*Depth: Quick*) — as a screen reader reads them
 ### Attaching files
 
 The prompt takes files with a message. The paper clip beside the send
-button picks one or several; a file dropped on the prompt or pasted in it is
-attached too. Each file attached shows as a chip above the typing: its name,
+button picks one or several; files dragged from your computer and dropped on
+the prompt, or pasted in it, are attached the same way. While files are
+dragged over the prompt, a dashed panel over it says *Drop files to attach*
+and what it takes; words dragged into the prompt are typed as before. Each
+file attached shows as a chip above the typing: its name,
 cut short when long, a tooltip with its whole name, type and size, and a
 button (*Remove &lt;name&gt;*) that takes it off before the message is sent.
 Once the message is sent the chips clear, and the files show under the
 message in the conversation, by name.
 
-What may be attached is the agent's: its Agentspec's `interface.uploads`
+The chat's own limits come first, set by its host on `ChatBase`, to keep the
+context and the network light:
+
+| Prop | Type | Default | What it limits |
+| --- | --- | --- | --- |
+| `maxFileSize` | `number` (bytes) | 10 MB | The largest file. |
+| `maxTotalFileSize` | `number` (bytes) | 25 MB | The files of one message together. |
+| `acceptedMimeTypes` | `string[]` | text and code, PDF and office documents, images, recordings | The media types taken (`image/*` takes a family). |
+| `acceptedExtensions` | `string[]` | `.txt` `.md` `.csv` `.tsv` `.json` `.jsonl` `.yaml` `.yml` `.xml` `.html` `.css` `.js` `.jsx` `.ts` `.tsx` `.py` `.ipynb` `.sql` `.sh` `.log` `.pdf` `.docx` `.xlsx` `.pptx` `.odt` `.ods` `.png` `.jpg` `.jpeg` `.gif` `.webp` `.svg` `.mp3` `.wav` `.ogg` `.m4a` | The extensions taken, with or without their dot. |
+
+A file is taken when its media type is accepted or its extension is: a
+browser gives no type for many code files, and then the extension decides.
+The paper clip's file picker offers the same kinds. The defaults are
+exported from `chat/prompt/promptFileLimits` (`DEFAULT_MAX_FILE_SIZE`,
+`DEFAULT_ACCEPTED_MIME_TYPES`, …), to extend rather than retype:
+
+```tsx
+<ChatBase
+  maxFileSize={5 * 1024 * 1024}
+  acceptedExtensions={[...DEFAULT_ACCEPTED_EXTENSIONS, '.parquet']}
+/>
+```
+
+A file over a limit, or of a kind not taken, is not attached: a chip in the
+danger tone says so — *big.pdf is too large: 14.2 MB, 10 MB at most per
+file.* — flashing a few times as it comes (still, for a reader who asked
+for less motion), then staying until it is dismissed (*Dismiss*) or the next
+files are attached.
+
+Then what may be attached is the agent's: its Agentspec's `interface.uploads`
 when it names them, else the default kinds — images, recordings and PDFs of
 10 MB each, text files (`text/*`, JSON, YAML, `.csv`, `.md`…) of 0.5 MB,
 five at once. The files sent with one message weigh 25 MB together at most.
-A file the agent does not take is refused in a sentence under the chips
-(*a.zip is not a kind of file Desk takes: it takes image/\*, …*) and never
+A file the agent does not take is refused in the same chip
+(*notes.docx is not a kind of file Desk takes: it takes image/\*, …*) and never
 read; the runtime refuses it again, in the same sentence, when a client sent
 it around the page.
 

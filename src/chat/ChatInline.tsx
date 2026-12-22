@@ -36,7 +36,7 @@ import {
   ActionList,
   Spinner,
 } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import {
   CopyIcon,
   ArrowLeftIcon,
@@ -437,12 +437,10 @@ ${selectedText || ''}
   return (
     <Box display="flex" flexDirection="column" gap={1} width="100%">
       {/* Main Input Panel */}
-      <Box
+      <Card
+        border
+        shadow="large"
         borderRadius="12px"
-        border="1px solid"
-        borderColor="border.default"
-        boxShadow="shadow.large"
-        bg="canvas.default"
         overflow="hidden"
         onMouseDown={e => {
           e.preventDefault();
@@ -524,16 +522,14 @@ ${selectedText || ''}
             <Text sx={{ color: 'danger.fg', fontSize: 0 }}>{error}</Text>
           </Box>
         )}
-      </Box>
+      </Card>
 
       {/* Options Panel - Show when not loading */}
       {aiState !== 'loading' && (
-        <Box
+        <Card
+          border
+          shadow="large"
           borderRadius="12px"
-          border="1px solid"
-          borderColor="border.default"
-          boxShadow="shadow.large"
-          bg="canvas.default"
           maxWidth="220px"
           maxHeight="360px"
           overflow="auto"
@@ -668,7 +664,7 @@ ${selectedText || ''}
               </>
             )}
           </ActionList>
-        </Box>
+        </Card>
       )}
 
       {/* Loading indicator */}

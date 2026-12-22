@@ -23,7 +23,7 @@
  */
 
 import type { ReactNode } from 'react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import {
   ReactorSlot,
   useOptionalSlotComponents,
@@ -76,13 +76,11 @@ export function WindowFrame({
   const actions = useOptionalSlotComponents(WINDOW_ACTIONS_SLOT);
 
   return (
-    <Box
+    <Card
+      border
       position="relative"
       borderRadius="14px"
       overflow="hidden"
-      border="1px solid"
-      borderColor="border.default"
-      bg="canvas.default"
       // Lifted off the field, so the workspace reads as a thing sitting on
       // the page rather than a hole cut into it.
       boxShadow="0 24px 60px -28px rgba(0, 0, 0, 0.55)"
@@ -140,7 +138,7 @@ export function WindowFrame({
       >
         {children}
       </Box>
-    </Box>
+    </Card>
   );
 }
 

@@ -16,7 +16,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { IconButton, Text, Tooltip } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { XIcon, CommentDiscussionIcon } from '@primer/octicons-react';
 import { AiAgentIcon } from '@datalayer/icons-react';
 import {
@@ -475,7 +475,9 @@ export function ChatStandalone({
 
       {/* window */}
       {(isOpen || isAnimating) && (
-        <Box
+        <Card
+          border
+          shadow="none"
           ref={popupRef}
           className={className}
           sx={{
@@ -492,9 +494,6 @@ export function ChatStandalone({
                 : popupHeight,
             display: 'flex',
             flexDirection: 'column',
-            bg: 'canvas.default',
-            border: '1px solid',
-            borderColor: 'border.default',
             borderRadius: isMobile ? 0 : '12px',
             boxShadow: 'shadow.extra-large',
             overflow: 'hidden',
@@ -561,7 +560,7 @@ export function ChatStandalone({
               />
             </Box>
           )}
-        </Box>
+        </Card>
       )}
     </>
   );

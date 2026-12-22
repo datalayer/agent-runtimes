@@ -31,7 +31,7 @@ import React, {
   useState,
 } from 'react';
 import { IconButton, Text, Tooltip } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import {
   XIcon,
   CommentDiscussionIcon,
@@ -1465,7 +1465,12 @@ export function ChatFloating({
 
   /* The window itself; where it goes is decided below. */
   const chatWindow = (
-    <Box
+    <Card
+      border
+      shadow="none"
+      // A window over the page is an overlay, opaque in every theme: a
+      // theme's panels may be glass, and the page would be read through it.
+      variant={viewMode === 'panel' ? 'default' : 'overlay'}
       ref={popupRef}
       className={className}
       sx={{
@@ -1572,11 +1577,6 @@ export function ChatFloating({
                     : popupHeight,
         display: 'flex',
         flexDirection: 'column',
-        // A window over the page is an overlay, opaque in every theme: a
-        // theme's panels may be glass, and the page would be read through it.
-        bg: viewMode === 'panel' ? 'canvas.default' : 'canvas.overlay',
-        border: '1px solid',
-        borderColor: 'border.default',
         borderRadius:
           viewMode === 'panel' || isMobile
             ? 0
@@ -1792,7 +1792,7 @@ export function ChatFloating({
           )}
         </ChatBase>
       )}
-    </Box>
+    </Card>
   );
 
   /*

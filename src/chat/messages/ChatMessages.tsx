@@ -12,7 +12,12 @@
 
 import React, { useRef, useEffect } from 'react';
 import { Text, RelativeTime } from '@primer/react';
-import { Box, useThemeStore, getColorPalette } from '@datalayer/primer-addons';
+import {
+  Box,
+  Card,
+  useThemeStore,
+  getColorPalette,
+} from '@datalayer/primer-addons';
 import { PersonIcon, ToolsIcon } from '@primer/octicons-react';
 import { AiAgentIcon } from '@datalayer/icons-react';
 import type { ChatMessage, ContentPart } from '../../types/messages';
@@ -278,14 +283,7 @@ function renderContentPart(
 
     case 'tool-call':
       return (
-        <Box
-          key={index}
-          p={2}
-          bg="canvas.subtle"
-          borderRadius={2}
-          border="1px solid"
-          borderColor="border.default"
-        >
+        <Card border shadow="none" variant="subtle" key={index} p={2}>
           <Box display="flex" alignItems="center" gap={2} mb={1}>
             <ToolsIcon size={16} />
             <Text sx={{ fontWeight: 'semibold', fontSize: 0 }}>
@@ -303,7 +301,7 @@ function renderContentPart(
           >
             {JSON.stringify(part.args, null, 2)}
           </Box>
-        </Box>
+        </Card>
       );
 
     case 'tool-result': {
@@ -314,13 +312,12 @@ function renderContentPart(
           ? result.success
           : true;
       return (
-        <Box
+        <Card
+          border
+          shadow="none"
           key={index}
           p={2}
-          bg={isSuccess ? 'success.subtle' : 'danger.subtle'}
-          borderRadius={2}
-          border="1px solid"
-          borderColor={isSuccess ? 'success.muted' : 'danger.muted'}
+          variant={isSuccess ? 'success' : 'danger'}
         >
           <Text sx={{ fontWeight: 'semibold', fontSize: 0, mb: 1 }}>
             Result: {part.toolName}
@@ -328,7 +325,7 @@ function renderContentPart(
           <Box as="pre" fontSize={0} overflow="auto" m={0}>
             {result?.error || JSON.stringify(result, null, 2)}
           </Box>
-        </Box>
+        </Card>
       );
     }
 
@@ -365,14 +362,7 @@ function renderContentPart(
 
       // Default activity rendering
       return (
-        <Box
-          key={index}
-          p={2}
-          bg="accent.subtle"
-          borderRadius={2}
-          border="1px solid"
-          borderColor="accent.muted"
-        >
+        <Card border shadow="none" variant="accent" key={index} p={2}>
           <Text sx={{ fontWeight: 'semibold', fontSize: 0 }}>
             Activity: {part.activityType}
           </Text>
@@ -385,7 +375,7 @@ function renderContentPart(
               )}
             </Box>
           )}
-        </Box>
+        </Card>
       );
 
     default:

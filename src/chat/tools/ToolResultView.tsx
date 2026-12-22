@@ -19,7 +19,7 @@
 
 import type { ReactElement, ReactNode } from 'react';
 import { Text } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import {
   OrderCard,
   PRODUCT_CARDS_WORDS,
@@ -151,15 +151,13 @@ function Frame({
   more?: string;
 }): ReactElement {
   return (
-    <Box
+    <Card
+      border
+      shadow="none"
       role="region"
       aria-label={RESULT_WORDS.label}
       data-tool-result=""
       my={2}
-      border="1px solid"
-      borderColor="border.default"
-      borderRadius={2}
-      bg="canvas.default"
       maxWidth="100%"
       overflow="hidden"
     >
@@ -174,7 +172,7 @@ function Frame({
           {more}
         </Text>
       ) : null}
-    </Box>
+    </Card>
   );
 }
 

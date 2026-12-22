@@ -18,7 +18,7 @@ import React, { useEffect, useState } from 'react';
 import { Heading, Label, Link, Spinner, Text } from '@primer/react';
 import { Dialog } from '@primer/react/experimental';
 import { LinkExternalIcon } from '@primer/octicons-react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import type { AgentStreamSubagentPayload } from '../../types/stream';
 
 /** What is known about an agent reached over A2A, from the run's events. */
@@ -647,22 +647,22 @@ export function A2AAgentDialog({
                 <Box as="summary" cursor="pointer" color="fg.muted">
                   Raw JSON
                 </Box>
-                <Box
+                <Card
+                  border
+                  shadow="none"
+                  variant="subtle"
                   as="pre"
+                  display="block"
                   data-a2a-card-json
                   mt={2}
                   p={2}
-                  bg="canvas.subtle"
-                  border="1px solid"
-                  borderColor="border.default"
-                  borderRadius={2}
                   overflow="auto"
                   maxHeight={280}
                   fontSize={0}
                   m={0}
                 >
                   {JSON.stringify(fetched.card, null, 2)}
-                </Box>
+                </Card>
               </Box>
             </>
           ) : null}

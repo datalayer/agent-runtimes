@@ -16,12 +16,20 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   PromptAttachButton,
   PromptAttachedFiles,
+  PromptDropZone,
+  REFUSAL_FLASH,
   attachOnDropAndPaste,
   fileDetails,
   sizeInWords,
   usePromptAttachments,
+  usePromptDrop,
   type PromptAttachments,
 } from '../PromptAttachments';
+import {
+  DEFAULT_PROMPT_FILE_LIMITS,
+  limitsAccept,
+  type PromptFileLimits,
+} from '../promptFileLimits';
 import { DEFAULT_UPLOADS } from '../../../agents/agents/uploads';
 import type { GivenFile } from '../../../components/a2ui/datalayer/FileUpload';
 
@@ -56,16 +64,22 @@ afterEach(async () => {
 });
 
 /** The composer's attachments, drawn as the prompt draws them. */
-async function mount(): Promise<{ held: () => PromptAttachments }> {
+async function mount(
+  limits: Partial<PromptFileLimits> = {},
+): Promise<{ held: () => PromptAttachments }> {
   let current: PromptAttachments | undefined;
   function Harness(): JSX.Element | null {
-    current = usePromptAttachments('Desk', DEFAULT_UPLOADS, read);
+    current = usePromptAttachments('Desk', DEFAULT_UPLOADS, read, limits);
+    const drop = usePromptDrop(current);
     if (!current) {
       return null;
     }
     return createElement(
       'div',
-      attachOnDropAndPaste(current),
+      drop.handlers,
+      drop.dragging
+        ? createElement(PromptDropZone, { attachments: current })
+        : null,
       createElement(PromptAttachedFiles, { attachments: current }),
       createElement(PromptAttachButton, { attachments: current }),
     );
@@ -121,8 +135,10 @@ describe('files attached in the composer', () => {
       'input[data-prompt-attach]',
     ) as HTMLInputElement;
     expect(input.multiple).toBe(true);
+    // The chat's own kinds: its media types, then its extensions.
+    expect(input.accept).toBe(limitsAccept(DEFAULT_PROMPT_FILE_LIMITS));
     expect(input.accept.split(',')).toEqual(
-      DEFAULT_UPLOADS.kinds.map(kind => kind.type),
+      expect.arrayContaining(['application/pdf', 'image/png', '.py', '.docx']),
     );
     expect(
       button(
@@ -161,19 +177,29 @@ describe('files attached in the composer', () => {
     expect(button('Remove notes.md')).toBeNull();
   });
 
-  it('refuses what the agent does not take, in a sentence, keeping the rest', async () => {
+  it('refuses what the chat or the agent does not take, in a chip, keeping the rest', async () => {
     const { held } = await mount();
     await give([new File(['x'], 'p.png', { type: 'image/png' })]);
+    // Not a kind the chat takes.
     await give([new File(['x'], 'a.zip', { type: 'application/zip' })]);
     expect(chips()).toEqual(['p.png']);
-    const alert = container!.querySelector('[role="alert"]');
-    expect(alert?.textContent).toMatch(
-      /^a\.zip is not a kind of file Desk takes: it takes image\/\*/,
+    expect(container!.querySelector('[role="alert"]')?.textContent).toBe(
+      'a.zip is not a kind of file this chat takes (application/zip).',
     );
+    // A kind the chat takes, but not the agent.
+    await give([
+      new File(['x'], 'notes.docx', {
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      }),
+    ]);
+    expect(container!.querySelector('[role="alert"]')?.textContent).toMatch(
+      /^notes\.docx is not a kind of file Desk takes: it takes image\/\*/,
+    );
+    // Too large for the chat: never read.
     await give([sized('big.png', 'image/png', 11 * MB)]);
-    expect(
-      alert && container!.querySelector('[role="alert"]')?.textContent,
-    ).toBe('big.png is 11.0 MB: Desk takes image/* of at most 10 MB.');
+    expect(container!.querySelector('[role="alert"]')?.textContent).toBe(
+      'big.png is too large: 11 MB, 10 MB at most per file.',
+    );
     await give(
       Array.from(
         { length: 5 },
@@ -224,6 +250,144 @@ describe('files attached in the composer', () => {
     });
     expect(chips()).toEqual(['dropped.pdf', 'pasted.png']);
     expect(paste.defaultPrevented).toBe(true);
+  });
+
+  it('says it takes the files dragged over it, and not words', async () => {
+    await mount();
+    const prompt = container!.firstElementChild as HTMLElement;
+    const drag = (type: string, types: string[]): Event => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'dataTransfer', {
+        value: { types, files: [], dropEffect: 'none' },
+      });
+      return event;
+    };
+    const zone = () => container!.querySelector('[data-prompt-drop-zone]');
+    // Words dragged: left to the editor, nothing shown.
+    const words = drag('dragover', ['text/plain']);
+    await act(async () => {
+      prompt.dispatchEvent(words);
+    });
+    expect(words.defaultPrevented).toBe(false);
+    expect(zone()).toBeNull();
+    // Files dragged from the system: the drop zone, in the theme's accent.
+    const files = drag('dragover', ['Files']);
+    await act(async () => {
+      prompt.dispatchEvent(files);
+    });
+    expect(files.defaultPrevented).toBe(true);
+    expect(zone()?.textContent).toContain('Drop files to attach');
+    // Leaving the prompt, it goes.
+    await act(async () => {
+      prompt.dispatchEvent(drag('dragleave', ['Files']));
+    });
+    expect(zone()).toBeNull();
+  });
+
+  it('attaches files dropped as the paper clip does: one choose, several files', async () => {
+    const chosen: string[][] = [];
+    const attachments = {
+      files: [],
+      refused: null,
+      refusals: 0,
+      uploads: DEFAULT_UPLOADS,
+      limits: DEFAULT_PROMPT_FILE_LIMITS,
+      choose: async (files: readonly File[]) => {
+        chosen.push(files.map(file => file.name));
+      },
+      remove: () => undefined,
+      dismiss: () => undefined,
+      take: () => [],
+    } satisfies PromptAttachments;
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () =>
+      root!.render(
+        createElement(
+          'div',
+          attachOnDropAndPaste(attachments),
+          createElement(PromptAttachButton, { attachments }),
+        ),
+      ),
+    );
+    await give([
+      new File(['x'], 'a.png', { type: 'image/png' }),
+      new File(['x'], 'b.md', { type: 'text/markdown' }),
+    ]);
+    const drop = new Event('drop', { bubbles: true, cancelable: true });
+    Object.defineProperty(drop, 'dataTransfer', {
+      value: {
+        types: ['Files'],
+        files: [
+          new File(['x'], 'a.png', { type: 'image/png' }),
+          new File(['x'], 'b.md', { type: 'text/markdown' }),
+        ],
+      },
+    });
+    await act(async () => {
+      container!.firstElementChild!.dispatchEvent(drop);
+    });
+    expect(drop.defaultPrevented).toBe(true);
+    expect(chosen).toEqual([
+      ['a.png', 'b.md'],
+      ['a.png', 'b.md'],
+    ]);
+  });
+
+  it('flashes the refusal chip, then keeps it until dismissed or the next files', async () => {
+    const { held } = await mount();
+    await give([sized('big.pdf', 'application/pdf', 14.2 * MB)]);
+    const chip = () => container!.querySelector('[data-refusal-chip]');
+    expect(chip()?.querySelector('[role="alert"]')?.textContent).toBe(
+      'big.pdf is too large: 14.2 MB, 10 MB at most per file.',
+    );
+    // Three pulses, none for a reader who asked for less motion.
+    expect(REFUSAL_FLASH.animation).toMatch(/^dla-prompt-refusal-flash .* 3$/);
+    expect(
+      REFUSAL_FLASH['@media (prefers-reduced-motion: reduce)'].animation,
+    ).toBe('none');
+    // Another refusal is another chip: it flashes again.
+    const first = chip();
+    await give([sized('bigger.pdf', 'application/pdf', 12 * MB)]);
+    expect(chip()).not.toBe(first);
+    expect(held().refusals).toBe(2);
+    // Dismissed, it goes.
+    await act(async () => button('Dismiss')!.click());
+    expect(chip()).toBeNull();
+    // The next files taken clear it too.
+    await give([sized('big.pdf', 'application/pdf', 14.2 * MB)]);
+    expect(chip()).not.toBeNull();
+    await give([new File(['x'], 'ok.pdf', { type: 'application/pdf' })]);
+    expect(chip()).toBeNull();
+    expect(chips()).toEqual(['ok.pdf']);
+  });
+
+  it('holds to the limits and kinds its chat says', async () => {
+    await mount({
+      maxFileSize: 1024,
+      maxTotalFileSize: 1536,
+      acceptedMimeTypes: [],
+      acceptedExtensions: ['png'],
+    });
+    const input = container!.querySelector(
+      'input[data-prompt-attach]',
+    ) as HTMLInputElement;
+    expect(input.accept).toBe('.png');
+    await give([new File(['x'], 'a.pdf', { type: 'application/pdf' })]);
+    expect(container!.querySelector('[role="alert"]')?.textContent).toBe(
+      'a.pdf is not a kind of file this chat takes (application/pdf).',
+    );
+    await give([sized('p.png', 'image/png', 2048)]);
+    expect(container!.querySelector('[role="alert"]')?.textContent).toBe(
+      'p.png is too large: 2.0 KB, 1.0 KB at most per file.',
+    );
+    await give([sized('p.png', 'image/png', 1000)]);
+    await give([sized('q.png', 'image/png', 1000)]);
+    expect(chips()).toEqual(['p.png']);
+    expect(container!.querySelector('[role="alert"]')?.textContent).toBe(
+      'The files attached are too large together: 2.0 KB, 1.5 KB at most with one message.',
+    );
   });
 
   it('offers nothing where the chat cannot carry a file', async () => {

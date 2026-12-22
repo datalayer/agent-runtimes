@@ -4,7 +4,7 @@
  */
 
 import React, { useCallback } from 'react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import {
   Text,
   Button,
@@ -275,15 +275,14 @@ export const IdentityButton: React.FC<IdentityButtonProps> = ({
 
   // Full variant
   return (
-    <Box
+    <Card
+      border
+      shadow="none"
       display="flex"
       flexDirection="column"
       gap={2}
       p={2}
-      border="1px solid"
-      borderColor={isConnected ? 'success.muted' : 'border.default'}
-      borderRadius={2}
-      backgroundColor={isConnected ? 'success.subtle' : 'canvas.subtle'}
+      variant={isConnected ? 'success' : 'subtle'}
     >
       <Box display="flex" alignItems="center" gap={2}>
         <Box
@@ -396,7 +395,7 @@ export const IdentityButton: React.FC<IdentityButtonProps> = ({
           </Button>
         </Box>
       )}
-    </Box>
+    </Card>
   );
 };
 
@@ -514,13 +513,7 @@ export const IdentityConnect: React.FC<IdentityConnectProps> = ({
   }
 
   return (
-    <Box
-      border="1px solid"
-      borderColor="border.default"
-      borderRadius={2}
-      backgroundColor="canvas.default"
-      overflow="hidden"
-    >
+    <Card border shadow="none" overflow="hidden">
       {showHeader && (
         <Box
           px={3}
@@ -593,7 +586,7 @@ export const IdentityConnect: React.FC<IdentityConnectProps> = ({
           );
         })}
       </Box>
-    </Box>
+    </Card>
   );
 };
 

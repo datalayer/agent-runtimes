@@ -42,7 +42,7 @@ import {
   Text,
 } from '@primer/react';
 import { CheckIcon, CopyIcon } from '@primer/octicons-react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import {
   KernelAPI,
   KernelConnection,
@@ -392,13 +392,12 @@ export function SandboxDetailsDialog({
         flexDirection="column"
         gap={3}
       >
-        <Box
+        <Card
+          border
+          shadow="none"
+          variant="subtle"
           data-sandbox-summary=""
           p={3}
-          bg="canvas.subtle"
-          border="1px solid"
-          borderColor="border.default"
-          borderRadius={2}
         >
           <Box display="flex" alignItems="center" gap={2} mb={2}>
             <Text
@@ -433,7 +432,7 @@ export function SandboxDetailsDialog({
               </Box>
             ))}
           </Box>
-        </Box>
+        </Card>
         <Box>
           <Heading as="h3" sx={{ fontSize: 2, mb: 2 }}>
             Variables

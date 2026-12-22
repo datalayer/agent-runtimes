@@ -11,7 +11,7 @@
  */
 
 import React, { useCallback, useMemo } from 'react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { Text, Button, Label, Avatar, Flash, Tooltip } from '@primer/react';
 import {
   MarkGithubIcon,
@@ -262,26 +262,19 @@ export function IdentityCard({
   }, [provider, disconnect, onDisconnect, onError]);
 
   return (
-    <Box
+    <Card
+      border
+      shadow="none"
       display="flex"
       flexDirection="column"
       gap={2}
       p={3}
-      border="1px solid"
-      borderColor={
+      variant={
         tokenStatus.isExpired
-          ? 'danger.muted'
+          ? 'danger'
           : tokenStatus.isExpiringSoon
-            ? 'attention.muted'
-            : 'success.muted'
-      }
-      borderRadius={2}
-      backgroundColor={
-        tokenStatus.isExpired
-          ? 'danger.subtle'
-          : tokenStatus.isExpiringSoon
-            ? 'attention.subtle'
-            : 'success.subtle'
+            ? 'attention'
+            : 'success'
       }
     >
       {/* Header row with provider info */}
@@ -455,7 +448,7 @@ export function IdentityCard({
           Disconnect from {display.name}
         </Button>
       </Box>
-    </Box>
+    </Card>
   );
 }
 
@@ -573,13 +566,7 @@ export function AgentIdentity({
         </Box>
       )}
 
-      <Box
-        p={3}
-        bg="canvas.subtle"
-        borderRadius={2}
-        border="1px solid"
-        borderColor="border.default"
-      >
+      <Card border shadow="none" variant="subtle" p={3}>
         {showDescription && (
           <Text
             sx={{
@@ -659,7 +646,7 @@ export function AgentIdentity({
             </Box>
           </Box>
         )}
-      </Box>
+      </Card>
     </Box>
   );
 }

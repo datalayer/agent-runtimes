@@ -28,7 +28,7 @@ import {
   CheckCircleIcon,
   XCircleIcon,
 } from '@primer/octicons-react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import type { AgentSpec } from '../../types/agentspecs';
 import {
   NEEDS_ATTENTION,
@@ -140,14 +140,7 @@ export function AgentYamlEditor({
         }
       />
       {checks ? (
-        <Box
-          role="status"
-          aria-live="polite"
-          border="1px solid"
-          borderColor="border.default"
-          borderRadius={2}
-          p={3}
-        >
+        <Card border shadow="none" role="status" aria-live="polite" p={3}>
           <Heading
             as="h3"
             sx={{
@@ -189,7 +182,7 @@ export function AgentYamlEditor({
               To set up: {edit.check.setup.join(' ')}
             </Text>
           ) : null}
-        </Box>
+        </Card>
       ) : null}
     </Box>
   );

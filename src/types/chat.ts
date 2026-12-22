@@ -950,6 +950,39 @@ export interface ChatBaseProps {
    */
   uploads?: AgentUploadsSpec | null;
   /**
+   * The largest file attached in the composer (picked, dropped or pasted),
+   * in bytes. A larger one is not attached: a chip says it is too large,
+   * its size and this limit. Checked before the agent's own `uploads`.
+   * @default 10485760 (10 MB, `DEFAULT_MAX_FILE_SIZE`)
+   */
+  maxFileSize?: number;
+  /**
+   * The most the files attached to one message weigh together, in bytes.
+   * @default 26214400 (25 MB, `DEFAULT_MAX_TOTAL_FILE_SIZE`: the runtime's
+   * own ceiling for one message)
+   */
+  maxTotalFileSize?: number;
+  /**
+   * The media types the composer takes (`image/*` takes a family). A file is
+   * taken when its type is one of these, or its extension one of
+   * `acceptedExtensions`; a browser giving no type leaves it to the
+   * extension. Also the file picker's `accept`. `[]` with `[]` extensions
+   * takes any kind.
+   * @default `DEFAULT_ACCEPTED_MIME_TYPES`: text and code, PDF and office
+   * documents (docx, xlsx, pptx, odt, ods), images (png, jpeg, gif, webp,
+   * svg), recordings
+   */
+  acceptedMimeTypes?: readonly string[];
+  /**
+   * The extensions the composer takes, with or without their dot
+   * (`.csv` or `csv`). See `acceptedMimeTypes`.
+   * @default `DEFAULT_ACCEPTED_EXTENSIONS`: txt, md, csv, tsv, json, jsonl,
+   * yaml, yml, xml, html, css, js, jsx, ts, tsx, py, ipynb, sql, sh, log,
+   * pdf, docx, xlsx, pptx, odt, ods, png, jpg, jpeg, gif, webp, svg, mp3,
+   * wav, ogg, m4a
+   */
+  acceptedExtensions?: readonly string[];
+  /**
    * Hands an imperative send function to the host, once the chat is able to
    * send.
    *

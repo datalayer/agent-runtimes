@@ -14,7 +14,7 @@
  */
 
 import { useState } from 'react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { Button, Text, CounterLabel } from '@primer/react';
 import {
   ShieldCheckIcon,
@@ -151,18 +151,17 @@ export function ToolApprovalBanner({
       {/* Approval list */}
       <Box px={3} pb={2}>
         {pendingApprovals.map(approval => (
-          <Box
+          <Card
+            border
+            shadow="none"
             key={approval.id}
             display="flex"
+            flexDirection="row"
             alignItems="center"
             justifyContent="space-between"
             py={1}
             px={2}
             mb={1}
-            bg="canvas.default"
-            borderRadius={2}
-            border="1px solid"
-            borderColor="border.default"
           >
             <Box>
               <Text sx={{ fontWeight: 'semibold', fontSize: 1 }}>
@@ -181,7 +180,7 @@ export function ToolApprovalBanner({
             >
               {chatText.review}
             </Button>
-          </Box>
+          </Card>
         ))}
       </Box>
     </Box>

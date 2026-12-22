@@ -11,7 +11,7 @@
  */
 
 import { useCallback, useState } from 'react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { Button, Text, Heading, FormControl, Checkbox } from '@primer/react';
 import { Dialog } from '@primer/react/experimental';
 import { AlertIcon, ToolsIcon, CheckIcon, XIcon } from '@primer/octicons-react';
@@ -112,32 +112,25 @@ export function ToolApprovalDialog({
           >
             {chatText.arguments}
           </Text>
-          <Box
+          <Card
+            border
+            shadow="none"
+            variant="subtle"
             as="pre"
+            display="block"
             p={3}
-            bg="canvas.subtle"
-            borderRadius={2}
-            border="1px solid"
-            borderColor="border.default"
             overflow="auto"
             maxHeight={200}
             fontSize={0}
           >
             {JSON.stringify(args, null, 2)}
-          </Box>
+          </Card>
         </Box>
 
         {/* Warning */}
-        <Box
-          p={3}
-          bg="attention.subtle"
-          borderRadius={2}
-          border="1px solid"
-          borderColor="attention.muted"
-          mb={3}
-        >
+        <Card border shadow="none" variant="attention" p={3} mb={3}>
           <Text sx={{ fontSize: 1 }}>{chatText.approvalWarning}</Text>
-        </Box>
+        </Card>
 
         {/* Remember choice */}
         {showRememberChoice && (

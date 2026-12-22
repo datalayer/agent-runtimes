@@ -27,7 +27,7 @@ import {
   DependabotIcon,
   DeviceDesktopIcon,
 } from '@primer/octicons-react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { useContributions } from '@datalayer/reactor/react';
 import { AgentBlueprint, type AgentWorkspaceContext } from '../../core';
 import { getAgentspecs } from '../../../specs/agents';
@@ -254,21 +254,21 @@ export function A2ASidebar(_props: A2ASidebarProps): React.ReactElement {
             height={A2A_ACTIVE_PANEL_HEIGHT}
           />
         ) : (
-          <Box
+          <Card
+            border
+            shadow="none"
             data-a2a-sidebar-idle
             height={A2A_ACTIVE_PANEL_HEIGHT}
             display="flex"
+            flexDirection="row"
             alignItems="center"
             justifyContent="center"
-            border="1px solid"
             borderColor="border.muted"
-            borderRadius={2}
-            bg="canvas.default"
           >
             <Text sx={{ fontSize: 0, color: 'fg.muted', m: 0 }}>
               No A2A agent running
             </Text>
-          </Box>
+          </Card>
         )}
       </Box>
 

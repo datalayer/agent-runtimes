@@ -22,7 +22,7 @@ import type { JSX } from 'react';
 import { useEffect } from 'react';
 import { IconButton, Text } from '@primer/react';
 import { XIcon } from '@primer/octicons-react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -113,18 +113,16 @@ export function SpecPayloadPreview({
   }, [onClose]);
 
   return (
-    <Box
+    <Card
+      border
+      shadow="large"
       role="dialog"
       aria-label={title}
       aria-modal="true"
       position="fixed"
       inset={24}
       zIndex={300}
-      bg="canvas.default"
-      border="1px solid"
-      borderColor="border.default"
       borderRadius={1}
-      boxShadow="shadow.large"
       display="flex"
       flexDirection="column"
     >
@@ -160,7 +158,7 @@ export function SpecPayloadPreview({
           {specToYaml(spec)}
         </Box>
       </Box>
-    </Box>
+    </Card>
   );
 }
 

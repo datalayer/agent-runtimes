@@ -5,7 +5,7 @@
 
 import { useState } from 'react';
 import { Button, Label, Text } from '@primer/react';
-import { Box, Truncate } from '@datalayer/primer-addons';
+import { Box, Card, Truncate } from '@datalayer/primer-addons';
 import {
   ChevronDownIcon,
   DownloadIcon,
@@ -57,15 +57,14 @@ export function OutputCard({
     event.kind === 'agent-output' ? event.payload?.duration_ms : null;
 
   return (
-    <Box
+    <Card
+      border
+      shadow="none"
       minWidth={0}
       maxWidth="100%"
       overflow="hidden"
       p={3}
-      borderRadius={2}
-      border="1px solid"
-      borderColor={event.read ? 'border.default' : 'accent.muted'}
-      bg={event.read ? 'canvas.default' : 'accent.subtle'}
+      variant={event.read ? 'default' : 'accent'}
     >
       {/* Header */}
       <Box
@@ -147,12 +146,12 @@ export function OutputCard({
 
       {/* Output content */}
       {outputText && (
-        <Box
+        <Card
+          border
+          shadow="none"
+          variant="subtle"
           p={2}
-          borderRadius={2}
-          border="1px solid"
           borderColor="border.muted"
-          bg="canvas.subtle"
         >
           <Box display="flex" alignItems="flex-start" gap={1}>
             <Box flex={1} minWidth={0}>
@@ -238,9 +237,9 @@ export function OutputCard({
               <DownloadIcon size={12} />
             </Button>
           </Box>
-        </Box>
+        </Card>
       )}
-    </Box>
+    </Card>
   );
 }
 

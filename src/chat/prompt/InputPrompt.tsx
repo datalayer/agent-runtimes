@@ -52,7 +52,8 @@ import type { PromptCommand } from './plugins/CommandPlugin';
 import {
   PromptAttachButton,
   PromptAttachedFiles,
-  attachOnDropAndPaste,
+  PromptDropZone,
+  usePromptDrop,
   type PromptAttachments,
 } from './PromptAttachments';
 
@@ -596,15 +597,19 @@ export function InputPrompt({
    */
   const hasContext = Boolean(agentUsage && !agentUsage.error);
 
+  const drop = usePromptDrop(
+    attachments && !disableInputPrompt ? attachments : undefined,
+  );
+
   const body = (
     <Box
       // Words still being heard, greyed until final; the same Box
       // either way, so the editor is never mounted again.
       data-voice-interim={interim ? '' : undefined}
-      // A file dropped on the prompt or pasted in it is attached.
-      {...(attachments && !disableInputPrompt
-        ? attachOnDropAndPaste(attachments)
-        : {})}
+      // A file dropped on the prompt or pasted in it is attached; while
+      // files are dragged over it, it says so (`PromptDropZone`).
+      {...drop.handlers}
+      position={drop.dragging ? 'relative' : undefined}
       sx={
         interim
           ? {
@@ -616,6 +621,9 @@ export function InputPrompt({
           : undefined
       }
     >
+      {drop.dragging && attachments ? (
+        <PromptDropZone attachments={attachments} />
+      ) : null}
       {leadingPanel}
       {/* Input Area — powered by the standalone InputPrompt component */}
       <InputPromptBase

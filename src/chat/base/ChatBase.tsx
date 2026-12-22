@@ -46,6 +46,7 @@ import type { INotebookContent } from '@jupyterlab/nbformat';
 import { notebookStore, JupyterReactTheme } from '@datalayer/jupyter-react';
 import {
   Box,
+  Card,
   setupPrimerPortals,
   useThemeStore,
   getColorPalette,
@@ -306,20 +307,20 @@ function CompanionSurfaceSkeleton({ mode }: { mode: 'notebook' | 'document' }) {
         <>
           {/* A few placeholder "cells". */}
           {[0, 1, 2].map(i => (
-            <Box
+            <Card
+              border
+              shadow="none"
+              variant="subtle"
               key={i}
               p={3}
-              border="1px solid"
               borderColor="border.muted"
-              borderRadius={2}
-              bg="canvas.subtle"
               display="flex"
               flexDirection="column"
               gap={2}
             >
               <SkeletonText lines={1} />
               <SkeletonText lines={i === 0 ? 2 : 3} />
-            </Box>
+            </Card>
           ))}
         </>
       ) : (
@@ -706,6 +707,10 @@ export function ChatBase(props: ChatBaseProps) {
 function ChatBaseInner({
   title,
   uploads,
+  maxFileSize,
+  maxTotalFileSize,
+  acceptedMimeTypes,
+  acceptedExtensions,
   subtitle,
   showHeader = false,
   showTokenUsage = true,
@@ -2462,6 +2467,9 @@ function ChatBaseInner({
   const attachments = usePromptAttachments(
     title || 'This agent',
     attachable ? (uploads === undefined ? DEFAULT_UPLOADS : uploads) : null,
+    undefined,
+    // The chat's own limits, the defaults for what it does not say.
+    { maxFileSize, maxTotalFileSize, acceptedMimeTypes, acceptedExtensions },
   );
 
   /** The messages as a ui op reads them: their ids, what they show, who said them. */
@@ -5738,7 +5746,10 @@ function ChatBaseInner({
           {/* Right: chat — docked as a sidebar, or floating over the surface
               depending on the selected chat view mode. */}
           {!surfaceCollapsed && (
-            <Box
+            <Card
+              border={surfaceChatFloating}
+              shadow={surfaceChatFloating ? 'large' : 'none'}
+              rounded={surfaceChatFloating ? undefined : 0}
               ref={floatingChatRef}
               sx={
                 surfaceChatFloating
@@ -5768,11 +5779,6 @@ function ChatBaseInner({
                       flexDirection: 'column',
                       minHeight: 0,
                       overflow: 'hidden',
-                      bg: 'canvas.default',
-                      border: '1px solid',
-                      borderColor: 'border.default',
-                      borderRadius: 2,
-                      boxShadow: 'shadow.large',
                       zIndex: 5,
                     }
                   : {
@@ -5784,7 +5790,6 @@ function ChatBaseInner({
                       display: 'flex',
                       flexDirection: 'column',
                       overflow: 'hidden',
-                      bg: 'canvas.default',
                     }
               }
             >
@@ -5826,7 +5831,7 @@ function ChatBaseInner({
               </Box>
               {footerBand}
               {inputToolbar}
-            </Box>
+            </Card>
           )}
 
           {surfaceCollapsed &&

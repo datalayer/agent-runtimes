@@ -35,7 +35,7 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import { Heading, Text } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { contribution, definePlugin, signal } from '@datalayer/reactor';
 import type {
   PhaseContext,
@@ -293,15 +293,14 @@ export function CardFrame({
   maxWidth?: number;
 }): JSX.Element {
   return (
-    <Box
+    <Card
+      border
+      shadow="none"
+      variant="subtle"
       role="region"
       aria-label={label ?? title}
       my={2}
       p={3}
-      border="1px solid"
-      borderColor="border.default"
-      borderRadius={2}
-      bg="canvas.subtle"
       width="100%"
       maxWidth={maxWidth}
     >
@@ -314,7 +313,7 @@ export function CardFrame({
         </Text>
       ) : null}
       {children}
-    </Box>
+    </Card>
   );
 }
 

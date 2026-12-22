@@ -28,7 +28,7 @@ import {
 } from 'react';
 import { Button, Flash, Link, Text, TextInput } from '@primer/react';
 import { Dialog, SkeletonText } from '@primer/react/experimental';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { useReactorPlatform } from '@datalayer/reactor/react';
 import { useIAMStore } from '../../../state';
 import { CHAT_PLUGIN_NAME, type ChatPluginConfig } from '../chat';
@@ -435,10 +435,10 @@ export function BrowserSessionDialog({
         </Text>
         {error ? <Flash variant="danger">{error}</Flash> : null}
         {said ? <Flash variant="success">{said}</Flash> : null}
-        <Box
-          border="1px solid"
-          borderColor="border.default"
-          borderRadius={2}
+        <Card
+          border
+          shadow="none"
+          display="block"
           overflow="hidden"
           width="100%"
           mx="auto"
@@ -467,7 +467,7 @@ export function BrowserSessionDialog({
               <SkeletonText lines={6} />
             </Box>
           )}
-        </Box>
+        </Card>
         <Box display="flex" gap={2} flexWrap="wrap" alignItems="center">
           <TextInput
             aria-label={WORDS.typeHere}

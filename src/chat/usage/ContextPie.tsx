@@ -15,7 +15,7 @@
 
 import { useRef, useState } from 'react';
 import { Text } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import ReactECharts from 'echarts-for-react';
 import { formatTokenCount } from '../../utils';
 import type { ContextSnapshotData } from '../../types/context';
@@ -238,18 +238,16 @@ export function ContextPie({
             />
           </Box>
           {contextOverlayOpen && (
-            <Box
+            <Card
+              border
+              shadow="large"
+              variant="overlay"
               position="absolute"
               bottom="100%"
               left={0}
               mb={1}
               p={3}
               width={260}
-              bg="canvas.overlay"
-              borderRadius={2}
-              boxShadow="shadow.large"
-              border="1px solid"
-              borderColor="border.default"
               zIndex={100}
             >
               {/* Header */}
@@ -379,7 +377,7 @@ export function ContextPie({
                   Quality may decline as limit nears.
                 </Text>
               )}
-            </Box>
+            </Card>
           )}
         </Box>
       )}

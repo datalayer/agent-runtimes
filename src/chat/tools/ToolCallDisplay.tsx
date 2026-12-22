@@ -12,7 +12,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Button, Text } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import {
   ChevronDownIcon,
   ChevronRightIcon,
@@ -311,15 +311,14 @@ export function ToolCallDisplay({
   const effectiveExitOutput = printedOf(executionResult) ?? printedOf(result);
 
   return (
-    <Box
+    <Card
+      border
+      shadow="none"
       data-tool-call={toolName}
       data-tool-call-status={status}
       width="100%"
-      border="1px solid"
-      borderColor="border.default"
       borderRadius={compact ? '8px' : '12px'}
       overflow="hidden"
-      backgroundColor="canvas.default"
     >
       {/* Header - Always visible, clickable to expand */}
       <Box
@@ -440,11 +439,10 @@ export function ToolCallDisplay({
             >
               {chatText.parameters}
             </Text>
-            <Box
-              backgroundColor="canvas.inset"
-              borderRadius={2}
-              border="1px solid"
-              borderColor="border.default"
+            <Card
+              border
+              shadow="none"
+              variant="inset"
               overflow="auto"
               maxHeight="200px"
             >
@@ -464,7 +462,7 @@ export function ToolCallDisplay({
                   ? JSON.stringify(args, null, 2)
                   : `(${chatText.noParameters})`}
               </pre>
-            </Box>
+            </Card>
           </Box>
 
           {/* Result section (when complete, or as a step streams it) */}
@@ -484,11 +482,10 @@ export function ToolCallDisplay({
                 >
                   {chatText.result}
                 </Text>
-                <Box
-                  backgroundColor="success.subtle"
-                  borderRadius={2}
-                  border="1px solid"
-                  borderColor="success.muted"
+                <Card
+                  border
+                  shadow="none"
+                  variant="success"
                   overflow="auto"
                   maxHeight="300px"
                 >
@@ -508,7 +505,7 @@ export function ToolCallDisplay({
                       ? result
                       : JSON.stringify(result, null, 2)}
                   </pre>
-                </Box>
+                </Card>
               </Box>
             )}
 
@@ -588,13 +585,7 @@ export function ToolCallDisplay({
               >
                 <AlertIcon size={12} /> {chatText.executionError}
               </Text>
-              <Box
-                backgroundColor="danger.subtle"
-                borderRadius={2}
-                border="1px solid"
-                borderColor="danger.muted"
-                p={2}
-              >
+              <Card border shadow="none" variant="danger" p={2}>
                 <Text sx={{ fontSize: 1, color: 'danger.fg' }}>
                   {effectiveExecutionError}
                 </Text>
@@ -608,7 +599,7 @@ export function ToolCallDisplay({
                 >
                   {chatText.executionErrorWhy}
                 </Text>
-              </Box>
+              </Card>
             </Box>
           )}
 
@@ -628,10 +619,10 @@ export function ToolCallDisplay({
               >
                 {chatText.toolCodeError}: {effectiveCodeError.name}
               </Text>
-              <Box
+              <Card
+                border
+                shadow="none"
                 backgroundColor="severe.subtle"
-                borderRadius={2}
-                border="1px solid"
                 borderColor="severe.muted"
                 overflow="hidden"
               >
@@ -664,7 +655,7 @@ export function ToolCallDisplay({
                     </pre>
                   </Box>
                 )}
-              </Box>
+              </Card>
             </Box>
           )}
 
@@ -688,17 +679,11 @@ export function ToolCallDisplay({
                 >
                   {chatText.errorHeading}
                 </Text>
-                <Box
-                  backgroundColor="danger.subtle"
-                  borderRadius={2}
-                  border="1px solid"
-                  borderColor="danger.muted"
-                  p={2}
-                >
+                <Card border shadow="none" variant="danger" p={2}>
                   <Text sx={{ fontSize: 1, color: 'danger.fg' }}>
                     {effectiveError}
                   </Text>
-                </Box>
+                </Card>
               </Box>
             )}
 
@@ -720,13 +705,7 @@ export function ToolCallDisplay({
                 >
                   <AlertIcon size={12} /> {chatText.processExited}
                 </Text>
-                <Box
-                  backgroundColor="attention.subtle"
-                  borderRadius={2}
-                  border="1px solid"
-                  borderColor="attention.muted"
-                  p={2}
-                >
+                <Card border shadow="none" variant="attention" p={2}>
                   <Text sx={{ fontSize: 1, color: 'attention.fg' }}>
                     {chatText.exitedWithCode(String(effectiveExitCode))}
                   </Text>
@@ -740,13 +719,13 @@ export function ToolCallDisplay({
                   >
                     {chatText.nonZeroExit}
                   </Text>
-                </Box>
+                </Card>
                 {effectiveExitOutput && (
-                  <Box
+                  <Card
+                    border
+                    shadow="none"
+                    variant="inset"
                     mt={2}
-                    backgroundColor="canvas.inset"
-                    borderRadius={2}
-                    border="1px solid"
                     borderColor="attention.muted"
                     overflow="auto"
                   >
@@ -765,7 +744,7 @@ export function ToolCallDisplay({
                     >
                       {effectiveExitOutput}
                     </pre>
-                  </Box>
+                  </Card>
                 )}
               </Box>
             )}
@@ -780,7 +759,7 @@ export function ToolCallDisplay({
           </Box>
         </Box>
       )}
-    </Box>
+    </Card>
   );
 }
 

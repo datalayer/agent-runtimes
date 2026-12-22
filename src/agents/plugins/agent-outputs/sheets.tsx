@@ -26,7 +26,7 @@
 import { useEffect, useState, type JSX } from 'react';
 import { Button, Text } from '@primer/react';
 import { DownloadIcon } from '@primer/octicons-react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { contribution, definePlugin } from '@datalayer/reactor';
 import {
   CellsProvider,
@@ -269,15 +269,15 @@ export function SheetCodeBlock({
         </Text>
       ) : mirror ? (
         <CellsProvider model={mirror}>
-          <Box
+          <Card
+            border
+            shadow="none"
             height={height}
-            border="1px solid"
             borderColor="border.muted"
-            borderRadius={2}
             overflow="hidden"
           >
             <Spreadsheet model={mirror} aria-label={block.name} />
-          </Box>
+          </Card>
         </CellsProvider>
       ) : (
         <Text sx={{ color: 'fg.muted', fontSize: 0 }}>Reading…</Text>

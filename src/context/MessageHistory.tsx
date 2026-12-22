@@ -9,7 +9,7 @@
  */
 
 import { Text, Label } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import type { UIMessage } from 'ai';
 import {
   AiModelIcon,
@@ -80,13 +80,13 @@ export function MessageDetailView({ message }: { message: MessageDetail }) {
   } as unknown as UIMessage;
 
   return (
-    <Box
+    <Card
+      border
+      shadow="none"
       p={2}
       mb={1}
-      bg={message.inContext ? 'canvas.default' : 'canvas.inset'}
-      border="1px solid"
+      variant={message.inContext ? 'default' : 'inset'}
       borderColor={message.inContext ? 'border.default' : 'border.muted'}
-      borderRadius={2}
       opacity={message.inContext ? 1 : 0.7}
     >
       <Box display="flex" alignItems="center" gap={2} mb={1}>
@@ -142,7 +142,7 @@ export function MessageDetailView({ message }: { message: MessageDetail }) {
           }}
         />
       </Box>
-    </Box>
+    </Card>
   );
 }
 
@@ -180,18 +180,18 @@ export function MessageHistory({ messages }: MessageHistoryProps) {
 
   return (
     <Box mb={2}>
-      <Box
+      <Card
+        border
+        shadow="none"
+        variant="subtle"
         as="button"
         onClick={() => setExpanded(!expanded)}
         display="flex"
+        flexDirection="row"
         alignItems="center"
         gap={2}
         width="100%"
         p={2}
-        bg="canvas.subtle"
-        border="1px solid"
-        borderColor="border.default"
-        borderRadius={2}
         cursor="pointer"
         hover={{ bg: 'canvas.inset' }}
       >
@@ -212,12 +212,12 @@ export function MessageHistory({ messages }: MessageHistoryProps) {
             {formatTokens(messageHistoryTokens)} tokens
           </Text>
         )}
-      </Box>
+      </Card>
 
       {expanded && (
-        <Box
-          border="1px solid"
-          borderColor="border.default"
+        <Card
+          border
+          shadow="none"
           borderTop="none"
           borderRadius="0 0 6px 6px"
           p={2}
@@ -265,7 +265,7 @@ export function MessageHistory({ messages }: MessageHistoryProps) {
               )}
             </>
           )}
-        </Box>
+        </Card>
       )}
     </Box>
   );

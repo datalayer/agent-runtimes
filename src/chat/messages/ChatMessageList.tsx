@@ -49,7 +49,7 @@ import {
   ToolsIcon,
   XCircleFillIcon,
 } from '@primer/octicons-react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { streamdownCodeBlockStyles } from '../styles/streamdownStyles';
 import { ChatMarkdown, type ChatDensity } from './ChatMarkdown';
 import { ToolCallDisplay } from '../tools/ToolCallDisplay';
@@ -489,7 +489,9 @@ export function SubagentChatPanel({
         ? 'launching\u2026'
         : 'working\u2026';
   return (
-    <Box
+    <Card
+      border
+      shadow="none"
       data-subagent-panel={subagentName}
       data-subagent-transport={overA2A ? 'a2a' : 'in-process'}
       mt={2}
@@ -497,9 +499,7 @@ export function SubagentChatPanel({
       flexDirection="column"
       height={height}
       width="100%"
-      border="1px solid"
       borderColor={`${tone}.emphasis`}
-      borderRadius={2}
       overflow="hidden"
       bg="canvas.default"
     >
@@ -573,7 +573,7 @@ export function SubagentChatPanel({
           }
         />
       </Box>
-    </Box>
+    </Card>
   );
 }
 
@@ -1077,15 +1077,17 @@ export function ChatMessageList({
           px={padding}
           py={1}
         >
-          <Box
+          <Card
+            border
+            shadow="none"
+            variant="subtle"
             display="inline-flex"
+            flexDirection="row"
             gap={2}
             alignItems="center"
             px={3}
             py={1}
             borderRadius={999}
-            bg="canvas.subtle"
-            border="1px solid"
             borderColor="border.muted"
             color={noteColor}
             fontSize={0}
@@ -1102,7 +1104,7 @@ export function ChatMessageList({
                 sx={{ color: 'fg.muted' }}
               />
             ) : null}
-          </Box>
+          </Card>
         </Box>
       );
     }
