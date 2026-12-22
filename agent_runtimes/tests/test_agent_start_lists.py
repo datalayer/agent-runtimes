@@ -76,9 +76,9 @@ AGENTS = [
     ),
     _agent(
         "01BBB",
-        "Pharmacy Accounting Agent",
+        "Bills Reviewer",
         "paused",
-        _entity("team", "pharmacie-bayart-hensies", "01TEAM"),
+        _entity("team", "finance", "01TEAM"),
         [{"object": "runtime-01rbbb", "phase": "paused"}],
     ),
     _agent(
@@ -209,7 +209,7 @@ def test_the_sessions_are_the_web_s_newest_first_with_whose_and_where() -> None:
     by_uid = {row.uid: row for row in lists.sessions}
     assert by_uid["S1"].yours and by_uid["S1"].runs_for == "personal"
     assert by_uid["S1"].agent == "Assistant"
-    assert by_uid["S2"].runs_for == "team pharmacie-bayart-hensies"
+    assert by_uid["S2"].runs_for == "team finance"
     # A collaborator's, on your always-on agent: theirs, read only.
     assert not by_uid["S3"].yours and by_uid["S3"].held_by == "01KX7Q2ZB0BQ"
     assert by_uid["S3"].runs_for == "organization acme"
@@ -228,7 +228,7 @@ def test_the_agents_are_yours_only_by_state() -> None:
     assert [(row.name, row.state) for row in lists.agents] == [
         ("Assistant", "running"),
         ("Support desk", "running"),
-        ("Pharmacy Accounting Agent", "paused"),
+        ("Bills Reviewer", "paused"),
         ("Website helper", "draft"),
         ("Crawler", "failed"),
     ]
@@ -275,7 +275,7 @@ def test_the_screen_shows_both_groups_and_greys_what_a_terminal_does_not_open() 
     [s1] = [t for t, v in choices if v == "session:01AAA:S1"]
     assert "● open" in s1 and "you" in s1 and "personal" in s1 and "5m" in s1
     [b] = [t for t, v in choices if v == "agent:01BBB"]
-    assert "◐ paused" in b and "team pharmacie-bayart-hensies" in b
+    assert "◐ paused" in b and "team finance" in b
     assert "resume it" in b
     [a] = [t for t, v in choices if v == "agent:01AAA"]
     assert "new session" in a

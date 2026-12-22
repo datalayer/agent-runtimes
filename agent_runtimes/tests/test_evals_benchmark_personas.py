@@ -36,7 +36,7 @@ def accounting() -> Dict[str, Any]:
     dict
         The evalset spec.
     """
-    return load_evalset(get_benchmark("accounting-permissions"))
+    return load_evalset(get_benchmark("accountant-permissions"))
 
 
 def test_the_accounting_benchmark_is_an_evalset_and_its_payload_keeps_the_people() -> (

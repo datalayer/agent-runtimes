@@ -125,14 +125,14 @@ Credits: 12,808.98 left.
      ── Sessions · 4 ────────────────────────────────────────────────────────
      STATE     AGENT                   TITLE                    AGE  WHOSE                 WHERE IT RUNS
  »   ● open    Assistant               Quarterly numbers for…   5m   you                   personal
-     ◐ paused  Pharmacy Accounting A…  Close November: bank l…  3h   you                   team pharmacie-bayart-hensi…
+     ◐ paused  Bills Reviewer          Close November: bank l…  3h   you                   team finance                
      ◐ paused  Support desk            Where is my refund?      1d   @01kx7q2z, read only  organization acme
      ◐ paused  Data Analyst Demo       Sales by region          3d   you                   personal, @datalayer-demo
      ── Agents · 5 ──────────────────────────────────────────────────────────
      STATE      AGENT                      OWNER  WHERE IT RUNS
      ● running  Assistant                  you    personal                       new session
      ● running  Support desk               you    organization acme              always-on: open it on the web
-     ◐ paused   Pharmacy Accounting Agent  you    team pharmacie-bayart-hensies  resume it
+     ◐ paused   Bills Reviewer             you    team finance                   resume it
      ○ draft    Website helper             you    organization acme              draft: launch it first
      ✗ failed   Crawler                    you    personal                       failed: The image could not be pulled.
      ── New ─────────────────────────────────────────────────────────────────
@@ -875,10 +875,10 @@ person who may settle it. A scene's Stage is rehearsed by its scene.
 
 ```bash
 agent stages ls                                   # every Stage, and the playable benchmarks
-agent stages show accounting-permissions --json   # its agent, people, and each case with the policy in force
-agent stages rehearse accounting-permissions      # every case in order, on this machine
-agent stages rehearse accounting-permissions --case sarah-posts --json
-agent stages rehearse accounting-permissions --cloud --address accounting=<A2A url> --persona-key sarah=<key> --persona-key leo=<key>
+agent stages show accountant-permissions --json   # its agent, people, and each case with the policy in force
+agent stages rehearse accountant-permissions      # every case in order, on this machine
+agent stages rehearse accountant-permissions --case sarah-posts --json
+agent stages rehearse accountant-permissions --cloud --address accounting=<A2A url> --persona-key sarah=<key> --persona-key leo=<key>
 ```
 
 See [Benchmarks on stage](/scenes/benchmark-stages).

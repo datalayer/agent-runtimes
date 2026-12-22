@@ -229,7 +229,9 @@ def _written(document: Dict[str, Any]) -> Dict[str, Any]:
     classes = {item.value for item in ActionClass}
     rules = [
         {**rule, "applies_to": rule["applies_to"][0]}
-        if isinstance(rule.get("applies_to"), list)
+        # A marker (`!replace`, `!remove …`) is a string, written as it is.
+        if isinstance(rule, dict)
+        and isinstance(rule.get("applies_to"), list)
         and len(rule["applies_to"]) == 1
         and rule["applies_to"][0] in classes
         else rule

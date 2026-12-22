@@ -236,7 +236,7 @@ def _headers_seen(monkeypatch: Any) -> list:
 def test_a_server_in_each_users_name_the_process_never_started_is_added_to_the_run(
     monkeypatch: Any,
 ) -> None:
-    """The pharmacy's Odoo servers: no process holds them, each run reaches them as who asks."""
+    """The Bills Reviewer's Odoo servers: no process holds them, each run reaches them as who asks."""
     seen = _headers_seen(monkeypatch)
     # Set, and never sent: the account's key reaches none of them.
     monkeypatch.setenv("DATALAYER_API_KEY", "the-accounts-key")
@@ -263,7 +263,7 @@ def test_the_only_of_a_connection_in_each_users_name_holds_on_the_run(
 ) -> None:
     _headers_seen(monkeypatch)
     acting.remember_servers_in_users_name(
-        "agent-1", acting.catalogue_connections("pharmacy-accounting")
+        "agent-1", acting.catalogue_connections("bills-reviewer")
     )
     only = acting.tools_in_users_name("agent-1")
     assert only["odoo"] == ("odoo_list_companies", "odoo_get_context")

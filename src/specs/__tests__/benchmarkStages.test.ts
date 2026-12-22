@@ -27,14 +27,14 @@ const DRAFT = 'odoo_accounting_create_draft_journal_entry';
 describe('a benchmark as a Stage', () => {
   it('is playable only when its cases are in the catalogue', () => {
     expect(
-      isPlayableBenchmark(getBenchmarkSpec('accounting-permissions')),
+      isPlayableBenchmark(getBenchmarkSpec('accountant-permissions')),
     ).toBe(true);
     expect(isPlayableBenchmark(getBenchmarkSpec('truthfulqa'))).toBe(false);
     expect(benchmarkStageOf('truthfulqa')).toBeUndefined();
     expect(benchmarkStageOf('sales-and-accounting')).toBeUndefined();
     expect(benchmarkStageOf('nobody')).toBeUndefined();
     expect(listBenchmarkStages().map(stage => stage.id)).toEqual([
-      'accounting-permissions',
+      'accountant-permissions',
       'shared-accounting',
     ]);
     expect(isPlayableBenchmark(getBenchmarkSpec('shared-accounting'))).toBe(
@@ -43,13 +43,13 @@ describe('a benchmark as a Stage', () => {
   });
 
   it('reads the same through its Stage, its id, or the benchmark itself', () => {
-    const viaStage = benchmarkStageOf(getStage('accounting-permissions')!);
+    const viaStage = benchmarkStageOf(getStage('accountant-permissions')!);
     const viaBenchmark = benchmarkStageOf(
-      getBenchmarkSpec('accounting-permissions')!,
+      getBenchmarkSpec('accountant-permissions')!,
     );
-    const viaId = benchmarkStageOf('accounting-permissions');
+    const viaId = benchmarkStageOf('accountant-permissions');
     for (const stage of [viaStage, viaBenchmark, viaId]) {
-      expect(stage?.stage?.id).toBe('accounting-permissions');
+      expect(stage?.stage?.id).toBe('accountant-permissions');
       expect([stage?.name, stage?.emoji, stage?.backdrop]).toEqual([
         'Accounting with Permissions',
         '🧮',
@@ -59,10 +59,10 @@ describe('a benchmark as a Stage', () => {
   });
 
   it('draws the agent beside its people, each case an act with its rules', () => {
-    const stage = benchmarkStageOf('accounting-permissions')!;
+    const stage = benchmarkStageOf('accountant-permissions')!;
     expect([stage.agent.member, stage.agent.name, stage.agent.face]).toEqual([
       'accounting',
-      'Accounting Agent',
+      'Accountant',
       '🧾',
     ]);
     expect(stage.hasPeople).toBe(true);

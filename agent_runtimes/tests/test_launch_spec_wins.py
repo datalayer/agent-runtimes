@@ -130,26 +130,26 @@ def test_a_document_that_does_not_resolve_is_refused(library) -> None:
 
 
 def test_a_saved_version_of_a_library_agent_says_its_own_prompt() -> None:
-    """A saved agent whose id is the library's (`pharmacy-accounting`) comes as
+    """A saved agent whose id is the library's (`bills-reviewer`) comes as
     `agentspec`, written over what it extends: its own prompt and welcome are
     what it runs with, never the library's of the same id.
     """
     from agent_runtimes.routes.agents import launch_spec_flat
 
-    library = get_agent_spec("pharmacy-accounting")
+    library = get_agent_spec("bills-reviewer")
     assert library is not None
     saved = {
         "schema": "agent/v1",
-        "id": "pharmacy-accounting",
+        "id": "bills-reviewer",
         "version": "0.0.1",
-        "name": "Pharmacy Accounting Agent",
+        "name": "Bills Reviewer",
         "extends": "shared-accounting:0.0.1",
-        "system_prompt_append": "Answer every question in English alone.",
+        "system_prompt_append": "Answer every question in French alone.",
         "welcome_message": "Hello.",
     }
     made = launch_over_library(library, launch_spec_flat(saved))
     assert made.system_prompt.rstrip().endswith(
-        "Answer every question in English alone."
+        "Answer every question in French alone."
     )
     assert made.system_prompt != library.system_prompt
     assert made.welcome_message == "Hello."

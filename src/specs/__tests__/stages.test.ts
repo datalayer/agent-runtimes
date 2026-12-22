@@ -100,7 +100,7 @@ describe('the Stage catalogue', () => {
   });
 
   it('puts a benchmark on stage, private, at no deployment yet', () => {
-    const stage = getStage('accounting-permissions');
+    const stage = getStage('accountant-permissions');
     expect([
       stage?.benchmark,
       stage?.scene,
@@ -109,7 +109,7 @@ describe('the Stage catalogue', () => {
       stage?.deployments,
       stage?.tags,
     ]).toEqual([
-      'accounting-permissions:0.0.1',
+      'accountant-permissions:0.0.1',
       '',
       '🧮',
       false,

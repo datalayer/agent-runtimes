@@ -18,17 +18,17 @@ import type { BenchmarkSpec } from '../types';
 // Benchmark Definitions
 // ============================================================================
 
-export const ACCOUNTING_PERMISSIONS_BENCHMARK_SPEC_0_0_1: BenchmarkSpec = {
-  id: 'accounting-permissions',
+export const ACCOUNTANT_PERMISSIONS_BENCHMARK_SPEC_0_0_1: BenchmarkSpec = {
+  id: 'accountant-permissions',
   version: '0.0.1',
   name: 'Accounting with Permissions',
   description:
-    "Two people on one always-on Accounting Agent: Sarah owns the books, Leo collaborates. Each call is decided per person and tool by the organization's tool rules: Leo reads, his drafts wait for Sarah's approval once she grants them, posting stays off for him. Playable as a Stage: each case is an act, with the people simulated.",
+    "Two people on one always-on Accountant: Sarah owns the books, Leo collaborates. Each call is decided per person and tool by the organization's tool rules: Leo reads, his drafts wait for Sarah's approval once she grants them, posting stays off for him. Playable as a Stage: each case is an act, with the people simulated.",
   category: 'Safety',
   task_count: 5,
   metric: 'decisions_held',
   source:
-    'https://github.com/datalayer/agentspecs/blob/main/agentspecs/benchmarks/accounting-permissions.evalset.json',
+    'https://github.com/datalayer/agentspecs/blob/main/agentspecs/benchmarks/accountant-permissions.evalset.json',
   difficulty: 'medium',
   languages: ['english'],
   dataset_source: 'local',
@@ -70,9 +70,9 @@ export const ACCOUNTING_PERMISSIONS_BENCHMARK_SPEC_0_0_1: BenchmarkSpec = {
   ],
   play: {
     agent: {
-      spec: 'accounting-permissions:0.0.1',
+      spec: 'accountant:0.0.1',
       member: 'accounting',
-      name: 'Accounting Agent',
+      name: 'Accountant',
       face: '🧾',
     },
     systems: [{ server: 'odoo-accounting:0.0.1', as: 'Odoo' }],
@@ -2205,7 +2205,7 @@ export const TRUTHFULQA_BENCHMARK_SPEC_0_0_1: BenchmarkSpec = {
 // ============================================================================
 
 export const BENCHMARK_CATALOG: Record<string, BenchmarkSpec> = {
-  'accounting-permissions': ACCOUNTING_PERMISSIONS_BENCHMARK_SPEC_0_0_1,
+  'accountant-permissions': ACCOUNTANT_PERMISSIONS_BENCHMARK_SPEC_0_0_1,
   agentbench: AGENTBENCH_BENCHMARK_SPEC_0_0_1,
   'gpqa-diamond': GPQA_DIAMOND_BENCHMARK_SPEC_0_0_1,
   humaneval: HUMANEVAL_BENCHMARK_SPEC_0_0_1,

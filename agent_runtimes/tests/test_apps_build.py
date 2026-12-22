@@ -564,3 +564,20 @@ def test_the_terminal_runs_an_applications_commands() -> None:
 
     asyncio.run(go())
     assert heard == ["as csv"]
+
+
+def test_a_rules_marker_is_written_as_it_is() -> None:
+    """A spec that drops the rules of the agent it extends (`!replace`) builds: the
+    marker is a string, kept, and a rule on one class still names it alone."""
+    from agent_runtimes.agents.build import _written
+
+    document = {
+        "rules": [
+            "!replace",
+            {"action": "Read the books", "applies_to": ["read"], "behaviour": "do_it"},
+        ]
+    }
+    assert _written(document)["rules"] == [
+        "!replace",
+        {"action": "Read the books", "applies_to": "read", "behaviour": "do_it"},
+    ]

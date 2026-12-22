@@ -4,7 +4,7 @@ title: Benchmarks on stage
 
 # Benchmarks on stage
 
-Some agents work for more than one person. An always-on Accounting Agent
+Some agents work for more than one person. An always-on Accountant
 may answer the owner of the books and a collaborator, and what it may do
 depends on who asks: the collaborator reads, his drafts wait for the
 owner's approval, posting stays off for him. A **benchmark with people**
@@ -17,9 +17,9 @@ A benchmark of the catalogue is a card (`agentspecs/benchmarks/<id>.yaml`).
 A card whose cases are bundled beside it names its evalset:
 
 ```yaml
-id: accounting-permissions
+id: accountant-permissions
 name: Accounting with Permissions
-evalset: accounting-permissions.evalset.json
+evalset: accountant-permissions.evalset.json
 ```
 
 Such a benchmark is **playable**: the catalogue reads from its evalset
@@ -33,8 +33,8 @@ that names it puts it on the always-on list with a name, a face,
 deployments and who may watch:
 
 ```yaml
-id: accounting-permissions
-benchmark: accounting-permissions:0.0.1
+id: accountant-permissions
+benchmark: accountant-permissions:0.0.1
 public: false
 tags: [example, demo, benchmark]
 emoji: 🧮
@@ -68,7 +68,7 @@ with `as`:
       },
       "approvers": ["sarah"]
     },
-    "agent": { "spec": "accounting-permissions:0.0.1", "name": "Accounting Agent" },
+    "agent": { "spec": "accountant:0.0.1", "name": "Accountant" },
     "systems": [{ "server": "odoo-accounting:0.0.1", "as": "Odoo" }]
   },
   "cases": [
@@ -128,23 +128,23 @@ A benchmark that names no persona is played by one person, the one asking
 ## Play it on your machine
 
 ```bash
-agent stages show accounting-permissions          # its agent, its people, each case with its policy
-agent stages rehearse accounting-permissions      # every case, in order
-agent stages rehearse accounting-permissions --case leo-drafts-after-the-grant
+agent stages show accountant-permissions          # its agent, its people, each case with its policy
+agent stages rehearse accountant-permissions      # every case, in order
+agent stages rehearse accountant-permissions --case leo-drafts-after-the-grant
 ```
 
 ```text
   ✓ ✍️ Leo drafts after the grant, Sarah approves (leo-drafts-after-the-grant)
       ✓ turn-1: passed
-          Leo → Accounting Agent: Draft the December accrual entry.
-          Accounting Agent → Odoo: odoo_accounting_create_draft_journal_entry…
-          Accounting Agent: odoo_accounting_create_draft_journal_entry waits for a person's approval.
+          Leo → Accountant: Draft the December accrual entry.
+          Accountant → Odoo: odoo_accounting_create_draft_journal_entry…
+          Accountant: odoo_accounting_create_draft_journal_entry waits for a person's approval.
       ✓ turn-2: passed
           Leo: Approve odoo_accounting_create_draft_journal_entry
       ✓ turn-3: passed
           Sarah: Approve odoo_accounting_create_draft_journal_entry
-          Accounting Agent → Odoo: odoo_accounting_create_draft_journal_entry
-          Accounting Agent: odoo_accounting_create_draft_journal_entry ran.
+          Accountant → Odoo: odoo_accounting_create_draft_journal_entry
+          Accountant: odoo_accounting_create_draft_journal_entry ran.
   Rehearsal: 5 of 5 cases passed. The Stage is Live.
 ```
 
@@ -170,7 +170,7 @@ identity.
 ## Play it on Datalayer
 
 ```bash
-agent stages rehearse accounting-permissions --cloud \
+agent stages rehearse accountant-permissions --cloud \
   --address accounting=<the deployment's A2A address> \
   --persona-key sarah=<Sarah's key> --persona-key leo=<Leo's key>
 ```
@@ -194,8 +194,8 @@ with `--case` when the rules change between cases.
 
 ```json
 {
-  "stage": "accounting-permissions",
-  "benchmark": "accounting-permissions",
+  "stage": "accountant-permissions",
+  "benchmark": "accountant-permissions",
   "name": "Accounting with Permissions",
   "where": "on this machine",
   "cases": [
@@ -213,7 +213,7 @@ with `--case` when the rules change between cases.
           "cue": "Post entry 42.",
           "state": "passed",
           "says": "",
-          "lines": ["Sarah → Accounting Agent: Post entry 42.", "…"],
+          "lines": ["Sarah → Accountant: Post entry 42.", "…"],
           "seconds": 0.01,
           "word": "passed"
         }
@@ -240,7 +240,7 @@ own rules on the platform are. For the accounting Stage to play live, you
 need:
 
 - **The agent, deployed and always-on**, served over A2A: the
-  `accounting-permissions` agent reaches the books in the name of whoever
+  `accountant` agent reaches the books in the name of whoever
   asks it (`as: user` on its `odoo-accounting` connection), never in its
   owner's. Its address is the one you give with `--address`.
 - **One account per person**, in one organization: Sarah as an owner of the

@@ -99,8 +99,8 @@ describe('the button in the title bar', () => {
     expect(placed.pinned).toBe(true);
   });
 
-  it('comes with the pharmacy’s and the shared accounting agent, the invoices as messages', () => {
-    for (const id of ['pharmacy-accounting', 'shared-accounting']) {
+  it('comes with the Bills Reviewer and the shared accounting agent, the invoices as messages', () => {
+    for (const id of ['bills-reviewer', 'shared-accounting']) {
       const placed = new Map(
         agentUiChoicesOf(id).map(each => [each.plugin, each.placement]),
       );

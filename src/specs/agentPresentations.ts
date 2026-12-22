@@ -62,17 +62,6 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
     presentation:
       'Work with Odoo accounting data to reconcile invoices and payments, analyze\njournal balances, and prepare close-ready summaries.\n\n- Reads your Odoo books: invoices, payments, journals and ledgers\n- Lists unpaid invoices and the customers behind them\n- Matches payments against open invoices and flags what does not reconcile\n- Prepares a close summary with the balances that moved\n- Changes nothing in the books without a person\n\n[Watch it in the Sales and Accounting Stage](/stages?stage=sales-and-accounting)',
   },
-  'accounting-permissions': {
-    id: 'accounting-permissions',
-    version: '0.0.1',
-    name: 'Accounting Agent',
-    emoji: '📒',
-    description:
-      "Reads invoices, drafts journal entries and posts them in Odoo, in the name of the person who asks: what each person may do is the organization's tool rules, decided at the gateway for each call.",
-    tagline: 'Matches payments, checks balances',
-    presentation:
-      'Work with Odoo accounting data to reconcile invoices and payments, analyze\njournal balances, and prepare close-ready summaries.\n\n- Reads your Odoo books: invoices, payments, journals and ledgers\n- Lists unpaid invoices and the customers behind them\n- Matches payments against open invoices and flags what does not reconcile\n- Prepares a close summary with the balances that moved\n- Changes nothing in the books without a person\n\n[Watch it in the Sales and Accounting Stage](/stages?stage=sales-and-accounting)',
-  },
   'belgian-federal': {
     id: 'belgian-federal',
     version: '0.0.1',

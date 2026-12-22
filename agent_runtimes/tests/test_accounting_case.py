@@ -502,7 +502,7 @@ async def test_the_catalogues_accounting_agent_reaches_the_books_as_itself_for_e
 
 
 #: The agent's A2A route on this runtime, as the gate admits a key granted to it.
-ROUTE = "accounting-permissions"
+ROUTE = "accountant"
 
 
 def persona_key(

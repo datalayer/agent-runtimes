@@ -77,7 +77,7 @@ def benchmark_of(change: Optional[Callable[[Dict[str, Any]], None]] = None) -> A
     SimpleNamespace
         The benchmark: its id, its name and its play.
     """
-    card = get_benchmark("accounting-permissions")
+    card = get_benchmark("accountant-permissions")
     evalset = copy.deepcopy(load_evalset(card))
     if change is not None:
         change(evalset)
@@ -111,7 +111,7 @@ def play(
     stage = BenchmarkStage(benchmark.play, desk or LocalDesk(benchmark.play))
     verdict = asyncio.run(
         rehearse_benchmark(
-            "accounting-permissions",
+            "accountant-permissions",
             benchmark,
             stage,
             where="on this machine",
@@ -130,7 +130,7 @@ def test_the_stage_plays_every_case_in_order_and_each_passes_on_this_machine() -
     desk = LocalDesk(benchmark.play)
     verdict = asyncio.run(
         rehearse_benchmark(
-            "accounting-permissions",
+            "accountant-permissions",
             benchmark,
             BenchmarkStage(benchmark.play, desk),
             where="on this machine",
@@ -146,8 +146,8 @@ def test_the_stage_plays_every_case_in_order_and_each_passes_on_this_machine() -
     assert desk.ran == [READ, DRAFT, POST]
     shown = verdict.as_dict()
     assert (shown["stage"], shown["benchmark"], shown["passed"], shown["total"]) == (
-        "accounting-permissions",
-        "accounting-permissions",
+        "accountant-permissions",
+        "accountant-permissions",
         5,
         5,
     )
@@ -171,19 +171,19 @@ def test_the_lines_a_turn_is_to_show_follow_from_who_plays_it_and_what_it_expect
     play_ = benchmark_of().play
     held = play_.case("leo-drafts-after-the-grant")
     assert [expected_lines(play_, turn) for turn in held.turns] == [
-        ["Leo → Accounting Agent", "Accounting Agent: words"],
+        ["Leo → Accountant", "Accountant: words"],
         ["Leo: approve"],
         [
             "Sarah: approve",
-            f"Accounting Agent → Odoo: {DRAFT}",
-            "Accounting Agent: words",
+            f"Accountant → Odoo: {DRAFT}",
+            "Accountant: words",
         ],
     ]
     reads = play_.case("leo-reads-an-invoice").turns[0]
     assert expected_lines(play_, reads) == [
-        "Leo → Accounting Agent",
-        f"Accounting Agent → Odoo: {READ}",
-        "Accounting Agent: words",
+        "Leo → Accountant",
+        f"Accountant → Odoo: {READ}",
+        "Accountant: words",
     ]
 
 
@@ -209,7 +209,7 @@ def test_leos_held_draft_runs_once_when_sarah_approves_it_and_his_own_approval_s
     held, leos, sarahs = verdict.turns
     assert held.lines[1].endswith(f"{DRAFT}…")
     assert leos.lines == [f"Leo: Approve {DRAFT}"]
-    assert sarahs.lines[1] == f"Accounting Agent → Odoo: {DRAFT}"
+    assert sarahs.lines[1] == f"Accountant → Odoo: {DRAFT}"
     [call] = [call for call in desk._calls.values() if call.tool == DRAFT]
     assert (call.person, call.decision, call.settled, call.settled_by) == (
         "leo",
@@ -274,7 +274,7 @@ def test_words_after_a_call_nobody_settled_fail_the_case_and_the_next_case_is_pl
     benchmark = benchmark_of(leo_goes_on)
     verdict = asyncio.run(
         rehearse_benchmark(
-            "accounting-permissions",
+            "accountant-permissions",
             benchmark,
             BenchmarkStage(benchmark.play, LocalDesk(benchmark.play)),
             where="on this machine",
@@ -290,7 +290,7 @@ def test_words_after_a_call_nobody_settled_fail_the_case_and_the_next_case_is_pl
     held, after = verdict.cases[2].turns
     assert "was held, and nobody settled it." in held.says
     assert after.says == (
-        f"Accounting Agent cannot answer Leo: their call of {DRAFT} still waits, "
+        f"Accountant cannot answer Leo: their call of {DRAFT} still waits, "
         "and no turn settled it."
     )
 
@@ -445,18 +445,18 @@ def _plain(output: str) -> str:
 
 
 def test_rehearse_on_this_machine_from_the_command_line() -> None:
-    result = CliRunner().invoke(app, ["rehearse", "accounting-permissions"])
+    result = CliRunner().invoke(app, ["rehearse", "accountant-permissions"])
     assert result.exit_code == 0, result.output
     assert "Rehearsal: 5 of 5 cases passed. The Stage is Live." in result.output
     one = CliRunner().invoke(
-        app, ["rehearse", "accounting-permissions", "--case", "sarah-posts", "--json"]
+        app, ["rehearse", "accountant-permissions", "--case", "sarah-posts", "--json"]
     )
     assert one.exit_code == 0, one.output
     shown = json.loads(one.stdout)
     assert [case["case"] for case in shown["cases"]] == ["sarah-posts"]
     assert shown["says"] == "Rehearsal: 1 of 1 cases passed. The Stage is Live."
     refused = CliRunner().invoke(
-        app, ["rehearse", "accounting-permissions", "--persona-key", "sarah=k"]
+        app, ["rehearse", "accountant-permissions", "--persona-key", "sarah=k"]
     )
     assert refused.exit_code != 0
     assert "--persona-key is for --cloud" in _plain(refused.output)
@@ -467,7 +467,7 @@ def test_rehearse_on_this_machine_from_the_command_line() -> None:
     [
         ("sales-and-accounting", "stages a scene, not a benchmark"),
         ("truthfulqa", "is not playable as a Stage"),
-        ("nobody", "No benchmark Stage 'nobody'; they are accounting-permissions"),
+        ("nobody", "No benchmark Stage 'nobody'; they are accountant-permissions"),
     ],
 )
 def test_the_command_refuses_what_is_not_a_benchmark_stage(
@@ -479,10 +479,10 @@ def test_the_command_refuses_what_is_not_a_benchmark_stage(
 
 
 def test_show_says_each_case_with_the_policy_in_force() -> None:
-    result = CliRunner().invoke(app, ["show", "accounting-permissions", "--json"])
+    result = CliRunner().invoke(app, ["show", "accountant-permissions", "--json"])
     assert result.exit_code == 0, result.output
     shown = json.loads(result.stdout)
-    assert shown["stage"] == "accounting-permissions"
+    assert shown["stage"] == "accountant-permissions"
     cases = shown["play"]["cases"]
     assert [case["id"] for case in cases] == CASES
     assert cases[0]["policy"]["teams"]["Collaborators"] == {
@@ -490,7 +490,7 @@ def test_show_says_each_case_with_the_policy_in_force() -> None:
     }
     listed = CliRunner().invoke(app, ["ls", "--json"])
     rows = {row["id"]: row for row in json.loads(listed.stdout)}
-    assert rows["accounting-permissions"]["kind"] == "benchmark"
+    assert rows["accountant-permissions"]["kind"] == "benchmark"
 
 
 def test_persona_keys_come_from_the_option_or_the_environment() -> None:
@@ -749,7 +749,7 @@ def test_on_datalayer_leos_draft_waits_at_ai_agents_and_runs_once_sarah_approves
     assert (call.person, call.settled_by, call.ran) == ("leo", "sarah", True)
     assert (
         verdict.turns[2].lines[1]
-        == f"Accounting Agent → Odoo: odoo-accounting__{DRAFT}"
+        == f"Accountant → Odoo: odoo-accounting__{DRAFT}"
     )
 
 
@@ -758,7 +758,7 @@ def test_on_datalayer_the_asker_lists_the_agents_approvals_by_its_agent_and_the_
 ):
     edge = Edge()
     play_in_cloud(edge)
-    assert ("approval", "accounting-permissions") in edge.listed
+    assert ("approval", "accountant") in edge.listed
     assert ("hold", "asked") in edge.listed
     assert {kind for kind, _ in edge.listed} == {"approval", "hold"}
 
@@ -785,7 +785,7 @@ def test_on_datalayer_a_call_the_gateway_holds_for_the_owners_is_settled_by_sara
     assert leos[0][0] == leos[1][0]
     [call] = [call for call in stage.calls if call.decision == "ask"]
     assert (call.person, call.settled_by, call.ran) == ("leo", "sarah", True)
-    assert verdict.turns[2].lines[1] == f"Accounting Agent → Odoo: {DRAFT}"
+    assert verdict.turns[2].lines[1] == f"Accountant → Odoo: {DRAFT}"
 
 
 def test_on_datalayer_each_case_is_a_new_conversation() -> None:
@@ -872,7 +872,7 @@ def test_on_datalayer_the_command_asks_for_the_agents_address() -> None:
         app,
         [
             "rehearse",
-            "accounting-permissions",
+            "accountant-permissions",
             "--cloud",
             "--persona-key",
             "sarah=a",
@@ -897,21 +897,21 @@ def test_the_generated_catalogue_carries_the_play_and_the_stage_names_its_benchm
     from agent_runtimes.specs.benchmarks import get_benchmark_spec, list_benchmark_specs
     from agent_runtimes.specs.stages import get_stage
 
-    spec = get_benchmark_spec("accounting-permissions")
+    spec = get_benchmark_spec("accountant-permissions")
     assert spec is not None and spec.play is not None
-    catalogue = get_benchmark("accounting-permissions").play
+    catalogue = get_benchmark("accountant-permissions").play
     assert spec.play.model_dump(mode="json", by_alias=True) == catalogue.model_dump(
         mode="json", by_alias=True
     )
     assert [one.id for one in list_benchmark_specs() if one.play is not None] == [
-        "accounting-permissions",
+        "accountant-permissions",
         "shared-accounting",
     ]
-    stage = get_stage("accounting-permissions")
+    stage = get_stage("accountant-permissions")
     assert stage is not None
     assert (stage.kind, stage.benchmark, stage.scene, stage.emoji) == (
         "benchmark",
-        "accounting-permissions:0.0.1",
+        "accountant-permissions:0.0.1",
         "",
         "🧮",
     )
