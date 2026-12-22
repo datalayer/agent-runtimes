@@ -153,7 +153,7 @@ def test_messages_prints_each_turn_with_its_authors_name_and_uid(
     assert result.exit_code == 0, result.output
     lines = result.stdout.splitlines()
     assert lines[0] == f"{address}  open  bob's  joinable"
-    assert "Bob Smith (bob): Hello from bob" in lines
+    assert "🐢 Bob Smith (bob): Hello from bob" in lines
     assert any(line.startswith("agent: ") for line in lines)
     as_json = json.loads(
         runner.invoke(command.app, ["messages", address, "--json"]).stdout
@@ -170,14 +170,14 @@ def test_the_owner_joins_and_posts_as_themselves(
     address = f"{agent_uid_of('notes-assistant')}:{uid('cli-bob')}"
     result = runner.invoke(command.app, ["join", address, "--say", "Ada joins in"])
     assert result.exit_code == 0, result.output
-    assert "Bob Smith (bob): Hello from bob" in result.stdout
+    assert "🐢 Bob Smith (bob): Hello from bob" in result.stdout
     assert any(line.startswith("agent: ") for line in result.stdout.splitlines()[2:])
     thread = remote.get(f"{S()}/{uid('cli-bob')}/messages", headers=as_("bob")).json()
     users = [m for m in thread["messages"] if m["role"] == "user"]
     assert [m["author"]["uid"] for m in users] == ["bob", "ada"]
     # Read again, Ada's message is said as hers.
     again = runner.invoke(command.app, ["messages", address])
-    assert "Ada Lovelace (ada): Ada joins in" in again.stdout
+    assert "🦊 Ada Lovelace (ada): Ada joins in" in again.stdout
 
 
 def test_join_is_refused_to_anybody_but_the_owner(

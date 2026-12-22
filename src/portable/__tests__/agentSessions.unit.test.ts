@@ -174,7 +174,13 @@ describe('what the runtime answers', () => {
   });
 
   it('keeps who wrote each person’s message of an export, by uid, and none for one kept before authors', () => {
-    const ada = { kind: 'person', uid: '01ADA', name: 'Ada', handle: 'ada' };
+    const ada = {
+      kind: 'person',
+      uid: '01ADA',
+      name: 'Ada',
+      handle: 'ada',
+      emoji: '🦊',
+    };
     const bob = { kind: 'person', uid: '01BOB', name: 'Bob', handle: null };
     const asked = (content: string, metadata?: unknown) => ({
       kind: 'request',
@@ -375,7 +381,13 @@ describe('everyone’s sessions, for the agent’s owner', () => {
             role: 'user',
             content: 'Hi',
             name: 'Bob',
-            author: { kind: 'person', uid: 'bob', name: 'Bob', handle: 'bob' },
+            author: {
+              kind: 'person',
+              uid: 'bob',
+              name: 'Bob',
+              handle: 'bob',
+              emoji: '🐢',
+            },
           },
           { id: 'm2', role: 'assistant', content: 'Hello Bob' },
           {
@@ -422,9 +434,16 @@ describe('everyone’s sessions, for the agent’s owner', () => {
     });
     expect(read).not.toHaveProperty('readonly');
     expect(read.messages.map(one => [one.id, one.author])).toEqual([
-      ['m1', { kind: 'person', uid: 'bob', name: 'Bob', handle: 'bob' }],
+      [
+        'm1',
+        { kind: 'person', uid: 'bob', name: 'Bob', handle: 'bob', emoji: '🐢' },
+      ],
       ['m2', undefined],
-      ['m3', { kind: 'person', uid: 'ada', name: 'Ada', handle: null }],
+      // Ada's, stamped before emojis: none.
+      [
+        'm3',
+        { kind: 'person', uid: 'ada', name: 'Ada', handle: null, emoji: '' },
+      ],
       ['m4', null],
     ]);
     expect(await sessions.thread(SESSION)).toMatchObject({

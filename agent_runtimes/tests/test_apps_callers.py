@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from typing import Any, List
+from typing import Any, Dict, List, Optional, Tuple
 
 import jwt
 import pytest
@@ -38,15 +38,19 @@ def token(**claims: Any) -> str:
 
 
 class Platform:
-    """IAM and Spacer, as the runtime sees them: an answer per address."""
+    """IAM and Spacer, as the runtime sees them: an answer per address,
+    IAM's whoami with the person's ``profile``."""
 
-    def __init__(self, status: int = 200):
+    def __init__(self, status: int = 200, profile: Optional[Dict[str, Any]] = None):
         self.status = status
+        self.profile = profile or {}
         self.asked: List[str] = []
 
-    async def __call__(self, url: str, bearer: str) -> int:
+    async def __call__(self, url: str, bearer: str) -> Tuple[int, Dict[str, Any]]:
         self.asked.append(url)
-        return self.status
+        if self.status != 200 or not url.endswith("/whoami"):
+            return self.status, {}
+        return self.status, {"success": True, "profile": dict(self.profile)}
 
 
 @pytest.fixture(autouse=True)
@@ -65,6 +69,18 @@ def test_a_person_is_whom_iam_accepts_and_is_asked_once() -> None:
     assert (caller.kind, caller.uid) == ("person", "u1")
     asyncio.run(verifier.verify(person))
     assert platform.asked == ["http://iam/api/iam/v1/whoami"]
+
+
+def test_a_persons_emoji_is_what_iams_whoami_says_of_them() -> None:
+    """Their token carries no emoji: IAM's whoami, asked as the token is
+    verified, says the one they chose (``profile.emoji_s``), none as ``""``."""
+    chose = CallerVerifier(fetch=Platform(profile={"uid": "u1", "emoji_s": "🦊"}))
+    assert asyncio.run(chose.verify(token(sub="u1"))).emoji == "🦊"
+    none = CallerVerifier(fetch=Platform(profile={"uid": "u2"}))
+    assert asyncio.run(none.verify(token(sub="u2"))).emoji == ""
+    # A token's own claim is never read for it.
+    claimed = token(sub="u3", user={"handle": "u3", "emoji": "🐍"})
+    assert asyncio.run(none.verify(claimed)).emoji == ""
 
 
 def test_a_principals_own_token_is_a_principal_never_a_person() -> None:

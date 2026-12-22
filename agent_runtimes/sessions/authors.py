@@ -7,7 +7,12 @@ A session is its creator's, and the agent's owner joins it and posts in it
 too (`routes.agentspecs._may_drive`): each of the person's messages says who
 posted it, as ``metadata["author"]`` on the `ModelRequest` that carries it::
 
-    {"kind": "person" | "local", "uid": str, "name": str, "handle": str | null}
+    {"kind": "person" | "local", "uid": str, "name": str, "handle": str | null,
+     "emoji": str}
+
+``emoji`` is the one the person chose for their profile (IAM's ``emoji``,
+as their token says it), ``""`` when they chose none: the chat and the CLI
+lead each of their messages with it.
 
 It is stamped here, on the server, from the authorized caller of the
 request that posted the turn — never from what a client sent: a client's
@@ -45,7 +50,7 @@ def author_of(caller: Any) -> Optional[Dict[str, Any]]:
     Returns
     -------
     dict or None
-        ``{kind, uid, name, handle}`` for a person signed in, or the machine
+        ``{kind, uid, name, handle, emoji}`` for a person signed in, or the machine
         itself (``local``); ``None`` for anybody else (a visitor, an embed's
         visitor, a host, a principal): their messages carry no author.
     """
@@ -57,6 +62,7 @@ def author_of(caller: Any) -> Optional[Dict[str, Any]]:
         "uid": str(getattr(caller, "uid", "") or ""),
         "name": str(getattr(caller, "name", "") or ""),
         "handle": str(getattr(caller, "handle", "") or "") or None,
+        "emoji": str(getattr(caller, "emoji", "") or ""),
     }
 
 

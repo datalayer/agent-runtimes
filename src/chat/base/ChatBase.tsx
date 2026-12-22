@@ -896,8 +896,12 @@ function ChatBaseInner({
       uid,
       name: viewer.displayName || viewer.handle || uid,
       handle: viewer.handle || null,
+      // Their profile's emoji leads their messages, as it leads the others'.
+      emoji: viewer.emoji || '',
     };
   }, [viewer]);
+  const viewerAuthorRef = useRef(viewerAuthor);
+  viewerAuthorRef.current = viewerAuthor;
   // The platform's approvals stream takes its own token when the protocol
   // names one (`aiAgentsToken`, `null` for none): a host's token for its own
   // server is not presented there.
@@ -2552,6 +2556,38 @@ function ChatBaseInner({
       }
       uiStepsRef.current = next.steps;
       const routed = next.routed;
+      if (routed.to === 'said') {
+        /*
+         * What another person in the session posted, and the agent's
+         * answer to them, told to everybody connected as their turn ended:
+         * drawn here, with its author. A turn of the viewer's own came on
+         * their run already, and a message drawn already (the thread read
+         * it) is not drawn twice.
+         */
+        const said = routed.said;
+        if (said.by === (viewerAuthorRef.current?.uid ?? '')) return;
+        if (conversationRef.current.items.some(item => item.id === said.id)) {
+          return;
+        }
+        if (said.author) {
+          const author = said.author;
+          changeLayer(kept => ({
+            ...kept,
+            extras: new Map(kept.extras).set(said.id, {
+              createdAt: new Date(),
+              author,
+            }),
+          }));
+        }
+        reduce({
+          type: 'MESSAGE_SAID',
+          messageId: said.id,
+          role: said.role,
+          text: said.text,
+          streaming: false,
+        });
+        return;
+      }
       if (routed.to === 'window') {
         // For the page it sits in, outside the conversation.
         tellAgentWindow(routed.data);

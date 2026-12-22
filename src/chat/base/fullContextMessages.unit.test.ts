@@ -62,7 +62,13 @@ describe('a conversation drawn from the agent it is held by', () => {
         {
           role: 'user',
           content: 'Is the jacket in stock?',
-          author: { kind: 'person', uid: 'bob', name: 'Bob', handle: 'bob' },
+          author: {
+            kind: 'person',
+            uid: 'bob',
+            name: 'Bob',
+            handle: 'bob',
+            emoji: '🐢',
+          },
         },
         { role: 'assistant', content: 'Yes.' },
         {
@@ -74,9 +80,9 @@ describe('a conversation drawn from the agent it is held by', () => {
       ],
     });
     expect(messages.map(one => one.author)).toEqual([
-      { kind: 'person', uid: 'bob', name: 'Bob', handle: 'bob' },
+      { kind: 'person', uid: 'bob', name: 'Bob', handle: 'bob', emoji: '🐢' },
       undefined,
-      { kind: 'person', uid: 'ada', name: 'Ada', handle: null },
+      { kind: 'person', uid: 'ada', name: 'Ada', handle: null, emoji: '' },
       null,
     ]);
   });

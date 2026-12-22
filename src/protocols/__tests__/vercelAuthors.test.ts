@@ -22,7 +22,13 @@ describe('a Vercel AI message of a history', () => {
         role: 'user',
         parts: [{ type: 'text', text: 'Is it in stock?' }],
         metadata: {
-          author: { kind: 'person', uid: 'bob', name: 'Bob', handle: 'bob' },
+          author: {
+            kind: 'person',
+            uid: 'bob',
+            name: 'Bob',
+            handle: 'bob',
+            emoji: '🐢',
+          },
         },
       },
       {
@@ -52,13 +58,13 @@ describe('a Vercel AI message of a history', () => {
       [
         'u1',
         'Is it in stock?',
-        { kind: 'person', uid: 'bob', name: 'Bob', handle: 'bob' },
+        { kind: 'person', uid: 'bob', name: 'Bob', handle: 'bob', emoji: '🐢' },
       ],
       ['a1', 'Yes.', undefined],
       [
         'u2',
         'Thanks',
-        { kind: 'local', uid: 'local', name: 'You', handle: null },
+        { kind: 'local', uid: 'local', name: 'You', handle: null, emoji: '' },
       ],
       ['u3', 'Before authors', null],
       null,

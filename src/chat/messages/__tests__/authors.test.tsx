@@ -8,8 +8,9 @@
  * stamped it. When the agent's owner joins another person's session, both
  * write in it: each message is drawn with its own author's face and name.
  * Outside core's query context (here) the name is the runtime's and the
- * face its initials. A message with no author, or `null` (stored before
- * authors), keeps today's look.
+ * face its initials — or the emoji the person chose for their profile,
+ * which leads their messages when they chose one. A message with no author,
+ * or `null` (stored before authors), keeps today's look.
  */
 
 // @vitest-environment jsdom
@@ -74,13 +75,20 @@ describe('a message’s author', () => {
           uid: 'bob',
           name: 'Bob Marley',
           handle: 'bob',
+          emoji: '',
         },
       }),
       message({ id: 'm2', role: 'assistant', content: 'Yes, in size L.' }),
       message({
         id: 'm3',
         content: 'Joining to help.',
-        author: { kind: 'person', uid: 'ada', name: 'Ada', handle: null },
+        author: {
+          kind: 'person',
+          uid: 'ada',
+          name: 'Ada',
+          handle: null,
+          emoji: '',
+        },
       }),
     ]);
     const names = Array.from(
@@ -102,6 +110,46 @@ describe('a message’s author', () => {
     ]);
     // The answer has no author.
     expect(container.textContent).toContain('Yes, in size L.');
+    await act(async () => root.unmount());
+  });
+
+  it('leads a person’s message with the emoji they chose, their initials otherwise', async () => {
+    const { container, root } = await render([
+      message({
+        id: 'm1',
+        content: 'Can we pay it?',
+        author: {
+          kind: 'person',
+          uid: 'leo',
+          name: 'Leo Martin',
+          handle: 'leo',
+          emoji: '🦊',
+        },
+      }),
+      message({
+        id: 'm2',
+        content: 'Approved.',
+        author: {
+          kind: 'person',
+          uid: 'sarah',
+          name: 'Sarah Kim',
+          handle: 'sarah',
+          emoji: '',
+        },
+      }),
+    ]);
+    const faces = Array.from(
+      container.querySelectorAll('[data-message-author-avatar]'),
+    ).map(each => [
+      each.getAttribute('data-message-author-avatar'),
+      each.getAttribute('data-message-author-emoji'),
+      each.getAttribute('aria-label'),
+      each.textContent,
+    ]);
+    expect(faces).toEqual([
+      ['leo', '🦊', 'Leo Martin', '🦊'],
+      ['sarah', null, 'Sarah Kim', 'SK'],
+    ]);
     await act(async () => root.unmount());
   });
 

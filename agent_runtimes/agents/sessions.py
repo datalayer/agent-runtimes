@@ -47,6 +47,9 @@ and never said to the model.
 What the code shows besides its text — what its answers show, its steps,
 its elements, its messages' authors, its window messages — is said as
 ``reactor.ui`` ops on the session's ui socket (`UI_HUB`, RU-W),
+and so is every message a turn added, once it ended (`SAID_KEY`): each
+person connected to the session — its opener, the agent's owner who joined
+it — reads what the others said and what the agent answered them,
 and the presses of what they offer come up it, checked, each waiting for the
 run that names it (``forwardedProps.agent.press``).
 
@@ -718,6 +721,12 @@ WINDOW_MESSAGE = "message"
 def _shows_id(message_id: str) -> str:
     """The display of what a message shows."""
     return f"{message_id}-shows"
+
+
+#: The key of a ``meta`` op's body that carries a message a turn added
+#: (`LiveSession.tell_said`): ``{said: {id, role, content, name?, author?},
+#: by: <the turn's poster's uid>}``.
+SAID_KEY = "said"
 
 
 #: Who posts the turn the current request drives: set by the route that
@@ -1641,6 +1650,8 @@ class LiveSession:
         turns_before = self.turns
         # Who posted it: the person's messages of the turn are theirs.
         author = author_of(request_poster(self))
+        # What the conversation said before it: the rest is told as it ends.
+        before = self.said_ids()
 
         async def runner() -> None:
             """The turn, framed, its failure said on the stream."""
@@ -1717,6 +1728,8 @@ class LiveSession:
                         )
                     # What the platform is told of the turn (`sessions.events`).
                     self._told_of_turn(failed, turns_before, token)
+                    # What everybody connected reads of it (`tell_said`).
+                    self.tell_said(before, author)
                 # Whatever became of the turn — a spoken one is cancelled
                 # when the person speaks over it — the next is its opener's
                 # way again, never this one's.
@@ -1945,6 +1958,57 @@ class LiveSession:
         carries the conversation's text only.
         """
         UI_HUB.emit(op)
+
+    def said_ids(self) -> Set[str]:
+        """The ids of the messages the conversation says now, as
+        `thread_of` says them: what a turn's end does not tell again.
+
+        Returns
+        -------
+        set of str
+            The AG-UI ids of its messages.
+        """
+        return {str(said.get("id") or "") for said in thread_of(self.messages)}
+
+    def tell_said(self, before: Set[str], author: Optional[Dict[str, Any]]) -> None:
+        """Tell everybody connected to the session each message a turn added:
+        a ``meta`` op on its ui socket per message not in ``before``, its
+        body ``{said: <the message as thread_of says it>, by: <the uid of
+        the turn's poster>}``. The run stream reaches only who posted the
+        turn; the others — its opener, the agent's owner who joined it —
+        read the person's message, its author with it, and the agent's
+        answer here. Who posted it has them already from the run, and
+        leaves the turn ``by`` them.
+
+        Never fails the turn it tells of: what goes wrong is logged.
+
+        Parameters
+        ----------
+        before : set of str
+            The ids said before the turn (`said_ids`).
+        author : dict or None
+            The turn's poster (`sessions.authors.author_of`); ``None`` for
+            a caller stamped none (``by`` is then ``""``).
+        """
+        by = str((author or {}).get("uid") or "")
+        try:
+            for said in thread_of(self.messages):
+                message_id = str(said.get("id") or "")
+                if not message_id or message_id in before:
+                    continue
+                self.show_op(
+                    MetaOp(
+                        scope=self.uid,
+                        id=message_id,
+                        body={SAID_KEY: said, "by": by},
+                    )
+                )
+        except Exception as error:  # noqa: BLE001 - telling never fails a turn
+            logger.warning(
+                "Session %s: what its turn said was not told: %s",
+                self.uid,
+                redact(str(error)),
+            )
 
     # --- what its answers offer -----------------------------------
 
@@ -3132,6 +3196,7 @@ class LiveSession:
             run_id=_new_id(),
             author=author_of(request_poster(self)),
             remembering=self.memory_token(bearer),
+            before=self.said_ids(),
         )
         self._title_from_turn(asked)
         self._chat_runs[turn.run_id] = turn
@@ -3206,6 +3271,7 @@ class LiveSession:
         await self.recorder.settled(self.uid)
         self._run_id = turn.run_id
         self._told_of_turn(failed, turn.turns_before, turn.bearer)
+        self.tell_said(turn.before, turn.author)
 
     def run_token(self, bearer: str) -> str:
         """The token a run of the session carries: the request's, but in a
@@ -3622,6 +3688,8 @@ class ChatTurn:
     author: Optional[Dict[str, Any]] = None
     #: The token its memory is asked with: its opener's (`LiveSession.memory_token`).
     remembering: str = ""
+    #: The ids of the messages said before it (`LiveSession.said_ids`).
+    before: Set[str] = field(default_factory=set)
     #: Whether the session cancelled it (`stop`): stopped, interrupted, ended.
     stopped: bool = field(default=False, init=False)
     _ended: bool = field(default=False, init=False, repr=False)
@@ -4446,6 +4514,7 @@ __all__ = [
     "MAX_PRESSES",
     "QUESTION_DISPLAY_TYPE",
     "STEP_DISPLAY_TYPE",
+    "SAID_KEY",
     "UI_HUB",
     "WINDOW_MESSAGE",
     "LiveSession",

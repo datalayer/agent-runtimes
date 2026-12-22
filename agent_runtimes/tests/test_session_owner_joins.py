@@ -4,7 +4,7 @@
 """The agent's owner joins every person's session of it, and posts in it.
 
 Each of the person's messages says who posted it (``author``: ``{kind,
-uid, name, handle}``), stamped on the server from the request's caller and
+uid, name, handle, emoji}``), stamped on the server from the request's caller and
 never from what a client said; a message kept before authors were stamped
 says ``null``. Listed for the owner, another person's session is
 ``joinable``; anybody else drives nothing of it, as before. A joined
@@ -58,17 +58,31 @@ from agent_runtimes.tests.test_session_owner_reads import (  # noqa: F401 - fixt
 )
 
 NAMES = {"ada": "Ada Lovelace", "bob": "Bob Smith", "carol": "Carol Jones"}
+#: The emoji each chose for their profile: Carol chose none.
+EMOJIS = {"ada": "🦊", "bob": "🐢", "carol": ""}
 
 
 def _author(person: str) -> Dict[str, Any]:
-    return {"kind": "person", "uid": person, "name": NAMES[person], "handle": person}
+    return {
+        "kind": "person",
+        "uid": person,
+        "name": NAMES[person],
+        "handle": person,
+        "emoji": EMOJIS[person],
+    }
 
 
 class NamingVerifier:
-    """Each token is the person it names, with their name and handle."""
+    """Each token is the person it names, with their name, handle and emoji."""
 
     async def verify(self, token: str, agentspec_uid: str = "") -> Caller:
-        return Caller(kind="person", uid=token, name=NAMES.get(token, ""), handle=token)
+        return Caller(
+            kind="person",
+            uid=token,
+            name=NAMES.get(token, ""),
+            handle=token,
+            emoji=EMOJIS.get(token, ""),
+        )
 
 
 @pytest.fixture(autouse=True)
@@ -287,6 +301,11 @@ def test_a_vercel_chat_is_stamped_with_its_poster_whatever_it_says(
     post("ada", ["Bob asks", "Ada asks"], [first])
     thread = web.get(f"{S(AGENT)}/{chat}/messages", headers=as_("bob")).json()
     assert [m["author"] for m in _users(thread)] == [_author("bob"), _author("ada")]
+    # Ada's turn over Vercel AI is told to whoever else is connected too.
+    adas = [op for op in _said(chat) if op.body["by"] == "ada"]
+    assert [op.body["said"]["role"] for op in adas][:1] == ["user"]
+    assert adas[0].body["said"]["author"] == _author("ada")
+    assert "assistant" in {op.body["said"]["role"] for op in adas}
     kept = sessions_of(AGENT)
     assert kept is not None
     assert asyncio.run(kept.get(chat)).scope == "bob"
@@ -317,7 +336,13 @@ def test_authors_are_stamped_inside_a_turn_alone() -> None:
         stamp_asked([asked, answered])
     assert asked.metadata == {
         "id": "u1",
-        "author": {"kind": "person", "uid": "ada", "name": "Ada", "handle": None},
+        "author": {
+            "kind": "person",
+            "uid": "ada",
+            "name": "Ada",
+            "handle": None,
+            "emoji": "",
+        },
     }
     assert answered.metadata == {"id": "a1"}
     # A caller stamped none takes away what a client said.
@@ -395,3 +420,44 @@ def test_a_codes_questions_answered_say_who_answered_after_the_opener(
         "Why people leave after the trial.",
     ]
     assert [m["author"] for m in users] == [_author("ada")] * 3
+
+
+def _said(scope: str) -> List[Any]:
+    """The said ops the session told everybody connected, in order."""
+    return [
+        frame.op
+        for frame in held_sessions.UI_HUB.ops(scope)
+        if frame.op.op == "meta" and held_sessions.SAID_KEY in frame.op.body
+    ]
+
+
+def test_what_a_turn_said_is_told_to_everybody_connected_with_its_author(
+    owned: Runtime,
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    """The run stream reaches only who posted the turn: as it ends, each
+    message it added is told on the session's ui socket — the person's with
+    its author, emoji and all, and the agent's answer — each ``by`` the
+    turn's poster, each once, under its id in the thread."""
+    _open(remote, "said-bob", "bob")
+    bob = uid("said-bob")
+    opened = _said(bob)
+    assert opened and {op.body["by"] for op in opened} == {"bob"}
+    assert opened[0].body["said"]["role"] == "user"
+    assert opened[0].body["said"]["author"] == _author("bob")
+    at = f"{S()}/{bob}"
+    events_of(
+        remote.post(f"{at}/messages", headers=as_("ada"), json={"text": "Ada joins in"})
+    )
+    told = _said(bob)[len(opened) :]
+    asked, *answered = told
+    assert asked.body["said"]["content"].split("\n")[0] == "Ada joins in"
+    assert asked.body["said"]["author"] == _author("ada")
+    assert asked.body["said"]["author"]["emoji"] == "🦊"
+    assert {op.body["by"] for op in told} == {"ada"}
+    assert answered and {op.body["said"]["role"] for op in answered} == {"assistant"}
+    assert all("author" not in op.body["said"] for op in answered)
+    # Each op is named by its message, said once, as the thread says them.
+    thread = remote.get(f"{at}/messages", headers=as_("bob")).json()
+    assert [op.id for op in _said(bob)] == [m["id"] for m in thread["messages"]]
+    assert all(op.id == op.body["said"]["id"] for op in _said(bob))

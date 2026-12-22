@@ -156,7 +156,10 @@ async def test_a_choice_is_shown_with_buttons_and_a_press_answers_it() -> None:
     # answered it, and offers nothing any more.
     assert isinstance(live.messages[-1], ModelRequest)
     assert sessions._words_of(live.messages[-1]) == "Yes"
-    patch = sessions.UI_HUB.ops(live.uid)[-1].op.model_dump(mode="json")
+    # The display answered (what the turn said is told beside it).
+    patch = [f for f in sessions.UI_HUB.ops(live.uid) if f.op.op == "patch"][
+        -1
+    ].op.model_dump(mode="json")
     assert (patch["op"], patch["id"]) == ("patch", display["id"])
     assert patch["body"] == [
         {"op": "replace", "path": "/data/answered", "value": "Yes"},
@@ -235,7 +238,10 @@ async def test_a_form_is_answered_with_its_values_checked() -> None:
     assert got == [{"seats": 3}]
     # Values are not the conversation's words: nothing said for them.
     assert persons_words(live) == []
-    patch = sessions.UI_HUB.ops(live.uid)[-1].op.model_dump(mode="json")
+    # The display answered (what the turn said is told beside it).
+    patch = [f for f in sessions.UI_HUB.ops(live.uid) if f.op.op == "patch"][
+        -1
+    ].op.model_dump(mode="json")
     assert patch["body"][0]["value"] == "Seats: 3"
 
 
@@ -277,7 +283,10 @@ async def test_a_file_is_answered_by_the_ref_its_upload_answered() -> None:
         b"a\n1\n",
     )
     assert live.describe()["files"][-1]["name"] == "orders.csv"
-    patch = sessions.UI_HUB.ops(live.uid)[-1].op.model_dump(mode="json")
+    # The display answered (what the turn said is told beside it).
+    patch = [f for f in sessions.UI_HUB.ops(live.uid) if f.op.op == "patch"][
+        -1
+    ].op.model_dump(mode="json")
     assert patch["body"][1] == {"op": "replace", "path": "/actions", "value": []}
 
 

@@ -269,8 +269,16 @@ The agent's owner joins another person's session to read and post in it
 scope, and what is remembered in it.
 
 - **Who wrote each message**: the person's messages carry who posted them
-  (`ModelRequest.metadata["author"]`, `{kind, uid, name, handle}`), stamped
-  on the server from the request's caller.
+  (`ModelRequest.metadata["author"]`, `{kind, uid, name, handle, emoji}`),
+  stamped on the server from the request's caller; `emoji` is the one they
+  chose for their profile (`""` for none), which leads their messages in
+  the chat and the terminal.
+- **Everybody connected reads every turn**: as a turn ends, each message it
+  added — the person's, with its author, and the agent's answer — is told
+  on the session's ui socket to every chat and terminal connected to it
+  (`meta` op `{said, by}`), so the opener sees what the owner posted, and
+  the owner what the opener posted, without reloading
+  ([several people in one session](../chat/index.mdx#several-people-in-one-session)).
 - **Memory is the opener's.** What the agent remembers during a turn of the
   session — its `remember` tool, what a pause gives its memory — is kept in
   the opener's memories, whoever posted the turn, and with the session's

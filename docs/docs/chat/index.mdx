@@ -232,6 +232,34 @@ the panel and the assistant stay, and the host tells it what the
 conversation is doing and what it last said. That is how an embedded
 agent floats ([Embedding an agent](../agents/embedding.mdx)).
 
+## Several people in one session
+
+A session can have more than one person writing in it: the person who
+opened it, and the agent's owner, who joins any session of their agent to
+read and post in it ([a session the agent's owner
+joined](../sessions/index.mdx#a-session-the-agents-owner-joined)).
+
+- **Who wrote each message.** Each person's message is drawn with its
+  author: the emoji they chose for their profile leads it (set it in
+  *Settings › Profile*), else their picture or their initials, with their
+  name above the bubble. Your own messages are drawn the same way, with
+  your emoji. The agent's answers carry the agent's face.
+- **Live.** What another person posts, and the agent's answer to them,
+  appears in your chat while you have it open, without reloading: as their
+  turn ends, the runtime tells everybody connected to the session each
+  message the turn added, on the session's ui socket (a `meta` op
+  `{said, by}`, `by` the uid of whoever posted the turn). Your own turns
+  reach you on your run as before, and are not drawn twice.
+- **In a terminal.** `agent sessions join <address>`, and the `agent`
+  prompt on a session, print what the others say as they say it, each
+  person's message led by their emoji (else their `@handle`), and the
+  agent's answer to them as `agent:` ([`agent sessions`](../sessions/cli.mdx)).
+
+The author's emoji comes from their profile, as IAM says it when the
+runtime verifies their token: a new choice shows on their next messages,
+within a few minutes. Someone with no emoji is drawn with their picture
+or initials, and led by their handle in a terminal.
+
 ## An agent's presence
 
 An agent's chat shows its face, its name and its welcome, and one

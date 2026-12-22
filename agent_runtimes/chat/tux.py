@@ -22,7 +22,7 @@ from rich.style import Style
 from rich.text import Text
 
 from agent_runtimes.agent import AgentSession, SessionSync, SlashCommandRegistry
-from agent_runtimes.agent.session import is_session_agui_url
+from agent_runtimes.agent.session import SESSION_AGUI_PATH, is_session_agui_url
 
 from .banner import (
     TOKENS_DOWN,
@@ -240,6 +240,9 @@ class CliTux:
         # happen, so this watches the shared history and shows what the other
         # end did.
         self.sync = SessionSync(server_url=self.server_url, agent_id=agent_id)
+        # What the others in its session say, read live (`follow_session_said`).
+        self._said_follower: Optional["asyncio.Task[None]"] = None
+        self._said_follower_of = ""
 
         # Initialize prompt session with slash command completer
         # Style for the completion menu matching Datalayer brand colors
@@ -561,6 +564,57 @@ class CliTux:
             self.console.print(f"  {turn.content}", style=STYLE_MUTED)
         if turns:
             self.console.print()
+
+    def follow_session_said(self) -> None:
+        """On a session (`is_session_agui_url`), print what the others in it
+        say as they say it: the agent's owner who joined it, or its opener
+        when this is the owner — each person's message led by their emoji
+        (else their handle), and the agent's answers to them
+        (`sessions.said`). One reader per session, started once its uid is
+        known (after its first turn, or a resume); a new session's replaces
+        the last's. Printed above the prompt, never into a half-typed line.
+        """
+        if not is_session_agui_url(self.agent_url):
+            return
+        from .commands.sessions_shared import current_uid, signing_headers
+
+        uid = current_uid(self) or ""
+        if not uid or self._said_follower_of == uid:
+            return
+        if self._said_follower is not None:
+            self._said_follower.cancel()
+        bearer = signing_headers(self).get("Authorization", "")
+        token = bearer.removeprefix("Bearer ")
+        base = self.agent_url.split(SESSION_AGUI_PATH, 1)[0]
+        self._said_follower_of = uid
+        self._said_follower = asyncio.create_task(self._follow_said(base, token, uid))
+
+    async def _follow_said(self, base: str, token: str, session_uid: str) -> None:
+        """Read a session's said ops (`sessions.said.listen`) and print each
+        line `said_line` writes, above the prompt; why it stopped is said once.
+        """
+        from prompt_toolkit.application import run_in_terminal
+
+        from agent_runtimes.sessions.said import (
+            SaidRefused,
+            listen,
+            said_line,
+            uid_of_token,
+        )
+
+        me = uid_of_token(token)
+
+        def show(line: str) -> None:
+            self.console.print(line, style=STYLE_MUTED, markup=False, highlight=False)
+
+        try:
+            async for body in listen(base, token, session_uid):
+                line = said_line(body, me)
+                if line:
+                    await run_in_terminal(lambda line=line: show(line))
+        except SaidRefused as refused:
+            stopped = str(refused)
+            await run_in_terminal(lambda: show(stopped))
 
     def voice_session(self) -> Any:
         """Voice for this session, made on first use."""
@@ -1562,6 +1616,8 @@ class CliTux:
                 # Both ends stay live: whatever happened in the browser since
                 # the last prompt is shown before this one is drawn.
                 await self._show_foreign_turns()
+                # What the others in its session say, as they say it.
+                self.follow_session_said()
                 user_input = await self.show_prompt()
 
                 await self.run_turn(user_input)

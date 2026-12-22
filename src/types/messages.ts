@@ -110,6 +110,11 @@ export interface MessageAuthor {
   name: string;
   /** Their handle, when they have one. */
   handle: string | null;
+  /**
+   * The emoji they chose for their profile, `''` when none: it leads each of
+   * their messages, in place of their face.
+   */
+  emoji: string;
 }
 
 export { messageAuthorOf } from '../portable/authors';

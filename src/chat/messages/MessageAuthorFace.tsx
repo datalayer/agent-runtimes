@@ -4,10 +4,11 @@
  */
 
 /**
- * Who wrote a person's message, drawn beside it: their avatar and their
- * name, the way core's `Principal` draws a person anywhere else. When the
- * agent's owner joins another person's session, both write in it, and each
- * message reads with its own author.
+ * Who wrote a person's message, drawn beside it: the emoji they chose for
+ * their profile leads it, else their avatar; and their name, the way core's
+ * `Principal` draws a person anywhere else. When the agent's owner joins
+ * another person's session, both write in it, and each message reads with
+ * its own author.
  *
  * A signed-in viewer in an app with core's query context gets the person
  * hydrated from their uid (their chosen avatar or picture, a name that
@@ -53,8 +54,9 @@ function useHydrates(author: MessageAuthor): boolean {
 }
 
 /**
- * The author's face: the avatar core resolved for them (by `Principal`,
- * kept in its principal cache), else their initials on a neutral disc.
+ * The author's face: the emoji they chose for their profile, else the avatar
+ * core resolved for them (by `Principal`, kept in its principal cache), else
+ * their initials on a neutral disc.
  */
 export function MessageAuthorAvatar({
   author,
@@ -68,6 +70,25 @@ export function MessageAuthorAvatar({
       ? state.principals[principalCacheKey('personal', author.uid)]
       : undefined,
   );
+  if (author.emoji) {
+    return (
+      <Box
+        data-message-author-avatar={author.uid}
+        data-message-author-emoji={author.emoji}
+        aria-label={author.name}
+        role="img"
+        width={size}
+        height={size}
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+        flexShrink={0}
+        sx={{ fontSize: Math.round(size * 0.75), lineHeight: 1 }}
+      >
+        {author.emoji}
+      </Box>
+    );
+  }
   if (cached?.avatarUrl || cached?.avatarIcon) {
     return (
       <Box data-message-author-avatar={author.uid} flexShrink={0}>

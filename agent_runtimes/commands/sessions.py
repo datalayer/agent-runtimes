@@ -33,6 +33,7 @@ import asyncio
 import json
 import os
 import sys
+import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -799,12 +800,62 @@ def said_turns(messages: Sequence[Any]) -> List[Dict[str, Any]]:
 
 
 def author_said(author: Any) -> str:
-    """Who wrote a message: their name and uid, or that it is unsaid."""
+    """Who wrote a message: their emoji when they chose one, their name and
+    uid; or that it is unsaid.
+    """
     if not isinstance(author, dict) or not author.get("uid"):
         return "(author unsaid)"
     name = str(author.get("name") or author.get("handle") or "")
     uid = str(author["uid"])
-    return f"{name} ({uid})" if name and name != uid else uid
+    who = f"{name} ({uid})" if name and name != uid else uid
+    emoji = str(author.get("emoji") or "").strip()
+    return f"{emoji} {who}" if emoji else who
+
+
+def follow_said(base: str, token: str, session_uid: str) -> threading.Thread:
+    """Print what the others in a session say, as they say it, until the
+    command ends: a thread of its own reading the session's ui socket
+    (`sessions.said.listen`), each line as `sessions.said.said_line` writes
+    it; the reader's own turns left out. Why it stopped is said once.
+
+    Parameters
+    ----------
+    base : str
+        The runtime's address.
+    token : str
+        The bearer the session's routes take.
+    session_uid : str
+        The session's ULID.
+
+    Returns
+    -------
+    threading.Thread
+        The thread, a daemon, started.
+    """
+    from agent_runtimes.sessions.said import (
+        SaidRefused,
+        listen,
+        said_line,
+        uid_of_token,
+    )
+
+    me = uid_of_token(token)
+
+    async def follow() -> None:
+        async for body in listen(base, token, session_uid):
+            line = said_line(body, me)
+            if line:
+                console.print(line, markup=False, highlight=False)
+
+    def run() -> None:
+        try:
+            asyncio.run(follow())
+        except SaidRefused as refused:
+            console.print(str(refused), markup=False, highlight=False)
+
+    thread = threading.Thread(target=run, name=f"said-{session_uid}", daemon=True)
+    thread.start()
+    return thread
 
 
 def turn_lines(turns: Sequence[Dict[str, Any]]) -> List[str]:
@@ -1704,16 +1755,20 @@ def join(
 
     Prints its conversation so far, each message with who wrote it, then
     posts each --say in turn and prints the agent's answer. In a terminal
-    with no --say, asks for each message until an empty line. A paused or
-    ended session is read only: `agent sessions messages <address>`.
+    with no --say, asks for each message until an empty line, and prints
+    what the others in the session say as they say it — each person's
+    message led by their emoji (else their handle) — and the agent's answers
+    to them. A paused or ended session is read only: `agent sessions
+    messages <address>`.
     """
     from agent_runtimes.agent.launch import interactive
     from agent_runtimes.sessions.places import RuntimePlace
 
     _quiet()
+    token = _token()
     try:
         place, kept = reached_session(
-            address, server=server, token=_token(), agent=agent, live=True
+            address, server=server, token=token, agent=agent, live=True
         )
         thread = thread_of(address, place, kept)
     except SessionsRefused as refused:
@@ -1755,6 +1810,9 @@ def join(
     try:
         for text in say:
             post(text)
+        if not say and interactive():
+            # What the others say, printed as they say it.
+            follow_said(place.base, token, address.rpartition(":")[2])
         while not say and interactive():
             text = typer.prompt("you", default="", show_default=False)
             if not text.strip():
