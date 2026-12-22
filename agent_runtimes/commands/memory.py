@@ -10,7 +10,10 @@ administrator may list anyone's and read the statistics of all.
 
 Memory belongs to the session it was made in: ``--session`` takes a session's
 address (``<AGENT_ULID>:<SESSION_ULID>``, as ``agent sessions`` lists it) or
-its ULID, and reads that session's memories only.
+its ULID, and reads that session's memories only. The rows are filtered here
+too: a service that does not filter by session (one before ``?session_id=``)
+never has another session's memories printed as this one's, and a count it
+does not make by session is refused.
 """
 
 import os
@@ -31,6 +34,7 @@ app = typer.Typer(
 )
 
 console = Console()
+errors = Console(stderr=True)
 
 #: What ``--session`` takes, in its help.
 SESSION_HELP = (
@@ -106,6 +110,25 @@ def _fetch_api(
     return response.json()
 
 
+def of_session(memories: list[Any], session_id: str) -> tuple[list[Any], int]:
+    """The memories made in the session ``session_id``, and how many others
+    the service answered with (one that does not filter by session yet).
+    """
+    kept = [
+        memory
+        for memory in memories
+        if isinstance(memory, dict) and memory.get("session_id") == session_id
+    ]
+    return kept, len(memories) - len(kept)
+
+
+#: Said when the service answered other sessions' memories to a session's listing.
+UNFILTERED = (
+    "[yellow]The runtimes service did not filter by session: {left} memories "
+    "of other sessions (or of none) are left out.[/yellow]"
+)
+
+
 @app.callback()
 def memory_callback(ctx: typer.Context) -> None:
     """Persisted agent memory management commands."""
@@ -169,6 +192,10 @@ def memory_list(
             "/memories", params=params, token=token, runtimes_url=runtimes_url
         )
         memories = data.get("memories", [])
+        if session_id:
+            memories, left = of_session(memories, session_id)
+            if left:
+                errors.print(UNFILTERED.format(left=left))
         if not memories:
             console.print(
                 f"[yellow]No memories found in session {session_id}.[/yellow]"
@@ -215,6 +242,9 @@ def memory_inspect(
             runtimes_url=runtimes_url,
         )
         memory = data.get("memory")
+        if memory and session_id and memory.get("session_id") != session_id:
+            # A service that does not check the session answered it anyway.
+            memory = None
         if not memory:
             console.print(f"[red]Memory {memory_id} not found.[/red]")
             raise typer.Exit(1)
@@ -256,6 +286,12 @@ def memory_stats(
             runtimes_url=runtimes_url,
         )
         stats = data.get("stats", {})
+        if session_id and stats.get("session_id") != session_id:
+            console.print(
+                f"[red]The runtimes service did not count by session: its counts are "
+                f"not session {session_id}'s, and are not printed.[/red]"
+            )
+            raise typer.Exit(1)
         console.print(
             (f"[cyan]Session:[/cyan] {session_id}\n" if session_id else "")
             + f"[cyan]Collection:[/cyan] {stats.get('collection')}\n"

@@ -76,8 +76,8 @@ class NotLetIn(Exception):
         super().__init__(reason)
 
 
-#: (deployment uid, caller uid) -> (refusal or None, until).
-_ANSWERS: Dict[Tuple[str, str], Tuple[Optional[NotLetIn], float]] = {}
+#: (deployment uid, caller uid, hold or read) -> (refusal or None, until).
+_ANSWERS: Dict[Tuple[str, str, str], Tuple[Optional[NotLetIn], float]] = {}
 
 
 def forget_openings() -> None:
@@ -117,23 +117,42 @@ async def _ask_ai_agents(
     return response.status_code, detail
 
 
-#: Who answers; replaced by a test.
+#: What a reader of a session of theirs is asked about: whether they may
+#: hold it, never whether it has spent its limit — a read spends nothing.
+READING_ROUTE = "opens?reading=true"
+
+
+async def _ask_reading(deployment_uid: str, bearer: str) -> Tuple[int, str]:
+    return await _ask_ai_agents(deployment_uid, bearer, READING_ROUTE)
+
+
+#: Who answers, for a session held (``ask``) and read (``read``); replaced by a test.
 _opener: Dict[str, Callable[[str, str], Awaitable[Tuple[int, str]]]] = {
-    "ask": _ask_ai_agents
+    "ask": _ask_ai_agents,
+    "read": _ask_reading,
 }
 
 
 def use_opener(
     opener: Optional[Callable[[str, str], Awaitable[Tuple[int, str]]]],
+    reader: Optional[Callable[[str, str], Awaitable[Tuple[int, str]]]] = None,
 ) -> None:
-    """Who answers who may open a deployment: ai-agents, or a test; ``None`` for ai-agents."""
+    """Who answers who may open a deployment: ai-agents, or a test; ``None``
+    for ai-agents. ``reader`` answers a read (the opener's answer unsaid).
+    """
     _opener["ask"] = opener or _ask_ai_agents
+    _opener["read"] = reader or opener or _ask_reading
     forget_openings()
 
 
-async def ensure_may_open(deployment_uid: str, caller: Any, bearer: str) -> None:
+async def ensure_may_open(
+    deployment_uid: str, caller: Any, bearer: str, *, reading: bool = False
+) -> None:
     """
     Let the caller hold a session of the deployment, or refuse them.
+
+    ``reading`` asks for a read of a session of theirs (its messages, its
+    export): a deployment that has spent its limit for today still lets it.
 
     Parameters
     ----------
@@ -166,13 +185,14 @@ async def ensure_may_open(deployment_uid: str, caller: Any, bearer: str) -> None
         else f"embed:{getattr(caller, 'visit', '')}@{PAGE_ORIGIN.get()}"
         if kind == "embed"
         else str(getattr(caller, "uid", "") or bearer),
+        "read" if reading else "hold",
     )
     remembered = _ANSWERS.get(key)
     if remembered and remembered[1] > time.monotonic():
         if remembered[0] is not None:
             raise remembered[0]
         return
-    status, detail = await _opener["ask"](deployment_uid, bearer)
+    status, detail = await _opener["read" if reading else "ask"](deployment_uid, bearer)
     if status == 200:
         _ANSWERS[key] = (None, time.monotonic() + REMEMBERED_SECONDS)
         return

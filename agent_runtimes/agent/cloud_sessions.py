@@ -11,8 +11,16 @@ title and turns as its runtime reported them, where it runs (``placement``,
 ``runtime_uid``) and its last activity. A session's conversation is its
 runtime's while it runs, and the platform's while it is paused.
 
-An Operator that does not answer is a refusal, in one sentence
-(`CloudSessionsRefused`).
+What no runtime holds — a session paused with its runtime, or ended — is
+read from ai-agents, which keeps its conversation
+(``GET /api/ai-agents/v1/agents/sessions/{address}/conversation``, each of
+the person's messages with its ``metadata.author``), and so are the ended
+ones listed (``GET /api/ai-agents/v1/agents/sessions?state=ended``) and every
+person's sessions of an agent its owner asks for
+(``…/sessions?agentspec_uid=…&everyone=true``).
+
+An Operator, or ai-agents, that does not answer is a refusal, in one
+sentence (`CloudSessionsRefused`).
 """
 
 from __future__ import annotations
@@ -24,6 +32,9 @@ from agent_runtimes.agents.record import agentspec_uid_of_runtime_agent, session
 
 #: Where Runtimes serves the Operator's sessions API.
 SESSIONS_PATH = "/api/runtimes/v1/sessions"
+
+#: Where ai-agents lists the sessions it keeps, and their conversations.
+KEPT_PATH = "/api/ai-agents/v1/agents/sessions"
 
 #: The states the Operator holds; an ended session is nobody's.
 LIVE_STATES = ("open", "paused")
@@ -107,6 +118,120 @@ async def operator_session(token: str, uid: str) -> Optional[Dict[str, Any]]:
     return dict((response.json() or {}).get("session") or {})
 
 
+def _ai_agents_url() -> str:
+    from datalayer_core.utils.urls import DatalayerURLs
+
+    url = str(getattr(DatalayerURLs.from_environment(), "ai_agents_url", "") or "")
+    if not url:
+        raise CloudSessionsRefused(
+            "Your kept sessions cannot be read: no ai-agents service is configured (DATALAYER_AI_AGENTS_URL)."
+        )
+    return url.rstrip("/")
+
+
+async def _ask_kept(
+    token: str, path: str, params: Optional[Dict[str, str]] = None
+) -> Any:
+    """A GET of ai-agents' sessions API (``path`` after `KEPT_PATH`), with the person's token."""
+    import httpx
+
+    if not token:
+        raise CloudSessionsRefused(
+            "Your sessions on Datalayer are read with your token: sign in with `datalayer sign in`."
+        )
+    url = f"{_ai_agents_url()}{KEPT_PATH}{path}"
+    try:
+        async with httpx.AsyncClient(timeout=20.0, transport=_TRANSPORT) as client:
+            return await client.get(
+                url, params=params or None, headers={"Authorization": f"Bearer {token}"}
+            )
+    except httpx.HTTPError as error:
+        raise CloudSessionsRefused(
+            f"Your kept sessions could not be read from {url}: {error}"
+        ) from None
+
+
+def _detail_of(response: Any) -> str:
+    try:
+        detail = (response.json() or {}).get("detail")
+    except ValueError:
+        detail = None
+    return str(detail or response.text or response.status_code)[:300]
+
+
+async def everyones_sessions(
+    token: str, agentspec_uid: str, *, state: str = "", agent_uid: str = ""
+) -> List[Dict[str, Any]]:
+    """Every person's sessions of one agent the caller owns, as ai-agents
+    lists them (``?agentspec_uid=…&everyone=true``): the open and paused ones
+    the Operator holds, then the ended ones kept, each with whose it is
+    (``owner_uid``), ``yours`` and ``joinable``. ``state`` narrows them
+    (open, paused or ended), ``agent_uid`` to one agent ULID's.
+
+    Raises
+    ------
+    CloudSessionsRefused
+        Not the agent's owner (ai-agents' 403, its sentence said), or no answer.
+    """
+    params = {"agentspec_uid": agentspec_uid, "everyone": "true", "limit": "200"}
+    if state:
+        params["state"] = state
+    if agent_uid:
+        params["agent_uid"] = agent_uid
+    response = await _ask_kept(token, "", params)
+    if response.status_code == 403:
+        # The server's own sentence: only the agent's owner reads them.
+        raise CloudSessionsRefused(_detail_of(response))
+    if response.status_code >= 300:
+        raise CloudSessionsRefused(
+            f"Everyone's sessions of {agentspec_uid} could not be read ({response.status_code}): {_detail_of(response)}"
+        )
+    return [dict(one) for one in (response.json() or {}).get("sessions") or []]
+
+
+async def ended_sessions(token: str, agent_uid: str = "") -> List[Dict[str, Any]]:
+    """The person's ended sessions, whose conversations ai-agents keeps
+    (``?state=ended``), most recently ended first; one agent ULID's with ``agent_uid``.
+
+    Raises
+    ------
+    CloudSessionsRefused
+        When ai-agents does not answer them.
+    """
+    params = {"state": "ended", "limit": "200"}
+    if agent_uid:
+        params["agent_uid"] = agent_uid
+    response = await _ask_kept(token, "", params)
+    if response.status_code >= 300:
+        raise CloudSessionsRefused(
+            f"Your ended sessions could not be read ({response.status_code}): {_detail_of(response)}"
+        )
+    return [dict(one) for one in (response.json() or {}).get("sessions") or []]
+
+
+async def kept_conversation(token: str, address: str) -> Optional[Dict[str, Any]]:
+    """The conversation ai-agents keeps of a session no runtime holds (paused
+    with its runtime, or ended), by its address: the runtime's export
+    (``messages`` with each request's ``metadata.author``, ``usage``…) plus
+    ``kind`` (paused or ended), ``title``, ``turns``, ``at``, ``why``,
+    ``owner_uid`` and ``joinable`` (another person's, read by the agent's
+    owner). ``None`` when none of the caller's is kept there.
+
+    Raises
+    ------
+    CloudSessionsRefused
+        When ai-agents refuses otherwise, or does not answer.
+    """
+    response = await _ask_kept(token, f"/{address}/conversation")
+    if response.status_code == 404:
+        return None
+    if response.status_code >= 300:
+        raise CloudSessionsRefused(
+            f"The conversation of {address} could not be read ({response.status_code}): {_detail_of(response)}"
+        )
+    return dict(response.json() or {})
+
+
 def runs_on_of(answer: Mapping[str, Any]) -> Dict[str, Any]:
     """Where a session runs, in the record's words (``runs_on``), from the
     Operator's placement: AgentCore's ARN, a team run's execution, or a runtime.
@@ -133,6 +258,18 @@ def _moment(epoch: Any) -> str:
     return datetime.fromtimestamp(float(epoch), tz=timezone.utc).isoformat()
 
 
+def _scope_of(opened_by: str, owner_uid: str) -> str:
+    """Whose a session is in its runtime's store, from who opened it as the
+    Operator says it (``openedBy``): a person's uid as it is, a host's
+    person's uid (``host:<uid>``), a principal's kind and uid
+    (``principal:<uid>``); the owner's uid when nobody is said.
+    """
+    kind, _, uid = opened_by.partition(":")
+    if kind == "host" and uid:
+        return uid
+    return opened_by or owner_uid
+
+
 def as_listed(answer: Mapping[str, Any]) -> Dict[str, Any]:
     """An Operator's session in the shape the listings read (`describe`'s):
     its existence, address, state, place, title, turns and last activity,
@@ -148,6 +285,9 @@ def as_listed(answer: Mapping[str, Any]) -> Dict[str, Any]:
     kind = session_kind(agentspec_uid)
     last_activity = _moment(answer.get("last_activity_at"))
     agent_uid = str(answer.get("agent_uid") or answer.get("agentUid") or "")
+    owner_uid = str((answer.get("owner") or {}).get("userUid") or "")
+    opened_by = str(answer.get("opened_by") or "")
+    opened_at = str(answer.get("opened_at") or answer.get("started_at") or "")
     return {
         "uid": str(answer.get("session_uid") or ""),
         "agent_uid": agent_uid,
@@ -164,13 +304,19 @@ def as_listed(answer: Mapping[str, Any]) -> Dict[str, Any]:
         "paused_at": _moment(answer.get("paused_at")),
         "title": str(answer.get("title") or ""),
         "turns": int(answer.get("turns") or 0),
-        "started_at": str(answer.get("opened_at") or answer.get("started_at") or "")
-        or last_activity,
+        # What the runtime counted of it, as it reported it to the Operator.
+        "usage": dict(answer.get("usage") or {}),
+        "opened_at": opened_at,
+        "started_at": opened_at or last_activity,
         "locality": "cloud",
+        # Whose it is in its runtime's store (`agents.sessions.scope_of`): a
+        # person's (a host's person's) by their uid, a principal's said with
+        # its kind; the account's when the Operator names nobody else.
+        "scope": _scope_of(opened_by, owner_uid),
         # Whose it is: the account it is held under, and the person who
         # opened it (a visitor on one of your agents is not you).
-        "owner_uid": str((answer.get("owner") or {}).get("userUid") or ""),
-        "opened_by": str(answer.get("opened_by") or ""),
+        "owner_uid": owner_uid,
+        "opened_by": opened_by,
         # ``test`` for a session a test opened: the web lists real use only.
         "purpose": str(answer.get("purpose") or ""),
     }
@@ -197,9 +343,13 @@ async def live_session(token: str, uid: str) -> Optional[Dict[str, Any]]:
 
 __all__ = [
     "CloudSessionsRefused",
+    "KEPT_PATH",
     "LIVE_STATES",
     "SESSIONS_PATH",
     "as_listed",
+    "ended_sessions",
+    "everyones_sessions",
+    "kept_conversation",
     "live_session",
     "live_sessions",
     "operator_session",

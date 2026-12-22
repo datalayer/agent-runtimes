@@ -31,9 +31,12 @@ What each calls, through Runtimes (which proxies the Operator):
   202; ``--wait`` reads the phase until ``paused`` (a pause that did not go
   through puts the runtime back to ``running`` and says why in
   ``pause.failed``, surfaced in a sentence).
-- ``resume``: ``POST /api/runtimes/v1/runtimes/{uid}/resume``, 202, on the
-  same uid; ``--wait`` reads the phase until ``running`` (``pause.failed`` the
-  same way, the runtime left ``paused``).
+- ``resume``: ``POST /api/runtimes/v1/runtimes/{uid}/resume``, 202;
+  ``--wait`` reads the phase until ``running`` (``pause.failed`` the same way,
+  the runtime left ``paused``). A light resume assigns a new pod, which runs
+  under a uid of its own: the paused uid stays its handle (``get``,
+  ``pause``, ``delete`` take it) and every session keeps its address, but the
+  runtime lists under the new uid, said as it is (`MOVED`).
 - ``say``: the runtime's own session API under its agent's ULID — ``POST
   /api/v1/agents/{agent_uid}/sessions`` ``{opener}`` opens a session with its
   first turn, ``POST …/sessions/{session_uid}/messages`` ``{text}`` is the next
@@ -61,6 +64,12 @@ from rich.panel import Panel
 from rich.table import Table
 
 from agent_runtimes.client import AgentClient
+
+#: Said of a runtime resumed on a new pod, which runs under a uid of its own.
+MOVED = (
+    "a resume runs it on a new pod with a uid of its own; the uid it was paused "
+    "under still names it, and every session kept its address."
+)
 
 #: The environment a runtime is created in when none is named.
 DEFAULT_ENVIRONMENT = "ai-agents-env"
@@ -267,6 +276,8 @@ def row_of(record: Mapping[str, Any]) -> Dict[str, Any]:
         "sessions": sessions_count_of(record),
         "agents": agents_of(record),
         "expired_at": record.get("expired_at") or "",
+        # No expiry at all: the platform's own launches (`unmetered`), never culled for time.
+        "unmetered": record.get("unmetered") is True,
     }
 
 
@@ -291,10 +302,15 @@ def _markdown_table(names: Sequence[str], rows: Sequence[Sequence[str]]) -> List
     ]
 
 
-def _expires(expired_at: Any) -> str:
-    # An unmetered runtime says '' (never expires), not None.
-    if not expired_at:
+def _expires(expired_at: Any, unmetered: bool = False) -> str:
+    """When a runtime's reservation ends: ``never`` for an unmetered one
+    alone; ``(unsaid)`` for one that says no end yet — the record of a
+    runtime with no pod running (starting, paused) carries none.
+    """
+    if unmetered:
         return "never"
+    if not expired_at:
+        return "(unsaid)"
     try:
         return timestamp_to_local_date(expired_at)
     except Exception:  # noqa: BLE001 - said as it came
@@ -541,7 +557,7 @@ def ls(
             row["agent_spec_id"],
             str(row["sessions"]),
             row["environment"],
-            _expires(row["expired_at"]),
+            _expires(row["expired_at"], row["unmetered"]),
         )
         for row in rows
     ]
@@ -710,18 +726,23 @@ def get(
     row = row_of(record)
     row["pause"] = pause_of(record)
     row["your_sessions"] = _own_sessions_on(_token_of(client), row["uid"])
+    # Asked by the uid it was paused under: it runs as another since its resume.
+    moved = bool(row["uid"]) and row["uid"].lower() != uid.lower()
+    if moved:
+        row["resumed_from"] = uid
     if as_json:
         _print_json(row)
         return
     lines = [
-        f"uid          {row['uid']}",
+        f"uid          {row['uid']}"
+        + (f"  (resumed from {uid}, which still names it)" if moved else ""),
         f"name         {row['name'] or '(none)'}",
         f"phase        {row['phase']}",
         f"kind         {row['kind'] or '(unsaid)'}",
         f"always on    {'yes' if row['always_on'] else 'no'}",
         f"agentspec    {row['agent_spec_id'] or '(none)'}",
         f"environment  {row['environment'] or '(unsaid)'}",
-        f"expires      {_expires(row['expired_at'])}",
+        f"expires      {_expires(row['expired_at'], row['unmetered'])}",
     ]
     if row["agents"]:
         for agent in row["agents"]:
@@ -794,10 +815,16 @@ def _transition(
     except RuntimesRefused as refused:
         _refuse(refused)
         return
+    # A light resume runs on a new pod, which has a uid of its own: the uid
+    # asked stays its handle (`get`, `pause`, `delete` take it), and the
+    # sessions keep their addresses, but the runtime lists under the new one.
+    now = row_of(record)["uid"] if record else ""
+    moved = bool(now) and now.lower() != uid.lower()
     if as_json:
         _print_json(
             {
-                "uid": uid,
+                "uid": now if moved else uid,
+                **({"resumed_from": uid} if moved else {}),
                 "phase": phase,
                 **({"mode": body["mode"]} if "mode" in body else {}),
                 "message": str(answer.get("message") or ""),
@@ -805,7 +832,17 @@ def _transition(
             }
         )
         return
+    if moved:
+        console.print(
+            f"Runtime {uid} is {phase}, as runtime {now}: {MOVED}", markup=False
+        )
+        return
     console.print(f"Runtime {uid} is {phase}.", markup=False)
+    if verb == "resume" and not wait:
+        console.print(
+            f"A light resume runs it on a new pod, under a uid of its own: `agent runtimes get {uid}` says it once it runs.",
+            markup=False,
+        )
 
 
 @app.command(name="pause")
@@ -869,10 +906,11 @@ def resume(
     iam_url: Optional[str] = _IAM_URL,
     runtimes_url: Optional[str] = _RUNTIMES_URL,
 ) -> None:
-    """Resume a paused runtime on the same uid, every session address kept.
+    """Resume a paused runtime, every session address kept.
 
     A new pod is assigned, its agents made again with their ULIDs and their
-    conversations given back.
+    conversations given back. The new pod runs under a uid of its own, said
+    once it runs (--wait): the paused uid still names the runtime.
     """
     _transition(
         "resume",

@@ -166,11 +166,24 @@ class RuntimePlace(Place):
             )
         return response.json() if response.content else {}
 
-    async def list(self) -> List[Dict[str, Any]]:
-        return list((await self._ask("GET", "")).get("sessions") or [])
+    async def list(self, *, everyone: bool = False) -> List[Dict[str, Any]]:
+        """The caller's sessions of the agent; ``everyone``: every person's,
+        for the agent's owner alone (``?everyone=true``, 403 for anybody
+        else), each with whose it is (``owner_uid``), ``yours`` and ``joinable``.
+        """
+        params = {"everyone": "true"} if everyone else None
+        return list((await self._ask("GET", "", params=params)).get("sessions") or [])
 
     async def get(self, session_uid: str) -> Dict[str, Any]:
         return dict(await self._ask("GET", f"/{session_uid}"))
+
+    async def messages(self, session_uid: str) -> Dict[str, Any]:
+        """A session's conversation as AG-UI messages (``GET …/{s}/messages``):
+        each of the person's with its ``author`` (``{kind, uid, name,
+        handle}``); another person's, for the agent's owner, with whose it is
+        (``owner_uid``) and ``joinable``.
+        """
+        return dict(await self._ask("GET", f"/{session_uid}/messages"))
 
     async def _read(self, path: str) -> Any:
         """GET a route of the runtime (``path`` from its address): the

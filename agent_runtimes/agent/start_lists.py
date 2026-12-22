@@ -349,17 +349,16 @@ def start_lists_of(
 
 
 def _ai_agents_url() -> str:
-    from datalayer_core.utils.urls import DatalayerURLs
-
+    from agent_runtimes.agent import cloud_sessions
     from agent_runtimes.agent.launch import CloudRefused
 
-    url = str(getattr(DatalayerURLs.from_environment(), "ai_agents_url", "") or "")
-    if not url:
+    try:
+        return cloud_sessions._ai_agents_url()
+    except cloud_sessions.CloudSessionsRefused:
         raise CloudRefused(
             "Your collaborators' sessions cannot be read: no ai-agents service is "
             "configured (DATALAYER_AI_AGENTS_URL)."
-        )
-    return url.rstrip("/")
+        ) from None
 
 
 def _detail(response: Any) -> str:

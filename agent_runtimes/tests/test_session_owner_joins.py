@@ -358,3 +358,40 @@ def test_an_import_keeps_only_the_authors_its_importer_may_vouch_for() -> None:
     visitor = authors_imported(messages, Caller(kind="visitor"))
     assert all("author" not in (m.get("metadata") or {}) for m in visitor)
     assert authors_imported(messages, Caller(kind="local")) == messages
+
+
+def test_a_codes_questions_answered_say_who_answered_after_the_opener(
+    runtime: Runtime,  # noqa: F811 - the fixture
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    """A session whose code asks as it starts: the opener is the person's
+    first words, before what the code asks; each answer is stamped with
+    whoever posted it, though it reaches a turn that was not their request's."""
+    from agentspecs.agents import dump_agent
+    from agentspecs.agents import get_agent as spec_of
+
+    runtime.make(
+        "customer-interview",
+        dump_agent(spec_of("customer-interview")),
+        {"agentspec_uid": "app-ci", "version": 1, "purpose": "test"},
+    )
+    at = f"{S('customer-interview')}/{uid('interview-authors')}"
+    events_of(
+        remote.post(
+            S("customer-interview"),
+            headers=as_("ada"),
+            json={"opener": "Hello", "session_uid": uid("interview-authors")},
+        )
+    )
+    for answer in ("Yes", "Why people leave after the trial."):
+        events_of(
+            remote.post(f"{at}/messages", headers=as_("ada"), json={"text": answer})
+        )
+    thread = remote.get(f"{at}/messages", headers=as_("ada")).json()
+    users = _users(thread)
+    assert [m["content"] for m in users] == [
+        "Hello",
+        "Yes",
+        "Why people leave after the trial.",
+    ]
+    assert [m["author"] for m in users] == [_author("ada")] * 3

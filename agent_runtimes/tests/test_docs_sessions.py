@@ -35,6 +35,8 @@ def test_every_cli_verb_has_its_row_on_the_page() -> None:
     assert set(verbs) == {
         "ls",
         "show",
+        "messages",
+        "join",
         "new",
         "rename",
         "delete",

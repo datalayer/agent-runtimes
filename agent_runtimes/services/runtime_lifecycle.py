@@ -50,7 +50,7 @@ async def pause_runtime(
 ) -> None:
     """Pause a cloud runtime, as ``agent runtimes pause`` does.
 
-    Its conversations are kept and it resumes on the same uid. There is no
+    Its conversations are kept and it is resumed by the same uid. There is no
     fallback: a pause that cannot be asked for, or that the platform does not
     accept, raises.
 

@@ -30,8 +30,13 @@ with no Runtimes URL, does nothing here.
   first run, so no event of the session reaches ai-agents before the
   Operator knows it; a refusal or a failure is one warning, never an error
   of the session.
-- **Paused, resumed** (`report`): ``PATCH …/sessions/{session_uid}`` with
-  ``{state: paused | open}``, fire-and-forget as the session events are.
+- **Forked** (`fork_opening`, `post_opening`): a fork is a session like any
+  other, opened with its source's agent, runs, place and opener under its
+  own uid and title, awaited before it is answered: the Operator lists it,
+  renames and ends it, and keeps its conversation as it keeps the others'.
+- **Paused, resumed, renamed** (`report`, `report_with`): ``PATCH
+  …/sessions/{session_uid}`` with ``{state: paused | open}`` or ``{title}``,
+  fire-and-forget as the session events are.
 - **Ended** (`end_on_platform`): ``PATCH …/sessions/{session_uid}
   {state: ended, why}``, awaited: the Operator exports the conversation from
   this runtime by calling its ``DELETE …/sessions/{session_uid}`` with the
@@ -236,6 +241,86 @@ def opening_of(live: Any) -> Dict[str, Any]:
     return body
 
 
+def opening_of_kept(
+    agent_uid: str, session_uid: str, details: Mapping[str, Any], title: str = ""
+) -> Dict[str, Any]:
+    """What the Operator's opening takes, of a session this runtime keeps
+    in its store and does not hold (a fork of one, say): read from the
+    details it keeps (`LiveSession._kept_details`) — its agent, its
+    instance, who opened it — as `opening_of` reads a held one's.
+    """
+    instance: Mapping[str, Any] = details.get("instance") or {}
+    runs: Dict[str, Any] = {
+        "kind": "agent",
+        "agentSpecId": str(details.get("agent") or ""),
+    }
+    if instance.get("agentspec_uid"):
+        runs["agentspecUid"] = str(instance["agentspec_uid"])
+    if instance.get("deployment_uid"):
+        runs["deploymentUid"] = str(instance["deployment_uid"])
+    if details.get("harness"):
+        runs["harness"] = str(details["harness"])
+    opener: Mapping[str, Any] = details.get("opened_by") or {}
+    kind, uid = str(opener.get("kind") or ""), str(opener.get("uid") or "")
+    through = kind in THROUGH_THE_DEPLOYMENT
+    body: Dict[str, Any] = {
+        "session_uid": session_uid,
+        "agent_uid": agent_uid,
+        "runs": runs,
+        "placement": {"engine": "datalayer", "runtimeUid": runtime_uid()},
+        "opened_by": f"{kind}:{uid}" if through else uid,
+        "purpose": str(instance.get("purpose") or details.get("purpose") or ""),
+    }
+    if through:
+        body["owner"] = {"principalUid": uid if kind == "principal" else ""}
+    if title:
+        body["title"] = title
+    return body
+
+
+def fork_opening(source: Mapping[str, Any], forked: Any) -> Dict[str, Any]:
+    """The opening of a fork, from its source's (`opening_of`, `opening_of_kept`):
+    the same agent, runs, place and opener, under the fork's uid and title.
+    """
+    body = {**dict(source), "session_uid": forked.session_uid}
+    body.pop("title", None)
+    if forked.title:
+        body["title"] = forked.title
+    return body
+
+
+async def post_opening(
+    address: str, body: Mapping[str, Any], headers: Mapping[str, str]
+) -> bool:
+    """``POST …/sessions`` with an opening, with what the call goes with
+    (`credentials_of`, `credentials_of_session`). Whether the Operator took
+    it; a refusal or a failure is one warning, never an error of the session.
+    """
+    import httpx
+
+    try:
+        async with httpx.AsyncClient(
+            timeout=OPEN_TIMEOUT_SECONDS, transport=_TRANSPORT
+        ) as client:
+            answered = await client.post(
+                runtimes_url() + SESSIONS_PATH, json=dict(body), headers=dict(headers)
+            )
+    except Exception as error:  # noqa: BLE001 - said once; the session runs anyway
+        logger.warning(
+            "Session %s: the platform was not told it opened: %s", address, error
+        )
+        return False
+    if answered.status_code >= 300:
+        logger.warning(
+            "Session %s: the platform refused its opening (%s): %s",
+            address,
+            answered.status_code,
+            answered.text[:200],
+        )
+        return False
+    return True
+
+
 async def open_on_platform(live: Any, bearer: str) -> bool:
     """The Operator told of a session opened on this runtime, before its
     first run: ``POST …/sessions`` as the person, or with the runtime's proof
@@ -256,30 +341,7 @@ async def open_on_platform(live: Any, bearer: str) -> bool:
                 live.deployment_uid or "(none)",
             )
         return False
-    import httpx
-
-    body = opening_of(live)
-    try:
-        async with httpx.AsyncClient(
-            timeout=OPEN_TIMEOUT_SECONDS, transport=_TRANSPORT
-        ) as client:
-            answered = await client.post(
-                runtimes_url() + SESSIONS_PATH, json=body, headers=headers
-            )
-    except Exception as error:  # noqa: BLE001 - said once; the session runs anyway
-        logger.warning(
-            "Session %s: the platform was not told it opened: %s", live.address, error
-        )
-        return False
-    if answered.status_code >= 300:
-        logger.warning(
-            "Session %s: the platform refused its opening (%s): %s",
-            live.address,
-            answered.status_code,
-            answered.text[:200],
-        )
-        return False
-    return True
+    return await post_opening(live.address, opening_of(live), headers)
 
 
 async def send_report(
@@ -325,14 +387,24 @@ def report(live: Any, bearer: str, **changes: Any) -> None:
     proof (`credentials_of_session`). Nothing is sent
     when the session is nobody's account's on the platform.
     """
-    headers = credentials_of_session(live, bearer)
-    if not headers:
+    report_with(live.uid, credentials_of_session(live, bearer), **changes)
+
+
+def report_with(
+    session_uid: str, credentials: Mapping[str, str], **changes: Any
+) -> None:
+    """Report a change of a session in a task of its own, fire-and-forget,
+    with what the call goes with (`credentials_of`): a session this runtime
+    keeps and does not hold (renamed in its store, say). Nothing is sent
+    without credentials: the session is nobody's account's on the platform.
+    """
+    if not credentials:
         return
     try:
         loop = asyncio.get_running_loop()
     except RuntimeError:
         return
-    task = loop.create_task(send_report(live.uid, headers, **changes))
+    task = loop.create_task(send_report(session_uid, credentials, **changes))
     _REPORTING.add(task)
     task.add_done_callback(_REPORTING.discard)
 
@@ -398,10 +470,14 @@ __all__ = [
     "credentials_of_call",
     "credentials_of_session",
     "end_on_platform",
+    "fork_opening",
     "on_platform",
     "open_on_platform",
     "opening_of",
+    "opening_of_kept",
+    "post_opening",
     "report",
+    "report_with",
     "runtime_uid",
     "runtimes_url",
     "send_report",

@@ -234,7 +234,15 @@ def test_agents_alone_draws_the_picker_and_agent_sessions_alone_lists(
     assert CliRunner().invoke(app, ["sessions"]).exit_code == 0
     assert called == [(True, False)]
     assert listed == [
-        {"local": False, "cloud": False, "agent": "", "as_json": False, "server": None}
+        {
+            "local": False,
+            "cloud": False,
+            "agent": "",
+            "everyone": False,
+            "ended": False,
+            "as_json": False,
+            "server": None,
+        }
     ]
 
 

@@ -7,6 +7,20 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.77
+
+- CLI sessions: `agent sessions ls --everyone --agent X` (the owner sees every person's session, whose and joinable), `ls --ended`, `agent sessions messages` and `agent sessions join --say` (each turn with its author); `show` and `export` read a paused or ended session from what Datalayer keeps.
+- `agent limits`: drafts, running and paused agents against their maximum.
+- A collaborator's rename, fork, delete, show and export of their own session of a shared agent reach the agent's address, never the owner's runtime.
+- `agent ask` waits about a minute for a just-deployed address before saying nothing answers yet.
+- `agent memory ls/inspect/stats --session` show only that session's memories.
+- `expires` says never only for an unmetered runtime.
+- A resumed runtime runs under a new uid, and the CLI says so: "running, as runtime Y" (`resumed_from` in JSON).
+- A forked session is opened on the platform, so its conversation is kept when its runtime ends; a rename reaches the listing at once; listed sessions carry scope, usage, owner and when they were opened.
+- Reads stay open when an agent reaches its spend limit; a new turn is refused.
+- An interview's answers carry their author, and the opener's message comes first.
+- A session asked from code reports its turns while it waits.
+
 ## 1.13.76
 
 - Sessions: a paused or ended conversation shows who wrote each person's message (its author, by uid), read from its export as an open one is.

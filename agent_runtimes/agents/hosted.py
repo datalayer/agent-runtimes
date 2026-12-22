@@ -362,6 +362,33 @@ def at_address(http: httpx.Client, ai_agents_url: str, slug: str) -> AtAddress:
     )
 
 
+def shared_slug_of(http: httpx.Client, ai_agents_url: str, deployment_uid: str) -> str:
+    """The slug a deployment shared with the caller answers at, as the
+    *Shared with you* list says it (``GET …/deployments/shared``), or ``""``
+    when it is not one of them: what a collaborator reaches their own
+    session of another person's agent through, whose runtime they do not read.
+
+    Raises
+    ------
+    HostedRefused
+        When the list cannot be read, in the server's sentence.
+    """
+    body = _body(
+        http.get(
+            f"{ai_agents_url.rstrip('/')}/api/ai-agents/v1/agents/deployments/shared"
+        ),
+        "The agents shared with you cannot be read",
+    )
+    return next(
+        (
+            str(one.get("slug") or "")
+            for one in body.get("shared") or []
+            if isinstance(one, dict) and str(one.get("uid") or "") == deployment_uid
+        ),
+        "",
+    )
+
+
 # --- acting in the caller's name ----------------------------------------------------
 
 
@@ -422,6 +449,7 @@ __all__ = [
     "refuse_another_run_for",
     "run_for",
     "servers_in_their_name",
+    "shared_slug_of",
     "shared_with",
     "sharing_says",
     "slug_of_address",

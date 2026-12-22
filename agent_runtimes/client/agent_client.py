@@ -2040,6 +2040,19 @@ class AgentClient(
         answer = self._agents_call("GET", params={"phase": phase} if phase else None)
         return [dict(a) for a in answer.get("agents") or [] if isinstance(a, dict)]
 
+    def agent_limits(self) -> dict[str, Any]:
+        """How many agents the caller holds of each kind, against the limit —
+        ``GET /api/runtimes/v1/agents/limits``: ``drafts``, ``running`` and
+        ``paused``, each ``{count, max, reached}`` and, when reached, the
+        sentence that says it (``message``).
+        """
+        answer = self._agents_call("GET", "/limits")
+        return {
+            kind: dict(said)
+            for kind, said in answer.items()
+            if kind != "success" and isinstance(said, dict)
+        }
+
     def get_agent(self, agent_uid: str) -> dict[str, Any]:
         """One Agent — ``GET /api/runtimes/v1/agents/{uid}``."""
         return dict(self._agents_call("GET", f"/{agent_uid}").get("agent") or {})

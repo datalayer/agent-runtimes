@@ -117,20 +117,53 @@ def _without(agent: AtAddress, servers: list[str]) -> str:
     )
 
 
+#: How long to wait, in seconds, before each new try of an address that
+#: nothing answers yet: a deploy's address takes a minute or so to be routed.
+ADDRESS_WAITS: Tuple[float, ...] = (5.0,) * 12
+
+
+def not_routed(refused: Any) -> bool:
+    """Whether a refusal is the address's router saying nothing is there
+    yet (its bare ``404 page not found``), not the agent's own 404.
+    """
+    return (
+        getattr(refused, "status", 0) == 404
+        and str(getattr(refused, "reason", "")).strip().lower() == "404 page not found"
+    )
+
+
 def _turn(
     place: Any, line: str, session: str, title: str, timeout: float
 ) -> Dict[str, Any]:
-    """One turn of the conversation, or `HostedRefused` with the agent's sentence."""
+    """One turn of the conversation, or `HostedRefused` with the agent's sentence.
+
+    An address nothing answers at yet (just deployed: its router says
+    ``404 page not found``, nothing reached the agent) is tried again for
+    about a minute (`ADDRESS_WAITS`), said on standard error, then refused
+    in a sentence.
+    """
+    import time
+
     from agent_runtimes.sessions.capability import SessionsRefused
 
-    try:
-        return dict(
-            asyncio.run(
-                place.say(line, session_uid=session, title=title, timeout=timeout)
+    for wait in (*ADDRESS_WAITS, None):
+        try:
+            return dict(
+                asyncio.run(
+                    place.say(line, session_uid=session, title=title, timeout=timeout)
+                )
             )
-        )
-    except SessionsRefused as refused:
-        raise HostedRefused(refused.reason) from None
+        except SessionsRefused as refused:
+            if not not_routed(refused):
+                raise HostedRefused(refused.reason) from None
+            if wait is None:
+                raise HostedRefused(
+                    f"Nothing answers at {place.base} yet: a deployed agent's address "
+                    "takes a minute or so to be reachable. Try again in a minute."
+                ) from None
+            _say(f"{place.base} is not reachable yet: trying again in {wait:g}s.")
+            time.sleep(wait)
+    raise AssertionError("unreachable")  # pragma: no cover
 
 
 def ask(

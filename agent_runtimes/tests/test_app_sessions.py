@@ -521,6 +521,64 @@ def test_a_deployments_session_is_held_only_by_whom_its_level_lets_in(
     principal.forget_principal_token("dep-1")
 
 
+def test_a_deployment_spent_for_today_still_lets_its_sessions_be_read(
+    runtime: Runtime, remote: TestClient
+) -> None:
+    """A deployment that has spent its limit for today refuses a new turn,
+    in ai-agents' sentence; reading a session of the person's is asked
+    apart (``opens?reading=true``) and never refused for what it spent."""
+    asked: List[Tuple[str, str, str]] = []
+    spent = "The deployment has spent its limit for today."
+
+    async def opens(deployment: str, bearer: str) -> Tuple[int, str]:
+        asked.append(("hold", deployment, bearer))
+        return 200, ""
+
+    async def reads(deployment: str, bearer: str) -> Tuple[int, str]:
+        asked.append(("read", deployment, bearer))
+        return 200, ""
+
+    async def token(deployment: str, bearer: str) -> Dict[str, Any]:
+        return {"access_token": "p-token", "expires_in": 3600, "principal_uid": "p-7"}
+
+    opening.use_opener(opens, reads)
+    principal.use_asker(token)
+    principal.forget_principal_token("dep-1")
+    runtime.make(
+        "notes-assistant",
+        ASSISTANT,
+        {"agentspec_uid": "app-1", "deployment_uid": "dep-1", "version": 2},
+    )
+    at = f"{S()}/{uid('session-spent')}"
+    events_of(
+        remote.post(
+            S(),
+            headers=as_("bob"),
+            json={
+                "deployment_uid": "dep-1",
+                "opener": "Hello",
+                "session_uid": uid("session-spent"),
+            },
+        )
+    )
+
+    async def spent_out(deployment: str, bearer: str) -> Tuple[int, str]:
+        asked.append(("hold", deployment, bearer))
+        return 403, spent
+
+    opening.use_opener(spent_out, reads)
+    refused = remote.post(f"{at}/messages", headers=as_("bob"), json={"text": "More"})
+    assert (refused.status_code, refused.json()["detail"]) == (403, spent)
+    read = remote.get(f"{at}/messages", headers=as_("bob"))
+    assert read.status_code == 200, read.text
+    assert [m["content"] for m in read.json()["messages"] if m["role"] == "user"][
+        0
+    ].startswith("Hello")
+    assert ("read", "dep-1", "bob") in asked
+    opening.use_opener(None)
+    principal.forget_principal_token("dep-1")
+
+
 def test_nobody_signed_out_holds_a_session_of_a_deployment(
     runtime: Runtime, remote: TestClient
 ) -> None:

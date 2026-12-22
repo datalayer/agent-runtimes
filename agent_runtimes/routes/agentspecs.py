@@ -1360,7 +1360,12 @@ def _stream(chunks: Any) -> Any:
 
 
 async def _acts_as(
-    instance: Dict[str, Any], caller: Caller, bearer: str, app: AgentSpec
+    instance: Dict[str, Any],
+    caller: Caller,
+    bearer: str,
+    app: AgentSpec,
+    *,
+    reading: bool = False,
 ) -> Dict[str, str]:
     """In whose name a session runs: a deployment's principal, else the person.
 
@@ -1399,7 +1404,7 @@ async def _acts_as(
                 detail="This host token runs a session of the deployment it was issued for, and no other.",
             )
         try:
-            await ensure_may_open(deployment, caller, bearer)
+            await ensure_may_open(deployment, caller, bearer, reading=reading)
         except NotLetIn as refused:
             raise HTTPException(
                 status_code=refused.status, detail=refused.reason
@@ -1444,7 +1449,7 @@ async def _acts_as(
         # owner's budget for the day is spent, which pays their turns.
         if deployment:
             try:
-                await ensure_may_open(deployment, caller, bearer)
+                await ensure_may_open(deployment, caller, bearer, reading=reading)
             except NotLetIn as refused:
                 raise HTTPException(
                     status_code=refused.status, detail=refused.reason
@@ -1476,7 +1481,7 @@ async def _acts_as(
     # Who may open it, before its principal acts for them: the token
     # held for the deployment is no reason to let anybody else talk to it.
     try:
-        await ensure_may_open(deployment, caller, bearer)
+        await ensure_may_open(deployment, caller, bearer, reading=reading)
     except NotLetIn as refused:
         raise HTTPException(status_code=refused.status, detail=refused.reason) from None
     try:
@@ -1762,7 +1767,7 @@ async def _held_by(
 
 
 async def _driven_by(
-    live: Any, authorized: Authorized, request: Request
+    live: Any, authorized: Authorized, request: Request, *, reading: bool = False
 ) -> Tuple[Any, str, Caller]:
     """A held session its caller may drive, taken in hand: their token held
     for the request, who posts its turns (`sessions.set_request_poster`) and
@@ -1779,7 +1784,9 @@ async def _driven_by(
     bearer = bearer_of(request.headers.get("authorization"))
     set_request_user_jwt(bearer or None)
     set_request_poster(authorized.caller)
-    live.acts_as = await _acts_as(live.instance, authorized.caller, bearer, live.app)
+    live.acts_as = await _acts_as(
+        live.instance, authorized.caller, bearer, live.app, reading=reading
+    )
     return live, bearer, authorized.caller
 
 
@@ -1892,7 +1899,8 @@ async def _held_for_reading(
         request, False, live.app, str(live.instance.get("agentspec_uid") or "")
     )
     if live.answers_to(authorized.caller):
-        live, _, caller = await _driven_by(live, authorized, request)
+        # A read spends nothing: a deployment at its spend limit still lets it.
+        live, _, caller = await _driven_by(live, authorized, request, reading=True)
         return live, caller, False
     if not await _owns_the_agent(authorized, live.instance, _bearer(request)):
         raise _not_kept(agent_uid, uid)
@@ -2393,17 +2401,22 @@ async def rename_session(
     agent_uid: str, session_uid: str, body: TitleRequest, request: Request
 ) -> Dict[str, Any]:
     """Rename a session: at most 200 characters, 422 over it."""
+    from agent_runtimes.agents.principal import launched_for
     from agent_runtimes.agents.sessions import SessionRefused, scope_for, session_of
     from agent_runtimes.sessions import SessionsRefused
+    from agent_runtimes.sessions.platform import credentials_of, report, report_with
 
     agent_id, sessions = _agent_of(agent_uid)
     live = session_of(session_uid)
     if live is not None and live.agent_id == agent_id:
-        live, _ = await _held(agent_uid, session_uid, request, joins=False)
+        live, bearer = await _held(agent_uid, session_uid, request, joins=False)
         try:
-            return dict(await live.retitle(body.title))
+            renamed = dict(await live.retitle(body.title))
         except SessionRefused as refused:
             raise _refused(refused) from None
+        # On Datalayer, the Operator's session takes the new title at once.
+        report(live, bearer or "", title=live.title)
+        return renamed
     authorized = await _caller_of(agent_id, request)
     try:
         info = await sessions.rename(
@@ -2411,6 +2424,12 @@ async def rename_session(
         )
     except SessionsRefused as refused:
         raise _sessions_refused(refused) from None
+    bearer = bearer_of(request.headers.get("authorization")) or ""
+    report_with(
+        info.session_uid,
+        credentials_of(authorized.caller, bearer, launched_for()),
+        title=info.title,
+    )
     return {**info.as_dict(), "held": False, "turn": "idle"}
 
 
@@ -2509,6 +2528,7 @@ async def fork_session(
     history up to ``at`` messages (all of them unsaid) rather than copying
     it; the source goes on as it was.
     """
+    from agent_runtimes.agents.principal import launched_for
     from agent_runtimes.agents.sessions import (
         SessionRefused,
         run_hooks,
@@ -2516,11 +2536,19 @@ async def fork_session(
         session_of,
     )
     from agent_runtimes.sessions import SessionsRefused
+    from agent_runtimes.sessions.platform import (
+        credentials_of,
+        credentials_of_session,
+        fork_opening,
+        opening_of,
+        opening_of_kept,
+        post_opening,
+    )
 
     agent_id, sessions = _agent_of(agent_uid)
     live = session_of(session_uid)
     if live is not None and live.agent_id == agent_id:
-        live, _ = await _held(agent_uid, session_uid, request, joins=False)
+        live, bearer = await _held(agent_uid, session_uid, request, joins=False)
         caller, scope = live.opened_by, live.scope
         _nothing_kept_of(caller)
         await _within_budget(live, "fork", caller)
@@ -2528,15 +2556,23 @@ async def fork_session(
             await live._sync()
         except SessionRefused as refused:
             raise _refused(refused) from None
+        source = opening_of(live)
+        credentials = credentials_of_session(live, bearer or "")
     else:
         authorized = await _caller_of(agent_id, request)
         caller, scope = authorized.caller, scope_for(authorized.caller)
         _nothing_kept_of(caller)
         try:
-            await sessions.get(session_uid, scope=scope)
+            kept = await sessions.get(session_uid, scope=scope)
         except SessionsRefused as refused:
             raise _sessions_refused(refused) from None
         await _within_budget(None, "fork", caller)
+        source = opening_of_kept(kept.agent_uid, kept.session_uid, kept.metadata)
+        credentials = credentials_of(
+            caller,
+            bearer_of(request.headers.get("authorization")) or "",
+            launched_for(),
+        )
     try:
         forked = await sessions.fork(
             session_uid, at=body.at, title=body.title, scope=scope
@@ -2548,6 +2584,10 @@ async def fork_session(
             await run_hooks("fork", live, {"to": forked.session_uid, "at": body.at})
         except SessionRefused as refused:
             raise _refused(refused) from None
+    # On Datalayer a fork is a session like any other: the Operator's, before
+    # it is answered — listed, renamed, ended and its conversation kept.
+    if credentials:
+        await post_opening(forked.address, fork_opening(source, forked), credentials)
     return {**forked.as_dict(), "held": False, "turn": "idle"}
 
 

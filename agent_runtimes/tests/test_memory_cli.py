@@ -6,7 +6,9 @@
 Memory belongs to the session it was made in. ``--session`` takes the
 session's address, as ``agent sessions`` lists it, or its ULID, and asks the
 runtimes service for that session's memories only. The service is stubbed:
-what it was asked is asserted.
+what it was asked is asserted. A service that does not filter by session
+(one before ``?session_id=``) never has another session's memories printed
+as this one's: they are left out here, and said left out.
 """
 
 from __future__ import annotations
@@ -42,7 +44,9 @@ def asked(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
         if path == "/memories":
             return {"memories": [memory]}
         if path == "/memories/stats":
-            return {"stats": {"total": 1, "distinct_sessions": 1}}
+            # The service says the session it counted, as it does since ?session_id=.
+            named = (kwargs.get("params") or {}).get("session_id")
+            return {"stats": {"total": 1, "distinct_sessions": 1, "session_id": named}}
         return {"memory": memory}
 
     monkeypatch.setattr(memory_cli, "_fetch_api", fetch)
@@ -102,3 +106,58 @@ def test_inspect_and_stats_honour_the_session(asked: list[dict[str, Any]]) -> No
 def test_sessions_show_says_how_to_list_the_sessions_memory() -> None:
     lines = show_lines({"address": ADDRESS, "usage": {}})
     assert f"memory     agent memory ls --session {ADDRESS}" in lines
+
+
+OTHER = "01KS0000000000000000000002"
+
+
+@pytest.fixture()
+def unfiltering(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A runtimes service that ignores ``session_id``: every session's rows, every session's counts."""
+    rows = [
+        {"id": "m1", "memory": "French", "session_id": SESSION},
+        {"id": "m2", "memory": "Other", "session_id": OTHER},
+        {"id": "m3", "memory": "Sessionless", "session_id": None},
+    ]
+
+    def fetch(path: str, **kwargs: Any) -> Any:
+        if path == "/memories":
+            return {"memories": rows}
+        if path == "/memories/stats":
+            return {"stats": {"total": 40, "distinct_users": 3}}
+        return {"memory": rows[1]}
+
+    monkeypatch.setattr(memory_cli, "_fetch_api", fetch)
+
+
+def test_ls_leaves_out_the_rows_of_other_sessions_a_service_answered(
+    unfiltering: None,
+) -> None:
+    result = _run("ls", "--session", ADDRESS)
+    assert result.exit_code == 0, result.output
+    assert "French" in result.output
+    assert "Other" not in result.output
+    assert "Sessionless" not in result.output
+    assert "did not filter by session: 2 memories" in result.output
+
+
+def test_ls_of_a_session_with_none_of_its_own_says_none(
+    unfiltering: None,
+) -> None:
+    result = _run("ls", "--session", f"{AGENT}:01KS0000000000000000000009")
+    assert result.exit_code == 0, result.output
+    assert "No memories found in session" in result.output
+    assert "French" not in result.output
+
+
+def test_inspect_of_another_sessions_memory_is_not_found(unfiltering: None) -> None:
+    result = _run("inspect", "m2", "--session", ADDRESS)
+    assert result.exit_code == 1
+    assert "Memory m2 not found." in result.output
+
+
+def test_stats_not_counted_by_session_are_refused(unfiltering: None) -> None:
+    result = _run("stats", "--session", ADDRESS)
+    assert result.exit_code == 1
+    assert "did not count by session" in result.output
+    assert "40" not in result.output

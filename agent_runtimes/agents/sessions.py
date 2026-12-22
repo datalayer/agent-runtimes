@@ -2080,8 +2080,21 @@ class LiveSession:
             question=question_of(question),
             run=self._run_id,
         )
+        self._waiting_turns_told()
         self._end_stream()
         return await future
+
+    def _waiting_turns_told(self) -> None:
+        """The person's messages so far, counted on the platform's record as
+        its code waits for an answer: the turn is not over, and only its end
+        says ``turn.completed`` (one request); a listing in between says them.
+        Nothing for a session nobody's account holds.
+        """
+        from agent_runtimes.sessions.platform import report
+        from agent_runtimes.sessions.traffic import nobodys
+
+        if self.turns and not nobodys(self.opened_by):
+            report(self, get_request_user_jwt() or "", turns=self.turns)
 
     def _go_on(
         self, answer: Any, *, run_id: str = "", head: str = ""
@@ -2176,6 +2189,11 @@ class LiveSession:
 
         async def work() -> None:
             """The turn."""
+            said_first = self.host is not None and schedule is None and bool(opener)
+            if said_first:
+                # Said before its code's ``start`` runs: what that start asks,
+                # and its answers, come after the person's first words.
+                self._said_by_person(opener)
             await self._open_code(woken_by)
             if schedule is not None:
                 await self._scheduled_code(schedule, opener)
@@ -2183,8 +2201,8 @@ class LiveSession:
             if not opener:
                 return
             self._title_from_turn(opener)
-            if self.host is not None:
-                await self._message_code(opener)
+            if said_first:
+                await self._code_message(opener)
                 return
             words = self._settings_in_words()
             said = f"{opener}\n\n{words}" if words else opener
@@ -2285,8 +2303,12 @@ class LiveSession:
         """A message, for the code: its ``message``, or its agent's answer."""
         if self.session is None:
             await self._open_code()
-        assert self.session is not None
         self._said_by_person(text)
+        await self._code_message(text)
+
+    async def _code_message(self, text: str) -> None:
+        """What its code does with a message the person said (`_said_by_person`)."""
+        assert self.session is not None
         session = self.session
         spoken = heard_input()
         if spoken is not None and self.host.app.handler("audio") is not None:
@@ -2396,7 +2418,7 @@ class LiveSession:
         if isinstance(question, FileQuestion):
             self._keep([value])
         if isinstance(question, (TextQuestion, ChoiceQuestion)):
-            self._said_by_person(str(value))
+            self._answer_said(str(value))
         return self._go_on(value, run_id=run_id, head=head)
 
     def _answer_waiting(
@@ -2412,9 +2434,17 @@ class LiveSession:
         if isinstance(question, FormQuestion) and values is not None:
             return self._go_on(dict(values), run_id=run_id, head=head)
         if isinstance(question, (TextQuestion, ChoiceQuestion)) and text:
-            self._said_by_person(text)
+            self._answer_said(text)
             return self._go_on(text, run_id=run_id, head=head)
         raise SessionRefused(409, self._waiting_for())
+
+    def _answer_said(self, text: str) -> None:
+        """An answer to what its code asks, in the conversation, stamped
+        with whoever answered: the request answering is not the turn's task,
+        where its poster was entered (`_start_turn`).
+        """
+        with posting_as(author_of(request_poster(self))):
+            self._said_by_person(text)
 
     def message(
         self, text: str, *, bearer: str = "", head: str = ""

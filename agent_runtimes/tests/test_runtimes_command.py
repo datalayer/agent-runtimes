@@ -382,6 +382,7 @@ def test_ls_says_phase_kind_agentspec_and_sessions(fakes: Dict[str, Any]) -> Non
             {"agent_uid": OTHER_AGENT, "agent_spec_id": "data-analyst", "id": "default"}
         ],
         "expired_at": "",
+        "unmetered": False,
     }
 
 
@@ -635,6 +636,40 @@ def test_resume_wait_until_running_on_the_same_uid(fakes: Dict[str, Any]) -> Non
     ]
 
 
+def test_a_resume_on_a_new_pod_says_the_uid_it_runs_as_and_get_says_its_handle(
+    fakes: Dict[str, Any],
+) -> None:
+    runtimes: FakeRuntimes = fakes["runtimes"]
+    now = "01madck0t7waygz54vnz9w9y8s"
+    # Asked by the uid it was paused under, the record is the new pod's once it runs.
+    runtimes.will(
+        PAUSED,
+        {"phase": "resuming"},
+        {"phase": "running", "uid": now, "runtime_name": now},
+    )
+    result = runner.invoke(command.app, ["resume", PAUSED, "--wait"])
+    assert result.exit_code == 0, result.output
+    said = result.stdout.strip()
+    assert said.startswith(f"Runtime {PAUSED} is running, as runtime {now}: ")
+    assert "still names it" in said and "kept its address" in said
+    as_json = runner.invoke(command.app, ["get", PAUSED, "--json"])
+    assert (
+        _json_of(as_json)["uid"] == now and _json_of(as_json)["resumed_from"] == PAUSED
+    )
+    got = runner.invoke(command.app, ["get", PAUSED])
+    assert (
+        f"uid          {now}  (resumed from {PAUSED}, which still names it)"
+        in got.stdout
+    )
+    # Asked again without waiting: said truthfully before it runs.
+    runtimes.records[PAUSED].update(
+        {"phase": "paused", "uid": PAUSED, "runtime_name": PAUSED}
+    )
+    quick = runner.invoke(command.app, ["resume", PAUSED])
+    assert quick.exit_code == 0, quick.output
+    assert "a uid of its own" in quick.stdout and "on the same uid" not in quick.stdout
+
+
 def test_resume_that_fails_or_takes_too_long_is_a_sentence(
     fakes: Dict[str, Any],
 ) -> None:
@@ -827,3 +862,16 @@ def test_the_group_has_every_verb_and_no_questionary(fakes: Dict[str, Any]) -> N
     ):
         assert verb in result.output
     assert "questionary" not in inspect.getsource(command)
+
+
+def test_expires_says_never_for_an_unmetered_runtime_alone() -> None:
+    """A runtime created for 60 minutes whose record says no end yet (no
+    pod running: starting, paused) is not said to never expire."""
+    from agent_runtimes.commands.runtimes import _expires, row_of
+
+    assert _expires("", unmetered=True) == "never"
+    assert _expires("", unmetered=False) == "(unsaid)"
+    assert _expires(None) == "(unsaid)"
+    assert _expires("1797905680.000") not in ("never", "(unsaid)")
+    assert row_of(_record(new_ulid(), "running", unmetered=True))["unmetered"] is True
+    assert row_of(_record(new_ulid(), "running"))["unmetered"] is False
