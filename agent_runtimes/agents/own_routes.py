@@ -6,7 +6,8 @@
 Two gates, one in front of the other:
 
 - :class:`OwnRoutesOnly` says *which* routes a runtime that serves a
-  deployment answers from outside: the agent's own (:func:`path_answered`),
+  deployment answers from outside to anybody but its owner (who reaches
+  every route, the runtime's page being theirs): the agent's own (:func:`path_answered`),
   its sessions, its chat, its page's plugins and files, an agent over A2A, the
   chat's reads of its models, health. Making, configuring, listing or deleting
   agents, MCP servers, the sandbox and the monitoring stream are the pod's own.
@@ -150,8 +151,9 @@ class OwnRoutesOnly:
     allocated with. Every other route — configuring it, its inference token,
     codemode, its sandbox and its websocket, making, changing, listing or
     deleting agents, MCP servers, skills, history, the monitoring stream —
-    answers 404 in a sentence, over HTTP and on a websocket's handshake alike.
-    The pod itself (`callers.is_the_pod`) is answered everywhere, and the
+    answers 404 in a sentence, over HTTP and on a websocket's handshake alike,
+    to anybody but its owner: a call that proves the runtime is its caller's
+    reaches every route. The pod itself (`callers.is_the_pod`) is answered everywhere, and the
     sandbox's tool calls through the MCP proxy from its loopback only while
     code the agent was let run is running (`enforcement.code_is_running`),
     each decided as a tool call of that run.
@@ -225,6 +227,23 @@ class OwnRoutesOnly:
                 and scope["path"].rstrip("/") == "/api/v1/runtime-agents"
             )
         ):
+            await self.app(scope, receive, send)
+            return
+        # Its owner reaches every route of it, an always-on runtime's as any
+        # other's: the runtime's page (/agents/runtimes/<uid>) is theirs, its
+        # chat, notebook, terminal, sandbox and monitoring included (the user,
+        # 22 December 2026). Its owner, and nobody else: a person's own
+        # Datalayer token whose user is the runtime's owner, or its
+        # deployment's (`callers.proves_the_runtime`, kind ``owner``). Never
+        # what the runtime or its sandbox hold — the sandbox's Jupyter token,
+        # this process's token, a harness's handle, a skill's call, the pod's
+        # secret: code the agent runs reaches those, and must not reach
+        # every route through them. Anybody else keeps the agent's own
+        # routes, and `OwnersOnly` behind still checks the owner's routes.
+        from agent_runtimes.agents.callers import proves_the_runtime
+
+        proof = await proves_the_runtime(scope)
+        if proof.sufficient and proof.kind == "owner":
             await self.app(scope, receive, send)
             return
         refused = JSONResponse(

@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.81
+
+- An always-on runtime's page is its owner's: a call carrying the owner's own Datalayer token (the runtime's owner, or its deployment's) reaches every route, the chat, the history and the tool approvals included. What the runtime or its sandbox hold (the sandbox's token, the runtime's token, a harness handle, a skill call, the pod's secret) opens nothing more than before; anybody else keeps the agent's own routes.
+
 ## 1.13.80
 
 - Publishes what 1.13.79 carries (its release stopped on two tests that had not followed it).
