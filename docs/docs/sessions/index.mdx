@@ -258,7 +258,33 @@ whole-agent export and import, and for the deletion of a session on Datalayer
 (a person's delete there goes through the platform). An embed's visitor and a visitor not signed
 in drive their own session and nothing else: they fork, export and import
 nothing. A stranger's session — an organization's administrator included —
-is a 404.
+is a 404, on every route: an import under its uid as well, held here or
+kept, answers the same 404 (`No session … is kept here.`); only the
+agent's owner, who reads it, is told it is held or kept already (409).
+
+### A session the agent's owner joined
+
+The agent's owner joins another person's session to read and post in it
+(`agent sessions join`). The session stays its **opener's**: its store
+scope, and what is remembered in it.
+
+- **Who wrote each message**: the person's messages carry who posted them
+  (`ModelRequest.metadata["author"]`, `{kind, uid, name, handle}`), stamped
+  on the server from the request's caller.
+- **Memory is the opener's.** What the agent remembers during a turn of the
+  session — its `remember` tool, what a pause gives its memory — is kept in
+  the opener's memories, whoever posted the turn, and with the session's
+  ULID, so `agent memory ls --session <address>` finds it. On Datalayer the
+  runtimes service keeps a memory under the person whose token asks: the
+  runtime keeps the token of the opener's latest request (opening, a turn,
+  a read, a resume) and a turn the owner posts remembers with it. When it
+  holds none yet — the runtime held the session again and its opener has
+  made no request since — that turn remembers nothing, and the agent is
+  told so in a sentence; the opener's next message gives it back.
+- **Tools act for whoever posted the turn**, and a tool call's approval is
+  asked of the poster's policy, filed with the poster's token: the owner
+  who posts a turn that calls `remember` approves that call as for any of
+  their own calls, while the memory it writes is the opener's.
 
 See also: [the capability in Python](./python.mdx), [`agent sessions`](./cli.mdx),
 [the routes](../endpoints/index.mdx#sessions), [the plugin points](./plugins.mdx),

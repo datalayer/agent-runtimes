@@ -1726,6 +1726,8 @@ async def _may_drive(live: Any, authorized: Authorized, bearer: str) -> bool:
         joined it (`LiveSession.joined_by`).
     """
     if live.answers_to(authorized.caller):
+        # Its opener's token, kept: a turn the owner posts remembers with it.
+        live.keep_opener_token(authorized.caller, bearer)
         return True
     if authorized.caller.kind != "person":
         return False
@@ -1899,6 +1901,7 @@ async def _held_for_reading(
         request, False, live.app, str(live.instance.get("agentspec_uid") or "")
     )
     if live.answers_to(authorized.caller):
+        live.keep_opener_token(authorized.caller, _bearer(request))
         # A read spends nothing: a deployment at its spend limit still lets it.
         live, _, caller = await _driven_by(live, authorized, request, reading=True)
         return live, caller, False
@@ -2251,6 +2254,8 @@ async def start_session(
             user=user,
             title=body.title,
         )
+        # Its opener's token, kept for its memory (`LiveSession.memory_token`).
+        live.keep_opener_token(authorized.caller, bearer or "")
         if turn_key:
             return await _external_turn(
                 turn_key,
@@ -2664,9 +2669,16 @@ async def import_conversation(
     """Import a session's conversation, as an export says it, under the
     address's session uid, as the caller's: a transfer landing, the Operator
     resuming one session. One kept here already is refused (409) unless
-    ``?replace=true``; one this runtime holds open is refused (409).
+    ``?replace=true``; one this runtime holds open is refused (409). Another
+    person's, held or kept, is not said to exist (404, as every route says
+    it), but to the agent's owner.
     """
-    from agent_runtimes.agents.sessions import scope_of, session_of
+    from agent_runtimes.agents.sessions import (
+        SessionRefused,
+        scope_of,
+        session_app,
+        session_of,
+    )
     from agent_runtimes.sessions import SessionsRefused
     from agent_runtimes.sessions.authors import authors_imported
 
@@ -2683,6 +2695,11 @@ async def import_conversation(
         )
     live = session_of(session_uid)
     if live is not None and live.agent_id == agent_id:
+        if not live.answers_to(authorized.caller) and not await _owns_the_agent(
+            authorized, live.instance, _bearer(request)
+        ):
+            # Another person's is not said to exist, as every route says it.
+            raise _not_kept(agent_uid, session_uid)
         raise HTTPException(
             status_code=409,
             detail=f"Session {agent_uid}:{session_uid} is held here: end it first.",
@@ -2695,6 +2712,13 @@ async def import_conversation(
         except SessionsRefused as refused:
             raise _sessions_refused(refused) from None
         if kept is not None and kept.scope != scope_of(authorized.caller):
+            try:
+                _, instance = session_app(agent_id)
+            except SessionRefused as refused:
+                raise _refused(refused) from None
+            if not await _owns_the_agent(authorized, instance, _bearer(request)):
+                # Not said to exist to anybody but the agent's owner.
+                raise _not_kept(agent_uid, session_uid)
             raise HTTPException(
                 status_code=409,
                 detail=(
@@ -2839,8 +2863,9 @@ async def session_thread(
 ) -> Dict[str, Any]:
     """What a session's conversation holds, as AG-UI messages: what a page
     that reloaded draws again, for the caller that opened it — an embed's
-    visit, with a token renewed for it. A session this runtime
-    no longer holds, or somebody else's, is a 404.
+    visit, with a token renewed for it — with its ``state`` (open or
+    paused). A session this runtime no longer holds, or somebody else's, is
+    a 404.
 
     The agent's owner reads another person's, held here or kept in the
     store (open or paused), said ``joinable`` with whose it is
@@ -2864,7 +2889,12 @@ async def session_thread(
     live = session_of(session_uid)
     if live is not None and live.agent_id == agent_id:
         live, _, joinable = await _held_for_reading(agent_uid, session_uid, request)
-        said = {"uid": live.uid, "address": live.address, "messages": live.thread()}
+        said = {
+            "uid": live.uid,
+            "address": live.address,
+            "state": live.state,
+            "messages": live.thread(),
+        }
         if joinable:
             return {**said, "owner_uid": live.scope, "joinable": True}
         return _told_owner_reads(said, live.instance, live.opened_by)
@@ -2885,6 +2915,7 @@ async def session_thread(
     return {
         "uid": info.session_uid,
         "address": info.address,
+        "state": info.state,
         "messages": thread_of(conversation.messages),
         "owner_uid": info.scope,
         "joinable": not yours and authorized.caller.kind != "local",
@@ -3435,6 +3466,7 @@ async def resume_session(
         )
         if opener is not None and opener is not authorized.caller:
             live.joined_by(authorized.caller)
+        live.keep_opener_token(authorized.caller, bearer or "")
         streamed = _stream(live.resume(head=live.session_event()))
         report(live, bearer or "", state="open")
         return streamed
@@ -3690,6 +3722,7 @@ async def chat_session(
                 live = await held_from_store(**opening)
                 if opener is not caller:
                     live.joined_by(caller)
+            live.keep_opener_token(caller, token)
         elif live.agent_id != agent or not await _may_drive(live, authorized, token):
             raise SessionRefused(404, f"No session {uid} of {agent} is held here.")
         else:

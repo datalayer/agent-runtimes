@@ -6,7 +6,8 @@
 These commands call the memory endpoints of the datalayer-runtimes service,
 which query the pgvector memory database that backs the Datalayer AI agents
 (mem0ai). A person lists and inspects their own memories; a platform
-administrator may list anyone's and read the statistics of all.
+administrator lists another person's (``--user``) or everyone's
+(``--everyone``) by asking, and reads the statistics of all.
 
 Memory belongs to the session it was made in: ``--session`` takes a session's
 address (``<AGENT_ULID>:<SESSION_ULID>``, as ``agent sessions`` lists it) or
@@ -142,7 +143,12 @@ def memory_list(
         None,
         "--user",
         "-u",
-        help="Filter memories by user id (personal account).",
+        help="Another person's memories, by their user id (platform administrators only).",
+    ),
+    everyone: bool = typer.Option(
+        False,
+        "--everyone",
+        help="Every person's memories (platform administrators only); yours unsaid.",
     ),
     agent_id: Optional[str] = typer.Option(
         None,
@@ -178,12 +184,23 @@ def memory_list(
         help="Datalayer Runtimes server URL.",
     ),
 ) -> None:
-    """List persisted agent memories, each with the session it was made in."""
+    """List your persisted agent memories, each with the session it was made in.
+
+    A platform administrator lists another person's with --user, everyone's
+    with --everyone.
+    """
     session_id = _session_param(session)
+    if everyone and user_id:
+        console.print(
+            "[red]List one person's memories (--user) or everyone's (--everyone), not both.[/red]"
+        )
+        raise typer.Exit(2)
     try:
         params: dict[str, Any] = {"limit": limit, "offset": offset}
         if user_id:
             params["user_id"] = user_id
+        if everyone:
+            params["everyone"] = "true"
         if agent_id:
             params["agent_id"] = agent_id
         if session_id:

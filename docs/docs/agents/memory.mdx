@@ -48,6 +48,12 @@ nothing read: the memory tools answer in a sentence, *Nothing is remembered in
 this conversation: its visitor is not signed in…*. A run outside a session —
 the scheduler waking a worker, as its owner — remembers as its owner.
 
+A session is remembered for **the person who opened it**, whoever posts a
+turn of it: when the agent's owner joins another person's session and posts
+in it (`agent sessions join`), what the agent remembers there is kept in
+that person's memories and that session, never the owner's
+([a joined session](../sessions/index.mdx#a-session-the-agents-owner-joined)).
+
 ## Shared with the agents a person allows
 
 An agent's agent reads what it remembers of the person, and — only when
@@ -98,7 +104,7 @@ agent's page shows what it remembers whether or not a runtime is running:
 
 | Route of the runtimes service | What it does |
 | --- | --- |
-| `GET /api/runtimes/v1/memories?agent_id=app:<uid>` | The caller's memories of the agent. |
+| `GET /api/runtimes/v1/memories?agent_id=app:<uid>` | The caller's memories of the agent, a platform administrator's included. Another person's (`user_id`) or every person's (`everyone=true`, `agent memory ls --everyone`) are a platform administrator's to list, asked for by name; anybody else is refused (403). |
 | `PATCH /api/runtimes/v1/memories/{memory_id}` | Correct one of the caller's own in place, `{memory}` its new words, kept with `corrected_by` and `corrected_at`; somebody else's is not found. The service has no embedder: the memory keeps the vector of its old words, and is found by meaning as it was until it is learned again. Its words, and the words it is found by keyword, are the new ones. |
 | `DELETE /api/runtimes/v1/memories/{memory_id}` | Forget one of the caller's own; somebody else's is not found. |
 | `DELETE /api/runtimes/v1/memories?agent_id=app:<uid>&count=N` | Forget everything the agent remembers of the caller, no more than `N` (409 otherwise). |

@@ -16,7 +16,9 @@ no memories of its own.
 
 **Each person apart**: a turn remembers under whoever opened its
 session — its owner, or a visitor at its address under the visitor's own uid,
-apart from its owner and from each other (`remember_for`). Nobody is never
+apart from its owner and from each other (`remember_for`). Whoever posts the
+turn: one the agent's owner posts in another person's session, after joining
+it, remembers in that person's memories, with their token. Nobody is never
 the owner: a visitor who is not signed in, or one of an embed, which does not
 know who its visitor is, has nothing remembered, and the agent is told so in
 a sentence. A tick of its schedule runs in a session of its own, and
@@ -82,6 +84,13 @@ EMBEDDED = (
     "know who its visitor is."
 )
 
+#: What the agent is told in a turn of a person's session it holds no token of theirs for.
+NO_OPENER_TOKEN = (
+    "Nothing is remembered in this turn: what is remembered in a session is "
+    "kept in the memories of the person who opened it, and this runtime holds "
+    "no token of theirs yet. Their own next message in the session gives it."
+)
+
 #: Where the runtimes service keeps a person's allowances.
 SHARES_PATH = "/api/runtimes/v1/memory-shares"
 
@@ -116,11 +125,24 @@ def remember_for(caller: Any, token: str) -> None:
     the machine itself and the runtime's owner remember as the owner; another
     person who is signed in, under their own uid; an embed's visitor, or a
     visitor who is not signed in, has nothing remembered — never the owner's.
+
+    ``token`` is the opener's own (`LiveSession.memory_token`), whoever posts
+    the turn: the runtimes service keeps a memory under the person its token
+    names, so a turn the agent's owner posts in another person's session
+    remembers in that person's memories. On a Datalayer runtime, another
+    person with no token held has nothing remembered (`NO_OPENER_TOKEN`).
     """
+    from agent_runtimes.memory.config import on_datalayer_runtime
+
     identity = resolve_memory_identity()
     kind, uid = getattr(caller, "kind", ""), str(getattr(caller, "uid", "") or "")
     if kind == "local" or (kind == "person" and uid and uid == identity.user_uid):
         who = Rememberer(user_id=identity.user_id, token=token)
+    elif kind == "person" and uid and not token and on_datalayer_runtime():
+        # On Datalayer their memories are kept with their own token: with
+        # none, nothing is kept — never under the runtime's owner, whose
+        # token is the runtime's own.
+        who = Rememberer(withheld=NO_OPENER_TOKEN)
     elif kind in ("person", "host") and uid:
         # A host's person is that person, through a host.
         who = Rememberer(user_id=uid, token=token)

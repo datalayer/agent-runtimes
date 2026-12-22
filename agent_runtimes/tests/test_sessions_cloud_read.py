@@ -186,8 +186,17 @@ def test_show_cloud_reads_the_session_from_the_runtime_that_runs_it(
 
 def test_show_of_a_paused_cloud_session_reads_it_as_kept_and_says_how_to_resume(
     signed_in: List[str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     agent_uid, session_uid = new_ulid(), new_ulid()
+
+    def not_running(token: str, runtime_uid: str) -> str:
+        # Its runtime, the person's own, paused with it: no address.
+        raise command.RuntimeNotRunning(
+            f"Runtime {runtime_uid} has no address while it is paused."
+        )
+
+    monkeypatch.setattr(command, "_runtime_base_of", not_running)
 
     def operator(request: httpx.Request) -> httpx.Response:
         return httpx.Response(

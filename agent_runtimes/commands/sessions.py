@@ -59,6 +59,10 @@ class SessionsRefused(RuntimeError):
     """What was refused, in a sentence."""
 
 
+class RuntimeNotRunning(SessionsRefused):
+    """A runtime of yours that is not running: it has no address to reach."""
+
+
 def _server_option() -> Any:
     return typer.Option(
         None,
@@ -220,11 +224,44 @@ def _runtime_base_of(token: str, runtime_uid: str) -> str:
     record = answer["runtime"]
     ingress = str(record.get("ingress") or "").strip()
     if not ingress:
-        raise SessionsRefused(
+        raise RuntimeNotRunning(
             f"Runtime {runtime_uid} has no address while it is {record.get('phase') or 'not running'}: "
             f"`agent runtimes resume {runtime_uid} --wait` brings it back."
         )
     return build_agent_runtimes_base_url(ingress).rstrip("/")
+
+
+def _session_runtime_base(
+    token: str, runtime_uid: str, found: Dict[str, Any], address: str
+) -> str:
+    """Where the runtime that holds a cloud session of yours is reached: your
+    runtime at its own address; an agent shared with you, whose runtime is
+    its owner's, at the agent's address (https://<slug>.agent.datalayer.ai),
+    as `agent ask` reaches it — open or paused, the runtime holds it.
+
+    Raises
+    ------
+    RuntimeNotRunning
+        Your runtime, not running.
+    SessionsRefused
+        Not your runtime, and no agent shared with you serves it: said
+        without naming that runtime, which is not yours to resume.
+    """
+    from agent_runtimes.agent.paused import WEB_SESSIONS
+
+    try:
+        return _runtime_base_of(token, runtime_uid)
+    except RuntimeNotRunning:
+        raise
+    except SessionsRefused:
+        base = _shared_address_of(token, str(found.get("deployment_uid") or ""))
+        if not base:
+            raise SessionsRefused(
+                f"Session {address} is {found.get('state') or 'kept'} on Datalayer, on a runtime "
+                "that is not yours, and no agent shared with you serves it now: "
+                f"read it on its page at {WEB_SESSIONS}."
+            ) from None
+        return base
 
 
 def place_of_address(
@@ -260,20 +297,22 @@ def place_of_address(
             "`datalayer sign in` reaches your sessions on Datalayer."
         )
     runtime_uid, found = _runtime_of_cloud_session(token, parsed.session_uid)
-    if not runtime_uid or found.get("state") != "open":
+    if not runtime_uid:
         raise SessionsRefused(
-            f"Session {address} is paused on Datalayer, with no runtime running it: resume its runtime "
-            f"(`agent runtimes resume {runtime_uid or '<uid>'} --wait`, or `agent --resume {address}`) "
-            f"and act on it there, or on its page at {WEB_SESSIONS}."
+            f"Session {address} is paused on Datalayer, with no runtime holding it: "
+            f"`agent --resume {address}` resumes it, or act on it on its page at {WEB_SESSIONS}."
         )
     try:
-        base = _runtime_base_of(token, runtime_uid)
-    except SessionsRefused:
-        # Not your runtime: your own session of an agent shared with you is
-        # reached at the agent's address, as `agent ask` reaches it.
-        base = _shared_address_of(token, str(found.get("deployment_uid") or ""))
-        if not base:
+        # Open or paused, the runtime that holds it answers for it.
+        base = _session_runtime_base(token, runtime_uid, found, address)
+    except RuntimeNotRunning:
+        if found.get("state") == "open":
             raise
+        raise SessionsRefused(
+            f"Session {address} is paused on Datalayer, with no runtime running it: resume its runtime "
+            f"(`agent runtimes resume {runtime_uid} --wait`, or `agent --resume {address}`) "
+            f"and act on it there, or on its page at {WEB_SESSIONS}."
+        ) from None
     return runtime_place(base, parsed.agent_uid, token)
 
 
@@ -339,15 +378,25 @@ def kept_cloud_session(
     runtime_uid, found = _runtime_of_cloud_session(token, parsed.session_uid)
     if runtime_uid and found.get("state") == "open":
         return None
-    return {
-        **found,
-        "opened_at": found.get("started_at"),
-        "resume": (
-            f"agent runtimes resume {runtime_uid} --wait"
-            if runtime_uid
-            else f"agent --resume {address}"
-        ),
-    }
+    if not runtime_uid:
+        return {
+            **found,
+            "opened_at": found.get("started_at"),
+            "resume": f"agent --resume {address}",
+        }
+    try:
+        # A runtime holds it, open or paused: it is read there.
+        _session_runtime_base(token, runtime_uid, found, address)
+    except RuntimeNotRunning:
+        return {
+            **found,
+            "opened_at": found.get("started_at"),
+            "resume": f"agent runtimes resume {runtime_uid} --wait",
+        }
+    except SessionsRefused:
+        # Another person's runtime, which you do not resume: nothing to name.
+        return {**found, "opened_at": found.get("started_at")}
+    return None
 
 
 def _place_of_row(row: Any, token: str) -> Any:
@@ -647,9 +696,9 @@ def reached_session(
     this machine's files), as `place_of_address` finds it, else, signed in
     on Datalayer, ``(None, kept)`` with the conversation Datalayer keeps of
     it (paused with its runtime, or ended; another person's for the agent's
-    owner, read only), or ``(place, None)`` at the runtime that runs another
-    person's open session of an agent you own. ``live`` looks for the runtime
-    first (to post in it), the kept conversation after.
+    owner, read only), or ``(place, None)`` at the runtime that holds another
+    person's open or paused session of an agent you own. ``live`` looks for
+    the runtime first (to post in it), the kept conversation after.
 
     Raises
     ------
@@ -677,8 +726,16 @@ def reached_session(
     def running() -> Tuple[Any, Optional[Dict[str, Any]]]:
         row = others_session(token, str(parsed), agent)
         runs_on = (row or {}).get("runs_on") or {}
-        if row and row.get("state") == "open" and runs_on.get("kind") == "runtime":
-            base = _runtime_base_of(token, str(runs_on.get("uid") or ""))
+        # Open or paused, the runtime that holds it answers for it.
+        if (
+            row
+            and row.get("state") in ("open", "paused")
+            and runs_on.get("kind") == "runtime"
+        ):
+            try:
+                base = _runtime_base_of(token, str(runs_on.get("uid") or ""))
+            except RuntimeNotRunning:
+                return None, None
             return runtime_place(base, parsed.agent_uid, token), None
         return None, None
 
@@ -782,7 +839,7 @@ def thread_of(
         said = _run(place.messages(session_uid))
         return {
             "address": str(said.get("address") or address),
-            "state": "open",
+            "state": str(said["state"]),
             "owner_uid": str(said.get("owner_uid") or ""),
             "joinable": bool(said.get("joinable")),
             "messages": list(said.get("messages") or []),
@@ -1671,6 +1728,14 @@ def join(
                     "running it: it is read, not joined."
                     if kept is not None
                     else f"Session {address} is on this machine: go on with it with `agent --resume {address}`."
+                )
+            )
+        return
+    if thread["state"] != "open":
+        if say:
+            _exit(
+                SessionsRefused(
+                    f"Session {address} is {thread['state']}: it is read, not joined."
                 )
             )
         return

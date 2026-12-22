@@ -857,6 +857,8 @@ class LiveSession:
     _turn_via: str = field(default="", init=False, repr=False)
     _joiners: Set[str] = field(default_factory=set, init=False, repr=False)
     """The persons the agent's owner check let join it (`joined_by`): they press in it on the ui socket too."""
+    _opener_token: str = field(default="", init=False, repr=False)
+    """Its opener's own token, from their latest request: what a turn another person posts remembers with (`memory_token`)."""
     """Which way the turn under way came, when not its opener's own (`via_of_caller`): spoken, ``voice``."""
 
     # --- what the session is -----------------------------------------------------
@@ -1449,6 +1451,54 @@ class LiveSession:
         if caller.kind == "person" and caller.uid:
             self._joiners.add(caller.uid)
 
+    def keep_opener_token(self, caller: Caller, bearer: str) -> None:
+        """Keep the token of a request its opener made, for its memory.
+
+        A session's memory is its opener's, whoever posts a turn of it
+        (`memory_token`): the token of the opener's latest request is kept,
+        so that a turn the agent's owner posts after joining remembers in
+        the opener's memories, never the owner's.
+
+        Parameters
+        ----------
+        caller : Caller
+            The request's authorized caller: kept only when it is the
+            session's opener, a person.
+        bearer : str
+            The request's token, ``""`` for none.
+        """
+        if bearer and caller.kind == "person" and self.answers_to(caller):
+            self._opener_token = bearer
+
+    def memory_token(self, bearer: str) -> str:
+        """The token the turn under way remembers with: its opener's own.
+
+        Memory written during a session's turns belongs to its opener,
+        whoever posts the turn (`agents.memory.remember_for`): the opener's
+        turn remembers with its own token, kept for later; a turn the
+        agent's owner posts after joining remembers with the opener's kept
+        token — ``""`` when the opener made no request since this runtime
+        held the session, and the turn then remembers nothing, said so.
+
+        Parameters
+        ----------
+        bearer : str
+            The token of the request that posts the turn.
+
+        Returns
+        -------
+        str
+            The opener's token for the turn's memory.
+        """
+        poster = _REQUEST_POSTER.get()
+        if poster is None:
+            # A request that names no poster: the session's own (its opener's).
+            return bearer
+        if self.answers_to(poster):
+            self.keep_opener_token(poster, bearer)
+            return bearer
+        return self._opener_token
+
     def pressed_by(self, caller: Caller) -> bool:
         """Whether a caller presses in this session: who drives it
         (`answers_to`), or the agent's owner who joined it (`joined_by`).
@@ -1586,6 +1636,8 @@ class LiveSession:
         self.turn = "running"
         # The caller's token, set by the route: what they allow is read with it.
         token = get_request_user_jwt() or ""
+        # Its memory is its opener's, whoever posts the turn.
+        remembering = self.memory_token(token)
         turns_before = self.turns
         # Who posted it: the person's messages of the turn are theirs.
         author = author_of(request_poster(self))
@@ -1602,8 +1654,9 @@ class LiveSession:
 
             enter_posting(author)
             # It remembers for whoever opened the session, each person apart,
-            # a visitor not signed in nothing.
-            remember_for(self.opened_by, token)
+            # a visitor not signed in nothing — a turn the agent's owner posts
+            # after joining in the opener's memories, with the opener's token.
+            remember_for(self.opened_by, remembering)
             # What this conversation switched, for its turn alone: never the
             # agent's, which every conversation with it shares.
             enter_conversation_switches(self.agent_id, self.switches)
@@ -2811,7 +2864,7 @@ class LiveSession:
         backend = get_memory_backend(self.agent_id)
         if backend is None:
             return {}
-        remember_for(self.opened_by, get_request_user_jwt() or "")
+        remember_for(self.opened_by, self.memory_token(get_request_user_jwt() or ""))
         why = withheld()
         if why:
             return {"saved": 0, "turns": self.remembered_turns, "refused": why}
@@ -3078,6 +3131,7 @@ class LiveSession:
             turns_before=self.turns,
             run_id=_new_id(),
             author=author_of(request_poster(self)),
+            remembering=self.memory_token(bearer),
         )
         self._title_from_turn(asked)
         self._chat_runs[turn.run_id] = turn
@@ -3566,6 +3620,8 @@ class ChatTurn:
     run_id: str
     #: Who posted it (`sessions.authors.author_of`): its person's message is theirs.
     author: Optional[Dict[str, Any]] = None
+    #: The token its memory is asked with: its opener's (`LiveSession.memory_token`).
+    remembering: str = ""
     #: Whether the session cancelled it (`stop`): stopped, interrupted, ended.
     stopped: bool = field(default=False, init=False)
     _ended: bool = field(default=False, init=False, repr=False)
@@ -3621,6 +3677,7 @@ class ChatTurn:
         session cancels and waits for when it is stopped, interrupted or
         ended (`stop`): the response only passes on what that task read.
         """
+        from agent_runtimes.agents.memory import remember_for
         from agent_runtimes.sessions.capability import _SAVING_ELSEWHERE
 
         if self.stopped:
@@ -3641,6 +3698,8 @@ class ChatTurn:
             _SAVING_ELSEWHERE.set(True)
             # What the person asked is its poster's, whatever the client said.
             enter_posting(self.author)
+            # It remembers for whoever opened the session, as any turn does.
+            remember_for(self.live.opened_by, self.remembering)
             try:
                 async for chunk in body:
                     failed = failed or _stream_error(chunk)

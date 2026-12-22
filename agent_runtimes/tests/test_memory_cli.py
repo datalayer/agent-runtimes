@@ -161,3 +161,22 @@ def test_stats_not_counted_by_session_are_refused(unfiltering: None) -> None:
     assert result.exit_code == 1
     assert "did not count by session" in result.output
     assert "40" not in result.output
+
+
+def test_ls_lists_your_own_and_everyones_only_when_asked(
+    asked: list[dict[str, Any]],
+) -> None:
+    """Unasked, the service answers the caller's own: a platform
+    administrator asks for everyone's (--everyone) or one person's (--user)."""
+    assert _run("ls").exit_code == 0
+    assert _run("ls", "--everyone").exit_code == 0
+    assert _run("ls", "--user", "bob").exit_code == 0
+    assert [call["params"] for call in asked] == [
+        {"limit": 100, "offset": 0},
+        {"limit": 100, "offset": 0, "everyone": "true"},
+        {"limit": 100, "offset": 0, "user_id": "bob"},
+    ]
+    both = _run("ls", "--everyone", "--user", "bob")
+    assert both.exit_code == 2
+    assert "not both" in both.output
+    assert len(asked) == 3

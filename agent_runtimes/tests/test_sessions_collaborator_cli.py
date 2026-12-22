@@ -141,7 +141,9 @@ def test_a_session_of_an_agent_not_shared_keeps_the_runtimes_refusal(
     collaborator["shared"] = [{"uid": "another", "slug": "other"}]
     result = runner.invoke(command.app, ["rename", ADDRESS, "No"])
     assert result.exit_code == 1
-    assert f"Runtime {RUNTIME_UID} could not be read" in result.output
+    # Another person's runtime is never named to a collaborator.
+    assert "on a runtime that is not yours, and no agent shared with you serves it" in result.output
+    assert RUNTIME_UID not in result.output
     assert collaborator["done"] == []
 
 

@@ -7,6 +7,13 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.78
+
+- A session's memory is its opener's: a turn the agent's owner posts in a session they joined remembers for the person who opened it (the poster still approves the tool call), and every memory carries its session.
+- A paused session is read where it is held: a collaborator reads theirs at the shared agent's address, the owner reads another person's at their runtime; another person's runtime is never named.
+- Importing into a session that is not yours answers 404, as every other route does.
+- `agent memory ls` lists your own memories; `--everyone` (platform administrators) lists every person's.
+
 ## 1.13.77
 
 - CLI sessions: `agent sessions ls --everyone --agent X` (the owner sees every person's session, whose and joinable), `ls --ended`, `agent sessions messages` and `agent sessions join --say` (each turn with its author); `show` and `export` read a paused or ended session from what Datalayer keeps.
