@@ -129,6 +129,48 @@ def test_the_owner_posts_in_a_collaborators_session_as_themselves(
     assert [m["author"]["uid"] for m in _users(thread)] == ["bob", "ada", "bob"]
 
 
+def test_a_sessions_export_carries_each_messages_author(
+    owned: Runtime,
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    """What a pause or an end writes down (the export the Operator keeps in
+    Solr) says who wrote each of the person's messages, as the thread does:
+    ``metadata.author`` on its request, by uid; an import keeps it."""
+    _open(remote, "own-bob", "bob")
+    bob = uid("own-bob")
+    events_of(
+        remote.post(
+            f"{S()}/{bob}/messages", headers=as_("ada"), json={"text": "Ada joins in"}
+        )
+    )
+    kept = sessions_of("notes-assistant")
+    assert kept is not None
+    exported = asyncio.run(kept.export(bob))
+    asked = [
+        m
+        for m in exported["messages"]
+        if m["kind"] == "request"
+        and any(p["part_kind"] == "user-prompt" for p in m["parts"])
+    ]
+    assert [m["metadata"]["author"] for m in asked] == [
+        _author("bob"),
+        _author("ada"),
+    ]
+    assert all(
+        "author" not in (m.get("metadata") or {})
+        for m in exported["messages"]
+        if m["kind"] == "response"
+    )
+    asyncio.run(kept.import_(exported, replace=True))
+    again = asyncio.run(kept.export(bob))
+    assert [
+        m["metadata"]["author"]["uid"]
+        for m in again["messages"]
+        if m["kind"] == "request"
+        and any(p["part_kind"] == "user-prompt" for p in m["parts"])
+    ] == ["bob", "ada"]
+
+
 def test_anybody_but_the_owner_is_refused_another_persons_session(
     owned: Runtime,
     remote: TestClient,  # noqa: F811 - the fixture
@@ -293,3 +335,26 @@ def test_a_persons_handle_is_read_from_their_token() -> None:
     assert person_handle({"user": {"handle": "ada"}}) == "ada"
     assert person_handle({"user": {}}) == ""
     assert person_handle({}) == ""
+
+
+def test_an_import_keeps_only_the_authors_its_importer_may_vouch_for() -> None:
+    """A person's import keeps their own authors alone; the platform keeps all."""
+    from agent_runtimes.agents.callers import Caller
+    from agent_runtimes.sessions.authors import authors_imported
+
+    def asked(uid: str) -> Dict[str, Any]:
+        author = {"kind": "person", "uid": uid, "name": uid, "handle": None}
+        return {"kind": "request", "parts": [], "metadata": {"author": author, "x": 1}}
+
+    messages = [asked("ada"), asked("bob"), {"kind": "response", "parts": []}]
+    ada = authors_imported(messages, Caller(kind="person", uid="ada"))
+    assert [(m.get("metadata") or {}).get("author", {}).get("uid") for m in ada] == [
+        "ada",
+        None,
+        None,
+    ]
+    # Whatever else the metadata says stays.
+    assert ada[1]["metadata"] == {"x": 1}
+    visitor = authors_imported(messages, Caller(kind="visitor"))
+    assert all("author" not in (m.get("metadata") or {}) for m in visitor)
+    assert authors_imported(messages, Caller(kind="local")) == messages

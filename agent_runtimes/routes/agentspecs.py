@@ -2628,6 +2628,7 @@ async def import_conversation(
     """
     from agent_runtimes.agents.sessions import scope_of, session_of
     from agent_runtimes.sessions import SessionsRefused
+    from agent_runtimes.sessions.authors import authors_imported
 
     agent_id, sessions = _agent_of(agent_uid)
     authorized = await _caller_of(agent_id, request)
@@ -2665,7 +2666,13 @@ async def import_conversation(
         # A person's import is theirs; the platform's (the Operator resuming
         # one session, the machine itself) keeps whose the export says it is.
         imported = await sessions.import_(
-            {**exported, "session_uid": session_uid},
+            {
+                **exported,
+                "session_uid": session_uid,
+                "messages": authors_imported(
+                    list(exported.get("messages") or []), authorized.caller
+                ),
+            },
             scope=scope_of(authorized.caller)
             if authorized.caller.kind != "local"
             else None,

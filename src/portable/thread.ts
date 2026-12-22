@@ -89,7 +89,10 @@ export function messagesOfThread(messages: unknown): ChatMessage[] {
  * with their `parts`) drawn as what was said (`user-prompt` parts) and
  * answered (`text` parts). Tool calls, their returns and the system prompt
  * are not words of the conversation and are not drawn. What a kept
- * conversation — paused or ended — shows as a read-only transcript.
+ * conversation — paused or ended — shows as a read-only transcript. Each
+ * person's message keeps who wrote it, as the runtime stamped it on its
+ * request (`metadata.author`, `{kind, uid, name, handle}`): `null` for one
+ * kept before authors were stamped.
  */
 export function messagesOfExport(messages: unknown): ChatMessage[] {
   if (!Array.isArray(messages)) {
@@ -100,10 +103,11 @@ export function messagesOfExport(messages: unknown): ChatMessage[] {
     if (!message || typeof message !== 'object') {
       return;
     }
-    const { kind, parts, timestamp } = message as {
+    const { kind, parts, timestamp, metadata } = message as {
       kind?: unknown;
       parts?: unknown;
       timestamp?: unknown;
+      metadata?: unknown;
     };
     if (!Array.isArray(parts)) {
       return;
@@ -112,6 +116,10 @@ export function messagesOfExport(messages: unknown): ChatMessage[] {
       typeof timestamp === 'string' && timestamp
         ? new Date(timestamp)
         : new Date();
+    const author =
+      kind === 'request' && metadata && typeof metadata === 'object'
+        ? messageAuthorOf((metadata as { author?: unknown }).author)
+        : null;
     parts.forEach((part, at) => {
       if (!part || typeof part !== 'object') {
         return;
@@ -135,6 +143,7 @@ export function messagesOfExport(messages: unknown): ChatMessage[] {
           role: 'user',
           content: askedOf(text),
           createdAt: when,
+          author,
         });
       } else if (kind === 'response' && partKind === 'text') {
         drawn.push({

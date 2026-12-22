@@ -181,12 +181,57 @@ def author_said(message: Any) -> Optional[Dict[str, Any]]:
     return dict(said) if isinstance(said, dict) else None
 
 
+def authors_imported(messages: Sequence[Any], caller: Any) -> list[Any]:
+    """The messages of an export, each author kept only where the importer may
+    vouch for it.
+
+    The platform (a ``local`` caller: the Operator resuming a session, the
+    machine itself) keeps every author the export says. Anyone else keeps
+    only the authors naming them: an export is a file, and a file edited by
+    hand must never show a message as another person's.
+
+    Parameters
+    ----------
+    messages : sequence of dict
+        The export's messages, as JSON (``ModelMessagesTypeAdapter``).
+    caller : Caller
+        Who imports it.
+
+    Returns
+    -------
+    list of dict
+        The messages, any author the caller cannot vouch for removed.
+    """
+    if getattr(caller, "kind", "") == "local":
+        return list(messages)
+    own = getattr(caller, "uid", "") if getattr(caller, "kind", "") == "person" else ""
+    kept: list[Any] = []
+    for message in messages:
+        metadata = message.get("metadata") if isinstance(message, dict) else None
+        said = metadata.get(AUTHOR_KEY) if isinstance(metadata, dict) else None
+        if (
+            not isinstance(metadata, dict)
+            or said is None
+            or (own and isinstance(said, dict) and said.get("uid") == own)
+        ):
+            kept.append(message)
+            continue
+        kept.append(
+            {
+                **message,
+                "metadata": {k: v for k, v in metadata.items() if k != AUTHOR_KEY},
+            }
+        )
+    return kept
+
+
 __all__ = [
     "AUTHOR_KEY",
     "Posting",
     "asks",
     "author_of",
     "author_said",
+    "authors_imported",
     "enter_posting",
     "posting",
     "posting_as",

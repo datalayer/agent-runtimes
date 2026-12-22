@@ -172,6 +172,35 @@ describe('what the runtime answers', () => {
     ]);
     expect(messagesOfExport(null)).toEqual([]);
   });
+
+  it('keeps who wrote each person’s message of an export, by uid, and none for one kept before authors', () => {
+    const ada = { kind: 'person', uid: '01ADA', name: 'Ada', handle: 'ada' };
+    const bob = { kind: 'person', uid: '01BOB', name: 'Bob', handle: null };
+    const asked = (content: string, metadata?: unknown) => ({
+      kind: 'request',
+      parts: [{ part_kind: 'user-prompt', content }],
+      ...(metadata === undefined ? {} : { metadata }),
+    });
+    const said = messagesOfExport([
+      asked('Tea?', { author: bob }),
+      {
+        kind: 'response',
+        parts: [{ part_kind: 'text', content: 'Earl Grey.' }],
+        metadata: { author: ada },
+      },
+      asked('Milk?', { id: 'u2', author: ada }),
+      asked('Sugar?'),
+      asked('Lemon?', { author: { uid: '01X' } }),
+    ]);
+    expect(said.map(m => [m.role, m.author?.uid ?? m.author])).toEqual([
+      ['user', '01BOB'],
+      ['assistant', undefined],
+      ['user', '01ADA'],
+      ['user', null],
+      ['user', null],
+    ]);
+    expect(said[2].author).toEqual(ada);
+  });
 });
 
 describe('an agent’s sessions client', () => {

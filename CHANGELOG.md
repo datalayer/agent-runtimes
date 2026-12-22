@@ -7,6 +7,11 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.76
+
+- Sessions: a paused or ended conversation shows who wrote each person's message (its author, by uid), read from its export as an open one is.
+- An imported conversation keeps only the authors its importer may vouch for: a person their own, the platform every one.
+
 ## 1.13.75
 
 - What 1.13.74 said: its release did not publish (the portable entry reached `types/messages` at run time; `messageAuthorOf` now lives in `portable/authors`).
