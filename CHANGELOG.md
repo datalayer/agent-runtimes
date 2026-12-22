@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.80
+
+- Publishes what 1.13.79 carries (its release stopped on two tests that had not followed it).
+
 ## 1.13.79
 
 - Chat: every message shows its author's profile emoji. A collaborator's turn in a shared session reaches everyone in it, in the web chat and in `agent sessions` on the command line, led by that person's emoji.

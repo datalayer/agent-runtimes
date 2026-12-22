@@ -716,6 +716,8 @@ async def test_a_spoken_turn_cancelled_does_not_make_the_next_turn_spoken(
         _told_of_turn=lambda *args: None,
         _sync=nothing,
         memory_token=lambda bearer: bearer,
+        said_ids=lambda: set(),
+        tell_said=lambda before, author: None,
         recorder=SimpleNamespace(settled=nothing),
         emit=lambda event: None,
         turn="idle",

@@ -25,7 +25,7 @@ from typing import Any
 import httpx
 import jwt
 import pytest
-from agentspecs.agents import AGENT_CATALOGUE
+from agentspecs.agents import AGENT_CATALOGUE, dump_agent
 
 from agent_runtimes.adapters.base import BaseAgent, StreamEvent
 from agent_runtimes.agents import a2a as apps_a2a
@@ -248,10 +248,11 @@ class TestTheCard:
             "params": {"papers": ["red", "gold"]},
         }
         accounting = AGENT_CATALOGUE["accounting"]
-        # As a runtime loads it (`load_app`): the spec the agent's route serves.
+        # As a runtime loads it (`load_app`): the spec the agent's route serves,
+        # written as its file is (`dump_agent` keeps its `!replace` markers).
         spec = load_agent(
             {
-                **accounting.model_dump(by_alias=True, exclude_defaults=True),
+                **dump_agent(accounting),
                 "protocols": ["a2a"],
                 "a2a": {
                     "extensions": [
