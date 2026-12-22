@@ -470,6 +470,9 @@ specs-clone: ## clone/update agentspecs repository
 
 specs-generate: ## generate all Python and TypeScript specs from YAML
 	$(call step,Generating agent specifications: the run views, the agent catalogue and the action classes)
+	python scripts/codegen/generate_spec_yaml.py \
+	  --specs-dir $(AGENTSPECS_DIR)/agentspecs \
+	  --typescript-output-dir src/specs/yaml
 	python scripts/codegen/generate_agents.py \
 	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/agents \
 	  --python-output agent_runtimes/specs/agents.py \

@@ -1,0 +1,31 @@
+/*
+ * Copyright (c) 2025-2026 Datalayer, Inc.
+ * Distributed under the terms of the Modified BSD License.
+ */
+
+/*
+ * This file is AUTO-GENERATED from YAML specifications.
+ * DO NOT EDIT MANUALLY - run 'make specs' to regenerate.
+ */
+
+/** The gates of the catalogue, each id to the YAML of its file. */
+const SPECS: Record<string, string> = {
+  'configuration-check':
+    '# Copyright (c) 2025-2026 Datalayer, Inc.\n# Distributed under the terms of the Modified BSD License.\n\n# Gate Specification: Configuration Check\n# Before any work: an Op that is not allowed, or not properly configured,\n# does not start.\n\nid: configuration-check\nversion: 0.0.1\nname: Configuration Check\ndescription: >-\n  Stops an Op before it starts when a Frame it requires is missing, a\n  permission is not granted or a data source is not authorized.\n\nstage: preflight\nguards:\n  - required-frame-guard:0.0.1\n  - permission-guard:0.0.1\n  - data-source-authorization-guard:0.0.1\nwhen: frames_missing or permission_denied or unauthorized_source\nthen: stop_and_escalate\notherwise: proceed\nreviewers:\n  - op-owner\n\ntags:\n  - preflight\n',
+  'consensus-disagreement-review':
+    '# Copyright (c) 2025-2026 Datalayer, Inc.\n# Distributed under the terms of the Modified BSD License.\n\n# Gate Specification: Consensus Disagreement Review\n# When independent paths disagree, an expert decides which is right.\n\nid: consensus-disagreement-review\nversion: 0.0.1\nname: Consensus Disagreement Review\ndescription: >-\n  Escalates to an expert when independent recomputations disagree on more\n  than a quarter of the key figures.\n\nstage: post_run\nguards:\n  - consensus-guard:0.0.1\nwhen: consensus_disagreement > 0.25\nthen: expert_review_required\notherwise: proceed\nreviewers:\n  - subject-matter-expert\n\ntags:\n  - consensus\n',
+  'low-confidence-review':
+    '# Copyright (c) 2025-2026 Datalayer, Inc.\n# Distributed under the terms of the Modified BSD License.\n\n# Gate Specification: Low Confidence Review\n# Work an agent is not sure of goes to a person rather than out.\n\nid: low-confidence-review\nversion: 0.0.1\nname: Low Confidence Review\ndescription: >-\n  Routes the output to human review when the lowest confidence an agent\n  reported is under 0.80. Low confidence is not a failure: it is where the\n  autonomy granted to the Op ends.\n\nstage: post_run\nguards:\n  - confidence-guard:0.0.1\nwhen: confidence < 0.80\nthen: human_review_required\notherwise: proceed\nreviewers:\n  - op-owner\n\ntags:\n  - confidence\n  - human-in-the-loop\n',
+  'quality-drift-review':
+    '# Copyright (c) 2025-2026 Datalayer, Inc.\n# Distributed under the terms of the Modified BSD License.\n\n# Gate Specification: Quality Drift Review\n# Across runs: an Op whose results drift, or that stopped producing its\n# outcome, is put before an expert.\n\nid: quality-drift-review\nversion: 0.0.1\nname: Quality Drift Review\ndescription: >-\n  Puts the Op before an expert when more than one golden run in ten changed\n  after an update, or when the Op missed its outcome goal over the review\n  period.\n\nstage: continuous\nguards:\n  - regression-guard:0.0.1\n  - outcome-guard:0.0.1\nwhen: regression_rate > 0.10 or outcome_met == false\nthen: expert_review_required\notherwise: proceed\nreviewers:\n  - op-owner\n  - subject-matter-expert\n\ntags:\n  - drift\n  - outcome\n',
+  'release-approval':
+    "# Copyright (c) 2025-2026 Datalayer, Inc.\n# Distributed under the terms of the Modified BSD License.\n\n# Gate Specification: Release Approval\n# Nothing leaves without a person approving it. A Gate every run goes\n# through: the last point at which somebody can decline, edit or stop.\n\nid: release-approval\nversion: 0.0.1\nname: Release Approval\ndescription: >-\n  Requires a person to approve the output before it is released to its\n  audience, whatever the Guards found. The expert's review is recorded\n  beside the approval.\n\nstage: post_run\nguards:\n  - expert-sampling-guard:0.0.1\nwhen: always\nthen: human_approval_required\notherwise: stop\nreviewers:\n  - op-owner\n  - finance\n\ntags:\n  - approval\n  - human-in-the-loop\n",
+  'sensitive-data-stop':
+    '# Copyright (c) 2025-2026 Datalayer, Inc.\n# Distributed under the terms of the Modified BSD License.\n\n# Gate Specification: Sensitive Data Stop\n# Sensitive data where it must not be ends the Op, before anything leaves.\n\nid: sensitive-data-stop\nversion: 0.0.1\nname: Sensitive Data Stop\ndescription: >-\n  Stops the Op and tells the data protection officer when sensitive data is\n  detected in what an agent is about to send out, or in the output.\n\nstage: in_flight\nguards:\n  - sensitive-data-guard:0.0.1\nwhen: sensitive_data_detected\nthen: stop_and_escalate\notherwise: proceed\nreviewers:\n  - data-protection-officer\n\ntags:\n  - privacy\n',
+  'tool-violation-retry':
+    '# Copyright (c) 2025-2026 Datalayer, Inc.\n# Distributed under the terms of the Modified BSD License.\n\n# Gate Specification: Tool Violation Retry\n# An agent that stepped outside its tools is sent back, a bounded number of\n# times.\n\nid: tool-violation-retry\nversion: 0.0.1\nname: Tool Violation Retry\ndescription: >-\n  Sends a step back to its agent when it called a tool it does not declare or\n  exceeded a tool limit; after the retries are used up the Op stops.\n\nstage: in_flight\nguards:\n  - tool-use-policy-guard:0.0.1\nwhen: tool_violation\nthen: retry\notherwise: proceed\nmax_retries: 2\n\ntags:\n  - tools\n',
+  'unsupported-claims-revision':
+    '# Copyright (c) 2025-2026 Datalayer, Inc.\n# Distributed under the terms of the Modified BSD License.\n\n# Gate Specification: Unsupported Claims Revision\n# An output that says more than its evidence waits for a revision.\n\nid: unsupported-claims-revision\nversion: 0.0.1\nname: Unsupported Claims Revision\ndescription: >-\n  Pauses the Op and asks for a revision when the output is not valid\n  against its schema or carries a claim or a figure its sources do not\n  support.\n\nstage: post_run\nguards:\n  - schema-guard:0.0.1\n  - source-grounding-guard:0.0.1\nwhen: schema_valid == false or unsupported_claims > 0\nthen: pause\notherwise: proceed\n\ntags:\n  - evidence\n',
+};
+
+export default SPECS;
