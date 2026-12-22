@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Dict, Iterator, List
+from typing import Any, Dict, Iterator, List, cast
 
 import httpx
 import pytest
@@ -449,7 +449,9 @@ def test_said_turns_reads_ag_ui_and_export_alike() -> None:
         {"role": "user", "author": BOB, "text": "Hi"},
         {"role": "assistant", "author": None, "text": "Hello"},
     ]
-    assert [t["text"] for t in command.said_turns(KEPT["messages"])] == [
+    assert [
+        t["text"] for t in command.said_turns(cast(List[Any], KEPT["messages"]))
+    ] == [
         "I sell tea.",
         "Noted.",
         "Ada here.",

@@ -187,7 +187,9 @@ async def listen(
         The socket refused the hello (4401, 4403) or closed for good.
     """
     if connect is None:
-        from websockets.asyncio.client import connect
+        from websockets.asyncio.client import connect as websockets_connect
+
+        connect = websockets_connect
 
     since: Optional[int] = None
     while True:

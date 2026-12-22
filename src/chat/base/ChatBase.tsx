@@ -897,7 +897,7 @@ function ChatBaseInner({
       name: viewer.displayName || viewer.handle || uid,
       handle: viewer.handle || null,
       // Their profile's emoji leads their messages, as it leads the others'.
-      emoji: viewer.emoji || '',
+      emoji: (viewer as { emoji?: string }).emoji || '',
     };
   }, [viewer]);
   const viewerAuthorRef = useRef(viewerAuthor);

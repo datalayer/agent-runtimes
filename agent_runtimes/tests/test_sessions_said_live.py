@@ -267,7 +267,7 @@ def test_the_prompt_on_a_session_reads_what_the_others_say(
     monkeypatch.setattr(said_module, "listen", listening)
     monkeypatch.setattr(application, "run_in_terminal", in_terminal)
     printed: List[str] = []
-    tux = SimpleNamespace(
+    tux: Any = SimpleNamespace(
         agent_url="http://rt/api/v1/agents/agents/my-agent/ag-ui/",
         session=SimpleNamespace(session_uid=None, token="tok"),
         console=SimpleNamespace(print=lambda line, **_: printed.append(line)),
@@ -280,7 +280,8 @@ def test_the_prompt_on_a_session_reads_what_the_others_say(
     async def run() -> None:
         # No session yet: nothing is read.
         CliTux.follow_session_said(tux)
-        assert tux._said_follower is None
+        none_yet: Any = tux._said_follower
+        assert none_yet is None
         tux.session.session_uid = "S1"
         CliTux.follow_session_said(tux)
         first = tux._said_follower

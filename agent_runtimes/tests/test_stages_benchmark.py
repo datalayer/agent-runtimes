@@ -747,10 +747,7 @@ def test_on_datalayer_leos_draft_waits_at_ai_agents_and_runs_once_sarah_approves
     ]
     [call] = [call for call in stage.calls if call.decision == "ask"]
     assert (call.person, call.settled_by, call.ran) == ("leo", "sarah", True)
-    assert (
-        verdict.turns[2].lines[1]
-        == f"Accountant → Odoo: odoo-accounting__{DRAFT}"
-    )
+    assert verdict.turns[2].lines[1] == f"Accountant → Odoo: odoo-accounting__{DRAFT}"
 
 
 def test_on_datalayer_the_asker_lists_the_agents_approvals_by_its_agent_and_the_holds_they_asked() -> (
