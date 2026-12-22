@@ -28,7 +28,11 @@ import {
   type SpacerClientOptions,
 } from '@datalayer/core/lib/api/spacer';
 import { RunResponseError } from '@datalayer/core/lib/api/DatalayerApi';
-import { parseDeckSpec } from '@datalayer/core/lib/hooks/deckSpec';
+import {
+  DECK_SPEC_CONTENT_TYPE,
+  parseDeckSpec,
+  stringifyDeckSpec,
+} from '@datalayer/core/lib/hooks/deckSpec';
 import { SignInSimple } from '@datalayer/core/lib/views/iam';
 import type { ArtifactContent } from '@datalayer/reactor';
 import { SPACES_WORDS } from './words';
@@ -131,7 +135,7 @@ export const fetchDatalayerArtifact = async (
 
 /**
  * How each type is written back, by the route its own editor saves it
- * through: a deck's specification, a document's Lexical state as JSON text,
+ * through: a deck's specification as YAML, a document's Lexical state as JSON text,
  * a spreadsheet's workbook, a notebook's nbformat.
  */
 const writerOf = (
@@ -141,7 +145,12 @@ const writerOf = (
   switch (artifact.type) {
     case 'deck':
       return async spec => {
-        await spacer(`/decks/${id}/model`, { method: 'PUT', body: { spec } });
+        // YAML, as Spacer keeps a deck: it refuses any other type.
+        await spacer(`/decks/${id}/model`, {
+          method: 'PUT',
+          body: stringifyDeckSpec(spec),
+          headers: { 'Content-Type': DECK_SPEC_CONTENT_TYPE },
+        });
       };
     case 'document':
       return async model => {

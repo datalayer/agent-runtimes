@@ -31,7 +31,12 @@ import {
 const state = vi.hoisted(() => ({
   token: 'token-1' as string | undefined,
   spacerUrl: 'https://spacer.example' as string | undefined,
-  calls: [] as Array<{ path: string; method: string; body?: unknown }>,
+  calls: [] as Array<{
+    path: string;
+    method: string;
+    body?: unknown;
+    headers?: Record<string, string>;
+  }>,
   answers: {} as Record<string, unknown>,
   failures: {} as Record<string, Error>,
   revealed: [] as string[],
@@ -69,10 +74,19 @@ vi.mock('@datalayer/core/lib/api/spacer', () => ({
   spacerRequest: async (
     _options: unknown,
     path: string,
-    init?: { method?: string; body?: unknown },
+    init?: {
+      method?: string;
+      body?: unknown;
+      headers?: Record<string, string>;
+    },
   ) => {
     const method = init?.method ?? 'GET';
-    state.calls.push({ path, method, body: init?.body });
+    state.calls.push({
+      path,
+      method,
+      body: init?.body,
+      ...(init?.headers ? { headers: init.headers } : {}),
+    });
     const failure = state.failures[`${method} ${path}`];
     if (failure) {
       throw failure;
@@ -398,10 +412,12 @@ describe('an artifact opened in the plugin that opens its type', () => {
     });
     expect(await request.content.read()).toMatchObject({ title: 'Review' });
     await request.content.write!({ title: 'Edited' });
+    // Sent as YAML, as Spacer keeps a deck.
     expect(state.calls.at(-1)).toEqual({
       path: '/decks/deck-1/model',
       method: 'PUT',
-      body: { spec: { title: 'Edited' } },
+      body: 'title: Edited\n',
+      headers: { 'Content-Type': 'application/yaml' },
     });
   });
 });
