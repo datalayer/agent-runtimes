@@ -32,6 +32,7 @@ import {
 import { ChatPlugin } from '../plugins/chat';
 import {
   SessionActionsMenu,
+  SESSION_MENU_WORDS,
   SessionStateLine,
   TurnActions,
 } from '../plugins/chat/SessionActionsMenu';
@@ -555,6 +556,57 @@ describe('the agent.session.action point', () => {
     expect(said).toEqual(['Resumed e67a52b2.']);
     // Drawn again from the runtime, which holds it now.
     expect(client.resume).toHaveBeenCalledTimes(1);
+  });
+
+  it('says why a session could not be read, and does not ask for a thread nothing was sent on yet', async () => {
+    const reactor = buildReactorFromPlugins([ChatPlugin]);
+    await reactor.start();
+    const refusal =
+      'Session 01M8TD0Z8QW5R2N7K4P1V9B3HM is not kept by this agent.';
+    const describe = vi.fn(async (): Promise<SessionFacts> => {
+      throw new Error(refusal);
+    });
+    function Harness({ held }: { held?: boolean }) {
+      useReactor(reactor);
+      return (
+        <ThemeProvider>
+          <SessionActionsMenu
+            uid={SESSION.uid}
+            describe={describe}
+            context={{ client: {} as never, say: () => undefined }}
+            {...(held === undefined ? {} : { held })}
+          />
+        </ThemeProvider>
+      );
+    }
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    mounted.push({ root, container });
+    await act(async () => root.render(<Harness />));
+    const open = async () => {
+      await act(async () =>
+        container
+          .querySelector<HTMLButtonElement>('[data-testid="session-actions"]')!
+          .click(),
+      );
+      await act(async () => undefined);
+    };
+    await open();
+    expect(describe).toHaveBeenCalledTimes(1);
+    // The refusal as it was said, never *Reading the session…* for ever.
+    const failed = document.querySelector<HTMLElement>('[data-session-read]');
+    expect(failed?.dataset.sessionRead).toBe('failed');
+    expect(failed?.textContent).toBe(SESSION_MENU_WORDS.notRead(refusal));
+    expect(failed?.textContent).not.toContain(SESSION_MENU_WORDS.reading);
+    // Closed, then drawn for a thread the runtime holds no session of: not asked, and said.
+    await open();
+    await act(async () => root.render(<Harness held={false} />));
+    await open();
+    expect(describe).toHaveBeenCalledTimes(1);
+    const unasked = document.querySelector<HTMLElement>('[data-session-read]');
+    expect(unasked?.dataset.sessionRead).toBe('not-started');
+    expect(unasked?.textContent).toBe(SESSION_MENU_WORDS.notStarted);
   });
 
   it('draws nothing for a thread that is no session', async () => {

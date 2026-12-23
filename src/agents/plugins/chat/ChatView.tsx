@@ -3186,6 +3186,9 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
                             uid={threadUid || undefined}
                             describe={uid => sessionsClient.described(uid)}
                             context={sessionContext}
+                            // A visit's thread before its first message: the
+                            // runtime holds no session of it, and is not asked.
+                            held={held}
                           />
                         ),
                       },

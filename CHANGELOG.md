@@ -7,6 +7,11 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.92
+
+- `agent`: the welcome has no box. The mark, with the title, the greeting, what Datalayer is and the folder beside it; the slash commands on one line under them.
+- Chat: the session menu (the three dots) says why it has nothing to offer — a conversation with no session yet starts with its first message; a session that could not be read says the runtime's reason — where it showed "Reading the session…" for ever.
+
 ## 1.13.91
 
 - What 1.13.90 carries: its release stopped in its tests and published nothing. The route that hands a runtime its owner's contexts (`PUT /api/v1/agents/contexts`) is the pod's own, as the owner's secrets are: a runtime that serves a deployment answers it 404 from outside.

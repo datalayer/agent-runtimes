@@ -8,11 +8,16 @@
  * the entries that apply to the session as it stands, read when
  * the menu opens; an entry's `when` hides what does not apply.
  *
+ * A session that cannot be read is said, never waited on: the runtime's
+ * sentence under *The session could not be read*; and a thread the runtime
+ * holds no session of yet — a visit before its first message — is not
+ * asked for at all, and says so.
+ *
  * @module agents/plugins/chat/SessionActionsMenu
  */
 
 import type { JSX } from 'react';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActionList,
   ActionMenu,
@@ -130,16 +135,48 @@ export type SessionActionsMenuProps = {
   describe: (uid: string) => Promise<SessionFacts>;
   /** What an entry may do. */
   context: SessionActionContext;
+  /**
+   * Whether the runtime holds a session of the thread: `false` for a
+   * thread nothing was sent on yet, which is not asked for (the runtime
+   * would answer that it keeps none). Unsaid, it is asked.
+   */
+  held?: boolean;
 };
+
+/** What the menu says in place of its entries. */
+export const SESSION_MENU_WORDS = {
+  reading: 'Reading the session…',
+  nothing: 'Nothing applies to this session now.',
+  notStarted:
+    'This conversation has no session yet: it starts with your first message.',
+  notRead: (reason: string): string =>
+    `The session could not be read: ${reason}`,
+} as const;
+
+/** What the menu knows of its session: being read, read, or why it was not. */
+type SessionRead =
+  | { kind: 'reading' }
+  | { kind: 'read'; facts: SessionFacts }
+  | { kind: 'failed'; reason: string };
+
+const READING: SessionRead = { kind: 'reading' };
 
 /** The entries that apply, as a menu; nothing when the thread is no session. */
 export function SessionActionsMenu({
   uid,
   describe,
   context,
+  held = true,
 }: SessionActionsMenuProps): JSX.Element | null {
   const entries = useContributions(AgentSessionAction);
-  const [facts, setFacts] = useState<SessionFacts | undefined>(undefined);
+  const [read, setRead] = useState<SessionRead>(READING);
+  // The session asked for last: an answer for another one is not taken.
+  const asked = useRef('');
+  useEffect(() => {
+    asked.current = '';
+    setRead(READING);
+  }, [uid]);
+  const facts = read.kind === 'read' ? read.facts : undefined;
   const [open, setOpen] = useState(false);
   const [said, setSaid] = useState('');
   // A panel an entry shows (the session's Rules), in a dialog of the
@@ -156,11 +193,28 @@ export function SessionActionsMenu({
   const onOpenChange = useCallback(
     (opened: boolean) => {
       setOpen(opened);
-      if (opened && uid) {
-        describe(uid).then(setFacts, () => setFacts(undefined));
+      if (!opened || !uid || !held) {
+        return;
       }
+      asked.current = uid;
+      setRead(READING);
+      describe(uid).then(
+        row => {
+          if (asked.current === uid) {
+            setRead({ kind: 'read', facts: row });
+          }
+        },
+        (error: unknown) => {
+          if (asked.current === uid) {
+            setRead({
+              kind: 'failed',
+              reason: error instanceof Error ? error.message : String(error),
+            });
+          }
+        },
+      );
     },
-    [describe, uid],
+    [describe, uid, held],
   );
   if (!uid || entries.length === 0) {
     return null;
@@ -181,10 +235,17 @@ export function SessionActionsMenu({
         <ActionMenu.Overlay width="small">
           <ActionList>
             {applicable.length === 0 ? (
-              <ActionList.Item disabled>
-                {facts
-                  ? 'Nothing applies to this session now.'
-                  : 'Reading the session…'}
+              <ActionList.Item
+                disabled
+                data-session-read={held ? read.kind : 'not-started'}
+              >
+                {!held
+                  ? SESSION_MENU_WORDS.notStarted
+                  : read.kind === 'failed'
+                    ? SESSION_MENU_WORDS.notRead(read.reason)
+                    : read.kind === 'read'
+                      ? SESSION_MENU_WORDS.nothing
+                      : SESSION_MENU_WORDS.reading}
               </ActionList.Item>
             ) : (
               applicable.map(entry => (
