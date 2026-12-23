@@ -191,35 +191,45 @@ def _args_summary(args: Any, width: int = 60) -> str:
 
 
 def _render(approvals: list[dict[str, Any]], *, out: Console) -> None:
+    """The approvals as a table that reads in a terminal of ordinary width.
+
+    The id is what the person copies to decide, so it is never folded; what
+    is asked (the reason, else the arguments) folds in the last column. The
+    status and the kind are columns only when a row has one worth reading (a
+    decided approval, a deferred call), and the two commands that decide are
+    said under the table while something is still pending.
+    """
     if not approvals:
         out.print("No tool approvals.")
         return
+    decided = any(str(a.get("status") or "pending") != "pending" for a in approvals)
+    kinds = any(str(a.get("kind") or "tool") != "tool" for a in approvals)
     table = Table(show_header=True, header_style="bold")
-    for column in (
-        "Id",
-        "Status",
-        "Kind",
-        "Tool",
-        "Agent",
-        "Runtime",
-        "Asked",
-        "Reason",
-        "Arguments",
-    ):
-        table.add_column(column, overflow="fold")
+    table.add_column("Id", no_wrap=True)
+    if decided:
+        table.add_column("Status", no_wrap=True)
+    if kinds:
+        table.add_column("Kind", no_wrap=True)
+    table.add_column("Tool", overflow="fold")
+    table.add_column("Agent", overflow="fold")
+    table.add_column("Asked", no_wrap=True)
+    table.add_column("What", overflow="fold")
     for a in approvals:
         table.add_row(
             str(a.get("id", "")),
-            str(a.get("status", "")),
-            str(a.get("kind") or "tool"),
+            *([str(a.get("status", ""))] if decided else []),
+            *([str(a.get("kind") or "tool")] if kinds else []),
             str(a.get("tool_name", "")),
             str(a.get("agent_id", "")),
-            str(a.get("runtime_name", "")),
-            str(a.get("created_at", ""))[:19],
-            str(a.get("reason") or ""),
-            _args_summary(a.get("tool_args")),
+            str(a.get("created_at", ""))[:16].replace("T", " "),
+            str(a.get("reason") or "") or _args_summary(a.get("tool_args")),
         )
     out.print(table)
+    if any(str(a.get("status") or "pending") == "pending" for a in approvals):
+        out.print(
+            "Decide: `agent approvals approve <id>` or `agent approvals reject <id>` "
+            "(the start of an id is enough)."
+        )
 
 
 def _client(api_key: Optional[str], ai_agents_url: Optional[str]) -> ApprovalsClient:

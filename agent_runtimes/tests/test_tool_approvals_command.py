@@ -97,6 +97,22 @@ def test_list_shows_the_pending_approvals(ai_agents: FakeAiAgents) -> None:
     assert ai_agents.requests[0].url.params["status"] == "pending"
 
 
+def test_the_list_reads_in_a_narrow_terminal(
+    ai_agents: FakeAiAgents, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("COLUMNS", "80")
+    result = runner.invoke(command.app, ["ls"])
+
+    assert result.exit_code == 0, result.output
+    # Every id whole on one line: it is what the person copies to decide.
+    for record in PENDING:
+        assert str(record["id"]) in result.output
+    # Nothing is pending but what is listed, so no status column; and how to decide.
+    assert "Status" not in result.output
+    assert "agent approvals approve <id>" in result.output
+    assert "agent approvals reject <id>" in result.output
+
+
 def test_list_all_asks_for_every_status(ai_agents: FakeAiAgents) -> None:
     runner.invoke(command.app, ["ls", "--status", "all", "--tool", "tavily_search"])
 
