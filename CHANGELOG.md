@@ -7,9 +7,17 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.83
+
+1.13.82's release failed on a test (the sessions table's state column) and was not published: this release carries it, and is the first whose command is `agent run` (the portable's local runtime and the ATE and AgentCore images need 1.13.83 or later).
+
+- **`rm`, never `delete`:** every command that removes something is `rm`, with no alias: `agent evals rm`, `evals evalsets rm`, `sessions rm`, `runtimes rm`, `events rm`, `snapshots agents rm`, `snapshots sandboxes rm`, `ray clusters rm`, `ray jobs rm`, and `/sessions rm` in the chat.
+- **`agent benchmarks`:** `ls`, `show <id>`, `create [spec]` (from a spec, or empty with `--name`), `update <id>` and `rm <id>` beside import, publish, unpublish, download and web.
+- **Start screen:** more than six sessions show the first three, a row for the ones between (the sessions picker) and the last three; a running always-on agent with an agent address starts a new session there.
+
 ## 1.13.82
 
-- **`agent run`, not `serve`:** the command that serves an agent is `agent run local:<spec>` (on this machine) or `agent run cloud:<spec>` (on Datalayer), and `agent-runtimes run`, `python -m agent_runtimes run`; `serve` is no command and has no alias (`agent server` is agent-server's group). Every launcher follows: the Kagent bridge, the client, the ATE template, the images' commands (the ATE and AgentCore images default to this release), the npm scripts and the Makefile; the portable's local runtime starts `agent run` and needs 1.13.82 or later.
+- **`agent run`, not `serve`:** the command that serves an agent is `agent run local:<spec>` (on this machine) or `agent run cloud:<spec>` (on Datalayer), and `agent-runtimes run`, `python -m agent_runtimes run`; `serve` is no command and has no alias (`agent server` is agent-server's group). Every launcher follows: the Kagent bridge, the client, the ATE template, the images' commands (the ATE and AgentCore images default to this release), the npm scripts and the Makefile; the portable's local runtime starts `agent run` and needs 1.13.83 or later.
 - **`agent teams`:** agent-teams 1.1.7 adds its program to `agent` through the `agent.cli` plugin group, as agent-ready and agent-server do.
 - **Sessions table:** the Agent column first, then Agent UID and Session UID (`agent sessions ls`, the `agents` picker, the start screen).
 - **`agent about`** says the tagline once, as the home page's hero: Collaborative AI agents for teams, then Work with your team in the same agent session; the welcome's footer and the server's about brand say the same.
