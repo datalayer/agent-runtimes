@@ -330,6 +330,22 @@ export function ChatBaseHeader({
           modes={offeredViewModes}
         />
       ),
+      /* In the "…" menu of a narrow header, a mode once picked closes the
+         menu: the chat is about to move (a draggable window is dragged, a
+         sidebar docks), and a menu left open stays where the header was. */
+      overflow: {
+        render: menu => (
+          <ChatViewModeToggle
+            value={chatViewMode}
+            onChange={mode => {
+              onChatViewModeChange(mode);
+              menu.close();
+            }}
+            disabledModes={disabledViewModes}
+            modes={offeredViewModes}
+          />
+        ),
+      },
     });
   }
   if (headerItems?.length) {
