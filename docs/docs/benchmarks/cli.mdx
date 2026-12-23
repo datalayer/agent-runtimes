@@ -26,7 +26,7 @@ What every command does the same way:
 | --- | --- | --- |
 | `ls` | Your benchmarks (`--q`, `--kind`, `--run-environment`) | `GET /evalsets` |
 | `show <id>` | A benchmark: its tasks and evals | `GET /evalsets/{id}` |
-| `create [spec.evalset.json]` | From a spec, imported as the web wizard does (the evals the platform cannot run are dropped, and named), or empty with `--name`; `--run-environment sdk` by default | `POST /evalsets/import`, `POST /evalsets` |
+| `create [spec.evalset.json]` | From a spec, imported as the web wizard does (a spec naming an eval the platform cannot run, or a task an eval would grade against nothing (`equals_expected` with no expected output, `contains` with no tokens and no expected output), is refused, naming them), or empty with `--name`; `--run-environment sdk` by default | `POST /evalsets/import`, `POST /evalsets` |
 | `update <id>` | Its name, description, kind, run environment, category or tags: only what is given | `PATCH /evalsets/{id}` |
 | `rm <id>` | With its experiments, runs and tasks | `DELETE /evalsets/{id}` |
 | `clone <id>` | A private copy in your account; `--compare` to run it against your agent rather than change it | `POST /evalsets/{id}/clone` |

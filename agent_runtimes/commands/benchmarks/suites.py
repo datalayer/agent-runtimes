@@ -171,9 +171,10 @@ def benchmarks_create(
     """Create a benchmark, from a spec file or empty with a name.
 
     A spec is imported the way the web wizard imports it. A spec naming an
-    eval the platform cannot run, or a task `equals_expected` would grade
-    with no expected output, is refused, naming them, before anything is
-    created. An empty benchmark gets its tasks with `agent benchmarks cases add`.
+    eval the platform cannot run, or a task an eval would grade against
+    nothing (`equals_expected` with no expected output, `contains` with no
+    tokens and no expected output), is refused, naming them, before anything
+    is created. An empty benchmark gets its tasks with `agent benchmarks cases add`.
     """
     client = group.make_client(token=token)
     if spec_file is not None:

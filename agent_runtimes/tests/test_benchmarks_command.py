@@ -308,11 +308,27 @@ def test_create_from_a_spec_imports_it(client, tmp_path):
 @pytest.mark.parametrize(
     ("case", "named"),
     [
-        ({"name": "one", "inputs": {}, "evaluators": [{"name": "is-instance"}]}, "is-instance"),
-        ({"name": "refusal", "inputs": {}, "evaluators": [{"name": "equals_expected"}]}, "refusal"),
+        (
+            {"name": "one", "inputs": {}, "evaluators": [{"name": "is-instance"}]},
+            "is-instance",
+        ),
+        (
+            {
+                "name": "refusal",
+                "inputs": {},
+                "evaluators": [{"name": "equals_expected"}],
+            },
+            "refusal",
+        ),
+        (
+            {"name": "anything", "inputs": {}, "evaluators": [{"name": "contains"}]},
+            "anything",
+        ),
     ],
 )
-def test_create_refuses_a_spec_it_cannot_grade_before_asking(client, tmp_path, case, named):
+def test_create_refuses_a_spec_it_cannot_grade_before_asking(
+    client, tmp_path, case, named
+):
     spec = tmp_path / "drill.evalset.json"
     spec.write_text(json.dumps({"name": "From spec", "cases": [case]}))
     answered = runner.invoke(app, ["benchmarks", "create", str(spec)])

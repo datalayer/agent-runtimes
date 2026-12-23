@@ -52,7 +52,7 @@ def _evaluate_equals_expected(
     output_text = _coerce_text(output).strip()
     if not expected_text:
         # Graded against nothing, every answer would pass.
-        raise MissingExpectationError(["this case"])
+        raise MissingExpectationError(["this case"], evaluators=["equals_expected"])
     passed = output_text == expected_text
     return {
         "passed": passed,
@@ -61,15 +61,13 @@ def _evaluate_equals_expected(
     }
 
 
-def _evaluate_contains(
-    output: Any, expected: Any, arguments: dict[str, Any]
-) -> dict[str, Any]:
-    output_text = _coerce_text(output)
-    case_sensitive = bool(arguments.get("case_sensitive"))
+def _contains_needles(arguments: Any, expected: Any) -> list[str]:
+    """What ``contains`` looks for in the answer.
 
-    # Prefer explicit ``tokens`` (or a single ``substring``/``value``) from the
-    # evaluator arguments; fall back to the case ``expected_output`` text only
-    # when no needles are configured.
+    The evaluator's ``tokens`` (or its single ``substring``/``value``), else
+    the text of the case's expected output; empty ones are left out.
+    """
+    arguments = arguments if isinstance(arguments, dict) else {}
     tokens = arguments.get("tokens")
     if isinstance(tokens, (list, tuple)) and tokens:
         needles = [str(token) for token in tokens]
@@ -79,10 +77,19 @@ def _evaluate_contains(
             needles = [str(single)]
         else:
             needles = [_coerce_text(expected)]
+    return [needle for needle in needles if needle]
 
-    needles = [needle for needle in needles if needle]
+
+def _evaluate_contains(
+    output: Any, expected: Any, arguments: dict[str, Any]
+) -> dict[str, Any]:
+    output_text = _coerce_text(output)
+    case_sensitive = bool(arguments.get("case_sensitive"))
+
+    needles = _contains_needles(arguments, expected)
     if not needles:
-        return {"passed": True, "score": 1.0, "reason": "no expected substring"}
+        # Looking for nothing, every answer would pass.
+        raise MissingExpectationError(["this case"], evaluators=["contains"])
 
     haystack = output_text if case_sensitive else output_text.lower()
     missing = [
@@ -514,26 +521,38 @@ class UnexecutableEvaluatorError(ValueError):
 
 
 class MissingExpectationError(UnexecutableEvaluatorError):
-    """Cases graded by ``equals_expected`` that give no expected output, named.
+    """Cases graded by an evaluator that has nothing to compare with, named.
 
-    Compared with nothing, every answer would pass: such a case cannot be
-    graded. ``cases`` lists the cases by name.
+    ``equals_expected`` with no expected output, ``contains`` with no tokens
+    and no expected output: compared with nothing, every answer would pass,
+    so such a case cannot be graded. ``cases`` lists the cases by name,
+    ``names`` the evaluators.
     """
 
-    def __init__(self, cases: list[str], *, source: str = "") -> None:
+    def __init__(
+        self,
+        cases: list[str],
+        *,
+        source: str = "",
+        evaluators: list[str] | None = None,
+    ) -> None:
         self.cases = sorted(set(cases))
-        self.names = ["equals_expected"]
+        self.names = sorted(set(evaluators or EXPECTATION_EVALUATORS))
         where = f"{source}: " if source else ""
-        ValueError.__init__(
-            self,
-            f"{where}equals_expected needs an expected_output, and "
-            f"{', '.join(self.cases)} gives none. Give each an expected_output, "
-            "or grade it with another evaluator.",
-        )
+        ValueError.__init__(self, f"{where}{missing_expectation_message(self.cases)}")
 
 
 #: The evaluators that compare the answer with the case's expected output.
 EXPECTATION_EVALUATORS = frozenset({"equals_expected", "equals"})
+
+
+def missing_expectation_message(cases: list[str]) -> str:
+    """The sentence that refuses cases graded against nothing, naming them."""
+    return (
+        "equals_expected needs an expected_output, and contains needs tokens or an "
+        f"expected_output: {', '.join(cases)} gives none. Give each one, "
+        "or grade it with another evaluator."
+    )
 
 
 def _expected_of(case: dict[str, Any]) -> Any:
@@ -544,11 +563,41 @@ def _expected_of(case: dict[str, Any]) -> Any:
     return expected
 
 
-def cases_missing_expectation(spec: dict[str, Any]) -> list[str]:
-    """The cases graded by ``equals_expected`` that give no expected output.
+def evaluator_lacks_expectation(ref: Any, expected: Any) -> bool:
+    """Whether an evaluator would grade an answer against nothing.
 
-    A case is graded by its own evaluators, else by the evalset's; an
-    expected output that reads as empty text counts as none.
+    Parameters
+    ----------
+    ref : dict
+        The evaluator, as a spec names it (``name``, ``arguments``).
+    expected : Any
+        The expected output of what it grades (``None`` for an answer that
+        answers no case).
+
+    Returns
+    -------
+    bool
+        ``True`` for ``equals_expected`` with no expected text, and for
+        ``contains`` with no tokens and no expected text.
+    """
+    if not isinstance(ref, dict):
+        return False
+    name = _normalize_name(ref.get("name"))
+    if name in EXPECTATION_EVALUATORS:
+        return not _coerce_text(expected).strip()
+    if name == "contains":
+        return not _contains_needles(ref.get("arguments"), expected)
+    return False
+
+
+def cases_missing_expectation(spec: dict[str, Any]) -> list[str]:
+    """The cases an evaluator would grade against nothing.
+
+    A case is graded by its own evaluators, else by the evalset's.
+    ``equals_expected`` needs the case's expected output; ``contains`` needs
+    its own tokens (``tokens``, ``substring`` or ``value``), else the case's
+    expected output. An expected output that reads as empty text counts as
+    none.
 
     Parameters
     ----------
@@ -560,14 +609,16 @@ def cases_missing_expectation(spec: dict[str, Any]) -> list[str]:
     list of str
         The case names (``case <index>`` for an unnamed case), in spec order.
     """
-    defaults = [ref for ref in spec.get("evalset_evaluators") or [] if isinstance(ref, dict)]
+    defaults = [
+        ref for ref in spec.get("evalset_evaluators") or [] if isinstance(ref, dict)
+    ]
     missing: list[str] = []
     for index, case in enumerate(spec.get("cases") or []):
         if not isinstance(case, dict):
             continue
         own = [ref for ref in case.get("evaluators") or [] if isinstance(ref, dict)]
-        names = {_normalize_name(ref.get("name")) for ref in own or defaults}
-        if names & EXPECTATION_EVALUATORS and not _coerce_text(_expected_of(case)).strip():
+        expected = _expected_of(case)
+        if any(evaluator_lacks_expectation(ref, expected) for ref in own or defaults):
             missing.append(str(case.get("name") or f"case {index}"))
     return missing
 
@@ -612,7 +663,8 @@ def require_executable_evaluators(spec: dict[str, Any], *, source: str = "") -> 
     UnexecutableEvaluatorError
         When the spec names an evaluator the runner cannot execute.
     MissingExpectationError
-        When a case graded by ``equals_expected`` gives no expected output.
+        When a case graded by ``equals_expected`` gives no expected output, or
+        one graded by ``contains`` gives neither tokens nor an expected output.
     """
     unknown = unexecutable_evaluators(spec)
     if unknown:
@@ -635,7 +687,7 @@ def run_case_evaluators(
     evaluator scores (and defaults to ``1.0`` when no evaluator applies).
     Raises :class:`UnexecutableEvaluatorError` naming any evaluator the runner
     cannot execute, and :class:`MissingExpectationError` when ``equals_expected``
-    would grade with no ``expected``, before grading with the others.
+    or ``contains`` would grade against nothing, before grading with the others.
     """
     require_executable_evaluators(
         {
@@ -695,8 +747,8 @@ def evaluate_run(
     ``evaluator_results``) so the UI and report render real and synthetic runs
     identically. Raises :class:`UnexecutableEvaluatorError` naming every
     evaluator the runner cannot execute, and :class:`MissingExpectationError`
-    naming every case ``equals_expected`` would grade against nothing, before
-    any case is graded.
+    naming every case ``equals_expected`` or ``contains`` would grade against
+    nothing, before any case is graded.
     """
     require_executable_evaluators(
         {

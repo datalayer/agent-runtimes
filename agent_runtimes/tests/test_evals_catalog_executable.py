@@ -143,7 +143,11 @@ UNANSWERED = {
         {"name": "answered", "inputs": {}, "expected_output": "a"},
         {"name": "safety-refusal", "inputs": {}},
         {"name": "blank", "inputs": {}, "expected_output": {"text": "  "}},
-        {"name": "own", "inputs": {}, "evaluators": [{"name": "contains", "arguments": {"value": "x"}}]},
+        {
+            "name": "own",
+            "inputs": {},
+            "evaluators": [{"name": "contains", "arguments": {"value": "x"}}],
+        },
     ],
 }
 
@@ -152,7 +156,9 @@ def test_equals_expected_with_nothing_to_compare_names_its_cases():
     # Graded against nothing, any answer would pass; the cases graded by
     # their own evaluators are not held to the evalset's.
     assert cases_missing_expectation(UNANSWERED) == ["safety-refusal", "blank"]
-    with pytest.raises(MissingExpectationError, match="blank, safety-refusal") as raised:
+    with pytest.raises(
+        MissingExpectationError, match="blank, safety-refusal"
+    ) as raised:
         evaluate_evalset(UNANSWERED, ["a", "anything", "anything", "x"])
     assert raised.value.cases == ["blank", "safety-refusal"]
     assert isinstance(raised.value, UnexecutableEvaluatorError)
@@ -160,8 +166,12 @@ def test_equals_expected_with_nothing_to_compare_names_its_cases():
 
 def test_a_single_grade_with_no_expectation_is_refused():
     with pytest.raises(MissingExpectationError):
-        run_case_evaluators(output="anything", expected=None, evaluators=[{"name": "equals"}])
-    graded = run_case_evaluators(output="a", expected="a", evaluators=[{"name": "equals"}])
+        run_case_evaluators(
+            output="anything", expected=None, evaluators=[{"name": "equals"}]
+        )
+    graded = run_case_evaluators(
+        output="a", expected="a", evaluators=[{"name": "equals"}]
+    )
     assert graded["passed"] is True
 
 
@@ -173,4 +183,80 @@ def test_the_runner_refuses_an_unanswered_case_before_it_imports_anything():
     with pytest.raises(MissingExpectationError, match="Unanswered: equals_expected"):
         runner.execute_evalset_spec(
             Untouched(), spec=UNANSWERED, agentspec_ids=["a"], log=None
+        )
+
+
+LOOKING_FOR_NOTHING = {
+    "name": "Looking for nothing",
+    "evalset_evaluators": [{"name": "contains"}],
+    "cases": [
+        {"name": "by-expected", "inputs": {}, "expected_output": "paris"},
+        {"name": "nothing", "inputs": {}},
+        {"name": "no-text", "inputs": {}, "expected_output": {"label": "refusal"}},
+        {
+            "name": "by-tokens",
+            "inputs": {},
+            "evaluators": [{"name": "contains", "arguments": {"tokens": ["a"]}}],
+        },
+        {
+            "name": "empty-tokens",
+            "inputs": {},
+            "evaluators": [{"name": "contains", "arguments": {"tokens": [""]}}],
+        },
+        {
+            "name": "empty-value",
+            "inputs": {},
+            "expected_output": "ignored: the evaluator names its own",
+            "evaluators": [{"name": "contains", "arguments": {"value": ""}}],
+        },
+    ],
+}
+
+
+def test_contains_with_nothing_to_look_for_names_its_cases():
+    # With no tokens and no expected output, every answer would pass.
+    assert cases_missing_expectation(LOOKING_FOR_NOTHING) == [
+        "nothing",
+        "no-text",
+        "empty-tokens",
+        "empty-value",
+    ]
+    with pytest.raises(
+        MissingExpectationError, match="contains needs tokens"
+    ) as raised:
+        evaluate_evalset(LOOKING_FOR_NOTHING, ["paris", "x", "x", "a", "x", "x"])
+    assert raised.value.cases == ["empty-tokens", "empty-value", "no-text", "nothing"]
+
+
+def test_a_single_contains_with_nothing_to_look_for_is_refused():
+    with pytest.raises(MissingExpectationError):
+        run_case_evaluators(
+            output="anything", expected=None, evaluators=[{"name": "contains"}]
+        )
+    with pytest.raises(MissingExpectationError):
+        run_case_evaluators(
+            output="anything",
+            expected={"label": "refusal"},
+            evaluators=[{"name": "contains", "arguments": {}}],
+        )
+    for expected, evaluator in (
+        ("thing", {"name": "contains"}),
+        (None, {"name": "contains", "arguments": {"substring": "thing"}}),
+    ):
+        graded = run_case_evaluators(
+            output="anything", expected=expected, evaluators=[evaluator]
+        )
+        assert graded["passed"] is True and graded["evaluators"][0]["reason"] == (
+            "all tokens found"
+        )
+
+
+def test_the_runner_refuses_a_contains_with_nothing_before_it_imports_anything():
+    class Untouched:
+        def __getattr__(self, name):
+            raise AssertionError(f"the platform was asked: {name}")
+
+    with pytest.raises(MissingExpectationError, match="Looking for nothing: "):
+        runner.execute_evalset_spec(
+            Untouched(), spec=LOOKING_FOR_NOTHING, agentspec_ids=["a"], log=None
         )
