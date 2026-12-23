@@ -1643,12 +1643,12 @@ def main_callback(
         help="Port for the agent-runtimes server (0 = auto-select random free port)",
     ),
     matrix: bool = typer.Option(
-        False, "--preamble-matrix", help="Play the Matrix rain under the welcome panel."
+        False, "--preamble-matrix", help="Play the Matrix rain under the welcome."
     ),
     gif: bool = typer.Option(
         False,
         "--preamble-gif",
-        help="Play the black hole animation under the welcome panel.",
+        help="Play the black hole animation under the welcome.",
     ),
     debug: bool = typer.Option(
         False,

@@ -108,14 +108,16 @@ def test_the_banner_is_drawn_from_what_is_remembered(
     assert welcome.draw_first() is True and welcome.drawn
     drawn = out.getvalue()
     assert "Welcome back Eric Charles!" in drawn
-    assert "Tips for getting started" in drawn
+    assert "/context context usage" in drawn and "/ all commands" in drawn
+    # No box around it.
+    assert not set(drawn) & set("╭╮╰╯│")
     assert "Collaborative AI agents for teams" in drawn
     # Looked up again behind the start, for the next one.
     assert refreshed == ["key-1"]
 
 
 def test_signed_out_the_banner_says_sign_in() -> None:
-    # The box greets; how to sign in is said under it.
+    # The welcome greets; how to sign in is said under it.
     assert welcome.welcome_lines(False, "eric") == ["Welcome!"]
     from io import StringIO
 
@@ -124,11 +126,11 @@ def test_signed_out_the_banner_says_sign_in() -> None:
     out = StringIO()
     console = Console(file=out, width=140, color_system=None)
     welcome.draw(console, ["Welcome!"], "~/here", welcome.SIGN_IN_NOTE)
-    below = out.getvalue().split("╯")[-1]
-    assert (
-        "datalayer sign in" in below
-        and "datalayer sign in" not in out.getvalue().split("╯")[0]
-    )
+    said = [line.strip() for line in out.getvalue().splitlines() if line.strip()]
+    # The greeting beside the mark; how to sign in is the last line, under the commands.
+    assert any(line.endswith("Welcome!") for line in said[:4])
+    assert said[-1] == welcome.SIGN_IN_NOTE
+    assert "/ all commands" in said[-2]
 
 
 def test_the_entry_point_imports_nothing_heavy() -> None:

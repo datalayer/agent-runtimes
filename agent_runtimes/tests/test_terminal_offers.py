@@ -107,7 +107,7 @@ class TestWordmark:
     def test_the_terminal_writes_the_librarys_name(self) -> None:
         assert AGENT_WORDMARK == "Agent Runtimes"
 
-    def test_the_title_is_the_first_line_in_the_welcome_box_and_bare_in_about(
+    def test_the_title_is_the_first_line_of_the_welcome_and_bare_in_about(
         self,
     ) -> None:
         from io import StringIO
@@ -121,10 +121,11 @@ class TestWordmark:
         console = Console(file=out, width=120, color_system=None)
         draw(console, ["Welcome!"], "~/here")
         lines = out.getvalue().splitlines()
-        # A plain top border, the title inside, written as the library's name.
-        assert set(lines[0][1:-1]) == {"─"}
+        # No box: the title is the first line said, beside the mark, written as the library's name.
+        assert lines[0].strip() == ""
         assert f"Agent Runtimes {AGENT_VERSION} by Datalayer" in lines[1]
         assert "AGENT RUNTIMES" not in out.getvalue()
+        assert not any(set(line) & set("╭╮╰╯│─") for line in lines)
 
         out = StringIO()
         Console(file=out, width=80, color_system=None).print(
