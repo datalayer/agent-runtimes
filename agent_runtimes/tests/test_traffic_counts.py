@@ -718,7 +718,9 @@ async def test_a_spoken_turn_cancelled_does_not_make_the_next_turn_spoken(
         memory_token=lambda bearer: bearer,
         said_ids=lambda: set(),
         tell_said=lambda before, author: None,
-        recorder=SimpleNamespace(settled=nothing),
+        # The turn runs in its session: the recorder is told of it, with the session's facts.
+        recorder=SimpleNamespace(settled=nothing, start=lambda *args, **kwargs: None),
+        facts=lambda: {},
         emit=lambda event: None,
         turn="idle",
         turns=0,
@@ -741,7 +743,8 @@ async def test_a_spoken_turn_cancelled_does_not_make_the_next_turn_spoken(
         await asyncio.sleep(3600)
 
     sessions.LiveSession._start_turn(cast(Any, live), spoken, wraps_run=False)
-    await heard.wait()
+    # A turn that failed before it spoke fails this test: it is never waited on for ever.
+    await asyncio.wait_for(heard.wait(), timeout=10)
     assert live._turn_via == "voice"
     # The person speaks over the agent: what runs is cancelled.
     live._task.cancel()

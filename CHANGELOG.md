@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.86
+
+- What 1.13.85 carries: its release stopped in its tests and published nothing. One test's stand-in session lacked the recorder call every turn now makes, so its turn failed before it spoke and the test waited on it for ever; the stand-in has it, and the wait ends after ten seconds.
+
 ## 1.13.85
 
 - **Pause a session, its agent runs on:** `agent sessions pause|resume <address>` (`--json`; `--criu` is refused: a CRIU checkpoint is of a whole agent). Chat `/pause` and `/transfer` leave the agent running and say it stays billed until its reservation ends. A message sent during a pause is refused, and a second pause says the session is paused already.
