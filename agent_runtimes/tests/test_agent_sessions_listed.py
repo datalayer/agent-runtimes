@@ -213,7 +213,7 @@ def test_piped_the_table_is_markdown_with_nothing_cut() -> None:
     assert len({len(line) for line in lines}) == 1, "aligned"
     # The agent's ULID and the session's, each whole in its column.
     assert (
-        f"|   1 | {AGENT} | {UID} | paused | marketer |     4 | 3h  | {LONG} |"
+        f"|   1 | marketer | {AGENT} | {UID} | paused |     4 | 3h  | {LONG} |"
         in lines[2]
     )
     # A pipe in a title is escaped: the row keeps its cells.
@@ -316,7 +316,7 @@ def test_the_agent_gives_before_the_title_and_a_ulid_last() -> None:
     assert lines[2].rstrip(" |").endswith("…") and LONG not in lines[2]
     # With room for it, nothing but the title is cut.
     wide = table_lines(_cells([LONG, "Short"]), 160)[2]
-    assert f"| {AGENT} | {UID} | paused | marketer |     4 | 3h " in wide
+    assert f"| marketer | {AGENT} | {UID} | paused |     4 | 3h " in wide
     assert table_lines(_cells(["Short"]), 160)[2].rstrip().endswith("| Short |")
     # Narrower, the agent's name gives first, and no ULID is cut.
     narrow = table_lines(_cells([LONG, "Short"]), 100)[2]
@@ -436,8 +436,8 @@ def test_the_two_groups_are_two_tables_and_an_empty_group_says_so() -> None:
         and lines[first + 6] == ""
     )
     assert (
-        f"|   1 | {AGENT} | local-one" in lines[first + 5]
-        and f"|   2 | {AGENT} | cloud-one" in lines[second + 5]
+        f"|   1 | marketer | {AGENT} | local-one" in lines[first + 5]
+        and f"|   2 | marketer | {AGENT} | cloud-one" in lines[second + 5]
     )
     empty = listing_lines([there], signed_in=True, now=NOW)
     assert empty[:3] == [
@@ -460,9 +460,9 @@ def test_the_picker_draws_each_group_as_a_table_a_row_one_line() -> None:
     assert all(len(line) <= 130 for _, line in table)
     # A header and its separator a group, then the rows: the highlighted one marked.
     assert [style for style, _ in table] == ["dim", "dim", "on", "dim", "dim", "row"]
-    assert table[2][1].startswith(f"❯ |   1 | {AGENT} | local-one") and table[5][
+    assert table[2][1].startswith(f"❯ |   1 | marketer | {AGENT} | local-one") and table[5][
         1
-    ].startswith(f"  |   2 | {AGENT} | {UID}")
+    ].startswith(f"  |   2 | marketer | {AGENT} | {UID}")
     assert "…" in table[5][1]
     model.move(1)
     assert [style for style, line in model.lines() if line[2:3] == "|"][-1] == "on"
@@ -481,10 +481,10 @@ def test_a_session_of_the_api_is_a_row_of_the_same_table() -> None:
     # Its address is split: the agent's ULID, then the session's.
     assert cells_of_session(session, 3, NOW) == [
         "3",
+        "default",
         AGENT,
         UID,
         "paused",
-        "default",
         "1",
         "1h",
         "(no title)",
@@ -494,4 +494,4 @@ def test_a_session_of_the_api_is_a_row_of_the_same_table() -> None:
     del named["address"]
     assert cells_of_session(named, 3, NOW) == cells_of_session(session, 3, NOW)
     alone = {**named, "agent_uid": "", "session_uid": "", "uid": UID}
-    assert cells_of_session(alone, 3, NOW)[1:3] == ["", UID]
+    assert cells_of_session(alone, 3, NOW)[2:4] == ["", UID]

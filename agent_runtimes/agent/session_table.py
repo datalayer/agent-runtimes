@@ -30,10 +30,10 @@ from typing import Any, List, Mapping, Optional, Sequence
 
 from agent_runtimes.agent.paused import Paused, _ago
 
-#: The columns, in order. The title is the last, and the one that is cut.
+#: The columns, in order: the agent's name first, then its uid. The title is the last, and the one that is cut.
 #: The agent's ULID and the session's, each whole in a column of its own (their
 #: address is ``<agent uid>:<session uid>``).
-COLUMNS = ("#", "Agent UID", "Session UID", "State", "Agent", "Turns", "Age", "Title")
+COLUMNS = ("#", "Agent", "Agent UID", "Session UID", "State", "Turns", "Age", "Title")
 
 #: The columns whose numbers are set to the right.
 RIGHT_COLUMNS = ("#", "Turns")
@@ -84,16 +84,16 @@ def cells_of_row(row: Paused, number: int, now: Optional[datetime] = None) -> Li
     """A session of the picker as the table's cells."""
     return [
         str(number),
-        row.agent_uid,
-        row.uid,
-        # The session's state alone: a paused deployment is asked about
-        # when the session is resumed, not marked here.
-        f"{row.state}, {row.locality}" if row.locality else row.state,
         _one_line(
             row.agent
             if row.kind == "runtime-agent"
             else (row.agentspec_name or row.agentspec_uid)
         ),
+        row.agent_uid,
+        row.uid,
+        # The session's state alone: a paused deployment is asked about
+        # when the session is resumed, not marked here.
+        f"{row.state}, {row.locality}" if row.locality else row.state,
         str(row.turns),
         age(row.started_at, now),
         _one_line(row.title) or NO_TITLE,
@@ -116,10 +116,10 @@ def cells_of_session(
     )
     return [
         str(number),
+        _one_line(str(session.get("agent") or session.get("agent_spec_id") or "")),
         agent_uid,
         session_uid,
         f"{state}, {locality}" if locality else state,
-        _one_line(str(session.get("agent") or session.get("agent_spec_id") or "")),
         str(int(session.get("turns") or 0)),
         age(str(session.get("started_at") or session.get("opened_at") or ""), now),
         _one_line(str(session.get("title") or "")) or NO_TITLE,
