@@ -25,6 +25,8 @@ import {
 } from '../../protocols/BrowserAgentAdapter';
 import { conversationEventsOf } from '../../portable/adapterEvents';
 import { emptyConversation } from '../../portable/conversation';
+import { DEFAULT_BROWSER_MODEL } from '../browser/model';
+import { getModel } from '../../specs/models';
 import type { ChatMessage } from '../../types/messages';
 import type { FrontendToolDefinition } from '../../types/tools';
 
@@ -436,6 +438,36 @@ describe('the browser adapter as a protocol adapter', () => {
       'https://wrong-host.example/api/ai-inference/v1',
     );
     expect(error.error.message).toMatch(/control plane/);
+  });
+
+  it('asks for the model’s own output limit, so a long tool call is not cut at the default', async () => {
+    const asked: Array<Record<string, unknown>> = [];
+    const adapter = new BrowserAgentAdapter({
+      protocol: 'browser-vercel-ai',
+      baseUrl: '',
+      inference: {
+        inferenceUrl: 'https://inference.example',
+        token: 'tok',
+        fetch: async (_input, init) => {
+          asked.push(JSON.parse(String(init?.body)));
+          throw new TypeError('Failed to fetch');
+        },
+      },
+    });
+    adapter.subscribe(() => undefined);
+    // The catalogue's model, then one it does not hold.
+    await adapter.sendMessage(userMessage('hello'), { messages: [] });
+    await adapter.sendMessage(userMessage('hello'), {
+      messages: [],
+      model: 'bedrock:not-in-the-catalogue',
+    });
+
+    const limit = getModel(DEFAULT_BROWSER_MODEL)?.tokensLimit;
+    expect(limit).toBeGreaterThan(4096);
+    const limitOf = (body: Record<string, unknown>) =>
+      body.max_completion_tokens ?? body.max_tokens;
+    expect(limitOf(asked[0])).toBe(limit);
+    expect(limitOf(asked[1])).toBeUndefined();
   });
 
   it('asks the inference service for the model the chat picked', async () => {

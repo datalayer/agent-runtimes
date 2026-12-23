@@ -39,6 +39,7 @@ import { BaseProtocolAdapter } from './BaseProtocolAdapter';
 import type { TeamContextSharing } from '../types/teams';
 import {
   createBrowserModel,
+  outputLimitOf,
   frontendToolsToVercelAI,
   subagentTools,
   type BrowserSubagent,
@@ -341,8 +342,14 @@ export class BrowserAgentAdapter extends BaseProtocolAdapter {
             .join('\n\n')
         : instructions;
       const without = new Set(options?.withoutTools ?? []);
+      const requested = modes?.model || options?.model;
+      // The host's own model keeps the host's own limits.
+      const maxOutputTokens = this.browserConfig.languageModel
+        ? undefined
+        : outputLimitOf(requested || this.browserConfig.model);
       const result = streamText({
-        model: this.resolveModel(modes?.model || options?.model),
+        model: this.resolveModel(requested),
+        ...(maxOutputTokens ? { maxOutputTokens } : {}),
         system,
         messages: history,
         tools: this.tools,
