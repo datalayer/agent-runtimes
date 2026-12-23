@@ -57,7 +57,7 @@ vi.mock('@datalayer/core/lib/views/iam', () => ({
 import { iamStore } from '../../../../state';
 import { AgentChatExtras } from '../../../core';
 import { PageAgentPlugin, pageAgentModels } from '..';
-import { PageAgentApprovals } from '../mcp';
+import { PageAgentApprovals, PAGE_AGENT_MCP_APPROVAL } from '../mcp';
 
 const AGENT = {
   id: 'notes',
@@ -355,6 +355,7 @@ describe('the page agent', () => {
           },
         ],
         instructions: 'The file tools work in /home/me/notes.',
+        asks: [],
         approvals: new PageAgentApprovals(),
         close: async () => undefined,
       };
@@ -383,6 +384,7 @@ describe('the page agent', () => {
     const approvals = new PageAgentApprovals();
     seen.mcp.connect = async () => ({
       tools: [],
+      asks: [],
       approvals,
       close: async () => undefined,
     });
@@ -432,41 +434,116 @@ describe('the page agent', () => {
     expect(await declined).toBe(false);
   });
 
-  it('says so, in the chat’s place, when the host’s MCP server cannot be reached', async () => {
+  it('has the host’s MCP server in the footer’s MCP menu: connecting, then connected with its tools', async () => {
+    iamStore.setState({ token: 'a-token' });
+    const server = {
+      url: '/mcp',
+      name: 'datalayer-decks',
+      toolsets: ['files'],
+      tools: ['read_file', 'write_file'],
+    };
+    let connect!: (connection: unknown) => void;
+    seen.mcp.connect = () =>
+      new Promise(resolve => {
+        connect = resolve;
+      });
+    await mount({ mcpServer: server });
+    // Until it answers: said in the menu, and over the chat.
+    expect(latest().launching).toBe(true);
+    expect(latest().panelProps.showMcpMenu).toBe(true);
+    expect(latest().panelProps.hostMcpServers).toMatchObject([
+      { id: 'datalayer-decks', state: 'starting', tools: [] },
+    ]);
+    const fileTool = (name: string) => ({
+      name,
+      description: `What ${name} does.`,
+      parameters: { type: 'object', properties: {} },
+      handler: async () => 'done',
+    });
+    await act(async () =>
+      connect({
+        tools: [fileTool('read_file'), fileTool('write_file')],
+        asks: ['write_file'],
+        approvals: new PageAgentApprovals(),
+        close: async () => undefined,
+      }),
+    );
+    const { panelProps, protocol, launching, showToolsMenu } = latest();
+    expect(launching).toBe(false);
+    expect(panelProps.hostMcpServers).toEqual([
+      {
+        id: 'datalayer-decks',
+        name: 'datalayer-decks',
+        url: '/mcp',
+        transport: 'http',
+        enabled: true,
+        isConfig: false,
+        isAvailable: true,
+        isRunning: true,
+        state: 'started',
+        tools: [
+          {
+            name: 'read_file',
+            description: 'What read_file does.',
+            enabled: true,
+          },
+          {
+            name: 'write_file',
+            description: 'What write_file does.',
+            enabled: true,
+          },
+        ],
+        asks: ['write_file'],
+        approvalLocked: PAGE_AGENT_MCP_APPROVAL,
+      },
+    ]);
+    // Its tools are the agent's, all of them: what is switched off in the
+    // menu the chat leaves out of a message
+    // (chat/base/__tests__/hostMcpServers.test.tsx).
+    expect(
+      protocol.options.frontendTools.map((tool: { name: string }) => tool.name),
+    ).toEqual(['notes_add', 'read_file', 'write_file']);
+    // The Tools menu is for the page's own.
+    expect(showToolsMenu).toBe(true);
+  });
+
+  it('keeps the chat, and says why in the MCP menu, when the host’s MCP server cannot be reached', async () => {
     iamStore.setState({ token: 'a-token' });
     seen.mcp.connect = async () => {
       throw new Error('403 The MCP server answers this host’s own page only.');
     };
-    const reactor = buildReactorFromPlugins([
-      NotesPlugin,
-      configurePlugin(PageAgentPlugin, {
-        agent: AGENT,
-        mcpServer: {
-          url: '/mcp',
-          name: 'datalayer-docs',
-          toolsets: [],
-          tools: [],
-        },
-      }),
-    ]);
-    const Page = (): ReactElement => {
-      useReactor(reactor);
-      return <ReactorSlot slot="root" />;
-    };
-    const host = document.createElement('div');
-    document.body.appendChild(host);
-    const root = createRoot(host);
-    unmounts.push(() => act(() => root.unmount()));
-    await act(async () => root.render(<Page />));
+    const { host } = await mount({
+      mcpServer: {
+        url: '/mcp',
+        name: 'datalayer-docs',
+        toolsets: [],
+        tools: [],
+      },
+    });
     await vi.waitFor(() =>
-      expect(
-        host.querySelector('[data-page-agent-mcp-problem]'),
-      ).not.toBeNull(),
+      expect(latest().panelProps.hostMcpServers[0].state).toBe('failed'),
     );
-    expect(host.textContent).toContain(
-      "The agent's MCP server (datalayer-docs, at /mcp) could not be reached: 403",
+    const { panelProps, protocol, launching } = latest();
+    expect(panelProps.hostMcpServers[0].reason).toBe(
+      "The agent's MCP server (datalayer-docs, at /mcp) could not be reached: 403 The MCP server answers this host’s own page only.",
     );
-    expect(host.querySelector('[data-testid="chat"]')).toBeNull();
+    expect(panelProps.hostMcpServers[0].tools).toEqual([]);
+    expect(launching).toBe(false);
+    // The agent is told of no tool it cannot call.
+    expect(
+      protocol.options.frontendTools.map((tool: { name: string }) => tool.name),
+    ).toEqual(['notes_add']);
+    expect(protocol.options.instructions).toBe('You write notes.');
+    expect(host.querySelector('[data-testid="chat"]')).not.toBeNull();
+  });
+
+  it('has no MCP menu on a host that serves no MCP server', async () => {
+    iamStore.setState({ token: 'a-token' });
+    await mount();
+    const { panelProps, showToolsMenu } = latest();
+    expect(panelProps.showMcpMenu).toBe(false);
+    expect(panelProps.hostMcpServers).toBeUndefined();
+    expect(showToolsMenu).toBe(true);
   });
 
   it('goes with its plugin, as the manager switches it', async () => {

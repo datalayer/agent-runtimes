@@ -154,6 +154,7 @@ describe('the server’s tools, as the agent’s', () => {
       'read_file',
       'write_file',
     ]);
+    expect(connection.asks).toEqual([]);
     expect(connection.tools[2].parameters).toEqual(WRITE_SCHEMA);
     expect(connection.tools[2].description).toBe('Write a text file.');
     expect(connection.instructions).toBe(
@@ -316,6 +317,8 @@ describe('replacing a file asks the person', () => {
     };
     expect(Object.keys(parameters.properties)).toEqual(['path', 'content']);
     expect(parameters.required).toEqual(['path', 'content']);
+    // And says which of its tools may ask, for the chat's MCP menu.
+    expect(connection.asks).toEqual([connection.tools[0].name]);
   });
 
   it('writes a new file at once, with no approval shown', async () => {

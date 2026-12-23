@@ -37,6 +37,7 @@ import {
   McpClient,
   type McpServerAddress,
 } from '../../../protocols/mcp/client';
+import type { HostMcpServer } from '../../../types/chat';
 import type { FrontendToolDefinition } from '../../../types/tools';
 import type { PageAgentMcpServer } from './spec';
 
@@ -213,6 +214,8 @@ function approvalOf(
 export type PageAgentMcpConnection = {
   /** The server's tools, as the agent's. */
   tools: FrontendToolDefinition[];
+  /** Those that may ask the person before they act, by name. */
+  asks: string[];
   /** What the server tells the model, after the agent's prompt. */
   instructions?: string;
   /** Its tools' asks, waiting for the person. */
@@ -304,6 +307,9 @@ export async function connectPageAgentMcp(
     }
     return {
       tools: listed.map(tool => pageAgentMcpTool(client, tool, approvals)),
+      asks: listed
+        .filter(tool => approvalArgumentOf(tool) !== undefined)
+        .map(tool => tool.name),
       instructions: client.instructions,
       approvals,
       close: () => {
@@ -315,4 +321,50 @@ export async function connectPageAgentMcp(
     await client.close();
     throw error;
   }
+}
+
+/** What the chat holds of the host's MCP server: connecting, connected, or why not. */
+export type McpState =
+  | { status: 'none' }
+  | { status: 'connecting' }
+  | { status: 'connected'; connection: PageAgentMcpConnection }
+  | { status: 'failed'; problem: string };
+
+/** Why the menu's approval switches are not the person's to set. */
+export const PAGE_AGENT_MCP_APPROVAL =
+  'Its server decides what asks you first: replacing a file that exists.';
+
+/**
+ * The host's MCP server as the chat's footer shows it, in its MCP menu:
+ * its name, its connection, and once connected its tools.
+ */
+export function pageAgentHostMcpServer(
+  server: PageAgentMcpServer,
+  mcp: McpState,
+): HostMcpServer {
+  const connection = mcp.status === 'connected' ? mcp.connection : undefined;
+  return {
+    id: server.name,
+    name: server.name,
+    url: server.url,
+    transport: 'http',
+    enabled: true,
+    isConfig: false,
+    isAvailable: connection !== undefined,
+    isRunning: connection !== undefined,
+    state:
+      mcp.status === 'connected'
+        ? 'started'
+        : mcp.status === 'failed'
+          ? 'failed'
+          : 'starting',
+    ...(mcp.status === 'failed' ? { reason: mcp.problem } : {}),
+    tools: (connection?.tools ?? []).map(tool => ({
+      name: tool.name,
+      description: tool.description ?? '',
+      enabled: true,
+    })),
+    asks: connection?.asks ?? [],
+    approvalLocked: PAGE_AGENT_MCP_APPROVAL,
+  };
 }

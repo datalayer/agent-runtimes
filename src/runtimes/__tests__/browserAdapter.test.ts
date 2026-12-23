@@ -124,6 +124,39 @@ describe('the browser adapter as a protocol adapter', () => {
     expect(new Set(messages.map(event => event.message.id)).size).toBe(1);
   });
 
+  it('does not offer the model the tools a run is sent without', async () => {
+    const offered: string[][] = [];
+    const model = new MockLanguageModelV4({
+      doStream: async options => {
+        offered.push((options.tools ?? []).map(each => each.name));
+        return {
+          stream: simulateReadableStream({ chunks: [FINISH] as never[] }),
+        };
+      },
+    });
+    const adapter = new BrowserAgentAdapter({
+      protocol: 'browser-vercel-ai',
+      baseUrl: '',
+      languageModel: model,
+      frontendTools: ['read_file', 'write_file'].map(name => ({
+        name,
+        description: name,
+        parameters: { type: 'object', properties: {} },
+        handler: async () => 'done',
+      })),
+    });
+    await adapter.connect();
+    await adapter.sendMessage(userMessage('one'), {
+      messages: [userMessage('one')],
+      withoutTools: ['write_file'],
+    });
+    // For that run only: the set is the agent's, whole, for the next.
+    await adapter.sendMessage(userMessage('two'), {
+      messages: [userMessage('two')],
+    });
+    expect(offered).toEqual([['read_file'], ['read_file', 'write_file']]);
+  });
+
   it('finishes with a done event carrying the usage', async () => {
     const events = await turn(modelStreaming([FINISH]));
     const done = events.find(event => event.type === 'done');

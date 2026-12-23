@@ -7,6 +7,13 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.87
+
+- What 1.13.86 carries: its release stopped in its tests and published nothing. A session a schedule woke had stopped recording what woke it (the turn's own start opened the record first); the opening turn now carries it.
+- The floating assistant's balloon holds the chat's own composer, file upload included, lent through a portal and given back when it closes; a draft survives the move.
+- A page agent's host MCP server is listed in the footer's MCP menu, with its state, its tools and their switches.
+- A display mode picked in a narrow chat header's menu closes the menu.
+
 ## 1.13.86
 
 - What 1.13.85 carries: its release stopped in its tests and published nothing. One test's stand-in session lacked the recorder call every turn now makes, so its turn failed before it spoke and the test waited on it for ever; the stand-in has it, and the wait ends after ten seconds.

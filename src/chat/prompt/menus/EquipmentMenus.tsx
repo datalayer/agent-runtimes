@@ -377,7 +377,7 @@ function ServerBlock({
                   name={`tool-approval:${row.id}:${tool.name}`}
                   checked={tool.approved}
                   labelledBy={toolId}
-                  locked={row.locked}
+                  locked={row.locked ?? row.approvalLocked}
                   onToggle={() =>
                     switches.onToggleMcpToolApproval(row.switchId, tool.name)
                   }

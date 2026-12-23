@@ -99,6 +99,13 @@ import type {
 } from '../../types/tools';
 import { ToolEventTurns } from '../../tools/toolEventTurns';
 import { runPageTool } from './pageTool';
+import {
+  hostMcpToolNames,
+  hostMcpToolSwitched,
+  hostMcpToolsOff,
+  withHostMcpApproved,
+  withHostMcpStatus,
+} from './hostMcp';
 import { useWebMcpDefault, useWebMcpTools } from '../../hooks/useWebMcp';
 import {
   internalQueryClient,
@@ -720,6 +727,7 @@ function ChatBaseInner({
   showInput = true,
   showModelSelector = true,
   showToolsMenu = true,
+  showMcpMenu,
   showSkillsMenu = true,
   disableInputPrompt = false,
   promptVariant,
@@ -843,6 +851,7 @@ function ChatBaseInner({
   pendingPrompt,
   contextSnapshot: externalContextSnapshot,
   mcpStatusData,
+  hostMcpServers,
   sandboxStatusData,
   // Tool approval banner
   showToolApprovalBanner = true,
@@ -2137,7 +2146,12 @@ function ChatBaseInner({
           | undefined
       )?.frontendTools ?? [];
 
-    const seen = new Set(fromConfig.map(tool => tool.name));
+    // Without the tools of the MCP servers its host holds: the MCP menu
+    // lists those, with their switches.
+    const seen = new Set([
+      ...fromConfig.map(tool => tool.name),
+      ...hostMcpToolNames(hostMcpServers),
+    ]);
     const fromPage = [...(frontendTools ?? []), ...inProtocol]
       .filter(tool => {
         if (seen.has(tool.name)) {
@@ -2163,7 +2177,12 @@ function ChatBaseInner({
      * what the agent does on the server from what it does here.
      */
     return { runtime: fromConfig, frontend: fromPage };
-  }, [configQuery.data?.builtinTools, frontendTools, protocol?.options]);
+  }, [
+    configQuery.data?.builtinTools,
+    frontendTools,
+    protocol?.options,
+    hostMcpServers,
+  ]);
 
   /*
    * Who is answering, as one row when that is all there is.
@@ -3239,6 +3258,12 @@ function ChatBaseInner({
   // ---- Toggle helpers ----
   const toggleMcpTool = useCallback(
     (serverId: string, toolName: string) => {
+      // A server the host holds: no runtime to tell, the chat keeps it.
+      const hosted = hostMcpServers?.find(server => server.id === serverId);
+      if (hosted) {
+        setEnabledMcpTools(prev => hostMcpToolSwitched(prev, hosted, toolName));
+        return;
+      }
       setEnabledMcpTools(prev => {
         const newMap = new Map(prev);
         const serverTools = new Set(prev.get(serverId) || []);
@@ -3266,11 +3291,18 @@ function ChatBaseInner({
         return newMap;
       });
     },
-    [activeAgentId],
+    [activeAgentId, hostMcpServers],
   );
 
   const toggleAllMcpServerTools = useCallback(
     (serverId: string, allToolNames: string[], enable: boolean) => {
+      // A server the host holds: no runtime to tell, the chat keeps it.
+      if (hostMcpServers?.some(server => server.id === serverId)) {
+        setEnabledMcpTools(prev =>
+          new Map(prev).set(serverId, new Set(enable ? allToolNames : [])),
+        );
+        return;
+      }
       setEnabledMcpTools(prev => {
         const newMap = new Map(prev);
         const nextTools = enable ? new Set(allToolNames) : new Set<string>();
@@ -3297,7 +3329,7 @@ function ChatBaseInner({
         return newMap;
       });
     },
-    [activeAgentId],
+    [activeAgentId, hostMcpServers],
   );
 
   const toggleSkill = useCallback(
@@ -3326,6 +3358,10 @@ function ChatBaseInner({
 
   const toggleMcpToolApproval = useCallback(
     (serverId: string, toolName: string) => {
+      // What a server the host holds asks is its own decision.
+      if (hostMcpServers?.some(server => server.id === serverId)) {
+        return;
+      }
       setApprovedMcpTools(prev => {
         const newMap = new Map(prev);
         // No entry for this server: none of its tools is approved yet.
@@ -3356,7 +3392,7 @@ function ChatBaseInner({
         return newMap;
       });
     },
-    [activeAgentId],
+    [activeAgentId, hostMcpServers],
   );
 
   const toggleSkillApproval = useCallback(
@@ -3389,6 +3425,13 @@ function ChatBaseInner({
     });
     return toolNames;
   }, [enabledMcpTools, mcpServers]);
+
+  // The tools of the host's MCP servers the conversation has off: not
+  // offered to the model with the next message. None without such a server.
+  const hostMcpOff = useMemo(
+    () => hostMcpToolsOff(hostMcpServers, enabledMcpTools),
+    [hostMcpServers, enabledMcpTools],
+  );
 
   const getEnabledSkillIds = useCallback((): string[] => {
     return Array.from(enabledSkills);
@@ -4492,6 +4535,7 @@ function ChatBaseInner({
             tools: toolsForRequest,
             builtinTools: enabledMcpToolNames,
             skills: enabledSkillIds,
+            ...(hostMcpOff.length > 0 ? { withoutTools: hostMcpOff } : {}),
             identities: connectedIdentitiesRef.current,
             ...(forwardedProps ? { forwardedProps } : {}),
           } as Parameters<typeof adapterRef.current.sendMessage>[1]);
@@ -4532,6 +4576,7 @@ function ChatBaseInner({
       activeAgentId,
       enableStreaming,
       getEnabledMcpToolNames,
+      hostMcpOff,
       getEnabledSkillIds,
       noteThreadStarted,
       chatText,
@@ -5137,8 +5182,19 @@ function ChatBaseInner({
       }
     }
 
-    return merged;
-  }, [configMcpServers, effectiveMcpStatusData, mcpServers]);
+    // And the servers the chat's host holds itself, after the runtime's.
+    return hostMcpServers?.length ? [...merged, ...hostMcpServers] : merged;
+  }, [configMcpServers, effectiveMcpStatusData, mcpServers, hostMcpServers]);
+  // What the footer's menu reads of the host's servers, beside the runtime's:
+  // their state, and which of their tools ask. Unchanged without one.
+  const footerMcpStatus = useMemo(
+    () => withHostMcpStatus(effectiveMcpStatusData, hostMcpServers),
+    [effectiveMcpStatusData, hostMcpServers],
+  );
+  const footerApprovedMcpTools = useMemo(
+    () => withHostMcpApproved(approvedMcpTools, hostMcpServers),
+    [approvedMcpTools, hostMcpServers],
+  );
 
   // ---- Not ready ----
   if (!ready) {
@@ -5476,6 +5532,7 @@ function ChatBaseInner({
       agentUsage={agentUsage}
       showModelSelector={showModelSelector}
       showToolsMenu={showToolsMenu}
+      showMcpMenu={showMcpMenu}
       showSkillsMenu={showSkillsMenu}
       codemodeEnabled={codemodeEnabled}
       onToggleCodemode={onToggleCodemode}
@@ -5504,7 +5561,7 @@ function ChatBaseInner({
       enabledMcpTools={enabledMcpTools}
       onToggleMcpTool={toggleMcpTool}
       onToggleAllMcpServerTools={toggleAllMcpServerTools}
-      approvedMcpTools={approvedMcpTools}
+      approvedMcpTools={footerApprovedMcpTools}
       onToggleMcpToolApproval={toggleMcpToolApproval}
       skills={skillsQuery.data?.skills || []}
       skillsLoading={!!skillsQuery.isLoading}
@@ -5513,7 +5570,7 @@ function ChatBaseInner({
       onToggleAllSkills={toggleAllSkills}
       approvedSkills={approvedSkills}
       onToggleSkillApproval={toggleSkillApproval}
-      mcpStatusData={effectiveMcpStatusData}
+      mcpStatusData={footerMcpStatus}
     />
   ) : null;
 

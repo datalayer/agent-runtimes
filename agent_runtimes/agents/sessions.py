@@ -1620,6 +1620,7 @@ class LiveSession:
         head: str = "",
         counts: bool = True,
         takes_turn: bool = True,
+        woken_by: Optional[Dict[str, Any]] = None,
     ) -> AsyncIterator[str]:
         """Run ``work`` as the session's turn, and stream it.
 
@@ -1676,8 +1677,10 @@ class LiveSession:
             enter_posting(author)
             # Every turn runs in its session, the first and each one after:
             # what reads the run's session — its memory above all — has it,
-            # an agent with no record of its own in its run too.
-            self.recorder.start(self.uid, facts=self.facts())
+            # an agent with no record of its own in its run too. The turn that
+            # opens a session a trigger woke says so here: this is where the
+            # session's record begins.
+            self.recorder.start(self.uid, woken_by=woken_by, facts=self.facts())
             # It remembers for whoever opened the session, each person apart,
             # a visitor not signed in nothing — a turn the agent's owner posts
             # after joining in the opener's memories, with the opener's token.
@@ -2346,6 +2349,7 @@ class LiveSession:
             wraps_run=self.host is not None or not opener,
             head=head,
             counts=bool(opener),
+            woken_by=woken_by,
         )
 
     async def _scheduled_code(self, name: str, opener: str) -> None:

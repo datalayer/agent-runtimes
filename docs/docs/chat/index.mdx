@@ -211,6 +211,19 @@ runtime's backend tools and, under their own heading, the **Frontend tools** —
 the page runs — each with its mark, and each MCP server's row with the
 server's; the **Skills** menu each skill with its own.
 
+An agent whose loop runs in the page has no runtime to bring MCP servers, and
+its host may hold one itself — `docs server`, `decks server`, `cells server`
+and `jupyter-react server` serve their folder's file tools to the page's
+agent. That server is in the same **MCP servers** menu (`hostMcpServers` on
+`ChatBase`, set by the page-agent plugin): its name, whether it is *Starting*,
+*Running* or *Failed* and why, and once connected its tools, each with its
+switch and the server's own to switch them all. A tool switched off is not
+offered to the model from the next message on; switched on, it is again. What
+asks you first — replacing a file that exists — is the server's decision, so a
+tool's *Approved* switch says it and is not yours to set. Those tools are not
+repeated in the **Tools** menu, which lists the page's own; a page whose host
+serves no MCP server has no MCP menu.
+
 ## The empty state
 
 `ChatEmptyState` introduces the agent — icon, name, description, and its

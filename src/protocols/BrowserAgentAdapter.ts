@@ -266,6 +266,8 @@ export class BrowserAgentAdapter extends BaseProtocolAdapter {
       messages?: ChatMessage[];
       model?: string;
       forwardedProps?: Record<string, unknown>;
+      /** The agent's tools the model is not offered for this run, by name. */
+      withoutTools?: string[];
     },
   ): Promise<void> {
     this.abortController?.abort();
@@ -329,11 +331,21 @@ export class BrowserAgentAdapter extends BaseProtocolAdapter {
             .filter(Boolean)
             .join('\n\n')
         : instructions;
+      const without = new Set(options?.withoutTools ?? []);
       const result = streamText({
         model: this.resolveModel(modes?.model || options?.model),
         system,
         messages: history,
         tools: this.tools,
+        // What the person switched off in the chat is not offered for this
+        // run; the set itself is the agent's, whole, for the next.
+        ...(without.size > 0
+          ? {
+              activeTools: Object.keys(this.tools).filter(
+                name => !without.has(name),
+              ),
+            }
+          : {}),
         stopWhen: stepCountIs(
           this.browserConfig.maxSteps ?? DEFAULT_BROWSER_MAX_STEPS,
         ),

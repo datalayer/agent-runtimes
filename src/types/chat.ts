@@ -370,6 +370,31 @@ export interface MCPServerConfig {
   icon?: string;
   /** Drawn where there is no icon. */
   emoji?: string;
+  /**
+   * Why its tools' approval cannot be switched in the chat; none when it can.
+   * A server that decides itself what asks the person says so here.
+   */
+  approvalLocked?: string;
+}
+
+/**
+ * An MCP server the chat's host holds itself, for an agent with no runtime
+ * (its loop runs in the page): the host connects to it and hands the agent
+ * its tools, and says here what the footer's MCP menu shows of it — its
+ * name, its connection, its tools. The chat keeps which of its tools the
+ * conversation has on, and offers the model the others of the agent's tools
+ * only (`ChatBaseProps.hostMcpServers`).
+ */
+export interface HostMcpServer extends MCPServerConfig {
+  /** Its connection, as the host holds it. */
+  state: 'starting' | 'started' | 'failed';
+  /** Why it failed, in a sentence the menu shows. */
+  reason?: string;
+  /**
+   * Its tools that may ask the person before they act, as the server
+   * decides; the others run without asking.
+   */
+  asks: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -1091,6 +1116,22 @@ export interface ChatBaseProps {
    * When provided, their rows show its live status.
    */
   mcpStatusData?: import('./mcp').McpToolsetsStatusResponse | null;
+
+  /**
+   * The MCP servers the chat's host holds itself, for an agent with no
+   * runtime to serve any: listed in the footer's MCP menu after the
+   * runtime's, with the state the host says. Their tools are among the
+   * agent's own (its protocol's frontend tools); one switched off in the
+   * menu is not offered to the model from the next message on, and they are
+   * not repeated in the Tools menu.
+   */
+  hostMcpServers?: HostMcpServer[];
+
+  /**
+   * Whether the footer has its MCP servers' menu. As `showToolsMenu` unless
+   * said.
+   */
+  showMcpMenu?: boolean;
 
   /**
    * External codemode status data. When provided, it is forwarded to

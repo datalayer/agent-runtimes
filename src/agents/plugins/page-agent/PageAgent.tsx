@@ -10,6 +10,13 @@
  * the MCP server its host serves, if it serves one. No runtime is started;
  * the one remote service it reaches is AI inference.
  *
+ * The host's MCP server is in the chat's footer, in its MCP menu
+ * ({@link pageAgentHostMcpServer}): its name, whether it is connecting,
+ * connected or failed and why, and its tools, each with a switch — a tool
+ * switched off is not offered to the model from the next message on. The
+ * Tools menu beside it lists the agent's other tools. A server that cannot
+ * be reached leaves the chat without its tools, and the menu says why.
+ *
  * What the MCP server's tools ask the person — replacing a file that exists
  * — stands with the chat's tool approvals (its banner and review dialog,
  * the assistant's balloon), and the call waits for their answer.
@@ -55,6 +62,8 @@ import {
 import {
   connectPageAgentMcp,
   PageAgentApprovals,
+  pageAgentHostMcpServer,
+  type McpState,
   type PageAgentMcpConnection,
 } from './mcp';
 import { pageAgentModels } from './models';
@@ -91,17 +100,10 @@ export type PageAgentProps = {
 /** The footer's models, read once: the catalogue does not change in a page. */
 const PAGE_AGENT_MODELS = pageAgentModels();
 
-/** What the chat holds of the host's MCP server: connecting, connected, or why not. */
-type McpState =
-  | { status: 'none' }
-  | { status: 'connecting' }
-  | { status: 'connected'; connection: PageAgentMcpConnection }
-  | { status: 'failed'; problem: string };
-
 /**
  * The host's MCP server, connected for as long as the chat is mounted.
- * A server that cannot be reached is said, never worked around: the agent
- * would be told of tools it cannot call.
+ * A server that cannot be reached is said (the footer's MCP menu), never
+ * worked around: the agent is told of no tool it cannot call.
  */
 function usePageAgentMcp(server: PageAgentMcpServer | undefined): McpState {
   const [state, setState] = useState<McpState>(
@@ -295,15 +297,25 @@ function PageAgentChat({
     },
     [approvals],
   );
-  const tools = useMemo(
+  // The page's own tools, which the footer's Tools menu lists; the MCP
+  // server's are in its MCP menu, with their switches.
+  const pageTools = useMemo(
     () => [
       ...commandTools,
       ...extrasTools,
       ...(sandbox ? [pageAgentSandboxTool(sandbox)] : []),
-      ...(mcpConnection?.tools ?? []),
     ],
-    [commandTools, extrasTools, sandbox, mcpConnection],
+    [commandTools, extrasTools, sandbox],
   );
+  const tools = useMemo(
+    () => [...pageTools, ...(mcpConnection?.tools ?? [])],
+    [pageTools, mcpConnection],
+  );
+  const hostMcpServers = useMemo(
+    () => (mcpServer ? [pageAgentHostMcpServer(mcpServer, mcp)] : undefined),
+    [mcpServer, mcp],
+  );
+
   const { colorMode, theme } = useThemeStore();
 
   const protocol = useMemo(
@@ -354,23 +366,6 @@ function PageAgentChat({
     )
   ) : null;
 
-  if (mcp.status === 'failed') {
-    return (
-      <Flash
-        variant="danger"
-        data-page-agent-mcp-problem=""
-        sx={{
-          position: 'fixed',
-          right: 20,
-          bottom: 20,
-          zIndex: 1001,
-          maxWidth: 440,
-        }}
-      >
-        {mcp.problem}
-      </Flash>
-    );
-  }
   const connecting = mcp.status === 'connecting';
 
   return (
@@ -394,7 +389,7 @@ function PageAgentChat({
       // agent's own model; the choice is sent with the next message.
       showModelSelector
       availableModels={PAGE_AGENT_MODELS}
-      showToolsMenu={tools.length > 0}
+      showToolsMenu={pageTools.length > 0}
       showToolApprovalBanner
       pendingApprovals={pendingApprovals}
       onApproveApproval={approve}
@@ -410,7 +405,14 @@ function PageAgentChat({
             ? 'Connecting to the agent’s MCP server…'
             : 'Preparing secure AI access…'
       }
-      panelProps={{ headerContent: header, initialModel: agent.model }}
+      panelProps={{
+        headerContent: header,
+        initialModel: agent.model,
+        // The footer's MCP menu, for a host that serves a server; none
+        // otherwise: this agent has no runtime to bring any.
+        showMcpMenu: hostMcpServers !== undefined,
+        hostMcpServers,
+      }}
       buttonTooltip={agent.description}
     />
   );
