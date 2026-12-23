@@ -7,6 +7,15 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.84
+
+1.13.83's release failed at its build (it needs @datalayer/core 1.3.7) and was not published: this release carries it and 1.13.82. It is the first published release whose command is `agent run`.
+
+- **Evals are part of benchmarks:** `agent benchmarks` holds the suites, runs, comparison, publishing (`publications`, `leaderboard`), the eval catalogue (`agent benchmarks evals ls|show|evaluate`) and live monitoring; its help is grouped by job. `agent evals` is no command. `--json` everywhere; a refused request is one line.
+- **Evals that cannot run are refused** before a run starts, where a case used to pass unchecked.
+- **Page agent:** connects to the MCP server its host names (file tools of the served folder), and the chat footer's model menu is on.
+- **`agent snapshots agents ls`** reads the runtimes held by a CRIU pause; `rm` is no command.
+
 ## 1.13.83
 
 1.13.82's release failed on a test (the sessions table's state column) and was not published: this release carries it, and is the first whose command is `agent run` (the portable's local runtime and the ATE and AgentCore images need 1.13.83 or later).

@@ -63,12 +63,12 @@ You need a cluster with Agent Substrate installed (its
 
    ```bash
    docker build -f docker/Dockerfile.ate \
-     --build-arg AGENT_RUNTIMES_VERSION=1.13.83 \
-     -t registry.example.com/agent-runtimes-ate:1.13.83 .
-   docker push registry.example.com/agent-runtimes-ate:1.13.83
+     --build-arg AGENT_RUNTIMES_VERSION=1.13.84 \
+     -t registry.example.com/agent-runtimes-ate:1.13.84 .
+   docker push registry.example.com/agent-runtimes-ate:1.13.84
    ```
 
-   It installs Agent Runtimes from PyPI (1.13.83 or later) with the `a2a`, `ui`,
+   It installs Agent Runtimes from PyPI (1.13.84 or later) with the `a2a`, `ui`,
    `openai`, `anthropic` and `aws` extras, and nothing else: no Node.js, no
    Chromium. Agent Substrate snapshots an actor's memory and filesystem on
    suspend and restores them on resume, so a lean image resumes faster;
