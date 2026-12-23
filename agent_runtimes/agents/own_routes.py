@@ -56,6 +56,7 @@ _NOT_THE_APPLICATIONS = (
     "/api/v1/agents/build",
     "/api/v1/agents/eject",
     "/api/v1/agents/owner-secrets",
+    "/api/v1/agents/contexts",
 )
 
 #: Where an agent is served over A2A: its own when it runs an agent.

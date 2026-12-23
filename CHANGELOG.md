@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.91
+
+- What 1.13.90 carries: its release stopped in its tests and published nothing. The route that hands a runtime its owner's contexts (`PUT /api/v1/agents/contexts`) is the pod's own, as the owner's secrets are: a runtime that serves a deployment answers it 404 from outside.
+
 ## 1.13.90
 
 - **The memory skills reach the memory again, as their own turn only:** a script run by the agent presents the proof of its code run (datalayer-skills 0.7.15) and acts as the person and the session of that turn; forgetting from a skill is of that session. In the cloud a call that proves nothing is refused, a made-up pod secret included, and once a runtime's sandbox has run code for several people a script's memory call is refused: the agent's own `remember` and `search_memory` and `agent memory` are unaffected.
