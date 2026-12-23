@@ -39,6 +39,8 @@ def test_every_cli_verb_has_its_row_on_the_page() -> None:
         "join",
         "new",
         "rename",
+        "pause",
+        "resume",
         "rm",
         "fork",
         "export",

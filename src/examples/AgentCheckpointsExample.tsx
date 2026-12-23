@@ -33,7 +33,7 @@ import { resolveExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesU
 
 const LOCAL_AGENT_NAME = 'checkpoints-example-agent';
 
-const ConversationCheckpointsExample: React.FC = () => {
+const AgentCheckpointsExample: React.FC = () => {
   const agentName = useMemo(() => uniqueAgentId(LOCAL_AGENT_NAME), []);
   const plugins = useMemo(
     () => [AgentCheckpointsPlugin, CheckpointsSidebarPlugin],
@@ -83,9 +83,5 @@ const ConversationCheckpointsExample: React.FC = () => {
     </ThemedProvider>
   );
 };
-
-// ─── The example ─────────────────────────────────────────────────────────────
-
-const AgentCheckpointsExample: React.FC = () => <ConversationCheckpointsExample />;
 
 export default AgentCheckpointsExample;

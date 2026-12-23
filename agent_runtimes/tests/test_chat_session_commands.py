@@ -6,7 +6,7 @@ and `/resume <n|address>` on an agent run as such, against a runtime in process.
 
 The prompt sends its turns to its agent's AG-UI endpoint whose threads are
 sessions; `/pause` pauses this one, says what its memory was given and how
-to resume it, and ends the prompt (on Datalayer, its runtime is given back
+to resume it, and ends the prompt (on Datalayer, its runtime runs on
 without asking); `/resume <address>` in a new prompt holds it again from its
 agent's store and loads its conversation, so the next message goes on with
 it; `/transfer` moves it to another place under the same session uid.
@@ -269,7 +269,7 @@ def test_sessions_pause_a_new_prompt_and_resume_go_on_with_the_conversation(
     ]
     # The prompt ends; nothing is left running on this machine.
     assert tux.running is False and tux._agui_client is None
-    assert launch._GIVEN_BACK == set() and launch._SESSION_PAUSED == set()
+    assert launch._SESSION_MOVED == set() and launch._SESSION_PAUSED == set()
     assert [m["content"] for m in memory.given[0]] == [
         "My name is Ada.",
         first,
@@ -337,7 +337,7 @@ def test_on_datalayer_pause_leaves_the_agent_running_without_asking(
         == "On the web: https://datalayer.ai/agent-server/sessions, under Paused sessions."
     )
     # A session's pause is never its agent's: the runtime runs on.
-    assert launch._SESSION_PAUSED == {"runtime-1"} and launch._GIVEN_BACK == set()
+    assert launch._SESSION_PAUSED == {"runtime-1"} and launch._SESSION_MOVED == set()
 
     client = FakeClient()
     told: List[str] = []
@@ -353,6 +353,52 @@ def test_on_datalayer_pause_leaves_the_agent_running_without_asking(
     )
     assert commands[-1].strip() == "agent runtimes pause runtime-1"
     assert launch._SESSION_PAUSED == set()
+
+
+def test_on_datalayer_transfer_leaves_the_agent_running_without_asking(
+    wired: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One rule: a session leaving its agent (`/transfer`) pauses the agent
+    no more than its pause does — its other sessions are not the transfer's.
+    """
+    from agent_runtimes.chat.commands import transfer as transfer_command
+    from agent_runtimes.sessions.places import LocalPlace
+    from agent_runtimes.tests.test_agent_launch import FakeClient, _launched
+
+    tux = _prompt(cloud_runtime="runtime-1")
+    _say(wired, tux, "One")
+    uid = tux.session.session_uid
+    went: List[List[str]] = []
+    here = LocalPlace(new_ulid(), agent_spec_id=SPEC)
+    with monkeypatch.context() as patched:
+        patched.setattr(httpx, "AsyncClient", Reached(wired))
+        asyncio.run(
+            transfer_command.execute(
+                tux, "--yes", destination=here, token="the-token", go_on=went.append
+            )
+        )
+    assert went == [["--resume", f"{here.agent_uid}:{uid}"]]
+    assert launch._SESSION_MOVED == {"runtime-1"} and launch._SESSION_PAUSED == set()
+
+    client = FakeClient()
+    told: List[str] = []
+
+    def never(question: str, default: bool) -> bool:
+        raise AssertionError("A runtime whose session moved is not asked about.")
+
+    launch.finish_cloud(_launched(client), can_ask=True, ask=never, say=told.append)
+    # Neither paused nor stopped: it runs on, said with what it costs and how to pause it.
+    assert client.paused == [] and client.stopped == []
+    [lead, *commands] = told[0].splitlines()
+    assert lead == (
+        "The cloud agent runtime-1 runs on without the session transferred, "
+        "billed until its reservation ends. Open a new session on it, or pause it:"
+    )
+    # The session is gone from it: it is not offered there.
+    assert not any(uid in command for command in commands)
+    assert commands[-1].strip() == "agent runtimes pause runtime-1"
+    assert launch._SESSION_MOVED == set()
 
 
 def test_the_prompt_talks_to_the_agents_sessions_endpoint() -> None:

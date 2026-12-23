@@ -115,3 +115,70 @@ def test_every_turn_of_a_session_runs_in_it(
         )
     assert model.sessions and set(model.sessions) == {session}
     assert len(model.prompts) == 3
+
+
+def test_every_turn_of_a_chat_over_a_protocol_route_runs_in_its_session(
+    runtime: Runtime,  # noqa: F811 - the fixture
+) -> None:
+    """A Vercel AI chat is a session (`LiveSession.chat_turn`): its adapter
+    runs each turn, the second request's as the first's — in the session.
+    """
+    from agent_runtimes.adapters.pydantic_ai_adapter import PydanticAIAdapter
+    from agent_runtimes.app import create_app
+    from agent_runtimes.routes.vercel_ai import (
+        register_vercel_agent,
+        unregister_vercel_agent,
+    )
+    from agent_runtimes.sessions import forget_sessions
+    from agent_runtimes.transports import VercelAITransport
+
+    agent_id = "default"
+    kept = new_sessions(agent_id, "steward", store=MemoryConversationStore())
+    model = InSession()
+    agent = PydanticAgent(
+        FunctionModel(model, stream_function=model.stream), capabilities=[kept]
+    )
+    register_vercel_agent(
+        agent_id,
+        VercelAITransport(
+            PydanticAIAdapter(agent, agent_id=agent_id), agent_id=agent_id
+        ),
+    )
+    agents._agentspecs[agent_id] = {"agent_spec_id": "steward", "name": "The Steward"}
+    chat = uid("chat-t002")
+    try:
+        with TestClient(create_app(), client=("10.0.0.4", 50000)) as web:
+            said: List[Dict[str, Any]] = []
+            for index, text in enumerate(
+                ("My cat is called Miso.", "What is it called?")
+            ):
+                said.append(
+                    {
+                        "id": f"u{index}",
+                        "role": "user",
+                        "parts": [{"type": "text", "text": text}],
+                    }
+                )
+                answered = web.post(
+                    f"/api/v1/vercel-ai/{agent_id}",
+                    headers=as_("ada"),
+                    json={
+                        "id": chat,
+                        "trigger": "submit-message",
+                        "sdkVersion": 6,
+                        "messages": said,
+                    },
+                )
+                assert answered.status_code == 200, answered.text
+                said.append(
+                    {
+                        "id": f"a{index}",
+                        "role": "assistant",
+                        "parts": [{"type": "text", "text": "Heard."}],
+                    }
+                )
+    finally:
+        unregister_vercel_agent(agent_id)
+        agents._agentspecs.pop(agent_id, None)
+        forget_sessions(agent_id)
+    assert len(model.sessions) == 2 and set(model.sessions) == {chat}

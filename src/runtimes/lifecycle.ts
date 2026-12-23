@@ -106,10 +106,3 @@ export function sandboxSnapshotsUrl(baseUrl: string): string {
 export function sandboxSnapshotUrl(baseUrl: string, id: string): string {
   return `${sandboxSnapshotsUrl(baseUrl)}/${id}`;
 }
-
-/**
- * The checkpoint records behind pause and resume.
- */
-export function runtimeCheckpointsUrl(baseUrl: string): string {
-  return join(baseUrl, `${RUNTIMES_API_PREFIX}/runtime-checkpoints`);
-}

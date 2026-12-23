@@ -25,6 +25,7 @@ import {
   homeSessionsOf,
   NO_AGENT_SAID,
   NOT_ON_A_RUNTIME_SAID,
+  pauseSession,
   sessionBaseOf,
 } from '../agentsHome';
 import { RuntimeRefusal } from '../sessions';
@@ -218,8 +219,10 @@ describe('the sessions', () => {
       ],
       agents,
     );
-    expect(session.actions).toEqual(['open', 'resume', 'remove']);
+    // Its removal is its runtime's, which does not answer while paused.
+    expect(session.actions).toEqual(['open', 'resume']);
     expect(session.resumeAgent).toBe('01KPAUSED00000000000000000');
+    expect(session.why).toBe(HOME_WORDS.agentPaused(agents[2].name));
   });
 
   it('offers no verb while its agent is changing, and says why', () => {
@@ -232,7 +235,7 @@ describe('the sessions', () => {
       ],
       agents,
     );
-    expect(session.actions).toEqual(['open', 'remove']);
+    expect(session.actions).toEqual(['open']);
     expect(session.why).toBe(HOME_WORDS.agentChanging('Builder', 'starting'));
   });
 
@@ -313,6 +316,84 @@ describe('where a session is asked', () => {
   });
 });
 
+describe('a session paused', () => {
+  const refusal = (status: number) => new RuntimeRefusal(status, `refused ${status}`);
+  const info = (state: 'open' | 'paused') =>
+    ({ state }) as Awaited<ReturnType<Parameters<typeof pauseSession>[0]['info']>>;
+
+  it('stops one the runtime holds, and asks nothing else', async () => {
+    const client = {
+      stop: vi.fn(async () => ({})),
+      info: vi.fn(),
+      resume: vi.fn(),
+    };
+    await pauseSession(client, 'S1');
+    expect(client.stop).toHaveBeenCalledTimes(1);
+    expect(client.info).not.toHaveBeenCalled();
+    expect(client.resume).not.toHaveBeenCalled();
+  });
+
+  it('holds again an open one the resumed runtime only keeps, then stops it', async () => {
+    const calls: string[] = [];
+    const client = {
+      stop: vi.fn(async () => {
+        calls.push('stop');
+        if (calls.filter(call => call === 'stop').length === 1) {
+          throw refusal(404);
+        }
+        return {};
+      }),
+      info: vi.fn(async () => {
+        calls.push('info');
+        return info('open');
+      }),
+      resume: vi.fn(async () => {
+        calls.push('resume');
+      }),
+    };
+    await pauseSession(client, 'S1');
+    expect(calls).toEqual(['stop', 'info', 'resume', 'stop']);
+  });
+
+  it('never resumes one kept paused to pause it again', async () => {
+    const client = {
+      stop: vi.fn(async () => {
+        throw refusal(404);
+      }),
+      info: vi.fn(async () => info('paused')),
+      resume: vi.fn(),
+    };
+    await expect(pauseSession(client, 'S1')).rejects.toMatchObject({
+      status: 409,
+      message: 'Session S1 is paused already.',
+    });
+    expect(client.resume).not.toHaveBeenCalled();
+  });
+
+  it("says the runtime's own refusal for one it does not keep, or any other", async () => {
+    const gone = {
+      stop: vi.fn(async () => {
+        throw refusal(404);
+      }),
+      info: vi.fn(async () => {
+        throw refusal(404);
+      }),
+      resume: vi.fn(),
+    };
+    await expect(pauseSession(gone, 'S1')).rejects.toThrow('refused 404');
+    expect(gone.resume).not.toHaveBeenCalled();
+    const held = {
+      stop: vi.fn(async () => {
+        throw refusal(409);
+      }),
+      info: vi.fn(),
+      resume: vi.fn(),
+    };
+    await expect(pauseSession(held, 'S1')).rejects.toThrow('refused 409');
+    expect(held.info).not.toHaveBeenCalled();
+  });
+});
+
 describe("the agents' verbs", () => {
   it('pauses light, resumes and removes through the runtimes service', () => {
     expect(agentVerbRequest('https://core1.datalayer.run/', 'U1', 'pause')).toEqual({
@@ -381,5 +462,10 @@ describe('the words', () => {
       'Remove Writer (always-on)? Its 2 sessions are ended, each conversation kept as ended history (readable, never resumed), and its runtime is deleted: this is the only real end, a pause keeps it.',
     );
     expect(HOME_WORDS.hidden(1)).toBe('1 more session: show all');
+    // A session paused on its own is not promised back with its agent.
+    expect(HOME_WORDS.resumed('Writer')).toContain('one paused on its own still paused');
+    expect(HOME_WORDS.sessionResumedWithAgent('A talk', 'Writer')).toContain(
+      'resume it once Writer runs',
+    );
   });
 });

@@ -166,6 +166,111 @@ def test_an_open_session_its_runtime_holds_no_more_is_held_again_and_paused(
     assert _state(remote, session) == "paused"
 
 
+def test_a_paused_session_its_runtime_holds_no_more_is_not_resumed_to_be_paused_again(
+    fake: Runtime,
+    remote: TestClient,  # noqa: F811 - the fixture
+    memory: Memory,
+) -> None:
+    from agent_runtimes.agents import sessions
+
+    session = uid("session-p006")
+    address = _open(remote, session, opener="Remember: my cat is called Miso.")
+    assert runner.invoke(command.app, ["pause", address]).exit_code == 0
+    given = len(memory.given[session])
+    recorded = len(fake.recorders[AGENT].entries_of(session))
+    # Held no more (the oldest idle sessions are let go of): its store keeps it, paused.
+    sessions._SESSIONS.clear()
+    again = runner.invoke(command.app, ["pause", address])
+    assert again.exit_code == 1 and "is paused already" in again.output
+    # Nothing was done to it: not held again, nothing resumed, nothing remembered twice.
+    assert session not in sessions._SESSIONS
+    assert len(memory.given[session]) == given
+    assert len(fake.recorders[AGENT].entries_of(session)) == recorded
+    assert _state(remote, session) == "paused"
+    # Somebody else's is not said to exist.
+    theirs = runner.invoke(
+        command.app, ["pause", f"{address.partition(':')[0]}:{uid('session-none')}"]
+    )
+    assert theirs.exit_code == 1 and "paused" not in theirs.output.lower()
+
+
+def test_pause_and_resume_answer_the_session_as_json_however_its_address_is_typed(
+    fake: Runtime,
+    remote: TestClient,  # noqa: F811 - the fixture
+    memory: Memory,
+) -> None:
+    import json
+
+    session = uid("session-p007")
+    address = _open(remote, session, opener="Remember: my cat is called Miso.")
+    paused = runner.invoke(command.app, ["pause", address.lower(), "--json"])
+    assert paused.exit_code == 0, paused.output
+    said = json.loads(paused.output)
+    assert (said["address"], said["state"], said["turns"]) == (address, "paused", 1)
+    assert said["remembered"] == {"saved": 2, "turns": 1}
+    resumed = runner.invoke(command.app, ["resume", address.lower(), "--json"])
+    assert resumed.exit_code == 0, resumed.output
+    said = json.loads(resumed.output)
+    assert (said["address"], said["state"], said["replayed"]) == (address, "open", 1)
+    # Not an address: refused before anything is asked, in a sentence.
+    for verb in ("pause", "resume"):
+        wrong = runner.invoke(command.app, [verb, "not-an-address"])
+        assert wrong.exit_code == 1
+        assert "A session address is <AGENT_ULID>:<SESSION_ULID>" in wrong.output
+
+
+def test_a_session_being_paused_takes_no_turn_and_no_second_pause(
+    fake: Runtime,
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    """While a pause gives the conversation to the agent's memory — a call
+    that takes its time — the session is paused already to whoever asks: a
+    turn posted meanwhile would run in a paused session, a second pause
+    give its memory the conversation twice.
+    """
+    import asyncio
+    import threading
+
+    reached, release = threading.Event(), threading.Event()
+
+    class Slow(Memory):
+        async def add(
+            self, messages: List[Dict[str, Any]], metadata: Any = None, *, session: str
+        ) -> None:
+            reached.set()
+            while not release.is_set():
+                await asyncio.sleep(0.01)
+            await super().add(messages, metadata, session=session)
+
+    kept = Slow()
+    register_memory_backend(AGENT, kept)  # type: ignore[arg-type]
+    session = uid("session-p008")
+    _open(remote, session, opener="Remember: my cat is called Miso.")
+    answers: Dict[str, int] = {}
+
+    def pause() -> None:
+        answers["pause"] = remote.post(
+            f"{S()}/{session}/stop", headers=as_("ada")
+        ).status_code
+
+    pausing = threading.Thread(target=pause)
+    try:
+        pausing.start()
+        assert reached.wait(10)
+        # Meanwhile: no turn, no second pause.
+        assert _says(remote, session, "More") == 409
+        again = remote.post(f"{S()}/{session}/stop", headers=as_("ada"))
+        assert again.status_code == 409 and "is being paused" in again.json()["detail"]
+    finally:
+        release.set()
+        pausing.join(10)
+        unregister_memory_backend(AGENT)
+    assert answers == {"pause": 200}
+    assert _state(remote, session) == "paused"
+    # Given once.
+    assert len(kept.given[session]) == 2
+
+
 def test_a_session_is_not_paused_with_criu(
     fake: Runtime,
     remote: TestClient,  # noqa: F811 - the fixture

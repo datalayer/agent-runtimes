@@ -1577,6 +1577,9 @@ def pause(
         "--criu",
         help="Refused: a CRIU checkpoint is a runtime's (`agent runtimes pause <uid> --criu`).",
     ),
+    as_json: bool = typer.Option(
+        False, "--json", help="Print the paused session as JSON."
+    ),
     server: Optional[str] = _server_option(),
 ) -> None:
     """Pause one session: its agent runs on, with its other sessions.
@@ -1591,12 +1594,19 @@ def pause(
         _exit(SessionsRefused(NO_CRIU_FOR_A_SESSION))
         return
     from agent_runtimes.chat.commands.pause import remembered_line
+    from agent_runtimes.sessions.addresses import parse_address
 
     try:
         place = place_of_address(address, server=server, token=_token())
-        paused = _run(place.pause(address.rpartition(":")[2]))
+        # The address as it is written (ULIDs uppercase), however it was typed.
+        paused = _run(place.pause(parse_address(address).session_uid))
     except SessionsRefused as refused:
         _exit(refused)
+        return
+    if as_json:
+        # The session as its runtime answers it, `state: paused`, with what
+        # its memory was given (`remembered`).
+        print(json.dumps(paused, indent=1))
         return
     turns = int(paused.get("turns") or 0)
     console.print(
@@ -1613,6 +1623,9 @@ def pause(
 @app.command(name="resume")
 def resume(
     address: str = typer.Argument(..., help="The paused session's address."),
+    as_json: bool = typer.Option(
+        False, "--json", help="Print the resumed session as JSON."
+    ),
     server: Optional[str] = _server_option(),
 ) -> None:
     """Resume a paused session on the agent that holds it, its conversation given back.
@@ -1621,11 +1634,18 @@ def resume(
     pause`) comes back with `agent runtimes resume <uid>`.
     """
     _quiet()
+    from agent_runtimes.sessions.addresses import parse_address
+
     try:
         place = place_of_address(address, server=server, token=_token())
-        resumed = _run(place.resume(address.rpartition(":")[2]))
+        resumed = _run(place.resume(parse_address(address).session_uid))
     except SessionsRefused as refused:
         _exit(refused)
+        return
+    if as_json:
+        # The session as its runtime answers it, `state: open`, with the
+        # turns its resume gave back (`replayed`).
+        print(json.dumps(resumed, indent=1))
         return
     replayed = int(resumed.get("replayed") or 0)
     console.print(

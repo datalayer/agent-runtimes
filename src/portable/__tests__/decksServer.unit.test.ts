@@ -20,6 +20,7 @@ import {
   decksConfigOf,
   decksDetection,
   decksEnvironment,
+  decksInvocation,
   decksNewArguments,
   decksOriginOf,
   decksServerArguments,
@@ -28,7 +29,9 @@ import {
   deckIdsOf,
   deckPageUrl,
   DESKTOP_DECKS_HOST,
+  DECKS_WORDS,
   onDecksOrigin,
+  onLoopback,
   VSCODE_DECKS_HOST,
 } from '../decksServer';
 
@@ -129,10 +132,76 @@ describe('the arguments', () => {
     expect(decksNewArguments('q4-review', 'Q4 review')).toEqual([
       'new',
       'q4-review',
-      '--title',
-      'Q4 review',
+      '--title=Q4 review',
     ]);
     expect(() => decksNewArguments('../x', 'X')).toThrow(/is not a deck id/);
+  });
+
+  it('gives a title as one argument, never an option of its own', () => {
+    expect(decksNewArguments('x', '--decks-dir /etc')).toEqual([
+      'new',
+      'x',
+      '--title=--decks-dir /etc',
+    ]);
+    expect(decksNewArguments('x', '  ')).toEqual(['new', 'x', '--title=x']);
+  });
+
+  it('refuses an id that is no deck of the store', () => {
+    for (const id of [
+      '..',
+      '../../etc/passwd',
+      '/abs',
+      'a/../b',
+      '-rf',
+      '--title',
+      'a b',
+      'a;b',
+      'a/b/c',
+      '',
+      'a\\b',
+    ]) {
+      expect(() => decksNewArguments(id, 'T')).toThrow(/is not a deck id/);
+    }
+    // `decks new talk.yaml` would write a file where it runs.
+    expect(() => decksNewArguments('talk.yaml', 'T')).toThrow(/YAML file/);
+    expect(() => decksNewArguments('talks/talk.yml', 'T')).toThrow(/YAML file/);
+  });
+});
+
+describe('how decks is run', () => {
+  const args = decksNewArguments('q4', 'Q4 & "review" | calc');
+
+  it('runs it without a shell: a title is an argument, whatever it holds', () => {
+    expect(decksInvocation('linux', '/home/ada/.local/bin/decks', args)).toEqual({
+      command: '/home/ada/.local/bin/decks',
+      args: ['new', 'q4', '--title=Q4 & "review" | calc'],
+      shell: false,
+    });
+    expect(
+      decksInvocation('win32', 'C:\\Users\\ada\\.local\\bin\\decks.exe', args).shell,
+    ).toBe(false);
+  });
+
+  it('quotes everything for a command file on Windows, the one thing cmd.exe runs', () => {
+    expect(
+      decksInvocation(
+        'win32',
+        'C:\\Program Files\\decks.cmd',
+        decksNewArguments('q4', 'Q4 & review | calc'),
+      ),
+    ).toEqual({
+      command: '"C:\\Program Files\\decks.cmd"',
+      args: ['"new"', '"q4"', '"--title=Q4 & review | calc"'],
+      shell: true,
+    });
+  });
+
+  it('refuses what cmd.exe reads inside quotes', () => {
+    for (const title of ['a "b" & calc', '%PATH%', 'a\nb', 'ends\\']) {
+      expect(() =>
+        decksInvocation('win32', 'C:\\decks.cmd', ['new', 'x', `--title=${title}`]),
+      ).toThrow(/cannot be given/);
+    }
   });
 });
 
@@ -143,6 +212,26 @@ describe('the deck ids', () => {
       'q4-review-3',
     );
     expect(() => deckIdOf('!!!')).toThrow(/needs a letter or a digit/);
+  });
+
+  it('makes an id the store takes from any title', () => {
+    for (const title of [
+      '../../etc/passwd',
+      '-rf /',
+      '--title',
+      'notes.yaml',
+      'Plan.YML',
+      'a/b/c',
+      'x'.repeat(300),
+      '...hidden',
+      'Ünïcödé — 日本 2026',
+    ]) {
+      const id = deckIdOf(title);
+      expect(deckIdChecked(id)).toBe(id);
+      expect(id).not.toMatch(/[/.]/);
+      expect(decksNewArguments(id, title)[1]).toBe(id);
+    }
+    expect(deckIdOf('notes.yaml')).toBe('notes-yaml');
   });
 
   it('checks an id as the store does', () => {
@@ -211,6 +300,22 @@ describe('the page', () => {
     expect(onDecksOrigin('http://localhost:41231/decks/a', origin)).toBe(false);
     expect(onDecksOrigin('https://datalayer.ai', origin)).toBe(false);
     expect(onDecksOrigin('not a url', origin)).toBe(false);
+  });
+
+  it('refuses a deck id that would leave /decks', () => {
+    const origin = decksOriginOf(41231);
+    expect(() => deckPageUrl(origin, '../config')).toThrow(/is not a deck id/);
+    expect(() => deckPageUrl(origin, 'a?b=c')).toThrow(/is not a deck id/);
+  });
+
+  it('knows a loopback address from a forwarded one', () => {
+    expect(onLoopback('http://127.0.0.1:41231/')).toBe(true);
+    expect(onLoopback('http://localhost:3000')).toBe(true);
+    expect(onLoopback('http://[::1]:3000')).toBe(true);
+    expect(onLoopback('https://name-41231.app.github.dev/')).toBe(false);
+    expect(onLoopback('http://127.0.0.1.evil.example/')).toBe(false);
+    expect(onLoopback('not a url')).toBe(false);
+    expect(DECKS_WORDS.forwarded('https://x.dev')).toContain('refuses this one');
   });
 });
 

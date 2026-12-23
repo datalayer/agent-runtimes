@@ -22,12 +22,13 @@
  * - **What each row offers**: open (join) a session, a new session on a
  *   running agent, pause, resume, remove — and why a row offers less.
  *   Pausing a session leaves its agent running with its other sessions; a
- *   session paused with its agent comes back when its agent is resumed.
+ *   session paused with its agent comes back when its agent is resumed, and
+ *   one paused on its own before stays paused until it is resumed itself.
  * - **The requests**: pause (`POST …/runtimes/{uid}/pause {mode}`), resume
  *   (`POST …/runtimes/{uid}/resume`) and remove (`DELETE …/runtimes/{uid}`)
  *   of an agent, through the runtimes service with the person's token;
  *   a session's go to its agent's session API (`agentSessionsClient`:
- *   `stop`, `resume`, `remove`).
+ *   `resume`, `remove`, and {@link pauseSession} for `stop`).
  *
  * Pure: no host API. The host lists, sends and draws.
  *
@@ -35,7 +36,11 @@
  */
 
 import { refusalBody, refusalDetail } from './agUiRefusal';
-import { agentRuntimesUrlOf, RuntimeRefusal } from './sessions';
+import {
+  type AgentSessionsClient,
+  agentRuntimesUrlOf,
+  RuntimeRefusal,
+} from './sessions';
 import {
   ELSEWHERE_SENTENCE,
   placeKey,
@@ -317,8 +322,10 @@ export function homeSessionsOf(
 
 /**
  * What a session row offers: open, pause and remove while open; open,
- * resume and remove while paused — resumed through its agent when its agent
- * is paused; open alone when no session API answers for it.
+ * resume and remove while paused on a running agent; open and resume —
+ * through its agent — while its agent is paused, open alone while its agent
+ * is changing (a removal is its runtime's, which answers only while it
+ * runs); open alone when no session API answers for it.
  *
  * @param session - Its state, agent, place, whether a runtime of the person's holds it, whether another host holds it, its agent.
  * @param session.state - `open` or `paused`.
@@ -354,16 +361,17 @@ export function sessionActionsOf(session: {
   if (session.state === 'open') {
     return { actions: ['open', 'pause', 'remove'], resumeAgent: '', why: '' };
   }
+  // A removal goes to its agent's runtime, which answers only while it runs.
   if (session.agent && session.agent.state === 'paused') {
     return {
-      actions: ['open', 'resume', 'remove'],
+      actions: ['open', 'resume'],
       resumeAgent: session.agent.uid,
-      why: '',
+      why: HOME_WORDS.agentPaused(session.agent.name),
     };
   }
   if (session.agent && session.agent.state !== 'running') {
     return {
-      actions: ['open', 'remove'],
+      actions: ['open'],
       resumeAgent: '',
       why: HOME_WORDS.agentChanging(session.agent.name, session.agent.phase),
     };
@@ -428,6 +436,41 @@ export function sessionBaseOf(
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
   }
+}
+
+/**
+ * Pauses a session as `agent sessions pause` does
+ * (`agent_runtimes/sessions/places.py`): `POST …/{s}/stop`; an open session
+ * the runtime does not hold but its store keeps — a runtime the Operator
+ * resumed holds none until asked — answers 404 there, so it is held again
+ * first (`…/{s}/resume`), then stopped. One its store keeps paused is
+ * refused (409), never resumed to be paused again; one it does not keep is
+ * the runtime's own 404.
+ *
+ * @param client - The session API of the session's agent, on its runtime.
+ * @param uid - The session's uid.
+ *
+ * @throws RuntimeRefusal with the runtime's sentence when it is refused.
+ */
+export async function pauseSession(
+  client: Pick<AgentSessionsClient, 'stop' | 'info' | 'resume'>,
+  uid: string,
+): Promise<void> {
+  try {
+    await client.stop(uid);
+    return;
+  } catch (error) {
+    if (!(error instanceof RuntimeRefusal) || error.status !== 404) {
+      throw error;
+    }
+  }
+  // Not held: what its store keeps of it (404 for none of the caller's).
+  const kept = await client.info(uid);
+  if (kept.state === 'paused') {
+    throw new RuntimeRefusal(409, `Session ${uid} is paused already.`);
+  }
+  await client.resume(uid, { onEvent: () => undefined });
+  await client.stop(uid);
 }
 
 // ─── The agents' verbs ─────────────────────────────────────────────────────
@@ -563,6 +606,8 @@ export const HOME_WORDS = {
   showFewer: 'Show the first three and the last three',
   agentChanging: (name: string, phase: string): string =>
     `${name} is ${phase}: wait until it runs or is paused.`,
+  agentPaused: (name: string): string =>
+    `${name} is paused: Resume resumes it, and this session with it; it is removed once ${name} runs.`,
   confirmRemoveAgent: (agent: Pick<HomeAgent, 'name' | 'sessions' | 'alwaysOn'>): string =>
     `Remove ${agent.name}${agent.alwaysOn ? ' (always-on)' : ''}? ` +
     (agent.sessions > 0
@@ -574,7 +619,9 @@ export const HOME_WORDS = {
   paused: (name: string): string =>
     `${name} is pausing: every session on it is paused, its address kept.`,
   resumed: (name: string): string =>
-    `${name} is resuming: its sessions come back as they were.`,
+    `${name} is resuming: its sessions come back as they were, one paused on its own still paused.`,
+  sessionResumedWithAgent: (title: string, agent: string): string =>
+    `${title} was paused with ${agent}, which is resuming: it comes back with it. Paused on its own before, it stays paused: resume it once ${agent} runs.`,
   removed: (name: string): string => `${name} is removed.`,
   sessionPaused: (title: string): string =>
     `${title} is paused: its agent runs on, with its other sessions.`,

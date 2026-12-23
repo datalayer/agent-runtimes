@@ -618,6 +618,33 @@ def test_a_pause_that_did_not_go_through_says_why(fakes: Dict[str, Any]) -> None
     )
 
 
+def test_a_criu_pause_runtimes_refuses_is_said_once_in_its_words(
+    fakes: Dict[str, Any], monkeypatch: Any
+) -> None:
+    """CRIU off on the platform (`DATALAYER_RUNTIMES_CRIU_PAUSE`): Runtimes answers 400 with why."""
+    runtimes: FakeRuntimes = fakes["runtimes"]
+    why = (
+        "A pause takes no CRIU checkpoint on this platform: it exports the runtime's "
+        "conversations and removes its pod, and a resume gives them back to a new one. "
+        "Pause with mode light."
+    )
+
+    def refused(uid: str, **body: Any) -> Dict[str, Any]:
+        runtimes.paused.append((uid, body))
+        return {
+            "success": False,
+            "message": f"Unexpected error during pause of {uid}: Failed to request the URL "
+            f"https://run1.example/api/runtimes/v1/runtimes/{uid}/pause "
+            f'(status=400, body={{"detail":"{why}"}})',
+        }
+
+    monkeypatch.setattr(runtimes, "pause", refused)
+    result = runner.invoke(command.app, ["pause", RUNTIME, "--criu"])
+    assert result.exit_code == 1
+    assert runtimes.paused == [(RUNTIME, {"mode": "criu"})]
+    assert result.output.strip() == f"✗ Runtime {RUNTIME} was not paused: {why}"
+
+
 def test_resume_wait_until_running_on_the_same_uid(fakes: Dict[str, Any]) -> None:
     runtimes: FakeRuntimes = fakes["runtimes"]
     runtimes.will(

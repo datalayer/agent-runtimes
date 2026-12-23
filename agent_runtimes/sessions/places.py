@@ -21,7 +21,6 @@ from agent_runtimes.sessions.addresses import LOCAL, parse_address
 from agent_runtimes.sessions.agents import local_store
 from agent_runtimes.sessions.capability import SessionsCapability, SessionsRefused
 
-
 #: Said of a pause or a resume asked of a session in this machine's files.
 NOTHING_RUNS_HERE = (
     "Session {} is in this machine's files, where nothing runs it: "
@@ -414,13 +413,17 @@ class RuntimePlace(Place):
         every other session on it, run on. An open session the runtime does
         not hold but its store keeps — a runtime resumed by the Operator holds
         none until asked — is held again first (``…/{s}/resume``), as `say`
-        does.
+        does. One its store keeps paused is refused as a held one is (409):
+        never resumed to be paused again.
         """
         try:
             return dict(await self._ask("POST", f"/{session_uid}/stop"))
         except SessionsRefused as refused:
             if refused.status != 404:
                 raise
+        # Not held: what its store keeps of it (404 for none of the caller's).
+        if str((await self.get(session_uid)).get("state") or "") == "paused":
+            raise SessionsRefused(409, f"Session {session_uid} is paused already.")
         await self._stream(f"/{session_uid}/resume", {}, 120.0)
         return dict(await self._ask("POST", f"/{session_uid}/stop"))
 

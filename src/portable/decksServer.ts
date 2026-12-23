@@ -27,6 +27,8 @@
  *   by), its version read from `decks about`, at least
  *   {@link DECKS_MIN_VERSION}, refused in a sentence naming the install
  *   line otherwise.
+ * - **Running it.** Without a shell ({@link decksInvocation}): a deck's
+ *   title is an argument, never a command line.
  * - **Starting it.** `decks server --host 127.0.0.1 --port <port> --no-open`
  *   in the folder, on a port the host picked free (the command prints the
  *   port it was given, so it is not asked to pick one), the trimmed
@@ -96,7 +98,8 @@ export const VSCODE_DECKS_HOST: DecksHostWords = {
 /** Datalayer Desktop's words. */
 export const DESKTOP_DECKS_HOST: DecksHostWords = {
   name: 'Datalayer Desktop',
-  decksPathHint: "set the path to decks in Desktop's settings",
+  decksPathHint:
+    "set `decksPath` in the app's settings.json (Settings shows where it is)",
   logPlace: "the app's log",
 };
 
@@ -188,11 +191,61 @@ export function decksServerArguments(port: number): string[] {
  * @param id - The deck's id in the store (`slug`, or `collection/slug`).
  * @param title - Its title.
  *
- * @returns `new <id> --title <title>`.
+ * @returns `new <id> --title=<title>`: one argument, so a title that begins with a dash is never read as an option.
  */
 export function decksNewArguments(id: string, title: string): string[] {
   deckIdChecked(id);
-  return ['new', id, '--title', title.trim() || id];
+  if (/\.ya?ml$/.test(id)) {
+    // `decks new talk.yaml` writes a file where it runs, not a deck in the store.
+    throw new Error(
+      `${JSON.stringify(id)} names a YAML file to \`decks new\`, not a deck of the store: an id does not end in .yaml or .yml.`,
+    );
+  }
+  return ['new', id, `--title=${title.trim() || id}`];
+}
+
+/** How `decks` is run with arguments: the command, its arguments, and whether a shell runs them. */
+export interface DecksInvocation {
+  command: string;
+  args: string[];
+  shell: boolean;
+}
+
+/** What `cmd.exe` reads inside a quoted argument, or what ends it: refused in one. */
+const CMD_UNSAFE = /["%\r\n]|\\$/;
+
+/**
+ * How `decks` at a path is run with arguments: directly, no shell, so an
+ * argument (a deck's title, typed by the person) is never read as a
+ * command. A `.cmd` or `.bat` shim on Windows runs only through `cmd.exe`:
+ * then the path and each argument are quoted, and one `cmd.exe` would read
+ * inside its quotes (`"`, `%`, a line break, a last `\`) is refused.
+ *
+ * @param platform - `process.platform`.
+ * @param path - Where `decks` is.
+ * @param args - Its arguments.
+ *
+ * @returns The command, the arguments and whether a shell runs them.
+ *
+ * @throws Error when a shim's argument cannot be quoted for `cmd.exe`.
+ */
+export function decksInvocation(
+  platform: string,
+  path: string,
+  args: readonly string[],
+): DecksInvocation {
+  if (platform !== 'win32' || !/\.(cmd|bat)$/i.test(path)) {
+    return { command: path, args: [...args], shell: false };
+  }
+  const quoted = (value: string): string => {
+    if (CMD_UNSAFE.test(value)) {
+      throw new Error(
+        `${JSON.stringify(value)} cannot be given to ${path}, a command file cmd.exe runs: leave out '"', '%', line breaks and a last '\\'.`,
+      );
+    }
+    return `"${value}"`;
+  };
+  return { command: quoted(path), args: args.map(quoted), shell: true };
 }
 
 /** A segment of a deck id, as the store checks it. */
@@ -233,7 +286,8 @@ export function deckIdOf(title: string, taken: readonly string[] = []): string {
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, '-')
+    // No dot: `decks new` reads a name ending in .yaml as a file to write.
+    .replace(/[^a-z0-9_-]+/g, '-')
     .replace(/^[^a-z0-9]+/, '')
     .slice(0, 56)
     .replace(/[^a-z0-9]+$/, '');
@@ -380,6 +434,27 @@ export function onDecksOrigin(url: string, origin: string): boolean {
 }
 
 /**
+ * Whether an address is a loopback one (`127.0.0.1`, `localhost`, `[::1]`):
+ * the only kind the decks server's MCP server answers a page of.
+ *
+ * @param url - The address the page is shown from.
+ *
+ * @returns Whether its host is loopback.
+ */
+export function onLoopback(url: string): boolean {
+  try {
+    const { hostname } = new URL(url);
+    return (
+      hostname === 'localhost' ||
+      hostname === '[::1]' ||
+      /^127(\.\d{1,3}){3}$/.test(hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The environment of a decks server: the trimmed set of the person's shell,
  * where decks are kept and where the page's model is reached when set — no
  * token, no credential.
@@ -416,6 +491,8 @@ export const DECKS_WORDS = {
   stopped: (folder: string): string => `The decks server of ${folder} stopped.`,
   newDeckPrompt: 'The new deck’s title',
   created: (id: string): string => `Deck ${id} created.`,
+  forwarded: (address: string): string =>
+    `This window reaches the decks server through ${address}, not this machine's own address: the deck opens and is edited, but its agent's MCP server (the file tools of the folder) answers a page of its own loopback address only and refuses this one. Open the folder in a local window to use the file tools.`,
   noFolder:
     'Open a folder first: the decks server runs in a folder, whose files its agent reads and writes.',
 } as const;

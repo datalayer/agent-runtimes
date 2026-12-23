@@ -89,7 +89,7 @@ Two shortcuts, as you start `agent`:
 | `agent --continue`, `agent -c` | Go on with your most recent session that is not ended, without asking. With `-a <agent>`, that agent's; with `--local` or `--cloud`, in that place. |
 | `agent --resume <address>` | Go on with that session, where it lives. |
 | `agent --resume` | Pick one, from your sessions in two groups. |
-| `agent --resume <address> --prompt "…"`, `agent -c --prompt "…"` | Go on with that session (or the most recent) for the lines given, then stop: the session is resumed first, where it lives, and each line is its next turn. Add `--prompt /pause` to pause it again, its runtime given back. |
+| `agent --resume <address> --prompt "…"`, `agent -c --prompt "…"` | Go on with that session (or the most recent) for the lines given, then stop: the session is resumed first, where it lives, and each line is its next turn. Add `--prompt /pause` to pause it again, its agent running on. |
 
 ## Where a session lives
 
@@ -125,7 +125,9 @@ deleted where it was. Its address changes with its agent; its session uid
 does not. You are asked once, with what is sent; `--yes` skips the
 question. The prompt pauses the session first (which gives the agent's
 memory the conversation, when it has one), moves it, ends, and goes on with
-it where it was sent.
+it where it was sent. A runtime on Datalayer the session leaves runs on, as
+after `/pause` — its other sessions are not the transfer's — and the prompt
+says what it costs and how to pause it (`agent runtimes pause <uid>`).
 
 Refused, in a sentence, with nothing written: signed out (to Datalayer); a
 session that is open elsewhere (pause it first); a session of a deployment,
@@ -163,6 +165,8 @@ command exits 1.
 | `agent sessions show <address> [--cloud] [--json]` | What a session is: its address, locality, title, state, agent, scope, turns, usage, where it runs, when it opened and was last active; its harness row when it has one. `--cloud` says the address is Datalayer's, whatever this machine holds under the same agent ULID. A session paused on a runtime that runs is read there. One paused on Datalayer with no runtime running it is shown as Datalayer keeps it, with a `resume` line naming the command that resumes its runtime when that runtime is yours; reading it starts nothing. |
 | `agent sessions new <agent> [--title <t>]` | A new session of an agent — an agentspec id or an agent's ULID — in this machine's files (nothing runs until `agent --resume <address>`), or on the runtime `--server` names. |
 | `agent sessions rename <address> <title>` | Its title, at most 200 characters; `''` takes it back. |
+| `agent sessions pause <address> [--json]` | Pause this one session on the runtime that runs it: what runs in it is cancelled and its conversation is given to the agent's memory first, when its agentspec has one. **The agent runs on, with its other sessions**: to pause the agent itself, with every session on it, `agent runtimes pause <uid>`. A session its runtime does not hold live (after the runtime's resume) is held again first. `--criu` is refused: a CRIU checkpoint is of a whole runtime (`agent runtimes pause <uid> --criu`). A session in this machine's files has nothing running it: `--server <url>` names the local runtime that does. |
+| `agent sessions resume <address> [--json]` | Resume a paused session on the runtime that holds it, its conversation given back (`--json`: the session as its runtime answers it, with `replayed`, the turns given back; for a pause, with `remembered`, what its memory was given); a session paused already, or open already, is refused in a sentence (exit 1), nothing done to it; then `agent --resume <address>` or `agent runtimes say <uid> --session <address>` goes on with it. A session paused with its runtime comes back with the runtime: `agent runtimes resume <uid> --wait`. |
 | `agent sessions rm <address> [--export <file>] [--yes]` | Remove it for good, where it is kept; nothing of it stays. `--export <file>` writes its conversation first. Without an address, every session is gone through, each asked of in turn. |
 | `agent sessions fork <address> [--at <n>] [--title <t>]` | A new session of the same agent sharing the history so far (its first `n` messages with `--at`). |
 | `agent sessions export <address> [--to <file>]` | Its conversation as JSON: `{address, agent_uid, session_uid, details, revision, messages, usage}`; `<agent>-<session>.session.json` beside you unsaid. A paused or ended one on Datalayer as it is kept, with `kind`, `title`, `turns`, `at`, `why`, `owner_uid` and `readonly`; each request says who wrote it (`metadata.author`). |
@@ -222,6 +226,21 @@ agent sessions export "$ADDRESS" --to tea.session.json
 agent runtimes rm "$UID"                       # the conversation kept as ended history
 ```
 
+One session paused while its agent runs on, with another session of the
+same agent answering meanwhile:
+
+```bash
+agent sessions pause "$ADDRESS"                     # paused; its memory given the conversation
+agent runtimes say "$UID" "Another conversation."  # a new session: the agent runs on
+agent sessions ls --cloud --agent "$AGENT"        # the first paused, the second open
+agent sessions resume "$ADDRESS"                    # its conversation given back
+agent runtimes say "$UID" "What do I sell?" --session "$ADDRESS"
+```
+
+Pausing the agent then (`agent runtimes pause`) pauses every session on it,
+and its resume gives each back as it was: a session paused on its own before
+stays paused.
+
 ## In the REPL
 
 In `agent`'s prompt the conversation **is** a session, from its first
@@ -238,7 +257,7 @@ session's address.
 | `/sessions rename <title>` | This session's title. |
 | `/sessions rm` | Remove this session for good; its conversation is written beside you first (`<agent>-<session>.session.json`); the next message opens a new session. |
 | `/sessions export [file]` | This session's conversation as JSON. |
-| `/pause` | Pause this session and leave. What the conversation holds is given to the agent's memory first, when its agentspec has one. On Datalayer (`agent --cloud`) the runtime is given back without asking; on your machine the server stops with the prompt. It says how to resume. |
+| `/pause` | Pause this session and leave. What the conversation holds is given to the agent's memory first, when its agentspec has one. On Datalayer (`agent --cloud`) the runtime runs on with its other sessions, without asking, and the commands to go back to it or pause it are said; on your machine the server stops with the prompt. It says how to resume. |
 | `/resume <n or address>` | Go on with a session here, by its number in the last `/sessions` or by its address: held again from its store when the runtime no longer holds it, its conversation loaded, so your next message is its next turn. Another agent's session says so, and that `agent --resume <address>` starts its agent. |
 | `/transfer [cloud\|local] [--yes]` | Move this session to the other place, under the same session uid, and go on with it there. See [Transfer](#transfer-between-this-machine-and-datalayer). |
 | `/swap <agent>` | Swap this session's agent in place; the new agent is told in a sentence. |
@@ -262,11 +281,13 @@ Resumed 01M8TC…:01M8TD… (marketer, local): 1 turn replayed. Your next messag
 > What do I sell?
 ```
 
-On Datalayer (`agent --cloud`) it is the same, and `/pause` gives the runtime
-back as well: nothing runs, or is billed, while the session is paused. A
-later `agent --resume <address>`, or the session picked in `agents`,
-launches a new runtime, which holds the session again from the conversation
-the platform kept.
+On Datalayer (`agent --cloud`) it is the same, and the runtime runs on: a
+session's pause is never its agent's, whose other sessions go on. The prompt
+ends with the commands to open a new session on the agent, go on with this
+one, or pause the agent (`agent runtimes pause <uid>`), which pauses every
+session on it; a paused agent is billed nothing. `agent --resume <address>`,
+or the session picked in `agents`, goes on with the session on its runtime,
+or launches one when none runs it.
 
 ## `agents`: join a session, or start one
 

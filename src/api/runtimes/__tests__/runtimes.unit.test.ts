@@ -205,10 +205,15 @@ describe('Runtimes API', () => {
       phase: 'resuming',
     });
 
-    await runtimes.resumeRuntime(MOCK_JWT_TOKEN, 'rt-1', 'https://runtimes.example', {
-      credits_limit: 5,
-      environment_name: 'ai-agents-env',
-    });
+    await runtimes.resumeRuntime(
+      MOCK_JWT_TOKEN,
+      'rt-1',
+      'https://runtimes.example',
+      {
+        credits_limit: 5,
+        environment_name: 'ai-agents-env',
+      },
+    );
     expect(requestDatalayerAPI).toHaveBeenLastCalledWith({
       url: 'https://runtimes.example/api/runtimes/v1/runtimes/rt-1/resume',
       method: 'POST',
@@ -216,7 +221,11 @@ describe('Runtimes API', () => {
       body: { credits_limit: 5, environment_name: 'ai-agents-env' },
     });
 
-    await runtimes.resumeRuntime(MOCK_JWT_TOKEN, 'rt-1', 'https://runtimes.example');
+    await runtimes.resumeRuntime(
+      MOCK_JWT_TOKEN,
+      'rt-1',
+      'https://runtimes.example',
+    );
     expect(requestDatalayerAPI).toHaveBeenLastCalledWith({
       url: 'https://runtimes.example/api/runtimes/v1/runtimes/rt-1/resume',
       method: 'POST',

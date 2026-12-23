@@ -51,6 +51,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
+import re
 import time
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
@@ -252,6 +254,16 @@ def sessions_count_of(record: Mapping[str, Any]) -> int:
         return int(sessions or 0)
     except (TypeError, ValueError):
         return 0
+
+
+def refusal_of(message: str) -> str:
+    """What Runtimes said in refusing, as its ``detail`` says it when the
+    client's message carries the body; the message itself otherwise.
+    """
+    found = re.search(r'"detail":\s*"((?:[^"\\]|\\.)*)"', message)
+    said = json.loads(f'"{found.group(1)}"') if found else message
+    said = said.strip() or "no answer"
+    return said if said.endswith(".") else f"{said}."
 
 
 def pause_of(record: Mapping[str, Any]) -> Dict[str, Any]:
@@ -797,10 +809,17 @@ def _transition(
         return
     try:
         client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
-        answer = getattr(client.runtimes, verb)(uid, **body)
+        # The client logs what was refused; the refusal below says it once.
+        said_by_client = logging.getLogger("agent_runtimes.runtimes.client")
+        level = said_by_client.level
+        said_by_client.setLevel(logging.CRITICAL)
+        try:
+            answer = getattr(client.runtimes, verb)(uid, **body)
+        finally:
+            said_by_client.setLevel(level)
         if not isinstance(answer, Mapping) or not answer.get("success", True):
             raise RuntimesRefused(
-                f"Runtime {uid} was not {verb}d: {(answer or {}).get('message') or 'no answer'}."
+                f"Runtime {uid} was not {verb}d: {refusal_of(str((answer or {}).get('message') or ''))}"
             )
         phase = str(
             answer.get("phase") or ("pausing" if verb == "pause" else "resuming")
