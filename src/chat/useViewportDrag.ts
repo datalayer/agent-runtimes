@@ -91,7 +91,13 @@ export function useViewportDrag(
   /** Back to wherever the box starts: called when the mode changes. */
   const reset = useCallback(() => setPosition(null), []);
 
-  return { position, onHandlePointerDown, reset };
+  /** Put the box somewhere: a resize by its left or top border moves it. */
+  const place = useCallback(
+    (left: number, top: number) => setPosition({ left, top }),
+    [],
+  );
+
+  return { position, onHandlePointerDown, reset, place };
 }
 
 export default useViewportDrag;

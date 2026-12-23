@@ -42,6 +42,11 @@ import { createPortal } from 'react-dom';
 import { ChatBase } from './base/ChatBase';
 import { ButtonGlow } from './display/ButtonGlow';
 import { useViewportDrag } from './useViewportDrag';
+import {
+  RESIZE_EDGES,
+  useViewportResize,
+  type ResizeEdge,
+} from './useViewportResize';
 import { ChatViewModeToggle } from './header/ChatViewModeToggle';
 import { disabledChatViewModes, resolveMountPoint } from './viewModes';
 import { AssistantStage } from './assistant/AssistantStage';
@@ -378,6 +383,49 @@ const px = (value: number): string => `${Math.round(value)}px`;
 const clamp = (value: number, max: number): number =>
   Math.max(8, Math.min(value, Math.max(8, max)));
 
+/** How thick a border's grip is, and how large a corner's, in pixels. */
+const RESIZE_BORDER = 6;
+const RESIZE_CORNER = 14;
+
+/**
+ * Where a resize grip sits on the window and the cursor it shows. The grips
+ * are invisible: the cursor over a border or a corner says it can be pulled.
+ * Corners lie over the borders they join.
+ */
+export function resizeHandleSx(edge: ResizeEdge): Record<string, unknown> {
+  const corner = edge.length === 2;
+  const thick = corner ? RESIZE_CORNER : RESIZE_BORDER;
+  const vertical = edge.includes('n')
+    ? 'top'
+    : edge.includes('s')
+      ? 'bottom'
+      : null;
+  const horizontal = edge.includes('w')
+    ? 'left'
+    : edge.includes('e')
+      ? 'right'
+      : null;
+  return {
+    position: 'absolute',
+    zIndex: corner ? 3 : 2,
+    touchAction: 'none',
+    cursor:
+      edge === 'n' || edge === 's'
+        ? 'ns-resize'
+        : edge === 'e' || edge === 'w'
+          ? 'ew-resize'
+          : edge === 'ne' || edge === 'sw'
+            ? 'nesw-resize'
+            : 'nwse-resize',
+    ...(vertical
+      ? { [vertical]: 0, height: `${thick}px` }
+      : { top: 0, bottom: 0 }),
+    ...(horizontal
+      ? { [horizontal]: 0, width: `${thick}px` }
+      : { left: 0, right: 0 }),
+  };
+}
+
 /**
  * ChatFloating component
  * A floating chat window built on ChatBase
@@ -545,11 +593,21 @@ export function ChatFloating({
    */
   const drag = useViewportDrag(popupRef);
   const resetDrag = drag.reset;
+  /*
+   * And is resized by its borders and corners. A resize says where the
+   * window now is as well as how large: its left and top borders move it.
+   */
+  const placeDrag = drag.place;
+  const resize = useViewportResize(popupRef, {
+    onResize: rect => placeDrag(rect.left, rect.top),
+  });
+  const resetResize = resize.reset;
   useEffect(() => {
     if (viewMode !== 'floating-draggable') {
       resetDrag();
+      resetResize();
     }
-  }, [viewMode, resetDrag]);
+  }, [viewMode, resetDrag, resetResize]);
 
   /*
    * The floating assistant: a character that acts out
@@ -1387,6 +1445,9 @@ export function ChatFloating({
     : conversationBalloon
       ? openBalloonHeight
       : height;
+  // The size somebody gave the draggable window, over the one it starts with.
+  const resized =
+    viewMode === 'floating-draggable' && !isMobile ? resize.size : null;
 
   // Mobile full-screen styles
   const mobileStyles: React.CSSProperties = isMobile
@@ -1542,18 +1603,20 @@ export function ChatFloating({
               ? typeof popupWidth === 'number'
                 ? `${popupWidth}px`
                 : popupWidth
-              : (viewMode === 'floating-small' ||
-                    viewMode === 'floating-draggable' ||
-                    viewMode === 'assistant') &&
-                  !isMobile
-                ? typeof popupWidth === 'number'
-                  ? `${popupWidth}px`
-                  : popupWidth
-                : isMobile
-                  ? '100%'
-                  : typeof popupWidth === 'number'
+              : resized
+                ? `${resized.width}px`
+                : (viewMode === 'floating-small' ||
+                      viewMode === 'floating-draggable' ||
+                      viewMode === 'assistant') &&
+                    !isMobile
+                  ? typeof popupWidth === 'number'
                     ? `${popupWidth}px`
-                    : popupWidth,
+                    : popupWidth
+                  : isMobile
+                    ? '100%'
+                    : typeof popupWidth === 'number'
+                      ? `${popupWidth}px`
+                      : popupWidth,
         height:
           viewMode === 'panel' && !isMobile
             ? panelInFlow || dockedInMount
@@ -1563,18 +1626,20 @@ export function ChatFloating({
                 : '100%'
             : viewMode === 'floating' && !isMobile
               ? '100%'
-              : (viewMode === 'floating-small' ||
-                    viewMode === 'floating-draggable' ||
-                    viewMode === 'assistant') &&
-                  !isMobile
-                ? typeof popupHeight === 'number'
-                  ? `${popupHeight}px`
-                  : popupHeight
-                : isMobile
-                  ? '100%'
-                  : typeof popupHeight === 'number'
+              : resized
+                ? `${resized.height}px`
+                : (viewMode === 'floating-small' ||
+                      viewMode === 'floating-draggable' ||
+                      viewMode === 'assistant') &&
+                    !isMobile
+                  ? typeof popupHeight === 'number'
                     ? `${popupHeight}px`
-                    : popupHeight,
+                    : popupHeight
+                  : isMobile
+                    ? '100%'
+                    : typeof popupHeight === 'number'
+                      ? `${popupHeight}px`
+                      : popupHeight,
         display: 'flex',
         flexDirection: 'column',
         borderRadius:
@@ -1592,7 +1657,10 @@ export function ChatFloating({
               : 'translateX(100%)'
             : getAnimationTransform(isOpen),
         opacity: viewMode === 'panel' ? 1 : isOpen ? 1 : 0,
-        transition: `transform ${animationDuration}ms ease, opacity ${animationDuration}ms ease, width ${animationDuration}ms ease`,
+        // A border follows the pointer at once: no easing while it is held.
+        transition: resize.resizing
+          ? 'none'
+          : `transform ${animationDuration}ms ease, opacity ${animationDuration}ms ease, width ${animationDuration}ms ease`,
         zIndex:
           viewMode === 'panel' && !isMobile
             ? panelInFlow || dockedInMount
@@ -1625,6 +1693,18 @@ export function ChatFloating({
       {conversationBalloon && !currentOpen ? (
         <ConversationBalloonHeader count={messageCount} />
       ) : null}
+      {/* The borders and corners "Floating draggable" is resized by. */}
+      {viewMode === 'floating-draggable' && !isMobile
+        ? RESIZE_EDGES.map(edge => (
+            <Box
+              key={edge}
+              data-chat-resize={edge}
+              aria-hidden="true"
+              onPointerDown={resize.onEdgePointerDown(edge)}
+              sx={resizeHandleSx(edge)}
+            />
+          ))
+        : null}
       {/* The handle "Floating draggable" is moved by. */}
       {viewMode === 'floating-draggable' && !isMobile && (
         <Box
