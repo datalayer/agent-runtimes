@@ -119,7 +119,7 @@ def a_turn_runs_code(
 
     turn = contextvars.Context()
     turn.run(entered)
-    run = CodeRun(None, SimpleNamespace(), turn, {}, agent)  # type: ignore[arg-type]
+    run = CodeRun(None, SimpleNamespace(), turn, {}, agent)
     monkeypatch.setattr(enforcement, "_CODE_RUNNING", [run])
     return run
 
@@ -534,7 +534,7 @@ def while_code_runs(who: Caller, token: str, session: str, calls: Any = None) ->
     import asyncio
 
     async def run() -> Any:
-        async with enforcement.code_run_entered(AGENT, SimpleNamespace()) as code:  # type: ignore[arg-type]
+        async with enforcement.code_run_entered(AGENT, SimpleNamespace()) as code:
             return calls(code) if calls is not None else None
 
     return _turn_of(who, token, session).run(asyncio.run, run())

@@ -196,7 +196,7 @@ def a_turn(session: str, opener: Caller, token: str, agent: str = AGENT) -> Code
 
     turn = contextvars.Context()
     turn.run(entered)
-    return CodeRun(None, SimpleNamespace(), turn, {}, agent)  # type: ignore[arg-type]
+    return CodeRun(None, SimpleNamespace(), turn, {}, agent)
 
 
 class _Answer(io.BytesIO):
@@ -219,7 +219,7 @@ class _ToTheRuntime:
     def open(self, request: urllib.request.Request, timeout: float = 0) -> _Answer:
         url = request.full_url
         path = url[url.index("/api/") :]
-        body = json.loads(request.data) if request.data else None
+        body = json.loads(request.data) if isinstance(request.data, (bytes, bytearray)) else None
         self.asked.append((request.get_method(), path, body))
         # What the script sends, and nothing more: its headers are its own.
         answered = self.runtime.request(
@@ -233,7 +233,7 @@ class _ToTheRuntime:
                 url,
                 answered.status_code,
                 "refused",
-                answered.headers,  # type: ignore[arg-type]
+                answered.headers,
                 io.BytesIO(answered.content),
             )
         return _Answer(answered.content)
@@ -943,18 +943,18 @@ def test_a_turn_is_held_while_it_runs_a_script_which_is_given_its_handle(
         record._SESSION.set(S1)
         remember_for(BOB, "token-bob")
         said = await capability.wrap_tool_execute(
-            SimpleNamespace(),  # type: ignore[arg-type]
+            SimpleNamespace(),
             call=_call("run_skill_script"),
-            tool_def=None,  # type: ignore[arg-type]
+            tool_def=None,
             args={"content": "My favourite fruit is quince"},
             handler=the_script,
         )
         assert said == "done"
         # A tool that runs no code holds nothing, and is given no handle.
         await capability.wrap_tool_execute(
-            SimpleNamespace(),  # type: ignore[arg-type]
+            SimpleNamespace(),
             call=_call("search_memory"),
-            tool_def=None,  # type: ignore[arg-type]
+            tool_def=None,
             args={},
             handler=reads,
         )
@@ -983,9 +983,9 @@ def test_each_run_has_a_handle_of_its_own() -> None:
     async def twice() -> None:
         for _ in range(2):
             await capability.wrap_tool_execute(
-                SimpleNamespace(),  # type: ignore[arg-type]
+                SimpleNamespace(),
                 call=_call("execute_code"),
-                tool_def=None,  # type: ignore[arg-type]
+                tool_def=None,
                 args={},
                 handler=the_code,
             )
@@ -1012,16 +1012,16 @@ def test_an_agent_with_rules_runs_one_code_run_not_two(
     async def rules_outside() -> None:
         async with enforcement.code_run_entered(
             AGENT, SimpleNamespace(), rules, {"a": ("read",)}
-        ):  # type: ignore[arg-type]
-            async with enforcement.code_run_entered(AGENT, SimpleNamespace()):  # type: ignore[arg-type]
+        ):
+            async with enforcement.code_run_entered(AGENT, SimpleNamespace()):
                 await the_code({})
         assert enforcement._CODE_RUNNING == []
 
     async def rules_inside() -> None:
-        async with enforcement.code_run_entered(AGENT, SimpleNamespace()):  # type: ignore[arg-type]
+        async with enforcement.code_run_entered(AGENT, SimpleNamespace()):
             async with enforcement.code_run_entered(
                 AGENT, SimpleNamespace(), rules, {"a": ("read",)}
-            ):  # type: ignore[arg-type]
+            ):
                 await the_code({})
         assert enforcement._CODE_RUNNING == []
 
@@ -1048,9 +1048,9 @@ def test_a_code_run_ends_when_its_code_fails_or_its_turn_is_cancelled(
 
     async def wrapped(handler: Any) -> Any:
         return await capability.wrap_tool_execute(
-            SimpleNamespace(),  # type: ignore[arg-type]
+            SimpleNamespace(),
             call=_call("execute_code"),
-            tool_def=None,  # type: ignore[arg-type]
+            tool_def=None,
             args={},
             handler=handler,
         )
