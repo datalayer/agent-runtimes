@@ -209,10 +209,10 @@ def _no_start_lists_datalayer_s_sessions(monkeypatch: Any) -> None:
 
     real_collaborators = start_lists.collaborators_sessions
 
-    async def no_collaborators(token: str) -> list:
+    async def no_collaborators(token: str) -> tuple:
         if cloud_sessions._TRANSPORT is not None:
             return await real_collaborators(token)
-        return []
+        return [], {}
 
     monkeypatch.setattr(start_lists, "collaborators_sessions", no_collaborators)
 

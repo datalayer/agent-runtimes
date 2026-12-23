@@ -8,6 +8,10 @@ own agents by state, each with whose it is and where its agent runs
 (personal, a team, an organization). An open session picked is opened, a
 paused one resumed; a running agent picked opens a new session, a paused one
 is resumed. A list that cannot be read is a refusal in a sentence.
+
+More than six sessions are cut to the first three, a row for the ones
+between (the sessions picker) and the last three; a running always-on agent
+starts a new session at its address (the user, 23 December 2026).
 """
 
 from __future__ import annotations
@@ -25,6 +29,8 @@ from agent_runtimes.agent.paused import SEPARATOR
 from agent_runtimes.agent.start_lists import (
     ALWAYS_ON_WHY,
     DRAFT_WHY,
+    MORE_SESSIONS,
+    NEW_SESSION,
     READ_ONLY,
     START_QUESTION,
     GoOnWith,
@@ -270,6 +276,7 @@ def test_the_screen_shows_both_groups_and_greys_what_a_terminal_does_not_open() 
     assert any(
         "Crawler" in t and "failed: The image could not be pulled." in t for t in greyed
     )
+    # Always-on with no agent address: its sessions are the web's.
     assert any("Support desk" in t and ALWAYS_ON_WHY in t for t in greyed)
     # Each row says its state, owner and where its agent runs.
     [s1] = [t for t, v in choices if v == "session:01AAA:S1"]
@@ -278,7 +285,7 @@ def test_the_screen_shows_both_groups_and_greys_what_a_terminal_does_not_open() 
     assert "◐ paused" in b and "team finance" in b
     assert "resume it" in b
     [a] = [t for t, v in choices if v == "agent:01AAA"]
-    assert "new session" in a
+    assert NEW_SESSION in a
     # The launches last, then what the greyed rows are.
     values = [value for _, value in choices]
     assert values.index(LAUNCH_DEFAULT) < values.index(LAUNCH_NEW)
@@ -344,6 +351,82 @@ def test_a_running_agent_opens_a_new_session_and_a_paused_one_is_resumed() -> No
             _lists(), RUNNING[1:], can_ask=True, ask=_ask("agent:01AAA", [])
         )
     assert going.value.arguments == ["--resume", "01AAA"]
+
+
+SUPPORT_ADDRESS = "https://support-desk.agent.datalayer.ai"
+
+
+def _with_address() -> StartLists:
+    return start_lists_of(AGENTS, OWN, COLLABORATORS, ME, {"01EEE": SUPPORT_ADDRESS})
+
+
+def test_a_running_always_on_agent_starts_a_new_session_at_its_address() -> None:
+    lists = _with_address()
+    [support] = [row for row in lists.agents if row.uid == "01EEE"]
+    assert support.address == SUPPORT_ADDRESS
+    choices, picks = start_choices_of(lists, RUNNING, width=140, now=NOW)
+    [row] = [t for t, v in choices if v == "agent:01EEE"]
+    assert "Support desk" in row and NEW_SESSION in row
+    assert ALWAYS_ON_WHY not in row
+    assert picks["agent:01EEE"] == ("agent", support)
+    # Picked: a new session in this terminal, at its address (`agent connect`).
+    with pytest.raises(GoOnWith) as going:
+        choose_at_start(lists, RUNNING, can_ask=True, ask=_ask("agent:01EEE", []))
+    assert going.value.arguments == ["connect", SUPPORT_ADDRESS]
+    # Paused and draft rows are as they were.
+    assert picks["agent:01BBB"][1].state == "paused"
+    assert "agent:01CCC" not in picks
+
+
+def _sessions(count: int) -> List[Dict[str, Any]]:
+    return [
+        {
+            "uid": f"S{index:02d}",
+            "agent_uid": "01AAA",
+            "address": f"01AAA:S{index:02d}",
+            "state": "open",
+            "title": f"Question {index:02d}",
+            "last_activity_at": f"2026-12-{20 - index:02d}T12:00:00+00:00",
+            "runs_on": {"kind": "runtime", "uid": "01raaa"},
+            "opened_by": ME,
+        }
+        for index in range(count)
+    ]
+
+
+def test_six_sessions_or_fewer_are_listed_whole() -> None:
+    lists = start_lists_of(AGENTS, _sessions(6), [], ME)
+    choices, picks = start_choices_of(lists, RUNNING, width=140, now=NOW)
+    assert choices[0][0].startswith("── Sessions · 6 ")
+    assert [v for _, v in choices if str(v).startswith("session:")] == [
+        f"session:01AAA:S{index:02d}" for index in range(6)
+    ]
+    assert MORE_SESSIONS not in [v for _, v in choices]
+
+
+def test_more_than_six_sessions_are_cut_to_the_first_three_and_the_last_three() -> None:
+    lists = start_lists_of(AGENTS, _sessions(15), [], ME)
+    choices, picks = start_choices_of(lists, RUNNING, width=140, now=NOW)
+    # The count is of them all.
+    assert choices[0][0].startswith("── Sessions · 15 ")
+    values = [v for _, v in choices]
+    shown = [v for v in values if str(v).startswith("session:")]
+    assert shown == [f"session:01AAA:S{index:02d}" for index in (0, 1, 2, 12, 13, 14)]
+    # Between them, one row says how many are not shown.
+    at = values.index(MORE_SESSIONS)
+    assert values[at - 1] == "session:01AAA:S02"
+    assert values[at + 1] == "session:01AAA:S12"
+    [more] = [t for t, v in choices if v == MORE_SESSIONS]
+    assert more.startswith("  … 9 more sessions")
+    # Picked, it opens them all in the sessions picker: `agent --resume` alone.
+    with pytest.raises(GoOnWith) as going:
+        choose_at_start(lists, RUNNING, can_ask=True, ask=_ask(MORE_SESSIONS, []))
+    assert going.value.arguments == ["--resume"]
+    # Seven: one between.
+    lists = start_lists_of(AGENTS, _sessions(7), [], ME)
+    choices, _ = start_choices_of(lists, RUNNING, width=140, now=NOW)
+    [more] = [t for t, v in choices if v == MORE_SESSIONS]
+    assert more.startswith("  … 1 more session:")
 
 
 def test_the_launches_and_nothing_to_ask() -> None:
@@ -431,7 +514,14 @@ def test_the_lists_are_read_from_the_operator_and_the_owner_s_listing(
         }
     ]
     datalayer["deployments"] = [
-        {"uid": "d1", "agentspec_uid": "app-support", "target": "hosted"},
+        {
+            "uid": "d1",
+            "agentspec_uid": "app-support",
+            "agent_uid": "01eee",
+            "slug": "support-desk",
+            "addresses": {"agent": "support-desk"},
+            "target": "hosted",
+        },
         {"uid": "d2", "agentspec_uid": "app-preview", "target": "preview"},
         {"uid": "d3", "agentspec_uid": "app-other", "target": "embedded"},
     ]
@@ -446,6 +536,9 @@ def test_the_lists_are_read_from_the_operator_and_the_owner_s_listing(
     lists = read_start_lists(Client(AGENTS), "the-token")
     assert [row.uid for row in lists.sessions] == ["S1", "S3"]
     assert lists.sessions[0].yours and not lists.sessions[1].yours
+    # The hosted deployment's agent address, on its agent: a new session there.
+    [support] = [row for row in lists.agents if row.uid == "01EEE"]
+    assert support.address.startswith("https://support-desk.agent.")
     asked = [
         params for host, path, params in datalayer["calls"] if "everyone" in params
     ]

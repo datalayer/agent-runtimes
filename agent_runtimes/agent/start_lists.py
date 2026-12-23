@@ -21,9 +21,14 @@ personal, a team or an organization: who the agent runs for, and is billed
 to (its ``launch.billing_entity``).
 
 Picked, an open session is opened and a paused one resumed; a running agent
-opens a new session and a paused one is resumed. What a terminal does not
-open is listed all the same, greyed, with why: a collaborator's session
-(read on the web), a draft (launched from its page first), a failed agent.
+starts a new session (an always-on one at its address, as `agent connect`
+talks to it) and a paused one is resumed. What a terminal does not open is
+listed all the same, greyed, with why: a collaborator's session (read on the
+web), a draft (launched from its page first), a failed agent.
+
+More than `SESSIONS_SHOWN` sessions are cut: the first three, a row saying
+how many are not shown (picked, it opens them all in the sessions picker,
+`agent --resume`), then the last three.
 
 A list that cannot be read is a refusal in one sentence (`CloudRefused`):
 the start never goes on with half of what is yours.
@@ -82,6 +87,17 @@ DRAFT_WHY = "draft: launch it first"
 NO_RUNTIME_WHY = "no runtime left"
 ALWAYS_ON_WHY = "always-on: open it on the web"
 
+#: What picking a running agent does.
+NEW_SESSION = "start a new session"
+
+#: How many sessions are listed whole; more are cut to the first and the
+#: last `SESSIONS_EACH_END`, with a row for the ones between.
+SESSIONS_SHOWN = 6
+SESSIONS_EACH_END = 3
+
+#: The value of the row that stands for the sessions not shown.
+MORE_SESSIONS = "sessions:more"
+
 #: Said under the lists, for the greyed rows shown.
 READ_ONLY_SAID = (
     "Read only: a collaborator's session with one of your agents, read on the web "
@@ -133,6 +149,10 @@ class StartAgent:
     """Its runtime (lowercase uid), ``""`` when it has none."""
     reason: str = ""
     """The Operator's reason, for a failed agent or one paused with no runtime."""
+    address: str = ""
+    """Its agent address (``https://<slug>.agent.<domain>``) when it is
+    deployed and answers there, ``""`` otherwise: where an always-on agent's
+    new session is started."""
 
 
 @dataclass(frozen=True)
@@ -149,8 +169,10 @@ class GoOnWith(Exception):
     """
     A pick `agent` goes on with as ``agent <arguments>``.
 
-    The arguments are ``--resume <address>``: a session, or an agent whose
-    runtime the start does not reach itself.
+    The arguments are ``--resume <address>`` (a session, or an agent whose
+    runtime the start does not reach itself), ``connect <agent address>`` (a
+    new session on an always-on agent, at its address) or ``--resume`` alone
+    (the sessions picker, for the sessions the start does not show).
     """
 
     def __init__(self, arguments: List[str]) -> None:
@@ -258,12 +280,14 @@ def start_lists_of(
     own: Sequence[Mapping[str, Any]],
     collaborators: Sequence[Mapping[str, Any]] = (),
     me: str = "",
+    addresses: Optional[Mapping[str, str]] = None,
 ) -> StartLists:
     """The start's two lists, from what was read: ``agents`` every Agent the
     Operator lists for you (yours and those shared with you, to say where a
     session's agent runs), ``own`` your sessions (`cloud_sessions.as_listed`'s
     shape), ``collaborators`` the owner's listing's rows of your published
-    agents, ``me`` your uid.
+    agents, ``me`` your uid, ``addresses`` your deployed agents' addresses
+    by their uppercase uid (`collaborators_sessions`).
     """
     from agent_runtimes.commands.agent_list import own_agents
 
@@ -341,6 +365,7 @@ def start_lists_of(
                 runs_for=runs_for_said(entity, me) if entity else "—",
                 runtime=_runtime_of(agent),
                 reason=" ".join(str(agent.get("reason") or "").split()),
+                address=(addresses or {}).get(str(agent.get("uid") or "").upper(), ""),
             )
         )
     order = {state: index for index, state in enumerate(STATE_ORDER)}
@@ -369,12 +394,18 @@ def _detail(response: Any) -> str:
     return str(said or response.text or response.status_code)[:200]
 
 
-async def collaborators_sessions(token: str) -> List[Dict[str, Any]]:
+async def collaborators_sessions(
+    token: str,
+) -> Tuple[List[Dict[str, Any]], Dict[str, str]]:
     """Your collaborators' open and paused sessions with your published
     agents: for each of your deployments that is not a preview (at most
     `OWNED_ASKED` agents), the owner's listing of its agent's sessions, the
     rows that are not yours. An agent the listing says is not yours (its
     403) is passed over, as the web passes it over.
+
+    With them, read from the same deployments, the agent address of each
+    hosted one that answers there, by its agent's uppercase uid: where a new
+    session on an always-on agent is started.
 
     Raises
     ------
@@ -385,6 +416,7 @@ async def collaborators_sessions(token: str) -> List[Dict[str, Any]]:
 
     from agent_runtimes.agent import cloud_sessions
     from agent_runtimes.agent.launch import CloudRefused
+    from agent_runtimes.agents.hosted import addresses_of
 
     base = f"{_ai_agents_url()}/api/ai-agents/v1/agents"
     headers = {"Authorization": f"Bearer {token}"}
@@ -399,7 +431,17 @@ async def collaborators_sessions(token: str) -> List[Dict[str, Any]]:
                     f"sessions ({response.status_code}): {_detail(response)}"
                 )
             published: List[str] = []
+            addresses: Dict[str, str] = {}
             for deployment in (response.json() or {}).get("deployments") or []:
+                slug = str(deployment.get("slug") or "")
+                agent_uid = str(deployment.get("agent_uid") or "").upper()
+                if (
+                    deployment.get("target") == "hosted"
+                    and slug
+                    and agent_uid
+                    and deployment.get("addresses")
+                ):
+                    addresses.setdefault(agent_uid, addresses_of(slug)["agent"])
                 spec = str(deployment.get("agentspec_uid") or "")
                 if (
                     spec
@@ -437,7 +479,7 @@ async def collaborators_sessions(token: str) -> List[Dict[str, Any]]:
         raise CloudRefused(
             f"Your collaborators' sessions could not be read from {base}: {error}"
         ) from None
-    return [row for page in pages for row in page]
+    return [row for page in pages for row in page], addresses
 
 
 def read_start_lists(client: Any, token: str) -> StartLists:
@@ -472,8 +514,10 @@ def read_start_lists(client: Any, token: str) -> StartLists:
         (str(a["owner_uid"]) for a in mine if a.get("owner_uid")),
         next((str(s["owner_uid"]) for s in own if s.get("owner_uid")), ""),
     )
-    collaborators = asyncio.run(collaborators_sessions(token)) if mine else []
-    return start_lists_of(agents, own, collaborators, me)
+    collaborators, addresses = (
+        asyncio.run(collaborators_sessions(token)) if mine else ([], {})
+    )
+    return start_lists_of(agents, own, collaborators, me, addresses)
 
 
 # --- the question -----------------------------------------------------------------
@@ -562,10 +606,30 @@ def agent_action(row: StartAgent, running: Sequence[Any]) -> Tuple[str, str]:
         return "resume it", ""
     if row.state == "running":
         held = listed.get(row.runtime)
-        if held is not None and row.runtime not in _reachable(running):
+        if (
+            held is not None
+            and row.runtime not in _reachable(running)
+            and not row.address
+        ):
+            # Always-on with no agent address: its sessions are the web's.
             return "", ALWAYS_ON_WHY
-        return "new session", ""
+        return NEW_SESSION, ""
     return "", row.phase or "not reached"
+
+
+def shown_sessions(sessions: Sequence[StartSession]) -> List[StartSession]:
+    """The sessions the start lists: all of them up to `SESSIONS_SHOWN`,
+    else the first and the last `SESSIONS_EACH_END`.
+    """
+    if len(sessions) <= SESSIONS_SHOWN:
+        return list(sessions)
+    return [*sessions[:SESSIONS_EACH_END], *sessions[-SESSIONS_EACH_END:]]
+
+
+def more_sessions_said(hidden: int) -> str:
+    """The row for the sessions the start does not show."""
+    plural = "" if hidden == 1 else "s"
+    return f"… {hidden} more session{plural}: all of them in the sessions picker"
 
 
 def start_choices_of(
@@ -603,8 +667,9 @@ def start_choices_of(
 
     rule(f"Sessions · {len(lists.sessions)}")
     if lists.sessions:
+        shown = shown_sessions(lists.sessions)
         cells = []
-        for row in lists.sessions:
+        for row in shown:
             why = session_action(row)[1]
             cells.append(
                 [
@@ -626,7 +691,11 @@ def start_choices_of(
             room,
         )
         choices.append((header, SEPARATOR))
-        for row, text in zip(lists.sessions, lines):
+        hidden = len(lists.sessions) - len(shown)
+        for index, (row, text) in enumerate(zip(shown, lines)):
+            if hidden and index == SESSIONS_EACH_END:
+                # The ones between, all of them in the sessions picker.
+                choices.append((f"  {more_sessions_said(hidden)}", MORE_SESSIONS))
             value = f"session:{row.address}"
             why = session_action(row)[1]
             add(text, value, why)
@@ -712,7 +781,10 @@ def choose_at_start(
     GoOnWith
         A session or an agent the terminal goes on with as ``agent --resume``
         does: its runtime is not one the start reaches itself (a deployment's,
-        AgentCore, a team run, a runtime gone).
+        AgentCore, a team run, a runtime gone); a running always-on agent,
+        as ``agent connect <its address>`` (a new session there); the row
+        for the sessions not shown, as ``agent --resume`` alone (the
+        sessions picker).
     KeyboardInterrupt
         The person left.
     """
@@ -729,6 +801,9 @@ def choose_at_start(
         raise KeyboardInterrupt
     if answer in (launch.LAUNCH_DEFAULT, launch.LAUNCH_NEW):
         return answer
+    if answer == MORE_SESSIONS:
+        # Every session, in the sessions picker: `agent --resume` alone.
+        raise GoOnWith(["--resume"])
     kind, row = picks[answer]
     reachable = _reachable(running)
     if kind == "session":
@@ -742,6 +817,9 @@ def choose_at_start(
             state=row.state,
         )
     runtime = reachable.get(row.runtime)
+    if runtime is None and row.address:
+        # Always-on: a new session at its address, as `agent connect` holds it.
+        raise GoOnWith(["connect", row.address])
     if runtime is None:
         # A new session on it where it lives: `agent --resume <agent-ulid>`.
         raise GoOnWith(["--resume", row.uid])
@@ -753,8 +831,12 @@ __all__ = [
     "DRAFT_SAID",
     "DRAFT_WHY",
     "GoOnWith",
+    "MORE_SESSIONS",
+    "NEW_SESSION",
     "READ_ONLY",
     "READ_ONLY_SAID",
+    "SESSIONS_EACH_END",
+    "SESSIONS_SHOWN",
     "START_QUESTION",
     "STATE_OF_PHASE",
     "StartAgent",
@@ -768,6 +850,8 @@ __all__ = [
     "runs_for_said",
     "session_action",
     "start_choices_of",
+    "more_sessions_said",
+    "shown_sessions",
     "start_lists_of",
     "whose_said",
 ]
