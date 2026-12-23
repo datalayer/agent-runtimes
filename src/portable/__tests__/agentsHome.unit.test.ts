@@ -317,9 +317,12 @@ describe('where a session is asked', () => {
 });
 
 describe('a session paused', () => {
-  const refusal = (status: number) => new RuntimeRefusal(status, `refused ${status}`);
+  const refusal = (status: number) =>
+    new RuntimeRefusal(status, `refused ${status}`);
   const info = (state: 'open' | 'paused') =>
-    ({ state }) as Awaited<ReturnType<Parameters<typeof pauseSession>[0]['info']>>;
+    ({ state }) as Awaited<
+      ReturnType<Parameters<typeof pauseSession>[0]['info']>
+    >;
 
   it('stops one the runtime holds, and asks nothing else', async () => {
     const client = {
@@ -396,7 +399,9 @@ describe('a session paused', () => {
 
 describe("the agents' verbs", () => {
   it('pauses light, resumes and removes through the runtimes service', () => {
-    expect(agentVerbRequest('https://core1.datalayer.run/', 'U1', 'pause')).toEqual({
+    expect(
+      agentVerbRequest('https://core1.datalayer.run/', 'U1', 'pause'),
+    ).toEqual({
       url: 'https://core1.datalayer.run/api/runtimes/v1/runtimes/U1/pause',
       method: 'POST',
       body: { mode: 'light' },
@@ -420,7 +425,10 @@ describe("the agents' verbs", () => {
       fetch: fetcher as unknown as typeof fetch,
     });
     await client.pause('U1');
-    const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
+    const [url, init] = fetcher.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
     expect(url).toBe('https://x/api/runtimes/v1/runtimes/U1/pause');
     expect(init.method).toBe('POST');
     expect((init.headers as Record<string, string>).Authorization).toBe(
@@ -457,13 +465,19 @@ describe("the agents' verbs", () => {
 describe('the words', () => {
   it('says what a removal ends', () => {
     expect(
-      HOME_WORDS.confirmRemoveAgent({ name: 'Writer', sessions: 2, alwaysOn: true }),
+      HOME_WORDS.confirmRemoveAgent({
+        name: 'Writer',
+        sessions: 2,
+        alwaysOn: true,
+      }),
     ).toBe(
       'Remove Writer (always-on)? Its 2 sessions are ended, each conversation kept as ended history (readable, never resumed), and its runtime is deleted: this is the only real end, a pause keeps it.',
     );
     expect(HOME_WORDS.hidden(1)).toBe('1 more session: show all');
     // A session paused on its own is not promised back with its agent.
-    expect(HOME_WORDS.resumed('Writer')).toContain('one paused on its own still paused');
+    expect(HOME_WORDS.resumed('Writer')).toContain(
+      'one paused on its own still paused',
+    );
     expect(HOME_WORDS.sessionResumedWithAgent('A talk', 'Writer')).toContain(
       'resume it once Writer runs',
     );

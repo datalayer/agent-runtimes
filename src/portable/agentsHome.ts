@@ -198,7 +198,9 @@ export function agentActionsOf(state: HomeAgentState): HomeAction[] {
  * @returns The agents.
  */
 export function homeAgentsOf(records: readonly unknown[]): HomeAgent[] {
-  const order = new Map(AGENT_STATE_ORDER.map((state, index) => [state, index]));
+  const order = new Map(
+    AGENT_STATE_ORDER.map((state, index) => [state, index]),
+  );
   return records
     .filter(isRecord)
     .map(homeAgentOf)
@@ -270,7 +272,9 @@ export function homeSessionsOf(
   entries: readonly SessionEntry[],
   agents: readonly HomeAgent[] = [],
 ): HomeSession[] {
-  const agentOf = new Map(agents.map(agent => [agent.uid.toLowerCase(), agent]));
+  const agentOf = new Map(
+    agents.map(agent => [agent.uid.toLowerCase(), agent]),
+  );
   const seen = new Set<string>();
   const sessions: HomeSession[] = [];
   for (const entry of entries) {
@@ -290,7 +294,9 @@ export function homeSessionsOf(
       place.kind === 'datalayer' && row.runsOn?.kind === 'runtime'
         ? row.runsOn.uid
         : '';
-    const agent = runtimeUid ? agentOf.get(runtimeUid.toLowerCase()) : undefined;
+    const agent = runtimeUid
+      ? agentOf.get(runtimeUid.toLowerCase())
+      : undefined;
     const { actions, resumeAgent, why } = sessionActionsOf({
       state: row.state,
       agentUid: row.agentUid,
@@ -502,7 +508,9 @@ export function agentVerbRequest(
   verb: AgentVerb,
 ): RuntimesRequest {
   if (!uid) {
-    throw new Error(`An agent is ${verb}d by its runtime's uid: none was given.`);
+    throw new Error(
+      `An agent is ${verb}d by its runtime's uid: none was given.`,
+    );
   }
   const at = `${runtimesUrl.replace(/\/+$/, '')}${RUNTIMES_PATH}/${encodeURIComponent(uid)}`;
   switch (verb) {
@@ -608,7 +616,9 @@ export const HOME_WORDS = {
     `${name} is ${phase}: wait until it runs or is paused.`,
   agentPaused: (name: string): string =>
     `${name} is paused: Resume resumes it, and this session with it; it is removed once ${name} runs.`,
-  confirmRemoveAgent: (agent: Pick<HomeAgent, 'name' | 'sessions' | 'alwaysOn'>): string =>
+  confirmRemoveAgent: (
+    agent: Pick<HomeAgent, 'name' | 'sessions' | 'alwaysOn'>,
+  ): string =>
     `Remove ${agent.name}${agent.alwaysOn ? ' (always-on)' : ''}? ` +
     (agent.sessions > 0
       ? `Its ${agent.sessions === 1 ? 'session is' : `${agent.sessions} sessions are`} ended, each conversation kept as ended history (readable, never resumed), `

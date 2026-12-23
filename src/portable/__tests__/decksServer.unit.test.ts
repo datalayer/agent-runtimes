@@ -77,7 +77,10 @@ describe('the version', () => {
   it('reads it from decks about', () => {
     expect(
       decksDetection(
-        { path: '/bin/decks', versionOutput: '\n☰ 🃏 Datalayer Decks 1.0.31\n' },
+        {
+          path: '/bin/decks',
+          versionOutput: '\n☰ 🃏 Datalayer Decks 1.0.31\n',
+        },
         VSCODE_DECKS_HOST,
       ),
     ).toEqual({ ok: true, path: '/bin/decks', version: '1.0.31' });
@@ -107,11 +110,17 @@ describe('the version', () => {
 
   it('refuses one that does not answer, with its first line', () => {
     const refused = decksDetection(
-      { path: '/bin/decks', versionOutput: null, failure: 'No module named reactor\n' },
+      {
+        path: '/bin/decks',
+        versionOutput: null,
+        failure: 'No module named reactor\n',
+      },
       VSCODE_DECKS_HOST,
     );
     expect(refused).toMatchObject({ ok: false, reason: 'unanswered' });
-    expect(refused.ok ? '' : refused.sentence).toContain('(No module named reactor)');
+    expect(refused.ok ? '' : refused.sentence).toContain(
+      '(No module named reactor)',
+    );
   });
 });
 
@@ -172,13 +181,16 @@ describe('how decks is run', () => {
   const args = decksNewArguments('q4', 'Q4 & "review" | calc');
 
   it('runs it without a shell: a title is an argument, whatever it holds', () => {
-    expect(decksInvocation('linux', '/home/ada/.local/bin/decks', args)).toEqual({
+    expect(
+      decksInvocation('linux', '/home/ada/.local/bin/decks', args),
+    ).toEqual({
       command: '/home/ada/.local/bin/decks',
       args: ['new', 'q4', '--title=Q4 & "review" | calc'],
       shell: false,
     });
     expect(
-      decksInvocation('win32', 'C:\\Users\\ada\\.local\\bin\\decks.exe', args).shell,
+      decksInvocation('win32', 'C:\\Users\\ada\\.local\\bin\\decks.exe', args)
+        .shell,
     ).toBe(false);
   });
 
@@ -199,7 +211,11 @@ describe('how decks is run', () => {
   it('refuses what cmd.exe reads inside quotes', () => {
     for (const title of ['a "b" & calc', '%PATH%', 'a\nb', 'ends\\']) {
       expect(() =>
-        decksInvocation('win32', 'C:\\decks.cmd', ['new', 'x', `--title=${title}`]),
+        decksInvocation('win32', 'C:\\decks.cmd', [
+          'new',
+          'x',
+          `--title=${title}`,
+        ]),
       ).toThrow(/cannot be given/);
     }
   });
@@ -315,7 +331,9 @@ describe('the page', () => {
     expect(onLoopback('https://name-41231.app.github.dev/')).toBe(false);
     expect(onLoopback('http://127.0.0.1.evil.example/')).toBe(false);
     expect(onLoopback('not a url')).toBe(false);
-    expect(DECKS_WORDS.forwarded('https://x.dev')).toContain('refuses this one');
+    expect(DECKS_WORDS.forwarded('https://x.dev')).toContain(
+      'refuses this one',
+    );
   });
 });
 
