@@ -168,13 +168,40 @@ export function BalloonPromptHost({
     if (focus() || typeof MutationObserver === 'undefined') {
       return;
     }
+    // Waited for only while the person is still here: once they pressed
+    // somewhere else, a composer that arrives (or becomes ready) later does
+    // not take the caret from where they went.
+    const stop = () => {
+      arrivals.disconnect();
+      document.removeEventListener('pointerdown', elsewhere, true);
+    };
+    const elsewhere = (event: globalThis.PointerEvent) => {
+      if (!(event.target instanceof Node && element.contains(event.target))) {
+        stop();
+      }
+    };
+    // Where the caret was when it was asked for: the character, clicked.
+    const from = document.activeElement;
     const arrivals = new MutationObserver(() => {
-      if (focus()) {
-        arrivals.disconnect();
+      const active = document.activeElement;
+      const left =
+        !!active &&
+        active !== document.body &&
+        active !== from &&
+        !element.contains(active);
+      if (left || focus()) {
+        stop();
       }
     });
-    arrivals.observe(element, { childList: true, subtree: true });
-    return () => arrivals.disconnect();
+    arrivals.observe(element, {
+      childList: true,
+      subtree: true,
+      // A composer already there, not ready yet: `contenteditable`, `disabled`.
+      attributes: true,
+      attributeFilter: ['contenteditable', 'disabled'],
+    });
+    document.addEventListener('pointerdown', elsewhere, true);
+    return stop;
   }, [focusKey]);
   return (
     <Box

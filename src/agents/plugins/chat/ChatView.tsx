@@ -2688,7 +2688,12 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
           ? {
               says: chatText.composerAway,
               back: chatText.composerBack,
-              onBack: () => turnFeed?.composer.recall(),
+              // *Write here*: back in its place, the caret in it, whether
+              // or not this chat takes the caret when it opens.
+              onBack: () => {
+                turnFeed?.composer.recall();
+                setFocusAsked(nonce => nonce + 1);
+              },
               // A floating card, or a hidden prompt, left no gap on the page.
               inPlace: !composerFloats && !promptHidden,
             }

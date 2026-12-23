@@ -100,8 +100,10 @@ describe('the composer lent to the floating assistant’s balloon', () => {
     expect(source).toContain(
       '{promptHidden && composerLentTo ? prompt : null}',
     );
-    // The chat can ask for it back.
-    expect(source).toContain('onBack: () => turnFeed?.composer.recall(),');
+    // The chat can ask for it back, the caret with it.
+    expect(source).toMatch(
+      /onBack: \(\) => \{\s+turnFeed\?\.composer\.recall\(\);\s+setFocusAsked\(nonce => nonce \+ 1\);\s+\},/,
+    );
   });
 
   it('is lent by the chat’s feed: offered by the view, hosted by the borrower, recalled by the chat', () => {

@@ -13,6 +13,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
+import { ThemeProvider } from '@primer/react';
 import { InputPrompt, type InputPromptProps } from '../InputPrompt';
 
 const BASE_PROPS: Omit<InputPromptProps, 'input' | 'setInput'> = {
@@ -30,6 +31,10 @@ const BASE_PROPS: Omit<InputPromptProps, 'input' | 'setInput'> = {
   hasConfigData: true,
   hasSkillsData: true,
 };
+
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
 
 // jsdom's ranges have no geometry; Lexical reads the caret's to scroll to it.
 if (typeof Range.prototype.getBoundingClientRect !== 'function') {
@@ -113,5 +118,64 @@ describe('a prompt moved to another element and back', () => {
     await act(async () => root.unmount());
     home.remove();
     away.remove();
+  });
+
+  it('an Escape that closes the `/` menu is taken: what holds the prompt hears it as handled', async () => {
+    const home = document.createElement('div');
+    document.body.appendChild(home);
+    const root = createRoot(home);
+    let write: (text: string) => void = () => {};
+    function Chat(): React.JSX.Element {
+      const [draft, setDraft] = React.useState('');
+      write = setDraft;
+      return (
+        <InputPrompt
+          {...BASE_PROPS}
+          input={draft}
+          setInput={setDraft}
+          promptCommands={[{ name: 'book', description: 'Book an invoice' }]}
+        />
+      );
+    }
+    await act(async () => {
+      root.render(
+        <ThemeProvider>
+          <Chat />
+        </ThemeProvider>,
+      );
+    });
+    await settle();
+    const editor = editorIn(home)!;
+    const escape = () =>
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
+    // What holds the prompt (the balloon's element) hears the key on its
+    // way up, before the page: that is when it must read as taken.
+    const heard: boolean[] = [];
+    const holder = editor.parentElement!;
+    holder.addEventListener('keydown', event => {
+      heard.push(event.defaultPrevented);
+    });
+    // No menu: the Escape is nobody's, and whoever holds the prompt may
+    // close on it.
+    await act(async () => {
+      editor.dispatchEvent(escape());
+    });
+    expect(heard).toEqual([false]);
+    // The menu open on `/`: the Escape closes it, and says it was taken.
+    await act(async () => write('/'));
+    await settle();
+    expect(document.body.textContent).toContain('Book an invoice');
+    await act(async () => {
+      editor.dispatchEvent(escape());
+    });
+    await settle();
+    expect(heard).toEqual([false, true]);
+    expect(document.body.textContent).not.toContain('Book an invoice');
+    await act(async () => root.unmount());
+    home.remove();
   });
 });
