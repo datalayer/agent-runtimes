@@ -30,6 +30,7 @@ import logging
 import os
 import sys
 from importlib import import_module
+from importlib.metadata import entry_points
 from typing import Annotated, Optional
 
 import typer
@@ -547,6 +548,35 @@ except Exception as exc:  # noqa: BLE001
 # carries every one of them (`datalayer sessions` is `agent sessions`).
 for _group in COMMAND_GROUPS:
     app.add_typer(import_module(_group).app)
+
+#: The entry-point group through which another distribution adds a command group to `agent`: each entry
+#: point names a Typer application, registered under the entry point's name. agent-teams advertises
+#: ``teams = "agent_teams.cli:app"``, so `agent teams` is the `agent-teams` program, the same application.
+AGENT_CLI_GROUP = "agent_runtimes.cli"
+
+
+def register_cli_plugins(cli: typer.Typer) -> list[str]:
+    """Register every command group advertised in `AGENT_CLI_GROUP` into `cli`; the names registered.
+
+    One that cannot load is said in a warning, its name left out: an extension's broken install costs its own
+    command, not the whole command line.
+    """
+    registered: list[str] = []
+    for entry in sorted(entry_points(group=AGENT_CLI_GROUP), key=lambda found: found.name):
+        try:
+            group = entry.load()
+        except Exception as exc:  # noqa: BLE001 - said, and the rest of the CLI runs
+            logger.warning("`agent %s` is unavailable: %s could not be loaded (%s)", entry.name, entry.value, exc)
+            continue
+        if not isinstance(group, typer.Typer):
+            logger.warning("`agent %s` is unavailable: %s is not a Typer application", entry.name, entry.value)
+            continue
+        cli.add_typer(group, name=entry.name)
+        registered.append(entry.name)
+    return registered
+
+
+register_cli_plugins(app)
 
 # `agent ls`, `agent get`, `agent share`, `agent limits`: your agents on Datalayer (the Operator's
 # `Agent` objects you own), where each is deployed and who may reach it.
