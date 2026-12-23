@@ -51,7 +51,7 @@ and the Operator exports a paused runtime's conversations whole.
 | **fork** | `POST …/fork`, `agent sessions fork`, `/sessions fork` | A new session of the same agent sharing the history so far (or its first `at` messages) — the entries are shared, not copied — open, going its own way. On Datalayer the fork is the platform's like any session, opened with its source's agent and opener: listed, renamed, ended, and its conversation kept on a pause or a delete. |
 | **export** | `GET …/conversation`, `agent sessions export`, `/sessions export` | The conversation whole as JSON: `{address, agent_uid, session_uid, details, revision, messages, usage}`. |
 | **import** | `PUT …/conversation`, `agent sessions import` | The same JSON, read under the address's session uid as the caller's session; a transfer landing, the Operator resuming one session. |
-| **delete** | `DELETE …/sessions/{session_uid}`, `agent sessions delete`, `/sessions delete` | Ends the session (its code's `end` runs when it is held) and deletes it for good; the answer is its export, so whoever ends a session gets its conversation in one call. Nothing of it stays here. On Datalayer, a person's delete goes through the platform, which keeps the conversation as an ended one, readable, and answers the person; the platform's own call is what deletes on the runtime. |
+| **delete** | `DELETE …/sessions/{session_uid}`, `agent sessions rm`, `/sessions rm` | Ends the session (its code's `end` runs when it is held) and deletes it for good; the answer is its export, so whoever ends a session gets its conversation in one call. Nothing of it stays here. On Datalayer, a person's delete goes through the platform, which keeps the conversation as an ended one, readable, and answers the person; the platform's own call is what deletes on the runtime. |
 | **swap** | `POST …/agent`, `/swap <agent>` | Another agentspec bound to the session's agent in place; the conversation carried, the new agent told in a sentence. |
 | **transfer** | `/transfer` | The conversation exported from where it is, imported into the other place under the same session uid, deleted where it was. |
 
@@ -238,7 +238,7 @@ session, its id the session's address `<AGENT_ULID>:<SESSION_ULID>`:
 Every stop of an agent's runtime is a pause: leaving `agent`, `agent runtimes
 pause`, the reservation running out, idleness and spent credits all export
 its conversations as `paused_conversation`. The only real end is a delete
-(`agent runtimes delete`, the Operator's `DELETE /runtimes/{uid}`): it ends
+(`agent runtimes rm`, the Operator's `DELETE /runtimes/{uid}`): it ends
 each open session with its export first, so every conversation is kept as an
 `ended_conversation`, then removes the runtime. A runtime lost without warning
 (its pod gone) could export nothing: the conversations it held in memory are

@@ -2788,7 +2788,7 @@ def stop_or_finish(
     else:
         say(
             f"Could not delete {launch.said} {launch.runtime_name}: delete it with "
-            f"`agent runtimes delete {launch.runtime_name}`."
+            f"`agent runtimes rm {launch.runtime_name}`."
         )
 
 

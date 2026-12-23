@@ -99,7 +99,7 @@ Two shortcuts, as you start `agent`:
 | Made by | A runtime on this machine: `agent --local`, `agent --local -a <agent>`, `agent specs run`; or `agent sessions new <agent>`, which opens one with no runtime | A runtime on Datalayer: `agent`, `agent -a <agent>`, `agent runtimes say <uid> "…"` from a script, an agent opened on the web |
 | Seen from | This machine only | The web (`/sessions`), the desktop app, any machine signed in |
 | Resumed by | A runtime on this machine | A runtime Datalayer launches |
-| Kept | Until you delete it (`agent sessions delete <address>`, Ctrl-D in the picker) | Until you delete it: the same command and key, or on its page |
+| Kept | Until you delete it (`agent sessions rm <address>`, Ctrl-D in the picker) | Until you delete it: the same command and key, or on its page |
 | Signed out | Listed, resumed | Not listed |
 
 `AGENT_RUNTIMES_SESSIONS_PATH` names another folder on this machine. A
@@ -163,7 +163,7 @@ command exits 1.
 | `agent sessions show <address> [--cloud] [--json]` | What a session is: its address, locality, title, state, agent, scope, turns, usage, where it runs, when it opened and was last active; its harness row when it has one. `--cloud` says the address is Datalayer's, whatever this machine holds under the same agent ULID. A session paused on a runtime that runs is read there. One paused on Datalayer with no runtime running it is shown as Datalayer keeps it, with a `resume` line naming the command that resumes its runtime when that runtime is yours; reading it starts nothing. |
 | `agent sessions new <agent> [--title <t>]` | A new session of an agent — an agentspec id or an agent's ULID — in this machine's files (nothing runs until `agent --resume <address>`), or on the runtime `--server` names. |
 | `agent sessions rename <address> <title>` | Its title, at most 200 characters; `''` takes it back. |
-| `agent sessions delete <address> [--export <file>] [--yes]` | Delete it for good, where it is kept; nothing of it stays. `--export <file>` writes its conversation first. Without an address, every session is gone through, each asked of in turn. |
+| `agent sessions rm <address> [--export <file>] [--yes]` | Remove it for good, where it is kept; nothing of it stays. `--export <file>` writes its conversation first. Without an address, every session is gone through, each asked of in turn. |
 | `agent sessions fork <address> [--at <n>] [--title <t>]` | A new session of the same agent sharing the history so far (its first `n` messages with `--at`). |
 | `agent sessions export <address> [--to <file>]` | Its conversation as JSON: `{address, agent_uid, session_uid, details, revision, messages, usage}`; `<agent>-<session>.session.json` beside you unsaid. A paused or ended one on Datalayer as it is kept, with `kind`, `title`, `turns`, `at`, `why`, `owner_uid` and `readonly`; each request says who wrote it (`metadata.author`). |
 | `agent sessions import <agent> <file> [--replace]` | The conversation of an export, onto an agent (an agentspec id or a ULID), under its own session uid: into this machine's files, or onto the runtime `--server` names. `--replace` writes over one kept already. Another person's session under that uid is not said to exist (404, as every route answers), but to the agent's owner. |
@@ -177,7 +177,7 @@ $ agent sessions fork 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT --ti
 Forked as 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TD0Z8QW5R2N7K4P1V9B3HM (2 turns). Go on from it: agent --resume 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TD0Z8QW5R2N7K4P1V9B3HM
 $ agent sessions export 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT --to ~/tea.session.json
 Exported 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT: 4 messages → /home/ada/tea.session.json.
-$ agent sessions delete 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT --yes
+$ agent sessions rm 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT --yes
 Deleted 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT: nothing of it is kept.
 $ agent sessions import assistant ~/tea.session.json
 Imported as 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT (2 turns, local). Go on with it: agent --resume 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT
@@ -219,7 +219,7 @@ agent runtimes resume "$UID" --wait
 agent runtimes say "$UID" "What do I sell?" --session "$ADDRESS"
 agent sessions show "$ADDRESS" --cloud            # 2 turns, open, on the same runtime uid
 agent sessions export "$ADDRESS" --to tea.session.json
-agent runtimes delete "$UID"                       # the conversation kept as ended history
+agent runtimes rm "$UID"                       # the conversation kept as ended history
 ```
 
 ## In the REPL
@@ -236,7 +236,7 @@ session's address.
 | `/sessions new` | A new session of this agent; the prompt switches to it. |
 | `/sessions fork` | A new session sharing this one's history; its address said, with how to go on from it. |
 | `/sessions rename <title>` | This session's title. |
-| `/sessions delete` | Delete this session for good; its conversation is written beside you first (`<agent>-<session>.session.json`); the next message opens a new session. |
+| `/sessions rm` | Remove this session for good; its conversation is written beside you first (`<agent>-<session>.session.json`); the next message opens a new session. |
 | `/sessions export [file]` | This session's conversation as JSON. |
 | `/pause` | Pause this session and leave. What the conversation holds is given to the agent's memory first, when its agentspec has one. On Datalayer (`agent --cloud`) the runtime is given back without asking; on your machine the server stops with the prompt. It says how to resume. |
 | `/resume <n or address>` | Go on with a session here, by its number in the last `/sessions` or by its address: held again from its store when the runtime no longer holds it, its conversation loaded, so your next message is its next turn. Another agent's session says so, and that `agent --resume <address>` starts its agent. |

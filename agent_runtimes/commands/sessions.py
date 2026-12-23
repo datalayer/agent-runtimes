@@ -16,7 +16,7 @@ one on Datalayer is its runtime's while it runs (its routes, reached through
 the runtime; `RuntimePlace`) and the platform's while it is paused (the
 Operator's AgentSession objects, read through Runtimes with your token). The
 verbs: ``ls``, ``show``, ``messages``, ``join``, ``new``, ``rename``,
-``delete``, ``fork``, ``export``, ``import``. The agent's owner lists every
+``rm``, ``fork``, ``export``, ``import``. The agent's owner lists every
 person's sessions of it (``ls --everyone``), reads them (``messages``) and
 posts in an open one as themselves (``join``); a paused or ended session is
 read as Datalayer keeps it (ai-agents), each message with who wrote it. ``--server <url>`` names a runtime to act on
@@ -1557,8 +1557,8 @@ def rename(
     )
 
 
-@app.command(name="delete")
-def delete(
+@app.command(name="rm")
+def rm(
     address: str = typer.Argument(
         "",
         help="The session's address. Without one, every session is gone through, each asked of in turn.",
@@ -1571,7 +1571,7 @@ def delete(
     ),
     server: Optional[str] = _server_option(),
 ) -> None:
-    """Delete a session for good, where it is kept.
+    """Remove a session for good, where it is kept.
 
     Nothing of it stays: `--export <file>` keeps its conversation in a file first.
     """
@@ -1610,7 +1610,7 @@ def delete(
 
 
 def _delete_each() -> None:
-    """`agent sessions delete` with no address: every session, asked of in turn."""
+    """`agent sessions rm` with no address: every session, asked of in turn."""
     import questionary
 
     from agent_runtimes.agent.paused import ON_THIS_MACHINE, paused_line

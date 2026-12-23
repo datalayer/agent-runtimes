@@ -716,6 +716,6 @@ def test_yes_without_an_address_is_refused(monkeypatch: pytest.MonkeyPatch) -> N
 
     walked: List[bool] = []
     monkeypatch.setattr(command, "_delete_each", lambda: walked.append(True))
-    result = CliRunner().invoke(command.app, ["delete", "--yes"])
+    result = CliRunner().invoke(command.app, ["rm", "--yes"])
     assert result.exit_code != 0 and walked == []
     assert "never all" in result.output

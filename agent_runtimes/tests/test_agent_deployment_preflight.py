@@ -180,7 +180,7 @@ def test_a_runtime_the_application_never_ran_on_is_deleted_without_asking(
     assert attached.stopped == 0 and len(finished) == 3
     # Not deleted: said, with the command that does.
     command.stop_or_finish(Launch(stops=False), started=False, say=said.append)
-    assert "agent runtimes delete 01m77xgtbjr5t8q8647ehnpeh4" in said[-1]
+    assert "agent runtimes rm 01m77xgtbjr5t8q8647ehnpeh4" in said[-1]
 
 
 # --- the list -------------------------------------------------------------------------
@@ -213,11 +213,11 @@ def test_a_session_of_ones_own_paused_deployment_is_listed_as_paused() -> None:
     assert row.deployment_paused and is_listed(row) and why_not("resume", row) == ""
     # Its State says the session's state and where it is kept, nothing of the
     # deployment: that is asked about when the session is resumed.
-    assert row.state == "paused" and cells_of_row(row, 1)[3] == "paused, cloud"
+    assert row.state == "paused" and cells_of_row(row, 1)[4] == "paused, cloud"
     live = _rows(
         {"dep-1": {"uid": "dep-1", "agentspec_name": "mh49-pi", "state": "live"}}
     )
-    assert not live.deployment_paused and cells_of_row(live, 1)[3] == "paused, cloud"
+    assert not live.deployment_paused and cells_of_row(live, 1)[4] == "paused, cloud"
     # Somebody else's, paused or not: not the caller's to resume, not listed.
     theirs = _rows({})
     assert not theirs.deployment_paused and not is_listed(theirs)

@@ -278,15 +278,15 @@ def clusters_get(
     _print_json(payload)
 
 
-@clusters_app.command(name="delete")
-def clusters_delete(
+@clusters_app.command(name="rm")
+def clusters_rm(
     name: str = typer.Argument(..., help="RayCluster name."),
     namespace: str = typer.Option(
         "default", "--namespace", help="Kubernetes namespace."
     ),
     token: Optional[str] = typer.Option(None, "--api-key", help="API key."),
 ) -> None:
-    """Delete a Ray cluster."""
+    """Remove a Ray cluster."""
     client = _make_client(token=token)
     client.ray_delete_cluster(name, namespace=namespace)
     console.print(f"[green]Cluster deleted:[/green] {name} (ns={namespace})")
@@ -437,15 +437,15 @@ def jobs_status(
     _print_json(payload)
 
 
-@jobs_app.command(name="delete")
-def jobs_delete(
+@jobs_app.command(name="rm")
+def jobs_rm(
     name: str = typer.Argument(..., help="RayJob name."),
     namespace: str = typer.Option(
         "default", "--namespace", help="Kubernetes namespace."
     ),
     token: Optional[str] = typer.Option(None, "--api-key", help="API key."),
 ) -> None:
-    """Delete a Ray job."""
+    """Remove a Ray job."""
     client = _make_client(token=token)
     client.ray_delete_job(name, namespace=namespace)
     console.print(f"[green]Job deleted:[/green] {name} (ns={namespace})")

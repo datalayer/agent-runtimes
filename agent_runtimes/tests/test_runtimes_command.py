@@ -819,21 +819,21 @@ def test_say_on_a_runtime_with_several_agents_needs_agent(
 def test_delete_without_a_uid_is_a_sentence_not_a_prompt(
     fakes: Dict[str, Any],
 ) -> None:
-    missing = runner.invoke(command.app, ["delete"])
+    missing = runner.invoke(command.app, ["rm"])
     assert missing.exit_code == 1
-    assert "Name the runtime: agent runtimes delete <uid>" in missing.output
+    assert "Name the runtime: agent runtimes rm <uid>" in missing.output
     assert fakes["runtimes"].stopped == []
-    deleted = runner.invoke(command.app, ["delete", PAUSED, "--json"])
+    deleted = runner.invoke(command.app, ["rm", PAUSED, "--json"])
     assert deleted.exit_code == 0, deleted.output
     assert _json_of(deleted) == {"uid": PAUSED, "deleted": True}
     assert fakes["runtimes"].stopped == [PAUSED]
-    said = runner.invoke(command.app, ["delete", RUNTIME])
+    said = runner.invoke(command.app, ["rm", RUNTIME])
     assert said.exit_code == 0, said.output
     assert (
         f"Deleted runtime {RUNTIME}: its conversations are kept as ended history "
         "(readable, never resumed)."
     ) in said.output
-    gone = runner.invoke(command.app, ["delete", "01NOBODY"])
+    gone = runner.invoke(command.app, ["rm", "01NOBODY"])
     assert gone.exit_code == 1 and "Runtime 01NOBODY was not deleted" in gone.output
 
 
@@ -855,7 +855,7 @@ def test_the_group_has_every_verb_and_no_questionary(fakes: Dict[str, Any]) -> N
         "say",
         "pause",
         "resume",
-        "delete",
+        "rm",
         "update",
         "inspect",
         "health",

@@ -120,8 +120,8 @@ def create_snapshot(
         raise typer.Exit(1)
 
 
-@app.command(name="delete")
-def delete_snapshot(
+@app.command(name="rm")
+def rm_snapshot(
     uid: str = typer.Argument(..., help="UID of the snapshot to delete"),
     token: Optional[str] = typer.Option(
         None,
@@ -129,7 +129,7 @@ def delete_snapshot(
         help="API key (Bearer token for API requests).",
     ),
 ) -> None:
-    """Delete a snapshot."""
+    """Remove a snapshot."""
     try:
         client = AgentClient(api_key=token)
 

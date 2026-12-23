@@ -311,7 +311,7 @@ class TestPrograms:
         runner = CliRunner(env={"NO_COLOR": "1", "TERM": "dumb"})
         runtimes = runner.invoke(app, ["runtimes", "--help"])
         assert runtimes.exit_code == 0
-        for verb in ("ls", "create", "pause", "delete", "inspect"):
+        for verb in ("ls", "create", "pause", "rm", "inspect"):
             assert verb in runtimes.output
         # No alias: `agent agents` is no command.
         assert runner.invoke(app, ["agents", "--help"]).exit_code != 0
@@ -366,10 +366,10 @@ class TestPrograms:
         assert sorted(group.commands) == ["agents", "sandboxes"]
         assert sorted(group.commands["sandboxes"].commands) == [
             "create",
-            "delete",
             "ls",
+            "rm",
         ]
-        assert sorted(group.commands["agents"].commands) == ["delete", "ls"]
+        assert sorted(group.commands["agents"].commands) == ["ls", "rm"]
 
     def test_the_datalayer_cli_carries_every_group_of_the_agent_cli(self) -> None:
         from typer.main import get_command

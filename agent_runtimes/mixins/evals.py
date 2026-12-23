@@ -322,6 +322,23 @@ class EvalsMixin:
             account_uid=account_uid,
         )
 
+    def evals_update_eval(
+        self,
+        evalset_id: str,
+        *,
+        changes: dict[str, Any],
+        billing_entity_uid: Optional[str] = None,
+        account_uid: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Change an evalset: only the fields given are sent, the rest stay."""
+        return self._evals_request(
+            f"/evalsets/{evalset_id}",
+            method="PATCH",
+            json_body=changes,
+            billing_entity_uid=billing_entity_uid,
+            account_uid=account_uid,
+        )
+
     def evals_list_subjects(
         self,
         *,

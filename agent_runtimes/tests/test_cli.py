@@ -431,9 +431,7 @@ class TestCodeModeOptions:
         }
         with patch.dict(os.environ, env_without_codemode, clear=True):
             with patch("uvicorn.run") as mock_run:
-                result = runner.invoke(
-                    app, ["run", "local:", "--skills", "web_search"]
-                )
+                result = runner.invoke(app, ["run", "local:", "--skills", "web_search"])
                 assert result.exit_code == 1
                 mock_run.assert_not_called()
 
@@ -697,9 +695,7 @@ class TestServeOrchestrator:
     def test_an_endpoint_is_a_root_too(self) -> None:
         root = "ws://agents.example/api/v1/acp/ws/reviewer"
         with patch.dict(os.environ, {}, clear=False), patch("uvicorn.run"):
-            result = runner.invoke(
-                app, ["run", "local:", "--orchestrator-root", root]
-            )
+            result = runner.invoke(app, ["run", "local:", "--orchestrator-root", root])
             assert result.exit_code == 0
             assert os.environ.get("AGENT_RUNTIMES_ORCHESTRATOR_ROOT") == root
 

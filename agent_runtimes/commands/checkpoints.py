@@ -131,8 +131,8 @@ def checkpoints_ls(
     checkpoints_list(agent_uid=agent_uid, token=token, runtimes_url=runtimes_url)
 
 
-@app.command(name="delete")
-def checkpoints_delete(
+@app.command(name="rm")
+def checkpoints_rm(
     checkpoint_uid: str = typer.Argument(..., help="Checkpoint UID to delete"),
     agent_uid: Optional[str] = typer.Option(
         None,

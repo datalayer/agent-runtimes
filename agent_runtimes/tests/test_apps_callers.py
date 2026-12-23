@@ -39,7 +39,8 @@ def token(**claims: Any) -> str:
 
 class Platform:
     """IAM and Spacer, as the runtime sees them: an answer per address,
-    IAM's whoami with the person's ``profile``."""
+    IAM's whoami with the person's ``profile``.
+    """
 
     def __init__(self, status: int = 200, profile: Optional[Dict[str, Any]] = None):
         self.status = status

@@ -516,8 +516,8 @@ def evals_ls(
     console.print(tree)
 
 
-@app.command(name="delete")
-def evals_delete_top(
+@app.command(name="rm")
+def evals_rm_top(
     evalset_id: str = typer.Argument(..., help="Evalset UID to delete."),
     yes: bool = typer.Option(
         False, "--yes", "-y", help="Skip the confirmation prompt."
@@ -529,7 +529,7 @@ def evals_delete_top(
         help="Billing Entity UID context (organization/team/user).",
     ),
 ) -> None:
-    """Delete an evalset and its associated experiments, runs, and cases."""
+    """Remove an evalset and its associated experiments, runs, and cases."""
     if not yes:
         typer.confirm(
             f"Delete evalset {evalset_id} and all associated experiments, runs, and cases?",
@@ -740,8 +740,8 @@ def evals_create(
     )
 
 
-@evals_app.command(name="delete")
-def evals_delete(
+@evals_app.command(name="rm")
+def evals_rm(
     evalset_id: str = typer.Argument(..., help="Evalset ID."),
     token: Optional[str] = typer.Option(None, "--api-key", help="API key."),
     billing_entity_uid: Optional[str] = typer.Option(
@@ -750,7 +750,7 @@ def evals_delete(
         help="Billing Entity UID context (organization/team/user).",
     ),
 ) -> None:
-    """Delete an evalset (cascade delete runs/experiments)."""
+    """Remove an evalset (cascade delete runs/experiments)."""
     client = _make_client(token=token)
     payload = client.evals_delete_eval(evalset_id, account_uid=billing_entity_uid)
     cascade = payload.get("cascade") or {}

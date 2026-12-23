@@ -57,6 +57,6 @@ agent sessions ls
 agent sessions show <agent>:<session>
 agent sessions fork <agent>:<session> --at 2 --title "Before the tests"
 agent sessions export <agent>:<session> --to before.session.json
-agent sessions delete <agent>:<session> --yes
+agent sessions rm <agent>:<session> --yes
 agent sessions import <agent> before.session.json
 ```

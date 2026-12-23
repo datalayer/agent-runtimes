@@ -162,7 +162,7 @@ def test_new_rename_fork_export_delete_import(
     assert f"Exported {address}: " in exported.output and f"→ {out}." in exported.output
     kept = json.loads(out.read_text())
     assert (kept["address"], kept["session_uid"]) == (address, uid("session-k010"))
-    deleted = runner.invoke(command.app, ["delete", address, "--yes"])
+    deleted = runner.invoke(command.app, ["rm", address, "--yes"])
     assert deleted.exit_code == 0, deleted.output
     assert f"Deleted {address}: nothing of it is kept." in deleted.output
     assert (
@@ -186,7 +186,7 @@ def test_new_rename_fork_export_delete_import(
         refused.exit_code == 1
         and "is not a session's export: it names no session_uid." in refused.output
     )
-    every = runner.invoke(command.app, ["delete", "--yes"])
+    every = runner.invoke(command.app, ["rm", "--yes"])
     assert (
         every.exit_code == 1
         and "`--yes` deletes one session, never all." in every.output

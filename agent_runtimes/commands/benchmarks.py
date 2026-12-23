@@ -1,16 +1,22 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Benchmarks commands for Datalayer CLI."""
+"""Benchmarks commands for Datalayer CLI.
+
+A benchmark is an evalset of the AI Agents service: `ls`, `show`, `create`,
+`update` and `rm` read and change them, `import` brings one from a
+framework, `publish` and `unpublish` share it, `download` fetches its source.
+"""
 
 import json
 import sys
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import typer
 from datalayer_core.utils.urls import DatalayerURLs
 from rich.console import Console
+from rich.table import Table
 
 from agent_runtimes.commands import evals as evals_commands
 
@@ -30,6 +36,281 @@ def benchmarks_callback(ctx: typer.Context) -> None:
     """Manage benchmark commands."""
     if ctx.invoked_subcommand is None:
         typer.echo(ctx.get_help())
+
+
+def _billing_entity_option() -> Any:
+    return typer.Option(
+        None,
+        "--billing-entity-uid",
+        help="Billing Entity UID context (organization/team/user).",
+    )
+
+
+def _print_json(payload: Any) -> None:
+    typer.echo(json.dumps(payload, indent=2, ensure_ascii=False))
+
+
+@app.command(name="ls")
+def benchmarks_ls(
+    q: Optional[str] = typer.Option(None, "--q", help="Search query."),
+    kind: Optional[str] = typer.Option(
+        None, "--kind", help="Only this kind (batch/interactive)."
+    ),
+    run_environment: Optional[str] = typer.Option(
+        None, "--run-environment", help="Only this run environment (ui/sdk)."
+    ),
+    limit: int = typer.Option(50, "--limit", min=1, max=200),
+    offset: int = typer.Option(0, "--offset", min=0),
+    token: Optional[str] = typer.Option(None, "--api-key", help="API key."),
+    billing_entity_uid: Optional[str] = _billing_entity_option(),
+    as_json: bool = typer.Option(False, "--json", help="Print the list as JSON."),
+) -> None:
+    """List your benchmarks."""
+    payload = evals_commands._make_client(token=token).evals_list_evals(
+        q=q,
+        kind=kind,
+        run_environment=run_environment,
+        limit=limit,
+        offset=offset,
+        account_uid=billing_entity_uid,
+    )
+    benchmarks = [
+        item for item in (payload.get("evalsets") or []) if isinstance(item, dict)
+    ]
+    if as_json:
+        _print_json(benchmarks)
+        return
+    if not benchmarks:
+        console.print("You have no benchmarks.")
+        return
+    table = Table(title=f"Benchmarks ({payload.get('total', len(benchmarks))})")
+    table.add_column("ID", style="cyan", no_wrap=True)
+    table.add_column("Name")
+    table.add_column("Kind")
+    table.add_column("Tasks", justify="right")
+    table.add_column("Version", justify="right")
+    table.add_column("Public")
+    table.add_column("Updated")
+    for item in benchmarks:
+        table.add_row(
+            str(item.get("id", "")),
+            str(item.get("name", "")),
+            str(item.get("kind", "")),
+            str(len(item.get("cases") or [])),
+            str(item.get("version", "")),
+            "yes" if item.get("is_public") else "no",
+            str(item.get("updated_at") or ""),
+        )
+    console.print(table)
+
+
+@app.command(name="show")
+def benchmarks_show(
+    evalset_id: str = typer.Argument(..., help="The benchmark."),
+    token: Optional[str] = typer.Option(None, "--api-key", help="API key."),
+    billing_entity_uid: Optional[str] = _billing_entity_option(),
+    as_json: bool = typer.Option(False, "--json", help="Print the benchmark as JSON."),
+) -> None:
+    """Show a benchmark: what it is, its tasks and its evaluators."""
+    payload = evals_commands._make_client(token=token).evals_get_eval(
+        evalset_id, account_uid=billing_entity_uid
+    )
+    benchmark = payload.get("evalset") or {}
+    if as_json:
+        _print_json(benchmark)
+        return
+    console.print(f"[bold]{benchmark.get('name', '')}[/bold] {benchmark.get('id', '')}")
+    if benchmark.get("description"):
+        console.print(str(benchmark["description"]))
+    console.print(
+        f"Kind {benchmark.get('kind', '')}, run environment "
+        f"{benchmark.get('run_environment', '')}, version {benchmark.get('version', '')}, "
+        f"{'public' if benchmark.get('is_public') else 'private'}."
+    )
+    if benchmark.get("category"):
+        console.print(f"Category: {benchmark['category']}")
+    if benchmark.get("tags"):
+        console.print(f"Tags: {', '.join(str(tag) for tag in benchmark['tags'])}")
+    framework = (benchmark.get("external_definition") or {}).get("framework")
+    if framework:
+        console.print(f"Imported from {framework}.")
+    evaluators = [
+        str(item.get("name") or item.get("type") or "")
+        for item in (benchmark.get("evalset_evaluators") or [])
+        + (benchmark.get("report_evaluators") or [])
+        if isinstance(item, dict)
+    ]
+    if evaluators:
+        console.print(f"Evaluators: {', '.join(evaluators)}")
+    cases = [item for item in (benchmark.get("cases") or []) if isinstance(item, dict)]
+    console.print(f"{len(cases)} tasks.")
+    for case in cases:
+        console.print(f"  {case.get('id', '')} {case.get('name', '')}")
+
+
+@app.command(name="create")
+def benchmarks_create(
+    spec_file: Optional[Path] = typer.Argument(
+        None,
+        exists=True,
+        dir_okay=False,
+        help="An evalset spec (*.evalset.json): its tasks and evaluators.",
+    ),
+    name: Optional[str] = typer.Option(
+        None, "--name", help="The benchmark's name (the spec's by default)."
+    ),
+    description: Optional[str] = typer.Option(
+        None, "--description", help="What the benchmark measures."
+    ),
+    kind: Optional[str] = typer.Option(
+        None, "--kind", help="batch or interactive (the spec's, else batch)."
+    ),
+    run_environment: str = typer.Option(
+        "sdk", "--run-environment", help="Where it runs (ui/sdk)."
+    ),
+    tags: list[str] = typer.Option([], "--tag", help="A tag, repeatable."),
+    token: Optional[str] = typer.Option(None, "--api-key", help="API key."),
+    billing_entity_uid: Optional[str] = _billing_entity_option(),
+    as_json: bool = typer.Option(
+        False, "--json", help="Print the benchmark created as JSON."
+    ),
+) -> None:
+    """Create a benchmark, from a spec file or empty with a name.
+
+    A spec is imported the way the web wizard imports it: the evaluators the
+    platform cannot run are dropped, and named.
+    """
+    client = evals_commands._make_client(token=token)
+    unsupported: list[str] = []
+    if spec_file is not None:
+        try:
+            spec = evals_commands.load_evalset_spec(spec_file)
+        except ValueError as error:
+            console.print(f"[red]The spec cannot be read:[/red] {error}")
+            raise typer.Exit(1)
+        for key, value in (
+            ("name", name),
+            ("description", description),
+            ("kind", kind),
+            ("tags", tags or None),
+        ):
+            if value is not None:
+                spec[key] = value
+        payload = client.evals_import_eval(
+            spec=spec,
+            run_environment=run_environment,
+            account_uid=billing_entity_uid,
+        )
+        unsupported = [
+            str(item) for item in payload.get("unsupported_evaluators") or []
+        ]
+    else:
+        if not (name or "").strip():
+            console.print("[red]Give the benchmark a --name, or a spec file.[/red]")
+            raise typer.Exit(1)
+        payload = client.evals_create_eval(
+            name=str(name).strip(),
+            description=description or "",
+            run_environment=run_environment,
+            kind=kind or "batch",
+            tags=tags,
+            account_uid=billing_entity_uid,
+        )
+    benchmark = payload.get("evalset") or {}
+    if as_json:
+        _print_json(payload)
+        return
+    console.print(
+        f"Benchmark {benchmark.get('id')} {benchmark.get('name')} created: "
+        f"{len(benchmark.get('cases') or [])} tasks."
+    )
+    if unsupported:
+        console.print(
+            f"[yellow]Evaluators the platform cannot run were dropped:[/yellow] "
+            f"{', '.join(unsupported)}"
+        )
+
+
+@app.command(name="update")
+def benchmarks_update(
+    evalset_id: str = typer.Argument(..., help="The benchmark."),
+    name: Optional[str] = typer.Option(None, "--name", help="A new name."),
+    description: Optional[str] = typer.Option(
+        None, "--description", help="A new description."
+    ),
+    kind: Optional[str] = typer.Option(
+        None,
+        "--kind",
+        help="batch or interactive: fixed once the benchmark has a run.",
+    ),
+    run_environment: Optional[str] = typer.Option(
+        None, "--run-environment", help="Where it runs (ui/sdk)."
+    ),
+    category: Optional[str] = typer.Option(
+        None,
+        "--category",
+        help="data, coding, tool-use, model, visual or performance.",
+    ),
+    tags: list[str] = typer.Option(
+        [], "--tag", help="A tag, repeatable: the tags given replace its tags."
+    ),
+    token: Optional[str] = typer.Option(None, "--api-key", help="API key."),
+    billing_entity_uid: Optional[str] = _billing_entity_option(),
+    as_json: bool = typer.Option(
+        False, "--json", help="Print the benchmark updated as JSON."
+    ),
+) -> None:
+    """Change a benchmark's name, description, kind, run environment, category or tags.
+
+    Only what is given changes. `publish` and `unpublish` share it or take it
+    back.
+    """
+    changes: dict[str, Any] = {
+        key: value
+        for key, value in (
+            ("name", name),
+            ("description", description),
+            ("kind", kind),
+            ("run_environment", run_environment),
+            ("category", category),
+            ("tags", tags or None),
+        )
+        if value is not None
+    }
+    if not changes:
+        console.print("[red]Nothing to change: give at least one option.[/red]")
+        raise typer.Exit(1)
+    payload = evals_commands._make_client(token=token).evals_update_eval(
+        evalset_id, changes=changes, account_uid=billing_entity_uid
+    )
+    if as_json:
+        _print_json(payload.get("evalset") or {})
+        return
+    console.print(f"Benchmark {evalset_id} updated: {', '.join(changes)}.")
+
+
+@app.command(name="rm")
+def benchmarks_rm(
+    evalset_id: str = typer.Argument(..., help="The benchmark."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask."),
+    token: Optional[str] = typer.Option(None, "--api-key", help="API key."),
+    billing_entity_uid: Optional[str] = _billing_entity_option(),
+) -> None:
+    """Remove a benchmark, with its experiments, runs and tasks: its owner's alone."""
+    if not yes:
+        typer.confirm(
+            f"Remove benchmark {evalset_id}, with its experiments, runs and tasks?",
+            abort=True,
+        )
+    payload = evals_commands._make_client(token=token).evals_delete_eval(
+        evalset_id, account_uid=billing_entity_uid
+    )
+    cascade = payload.get("cascade") or {}
+    console.print(
+        f"Benchmark {evalset_id} removed, with {cascade.get('experiments_deleted', 0)} "
+        f"experiments, {cascade.get('runs_deleted', 0)} runs and "
+        f"{cascade.get('cases_deleted', 0)} tasks."
+    )
 
 
 @app.command(name="import")

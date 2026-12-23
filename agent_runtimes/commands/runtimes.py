@@ -3,7 +3,7 @@
 
 """Agent runtimes on Datalayer: `agent runtimes …`.
 
-``create``, ``ls``, ``get``, ``say``, ``pause``, ``resume``, ``delete``,
+``create``, ``ls``, ``get``, ``say``, ``pause``, ``resume``, ``rm``,
 ``update``, ``inspect`` and ``health`` drive an agent's runtime
 end to end without a person at the keyboard: every input is a flag or an
 argument, a missing one is a one-sentence refusal (never a prompt), and
@@ -35,13 +35,13 @@ What each calls, through Runtimes (which proxies the Operator):
   ``--wait`` reads the phase until ``running`` (``pause.failed`` the same way,
   the runtime left ``paused``). A light resume assigns a new pod, which runs
   under a uid of its own: the paused uid stays its handle (``get``,
-  ``pause``, ``delete`` take it) and every session keeps its address, but the
+  ``pause``, ``rm`` take it) and every session keeps its address, but the
   runtime lists under the new uid, said as it is (`MOVED`).
 - ``say``: the runtime's own session API under its agent's ULID — ``POST
   /api/v1/agents/{agent_uid}/sessions`` ``{opener}`` opens a session with its
   first turn, ``POST …/sessions/{session_uid}/messages`` ``{text}`` is the next
   turn of one (`RuntimePlace.say`).
-- ``delete``: ``DELETE /api/runtimes/v1/runtimes/{uid}``, running or paused:
+- ``rm``: ``DELETE /api/runtimes/v1/runtimes/{uid}``, running or paused:
   the only real end. Every stop is a pause; a delete ends each open session
   with its export first, so its conversation is kept as ended history
   (readable, never resumed), then removes the runtime.
@@ -816,7 +816,7 @@ def _transition(
         _refuse(refused)
         return
     # A light resume runs on a new pod, which has a uid of its own: the uid
-    # asked stays its handle (`get`, `pause`, `delete` take it), and the
+    # asked stays its handle (`get`, `pause`, `rm` take it), and the
     # sessions keep their addresses, but the runtime lists under the new one.
     now = row_of(record)["uid"] if record else ""
     moved = bool(now) and now.lower() != uid.lower()
@@ -1031,8 +1031,8 @@ def say(
         _refuse(said["failure_cause"] or "The turn failed.")
 
 
-@app.command(name="delete")
-def delete(
+@app.command(name="rm")
+def rm(
     uid: Optional[str] = typer.Argument(
         None, help="The runtime's uid, running or paused."
     ),
@@ -1041,7 +1041,7 @@ def delete(
     iam_url: Optional[str] = _IAM_URL,
     runtimes_url: Optional[str] = _RUNTIMES_URL,
 ) -> None:
-    """Delete a runtime, running or paused: the only real end.
+    """Remove a runtime, running or paused: the only real end.
 
     Each open session ends first, its conversation kept as ended history
     (readable 30 days, never resumed), then the runtime is removed. To keep
@@ -1049,7 +1049,7 @@ def delete(
     """
     if not uid:
         _refuse(
-            "Name the runtime: agent runtimes delete <uid> (`agent runtimes ls` lists them)."
+            "Name the runtime: agent runtimes rm <uid> (`agent runtimes ls` lists them)."
         )
         return
     try:

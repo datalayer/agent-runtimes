@@ -361,7 +361,9 @@ def _through_the_gate_with(method: str, path: str, token: str) -> Any:
         "client": OUTSIDE,
         # A browser opens a websocket without headers of its own: the token
         # query parameter.
-        "headers": [] if websocket else [(b"authorization", f"Bearer {token}".encode())],
+        "headers": []
+        if websocket
+        else [(b"authorization", f"Bearer {token}".encode())],
         "query_string": f"token={token}".encode() if websocket else b"",
         "extensions": {"websocket.http.response": {}},
     }
@@ -442,7 +444,9 @@ def test_a_token_that_proves_nothing_keeps_the_agents_own_routes(
         return callers.Proof(False, reason="another-account")
 
     monkeypatch.setattr(callers, "proves_the_runtime", refused)
-    answer = _through_the_gate_with("POST", f"/api/v1/ag-ui/{SHIPPED}/", "a-strangers-token")
+    answer = _through_the_gate_with(
+        "POST", f"/api/v1/ag-ui/{SHIPPED}/", "a-strangers-token"
+    )
     assert answer is not None
     assert answer[0]["status"] == 404
     assert _through_the_gate_with("GET", "/health", "a-strangers-token") is None

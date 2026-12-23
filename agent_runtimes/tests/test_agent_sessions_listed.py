@@ -460,9 +460,9 @@ def test_the_picker_draws_each_group_as_a_table_a_row_one_line() -> None:
     assert all(len(line) <= 130 for _, line in table)
     # A header and its separator a group, then the rows: the highlighted one marked.
     assert [style for style, _ in table] == ["dim", "dim", "on", "dim", "dim", "row"]
-    assert table[2][1].startswith(f"❯ |   1 | marketer | {AGENT} | local-one") and table[5][
-        1
-    ].startswith(f"  |   2 | marketer | {AGENT} | {UID}")
+    assert table[2][1].startswith(
+        f"❯ |   1 | marketer | {AGENT} | local-one"
+    ) and table[5][1].startswith(f"  |   2 | marketer | {AGENT} | {UID}")
     assert "…" in table[5][1]
     model.move(1)
     assert [style for style, line in model.lines() if line[2:3] == "|"][-1] == "on"

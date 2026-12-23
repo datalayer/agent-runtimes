@@ -1015,13 +1015,13 @@ machine and on Datalayer (`--cloud`) alike. The whole of it is on the
 [`agent sessions`](../sessions/cli.mdx) page; in short:
 
 - **`agents`** opens the screen `agent sessions` opens, with its launch rows first: *Start a new session on Datalayer* with your default agentspec, highlighted, and *on this machine* (this machine's only, signed out), and under them your sessions in the same two groups and table. Enter on a launch row starts a new session (`agent`, or `agent --local`); on a session, resumes it where it lives, as `agent --resume <address>` does; Esc leaves. See [`agents`](#agents-join-a-session-or-start-one).
-- **`/sessions`** lists this agent's sessions, numbered, local and cloud told apart, the current one marked; `/sessions new`, `fork`, `rename <title>`, `delete` and `export [file]` act on the current one.
+- **`/sessions`** lists this agent's sessions, numbered, local and cloud told apart, the current one marked; `/sessions new`, `fork`, `rename <title>`, `rm` and `export [file]` act on the current one.
 - **`/pause`** pauses this session and leaves. What the conversation holds is given to the agent's memory first, when its agentspec has one. Under `--cloud` the runtime is given back without asking; on this machine the server stops with the prompt. It prints the way back.
 - **`/resume <n or address>`** goes on with a session, by its number in the last `/sessions` or by its address: its conversation is loaded and your next message is its next turn.
 - **`/sessions <n or address>`** switches the prompt to that session, as `/resume` does; the one it was on is left as it is.
 - **`/transfer`** moves this session to the other place — from this machine to Datalayer, or back — under the same session uid, and goes on with it there.
 - **`agent sessions`**, alone, is `agent sessions ls`: your sessions, newest first, each by its address. The picker of `agents` — your sessions in two groups, *On this machine* and *On Datalayer*, one to choose and resume, fork, export, delete or start over, or a new one to start — is `agent --resume` alone. **`agent --continue`** (`-c`) goes on with the most recent one without asking, **`agent --resume <address>`** with the one named, and `agent --resume` alone opens the picker.
-- **Outside the prompt**: `agent sessions ls`, `show`, `messages`, `join`, `new`, `rename`, `delete`, `fork`, `export` and `import` act on a session by its address — in this machine's files for a local agent, through its runtime on Datalayer for a cloud one (at the agent's address for your session of an agent shared with you), or on the runtime `--server` names. A paused or ended one is read as Datalayer keeps it.
+- **Outside the prompt**: `agent sessions ls`, `show`, `messages`, `join`, `new`, `rename`, `rm`, `fork`, `export` and `import` act on a session by its address — in this machine's files for a local agent, through its runtime on Datalayer for a cloud one (at the agent's address for your session of an agent shared with you), or on the runtime `--server` names. A paused or ended one is read as Datalayer keeps it.
 - **The agent's owner**: `agent sessions ls --everyone --agent <agent>` lists every person's sessions of it, whose each is and whether you join it; `agent sessions messages <address>` reads one, each message with who wrote it; `agent sessions join <address> --say "…"` posts in an open one as yourself.
 
 A session on this machine is kept in the files of its agent under `~/.datalayer/agent-runtimes/sessions/<agent_uid>/`, until you delete it, seen only here. A session on Datalayer is kept by its runtime, and by the platform while paused; it is seen on the web, in the desktop app and from any machine signed in. Signed out, only those on this machine are listed. A session keeps its session uid for its whole life; its address changes with its agent when it moves.
@@ -1040,7 +1040,7 @@ An agent is paused through its session. Runtime checkpoints are switched off on 
 | `agent runtimes say <uid> "<line>" [--session <ULID\|address>] [--agent <ULID\|id>] [--title <t>] [--timeout <s>] [--json]` | One turn with the agent of a running runtime. Without `--session`, a new session opens on the line and its address is said; with it, the line is the next turn of that session. The answer goes to standard output; `--json` gives `{runtime, agent_uid, address, session_uid, status, answer, failure_cause}`, `status` being `completed`, `waiting` (the agent asked something and nobody is there to answer) or `failed`. The agent is the runtime's one agent with sessions, or the one made from the runtime's agentspec; several left, `--agent` names one. A paused runtime is refused with the resume to run first. On the runtime of an always-on agent (yours), the new session is the deployment's: the runtime says which deployment its agent serves, and the session is opened as one of it. |
 | `agent runtimes pause <uid> [--criu] [--why <w>] [--wait] [--timeout <s>] [--json]` | Pause it: mode `light` (`--criu` a checkpoint of the pod, when the platform allows it). Accepted at once, the phase `pausing`; `--wait` says each phase change until `paused`. |
 | `agent runtimes resume <uid> [--wait] [--timeout <s>] [--json]` | Resume it: accepted at once, `resuming`; `--wait` says each phase change (`resuming`, `starting`, `running`) until it runs. Its agents are made again under their ULIDs and their conversations given back: every session address is what it was. The new pod runs under a uid of its own, said once it runs (`resumed_from` in `--json`); the uid it was paused under still names it to `get`, `pause` and `delete`. |
-| `agent runtimes delete <uid> [--json]` | The only real end, running or paused: each open session ends first, its conversation kept as ended history (readable 30 days, never resumed), then the runtime is removed. Every other stop is a pause (`agent runtimes pause`). |
+| `agent runtimes rm <uid> [--json]` | The only real end, running or paused: each open session ends first, its conversation kept as ended history (readable 30 days, never resumed), then the runtime is removed. Every other stop is a pause (`agent runtimes pause`). |
 | `agent runtimes update <uid> --capability <c> [--json]` | Replace its capabilities. |
 | `agent runtimes inspect [-a <uid>]`, `agent runtimes health [-a <uid>]` | Its sandbox: the kernels it runs, a probe of it. |
 
@@ -1056,7 +1056,7 @@ What each command calls:
 | `say` | the runtime's `GET /api/v1/runtime-agents`, then `POST /api/v1/agents/{agent_uid}/sessions` `{opener, title?}` or `POST /api/v1/agents/{agent_uid}/sessions/{session_uid}/messages` `{text}`, the AG-UI stream read whole |
 | `pause` | `POST /api/runtimes/v1/runtimes/{uid}/pause` `{mode, why?}` → 202; `--wait`: `GET /api/runtimes/v1/runtimes/{uid}` |
 | `resume` | `POST /api/runtimes/v1/runtimes/{uid}/resume` → 202; `--wait`: the same read |
-| `delete` | `DELETE /api/runtimes/v1/runtimes/{uid}` |
+| `rm` | `DELETE /api/runtimes/v1/runtimes/{uid}` |
 
 #### A conversation across a pause
 
@@ -1118,7 +1118,7 @@ agent        01M8TC4K0Q6V0Z3S7F6YQ4W1AH  assistant  as default
 sessions     1 on the runtime
              01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ  open  2 turns  — My name is Ada and I sell tea.
 
-$ agent runtimes delete 01M8TQXC4MGN9QDBV5NWE6WCPS
+$ agent runtimes rm 01M8TQXC4MGN9QDBV5NWE6WCPS
 Deleted runtime 01M8TQXC4MGN9QDBV5NWE6WCPS: its conversations are kept as ended history (readable, never resumed).
 ```
 
@@ -1131,7 +1131,7 @@ agent runtimes pause "$UID" --wait --json
 agent runtimes resume "$UID" --wait --json
 agent runtimes say "$UID" "What do I sell?" --session "$ADDRESS" --json | jq -r .answer
 agent sessions export "$ADDRESS" --to tea.session.json
-agent runtimes delete "$UID" --json
+agent runtimes rm "$UID" --json
 ```
 
 Standard error has the sentences (`Runtime … is pausing.`, `Session … opened.`), standard output the data. A pause that did not go through ends `agent runtimes pause … --wait` with `✗ Runtime … is running: it did not go through. <why>` and exit code 1; a resume the same way with `paused`.
@@ -1152,7 +1152,7 @@ Signed out, only the sessions of this machine are listed, and only this machine 
 | Command | Shortcut | Description |
 |---------|----------|-------------|
 | `/help` | `Esc H` | Show available commands, the session's under **Sessions** |
-| `/sessions` | | This agent's sessions, numbered, local and cloud told apart, the current one marked; `/sessions <n or address>` switches the prompt to that one; `/sessions new\|fork\|rename <title>\|delete\|export [file]` act on the current one. See [Sessions](#sessions-list-pause-resume) |
+| `/sessions` | | This agent's sessions, numbered, local and cloud told apart, the current one marked; `/sessions <n or address>` switches the prompt to that one; `/sessions new\|fork\|rename <title>\|rm\|export [file]` act on the current one. See [Sessions](#sessions-list-pause-resume) |
 | `/transfer` | | Move this session to Datalayer, or from Datalayer to this machine, under the same session uid, and go on with it there |
 | `/pause` | | Pause this session and leave: the conversation is kept, what it holds is given to the agent's memory first; on Datalayer the runtime is given back |
 | `/resume <n or address>` | | Go on with a session, by its number in the last `/sessions` or by its address |
@@ -1323,10 +1323,10 @@ The CLI includes server/control commands plus runtime-management command groups.
 | `get` | One agent of yours, by its uid, its slug or its address (see [List and show agents](#list-and-show-agents)) |
 | `share` | Share an agent with a team, an organization or a person, or say who it is shared with (see [Share an agent](#share-an-agent)) |
 | `ask` | Ask an agent one question at its address, as yourself (see [Ask an agent at its address](#ask-an-agent-at-its-address)) |
-| `runtimes` | Agent runtimes: `ls`, `create`, `get`, `say`, `pause`, `resume`, `delete`, `update`, `inspect`, `health` |
+| `runtimes` | Agent runtimes: `ls`, `create`, `get`, `say`, `pause`, `resume`, `rm`, `update`, `inspect`, `health` |
 | `nodes` | Agent Node commands |
-| `benchmarks` | Benchmarking commands |
-| `sessions` | Alone, `ls`: your sessions, newest first. A session's verbs, each by its address: `ls`, `show`, `new`, `rename`, `delete`, `fork`, `export`, `import`; `--server` for a runtime to act on directly. See [`agent sessions`](../sessions/cli.mdx) |
+| `benchmarks` | Your benchmarks on Datalayer: `ls` them (`--q`, `--kind`, `--json`), `show <id>` one (its tasks and evaluators, `--json`), `create [spec.evalset.json]` one from a spec or empty with `--name` (the evaluators the platform cannot run are dropped and named), `update <id>` its name, description, kind, run environment, category or tags (only what is given changes; the kind is fixed once it has a run), `rm <id>` it with its experiments, runs and tasks (its owner's alone; `--yes` does not ask). `import` one from a framework, `publish` or `unpublish` it, `download` its source |
+| `sessions` | Alone, `ls`: your sessions, newest first. A session's verbs, each by its address: `ls`, `show`, `new`, `rename`, `rm`, `fork`, `export`, `import`; `--server` for a runtime to act on directly. See [`agent sessions`](../sessions/cli.mdx) |
 | `checkpoints` | Runtime checkpoint commands. Checkpoints are switched off on Datalayer: an agent is paused and resumed through its session (`sessions pause`, `sessions resume`) |
 | `console` | Runtime console commands |
 | `envs` | Environment management commands |

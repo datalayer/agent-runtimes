@@ -630,7 +630,7 @@ class CloudLaunch:
             return False
 
     def end(self) -> bool:
-        """Stop the relay and delete the runtime (`agent runtimes delete`):
+        """Stop the relay and delete the runtime (`agent runtimes rm`):
         for a launch whose agent never came up, with nothing to keep.
         Whether the runtime said it was deleted.
         """
