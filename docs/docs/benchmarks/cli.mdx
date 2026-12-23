@@ -1,0 +1,99 @@
+---
+title: The benchmarks CLI
+---
+
+# The benchmarks CLI
+
+`agent benchmarks` (also `datalayer benchmarks`) works with benchmarks on
+Datalayer and with the eval catalogue that grades them. Its `--help` lists
+the commands by job, in six groups: Suites, Run, Compare, Publish, Evals and
+Live. Every route named below is under `/api/ai-agents/v1/evals` of the AI
+Agents service.
+
+What every command does the same way:
+
+- `--json` prints the answer as JSON on standard output; progress, when there
+  is any, goes to standard error.
+- Listing is `ls`, reading one is `show`, removing is `rm`, which asks first
+  unless `--yes`.
+- An HTTP failure is one line, the status and what the service said
+  (`403: Not yours.`), and the command exits 1.
+- `--api-key` and `--billing-entity-uid` name the credential and the account.
+
+## Suites
+
+| Command | What it does | Route |
+| --- | --- | --- |
+| `ls` | Your benchmarks (`--q`, `--kind`, `--run-environment`) | `GET /evalsets` |
+| `show <id>` | A benchmark: its tasks and evals | `GET /evalsets/{id}` |
+| `create [spec.evalset.json]` | From a spec, imported as the web wizard does (the evals the platform cannot run are dropped, and named), or empty with `--name`; `--run-environment sdk` by default | `POST /evalsets/import`, `POST /evalsets` |
+| `update <id>` | Its name, description, kind, run environment, category or tags: only what is given | `PATCH /evalsets/{id}` |
+| `rm <id>` | With its experiments, runs and tasks | `DELETE /evalsets/{id}` |
+| `clone <id>` | A private copy in your account; `--compare` to run it against your agent rather than change it | `POST /evalsets/{id}/clone` |
+| `download <id>` | An imported benchmark's original source, checked against its digest (`--public` sends no credential) | `GET /evalsets/{id}/external-source` |
+| `import <framework> [source]` | A benchmark from a framework (Inspect AI, Harbor): the source is inspected in a sandbox, then imported | `POST /adapters/{framework}/inspect`, `POST /evalsets/import` |
+| `cases ls\|add\|update\|rm <id>` | Its tasks: `add <id> <name> --inputs '{"prompt": "…"}' --expected 314 --eval '{"name": "contains"}'` | `/evalsets/{id}/cases` |
+| `versions ls <id>` | Every version of its definition, newest first | `GET /evalsets/{id}/versions` |
+
+## Run
+
+| Command | What it does | Route |
+| --- | --- | --- |
+| `run <spec\|id>` | Imports a spec if given one, makes one experiment per subject (`--agent-spec-ids`, `--models`), validates (`--validate-only` stops there), launches and follows the launch; exits 0 when it completed | `POST /evalsets/{id}/launches/validate`, `POST /evalsets/{id}/launches`, `GET /launches/{id}` |
+| `subjects` | What an experiment can run: the subject kinds and the models offered | `GET /subjects` |
+| `experiments ls\|create\|rm` | The experiments of your benchmarks | `/experiments` |
+| `runs ls\|launch\|watch\|rm\|cancel` | An experiment's runs; `launch` records one from the CLI, `cancel` stops one | `/experiments/{id}/runs`, `/runs/{id}`, `POST /runs/{id}/cancel` |
+| `launches ls\|show\|cancel` | The launches of a benchmark across its experiments | `/launches`, `/launches/{id}`, `POST /launches/{id}/cancel` |
+| `adapters ls\|inspect\|launch\|reproduce` | External frameworks: what is offered, a source inspected, an imported benchmark launched with its tools approved by name, and the pinned command that runs it on your machine | `/adapters`, `/evalsets/{id}/launches` |
+
+```bash
+agent benchmarks run bench.evalset.json --agent-spec-ids data-analyst --budget 12
+agent benchmarks launches show <launch>
+```
+
+## Compare
+
+| Command | What it does | Route |
+| --- | --- | --- |
+| `compare <id> [launch…]` | Launches side by side, the first the baseline (the two newest by default): per launch, per subject, and the tasks that regressed or were fixed | `GET /evalsets/{id}/comparison` |
+| `report [id]` | The experiments compared, in Markdown with ASCII plots; `--output`, `--export` (Markdown and CSV) | `GET /evalsets`, `GET /experiments`, `GET /experiments/{id}/runs`, `POST /runs/compare` |
+
+## Publish
+
+| Command | What it does | Route |
+| --- | --- | --- |
+| `publish <id>`, `unpublish <id>` | The benchmark, and its source read-only, readable by anybody, or taken back | `PATCH /evalsets/{id}/public` |
+| `publications ls\|create\|rm <id>` | The packages published of it; `create` publishes one (`--launch`, `--report`, `--note`, `--version`), `rm` withdraws one | `/evalsets/{id}/publications` |
+| `leaderboard <id>` | A published benchmark's subjects, best first, from published packages only | `GET /public/evalsets/{id}/leaderboard` |
+
+See [Publish, publications and the leaderboard](./publish.mdx).
+
+## Evals
+
+| Command | What it does |
+| --- | --- |
+| `evals ls` | The eval catalogue: id, category, what it grades (a task, or a run), whether the platform runs it, its cost tier |
+| `evals show <id>` | One eval: what it requires (`expected_output`, a model...) and its default config |
+| `evals evaluate <spec> --outputs outputs.json` | Grades outputs against a spec's evals on this machine; nothing is sent |
+
+The catalogue is read from the eval specs this package ships: no request is
+made.
+
+## Live
+
+| Command | What it does | Route |
+| --- | --- | --- |
+| `live targets` | The targets and how they did in the window (`--window 24h`) | `GET /live/targets` |
+| `live events <target>` | A target's events, newest first | `GET /live/events` |
+| `live alerts` | The alerts the rolling windows raised: failure spikes and drifts | `GET /live/alerts` |
+| `live emit <target>` | Reports one event, as an agent in production does | `POST /live/events` |
+
+```bash
+agent benchmarks live emit my-agent --eval contains --passed \
+  --experiment-id <experiment> --case-id <task> --attribute 'output="314"'
+```
+
+An event bound to an experiment (`--experiment-id`) is graded with that
+experiment's evals when `--passed/--failed` is not given, counted into its
+open interactive launch, and read for alerts; the alerts it raised are
+printed.

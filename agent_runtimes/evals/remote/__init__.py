@@ -5,7 +5,7 @@
 
 Provides the remote (platform) evalset/experiment/run helpers, evaluators,
 report engine, and orchestration runner (:func:`execute_evalset_spec`) used by
-the ``agent-runtimes evals`` CLI, the GitHub Action, and the examples.
+the ``agent benchmarks`` CLI, the GitHub Action, and the examples.
 
 "Remote" here means the run is orchestrated against the Datalayer platform
 (evalset/experiment/run records are created via the evals API). The agent under
@@ -32,10 +32,13 @@ from agent_runtimes.evals.remote.evals import (
     write_eval_reports,
 )
 from agent_runtimes.evals.remote.evaluators import (
+    UnexecutableEvaluatorError,
     evaluate_evalset,
     evaluate_run,
+    require_executable_evaluators,
     run_and_evaluate_evalset,
     run_case_evaluators,
+    unexecutable_evaluators,
 )
 from agent_runtimes.evals.remote.runner import (
     benchmark_url,
@@ -55,6 +58,7 @@ from agent_runtimes.evals.report import (
 )
 
 __all__ = [
+    "UnexecutableEvaluatorError",
     "average_latest_pass_rate",
     "benchmark_url",
     "build_eval_report",
@@ -74,11 +78,13 @@ __all__ = [
     "parse_json_file",
     "parse_json_value",
     "render_eval_report_markdown",
+    "require_executable_evaluators",
     "resolve_evalset",
     "run_and_evaluate_evalset",
     "run_case_evaluators",
     "submit_launch",
     "timestamp_slug",
+    "unexecutable_evaluators",
     "watch_launch",
     "watch_runs",
     "write_eval_report_csv",

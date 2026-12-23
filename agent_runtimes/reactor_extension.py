@@ -55,7 +55,6 @@ COMMAND_GROUPS: tuple[str, ...] = (
     "agent_runtimes.commands.conformance",
     "agent_runtimes.commands.console",
     "agent_runtimes.commands.envs",
-    "agent_runtimes.commands.evals",
     "agent_runtimes.commands.events",
     "agent_runtimes.commands.executions",
     "agent_runtimes.commands.harness",

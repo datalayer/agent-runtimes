@@ -424,7 +424,9 @@ def test_export_is_its_command_name() -> None:
     assert export.ALIASES == []
 
 
-def test_snapshots_agents_ls_lists_the_runtimes_held_by_a_criu_pause(monkeypatch) -> None:
+def test_snapshots_agents_ls_lists_the_runtimes_held_by_a_criu_pause(
+    monkeypatch,
+) -> None:
     """`snapshots agents ls` reads `GET /runtimes` (no `/runtime-checkpoints` route exists) and keeps the runtimes
     whose `pause` is a CRIU one."""
     from typer.testing import CliRunner
@@ -433,7 +435,11 @@ def test_snapshots_agents_ls_lists_the_runtimes_held_by_a_criu_pause(monkeypatch
 
     asked: list[str] = []
     runtimes = [
-        {"uid": "01JCRIU", "phase": "paused", "pause": {"mode": "criu", "checkpointUid": "01CKPT"}},
+        {
+            "uid": "01JCRIU",
+            "phase": "paused",
+            "pause": {"mode": "criu", "checkpointUid": "01CKPT"},
+        },
         {"uid": "01JLIGHT", "phase": "paused", "pause": {"mode": "light"}},
         {"uid": "01JRUNNING", "phase": "running", "pause": {}},
     ]

@@ -39,7 +39,10 @@ from agent_runtimes.evals.remote.evals import (
     timestamp_slug,
     write_eval_reports,
 )
-from agent_runtimes.evals.remote.evaluators import evaluate_evalset
+from agent_runtimes.evals.remote.evaluators import (
+    evaluate_evalset,
+    require_executable_evaluators,
+)
 from agent_runtimes.evals.spec_schema import refuse_people
 from agent_runtimes.utils.agent_utils import teardown_agent_execution_resources
 
@@ -547,6 +550,9 @@ def execute_evalset_spec(
     ValueError
         If ``agentspec_ids`` is empty, the spec has no cases, or
         ``execution_target`` is not ``cloud``/``local``.
+    UnexecutableEvaluatorError
+        If the spec names an evaluator the runner cannot execute (a
+        ``ValueError``), before the evalset is imported.
     RuntimeError
         If the platform returns an unexpected create response or a cloud
         runtime is missing its ingress/pod.
@@ -573,6 +579,9 @@ def execute_evalset_spec(
     cases = [item for item in (spec.get("cases") or []) if isinstance(item, dict)]
     if not cases:
         raise ValueError("Evalset spec has no cases; cannot execute real runs.")
+    # Before the evalset is imported or a run starts: an evaluator that
+    # cannot run would leave its cases passed unchecked.
+    require_executable_evaluators(spec, source=str(spec.get("name") or "evalset spec"))
 
     metadata_raw = spec.get("metadata")
     metadata = metadata_raw if isinstance(metadata_raw, dict) else {}

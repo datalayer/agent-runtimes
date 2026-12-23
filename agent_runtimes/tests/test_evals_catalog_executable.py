@@ -10,7 +10,17 @@ the YAML and must agree with the registries the runner grades with:
 a flag that drifts from the code is what this fails on.
 """
 
-from agent_runtimes.evals.remote.evaluators import CASE_EVALUATORS, REPORT_EVALUATORS
+import pytest
+
+from agent_runtimes.evals.remote import runner
+from agent_runtimes.evals.remote.evaluators import (
+    CASE_EVALUATORS,
+    REPORT_EVALUATORS,
+    UnexecutableEvaluatorError,
+    evaluate_evalset,
+    run_case_evaluators,
+    unexecutable_evaluators,
+)
 from agent_runtimes.specs.evals import list_eval_specs
 
 THRESHOLD = REPORT_EVALUATORS["pass_rate_threshold"]
@@ -56,3 +66,69 @@ def test_the_four_that_run_and_the_five_that_do_not():  # noqa: D103 - five run 
     }
     # The report evaluator is not a catalogue entry yet; it runs all the same.
     assert "pass_rate_threshold" in REPORT_EVALUATORS
+
+
+SPEC = {
+    "name": "Drill",
+    "evalset_evaluators": [{"name": "contains"}],
+    "report_evaluators": [{"name": "pass_rate_threshold"}],
+    "cases": [{"name": "one", "inputs": {}, "expected_output": "a"}],
+}
+
+
+def test_an_unknown_case_evaluator_is_an_error_that_names_it():
+    with pytest.raises(UnexecutableEvaluatorError, match="json_schema"):
+        run_case_evaluators(
+            output="a",
+            expected="a",
+            evaluators=[{"name": "contains"}, {"name": "json_schema"}],
+        )
+
+
+def test_a_catalogue_evaluator_that_does_not_run_is_refused_before_grading():
+    spec = {
+        **SPEC,
+        "cases": [
+            {**SPEC["cases"][0], "evaluators": [{"name": "precision-recall-evaluator"}]}
+        ],
+    }
+    with pytest.raises(UnexecutableEvaluatorError) as raised:
+        evaluate_evalset(spec, ["a"])
+    assert raised.value.names == ["precision-recall-evaluator"]
+
+
+def test_scopes_are_kept_apart_as_the_service_keeps_them():
+    # A report evaluator is not a case evaluator, nor the reverse.
+    assert unexecutable_evaluators(
+        {"evalset_evaluators": [{"name": "pass_rate_threshold"}]}
+    ) == ["pass_rate_threshold"]
+    assert unexecutable_evaluators({"report_evaluators": [{"name": "contains"}]}) == [
+        "contains"
+    ]
+    assert (
+        unexecutable_evaluators(
+            {**SPEC, "evalset_evaluators": [{"name": "Equals-Expected"}]}
+        )
+        == []
+    )
+
+
+def test_a_known_spec_still_grades():
+    metrics = evaluate_evalset(SPEC, ["a"])
+    assert metrics["passed"] == 1
+    assert [item["name"] for item in metrics["evaluator_results"]] == [
+        "contains",
+        "pass_rate_threshold",
+    ]
+
+
+def test_the_runner_refuses_before_it_imports_anything():
+    class Untouched:
+        def __getattr__(self, name):
+            raise AssertionError(f"the platform was asked: {name}")
+
+    spec = {**SPEC, "report_evaluators": [{"name": "max-duration"}]}
+    with pytest.raises(UnexecutableEvaluatorError, match="max-duration"):
+        runner.execute_evalset_spec(
+            Untouched(), spec=spec, agentspec_ids=["a"], log=None
+        )

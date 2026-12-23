@@ -105,7 +105,9 @@ def checkpoints_list(
         data = _fetch_api("/runtimes", token=token, runtimes_url=runtimes_url)
         held = criu_paused(data.get("runtimes") or [])
         if agent_uid:
-            held = [r for r in held if str(r.get("uid", "")).upper() == agent_uid.upper()]
+            held = [
+                r for r in held if str(r.get("uid", "")).upper() == agent_uid.upper()
+            ]
         if not held:
             console.print("[yellow]No runtime is held by a CRIU pause.[/yellow]")
             raise typer.Exit(0)

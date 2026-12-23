@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""`agent-runtimes evals run` and `evals launches`.
+"""`agent benchmarks run` and `agent benchmarks launches`.
 
 A cloud run is a launch the platform executes: the command imports the
 spec, finds or creates one experiment per subject, validates, submits and
@@ -18,7 +18,7 @@ import pytest
 from typer.testing import CliRunner
 
 from agent_runtimes.__main__ import app
-from agent_runtimes.commands import evals as evals_commands
+from agent_runtimes.commands.benchmarks import group
 from agent_runtimes.evals.remote import runner as runner_module
 from agent_runtimes.evals.remote.runner import execute_evalset_spec
 
@@ -213,7 +213,7 @@ class FakeClient:
 @pytest.fixture
 def fake(monkeypatch, tmp_path) -> FakeClient:
     client = FakeClient()
-    monkeypatch.setattr(evals_commands, "_make_client", lambda token=None: client)
+    monkeypatch.setattr(group, "make_client", lambda token=None: client)
     monkeypatch.setattr(runner_module.time, "sleep", lambda seconds: None)
     client.spec_path = tmp_path / "bench.evalset.json"
     client.spec_path.write_text(json.dumps(SPEC), encoding="utf-8")
@@ -230,7 +230,7 @@ def test_run_imports_the_spec_makes_the_experiments_validates_launches_and_watch
     result = runner.invoke(
         app,
         [
-            "evals",
+            "benchmarks",
             "run",
             str(fake.spec_path),
             "--agent-spec-ids",
@@ -296,7 +296,7 @@ def test_run_reuses_the_experiment_that_already_runs_the_subject(fake: FakeClien
     result = runner.invoke(
         app,
         [
-            "evals",
+            "benchmarks",
             "run",
             "evalset-1",
             "--agent-spec-ids",
@@ -316,7 +316,7 @@ def test_run_takes_models_as_subjects(fake: FakeClient):
     result = runner.invoke(
         app,
         [
-            "evals",
+            "benchmarks",
             "run",
             "evalset-1",
             "--models",
@@ -361,7 +361,7 @@ def test_a_benchmark_with_people_is_refused_before_anything_is_created(
     result = runner.invoke(
         app,
         [
-            "evals",
+            "benchmarks",
             "run",
             target,
             "--agent-spec-ids",
@@ -377,13 +377,14 @@ def test_a_benchmark_with_people_is_refused_before_anything_is_created(
 
 
 def test_run_needs_a_subject():
-    result = runner.invoke(app, ["evals", "run", "evalset-1"])
+    result = runner.invoke(app, ["benchmarks", "run", "evalset-1"])
     assert result.exit_code != 0 and "at least one subject" in result.output
 
 
 def test_validate_only_shows_the_plan_and_launches_nothing(fake: FakeClient):
     result = runner.invoke(
-        app, ["evals", "run", "evalset-1", "--agent-spec-ids", "a", "--validate-only"]
+        app,
+        ["benchmarks", "run", "evalset-1", "--agent-spec-ids", "a", "--validate-only"],
     )
     assert result.exit_code == 0, result.output
     assert (
@@ -395,14 +396,17 @@ def test_validate_only_shows_the_plan_and_launches_nothing(fake: FakeClient):
     fake.plan_ok = False
     fake.calls.clear()
     result = runner.invoke(
-        app, ["evals", "run", "evalset-1", "--agent-spec-ids", "a", "--validate-only"]
+        app,
+        ["benchmarks", "run", "evalset-1", "--agent-spec-ids", "a", "--validate-only"],
     )
     assert result.exit_code == 1 and "credits:" in result.output
 
 
 def test_a_plan_with_errors_stops_the_run(fake: FakeClient):
     fake.plan_ok = False
-    result = runner.invoke(app, ["evals", "run", "evalset-1", "--agent-spec-ids", "a"])
+    result = runner.invoke(
+        app, ["benchmarks", "run", "evalset-1", "--agent-spec-ids", "a"]
+    )
     assert result.exit_code == 1 and "would not run" in result.output
     assert "create_launch" not in _names(fake)
 
@@ -412,7 +416,9 @@ def test_a_blocked_launch_exits_one_with_its_reason(fake: FakeClient):
     fake.blocked_reason = (
         "budget_reached: 12.00 of the 12.00 credits allowed were consumed"
     )
-    result = runner.invoke(app, ["evals", "run", "evalset-1", "--agent-spec-ids", "a"])
+    result = runner.invoke(
+        app, ["benchmarks", "run", "evalset-1", "--agent-spec-ids", "a"]
+    )
     assert result.exit_code == 1, result.output
     assert "Blocked: budget_reached" in result.output
     # And the run's own reason, which the launch does not carry when every
@@ -422,7 +428,9 @@ def test_a_blocked_launch_exits_one_with_its_reason(fake: FakeClient):
 
 def test_a_deployment_where_nothing_executes_is_refused(fake: FakeClient):
     fake.executes = False
-    result = runner.invoke(app, ["evals", "run", "evalset-1", "--agent-spec-ids", "a"])
+    result = runner.invoke(
+        app, ["benchmarks", "run", "evalset-1", "--agent-spec-ids", "a"]
+    )
     assert result.exit_code != 0
     assert "Nothing is executing this launch" in str(result.exception or result.output)
     assert "/runs/launch-1" in str(result.exception or result.output)
@@ -498,7 +506,7 @@ def test_the_watch_is_never_silent(fake: FakeClient, clock: Clock):
 
 def test_launches_are_listed_read_and_cancelled(fake: FakeClient):
     listed = runner.invoke(
-        app, ["evals", "launches", "ls", "--evalset-id", "evalset-1"]
+        app, ["benchmarks", "launches", "ls", "--evalset-id", "evalset-1"]
     )
     assert listed.exit_code == 0, listed.output
     assert "launch-1" in listed.output and "completed" in listed.output
@@ -512,11 +520,11 @@ def test_launches_are_listed_read_and_cancelled(fake: FakeClient):
             "billing_entity_uid": None,
         },
     )
-    one = runner.invoke(app, ["evals", "launches", "get", "launch-1"])
+    one = runner.invoke(app, ["benchmarks", "launches", "show", "launch-1"])
     assert (
         one.exit_code == 0 and "run-1" in one.output and "/runs/launch-1" in one.output
     )
-    cancelled = runner.invoke(app, ["evals", "launches", "cancel", "launch-1"])
+    cancelled = runner.invoke(app, ["benchmarks", "launches", "cancel", "launch-1"])
     assert cancelled.exit_code == 0 and "1 run(s) cancelled" in cancelled.output
 
 
@@ -530,7 +538,7 @@ def test_subjects_lists_the_kinds_and_the_models(fake: FakeClient, monkeypatch):
         "default_model": "anthropic.claude-sonnet-4",
         "models_available": True,
     }
-    result = runner.invoke(app, ["evals", "subjects"])
+    result = runner.invoke(app, ["benchmarks", "subjects"])
     assert result.exit_code == 0, result.output
     assert (
         "agentspec" in result.output
@@ -642,5 +650,7 @@ def test_a_failed_launch_says_why_run_by_run(fake: FakeClient):
     )
     # The CLI says the same.
     fake.statuses = ["running", "failed"]
-    answer = runner.invoke(app, ["evals", "run", "evalset-1", "--agent-spec-ids", "a"])
+    answer = runner.invoke(
+        app, ["benchmarks", "run", "evalset-1", "--agent-spec-ids", "a"]
+    )
     assert "403" in answer.output and "run run-1" in answer.output

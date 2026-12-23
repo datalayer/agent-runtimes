@@ -6,9 +6,10 @@
 Implements the common Datalayer evaluators (``equals_expected``, ``equals``,
 ``contains``, ``pass_rate_threshold``) so examples, the CLI, and integrations
 can grade *real* agent outputs instead of fabricating scores. Evaluator names
-mirror the evaluator catalog (see ``agent_runtimes/specs/evals``); unknown names
-degrade gracefully to a skipped record so callers never crash on an unsupported
-evaluator.
+mirror the evaluator catalog (see ``agent_runtimes/specs/evals``). An evaluator
+the runner cannot execute is an error that names it
+(:class:`UnexecutableEvaluatorError`), raised before anything is graded: a case
+is never passed by an evaluator that did not run.
 """
 
 from __future__ import annotations
@@ -493,6 +494,54 @@ REPORT_EVALUATORS: dict[str, ReportEvaluator] = {
 }
 
 
+class UnexecutableEvaluatorError(ValueError):
+    """Evaluators the runner cannot execute, named.
+
+    ``names`` lists them as the spec spelled them.
+    """
+
+    def __init__(self, names: list[str], *, source: str = "") -> None:
+        self.names = sorted(set(names))
+        where = f"{source}: " if source else ""
+        super().__init__(
+            f"{where}{', '.join(self.names)} cannot be executed. "
+            f"Executable case evaluators: {', '.join(sorted(CASE_EVALUATORS))}; "
+            f"report evaluators: {', '.join(sorted(REPORT_EVALUATORS))}."
+        )
+
+
+def unexecutable_evaluators(spec: dict[str, Any]) -> list[str]:
+    """The evaluators an evalset spec names that the runner cannot execute.
+
+    Case and evalset evaluators are looked up in :data:`CASE_EVALUATORS`,
+    report evaluators in :data:`REPORT_EVALUATORS`, names compared as the
+    service compares them (lower case, ``-`` read as ``_``).
+    """
+    unknown: list[str] = []
+
+    def collect(refs: Any, allowed: dict[str, Any]) -> None:
+        for ref in refs if isinstance(refs, list) else []:
+            if (
+                isinstance(ref, dict)
+                and _normalize_name(ref.get("name")) not in allowed
+            ):
+                unknown.append(str(ref.get("name") or "(unnamed)"))
+
+    collect(spec.get("evalset_evaluators"), CASE_EVALUATORS)
+    collect(spec.get("report_evaluators"), REPORT_EVALUATORS)
+    for case in spec.get("cases") or []:
+        if isinstance(case, dict):
+            collect(case.get("evaluators"), CASE_EVALUATORS)
+    return sorted(set(unknown))
+
+
+def require_executable_evaluators(spec: dict[str, Any], *, source: str = "") -> None:
+    """Raise :class:`UnexecutableEvaluatorError` when the spec names an evaluator that cannot run."""
+    unknown = unexecutable_evaluators(spec)
+    if unknown:
+        raise UnexecutableEvaluatorError(unknown, source=source)
+
+
 def run_case_evaluators(
     *,
     output: Any,
@@ -504,8 +553,10 @@ def run_case_evaluators(
     Returns ``{"passed": bool, "score": float, "evaluators": [...]}``. A case
     passes when every applicable evaluator passes; the score is the mean of the
     evaluator scores (and defaults to ``1.0`` when no evaluator applies).
-    Unsupported evaluators are recorded as ``skipped`` and ignored.
+    Raises :class:`UnexecutableEvaluatorError` naming any evaluator the runner
+    cannot execute, before grading with the others.
     """
+    require_executable_evaluators({"evalset_evaluators": evaluators or []})
     records: list[dict[str, Any]] = []
     scores: list[float] = []
     passed_all = True
@@ -515,10 +566,7 @@ def run_case_evaluators(
             continue
         name = _normalize_name(evaluator.get("name"))
         arguments = evaluator.get("arguments") or {}
-        func = CASE_EVALUATORS.get(name)
-        if func is None:
-            records.append({"name": name or "evaluator", "skipped": True})
-            continue
+        func = CASE_EVALUATORS[name]
         outcome = func(output, expected, arguments)
         outcome_passed = bool(outcome.get("passed"))
         outcome_score = float(outcome.get("score", 1.0 if outcome_passed else 0.0))
@@ -559,8 +607,16 @@ def evaluate_run(
     report-level evaluators run once over the resulting case outcomes. The
     returned metrics mirror the synthetic shape (``case_results`` and
     ``evaluator_results``) so the UI and report render real and synthetic runs
-    identically.
+    identically. Raises :class:`UnexecutableEvaluatorError` naming every
+    evaluator the runner cannot execute, before any case is graded.
     """
+    require_executable_evaluators(
+        {
+            "evalset_evaluators": evalset_evaluators or [],
+            "report_evaluators": report_evaluators or [],
+            "cases": cases,
+        }
+    )
     evalset_evaluators = [
         item for item in (evalset_evaluators or []) if isinstance(item, dict)
     ]
@@ -677,18 +733,7 @@ def evaluate_run(
 
     for evaluator in report_evaluators:
         name = str(evaluator.get("name") or "evaluator")
-        func = REPORT_EVALUATORS.get(_normalize_name(evaluator.get("name")))
-        if func is None:
-            evaluator_results.append(
-                {
-                    "name": name,
-                    "scope": "report",
-                    "score": None,
-                    "passed": False,
-                    "summary": f"{name} not executed (unsupported)",
-                }
-            )
-            continue
+        func = REPORT_EVALUATORS[_normalize_name(evaluator.get("name"))]
         outcome = func(case_results, evaluator.get("arguments") or {})
         entry: dict[str, Any] = {
             "name": name,

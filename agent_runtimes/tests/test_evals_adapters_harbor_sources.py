@@ -165,7 +165,10 @@ class TestWhatASourceNames:
     def test_a_remote_job_says_how_to_fetch_it(self):
         [refused] = _source_capabilities({"remote": ["--git u --commit c"]})
         assert refused.code == "remote_source_not_fetched"
-        assert "evals adapters inspect harbor --git u --commit c" in refused.reason
+        assert (
+            "agent benchmarks adapters inspect harbor --git u --commit c"
+            in refused.reason
+        )
 
     def test_a_task_the_dataset_names_and_the_source_lacks(self):
         ref = {"name": "o/t", "digest": DIGEST, "path": "", "held_digest": ""}

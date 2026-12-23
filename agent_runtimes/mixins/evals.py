@@ -369,22 +369,6 @@ class EvalsMixin:
             account_uid=account_uid,
         )
 
-    def evals_set_eval_public(
-        self,
-        evalset_id: str,
-        *,
-        is_public: bool,
-        billing_entity_uid: Optional[str] = None,
-        account_uid: Optional[str] = None,
-    ) -> dict[str, Any]:
-        return self._evals_request(
-            f"/evalsets/{evalset_id}/public",
-            method="PATCH",
-            json_body={"is_public": bool(is_public)},
-            billing_entity_uid=billing_entity_uid,
-            account_uid=account_uid,
-        )
-
     def evals_get_public_eval(
         self,
         evalset_id: str,
@@ -394,6 +378,209 @@ class EvalsMixin:
             method="GET",
         )
         return response.json()
+
+    def evals_clone_eval(
+        self,
+        evalset_id: str,
+        *,
+        name: Optional[str] = None,
+        derivation: str = "fork",
+        billing_entity_uid: Optional[str] = None,
+        account_uid: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Take a benchmark into the account: `fork` to change it, `compare` to run it."""
+        body: dict[str, Any] = {"derivation": derivation}
+        if name:
+            body["name"] = name
+        return self._evals_request(
+            f"/evalsets/{evalset_id}/clone",
+            method="POST",
+            json_body=body,
+            billing_entity_uid=billing_entity_uid,
+            account_uid=account_uid,
+        )
+
+    def evals_list_versions(
+        self,
+        evalset_id: str,
+        *,
+        limit: int = 100,
+        offset: int = 0,
+        billing_entity_uid: Optional[str] = None,
+        account_uid: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Every version of a benchmark's definition, newest first."""
+        return self._evals_request(
+            f"/evalsets/{evalset_id}/versions",
+            method="GET",
+            params={"limit": limit, "offset": offset},
+            billing_entity_uid=billing_entity_uid,
+            account_uid=account_uid,
+        )
+
+    def evals_compare_launches(
+        self,
+        evalset_id: str,
+        *,
+        launch_ids: Optional[list[str]] = None,
+        billing_entity_uid: Optional[str] = None,
+        account_uid: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Launches of one benchmark side by side, the first named the baseline."""
+        return self._evals_request(
+            f"/evalsets/{evalset_id}/comparison",
+            method="GET",
+            params={"launches": ",".join(launch_ids or [])},
+            billing_entity_uid=billing_entity_uid,
+            account_uid=account_uid,
+        )
+
+    def evals_get_public_leaderboard(self, evalset_id: str) -> dict[str, Any]:
+        """The subjects that ran a published benchmark, best first: published runs only."""
+        return self._evals_request(
+            f"/public/evalsets/{evalset_id}/leaderboard", method="GET"
+        )
+
+    def evals_list_cases(
+        self,
+        evalset_id: str,
+        *,
+        billing_entity_uid: Optional[str] = None,
+        account_uid: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """The cases (tasks) of a benchmark."""
+        return self._evals_request(
+            f"/evalsets/{evalset_id}/cases",
+            method="GET",
+            billing_entity_uid=billing_entity_uid,
+            account_uid=account_uid,
+        )
+
+    def evals_create_case(
+        self,
+        evalset_id: str,
+        *,
+        name: str,
+        inputs: Optional[dict[str, Any]] = None,
+        expected_output: Any = None,
+        evaluators: Optional[list[dict[str, Any]]] = None,
+        metadata: Optional[dict[str, Any]] = None,
+        billing_entity_uid: Optional[str] = None,
+        account_uid: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Add a case (task) to a benchmark."""
+        return self._evals_request(
+            f"/evalsets/{evalset_id}/cases",
+            method="POST",
+            json_body={
+                "name": name,
+                "inputs": inputs or {},
+                "expected_output": expected_output,
+                "evaluators": evaluators or [],
+                "metadata": metadata or {},
+            },
+            billing_entity_uid=billing_entity_uid,
+            account_uid=account_uid,
+        )
+
+    def evals_update_case(
+        self,
+        evalset_id: str,
+        case_id: str,
+        *,
+        changes: dict[str, Any],
+        billing_entity_uid: Optional[str] = None,
+        account_uid: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Change a case: only the fields given are sent, the rest stay."""
+        return self._evals_request(
+            f"/evalsets/{evalset_id}/cases/{case_id}",
+            method="PATCH",
+            json_body=changes,
+            billing_entity_uid=billing_entity_uid,
+            account_uid=account_uid,
+        )
+
+    def evals_delete_case(
+        self,
+        evalset_id: str,
+        case_id: str,
+        *,
+        billing_entity_uid: Optional[str] = None,
+        account_uid: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Remove a case from a benchmark."""
+        return self._evals_request(
+            f"/evalsets/{evalset_id}/cases/{case_id}",
+            method="DELETE",
+            billing_entity_uid=billing_entity_uid,
+            account_uid=account_uid,
+        )
+
+    def evals_list_publications(
+        self,
+        evalset_id: str,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+        billing_entity_uid: Optional[str] = None,
+        account_uid: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Every package published of a benchmark, withdrawn ones included."""
+        return self._evals_request(
+            f"/evalsets/{evalset_id}/publications",
+            method="GET",
+            params={"limit": limit, "offset": offset},
+            billing_entity_uid=billing_entity_uid,
+            account_uid=account_uid,
+        )
+
+    def evals_publish_package(
+        self,
+        evalset_id: str,
+        *,
+        launch_ids: Optional[list[str]] = None,
+        report_id: str = "",
+        comment_uids: Optional[list[str]] = None,
+        decision_uids: Optional[list[str]] = None,
+        note: str = "",
+        version: Optional[int] = None,
+        billing_entity_uid: Optional[str] = None,
+        account_uid: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Publish a package: the immutable snapshot the leaderboard counts."""
+        body: dict[str, Any] = {
+            "launch_ids": list(launch_ids or []),
+            "report_id": report_id,
+            "comment_uids": list(comment_uids or []),
+            "decision_uids": list(decision_uids or []),
+            "note": note,
+        }
+        if version is not None:
+            body["version"] = version
+        return self._evals_request(
+            f"/evalsets/{evalset_id}/publications",
+            method="POST",
+            json_body=body,
+            billing_entity_uid=billing_entity_uid,
+            account_uid=account_uid,
+        )
+
+    def evals_withdraw_publication(
+        self,
+        evalset_id: str,
+        publication_id: str,
+        *,
+        billing_entity_uid: Optional[str] = None,
+        account_uid: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Take a package out of the library; what it holds stays as written."""
+        return self._evals_request(
+            f"/evalsets/{evalset_id}/publications/{publication_id}",
+            method="DELETE",
+            billing_entity_uid=billing_entity_uid,
+            account_uid=account_uid,
+        )
 
     def evals_list_experiments(
         self,
@@ -524,6 +711,36 @@ class EvalsMixin:
             account_uid=account_uid,
         )
 
+    def evals_delete_run(
+        self,
+        run_id: str,
+        *,
+        billing_entity_uid: Optional[str] = None,
+        account_uid: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Remove a run."""
+        return self._evals_request(
+            f"/runs/{run_id}",
+            method="DELETE",
+            billing_entity_uid=billing_entity_uid,
+            account_uid=account_uid,
+        )
+
+    def evals_cancel_run(
+        self,
+        run_id: str,
+        *,
+        billing_entity_uid: Optional[str] = None,
+        account_uid: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Stop a run: its execution is stopped and it ends cancelled."""
+        return self._evals_request(
+            f"/runs/{run_id}/cancel",
+            method="POST",
+            billing_entity_uid=billing_entity_uid,
+            account_uid=account_uid,
+        )
+
     def evals_list_case_results(
         self,
         run_id: str,
@@ -569,9 +786,13 @@ class EvalsMixin:
         passed: Optional[bool] = None,
         attributes: Optional[dict[str, Any]] = None,
         created_at: Optional[str] = None,
+        experiment_id: Optional[str] = None,
+        evalset_id: Optional[str] = None,
+        case_id: Optional[str] = None,
         billing_entity_uid: Optional[str] = None,
         account_uid: Optional[str] = None,
     ) -> dict[str, Any]:
+        """One evaluated event of a live target; bound to an experiment, it is graded and counted."""
         body: dict[str, Any] = {
             "target_id": target_id,
             "target_type": target_type,
@@ -589,6 +810,13 @@ class EvalsMixin:
             body["passed"] = passed
         if created_at is not None:
             body["created_at"] = created_at
+        for key, value in (
+            ("experiment_id", experiment_id),
+            ("evalset_id", evalset_id),
+            ("case_id", case_id),
+        ):
+            if value:
+                body[key] = value
         return self._evals_request(
             "/live/events",
             method="POST",
@@ -636,6 +864,36 @@ class EvalsMixin:
             params["evaluator_name"] = evaluator_name
         return self._evals_request(
             "/live/events",
+            method="GET",
+            params=params,
+            billing_entity_uid=billing_entity_uid,
+            account_uid=account_uid,
+        )
+
+    def evals_list_live_alerts(
+        self,
+        *,
+        target_id: Optional[str] = None,
+        target_type: Optional[str] = None,
+        experiment_id: Optional[str] = None,
+        launch_id: Optional[str] = None,
+        window: str = "24h",
+        limit: int = 50,
+        billing_entity_uid: Optional[str] = None,
+        account_uid: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """The alerts the rolling windows raised: failure spikes and drifts."""
+        params: dict[str, Any] = {"window": window, "limit": limit}
+        for key, value in (
+            ("target_id", target_id),
+            ("target_type", target_type),
+            ("experiment_id", experiment_id),
+            ("launch_id", launch_id),
+        ):
+            if value:
+                params[key] = value
+        return self._evals_request(
+            "/live/alerts",
             method="GET",
             params=params,
             billing_entity_uid=billing_entity_uid,

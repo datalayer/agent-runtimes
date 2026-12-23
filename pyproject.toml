@@ -427,7 +427,7 @@ module = "agent_runtimes.handlers.chat.*"
 disable_error_code = ["attr-defined"]
 
 [[tool.mypy.overrides]]
-module = "agent_runtimes.commands.evals"
+module = "agent_runtimes.commands.benchmarks.*"
 ignore_errors = true
 
 [[tool.mypy.overrides]]

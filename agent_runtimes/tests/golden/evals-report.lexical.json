@@ -7015,7 +7015,7 @@
             "format": 16,
             "mode": "normal",
             "style": "",
-            "text": "datalayer evals runs launch --experiment-id experiment-1 --run-mode batch",
+            "text": "datalayer benchmarks runs launch --experiment-id experiment-1 --run-mode batch",
             "type": "text",
             "version": 1
           }

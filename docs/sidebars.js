@@ -53,6 +53,12 @@ const sidebars = {
       link: { type: 'doc', id: 'scenes/index' },
       items: ['scenes/stages', 'scenes/benchmark-stages'],
     },
+    {
+      type: 'category',
+      label: 'Benchmarks',
+      link: { type: 'doc', id: 'benchmarks/index' },
+      items: ['benchmarks/cli', 'benchmarks/publish'],
+    },
     { type: 'doc', id: 'cli/index', label: 'Agent CLI' },
     { type: 'doc', id: 'plugins/index', label: 'Plugins' },
     {

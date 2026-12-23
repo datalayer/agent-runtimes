@@ -1,0 +1,67 @@
+---
+title: Benchmarks
+---
+
+# Benchmarks
+
+```mermaid
+flowchart LR
+  B[Benchmark<br/>a versioned suite] --> C[Cases<br/>the tasks]
+  C --> E[Evals<br/>from the catalogue]
+  E --> R[Runs<br/>experiments, launched]
+  R --> P[Report<br/>launches compared]
+  P --> L[Leaderboard<br/>published packages]
+```
+
+A **benchmark** is a versioned suite of **cases** (its tasks). Each case is
+graded by **evals** from the catalogue. **Experiments** run the benchmark,
+one subject each (an agentspec, a model), as **launches** of **runs**. A
+**report** compares them, and a **publication** feeds the benchmark's
+**leaderboard**.
+
+## A benchmark and an eval
+
+The two words name different things, and the CLI keeps them apart.
+
+| | Benchmark | Eval |
+| --- | --- | --- |
+| What it is | A suite of tasks on Datalayer, owned by an account | One comparison of the catalogue: `contains`, `equals`, `equals-expected`, `llm-judge`, `max-duration`... |
+| Where it lives | The AI Agents service, versioned | The eval specs of [agentspecs](https://agentspecs.datalayer.tech), the same for everybody |
+| What it grades | A subject, over all of its tasks | One task's answer (a case eval), or a whole run (a report eval) |
+| In the product | `/benchmarks` | `/benchmarks/evals`, the Evals tab |
+| In the CLI | `agent benchmarks …` | `agent benchmarks evals …` |
+
+A benchmark names the evals that grade it: on each case (`evaluators` of the
+case), on the whole suite (`evalset_evaluators`) and on the report
+(`report_evaluators`). An eval of the catalogue that is not executable yet is
+listed, never offered: an imported spec that names one has it dropped, and
+named.
+
+## The parts
+
+- **Cases**: what the subject is asked (`inputs`), what it should answer
+  (`expected_output`) and the evals that grade the answer. Every change to
+  the cases makes a new **version**; a launch records the version it ran.
+- **Experiments**: one subject on the benchmark. `agent benchmarks run`
+  makes one per subject given and reuses the one that already runs it.
+- **Launches and runs**: a launch is one submission across experiments,
+  executed by the platform on a pool of sandboxes, graded, and billed in
+  credits; each experiment's part of it is a run.
+- **Reports and comparisons**: `compare` puts launches side by side (per
+  launch, per subject, and which tasks went from passing to failing or back);
+  `report` compares the experiments of a benchmark.
+- **Publications and the leaderboard**: see [Publish](./publish.mdx).
+- **Live monitoring**: an agent in production reports evaluated events; each
+  target is read in rolling windows, which raise alerts on failure spikes and
+  drifts.
+
+## A benchmark with people
+
+A benchmark whose cases are conversations between people and an agent is
+played on a [Stage](../scenes/benchmark-stages.mdx), not launched:
+`agent benchmarks run` refuses it and names `agent stages rehearse`.
+
+## Next
+
+- [The benchmarks CLI](./cli.mdx), command by command.
+- [Publish, publications and the leaderboard](./publish.mdx).
