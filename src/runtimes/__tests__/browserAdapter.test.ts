@@ -19,7 +19,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { simulateReadableStream } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 
-import { BrowserAgentAdapter } from '../../protocols/BrowserAgentAdapter';
+import {
+  BrowserAgentAdapter,
+  OUTPUT_LIMIT_REACHED,
+} from '../../protocols/BrowserAgentAdapter';
+import { conversationEventsOf } from '../../portable/adapterEvents';
+import { emptyConversation } from '../../portable/conversation';
 import type { ChatMessage } from '../../types/messages';
 import type { FrontendToolDefinition } from '../../types/tools';
 
@@ -224,6 +229,65 @@ describe('the browser adapter as a protocol adapter', () => {
       success: true,
       result: { cells: 31 },
     });
+  });
+
+  it('shows a tool call cut at the output limit as failed, and says the limit was reached', async () => {
+    // What a whole deck in one call did under a 4096-token cap: the arguments
+    // stop mid-JSON, the SDK hands them over as raw text, and the chat's
+    // protocol refused the event ("arguments are not an object").
+    const handler = vi.fn(async () => ({ ok: true }));
+    const tools: FrontendToolDefinition[] = [
+      {
+        name: 'writeDeck',
+        description: 'Write the deck.',
+        parameters: {
+          type: 'object',
+          properties: { yaml: { type: 'string' } },
+          required: ['yaml'],
+        },
+        handler,
+      },
+    ];
+
+    const events = await turn(
+      modelStreaming([
+        {
+          type: 'tool-call',
+          toolCallId: 'call-cut',
+          toolName: 'writeDeck',
+          input: '{"yaml": "slides:\\n  - title: Functional an',
+        },
+        { ...FINISH, finishReason: { unified: 'length', raw: 'max_tokens' } },
+      ]),
+      tools,
+    );
+
+    expect(handler).not.toHaveBeenCalled();
+
+    const call = events.find(event => event.type === 'tool-call');
+    expect(call.toolCall).toMatchObject({
+      toolCallId: 'call-cut',
+      toolName: 'writeDeck',
+      args: {},
+      argsComplete: true,
+    });
+    // Every event the chat is handed reads under the conversation protocol.
+    const state = emptyConversation();
+    for (const event of events) {
+      expect(() => conversationEventsOf(event, state)).not.toThrow();
+    }
+
+    const result = events.find(event => event.type === 'tool-result');
+    expect(result.toolResult).toMatchObject({
+      toolCallId: 'call-cut',
+      success: false,
+    });
+    expect(result.toolResult.error).toBeTruthy();
+
+    const errors = events.filter(event => event.type === 'error');
+    expect(errors.map(event => event.error.message)).toContain(
+      OUTPUT_LIMIT_REACHED,
+    );
   });
 
   it('keeps what the model says after a tool call in its own message', async () => {
