@@ -25,9 +25,9 @@ FROM python:${PYTHON_VERSION}-slim
 # The agent-runtimes release, and its extras: aws (Bedrock models and the
 # AgentCore control plane), a2a (the team seat on 9000), ui (AG-UI, which
 # /invocations speaks, and ACP), openai (models through Datalayer's
-# ai-inference). 1.13.87 is the first release whose command is
+# ai-inference). 1.13.88 is the first release whose command is
 # `agent-runtimes run`.
-ARG AGENT_RUNTIMES_VERSION=1.13.87
+ARG AGENT_RUNTIMES_VERSION=1.13.88
 ARG AGENT_RUNTIMES_EXTRAS=aws,a2a,ui,openai
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

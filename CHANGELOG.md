@@ -7,6 +7,12 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.88
+
+- **A long tool call is no longer cut:** an agent running in the page asks for its model's own output limit from the catalogue with each run; a whole deck or document written in one call stopped at 4096 tokens, mid-arguments.
+- **A cut call says so:** a tool call the model did not finish shows as failed and the chat says the output limit was reached, where it refused the event ("arguments are not an object").
+- **`agent approvals ls` reads in a narrow terminal**, and ends with the commands to approve or reject.
+
 ## 1.13.87
 
 - What 1.13.86 carries: its release stopped in its tests and published nothing. A session a schedule woke had stopped recording what woke it (the turn's own start opened the record first); the opening turn now carries it.
