@@ -7,6 +7,15 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.82
+
+- **`agent run`, not `serve`:** the command that serves an agent is `agent run local:<spec>` (on this machine) or `agent run cloud:<spec>` (on Datalayer), and `agent-runtimes run`, `python -m agent_runtimes run`; `serve` is no command and has no alias (`agent server` is agent-server's group). Every launcher follows: the Kagent bridge, the client, the ATE template, the images' commands (the ATE and AgentCore images default to this release), the npm scripts and the Makefile; the portable's local runtime starts `agent run` and needs 1.13.82 or later.
+- **`agent teams`:** agent-teams 1.1.7 adds its program to `agent` through the `agent.cli` plugin group, as agent-ready and agent-server do.
+- **Sessions table:** the Agent column first, then Agent UID and Session UID (`agent sessions ls`, the `agents` picker, the start screen).
+- **`agent about`** says the tagline once, as the home page's hero: Collaborative AI agents for teams, then Work with your team in the same agent session; the welcome's footer and the server's about brand say the same.
+- **Spaces:** a deck opened from a space is saved back as YAML (`Content-Type: application/yaml`), as Spacer keeps it; an item's content is read through Spacer with the caller's token, never from its CDN address.
+- Requires agentspecs 0.5.41, agent-teams 1.1.7 and datalayer-agent-shield 0.2.39.
+
 ## 1.13.81
 
 - An always-on runtime's page is its owner's: a call carrying the owner's own Datalayer token (the runtime's owner, or its deployment's) reaches every route, the chat, the history and the tool approvals included. What the runtime or its sandbox hold (the sandbox's token, the runtime's token, a harness handle, a skill call, the pod's secret) opens nothing more than before; anybody else keeps the agent's own routes.
