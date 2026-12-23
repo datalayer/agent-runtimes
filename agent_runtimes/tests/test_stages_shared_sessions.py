@@ -20,6 +20,7 @@ catalogue reads it (`play_of_evalset`).
 from __future__ import annotations
 
 import asyncio
+import base64
 import copy
 import json
 import re
@@ -40,6 +41,7 @@ from agent_runtimes.agent.stages.desks import (
     CloudDesk,
     DeskRefused,
     LocalDesk,
+    persona_tokens,
     unsigned_token,
 )
 from agent_runtimes.commands.stages import app
@@ -501,9 +503,24 @@ ADDRESS = "https://ai-agents.test/api/ai-agents/v1/agents/deployments/at/shared/
 AGENT = "01JABCDEFGHJKMNPQRSTVWXYZ0"
 RUNTIME = "https://runtime.test"
 SESSIONS = f"{RUNTIME}/api/v1/agents/{AGENT}/sessions"
-KEYS = {"sarah": unsigned_token("uid-sarah"), "leo": unsigned_token("uid-leo")}
-WHO = {key: f"uid-{person}" for person, key in KEYS.items()}
+
+
+def task_key(subject: str) -> str:
+    """A key granted to the agent's A2A route: a task grant's token in a person's name, unsigned."""
+    body = json.dumps(
+        {"sub": subject, "task_grant_uid": f"grant-{subject}", "task_id": "a2a:rt:x:1"}
+    )
+    return "h." + base64.urlsafe_b64encode(body.encode()).decode().rstrip("=") + ".s"
+
+
+#: Each person's key granted to the A2A route, and their own token, as they hold it signed in.
+KEYS = {"sarah": task_key("uid-sarah"), "leo": task_key("uid-leo")}
+TOKENS = {"sarah": unsigned_token("uid-sarah"), "leo": unsigned_token("uid-leo")}
+WHO = {token: f"uid-{person}" for person, token in TOKENS.items()}
 OWNER = "uid-sarah"
+#: What the platform answers a token narrowed to a task on a route that takes none
+#: (`datalayer_common.narrowed_tokens.NARROWED_REFUSED`), whoever holds it.
+NARROWED = "This token is narrowed (task): this route does not take it."
 
 
 def _stream(events: List[Dict[str, Any]]) -> httpx.Response:
@@ -528,6 +545,7 @@ class Runtime:
         self.rules: List[tuple[str, str, Dict[str, Any]]] = []
         self.rule_status = 403
         self.broken = False
+        self.narrowed: List[tuple[str, str]] = []
 
     def _refuse(self, status: int, detail: str) -> httpx.Response:
         return httpx.Response(status, json={"detail": detail})
@@ -558,7 +576,13 @@ class Runtime:
         params: Any = None,
     ) -> httpx.Response:
         """One call of the runtime, as `RuntimePlace` makes it."""
-        who = WHO[(headers or {})["Authorization"].removeprefix("Bearer ")]
+        bearer = (headers or {})["Authorization"].removeprefix("Bearer ")
+        if bearer in KEYS.values():
+            # The runtime asks ai-agents whether the caller may hold a session, with
+            # the caller's token: a key granted to the A2A route is refused there.
+            self.narrowed.append((method, url))
+            return self._refuse(403, NARROWED)
+        who = WHO[bearer]
         assert url.startswith(SESSIONS), url
         path = url[len(SESSIONS) :]
         self.asked.append((who, method, path))
@@ -599,7 +623,11 @@ class Runtime:
 
     def route(self, request: httpx.Request) -> httpx.Response:
         """Agent Server's permissions route: the owner's to write."""
-        who = WHO[request.headers["Authorization"].removeprefix("Bearer ")]
+        bearer = request.headers["Authorization"].removeprefix("Bearer ")
+        if bearer in KEYS.values():
+            self.narrowed.append((request.method, str(request.url)))
+            return httpx.Response(403, json={"detail": NARROWED})
+        who = WHO[bearer]
         self.rules.append((who, request.url.path, json.loads(request.content)))
         if who != OWNER:
             if self.rule_status >= 500:
@@ -623,6 +651,7 @@ def cloud_desk(benchmark: Any, runtime: Runtime, **more: Any) -> CloudDesk:
         "organization_uid": "org-1",
         "team_uids": {"Collaborators": "team-1"},
         "settle": 0.0,
+        "tokens": TOKENS,
         **more,
     }
     return CloudDesk(
@@ -755,6 +784,83 @@ def test_on_datalayer_a_rule_needs_the_uid_of_the_layer_it_is_set_on() -> None:
         turn.says for turn in judged.turns
     )
     assert runtime.rules == []
+
+
+@pytest.mark.parametrize("case", SESSION_CASES)
+def test_on_datalayer_a_session_turn_is_never_played_with_the_key_granted_to_the_a2a_route(
+    case: str,
+) -> None:
+    # The first live rehearsal (run1, 23 December 2026): each person held only a key granted
+    # to the A2A route, which the platform refuses on the session routes ("This token is
+    # narrowed (task)"), and the refusal was read as the person's.
+    benchmark, runtime = benchmark_of(), Runtime()
+    judged = play(benchmark, case, cloud_desk(benchmark, runtime, tokens={}))
+    assert judged.state != "passed"
+    said = " ".join(turn.says for turn in judged.turns)
+    assert "talks in a session with their own token" in said
+    assert "--persona-token" in said and "DATALAYER_STAGE_PERSONA_TOKEN_" in said
+    # Nothing was sent: neither with the key in the token's place, nor at all.
+    assert runtime.asked == [] and runtime.narrowed == []
+
+
+def test_on_datalayer_a_person_with_no_token_of_their_own_does_not_play_their_session_turns() -> (
+    None
+):
+    benchmark, runtime = benchmark_of(), Runtime()
+    desk = cloud_desk(benchmark, runtime, tokens={"sarah": TOKENS["sarah"]})
+    judged = play(benchmark, "sarah-joins-leos-session", desk)
+    assert judged.state != "passed"
+    assert "Leo talks in a session with their own token" in judged.turns[0].says
+    assert "DATALAYER_STAGE_PERSONA_TOKEN_LEO" in judged.turns[0].says
+    assert all(who == "uid-sarah" for who, _, _ in runtime.asked)
+    assert runtime.narrowed == []
+
+
+def test_on_datalayer_a_rule_refused_to_a_narrowed_key_is_not_leos_refusal() -> None:
+    # Agent Server refuses a key narrowed to a task whoever holds it: sent in the place of
+    # Leo's own token, the turn would pass on a refusal that says nothing of what Leo may do.
+    benchmark, runtime = benchmark_of(), Runtime()
+
+    def rules_only(evalset: Dict[str, Any]) -> None:
+        case = case_of(evalset, "leo-changes-no-rule")
+        case["inputs"]["turns"] = case["inputs"]["turns"][:2]
+        case["expected_output"] = {"decisions": []}
+
+    benchmark = benchmark_of(rules_only)
+    judged = play(
+        benchmark, "leo-changes-no-rule", cloud_desk(benchmark, runtime, tokens={})
+    )
+    assert judged.state != "passed"
+    assert "Leo sets a rule with their own token" in judged.turns[0].says
+    assert runtime.rules == [] and runtime.narrowed == []
+
+
+def test_persona_tokens_come_from_the_option_or_the_environment() -> None:
+    tokens = persona_tokens(
+        ["leo=leo-token"],
+        ["sarah", "leo"],
+        environ={
+            "DATALAYER_STAGE_PERSONA_TOKEN_SARAH": "sarah-token",
+            # A key granted to the A2A route is no token of the person's own.
+            "DATALAYER_STAGE_PERSONA_KEY_LEO": "leo-key",
+        },
+    )
+    assert tokens == {"sarah": "sarah-token", "leo": "leo-token"}
+    assert persona_tokens([], ["sarah", "leo"], environ={}) == {}
+    with pytest.raises(ValueError, match="--persona-token takes id=TOKEN"):
+        persona_tokens(["leo"], ["sarah", "leo"], environ={})
+    with pytest.raises(
+        ValueError, match="'nadia', who is not a person of the benchmark"
+    ):
+        persona_tokens(["nadia=x"], ["sarah", "leo"], environ={})
+
+
+def test_persona_token_is_for_the_cloud() -> None:
+    refused = CliRunner().invoke(
+        app, ["rehearse", "shared-sessions", "--persona-token", "leo=t"]
+    )
+    assert refused.exit_code != 0
+    assert "--persona-token is for --cloud" in _plain(refused.output)
 
 
 @pytest.mark.parametrize(

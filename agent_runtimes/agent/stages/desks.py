@@ -20,7 +20,8 @@ is no approver, or who approves their own call) leaves the call held.
   team's, their own. A held call is pydantic-ai's deferred call, resumed on
   its settlement;
 - `CloudDesk`, on Datalayer: the agent served over A2A, asked with each
-  person's key in a conversation of their own (``contextId``), a new one
+  person's key — one granted to the agent's A2A route, which takes no other
+  — in a conversation of their own (``contextId``), a new one
   for each case; a held call is read with the asker's key — the agent's own
   approval ai-agents keeps pending (``GET
   /api/ai-agents/v1/tool-approvals?agent_id=…``), or a call the gateway
@@ -47,10 +48,14 @@ pause, the resume of an open session, a rule that is not theirs to set.
   else, their own. A rule is set by an owner, or by a person on their own
   layer (``agent_shield.policy.edited_rules``);
 - on Datalayer a session is the runtime's (`agent_runtimes.sessions.places.RuntimePlace`,
-  ``/api/v1/agents/{agent_uid}/sessions`` with each person's key): the
-  runtime says who may. A rule is set at Agent Server
+  ``/api/v1/agents/{agent_uid}/sessions``), reached with each person's **own
+  token**, as they hold it signed in: the runtime says who may. A rule is set
+  at Agent Server
   (``PUT /api/ai-agents/v1/server/permissions/{level}/{subject}/{tool}``)
-  with the person's key. The sessions a case opened are deleted as it ends.
+  with the person's own token too. A key granted to the A2A route reaches
+  neither: the platform refuses a token narrowed to a task on both, whoever
+  holds it, which would read as the person refused. The sessions a case
+  opened are deleted as it ends.
 """
 
 from __future__ import annotations
@@ -109,6 +114,10 @@ DENIED_STATUSES = (401, 403, 404, 409, 422)
 PERSONA_KEY_VARIABLE = "DATALAYER_STAGE_PERSONA_KEY_"
 
 
+#: The variable a person's own token is read from: ``DATALAYER_STAGE_PERSONA_TOKEN_<ID>``.
+PERSONA_TOKEN_VARIABLE = "DATALAYER_STAGE_PERSONA_TOKEN_"
+
+
 def persona_key_variable(person_id: str) -> str:
     """Name the variable a person's key is read from.
 
@@ -123,6 +132,52 @@ def persona_key_variable(person_id: str) -> str:
         ``DATALAYER_STAGE_PERSONA_KEY_<ID>``.
     """
     return PERSONA_KEY_VARIABLE + person_id.upper().replace("-", "_")
+
+
+def persona_token_variable(person_id: str) -> str:
+    """Name the variable a person's own token is read from.
+
+    Parameters
+    ----------
+    person_id : str
+        The person's id.
+
+    Returns
+    -------
+    str
+        ``DATALAYER_STAGE_PERSONA_TOKEN_<ID>``.
+    """
+    return PERSONA_TOKEN_VARIABLE + person_id.upper().replace("-", "_")
+
+
+def _persona_values(
+    given: Sequence[str],
+    persons: Sequence[str],
+    environ: Optional[Mapping[str, str]],
+    option: str,
+    takes: str,
+    variable: Callable[[str], str],
+) -> Dict[str, str]:
+    """Read one value per person: what the option said, each ``id=VALUE``, else their variable."""
+    env = os.environ if environ is None else environ
+    values: Dict[str, str] = {}
+    for person in persons:
+        value = env.get(variable(person), "").strip()
+        if value:
+            values[person] = value
+    for item in given:
+        if "=" not in item:
+            raise ValueError(f"{option} takes {takes}, not {item.split('=')[0]!r}.")
+        person, value = item.split("=", 1)
+        person = person.strip()
+        if person not in persons:
+            raise ValueError(
+                f"{option} names '{person}', who is not a person of the benchmark: "
+                + ", ".join(persons)
+                + "."
+            )
+        values[person] = value.strip()
+    return values
 
 
 def persona_keys(
@@ -151,25 +206,45 @@ def persona_keys(
     ValueError
         An item that is not ``id=KEY``, or names nobody of the benchmark.
     """
-    env = os.environ if environ is None else environ
-    keys: Dict[str, str] = {}
-    for person in persons:
-        value = env.get(persona_key_variable(person), "").strip()
-        if value:
-            keys[person] = value
-    for item in given:
-        if "=" not in item:
-            raise ValueError(f"--persona-key takes id=KEY, not {item.split('=')[0]!r}.")
-        person, key = item.split("=", 1)
-        person = person.strip()
-        if person not in persons:
-            raise ValueError(
-                f"--persona-key names '{person}', who is not a person of the benchmark: "
-                + ", ".join(persons)
-                + "."
-            )
-        keys[person] = key.strip()
-    return keys
+    return _persona_values(
+        given, persons, environ, "--persona-key", "id=KEY", persona_key_variable
+    )
+
+
+def persona_tokens(
+    given: Sequence[str],
+    persons: Sequence[str],
+    environ: Optional[Mapping[str, str]] = None,
+) -> Dict[str, str]:
+    """Read each person's own token: ``--persona-token id=TOKEN``, else their variable.
+
+    Parameters
+    ----------
+    given : sequence of str
+        What ``--persona-token`` said, each ``id=TOKEN``.
+    persons : sequence of str
+        The people of the benchmark, by id.
+    environ : Mapping, optional
+        The environment; the process's when unsaid.
+
+    Returns
+    -------
+    dict
+        Each person's own token, by id: those said, and no other.
+
+    Raises
+    ------
+    ValueError
+        An item that is not ``id=TOKEN``, or names nobody of the benchmark.
+    """
+    return _persona_values(
+        given,
+        persons,
+        environ,
+        "--persona-token",
+        "id=TOKEN",
+        persona_token_variable,
+    )
 
 
 def unsigned_token(subject: str) -> str:
@@ -855,7 +930,14 @@ class CloudDesk:
     address : str
         Where the agent is served over A2A: a deployment's stable address.
     keys : Mapping
-        Each person's key, by id.
+        Each person's key, by id: one granted to the agent's A2A route (a
+        task grant's token in their name). The agent is asked with it, and
+        what it holds for an approval is read and settled with it.
+    tokens : Mapping, optional
+        Each person's own token, by id, as they hold it signed in (an API
+        key of theirs): their sessions on the runtime are reached with it,
+        and a rule is set with it. Needed by a person who plays such a turn,
+        and by nobody else.
     ai_agents_url : str
         The base URL of ai-agents.
     ask : callable, optional
@@ -890,6 +972,7 @@ class CloudDesk:
         address: str,
         keys: Mapping[str, str],
         ai_agents_url: str,
+        tokens: Optional[Mapping[str, str]] = None,
         ask: Optional[Callable[[Any, str], Any]] = None,
         transport: Any = None,
         poll: float = 1.0,
@@ -921,6 +1004,9 @@ class CloudDesk:
         self.persons = {person.id: person for person in persons}
         self.address = address
         self.keys = dict(keys)
+        self.tokens = {
+            person: token for person, token in (tokens or {}).items() if token
+        }
         self.ai_agents_url = ai_agents_url.rstrip("/")
         self._ask = ask or ask_over_a2a
         self._transport = transport
@@ -952,11 +1038,11 @@ class CloudDesk:
         self._sessions: Dict[str, Tuple[str, str]] = {}
         """The sessions the case opened, by label: its uid, and who opened it."""
         self._case = ""
-        # Whose key each account's is: a message's author is named as the benchmark names them.
+        # Whose key or token each account's is: a message's author is named as the benchmark names them.
         self._subjects = {
-            subject_of(key): person
-            for person, key in self.keys.items()
-            if subject_of(key)
+            subject_of(held): person
+            for person, held in [*self.keys.items(), *self.tokens.items()]
+            if subject_of(held)
         }
 
     def begin(self, case: Any) -> None:
@@ -1266,14 +1352,49 @@ class CloudDesk:
 
     # -- its sessions ----------------------------------------------------------------
 
+    def _own(self, person: str, what: str) -> str:
+        """A person's own token, for what a key granted to the A2A route does not reach.
+
+        Parameters
+        ----------
+        person : str
+            The person, by id.
+        what : str
+            What they do with it, for the refusal: ``talks in a session``, ``sets a rule``.
+
+        Returns
+        -------
+        str
+            Their own token.
+
+        Raises
+        ------
+        DeskRefused
+            None was given for them: the turn cannot be played. Their key
+            granted to the A2A route is never sent in its place: the
+            platform refuses a token narrowed to a task there, whoever holds
+            it, and that refusal would read as the person's.
+        """
+        token = self.tokens.get(person, "")
+        if not token:
+            one = self.persons.get(person)
+            raise DeskRefused(
+                f"{one.name if one is not None else person} {what} with their own token, and none "
+                f"is given for them (--persona-token {person}=TOKEN, or {persona_token_variable(person)}): "
+                "a key granted to the agent's A2A route does not reach it."
+            )
+        return token
+
     def _place(self, person: str) -> Any:
-        """The agent's sessions on its runtime, reached with a person's key."""
+        """The agent's sessions on its runtime, reached with a person's own token."""
         from agent_runtimes.sessions.places import RuntimePlace
 
         return RuntimePlace(
             base=self.sessions_base,
             agent_uid=self.agent_uid,
-            headers={"Authorization": f"Bearer {self.keys[person]}"},
+            headers={
+                "Authorization": f"Bearer {self._own(person, 'talks in a session')}"
+            },
             client=self._sessions_client,
             deployment_uid=self.deployment_uid,
         )
@@ -1292,7 +1413,7 @@ class CloudDesk:
         return self._sessions[label][0]
 
     async def _say_in(self, person: Any, text: str, label: str) -> DeskAnswer:
-        """A turn of a session on the runtime, with the person's key; its first turn opens it."""
+        """A turn of a session on the runtime, with the person's own token; its first turn opens it."""
         from agent_runtimes.sessions.capability import SessionsRefused
 
         uid = self._sessions[label][0] if label in self._sessions else ""
@@ -1325,7 +1446,7 @@ class CloudDesk:
         return str(author.get("name") or author.get("handle") or uid)
 
     async def session(self, act: str, person: Any, turn: Any) -> SessionSaid:
-        """Pause, resume or read a session on the runtime with a person's key: the runtime says whether they may.
+        """Pause, resume or read a session on the runtime with a person's own token: the runtime says whether they may.
 
         Parameters
         ----------
@@ -1377,7 +1498,7 @@ class CloudDesk:
         )
 
     async def rule(self, person: Any, turn: Any) -> str:
-        """Set one tool's rule at Agent Server with a person's key; Agent Server says whether they may.
+        """Set one tool's rule at Agent Server with a person's own token; Agent Server says whether they may.
 
         Parameters
         ----------
@@ -1396,7 +1517,8 @@ class CloudDesk:
         DeskDenied
             Agent Server refused it to the person, in its sentence.
         DeskRefused
-            The level's subject is not known here, or Agent Server did not answer.
+            The person's own token is not given, the level's subject is not
+            known here, or Agent Server did not answer.
         """
         from urllib.parse import quote
 
@@ -1404,10 +1526,11 @@ class CloudDesk:
         from agentspecs.benchmarks import rule_words
 
         rule = turn.rule
+        token = self._own(person.id, "sets a rule")
         subject = {
             "organization": self.organization_uid,
             "team": self.team_uids.get(rule.team, ""),
-            "personal": subject_of(self.keys[person.id]),
+            "personal": subject_of(token),
         }[rule.level]
         if not subject:
             raise DeskRefused(
@@ -1423,7 +1546,7 @@ class CloudDesk:
                 return client.put(
                     path,
                     json={"decision": rule.decision},
-                    headers={"Authorization": f"Bearer {self.keys[person.id]}"},
+                    headers={"Authorization": f"Bearer {token}"},
                 )
 
         try:
@@ -1446,7 +1569,7 @@ class CloudDesk:
         return f"Set: {rule_words(rule.model_dump())}."
 
     async def end(self) -> None:
-        """Delete the sessions the case opened, each with its opener's key: nothing of a rehearsal stays listed.
+        """Delete the sessions the case opened, each with its opener's own token: nothing of a rehearsal stays listed.
 
         One that could not be deleted is left: the next rehearsal opens new ones.
         """
@@ -1484,6 +1607,7 @@ __all__ = [
     "LocalDesk",
     "ModelSimulator",
     "PERSONA_KEY_VARIABLE",
+    "PERSONA_TOKEN_VARIABLE",
     "RESUME_LINE",
     "SESSIONS_ADDRESS",
     "SessionSaid",
@@ -1491,6 +1615,8 @@ __all__ = [
     "Simulator",
     "persona_key_variable",
     "persona_keys",
+    "persona_token_variable",
+    "persona_tokens",
     "same_tool",
     "subject_of",
     "unsigned_token",

@@ -278,7 +278,9 @@ agent stages rehearse accountant-permissions --cloud \
 ```
 
 The address may also be given as `DATALAYER_STAGE_ADDRESS_<MEMBER>`, and
-each person's key as `DATALAYER_STAGE_PERSONA_KEY_<ID>`. Each person is
+each person's key as `DATALAYER_STAGE_PERSONA_KEY_<ID>`. A person's key is
+one granted to the agent's A2A route in their name: the route takes no
+other. Each person is
 asked in their own name, with their own key, and keeps one conversation
 with the agent across their turns of a case. A call held for approval
 waits at Datalayer; the person who settles it approves or declines it with
@@ -286,7 +288,11 @@ their own key, and Datalayer says whether they may. The deployment must be
 shared with every person of the benchmark.
 
 A benchmark whose people talk in sessions also needs where the agent's
-sessions are served, and the deployment it serves:
+sessions are served, the deployment it serves, and each person's own token.
+A person talks in a session, pauses, resumes or reads it, and sets a rule
+with the token they hold signed in (an API key of theirs), as they would
+from the app: a key granted to the A2A route reaches neither a session nor
+a rule, and is never sent in its place.
 
 ```bash
 agent stages rehearse shared-sessions --cloud --case a-session-paused-and-resumed \
@@ -294,11 +300,13 @@ agent stages rehearse shared-sessions --cloud --case a-session-paused-and-resume
   --sessions-address shared-assistant=<runtime>/api/v1/agents/<AGENT_ULID>/sessions \
   --deployment shared-assistant=<the deployment's uid> \
   --organization <the organization's uid> --team Collaborators=<the team's uid> \
-  --persona-key sarah=<Sarah's key> --persona-key leo=<Leo's key>
+  --persona-key sarah=<Sarah's key> --persona-key leo=<Leo's key> \
+  --persona-token sarah=<Sarah's own token> --persona-token leo=<Leo's own token>
 ```
 
 | Option | Variable | What it says |
 |---|---|---|
+| `--persona-token id=TOKEN` | `DATALAYER_STAGE_PERSONA_TOKEN_<ID>` | A person's own token, as they hold it signed in. Needed by a person who plays a turn in a session or sets a rule; such a turn is not played without it. |
 | `--sessions-address member=URL` | `DATALAYER_STAGE_SESSIONS_ADDRESS_<MEMBER>` | Where the agent's sessions are served on its runtime. Needed when a turn is in a session. |
 | `--deployment member=UID` | `DATALAYER_STAGE_DEPLOYMENT_UID_<MEMBER>` | The deployment the agent serves: somebody it is shared with opens a session of it by naming it. |
 | `--organization UID` | `DATALAYER_STAGE_ORGANIZATION_UID` | The organization a `rule` turn sets a rule on. |

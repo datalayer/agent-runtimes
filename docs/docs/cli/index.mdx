@@ -880,7 +880,7 @@ agent stages rehearse accountant-permissions      # every case in order, on this
 agent stages rehearse accountant-permissions --case sarah-posts --json
 agent stages rehearse accountant-permissions --cloud --address accounting=<A2A url> --persona-key sarah=<key> --persona-key leo=<key>
 agent stages rehearse shared-sessions             # people in sessions of one agent: paused, resumed, read, each one's memory
-agent stages rehearse shared-sessions --cloud --address shared-assistant=<A2A url> --sessions-address shared-assistant=<runtime>/api/v1/agents/<AGENT_ULID>/sessions --deployment shared-assistant=<uid> --persona-key sarah=<key> --persona-key leo=<key>
+agent stages rehearse shared-sessions --cloud --address shared-assistant=<A2A url> --sessions-address shared-assistant=<runtime>/api/v1/agents/<AGENT_ULID>/sessions --deployment shared-assistant=<uid> --persona-key sarah=<key> --persona-key leo=<key> --persona-token sarah=<her own token> --persona-token leo=<his own token>
 ```
 
 See [Benchmarks on stage](/scenes/benchmark-stages).

@@ -19,15 +19,19 @@ the benchmark's.
   tool rules deciding each call over the case's policy; with ``--cloud`` at
   the agent's deployment (``--address <member>=URL``), each person asked
   with their own key (``--persona-key id=KEY``, or
-  ``DATALAYER_STAGE_PERSONA_KEY_<ID>``), a held call settled at ai-agents by
+  ``DATALAYER_STAGE_PERSONA_KEY_<ID>``: a key granted to the agent's A2A
+  route), a held call settled at ai-agents by
   the person who may. On Datalayer the policy in force is the
   organization's own: whoever plays a case sets the case's ``policy``
   first (``--case`` plays one). A benchmark whose people talk in sessions of
   the agent is told where they are served (``--sessions-address
   <member>=<runtime>/api/v1/agents/<AGENT_ULID>/sessions``), and one whose
   people set a rule, the uid of the organization and of each team
-  (``--organization``, ``--team``). A scene's Stage is rehearsed by its scene
-  (``agent scenes rehearse``).
+  (``--organization``, ``--team``). A person who talks in a session or sets
+  a rule does it with their own token, as they hold it signed in
+  (``--persona-token id=TOKEN``, or ``DATALAYER_STAGE_PERSONA_TOKEN_<ID>``):
+  a key granted to the A2A route reaches neither. A scene's Stage is
+  rehearsed by its scene (``agent scenes rehearse``).
 """
 
 from __future__ import annotations
@@ -282,13 +286,15 @@ def benchmark_stage_in_cloud(
     *,
     keys: Dict[str, str],
     addresses: Dict[str, str],
+    tokens: Optional[Dict[str, str]] = None,
     ai_agents_url: Optional[str] = None,
     sessions_address: str = "",
     deployment_uid: str = "",
     organization_uid: str = "",
     team_uids: Optional[Dict[str, str]] = None,
 ) -> Any:
-    """Put a benchmark on Datalayer: the agent at its address, each person with their key.
+    """Put a benchmark on Datalayer: the agent at its address, each person with their key,
+    and their own token for the sessions they talk in and the rules they set.
 
     Refused in a sentence when the address or a key is missing.
     """
@@ -308,6 +314,7 @@ def benchmark_stage_in_cloud(
             play,
             address=address,
             keys=keys,
+            tokens=tokens,
             ai_agents_url=_resolve_base_url(ai_agents_url),
             sessions_address=sessions_address,
             deployment_uid=deployment_uid,
@@ -357,8 +364,16 @@ def stages_rehearse(
         None,
         "--persona-key",
         help=(
-            "With --cloud: a person's key, as id=KEY (or DATALAYER_STAGE_PERSONA_KEY_<ID>). "
+            "With --cloud: a person's key granted to the agent's A2A route, as id=KEY (or DATALAYER_STAGE_PERSONA_KEY_<ID>). "
             "Each person is asked in their own name, and settles a held call with their key."
+        ),
+    ),
+    persona_token: List[str] = typer.Option(
+        None,
+        "--persona-token",
+        help=(
+            "With --cloud, for a person who talks in a session or sets a rule: their own token, as they hold it "
+            "signed in, as id=TOKEN (or DATALAYER_STAGE_PERSONA_TOKEN_<ID>). A key granted to the A2A route reaches neither."
         ),
     ),
     sessions_address: List[str] = typer.Option(
@@ -406,7 +421,11 @@ def stages_rehearse(
         BenchmarkStage,
         rehearse_benchmark,
     )
-    from agent_runtimes.agent.stages.desks import LocalDesk, persona_keys
+    from agent_runtimes.agent.stages.desks import (
+        LocalDesk,
+        persona_keys,
+        persona_tokens,
+    )
     from agent_runtimes.commands.agentspecs import _quiet
 
     stage_id, card = benchmark_stage_of(stage_name)
@@ -417,22 +436,27 @@ def stages_rehearse(
             raise typer.BadParameter(
                 f"The benchmark {card.id} has no case {case!r}; its cases are {', '.join(known)}."
             )
-    if persona_key and not cloud:
-        raise typer.BadParameter(
-            "--persona-key is for --cloud: on this machine each person is named by a token in their name."
-        )
+    for option, given in (
+        ("--persona-key", persona_key),
+        ("--persona-token", persona_token),
+    ):
+        if given and not cloud:
+            raise typer.BadParameter(
+                f"{option} is for --cloud: on this machine each person is named by a token in their name."
+            )
     where = CLOUD if cloud else HERE
     if cloud:
         try:
-            keys = persona_keys(
-                persona_key or [], [person.id for person in play.persons()]
-            )
+            people = [person.id for person in play.persons()]
+            keys = persona_keys(persona_key or [], people)
+            tokens = persona_tokens(persona_token or [], people)
         except ValueError as refused:
             raise typer.BadParameter(str(refused)) from None
         member = play.agent.member
         player = benchmark_stage_in_cloud(
             play,
             keys=keys,
+            tokens=tokens,
             addresses=_addresses_of(addresses or [], member),
             sessions_address=_of_member(
                 sessions_address or [],
