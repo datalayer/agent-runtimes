@@ -150,7 +150,13 @@ class PersonsMemories(BaseMemoryBackend):
 
 @pytest.fixture()
 def kept(monkeypatch: pytest.MonkeyPatch) -> Iterator[List[Dict[str, Any]]]:
-    """An agent that remembers, on a runtime whose owner is Ada: what is kept, of everybody."""
+    """An agent that remembers, on a runtime whose owner is Ada: what is kept, of everybody.
+
+    Yields
+    ------
+    List[Dict[str, Any]]
+        Every memory kept, for the test.
+    """
     everything: List[Dict[str, Any]] = []
     monkeypatch.setenv("DATALAYER_USER_UID", "ada")
     for name in ("AGENT_RUNTIMES_MEMORY_USER_ID", "DATALAYER_USER_HANDLE"):
@@ -188,7 +194,8 @@ def runtime() -> TestClient:
 
 def a_turn(session: str, opener: Caller, token: str, agent: str = AGENT) -> CodeRun:
     """A turn of a session running code, as its runner and the hook leave it
-    (`_start_turn`, `enforcement.code_run_entered`): its context, and its handle."""
+    (`_start_turn`, `enforcement.code_run_entered`): its context, and its handle.
+    """
 
     def entered() -> None:
         record._SESSION.set(session)
@@ -210,7 +217,7 @@ class _Answer(io.BytesIO):
 
 
 class _ToTheRuntime:
-    """urllib's opener, its requests passed to the runtime's routes as the sandbox's."""
+    """The opener of urllib, its requests passed to the runtime's routes as the sandbox's."""
 
     def __init__(self, runtime: TestClient, asked: List[Tuple[str, str, Any]]) -> None:
         self.runtime = runtime
@@ -219,7 +226,11 @@ class _ToTheRuntime:
     def open(self, request: urllib.request.Request, timeout: float = 0) -> _Answer:
         url = request.full_url
         path = url[url.index("/api/") :]
-        body = json.loads(request.data) if isinstance(request.data, (bytes, bytearray)) else None
+        body = (
+            json.loads(request.data)
+            if isinstance(request.data, (bytes, bytearray))
+            else None
+        )
         self.asked.append((request.get_method(), path, body))
         # What the script sends, and nothing more: its headers are its own.
         answered = self.runtime.request(
@@ -771,7 +782,8 @@ def _behind_a_lock_that_said(proof: str) -> TestClient:
 
 class OwnersMemory(PersonsMemories):
     """A memory bound to the runtime's owner, whoever the turn is of
-    (`memory.registry.runtime_memory`): not an `AgentMemory`."""
+    (`memory.registry.runtime_memory`): not an `AgentMemory`.
+    """
 
 
 def test_a_memory_that_is_the_owners_alone_is_not_read_from_somebody_elses_turn(

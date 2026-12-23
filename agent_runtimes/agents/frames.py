@@ -122,7 +122,7 @@ NO_ORGANIZATION = OrganizationFrames()
 def _frames_of(
     url: str, *, token: str, timeout: float, unread: str
 ) -> tuple[Dict[str, Any], FrozenSet[str]]:
-    """IAM's answer at one route: the contexts kept, and the ids disabled."""
+    """Read IAM's answer at one route: the contexts kept, and the ids disabled."""
     import httpx
 
     try:
@@ -187,9 +187,7 @@ def read_owner_frames(
         For a kind that keeps no contexts.
     """
     if kind not in OWNER_KINDS:
-        raise ValueError(
-            f"{kind!r} keeps no contexts: {', '.join(OWNER_KINDS)} do."
-        )
+        raise ValueError(f"{kind!r} keeps no contexts: {', '.join(OWNER_KINDS)} do.")
     whose = {
         "user": f"The contexts of the person {uid}",
         "team": f"The contexts of team {uid}",
@@ -359,7 +357,9 @@ def no_own_context(ref: str, organization: OrganizationFrames) -> str:
     if kind == "user":
         return f"Its owner has no context named {ref!r}"
     if kind == "team":
-        return f"Neither its team nor its team's organization has a context named {ref!r}"
+        return (
+            f"Neither its team nor its team's organization has a context named {ref!r}"
+        )
     return f"Its organization has no context named {ref!r}"
 
 

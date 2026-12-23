@@ -61,7 +61,13 @@ CALLS = (
 
 @pytest.fixture()
 def kept(monkeypatch: pytest.MonkeyPatch) -> Iterator[List[Dict[str, Any]]]:
-    """A pod that serves a deployment, its owner Ada, who has one memory kept."""
+    """A pod that serves a deployment, its owner Ada, who has one memory kept.
+
+    Yields
+    ------
+    List[Dict[str, Any]]
+        Every memory kept, for the test.
+    """
     everything: List[Dict[str, Any]] = []
     monkeypatch.setenv("DATALAYER_USER_UID", "ada")
     for name in ("AGENT_RUNTIMES_MEMORY_USER_ID", "DATALAYER_USER_HANDLE"):
@@ -530,7 +536,8 @@ def _turn_of(who: Caller, token: str, session: str) -> contextvars.Context:
 
 def while_code_runs(who: Caller, token: str, session: str, calls: Any = None) -> Any:
     """Run code in a turn of ``who``, as every agent does (`code_run_entered`):
-    what ``calls(run)`` answers while it runs; the run has ended on return."""
+    what ``calls(run)`` answers while it runs; the run has ended on return.
+    """
     import asyncio
 
     async def run() -> Any:

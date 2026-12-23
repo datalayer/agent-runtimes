@@ -72,6 +72,12 @@ const listAt = (data: unknown, path: SpecPath): unknown[] => {
 };
 const text = (value: unknown): string =>
   typeof value === 'string' ? value : '';
+/**
+ * Whether a list entry is a directive of composition (`!replace`, `!remove <ref>`): what a list says of the
+ * list of the agent it extends, and no part. It keeps its place in the list, so a part's index is its path.
+ */
+const isDirective = (entry: unknown): boolean =>
+  typeof entry === 'string' && entry.startsWith('!');
 const firstLine = (value: unknown, words = 8): string => {
   const said = text(value).split('\n')[0].trim();
   const cut = said.split(/\s+/).slice(0, words).join(' ');
@@ -100,8 +106,7 @@ export function agentParts(data: unknown): AgentPart[] {
     },
   ];
   listAt(data, ['mcp_servers']).forEach((connection, index) => {
-    // A directive of composition (`!replace`) is no server.
-    if (typeof connection === 'string' && connection.startsWith('!')) {
+    if (isDirective(connection)) {
       return;
     }
     // A ref, or `{server, access, as, only, lent}`.
@@ -128,6 +133,9 @@ export function agentParts(data: unknown): AgentPart[] {
     });
   });
   listAt(data, ['rules']).forEach((rule, index) => {
+    if (isDirective(rule)) {
+      return;
+    }
     const r = (rule ?? {}) as Record<string, unknown>;
     parts.push({
       id: `rule-${index}`,
@@ -138,7 +146,7 @@ export function agentParts(data: unknown): AgentPart[] {
     });
   });
   listAt(data, ['skills']).forEach((skill, index) => {
-    if (typeof skill === 'string' && skill.startsWith('!')) {
+    if (isDirective(skill)) {
       return;
     }
     parts.push({
@@ -166,6 +174,9 @@ export function agentParts(data: unknown): AgentPart[] {
   });
   // Its UI plugins: each by its name, with the renderer it is shown through elsewhere.
   listAt(data, ['ui']).forEach((choice, index) => {
+    if (isDirective(choice)) {
+      return;
+    }
     const c = (choice ?? {}) as Record<string, unknown>;
     const spec = getUI(text(c.plugin));
     const renderer = getUiRenderer(text(c.renderer));
@@ -182,6 +193,9 @@ export function agentParts(data: unknown): AgentPart[] {
     });
   });
   listAt(data, ['evals', 'cases']).forEach((test, index) => {
+    if (isDirective(test)) {
+      return;
+    }
     const t = (test ?? {}) as Record<string, unknown>;
     parts.push({
       id: `test-${index}`,

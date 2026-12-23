@@ -1066,8 +1066,11 @@ describe('the mock designer (`mock`): a picture of the Accounting example', () =
 
   it('selects and unfolds, and reaches no write: Remove and Delete are out of reach, a tool dropped says it is a demo', () => {
     drawMock();
+    // Its rules open with `!replace` (its own, not the Accountant's), which is no part and keeps its place:
+    // the second rule is the list's third entry.
+    expect($('[data-designer-part="rule-0"]')).toBeNull();
     fire(
-      $('[data-designer-part="rule-1"]'),
+      $('[data-designer-part="rule-2"]'),
       new MouseEvent('click', { bubbles: true }),
     );
     expect($('[data-properties-of]').getAttribute('data-properties-of')).toBe(
@@ -1076,13 +1079,13 @@ describe('the mock designer (`mock`): a picture of the Accounting example', () =
     expect(
       (
         $(
-          '[data-designer-section-part="rule-1"] button[disabled]',
+          '[data-designer-section-part="rule-2"] button[disabled]',
         ) as HTMLButtonElement
       ).textContent,
     ).toContain('Remove');
     // Delete on a selected part is refused before it reaches a change (which would throw).
     fire(
-      $('[data-designer-part="rule-1"]'),
+      $('[data-designer-part="rule-2"]'),
       new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }),
     );
     openToolbox();
