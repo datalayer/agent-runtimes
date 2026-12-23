@@ -2,7 +2,7 @@
 # Distributed under the terms of the Modified BSD License.
 
 """
-Display functions for runtime checkpoints (CRIU full-pod checkpoints).
+Display of the runtimes held by a CRIU pause, with their checkpoint (the runtime's `pause`).
 """
 
 from __future__ import annotations
@@ -28,12 +28,12 @@ def _new_runtime_checkpoints_table(title: str = "Runtime Checkpoints") -> Table:
         A rich Table configured for displaying checkpoints.
     """
     table = Table(title=title)
-    table.add_column("ID", style="cyan", no_wrap=True)
     table.add_column("Runtime", style="green", no_wrap=True)
+    table.add_column("Phase", style="yellow", no_wrap=True)
     table.add_column("Agentspec", style="magenta", no_wrap=True)
-    table.add_column("Name", style="cyan", no_wrap=True)
-    table.add_column("Status", style="yellow", no_wrap=True)
-    table.add_column("Updated", style="dim", no_wrap=True)
+    table.add_column("Checkpoint", style="cyan", no_wrap=True)
+    table.add_column("Taken", style="dim", no_wrap=True)
+    table.add_column("Failed", style="red")
     return table
 
 
@@ -46,15 +46,16 @@ def _add_runtime_checkpoint_to_table(table: Table, checkpoint: dict[str, Any]) -
     table : Table
         The rich Table to add the row to.
     checkpoint : dict[str, Any]
-        Dictionary containing checkpoint information.
+        A runtime as `GET /runtimes` answers it, its `pause` a CRIU one.
     """
+    pause = checkpoint.get("pause") or {}
     table.add_row(
-        checkpoint.get("id", ""),
-        checkpoint.get("runtime_uid", ""),
-        checkpoint.get("agent_spec_id", ""),
-        checkpoint.get("name", ""),
-        checkpoint.get("status", ""),
-        checkpoint.get("updated_at", ""),
+        str(checkpoint.get("uid", "")),
+        str(checkpoint.get("phase", "")),
+        str(pause.get("agentSpecId", "") or checkpoint.get("agent_spec_id", "")),
+        str(pause.get("checkpointUid", "") or "-"),
+        str(pause.get("timestamp", "") or "-"),
+        str(pause.get("failed", "") or ""),
     )
 
 
@@ -65,7 +66,7 @@ def display_runtime_checkpoints(checkpoints: list[dict[str, Any]]) -> None:
     Parameters
     ----------
     checkpoints : list[dict[str, Any]]
-        List of checkpoint dictionaries to display.
+        The runtimes held by a CRIU pause, as `GET /runtimes` answers them.
     """
     console = Console()
     table = _new_runtime_checkpoints_table()
