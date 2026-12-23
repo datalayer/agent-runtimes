@@ -7,6 +7,15 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.85
+
+- **Pause a session, its agent runs on:** `agent sessions pause|resume <address>` (`--json`; `--criu` is refused: a CRIU checkpoint is of a whole agent). Chat `/pause` and `/transfer` leave the agent running and say it stays billed until its reservation ends. A message sent during a pause is refused, and a second pause says the session is paused already.
+- **Memory is readable on every turn:** from a session's second turn (prompt, API and web chat) the memory tool answered that the run was in no session.
+- **Evals need something to compare:** `equals_expected` with no expected output and `contains` with nothing to look for are refused before a run starts; `agent benchmarks create` follows the service, which refuses evals that cannot run at import.
+- **Page agent:** replacing a file that exists asks the person first (a one-time approval issued by the MCP server).
+- **Portable:** the agents and sessions home (`portable/agentsHome`) and the managed decks server (`portable/decksServer`) for the VS Code extension and Datalayer Desktop; the local runtime needs agent-runtimes 1.13.84 or later.
+- **TypeScript client:** `pauseRuntime` and `resumeRuntime` send what the service reads; the client of the removed runtime-checkpoints routes is gone (`useCheckpoints`).
+
 ## 1.13.84
 
 1.13.83's release failed at its build (it needs @datalayer/core 1.3.7) and was not published: this release carries it and 1.13.82. It is the first published release whose command is `agent run`.

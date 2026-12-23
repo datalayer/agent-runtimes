@@ -36,7 +36,7 @@
  */
 
 /** The oldest Agent Runtimes whose `agent` a host starts: the release whose command is `agent run`, `local:` for a server on this machine (bare `run` is a runtime on Datalayer). */
-export const AGENT_MIN_VERSION = '1.13.83';
+export const AGENT_MIN_VERSION = '1.13.84';
 
 /** The one line that installs `agent` with the Shield. */
 export const INSTALL_LINE = "uv tool install 'agent-runtimes[shield]'";
@@ -90,7 +90,7 @@ export const TRIMMED_VARIABLES: readonly string[] = [
  * extension and a desktop application, the rules do not.
  */
 export interface LocalRuntimeHost {
-  /** *this extension*, *Datalayer Desktop*: the subject of *needs 1.13.83 or later*. */
+  /** *this extension*, *Datalayer Desktop*: the subject of *needs 1.13.84 or later*. */
   name: string;
   /** How a path to `agent` is set by hand: *set datalayer.local.agentPath to where it is*. */
   agentPathHint: string;
