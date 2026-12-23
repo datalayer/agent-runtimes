@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.89
+
+- **A draggable chat is resized by its borders and corners:** in *Floating draggable* the window keeps a least size of 320 by 320 pixels and stays inside the page; leaving the mode gives it back the size it starts with.
+
 ## 1.13.88
 
 - **A long tool call is no longer cut:** an agent running in the page asks for its model's own output limit from the catalogue with each run; a whole deck or document written in one call stopped at 4096 tokens, mid-arguments.

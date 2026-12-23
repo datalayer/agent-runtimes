@@ -19,9 +19,9 @@ ARG PYTHON_VERSION=3.11
 
 FROM python:${PYTHON_VERSION}-slim
 
-# 1.13.88 is the first release whose command is `agent-runtimes run` (its
+# 1.13.89 is the first release whose command is `agent-runtimes run` (its
 # wakeup probe binds the identity after a restore from a snapshot since 1.6.36).
-ARG AGENT_RUNTIMES_VERSION=1.13.88
+ARG AGENT_RUNTIMES_VERSION=1.13.89
 # `ui` (ag-ui-protocol) is not optional: agent_runtimes.app imports the AG-UI
 # transport whatever the protocol served.
 ARG AGENT_RUNTIMES_EXTRAS=a2a,ui,openai,anthropic,aws

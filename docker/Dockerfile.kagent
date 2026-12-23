@@ -25,7 +25,7 @@ ARG PYTHON_VERSION=3.11
 
 FROM python:${PYTHON_VERSION}-slim
 
-# No default: the release named must have `run local: --target kagent`, 1.13.88, the
+# No default: the release named must have `run local: --target kagent`, 1.13.89, the
 # first release with `server`, or later (its bridge starts the server so).
 ARG AGENT_RUNTIMES_VERSION
 # `ui` (ag-ui-protocol) is not optional: agent_runtimes.app imports the AG-UI

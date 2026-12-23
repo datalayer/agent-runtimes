@@ -280,7 +280,7 @@ in the account that holds the image:
 
    ```bash
    gh workflow run agentcore-image.yml --repo datalayer/agent-runtimes --ref v1.6.2
-   gh workflow run agentcore-image.yml --repo datalayer/agent-runtimes --ref main -f version=1.13.88
+   gh workflow run agentcore-image.yml --repo datalayer/agent-runtimes --ref main -f version=1.13.89
    ```
 
    Each architecture is pushed as `<version>-amd64` and `<version>-arm64`, then
