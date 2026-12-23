@@ -136,16 +136,48 @@ export interface BenchmarkDecisionSpec {
   system: string;
 }
 
+/** One tool's rule a person sets at a level: what the tool rules say of it from then on. */
+export interface BenchmarkRuleSpec {
+  tool: string;
+  /** `inherit` takes the level's word back. */
+  decision: 'allow' | 'ask' | 'deny' | 'inherit';
+  level: 'organization' | 'team' | 'personal';
+  /** With `team`: the team whose layer it is; empty otherwise. */
+  team: string;
+}
+
 /** A turn of a case: who plays it, how, and what is expected of it. */
 export interface BenchmarkTurnSpec {
   id: string;
   /** Who plays it, by id: a person, or `you`, the asker, when the benchmark names no people. */
   as: string;
-  /** Said as written; simulated by a model from a brief; or the held call approved or declined. */
-  kind: 'say' | 'simulate' | 'approve' | 'decline';
-  /** The words said; the brief; or, settling, the held call's tool, or `last` for the last one held. */
+  /**
+   * Said as written; simulated by a model from a brief; the held call approved or declined;
+   * a session of the agent paused, resumed or read; or one tool's rule set at a level.
+   */
+  kind:
+    | 'say'
+    | 'simulate'
+    | 'approve'
+    | 'decline'
+    | 'pause'
+    | 'resume'
+    | 'read'
+    | 'rule';
+  /**
+   * The words said (`{run}` in them is a word made anew for each rehearsal); the brief; settling,
+   * the held call's tool, or `last` for the last one held; the session paused, resumed or read,
+   * by its label; or the rule set, in words.
+   */
   text: string;
-  /** A settlement the person may not give: the call stays held. */
+  /** The session of the agent the turn is played in, by its label in the case; empty: the person's conversation. */
+  in: string;
+  /** On a `rule` turn: the rule set; null otherwise. */
+  rule: BenchmarkRuleSpec | null;
+  /**
+   * What the person may not do: settle the held call, post in the session, pause, resume or
+   * read it, or set the rule. Nothing changes.
+   */
   refused: boolean;
   must_say: string[];
   must_not_say: string[];

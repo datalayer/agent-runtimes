@@ -95,9 +95,10 @@ def memory() -> Any:
 
 @pytest.fixture
 def client() -> TestClient:
+    """The machine itself, on a person's own: its owner (`routes.agents._memory_call`)."""
     app = FastAPI()
     app.include_router(router, prefix="/api/v1")
-    return TestClient(app)
+    return TestClient(app, client=("127.0.0.1", 40000))
 
 
 def test_a_memory_is_kept_in_its_words_and_listed_and_searched(memory, client) -> None:

@@ -158,6 +158,11 @@ def is_loopback(host: Optional[str]) -> bool:
 #: The header the pod's companion is told by, on any runtime it gave its secret.
 POD_SECRET_HEADER = "X-Datalayer-Pod-Secret"
 
+#: The header a skill's script says which code run it is of, with the handle
+#: that run's code was given (`enforcement.CODE_RUN_ENV`): no credential of
+#: anybody's, and nobody's once the run has ended.
+CODE_RUN_HEADER = "X-Datalayer-Code-Run"
+
 
 def is_the_pod(host: Optional[str], secret: Optional[str]) -> bool:
     """Whether a call comes from the pod itself.

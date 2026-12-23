@@ -29,6 +29,7 @@ from typing import Any, Callable, Mapping, Optional
 
 __all__ = [
     "ACCESS_MODE_ENV",
+    "PROOF_KIND_SCOPE_KEY",
     "NOT_PROVEN",
     "OWN_PROOF_ROUTES",
     "PUBLIC_ROUTES",
@@ -100,6 +101,48 @@ def sandbox_may_publish(method: str, path: str) -> bool:
         and publication_place_refusal() is None
         and code_is_running()
     )
+
+
+#: An agent's memory, as the memory skills reach it from the sandbox
+#: (`routes.agents`).
+_AGENT_MEMORY = re.compile(
+    r"^/api/v1/runtime-agents/[^/]+/memory(?:/search|/[^/]+)?/?$"
+)
+
+
+def sandbox_may_remember(scope: Any) -> bool:
+    """Whether a call is a memory skill's script, of a code run under way.
+
+    A skill's call (`callers.is_a_skills_call`: the loopback, passed on by no
+    proxy, made by no browser) to an agent's memory, that presents the handle
+    of a run whose code is running (`enforcement.code_run_of`) and nothing
+    else: no credential — what the sandbox holds, its Jupyter token, opens
+    nothing here — and no pod secret, which is the companion's to say. The
+    route acts in that run's turn (its session, whoever it remembers for), so
+    a visitor's turn reaches the visitor's memories and never the owner's.
+    """
+    from agent_runtimes.agents.callers import (
+        CODE_RUN_HEADER,
+        POD_SECRET_HEADER,
+        credential_of,
+        headers_of,
+        is_a_skills_call,
+    )
+    from agent_runtimes.agents.enforcement import code_run_of
+
+    path = scope.get("path") or ""
+    method = scope.get("method") or "GET"
+    if scope.get("type") != "http" or _AGENT_MEMORY.match(path) is None:
+        return False
+    if method not in ("GET", "POST", "DELETE"):
+        return False
+    headers = headers_of(scope)
+    host = (scope.get("client") or (None,))[0]
+    if not is_a_skills_call(method, path, host, headers):
+        return False
+    if POD_SECRET_HEADER.lower() in headers or credential_of(scope, headers):
+        return False
+    return code_run_of(headers.get(CODE_RUN_HEADER.lower(), "")) is not None
 
 
 #: What Amazon Bedrock AgentCore Runtime calls a runtime started for it at.
@@ -217,6 +260,9 @@ class OwnRoutesOnly:
             # A skill asking who the runtime runs for, or for its agent's
             # events (`routes.owner`): no credential reaches the sandbox.
             or (is_loopback(host) and sandbox_may_ask(method, scope["path"]))
+            # A memory skill reading or keeping what its turn remembers
+            # (`routes.agents`): the turn's own, in its session.
+            or sandbox_may_remember(scope)
             # Launched for a deployment, it is held here from its launch; the
             # one thing it still answers is the making of that deployment's
             # agent (`principal.agent_refused_here`, in the route).
@@ -266,6 +312,11 @@ ACCESS_MODE_ENV = "AGENT_RUNTIMES_ACCESS_MODE"
 
 #: Where the lock says its mode in a request's scope, for the routes behind it.
 ACCESS_MODE_SCOPE_KEY = "agent_runtimes.access_mode"
+
+#: Where the lock says how a call proved the runtime is its caller's
+#: (`callers.Proof.kind`), for the routes behind it: ``""`` for a call that
+#: proved nothing and is served all the same (``log`` mode).
+PROOF_KIND_SCOPE_KEY = "agent_runtimes.proof_kind"
 
 #: The two modes, and the one a runtime starts in when the setting is not there.
 ACCESS_MODES = ("log", "enforce")
@@ -609,6 +660,8 @@ class OwnersOnly:
             return
         # What the routes behind read the lock's mode by (`callers.reads_the_sandbox_token`).
         scope[ACCESS_MODE_SCOPE_KEY] = self.mode
+        # Nothing proved yet; said below, by the lock alone.
+        scope[PROOF_KIND_SCOPE_KEY] = ""
         method = (
             "WS" if scope["type"] == "websocket" else (scope.get("method") or "GET")
         )
@@ -625,6 +678,8 @@ class OwnersOnly:
         )
 
         proof = await proves_the_runtime(scope)
+        # Set here and nowhere else: a caller cannot say its own proof.
+        scope[PROOF_KIND_SCOPE_KEY] = proof.kind if proof.sufficient else ""
         if proof.sufficient:
             await self.app(scope, receive, send)
             return

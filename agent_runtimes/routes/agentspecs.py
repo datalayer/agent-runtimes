@@ -828,6 +828,62 @@ async def runtime_proof(body: RuntimeProofRequest, request: Request) -> Dict[str
     return {"success": True, "deployment": deployment}
 
 
+class HandedContextsRequest(BaseModel):
+    """What the companion gives a runtime launched for an agent: its owner's contexts."""
+
+    contexts: Dict[str, Any] = Field(
+        ...,
+        description="The contexts in force for whom the agent is billed to, as "
+        "the Operator read them from IAM at launch: `owner` (`kind`, `uid`, "
+        "`organization_uid`) with `frames` and `disabled`, or with `unread`, "
+        "why they were not read",
+    )
+
+
+@router.put("/contexts")
+async def handed_contexts(
+    body: HandedContextsRequest, request: Request
+) -> Dict[str, Any]:
+    """Keep the contexts this runtime's agent works under, as the platform read them.
+
+    The Operator reads what is in force for whom the agent is billed to — a
+    person, a team over its organization, an organization — from IAM as a
+    platform service, and the companion gives it here as the runtime is
+    assigned, before its agent is made. Nobody's token reads a person's
+    contexts for an agent somebody else opens, or nobody does. Only the pod
+    itself may, by the secret it holds: a token, whoever's, a call passed on by
+    a proxy or a browser's page is refused, and nobody reads them back. See
+    `agent_runtimes.agents.frames.keep_handed_frames`.
+    """
+    from agent_runtimes.agents.callers import (
+        from_a_browser,
+        headers_of,
+        is_forwarded,
+    )
+    from agent_runtimes.agents.frames import keep_handed_frames
+    from agent_runtimes.agents.principal import holds_a_pod_secret
+
+    headers = headers_of(request.scope)
+    if (
+        is_forwarded(headers)
+        or from_a_browser(headers)
+        or not holds_a_pod_secret()
+        or not is_the_pod(
+            request.client.host if request.client else None,
+            request.headers.get(POD_SECRET_HEADER),
+        )
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Only the runtime's own pod gives it its agent's contexts.",
+        )
+    try:
+        kind = keep_handed_frames(body.contexts)
+    except ValueError as refused:
+        raise HTTPException(status_code=422, detail=str(refused)) from None
+    return {"success": True, "owner": kind}
+
+
 @router.post("/owner-secrets")
 async def owner_secrets(request: Request) -> Dict[str, Any]:
     """What the deployment this runtime was launched for declares, of its owner's

@@ -31,4 +31,10 @@ def test_stripping_removes_every_approval_capability_and_keeps_the_rest() -> Non
 
     kept = _without_approval_capabilities(capabilities)
 
-    assert kept == [other]
+    # What holds a turn while it runs code asks nobody anything: it stays, for
+    # an agent without approvals as for any other.
+    from agent_runtimes.agents.enforcement import CodeRunning
+
+    assert kept[0] is other
+    assert [type(capability) for capability in kept[1:]] == [CodeRunning]
+    assert kept[1].agent_id == "agent-1"

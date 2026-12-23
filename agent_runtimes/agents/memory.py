@@ -392,11 +392,33 @@ class AgentMemory(BaseMemoryBackend):
             limit=limit, session=session
         )
 
+    async def forget(self, memory_id: str) -> bool:
+        """Forget one memory it keeps of the person of the turn; False when it is not theirs."""
+        store: Any = self._store(self._who().user_id, self.key)
+        return bool(await store.forget(memory_id))
+
+    async def forget_all(self, batch: int = 500, *, session: str | None = None) -> int:
+        """Forget what it remembers of the person of the turn (in a session); answers how many."""
+        store: Any = self._store(self._who().user_id, self.key)
+        return int(await store.forget_all(batch, session=session))
+
     async def close(self) -> None:
         """Let go of the stores it kept open."""
         self._open.clear()
 
 
-def app_memory_capability(key: str) -> MemoryCapability:
-    """The memory of the agent an agent extends: per person, shared as they allow."""
-    return MemoryCapability(backend=AgentMemory(key), agent_id=key, withheld=withheld)
+def app_memory_capability(key: str, register_as: str) -> MemoryCapability:
+    """The memory of the agent an agent extends: per person, shared as they allow.
+
+    ``register_as`` is the agent's name on this runtime: what the memory
+    routes (the memory skills) and a session paused look its memory up by —
+    never its key, which names where its memories are kept.
+    """
+    register_as = str(register_as or "").strip()
+    if not register_as:
+        raise ValueError(
+            "An agent's memory is looked up by its name on this runtime: none was given."
+        )
+    return MemoryCapability(
+        backend=AgentMemory(key), agent_id=register_as, withheld=withheld
+    )

@@ -136,6 +136,7 @@ AGENT_ROUTES = {
     ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/stop"),
     ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/window"),
     ("PUT", "/api/v1/agents/a2a"),
+    ("PUT", "/api/v1/agents/contexts"),
     ("PUT", "/api/v1/agents/pod-secret"),
     ("PUT", "/api/v1/agents/runtime-proof"),
     ("PUT", "/api/v1/agents/{agent_uid}/conversations"),
@@ -873,7 +874,9 @@ def test_log_mode_serves_a_call_that_proves_nothing_and_says_it_once(
             "/api/v1/runtime-agents/default/memory?token=&secret=in-the-query",
             headers=headers,
         )
-        assert answer.status_code != 401
+        # The lock passed it on and said so; an agent's memory then refuses
+        # it itself, whatever the lock's mode (`routes.agents._memory_call`).
+        assert answer.status_code == 401
     assert _lines(caplog) == [
         "ACCESS unproven mode=log action=served method=GET route=/api/v1/runtime-agents/{agent_id}/memory "
         "reason=no-credential agent=Mozilla/5.0 origin=datalayer.ai referer=datalayer.ai source=ingress"

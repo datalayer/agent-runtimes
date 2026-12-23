@@ -17,6 +17,7 @@ import logging
 import os
 import re
 import tempfile
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Literal, Mapping, cast
@@ -4173,26 +4174,268 @@ async def list_agents(agent_spec_id: str = "") -> AgentListResponse:
     return AgentListResponse(agents=agents)
 
 
+#: Said to a memory skill's script while the code of several turns runs.
+SEVERAL_TURNS = (
+    "Code of several turns is running on this runtime, which has one sandbox "
+    "for them all: which one asks a memory cannot be told, so nothing is read "
+    "or kept. Ask again when one runs alone."
+)
+
+#: Said to a call that says nobody, in a pod or where an agent is served to others.
+NO_TURN_RUNNING = (
+    "This call says neither which code run it is of nor whose it is: an "
+    "agent's memory is read and kept by a skill's script while a session's "
+    "turn runs it, or by the runtime's owner with their token."
+)
+
+#: Said of a memory to keep that names no session, outside a turn's code.
+NO_SESSION_NAMED = (
+    "A memory is kept in a session: name it (session), or keep it from a "
+    "skill's script while the session's turn runs it."
+)
+
+#: Said to a call whose code run is over, or never was.
+NO_SUCH_CODE_RUN = (
+    "The code run this call says it is of is not running: an agent's memory "
+    "is read and kept by a skill's script while the turn that started it runs it."
+)
+
+#: Said to a call that says a code run and is no skill's script.
+NOT_A_SKILLS_SCRIPT = (
+    "Only a skill's script in this runtime's sandbox says which code run it "
+    "is of: one that a proxy passed on, a browser made or that presents a "
+    "credential is not one."
+)
+
+#: Said to a turn's script once the sandbox has run code for several people.
+SEVERAL_PEOPLE = (
+    "This runtime's sandbox has run code for several people, so a script's "
+    "call cannot be taken for one of them: nothing is read or kept through "
+    "it. The agent's own memory tools still remember in this session, and "
+    "each person reads and forgets their memories from the agent's page or "
+    "with `agent memory`."
+)
+
+#: Said to a call that presents a pod secret that is not this pod's.
+NOT_THE_POD = "The pod secret sent is not this pod's."
+
+#: Said in a turn of an agent whose memory is its runtime owner's alone.
+OWNERS_MEMORY_ONLY = (
+    "What this agent remembers is kept for the owner of its runtime alone: "
+    "nothing of it is read or kept from a session of somebody else."
+)
+
+#: Said to a turn's script about a memory kept in another session.
+ANOTHER_SESSIONS = (
+    "The code running is of another session: it keeps and forgets nothing "
+    "in the one named."
+)
+
+#: How a call proved the runtime is its caller's, when it acts as its owner:
+#: the owner's own Datalayer token, the pod's companion, the runtime itself
+#: (`callers.Proof.kind`). Never what the sandbox holds.
+_OWNERS_PROOFS = frozenset({"owner", "pod", "runtime-token"})
+
+
+@dataclass(frozen=True)
+class _MemoryCall:
+    """Whose call of an agent's memory this is: a turn's, or the owner's own.
+
+    A memory skill's script in the sandbox holds no credential and knows no
+    session: it says which code run it is of, with the handle that run's code
+    was given, and its call is made in that run's turn — its session, and
+    whoever it remembers for, with their token
+    (`agents.memory.remember_for`). Any other call is the runtime owner's own,
+    and names the session it keeps a memory in.
+    """
+
+    turn: Any = None
+    """The turn's context, for a skill's script; None for the owner's own call."""
+
+    def session(self) -> str:
+        """The turn's session; a refusal when the turn is in none."""
+        from ..memory.base import NO_SESSION
+        from ..memory.capability import run_session
+
+        session = str(self.turn.run(run_session) or "")
+        if not session:
+            raise HTTPException(status_code=409, detail=NO_SESSION)
+        return session
+
+    def session_to_write_in(self, named: str | None, *, required: bool) -> str | None:
+        """The session a memory is kept in, or forgotten from.
+
+        A turn writes in its own session and no other: one it names must be
+        its own. The owner's own call names the session (``required``: a
+        memory to keep), or none for every session's.
+        """
+        named = str(named or "").strip()
+        if self.turn is None:
+            if not named and required:
+                raise HTTPException(status_code=422, detail=NO_SESSION_NAMED)
+            return named or None
+        from ..memory.base import session_of
+
+        session = self.session()
+        if named and session_of(named) != session_of(session):
+            raise HTTPException(status_code=403, detail=ANOTHER_SESSIONS)
+        return session
+
+    async def made(self, call: Any) -> Any:
+        """Await a call of the memory, in the turn's context when it is a turn's."""
+        if self.turn is None:
+            return await call
+        return await asyncio.get_running_loop().create_task(
+            call, context=self.turn.copy()
+        )
+
+
+def _memory_call(agent_id: str, request: Request) -> _MemoryCall:
+    """Whose call this is, or a refusal: nothing a caller says alone makes it the owner's.
+
+    - A **pod secret** is the companion's: the pod's own makes the call the
+      owner's, any other value is refused (403), never read as nothing.
+    - A **code run's handle** (`callers.CODE_RUN_HEADER`) makes it a turn's: a
+      skill's script (the loopback, no proxy, no browser, no credential),
+      whose run is the one code run under way on the runtime — the sandbox is
+      one for every agent — and is of the agent named. Its backend must be one
+      that remembers per person, unless the turn is the runtime owner's own.
+      Once the sandbox has run code for several people, no handle is one
+      person's any more, and the turn's path is shut (409).
+    - **Neither**: the owner's own call, on a proof the lock verified
+      (`own_routes.OwnersOnly`): their token, the pod's companion, the
+      runtime itself. Without one, only the machine itself is the owner — the
+      loopback, no proxy, no credential — and only on a runtime that holds no
+      pod secret and serves no agent to others; in a pod, a call that says
+      nobody is a script without its handle, and is refused. Whatever the
+      lock's mode: an unproven call it lets through in ``log`` mode is
+      refused here.
+    """
+    from agent_runtimes.agents import principal
+    from agent_runtimes.agents.callers import (
+        CODE_RUN_HEADER,
+        POD_SECRET_HEADER,
+        credential_of,
+        is_a_skills_call,
+        is_forwarded,
+        is_loopback,
+    )
+    from agent_runtimes.agents.enforcement import (
+        code_run_of,
+        sandbox_has_run_code_for_several,
+        the_only_code_run,
+    )
+    from agent_runtimes.agents.own_routes import (
+        NOT_PROVEN,
+        PROOF_KIND_SCOPE_KEY,
+        held_to_own_routes,
+    )
+
+    headers = request.headers
+    secret = headers.get(POD_SECRET_HEADER)
+    if secret is not None:
+        if not (principal.holds_a_pod_secret() and principal.pod_secret_is(secret)):
+            raise HTTPException(status_code=403, detail=NOT_THE_POD)
+        return _MemoryCall()
+    handle = headers.get(CODE_RUN_HEADER)
+    if handle is not None:
+        host = request.client.host if request.client else None
+        if credential_of(request.scope) or not is_a_skills_call(
+            request.method, request.url.path, host, headers
+        ):
+            raise HTTPException(status_code=403, detail=NOT_A_SKILLS_SCRIPT)
+        run = code_run_of(handle)
+        if run is None:
+            raise HTTPException(status_code=403, detail=NO_SUCH_CODE_RUN)
+        if sandbox_has_run_code_for_several():
+            # The handle lives in the sandbox, where what another person's
+            # code left behind can read it: it is nobody's proof any more.
+            raise HTTPException(status_code=409, detail=SEVERAL_PEOPLE)
+        if the_only_code_run() is not run:
+            raise HTTPException(status_code=409, detail=SEVERAL_TURNS)
+        if run.agent_id != agent_id:
+            raise HTTPException(
+                status_code=403,
+                detail=f"The code running is {run.agent_id or 'another agent'}'s: "
+                f"it reaches nothing {agent_id} remembers.",
+            )
+        return _MemoryCall(run.context)
+    if request.scope.get(PROOF_KIND_SCOPE_KEY) in _OWNERS_PROOFS:
+        return _MemoryCall()
+    # No proof the lock verified, whatever its mode: the route decides itself.
+    host = request.client.host if request.client else None
+    said_nobody = (
+        is_loopback(host)
+        and not is_forwarded(headers)
+        and not credential_of(request.scope)
+    )
+    if principal.holds_a_pod_secret() or held_to_own_routes():
+        # In a pod the loopback is the sandbox's too, and where an agent is
+        # served the people talking are not the owner: a call that says
+        # nobody is a script without its handle, never the owner. The owner
+        # by hand sends their token, or the runtime's.
+        if said_nobody:
+            raise HTTPException(status_code=409, detail=NO_TURN_RUNNING)
+        raise HTTPException(
+            status_code=401, detail=NOT_PROVEN, headers={"WWW-Authenticate": "Bearer"}
+        )
+    if said_nobody:
+        # A person's own machine, no companion beside it: the machine itself.
+        return _MemoryCall()
+    # From elsewhere, or with a credential nobody verified: not the owner's.
+    raise HTTPException(
+        status_code=401, detail=NOT_PROVEN, headers={"WWW-Authenticate": "Bearer"}
+    )
+
+
+def _per_person(call: _MemoryCall, backend: Any) -> None:
+    """Refuse a turn's call of a memory that is the runtime owner's alone.
+
+    An agent's memory that remembers per person (`agents.memory.AgentMemory`)
+    reads and keeps for whoever the turn is of. Any other is bound to the
+    runtime's owner: a turn of somebody else, or any turn on a runtime that
+    serves an agent to others, is told so and reads nothing of it.
+    """
+    if call.turn is None:
+        return
+    from agent_runtimes.agents.memory import AgentMemory, rememberer
+    from agent_runtimes.agents.own_routes import held_to_own_routes
+
+    from ..memory.identity import resolve_memory_identity
+
+    if isinstance(backend, AgentMemory):
+        return
+    who = call.turn.run(rememberer)
+    if (
+        held_to_own_routes()
+        or who.withheld
+        or who.user_id != resolve_memory_identity().user_id
+    ):
+        raise HTTPException(status_code=409, detail=OWNERS_MEMORY_ONLY)
+
+
 @router.get("/{agent_id}/memory", dependencies=_NO_STRANGERS_PAGE)
 async def list_agent_memory(
-    agent_id: str, session: str | None = Query(None)
+    agent_id: str, request: Request, session: str | None = Query(None)
 ) -> dict[str, Any]:
     """List durable memories stored for an agent, each with its session.
 
     ``?session=`` (a session's ULID or address) lists that session's only.
     Returns an empty list when the agent has no durable memory backend, so the
-    UI can degrade gracefully.
+    UI can degrade gracefully. A memory that cannot be read here says why
+    (409), never an empty list.
     """
     from ..memory import get_memory_backend
 
+    call = _memory_call(agent_id, request)
     backend = get_memory_backend(agent_id)
     if backend is None:
         return {"memories": []}
+    _per_person(call, backend)
     try:
-        memories = await backend.list_all(session=session)
+        memories = await call.made(backend.list_all(session=session))
     except Exception as exc:
-        logger.warning("Failed to list memory for %s: %s", agent_id, exc)
-        memories = []
+        raise _memory_refusal(exc) from exc
     return {"memories": memories}
 
 
@@ -4201,13 +4444,17 @@ async def search_agent_memory(agent_id: str, request: Request) -> dict[str, Any]
     """Search an agent's durable memory for a query string.
 
     ``{"query", "session"}``: the session's memories (its ULID or address);
-    every session's when none is named.
+    every session's when none is named — what a memory kept in one session is
+    found by from another. A memory that cannot be read here says why (409),
+    never an empty answer.
     """
     from ..memory import get_memory_backend
 
+    call = _memory_call(agent_id, request)
     backend = get_memory_backend(agent_id)
     if backend is None:
         return {"results": []}
+    _per_person(call, backend)
     try:
         payload = await request.json()
     except Exception:
@@ -4217,10 +4464,9 @@ async def search_agent_memory(agent_id: str, request: Request) -> dict[str, Any]
         return {"results": []}
     session = str(payload.get("session") or "").strip() or None
     try:
-        memories = await backend.search(query, session=session)
+        memories = await call.made(backend.search(query, session=session))
     except Exception as exc:
-        logger.warning("Failed to search memory for %s: %s", agent_id, exc)
-        memories = []
+        raise _memory_refusal(exc) from exc
     return {"results": memories}
 
 
@@ -4229,9 +4475,14 @@ MEMORY_TEXT_LIMIT = 2000
 
 
 class MemoryToKeep(BaseModel):
-    """What the agent is to remember of the person, in a session (its ULID or address)."""
+    """What the agent is to remember of the person.
 
-    session: str
+    ``session`` (its ULID or address) is named by the runtime owner's own
+    call. A memory skill's script names none: its memory is kept in the
+    session of the turn that runs it.
+    """
+
+    session: str | None = None
     content: str
     metadata: dict[str, Any] | None = None
 
@@ -4240,8 +4491,9 @@ def _durable_memory_of(agent_id: str) -> Any:
     """The memory backend an agent of this runtime keeps the person's memories in.
 
     Its scope is the backend's own — the runtime owner's account and the
-    agent (``memory.identity``) — never one the caller names. An agent
-    without durable memory is not found, in a sentence.
+    agent (``memory.identity``), or whoever the turn remembers for — never one
+    the caller names. An agent without durable memory is not found, in a
+    sentence.
     """
     from ..memory import get_memory_backend
 
@@ -4255,16 +4507,20 @@ def _durable_memory_of(agent_id: str) -> Any:
 
 
 def _memory_refusal(exc: Exception) -> HTTPException:
-    """A memory that cannot be kept here, said in its own sentence (409)."""
+    """A memory that cannot be kept or read here, said in its own sentence (409)."""
+    from agent_runtimes.agents.memory import MemoryNotKept, SharesUnread
+
     from ..memory.config import MemoryNotConfigured
 
-    if isinstance(exc, MemoryNotConfigured):
+    if isinstance(exc, (MemoryNotConfigured, MemoryNotKept, SharesUnread)):
         return HTTPException(status_code=409, detail=str(exc))
     raise exc
 
 
 @router.post("/{agent_id}/memory", dependencies=_NO_STRANGERS_PAGE)
-async def add_agent_memory(agent_id: str, memory: MemoryToKeep) -> dict[str, Any]:
+async def add_agent_memory(
+    agent_id: str, memory: MemoryToKeep, request: Request
+) -> dict[str, Any]:
     """Keep one thing in an agent's durable memory of the person, in their words."""
     words = " ".join(memory.content.split())
     if not words:
@@ -4276,12 +4532,17 @@ async def add_agent_memory(agent_id: str, memory: MemoryToKeep) -> dict[str, Any
             status_code=422,
             detail=f"A memory is at most {MEMORY_TEXT_LIMIT} characters, not {len(words)}.",
         )
+    call = _memory_call(agent_id, request)
     backend = _durable_memory_of(agent_id)
+    _per_person(call, backend)
+    session = call.session_to_write_in(memory.session, required=True)
     try:
-        await backend.add(
-            [{"role": "user", "content": words}],
-            metadata=memory.metadata,
-            session=memory.session,
+        await call.made(
+            backend.add(
+                [{"role": "user", "content": words}],
+                metadata=memory.metadata,
+                session=session,
+            )
         )
     except Exception as exc:
         raise _memory_refusal(exc) from exc
@@ -4289,9 +4550,17 @@ async def add_agent_memory(agent_id: str, memory: MemoryToKeep) -> dict[str, Any
 
 
 @router.delete("/{agent_id}/memory/{memory_id}", dependencies=_NO_STRANGERS_PAGE)
-async def forget_agent_memory(agent_id: str, memory_id: str) -> dict[str, Any]:
-    """Forget one memory of the agent; somebody else's, or another agent's, is not found."""
+async def forget_agent_memory(
+    agent_id: str, memory_id: str, request: Request
+) -> dict[str, Any]:
+    """Forget one memory of the agent; somebody else's, or another agent's, is not found.
+
+    A turn's script forgets what its own session kept: one of another
+    session is not found here.
+    """
+    call = _memory_call(agent_id, request)
     backend = _durable_memory_of(agent_id)
+    _per_person(call, backend)
     forget = getattr(backend, "forget", None)
     if forget is None:
         raise HTTPException(
@@ -4299,7 +4568,17 @@ async def forget_agent_memory(agent_id: str, memory_id: str) -> dict[str, Any]:
             detail=f"The memory of {agent_id} cannot forget one memory.",
         )
     try:
-        forgotten = await forget(memory_id)
+        if call.turn is not None:
+            own = await call.made(backend.list_all(limit=1000, session=call.session()))
+            if not any(str(entry.get("id")) == memory_id for entry in own):
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"{agent_id} remembers nothing as {memory_id} in this "
+                    "session: a turn forgets what its own session kept.",
+                )
+        forgotten = await call.made(forget(memory_id))
+    except HTTPException:
+        raise
     except Exception as exc:
         raise _memory_refusal(exc) from exc
     if not forgotten:
@@ -4312,16 +4591,23 @@ async def forget_agent_memory(agent_id: str, memory_id: str) -> dict[str, Any]:
 
 @router.delete("/{agent_id}/memory", dependencies=_NO_STRANGERS_PAGE)
 async def forget_all_agent_memory(
-    agent_id: str, count: int = Query(..., ge=0), session: str | None = Query(None)
+    agent_id: str,
+    request: Request,
+    count: int = Query(..., ge=0),
+    session: str | None = Query(None),
 ) -> dict[str, Any]:
     """Forget everything the agent remembers of the person — no more than ``count``.
 
     ``?session=`` forgets what was remembered in that session only.
 
     ``count`` is what the person was shown and confirmed: when it remembers
-    more now, nothing is forgotten (409).
+    more now, nothing is forgotten (409). A turn's script forgets what its
+    own session kept, and nothing of another.
     """
+    call = _memory_call(agent_id, request)
     backend = _durable_memory_of(agent_id)
+    _per_person(call, backend)
+    session = call.session_to_write_in(session, required=False)
     forget_all = getattr(backend, "forget_all", None)
     if forget_all is None:
         raise HTTPException(
@@ -4329,13 +4615,16 @@ async def forget_all_agent_memory(
             detail=f"The memory of {agent_id} cannot forget everything.",
         )
     try:
-        if len(await backend.list_all(limit=count + 1, session=session)) > count:
+        if (
+            len(await call.made(backend.list_all(limit=count + 1, session=session)))
+            > count
+        ):
             raise HTTPException(
                 status_code=409,
                 detail=f"It remembers more than the {count} you confirmed now. "
                 "Nothing was forgotten.",
             )
-        forgotten = await forget_all(session=session)
+        forgotten = await call.made(forget_all(session=session))
     except HTTPException:
         raise
     except Exception as exc:

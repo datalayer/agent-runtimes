@@ -549,9 +549,10 @@ export const isOrganizationFrame = (ref: string): boolean =>
   idOf(ref).startsWith(ORGANIZATION_FRAME_PREFIX);
 
 /**
- * Every reference that does not resolve, in sentences. A context of an
- * organization's own resolves among `organizationFrames`, the contexts of the
- * organization the agent belongs to; with none known, it is refused.
+ * Every reference that does not resolve, in sentences. A context of its
+ * owner's own (`org-…`) resolves among `organizationFrames`, the contexts in
+ * force for whom the agent is billed to — a person, a team over its
+ * organization, an organization; with none known, it is refused.
  */
 function referenceProblems(
   app: AgentSpec,
@@ -576,10 +577,12 @@ function referenceProblems(
       if (!getFrame(idOf(ref))) missing('Frame', ref);
     } else if (organizationFrames === undefined) {
       problems.push(
-        `“${ref}” is a context of an organization’s own: it is checked with the organization the agent belongs to, which was not said.`,
+        `“${ref}” is a context of its owner’s own: it is checked with the person, team or organization the agent is billed to, which was not said.`,
       );
     } else if (!organizationFrames.includes(idOf(ref))) {
-      problems.push(`Its organization has no context named “${ref}”.`);
+      problems.push(
+        `Its owner — the person, team or organization it is billed to — has no context named “${ref}”.`,
+      );
     }
   }
   for (const connection of app.mcpServers) {

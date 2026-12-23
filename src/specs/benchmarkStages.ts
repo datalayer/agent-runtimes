@@ -17,7 +17,8 @@
  * What the page draws, all read here: the agent beside its people (or the
  * asker alone, *You*, for a benchmark that names none), the systems it
  * reaches, each case as an act with the tool rules in force for it, each
- * turn cued by who plays it (said, simulated, approved, declined), what is
+ * turn cued by who plays it (said, simulated, approved, declined, a session
+ * paused, resumed or read, a rule set), the session it is said in, what is
  * expected of it (words, decisions, a settlement refused), and the
  * backdrop it is drawn on.
  *
@@ -177,6 +178,39 @@ export const systemNameOf = (stage: BenchmarkStage, id: string): string => {
 /** Whether a turn settles a held call: an approval or a decline. */
 export const settles = (turn: BenchmarkTurnSpec): boolean =>
   turn.kind === 'approve' || turn.kind === 'decline';
+
+/** What a person does to a session or to the rules, as their line says it. */
+const ACT_WORDS: Record<string, string> = {
+  pause: 'Pause the session',
+  resume: 'Resume the session',
+  read: 'Read the session',
+  rule: 'Set the rule',
+};
+
+/**
+ * What a turn does that is neither words to the agent nor a settlement:
+ * `pause`, `resume` or `read` a session, or set a `rule`; empty otherwise.
+ */
+export const actOf = (turn: BenchmarkTurnSpec): string =>
+  turn.kind in ACT_WORDS ? turn.kind : '';
+
+/**
+ * An acting turn in words, as the transcript writes the person's line:
+ * *Pause the session 'notes'*, *Set the rule: tool: allow, for the team X*;
+ * empty for a turn that does not act.
+ */
+export const actWordsOf = (turn: BenchmarkTurnSpec): string => {
+  const act = actOf(turn);
+  if (!act) {
+    return '';
+  }
+  return act === 'rule'
+    ? `${ACT_WORDS[act]}: ${turn.text}`
+    : `${ACT_WORDS[act]} '${turn.in}'`;
+};
+
+/** The session a turn is said in or acts on, by its label in the case; empty for a turn outside any. */
+export const sessionOf = (turn: BenchmarkTurnSpec): string => turn.in || '';
 
 /** The held call a settling turn names: its tool, or empty for the last one held (`last`). */
 export const heldToolOf = (turn: BenchmarkTurnSpec): string =>

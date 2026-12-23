@@ -271,7 +271,7 @@ def validate_file(
         if application.context:
             problems.append(str(frames))
     else:
-        known = list(frames.versions) if frames and frames.organization_uid else None
+        known = list(frames.versions) if frames and frames.kind else None
         problems = module.agent_problems(application, known)
     setup = [
         *module.agent_setup(application),

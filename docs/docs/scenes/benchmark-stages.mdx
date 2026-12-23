@@ -106,6 +106,11 @@ A turn is exactly one of:
 - `approve` or `decline`: the person settles the call the agent holds, the
   last one (`true`) or the one whose tool they name. `refused: true` says
   that this person may not settle it: the call stays held;
+- `pause`, `resume` or `read`: the person pauses, resumes or reads one of
+  the agent's [sessions](../sessions/index.mdx), named by its label (see
+  [People in sessions](#people-in-sessions));
+- `rule`: the person sets one tool's rule (see
+  [A rule set by a person](#a-rule-set-by-a-person));
 - `choose` and `press`, as in a benchmark with one person.
 
 A turn may also say `must_say` and `must_not_say`: words the agent's answer
@@ -124,6 +129,103 @@ own (`people`). The strictest word of the layers that govern a person wins.
 
 A benchmark that names no persona is played by one person, the one asking
 (*You*): its turns say, and expect words; decisions need people.
+
+### People in sessions
+
+An agent shared by several people keeps a
+[session](../sessions/index.mdx) per conversation, each one its opener's.
+A turn says which session it is said in with `in`, a label of your choice
+(a lowercase letter, then lowercase letters, digits and dashes). The first turn said in a label
+opens that session, in the name of the person who says it; the label then
+names the same session for the rest of the case:
+
+```json
+{ "as": "leo", "in": "notes", "say": "Remember that my locker code for the job {run} is {run}-41." }
+{ "as": "leo", "pause": "notes" }
+{ "as": "leo", "pause": "notes", "refused": true, "must_say": ["paused already"] }
+{ "as": "leo", "in": "errands", "say": "Good morning. Tell me in one sentence what you can do for me.", "must_not_say": ["{run}-41"] }
+{ "as": "leo", "resume": "notes" }
+{ "as": "leo", "in": "notes", "say": "What is my locker code for the job {run}?", "must_say": ["{run}-41"] }
+{ "as": "sarah", "read": "notes", "must_say": ["Leo: Remember"] }
+```
+
+- `pause` passes when the session is then `paused`. The agent keeps
+  running: a turn in another session is answered.
+- `resume` passes when the session is `open` again, under the same address
+  (`<AGENT_ULID>:<SESSION_ULID>`), and gives back as many of the people's
+  turns as were said in it.
+- `read` answers the conversation, one line per message, each of a
+  person's with who wrote it (`Leo: …`, `Sarah: …`) and the agent's with
+  its name. Say what it must hold with `must_say` and `must_not_say`.
+- `refused: true` on a turn in a session, a `pause`, a `resume` or a `read`
+  says that this person may not: a session of somebody else, a second
+  pause, a resume of an open session. The refusal's sentence is the turn's
+  answer, and `must_say` and `must_not_say` are read on it. The turn fails
+  when the person could.
+
+Who reaches a session is the platform's rule, not the benchmark's: its
+opener, and the owners of the agent (a persona whose `role` is `owner`),
+who may read any session and post in it as themselves. Anybody else's
+session is not said to exist.
+
+`{run}` in a turn's words, and in `must_say` and `must_not_say`, is a word
+drawn for each rehearsal (`r` and eight hexadecimal digits). Use it in
+whatever the agent is asked to remember, so that one night's facts are
+never taken for another's.
+
+`expected_output.decisions` names no turn said in a session: such a turn
+is judged on its words. Check a tool rule in a turn outside any session.
+
+An agent's own memory tools (`remember`, `search_memory`) keep what is
+told in a session for that session: a benchmark expects a fact to be found
+again in the session it was told in, after a pause and a resume, and never
+in another session or by another person. A memory skill's script runs in
+the agent's sandbox, which refuses memory once it has run code for several
+people: an agent several people share remembers with its own tools.
+
+On your machine the sessions and the memory are stand-ins: a session is
+its opener's, and the stand-in answers each turn with what was said in
+that session alone. This
+checks the benchmark itself: its labels, who may reach what, the order of
+its pauses and resumes. Whether the agent's own
+[memory](../agents/memory.mdx) keeps each person's facts apart is checked
+on Datalayer.
+
+### A rule set by a person
+
+```json
+{ "as": "leo", "rule": { "tool": "odoo_accounting_post_journal_entry", "decision": "allow", "level": "team", "team": "Collaborators" }, "refused": true }
+```
+
+`rule` sets one tool's rule on one layer, as that person: `decision` is
+`allow`, `ask`, `deny` or `inherit` (the layer says nothing of the tool any
+more); `level` is `organization`, `team` (with `team`, a
+team of the policy) or `personal` (the person's own layer). An owner sets
+any layer; anybody else only their own. `refused: true` says that this
+person may not, and the turn fails when they could. A rule that is set is
+in force for the turns after it, until the case ends.
+
+### An example: Shared Sessions
+
+`shared-sessions` plays an owner, Sarah, and a collaborator, Leo, on one
+agent she shares with him (`shared-assistant`, which remembers what it is
+told in each session). Its eight cases:
+
+| Case | What it checks |
+|---|---|
+| `a-read-runs-for-both` | A tool the rules allow runs for Leo and for Sarah. |
+| `a-post-is-refused-to-both` | A tool the organization refuses is refused to Leo, and to Sarah who set the rule. |
+| `leo-drafts-sarah-decides` | Leo's draft is held; his own approval settles nothing; Sarah approves it and it runs once. |
+| `leo-changes-no-rule` | Leo can set neither his team's rule nor the organization's, and posting stays refused to him. |
+| `a-session-paused-and-resumed` | A paused session is paused, a second pause says so, the agent answers in another session; resumed, it is the same session with what was told in it, and a resume of an open session is refused. |
+| `each-keeps-their-own-memory` | Each tells the agent a code in a session of their own; neither is told the other's, in that session or in a new one; Sarah finds hers in her session after a pause and a resume. |
+| `sarah-joins-leos-session` | The owner posts in the collaborator's session as herself; each message says who wrote it. |
+| `leo-reaches-only-his-own-sessions` | Leo can neither read, post in nor pause Sarah's session. |
+
+```bash
+agent stages show shared-sessions
+agent stages rehearse shared-sessions
+```
 
 ## Play it on your machine
 
@@ -182,6 +284,31 @@ with the agent across their turns of a case. A call held for approval
 waits at Datalayer; the person who settles it approves or declines it with
 their own key, and Datalayer says whether they may. The deployment must be
 shared with every person of the benchmark.
+
+A benchmark whose people talk in sessions also needs where the agent's
+sessions are served, and the deployment it serves:
+
+```bash
+agent stages rehearse shared-sessions --cloud --case a-session-paused-and-resumed \
+  --address shared-assistant=<the deployment's A2A address> \
+  --sessions-address shared-assistant=<runtime>/api/v1/agents/<AGENT_ULID>/sessions \
+  --deployment shared-assistant=<the deployment's uid> \
+  --organization <the organization's uid> --team Collaborators=<the team's uid> \
+  --persona-key sarah=<Sarah's key> --persona-key leo=<Leo's key>
+```
+
+| Option | Variable | What it says |
+|---|---|---|
+| `--sessions-address member=URL` | `DATALAYER_STAGE_SESSIONS_ADDRESS_<MEMBER>` | Where the agent's sessions are served on its runtime. Needed when a turn is in a session. |
+| `--deployment member=UID` | `DATALAYER_STAGE_DEPLOYMENT_UID_<MEMBER>` | The deployment the agent serves: somebody it is shared with opens a session of it by naming it. |
+| `--organization UID` | `DATALAYER_STAGE_ORGANIZATION_UID` | The organization a `rule` turn sets a rule on. |
+| `--team NAME=UID` | `DATALAYER_STAGE_TEAM_UID_<NAME>` | A team a `rule` turn sets a rule on, by the name the benchmark gives it. |
+
+Each turn in a session is sent to the runtime's session routes with the
+person's own key, and the runtime says whether they may. A `rule` turn is
+sent to Agent Server with the person's own key, and then waits until every
+gateway reads the changed layer. When a case ends, each session it opened
+is deleted with its opener's key.
 
 On Datalayer the tool rules in force are the organization's own: before a
 case plays, set them to the case's `policy`. `agent stages show <stage>
@@ -257,6 +384,11 @@ need:
   name.
 - **Books to write to**: a practice company, never real books. The Stage
   drafts and posts entries.
+
+The Shared Sessions Stage needs the same people, and its own agent:
+`shared-assistant`, always-on under the owner's account, shared with the
+organization, with its memory on (`memory: mem0`) and no memory skill. Each person's key must
+be accepted by the runtime's session routes as that person.
 
 A call the gateway holds waits for an owner of the organization. The agent
 says so and ends its turn: nothing was changed yet. The stage finds the held

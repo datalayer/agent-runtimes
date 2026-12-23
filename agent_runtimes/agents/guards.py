@@ -165,24 +165,20 @@ def _tool_use_policy(
 def _required_frame(
     guard: Any, app: AgentSpec, stage: str, seen: Mapping[str, Any], signals: Signals
 ) -> None:
-    """Every context it works under is there, enabled, and its organization's when it says so."""
+    """Every context it works under is there, enabled, and its owner's when it says so."""
     from agentspecs.frames import is_organization_frame
 
-    from agent_runtimes.agents.frames import NO_ORGANIZATION
-    from agent_runtimes.agents.loading import frame_id_of
+    from agent_runtimes.agents.frames import NO_ORGANIZATION, no_own_context
     from agent_runtimes.specs.frames import get_frame
 
     organization = seen.get("organization") or NO_ORGANIZATION
     missing: List[str] = []
     for ref in app.context:
         if is_organization_frame(ref):
-            if organization.organization_uid is None:
-                missing.append(
-                    f"`{ref}` is a context of an organization's own, and the "
-                    "agent belongs to no organization that was said"
-                )
-            elif frame_id_of(ref) not in organization.versions:
-                missing.append(f"its organization has no context named `{ref}`")
+            # The launch's sentence, with the context between backticks and no capital: one of several, joined.
+            problem = no_own_context(ref, organization).replace(repr(ref), f"`{ref}`")
+            if problem:
+                missing.append(problem[0].lower() + problem[1:])
             continue
         frame = get_frame(_id_of(ref))
         if frame is None:

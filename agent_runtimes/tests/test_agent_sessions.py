@@ -356,6 +356,60 @@ def test_pausing_gives_the_memory_the_turns_it_was_not_given_yet(
     ]
 
 
+def test_pausing_gives_a_spec_made_agents_memory_the_conversation_too(
+    marketer: Said,
+    remote: TestClient,  # noqa: F811 - the fixture
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An agent made from its agentspec remembers per person, under its key
+    (``app:<uid>``): a session paused finds that memory by the agent's name on
+    the runtime, and gives it the conversation, for whoever opened the session.
+
+    Its memory was registered under its key until 1.13.87, a pause found none
+    under the agent's name, and nothing was given."""
+    from agent_runtimes.agents import memory as app_memories
+    from agent_runtimes.agents.memory import AgentMemory, app_memory_capability
+    from agent_runtimes.memory import get_memory_backend
+
+    given: List[Dict[str, Any]] = []
+
+    class Persons(Memory):
+        def __init__(self, key: str, user_id: str) -> None:
+            super().__init__()
+            self.key, self.user_id = key, user_id
+
+        async def add(
+            self, messages: List[Dict[str, Any]], metadata: Any = None, *, session: str
+        ) -> None:
+            given.append(
+                {
+                    "key": self.key,
+                    "user_id": self.user_id,
+                    "session": session,
+                    "messages": [dict(m) for m in messages],
+                }
+            )
+
+    monkeypatch.setattr(
+        app_memories, "app_memory", lambda key, user_id, token="": Persons(key, user_id)
+    )
+    app_memory_capability("app:marketer", register_as=AGENT)
+    assert isinstance(get_memory_backend(AGENT), AgentMemory)
+    first = answer_of(_run(remote, uid("session-a014"), ["My name is Ada."], []))
+    paused = remote.post(
+        f"{S(AGENT)}/{uid('session-a014')}/stop", headers=as_("ada")
+    ).json()
+    assert paused["remembered"] == {"saved": 2, "turns": 1}
+    [kept] = given
+    assert kept["key"] == "app:marketer" and kept["session"] == uid("session-a014")
+    assert kept["messages"] == [
+        {"role": "user", "content": "My name is Ada."},
+        {"role": "assistant", "content": first},
+    ]
+    # For the person who opened the session, under their own uid.
+    assert kept["user_id"] == "ada"
+
+
 def test_a_memory_that_refuses_is_said_and_the_session_is_paused_all_the_same(
     marketer: Said,
     remote: TestClient,  # noqa: F811 - the fixture

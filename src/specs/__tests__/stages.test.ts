@@ -23,13 +23,14 @@ const idOf = (ref: string): string => {
 };
 
 describe('the Stage catalogue', () => {
-  it('holds sixteen stages: twelve scenes, one agent, one battle, two benchmarks', () => {
-    expect(Object.keys(STAGE_CATALOGUE)).toHaveLength(16);
+  it('holds seventeen stages: twelve scenes, one agent, one battle, three benchmarks', () => {
+    expect(Object.keys(STAGE_CATALOGUE)).toHaveLength(17);
     const kinds = listStages().map(stage => stageKindOf(stage));
     expect(kinds.filter(kind => kind === 'scene')).toHaveLength(12);
     expect(kinds.filter(kind => kind === 'agent')).toEqual(['agent']);
     expect(kinds.filter(kind => kind === 'battle')).toEqual(['battle']);
     expect(kinds.filter(kind => kind === 'benchmark')).toEqual([
+      'benchmark',
       'benchmark',
       'benchmark',
     ]);

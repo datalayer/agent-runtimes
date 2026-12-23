@@ -54,11 +54,11 @@ dependencies = [
     # extras `datalayer-skills[skills-<name>]`, installed where the skills'
     # scripts run (docker/Dockerfile.agent-runtime installs `[skills]`). The
     # skills that need the identity ask the runtime for it (`/api/v1/owner`).
-    "datalayer-skills>=0.7.13",
+    "datalayer-skills>=0.7.15",
     # The specs and their checks (`agent specs validate`): one Agent spec,
     # agent/v1, its scenes, policies, standards, sessions and harnesses, and the
     # catalogue an agent is validated against.
-    "agentspecs>=0.5.41",
+    "agentspecs>=0.5.42",
     # The Datalayer orchestration extension`s wire-level constants
     # (`EXECUTION_FIELD`, `ENVELOPE_KEY`, ...), imported by
     # `context/delegation.py` and `guardrails/model_budget.py` rather than

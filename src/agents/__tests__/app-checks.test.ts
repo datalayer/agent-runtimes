@@ -638,7 +638,7 @@ describe('the instant checks', () => {
     expect(said('earth')).toContain('interface.theme: is a mapping.');
   });
 
-  it('checks a context of an organization’s own against the organization’s', () => {
+  it('checks a context of its owner’s own against its owner’s', () => {
     const own = { ...BASE, context: ['org-house-style'] };
     expect(
       checkAgentspec(own, {
@@ -648,9 +648,11 @@ describe('the instant checks', () => {
     ).toEqual([]);
     expect(
       checkAgentspec(own, { pluginsOff: [], organizationFrames: [] }).problems,
-    ).toEqual(['Its organization has no context named “org-house-style”.']);
+    ).toEqual([
+      'Its owner — the person, team or organization it is billed to — has no context named “org-house-style”.',
+    ]);
     expect(checkAgentspec(own).problems).toEqual([
-      '“org-house-style” is a context of an organization’s own: it is checked with the organization the agent belongs to, which was not said.',
+      '“org-house-style” is a context of its owner’s own: it is checked with the person, team or organization the agent is billed to, which was not said.',
     ]);
     expect(isOrganizationFrame('org-house-style:0.0.1')).toBe(true);
     expect(isOrganizationFrame('board-reporting')).toBe(false);

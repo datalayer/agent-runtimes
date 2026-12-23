@@ -7,6 +7,16 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.90
+
+- **The memory skills reach the memory again, as their own turn only:** a script run by the agent presents the proof of its code run (datalayer-skills 0.7.15) and acts as the person and the session of that turn; forgetting from a skill is of that session. In the cloud a call that proves nothing is refused, a made-up pod secret included, and once a runtime's sandbox has run code for several people a script's memory call is refused: the agent's own `remember` and `search_memory` and `agent memory` are unaffected.
+- **An agent works under its owner's contexts, whoever that is:** a person's own, a team's over its organization's, an organization's. The platform reads them at launch and hands them to the runtime; an agent that names a context that could not be read does not start.
+- **A benchmark Stage plays people in sessions:** a turn says the session it is in (`in`), and a person pauses, resumes or reads one (`pause`, `resume`, `read`); a pause is checked `paused`, a resume the same session with its turns given back, a read names who wrote each message. `refused: true` says a person may not: somebody else's session, a second pause, a resume of an open session. See [Benchmarks on stage](https://agent-runtimes.datalayer.tech/scenes/benchmark-stages#people-in-sessions).
+- **A person sets a rule in a benchmark** (`rule`: a tool, `allow`, `ask`, `deny` or `inherit`, at the organization's, a team's or their own layer), refused to whoever may not.
+- **`{run}`** in a turn's words is a word of the rehearsal, so what an agent is asked to remember one night is never taken for another's.
+- **The Shared Sessions benchmark** (`agent stages rehearse shared-sessions`, agentspecs 0.5.42): an owner and a collaborator on one agent, the owner's rules, each one's sessions paused and resumed, what is told in a session found again in it and never told to the other person, the owner joining a session.
+- **`agent stages rehearse --cloud`** takes `--sessions-address`, `--deployment`, `--organization` and `--team` for a benchmark whose people talk in sessions or set a rule.
+
 ## 1.13.89
 
 - **A draggable chat is resized by its borders and corners:** in *Floating draggable* the window keeps a least size of 320 by 320 pixels and stays inside the page; leaving the mode gives it back the size it starts with.

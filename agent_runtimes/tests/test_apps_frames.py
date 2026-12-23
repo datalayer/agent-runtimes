@@ -137,7 +137,7 @@ class TestWhatTheAgentIsTold:
             frames_instructions(["org-gone"], ACME)
 
     def test_an_own_context_with_no_organization_is_refused(self):
-        with pytest.raises(AgentNotRunnable, match="belongs to no organization"):
+        with pytest.raises(AgentNotRunnable, match="billed to was not said"):
             frames_instructions(["org-house-style"], NO_ORGANIZATION)
 
 
@@ -158,7 +158,7 @@ def test_the_local_agent_is_told_its_contexts_between_its_prompt_and_the_applica
     assert written.startswith("You are a concise writing specialist")
     assert "## Frames" in written and "Sign every answer Acme." in written
     assert written.endswith("\n\nWrite short.")
-    with pytest.raises(AgentNotRunnable, match="belongs to no organization"):
+    with pytest.raises(AgentNotRunnable, match="billed to was not said"):
         local_agent(app)
 
 

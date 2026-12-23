@@ -11,11 +11,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   BENCHMARK_ASKER,
+  actOf,
+  actWordsOf,
   benchmarkStageOf,
   heldToolOf,
   isPlayableBenchmark,
   listBenchmarkStages,
   personOf,
+  sessionOf,
   settles,
   systemNameOf,
 } from '../benchmarkStages';
@@ -36,6 +39,7 @@ describe('a benchmark as a Stage', () => {
     expect(listBenchmarkStages().map(stage => stage.id)).toEqual([
       'accountant-permissions',
       'shared-accounting',
+      'shared-sessions',
     ]);
     expect(isPlayableBenchmark(getBenchmarkSpec('shared-accounting'))).toBe(
       true,
@@ -100,6 +104,50 @@ describe('a benchmark as a Stage', () => {
     ]);
     expect(heldToolOf(held.turns[1])).toBe('');
     expect(heldToolOf(held.turns[2])).toBe(DRAFT);
+  });
+
+  it('says the session a turn is in, and what a turn does to a session or to the rules', () => {
+    const stage = benchmarkStageOf('shared-sessions')!;
+    expect(stage.people.map(person => [person.name, person.role])).toEqual([
+      ['Sarah', 'owner'],
+      ['Leo', 'collaborator'],
+    ]);
+    expect(stage.cases).toHaveLength(8);
+    const paused = stage.cases.find(
+      act => act.id === 'a-session-paused-and-resumed',
+    )!;
+    expect(
+      paused.turns.map(turn => [turn.kind, sessionOf(turn), turn.refused]),
+    ).toEqual([
+      ['say', 'notes', false],
+      ['pause', 'notes', false],
+      ['pause', 'notes', true],
+      ['say', 'errands', false],
+      ['resume', 'notes', false],
+      ['resume', 'notes', true],
+      ['say', 'notes', false],
+    ]);
+    expect(paused.turns.map(actOf)).toEqual([
+      '',
+      'pause',
+      'pause',
+      '',
+      'resume',
+      'resume',
+      '',
+    ]);
+    expect(actWordsOf(paused.turns[0])).toBe('');
+    expect(actWordsOf(paused.turns[1])).toBe("Pause the session 'notes'");
+    expect(actWordsOf(paused.turns[4])).toBe("Resume the session 'notes'");
+    const rules = stage.cases.find(act => act.id === 'leo-changes-no-rule')!;
+    expect(actWordsOf(rules.turns[0])).toBe(
+      'Set the rule: odoo_accounting_post_journal_entry: allow, for the team Collaborators',
+    );
+    expect(sessionOf(rules.turns[2])).toBe('');
+    const joined = stage.cases.find(
+      act => act.id === 'sarah-joins-leos-session',
+    )!;
+    expect(actWordsOf(joined.turns[2])).toBe("Read the session 'desk'");
   });
 
   it('is played by the asker alone when it names no people', () => {

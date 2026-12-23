@@ -218,7 +218,8 @@ def test_its_agent_remembers_under_its_key_for_whoever_the_turn_is_of(
     )()
     capabilities = build_capabilities_from_agent_spec(spec, agent_id="inbox-triage")
     assert any(isinstance(c, MemoryCapability) for c in capabilities)
-    backend = get_memory_backend("app:app-1")
+    # Looked up by its name on this runtime, kept under its key.
+    backend = get_memory_backend("inbox-triage")
     assert isinstance(backend, AgentMemory)
     assert backend.key == "app:app-1"
     [capability] = [c for c in capabilities if isinstance(c, MemoryCapability)]
@@ -623,7 +624,9 @@ def test_what_it_learns_of_a_visitor_is_kept_under_the_visitor(
 def test_a_visitor_nobody_knows_has_nothing_remembered_nor_read(
     remembered: Dict[str, str], embeds: None
 ) -> None:
-    capability = app_memories.app_memory_capability("app:app-1")
+    capability = app_memories.app_memory_capability(
+        "app:app-1", register_as="inbox-triage"
+    )
     toolset = capability.get_toolset()
     assert isinstance(toolset, FunctionToolset)
 

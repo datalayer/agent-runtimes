@@ -383,7 +383,7 @@ def test_a_context_that_is_not_there_fails_the_required_frame_guard():
     verdict = failed["required-frame-guard"]
     assert verdict.action == "stop" and verdict.gate == "configuration-check"
     assert "no-such-frame" in verdict.sentence
-    assert "no organization that was said" in verdict.sentence
+    assert "whom the agent is billed to was not said" in verdict.sentence
     # Its organization known, its own context resolves; the catalogue's still does not.
     organization = OrganizationFrames(
         organization_uid="org-1", versions={"org-acme-tone": {"id": "org-acme-tone"}}

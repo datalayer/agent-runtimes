@@ -166,19 +166,51 @@ def _report_evaluators_problem(spec: dict[str, Any]) -> str:
 # tool rules in force, when it is played on this machine, are
 # ``metadata.policy``, laid under a case's own ``inputs.policy``.
 #
+# The people talk in sessions of the agent too. A turn said or simulated
+# ``in`` a session (a label of the case) is a turn of that session, opened by
+# the first person who says something in it; ``pause``, ``resume`` and
+# ``read`` name the session a person pauses, resumes or reads; ``rule:
+# {tool, decision, level, team?}`` is one tool's rule a person sets at a
+# level. Each may be expected ``refused``: the person may not. A turn in a
+# session is judged on its words: decisions are expected of a turn asked
+# outside a session. ``{run}`` in a turn's words is a word made anew for each
+# rehearsal.
+#
 # An evalset that names no persona and no turn that uses them is read as
 # before: one identity, nothing more checked here.
 
 #: The kinds of turn, exactly one per turn.
-TURN_KINDS = ("say", "choose", "press", "approve", "decline", "simulate")
+TURN_KINDS = (
+    "say",
+    "choose",
+    "press",
+    "approve",
+    "decline",
+    "simulate",
+    "pause",
+    "resume",
+    "read",
+    "rule",
+)
 
 #: The kinds of turn a person settles a held call with.
 SETTLING_KINDS = ("approve", "decline")
 
+#: The kinds of turn that pause, resume or read a session of the agent, named by its label.
+SESSION_KINDS = ("pause", "resume", "read")
+
+#: The kinds of turn that ask the agent something, and may be said in a session.
+ASKING_KINDS = ("say", "simulate")
+
 #: What a turn may hold beside its kind.
 TURN_KEYS = frozenset(
-    {*TURN_KINDS, "as", "payload", "must_say", "must_not_say", "refused", "id"}
+    {*TURN_KINDS, "as", "in", "payload", "must_say", "must_not_say", "refused", "id"}
 )
+
+#: What a rule says, where it is set, and what it holds.
+RULE_WORDS = ("allow", "ask", "deny", "inherit")
+RULE_LEVELS = ("organization", "team", "personal")
+RULE_TURN_KEYS = frozenset({"tool", "decision", "level", "team"})
 
 #: What the tool rules may decide of a call.
 DECISIONS = ("allow", "ask", "deny")
@@ -189,6 +221,9 @@ POLICY_KEYS = frozenset({"organization", "teams", "people", "approvers"})
 RULE_KEYS = frozenset({"toolDenylist", "toolAllowlist", "approvalPolicy"})
 
 _PERSONA_ID = re.compile(r"^[a-z][a-z0-9-]{0,63}$")
+
+#: A session's label in a case, written as an id is.
+_SESSION_LABEL = _PERSONA_ID
 
 
 def _uses_persons(spec: dict[str, Any]) -> bool:
@@ -201,7 +236,18 @@ def _uses_persons(spec: dict[str, Any]) -> bool:
         for turn in turns if isinstance(turns, list) else []:
             if isinstance(turn, dict) and any(
                 key in turn
-                for key in ("as", "approve", "decline", "simulate", "refused")
+                for key in (
+                    "as",
+                    "in",
+                    "approve",
+                    "decline",
+                    "simulate",
+                    "refused",
+                    "pause",
+                    "resume",
+                    "read",
+                    "rule",
+                )
             ):
                 return True
         expected = case.get("expected_output") if isinstance(case, dict) else None
@@ -313,10 +359,41 @@ def _personas_problem(personas: Any) -> tuple[str, set[str]]:
     return "", ids
 
 
+def _rule_problem(rule: Any, where: str, teams: set[str]) -> str:
+    """What is wrong with the rule a turn sets, or empty."""
+    if not isinstance(rule, dict) or set(rule) - RULE_TURN_KEYS:
+        return f"{where} is {{tool, decision, level, team?}}"
+    if not isinstance(rule.get("tool"), str) or not rule["tool"].strip():
+        return f"{where} names no tool"
+    if rule.get("decision") not in RULE_WORDS:
+        return f"{where}/decision is one of {', '.join(RULE_WORDS)}"
+    if rule.get("level") not in RULE_LEVELS:
+        return f"{where}/level is one of {', '.join(RULE_LEVELS)}"
+    team = rule.get("team")
+    if (rule["level"] == "team") != bool(team):
+        return f"{where} names a team at the `team` level, and at no other"
+    if team and team not in teams:
+        return (
+            f"{where}/team is '{team}', which no persona belongs to: "
+            f"{', '.join(sorted(teams)) or 'none'}"
+        )
+    return ""
+
+
 def _turn_problem(
-    turn: Any, where: str, persons: set[str], held: bool
+    turn: Any,
+    where: str,
+    persons: set[str],
+    held: bool,
+    opened: set[str] | None = None,
+    teams: set[str] | None = None,
 ) -> tuple[str, str]:
-    """What is wrong with one turn, or empty; and its kind."""
+    """What is wrong with one turn, or empty; and its kind.
+
+    ``opened`` holds the sessions a turn before it said something in; a
+    turn that opens one adds it.
+    """
+    opened = set() if opened is None else opened
     if not isinstance(turn, dict):
         return f"{where} is a turn: a mapping", ""
     unknown = sorted(set(turn) - TURN_KEYS)
@@ -361,14 +438,55 @@ def _turn_problem(
                 f"{where}/simulate is {{brief}}: what the person wants, in words",
                 kind,
             )
+    elif kind in SESSION_KINDS:
+        if not isinstance(value, str) or not _SESSION_LABEL.match(value):
+            return (
+                f"{where}/{kind} names the session: its label in the case, lower case, digits and `-`",
+                kind,
+            )
+        if value not in opened:
+            return (
+                f"{where} {kind}s the session '{value}', and no turn before it said anything in it",
+                kind,
+            )
+    elif kind == "rule":
+        said = _rule_problem(value, f"{where}/rule", teams or set())
+        if said:
+            return said, kind
     elif kind in ("say", "choose", "press"):
         if not isinstance(value, str) or not value.strip():
             return f"{where}/{kind} is words", kind
-    if "refused" in turn and (
-        kind not in SETTLING_KINDS or not isinstance(turn["refused"], bool)
+    refused = turn.get("refused", False)
+    if not isinstance(refused, bool):
+        return f"{where}/refused is true or false", kind
+    session = turn.get("in")
+    if session is not None:
+        if kind not in ASKING_KINDS:
+            return (
+                f"{where}/in is said of a turn said or simulated: the session it is played in",
+                kind,
+            )
+        if not isinstance(session, str) or not _SESSION_LABEL.match(session):
+            return (
+                f"{where}/in is a session's label in the case: lower case, digits and `-`",
+                kind,
+            )
+        if refused and session not in opened:
+            return (
+                f"{where} is refused in the session '{session}', and no turn before it said anything in it",
+                kind,
+            )
+        if not refused:
+            opened.add(session)
+    if refused and not (
+        kind in SETTLING_KINDS
+        or kind in SESSION_KINDS
+        or kind == "rule"
+        or session is not None
     ):
         return (
-            f"{where}/refused is said of an approve or a decline: whether the person may not settle it",
+            f"{where}/refused is said of an approve, a decline, a turn in a session, a pause, "
+            "a resume, a read or a rule: whether the person may not",
             kind,
         )
     for key in ("must_say", "must_not_say"):
@@ -417,8 +535,16 @@ def _decisions_problem(
                 or not 0 <= turn < len(turns)
             ):
                 return f"{here}/turn is the index of a turn of the case, 0 to {len(turns) - 1}"
-            if kinds[turn] in SETTLING_KINDS or turns[turn].get("as") != expected["as"]:
+            if (
+                kinds[turn] not in ASKING_KINDS
+                or turns[turn].get("as") != expected["as"]
+            ):
                 return f"{here}: turn {turn} is not one where '{expected['as']}' asks the agent"
+            if "in" in turns[turn]:
+                return (
+                    f"{here}: turn {turn} is played in a session, which is judged on its words; "
+                    "a decision is expected of a turn asked outside a session"
+                )
     return ""
 
 
@@ -438,6 +564,11 @@ def persona_problem(spec: dict[str, Any]) -> str:
         said = _policy_problem(metadata["policy"], "metadata/policy", persons)
         if said:
             return said
+    teams = {
+        str(person["team"])
+        for person in metadata.get("personas") or []
+        if person.get("team")
+    }
     for number, case in enumerate(spec.get("cases") or []):
         where = f"cases/{number}"
         inputs = case.get("inputs")
@@ -453,9 +584,10 @@ def persona_problem(spec: dict[str, Any]) -> str:
                 return said
         kinds: list[str] = []
         held = False
+        opened: set[str] = set()
         for index, turn in enumerate(inputs["turns"]):
             said, kind = _turn_problem(
-                turn, f"{where}/inputs/turns/{index}", persons, held
+                turn, f"{where}/inputs/turns/{index}", persons, held, opened, teams
             )
             if said:
                 return said

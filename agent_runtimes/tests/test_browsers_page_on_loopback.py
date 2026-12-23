@@ -316,11 +316,14 @@ def test_a_call_from_elsewhere_is_judged_by_its_token_as_before(
     from agent_runtimes.routes import agents
 
     stranger = {"Origin": "https://evil.example"}
+    # No origin is refused off the loopback (no 403): with no token it is
+    # nobody's call, and an agent's memory answers it 401 itself, whatever
+    # the lock's mode.
     assert (
         _served(agents.router, OUTSIDE)
         .get("/api/v1/runtime-agents/crawler/memory", headers=stranger)
         .status_code
-        == 200
+        == 401
     )
     assert (
         _served(agents.router)

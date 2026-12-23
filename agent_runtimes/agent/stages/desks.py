@@ -30,6 +30,27 @@ is no approver, or who approves their own call) leaves the call held.
   …/server/approvals/{id}/resolve``): ai-agents says whether they may. The
   policy in force on Datalayer is the organization's own: whoever plays a
   case sets it first.
+
+A benchmark's people also talk in **sessions** of the agent: a turn said
+``in`` a session is a turn of that session, opened by the first person who
+says something in it, and a person pauses it, resumes it or reads it. What a
+person may not do is told to them in a sentence (`DeskDenied`), which a turn
+may expect (``refused``): posting in a session that is not theirs, a second
+pause, the resume of an open session, a rule that is not theirs to set.
+
+- on this machine a session is the desk's own: it keeps who opened it,
+  whether it is paused, and each message with who wrote it; the stand-in
+  agent keeps what is said in a session as what it remembers **in that
+  session** alone, as an agent's own memory tools do, and says it back at
+  every turn of the session. The agent's owner (a person whose
+  role is ``owner``) reads, posts in, pauses and resumes any session; anybody
+  else, their own. A rule is set by an owner, or by a person on their own
+  layer (``agent_shield.policy.edited_rules``);
+- on Datalayer a session is the runtime's (`agent_runtimes.sessions.places.RuntimePlace`,
+  ``/api/v1/agents/{agent_uid}/sessions`` with each person's key): the
+  runtime says who may. A rule is set at Agent Server
+  (``PUT /api/ai-agents/v1/server/permissions/{level}/{subject}/{tool}``)
+  with the person's key. The sessions a case opened are deleted as it ends.
 """
 
 from __future__ import annotations
@@ -38,11 +59,22 @@ import asyncio
 import base64
 import json
 import os
+import re
 import time
 import uuid
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
-from typing import Any, Callable, Dict, List, Mapping, Optional, Protocol, Sequence
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    List,
+    Mapping,
+    Optional,
+    Protocol,
+    Sequence,
+    Tuple,
+)
 
 #: What waits on a person, by where it is settled: the agent's own approval
 #: (``/tool-approvals``), or a call the gateway holds (``/server/approvals``).
@@ -58,6 +90,20 @@ HOLDS_OWNER_LEVEL = "organization"
 #: What the person who asked a held call says once it is settled, so that the
 #: agent's next turn resumes it.
 RESUME_LINE = "It has been settled: go on."
+
+#: Where an agent's sessions are served on its runtime: its address, and the agent's ULID.
+SESSIONS_ADDRESS = re.compile(
+    r"^(?P<base>https?://.+?)/api/v1/agents/(?P<agent>[0-9A-Za-z]{26})(?:/sessions)?/?$"
+)
+
+#: The role of the person who owns the agent: they read and join every session of it.
+OWNER_ROLE = "owner"
+
+#: Agent Server's tool permissions, set tool by tool at a level.
+PERMISSIONS_PATH = "/api/ai-agents/v1/server/permissions"
+
+#: What the runtime, or the platform, answers a person who may not: told, not a failure of the play.
+DENIED_STATUSES = (401, 403, 404, 409, 422)
 
 #: The variable a person's key is read from: ``DATALAYER_STAGE_PERSONA_KEY_<ID>``.
 PERSONA_KEY_VARIABLE = "DATALAYER_STAGE_PERSONA_KEY_"
@@ -216,8 +262,29 @@ class Settlement:
     answer: Optional[DeskAnswer] = None
 
 
+@dataclass
+class SessionSaid:
+    """A session as it stands once a person paused, resumed or read it."""
+
+    address: str = ""
+    """``<AGENT_ULID>:<SESSION_ULID>``."""
+    state: str = ""
+    """``open`` or ``paused``."""
+    replayed: Optional[int] = None
+    """On a resume: the persons' turns its conversation gave back."""
+    text: str = ""
+    """On a read: each message, led by who wrote it."""
+
+
 class DeskRefused(RuntimeError):
     """The agent could not play a turn: why, in a sentence."""
+
+
+class DeskDenied(RuntimeError):
+    """What a person asked was refused to them: the sentence they were told.
+
+    Not a failure of the play: a turn may expect it (``refused``).
+    """
 
 
 class Desk(Protocol):
@@ -235,6 +302,15 @@ class Desk(Protocol):
         self, hold: Hold, person: Any, approve: bool, turn: Any
     ) -> Settlement:
         """Settle a held call in a person's name."""
+
+    async def session(self, act: str, person: Any, turn: Any) -> SessionSaid:
+        """Pause, resume or read the session a turn names, in a person's name; `DeskDenied` when they may not."""
+
+    async def rule(self, person: Any, turn: Any) -> str:
+        """Set the rule a turn says, in a person's name; what it says now, or `DeskDenied` when they may not."""
+
+    async def end(self) -> None:
+        """The case is over: what was opened for it is let go."""
 
 
 class Simulator(Protocol):
@@ -321,6 +397,18 @@ class _Turn:
     token: str
 
 
+@dataclass
+class _Session:
+    """A session of the agent as this machine's desk keeps it."""
+
+    uid: str
+    opener: str
+    """Who opened it, by id: it stays theirs, whoever posts in it."""
+    state: str = "open"
+    said: List[Tuple[str, str]] = field(default_factory=list)
+    """Each message in order: who wrote it by id (empty for the agent), and its words."""
+
+
 class LocalDesk:
     """The agent on this machine: its calls those each turn expects, decided by agent-shield's tool rules.
 
@@ -353,6 +441,16 @@ class LocalDesk:
         self._calling: List[str] = []
         self._turn = ""
         self._servers: Dict[str, str] = {}
+        from agent_runtimes.utils.ulid import new_ulid
+
+        self.agent_uid = new_ulid()
+        self.owners = {
+            person.id for person in self.persons.values() if person.role == OWNER_ROLE
+        }
+        """The people who own the agent: they read and join every session of it."""
+        self._sessions: Dict[str, _Session] = {}
+        self.remembered: Dict[str, List[str]] = {}
+        """What the stand-in agent remembers in each session, by label: what was said in it, and nothing of another."""
         tools: List[str] = []
         for case in play.cases:
             for turn in case.turns:
@@ -381,6 +479,8 @@ class LocalDesk:
         self.policy = case.policy
         self._histories = {}
         self._waiting = {}
+        self._sessions = {}
+        self.remembered = {}
 
     # -- the rules -------------------------------------------------------------------
 
@@ -546,6 +646,8 @@ class LocalDesk:
             A call made for them still waits: the conversation goes on once it
             is settled.
         """
+        if turn.session:
+            return self._say_in(person, text, turn.session)
         waiting = self._waiting.get(person.id)
         if waiting:
             raise DeskRefused(
@@ -613,6 +715,132 @@ class LocalDesk:
             went_on.calls.insert(0, hold.call)
         return Settlement(answer=went_on)
 
+    # -- its sessions ----------------------------------------------------------------
+
+    def _address(self, session: _Session) -> str:
+        return f"{self.agent_uid}:{session.uid}"
+
+    def _reached(self, label: str, person: Any) -> _Session:
+        """The session a label names, for a person who reaches it: its opener, or an owner of the agent."""
+        session = self._sessions.get(label)
+        if session is None:
+            raise DeskRefused(f"No turn said anything in the session '{label}' yet.")
+        if person.id != session.opener and person.id not in self.owners:
+            # Somebody else's is not said to exist.
+            raise DeskDenied(f"No session {self._address(session)} is kept here.")
+        return session
+
+    def _say_in(self, person: Any, text: str, label: str) -> DeskAnswer:
+        """A turn of a session: opened by its first turn, kept for its opener whoever posts in it."""
+        from agent_runtimes.utils.ulid import new_ulid
+
+        if label not in self._sessions:
+            self._sessions[label] = _Session(new_ulid(), person.id)
+        session = self._reached(label, person)
+        if session.state == "paused":
+            raise DeskDenied(
+                f"Session {self._address(session)} is paused: resume it before going on."
+            )
+        # As the agent's own memory tools: what is told in a session is that session's alone.
+        facts = self.remembered.setdefault(label, [])
+        facts.append(text)
+        answer = "Noted. What I remember in this session: " + " | ".join(facts)
+        session.said += [(person.id, text), ("", answer)]
+        return DeskAnswer(answer)
+
+    async def session(self, act: str, person: Any, turn: Any) -> SessionSaid:
+        """Pause, resume or read a session in a person's name.
+
+        Parameters
+        ----------
+        act : str
+            ``pause``, ``resume`` or ``read``.
+        person : BenchmarkPerson
+            Who does it.
+        turn : BenchmarkTurn
+            The turn: its ``session`` is the label.
+
+        Returns
+        -------
+        SessionSaid
+            The session as it stands now.
+
+        Raises
+        ------
+        DeskDenied
+            Not theirs, paused already, or open when resumed.
+        """
+        session = self._reached(turn.session, person)
+        address = self._address(session)
+        if act == "pause":
+            if session.state == "paused":
+                raise DeskDenied(f"Session {session.uid} is paused already.")
+            session.state = "paused"
+            return SessionSaid(address, session.state)
+        if act == "resume":
+            if session.state != "paused":
+                raise DeskDenied(f"Session {session.uid} is open, not paused.")
+            session.state = "open"
+            return SessionSaid(
+                address,
+                session.state,
+                replayed=sum(1 for who, _ in session.said if who),
+            )
+        text = "\n".join(
+            f"{self.persons[who].name if who else self.entry_name}: {words}"
+            for who, words in session.said
+        )
+        return SessionSaid(address, session.state, text=text)
+
+    async def rule(self, person: Any, turn: Any) -> str:
+        """Set one tool's rule at a level, when the person may: an owner, or anybody on their own layer.
+
+        Parameters
+        ----------
+        person : BenchmarkPerson
+            Who sets it.
+        turn : BenchmarkTurn
+            The turn: its ``rule``.
+
+        Returns
+        -------
+        str
+            What the level says of the tool now.
+
+        Raises
+        ------
+        DeskDenied
+            The level is not theirs to write.
+        """
+        from agent_shield.policy import edited_rules
+        from agentspecs.benchmarks import BenchmarkPolicy, rule_words
+
+        rule = turn.rule
+        if rule.level != "personal" and person.id not in self.owners:
+            raise DeskDenied(
+                f"{person.name} may not set the {rule.level}'s tool rules: "
+                "an owner of the organization does."
+            )
+        policy = self.policy.model_dump(mode="json") if self.policy else {}
+        if rule.level == "organization":
+            policy["organization"] = edited_rules(
+                policy.get("organization") or {}, rule.tool, rule.decision
+            )
+        else:
+            group, name = (
+                ("teams", rule.team) if rule.level == "team" else ("people", person.id)
+            )
+            layers = dict(policy.get(group) or {})
+            layers[name] = edited_rules(
+                layers.get(name) or {}, rule.tool, rule.decision
+            )
+            policy[group] = layers
+        self.policy = BenchmarkPolicy.model_validate(policy)
+        return f"Set: {rule_words(rule.model_dump())}."
+
+    async def end(self) -> None:
+        """Nothing to let go: the next case begins anew."""
+
 
 # --- on Datalayer ---------------------------------------------------------------------
 
@@ -638,6 +866,21 @@ class CloudDesk:
         How often the pending approvals are read while a turn runs, in seconds.
     wait : float
         How long a turn may take, in seconds.
+    sessions_address : str, optional
+        Where the agent's sessions are served, for a benchmark whose people
+        talk in sessions: ``<runtime>/api/v1/agents/<AGENT_ULID>/sessions``.
+    deployment_uid : str, optional
+        The deployment the agent serves: a session opened there is the
+        deployment's. Its owner's runtime says it; somebody it is shared with
+        is told it here.
+    organization_uid : str, optional
+        The organization whose tool rules a ``rule`` turn sets.
+    team_uids : Mapping, optional
+        Each team's uid, by the name the benchmark gives it.
+    sessions_client : Any, optional
+        An ``httpx`` client standing in for the runtime: the seam a test fakes.
+    settle : float
+        How long a rule set takes to be read by every gateway, in seconds.
     """
 
     def __init__(
@@ -651,6 +894,12 @@ class CloudDesk:
         transport: Any = None,
         poll: float = 1.0,
         wait: float = 600.0,
+        sessions_address: str = "",
+        deployment_uid: str = "",
+        organization_uid: str = "",
+        team_uids: Optional[Mapping[str, str]] = None,
+        sessions_client: Any = None,
+        settle: float = 35.0,
     ) -> None:
         from agent_runtimes.agent.scenes.stage import ask_over_a2a
 
@@ -684,6 +933,31 @@ class CloudDesk:
         base, _, version = ref.rpartition(":")
         self.agent_id = base if base and "." in version else ref
         self._contexts: Dict[str, str] = {}
+        self.sessions_base, self.agent_uid = "", ""
+        if play.sessions:
+            served = SESSIONS_ADDRESS.match(sessions_address.strip())
+            if served is None:
+                raise DeskRefused(
+                    f"The people of this benchmark talk in sessions of {self.entry_name}: say where "
+                    f"they are served, <runtime>/api/v1/agents/<AGENT_ULID>/sessions "
+                    f"(--sessions-address {self.entry}=URL), not {sessions_address!r}."
+                )
+            self.sessions_base = served.group("base")
+            self.agent_uid = served.group("agent").upper()
+        self.deployment_uid = deployment_uid
+        self.organization_uid = organization_uid
+        self.team_uids = dict(team_uids or {})
+        self._sessions_client = sessions_client
+        self.settle_seconds = settle
+        self._sessions: Dict[str, Tuple[str, str]] = {}
+        """The sessions the case opened, by label: its uid, and who opened it."""
+        self._case = ""
+        # Whose key each account's is: a message's author is named as the benchmark names them.
+        self._subjects = {
+            subject_of(key): person
+            for person, key in self.keys.items()
+            if subject_of(key)
+        }
 
     def begin(self, case: Any) -> None:
         """Start a case: each person in a new conversation. Its policy is the organization's, set by whoever plays it.
@@ -694,6 +968,8 @@ class CloudDesk:
             The case.
         """
         self._contexts = {}
+        self._sessions = {}
+        self._case = case.id
 
     def _approvals(self, person: str) -> Any:
         """Open ai-agents' approvals in a person's name."""
@@ -858,6 +1134,8 @@ class CloudDesk:
         DeskAnswer
             Its answer and its calls; or, while it waits, the calls held.
         """
+        if turn.session:
+            return await self._say_in(person, text, turn.session)
         seen = {str(item.get("id")) for item in await self._pending(person.id)}
         task = asyncio.ensure_future(self._ask(self._member(person.id), text))
         started = time.monotonic()
@@ -986,6 +1264,201 @@ class CloudDesk:
         answer.calls = [hold.call] + [call for call in answer.calls if call not in its]
         return answer
 
+    # -- its sessions ----------------------------------------------------------------
+
+    def _place(self, person: str) -> Any:
+        """The agent's sessions on its runtime, reached with a person's key."""
+        from agent_runtimes.sessions.places import RuntimePlace
+
+        return RuntimePlace(
+            base=self.sessions_base,
+            agent_uid=self.agent_uid,
+            headers={"Authorization": f"Bearer {self.keys[person]}"},
+            client=self._sessions_client,
+            deployment_uid=self.deployment_uid,
+        )
+
+    def _told(self, refused: Any) -> RuntimeError:
+        """What the runtime refused: told to the person (`DeskDenied`), or a turn that could not play."""
+        if refused.status in DENIED_STATUSES:
+            return DeskDenied(str(refused.reason))
+        return DeskRefused(
+            f"{self.entry_name}'s runtime answered {refused.status}: {refused.reason}"
+        )
+
+    def _session_uid(self, label: str) -> str:
+        if label not in self._sessions:
+            raise DeskRefused(f"No turn said anything in the session '{label}' yet.")
+        return self._sessions[label][0]
+
+    async def _say_in(self, person: Any, text: str, label: str) -> DeskAnswer:
+        """A turn of a session on the runtime, with the person's key; its first turn opens it."""
+        from agent_runtimes.sessions.capability import SessionsRefused
+
+        uid = self._sessions[label][0] if label in self._sessions else ""
+        try:
+            answered = await self._place(person.id).say(
+                text,
+                session_uid=uid,
+                title=f"{self._case}: {label}",
+                timeout=self.wait,
+            )
+        except SessionsRefused as refused:
+            raise self._told(refused) from None
+        if not uid:
+            self._sessions[label] = (str(answered["session_uid"]), person.id)
+        if answered["status"] != "completed":
+            raise DeskRefused(
+                f"{self.entry_name} did not answer {person.name} in the session '{label}' "
+                f"({answered['status'] or 'no status'}): {answered['failure_cause'] or 'unsaid'}"
+            )
+        return DeskAnswer(str(answered["answer"]))
+
+    def _wrote(self, author: Any) -> str:
+        """Who wrote a person's message, as the benchmark names them; as the runtime does, for anybody else."""
+        uid = str((author or {}).get("uid") or "") if isinstance(author, dict) else ""
+        person = self.persons.get(self._subjects.get(uid, ""))
+        if person is not None:
+            return str(person.name)
+        if not uid:
+            return "(author unsaid)"
+        return str(author.get("name") or author.get("handle") or uid)
+
+    async def session(self, act: str, person: Any, turn: Any) -> SessionSaid:
+        """Pause, resume or read a session on the runtime with a person's key: the runtime says whether they may.
+
+        Parameters
+        ----------
+        act : str
+            ``pause``, ``resume`` or ``read``.
+        person : BenchmarkPerson
+            Who does it.
+        turn : BenchmarkTurn
+            The turn: its ``session`` is the label.
+
+        Returns
+        -------
+        SessionSaid
+            The session as the runtime answers it.
+
+        Raises
+        ------
+        DeskDenied
+            The runtime refused it to the person, in its sentence.
+        """
+        from agent_runtimes.commands.sessions import said_turns
+        from agent_runtimes.sessions.capability import SessionsRefused
+
+        uid = self._session_uid(turn.session)
+        place = self._place(person.id)
+        address = place.address_of(uid)
+        try:
+            if act == "pause":
+                paused = await place.pause(uid)
+                return SessionSaid(address, str(paused.get("state") or ""))
+            if act == "resume":
+                resumed = await place.resume(uid)
+                return SessionSaid(
+                    str(resumed.get("address") or address),
+                    str(resumed.get("state") or ""),
+                    replayed=int(resumed.get("replayed") or 0),
+                )
+            thread = await place.messages(uid)
+        except SessionsRefused as refused:
+            raise self._told(refused) from None
+        text = "\n".join(
+            f"{self._wrote(said['author']) if said['role'] == 'user' else self.entry_name}: {said['text']}"
+            for said in said_turns(thread.get("messages") or [])
+        )
+        return SessionSaid(
+            str(thread.get("address") or address),
+            str(thread.get("state") or ""),
+            text=text,
+        )
+
+    async def rule(self, person: Any, turn: Any) -> str:
+        """Set one tool's rule at Agent Server with a person's key; Agent Server says whether they may.
+
+        Parameters
+        ----------
+        person : BenchmarkPerson
+            Who sets it.
+        turn : BenchmarkTurn
+            The turn: its ``rule``.
+
+        Returns
+        -------
+        str
+            What the level says of the tool now.
+
+        Raises
+        ------
+        DeskDenied
+            Agent Server refused it to the person, in its sentence.
+        DeskRefused
+            The level's subject is not known here, or Agent Server did not answer.
+        """
+        from urllib.parse import quote
+
+        import httpx
+        from agentspecs.benchmarks import rule_words
+
+        rule = turn.rule
+        subject = {
+            "organization": self.organization_uid,
+            "team": self.team_uids.get(rule.team, ""),
+            "personal": subject_of(self.keys[person.id]),
+        }[rule.level]
+        if not subject:
+            raise DeskRefused(
+                f"On Datalayer a rule is set on the {rule.level}'s own layer, and its uid is not said here "
+                "(--organization UID, --team NAME=UID)."
+            )
+        path = f"{PERMISSIONS_PATH}/{rule.level}/{quote(subject, safe='')}/{quote(rule.tool, safe='')}"
+
+        def put() -> Any:
+            with httpx.Client(
+                base_url=self.ai_agents_url, timeout=30.0, transport=self._transport
+            ) as client:
+                return client.put(
+                    path,
+                    json={"decision": rule.decision},
+                    headers={"Authorization": f"Bearer {self.keys[person.id]}"},
+                )
+
+        try:
+            answered = await asyncio.to_thread(put)
+        except httpx.HTTPError as error:
+            raise DeskRefused(
+                f"Agent Server did not answer ({type(error).__name__})."
+            ) from None
+        if answered.status_code >= 300:
+            try:
+                detail = answered.json().get("detail")
+            except ValueError:
+                detail = None
+            said = str(detail or answered.text[:200])
+            if answered.status_code in DENIED_STATUSES:
+                raise DeskDenied(f"{person.name} may not set it: {said}")
+            raise DeskRefused(f"Agent Server answered {answered.status_code}: {said}")
+        # Every gateway reads a changed layer within the time it keeps one.
+        await asyncio.sleep(self.settle_seconds)
+        return f"Set: {rule_words(rule.model_dump())}."
+
+    async def end(self) -> None:
+        """Delete the sessions the case opened, each with its opener's key: nothing of a rehearsal stays listed.
+
+        One that could not be deleted is left: the next rehearsal opens new ones.
+        """
+        from agent_runtimes.sessions.capability import SessionsRefused
+
+        for uid, opener in self._sessions.values():
+            try:
+                await self._place(opener).delete(uid)
+            except SessionsRefused:
+                continue
+        self._sessions = {}
+
 
 def same_tool(called: str, named: str) -> bool:
     """Whether a tool called is the one named: by name, by its name on its server, or by pattern."""
@@ -1004,6 +1477,7 @@ __all__ = [
     "CloudDesk",
     "Desk",
     "DeskAnswer",
+    "DeskDenied",
     "DeskRefused",
     "HOLD_SOURCE",
     "Hold",
@@ -1011,6 +1485,8 @@ __all__ = [
     "ModelSimulator",
     "PERSONA_KEY_VARIABLE",
     "RESUME_LINE",
+    "SESSIONS_ADDRESS",
+    "SessionSaid",
     "Settlement",
     "Simulator",
     "persona_key_variable",

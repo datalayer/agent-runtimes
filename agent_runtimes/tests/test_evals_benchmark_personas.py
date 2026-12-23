@@ -110,7 +110,7 @@ def _turn(index: int) -> Callable[[Dict[str, Any]], Dict[str, Any]]:
         ),
         (
             lambda spec: _turn(0)(spec).update({"refused": True}),
-            "cases/2/inputs/turns/0/refused is said of an approve or a decline",
+            "cases/2/inputs/turns/0/refused is said of an approve, a decline, a turn in a session",
         ),
         (
             lambda spec: spec["cases"][0]["inputs"]["turns"][0].update(

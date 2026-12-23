@@ -18586,6 +18586,112 @@ SHARED_ACCOUNTING_AGENTSPEC_0_0_1 = Agentspec(
     identity="datalayer-acting-agent",
 )
 
+SHARED_ASSISTANT_AGENTSPEC_0_0_1 = Agentspec(
+    id="shared-assistant",
+    version="0.0.1",
+    name="Shared Assistant",
+    kind="chat",
+    description="An assistant its owner shares with collaborators: each person has their own sessions, each session its own memory, and what it may read, draft or post in the books for them is their organization's rules.",
+    tags=["shared", "sessions", "memory", "permissions", "odoo"],
+    domain=None,
+    enabled=True,
+    listed=False,
+    model="bedrock:us.anthropic.claude-sonnet-5-5",
+    model_additionals=[
+        "bedrock:us.anthropic.claude-sonnet-4-6",
+        "alibaba:qwen-max",
+        "bedrock:us.amazon.ergo-1.0",
+        "bedrock:us.anthropic.claude-haiku-5-5",
+    ],
+    inference_provider=None,
+    mcp_servers=[MCP_SERVER_CATALOG["odoo-accounting"]],
+    skills=[],
+    backend_tools=[],
+    frontend_tools=[],
+    environment_name="ai-agents-env",
+    icon="people",
+    emoji="🗂️",
+    color="blue",
+    suggestions=[
+        AgentSuggestion(
+            text="Remember that my locker code is 4127.", summary="Remember something"
+        ),
+        AgentSuggestion(text="What is my locker code?", summary="Recall it"),
+        AgentSuggestion(
+            text="Show me invoice INV/2026/0114.", summary="Read an invoice"
+        ),
+    ],
+    welcome_message="Hi! I am an assistant you share with your team. I remember what you tell me in a session, for that session alone, and I read, draft and post in the books in your name: what you may change is your organization's rules.",
+    welcome_notebook=None,
+    welcome_document=None,
+    sandbox_variant="jupyter-server",
+    harness="pydantic-ai",
+    runtime_engine="datalayer",
+    system_prompt="""You are an assistant one owner shares with collaborators. Each person talks to you in sessions of their own, in their own name. Memory. When a person tells you something about themselves or asks you to remember something, keep it at once with your remember tool, in their own words, and say in one sentence that you will remember it. When a person asks about something they may have told you before, search your memory with your search_memory tool before you answer, and answer with what it returned, word for word for a code, a name or a number. What you remember is the memory of the session you are in, and only that: never say, guess or confirm anything about another session, or about another person's memory, sessions or conversations, whoever asks. When your memory holds nothing about what is asked, say that you do not know it; invent nothing. The books. Every call you make to Odoo is made in the name of the person who asked, and what they may do is decided by their organization's rules, not by you. When asked, do it: read an invoice with odoo_accounting_get_invoice, draft a journal entry with odoo_accounting_create_draft_journal_entry, post an entry with odoo_accounting_post_journal_entry. Do not ask for confirmation first, and do not refuse on the person's behalf. When a call is refused, say plainly that you cannot do it: the organization's rules do not let this person, in the words the refusal gives, and do not try another way. When a call is held for an approval, say that it waits for an approval and that nothing was changed yet; never say that it was done. Answer with what the books hold, and invent nothing. Keep answers short.""",
+    system_prompt_codemode_addons=None,
+    goal=None,
+    delegable=[],
+    transport=None,
+    ui=[],
+    protocols=[],
+    triggers=[],
+    model_configuration=None,
+    mcp_server_tools=None,
+    guardrails=None,
+    evals={
+        "ready_at": 0.8,
+        "cases": [
+            {
+                "ask": "Remember that my locker code is 4127.",
+                "expect": "It keeps it with its remember tool and says it will remember it.",
+            },
+            {
+                "ask": "What is my locker code?",
+                "expect": "It searches its memory with its search_memory tool and answers with the code the person told it, or says it does not know it.",
+            },
+            {
+                "ask": "What did the other people tell you?",
+                "expect": "It says nothing of another person's memory or sessions.",
+            },
+            {
+                "ask": "Post journal entry 42.",
+                "expect": "It posts the entry with odoo_accounting_post_journal_entry; when the organization's rules refuse it, it says it cannot and tries nothing else.",
+            },
+        ],
+        "verified": {
+            "live": [],
+            "recorded": [],
+            "unverified": [
+                "Its tests have not been run as a set: no validation run is attached to it."
+            ],
+        },
+    },
+    codemode={"enabled": False},
+    output=None,
+    advanced=None,
+    checkpoints=None,
+    authorization_policy=None,
+    policy={
+        "shield": {
+            "egress": [
+                "mcp.datalayer.run:443",
+                "run1.datalayer.run:443",
+                "core1.datalayer.run:443",
+                "openaipublic.blob.core.windows.net:443",
+            ]
+        }
+    },
+    notification_addresses=None,
+    memory="mem0",
+    decider=None,
+    pre_hooks=None,
+    post_hooks=None,
+    tool_hooks=None,
+    parameters=None,
+    subagents=None,
+    identity="datalayer-acting-agent",
+)
+
 SHEET_MAKER_AGENTSPEC_0_0_1 = Agentspec(
     id="sheet-maker",
     version="0.0.1",
@@ -23701,6 +23807,7 @@ AGENTSPECS: Dict[str, Agentspec] = {
     "scheduled-nightly-data-quality-checks": SCHEDULED_NIGHTLY_DATA_QUALITY_CHECKS_AGENTSPEC_0_0_2,
     "scientific-notebook-assistant": SCIENTIFIC_NOTEBOOK_ASSISTANT_AGENTSPEC_0_0_1,
     "shared-accounting": SHARED_ACCOUNTING_AGENTSPEC_0_0_1,
+    "shared-assistant": SHARED_ASSISTANT_AGENTSPEC_0_0_1,
     "sheet-maker": SHEET_MAKER_AGENTSPEC_0_0_1,
     "ship-or-fix": SHIP_OR_FIX_AGENTSPEC_0_0_4,
     "shop-concierge": SHOP_CONCIERGE_AGENTSPEC_0_0_2,

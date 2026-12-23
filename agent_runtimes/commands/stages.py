@@ -22,7 +22,11 @@ the benchmark's.
   ``DATALAYER_STAGE_PERSONA_KEY_<ID>``), a held call settled at ai-agents by
   the person who may. On Datalayer the policy in force is the
   organization's own: whoever plays a case sets the case's ``policy``
-  first (``--case`` plays one). A scene's Stage is rehearsed by its scene
+  first (``--case`` plays one). A benchmark whose people talk in sessions of
+  the agent is told where they are served (``--sessions-address
+  <member>=<runtime>/api/v1/agents/<AGENT_ULID>/sessions``), and one whose
+  people set a rule, the uid of the organization and of each team
+  (``--organization``, ``--team``). A scene's Stage is rehearsed by its scene
   (``agent scenes rehearse``).
 """
 
@@ -51,9 +55,36 @@ _MARKS = {"passed": "[green]✓[/green]", "failed": "[red]✗[/red]", "not_run":
 ADDRESS_VARIABLE = "DATALAYER_STAGE_ADDRESS_"
 
 
+#: Where the agent's sessions are served, by member: ``DATALAYER_STAGE_SESSIONS_ADDRESS_<MEMBER>``.
+SESSIONS_ADDRESS_VARIABLE = "DATALAYER_STAGE_SESSIONS_ADDRESS_"
+
+#: The deployment the agent serves, by member: ``DATALAYER_STAGE_DEPLOYMENT_UID_<MEMBER>``.
+DEPLOYMENT_VARIABLE = "DATALAYER_STAGE_DEPLOYMENT_UID_"
+
+#: The organization whose tool rules a ``rule`` turn sets, and each team's uid by name.
+ORGANIZATION_VARIABLE = "DATALAYER_STAGE_ORGANIZATION_UID"
+TEAM_VARIABLE = "DATALAYER_STAGE_TEAM_UID_"
+
+
+def _variable(prefix: str, name: str) -> str:
+    return prefix + "".join(
+        character if character.isalnum() else "_" for character in name.upper()
+    )
+
+
 def address_variable(member: str) -> str:
     """Name the variable a member's address is read from."""
-    return ADDRESS_VARIABLE + member.upper().replace("-", "_")
+    return _variable(ADDRESS_VARIABLE, member)
+
+
+def sessions_address_variable(member: str) -> str:
+    """Name the variable a member's sessions address is read from."""
+    return _variable(SESSIONS_ADDRESS_VARIABLE, member)
+
+
+def team_variable(team: str) -> str:
+    """Name the variable a team's uid is read from."""
+    return _variable(TEAM_VARIABLE, team)
 
 
 @app.callback()
@@ -201,9 +232,25 @@ def stages_show(
         for turn in case.turns:
             console.print(
                 f"      {turn.id}: {turn.person} {turn.kind.value}s {turn.text!r}"
+                + (
+                    f" in the session '{turn.session}'"
+                    if turn.session and turn.asks
+                    else ""
+                )
                 + (" (refused)" if turn.refused else ""),
                 highlight=False,
             )
+
+
+def _named(given: List[str], option: str, takes: str) -> Dict[str, str]:
+    """What an option said several times names: each ``name=value``."""
+    named: Dict[str, str] = {}
+    for item in given:
+        if "=" not in item:
+            raise typer.BadParameter(f"{option} takes {takes}, not {item!r}.")
+        name, value = item.split("=", 1)
+        named[name.strip()] = value.strip()
+    return named
 
 
 def _addresses_of(given: List[str], member: str) -> Dict[str, str]:
@@ -211,12 +258,23 @@ def _addresses_of(given: List[str], member: str) -> Dict[str, str]:
     addresses: Dict[str, str] = {}
     if os.environ.get(address_variable(member)):
         addresses[member] = os.environ[address_variable(member)].strip()
-    for item in given:
-        if "=" not in item:
-            raise typer.BadParameter(f"--address takes member=URL, not {item!r}.")
-        named, url = item.split("=", 1)
-        addresses[named.strip()] = url.strip()
-    return addresses
+    return {**addresses, **_named(given, "--address", "member=URL")}
+
+
+def _of_member(given: List[str], member: str, option: str, prefix: str) -> str:
+    """What an option says of the agent's member (``member=VALUE``), else its variable; empty when unsaid."""
+    said = _named(given, option, "member=VALUE").get(member, "")
+    return said or (os.environ.get(_variable(prefix, member)) or "").strip()
+
+
+def _team_uids(given: List[str], play: Any) -> Dict[str, str]:
+    """Each team's uid, by the name the benchmark gives it: ``--team NAME=UID``, else its variable."""
+    teams = {person.team for person in play.persons() if person.team}
+    found = {
+        team: (os.environ.get(team_variable(team)) or "").strip() for team in teams
+    }
+    found.update(_named(given, "--team", "NAME=UID"))
+    return {team: uid for team, uid in found.items() if uid}
 
 
 def benchmark_stage_in_cloud(
@@ -225,6 +283,10 @@ def benchmark_stage_in_cloud(
     keys: Dict[str, str],
     addresses: Dict[str, str],
     ai_agents_url: Optional[str] = None,
+    sessions_address: str = "",
+    deployment_uid: str = "",
+    organization_uid: str = "",
+    team_uids: Optional[Dict[str, str]] = None,
 ) -> Any:
     """Put a benchmark on Datalayer: the agent at its address, each person with their key.
 
@@ -247,6 +309,10 @@ def benchmark_stage_in_cloud(
             address=address,
             keys=keys,
             ai_agents_url=_resolve_base_url(ai_agents_url),
+            sessions_address=sessions_address,
+            deployment_uid=deployment_uid,
+            organization_uid=organization_uid,
+            team_uids=team_uids,
         )
     except DeskRefused as refused:
         raise typer.BadParameter(str(refused)) from None
@@ -295,6 +361,32 @@ def stages_rehearse(
             "Each person is asked in their own name, and settles a held call with their key."
         ),
     ),
+    sessions_address: List[str] = typer.Option(
+        None,
+        "--sessions-address",
+        help=(
+            "With --cloud, for a benchmark whose people talk in sessions: where the agent's sessions are served, "
+            "as member=<runtime>/api/v1/agents/<AGENT_ULID>/sessions (or DATALAYER_STAGE_SESSIONS_ADDRESS_<MEMBER>)."
+        ),
+    ),
+    deployment: List[str] = typer.Option(
+        None,
+        "--deployment",
+        help=(
+            "With --cloud: the deployment the agent serves, as member=UID (or DATALAYER_STAGE_DEPLOYMENT_UID_<MEMBER>): "
+            "a session opened by somebody it is shared with is the deployment's."
+        ),
+    ),
+    organization: str = typer.Option(
+        "",
+        "--organization",
+        help="With --cloud, for a benchmark that sets a rule: the organization's uid (or DATALAYER_STAGE_ORGANIZATION_UID).",
+    ),
+    team: List[str] = typer.Option(
+        None,
+        "--team",
+        help="With --cloud, for a benchmark that sets a team's rule: its uid, as NAME=UID (or DATALAYER_STAGE_TEAM_UID_<NAME>).",
+    ),
     as_json: bool = typer.Option(False, "--json", help="Print the verdict as JSON."),
 ) -> None:
     """Play a benchmark Stage, every case in order, and judge each turn.
@@ -337,8 +429,23 @@ def stages_rehearse(
             )
         except ValueError as refused:
             raise typer.BadParameter(str(refused)) from None
+        member = play.agent.member
         player = benchmark_stage_in_cloud(
-            play, keys=keys, addresses=_addresses_of(addresses or [], play.agent.member)
+            play,
+            keys=keys,
+            addresses=_addresses_of(addresses or [], member),
+            sessions_address=_of_member(
+                sessions_address or [],
+                member,
+                "--sessions-address",
+                SESSIONS_ADDRESS_VARIABLE,
+            ),
+            deployment_uid=_of_member(
+                deployment or [], member, "--deployment", DEPLOYMENT_VARIABLE
+            ),
+            organization_uid=organization
+            or (os.environ.get(ORGANIZATION_VARIABLE) or "").strip(),
+            team_uids=_team_uids(team or [], play),
         )
     else:
         player = BenchmarkStage(play, LocalDesk(play))

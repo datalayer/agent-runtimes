@@ -82,8 +82,11 @@ from __future__ import annotations
 
 import asyncio
 import contextvars
+import hmac
 import logging
 import os
+import secrets
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from typing import (
     Any,
@@ -363,8 +366,8 @@ def _catalogue_ids_by_name() -> Dict[str, Set[str]]:
 class CodeRun:
     """Code the agent was let run, running: the turn its sandbox's calls are decided in."""
 
-    rules: "AgentRulesCapability"
-    """The rules that let it run."""
+    rules: Optional["AgentRulesCapability"]
+    """The rules that let it run; None for an agent that has none."""
 
     ctx: RunContext[Any]
     """The run's context, as `execute_code` is called."""
@@ -375,6 +378,14 @@ class CodeRun:
     passed: Mapping[str, Tuple[str, ...]]
     """The tools the code names that somebody approved as it was let run, by
     `server.tool`, with what they were shown it does."""
+
+    agent_id: str = ""
+    """The agent whose turn runs it, by its name on this runtime."""
+
+    handle: str = field(default_factory=lambda: secrets.token_urlsafe(32), repr=False)
+    """What this run's code is given, and no other's (`CODE_RUN_ENV`): a call
+    from the sandbox that presents it is this run's (`code_run_of`). Drawn
+    for the run, never logged, and nobody's once the run has ended."""
 
     async def call(
         self,
@@ -423,19 +434,132 @@ _PASSED_WITH_ITS_CODE: contextvars.ContextVar[Mapping[str, Tuple[str, ...]]] = (
 )
 
 
+#: The code run of the turn under way, while its code runs.
+_THIS_CODE_RUN: contextvars.ContextVar[Optional[CodeRun]] = contextvars.ContextVar(
+    "agent_code_run", default=None
+)
+
+#: The variable a run's code finds its handle in, in the sandbox: put there
+#: with the request's identities (`context.identities.get_identity_env`), the
+#: one way a turn's variables reach the code it runs.
+CODE_RUN_ENV = "AGENT_RUNTIMES_CODE_RUN"
+
+
+#: The persons whose code has run in this runtime's sandbox since it started.
+#: It only grows: what one person's code leaves in the sandbox (a thread, a
+#: process, a file Python loads as it starts) outlives its run, and a restart
+#: of the sandbox does not prove it gone, so nothing here resets it.
+_PERSONS_WHOSE_CODE_RAN: set[str] = set()
+
+
+def _person_of_the_turn() -> str:
+    """Who the turn under way is of, as a key that tells persons apart.
+
+    Whoever its memory is kept for (`agents.memory.rememberer`); a turn of
+    nobody known (a visitor not signed in, an embed's) is a person of its own,
+    by its session.
+    """
+    from agent_runtimes.agents.memory import rememberer
+    from agent_runtimes.agents.record import current_session
+
+    who = rememberer()
+    if who.user_id and not who.withheld:
+        return f"person:{who.user_id}"
+    return f"nobody:{current_session() or id(who)}"
+
+
+def sandbox_has_run_code_for_several() -> bool:
+    """Whether code of more than one person has run in this runtime's sandbox.
+
+    Then nothing its code says is one person's any more: the handle a run's
+    code is given lives in the sandbox, where what an earlier person's code
+    left can read it.
+    """
+    return len(_PERSONS_WHOSE_CODE_RAN) > 1
+
+
 def code_is_running() -> bool:
-    """Whether code the agent was let run is running on this runtime."""
+    """Whether code an agent was let run is running on this runtime."""
     return bool(_CODE_RUNNING)
 
 
 def code_runs() -> List[str]:
     """The agent of each run whose code is running on this runtime, by id.
 
-    Nothing the sandbox sends says who it is: what acts in an agent's name
-    from the sandbox (`routes.owner`) is bound to the one agent whose code is
-    running, and to nobody when the code of several runs at once.
+    Every agent's, with rules or without: the sandbox is the runtime's, one
+    for all its agents. Nothing the sandbox sends says who it is: what acts in
+    an agent's name from the sandbox (`routes.owner`) is bound to the one
+    agent whose code is running, and to nobody when the code of several runs
+    at once.
     """
-    return [str(run.rules.agent_id or "") for run in _CODE_RUNNING]
+    return [str(run.agent_id or "") for run in _CODE_RUNNING]
+
+
+def code_run_handle() -> str:
+    """The handle of the code run of the turn under way; ``""`` when it runs none."""
+    run = _THIS_CODE_RUN.get()
+    return run.handle if run is not None and run in _CODE_RUNNING else ""
+
+
+def code_run_of(handle: str) -> Optional[CodeRun]:
+    """The run whose code presents ``handle``, while it runs; None once it ended.
+
+    Compared in constant time with each run under way: a handle is one run's,
+    and dies with it.
+    """
+    said = (handle or "").encode("utf-8")
+    found: Optional[CodeRun] = None
+    for run in list(_CODE_RUNNING):
+        if hmac.compare_digest(said, run.handle.encode("utf-8")):
+            found = run
+    return found if said else None
+
+
+def the_only_code_run() -> Optional[CodeRun]:
+    """The one run whose code is running on this runtime; None with none, or several."""
+    runs = list(_CODE_RUNNING)
+    return runs[0] if len(runs) == 1 else None
+
+
+@asynccontextmanager
+async def code_run_entered(
+    agent_id: Optional[str],
+    ctx: RunContext[Any],
+    rules: Optional["AgentRulesCapability"] = None,
+    passed: Optional[Mapping[str, Tuple[str, ...]]] = None,
+) -> Any:
+    """Hold the turn under way as one whose code is running, until its code ends.
+
+    The one place a code run begins and ends, for every agent: its rules,
+    when it has some (`AgentRulesCapability`), and `CodeRunning`, which every
+    agent has. Entered twice in a turn (both wrap the same call), it is one
+    run: the second gives it its rules. It ends however the code ends — its
+    answer, its failure, or the turn cancelled.
+    """
+    held = _THIS_CODE_RUN.get()
+    if held is not None and held in _CODE_RUNNING:
+        if rules is not None:
+            held.rules, held.passed = rules, dict(passed or {})
+        yield held
+        return
+    running = CodeRun(
+        rules,
+        ctx,
+        contextvars.copy_context(),
+        dict(passed or {}),
+        str(agent_id or ""),
+    )
+    # Before its code runs: whose code this sandbox has run, from now on.
+    _PERSONS_WHOSE_CODE_RAN.add(_person_of_the_turn())
+    entered = _THIS_CODE_RUN.set(running)
+    # The turn's context, the run itself in it: what a call of its code is made in.
+    running.context = contextvars.copy_context()
+    _CODE_RUNNING.append(running)
+    try:
+        yield running
+    finally:
+        _CODE_RUNNING.remove(running)
+        _THIS_CODE_RUN.reset(entered)
 
 
 def _no_code_running(tool_name: str) -> "AgentRuleBlockedError":
@@ -481,25 +605,55 @@ async def through_the_code_run(
         With no code running, or what the rules say. Any other hook refuses
         as it does the agent's call: nothing is made then.
     """
-    runs = list(_CODE_RUNNING)
+    # The runs of agents with rules: a call of the sandbox's is decided by them.
+    runs = [(run, run.rules) for run in list(_CODE_RUNNING) if run.rules is not None]
     if not runs:
         raise _no_code_running(tool_name)
     if len(runs) > 1:
-        for run in runs:
+        for run, rules in runs:
             decision = (
-                run.context.copy().run(run.rules.decide, tool_name, arguments).decision
+                run.context.copy().run(rules.decide, tool_name, arguments).decision
             )
             if decision.behaviour != DO_IT or not is_read_only(decision.classes):
                 raise AgentRuleBlockedError(
                     replace(decision, behaviour=LEAVE_TO_ME, because=SEVERAL_RUNS),
                     SEVERAL_RUNS_SENTENCE.format(tool=tool_name),
                 )
-    run = runs[0]
+    run = runs[0][0]
     # Its own copy: a hook's variable of one call is not another's.
     return await asyncio.get_running_loop().create_task(
         run.call(tool_name, dict(arguments), forward, server),
         context=run.context.copy(),
     )
+
+
+@dataclass
+class CodeRunning(AbstractCapability[Any]):
+    """Hold each turn of an agent as one whose code is running, while it runs code.
+
+    Every agent has it (`capabilities.factory.build_default_choice_guardrails`),
+    with rules or without: what the sandbox asks the runtime while code runs —
+    an agent's memory above all (`routes.agents`) — is answered to the one run
+    whose code presents its handle, and the runs of every agent of the runtime
+    are counted, since they share its sandbox.
+    """
+
+    agent_id: Optional[str] = None
+
+    async def wrap_tool_execute(
+        self,
+        ctx: RunContext[Any],
+        *,
+        call: ToolCallPart,
+        tool_def: ToolDefinition,
+        args: dict[str, Any],
+        handler: Callable[[dict[str, Any]], Awaitable[Any]],
+    ) -> Any:
+        """While code runs, the turn is held as the one running it."""
+        if call.tool_name not in CODE_TOOLS:
+            return await handler(args)
+        async with code_run_entered(self.agent_id, ctx):
+            return await handler(args)
 
 
 @dataclass
@@ -1623,21 +1777,13 @@ class AgentRulesCapability(AbstractCapability[Any]):
         """While code it was let run runs, its sandbox's calls are of this turn."""
         if call.tool_name not in CODE_TOOLS:
             return await handler(args)
-        running = CodeRun(
-            self,
-            ctx,
-            contextvars.copy_context(),
-            {
-                part.tool: part.classes
-                for part in self.decide(call.tool_name, args).parts
-                if part.behaviour in (ASK_FIRST, IF_ASKED)
-            },
-        )
-        _CODE_RUNNING.append(running)
-        try:
+        passed = {
+            part.tool: part.classes
+            for part in self.decide(call.tool_name, args).parts
+            if part.behaviour in (ASK_FIRST, IF_ASKED)
+        }
+        async with code_run_entered(self.agent_id, ctx, self, passed):
             return await handler(args)
-        finally:
-            _CODE_RUNNING.remove(running)
 
     async def _computer_free(self, tool_name: str) -> None:
         """A call to a tool of its computer waits while a person has it."""

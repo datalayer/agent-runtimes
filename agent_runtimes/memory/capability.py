@@ -17,6 +17,10 @@ Memory belongs to the session: every read and write is of the session the
 run is in (`agent_runtimes.agents.record.current_session`), and a run in no
 session reads and keeps nothing, told so in a sentence (`base.NO_SESSION`).
 
+A memory skill's script in the sandbox names no session and no person: the
+runtime's memory routes act in the turn whose code run it is of
+(`agents.enforcement.CodeRun`, `routes.agents`).
+
 All backend calls are guarded so a memory backend failure (for example a
 missing API key) degrades gracefully instead of breaking the agent run.
 """

@@ -80,6 +80,68 @@ The TypeScript client has them as `listRuntimeMemoryShares`,
 `allowRuntimeMemoryShare` and `stopRuntimeMemoryShare`, and on
 `AgentRuntimesClient`.
 
+## From one session to the next
+
+What an agent remembers belongs to the session it was learned in: its own
+tools, `remember` and `search_memory`, keep and read **this session's**
+memories. To find in a new session what was kept in an earlier one, an agent
+uses the memory skills (`datalayer-memory-add`, `datalayer-memory-search`,
+`datalayer-memory-list`, `datalayer-memory-delete`), named in its agent spec's
+`skills`:
+
+- `datalayer-memory-add` keeps one thing in the session of the turn that runs
+  it;
+- `datalayer-memory-search` and `datalayer-memory-list` read **every session**
+  of the person with this agent, each memory with the session it was kept in.
+
+A skill's script runs in the sandbox and holds no credential. It calls the
+runtime beside it on the pod's loopback
+(`/api/v1/runtime-agents/{agent}/memory`, `/memory/search`,
+`/memory/{memory_id}`) and names no person and no session. It says **which
+code run it is of**: while a turn runs code (`run_skill_script`,
+`execute_code`), the runtime gives that code a handle, in the sandbox's
+environment (`AGENT_RUNTIMES_CODE_RUN`), and the script sends it back
+(`X-Datalayer-Code-Run`), to the loopback only: a runtime named at any other
+address is asked without it. A handle is one run's: drawn for it, never logged,
+and nobody's once the run has ended. The runtime then acts in that run's
+turn: the memory is kept for the person who opened its session, with their
+token, as the agent's own tools do. So:
+
+- a visitor's turn reaches the visitor's memories, never the owner's; a
+  visitor who is not signed in has nothing kept, and the script says why;
+- a call without the handle of a run under way reads nothing: a process an
+  earlier turn left in the sandbox is not the next person's turn (403);
+- the sandbox is one for every agent of the runtime: when the code of several
+  turns runs at once, of one agent or of several, which one asks cannot be
+  told and the script is refused (409); the code of one agent's turn reaches
+  nothing another agent remembers (403);
+- a sandbox that has run code for **more than one person** answers no script
+  any more (409): what an earlier person's code left there could read the
+  next person's handle, so a script's call is nobody's. This lasts until the
+  runtime is replaced. The agent's own tools, `remember` and `search_memory`,
+  still work in each session, and each person reads and forgets their
+  memories from the agent's page or with `agent memory`. An agent that one
+  person talks to, in as many sessions as they like, is not concerned;
+- a turn keeps and forgets in **its own session**: `datalayer-memory-delete`
+  forgets what this session kept, by its id or all of it, and nothing an
+  earlier session kept — the person forgets those themselves, from the
+  agent's page or with `agent memory`;
+- only a script's call is taken for a turn's: one a proxy passed on, a
+  browser made, or that presents a credential (what the sandbox holds
+  included) or a pod secret is refused;
+- an agent whose memory is its runtime owner's alone (one not made from its
+  agentspec) is read by the owner's own turns on their own runtime, and by
+  no turn on a runtime that serves an agent to other people.
+
+Outside a turn, the same routes are the runtime owner's, and a memory to keep
+names its session (`{"session", "content"}`). On a runtime in the cloud they
+answer only a call that proved it is the owner's — their Datalayer token, the
+runtime's own token, or the pod's companion — whether the runtime serves an
+agent to other people or not, and whatever the mode of its lock: a call from
+the sandbox with no handle is refused (409), one from elsewhere with no token
+too (401). Only on a person's own machine, with no companion beside the
+runtime, is a call from the machine itself with no token the owner's.
+
 ## The routes
 
 On the runtime, under `/api/v1/agents`, for the person calling — what the

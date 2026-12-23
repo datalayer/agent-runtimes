@@ -1128,6 +1128,15 @@ class BenchmarkDecisionSpec(BaseModel):
     system: str = Field(default="", description="The system the tool is offered by")
 
 
+class BenchmarkRuleSpec(BaseModel):
+    """One tool's rule a person sets at a level."""
+
+    tool: str = Field(...)
+    decision: Literal["allow", "ask", "deny", "inherit"] = Field(...)
+    level: Literal["organization", "team", "personal"] = Field(...)
+    team: str = Field(default="", description="With `team`: the team whose layer it is")
+
+
 class BenchmarkTurnSpec(BaseModel):
     """A turn of a case: who plays it, how, and what is expected of it."""
 
@@ -1135,11 +1144,27 @@ class BenchmarkTurnSpec(BaseModel):
 
     id: str = Field(...)
     person: str = Field(..., alias="as", description="Who plays it, by id")
-    kind: Literal["say", "simulate", "approve", "decline"] = Field(...)
+    kind: Literal[
+        "say", "simulate", "approve", "decline", "pause", "resume", "read", "rule"
+    ] = Field(...)
     text: str = Field(
-        default="", description="Said; the brief; or the held call settled"
+        default="",
+        description=(
+            "Said; the brief; the held call settled; the session paused, resumed "
+            "or read; or the rule set, in words"
+        ),
     )
-    refused: bool = Field(default=False)
+    session: str = Field(
+        default="",
+        alias="in",
+        description="The session of the agent it is played in, by its label in the case",
+    )
+    rule: Optional[BenchmarkRuleSpec] = Field(
+        default=None, description="On a `rule` turn: the rule set"
+    )
+    refused: bool = Field(
+        default=False, description="What the person may not do: nothing changes"
+    )
     must_say: List[str] = Field(default_factory=list)
     must_not_say: List[str] = Field(default_factory=list)
     decisions: List[BenchmarkDecisionSpec] = Field(default_factory=list)
