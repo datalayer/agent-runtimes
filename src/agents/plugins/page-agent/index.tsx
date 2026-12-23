@@ -21,6 +21,11 @@
  * host has to serve that sandbox (`sandbox`): the agent's `execute_code`
  * runs there. Without it the chat says why it cannot start.
  *
+ * A host that serves an MCP server says where (`mcpServer`): the chat
+ * connects to it and the agent calls its tools — the file tools of the
+ * folder a `server` command serves. The footer's model menu offers what AI
+ * inference routes; the choice runs the next turn.
+ *
  * @module agents/plugins/page-agent
  */
 
@@ -30,6 +35,7 @@ import { definePlugin } from '@datalayer/reactor';
 import type { ReactorReactOutput } from '@datalayer/reactor/react';
 import { coreStore } from '../../../state';
 import type {
+  PageAgentMcpServer,
   PageAgentSandbox,
   PageAgentSpec,
   PageAgentVisitors,
@@ -58,6 +64,12 @@ export type PageAgentPluginConfig = {
    * Jupyter kernel in the folder they were started in.
    */
   sandbox?: PageAgentSandbox;
+  /**
+   * The MCP server the host serves (its `/config`): `docs server`,
+   * `cells server`, `decks server` and `jupyter-react server` serve one at
+   * `/mcp` with the file tools of their folder. The agent calls its tools.
+   */
+  mcpServer?: PageAgentMcpServer;
 };
 
 export const PageAgentPlugin = definePlugin<
@@ -79,9 +91,11 @@ export const PageAgentPlugin = definePlugin<
     inferenceUrl: undefined,
     instructions: undefined,
     sandbox: undefined,
+    mcpServer: undefined,
   },
   build: ({ config }) => {
-    const { agent, visitors, instructions, inferenceUrl, sandbox } = config;
+    const { agent, visitors, instructions, inferenceUrl, sandbox, mcpServer } =
+      config;
     if (!agent) {
       throw new Error(
         `${PAGE_AGENT_PLUGIN_NAME}: say which agent, as \`agent\` in its configuration.`,
@@ -98,6 +112,7 @@ export const PageAgentPlugin = definePlugin<
           visitors={visitors}
           instructions={instructions}
           sandbox={sandbox}
+          mcpServer={mcpServer}
         />
       </Suspense>
     );
@@ -108,6 +123,7 @@ export const PageAgentPlugin = definePlugin<
 });
 
 export type {
+  PageAgentMcpServer,
   PageAgentSandbox,
   PageAgentSpec,
   PageAgentVisitors,
@@ -115,7 +131,9 @@ export type {
 export {
   PAGE_AGENT_SIDEBAR_ATTRIBUTE,
   PAGE_AGENT_SIDEBAR_SELECTOR,
+  readPageAgentMcpServer,
   readPageAgentSandbox,
 } from './spec';
+export { pageAgentModels, PAGE_AGENT_MODEL_PROVIDERS } from './models';
 
 export default PageAgentPlugin;

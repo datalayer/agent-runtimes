@@ -177,13 +177,26 @@ export class McpClient {
     return version;
   }
 
+  /** What the server told its clients at initialize, for the model: its instructions, if any. */
+  get instructions(): string | undefined {
+    return this.client.getInstructions() || undefined;
+  }
+
   /** Every tool the server lists, through its pages. */
   async listTools(): Promise<McpToolReading[]> {
-    const tools: McpToolReading[] = [];
+    return (await this.listToolDefinitions()).map(toolReading);
+  }
+
+  /**
+   * Every tool the server lists, as it lists them: with the input schema a
+   * model is given to call one (an agent's tools from a server's).
+   */
+  async listToolDefinitions(): Promise<Tool[]> {
+    const tools: Tool[] = [];
     let cursor: string | undefined;
     do {
       const page = await this.client.listTools(cursor ? { cursor } : {});
-      tools.push(...page.tools.map(toolReading));
+      tools.push(...page.tools);
       cursor = page.nextCursor;
     } while (cursor);
     return tools;

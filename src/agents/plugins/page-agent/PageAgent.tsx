@@ -6,8 +6,9 @@
 /**
  * The chat of {@link PageAgentPlugin}, loaded when the plugin is on: an agent
  * whose loop runs in the page, on a spec the host holds in memory, with the
- * commands the page's plugins offer an agent as its tools. No runtime is
- * started; the one service it reaches is AI inference.
+ * commands the page's plugins offer an agent as its tools, and the tools of
+ * the MCP server its host serves, if it serves one. No runtime is started;
+ * the one remote service it reaches is AI inference.
  *
  * Who pays for an answer is who is signed in. With `visitors: 'sign-in'`
  * nobody else is answered: the chat's window holds the sign-in form until
@@ -18,7 +19,7 @@
  */
 
 import type { JSX } from 'react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Flash, Text } from '@primer/react';
 import { SignOutIcon } from '@primer/octicons-react';
 import { Box, useThemeStore } from '@datalayer/primer-addons';
@@ -41,8 +42,11 @@ import {
   pageAgentSandboxTool,
   usesHostSandbox,
 } from './sandbox';
+import { connectPageAgentMcp, type PageAgentMcpConnection } from './mcp';
+import { pageAgentModels } from './models';
 import {
   PAGE_AGENT_SIDEBAR_SELECTOR,
+  type PageAgentMcpServer,
   type PageAgentSandbox,
   type PageAgentSpec,
   type PageAgentVisitors,
@@ -63,7 +67,68 @@ export type PageAgentProps = {
    * one (`sandboxVariant`): its `execute_code` runs there.
    */
   sandbox?: PageAgentSandbox;
+  /**
+   * The MCP server the host serves, for the agent to call its tools: the
+   * chat connects to it, and each tool it lists is one of the agent's.
+   */
+  mcpServer?: PageAgentMcpServer;
 };
+
+/** The footer's models, read once: the catalogue does not change in a page. */
+const PAGE_AGENT_MODELS = pageAgentModels();
+
+/** What the chat holds of the host's MCP server: connecting, connected, or why not. */
+type McpState =
+  | { status: 'none' }
+  | { status: 'connecting' }
+  | { status: 'connected'; connection: PageAgentMcpConnection }
+  | { status: 'failed'; problem: string };
+
+/**
+ * The host's MCP server, connected for as long as the chat is mounted.
+ * A server that cannot be reached is said, never worked around: the agent
+ * would be told of tools it cannot call.
+ */
+function usePageAgentMcp(server: PageAgentMcpServer | undefined): McpState {
+  const [state, setState] = useState<McpState>(
+    server ? { status: 'connecting' } : { status: 'none' },
+  );
+  useEffect(() => {
+    if (!server) {
+      setState({ status: 'none' });
+      return;
+    }
+    const described = server;
+    let ended = false;
+    let held: PageAgentMcpConnection | undefined;
+    setState({ status: 'connecting' });
+    connectPageAgentMcp(described).then(
+      connection => {
+        if (ended) {
+          void connection.close();
+          return;
+        }
+        held = connection;
+        setState({ status: 'connected', connection });
+      },
+      (failure: unknown) => {
+        if (!ended) {
+          setState({
+            status: 'failed',
+            problem: `The agent's MCP server (${described.name}, at ${described.url}) could not be reached: ${
+              failure instanceof Error ? failure.message : String(failure)
+            }`,
+          });
+        }
+      },
+    );
+    return () => {
+      ended = true;
+      void held?.close();
+    };
+  }, [server]);
+  return state;
+}
 
 /** The sign-in form in the chat's window, and what the sign-in said when it failed. */
 function PageAgentSignIn({ agent }: { agent: PageAgentSpec }): JSX.Element {
@@ -131,6 +196,7 @@ export function PageAgent({
   visitors,
   instructions,
   sandbox,
+  mcpServer,
 }: PageAgentProps): JSX.Element {
   // An agent that computes in code and a host with nothing to run it on:
   // said in the chat's place, never answered without its sandbox.
@@ -158,6 +224,7 @@ export function PageAgent({
       visitors={visitors}
       instructions={instructions}
       sandbox={usesHostSandbox(agent) ? sandbox : undefined}
+      mcpServer={mcpServer}
     />
   );
 }
@@ -167,7 +234,9 @@ function PageAgentChat({
   visitors,
   instructions,
   sandbox,
+  mcpServer,
 }: PageAgentProps): JSX.Element {
+  const mcp = usePageAgentMcp(mcpServer);
   const trial = visitors === 'trial';
   const { inference, anonymous, needsSignIn } = useBrowserInference(
     trial,
@@ -186,14 +255,17 @@ function PageAgentChat({
       ),
     [extrasEntries],
   );
-  // And the sandbox's, when the agent computes in code on the host's kernel.
+  // And the sandbox's, when the agent computes in code on the host's kernel;
+  // and the host's MCP server's, once connected.
+  const mcpConnection = mcp.status === 'connected' ? mcp.connection : undefined;
   const tools = useMemo(
     () => [
       ...commandTools,
       ...extrasTools,
       ...(sandbox ? [pageAgentSandboxTool(sandbox)] : []),
+      ...(mcpConnection?.tools ?? []),
     ],
-    [commandTools, extrasTools, sandbox],
+    [commandTools, extrasTools, sandbox, mcpConnection],
   );
   const { colorMode, theme } = useThemeStore();
 
@@ -204,6 +276,7 @@ function PageAgentChat({
         instructions: [
           agent.systemPrompt,
           sandbox ? pageAgentSandboxNote(sandbox) : undefined,
+          mcpConnection?.instructions,
           instructions,
         ]
           .filter(Boolean)
@@ -212,7 +285,7 @@ function PageAgentChat({
         frontendTools: tools,
         inference,
       }),
-    [agent, inference, instructions, sandbox, tools],
+    [agent, inference, instructions, sandbox, tools, mcpConnection],
   );
   const suggestions = useMemo(
     () =>
@@ -244,6 +317,25 @@ function PageAgentChat({
     )
   ) : null;
 
+  if (mcp.status === 'failed') {
+    return (
+      <Flash
+        variant="danger"
+        data-page-agent-mcp-problem=""
+        sx={{
+          position: 'fixed',
+          right: 20,
+          bottom: 20,
+          zIndex: 1001,
+          maxWidth: 440,
+        }}
+      >
+        {mcp.problem}
+      </Flash>
+    );
+  }
+  const connecting = mcp.status === 'connecting';
+
   return (
     <ChatFloating
       protocol={protocol}
@@ -261,18 +353,23 @@ function PageAgentChat({
       sidebarMountPoint={PAGE_AGENT_SIDEBAR_SELECTOR}
       width={440}
       height={620}
-      showModelSelector={false}
+      // The footer's model menu: what AI inference routes, opening on the
+      // agent's own model; the choice is sent with the next message.
+      showModelSelector
+      availableModels={PAGE_AGENT_MODELS}
       showToolsMenu={tools.length > 0}
       showSkillsMenu={false}
       showTokenUsage
       enableEphemeralNotebook={false}
-      launching={trial && needsSignIn}
+      launching={(trial && needsSignIn) || connecting}
       launchingMessage={
         refused
           ? 'Temporary AI access is unavailable.'
-          : 'Preparing secure AI access…'
+          : connecting
+            ? 'Connecting to the agent’s MCP server…'
+            : 'Preparing secure AI access…'
       }
-      panelProps={{ headerContent: header }}
+      panelProps={{ headerContent: header, initialModel: agent.model }}
       buttonTooltip={agent.description}
     />
   );

@@ -30,6 +30,15 @@ import { ReactorSlot, useReactor } from '@datalayer/reactor/react';
 const seen = vi.hoisted(() => ({
   chat: [] as Array<Record<string, any>>,
   signIn: [] as Array<Record<string, any>>,
+  // What the host's MCP server answers the chat's connection with.
+  mcp: {
+    connect: undefined as undefined | ((server: unknown) => Promise<unknown>),
+  },
+}));
+
+vi.mock('../mcp', async original => ({
+  ...(await original<typeof import('../mcp')>()),
+  connectPageAgentMcp: (server: unknown) => seen.mcp.connect!(server),
 }));
 
 vi.mock('../../../../chat/ChatFloating', () => ({
@@ -47,7 +56,7 @@ vi.mock('@datalayer/core/lib/views/iam', () => ({
 
 import { iamStore } from '../../../../state';
 import { AgentChatExtras } from '../../../core';
-import { PageAgentPlugin } from '..';
+import { PageAgentPlugin, pageAgentModels } from '..';
 
 const AGENT = {
   id: 'notes',
@@ -303,6 +312,105 @@ describe('the page agent', () => {
     expect(tools.map((tool: { name: string }) => tool.name)).toEqual([
       'notes_add',
     ]);
+  });
+
+  it('offers the models AI inference routes in the footer, opening on the agent’s', async () => {
+    iamStore.setState({ token: 'a-token' });
+    await mount();
+    const { showModelSelector, availableModels, panelProps } = latest();
+    expect(showModelSelector).toBe(true);
+    expect(availableModels).toEqual(pageAgentModels());
+    expect(availableModels.map((model: { id: string }) => model.id)).toContain(
+      AGENT.model,
+    );
+    // The chat opens on it; what is picked is sent with the next message,
+    // which the browser adapter asks the inference service for
+    // (runtimes/__tests__/browserAdapter.test.ts).
+    expect(panelProps.initialModel).toBe(AGENT.model);
+  });
+
+  it('calls the tools of the MCP server its host serves', async () => {
+    iamStore.setState({ token: 'a-token' });
+    const server = {
+      url: '/mcp',
+      name: 'datalayer-docs',
+      toolsets: ['files'],
+      tools: ['read_file'],
+    };
+    const asked: unknown[] = [];
+    const called: unknown[] = [];
+    seen.mcp.connect = async described => {
+      asked.push(described);
+      return {
+        tools: [
+          {
+            name: 'read_file',
+            description: 'Read a text file.',
+            parameters: { type: 'object', properties: {} },
+            handler: async (args: unknown) => {
+              called.push(args);
+              return { content: 'tea' };
+            },
+          },
+        ],
+        instructions: 'The file tools work in /home/me/notes.',
+        close: async () => undefined,
+      };
+    };
+    await mount({ mcpServer: server });
+    expect(asked).toEqual([server]);
+    await vi.waitFor(() =>
+      expect(
+        latest().protocol.options.frontendTools.map(
+          (tool: { name: string }) => tool.name,
+        ),
+      ).toEqual(['notes_add', 'read_file']),
+    );
+    const { protocol } = latest();
+    expect(protocol.options.instructions).toBe(
+      'You write notes.\n\nThe file tools work in /home/me/notes.',
+    );
+    expect(
+      await protocol.options.frontendTools[1].handler({ path: 'a' }),
+    ).toEqual({ content: 'tea' });
+    expect(called).toEqual([{ path: 'a' }]);
+  });
+
+  it('says so, in the chat’s place, when the host’s MCP server cannot be reached', async () => {
+    iamStore.setState({ token: 'a-token' });
+    seen.mcp.connect = async () => {
+      throw new Error('403 The MCP server answers this host’s own page only.');
+    };
+    const reactor = buildReactorFromPlugins([
+      NotesPlugin,
+      configurePlugin(PageAgentPlugin, {
+        agent: AGENT,
+        mcpServer: {
+          url: '/mcp',
+          name: 'datalayer-docs',
+          toolsets: [],
+          tools: [],
+        },
+      }),
+    ]);
+    const Page = (): ReactElement => {
+      useReactor(reactor);
+      return <ReactorSlot slot="root" />;
+    };
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    unmounts.push(() => act(() => root.unmount()));
+    await act(async () => root.render(<Page />));
+    await vi.waitFor(() =>
+      expect(
+        host.querySelector('[data-page-agent-mcp-problem]'),
+      ).not.toBeNull(),
+    );
+    expect(host.textContent).toContain(
+      "The agent's MCP server (datalayer-docs, at /mcp) could not be reached: 403",
+    );
+    expect(host.querySelector('[data-testid="chat"]')).toBeNull();
   });
 
   it('goes with its plugin, as the manager switches it', async () => {
