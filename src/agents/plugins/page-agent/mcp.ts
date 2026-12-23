@@ -73,9 +73,16 @@ export class PageAgentApprovals {
   private listeners = new Set<() => void>();
   private snapshot: PendingApproval[] = [];
   private count = 0;
+  private closed = false;
 
-  /** Shown to the person until they answer: `true` on their yes. */
+  /**
+   * Shown to the person until they answer: `true` on their yes. Once the
+   * chat is gone ({@link close}) nobody can answer, and it is a no at once.
+   */
   ask(approval: Omit<PendingApproval, 'id'>): Promise<boolean> {
+    if (this.closed) {
+      return Promise.resolve(false);
+    }
     this.count += 1;
     const id = `page-agent-approval-${this.count}`;
     return new Promise<boolean>(resolve => {
@@ -104,6 +111,16 @@ export class PageAgentApprovals {
     for (const id of [...this.waiting.keys()]) {
       this.decide(id, false);
     }
+  }
+
+  /**
+   * The chat is gone: what waits is declined, and so is whatever is asked
+   * from now on — a call still on its way to the server when the chat
+   * closed would wait for an answer nobody can give.
+   */
+  close(): void {
+    this.closed = true;
+    this.declineAll();
   }
 
   /** What waits, in the order asked; the same array until it changes. */
@@ -290,7 +307,7 @@ export async function connectPageAgentMcp(
       instructions: client.instructions,
       approvals,
       close: () => {
-        approvals.declineAll();
+        approvals.close();
         return client.close();
       },
     };

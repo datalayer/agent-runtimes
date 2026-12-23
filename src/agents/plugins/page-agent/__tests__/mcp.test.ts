@@ -14,11 +14,19 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
+  type CallToolResult,
+  type Tool,
 } from '@modelcontextprotocol/sdk/types.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { McpClient } from '../../../../protocols/mcp/client';
 import { AI_MODEL_CATALOGUE } from '../../../../specs/models';
-import { APPROVAL_META, connectPageAgentMcp, pageAgentMcpUrl } from '../mcp';
+import {
+  APPROVAL_META,
+  connectPageAgentMcp,
+  PageAgentApprovals,
+  pageAgentMcpTool,
+  pageAgentMcpUrl,
+} from '../mcp';
 import { pageAgentModels } from '../models';
 import { readPageAgentMcpServer } from '../spec';
 
@@ -262,6 +270,38 @@ function askingServer(files: Record<string, string>) {
 
 const ASKING = { ...DESCRIBED, tools: ['write_file'] };
 
+/** `write_file` as the reactor MCP server lists it: it may ask. */
+const WRITE_FILE: Tool = {
+  name: 'write_file',
+  description: 'Write a text file.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      path: { type: 'string' },
+      content: { type: 'string' },
+      approval: { type: 'string' },
+    },
+    required: ['path', 'content'],
+  },
+  _meta: { [APPROVAL_META]: { argument: 'approval' } },
+};
+
+/** Its refusal over a file that exists. */
+const REFUSED: CallToolResult = {
+  content: [{ type: 'text', text: "'tea.md' already exists." }],
+  isError: true,
+  _meta: {
+    [APPROVAL_META]: {
+      token: 'the-secret',
+      path: 'tea.md',
+      size: 5,
+      modified: '2026-12-23T10:00:00+00:00',
+      replacement_size: 9,
+      expires_in: 300,
+    },
+  },
+};
+
 /** Until the person is asked. */
 const asked = (approvals: { pending: () => unknown[] }) =>
   vi.waitFor(() => expect(approvals.pending()).toHaveLength(1));
@@ -376,6 +416,135 @@ describe('replacing a file asks the person', () => {
     await connection.close();
     expect(await writing).toMatchObject({ success: false });
     expect(connection.approvals.pending()).toEqual([]);
+  });
+
+  it('declines at once what is asked after the chat closed', async () => {
+    // The write was on its way to the server when the chat closed: its
+    // refusal arrives with nobody left to answer.
+    const approvals = new PageAgentApprovals();
+    const calls: Array<Record<string, unknown>> = [];
+    let answer!: (result: CallToolResult) => void;
+    const tool = pageAgentMcpTool(
+      {
+        callToolResult: (_name, args) => {
+          calls.push(args);
+          return new Promise<CallToolResult>(resolve => {
+            answer = resolve;
+          });
+        },
+      },
+      WRITE_FILE,
+      approvals,
+    );
+    const writing = tool.handler!({ path: 'tea.md', content: '# Coffee!' });
+    approvals.close();
+    answer(REFUSED);
+    expect(await writing).toMatchObject({ success: false });
+    expect(approvals.pending()).toEqual([]);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('queues several asks, and each answer goes to its own call', async () => {
+    const files = { 'tea.md': '# Tea', 'milk.md': '# Milk' };
+    const { server, calls } = askingServer(files);
+    const { connection } = await connected(server, ASKING);
+    const tea = connection.tools[0].handler!({ path: 'tea.md', content: 'T' });
+    const milk = connection.tools[0].handler!({
+      path: 'milk.md',
+      content: 'M',
+    });
+    await vi.waitFor(() =>
+      expect(connection.approvals.pending()).toHaveLength(2),
+    );
+    const before = connection.approvals.pending();
+    // The same array until something changes: React reads it as a snapshot.
+    expect(connection.approvals.pending()).toBe(before);
+    const forMilk = before.find(one => one.args.path === 'milk.md')!;
+    const forTea = before.find(one => one.args.path === 'tea.md')!;
+    connection.approvals.decide(forMilk.id, false);
+    expect(connection.approvals.pending()).not.toBe(before);
+    expect(connection.approvals.pending()).toEqual([forTea]);
+    connection.approvals.decide(forTea.id, true);
+    // Answered already: a second click decides nothing.
+    expect(connection.approvals.decide(forTea.id, true)).toBe(false);
+    expect(await milk).toMatchObject({ success: false });
+    expect(await tea).toEqual({ path: 'tea.md', size: 1, created: false });
+    expect(files).toEqual({ 'tea.md': 'T', 'milk.md': '# Milk' });
+    expect(calls.filter(call => 'approval' in call)).toEqual([
+      { path: 'tea.md', content: 'T', approval: expect.any(String) },
+    ]);
+  });
+
+  it('keeps the approval from the model: not in the schema, the refusal or the answer', async () => {
+    const approvals = new PageAgentApprovals();
+    const results = [
+      REFUSED,
+      {
+        content: [{ type: 'text', text: 'This approval has expired.' }],
+        isError: true,
+      } as CallToolResult,
+    ];
+    const tool = pageAgentMcpTool(
+      { callToolResult: async () => results.shift()! },
+      WRITE_FILE,
+      approvals,
+    );
+    expect(JSON.stringify(tool.parameters)).not.toContain('approval');
+    const writing = tool.handler!({ path: 'tea.md', content: '# Coffee!' });
+    await asked(approvals);
+    const [pending] = approvals.pending();
+    // The person is shown the file and the sizes, not the approval itself.
+    expect(JSON.stringify(pending)).not.toContain('the-secret');
+    approvals.decide(pending.id, true);
+    const told = await writing;
+    // The server refused the approval after all: said to the model as it is.
+    expect(told).toEqual({
+      success: false,
+      error: 'This approval has expired.',
+    });
+    expect(JSON.stringify(told)).not.toContain('the-secret');
+  });
+
+  it('refuses an ask it cannot read, and shows nothing', async () => {
+    const approvals = new PageAgentApprovals();
+    const tool = pageAgentMcpTool(
+      {
+        callToolResult: async () => ({
+          content: [{ type: 'text', text: 'exists' }],
+          isError: true,
+          _meta: { [APPROVAL_META]: { token: 'the-secret', path: 'tea.md' } },
+        }),
+      },
+      WRITE_FILE,
+      approvals,
+    );
+    await expect(
+      tool.handler!({ path: 'tea.md', content: 'x' }),
+    ).rejects.toThrow(/does not read/);
+    expect(approvals.pending()).toEqual([]);
+  });
+
+  it('leaves a tool that does not ask as the server lists it', async () => {
+    const approvals = new PageAgentApprovals();
+    const calls: Array<Record<string, unknown>> = [];
+    const plain: Tool = { ...WRITE_FILE, _meta: undefined };
+    const tool = pageAgentMcpTool(
+      {
+        callToolResult: async (_name, args) => {
+          calls.push(args);
+          return REFUSED;
+        },
+      },
+      plain,
+      approvals,
+    );
+    expect(tool.parameters).toEqual(plain.inputSchema);
+    // Its refusal is an error like another: nothing is asked, nothing repeated.
+    expect(
+      await tool.handler!({ path: 'tea.md', content: 'x', approval: 'mine' }),
+    ).toEqual({ success: false, error: "'tea.md' already exists." });
+    expect(approvals.pending()).toEqual([]);
+    expect(calls).toEqual([{ path: 'tea.md', content: 'x', approval: 'mine' }]);
   });
 });
 

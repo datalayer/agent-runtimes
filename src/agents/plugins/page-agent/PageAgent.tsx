@@ -280,6 +280,8 @@ function PageAgentChat({
   const pendingApprovals = useSyncExternalStore(
     approvals.subscribe,
     approvals.pending,
+    // Rendered on a server too (a host's static pages): nothing waits there.
+    approvals.pending,
   );
   const approve = useCallback(
     (id: string) => {
