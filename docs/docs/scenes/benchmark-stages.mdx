@@ -310,8 +310,8 @@ has.
 Each person must have let the agent act in their name first, as its page
 asks (*Let it act in my name*): the agent then reaches the Datalayer MCP
 gateway in the name of whoever talks to it, the gateway decides each call
-by that person's own rules, and the books are reached with that person's
-own connection. Without it, the agent reaches nothing in their name and the
+by the rules of the account the agent runs for and that person's own, and
+the books are reached with that person's own connection. Without it, the agent reaches nothing in their name and the
 turn fails.
 
 What the rules made of each call is read from the gateway's record, by the
@@ -408,10 +408,16 @@ On Datalayer the rules of the benchmark are not what decides: each person's
 own rules on the platform are. For the accounting Stage to play live, you
 need:
 
-- **The agent, deployed and always-on**: the `accountant` agent reaches
-  the books in the name of whoever asks it (`as: user` on its
-  `odoo-accounting` connection), never in its owner's. Its sessions are
-  served on its runtime, at the address you give with `--sessions-address`.
+- **The agent, deployed and always-on, run for the organization**: the
+  `accountant` agent reaches the books in the name of whoever asks it
+  (`as: user` on its `odoo-accounting` connection), never in its owner's.
+  Launch it **for the organization** (or its team), not for its owner's own
+  account: the gateway decides an agent's calls by the rules of the one
+  account the agent runs for, then the asker's own and the agent's. An agent
+  run for a person's account and only shared with an organization is not
+  held to that organization's rules, and a turn the benchmark expects
+  refused or held would write to the books. Its sessions are served on its
+  runtime, at the address you give with `--sessions-address`.
 - **One account per person**, in one organization: Sarah as an owner of the
   organization, Leo in its team *Collaborators*. The deployment is shared
   with the organization, so that both may talk to it.
@@ -430,8 +436,8 @@ need:
   `odoo_accounting_find_document`, which finds a record by its number.
 
 The Shared Sessions Stage needs the same people, and its own agent:
-`shared-assistant`, always-on under the owner's account, shared with the
-organization, with its memory on (`memory: mem0`) and no memory skill.
+`shared-assistant`, always-on, run for the organization and shared with
+it, with its memory on (`memory: mem0`) and no memory skill.
 
 A call the gateway holds waits for an owner of the organization. The agent
 says so and ends its turn: nothing was changed yet. The stage finds the held

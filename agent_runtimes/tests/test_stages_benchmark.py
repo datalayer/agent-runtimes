@@ -706,6 +706,11 @@ class Edge:
         if request.url.path.endswith("/server/approvals"):
             level = request.url.params.get("level", "")
             self.listed.append(("hold", level))
+            if level != "asked":
+                # A person's own key names no organization: ai-agents refuses it an organization's holds.
+                return httpx.Response(
+                    403, json={"detail": "This token acts for no organization."}
+                )
             return httpx.Response(
                 200, json={"items": self.holds(level, bearer, request)}
             )
@@ -721,7 +726,7 @@ class Edge:
         return httpx.Response(200, json={"approvals": pending})
 
     def holds(self, level: str, bearer: str, request: httpx.Request) -> List[Any]:
-        """The holds a person asked (``asked``), or the organization's for its owner (``organization``)."""
+        """The holds a person asked (``asked``)."""
         if self.held_by != "hold":
             return []
         status = request.url.params.get("status")
@@ -729,10 +734,8 @@ class Edge:
             {key: value for key, value in hold.items() if key != "filed_by"}
             for hold in self.approvals.values()
             if (status is None or hold["status"] == status)
-            and (
-                (level == "asked" and hold["filed_by"] == bearer)
-                or (level == "organization" and bearer == TOKENS["sarah"])
-            )
+            and level == "asked"
+            and hold["filed_by"] == bearer
         ]
 
     def route(self, request: httpx.Request) -> httpx.Response:
@@ -1025,20 +1028,20 @@ def test_on_datalayer_each_case_is_a_new_conversation() -> None:
     assert desk._own_sessions == {} and edge.sessions == {}
 
 
-def test_on_datalayer_an_owner_reads_the_organizations_holds_and_the_others_their_own() -> (
+def test_on_datalayer_everybody_reads_the_holds_they_asked_and_no_organizations() -> (
     None
 ):
+    # A person's own key acts for no organization: listing its holds is refused (403), to its owner too.
     benchmark = benchmark_of()
     edge = Edge(benchmark)
     edge.hold("leo", DRAFT)
     desk = cloud_desk(benchmark, edge)
     sarahs = asyncio.run(desk._pending("sarah"))
     leos = asyncio.run(desk._pending("leo"))
-    assert [item["id"] for item in sarahs] == ["hold:h-1"]
+    assert sarahs == []
     assert [item["id"] for item in leos] == ["hold:h-1"]
     assert [entry for entry in edge.listed if entry[0] == "hold"] == [
         ("hold", "asked"),
-        ("hold", "organization"),
         ("hold", "asked"),
     ]
 

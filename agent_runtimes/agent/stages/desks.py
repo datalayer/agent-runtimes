@@ -97,9 +97,6 @@ HOLD_SOURCE = "hold"
 #: The level a person's key reads the gateway's holds of the calls they asked at.
 HOLDS_ASKED_LEVEL = "asked"
 
-#: The level an owner of the organization reads the holds they settle at.
-HOLDS_OWNER_LEVEL = "organization"
-
 #: What the person who asked a held call says once it is settled, so that the
 #: agent's next turn resumes it.
 RESUME_LINE = "It has been settled: go on."
@@ -1026,8 +1023,10 @@ class CloudDesk:
         holds that they asked (``GET /server/approvals?level=asked``) — an
         organization's or a team's ``ask``, which the organization's owners
         settle. Each is ``{"id", "tool", "reason"}``, its id saying where it
-        is settled (`_decide`). An owner of the organization also reads its
-        holds (``level=organization``): those they settle.
+        is settled (`_decide`). Only what the person asked: an owner settles
+        another person's held call by the id that person's turn found, and
+        never lists the organization's holds, which a person's own key —
+        acting for no organization — is refused.
         """
         from agent_runtimes.commands.tool_approvals import ApprovalsError
 
@@ -1035,16 +1034,6 @@ class CloudDesk:
             client = self._approvals(person)
             approvals = client.list(status="pending", agent_id=self.agent_id, limit=200)
             holds = client.holds(level=HOLDS_ASKED_LEVEL, status="pending", limit=200)
-            if self._role(person) == "owner":
-                # An owner settles the holds of the organization they did not ask.
-                asked = {str(item.get("id")) for item in holds}
-                holds += [
-                    item
-                    for item in client.holds(
-                        level=HOLDS_OWNER_LEVEL, status="pending", limit=200
-                    )
-                    if str(item.get("id")) not in asked
-                ]
             return [
                 {
                     "id": f"{APPROVAL_SOURCE}:{item.get('id')}",
@@ -1065,11 +1054,6 @@ class CloudDesk:
             return await asyncio.to_thread(read)
         except ApprovalsError as refused:
             raise DeskRefused(str(refused)) from None
-
-    def _role(self, person: str) -> str:
-        """A person's role in the benchmark, by id."""
-        one = self.persons.get(person)
-        return str(one.role or "") if one is not None else ""
 
     def _hold_now(self, person: str, call_id: str) -> Dict[str, Any]:
         """A hold as it stands now, read with the token of the person who asked it; ``{}`` when not found."""
@@ -1251,7 +1235,10 @@ class CloudDesk:
 
         The runtime reaches the gateway in the person's name there, as it
         does for anybody who talks to the agent signed in: the calls are
-        theirs, decided by their organization's rules.
+        theirs, decided by the rules of the one account the agent runs for
+        (an organization's and the person's teams of it, when it runs for an
+        organization), then the person's own and the agent's: never by who
+        the agent is shared with.
         """
         from agent_runtimes.sessions.capability import SessionsRefused
 
