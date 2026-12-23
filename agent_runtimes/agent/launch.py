@@ -1981,16 +1981,29 @@ def launch_cloud(
     return launch
 
 
-#: The runtimes whose session was paused from the prompt: given back as the
-#: prompt ends, without asking.
+#: The runtimes whose session was transferred away from the prompt: given
+#: back as the prompt ends, without asking.
 _GIVEN_BACK: set[str] = set()
 
 
 def give_back(runtime_name: str) -> None:
     """Have a runtime paused as its prompt ends, without asking: its session
-    is paused, kept in the record, and resumed on another runtime.
+    was transferred away from it.
     """
     _GIVEN_BACK.add(runtime_name)
+
+
+#: The runtimes whose session was paused from the prompt (`/pause`): left
+#: running as the prompt ends, without asking — a session's pause is never
+#: its agent's, which runs on with its other sessions.
+_SESSION_PAUSED: set[str] = set()
+
+
+def session_paused(runtime_name: str) -> None:
+    """Have a runtime left running as its prompt ends, its session paused
+    from the prompt: `agent runtimes pause` is the agent's own pause.
+    """
+    _SESSION_PAUSED.add(runtime_name)
 
 
 #: The session open on each runtime as its prompt left (`/exit`): said with
@@ -2101,8 +2114,10 @@ def finish_cloud(
     running. Every stop is a pause: its conversations are kept, and
     `agent runtimes resume` or the Datalayer UI carries on with it.
 
-    A runtime whose session was paused from the prompt (`give_back`) is
-    paused without asking: the session is in the record. A session left
+    A runtime whose session was paused from the prompt (`session_paused`)
+    is left running without asking: a session's pause is never its agent's.
+    One whose session was transferred away (`give_back`) is paused without
+    asking. A session left
     open on it (`leave_session`) is said first, right above the question
     whether to pause it.
     """
@@ -2111,6 +2126,18 @@ def finish_cloud(
     # The session gone on with when it is left running: the one left at
     # /exit, else the one the prompt was in, else the one picked at the start.
     session = left or opened or launch.session or None
+    if launch.runtime_name in _SESSION_PAUSED:
+        _SESSION_PAUSED.discard(launch.runtime_name)
+        launch.relay.stop()
+        say(
+            left_running_said(
+                launch,
+                f"The {launch.said} {launch.named} runs on with its other sessions, "
+                f"{'unmetered' if launch.unmetered else 'billed until its reservation ends'}. {TO_GO_ON}",
+                session,
+            )
+        )
+        return
     if left and not (launch.joined and launch.runtime_name not in _GIVEN_BACK):
         say(session_paused_said(left))
     if launch.joined and launch.runtime_name not in _GIVEN_BACK:

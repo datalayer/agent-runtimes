@@ -5,10 +5,11 @@
 
 The session is paused on its runtime: what its conversation holds is given
 to its agent's memory first, when the agent has one, and its store says
-``paused``. The prompt ends: on Datalayer the runtime is given back; on this
-machine the server stops with the prompt. The session is resumed from its
-store with ``agent --resume <address>``, or ``/resume <address>`` in a new
-prompt of its agent.
+``paused``. The prompt ends: on Datalayer the runtime runs on with its other
+sessions (a session's pause is never its agent's: ``agent runtimes pause``
+is); on this machine the server stops with the prompt. The session is
+resumed with ``agent sessions resume <address>``, ``agent --resume
+<address>``, or ``/resume <address>`` in a new prompt of its agent.
 """
 
 from __future__ import annotations
@@ -92,10 +93,11 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
         tux.console.print(web, markup=False)
     runtime = getattr(tux, "cloud_runtime", None)
     if runtime:
-        # Its runtime is given back as the prompt ends, without asking.
-        from agent_runtimes.agent.launch import give_back
+        # Its runtime runs on as the prompt ends, without asking: the
+        # agent's other sessions are not this pause's.
+        from agent_runtimes.agent.launch import session_paused
 
-        give_back(str(runtime))
+        session_paused(str(runtime))
     client = getattr(tux, "_agui_client", None)
     if client is not None:
         await client.disconnect()

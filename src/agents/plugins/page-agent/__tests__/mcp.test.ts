@@ -15,10 +15,10 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { McpClient } from '../../../../protocols/mcp/client';
 import { AI_MODEL_CATALOGUE } from '../../../../specs/models';
-import { connectPageAgentMcp, pageAgentMcpUrl } from '../mcp';
+import { APPROVAL_META, connectPageAgentMcp, pageAgentMcpUrl } from '../mcp';
 import { pageAgentModels } from '../models';
 import { readPageAgentMcpServer } from '../spec';
 
@@ -181,6 +181,201 @@ describe('the server’s tools, as the agent’s', () => {
     ).rejects.toThrow(
       'The MCP server datalayer-docs lists list_files, read_file, write_file, and its host said read_file.',
     );
+  });
+});
+
+/**
+ * A server that asks before replacing, as the reactor MCP server's
+ * `write_file` does: a new file at once, an existing one refused with a
+ * one-time approval in the result's `_meta`, the call repeated with it.
+ */
+function askingServer(files: Record<string, string>) {
+  const calls: Array<Record<string, unknown>> = [];
+  const issued = new Set<string>();
+  const server = new Server(
+    { name: 'datalayer-docs', version: '1.0.0' },
+    { capabilities: { tools: {} } },
+  );
+  server.setRequestHandler(ListToolsRequestSchema, () => ({
+    tools: [
+      {
+        name: 'write_file',
+        description: 'Write a text file.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            path: { type: 'string' },
+            content: { type: 'string' },
+            approval: { type: 'string' },
+          },
+          required: ['path', 'content'],
+        },
+        _meta: { [APPROVAL_META]: { argument: 'approval' } },
+      },
+    ],
+  }));
+  server.setRequestHandler(CallToolRequestSchema, request => {
+    const args = (request.params.arguments ?? {}) as Record<string, string>;
+    calls.push({ ...args });
+    const exists = args.path in files;
+    if (args.approval !== undefined && !issued.delete(args.approval)) {
+      return {
+        content: [{ type: 'text', text: 'This approval is unknown.' }],
+        isError: true,
+      };
+    }
+    if (exists && args.approval === undefined) {
+      const token = `token-${issued.size + 1}`;
+      issued.add(token);
+      return {
+        content: [
+          {
+            type: 'text',
+            text: `'${args.path}' already exists: nothing was written.`,
+          },
+        ],
+        isError: true,
+        _meta: {
+          [APPROVAL_META]: {
+            token,
+            path: args.path,
+            size: files[args.path].length,
+            modified: '2026-12-23T10:00:00+00:00',
+            replacement_size: args.content.length,
+            expires_in: 300,
+          },
+        },
+      };
+    }
+    files[args.path] = args.content;
+    return {
+      content: [{ type: 'text', text: '{}' }],
+      structuredContent: {
+        path: args.path,
+        size: args.content.length,
+        created: !exists,
+      },
+    };
+  });
+  return { server, calls };
+}
+
+const ASKING = { ...DESCRIBED, tools: ['write_file'] };
+
+/** Until the person is asked. */
+const asked = (approvals: { pending: () => unknown[] }) =>
+  vi.waitFor(() => expect(approvals.pending()).toHaveLength(1));
+
+describe('replacing a file asks the person', () => {
+  it('offers the model the tool without the approval argument', async () => {
+    const { server } = askingServer({});
+    const { connection } = await connected(server, ASKING);
+    const parameters = connection.tools[0].parameters as {
+      properties: Record<string, unknown>;
+      required: string[];
+    };
+    expect(Object.keys(parameters.properties)).toEqual(['path', 'content']);
+    expect(parameters.required).toEqual(['path', 'content']);
+  });
+
+  it('writes a new file at once, with no approval shown', async () => {
+    const files: Record<string, string> = {};
+    const { server, calls } = askingServer(files);
+    const { connection } = await connected(server, ASKING);
+    expect(
+      await connection.tools[0].handler!({ path: 'new.md', content: 'Hi' }),
+    ).toEqual({ path: 'new.md', size: 2, created: true });
+    expect(connection.approvals.pending()).toEqual([]);
+    expect(calls).toEqual([{ path: 'new.md', content: 'Hi' }]);
+  });
+
+  it('shows the approval and waits; a yes repeats the call with it', async () => {
+    const files = { 'tea.md': '# Tea' };
+    const { server, calls } = askingServer(files);
+    const { connection } = await connected(server, ASKING);
+    let answered = false;
+    const writing = connection.tools[0].handler!({
+      path: 'tea.md',
+      content: '# Coffee!',
+    }).then(answer => {
+      answered = true;
+      return answer;
+    });
+    await asked(connection.approvals);
+    const [pending] = connection.approvals.pending();
+    expect(pending).toMatchObject({
+      toolName: 'write_file',
+      toolDescription:
+        'Replace tea.md, a file that already exists (5 bytes now, 9 bytes after).',
+      args: {
+        path: 'tea.md',
+        replaces: 'an existing file',
+        currentSize: 5,
+        newSize: 9,
+        lastModified: '2026-12-23T10:00:00+00:00',
+      },
+    });
+    expect(answered).toBe(false);
+    expect(files['tea.md']).toBe('# Tea');
+
+    expect(connection.approvals.decide(pending.id, true)).toBe(true);
+    expect(await writing).toEqual({ path: 'tea.md', size: 9, created: false });
+    expect(connection.approvals.pending()).toEqual([]);
+    expect(files['tea.md']).toBe('# Coffee!');
+    expect(calls).toEqual([
+      { path: 'tea.md', content: '# Coffee!' },
+      { path: 'tea.md', content: '# Coffee!', approval: 'token-1' },
+    ]);
+  });
+
+  it('tells the model the person declined, and writes nothing', async () => {
+    const files = { 'tea.md': '# Tea' };
+    const { server, calls } = askingServer(files);
+    const { connection } = await connected(server, ASKING);
+    const writing = connection.tools[0].handler!({
+      path: 'tea.md',
+      content: '# Coffee!',
+    });
+    await asked(connection.approvals);
+    const [pending] = connection.approvals.pending();
+    connection.approvals.decide(pending.id, false);
+    expect(await writing).toEqual({
+      success: false,
+      error:
+        'The person declined replacing tea.md: it is unchanged. Do not write it again unless they ask.',
+    });
+    expect(files['tea.md']).toBe('# Tea');
+    expect(calls).toHaveLength(1);
+  });
+
+  it('never sends an approval the model made up', async () => {
+    const files = { 'tea.md': '# Tea' };
+    const { server, calls } = askingServer(files);
+    const { connection } = await connected(server, ASKING);
+    const writing = connection.tools[0].handler!({
+      path: 'tea.md',
+      content: '# Coffee!',
+      approval: 'token-1',
+    });
+    await asked(connection.approvals);
+    expect(calls).toEqual([{ path: 'tea.md', content: '# Coffee!' }]);
+    expect(connection.approvals.pending()).toHaveLength(1);
+    connection.approvals.declineAll();
+    await writing;
+    expect(files['tea.md']).toBe('# Tea');
+  });
+
+  it('declines what still waits when the chat closes', async () => {
+    const { server } = askingServer({ 'tea.md': '# Tea' });
+    const { connection } = await connected(server, ASKING);
+    const writing = connection.tools[0].handler!({
+      path: 'tea.md',
+      content: '# Coffee!',
+    });
+    await asked(connection.approvals);
+    await connection.close();
+    expect(await writing).toMatchObject({ success: false });
+    expect(connection.approvals.pending()).toEqual([]);
   });
 });
 

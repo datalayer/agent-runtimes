@@ -28,6 +28,7 @@ from agent_runtimes.commands.benchmarks.group import (
 )
 from agent_runtimes.evals.links import benchmark_report_url, benchmark_url
 from agent_runtimes.evals.remote.evals import load_evalset_spec
+from agent_runtimes.evals.remote.evaluators import require_executable_evaluators
 from agent_runtimes.evals.report import (
     _now_iso,
     _print_report_console,
@@ -169,12 +170,12 @@ def benchmarks_create(
 ) -> None:
     """Create a benchmark, from a spec file or empty with a name.
 
-    A spec is imported the way the web wizard imports it: the evals the
-    platform cannot run are dropped, and named. An empty benchmark gets its
-    tasks with `agent benchmarks cases add`.
+    A spec is imported the way the web wizard imports it. A spec naming an
+    eval the platform cannot run, or a task `equals_expected` would grade
+    with no expected output, is refused, naming them, before anything is
+    created. An empty benchmark gets its tasks with `agent benchmarks cases add`.
     """
     client = group.make_client(token=token)
-    unsupported: list[str] = []
     if spec_file is not None:
         try:
             spec = load_evalset_spec(spec_file)
@@ -189,14 +190,12 @@ def benchmarks_create(
         ):
             if value is not None:
                 spec[key] = value
+        require_executable_evaluators(spec, source=str(spec_file))
         payload = client.evals_import_eval(
             spec=spec,
             run_environment=run_environment,
             account_uid=billing_entity_uid,
         )
-        unsupported = [
-            str(item) for item in payload.get("unsupported_evaluators") or []
-        ]
     else:
         if not (name or "").strip():
             console.print("[red]Give the benchmark a --name, or a spec file.[/red]")
@@ -217,11 +216,6 @@ def benchmarks_create(
         f"Benchmark {benchmark.get('id')} {benchmark.get('name')} created: "
         f"{len(benchmark.get('cases') or [])} tasks."
     )
-    if unsupported:
-        console.print(
-            f"[yellow]Evals the platform cannot run were dropped:[/yellow] "
-            f"{', '.join(unsupported)}"
-        )
 
 
 @app.command(name="update", rich_help_panel=group.SUITES)

@@ -267,9 +267,9 @@ def test_sessions_pause_a_new_prompt_and_resume_go_on_with_the_conversation(
         f"Resume it: `agents` lists it; or `agent --resume {address}`; "
         f"or `agent --local -a {SPEC}`, then `/resume {address}`.",
     ]
-    # The prompt ends; nothing is given back on this machine.
+    # The prompt ends; nothing is left running on this machine.
     assert tux.running is False and tux._agui_client is None
-    assert launch._GIVEN_BACK == set()
+    assert launch._GIVEN_BACK == set() and launch._SESSION_PAUSED == set()
     assert [m["content"] for m in memory.given[0]] == [
         "My name is Ada.",
         first,
@@ -318,7 +318,7 @@ def test_a_session_of_another_agent_is_refused_in_a_sentence(
     assert tux._agui_client is None and tux.last_error == said
 
 
-def test_on_datalayer_pause_gives_the_runtime_back_without_asking(
+def test_on_datalayer_pause_leaves_the_agent_running_without_asking(
     wired: TestClient,
 ) -> None:
     from agent_runtimes.tests.test_agent_launch import FakeClient, _launched
@@ -336,20 +336,23 @@ def test_on_datalayer_pause_gives_the_runtime_back_without_asking(
         said[-1]
         == "On the web: https://datalayer.ai/agent-server/sessions, under Paused sessions."
     )
-    assert launch._GIVEN_BACK == {"runtime-1"}
+    # A session's pause is never its agent's: the runtime runs on.
+    assert launch._SESSION_PAUSED == {"runtime-1"} and launch._GIVEN_BACK == set()
 
     client = FakeClient()
     told: List[str] = []
 
     def never(question: str, default: bool) -> bool:
-        raise AssertionError("A runtime given back is not asked about.")
+        raise AssertionError("A runtime whose session paused is not asked about.")
 
-    launch.finish_cloud(
-        _launched(client), keep=True, can_ask=True, ask=never, say=told.append
+    launch.finish_cloud(_launched(client), can_ask=True, ask=never, say=told.append)
+    assert client.paused == [] and client.stopped == []
+    [lead, *commands] = told[0].splitlines()
+    assert lead.startswith(
+        "The cloud agent runtime-1 runs on with its other sessions, "
     )
-    assert client.paused == ["runtime-1"] and client.stopped == []
-    assert told == ["Cloud agent runtime-1 given back: it is paused, its session too."]
-    assert launch._GIVEN_BACK == set()
+    assert commands[-1].strip() == "agent runtimes pause runtime-1"
+    assert launch._SESSION_PAUSED == set()
 
 
 def test_the_prompt_talks_to_the_agents_sessions_endpoint() -> None:

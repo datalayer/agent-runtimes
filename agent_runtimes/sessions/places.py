@@ -22,6 +22,13 @@ from agent_runtimes.sessions.agents import local_store
 from agent_runtimes.sessions.capability import SessionsCapability, SessionsRefused
 
 
+#: Said of a pause or a resume asked of a session in this machine's files.
+NOTHING_RUNS_HERE = (
+    "Session {} is in this machine's files, where nothing runs it: "
+    "`--server <url>` names the local runtime that does."
+)
+
+
 class Place:
     """An agent's sessions, somewhere: the operations the CLI and a transfer need."""
 
@@ -56,6 +63,18 @@ class Place:
     async def import_(
         self, session_uid: str, exported: Mapping[str, Any], *, replace: bool = False
     ) -> Dict[str, Any]:
+        raise NotImplementedError
+
+    async def pause(self, session_uid: str) -> Dict[str, Any]:
+        """Pause one session on the runtime that runs it: the runtime and its
+        other sessions run on.
+        """
+        raise NotImplementedError
+
+    async def resume(self, session_uid: str) -> Dict[str, Any]:
+        """Resume a paused session on the runtime that holds it: its
+        conversation given back.
+        """
         raise NotImplementedError
 
     def address_of(self, session_uid: str) -> str:
@@ -117,6 +136,16 @@ class LocalPlace(Place):
                 {**exported, "session_uid": session_uid}, replace=replace
             )
         ).as_dict()
+
+    async def pause(self, session_uid: str) -> Dict[str, Any]:
+        raise SessionsRefused(
+            409, NOTHING_RUNS_HERE.format(self.address_of(session_uid))
+        )
+
+    async def resume(self, session_uid: str) -> Dict[str, Any]:
+        raise SessionsRefused(
+            409, NOTHING_RUNS_HERE.format(self.address_of(session_uid))
+        )
 
 
 @dataclass
@@ -377,6 +406,49 @@ class RuntimePlace(Place):
 
     async def rename(self, session_uid: str, title: str) -> Dict[str, Any]:
         return dict(await self._ask("PUT", f"/{session_uid}", json={"title": title}))
+
+    async def pause(self, session_uid: str) -> Dict[str, Any]:
+        """``POST …/{s}/stop``: what runs in it is cancelled, its conversation
+        given to its agent's memory when it has one (``remembered``), and it
+        is ``paused`` on the runtime and at the Operator. The runtime, and
+        every other session on it, run on. An open session the runtime does
+        not hold but its store keeps — a runtime resumed by the Operator holds
+        none until asked — is held again first (``…/{s}/resume``), as `say`
+        does.
+        """
+        try:
+            return dict(await self._ask("POST", f"/{session_uid}/stop"))
+        except SessionsRefused as refused:
+            if refused.status != 404:
+                raise
+        await self._stream(f"/{session_uid}/resume", {}, 120.0)
+        return dict(await self._ask("POST", f"/{session_uid}/stop"))
+
+    async def resume(self, session_uid: str) -> Dict[str, Any]:
+        """``POST …/{s}/resume`` (a stream, read whole), then the session as
+        the runtime answers it, ``open``, with its conversation's turns
+        (``replayed``: the person's messages the resume gave back).
+        """
+        import json
+
+        streamed = await self._stream(f"/{session_uid}/resume", {}, 120.0)
+        replayed = 0
+        for block in streamed.split("\n\n"):
+            data = "".join(
+                line[len("data:") :].strip()
+                for line in block.splitlines()
+                if line.startswith("data:")
+            )
+            if not data:
+                continue
+            event = json.loads(data)
+            if event.get("type") == "MESSAGES_SNAPSHOT":
+                replayed = sum(
+                    1
+                    for message in event.get("messages") or []
+                    if message.get("role") == "user"
+                )
+        return {**await self.get(session_uid), "replayed": replayed}
 
     async def delete(self, session_uid: str) -> Dict[str, Any]:
         return dict(await self._ask("DELETE", f"/{session_uid}"))

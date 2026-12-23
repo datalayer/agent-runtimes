@@ -1664,6 +1664,10 @@ class LiveSession:
             )
 
             enter_posting(author)
+            # Every turn runs in its session, the first and each one after:
+            # what reads the run's session — its memory above all — has it,
+            # an agent with no record of its own in its run too.
+            self.recorder.start(self.uid, facts=self.facts())
             # It remembers for whoever opened the session, each person apart,
             # a visitor not signed in nothing — a turn the agent's owner posts
             # after joining in the opener's memories, with the opener's token.

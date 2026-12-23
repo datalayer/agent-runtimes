@@ -149,8 +149,10 @@ class EvalsMixin:
     ) -> dict[str, Any]:
         """Import an ``*.evalset.json`` spec through the service's own import
         route — the one the wizard uses — so the derivation from the spec
-        happens once, server-side. The answer carries the evalset and the
-        ``unsupported_evaluators`` the platform dropped.
+        happens once, server-side. The answer carries the evalset; a spec
+        naming an evaluator the platform cannot run, or a case
+        ``equals_expected`` would grade with no expected output, is refused
+        with 400 naming them.
         """
         body: dict[str, Any] = {"spec": spec}
         if run_environment:

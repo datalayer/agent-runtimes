@@ -270,54 +270,44 @@ export const updateRuntime = async (
 };
 
 /**
- * Response from the pause/resume runtime endpoints.
- * The server returns 202 Accepted and provides a checkpoint UID
- * that can be polled for status updates.
+ * What Runtimes answers a pause or a resume, at once (202): the Operator's
+ * answer passed on. The work goes on in the background; the runtime is then
+ * listed `paused` (or `running`) under the same uid.
  */
 export interface PauseResumeResponse {
   success: boolean;
   message: string;
-  checkpoint_id: string | null;
-  /**
-   * The new runtime a resume launched, for the same agent and user: a light
-   * pause is resumed as a launch, under a uid of its own. Absent on a pause.
-   */
-  runtime_uid?: string;
+  /** The Runtime object: the handle of the runtime across its pods. */
+  runtime_object: string;
+  /** The runtime it acts on: a resume of a light pause assigns a new pod, under a uid of its own. */
+  runtime_uid: string;
+  /** `pausing`, `resuming`, or `running` (nothing paused to give back). */
+  phase: 'pausing' | 'resuming' | 'running';
 }
 
 /**
- * Optional body for the pause endpoint.
- * Metadata is stored in the checkpoint Solr record created by the backend.
+ * The body of a pause, as the Operator reads it (`PauseRequest`).
  */
 export interface PauseRuntimeBody {
-  /** Checkpoint mode: 'criu' (full) or 'light' (history-only) */
-  checkpoint_mode?: 'criu' | 'light';
-  /** Human-readable checkpoint name */
-  name?: string;
-  /** Checkpoint description */
-  description?: string;
-  /** Agentspec identifier */
-  agent_spec_id?: string;
-  /** Full agentspec payload to persist with the checkpoint */
+  /** `light` (its conversations exported, the pod removed) or `criu` (a checkpoint of the pod too). */
+  mode?: 'light' | 'criu';
+  /** Why it is paused, said on its record. */
+  why?: string;
+  /** The agent spec a user-authored agent is launched again with on its resume. */
   agentspec?: Record<string, unknown>;
-  /** Additional metadata */
-  metadata?: Record<string, unknown>;
-  /** Lightweight checkpoint message history */
-  messages?: string[];
 }
 
 /**
- * Pause a runtime by creating a checkpoint (async, light mode by default).
+ * Pause a runtime (async, light by default).
  *
- * Returns immediately with a 202 Accepted response.  The actual checkpoint
- * process runs in the background.  Use the returned `checkpoint_id` to
- * poll for status via the runtime-checkpoints API.
+ * Returns at once with a 202 Accepted answer; the pause runs in the
+ * background, and the runtime is then listed `paused` under the same uid.
  *
  * @param token - Authentication token
  * @param runtimeName - The uid of the runtime to pause
  * @param baseUrl - Base URL for the API (defaults to production Runtimes URL)
- * @param body - Optional metadata to store in the checkpoint record
- * @returns Promise resolving with the checkpoint ID for status tracking
+ * @param body - The mode, why, and the agent spec to resume with
+ * @returns Promise resolving with the runtime's object, uid and phase
  * @throws {Error} If authentication token is missing or invalid
  * @throws {Error} If the uid is missing or invalid
  */
@@ -339,26 +329,21 @@ export const pauseRuntime = async (
 };
 
 /**
- * Optional body for the resume endpoint.
- * Contains information needed by the operator to restore from a checkpoint.
+ * The body of a resume, as the Operator reads it (`ResumeRequest`). Runtimes
+ * refuses `credits_limit` and `agentspec` for an agent's runtime: it resumes
+ * with the agent's own.
  */
 export interface ResumeRuntimeBody {
-  /** Checkpoint mode to resume from: 'criu' or 'light' */
-  checkpoint_mode?: 'criu' | 'light';
-  /** Explicit checkpoint identifier */
-  checkpoint_id?: string;
-  /** Agentspec identifier (required by the operator for restore) */
-  agent_spec_id?: string;
-  /** Specific checkpoint timestamp to restore from */
-  checkpoint_timestamp?: string;
-  /** Environment name override */
+  /** The credits the new pod reserves (a light pause's are kept otherwise). */
+  credits_limit?: number;
+  /** The environment to resume on, when not the one it ran on. */
   environment_name?: string;
-  /** Container image override */
-  container_image?: string;
-  /** Target node name */
-  node_name?: string;
-  /** Additional metadata */
-  metadata?: Record<string, unknown>;
+  /** The agent spec a user-authored agent is launched again with. */
+  agentspec?: Record<string, unknown>;
+  without_mcp_servers?: boolean;
+  without_skills?: string[];
+  /** Image pull secrets for a CRIU restore's pod. */
+  image_pull_secrets?: string[];
 }
 
 /**
@@ -694,17 +679,17 @@ export const stopRuntimeMemoryShare = async (
 };
 
 /**
- * Resume a paused runtime by restoring from a checkpoint (async).
+ * Resume a paused runtime (async).
  *
- * Returns immediately with a 202 Accepted response.  The actual restore
- * process runs in the background.  Use the returned `checkpoint_id` to
- * poll for status.
+ * Returns at once with a 202 Accepted answer; the resume runs in the
+ * background (a new pod under the same object for a light pause, the pod
+ * made again for a CRIU one), its agents and conversations given back.
  *
  * @param token - Authentication token
  * @param runtimeName - The uid of the runtime to resume
  * @param baseUrl - Base URL for the API (defaults to production Runtimes URL)
- * @param body - Optional body with agent_spec_id and restore options
- * @returns Promise resolving with the checkpoint ID for status tracking
+ * @param body - The credits, environment and agent spec to resume with
+ * @returns Promise resolving with the runtime's object, uid and phase
  * @throws {Error} If authentication token is missing or invalid
  * @throws {Error} If the uid is missing or invalid
  */

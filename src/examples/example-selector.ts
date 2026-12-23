@@ -234,7 +234,7 @@ export const EXAMPLE_ENTRIES: ExampleEntry[] = [
   makeEntry(
     'AgentCheckpointsExample',
     () => import('./AgentCheckpointsExample'),
-    'Checkpoint and resume lifecycle for agents.',
+    'Conversation checkpoints of an agent: saved, listed, rewound to.',
   ),
   makeEntry(
     'AgentSessionsExample',

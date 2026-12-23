@@ -206,11 +206,23 @@ export class McpClient {
     name: string,
     args: Record<string, unknown>,
   ): Promise<McpCallReading> {
+    return callReading(await this.callToolResult(name, args));
+  }
+
+  /**
+   * A tool's answer as the server sent it, its `_meta` included: for a
+   * caller that reads what the readings leave out (an approval a tool asks
+   * a person for).
+   */
+  async callToolResult(
+    name: string,
+    args: Record<string, unknown>,
+  ): Promise<CallToolResult> {
     const result = await this.client.callTool({ name, arguments: args });
     if (!Array.isArray(result.content)) {
       throw new Error(`${name} answered in the form before MCP 2024-11-05.`);
     }
-    return callReading(result as CallToolResult);
+    return result as CallToolResult;
   }
 
   async readResource(uri: string): Promise<McpResourceReading[]> {

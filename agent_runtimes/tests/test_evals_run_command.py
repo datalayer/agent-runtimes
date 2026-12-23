@@ -66,7 +66,6 @@ class FakeClient:
         return {
             "success": True,
             "evalset": {"id": "evalset-1", "name": kwargs["spec"]["name"]},
-            "unsupported_evaluators": ["is_instance"],
         }
 
     def evals_export_eval(self, evalset_id, **kwargs):
@@ -259,7 +258,7 @@ def test_run_imports_the_spec_makes_the_experiments_validates_launches_and_watch
         imported["spec"]["name"] == SPEC["name"]
         and imported["run_environment"] == "sdk"
     )
-    assert "Dropped evaluators the platform cannot run: is_instance" in result.output
+    assert "Dropped" not in result.output
     created = [kwargs for name, kwargs in fake.calls if name == "create_experiment"]
     assert [item["config"]["subject"] for item in created] == [
         {"kind": "agentspec", "ref": "data-analyst"},

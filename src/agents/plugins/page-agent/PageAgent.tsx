@@ -10,6 +10,10 @@
  * the MCP server its host serves, if it serves one. No runtime is started;
  * the one remote service it reaches is AI inference.
  *
+ * What the MCP server's tools ask the person — replacing a file that exists
+ * — stands with the chat's tool approvals (its banner and review dialog,
+ * the assistant's balloon), and the call waits for their answer.
+ *
  * Who pays for an answer is who is signed in. With `visitors: 'sign-in'`
  * nobody else is answered: the chat's window holds the sign-in form until
  * somebody is. With `visitors: 'trial'` a visitor gets the temporary key the
@@ -19,7 +23,13 @@
  */
 
 import type { JSX } from 'react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Button, Flash, Text } from '@primer/react';
 import { SignOutIcon } from '@primer/octicons-react';
 import { Box, useThemeStore } from '@datalayer/primer-addons';
@@ -42,7 +52,11 @@ import {
   pageAgentSandboxTool,
   usesHostSandbox,
 } from './sandbox';
-import { connectPageAgentMcp, type PageAgentMcpConnection } from './mcp';
+import {
+  connectPageAgentMcp,
+  PageAgentApprovals,
+  type PageAgentMcpConnection,
+} from './mcp';
 import { pageAgentModels } from './models';
 import {
   PAGE_AGENT_SIDEBAR_SELECTOR,
@@ -129,6 +143,9 @@ function usePageAgentMcp(server: PageAgentMcpServer | undefined): McpState {
   }, [server]);
   return state;
 }
+
+/** Nothing to ask while no MCP server is connected. */
+const NO_APPROVALS = new PageAgentApprovals();
 
 /** The sign-in form in the chat's window, and what the sign-in said when it failed. */
 function PageAgentSignIn({ agent }: { agent: PageAgentSpec }): JSX.Element {
@@ -258,6 +275,24 @@ function PageAgentChat({
   // And the sandbox's, when the agent computes in code on the host's kernel;
   // and the host's MCP server's, once connected.
   const mcpConnection = mcp.status === 'connected' ? mcp.connection : undefined;
+  // What its tools ask the person, waiting with the chat's tool approvals.
+  const approvals = mcpConnection?.approvals ?? NO_APPROVALS;
+  const pendingApprovals = useSyncExternalStore(
+    approvals.subscribe,
+    approvals.pending,
+  );
+  const approve = useCallback(
+    (id: string) => {
+      approvals.decide(id, true);
+    },
+    [approvals],
+  );
+  const decline = useCallback(
+    (id: string) => {
+      approvals.decide(id, false);
+    },
+    [approvals],
+  );
   const tools = useMemo(
     () => [
       ...commandTools,
@@ -358,6 +393,10 @@ function PageAgentChat({
       showModelSelector
       availableModels={PAGE_AGENT_MODELS}
       showToolsMenu={tools.length > 0}
+      showToolApprovalBanner
+      pendingApprovals={pendingApprovals}
+      onApproveApproval={approve}
+      onRejectApproval={decline}
       showSkillsMenu={false}
       showTokenUsage
       enableEphemeralNotebook={false}

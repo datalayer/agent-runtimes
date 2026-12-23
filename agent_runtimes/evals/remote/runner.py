@@ -89,9 +89,11 @@ def resolve_evalset(
     loaded dict) through the service's import route — the one the wizard
     uses — or found by id.
 
-    Returns ``{evalset_id, evalset, imported, unsupported_evaluators}``. The
-    evaluators the platform cannot run are dropped by the import and named
-    here, so a benchmark never claims a grade it will not compute.
+    Returns ``{evalset_id, evalset, imported}``. A spec naming an evaluator
+    the platform cannot run, or a case ``equals_expected`` would grade with no
+    expected output, is refused here (:class:`UnexecutableEvaluatorError`)
+    before anything is imported, as the import route refuses it: a benchmark
+    never claims a grade it will not compute.
 
     A benchmark with people is refused (`BenchmarkNeedsStage`) before anything
     is created: it is played as a Stage.
@@ -120,9 +122,9 @@ def resolve_evalset(
             "evalset_id": evalset_id,
             "evalset": None,
             "imported": False,
-            "unsupported_evaluators": [],
         }
     refuse_people(spec)
+    require_executable_evaluators(spec, source=str(spec.get("name") or "evalset spec"))
     if name:
         spec["name"] = str(name)
     payload = client.evals_import_eval(
@@ -137,18 +139,14 @@ def resolve_evalset(
         raise RuntimeError(
             f"Unable to import the evalset: {payload.get('message') or payload}"
         )
-    unsupported = [str(item) for item in (payload.get("unsupported_evaluators") or [])]
     if log is not None:
         log(
             f"Imported evalset: {evalset_id} ({evalset.get('name') or spec.get('name') or ''})"
         )
-        if unsupported:
-            log("Dropped evaluators the platform cannot run: " + ", ".join(unsupported))
     return {
         "evalset_id": evalset_id,
         "evalset": evalset,
         "imported": True,
-        "unsupported_evaluators": unsupported,
     }
 
 

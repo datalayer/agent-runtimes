@@ -137,10 +137,32 @@ export interface DetectHost {
  * @returns Candidate paths, the first that exists being `agent`.
  */
 export function candidateAgentPaths(host: DetectHost): string[] {
+  return candidateCommandPaths(host, 'agent', ['agent-runtimes']);
+}
+
+/**
+ * Where a command a Python package installs may be, in the order it is
+ * looked for: the configured path, each `PATH` entry, `~/.local/bin`, then
+ * the `uv tool` and `pipx` bins of each name the package is installed
+ * under. The one search `agent` and `decks` are found by.
+ *
+ * @param host - The host's platform, home, `PATH` and configured path.
+ * @param command - The executable's name (`agent`, `decks`).
+ * @param packages - The names `uv tool` and `pipx` keep the package under (`agent-runtimes`; `datalayer-decks`).
+ *
+ * @returns Candidate paths, the first that exists being the command.
+ */
+export function candidateCommandPaths(
+  host: DetectHost,
+  command: string,
+  packages: readonly string[],
+): string[] {
   const windows = host.platform === 'win32';
   const separator = windows ? ';' : ':';
   const slash = windows ? '\\' : '/';
-  const names = windows ? ['agent.exe', 'agent.cmd', 'agent'] : ['agent'];
+  const names = windows
+    ? [`${command}.exe`, `${command}.cmd`, command]
+    : [command];
   const candidates: string[] = [];
   const configured = host.configured.trim();
   if (configured) {
@@ -159,13 +181,15 @@ export function candidateAgentPaths(host: DetectHost): string[] {
   const bins = windows
     ? [
         `${home}\\.local\\bin`,
-        `${home}\\AppData\\Roaming\\uv\\tools\\agent-runtimes\\Scripts`,
-        `${home}\\pipx\\venvs\\agent-runtimes\\Scripts`,
+        ...packages.map(
+          name => `${home}\\AppData\\Roaming\\uv\\tools\\${name}\\Scripts`,
+        ),
+        ...packages.map(name => `${home}\\pipx\\venvs\\${name}\\Scripts`),
       ]
     : [
         `${home}/.local/bin`,
-        `${home}/.local/share/uv/tools/agent-runtimes/bin`,
-        `${home}/.local/pipx/venvs/agent-runtimes/bin`,
+        ...packages.map(name => `${home}/.local/share/uv/tools/${name}/bin`),
+        ...packages.map(name => `${home}/.local/pipx/venvs/${name}/bin`),
       ];
   for (const dir of bins) {
     for (const name of names) {

@@ -865,9 +865,10 @@ def pause(
     iam_url: Optional[str] = _IAM_URL,
     runtimes_url: Optional[str] = _RUNTIMES_URL,
 ) -> None:
-    """Pause a runtime: its conversations kept, its pod removed, the uid kept.
+    """Pause a runtime: every session on it paused, its pod removed, the uid kept.
 
-    The platform keeps its sessions' conversations while it has no pod; it
+    To pause one session and leave its agent running, with its other
+    sessions: `agent sessions pause <address>`. The platform keeps its sessions' conversations while it has no pod; it
     is listed paused under the same uid until it is resumed or deleted.
     Every stop is a pause: leaving `agent`, the reservation running out,
     idleness and spent credits pause it too.
@@ -906,7 +907,7 @@ def resume(
     iam_url: Optional[str] = _IAM_URL,
     runtimes_url: Optional[str] = _RUNTIMES_URL,
 ) -> None:
-    """Resume a paused runtime, every session address kept.
+    """Resume a paused runtime, every session address kept, each session as it was.
 
     A new pod is assigned, its agents made again with their ULIDs and their
     conversations given back. The new pod runs under a uid of its own, said

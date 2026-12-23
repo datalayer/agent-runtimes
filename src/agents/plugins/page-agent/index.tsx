@@ -23,8 +23,14 @@
  *
  * A host that serves an MCP server says where (`mcpServer`): the chat
  * connects to it and the agent calls its tools — the file tools of the
- * folder a `server` command serves. The footer's model menu offers what AI
- * inference routes; the choice runs the next turn.
+ * folder a `server` command serves. A tool that asks the person first —
+ * `write_file` over a file that already exists — is shown with the chat's
+ * tool approvals (*Replace notes.md, a file that already exists*, Approve or
+ * Deny) and waits: on Approve the page repeats the call with the one-time
+ * approval the server issued, on Deny the agent is told the person declined.
+ * The server decides what needs asking, and the model never sees the
+ * approval. The footer's model menu offers what AI inference routes; the
+ * choice runs the next turn.
  *
  * @module agents/plugins/page-agent
  */

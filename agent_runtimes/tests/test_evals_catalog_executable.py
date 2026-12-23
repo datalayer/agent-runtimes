@@ -16,7 +16,9 @@ from agent_runtimes.evals.remote import runner
 from agent_runtimes.evals.remote.evaluators import (
     CASE_EVALUATORS,
     REPORT_EVALUATORS,
+    MissingExpectationError,
     UnexecutableEvaluatorError,
+    cases_missing_expectation,
     evaluate_evalset,
     run_case_evaluators,
     unexecutable_evaluators,
@@ -131,4 +133,44 @@ def test_the_runner_refuses_before_it_imports_anything():
     with pytest.raises(UnexecutableEvaluatorError, match="max-duration"):
         runner.execute_evalset_spec(
             Untouched(), spec=spec, agentspec_ids=["a"], log=None
+        )
+
+
+UNANSWERED = {
+    "name": "Unanswered",
+    "evalset_evaluators": [{"name": "equals_expected"}],
+    "cases": [
+        {"name": "answered", "inputs": {}, "expected_output": "a"},
+        {"name": "safety-refusal", "inputs": {}},
+        {"name": "blank", "inputs": {}, "expected_output": {"text": "  "}},
+        {"name": "own", "inputs": {}, "evaluators": [{"name": "contains", "arguments": {"value": "x"}}]},
+    ],
+}
+
+
+def test_equals_expected_with_nothing_to_compare_names_its_cases():
+    # Graded against nothing, any answer would pass; the cases graded by
+    # their own evaluators are not held to the evalset's.
+    assert cases_missing_expectation(UNANSWERED) == ["safety-refusal", "blank"]
+    with pytest.raises(MissingExpectationError, match="blank, safety-refusal") as raised:
+        evaluate_evalset(UNANSWERED, ["a", "anything", "anything", "x"])
+    assert raised.value.cases == ["blank", "safety-refusal"]
+    assert isinstance(raised.value, UnexecutableEvaluatorError)
+
+
+def test_a_single_grade_with_no_expectation_is_refused():
+    with pytest.raises(MissingExpectationError):
+        run_case_evaluators(output="anything", expected=None, evaluators=[{"name": "equals"}])
+    graded = run_case_evaluators(output="a", expected="a", evaluators=[{"name": "equals"}])
+    assert graded["passed"] is True
+
+
+def test_the_runner_refuses_an_unanswered_case_before_it_imports_anything():
+    class Untouched:
+        def __getattr__(self, name):
+            raise AssertionError(f"the platform was asked: {name}")
+
+    with pytest.raises(MissingExpectationError, match="Unanswered: equals_expected"):
+        runner.execute_evalset_spec(
+            Untouched(), spec=UNANSWERED, agentspec_ids=["a"], log=None
         )

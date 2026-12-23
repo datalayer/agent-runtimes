@@ -32,7 +32,9 @@ from agent_runtimes.evals.remote.evals import (
     write_eval_reports,
 )
 from agent_runtimes.evals.remote.evaluators import (
+    MissingExpectationError,
     UnexecutableEvaluatorError,
+    cases_missing_expectation,
     evaluate_evalset,
     evaluate_run,
     require_executable_evaluators,
@@ -58,10 +60,12 @@ from agent_runtimes.evals.report import (
 )
 
 __all__ = [
+    "MissingExpectationError",
     "UnexecutableEvaluatorError",
     "average_latest_pass_rate",
     "benchmark_url",
     "build_eval_report",
+    "cases_missing_expectation",
     "collect_report_failures",
     "ensure_experiments",
     "evaluate_evalset",

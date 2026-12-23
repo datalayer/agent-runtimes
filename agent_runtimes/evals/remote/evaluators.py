@@ -9,7 +9,9 @@ can grade *real* agent outputs instead of fabricating scores. Evaluator names
 mirror the evaluator catalog (see ``agent_runtimes/specs/evals``). An evaluator
 the runner cannot execute is an error that names it
 (:class:`UnexecutableEvaluatorError`), raised before anything is graded: a case
-is never passed by an evaluator that did not run.
+is never passed by an evaluator that did not run. Nor by one with nothing to
+compare: a case graded by ``equals_expected`` with no expected output is refused
+the same way (:class:`MissingExpectationError`).
 """
 
 from __future__ import annotations
@@ -49,7 +51,8 @@ def _evaluate_equals_expected(
     expected_text = _coerce_text(expected).strip()
     output_text = _coerce_text(output).strip()
     if not expected_text:
-        return {"passed": True, "score": 1.0, "reason": "no expected output"}
+        # Graded against nothing, every answer would pass.
+        raise MissingExpectationError(["this case"])
     passed = output_text == expected_text
     return {
         "passed": passed,
@@ -510,6 +513,65 @@ class UnexecutableEvaluatorError(ValueError):
         )
 
 
+class MissingExpectationError(UnexecutableEvaluatorError):
+    """Cases graded by ``equals_expected`` that give no expected output, named.
+
+    Compared with nothing, every answer would pass: such a case cannot be
+    graded. ``cases`` lists the cases by name.
+    """
+
+    def __init__(self, cases: list[str], *, source: str = "") -> None:
+        self.cases = sorted(set(cases))
+        self.names = ["equals_expected"]
+        where = f"{source}: " if source else ""
+        ValueError.__init__(
+            self,
+            f"{where}equals_expected needs an expected_output, and "
+            f"{', '.join(self.cases)} gives none. Give each an expected_output, "
+            "or grade it with another evaluator.",
+        )
+
+
+#: The evaluators that compare the answer with the case's expected output.
+EXPECTATION_EVALUATORS = frozenset({"equals_expected", "equals"})
+
+
+def _expected_of(case: dict[str, Any]) -> Any:
+    """Return a case's expected output (``expected_output``, else ``expected``)."""
+    expected = case.get("expected_output")
+    if expected is None:
+        expected = case.get("expected")
+    return expected
+
+
+def cases_missing_expectation(spec: dict[str, Any]) -> list[str]:
+    """The cases graded by ``equals_expected`` that give no expected output.
+
+    A case is graded by its own evaluators, else by the evalset's; an
+    expected output that reads as empty text counts as none.
+
+    Parameters
+    ----------
+    spec : dict
+        An evalset spec or record: ``cases`` and ``evalset_evaluators``.
+
+    Returns
+    -------
+    list of str
+        The case names (``case <index>`` for an unnamed case), in spec order.
+    """
+    defaults = [ref for ref in spec.get("evalset_evaluators") or [] if isinstance(ref, dict)]
+    missing: list[str] = []
+    for index, case in enumerate(spec.get("cases") or []):
+        if not isinstance(case, dict):
+            continue
+        own = [ref for ref in case.get("evaluators") or [] if isinstance(ref, dict)]
+        names = {_normalize_name(ref.get("name")) for ref in own or defaults}
+        if names & EXPECTATION_EVALUATORS and not _coerce_text(_expected_of(case)).strip():
+            missing.append(str(case.get("name") or f"case {index}"))
+    return missing
+
+
 def unexecutable_evaluators(spec: dict[str, Any]) -> list[str]:
     """The evaluators an evalset spec names that the runner cannot execute.
 
@@ -536,10 +598,28 @@ def unexecutable_evaluators(spec: dict[str, Any]) -> list[str]:
 
 
 def require_executable_evaluators(spec: dict[str, Any], *, source: str = "") -> None:
-    """Raise :class:`UnexecutableEvaluatorError` when the spec names an evaluator that cannot run."""
+    """Refuse a spec whose evaluators cannot grade it, before anything runs.
+
+    Parameters
+    ----------
+    spec : dict
+        An evalset spec or record.
+    source : str
+        What the spec is, for the message.
+
+    Raises
+    ------
+    UnexecutableEvaluatorError
+        When the spec names an evaluator the runner cannot execute.
+    MissingExpectationError
+        When a case graded by ``equals_expected`` gives no expected output.
+    """
     unknown = unexecutable_evaluators(spec)
     if unknown:
         raise UnexecutableEvaluatorError(unknown, source=source)
+    missing = cases_missing_expectation(spec)
+    if missing:
+        raise MissingExpectationError(missing, source=source)
 
 
 def run_case_evaluators(
@@ -554,9 +634,15 @@ def run_case_evaluators(
     passes when every applicable evaluator passes; the score is the mean of the
     evaluator scores (and defaults to ``1.0`` when no evaluator applies).
     Raises :class:`UnexecutableEvaluatorError` naming any evaluator the runner
-    cannot execute, before grading with the others.
+    cannot execute, and :class:`MissingExpectationError` when ``equals_expected``
+    would grade with no ``expected``, before grading with the others.
     """
-    require_executable_evaluators({"evalset_evaluators": evaluators or []})
+    require_executable_evaluators(
+        {
+            "evalset_evaluators": evaluators or [],
+            "cases": [{"name": "this case", "expected_output": expected}],
+        }
+    )
     records: list[dict[str, Any]] = []
     scores: list[float] = []
     passed_all = True
@@ -608,7 +694,9 @@ def evaluate_run(
     returned metrics mirror the synthetic shape (``case_results`` and
     ``evaluator_results``) so the UI and report render real and synthetic runs
     identically. Raises :class:`UnexecutableEvaluatorError` naming every
-    evaluator the runner cannot execute, before any case is graded.
+    evaluator the runner cannot execute, and :class:`MissingExpectationError`
+    naming every case ``equals_expected`` would grade against nothing, before
+    any case is graded.
     """
     require_executable_evaluators(
         {
@@ -624,12 +712,6 @@ def evaluate_run(
         item for item in (report_evaluators or []) if isinstance(item, dict)
     ]
 
-    def _expected_for(case: dict[str, Any]) -> Any:
-        expected = case.get("expected_output")
-        if expected is None:
-            expected = case.get("expected")
-        return expected
-
     def _status_for(idx: int) -> str:
         if statuses and idx < len(statuses):
             return str(statuses[idx] or "").strip().lower()
@@ -638,7 +720,7 @@ def evaluate_run(
     case_results: list[dict[str, Any]] = []
     for idx, case in enumerate(cases):
         metadata = case.get("metadata") or {}
-        expected = _expected_for(case)
+        expected = _expected_of(case)
         output = outputs[idx] if idx < len(outputs) else None
         case_evaluators = [
             item for item in (case.get("evaluators") or []) if isinstance(item, dict)
@@ -699,7 +781,7 @@ def evaluate_run(
             ]:
                 continue
             applicable_cases += 1
-            expected = _expected_for(case)
+            expected = _expected_of(case)
             output = outputs[idx] if idx < len(outputs) else None
             single = run_case_evaluators(
                 output=output, expected=expected, evaluators=[evaluator]

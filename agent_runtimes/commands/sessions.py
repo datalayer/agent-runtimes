@@ -16,7 +16,11 @@ one on Datalayer is its runtime's while it runs (its routes, reached through
 the runtime; `RuntimePlace`) and the platform's while it is paused (the
 Operator's AgentSession objects, read through Runtimes with your token). The
 verbs: ``ls``, ``show``, ``messages``, ``join``, ``new``, ``rename``,
-``rm``, ``fork``, ``export``, ``import``. The agent's owner lists every
+``pause``, ``resume``, ``rm``, ``fork``, ``export``, ``import``. ``pause``
+pauses one session on the runtime that runs it (its conversation given to
+its agent's memory first): the agent, and its other sessions, run on;
+``agent runtimes pause`` is the agent's own pause, every session with it.
+The agent's owner lists every
 person's sessions of it (``ls --everyone``), reads them (``messages``) and
 posts in an open one as themselves (``join``); a paused or ended session is
 read as Datalayer keeps it (ai-agents), each message with who wrote it. ``--server <url>`` names a runtime to act on
@@ -46,7 +50,7 @@ app = typer.Typer(
         "Your agent sessions, on this machine and on Datalayer, by address.\n\n"
         "With nothing else: `ls`, your sessions newest first, each by its address "
         "(`agent --resume` alone opens the picker). "
-        "Else: ls, show, messages, join, new, rename, delete, fork, export, import, each by a session's "
+        "Else: ls, show, messages, join, new, rename, pause, resume, rm, fork, export, import, each by a session's "
         "address <agent>:<session>."
     ),
     invoke_without_command=True,
@@ -1553,6 +1557,81 @@ def rename(
         return
     console.print(
         f"Renamed {renamed.get('address')}: {renamed.get('title') or '(no title)'}",
+        markup=False,
+    )
+
+
+#: Why a session is not paused with CRIU, in a sentence.
+NO_CRIU_FOR_A_SESSION = (
+    "A CRIU checkpoint is of a whole runtime, never of one session in it: "
+    "`agent sessions pause <address>` pauses the session and its agent runs on; "
+    "`agent runtimes pause <uid> --criu` checkpoints the agent with every session."
+)
+
+
+@app.command(name="pause")
+def pause(
+    address: str = typer.Argument(..., help="The session's address."),
+    criu: bool = typer.Option(
+        False,
+        "--criu",
+        help="Refused: a CRIU checkpoint is a runtime's (`agent runtimes pause <uid> --criu`).",
+    ),
+    server: Optional[str] = _server_option(),
+) -> None:
+    """Pause one session: its agent runs on, with its other sessions.
+
+    What runs in it is cancelled, and its conversation is given to its
+    agent's memory when the agent has one; it is listed paused until
+    `agent sessions resume <address>`. To pause the agent itself, with
+    every session on it: `agent runtimes pause <uid>`.
+    """
+    _quiet()
+    if criu:
+        _exit(SessionsRefused(NO_CRIU_FOR_A_SESSION))
+        return
+    from agent_runtimes.chat.commands.pause import remembered_line
+
+    try:
+        place = place_of_address(address, server=server, token=_token())
+        paused = _run(place.pause(address.rpartition(":")[2]))
+    except SessionsRefused as refused:
+        _exit(refused)
+        return
+    turns = int(paused.get("turns") or 0)
+    console.print(
+        f"Paused {paused.get('address') or address} ({turns} turn{'s' if turns != 1 else ''}): "
+        "its agent runs on, with its other sessions. "
+        f"Go on with it: agent sessions resume {paused.get('address') or address}",
+        markup=False,
+    )
+    said = remembered_line(paused.get("remembered") or {})
+    if said:
+        console.print(said, markup=False)
+
+
+@app.command(name="resume")
+def resume(
+    address: str = typer.Argument(..., help="The paused session's address."),
+    server: Optional[str] = _server_option(),
+) -> None:
+    """Resume a paused session on the agent that holds it, its conversation given back.
+
+    The agent must run: a session paused with its agent (`agent runtimes
+    pause`) comes back with `agent runtimes resume <uid>`.
+    """
+    _quiet()
+    try:
+        place = place_of_address(address, server=server, token=_token())
+        resumed = _run(place.resume(address.rpartition(":")[2]))
+    except SessionsRefused as refused:
+        _exit(refused)
+        return
+    replayed = int(resumed.get("replayed") or 0)
+    console.print(
+        f"Resumed {resumed.get('address') or address} ({resumed.get('state') or 'open'}): "
+        f"{replayed} turn{'s' if replayed != 1 else ''} given back. "
+        f"Go on with it: agent --resume {resumed.get('address') or address}",
         markup=False,
     )
 

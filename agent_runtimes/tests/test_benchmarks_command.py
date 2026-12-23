@@ -75,7 +75,6 @@ class Client:
         self.calls.append(("import-spec", kwargs))
         return {
             "evalset": {"id": "e3", "name": kwargs["spec"]["name"], "cases": [{}]},
-            "unsupported_evaluators": ["Judge"],
         }
 
     def evals_update_eval(self, evalset_id, **kwargs):
@@ -285,7 +284,7 @@ def test_create_without_a_name_or_a_spec_is_refused(client):
     assert client.calls == []
 
 
-def test_create_from_a_spec_imports_it_and_names_what_was_dropped(client, tmp_path):
+def test_create_from_a_spec_imports_it(client, tmp_path):
     spec = tmp_path / "drill.evalset.json"
     spec.write_text(
         json.dumps(
@@ -300,11 +299,26 @@ def test_create_from_a_spec_imports_it_and_names_what_was_dropped(client, tmp_pa
     )
     assert answered.exit_code == 0, answered.output
     assert "Benchmark e3 Renamed created: 1 tasks." in answered.output
-    assert "Judge" in answered.output
     ((name, sent),) = client.calls
     assert name == "import-spec"
     assert sent["spec"]["name"] == "Renamed"
     assert sent["run_environment"] == "sdk"
+
+
+@pytest.mark.parametrize(
+    ("case", "named"),
+    [
+        ({"name": "one", "inputs": {}, "evaluators": [{"name": "is-instance"}]}, "is-instance"),
+        ({"name": "refusal", "inputs": {}, "evaluators": [{"name": "equals_expected"}]}, "refusal"),
+    ],
+)
+def test_create_refuses_a_spec_it_cannot_grade_before_asking(client, tmp_path, case, named):
+    spec = tmp_path / "drill.evalset.json"
+    spec.write_text(json.dumps({"name": "From spec", "cases": [case]}))
+    answered = runner.invoke(app, ["benchmarks", "create", str(spec)])
+    assert answered.exit_code == 1
+    assert named in answered.output
+    assert client.calls == [], "nothing is imported from a refused spec"
 
 
 def test_create_from_a_spec_that_is_not_one_is_refused(client, tmp_path):

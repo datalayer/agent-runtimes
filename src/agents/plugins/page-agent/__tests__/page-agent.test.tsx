@@ -57,6 +57,7 @@ vi.mock('@datalayer/core/lib/views/iam', () => ({
 import { iamStore } from '../../../../state';
 import { AgentChatExtras } from '../../../core';
 import { PageAgentPlugin, pageAgentModels } from '..';
+import { PageAgentApprovals } from '../mcp';
 
 const AGENT = {
   id: 'notes',
@@ -354,6 +355,7 @@ describe('the page agent', () => {
           },
         ],
         instructions: 'The file tools work in /home/me/notes.',
+        approvals: new PageAgentApprovals(),
         close: async () => undefined,
       };
     };
@@ -374,6 +376,60 @@ describe('the page agent', () => {
       await protocol.options.frontendTools[1].handler({ path: 'a' }),
     ).toEqual({ content: 'tea' });
     expect(called).toEqual([{ path: 'a' }]);
+  });
+
+  it('shows what the MCP server asks with the chat’s tool approvals, and answers with the person', async () => {
+    iamStore.setState({ token: 'a-token' });
+    const approvals = new PageAgentApprovals();
+    seen.mcp.connect = async () => ({
+      tools: [],
+      approvals,
+      close: async () => undefined,
+    });
+    await mount({
+      mcpServer: {
+        url: '/mcp',
+        name: 'datalayer-docs',
+        toolsets: ['files'],
+        tools: [],
+      },
+    });
+    await vi.waitFor(() => expect(latest().pendingApprovals).toEqual([]));
+    expect(latest().showToolApprovalBanner).toBe(true);
+    let answer!: Promise<boolean>;
+    act(() => {
+      answer = approvals.ask({
+        toolName: 'write_file',
+        toolDescription: 'Replace tea.md, a file that already exists.',
+        args: { path: 'tea.md' },
+        agentId: '',
+        requestedAt: '2026-12-23T10:00:00.000Z',
+      });
+    });
+    const [pending] = latest().pendingApprovals;
+    expect(pending).toMatchObject({
+      toolName: 'write_file',
+      args: { path: 'tea.md' },
+    });
+    act(() => {
+      latest().onApproveApproval(pending.id);
+    });
+    expect(await answer).toBe(true);
+    expect(latest().pendingApprovals).toEqual([]);
+
+    let declined!: Promise<boolean>;
+    act(() => {
+      declined = approvals.ask({
+        toolName: 'write_file',
+        args: { path: 'tea.md' },
+        agentId: '',
+        requestedAt: '2026-12-23T10:00:00.000Z',
+      });
+    });
+    act(() => {
+      latest().onRejectApproval(latest().pendingApprovals[0].id);
+    });
+    expect(await declined).toBe(false);
   });
 
   it('says so, in the chat’s place, when the host’s MCP server cannot be reached', async () => {
