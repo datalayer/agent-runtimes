@@ -3,7 +3,8 @@
 
 """`agent benchmarks`: the suites, their tasks, versions, comparisons,
 publications and leaderboard, the eval catalogue, live events, and the one
-line an HTTP failure becomes."""
+line an HTTP failure becomes.
+"""
 
 from __future__ import annotations
 

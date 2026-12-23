@@ -428,7 +428,7 @@ class EvalsMixin:
         billing_entity_uid: Optional[str] = None,
         account_uid: Optional[str] = None,
     ) -> dict[str, Any]:
-        """Launches of one benchmark side by side, the first named the baseline."""
+        """Compare launches of one benchmark side by side, the first named the baseline."""
         return self._evals_request(
             f"/evalsets/{evalset_id}/comparison",
             method="GET",
