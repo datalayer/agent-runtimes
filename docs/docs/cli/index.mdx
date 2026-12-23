@@ -877,10 +877,11 @@ person who may settle it. A scene's Stage is rehearsed by its scene.
 agent stages ls                                   # every Stage, and the playable benchmarks
 agent stages show accountant-permissions --json   # its agent, people, and each case with the policy in force
 agent stages rehearse accountant-permissions      # every case in order, on this machine
-agent stages rehearse accountant-permissions --case sarah-posts --json
-agent stages rehearse accountant-permissions --cloud --address accounting=<A2A url> --persona-key sarah=<key> --persona-key leo=<key>
+agent stages rehearse accountant-permissions --case leo-reads-an-invoice --json
+agent stages rehearse accountant-permissions --cloud --sessions-address accounting=<runtime>/api/v1/agents/<AGENT_ULID>/sessions --deployment accounting=<uid> --persona-token sarah=<her own token> --persona-token leo=<his own token>
+agent stages rehearse accountant-permissions --cloud --case sarah-posts --run r7f3a91c2 --after leo-drafts-after-the-grant …   # one case of a rehearsal: its word, and what passed
 agent stages rehearse shared-sessions             # people in sessions of one agent: paused, resumed, read, each one's memory
-agent stages rehearse shared-sessions --cloud --address shared-assistant=<A2A url> --sessions-address shared-assistant=<runtime>/api/v1/agents/<AGENT_ULID>/sessions --deployment shared-assistant=<uid> --persona-key sarah=<key> --persona-key leo=<key> --persona-token sarah=<her own token> --persona-token leo=<his own token>
+agent stages rehearse shared-sessions --cloud --sessions-address shared-assistant=<runtime>/api/v1/agents/<AGENT_ULID>/sessions --deployment shared-assistant=<uid> --persona-token sarah=<her own token> --persona-token leo=<his own token>
 ```
 
 See [Benchmarks on stage](/scenes/benchmark-stages).

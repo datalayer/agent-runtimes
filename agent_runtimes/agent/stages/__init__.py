@@ -5,9 +5,9 @@
 
 - `agent_runtimes.agent.stages.desks`: where the agent a benchmark tests
   plays — on this machine, its calls decided by agent-shield's tool rules
-  (`LocalDesk`), or on Datalayer at its deployment, each person with their
-  own key, and their own token for the sessions they talk in and the rules
-  they set (`CloudDesk`) — and the keys and tokens each person plays with;
+  (`LocalDesk`), or on Datalayer in sessions of the agent on its runtime,
+  each person with their own token (`CloudDesk`) — and the token each
+  person plays with;
 - `agent_runtimes.agent.stages.benchmark`: the cases played in order, each
   turn judged, a verdict per case and for the Stage.
 

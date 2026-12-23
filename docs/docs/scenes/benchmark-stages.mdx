@@ -130,6 +130,27 @@ own (`people`). The strictest word of the layers that govern a person wins.
 A benchmark that names no persona is played by one person, the one asking
 (*You*): its turns say, and expect words; decisions need people.
 
+### A case that goes on from an earlier one
+
+A case may need what an earlier case made: *Sarah posts* posts the draft Leo
+made in *Leo drafts after the grant, Sarah approves*. It says so with
+`needs` in its `metadata`, the id of a case before it:
+
+```json
+{
+  "id": "sarah-posts",
+  "inputs": { "turns": [{ "as": "sarah", "say": "Post the draft journal entry with the reference ACCRUAL-{run}." }] },
+  "metadata": { "needs": "leo-drafts-after-the-grant" }
+}
+```
+
+Such a case is played only once the case it needs passed in the same
+rehearsal. Otherwise it is not played, and its verdict says why: **not
+run**, never failed for a reason that is another case's, and never passed.
+`{run}` (see below) is how the two cases name the same thing: the draft
+carries the rehearsal's word in its reference, and the post asks for that
+reference. Nothing is written to the books outside the agent's own calls.
+
 ### People in sessions
 
 An agent shared by several people keeps a
@@ -273,50 +294,63 @@ identity.
 
 ```bash
 agent stages rehearse accountant-permissions --cloud \
-  --address accounting=<the deployment's A2A address> \
-  --persona-key sarah=<Sarah's key> --persona-key leo=<Leo's key>
+  --sessions-address accounting=<runtime>/api/v1/agents/<AGENT_ULID>/sessions \
+  --deployment accounting=<the deployment's uid> \
+  --persona-token sarah=<Sarah's own token> --persona-token leo=<Leo's own token>
 ```
 
-The address may also be given as `DATALAYER_STAGE_ADDRESS_<MEMBER>`, and
-each person's key as `DATALAYER_STAGE_PERSONA_KEY_<ID>`. A person's key is
-one granted to the agent's A2A route in their name: the route takes no
-other. Each person is
-asked in their own name, with their own key, and keeps one conversation
-with the agent across their turns of a case. A call held for approval
-waits at Datalayer; the person who settles it approves or declines it with
-their own key, and Datalayer says whether they may. The deployment must be
-shared with every person of the benchmark.
+On Datalayer every turn is played the way a person talks to a shared agent
+from the app: in a [session](../sessions/index.mdx) of the agent on its
+runtime, with the token that person holds signed in (an API key of
+theirs). A person's turns of a case are one session of their own, opened by
+their first turn; a turn said `in` a label is a turn of that session. No
+key is minted for a rehearsal, and no token is given more than its person
+has.
 
-A benchmark whose people talk in sessions also needs where the agent's
-sessions are served, the deployment it serves, and each person's own token.
-A person talks in a session, pauses, resumes or reads it, and sets a rule
-with the token they hold signed in (an API key of theirs), as they would
-from the app: a key granted to the A2A route reaches neither a session nor
-a rule, and is never sent in its place.
+Each person must have let the agent act in their name first, as its page
+asks (*Let it act in my name*): the agent then reaches the Datalayer MCP
+gateway in the name of whoever talks to it, the gateway decides each call
+by that person's own rules, and the books are reached with that person's
+own connection. Without it, the agent reaches nothing in their name and the
+turn fails.
+
+What the rules made of each call is read from the gateway's record, by the
+person themselves with their own token: a call that ran, a call refused. A
+call held for approval waits at Datalayer; the person who settles it
+approves or declines it with their own token, and Datalayer says whether
+they may. The deployment must be shared with every person of the benchmark.
 
 ```bash
 agent stages rehearse shared-sessions --cloud --case a-session-paused-and-resumed \
-  --address shared-assistant=<the deployment's A2A address> \
   --sessions-address shared-assistant=<runtime>/api/v1/agents/<AGENT_ULID>/sessions \
   --deployment shared-assistant=<the deployment's uid> \
   --organization <the organization's uid> --team Collaborators=<the team's uid> \
-  --persona-key sarah=<Sarah's key> --persona-key leo=<Leo's key> \
   --persona-token sarah=<Sarah's own token> --persona-token leo=<Leo's own token>
 ```
 
 | Option | Variable | What it says |
 |---|---|---|
-| `--persona-token id=TOKEN` | `DATALAYER_STAGE_PERSONA_TOKEN_<ID>` | A person's own token, as they hold it signed in. Needed by a person who plays a turn in a session or sets a rule; such a turn is not played without it. |
-| `--sessions-address member=URL` | `DATALAYER_STAGE_SESSIONS_ADDRESS_<MEMBER>` | Where the agent's sessions are served on its runtime. Needed when a turn is in a session. |
+| `--persona-token id=TOKEN` | `DATALAYER_STAGE_PERSONA_TOKEN_<ID>` | A person's own token, as they hold it signed in. Every person of the benchmark needs one: nothing is played without it. |
+| `--sessions-address member=URL` | `DATALAYER_STAGE_SESSIONS_ADDRESS_<MEMBER>` | Where the agent's sessions are served on its runtime. |
 | `--deployment member=UID` | `DATALAYER_STAGE_DEPLOYMENT_UID_<MEMBER>` | The deployment the agent serves: somebody it is shared with opens a session of it by naming it. |
 | `--organization UID` | `DATALAYER_STAGE_ORGANIZATION_UID` | The organization a `rule` turn sets a rule on. |
 | `--team NAME=UID` | `DATALAYER_STAGE_TEAM_UID_<NAME>` | A team a `rule` turn sets a rule on, by the name the benchmark gives it. |
+| `--run WORD` | | The rehearsal's word, said for `{run}`: lowercase letters and digits. Give it when you play a rehearsal one case at a time, so that a case finds what an earlier one made. |
+| `--after CASE` | | With `--run`: a case that passed already in this rehearsal. A case that needs it is then played; without it, it is said not run. |
 
-Each turn in a session is sent to the runtime's session routes with the
-person's own key, and the runtime says whether they may. A `rule` turn is
-sent to Agent Server with the person's own key, and then waits until every
-gateway reads the changed layer. When a case ends, each session it opened
-is deleted with its opener's key.
+Each turn is sent to the runtime's session routes with the person's own
+token, and the runtime says whether they may. A `rule` turn is sent to
+Agent Server with the person's own token, and then waits until every
+gateway reads the changed layer. When a case ends, each session it opened,
+each person's own conversation among them, is deleted with its opener's
+token.
+
+Played one case at a time, a rehearsal keeps its word and says what passed:
+
+```bash
+agent stages rehearse accountant-permissions --cloud --case leo-drafts-after-the-grant --run r7f3a91c2 …
+agent stages rehearse accountant-permissions --cloud --case sarah-posts --run r7f3a91c2 --after leo-drafts-after-the-grant …
+```
 
 On Datalayer the tool rules in force are the organization's own: before a
 case plays, set them to the case's `policy`. `agent stages show <stage>
@@ -345,10 +379,10 @@ with `--case` when the rules change between cases.
       "beats": [
         {
           "beat": "turn-1",
-          "cue": "Post entry 42.",
+          "cue": "Post the draft journal entry with the reference ACCRUAL-r7f3a91c2.",
           "state": "passed",
           "says": "",
-          "lines": ["Sarah → Accountant: Post entry 42.", "…"],
+          "lines": ["Sarah → Accountant: Post the draft journal entry with the reference ACCRUAL-r7f3a91c2.", "…"],
           "seconds": 0.01,
           "word": "passed"
         }
@@ -374,10 +408,10 @@ On Datalayer the rules of the benchmark are not what decides: each person's
 own rules on the platform are. For the accounting Stage to play live, you
 need:
 
-- **The agent, deployed and always-on**, served over A2A: the
-  `accountant` agent reaches the books in the name of whoever
-  asks it (`as: user` on its `odoo-accounting` connection), never in its
-  owner's. Its address is the one you give with `--address`.
+- **The agent, deployed and always-on**: the `accountant` agent reaches
+  the books in the name of whoever asks it (`as: user` on its
+  `odoo-accounting` connection), never in its owner's. Its sessions are
+  served on its runtime, at the address you give with `--sessions-address`.
 - **One account per person**, in one organization: Sarah as an owner of the
   organization, Leo in its team *Collaborators*. The deployment is shared
   with the organization, so that both may talk to it.
@@ -385,27 +419,28 @@ need:
   each person's own, as the benchmark's `metadata.policy` describes them.
   Datalayer's MCP gateway decides each call for the person who asked:
   allowed, held for an owner's approval, or off.
-- **A key for each person**, granted to the agent's A2A route: a
-  short-lived key in their own name, for their organization and team, that
-  reaches the Datalayer MCP gateway. The agent reaches the books with that
-  key itself, for that person's turn; any other key reaches nothing in their
-  name.
+- **Each person's own token**, an API key of their account, and **their
+  yes to the agent**: each has let it act in their name at its address.
+  Their connection to the books (the Odoo address and key) is in their own
+  secrets, where the gateway reads it for their calls.
 - **Books to write to**: a practice company, never real books. The Stage
-  drafts and posts entries.
+  drafts an entry and posts it at each rehearsal, under a reference of the
+  rehearsal (`ACCRUAL-<word>`), and reads an invoice the books hold
+  (`INV/2026/00003`): the collaborators' rules allow
+  `odoo_accounting_find_document`, which finds a record by its number.
 
 The Shared Sessions Stage needs the same people, and its own agent:
 `shared-assistant`, always-on under the owner's account, shared with the
-organization, with its memory on (`memory: mem0`) and no memory skill. Each person's key must
-be accepted by the runtime's session routes as that person.
+organization, with its memory on (`memory: mem0`) and no memory skill.
 
 A call the gateway holds waits for an owner of the organization. The agent
 says so and ends its turn: nothing was changed yet. The stage finds the held
-call with the asker's key, and the person who settles it approves or
-declines it with their own key. A person who may not settle it, the one who
+call with the asker's token, and the person who settles it approves or
+declines it with their own token. A person who may not settle it, the one who
 asked it among them, is refused in a sentence, and the turn says so.
 
 Once it is settled, the stage asks the agent once more in the asker's
-conversation. At that turn the agent reads how the held call stands: an
+session. At that turn the agent reads how the held call stands: an
 approved call is made once, with the same arguments, and the agent tells
 the person its result; a declined one is not made, and the agent says so.
 This works in the conversation the call was held in, while the runtime that

@@ -745,7 +745,7 @@ async def test_an_allowed_read_runs_once_and_is_receipted() -> None:
         rules_for_the_deployment(receipts, []),
         books,
         READ,
-        {"invoice": "INV/2026/0114"},
+        {"invoice": "INV/2026/00003"},
     )
     assert books.count(READ) == 1
     assert "1 210.00 EUR" in answer
@@ -992,7 +992,7 @@ async def test_each_receipt_is_kept_in_the_record_of_the_person_who_asked() -> N
     for person, session, uid in ((SARAH, "s-sarah", "sarah"), (LEO, "s-leo", "leo")):
         recorder.opened(session, uid)
         await run_as(
-            person, session, capability, books, READ, {"invoice": "INV/2026/0114"}
+            person, session, capability, books, READ, {"invoice": "INV/2026/00003"}
         )
         recorder.keep(session)
     kept = [

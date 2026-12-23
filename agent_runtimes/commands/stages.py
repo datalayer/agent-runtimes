@@ -16,22 +16,24 @@ the benchmark's.
   turns (``--json``: the play itself, as the catalogue holds it).
 - ``agent stages rehearse <stage>`` plays a benchmark Stage, every case in
   order, each an act: on this machine (the default) with agent-shield's
-  tool rules deciding each call over the case's policy; with ``--cloud`` at
-  the agent's deployment (``--address <member>=URL``), each person asked
-  with their own key (``--persona-key id=KEY``, or
-  ``DATALAYER_STAGE_PERSONA_KEY_<ID>``: a key granted to the agent's A2A
-  route), a held call settled at ai-agents by
-  the person who may. On Datalayer the policy in force is the
-  organization's own: whoever plays a case sets the case's ``policy``
-  first (``--case`` plays one). A benchmark whose people talk in sessions of
-  the agent is told where they are served (``--sessions-address
-  <member>=<runtime>/api/v1/agents/<AGENT_ULID>/sessions``), and one whose
-  people set a rule, the uid of the organization and of each team
-  (``--organization``, ``--team``). A person who talks in a session or sets
-  a rule does it with their own token, as they hold it signed in
-  (``--persona-token id=TOKEN``, or ``DATALAYER_STAGE_PERSONA_TOKEN_<ID>``):
-  a key granted to the A2A route reaches neither. A scene's Stage is
-  rehearsed by its scene (``agent scenes rehearse``).
+  tool rules deciding each call over the case's policy; with ``--cloud`` in
+  sessions of the agent on its runtime (``--sessions-address
+  <member>=<runtime>/api/v1/agents/<AGENT_ULID>/sessions``), each person
+  with their own token, as they hold it signed in (``--persona-token
+  id=TOKEN``, or ``DATALAYER_STAGE_PERSONA_TOKEN_<ID>``): the path anybody
+  who talks to a shared agent takes. Each person has let the agent act in
+  their name first (at its address: *Let it act in my name*), so the
+  gateway decides each call for them; what it decided is read from its
+  record with their token, and a held call is settled at ai-agents by the
+  person who may. On Datalayer the policy in force is the organization's
+  own: whoever plays a case sets the case's ``policy`` first (``--case``
+  plays one). A benchmark whose people set a rule is told the uid of the
+  organization and of each team (``--organization``, ``--team``). A case
+  that goes on from what an earlier one made (``needs``) is played once
+  that case passed in the same rehearsal, and said not run otherwise;
+  played case by case, the rehearsal's word is given to each (``--run``)
+  and the cases that passed so far are named (``--after``). A scene's
+  Stage is rehearsed by its scene (``agent scenes rehearse``).
 """
 
 from __future__ import annotations
@@ -39,6 +41,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import typer
@@ -55,9 +58,8 @@ console = Console(soft_wrap=True)
 
 _MARKS = {"passed": "[green]✓[/green]", "failed": "[red]✗[/red]", "not_run": "·"}
 
-#: The variable the agent's address is read from, by member: ``DATALAYER_STAGE_ADDRESS_<MEMBER>``.
-ADDRESS_VARIABLE = "DATALAYER_STAGE_ADDRESS_"
-
+#: What a rehearsal's word is made of (``--run``): it is said in turns, and written in the books as a reference.
+RUN_SHAPE = re.compile(r"^[a-z0-9]{4,24}$")
 
 #: Where the agent's sessions are served, by member: ``DATALAYER_STAGE_SESSIONS_ADDRESS_<MEMBER>``.
 SESSIONS_ADDRESS_VARIABLE = "DATALAYER_STAGE_SESSIONS_ADDRESS_"
@@ -74,11 +76,6 @@ def _variable(prefix: str, name: str) -> str:
     return prefix + "".join(
         character if character.isalnum() else "_" for character in name.upper()
     )
-
-
-def address_variable(member: str) -> str:
-    """Name the variable a member's address is read from."""
-    return _variable(ADDRESS_VARIABLE, member)
 
 
 def sessions_address_variable(member: str) -> str:
@@ -257,14 +254,6 @@ def _named(given: List[str], option: str, takes: str) -> Dict[str, str]:
     return named
 
 
-def _addresses_of(given: List[str], member: str) -> Dict[str, str]:
-    """Where the agent is served over A2A: ``--address member=URL``, else its variable."""
-    addresses: Dict[str, str] = {}
-    if os.environ.get(address_variable(member)):
-        addresses[member] = os.environ[address_variable(member)].strip()
-    return {**addresses, **_named(given, "--address", "member=URL")}
-
-
 def _of_member(given: List[str], member: str, option: str, prefix: str) -> str:
     """What an option says of the agent's member (``member=VALUE``), else its variable; empty when unsaid."""
     said = _named(given, option, "member=VALUE").get(member, "")
@@ -284,36 +273,33 @@ def _team_uids(given: List[str], play: Any) -> Dict[str, str]:
 def benchmark_stage_in_cloud(
     play: Any,
     *,
-    keys: Dict[str, str],
-    addresses: Dict[str, str],
-    tokens: Optional[Dict[str, str]] = None,
+    tokens: Dict[str, str],
+    sessions_address: str,
     ai_agents_url: Optional[str] = None,
-    sessions_address: str = "",
     deployment_uid: str = "",
     organization_uid: str = "",
     team_uids: Optional[Dict[str, str]] = None,
+    run: str = "",
 ) -> Any:
-    """Put a benchmark on Datalayer: the agent at its address, each person with their key,
-    and their own token for the sessions they talk in and the rules they set.
+    """Put a benchmark on Datalayer: the agent's sessions on its runtime, each person with their own token.
 
-    Refused in a sentence when the address or a key is missing.
+    Refused in a sentence when a person's token or the sessions' address is missing.
     """
     from agent_runtimes.agent.stages.benchmark import BenchmarkStage
     from agent_runtimes.agent.stages.desks import CloudDesk, DeskRefused
     from agent_runtimes.commands.tool_approvals import _resolve_base_url
 
     member = play.agent.member
-    address = addresses.get(member, "")
-    if not address:
+    if not sessions_address:
         raise typer.BadParameter(
-            f"On Datalayer the agent '{member}' is asked at a deployment shared with every person: "
-            f"give it with --address {member}=URL (or {address_variable(member)}); no runtime is launched for it."
+            f"On Datalayer the agent '{member}' is asked in sessions on the runtime of a deployment shared "
+            f"with every person: say where they are served with --sessions-address "
+            f"{member}=<runtime>/api/v1/agents/<AGENT_ULID>/sessions (or {sessions_address_variable(member)}); "
+            "no runtime is launched for it."
         )
     try:
         desk = CloudDesk(
             play,
-            address=address,
-            keys=keys,
             tokens=tokens,
             ai_agents_url=_resolve_base_url(ai_agents_url),
             sessions_address=sessions_address,
@@ -323,7 +309,7 @@ def benchmark_stage_in_cloud(
         )
     except DeskRefused as refused:
         raise typer.BadParameter(str(refused)) from None
-    return BenchmarkStage(play, desk)
+    return BenchmarkStage(play, desk, run=run)
 
 
 def say_case(verdict: Any) -> None:
@@ -350,37 +336,24 @@ def stages_rehearse(
     cloud: bool = typer.Option(
         False,
         "--cloud",
-        help="Play it on Datalayer: the agent at its deployment, each person with their own key.",
+        help="Play it on Datalayer: in sessions of the agent on its runtime, each person with their own token.",
     ),
     cases: List[str] = typer.Option(
         None, "--case", help="A case to play, by id; every case, in order, when unsaid."
-    ),
-    addresses: List[str] = typer.Option(
-        None,
-        "--address",
-        help="With --cloud: where the agent is served over A2A, as member=URL (or DATALAYER_STAGE_ADDRESS_<MEMBER>).",
-    ),
-    persona_key: List[str] = typer.Option(
-        None,
-        "--persona-key",
-        help=(
-            "With --cloud: a person's key granted to the agent's A2A route, as id=KEY (or DATALAYER_STAGE_PERSONA_KEY_<ID>). "
-            "Each person is asked in their own name, and settles a held call with their key."
-        ),
     ),
     persona_token: List[str] = typer.Option(
         None,
         "--persona-token",
         help=(
-            "With --cloud, for a person who talks in a session or sets a rule: their own token, as they hold it "
-            "signed in, as id=TOKEN (or DATALAYER_STAGE_PERSONA_TOKEN_<ID>). A key granted to the A2A route reaches neither."
+            "With --cloud: a person's own token, as they hold it signed in, as id=TOKEN (or "
+            "DATALAYER_STAGE_PERSONA_TOKEN_<ID>). Each person talks to the agent, settles a held call and sets a rule with theirs."
         ),
     ),
     sessions_address: List[str] = typer.Option(
         None,
         "--sessions-address",
         help=(
-            "With --cloud, for a benchmark whose people talk in sessions: where the agent's sessions are served, "
+            "With --cloud: where the agent's sessions are served, "
             "as member=<runtime>/api/v1/agents/<AGENT_ULID>/sessions (or DATALAYER_STAGE_SESSIONS_ADDRESS_<MEMBER>)."
         ),
     ),
@@ -402,6 +375,22 @@ def stages_rehearse(
         "--team",
         help="With --cloud, for a benchmark that sets a team's rule: its uid, as NAME=UID (or DATALAYER_STAGE_TEAM_UID_<NAME>).",
     ),
+    run: str = typer.Option(
+        "",
+        "--run",
+        help=(
+            "The rehearsal's word, said for {run} in a turn's words: lowercase letters and digits. A new one when unsaid; "
+            "said when a rehearsal is played case by case, so that a case finds what an earlier one made."
+        ),
+    ),
+    after: List[str] = typer.Option(
+        None,
+        "--after",
+        help=(
+            "A case that passed already in this rehearsal (with --run), by id: a case that needs it is played. "
+            "Without it, a case that needs one not played here is said not run."
+        ),
+    ),
     as_json: bool = typer.Option(False, "--json", help="Print the verdict as JSON."),
 ) -> None:
     """Play a benchmark Stage, every case in order, and judge each turn.
@@ -411,7 +400,9 @@ def stages_rehearse(
     the words it must and must not say, the decisions of the tool rules).
     On this machine the policy in force is the case's; on Datalayer it is
     the organization's, set first by whoever plays the case (`show --json`
-    says each case's).
+    says each case's), and each person has let the agent act in their name.
+    A case that needs an earlier one is played once that case passed in
+    the same rehearsal, and is said not run otherwise.
 
     Exit 1 when a case failed, 3 when one was not run, 0 when every case passed.
     """
@@ -421,11 +412,7 @@ def stages_rehearse(
         BenchmarkStage,
         rehearse_benchmark,
     )
-    from agent_runtimes.agent.stages.desks import (
-        LocalDesk,
-        persona_keys,
-        persona_tokens,
-    )
+    from agent_runtimes.agent.stages.desks import LocalDesk, persona_tokens
     from agent_runtimes.commands.agentspecs import _quiet
 
     stage_id, card = benchmark_stage_of(stage_name)
@@ -436,28 +423,35 @@ def stages_rehearse(
             raise typer.BadParameter(
                 f"The benchmark {card.id} has no case {case!r}; its cases are {', '.join(known)}."
             )
-    for option, given in (
-        ("--persona-key", persona_key),
-        ("--persona-token", persona_token),
-    ):
-        if given and not cloud:
+    for case in after or []:
+        if case not in known:
             raise typer.BadParameter(
-                f"{option} is for --cloud: on this machine each person is named by a token in their name."
+                f"The benchmark {card.id} has no case {case!r} to come after; its cases are {', '.join(known)}."
             )
+    if after and not run:
+        raise typer.BadParameter(
+            "--after names cases of a rehearsal played case by case: say its word with --run."
+        )
+    if run and not RUN_SHAPE.match(run):
+        raise typer.BadParameter(
+            f"--run takes 4 to 24 lowercase letters and digits, not {run!r}."
+        )
+    if persona_token and not cloud:
+        raise typer.BadParameter(
+            "--persona-token is for --cloud: on this machine each person is named by a token in their name."
+        )
     where = CLOUD if cloud else HERE
     if cloud:
         try:
-            people = [person.id for person in play.persons()]
-            keys = persona_keys(persona_key or [], people)
-            tokens = persona_tokens(persona_token or [], people)
+            tokens = persona_tokens(
+                persona_token or [], [person.id for person in play.persons()]
+            )
         except ValueError as refused:
             raise typer.BadParameter(str(refused)) from None
         member = play.agent.member
         player = benchmark_stage_in_cloud(
             play,
-            keys=keys,
             tokens=tokens,
-            addresses=_addresses_of(addresses or [], member),
             sessions_address=_of_member(
                 sessions_address or [],
                 member,
@@ -470,9 +464,10 @@ def stages_rehearse(
             organization_uid=organization
             or (os.environ.get(ORGANIZATION_VARIABLE) or "").strip(),
             team_uids=_team_uids(team or [], play),
+            run=run,
         )
     else:
-        player = BenchmarkStage(play, LocalDesk(play))
+        player = BenchmarkStage(play, LocalDesk(play), run=run)
     if not as_json:
         console.print(
             f"{play.emoji}  [bold]{card.name}[/bold] ({stage_id}), rehearsed {where}",
@@ -482,12 +477,19 @@ def stages_rehearse(
     with _quiet():
         verdict = asyncio.run(
             rehearse_benchmark(
-                stage_id, card, player, where=where, cases=cases or None, told=told
+                stage_id,
+                card,
+                player,
+                where=where,
+                cases=cases or None,
+                told=told,
+                after=after or None,
             )
         )
     if cloud:
         verdict.notes.append(
-            "On Datalayer the policy in force is the organization's: each case's is in the verdict, to set before it plays."
+            "On Datalayer the policy in force is the organization's: each case's is in the verdict, to set before it plays; "
+            "each person has let the agent act in their name."
         )
     if as_json:
         typer.echo(json.dumps(verdict.as_dict(), indent=2, ensure_ascii=False))

@@ -7,6 +7,12 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.93
+
+- `agent stages rehearse --cloud`: each person's conversation is a session of theirs on the runtime, opened with their own token (`--persona-token`, `--sessions-address`); no task grant is minted and no turn goes over A2A. Decisions are read from the gateway's audit, holds from approvals. `--address` and `--persona-key` are gone.
+- Benchmarks: a case may need an earlier one (`needs`); when that one did not pass in the same rehearsal the case is said not run. `--run WORD` and `--after CASE` carry a rehearsal across processes.
+- agentspecs 0.5.43: the benchmark Stages find a record by its number before they read or post it.
+
 ## 1.13.92
 
 - `agent`: the welcome has no box. The mark, with the title, the greeting, what Datalayer is and the folder beside it; the slash commands on one line under them.

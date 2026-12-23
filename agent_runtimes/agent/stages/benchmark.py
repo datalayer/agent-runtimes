@@ -38,13 +38,17 @@ approved) or ``deny``. A call still held when the case ends fails the turn
 that made it. A case passes when every turn does; the verdict says how
 many cases passed, each with its turns in the shape of a rehearsal's beats.
 
+A case that goes on from what an earlier one made (``needs``: a draft to
+post) is played once that case passed in the same rehearsal. Otherwise it
+is not played and its verdict says why: not run, never failed for a reason
+that is another case's, and never passed.
+
 What is shared with scenes, and why: the transcript's lines
-(`agent_runtimes.agent.scenes.transcript`), the line grammar and the
+(`agent_runtimes.agent.scenes.transcript`) and the line grammar and the
 comparisons a rehearsal makes (`agent_runtimes.agent.scenes.rehearsal`:
-`BeatVerdict`, `shape_differences`, `answer_differences`) and the A2A
-client (`agent_runtimes.agent.scenes.stage.ask_over_a2a`): a Stage page
+`BeatVerdict`, `shape_differences`, `answer_differences`): a Stage page
 draws a benchmark's turns and a scene's beats with the same transcript and
-the same verdict, and one A2A client asks every agent on a Stage.
+the same verdict.
 """
 
 from __future__ import annotations
@@ -790,6 +794,71 @@ def judge_case(
     return verdict
 
 
+def not_played(play: Any, case: Any, why: str, run: str = "") -> CaseVerdict:
+    """The verdict of a case that was not played: every turn not run, for one reason.
+
+    Parameters
+    ----------
+    play : BenchmarkPlay
+        The benchmark's play.
+    case : BenchmarkCase
+        The case.
+    why : str
+        Why it was not played, in a sentence.
+    run : str
+        The rehearsal's word: what ``{run}`` says in a turn's words.
+
+    Returns
+    -------
+    CaseVerdict
+        The case's verdict: not run, never failed and never passed.
+    """
+    from agent_runtimes.agent.scenes.rehearsal import BeatVerdict
+    from agent_runtimes.agents.own import NOT_RUN
+
+    return CaseVerdict(
+        case=case.id,
+        name=case.name,
+        emoji=case.emoji,
+        policy=(
+            case.policy.model_dump(mode="json", exclude_defaults=True)
+            if case.policy is not None
+            else None
+        ),
+        turns=[
+            BeatVerdict(turn.id, turn.text.replace(RUN_WORD, run), NOT_RUN, why)
+            for turn in case.turns
+        ],
+    )
+
+
+def needed_missing(play: Any, case: Any, passed: Sequence[str]) -> str:
+    """Say why a case that goes on from an earlier one cannot be played; empty when it can.
+
+    Parameters
+    ----------
+    play : BenchmarkPlay
+        The benchmark's play.
+    case : BenchmarkCase
+        The case: its ``needs`` names the case whose work it goes on from.
+    passed : sequence of str
+        The cases that passed in this rehearsal so far, by id.
+
+    Returns
+    -------
+    str
+        The sentence; empty when it needs no case, or the one it needs passed.
+    """
+    if not case.needs or case.needs in passed:
+        return ""
+    needed = play.case(case.needs)
+    name = needed.name if needed is not None else case.needs
+    return (
+        f"Not played: it goes on from what the case '{name}' ({case.needs}) made, "
+        "and that case did not pass in this rehearsal."
+    )
+
+
 async def rehearse_benchmark(
     stage_id: str,
     benchmark: Any,
@@ -798,8 +867,13 @@ async def rehearse_benchmark(
     where: str,
     cases: Optional[Sequence[str]] = None,
     told: Optional[Callable[[CaseVerdict], None]] = None,
+    after: Optional[Sequence[str]] = None,
 ) -> BenchmarkVerdict:
     """Play a benchmark Stage case by case, in order, and judge each case once it is over.
+
+    A case that goes on from an earlier one (``needs``) is played once that
+    case passed in this rehearsal; otherwise it is not played, and its
+    verdict says so: not run, never failed and never passed.
 
     Parameters
     ----------
@@ -815,22 +889,34 @@ async def rehearse_benchmark(
         The cases to play, by id; all when unsaid.
     told : callable, optional
         Told each case's verdict as it comes.
+    after : sequence of str, optional
+        The cases that passed already in this rehearsal, by id, when it is
+        played case by case with one word (`BenchmarkStage.run`).
 
     Returns
     -------
     BenchmarkVerdict
         Every case's verdict.
     """
+    from agent_runtimes.agents.own import PASSED
+
     play = benchmark.play
     wanted = set(cases or [])
+    passed = list(after or [])
     verdict = BenchmarkVerdict(
         stage=stage_id, benchmark=benchmark.id, name=benchmark.name, where=where
     )
     for case in play.cases:
         if wanted and case.id not in wanted:
             continue
-        played = await player.play_case(case)
-        judged = judge_case(play, case, played, player.calls, player.run)
+        missing = needed_missing(play, case, passed)
+        if missing:
+            judged = not_played(play, case, missing, player.run)
+        else:
+            played = await player.play_case(case)
+            judged = judge_case(play, case, played, player.calls, player.run)
+        if judged.state == PASSED:
+            passed.append(case.id)
         verdict.cases.append(judged)
         if told is not None:
             told(judged)
@@ -847,5 +933,7 @@ __all__ = [
     "expected_lines",
     "judge_case",
     "names_of",
+    "needed_missing",
+    "not_played",
     "rehearse_benchmark",
 ]

@@ -1182,6 +1182,10 @@ class BenchmarkCaseSpec(BaseModel):
         default=None, description="The tool rules in force for it"
     )
     turns: List[BenchmarkTurnSpec] = Field(default_factory=list)
+    needs: str = Field(
+        default="",
+        description="An earlier case whose work it goes on from, by id",
+    )
 
 
 class BenchmarkPlaySpec(BaseModel):

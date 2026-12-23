@@ -197,6 +197,11 @@ export interface BenchmarkCaseSpec {
   policy: BenchmarkPolicySpec | null;
   /** Its turns, in order. */
   turns: BenchmarkTurnSpec[];
+  /**
+   * An earlier case whose work this one goes on from, by id: played once that
+   * case passed in the same rehearsal, and said not run otherwise. Empty or unsaid when none.
+   */
+  needs?: string;
 }
 
 /** What a Stage plays and draws of a benchmark. */

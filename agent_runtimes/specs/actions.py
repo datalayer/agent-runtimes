@@ -4058,7 +4058,7 @@ AGENT_BEHAVIOURS: Dict[str, Dict[str, str]] = {
         "odoo-accounting.odoo_accounting_delete_bank_connection": "leave_to_me",
         "odoo-accounting.odoo_accounting_delete_draft": "leave_to_me",
         "odoo-accounting.odoo_accounting_explain_account_balance": "leave_to_me",
-        "odoo-accounting.odoo_accounting_find_document": "leave_to_me",
+        "odoo-accounting.odoo_accounting_find_document": "do_it",
         "odoo-accounting.odoo_accounting_find_duplicate_bank_lines": "leave_to_me",
         "odoo-accounting.odoo_accounting_general_ledger": "leave_to_me",
         "odoo-accounting.odoo_accounting_get_asset": "leave_to_me",
