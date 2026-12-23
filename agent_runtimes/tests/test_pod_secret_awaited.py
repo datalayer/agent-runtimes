@@ -5,7 +5,7 @@
 
 - in a platform pod, holding no secret: only health and the giving of the
   secret answer, everything else 503 (HTTP and websocket); not given in time,
-  the process stops and ``serve`` exits non-zero;
+  the process stops and ``run`` exits non-zero;
 - in a platform pod, given the secret: it serves;
 - not in a platform pod: it serves as before.
 

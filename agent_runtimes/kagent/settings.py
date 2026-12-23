@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What ``agent-runtimes serve local: --target kagent`` is started with.
+"""What ``agent-runtimes run local: --target kagent`` is started with.
 
 Kagent (1.0) runs a BYO Harness's image as a Substrate actor, and hands it
 its configuration as a bootstrap bundle that kagent-core materializes at
@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping, Optional
 
-#: The target's name, on ``serve --target`` and in ``AGENT_RUNTIMES_TARGET``.
+#: The target's name, on ``run --target`` and in ``AGENT_RUNTIMES_TARGET``.
 TARGET = "kagent"
 
 #: Where the target is written for the app the server loads.

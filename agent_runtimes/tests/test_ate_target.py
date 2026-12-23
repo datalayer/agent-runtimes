@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""``serve --target ate``: Agent Substrate's actor contract.
+"""``run --target ate``: Agent Substrate's actor contract.
 
 Every actor of a template starts from the template's golden snapshot, so the
 actor's identity is read from its ``systemInfo`` files at each wake, never at
@@ -269,7 +269,7 @@ def test_the_identity_names_the_runtime_uid_never_a_worker(client: TestClient) -
     assert not any("worker" in key or "pod" in key for key in body)
 
 
-# ── serve --target ate ──────────────────────────────────────────────────────
+# ── run --target ate ──────────────────────────────────────────────────────
 
 
 @pytest.fixture
@@ -358,7 +358,7 @@ def test_the_template_is_an_agent_runtimes_actor() -> None:
     assert container["image"] == IMAGE
     assert container["command"] == [
         "agent-runtimes",
-        "serve",
+        "run",
         "local:",
         "--target",
         "ate",
@@ -499,7 +499,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def test_the_actor_image_runs_what_the_template_runs_and_stays_lean() -> None:
     # docker/Dockerfile.ate: the template's command on PATH, the extras the app
-    # imports, a release whose wakeup probe binds the identity after a restore,
+    # imports, a release whose command is server (its wakeup probe binds the identity after a restore),
     # port 80, and nothing that would make every restore slower.
     dockerfile = (ROOT / "docker" / "Dockerfile.ate").read_text()
     body = actor_template(
@@ -514,7 +514,7 @@ def test_the_actor_image_runs_what_the_template_runs_and_stays_lean() -> None:
     version = re.search(
         r"^ARG AGENT_RUNTIMES_VERSION=(\d+)\.(\d+)\.(\d+)$", dockerfile, re.M
     )
-    assert version and tuple(map(int, version.groups())) >= (1, 6, 36)
+    assert version and tuple(map(int, version.groups())) >= (1, 13, 82)
     assert re.search(r"^EXPOSE 80$", dockerfile, re.M)
     lowered = "\n".join(
         line for line in dockerfile.lower().splitlines() if not line.startswith("#")

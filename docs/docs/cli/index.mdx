@@ -814,7 +814,7 @@ $ agent specs search odoo invoice
 
 ### The default agentspec
 
-Your **default agentspec** is what `agent`, `agent serve` and `agents` start when no agentspec is named. With none set, `agent` asks which agentspec to start, and `agent serve`, `agents` and a launch nobody can be asked about start `assistant`, the shipped one.
+Your **default agentspec** is what `agent`, `agent run` and `agents` start when no agentspec is named. With none set, `agent` asks which agentspec to start, and `agent run`, `agents` and a launch nobody can be asked about start `assistant`, the shipped one.
 
 ```bash
 agent specs get-default            # shows it, and says when it is the shipped one
@@ -1269,7 +1269,7 @@ The interactive CLI is built on Pydantic AI and Agent Runtimes.
 ### Runtime Flow
 
 1. `agent` resolves an agent spec (provided or interactive picker).
-2. It starts an embedded `agent-runtimes serve local:` process.
+2. It starts an embedded `agent-runtimes run local:` process.
 3. It waits for `/health` then fetches `/health/startup`.
 4. Interactive mode launches TUX and streams responses over AG-UI.
 5. On exit or signal, child processes are terminated cleanly.
@@ -1307,7 +1307,7 @@ The CLI includes server/control commands plus runtime-management command groups.
 
 | Command | Description |
 |---------|-------------|
-| `serve` | Serve an agent: `local:<spec>` (or `local:`, no agent) on this machine, `cloud:<spec>` or a spec alone on Datalayer, nothing at all your default agentspec on Datalayer (see [`serve` Command](#serve-command)) |
+| `run` | Serve an agent: `local:<spec>` (or `local:`, no agent) on this machine, `cloud:<spec>` or a spec alone on Datalayer, nothing at all your default agentspec on Datalayer (see [`run` Command](#run-command)) |
 | `runtimes ls --local` | Query running agents from a server on this machine |
 | `specs ls` | List the agent specs of the catalogue |
 | `harness` | The harnesses of the catalogue (Claude Code, Codex, OpenCode, pi): alone, the list with each one's terms (`--json` as `GET /api/v1/harnesses` answers it); `harness setup <id>` installs its adapter at the pinned version into `~/.datalayer/harnesses/<id>@<version>`, where `agent --harness <id>` launches it from. See [Harnesses](../harnesses/index.mdx) |
@@ -1480,24 +1480,24 @@ stop_agent_mcp_servers(agent_id="my-agent")
 
 ---
 
-## `serve` Command
+## `run` Command
 
 Serve an agent, on this machine or on Datalayer. Its one argument says where, and which agentspec:
 
 ```bash
-agent serve [local:|cloud:]<spec> [OPTIONS]
+agent run [local:|cloud:]<spec> [OPTIONS]
 ```
 
 | Argument | Where | What |
 |----------|-------|------|
 | `local:<spec>` | This machine | The agent-runtimes server, hosting that agentspec |
-| `local:` | This machine | The server, hosting no agent: the form every container uses (`agent-runtimes serve local: --target ate`) |
+| `local:` | This machine | The server, hosting no agent: the form every container uses (`agent-runtimes run local: --target ate`) |
 | `cloud:<spec>` | Datalayer | A runtime launched with that agentspec, kept, its address said |
 | `<spec>` | Datalayer | `cloud:<spec>` |
 | nothing, or `cloud:` | Datalayer | Your default agentspec (`agent specs get-default`) |
 
 ```text
-$ agent serve crawler --minutes 60
+$ agent run crawler --minutes 60
 Launching Crawler on Datalayer (ai-agents-env; 60 min, at most 2.88 credits)…
 Starting Crawler…
 crawler is served on Datalayer by runtime 01k… (ai-agents-env, reserved 60 min, at most 2.88 credits).
@@ -1506,7 +1506,7 @@ Chat with it: `agent --resume 01M…`.
 Pause it: `agent runtimes pause 01k…`.
 ```
 
-On Datalayer the runtime is launched through the Datalayer runtimes API, as `agent` launches one, never a running one gone back to; `--env` (default: the first that can launch an agent, `ai-agents-env`) and `--minutes` (default 30) are its options. It runs until its reservation ends or `agent runtimes pause` pauses it. Every other option is for `local:`: given on the command line for a place on Datalayer, it is refused in a sentence, and `--env` or `--minutes` for `local:` too. `-a/--agent-id` and `AGENT_RUNTIMES_DEFAULT_AGENT` are no input of `serve`: `local:<spec>` names the agent.
+On Datalayer the runtime is launched through the Datalayer runtimes API, as `agent` launches one, never a running one gone back to; `--env` (default: the first that can launch an agent, `ai-agents-env`) and `--minutes` (default 30) are its options. It runs until its reservation ends or `agent runtimes pause` pauses it. Every other option is for `local:`: given on the command line for a place on Datalayer, it is refused in a sentence, and `--env` or `--minutes` for `local:` too. `-a/--agent-id` and `AGENT_RUNTIMES_DEFAULT_AGENT` are no input of `run`: `local:<spec>` names the agent.
 
 ### Options of `local:`
 
@@ -1533,29 +1533,29 @@ On Datalayer the runtime is launched through the Datalayer runtimes API, as `age
 
 ```bash
 # Start with defaults (localhost:8000)
-agent-runtimes serve local:
+agent-runtimes run local:
 
 # Start on all interfaces
-agent-runtimes serve local: --host 0.0.0.0
+agent-runtimes run local: --host 0.0.0.0
 
 # Start on a custom port
-agent-runtimes serve local: --port 8080
+agent-runtimes run local: --port 8080
 
 # Combine both
-agent-runtimes serve local: -h 0.0.0.0 -p 8080
+agent-runtimes run local: -h 0.0.0.0 -p 8080
 ```
 
 ### Development Mode
 
 ```bash
 # Enable auto-reload for development
-agent-runtimes serve local: --reload
+agent-runtimes run local: --reload
 
 # Enable debug logging
-agent-runtimes serve local: --debug
+agent-runtimes run local: --debug
 
 # Both with short options
-agent-runtimes serve local: -r -d
+agent-runtimes run local: -r -d
 ```
 
 ### Start with an Agent Spec
@@ -1564,13 +1564,13 @@ Agent specs are predefined agent configurations that include MCP servers and oth
 
 ```bash
 # Start with a specific agent
-agent-runtimes serve local:data-acquisition
+agent-runtimes run local:data-acquisition
 
 # Start with a custom agent name
-agent-runtimes serve local:crawler --agent-name my-crawler
+agent-runtimes run local:crawler --agent-name my-crawler
 
 # Using short options
-agent-runtimes serve local:crawler -n my-crawler
+agent-runtimes run local:crawler -n my-crawler
 ```
 
 ### MCP Server Control
@@ -1583,22 +1583,22 @@ You can control which MCP servers are started:
 
 ```bash
 # Start with specific MCP servers from the catalog
-agent-runtimes serve local: --mcp-servers tavily,github
+agent-runtimes run local: --mcp-servers tavily,github
 
 # Combine with an agent spec (agent spec servers + additional servers)
-agent-runtimes serve local:crawler --mcp-servers filesystem
+agent-runtimes run local:crawler --mcp-servers filesystem
 
 # Start WITHOUT config MCP servers (from ~/.datalayer/mcp.json)
-agent-runtimes serve local: --no-config-mcp-servers
+agent-runtimes run local: --no-config-mcp-servers
 
 # Start with agent but without config MCP servers
-agent-runtimes serve local:crawler --no-config-mcp-servers
+agent-runtimes run local:crawler --no-config-mcp-servers
 
 # Start with agent but WITHOUT its catalog MCP servers (from agent spec)
-agent-runtimes serve local:data-acquisition --no-catalog-mcp-servers
+agent-runtimes run local:data-acquisition --no-catalog-mcp-servers
 
 # Start with neither config nor catalog MCP servers (minimal startup)
-agent-runtimes serve local:crawler --no-config-mcp-servers --no-catalog-mcp-servers
+agent-runtimes run local:crawler --no-config-mcp-servers --no-catalog-mcp-servers
 ```
 
 :::tip Managing MCP Servers at Runtime
@@ -1621,19 +1621,19 @@ Codemode transforms MCP servers into programmatic tools that can be composed thr
 
 ```bash
 # Start with Codemode enabled (uses config MCP servers)
-agent-runtimes serve local: --codemode
+agent-runtimes run local: --codemode
 
 # Start with Codemode and specific MCP servers
-agent-runtimes serve local: --codemode --mcp-servers tavily,github
+agent-runtimes run local: --codemode --mcp-servers tavily,github
 
 # Start with Codemode and an agent spec
-agent-runtimes serve local:crawler --codemode
+agent-runtimes run local:crawler --codemode
 
 # Start with Codemode and skills
-agent-runtimes serve local:crawler --codemode --skills web_search,github_lookup
+agent-runtimes run local:crawler --codemode --skills web_search,github_lookup
 
 # Using short options
-agent-runtimes serve local:crawler -c -s web_search,github_lookup
+agent-runtimes run local:crawler -c -s web_search,github_lookup
 ```
 
 :::info How Codemode Works
@@ -1657,15 +1657,15 @@ By default, Codemode uses a local Python `exec()` sandbox for code execution. Yo
 
 ```bash
 # Start with Codemode using a Jupyter sandbox
-agent-runtimes serve local: --codemode --jupyter-sandbox "http://localhost:8888?token=my-token"
+agent-runtimes run local: --codemode --jupyter-sandbox "http://localhost:8888?token=my-token"
 
 # Combine with MCP servers and skills
-agent-runtimes serve local: --codemode --mcp-servers tavily --skills web_search \
+agent-runtimes run local: --codemode --mcp-servers tavily --skills web_search \
   --jupyter-sandbox "http://localhost:8888?token=my-token"
 
 # Using environment variable
 AGENT_RUNTIMES_JUPYTER_SANDBOX="http://localhost:8888?token=xxx" \
-  agent-runtimes serve local: --codemode
+  agent-runtimes run local: --codemode
 ```
 
 :::tip Setting Up a Jupyter Server
@@ -1698,13 +1698,13 @@ Skills are reusable agent capabilities that extend Codemode functionality. They 
 
 ```bash
 # Start with a single skill
-agent-runtimes serve local: --codemode --skills web_search
+agent-runtimes run local: --codemode --skills web_search
 
 # Start with multiple skills (comma-separated)
-agent-runtimes serve local: --codemode --skills web_search,github_lookup,file_operations
+agent-runtimes run local: --codemode --skills web_search,github_lookup,file_operations
 
 # Combine with an agent spec
-agent-runtimes serve local:crawler --codemode --skills web_search,data_analysis
+agent-runtimes run local:crawler --codemode --skills web_search,data_analysis
 ```
 
 :::note Skills Require Codemode
@@ -1717,16 +1717,16 @@ Choose the transport protocol used for agent communication with `--protocol`:
 
 ```bash
 # Default: AG-UI protocol (CopilotKit compatible)
-agent-runtimes serve local:crawler --protocol ag-ui
+agent-runtimes run local:crawler --protocol ag-ui
 
 # Vercel AI SDK protocol
-agent-runtimes serve local:crawler --protocol vercel-ai
+agent-runtimes run local:crawler --protocol vercel-ai
 
 # Vercel AI Jupyter protocol (for notebook integration)
-agent-runtimes serve local:data-acquisition --protocol vercel-ai-jupyter
+agent-runtimes run local:data-acquisition --protocol vercel-ai-jupyter
 
 # A2A (Agent-to-Agent) protocol
-agent-runtimes serve local:crawler --protocol a2a
+agent-runtimes run local:crawler --protocol a2a
 ```
 
 #### Available Protocols
@@ -1742,13 +1742,13 @@ agent-runtimes serve local:crawler --protocol a2a
 
 ```bash
 # Multiple workers (not compatible with --reload)
-agent-runtimes serve local: --workers 4
+agent-runtimes run local: --workers 4
 
 # Custom log level
-agent-runtimes serve local: --log-level warning
+agent-runtimes run local: --log-level warning
 
 # Production setup
-agent-runtimes serve local: -h 0.0.0.0 -p 8000 -w 4 -l warning
+agent-runtimes run local: -h 0.0.0.0 -p 8000 -w 4 -l warning
 ```
 
 ---
@@ -1858,7 +1858,7 @@ except ListAgentsError as e:
 
 ## `specs ls` Command
 
-List available agent specs from the library. Agent specs are predefined agent configurations that `agent-runtimes serve local:<spec>` starts the server with.
+List available agent specs from the library. Agent specs are predefined agent configurations that `agent-runtimes run local:<spec>` starts the server with.
 
 ```bash
 agent-runtimes specs ls [OPTIONS]
@@ -2519,20 +2519,20 @@ All CLI options can be configured via environment variables. These variables ser
 # Configure host and port via environment variables
 export AGENT_RUNTIMES_HOST=0.0.0.0
 export AGENT_RUNTIMES_PORT=8080
-agent-runtimes serve local:  # Uses 0.0.0.0:8080
+agent-runtimes run local:  # Uses 0.0.0.0:8080
 
 # CLI arguments override env vars
-agent-runtimes serve local: --port 9000  # Uses 0.0.0.0:9000
+agent-runtimes run local: --port 9000  # Uses 0.0.0.0:9000
 
 # The agent is named on the command line, never by a variable
-agent-runtimes serve local:crawler
+agent-runtimes run local:crawler
 
 # Configure multiple settings at once
 export AGENT_RUNTIMES_HOST=0.0.0.0
 export AGENT_RUNTIMES_PORT=8080
 export AGENT_RUNTIMES_WORKERS=4
 export AGENT_RUNTIMES_LOG_LEVEL=warning
-agent-runtimes serve local:  # Production-ready configuration
+agent-runtimes run local:  # Production-ready configuration
 ```
 
 ### Environment Variable Reference
@@ -2561,7 +2561,7 @@ Environment variables are particularly useful for containerized deployments wher
 ENV AGENT_RUNTIMES_HOST=0.0.0.0
 ENV AGENT_RUNTIMES_PORT=8000
 ENV AGENT_RUNTIMES_WORKERS=4
-CMD ["agent-runtimes", "serve", "local:"]
+CMD ["agent-runtimes", "run", "local:"]
 ```
 
 ```yaml

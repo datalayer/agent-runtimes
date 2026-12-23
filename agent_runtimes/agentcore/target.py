@@ -54,7 +54,7 @@ from agent_runtimes.agentcore.settings import (
 )
 from agent_runtimes.plugins.points import Deployment, TargetCapabilities
 
-#: The target's id, as ``runtime.target`` knows it (``serve --target``'s name).
+#: The target's id, as ``runtime.target`` knows it (``run --target``'s name).
 AGENTCORE_TARGET_ID = TARGET
 
 #: The environment variable that tells a runtime where it runs.

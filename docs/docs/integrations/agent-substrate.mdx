@@ -10,7 +10,7 @@ sandbox. Many actors share a small pool of warm worker pods. An idle actor is
 suspended to a snapshot of its memory and files and resumed on its next
 request.
 
-Agent Runtimes runs as an actor with `agent-runtimes serve local: --target ate`. Every
+Agent Runtimes runs as an actor with `agent-runtimes run local: --target ate`. Every
 agentspec of the library can then run as an actor that suspends while it waits
 and resumes where it stopped.
 
@@ -63,12 +63,12 @@ You need a cluster with Agent Substrate installed (its
 
    ```bash
    docker build -f docker/Dockerfile.ate \
-     --build-arg AGENT_RUNTIMES_VERSION=1.6.36 \
-     -t registry.example.com/agent-runtimes-ate:1.6.36 .
-   docker push registry.example.com/agent-runtimes-ate:1.6.36
+     --build-arg AGENT_RUNTIMES_VERSION=1.13.82 \
+     -t registry.example.com/agent-runtimes-ate:1.13.82 .
+   docker push registry.example.com/agent-runtimes-ate:1.13.82
    ```
 
-   It installs Agent Runtimes from PyPI (1.6.36 or later) with the `a2a`, `ui`,
+   It installs Agent Runtimes from PyPI (1.13.82 or later) with the `a2a`, `ui`,
    `openai`, `anthropic` and `aws` extras, and nothing else: no Node.js, no
    Chromium. Agent Substrate snapshots an actor's memory and filesystem on
    suspend and restores them on resume, so a lean image resumes faster;
@@ -87,7 +87,7 @@ You need a cluster with Agent Substrate installed (its
      | kubectl ate create actor-template -f -
    ```
 
-   The template runs `agent-runtimes serve local: --target ate`, probes `/ate/wakeup`,
+   The template runs `agent-runtimes run local: --target ate`, probes `/ate/wakeup`,
    mounts the actor's metadata at `/run/ate`, the trust bundle at
    `/run/substrate/certs`, and a durable `/data`, and sizes each actor
    (`--cpu-millicores`, 2000 by default; `--memory-bytes`, 2 GiB). The first

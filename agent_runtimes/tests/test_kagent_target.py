@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""``serve --target kagent``, the Kagent bridge's relay, and ``deploy/kagent``.
+"""``run --target kagent``, the Kagent bridge's relay, and ``deploy/kagent``.
 
 Kagent (1.0) hands a BYO actor an ``ADKConfig`` at ``/config/config.json``
 (ProtoJSON, proto field names): the target reads the model and the MCP tools
@@ -222,7 +222,7 @@ def test_server_ids_are_unique() -> None:
     assert first != second and second.endswith("-2")
 
 
-# ── serve --target Kagent ───────────────────────────────────────────────────
+# ── run --target Kagent ───────────────────────────────────────────────────
 
 
 @pytest.fixture()

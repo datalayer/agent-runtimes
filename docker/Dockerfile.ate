@@ -4,7 +4,7 @@
 # The image an Agent Substrate (https://ate.dev) actor runs: one image for
 # every agentspec, the agentspec named in the ActorTemplate's environment
 # (AGENT_SPEC_ID). `agent-runtimes-ate template` renders that template; its
-# command is `agent-runtimes serve local: --target ate`, the same as this image's.
+# command is `agent-runtimes run local: --target ate`, the same as this image's.
 #
 # Lean like Dockerfile.agentcore and Dockerfile.kagent: no Node.js, no
 # Chromium, no memory extra. Agent Substrate snapshots an actor's memory and
@@ -19,9 +19,9 @@ ARG PYTHON_VERSION=3.11
 
 FROM python:${PYTHON_VERSION}-slim
 
-# 1.6.36 is the first release whose wakeup probe binds the identity after a
-# restore from a snapshot.
-ARG AGENT_RUNTIMES_VERSION=1.6.36
+# 1.13.82 is the first release whose command is `agent-runtimes server` (its
+# wakeup probe binds the identity after a restore from a snapshot since 1.6.36).
+ARG AGENT_RUNTIMES_VERSION=1.13.82
 # `ui` (ag-ui-protocol) is not optional: agent_runtimes.app imports the AG-UI
 # transport whatever the protocol served.
 ARG AGENT_RUNTIMES_EXTRAS=a2a,ui,openai,anthropic,aws
@@ -55,4 +55,4 @@ LABEL org.opencontainers.image.title="agent-runtimes-ate" \
 # the identity (/ate/identity). ATE_PORT changes it.
 EXPOSE 80
 
-CMD ["agent-runtimes", "serve", "local:", "--target", "ate"]
+CMD ["agent-runtimes", "run", "local:", "--target", "ate"]

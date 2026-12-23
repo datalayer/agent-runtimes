@@ -55,7 +55,7 @@ MAX_MINUTES = 480
 DEFAULT_ENVIRONMENT = "ai-agents-env"
 
 #: The agentspec Agent Runtimes ships as the default: what ``agent``,
-#: ``agent serve`` and ``agents`` start when no default agentspec was set.
+#: ``agent run`` and ``agents`` start when no default agentspec was set.
 SHIPPED_AGENTSPEC = "assistant"
 
 #: The person's preferences for ``agent``: ``{"default_agentspec": "<id>"}``.

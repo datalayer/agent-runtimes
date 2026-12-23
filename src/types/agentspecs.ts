@@ -2436,7 +2436,7 @@ export interface Agentspec {
    * `datalayer` (the default) is a Datalayer agent runtime, from the
    * platform's pools or on your own machine; `kagent` is Kagent, a Kubernetes
    * control plane for agents: a Kagent Agent (an AgentTemplate and a Harness
-   * running `agent-runtimes serve --target kagent`), reached through Kagent's
+   * running `agent-runtimes run --target kagent`), reached through Kagent's
    * A2A gateway at `/agents/{namespace}/{name}`, each conversation a session
    * actor of Agent Substrate, suspended when idle and resumed on the next
    * message; `agentcore` is Amazon Bedrock AgentCore Runtime in the AWS

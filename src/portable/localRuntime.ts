@@ -14,7 +14,7 @@
  *   settings name, else `PATH`, then `uv tool`'s and `pipx`'s bins), checked
  *   to be at least {@link AGENT_MIN_VERSION}, and refused in a sentence naming
  *   the install line when it is absent, too old or does not answer.
- * - **Starting it.** A local runtime is `agent serve --host 127.0.0.1 --port 0`
+ * - **Starting it.** A local runtime is `agent run --host 127.0.0.1 --port 0`
  *   for one folder, its port read from the first line that names it. The
  *   process is given a trimmed environment plus the credentials the
  *   harnesses declare by name (the environment first, the host's secret
@@ -35,15 +35,15 @@
  * @module portable/localRuntime
  */
 
-/** The oldest Agent Runtimes whose `agent` a host starts: the release whose `agent serve` takes its place, `local:` for a server on this machine (bare `serve` is a runtime on Datalayer). */
-export const AGENT_MIN_VERSION = '1.10.11';
+/** The oldest Agent Runtimes whose `agent` a host starts: the release whose command is `agent run`, `local:` for a server on this machine (bare `run` is a runtime on Datalayer). */
+export const AGENT_MIN_VERSION = '1.13.82';
 
 /** The one line that installs `agent` with the Shield. */
 export const INSTALL_LINE = "uv tool install 'agent-runtimes[shield]'";
 
 /** How a local runtime is started: on this machine (`local:`), no agent, loopback, a free port picked by the server. */
 export const AGENT_SERVE_ARGUMENTS: readonly string[] = [
-  'serve',
+  'run',
   'local:',
   '--host',
   '127.0.0.1',
@@ -90,7 +90,7 @@ export const TRIMMED_VARIABLES: readonly string[] = [
  * extension and a desktop application, the rules do not.
  */
 export interface LocalRuntimeHost {
-  /** *this extension*, *Datalayer Desktop*: the subject of *needs 1.10.11 or later*. */
+  /** *this extension*, *Datalayer Desktop*: the subject of *needs 1.13.82 or later*. */
   name: string;
   /** How a path to `agent` is set by hand: *set datalayer.local.agentPath to where it is*. */
   agentPathHint: string;
@@ -283,7 +283,7 @@ export function agentDetection(
 }
 
 /**
- * The port a `agent serve` line names: `Auto-selected free port 41231`,
+ * The port a `agent run` line names: `Auto-selected free port 41231`,
  * `Uvicorn running on http://127.0.0.1:41231`, `API docs available at http://127.0.0.1:41231/docs`.
  *
  * @param line - One line of the process's output.

@@ -18,7 +18,7 @@ else: every other request answers 503 in a sentence, over HTTP and on a
 websocket's handshake (:class:`PodSecretAwaited`), and the agent's address
 servers answer 503 too. When no secret is given within
 :data:`PATIENCE_SECONDS` of it answering, it says so in one line of its log and
-stops (:func:`stop_unless_given`), and ``agent-runtimes serve`` exits non-zero:
+stops (:func:`stop_unless_given`), and ``agent-runtimes run`` exits non-zero:
 nothing answers until the runtime is launched again.
 
 Anywhere else (a laptop, tests, a runtime given its identity in its environment

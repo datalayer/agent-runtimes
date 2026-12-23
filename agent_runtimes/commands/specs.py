@@ -21,7 +21,7 @@ Its lifecycle, from `agent_runtimes.commands.agentspecs`: ``validate``,
 ``protocols`` and ``push``.
 
 - ``agent specs get-default`` shows your default agentspec: the one ``agent``,
-  ``agent serve`` and ``agents`` start when none is named, and says when it
+  ``agent run`` and ``agents`` start when none is named, and says when it
   is the shipped one (``assistant``). ``agent specs set-default <id>`` sets it,
   checked against the catalogue. It is kept in ``~/.datalayer/agent.json``
   as ``{"default_agentspec": "<id>"}``.
@@ -234,7 +234,7 @@ def specs_search(
 
 @app.command(name="get-default", help="Print your default agentspec and its details.")
 def agentspecs_get_default() -> None:
-    """Print your default agentspec: what `agent`, `agent serve` and `agents`
+    """Print your default agentspec: what `agent`, `agent run` and `agents`
     start when no agentspec is named (the shipped one, assistant, until you
     set another with `set-default`).
     """
@@ -284,7 +284,7 @@ def agentspecs_set_default(
         ..., help="The agentspec to make your default, by its id."
     ),
 ) -> None:
-    """Set your default agentspec: what `agent`, `agent serve` and `agents`
+    """Set your default agentspec: what `agent`, `agent run` and `agents`
     start when no agentspec is named. Refused in a sentence when the catalogue
     has no such agentspec. Kept in ~/.datalayer/agent.json.
     """
@@ -322,7 +322,7 @@ def agentspecs_set_default(
 )
 def agentspecs_no_default() -> None:
     """Forget your default agentspec: `agent` then asks which agentspec to
-    start, as it did before one was set, and `agent serve` and `agents` start
+    start, as it did before one was set, and `agent run` and `agents` start
     the shipped one (assistant). Said when none was set, and nothing changed.
     """
     from agent_runtimes.agent.launch import PREFERENCES, clear_default_agentspec

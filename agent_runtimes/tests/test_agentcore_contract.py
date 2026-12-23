@@ -9,7 +9,7 @@ what it was given: ``/ping`` and its timestamp, ``/invocations`` as an AG-UI
 run (SSE) and as ``{"prompt"}`` (JSON or SSE), ``/ws``, the session header
 mapped to the thread by the padding rule, a run naming another thread
 refused, a session unknown to the process resumed from its record; and
-``serve --target agentcore`` refusing to start without ``AGENT_SPEC_ID``.
+``run --target agentcore`` refusing to start without ``AGENT_SPEC_ID``.
 """
 
 import asyncio

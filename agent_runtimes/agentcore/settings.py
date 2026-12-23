@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What ``agent-runtimes serve local: --target agentcore`` is started with.
+"""What ``agent-runtimes run local: --target agentcore`` is started with.
 
 AgentCore Runtime starts the container with its environment: the agentspec
 the runtime serves in ``AGENT_SPEC_ID``, and, when the runtime's
@@ -16,7 +16,7 @@ import os
 from dataclasses import dataclass
 from typing import Mapping, Optional
 
-#: The target's name, on ``serve --target`` and in ``AGENT_RUNTIMES_TARGET``.
+#: The target's name, on ``run --target`` and in ``AGENT_RUNTIMES_TARGET``.
 TARGET = "agentcore"
 
 #: Where the target is written for the app the server loads.

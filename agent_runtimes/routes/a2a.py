@@ -641,7 +641,7 @@ async def start_a2a_task_managers() -> None:
         if registration.app:
             if getattr(registration.app, "_lifespan_task", None) is not None:
                 # Registered while the server was starting (the agent of
-                # ``serve --agent-id``): its lifespan already runs in a task of
+                # ``run --agent-id``): its lifespan already runs in a task of
                 # its own, and a second start breaks both.
                 continue
             try:

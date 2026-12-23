@@ -129,7 +129,7 @@ class AgentRuntimesCliExtension:
 
 
 def run_agent_cli(ctx: typer.Context) -> None:
-    """`datalayer agent …` is `agent …`: its workspace, `serve`, `chat`, `exec`
+    """`datalayer agent …` is `agent …`: its workspace, `run`, `chat`, `exec`
     and every other command, with its own options and help.
 
     Loaded when it runs, not when the host starts: the agent CLI's top imports

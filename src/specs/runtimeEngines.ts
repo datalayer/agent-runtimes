@@ -50,7 +50,7 @@ export const KAGENT_RUNTIME_ENGINE_0_0_1: RuntimeEngineSpec = {
   version: '0.0.1',
   name: 'Kagent',
   description:
-    "Kagent, a Kubernetes control plane for agents. The agent is a Kagent Agent (an AgentTemplate and a Harness running `agent-runtimes serve --target kagent` behind the Kagent bridge), reached through Kagent's A2A gateway at /agents/{namespace}/{name}; each conversation is a session actor of Agent Substrate, suspended when idle and resumed on the next message.",
+    "Kagent, a Kubernetes control plane for agents. The agent is a Kagent Agent (an AgentTemplate and a Harness running `agent-runtimes run --target kagent` behind the Kagent bridge), reached through Kagent's A2A gateway at /agents/{namespace}/{name}; each conversation is a session actor of Agent Substrate, suspended when idle and resumed on the next message.",
   docsUrl: 'https://kagent.dev',
   position: 2,
   harnesses: ['pydantic-ai'],
@@ -62,7 +62,7 @@ export const AGENTCORE_RUNTIME_ENGINE_0_0_1: RuntimeEngineSpec = {
   version: '0.0.1',
   name: 'AWS AgentCore',
   description:
-    'Amazon Bedrock AgentCore Runtime in the AWS account of the organization that launches the agent, the agent-runtimes image serving the spec (`agent-runtimes serve --target agentcore`); AgentCore starts it on each invocation, billed to that account.',
+    'Amazon Bedrock AgentCore Runtime in the AWS account of the organization that launches the agent, the agent-runtimes image serving the spec (`agent-runtimes run --target agentcore`); AgentCore starts it on each invocation, billed to that account.',
   docsUrl: 'https://aws.amazon.com/bedrock/agentcore/',
   position: 3,
   harnesses: ['pydantic-ai'],

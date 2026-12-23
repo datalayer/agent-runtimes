@@ -3,7 +3,7 @@
 
 """An A2A agent whose lifespan already runs is not started a second time.
 
-The agent of ``serve --agent-id`` registers while the server is starting, and
+The agent of ``run --agent-id`` registers while the server is starting, and
 its FastA2A lifespan runs in a task of its own. When the server's startup then
 starts every registered agent, entering that lifespan again left the agent's
 TaskManager uninitialized and every A2A request answered 500.

@@ -4,12 +4,12 @@
 """
 Serve command for the Agent Runtimes CLI.
 
-``agent serve [local:|cloud:]<spec>`` says where the agent is served, and
+``agent run [local:|cloud:]<spec>`` says where the agent is served, and
 which:
 
 - ``local:<spec>`` starts the agent-runtimes server on this machine hosting
   that agentspec; ``local:`` alone hosts no agent (the form every container
-  uses: ``agent-runtimes serve local: --target ate``);
+  uses: ``agent-runtimes run local: --target ate``);
 - ``cloud:<spec>`` launches a runtime on Datalayer with that agentspec, keeps
   it, and says its address;
 - ``<spec>`` with no prefix is ``cloud:<spec>``; nothing at all is
@@ -83,7 +83,7 @@ CLOUD_PREFIX = "cloud:"
 
 @dataclass(frozen=True)
 class Place:
-    """Where ``agent serve`` serves, and which agentspec: ``spec`` is
+    """Where ``agent run`` serves, and which agentspec: ``spec`` is
     ``""`` for a local server hosting no agent.
     """
 
@@ -96,7 +96,7 @@ class Place:
 
 
 def parse_place(word: Optional[str], default_spec: Callable[[], str]) -> Place:
-    """The place of ``agent serve``'s one argument.
+    """The place of ``agent run``'s one argument.
 
     ``local:<spec>`` and ``local:`` (no agent) are this machine;
     ``cloud:<spec>`` is Datalayer, ``cloud:`` alone and nothing at all
@@ -159,7 +159,7 @@ def serve_cloud(
     except NotSignedIn:
         raise ServeError(
             "Not signed in to Datalayer: run `datalayer sign in`, or set "
-            "DATALAYER_API_KEY; `agent serve local:<spec>` serves on this machine."
+            "DATALAYER_API_KEY; `agent run local:<spec>` serves on this machine."
         ) from None
     except (CloudRefused, RuntimeError, ValueError) as refused:
         raise ServeError(str(refused)) from None

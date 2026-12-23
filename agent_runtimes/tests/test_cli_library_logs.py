@@ -88,16 +88,16 @@ def test_what_asks_for_the_library_logs() -> None:
     for argv in (
         ["mcp", "-v", "tools"],
         ["sessions", "--verbose"],
-        ["serve", "--debug"],
-        ["serve", "--log-level", "debug"],
-        ["serve", "--log-level=DEBUG"],
-        ["serve", "-l", "debug"],
+        ["run", "--debug"],
+        ["run", "--log-level", "debug"],
+        ["run", "--log-level=DEBUG"],
+        ["run", "-l", "debug"],
     ):
         assert asked_verbose(argv, {}), argv
-    assert asked_verbose(["serve"], {"AGENT_RUNTIMES_LOG_LEVEL": "debug"})
-    for argv in (["sessions"], ["serve", "--log-level", "info"], ["serve", "-l"], []):
+    assert asked_verbose(["run"], {"AGENT_RUNTIMES_LOG_LEVEL": "debug"})
+    for argv in (["sessions"], ["run", "--log-level", "info"], ["run", "-l"], []):
         assert not asked_verbose(argv, {}), argv
-    assert not asked_verbose(["serve"], {"AGENT_RUNTIMES_LOG_LEVEL": "info"})
+    assert not asked_verbose(["run"], {"AGENT_RUNTIMES_LOG_LEVEL": "info"})
 
 
 def test_one_list_of_quiet_loggers() -> None:

@@ -249,7 +249,7 @@ RUNTIME_ENGINE_HEADER = "X-Datalayer-Runtime-Engine"
 def runtime_engine_headers(environ: Mapping[str, str] | None = None) -> dict[str, str]:
     """The header naming the engine this runtime runs on, for its model calls.
 
-    Sent by a runtime on AWS AgentCore (``serve --target agentcore``, which
+    Sent by a runtime on AWS AgentCore (``run --target agentcore``, which
     writes ``AGENT_RUNTIMES_TARGET=agentcore``): no Datalayer reservation
     carries it, so each call ai-inference records is the usage of its
     engine, and the platform's usage reads it as ``runtime_engine:

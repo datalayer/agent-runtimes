@@ -8,7 +8,7 @@ This package provides modular command implementations that can be used
 both through the CLI and as a library by other Python packages.
 
 Commands:
-    - serve: Start the agent-runtimes server
+    - run: Start the agent-runtimes server
     - list_agents: Query running agents from a server
     - list_specs: List available agent specs from the library
     - mcp_servers_catalog: Display catalog MCP servers

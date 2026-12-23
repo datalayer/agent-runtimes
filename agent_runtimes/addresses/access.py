@@ -464,7 +464,7 @@ class AddressAccess:
 # --- the policy and its checkers, from the configuration ----------------------------
 
 
-#: The local configuration of who may call (a run of `agent-runtimes serve local: --mode`).
+#: The local configuration of who may call (a run of `agent-runtimes run local: --mode`).
 VISIBILITY_VARIABLE = "AGENT_RUNTIMES_ADDRESS_VISIBILITY"
 OWNER_VARIABLE = "AGENT_RUNTIMES_ADDRESS_OWNER"
 ALLOWED_VARIABLE = "AGENT_RUNTIMES_ADDRESS_ALLOWED"

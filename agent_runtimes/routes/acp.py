@@ -595,7 +595,7 @@ async def websocket_endpoint(websocket: WebSocket, agent_id: str) -> None:
 
             # ACP spec method: authenticate. A browser opens a websocket with
             # no header of its own, so a notebook's panel says
-            # who it is in a message, as agent-shield's `serve` takes it:
+            # who it is in a message, as agent-shield's `server` takes it:
             # methodId `bearer`, the token in `_meta.token` — never in the
             # address. The token is the connection's from then on, as the
             # `Authorization` header's would be.

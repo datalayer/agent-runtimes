@@ -4,7 +4,7 @@
 # The image Amazon Bedrock AgentCore Runtime runs: one image for
 # every agentspec, started with the agentspec id in AGENT_SPEC_ID.
 #
-# It answers AgentCore's runtime contract (`agent-runtimes serve local: --target
+# It answers AgentCore's runtime contract (`agent-runtimes run local: --target
 # agentcore`): /invocations, /ping and /ws on 0.0.0.0:8080 (AGENTCORE_PORT to
 # move it), and the A2A seat on port 9000.
 #
@@ -25,8 +25,9 @@ FROM python:${PYTHON_VERSION}-slim
 # The agent-runtimes release, and its extras: aws (Bedrock models and the
 # AgentCore control plane), a2a (the team seat on 9000), ui (AG-UI, which
 # /invocations speaks, and ACP), openai (models through Datalayer's
-# ai-inference).
-ARG AGENT_RUNTIMES_VERSION=1.6.2
+# ai-inference). 1.13.82 is the first release whose command is
+# `agent-runtimes server`.
+ARG AGENT_RUNTIMES_VERSION=1.13.82
 ARG AGENT_RUNTIMES_EXTRAS=aws,a2a,ui,openai
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -58,4 +59,4 @@ LABEL org.opencontainers.image.title="agent-runtimes-agentcore" \
 # 8080: /invocations, /ping, /ws. 9000: A2A.
 EXPOSE 8080 9000
 
-CMD ["agent-runtimes", "serve", "local:", "--target", "agentcore"]
+CMD ["agent-runtimes", "run", "local:", "--target", "agentcore"]

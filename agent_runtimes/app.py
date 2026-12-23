@@ -1593,7 +1593,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         # Add A2A mounts (FastA2A apps) after agents are registered
         for mount in get_a2a_mounts():
             # Mount under /api/v1/a2a/agents/{agent_id}, unless the agent was
-            # mounted when it registered (the agent of ``serve --agent-id``).
+            # mounted when it registered (the agent of ``run --agent-id``).
             full_path = f"{config.api_prefix}/a2a/agents{mount.path}"
             if any(getattr(r, "path", None) == full_path for r in app.routes):
                 continue

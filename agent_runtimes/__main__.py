@@ -10,10 +10,10 @@ server and querying running agents.
 
 Usage:
     # Start the server
-    agent-runtimes serve
+    agent-runtimes run
 
     # Start with custom host/port
-    agent-runtimes serve --host 0.0.0.0 --port 8080
+    agent-runtimes run --host 0.0.0.0 --port 8080
 
     # List the agents running on a server on this machine
     agent runtimes ls --local --host 0.0.0.0 --port 8080
@@ -30,7 +30,6 @@ import logging
 import os
 import sys
 from importlib import import_module
-from importlib.metadata import entry_points
 from typing import Annotated, Optional
 
 import typer
@@ -549,35 +548,6 @@ except Exception as exc:  # noqa: BLE001
 for _group in COMMAND_GROUPS:
     app.add_typer(import_module(_group).app)
 
-#: The entry-point group through which another distribution adds a command group to `agent`: each entry
-#: point names a Typer application, registered under the entry point's name. agent-teams advertises
-#: ``teams = "agent_teams.cli:app"``, so `agent teams` is the `agent-teams` program, the same application.
-AGENT_CLI_GROUP = "agent_runtimes.cli"
-
-
-def register_cli_plugins(cli: typer.Typer) -> list[str]:
-    """Register every command group advertised in `AGENT_CLI_GROUP` into `cli`; the names registered.
-
-    One that cannot load is said in a warning, its name left out: an extension's broken install costs its own
-    command, not the whole command line.
-    """
-    registered: list[str] = []
-    for entry in sorted(entry_points(group=AGENT_CLI_GROUP), key=lambda found: found.name):
-        try:
-            group = entry.load()
-        except Exception as exc:  # noqa: BLE001 - said, and the rest of the CLI runs
-            logger.warning("`agent %s` is unavailable: %s could not be loaded (%s)", entry.name, entry.value, exc)
-            continue
-        if not isinstance(group, typer.Typer):
-            logger.warning("`agent %s` is unavailable: %s is not a Typer application", entry.name, entry.value)
-            continue
-        cli.add_typer(group, name=entry.name)
-        registered.append(entry.name)
-    return registered
-
-
-register_cli_plugins(app)
-
 # `agent ls`, `agent get`, `agent share`, `agent limits`: your agents on Datalayer (the Operator's
 # `Agent` objects you own), where each is deployed and who may reach it.
 _agent_list = import_module("agent_runtimes.commands.agent_list")
@@ -606,11 +576,11 @@ def about() -> None:
 
 
 # ============================================================================
-# serve command
+# run command
 # ============================================================================
 
 
-#: The options of `serve` that only a server on this machine reads: refused,
+#: The options of `run` that only a server on this machine reads: refused,
 #: when said on the command line, for a place on Datalayer.
 LOCAL_ONLY_SERVE_OPTIONS = (
     "host",
@@ -640,7 +610,7 @@ LOCAL_ONLY_SERVE_OPTIONS = (
     "address_name",
 )
 
-#: The options of `serve` that only a place on Datalayer reads.
+#: The options of `run` that only a place on Datalayer reads.
 CLOUD_ONLY_SERVE_OPTIONS = ("environment", "minutes")
 
 
@@ -660,7 +630,7 @@ def _said_on_the_command_line(ctx: typer.Context, names: tuple[str, ...]) -> lis
 
 
 @app.command()
-def serve(
+def run(
     ctx: typer.Context,
     place: Annotated[
         Optional[str],
@@ -915,69 +885,69 @@ def serve(
     agentspec, local: alone hosts no agent; every option but --env
     and --minutes is for local:. cloud:<spec> launches a runtime on Datalayer
     with that agentspec, keeps it and says its address; a spec with no
-    prefix is cloud:<spec>, and `agent serve` alone serves your default
+    prefix is cloud:<spec>, and `agent run` alone serves your default
     agentspec (`agent specs get-default`) on Datalayer.
 
     Examples:
 
         # Your default agentspec, on Datalayer
-        agent serve
+        agent run
 
         # crawler on Datalayer, reserved for an hour
-        agent serve crawler --minutes 60
+        agent run crawler --minutes 60
 
         # The server on this machine, no agent (localhost:8000)
-        agent-runtimes serve local:
+        agent-runtimes run local:
 
         # On all interfaces, a custom port
-        agent-runtimes serve local: --host 0.0.0.0 --port 8080
+        agent-runtimes run local: --host 0.0.0.0 --port 8080
 
         # Auto-reload and debug logging, for development
-        agent-runtimes serve local: --reload --debug
+        agent-runtimes run local: --reload --debug
 
         # An agent from the library, on this machine
-        agent-runtimes serve local:data-acquisition
+        agent-runtimes run local:data-acquisition
 
         # With a custom agent name
-        agent-runtimes serve local:crawler --agent-name my-crawler
+        agent-runtimes run local:crawler --agent-name my-crawler
 
         # Without the config MCP servers (from ~/.datalayer/mcp.json)
-        agent-runtimes serve local: --no-config-mcp-servers
+        agent-runtimes run local: --no-config-mcp-servers
 
         # An agent without its catalog MCP servers
-        agent-runtimes serve local:data-acquisition --no-catalog-mcp-servers
+        agent-runtimes run local:data-acquisition --no-catalog-mcp-servers
 
         # Specific MCP servers from the catalog
-        agent-runtimes serve local: --mcp-servers tavily,github
+        agent-runtimes run local: --mcp-servers tavily,github
 
         # Codemode (MCP servers become programmatic tools), with skills
-        agent-runtimes serve local: --codemode --mcp-servers tavily --skills web_search,github_lookup
+        agent-runtimes run local: --codemode --mcp-servers tavily --skills web_search,github_lookup
 
         # A Jupyter sandbox for code execution (an existing Jupyter server)
-        JUPYTER_TOKEN=my-token agent-runtimes serve local: --codemode --jupyter-sandbox http://localhost:8888
+        JUPYTER_TOKEN=my-token agent-runtimes run local: --codemode --jupyter-sandbox http://localhost:8888
 
         # Another protocol
-        agent-runtimes serve local:crawler --protocol vercel-ai
+        agent-runtimes run local:crawler --protocol vercel-ai
 
         # The next free port if 8000 is taken
-        agent-runtimes serve local: --find-free-port
+        agent-runtimes run local: --find-free-port
 
         # Environment variables instead of options
-        AGENT_RUNTIMES_PORT=8080 agent-runtimes serve local:
+        AGENT_RUNTIMES_PORT=8080 agent-runtimes run local:
 
         # Answer Amazon Bedrock AgentCore Runtime's contract (0.0.0.0:8080)
-        AGENT_SPEC_ID=crawler agent-runtimes serve local: --target agentcore
+        AGENT_SPEC_ID=crawler agent-runtimes run local: --target agentcore
 
         # Serve a Kagent BYO actor's agent, for the bridge beside it
-        AGENT_SPEC_ID=crawler agent-runtimes serve local: --target kagent
+        AGENT_SPEC_ID=crawler agent-runtimes run local: --target kagent
 
         # Run as an Agent Substrate actor (port 80, the wakeup probe at /ate/wakeup)
-        AGENT_SPEC_ID=crawler agent-runtimes serve local: --target ate
+        AGENT_SPEC_ID=crawler agent-runtimes run local: --target ate
 
         # An agent's MCP server, REST API or web page (8766, 8767, 8768)
-        agent-runtimes serve local: --mode mcp --agent exchange-desk
-        agent-runtimes serve local: --mode api --agent ./shop.yaml --name shop
-        agent-runtimes serve local: --mode web --agent ./shop.yaml --name shop
+        agent-runtimes run local: --mode mcp --agent exchange-desk
+        agent-runtimes run local: --mode api --agent ./shop.yaml --name shop
+        agent-runtimes run local: --mode web --agent ./shop.yaml --name shop
     """
     from agent_runtimes.agent.launch import default_agentspec
     from agent_runtimes.commands.serve import parse_place, serve_cloud
@@ -993,7 +963,7 @@ def serve(
             one = len(local_only) == 1
             logger.error(
                 f"{', '.join(local_only)} {'is' if one else 'are'} for a server on this "
-                f"machine: `agent serve local:{where.spec}` with "
+                f"machine: `agent run local:{where.spec}` with "
                 f"{'it' if one else 'them'}, or drop {'it' if one else 'them'} to serve "
                 "on Datalayer."
             )
@@ -1009,7 +979,7 @@ def serve(
         one = len(cloud_only) == 1
         logger.error(
             f"{', '.join(cloud_only)} {'is' if one else 'are'} for a runtime on "
-            f"Datalayer: `agent serve cloud:{where.spec}` with {'it' if one else 'them'}."
+            f"Datalayer: `agent run cloud:{where.spec}` with {'it' if one else 'them'}."
         )
         raise typer.Exit(2)
     agent_id = where.spec or None
