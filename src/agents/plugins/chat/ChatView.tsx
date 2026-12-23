@@ -37,6 +37,8 @@ import { computed, signal } from '@datalayer/reactor';
 import type { ChatLayoutContribution } from '../../core';
 
 /* A signal to read when the layout publishes no live stance: the hook needs one. */
+/* Read when no feed lends the composer: the hook needs a signal. */
+const NO_COMPOSER_HOST = signal<HTMLElement | null>(null);
 const NO_STANCE = signal<ChatLayoutContribution['prompt'] | undefined>(
   undefined,
 );
@@ -394,6 +396,11 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
      memoised with empty deps and must not go stale on it. */
   const turnFeedRef = useRef<TurnFeed | undefined>(turnFeed);
   turnFeedRef.current = turnFeed;
+  /* Where the composer stands while lent (the floating assistant's open
+     balloon): the same composer, draft and attached files, mounted there. */
+  const composerLentTo = useSignalValue(
+    turnFeed?.composer.host ?? NO_COMPOSER_HOST,
+  );
   /* Who is working, for the activity line — read through a ref by a
      handler memoised with empty deps. Set once the spec is resolved below. */
   const agentNameRef = useRef<string>('');
@@ -2446,6 +2453,11 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
       : null,
   );
   attachmentsRef.current = attachments;
+  const composerFloats =
+    floatingPrompt ||
+    promptStance === 'floating' ||
+    promptStance === 'floating-top' ||
+    promptStance === 'floating-bottom';
   const composerProps: InputPromptProps = {
     onSend: () => void handleSend(draft),
     attachments,
@@ -2457,13 +2469,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
         : undefined,
     // In a draggable card over the workspace when the host asked for the
     // floating placement; the dragging is the prompt's own feature.
-    placement:
-      floatingPrompt ||
-      promptStance === 'floating' ||
-      promptStance === 'floating-top' ||
-      promptStance === 'floating-bottom'
-        ? 'floating'
-        : 'docked',
+    placement: composerFloats ? 'floating' : 'docked',
     // Where a floating card starts: the page layout wants it over the top
     // of the sheet, like a document's title bar; everyone else, bottom.
     floatingAnchor: promptStance === 'floating-top' ? 'top' : 'bottom',
@@ -2645,10 +2651,50 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
     // An agent's equipment, as its runtime says it.
     ...(equipmentShown ? { equipment } : {}),
     switchesLocked,
+    /*
+      Lent to the floating assistant's balloon: mounted there, in the flow
+      of the balloon whatever its stance on the page, tighter, and without
+      the context band (the balloon is for writing). Disabled with no reason
+      of its own, it says it is not ready yet.
+    */
+    ...(composerLentTo
+      ? {
+          container: composerLentTo,
+          placement: 'docked' as const,
+          padding: 2,
+          showTokenUsage: false,
+          placeholder:
+            disabledReason ??
+            (chatDisabled
+              ? chatText.notReadyToWrite
+              : (chatExtras.sendInstead?.says ?? placeholder)),
+        }
+      : {}),
   };
   const ComposerComponent = composerEntries[0]?.value.Component;
+  /* A composer the balloon may borrow: the one on screen, or, where the
+     chat hides its own (`hidePrompt`), one mounted only while borrowed. */
+  const composerOffered = !!ComposerComponent;
+  useEffect(() => {
+    turnFeed?.offerComposer(composerOffered);
+    return () => turnFeed?.offerComposer(false);
+  }, [turnFeed, composerOffered]);
   const prompt = ComposerComponent ? (
-    <ComposerComponent workspace={workspace} composer={composerProps} />
+    <ComposerComponent
+      workspace={workspace}
+      composer={composerProps}
+      lent={
+        composerLentTo
+          ? {
+              says: chatText.composerAway,
+              back: chatText.composerBack,
+              onBack: () => turnFeed?.composer.recall(),
+              // A floating card, or a hidden prompt, left no gap on the page.
+              inPlace: !composerFloats && !promptHidden,
+            }
+          : undefined
+      }
+    />
   ) : null;
 
   /*
@@ -3479,6 +3525,9 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
         back exactly as they left them, rather than a fresh workspace that
         has forgotten the question they just asked.
       */}
+        {/* A hidden prompt has no place in the chat: borrowed by the
+            balloon, it is mounted from here, into the balloon. */}
+        {promptHidden && composerLentTo ? prompt : null}
         {keyExpired ? (
           <Box
             position="absolute"

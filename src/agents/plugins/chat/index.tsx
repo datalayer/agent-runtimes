@@ -386,6 +386,7 @@ export const ChatPlugin = definePlugin<ChatPluginConfig>({
         turn: feed.turn,
         conversation: feed.conversation,
         presence: feed.presence,
+        composer: feed.composer,
         ...feedWriters(feed),
       },
       { id: 'chat-turn' },

@@ -702,13 +702,17 @@ export interface AssistantStageProps {
    */
   dismissHidesBalloon?: boolean;
   /**
-   * Its balloon's own prompt line: a click on the
-   * character opens the balloon with the caret in it, and the balloon stays
-   * until Escape, the ×, or another click; what is sent goes to `onSend`.
-   * The page's composer, when it has one, is still there: this is the way
-   * to write to it from where it stands.
+   * Its balloon's prompt, the chat's own composer: a click on the character
+   * opens the balloon and gives the element the composer stands in
+   * (`onHost`), the caret in it; the balloon stays until Escape, the ×, or
+   * another click, and `onHost(null)` then gives the composer back. A
+   * balloon shown otherwise (hovered, new words) holds no prompt: the
+   * composer leaves the chat only when asked. `closeKey`, changed, closes
+   * it: the chat asked for its composer back.
    */
-  prompt?: Omit<BalloonPromptConfig, 'onClose' | 'focusKey'>;
+  prompt?: Omit<BalloonPromptConfig, 'onClose' | 'focusKey'> & {
+    closeKey?: number;
+  };
   /**
    * The agent's own name, used in place of the character's by its menu and
    * its *Send … away*: `Sales`, where the character is a paper clip.
@@ -871,10 +875,22 @@ export function AssistantStage({
   useEffect(() => () => clearTimeout(longPress.current), []);
   // Where the press began: a press that moves is a drag, not a click.
   const pressedAt = useRef<{ x: number; y: number } | null>(null);
+  // Opened by a click, with its prompt: it stays until closed.
+  const [pinned, setPinned] = useState(false);
+  const [promptFocus, setPromptFocus] = useState(0);
+  // The chat asked for its composer back.
+  const closeKey = prompt?.closeKey ?? 0;
+  useEffect(() => {
+    if (closeKey > 0) {
+      setPinned(false);
+    }
+  }, [closeKey]);
   const aside = useKeepClear(
     stageRef,
     ownRef,
-    menuOpen ||
+    // With its prompt open it stays: the composer's own menus open over it.
+    (pinned && !!prompt) ||
+      menuOpen ||
       menuAt !== null ||
       inspecting ||
       telling ||
@@ -916,9 +932,6 @@ export function AssistantStage({
     }
     wasHovered.current = hovered;
   }, [hovered]);
-  // Opened by a click, with its prompt: it stays until closed.
-  const [pinned, setPinned] = useState(false);
-  const [promptFocus, setPromptFocus] = useState(0);
   const showBalloon =
     !aside &&
     !open &&
@@ -1157,9 +1170,10 @@ export function AssistantStage({
             onExpand={expand ?? undefined}
             expandTitle={visual?.title}
             prompt={
-              prompt
+              prompt && pinned
                 ? {
-                    ...prompt,
+                    label: prompt.label,
+                    onHost: prompt.onHost,
                     focusKey: promptFocus,
                     onClose: () => {
                       // Closed as the × closes it: until new words.

@@ -25,6 +25,7 @@ import type { DisplayItem, ToolCallMessage } from '../../../types/chat';
 import type { ChatMessage } from '../../../types/messages';
 import type { PresenceState } from '../../../chat/presence/presenceStatus';
 import type {
+  ChatComposerLoan,
   ChatTurnSnapshot,
   ChatTurnStatus,
   ConversationEntry,
@@ -54,6 +55,10 @@ export type TurnFeed = {
   presence: ReadonlySignal<PresenceState>;
   /** What the agent is doing now. */
   setPresence: (state: PresenceState) => void;
+  /** The chat's composer, lent to whoever shows it away from the chat. */
+  composer: ChatComposerLoan;
+  /** The chat view has a composer on screen to lend, or no longer. */
+  offerComposer: (offered: boolean) => void;
 };
 
 /** A message's words, whether its content is a string or parts. */
@@ -120,10 +125,33 @@ export function createTurnFeed(): TurnFeed {
     [],
   );
   const presence: Signal<PresenceState> = signal<PresenceState>('idle');
+  const composerOffered: Signal<boolean> = signal<boolean>(false);
+  const composerHost: Signal<HTMLElement | null> = signal<HTMLElement | null>(
+    null,
+  );
+  const composerRecalled: Signal<number> = signal<number>(0);
   return {
     turn,
     conversation,
     presence,
+    composer: {
+      offered: composerOffered,
+      host: composerHost,
+      lend: host => {
+        if (composerHost.value !== host) {
+          composerHost.value = host;
+        }
+      },
+      recalled: composerRecalled,
+      recall: () => {
+        composerRecalled.value = composerRecalled.value + 1;
+      },
+    },
+    offerComposer: offered => {
+      if (composerOffered.value !== offered) {
+        composerOffered.value = offered;
+      }
+    },
     setPresence: state => {
       if (presence.value !== state) {
         presence.value = state;

@@ -630,6 +630,18 @@ export type AgentChatComposerProps = {
   workspace: AgentWorkspaceContext;
   /** The standard composer's props, fully assembled by the chat view. */
   composer: import('../../chat/prompt/InputPrompt').InputPromptProps;
+  /**
+   * The composer stands elsewhere for now (`composer.container`: the
+   * floating assistant's balloon): what the chat says in its place, and the
+   * way to bring it back. Nothing is said in place of a composer that
+   * floated over the page (`inPlace` false): it left no gap.
+   */
+  lent?: {
+    says: string;
+    back: string;
+    onBack: () => void;
+    inPlace: boolean;
+  };
 };
 
 export type ChatComposerContribution = {
@@ -1650,6 +1662,33 @@ export type ChatTurnContribution = {
    * floating assistant.
    */
   presence: ReadonlySignal<PresenceState>;
+  /**
+   * The chat's composer, lent to whoever shows it away from the chat: the
+   * floating assistant's open balloon. One composer, one draft, one set of
+   * attached files — the chat view's own, standing elsewhere for a while.
+   * Absent when the contributor has no composer to lend.
+   */
+  composer?: ChatComposerLoan;
+};
+
+/**
+ * The chat's composer, lent: the chat view says whether it has one
+ * (`offered`), a borrower gives the element it should stand in (`lend`),
+ * and the chat view mounts it there in place of its own place until the
+ * borrower gives it back (`lend(null)`). The chat may ask for it back
+ * (`recall`): the borrower then closes what held it.
+ */
+export type ChatComposerLoan = {
+  /** The chat has a composer on screen to lend. */
+  offered: ReadonlySignal<boolean>;
+  /** Where the composer stands while lent; `null` in its own place. */
+  host: ReadonlySignal<HTMLElement | null>;
+  /** Mount the composer in this element; `null` gives it back. */
+  lend: (host: HTMLElement | null) => void;
+  /** Counts each time the chat asked for its composer back. */
+  recalled: ReadonlySignal<number>;
+  /** The chat asks for its composer back: the borrower closes. */
+  recall: () => void;
 };
 
 export const AgentChatTurn =

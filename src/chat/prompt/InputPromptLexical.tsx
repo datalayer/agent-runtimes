@@ -249,6 +249,54 @@ function SyncPlugin({
   const [editor] = useLexicalComposerContext();
   const lastExternalValue = useRef(value);
 
+  /*
+   * An editor mounted with a draft shows it.
+   *
+   * The draft is the host's, and the editor is mounted again whenever the
+   * prompt changes place — lent to the floating assistant's balloon and
+   * given back, moved by a layout. A new editor is empty, and the effect
+   * below only hears a value that *changes*: without this the words written
+   * so far were in the host's state and nowhere on screen, and the next
+   * keystroke wrote over them.
+   *
+   * The caret goes after them, at once when the editor already has the
+   * focus, else the first time it takes it: a selection set in an editor
+   * that is not focused takes the focus for it in some browsers, and a
+   * prompt that merely appears must not.
+   */
+  useEffect(() => {
+    const initial = lastExternalValue.current;
+    if (!initial) {
+      return undefined;
+    }
+    const root = editor.getRootElement();
+    const focused = !!root && root.contains(document.activeElement);
+    editor.update(() => {
+      const content = $getRoot();
+      if (content.getTextContent() === initial) return;
+      content.clear();
+      const p = $createParagraphNode();
+      p.append($createTextNode(initial));
+      content.append(p);
+      if (focused) {
+        p.selectEnd();
+      }
+    });
+    if (focused || !root) {
+      return undefined;
+    }
+    const caretAtEnd = () => {
+      editor.update(() => {
+        if ($getSelection() === null) {
+          $getRoot().selectEnd();
+        }
+      });
+    };
+    root.addEventListener('focus', caretAtEnd, { once: true });
+    return () => root.removeEventListener('focus', caretAtEnd);
+    // On mount only: what changes afterwards is the effect below's.
+  }, [editor]);
+
   // Push external value → editor (only when value changes from outside)
   useEffect(() => {
     if (value === lastExternalValue.current) return;
