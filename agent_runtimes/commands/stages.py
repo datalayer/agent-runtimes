@@ -25,7 +25,8 @@ the benchmark's.
   their name first (at its address: *Let it act in my name*), so the
   gateway decides each call for them; what it decided is read from its
   record with their token, and a held call is settled at ai-agents by the
-  person who may. On Datalayer the policy in force is the organization's
+  person who may: a call held for an organization's owners by one of them,
+  with their own token. On Datalayer the policy in force is the organization's
   own: whoever plays a case sets the case's ``policy`` first (``--case``
   plays one). A benchmark whose people set a rule is told the uid of the
   organization and of each team (``--organization``, ``--team``). A case

@@ -7,6 +7,11 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.95
+
+- Benchmark Stages: a turn failed on its words quotes what the agent said; a refused case checks that the answer names the organization. An owner of the organization settles a held call with their own key.
+- agentspecs 0.5.44.
+
 ## 1.13.94
 
 - `agent stages rehearse --cloud`: a person lists only the holds they asked; nobody lists an organization's with a key that names none. An owner still settles another person's hold by its id.

@@ -774,11 +774,15 @@ def judge_case(
         differences += shape_differences(
             expected_of(expected_lines(play, turn)), now.lines, names
         )
-        differences += answer_differences(
+        worded = answer_differences(
             now.answer,
             [words.replace(RUN_WORD, run) for words in turn.must_say],
             [words.replace(RUN_WORD, run) for words in turn.must_not_say],
         )
+        if worded:
+            # What it did say, so that the verdict explains itself: the conversation may be gone by then.
+            worded.append(answer_quoted(now.answer))
+        differences += worded
         differences += decision_differences(turn.decisions, calls, so_far, persons)
         verdict.turns.append(
             BeatVerdict(
@@ -792,6 +796,30 @@ def judge_case(
             )
         )
     return verdict
+
+
+#: How much of an answer a wording failure quotes.
+ANSWER_QUOTED_CHARACTERS = 200
+
+
+def answer_quoted(answer: str) -> str:
+    """Say what an answer said, for a turn failed on its words: its beginning on one line, or that it said nothing.
+
+    Parameters
+    ----------
+    answer : str
+        The agent's answer to the turn.
+
+    Returns
+    -------
+    str
+        One sentence quoting at most `ANSWER_QUOTED_CHARACTERS` characters of it.
+    """
+    said = " ".join(str(answer or "").split())
+    if not said:
+        return "It said nothing."
+    cut = said[:ANSWER_QUOTED_CHARACTERS].rstrip()
+    return f"It said: “{cut}{'…' if len(said) > len(cut) else ''}”"
 
 
 def not_played(play: Any, case: Any, why: str, run: str = "") -> CaseVerdict:

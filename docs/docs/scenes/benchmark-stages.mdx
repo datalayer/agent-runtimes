@@ -318,7 +318,9 @@ What the rules made of each call is read from the gateway's record, by the
 person themselves with their own token: a call that ran, a call refused. A
 call held for approval waits at Datalayer; the person who settles it
 approves or declines it with their own token, and Datalayer says whether
-they may. The deployment must be shared with every person of the benchmark.
+they may: a call an organization's rules hold is settled by an owner of
+that organization, whom Datalayer checks at that moment, and never by the
+person who asked it. The deployment must be shared with every person of the benchmark.
 
 ```bash
 agent stages rehearse shared-sessions --cloud --case a-session-paused-and-resumed \

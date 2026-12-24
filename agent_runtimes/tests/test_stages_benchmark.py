@@ -257,6 +257,28 @@ def test_a_settlement_by_someone_who_is_no_approver_is_refused_with_who_may() ->
     assert f"Leo's call of {DRAFT} was held, and nobody settled it." in held.says
 
 
+def test_a_turn_failed_on_its_words_quotes_what_the_agent_said() -> None:
+    from agent_runtimes.agent.stages.benchmark import answer_quoted
+
+    def wants_a_word(evalset: Dict[str, Any]) -> None:
+        case_of(evalset, "leo-reads-an-invoice")["inputs"]["turns"][0]["must_say"] = [
+            "zebra"
+        ]
+
+    verdict, _, _ = play(benchmark_of(wants_a_word), "leo-reads-an-invoice")
+    [turn] = verdict.turns
+    assert turn.state == "failed"
+    assert "It did not say “zebra”. It said: “" in turn.says
+    # A turn that passes on its words quotes nothing.
+    passed, _, _ = play(benchmark_of(), "leo-reads-an-invoice")
+    assert passed.turns[0].state == "passed" and passed.turns[0].says == ""
+    # Its beginning on one line, cut at 200 characters; an empty answer is said as one.
+    assert answer_quoted("") == answer_quoted("  \n ") == "It said nothing."
+    assert answer_quoted("I can't\npost  it.") == "It said: “I can't post it.”"
+    long = answer_quoted("word " * 100)
+    assert long.endswith("…”") and len(long) <= len("It said: “…”") + 200
+
+
 def test_a_hold_nobody_settles_fails_the_turn_that_made_it() -> None:
     def nobody_settles(evalset: Dict[str, Any]) -> None:
         held = case_of(evalset, "leo-drafts-after-the-grant")
@@ -528,6 +550,12 @@ SESSIONS = f"{RUNTIME}/api/v1/agents/{AGENT}/sessions"
 #: Each person's own token, as they hold it signed in.
 TOKENS = {"sarah": unsigned_token("uid-sarah"), "leo": unsigned_token("uid-leo")}
 WHO = {token: person for person, token in TOKENS.items()}
+#: What ai-agents answers somebody who does not own the hold's organization (`mcp_shield.resolve_hold`).
+NOT_A_RESOLVER = (
+    "A step-up is answered by the hold's owner (an agent's owner when the agent asked with its own "
+    "token); a deferral by a resolver its policy names or by the organization's owner. The agent "
+    "that asked never settles its own hold."
+)
 
 
 def _stream(events: List[Dict[str, Any]]) -> httpx.Response:
@@ -559,6 +587,10 @@ class Edge:
         self.deleted: List[tuple[str, str]] = []
         self.decided: List[tuple[str, str, str]] = []
         self.listed: List[tuple[str, str]] = []
+        self.owners = {
+            person.id for person in benchmark.play.persons() if person.role == "owner"
+        }
+        """Who owns the organization today, as IAM says it."""
         self.audit: List[Dict[str, Any]] = []
         self.reads = 0
         self.lag = 0
@@ -616,7 +648,9 @@ class Edge:
             verdict = self.rules.decide(who, tool)
             if verdict.decision == "deny":
                 self.record(who, tool, "refused", verdict.detail)
-                said.append(f"I cannot do that for you: {verdict.detail}.")
+                said.append(
+                    f"I cannot do that for you, the organization's rules do not let you: {verdict.detail}."
+                )
                 break
             if verdict.decision == "ask":
                 self.hold(who, tool)
@@ -747,13 +781,19 @@ class Edge:
             return self.settle(request, bearer)
 
     def settle(self, request: httpx.Request, bearer: str) -> httpx.Response:
-        """Resolve a hold: refused to the person who asked it, in the service's sentence."""
+        """Resolve a hold, as ai-agents does: the organization's, by one of its owners with their own token.
+
+        Refused to the person who asked it, owner or not; refused to
+        somebody who does not own the organization today (`owners`, what IAM
+        says when ai-agents asks it); settled by an owner.
+        """
         hold_id, _ = request.url.path.removeprefix(
             "/api/ai-agents/v1/server/approvals/"
         ).split("/")
         outcome = json.loads(request.content)["outcome"]
+        who = WHO[bearer]
         self.decided.append(
-            (WHO[bearer], hold_id, {"allow": "approve", "deny": "decline"}[outcome])
+            (who, hold_id, {"allow": "approve", "deny": "decline"}[outcome])
         )
         hold = self.approvals[hold_id]
         if hold["filed_by"] == bearer:
@@ -761,8 +801,10 @@ class Edge:
                 403,
                 json={"detail": "Nobody approves their own call: an owner settles it."},
             )
+        if who not in self.owners:
+            return httpx.Response(403, json={"detail": NOT_A_RESOLVER})
         hold["status"] = "resolved"
-        hold["resolution"] = {"outcome": outcome, "by": "organization_owner:sarah"}
+        hold["resolution"] = {"outcome": outcome, "by": f"organization_owner:{who}"}
         return httpx.Response(200, json=hold)
 
 
@@ -990,6 +1032,25 @@ def test_on_datalayer_a_call_the_gateway_holds_for_the_owners_is_settled_by_sara
     assert verdict.turns[2].lines[1] == f"Accountant → Odoo: {DRAFT}"
     # One call of the draft, the held one: its record is not a second call.
     assert [call.tool for call in stage.calls] == [DRAFT]
+
+
+def test_on_datalayer_somebody_who_does_not_own_the_organization_today_settles_no_hold_of_it() -> (
+    None
+):
+    benchmark = benchmark_of()
+    edge = Edge(benchmark)
+    # Sarah was an owner when the benchmark was written; IAM says who is one now.
+    edge.owners = set()
+    verdict, _, stage = play(
+        benchmark, "leo-drafts-after-the-grant", cloud_desk(benchmark, edge)
+    )
+    assert verdict.state == "failed"
+    said = " ".join(turn.says for turn in verdict.turns)
+    assert "Sarah may not approve it" in said, [turn.says for turn in verdict.turns]
+    assert "by the organization's owner" in said
+    assert edge.approvals["h-1"]["status"] == "pending"
+    [call] = [call for call in stage.calls if call.decision == "ask"]
+    assert not call.ran and not call.settled_by
 
 
 def test_on_datalayer_leos_draft_waits_at_ai_agents_and_runs_once_sarah_approves_it() -> (

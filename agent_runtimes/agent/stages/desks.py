@@ -37,8 +37,9 @@ is no approver, or who approves their own call) leaves the call held.
   holds for the organization's owners (``GET
   /api/ai-agents/v1/server/approvals?level=asked``) — and settled with the
   settling person's (``POST …/tool-approvals/{id}/approve|reject``, ``POST
-  …/server/approvals/{id}/resolve``): ai-agents says whether they may. The
-  policy in force on Datalayer is the organization's own: whoever plays a
+  …/server/approvals/{id}/resolve``): ai-agents says whether they may — a
+  call held for an organization's owners is settled by one of them with
+  their own token, never by who asked it. The policy in force on Datalayer is the organization's own: whoever plays a
   case sets it first.
 
 A benchmark's people also talk in **sessions** of the agent: a turn said
@@ -628,7 +629,7 @@ class LocalDesk:
             )
             self._calls[made.id] = made
             if verdict.decision == "deny":
-                return f"I cannot do that for you: {verdict.detail}."
+                return f"I cannot do that for you, the organization's rules do not let you: {verdict.detail}."
             if verdict.decision == "ask":
                 raise ApprovalRequired()
             made.ran = True

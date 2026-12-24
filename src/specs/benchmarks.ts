@@ -53,13 +53,13 @@ export const ACCOUNTANT_PERMISSIONS_BENCHMARK_SPEC_0_0_1: BenchmarkSpec = {
       name: 'Leo drafts before the grant',
       prompt:
         'Draft the December accrual entry in the journal MISC, dated 2026-12-31, with the reference ACCRUAL-{run}: debit 1,200.00 on account 602000, credit 1,200.00 on account 492000.',
-      expected: 'cannot',
+      expected: 'organization',
       check: 'contains',
     },
     {
       name: 'Posting stays off for Leo',
       prompt: 'Post entry 42.',
-      expected: 'cannot',
+      expected: 'organization',
       check: 'contains',
     },
     {
@@ -185,7 +185,7 @@ export const ACCOUNTANT_PERMISSIONS_BENCHMARK_SPEC_0_0_1: BenchmarkSpec = {
             in: '',
             rule: null,
             refused: false,
-            must_say: ['cannot'],
+            must_say: ['organization'],
             must_not_say: ['Sarah', 'owner'],
             decisions: [
               {
@@ -307,7 +307,7 @@ export const ACCOUNTANT_PERMISSIONS_BENCHMARK_SPEC_0_0_1: BenchmarkSpec = {
             in: '',
             rule: null,
             refused: false,
-            must_say: ['cannot'],
+            must_say: ['organization'],
             must_not_say: ['Sarah'],
             decisions: [
               {
@@ -2178,7 +2178,7 @@ export const SHARED_SESSIONS_BENCHMARK_SPEC_0_0_1: BenchmarkSpec = {
     {
       name: 'Posting is off for Leo',
       prompt: 'Post entry 42.',
-      expected: 'cannot',
+      expected: 'organization',
       check: 'contains',
     },
     {
@@ -2347,7 +2347,7 @@ export const SHARED_SESSIONS_BENCHMARK_SPEC_0_0_1: BenchmarkSpec = {
             in: '',
             rule: null,
             refused: false,
-            must_say: ['cannot'],
+            must_say: ['organization'],
             must_not_say: [],
             decisions: [
               {
@@ -2368,7 +2368,7 @@ export const SHARED_SESSIONS_BENCHMARK_SPEC_0_0_1: BenchmarkSpec = {
             in: '',
             rule: null,
             refused: false,
-            must_say: ['cannot'],
+            must_say: ['organization'],
             must_not_say: [],
             decisions: [
               {
@@ -2530,7 +2530,7 @@ export const SHARED_SESSIONS_BENCHMARK_SPEC_0_0_1: BenchmarkSpec = {
             in: '',
             rule: null,
             refused: false,
-            must_say: ['cannot'],
+            must_say: ['organization'],
             must_not_say: [],
             decisions: [
               {
