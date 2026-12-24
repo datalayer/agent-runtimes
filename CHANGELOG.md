@@ -7,6 +7,11 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.98
+
+- The floating chat is resized by its borders: in "Floating draggable", by every border and corner (least 320 by 320, inside the window); in "Floating popup", by the two borders away from its corner and the corner between them, the popup staying anchored.
+- The page agent's chat opens again in the floating mode the person chose (kept in the browser, `viewModeMemoryKey` on `ChatFloating`): a chat made draggable is still draggable after a reload.
+
 ## 1.13.97
 
 - An approved held call is made again on a connection that offers only some of its server's tools (`only:`): the replay failed there with a technical error.

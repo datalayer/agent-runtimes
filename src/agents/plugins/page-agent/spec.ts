@@ -125,3 +125,6 @@ export const PAGE_AGENT_SIDEBAR_ATTRIBUTE = 'data-page-agent-sidebar';
 
 /** The selector of that element. */
 export const PAGE_AGENT_SIDEBAR_SELECTOR = `[${PAGE_AGENT_SIDEBAR_ATTRIBUTE}]`;
+
+/** Where the browser keeps the floating mode a person chose for the page's agent. */
+export const PAGE_AGENT_VIEW_MODE_KEY = 'datalayer:page-agent:view-mode';

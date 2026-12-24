@@ -48,7 +48,12 @@ import {
   type ResizeEdge,
 } from './useViewportResize';
 import { ChatViewModeToggle } from './header/ChatViewModeToggle';
-import { disabledChatViewModes, resolveMountPoint } from './viewModes';
+import {
+  disabledChatViewModes,
+  readRememberedChatViewMode,
+  rememberChatViewMode,
+  resolveMountPoint,
+} from './viewModes';
 import { AssistantStage } from './assistant/AssistantStage';
 import { ASSISTANT_CLEARANCE_VAR } from './assistant/clearance';
 import { DecisionAsk, useDecisionAsker } from './assistant/DecisionAsk';
@@ -247,6 +252,13 @@ export interface ChatFloatingProps extends ChatCommonProps {
     | 'floating-draggable'
     | 'assistant'
     | 'panel';
+  /**
+   * A key of the browser's storage under which the floating mode the person
+   * chooses is kept, so the chat opens in it again after a reload (a chat
+   * made draggable stays draggable, and resizable). Without it the chat
+   * always opens in `defaultViewMode`.
+   */
+  viewModeMemoryKey?: string;
 
   /**
    * The character of the floating assistant: one this package draws, by id
@@ -388,6 +400,19 @@ const RESIZE_BORDER = 6;
 const RESIZE_CORNER = 14;
 
 /**
+ * The borders a popup anchored to a corner of the window is resized by: the
+ * two away from its corner, and the corner between them. The anchored
+ * borders stay where they are.
+ */
+export function anchoredResizeEdges(
+  position: string | undefined,
+): readonly ResizeEdge[] {
+  const vertical = position?.includes('top') ? 's' : 'n';
+  const horizontal = position?.includes('left') ? 'e' : 'w';
+  return [vertical, horizontal, `${vertical}${horizontal}` as ResizeEdge];
+}
+
+/**
  * Where a resize grip sits on the window and the cursor it shows. The grips
  * are invisible: the cursor over a border or a corner says it can be pulled.
  * Corners lie over the borders they join.
@@ -474,6 +499,7 @@ export function ChatFloating({
   submitOnSuggestionClick = true,
   hideMessagesAfterToolUI = false,
   defaultViewMode = 'floating',
+  viewModeMemoryKey,
   onViewModeChange,
   sidebarMountPoint = null,
   showPanelBackdrop = false,
@@ -557,7 +583,7 @@ export function ChatFloating({
   const [isHovered, setIsHovered] = useState(false);
   const [viewMode, setViewMode] = useState<
     'floating' | 'floating-small' | 'floating-draggable' | 'assistant' | 'panel'
-  >(defaultViewMode);
+  >(() => readRememberedChatViewMode(viewModeMemoryKey) ?? defaultViewMode);
   const [focusTrigger, setFocusTrigger] = useState(0);
   const [panelInFlow, setPanelInFlow] = useState(false);
   const [panelHostRect, setPanelHostRect] = useState<{
@@ -598,15 +624,24 @@ export function ChatFloating({
    * window now is as well as how large: its left and top borders move it.
    */
   const placeDrag = drag.place;
+  const viewModeNow = useRef(viewMode);
+  viewModeNow.current = viewMode;
   const resize = useViewportResize(popupRef, {
-    onResize: rect => placeDrag(rect.left, rect.top),
+    // The draggable window is placed by its own left and top; the small
+    // popup stays anchored to its corner and only changes size.
+    onResize: rect => {
+      if (viewModeNow.current === 'floating-draggable') {
+        placeDrag(rect.left, rect.top);
+      }
+    },
   });
   const resetResize = resize.reset;
   useEffect(() => {
     if (viewMode !== 'floating-draggable') {
       resetDrag();
-      resetResize();
     }
+    // Each mode starts at its own size.
+    resetResize();
   }, [viewMode, resetDrag, resetResize]);
 
   /*
@@ -924,11 +959,12 @@ export function ChatFloating({
           callAssistantBack();
         }
         setViewMode(mode);
+        rememberChatViewMode(viewModeMemoryKey, mode);
         setFocusTrigger(prev => prev + 1);
         onViewModeChange?.(mode);
       }
     },
-    [onViewModeChange, sidebarDisabled, callAssistantBack],
+    [onViewModeChange, sidebarDisabled, callAssistantBack, viewModeMemoryKey],
   );
 
   // Detect whether the chat is mounted inside a parent that is intentionally
@@ -1445,9 +1481,11 @@ export function ChatFloating({
     : conversationBalloon
       ? openBalloonHeight
       : height;
-  // The size somebody gave the draggable window, over the one it starts with.
-  const resized =
-    viewMode === 'floating-draggable' && !isMobile ? resize.size : null;
+  // The size somebody gave the draggable window or the small popup, over the one it starts with.
+  const resizable =
+    (viewMode === 'floating-draggable' || viewMode === 'floating-small') &&
+    !isMobile;
+  const resized = resizable ? resize.size : null;
 
   // Mobile full-screen styles
   const mobileStyles: React.CSSProperties = isMobile
@@ -1693,9 +1731,13 @@ export function ChatFloating({
       {conversationBalloon && !currentOpen ? (
         <ConversationBalloonHeader count={messageCount} />
       ) : null}
-      {/* The borders and corners "Floating draggable" is resized by. */}
-      {viewMode === 'floating-draggable' && !isMobile
-        ? RESIZE_EDGES.map(edge => (
+      {/* The borders and corners "Floating draggable" is resized by; the
+          small popup, by the two borders and the corner away from its anchor. */}
+      {resizable
+        ? (viewMode === 'floating-draggable'
+            ? RESIZE_EDGES
+            : anchoredResizeEdges(position)
+          ).map(edge => (
             <Box
               key={edge}
               data-chat-resize={edge}

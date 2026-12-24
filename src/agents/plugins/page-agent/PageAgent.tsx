@@ -69,6 +69,7 @@ import {
 import { pageAgentModels } from './models';
 import {
   PAGE_AGENT_SIDEBAR_SELECTOR,
+  PAGE_AGENT_VIEW_MODE_KEY,
   type PageAgentMcpServer,
   type PageAgentSandbox,
   type PageAgentSpec,
@@ -380,6 +381,8 @@ function PageAgentChat({
       suggestions={suggestions}
       position="bottom-right"
       defaultViewMode="floating-small"
+      // The mode the person chose is found again after a reload: a chat made draggable stays resizable.
+      viewModeMemoryKey={PAGE_AGENT_VIEW_MODE_KEY}
       // Where the header's "Sidebar panel" docks the chat: the element the
       // host's layout marks. Without one, that option is greyed out.
       sidebarMountPoint={PAGE_AGENT_SIDEBAR_SELECTOR}

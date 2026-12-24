@@ -111,3 +111,52 @@ export function disabledChatViewModes({
   }
   return ['sidebar'];
 }
+
+/** The modes a floating chat keeps to itself, which it can open in again. */
+export type RememberedChatViewMode =
+  'floating' | 'floating-small' | 'floating-draggable' | 'assistant';
+
+const REMEMBERED_CHAT_VIEW_MODES: readonly RememberedChatViewMode[] = [
+  'floating',
+  'floating-small',
+  'floating-draggable',
+  'assistant',
+];
+
+/**
+ * The floating mode the person last chose in this browser, under a host's
+ * key: a chat that was made draggable (and so resizable) is found that way
+ * after a reload. Nothing when no key is given, none was chosen, or the
+ * browser keeps no storage.
+ */
+export function readRememberedChatViewMode(
+  key: string | undefined,
+): RememberedChatViewMode | undefined {
+  if (!key || typeof window === 'undefined') {
+    return undefined;
+  }
+  try {
+    const kept = window.localStorage.getItem(key);
+    return REMEMBERED_CHAT_VIEW_MODES.find(mode => mode === kept);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Keeps the floating mode just chosen, under the host's key. A docked mode is the host's to keep. */
+export function rememberChatViewMode(
+  key: string | undefined,
+  mode: ChatViewMode,
+): void {
+  if (!key || typeof window === 'undefined') {
+    return;
+  }
+  if (!REMEMBERED_CHAT_VIEW_MODES.some(each => each === mode)) {
+    return;
+  }
+  try {
+    window.localStorage.setItem(key, mode);
+  } catch {
+    // No storage in this browser: the mode lasts as long as the page.
+  }
+}

@@ -13,11 +13,14 @@ import {
   CHAT_VIEW_MODES,
   disabledChatViewModes,
   isFloatingChatViewMode,
+  readRememberedChatViewMode,
+  rememberChatViewMode,
   resolveMountPoint,
 } from '../viewModes';
 
 afterEach(() => {
   document.body.innerHTML = '';
+  window.localStorage.clear();
 });
 
 describe('the modes', () => {
@@ -100,5 +103,29 @@ describe('a mount point', () => {
     expect(resolveMountPoint(undefined)).toBeNull();
     expect(resolveMountPoint('')).toBeNull();
     expect(resolveMountPoint('[[[')).toBeNull();
+  });
+});
+
+describe('the mode a person chose', () => {
+  it('is found again under the host’s key: a chat made draggable opens draggable', () => {
+    expect(readRememberedChatViewMode('k')).toBeUndefined();
+    rememberChatViewMode('k', 'floating-draggable');
+    expect(readRememberedChatViewMode('k')).toBe('floating-draggable');
+    // Another host's key holds its own.
+    expect(readRememberedChatViewMode('other')).toBeUndefined();
+  });
+
+  it('is kept only when it floats: where a sidebar docks is the host’s to keep', () => {
+    rememberChatViewMode('k', 'floating-small');
+    rememberChatViewMode('k', 'sidebar');
+    expect(readRememberedChatViewMode('k')).toBe('floating-small');
+  });
+
+  it('is nothing without a key, and nothing for a value that is not a mode', () => {
+    rememberChatViewMode(undefined, 'floating-draggable');
+    expect(window.localStorage.length).toBe(0);
+    expect(readRememberedChatViewMode(undefined)).toBeUndefined();
+    window.localStorage.setItem('k', 'sideways');
+    expect(readRememberedChatViewMode('k')).toBeUndefined();
   });
 });

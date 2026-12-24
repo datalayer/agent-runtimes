@@ -19,7 +19,7 @@ import {
   type ResizeEdge,
   type ResizeRect,
 } from '../useViewportResize';
-import { resizeHandleSx } from '../ChatFloating';
+import { anchoredResizeEdges, resizeHandleSx } from '../ChatFloating';
 
 const VIEWPORT = { width: 1000, height: 800 };
 const MIN = { width: 320, height: 320 };
@@ -176,5 +176,16 @@ describe('the grips of the draggable chat', () => {
     expect(Number(resizeHandleSx('se').zIndex)).toBeGreaterThan(
       Number(resizeHandleSx('e').zIndex),
     );
+  });
+});
+
+describe('the grips of the small popup', () => {
+  it('are the two borders away from its corner, and the corner between them', () => {
+    expect(anchoredResizeEdges('bottom-right')).toEqual(['n', 'w', 'nw']);
+    expect(anchoredResizeEdges('bottom-left')).toEqual(['n', 'e', 'ne']);
+    expect(anchoredResizeEdges('top-right')).toEqual(['s', 'w', 'sw']);
+    expect(anchoredResizeEdges('top-left')).toEqual(['s', 'e', 'se']);
+    // A popup with no position said sits at the bottom right.
+    expect(anchoredResizeEdges(undefined)).toEqual(['n', 'w', 'nw']);
   });
 });
