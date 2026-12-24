@@ -106,21 +106,33 @@ def _only(names: frozenset[str]) -> Any:
 def _offering(toolset: Any, patterns: tuple[str, ...]) -> Any:
     """A gateway toolset offering the tools a connection's ``only`` names, by name or pattern.
 
-    Under its server's id still: a held call is resumed on the toolset of its server
-    (`held_calls.resume`).
+    Under its server's id still, and called as its server is: a held call, once
+    approved, is made again on the toolset of its server with no model in
+    between (`held_calls.resume`, `direct_call_tool`), and only when it is one
+    of the tools offered here.
     """
     from pydantic_ai.toolsets import FilteredToolset
 
     from agent_runtimes.agents.rules import matches
+
+    def named(name: str) -> bool:
+        return any(matches(name, pattern) for pattern in patterns)
 
     class _Only(FilteredToolset[Any]):
         @property
         def id(self) -> str | None:
             return self.wrapped.id
 
+        async def direct_call_tool(self, name: str, args: dict[str, Any]) -> Any:
+            """The server's own call of a tool this connection offers; any other is refused unmade."""
+            if not named(name):
+                raise ValueError(
+                    f"'{name}' is not a tool this connection to {self.wrapped.id} offers."
+                )
+            return await self.wrapped.direct_call_tool(name, args)
+
     def offered(_ctx: Any, tool: Any) -> bool:
-        name = str(getattr(tool, "name", ""))
-        return any(matches(name, pattern) for pattern in patterns)
+        return named(str(getattr(tool, "name", "")))
 
     return _Only(wrapped=toolset, filter_func=offered)
 

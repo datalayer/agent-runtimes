@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.97
+
+- An approved held call is made again on a connection that offers only some of its server's tools (`only:`): the replay failed there with a technical error.
+
 ## 1.13.96
 
 - `agent` connected to a cloud agent's session is told what waits on an approval, during a turn and at the prompt: a tool approval, a call a policy deferred, a changed tool, and, for an owner, a member's call their organization holds. It says whose session it was asked in, and who settles a call that is not yours to settle.

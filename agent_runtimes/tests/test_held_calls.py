@@ -388,6 +388,66 @@ def test_an_approved_call_is_made_once_with_its_exact_arguments_and_told_to_the_
     assert len(books.calls) == 1
 
 
+def test_an_approved_call_is_made_again_on_a_connection_that_offers_only_some_tools(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A connection declared with `only` is a filtered toolset: the approved call is made on it too.
+
+    Live, a shared agent whose books connection names its tools (`only`) told
+    the person the approved draft had failed: the filter had no call of its
+    server's own (`direct_call_tool`), so the call never left the runtime.
+    """
+    monkeypatch.setattr(
+        datalayer_gateway,
+        "gateway_query",
+        lambda server: {"odoo-accounting": "only=odoo-accounting"}.get(server),
+    )
+    calls: List[tuple[str, Dict[str, Any]]] = []
+
+    async def entered(self: Any) -> Any:
+        return self
+
+    async def left(self: Any, *exc: Any) -> None:
+        return None
+
+    async def call(self: Any, name: str, args: Dict[str, Any]) -> str:
+        calls.append((name, args))
+        return "Draft entry 42 created."
+
+    monkeypatch.setattr(DisplayMCPToolset, "__aenter__", entered)
+    monkeypatch.setattr(DisplayMCPToolset, "__aexit__", left)
+    monkeypatch.setattr(DisplayMCPToolset, "direct_call_tool", call)
+
+    class Server:
+        id = "odoo-accounting"
+
+    (books,) = datalayer_gateway.toolsets_for_the_run(
+        [Server()],
+        "principal-token",
+        in_users_name=frozenset({"odoo-accounting"}),
+        tools_in_users_name={"odoo-accounting": (DRAFT, "odoo_accounting_get_*")},
+        users_token=LEO,
+        conversation="ctx-leo-1",
+        asker=LEO,
+    )
+    assert not isinstance(books, DisplayMCPToolset) and books.id == "odoo-accounting"
+    _hold()
+    held_calls.use_status(_status({"tsk_1": held_calls.APPROVED}))
+    said = asyncio.run(held_calls.resume(LEO, "ctx-leo-1", [books]))
+    assert calls == [(DRAFT, ARGS)]
+    assert "was approved and has now run once" in said and "failed" not in said
+
+    # A tool the connection does not offer is never made through it, approved or not.
+    POST = "odoo_accounting_post_journal_entry"
+    held_calls.remember(
+        LEO, "ctx-leo-1", HeldCall("odoo-accounting", POST, {"entry_id": 42}, "tsk_2")
+    )
+    held_calls.use_status(_status({"tsk_2": held_calls.APPROVED}))
+    said = asyncio.run(held_calls.resume(LEO, "ctx-leo-1", [books]))
+    assert len(calls) == 1
+    assert "when made again it failed" in said and "not a tool this connection" in said
+
+
 def test_two_turns_starting_together_make_the_approved_call_once() -> None:
     _hold()
     held_calls.use_status(_status({"tsk_1": held_calls.APPROVED}))
