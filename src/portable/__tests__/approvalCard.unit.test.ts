@@ -90,3 +90,37 @@ describe('an approval card', () => {
     });
   });
 });
+
+describe('a call an organization holds', () => {
+  it('keeps who asked, whose rule holds it, who answers and on what evidence', () => {
+    const record = normalizeApproval({
+      id: 'h-1',
+      kind: 'step_up',
+      org_uid: 'o-1',
+      requester_uid: 'o-1',
+      asker_uid: 'u-leo',
+      asker_handle: 'leo',
+      layer: 'team',
+      rule: 'approvalPolicy',
+      sentence: 'The team’s rules ask first.',
+      settled_by: 'An owner of the organization, never the person who asked.',
+      server: 'odoo-accounting',
+      resolved_with: { credential: 'pat', client_id: '', ownership: 'iam' },
+    });
+    expect(record).toMatchObject({
+      askerUid: 'u-leo',
+      askerHandle: 'leo',
+      layer: 'team',
+      rule: 'approvalPolicy',
+      sentence: 'The team’s rules ask first.',
+      settledBy: 'An owner of the organization, never the person who asked.',
+      server: 'odoo-accounting',
+      resolvedWith: { credential: 'pat', ownership: 'iam' },
+    });
+    expect(normalizeApproval({ id: 'apr_2' })).toMatchObject({
+      askerUid: '',
+      layer: '',
+      resolvedWith: {},
+    });
+  });
+});

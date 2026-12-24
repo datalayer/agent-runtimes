@@ -57,6 +57,22 @@ export type ApprovalRecord = {
   expiresAt: string;
   orgUid: string;
   teamUid: string;
+  /** The member whose call an organization holds: who asked, never who answers; `''` otherwise. */
+  askerUid?: string;
+  /** Their name, as their token carried it, or `''`. */
+  askerHandle?: string;
+  /** The layer whose rule made a held call ask (`organization`, `team`, `personal`, `agent`), or `''`. */
+  layer?: string;
+  /** That rule (`approvalPolicy`, `definitionChanged`), or `''`. */
+  rule?: string;
+  /** What the Shield said of a held call, in a sentence, or `''`. */
+  sentence?: string;
+  /** Who may answer a held call, in a sentence, or `''`. */
+  settledBy?: string;
+  /** The connection a held call goes to, or `''`. */
+  server?: string;
+  /** Evidence of the credential that answered: `ownership: 'iam'` when the answerer's ownership of the organization was checked. */
+  resolvedWith?: Record<string, string>;
 };
 
 /** An agent's question; a question the gateway holds a call for; a call deferred to whom its policy names. */
@@ -66,6 +82,16 @@ const KINDS: readonly string[] = ['tool', 'step_up', 'deferral'];
 
 function str(value: unknown): string {
   return typeof value === 'string' ? value : value == null ? '' : String(value);
+}
+
+/** The evidence kept with an answer: its words, by name. */
+function evidenceOf(value: unknown): Record<string, string> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>)
+      .filter(([, said]) => typeof said === 'string' && said)
+      .map(([name, said]) => [name, said as string]),
+  );
 }
 
 /** An approval as the server or the `/ws` stream sends it; null without an id. */
@@ -150,6 +176,14 @@ export function normalizeApproval(raw: unknown): ApprovalRecord | null {
     expiresAt: str(rec.expires_at ?? rec.expiresAt),
     orgUid: str(rec.org_uid ?? rec.orgUid),
     teamUid: str(rec.team_uid ?? rec.teamUid),
+    askerUid: str(rec.asker_uid ?? rec.askerUid),
+    askerHandle: str(rec.asker_handle ?? rec.askerHandle),
+    layer: str(rec.layer),
+    rule: str(rec.rule),
+    sentence: str(rec.sentence),
+    settledBy: str(rec.settled_by ?? rec.settledBy),
+    server: str(rec.server),
+    resolvedWith: evidenceOf(rec.resolved_with ?? rec.resolvedWith),
   };
 }
 

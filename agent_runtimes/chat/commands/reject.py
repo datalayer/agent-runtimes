@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Slash command: /reject [id] - Reject a call of this conversation that waits on you."""
+"""Slash command: /reject [id] [note] - Reject a call of this conversation that waits on you."""
 
 from __future__ import annotations
 
@@ -22,15 +22,22 @@ ARGS = (
         name="id",
         description="The call's id or its start (as /approvals lists it); none when one call waits",
     ),
+    CommandArgSpec(
+        name="note",
+        description="A note kept with the decision, after the id",
+    ),
 )
 
 
 def OFFERED(tux: "CliTux") -> bool:
-    """Listed for an agent on Datalayer: a local run asks as it reaches the call."""
-    return bool(getattr(tux, "cloud_runtime", None))
+    """Say whether the chat reads what waits at ai-agents: on Datalayer, or signed in on this machine."""
+    # As /decisions does: a registry built with no chat offers none of them.
+    reads = getattr(tux, "reads_approvals", None)
+    return bool(reads is not None and reads())
 
 
 async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
-    """Reject the call ``argv`` names: the run, or the asker's next turn, is refused it."""
-    await tux.settle_waiting((argv or "").strip(), approve=False)
+    """Reject the call ``argv`` names (its id, then a note if any): the run, or the asker's next turn, is refused it."""
+    ref, _, note = (argv or "").strip().partition(" ")
+    await tux.settle_waiting(ref, approve=False, note=note.strip() or None)
     return None

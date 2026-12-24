@@ -12,6 +12,9 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 - `agent` connected to a cloud agent's session is told what waits on an approval, during a turn and at the prompt: a tool approval, a call a policy deferred, a changed tool, and, for an owner, a member's call their organization holds. It says whose session it was asked in, and who settles a call that is not yours to settle.
 - `/approvals`, `/approve [id]`, `/reject [id]` in the chat; `agent approvals ls` lists held calls too, with who settles each.
 - A person's own approved step-up is made again at their next message (the held calls of `level=personal` are read).
+- Approvals arrive live (one websocket to ai-agents, the list re-read on each event and on reconnection); an organization's owner or security auditor hears its channel with their own key.
+- A held call of one's own goes on by itself once approved, when the prompt is free; a rejection says who and why.
+- `agent approvals watch`, `show <id>`, `ls --all --session --agent`; the card says the arguments, who asked, whose rules hold the call and why, who settles it and when it expires.
 
 ## 1.13.95
 

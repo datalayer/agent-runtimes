@@ -61,6 +61,7 @@ __all__ = [
     "remembered",
     "resume",
     "use_status",
+    "use_whose",
 ]
 
 #: The header the gateway keeps a conversation's holds under (`aarm_gateway.session_key`).
@@ -73,15 +74,86 @@ HELD_META_KEY = "io.datalayer/held"
 APPROVED, DECLINED, PENDING, ACTED = "approved", "declined", "pending", "acted"
 
 
-def held_sentence(tool: str) -> str:
-    """What the model is told of a call the gateway holds."""
-    return (
-        f"'{tool}' was not run: Datalayer holds it for an approval, and nothing "
-        "was changed yet. An owner of the organization, or a person its rules "
-        "name, settles it; the person who asked cannot approve it themselves. "
-        "Say so plainly and do not call it again: how it was settled is told "
-        "at the next turn of this conversation."
+#: Whose a held call is to settle: the person's who asked (a step-up of their
+#: own: a tool that changed since they approved it, or their own rule), or an
+#: organization's owners (its rules, or a team's, hold a member's call).
+OWN, ORGANIZATION = "own", "organization"
+
+_NOT_AGAIN = (
+    "Say so plainly and do not call it again: how it was settled is told "
+    "at the next turn of this conversation."
+)
+
+
+def held_sentence(tool: str, whose: str = "") -> str:
+    """
+    Say what the model is told of a call the gateway holds, by whose it is to settle.
+
+    Parameters
+    ----------
+    tool : str
+        The tool, as the model called it.
+    whose : str
+        :data:`OWN` when the person who asked approves it themselves,
+        :data:`ORGANIZATION` when an organization's owners do, ``""`` when it
+        could not be read: then nobody is named who may not be the one.
+
+    Returns
+    -------
+    str
+        The tool's result, as the model reads it.
+    """
+    head = f"'{tool}' was not run: Datalayer holds it for an approval, and nothing was changed yet. "
+    if whose == OWN:
+        who = (
+            "It is the person's own to approve: the tool changed since they "
+            "approved it, or their own rules ask first. They approve it where "
+            "they are asked: in the terminal chat (`/approve`), with `agent "
+            "approvals approve`, or in Approvals on datalayer.ai. "
+        )
+    elif whose == ORGANIZATION:
+        who = (
+            "The organization's rules hold it: an owner of the organization "
+            "settles it, and the person who asked cannot approve it themselves. "
+        )
+    else:
+        who = (
+            "Whoever its rules name settles it: the person who asked when the "
+            "tool changed or their own rules ask first, an owner of the "
+            "organization when its rules hold it. "
+        )
+    return head + who + _NOT_AGAIN
+
+
+async def _whose_at_ai_agents(bearer: str, task_id: str) -> str:
+    """Read whose a held call is to settle, as ai-agents lists it for the person who asked."""
+    from agent_runtimes.commands.tool_approvals import (
+        LEVEL_ASKED,
+        LEVEL_PERSONAL,
+        ApprovalsClient,
+        _resolve_base_url,
     )
+
+    def read() -> str:
+        client = ApprovalsClient(_resolve_base_url(None), bearer)
+        for level, whose in ((LEVEL_ASKED, ORGANIZATION), (LEVEL_PERSONAL, OWN)):
+            if any(
+                str(hold.get("taskId") or "") == task_id
+                for hold in client.holds(level=level, status="pending", limit=200)
+            ):
+                return whose
+        return ""
+
+    return await asyncio.to_thread(read)
+
+
+#: How it is read whose a held call is; replaced by a test.
+_whose: Dict[str, Callable[[str, str], Awaitable[str]]] = {"of": _whose_at_ai_agents}
+
+
+def use_whose(reader: Optional[Callable[[str, str], Awaitable[str]]]) -> None:
+    """Say who answers whose a held call is: ai-agents, or a test; ``None`` for ai-agents."""
+    _whose["of"] = reader or _whose_at_ai_agents
 
 
 def _task_of(result: Any) -> str:
@@ -131,8 +203,16 @@ class HeldAnswers(httpx.AsyncBaseTransport):
                 extensions=response.extensions,
             )
         tool = str((asked.get("params") or {}).get("name") or "")
+        bearer = request.headers.get("authorization", "")
+        bearer = bearer[7:].strip() if bearer.lower().startswith("bearer ") else ""
+        whose = ""
+        if bearer:
+            try:
+                whose = await _whose["of"](bearer, task)
+            except Exception as error:  # noqa: BLE001 - said without naming who
+                logger.warning("Whose a held call is could not be read: %s", error)
         answer["result"] = {
-            "content": [{"type": "text", "text": held_sentence(tool)}],
+            "content": [{"type": "text", "text": held_sentence(tool, whose)}],
             "isError": True,
             "_meta": {HELD_META_KEY: {"taskId": task}},
         }

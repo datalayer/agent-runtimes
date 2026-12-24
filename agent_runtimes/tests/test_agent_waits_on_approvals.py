@@ -15,7 +15,7 @@ import asyncio
 import io
 import json
 from collections.abc import AsyncIterator
-from typing import Any
+from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 import pytest
@@ -23,6 +23,7 @@ from rich.console import Console
 
 from agent_runtimes.chat.tux import CliTux
 from agent_runtimes.commands import tool_approvals as approvals_command
+from agent_runtimes.commands.approvals_feed import ApprovalsFeed
 from agent_runtimes.transports.clients.ag_ui_client import AGUIClient, AGUIClientError
 
 RUNTIME = "01m6y41j6zyr1bp48q2p2w6ewa"
@@ -52,7 +53,7 @@ def _silent_then_finished(silence: float) -> httpx.MockTransport:
     return httpx.MockTransport(handler)
 
 
-async def _run(client: AGUIClient, **kwargs: Any) -> list[str]:
+async def _run(client: AGUIClient, **kwargs: Any) -> List[str]:
     client._client = httpx.AsyncClient(transport=_silent_then_finished(0.8))
     return [str(event.type) async for event in client.run("hello", **kwargs)]
 
@@ -82,9 +83,11 @@ class FakeApprovals:
         FakeApprovals.decided = []
 
     polls = 2
-    decided: list[tuple[str, bool]] = []
+    decided: List[Tuple[str, bool]] = []
+    #: A token that names nobody: what is listed for it waits on it.
+    me = ""
 
-    def list(self, **_: Any) -> list[dict[str, Any]]:
+    def list(self, **_: Any) -> List[Dict[str, Any]]:
         if self.pending_polls > 0:
             self.pending_polls -= 1
             return [
@@ -93,21 +96,42 @@ class FakeApprovals:
             ]
         return []
 
-    def get(self, approval_id: str) -> dict[str, Any]:
+    def get(self, approval_id: str) -> Dict[str, Any]:
         return {**APPROVAL, "status": "approved"}
 
-    def _held(self, me: str) -> tuple[list[Any], dict[str, Any], list[str]]:
-        """No call is held at the gateway."""
+    def _held(
+        self, me: str, status: Optional[str] = "pending"
+    ) -> Tuple[List[Any], Dict[str, Any], List[str]]:
+        """Say that no call is held at the gateway."""
         return [], {}, []
+
+    def owned_organizations(self) -> List[str]:
+        """Say that the person owns no organization."""
+        return []
+
+    def not_an_owner_of(self, org: str) -> None:
+        """Take what the live line refused."""
 
     # What the chat reads and settles with, as the real client does.
     waiting = approvals_command.ApprovalsClient.waiting
     settle = approvals_command.ApprovalsClient.settle
     became = approvals_command.ApprovalsClient.became
 
-    def decide(self, approval_id: str, *, approve: bool, note: Any) -> dict[str, Any]:
+    def decide(self, approval_id: str, *, approve: bool, note: Any) -> Dict[str, Any]:
         FakeApprovals.decided.append((approval_id, approve))
         return {**APPROVAL, "status": "approved" if approve else "rejected"}
+
+
+class _NoLine:
+    async def __aenter__(self) -> "_NoLine":
+        raise OSError("no line in this test")
+
+    async def __aexit__(self, *_: Any) -> None:
+        return None
+
+
+def _no_line(url: str, token: str) -> _NoLine:
+    return _NoLine()
 
 
 def _tux(monkeypatch: pytest.MonkeyPatch) -> CliTux:
@@ -124,16 +148,20 @@ def _tux(monkeypatch: pytest.MonkeyPatch) -> CliTux:
     )
     tux.scripted = True
     tux.APPROVALS_POLL_SECONDS = 0.05
+    # No live line in this test: the list is read by the clock, as when it is lost.
+    tux._approvals_feed = ApprovalsFeed(
+        "https://ai-agents.test", "TOKEN", opener=_no_line
+    )
     tux.console = Console(file=io.StringIO(), width=200, soft_wrap=True)
     tux._stderr_console = Console(file=io.StringIO(), width=200, soft_wrap=True)
     return tux
 
 
-async def _watch(tux: CliTux) -> list[bool]:
-    """Watch until the approval is decided; what was awaited, poll by poll."""
+async def _watch(tux: CliTux) -> List[bool]:
+    """Watch until the approval is decided, and give what was awaited, poll by poll."""
     stop = asyncio.Event()
     task = asyncio.create_task(tux._watch_cloud_approvals(stop))
-    seen: list[bool] = []
+    seen: List[bool] = []
     for _ in range(40):
         await asyncio.sleep(0.03)
         seen.append(bool(tux._approvals_waiting))

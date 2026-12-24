@@ -302,58 +302,105 @@ Datalayer needs your credentials in the job: set `DATALAYER_API_KEY`. On this ma
 
 ### Tool calls waiting on your approval
 
-When an agent's tool call needs your approval, its run waits until you decide. Decide in the chat, from another shell while the run waits, or after it:
+When an agent's tool call needs an approval, it waits until the person who settles it decides. Decide in the chat, from another shell while the run waits, or after it:
 
 ```bash
-agent approvals ls                       # the calls waiting on you
-agent approvals ls --status all --tool tavily_search
+agent approvals ls                       # the calls that wait, yours and those you may settle
+agent approvals ls --all --session 01M6Y5SE
+agent approvals show 01M6Y0SQ            # one call, whole
+agent approvals watch                    # live, until Ctrl+C
 agent approvals approve 01M6Y0SQ --note "ok for this search"
 agent approvals reject 01M6Y1AA --note "not this file"
 ```
 
 | Command | What it does |
 | --- | --- |
-| `ls` | Lists what waits: your pending approvals (id, tool, agent, when it was asked, and its arguments or the reason), then the calls Datalayer holds — your own calls an organization holds for its owners, which says on whom each waits, and the held calls of an organization you own, which are yours to settle. `--status` takes `approved`, `rejected`, `expired` or `all` (approvals only); `--agent` and `--tool` filter; `--json` prints the records. What could not be read is said under the list. |
-| `approve <id>` | Approves the call; the waiting run goes on with it. A held call runs at the asker's next message in its session. |
+| `ls` | Lists what waits: your pending approvals (id, tool, agent, when it was asked, and its arguments or the reason), then the calls Datalayer holds: your own calls an organization holds for its owners, which says on whom each waits, and the held calls of an organization you own, which are yours to settle. `--all` adds the decided ones, held calls included, with who decided. `--status` takes `approved`, `rejected`, `expired` or `all` (approvals only). `--session <uid>`, `--agent <id, uid or name>` and `--tool` filter. What could not be read is said under the list. |
+| `show <id>` | Says one call whole, waiting or decided: where it stands (on whom it waits, or what it became, by whom, with the note), its kind, its arguments, who asked, in which session, whose rule holds it and why, who settles it, and when it expires. |
+| `watch` | Follows the calls live: prints each call as it comes to wait and what each becomes, until you press Ctrl+C. `--session` and `--agent` narrow it. |
+| `approve <id>` | Approves the call; the waiting run goes on with it. A held call runs at the asker's next message in its session. `--note` is kept with the decision. |
 | `reject <id>` | Rejects the call; the waiting run is refused it, and the agent is told your `--note`. |
+
+`ls`, `show` and `watch` take `--json` (`watch` prints one record a line). An id can be given whole or by its start, as long as it names a single call.
+
+#### What is said of a call
+
+The chat, `show` and `watch` say the same of a call, on plain lines under its name:
+
+```text
+  🔒 odoo__post_invoice waits on your approval (01M6Y9H7K2)
+    amount: 900
+    supplier: ACME
+    Asked by: the agent accountant, for leo (01M6Y2LEO)
+    Session: 01M6Y5SESSION (this conversation)
+    Held by: the organization's rules (rule spend-limit): Over 500 EUR needs an owner.
+    Settled by: An owner of the organization, never the person who asked.
+    Expires: in 28 min
+```
+
+| Line | What it says |
+| --- | --- |
+| Arguments | One a line, whole when short. A long value is cut and says how much is left out. Datalayer hides secrets in them before keeping them. |
+| `Asked by` | The agent, and the person it asked for (`you` when it is your call). |
+| `Session` | The session the call was asked in, and whether it is the conversation you are in. |
+| `Held by` | Whose rule holds the call (the organization's, the team's, your own, or the agent's own policy), the rule, and the reason. A tool that changed since you approved it says so; Datalayer says that the tool changed, not what changed in it. |
+| `Settled by` | Who may decide it, as Datalayer says it. |
+| `Expires` | How long is left to decide. After that the call is refused. |
+
+A call held before Datalayer kept these details shows what there is.
 
 #### In the chat
 
-A chat with an agent on Datalayer — one you started, an agent you picked to open a new session on, a session you resumed, or a session of your agent that somebody else talks in — tells you what waits in that conversation, as it comes to wait:
+A chat tells you what waits in its conversation, as it comes to wait. That is so for an agent you started on Datalayer, an agent you picked to open a new session on, a session you resumed, and a session of your agent that somebody else talks in.
 
 | What waits | What the chat does |
 | --- | --- |
 | The agent's question to you (a tool that needs your approval) | Asks `Approve? [y/N]` during your turn, and your answer goes to the run. |
 | A call the agent's policy deferred | Asks you when the policy names you. Otherwise it says whom the call waits on, and waits with you; you are not offered a decision that is not yours. |
-| A call Datalayer holds because a tool changed since you approved it | Asks you. The turn that asked has ended: once approved, the call runs once, with the same arguments, at your next message in the session. |
-| Your call that an organization's rules hold for its owners | Says it waits on an owner of the organization, and never asks you. When an owner decides, the chat says so; approved, the call runs at your next message in the session. |
-| A member's call that an organization you own holds, in this session | Asks you, as an owner. Approved, it runs at that member's next message. |
+| A call Datalayer holds because a tool changed since you approved it, or because your own rules ask first | Asks you. The turn that asked has ended: once you approve, the chat goes on by itself and the call runs once, with the same arguments. |
+| Your call that an organization's rules hold for its owners | Says it waits on an owner of the organization, and never asks you. When an owner approves, the chat says who did and goes on by itself. When an owner rejects, it says so with their note, and nothing ran. |
+| A member's call that an organization you own holds, in this session | Asks you, as an owner. Approved, it runs in that member's session: at once when their terminal chat is open on it, else at their next message there. Your chat sends nothing in their name. |
 
 While you are at the prompt and no turn of yours runs, the same is printed above the prompt, never into the line you are typing, with the commands that decide it:
 
 | Command | What it does |
 | --- | --- |
-| `/approvals` | Lists what waits in this conversation, and who settles each call. |
-| `/approve [id]` | Approves a call that waits on you. The id, or its start, is needed only when several wait. |
-| `/reject [id]` | Rejects it. |
+| `/approvals` | Lists what waits in this conversation, with what is said of each call and who settles it. |
+| `/approve [id] [note]` | Approves a call that waits on you. The id, or its start, is needed only when several wait, and before a note. |
+| `/reject [id] [note]` | Rejects it. The note is told to whoever asked. |
+
+**Going on by itself.** When your own held call is approved, by you or by an owner, the chat prints `● Approved by an owner of the organization: going on.` and sends the next turn of your session for you; the call is made once at the start of that turn. If you are typing a line, the chat leaves it alone: sending it is that next turn. The chat never does this for a call somebody else asked, and never on `--prompt` lines, where the call runs at your next message.
+
+**The live line.** The chat and `agent approvals watch` hear what waits over a live connection to Datalayer, so a call shows as soon as it is asked or decided. If the connection drops, the chat says so once (`The live line to Datalayer's approvals is lost`), reads the list every few seconds meanwhile, reconnects by itself, and says once when it is back. An owner also hears the held calls of each organization they own. If you are made an owner while a chat is open, it picks that up within a few minutes.
 
 A call of another session of the same agent is shown, and says it is another session. What waits on you for another agent or conversation is only counted (`2 more calls wait on your approval elsewhere`): `agent approvals ls` lists them. If something could not be read, for example because Datalayer did not answer, the chat says what, once, and keeps what it already showed.
 
-An agent on your own machine asks as its run reaches the call (`Approve? [y/N]`), and has no `/approvals`.
+**An agent on your own machine** asks as its run reaches the call (`Approve? [y/N]`). When you are signed in (`datalayer sign in`), its chat also reads what Datalayer holds for the conversation, with the same commands: a call to a tool of Datalayer's that changed since you approved it, or that an organization's rules hold for its owners. Not signed in, the chat has no `/approvals`.
 
 On `--prompt` lines, which ask nothing, `agent` prints the call and how to decide it on standard error, then waits for the decision and prints it:
 
 ```text
   🔒 skill:datalayer-memory-add waits on your approval (01M6Y475W1Q8ATP6WHNN00ZX3D)
-    (skill=datalayer-memory-add)
+    skill: datalayer-memory-add
+    Asked by: the agent default
+    Held by: the agent's own policy
     Approve: agent approvals approve 01M6Y475W1Q8ATP6WHNN00ZX3D   Reject: agent approvals reject 01M6Y475W1Q8ATP6WHNN00ZX3D
     Waiting for your decision…
-    ✓ skill:datalayer-memory-add approved
+    ✓ skill:datalayer-memory-add approved by you
 ```
 
-An id can be given whole or by its start, as long as it names a single pending approval. Only you decide the approvals that wait on you: one that is already decided says so, and nothing changes. These are the same approvals as on the approvals page of datalayer.ai.
+#### Who sees what
 
-A call that the rules of an organization hold, asked by one of its members, is decided by an owner of that organization: `agent approvals approve <id>` or `reject <id>` with your own sign-in or API key, when you own the organization. Datalayer checks that you own it at that moment. Nobody decides their own call, owner or not, and a member who is not an owner is refused.
+| You are | What you see | What you can do |
+| --- | --- | --- |
+| The person who asked, and the call is yours to approve (the agent's question, a tool that changed, your own rules) | The call, asked in your turn or shown above the prompt. | Approve or reject it, in the chat, with `agent approvals`, or on datalayer.ai. |
+| The person who asked, and an organization's rules hold the call | The call, on whom it waits, and what it becomes, with who decided and their note. | Nothing to decide: nobody settles their own call, owner or not. Approved, your chat goes on by itself. |
+| A person the agent's policy names for a deferred call | The call, in the chat of that session, in `ls` and in `watch`. | Approve or reject it. |
+| An owner of the organization whose rules hold a member's call | The call in `ls`, `show` and `watch`, and in the chat when you are in its session. | Approve or reject it, with your own sign-in or API key. Datalayer checks that you own the organization at that moment. |
+| A security auditor of the organization | The same calls as an owner. | Read them. A decision is refused, in Datalayer's own words. |
+| A member who is neither | Your own calls only. | Decide those that wait on you. |
+
+Only the people a call waits on decide it: one that is already decided says so, and nothing changes. These are the same approvals as on the approvals page of datalayer.ai.
 
 ### A new agent
 

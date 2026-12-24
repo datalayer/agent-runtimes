@@ -87,8 +87,11 @@ class Gateway(httpx.AsyncBaseTransport):
         )
 
 
-async def _post(transport: httpx.AsyncBaseTransport, method: str) -> Dict[str, Any]:
-    async with httpx.AsyncClient(transport=transport) as client:
+async def _post(
+    transport: httpx.AsyncBaseTransport, method: str, bearer: str = ""
+) -> Dict[str, Any]:
+    headers = {"Authorization": f"Bearer {bearer}"} if bearer else {}
+    async with httpx.AsyncClient(transport=transport, headers=headers) as client:
         answer = await client.post(
             "https://gateway.test/mcp",
             json={
@@ -111,13 +114,73 @@ def test_a_held_call_answered_with_a_task_becomes_a_held_result_the_sdk_reads() 
     assert result.is_error is True
     assert result.meta == {HELD_META_KEY: {"taskId": "tsk_1"}}
     text = result.content[0].text
-    assert (
-        f"'{DRAFT}' was not run" in text
-        and "the person who asked cannot approve it" in text
-    )
+    # Whose it is was not read (nobody's token): nobody is named who may not be the one.
+    assert f"'{DRAFT}' was not run" in text and "Whoever its rules name" in text
     # As the gateway answers it, the SDK refuses it.
     with pytest.raises(Exception, match="content"):
         _CallToolResultAdapter.validate_python(HELD_WIRE["result"], by_name=False)
+
+
+@pytest.mark.parametrize(
+    "whose,said,unsaid",
+    [
+        (
+            held_calls.ORGANIZATION,
+            "the person who asked cannot approve it themselves",
+            "own to approve",
+        ),
+        (
+            held_calls.OWN,
+            "It is the person's own to approve: the tool changed",
+            "cannot approve it themselves",
+        ),
+    ],
+)
+def test_the_model_is_told_who_settles_a_held_call(
+    whose: str, said: str, unsaid: str
+) -> None:
+    asked: List[tuple[str, str]] = []
+
+    async def reader(bearer: str, task_id: str) -> str:
+        asked.append((bearer, task_id))
+        return whose
+
+    held_calls.use_whose(reader)
+    answer = asyncio.run(_post(HeldAnswers(Gateway(HELD_WIRE)), "tools/call", LEO))
+
+    text = answer["result"]["content"][0]["text"]
+    # Read with the asker's own token, for the task the gateway answered.
+    assert asked == [(LEO, "tsk_1")]
+    assert said in text and unsaid not in text
+    assert "do not call it again" in text
+
+
+def test_whose_a_held_call_is_reads_the_askers_own_lists(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from agent_runtimes.commands import tool_approvals
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        level = request.url.params.get("level")
+        task = {"asked": "tsk_org", "personal": "tsk_own"}[str(level)]
+        return httpx.Response(200, json={"items": [{"id": "h", "taskId": task}]})
+
+    real = tool_approvals.ApprovalsClient.__init__
+
+    def init(self: Any, base_url: str, token: str, **kw: Any) -> None:
+        real(self, base_url, token, transport=httpx.MockTransport(answer))
+
+    monkeypatch.setattr(tool_approvals.ApprovalsClient, "__init__", init)
+    monkeypatch.setattr(
+        tool_approvals, "_resolve_base_url", lambda url: "https://ai-agents.test"
+    )
+
+    async def read(task: str) -> str:
+        return await held_calls._whose_at_ai_agents(LEO, task)
+
+    assert asyncio.run(read("tsk_org")) == held_calls.ORGANIZATION
+    assert asyncio.run(read("tsk_own")) == held_calls.OWN
+    assert asyncio.run(read("tsk_unknown")) == ""
 
 
 @pytest.mark.parametrize(

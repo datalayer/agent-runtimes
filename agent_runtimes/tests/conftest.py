@@ -487,3 +487,26 @@ def _ai_agents_not_asked_for_code() -> Iterator[None]:
     principal.use_code_reader(none)
     yield
     principal.use_code_reader(None)
+
+
+@pytest.fixture(autouse=True)
+def _no_test_asks_ai_agents_whose_a_held_call_is() -> Iterator[None]:
+    """Keep a held call's owner unread in a test, unless the test says who answers.
+
+    A call the gateway holds is said to the model by whose it is to settle,
+    read at ai-agents with the asker's token (`held_calls.use_whose`): a test
+    whose gateway answers a hold would ask the real service.
+
+    Yields
+    ------
+    None
+        Control to the test; after it, ai-agents answers again.
+    """
+    from agent_runtimes.mcp import held_calls
+
+    async def unread(bearer: str, task_id: str) -> str:
+        return ""
+
+    held_calls.use_whose(unread)
+    yield
+    held_calls.use_whose(None)

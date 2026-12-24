@@ -71,6 +71,24 @@ RUNS_WITHOUT_RUNTIME = frozenset(
     }
 )
 
+#: What the prompt answers when the chat takes it back to go on with an
+#: approved call (`CliTux._free_the_prompt`): no line a person can type.
+GO_ON_LINE = "\x00go-on"
+
+#: What the chat sends, in the person's own session, to go on with their own
+#: held call once it is approved: the runtime makes the call at the start of
+#: that turn, and tells the model what happened (`mcp.held_calls.resume`).
+GO_ON_MESSAGE = (
+    "The call held for an approval earlier in this conversation was approved: "
+    "go on with what I asked."
+)
+
+#: What the approvals commands say in a chat that reads none at ai-agents.
+NOT_READ_HERE = (
+    "  On this machine an approval is asked as the run reaches it; sign in "
+    "(`datalayer sign in`) to read here the calls Datalayer holds for this conversation."
+)
+
 #: Where a call that waits on an approval was asked, seen from a conversation
 #: (`CliTux._approval_place`).
 APPROVAL_HERE, APPROVAL_THIS_AGENT, APPROVAL_ELSEWHERE = "here", "agent", "elsewhere"
@@ -147,8 +165,14 @@ class CliTux:
 
     #: How often ai-agents is asked which approvals a cloud run waits on.
     APPROVALS_POLL_SECONDS = 2.0
-    #: How often it is asked at the prompt, when no turn of this terminal runs.
+    #: How often ai-agents is asked which approvals wait, while its live line
+    #: (`approvals_feed`) is lost: during a turn (`APPROVALS_POLL_SECONDS`), and
+    #: at the prompt, when no turn of this terminal runs.
     APPROVALS_IDLE_POLL_SECONDS = 5.0
+    #: How often the list is read again while the live line is up: what
+    #: ai-agents does not push to this person (their own call an organization
+    #: holds, an organization's channel it does not grant).
+    APPROVALS_REREAD_SECONDS = 30.0
 
     def __init__(
         self,
@@ -213,6 +237,16 @@ class CliTux:
         self._approvals_elsewhere: set[str] = set()
         self._approvals_lock = asyncio.Lock()
         self._approvals_follower: Optional["asyncio.Task[None]"] = None
+        #: ai-agents' live line, opened once for the chat (`approvals_feed.ApprovalsFeed`).
+        self._approvals_feed: Any = None
+        #: Whether a chat with an agent on this machine reads ai-agents' approvals; None until asked.
+        self._approvals_local: Optional[bool] = None
+        #: Whether an approved call of this person's own makes the chat go on by
+        #: itself: at the interactive prompt (`chat_loop`), never on prompt lines.
+        self.goes_on = False
+        #: This person's own held calls of this conversation that were approved,
+        #: each with what it became: the chat goes on with them (`_go_on_now`).
+        self._go_on: list[tuple[Any, Any]] = []
         # Piped or redirected, what is printed is not wrapped at a guessed
         # width, so an answer stays one greppable line per line it has.
         self.console = Console(soft_wrap=not sys.stdout.isatty())
@@ -868,6 +902,25 @@ class CliTux:
                 markup=False,
             )
 
+    def reads_approvals(self) -> bool:
+        """Whether this chat reads what waits on an approval at ai-agents.
+
+        A chat with an agent on Datalayer does. A chat with an agent on this
+        machine does once signed in, for a conversation that is a session:
+        the calls Datalayer's gateway holds for it, and the deferrals filed
+        for it (the tool approvals of its own runs are asked by the runtime
+        itself, as the run reaches them).
+        """
+        if self.cloud_runtime:
+            return True
+        if self._approvals_local is None:
+            from agent_runtimes.commands.tool_approvals import _resolve_token
+
+            self._approvals_local = is_session_agui_url(self.agent_url) and bool(
+                _resolve_token(None)
+            )
+        return self._approvals_local
+
     def _approval_place(self, entry: Any) -> str:
         """Where a call that waits was asked, seen from this conversation.
 
@@ -884,7 +937,7 @@ class CliTux:
         # when its token named one.
         agent = str(getattr(self.session, "agent_uid", "") or "")
         of_this_agent = (
-            bool(entry.runtime) and entry.runtime == self.cloud_runtime
+            bool(self.cloud_runtime) and entry.runtime == self.cloud_runtime
         ) or (bool(agent) and entry.agent_uid == agent)
         if not entry.session:
             return APPROVAL_HERE if of_this_agent else APPROVAL_ELSEWHERE
@@ -895,7 +948,11 @@ class CliTux:
     def _approval_lines(
         self, entry: Any, place: str, decide_with: str
     ) -> list[tuple[str, Style]]:
-        """What is said of a call that waits: on whom, where, why, and how it is decided."""
+        """Say a call that waits: on whom, its arguments, who asked and where, whose rule holds it, until when, and how it is decided."""
+        from agent_runtimes.commands.tool_approvals import card_lines
+
+        from .commands.sessions_shared import current_uid
+
         tool = entry.tool or "A tool"
         if entry.settles:
             head = f"  🔒 {tool} waits on your approval ({entry.id})"
@@ -904,20 +961,19 @@ class CliTux:
         lines: list[tuple[str, Style]] = [("", STYLE_MUTED), (head, STYLE_WARNING)]
         if not entry.settles:
             lines.append((f"    It waits on {entry.waits_on}.", STYLE_MUTED))
+        lines += [
+            (f"    {line}", STYLE_MUTED)
+            for line in card_lines(
+                entry, me=self._approvals_me, here=current_uid(self) or ""
+            )
+        ]
         if place == APPROVAL_THIS_AGENT:
             lines.append(
                 (
-                    f"    Asked in another session of this agent ({entry.session}), "
-                    "not in this conversation.",
+                    "    That is another session of this agent, not this conversation.",
                     STYLE_MUTED,
                 )
             )
-        if entry.kind == "deferral":
-            why = f": {entry.reason}" if entry.reason else ""
-            lines.append((f"    Its policy deferred the call{why}", STYLE_MUTED))
-        preview = self._approval_preview(entry.args)
-        if preview:
-            lines.append((f"    ({preview})", STYLE_MUTED))
         if entry.held:
             lines.append(
                 (
@@ -939,19 +995,37 @@ class CliTux:
             )
         return lines
 
+    def _goes_on_by_itself(self, entry: Any, place: str) -> bool:
+        """Whether an approved call is this person's own held call of this conversation, at a prompt that can go on.
+
+        The chat then makes the turn go on (`_go_on_now`). Never for a call
+        somebody else asked — an owner deciding for a member sends nothing in
+        the member's name — nor on ``agent --prompt`` lines, whose next line
+        is the person's to write.
+        """
+        from agent_runtimes.commands.tool_approvals import (
+            APPROVAL_SOURCE,
+            LEVEL_ASKED,
+        )
+
+        own = entry.level == LEVEL_ASKED or entry.source == APPROVAL_SOURCE
+        return self.goes_on and entry.held and own and place == APPROVAL_HERE
+
     def _approval_decided_lines(
-        self, entry: Any, place: str, status: str, note: str = ""
+        self, entry: Any, place: str, became: Any
     ) -> list[tuple[str, Style]]:
-        """What is said once a call that waited is decided, and how it goes on."""
+        """Say what a call that waited became, who decided, and how it goes on."""
         from agent_runtimes.commands.tool_approvals import (
             APPROVAL_SOURCE,
             LEVEL_ASKED,
         )
 
         tool = entry.tool or "The tool call"
-        if status == "approved":
-            lines = [(f"    ✓ {tool} approved", STYLE_ACCENT)]
-            if entry.held:
+        who = became.by_words(self._approvals_me)
+        by = f" by {who}" if who else ""
+        if became.status == "approved":
+            lines = [(f"    ✓ {tool} approved{by}", STYLE_ACCENT)]
+            if entry.held and not self._goes_on_by_itself(entry, place):
                 # The asker's own call (theirs the organization holds, or a
                 # step-up of their own): made again at their next turn.
                 own = entry.level == LEVEL_ASKED or entry.source == APPROVAL_SOURCE
@@ -967,9 +1041,9 @@ class CliTux:
                     )
                 )
             return lines
-        said = f": {note}" if note else ""
-        lines = [(f"    ✗ {tool} {status or 'decided'}{said}", STYLE_ERROR)]
-        if entry.held and status in ("rejected", "expired"):
+        said = f": {became.note}" if became.note else ""
+        lines = [(f"    ✗ {tool} {became.status or 'decided'}{by}{said}", STYLE_ERROR)]
+        if entry.held and became.status in ("rejected", "expired"):
             lines.append(
                 ("    It did not run, and nothing was changed.", STYLE_MUTED),
             )
@@ -998,30 +1072,47 @@ class CliTux:
             return True
         if self._approvals_refused:
             return False
+        from agent_runtimes.commands import approvals_feed
         from agent_runtimes.commands.tool_approvals import (
             ApprovalsClient,
             _resolve_base_url,
             _resolve_token,
         )
-        from agent_runtimes.sessions.said import uid_of_token
 
         try:
-            token = _resolve_token(None)
-            self._approvals_client = ApprovalsClient(_resolve_base_url(None), token)
+            base_url, token = _resolve_base_url(None), _resolve_token(None)
+            client = ApprovalsClient(base_url, token)
         except Exception as error:  # noqa: BLE001 - said once, the chat goes on
             self._approvals_refused = True
-            await say(
-                [
-                    (
-                        f"  The approvals this conversation may wait on cannot be read: {error}",
-                        STYLE_MUTED,
-                    )
-                ]
-            )
+            if self.cloud_runtime:
+                await say(
+                    [
+                        (
+                            f"  The approvals this conversation may wait on cannot be read: {error}",
+                            STYLE_MUTED,
+                        )
+                    ]
+                )
             return False
-        # Who reads: what tells a call they settle from one they only asked.
-        self._approvals_me = uid_of_token(token)
+        # Who reads, as IAM says it: what tells a call they settle from one
+        # they only asked. Asked once for the chat.
+        self._approvals_me = await asyncio.to_thread(lambda: str(client.me))
+        if self._approvals_feed is None:
+            self._approvals_feed = approvals_feed.ApprovalsFeed(
+                base_url,
+                token,
+                channels=lambda: [
+                    approvals_feed.organization_channel(org)
+                    for org in client.owned_organizations()
+                ],
+            )
+        self._approvals_client = client
         return True
+
+    def _decided(self, entry: Any, place: str, became: Any) -> None:
+        """Remember an approved call of this person's own, held in this conversation: the chat goes on with it."""
+        if became.status == "approved" and self._goes_on_by_itself(entry, place):
+            self._go_on.append((entry, became))
 
     async def _approvals_round(self, *, ask: bool, say: Any) -> None:
         """Read once what waits, and say what is new, asked or decided.
@@ -1038,7 +1129,11 @@ class CliTux:
         never asked. What waits elsewhere is counted, never said as this
         conversation's. A route that refuses is said once, in its own words.
         """
-        from agent_runtimes.commands.tool_approvals import ApprovalsError
+        from agent_runtimes.commands.tool_approvals import (
+            APPROVAL_SOURCE,
+            ApprovalsError,
+            Became,
+        )
 
         client = self._approvals_client
         entries, unread = await asyncio.to_thread(client.waiting, self._approvals_me)
@@ -1051,6 +1146,15 @@ class CliTux:
         pending: set[str] = set()
         for entry in entries:
             pending.add(entry.id)
+            if (
+                not self.cloud_runtime
+                and entry.source == APPROVAL_SOURCE
+                and entry.kind == "tool"
+                and not entry.held
+            ):
+                # An agent on this machine asks its own tool approvals as its
+                # run reaches them (`_watch_approvals`): not twice.
+                continue
             place = self._approval_place(entry)
             if place == APPROVAL_ELSEWHERE:
                 if entry.settles:
@@ -1083,14 +1187,17 @@ class CliTux:
             self._approvals_said.pop(entry.id, None)
             self._approvals_waiting.discard(entry.id)
             pending.discard(entry.id)
-            await say(self._approval_decided_lines(entry, place, status))
+            became = Became(status, by=self._approvals_me)
+            self._decided(entry, place, became)
+            await say(self._approval_decided_lines(entry, place, became))
         if not unread:
             # Decided since, by anyone it waits on: said, and no longer waited on.
             for approval_id in [i for i in self._approvals_said if i not in pending]:
                 entry, place = self._approvals_said.pop(approval_id)
                 self._approvals_waiting.discard(approval_id)
-                status, note = await asyncio.to_thread(client.became, entry)
-                await say(self._approval_decided_lines(entry, place, status, note))
+                became = await asyncio.to_thread(client.became, entry)
+                self._decided(entry, place, became)
+                await say(self._approval_decided_lines(entry, place, became))
         if elsewhere - self._approvals_elsewhere:
             count = len(elsewhere)
             await say(
@@ -1122,6 +1229,41 @@ class CliTux:
         )
         return elsewhere
 
+    async def _follow_feed(
+        self,
+        *,
+        ask: Any,
+        say: Any,
+        lost_every: float,
+        stop: Optional[asyncio.Event] = None,
+    ) -> None:
+        """Read what waits when ai-agents' live line says something changed (`approvals_feed.follow`).
+
+        The list is read at once, at each connection, at each change, and at
+        a modest interval for what is not pushed to this person; every
+        ``lost_every`` seconds while the line is lost, which is said once,
+        as is its coming back.
+        """
+        from agent_runtimes.commands.approvals_feed import follow
+
+        async def read() -> None:
+            async with self._approvals_lock:
+                await self._approvals_round(ask=ask(), say=say)
+            self._free_the_prompt()
+
+        async def said(sentence: str) -> None:
+            await say([(f"  {sentence}", STYLE_MUTED)])
+
+        await follow(
+            self._approvals_feed,
+            read,
+            said,
+            live_every=self.APPROVALS_REREAD_SECONDS,
+            lost_every=lost_every,
+            stop=stop,
+            refused=self._approvals_client.not_an_owner_of,
+        )
+
     async def _watch_cloud_approvals(self, stop_event: asyncio.Event) -> None:
         """Background task of a turn: what waits on an approval, from ai-agents.
 
@@ -1131,22 +1273,33 @@ class CliTux:
         ``agent --prompt`` lines ask nothing: the call is said with the
         commands that decide it, and waited for, and its decision is said when
         it comes — from ``agent approvals``, the approvals page of
-        datalayer.ai, or anyone it waits on.
+        datalayer.ai, or anyone it waits on. Once the turn is over, what it
+        left held is read a last time on those lines, which have no prompt
+        to read it at.
         """
         if not await self._approvals_ready(self._say_now):
             return
-        while not stop_event.is_set():
+        await self._follow_feed(
+            ask=self._can_ask,
+            say=self._say_now,
+            lost_every=self.APPROVALS_POLL_SECONDS,
+            stop=stop_event,
+        )
+        if not self.goes_on:
             async with self._approvals_lock:
-                await self._approvals_round(ask=self._can_ask(), say=self._say_now)
-            try:
-                await asyncio.wait_for(
-                    stop_event.wait(), timeout=self.APPROVALS_POLL_SECONDS
-                )
-            except asyncio.TimeoutError:
-                pass
+                await self._approvals_round(ask=False, say=self._say_now)
+
+    async def _watch_turn_approvals(self, stop_event: asyncio.Event) -> None:
+        """Watch, for a turn, what waits on an approval: on this machine's runtime, and at ai-agents."""
+        watchers = []
+        if not self.cloud_runtime:
+            watchers.append(self._watch_approvals(stop_event))
+        if self.reads_approvals():
+            watchers.append(self._watch_cloud_approvals(stop_event))
+        await asyncio.gather(*watchers)
 
     def follow_approvals(self) -> None:
-        """At the prompt of a cloud agent, keep reading what waits (`_follow_approvals`).
+        """At the prompt, keep reading what waits (`_follow_approvals`).
 
         A call may come to wait while nobody here is in a turn: another
         person's turn in a session of the agent this person owns, a deferral
@@ -1154,7 +1307,7 @@ class CliTux:
         settled meanwhile. One reader, started once and again after each turn
         (a turn reads for itself, and asks).
         """
-        if not self.cloud_runtime or self.scripted:
+        if self.scripted or not self.reads_approvals():
             return
         if self._approvals_follower is None or self._approvals_follower.done():
             self._approvals_follower = asyncio.create_task(self._follow_approvals())
@@ -1163,10 +1316,11 @@ class CliTux:
         """Say above the prompt what comes to wait, and what is decided; decided with ``/approve`` and ``/reject``."""
         if not await self._approvals_ready(self._say_above_prompt):
             return
-        while True:
-            async with self._approvals_lock:
-                await self._approvals_round(ask=False, say=self._say_above_prompt)
-            await asyncio.sleep(self.APPROVALS_IDLE_POLL_SECONDS)
+        await self._follow_feed(
+            ask=lambda: False,
+            say=self._say_above_prompt,
+            lost_every=self.APPROVALS_IDLE_POLL_SECONDS,
+        )
 
     async def _stop_following_approvals(self) -> None:
         """A turn starts: its own watcher reads from here on."""
@@ -1174,6 +1328,45 @@ class CliTux:
         if follower is not None:
             follower.cancel()
             await asyncio.gather(follower, return_exceptions=True)
+
+    def _free_the_prompt(self) -> None:
+        """Hand the prompt back when the chat has a held call to go on with, and nothing is being typed.
+
+        A line being typed is left alone: sent, it is this person's next
+        turn of the session, which makes the approved call by itself.
+        """
+        if not self._go_on:
+            return
+        app = getattr(self.prompt_session, "app", None)
+        if app is None or not app.is_running or app.current_buffer.text:
+            return
+        app.exit(result=GO_ON_LINE)
+
+    async def _go_on_now(self) -> None:
+        """Go on with this person's own held calls that were approved: say by whom, and send the next turn.
+
+        The runtime makes each approved call once, with the same arguments,
+        at the start of the asker's next turn of the session
+        (`mcp.held_calls.resume`): this is that turn, sent in the person's own
+        session by their own terminal, and said as such.
+        """
+        settled, self._go_on = self._go_on, []
+        who = list(
+            dict.fromkeys(
+                became.by_words(self._approvals_me) or "who settles it"
+                for _, became in settled
+            )
+        )
+        tools = ", ".join(
+            dict.fromkeys(entry.tool or "the call" for entry, _ in settled)
+        )
+        self.status_console.print(
+            f"● Approved by {' and '.join(who)}: going on. ({tools})",
+            style=STYLE_ACCENT,
+            markup=False,
+            highlight=False,
+        )
+        await self.run_turn(GO_ON_MESSAGE)
 
     async def approvals_now(self) -> bool:
         """Read again what waits, for ``/approvals``, ``/approve`` and ``/reject``; whether it was read."""
@@ -1183,20 +1376,20 @@ class CliTux:
             await self._approvals_round(ask=False, say=self._say_now)
         return True
 
-    async def settle_waiting(self, ref: str, *, approve: bool) -> None:
+    async def settle_waiting(
+        self, ref: str, *, approve: bool, note: Optional[str] = None
+    ) -> None:
         """``/approve`` and ``/reject``: settle the one call of this conversation that ``ref`` names.
 
         ``ref`` is an id or its start; none is needed when one call waits.
         Only what the person settles is offered: a call that waits on somebody
-        else says on whom.
+        else says on whom. ``note`` is kept with the decision, and told to
+        whoever asked.
         """
-        from agent_runtimes.commands.tool_approvals import ApprovalsError
+        from agent_runtimes.commands.tool_approvals import ApprovalsError, Became
 
-        if not self.cloud_runtime:
-            self.status_console.print(
-                "  On this machine an approval is asked as the run reaches it.",
-                style=STYLE_MUTED,
-            )
+        if not self.reads_approvals():
+            self.status_console.print(NOT_READ_HERE, style=STYLE_MUTED, markup=False)
             return
         if not await self.approvals_now():
             return
@@ -1238,14 +1431,16 @@ class CliTux:
         async with self._approvals_lock:
             try:
                 status = await asyncio.to_thread(
-                    self._approvals_client.settle, entry, approve=approve, note=None
+                    self._approvals_client.settle, entry, approve=approve, note=note
                 )
             except ApprovalsError as error:
                 say(f"  {error}", style=STYLE_MUTED, markup=False)
                 return
             self._approvals_said.pop(entry.id, None)
             self._approvals_waiting.discard(entry.id)
-            await self._say_now(self._approval_decided_lines(entry, place, status))
+            became = Became(status, note or "", by=self._approvals_me)
+            self._decided(entry, place, became)
+            await self._say_now(self._approval_decided_lines(entry, place, became))
 
     async def _ask_approve(self) -> bool:
         """Ask whether to approve the tool call, ``No`` by default.
@@ -1442,10 +1637,11 @@ class CliTux:
             # The reader of the prompt stops: this turn's reads, and asks.
             await self._stop_following_approvals()
             self._approvals_waiting.clear()
+            # This turn is the asker's next one: the runtime makes, at its
+            # start, the held calls approved before it.
+            self._go_on.clear()
             approval_task = asyncio.create_task(
-                self._watch_cloud_approvals(approval_stop)
-                if self.cloud_runtime
-                else self._watch_approvals(approval_stop)
+                self._watch_turn_approvals(approval_stop)
             )
 
             # The answer's text, drawn as Markdown while it streams; held on
@@ -1587,12 +1783,12 @@ class CliTux:
             await _clear_waiting_indicator(show_bullet=False)
             answer.end()
 
-            # Stop the approval watcher now that the run is complete.
+            # Stop the approval watcher now that the run is complete: it is
+            # left a moment to say what the turn left held, then put away.
             approval_stop.set()
-            approval_task.cancel()
             try:
-                await approval_task
-            except (asyncio.CancelledError, Exception):
+                await asyncio.wait_for(approval_task, timeout=2.0)
+            except (asyncio.TimeoutError, asyncio.CancelledError, Exception):
                 pass
 
             self.console.print()
@@ -1929,8 +2125,13 @@ class CliTux:
         comes back: one broken command does not end the chat, nor ask to
         pause the agent as leaving does.
         """
+        self.goes_on = True
         while self.running:
             try:
+                if self._go_on:
+                    # This person's own held call was approved: the chat goes on.
+                    await self._go_on_now()
+                    continue
                 # Both ends stay live: whatever happened in the browser since
                 # the last prompt is shown before this one is drawn.
                 await self._show_foreign_turns()
@@ -1939,6 +2140,8 @@ class CliTux:
                 # What comes to wait on an approval while nobody here is in a turn.
                 self.follow_approvals()
                 user_input = await self.show_prompt()
+                if user_input == GO_ON_LINE:
+                    continue
 
                 await self.run_turn(user_input)
 
