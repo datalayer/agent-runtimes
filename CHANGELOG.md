@@ -7,6 +7,11 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.94
+
+- `agent stages rehearse --cloud`: a person lists only the holds they asked; nobody lists an organization's with a key that names none. An owner still settles another person's hold by its id.
+- Designer: a composition directive (`!replace`) in rules, UI and tests is no part.
+
 ## 1.13.93
 
 - `agent stages rehearse --cloud`: each person's conversation is a session of theirs on the runtime, opened with their own token (`--persona-token`, `--sessions-address`); no task grant is minted and no turn goes over A2A. Decisions are read from the gateway's audit, holds from approvals. `--address` and `--persona-key` are gone.
