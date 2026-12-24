@@ -7,6 +7,12 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.96
+
+- `agent` connected to a cloud agent's session is told what waits on an approval, during a turn and at the prompt: a tool approval, a call a policy deferred, a changed tool, and, for an owner, a member's call their organization holds. It says whose session it was asked in, and who settles a call that is not yours to settle.
+- `/approvals`, `/approve [id]`, `/reject [id]` in the chat; `agent approvals ls` lists held calls too, with who settles each.
+- A person's own approved step-up is made again at their next message (the held calls of `level=personal` are read).
+
 ## 1.13.95
 
 - Benchmark Stages: a turn failed on its words quotes what the agent said; a refused case checks that the answer names the organization. An owner of the organization settles a held call with their own key.

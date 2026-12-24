@@ -45,6 +45,12 @@ class FakeAiAgents:
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
         assert request.headers["Authorization"] == "Bearer TOKEN"
+        if request.url.path.endswith("/memberships"):
+            # IAM: this person belongs to no organization.
+            return httpx.Response(200, json={"memberships": []})
+        if request.url.path.endswith("/server/approvals"):
+            # The gateway holds no call of theirs.
+            return httpx.Response(200, json={"items": []})
         path = request.url.path.removeprefix("/api/ai-agents/v1/tool-approvals")
         if request.method == "GET" and path == "":
             status = request.url.params.get("status")

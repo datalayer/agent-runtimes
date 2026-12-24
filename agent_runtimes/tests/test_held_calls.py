@@ -459,4 +459,58 @@ def test_ai_agents_holds_read_by_task(monkeypatch: pytest.MonkeyPatch) -> None:
         "tsk_3": held_calls.DECLINED,
         "tsk_4": held_calls.ACTED,
     }
-    assert listed == [{"level": "asked", "limit": "200"}]
+    # The person's own holds, their calls an organization holds, and — one of
+    # their own still pending — the approvals that may have answered it.
+    assert listed == [
+        {"level": "personal", "limit": "200"},
+        {"level": "asked", "limit": "200"},
+        {"limit": "200"},
+    ]
+
+
+def test_a_step_up_the_person_answered_is_read_off_its_approval(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A person's own step-up (a changed tool) keeps a pending hold until the
+    call is made again: what they answered is its tool approval's status."""
+    from agent_runtimes.commands import tool_approvals
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/tool-approvals"):
+            return httpx.Response(
+                200,
+                json={
+                    "approvals": [
+                        {"id": "a1", "task_id": "tsk_1", "status": "approved"},
+                        {"id": "a2", "task_id": "tsk_2", "status": "rejected"},
+                        {"id": "a3", "task_id": "tsk_3", "status": "pending"},
+                    ]
+                },
+            )
+        if request.url.params.get("level") == "asked":
+            return httpx.Response(200, json={"items": []})
+        return httpx.Response(
+            200,
+            json={
+                "items": [
+                    {"id": f"h{n}", "taskId": f"tsk_{n}", "status": "pending"}
+                    for n in (1, 2, 3)
+                ]
+            },
+        )
+
+    real = tool_approvals.ApprovalsClient.__init__
+
+    def init(self: Any, base_url: str, token: str, **kw: Any) -> None:
+        real(self, base_url, token, transport=httpx.MockTransport(answer))
+
+    monkeypatch.setattr(tool_approvals.ApprovalsClient, "__init__", init)
+    monkeypatch.setattr(
+        tool_approvals, "_resolve_base_url", lambda url: "https://ai-agents.test"
+    )
+    states = asyncio.run(held_calls._ask_ai_agents(LEO, ["tsk_1", "tsk_2", "tsk_3"]))
+    assert states == {
+        "tsk_1": held_calls.APPROVED,
+        "tsk_2": held_calls.DECLINED,
+        "tsk_3": held_calls.PENDING,
+    }

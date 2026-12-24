@@ -199,26 +199,60 @@ def forget_held() -> None:
 
 
 async def _ask_ai_agents(bearer: str, task_ids: Sequence[str]) -> Dict[str, str]:
-    """Each task's hold as ai-agents lists the calls this person asked."""
+    """Each task's hold as ai-agents lists them for this person.
+
+    Their calls an organization holds for its owners (``asked``), and the
+    holds that are their own (``personal``): a step-up they answer themselves
+    (a tool whose definition changed). The gateway reads the answer to one of
+    those off its approval when the call is made again, so its hold still
+    reads pending once answered: what the person answered is read off the
+    tool approval that asked it, by its task.
+    """
     from agent_runtimes.commands.tool_approvals import (
+        LEVEL_ASKED,
+        LEVEL_PERSONAL,
         ApprovalsClient,
+        ApprovalsError,
         _resolve_base_url,
     )
 
-    def read() -> List[Dict[str, Any]]:
-        return ApprovalsClient(_resolve_base_url(None), bearer).holds(
-            level="asked", status=None, limit=200
-        )
+    def read() -> tuple[List[Dict[str, Any]], Dict[str, str]]:
+        client = ApprovalsClient(_resolve_base_url(None), bearer)
+        own = client.holds(level=LEVEL_PERSONAL, status=None, limit=200)
+        holds = [*client.holds(level=LEVEL_ASKED, status=None, limit=200), *own]
+        answered: Dict[str, str] = {}
+        if any(
+            str(hold.get("taskId") or "") in task_ids
+            and str(hold.get("status") or "") == "pending"
+            for hold in own
+        ):
+            try:
+                answered = {
+                    str(record.get("task_id")): str(record.get("status") or "")
+                    for record in client.list(status=None, limit=200)
+                    if record.get("task_id")
+                }
+            except ApprovalsError as refused:
+                # Not read: the call stays held, and is read again next turn.
+                logger.warning("A step-up's approval could not be read: %s", refused)
+        return holds, answered
 
+    holds, answered = await asyncio.to_thread(read)
     states: Dict[str, str] = {}
-    for item in await asyncio.to_thread(read):
+    for item in holds:
         task = str(item.get("taskId") or "")
         if task not in task_ids:
             continue
         status = str(item.get("status") or "")
         outcome = str((item.get("resolution") or {}).get("outcome") or "")
         if status == "pending":
-            states[task] = PENDING
+            answer = answered.get(task, "pending")
+            if answer in ("approved", "approved_with_changes"):
+                states[task] = APPROVED
+            elif answer in ("rejected", "expired"):
+                states[task] = DECLINED
+            else:
+                states[task] = PENDING
         elif status in ("claimed", "consumed"):
             # Another call acted on it already: it is not made again.
             states[task] = ACTED

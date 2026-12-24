@@ -71,6 +71,8 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
         "Sessions",
         ("sessions", "pause", "resume", "transfer", "swap"),
     ),
+    # What waits on an approval in this conversation, and its decision.
+    ("Approvals", ("approvals", "approve", "reject")),
     ("Context", ("context", "export")),
     (
         "Agents",
@@ -154,6 +156,8 @@ def build_registry(
     from . import (
         about,
         agents,
+        approvals,
+        approve,
         browser,
         browser_document,
         browser_notebook,
@@ -170,6 +174,7 @@ def build_registry(
         mcp_servers,
         models,
         pause,
+        reject,
         resume,
         sessions,
         skills,
@@ -219,6 +224,10 @@ def build_registry(
         resume,
         transfer,
         swap,
+        # What waits on an approval here, and its decision.
+        approvals,
+        approve,
+        reject,
     ]
 
     # Conditionally add egg commands

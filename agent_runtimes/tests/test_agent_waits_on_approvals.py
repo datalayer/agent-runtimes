@@ -96,6 +96,15 @@ class FakeApprovals:
     def get(self, approval_id: str) -> dict[str, Any]:
         return {**APPROVAL, "status": "approved"}
 
+    def _held(self, me: str) -> tuple[list[Any], dict[str, Any], list[str]]:
+        """No call is held at the gateway."""
+        return [], {}, []
+
+    # What the chat reads and settles with, as the real client does.
+    waiting = approvals_command.ApprovalsClient.waiting
+    settle = approvals_command.ApprovalsClient.settle
+    became = approvals_command.ApprovalsClient.became
+
     def decide(self, approval_id: str, *, approve: bool, note: Any) -> dict[str, Any]:
         FakeApprovals.decided.append((approval_id, approve))
         return {**APPROVAL, "status": "approved" if approve else "rejected"}

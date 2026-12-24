@@ -20,7 +20,8 @@ from __future__ import annotations
 
 import json
 import os
-from typing import Any, Dict, List, Optional
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 import typer
@@ -42,8 +43,167 @@ API_PATH = "/api/ai-agents/v1/tool-approvals"
 HOLDS_PATH = "/api/ai-agents/v1/server/approvals"
 
 
+#: Where something that waits is read and settled: ai-agents' tool approvals, or the gateway's holds.
+APPROVAL_SOURCE, HOLD_SOURCE = "approval", "hold"
+
+#: The levels a person's own sign-in reads the gateway's holds at: their own,
+#: their own calls an organization holds for its owners (read, never settled),
+#: and the held calls of an organization they own, named by its uid (``?org=``):
+#: ai-agents asks IAM whether they own it now, and refuses anybody else.
+LEVEL_PERSONAL, LEVEL_ASKED, LEVEL_ORGANIZATION = "personal", "asked", "organization"
+
+#: Where IAM says the organizations a person belongs to.
+MEMBERSHIPS_PATH = "/api/iam/v1/memberships"
+
+
 class ApprovalsError(Exception):
-    """An approval could not be read or decided; the message says why."""
+    """An approval could not be read or decided; the message says why, ``status`` the answer's code (0 for none)."""
+
+    def __init__(self, message: str, *, status: int = 0) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+@dataclass(frozen=True)
+class Waiting:
+    """One call that waits for a person, wherever it waits.
+
+    An approval of ai-agents (``tool``, the agent's own question, the face of
+    a step-up of the gateway included; ``deferral``, a call the agent's policy
+    deferred on its runtime) or a call the MCP gateway holds (``step_up``,
+    ``deferral``). ``settles`` says whether the person reading may decide it;
+    ``held`` that the gateway holds it, so the turn that asked has ended and
+    the call is made again at the asker's next turn of its session.
+    """
+
+    id: str
+    source: str
+    kind: str
+    tool: str
+    args: Dict[str, Any]
+    reason: str
+    agent: str
+    runtime: str
+    session: str
+    resolvers: Tuple[str, ...]
+    settles: bool
+    held: bool
+    #: Held for an organization's owners.
+    organization: bool = False
+    #: The level a hold was read at, and for an organization's its uid, to read it again once settled.
+    level: str = ""
+    org: str = ""
+    #: When it was asked, as its store says it.
+    created: str = ""
+    #: The agent a held call was asked by, by its uid, when its token named one.
+    agent_uid: str = ""
+
+    @property
+    def waits_on(self) -> str:
+        """Whom it waits on, in words, for a person who may not settle it."""
+        named = [entry for entry in self.resolvers if entry != "organization_owner"]
+        if self.organization or "organization_owner" in self.resolvers:
+            return "an owner of the organization" + (
+                f", or {', '.join(named)}" if named else ""
+            )
+        if named:
+            return ", ".join(named)
+        return "nobody its policy names (it is denied when its time runs out)"
+
+
+def session_of_hold(hold: Dict[str, Any]) -> str:
+    """The agent session a hold was asked in (``agent:<person>:<session>``), or ``""``."""
+    kind, _, rest = str(hold.get("session") or "").partition(":")
+    return rest.partition(":")[2] if kind == "agent" else ""
+
+
+def _named(me: str, resolvers: Tuple[str, ...]) -> bool:
+    return bool(me) and (me in resolvers or f"user:{me}" in resolvers)
+
+
+def waiting_of_approval(
+    record: Dict[str, Any], me: str, holds_by_task: Dict[str, Dict[str, Any]]
+) -> Waiting:
+    """A tool approval of ai-agents as a :class:`Waiting`, for the person ``me`` (a uid, ``""`` unknown)."""
+    kind = str(record.get("kind") or "tool")
+    resolvers = tuple(str(entry) for entry in record.get("resolvers") or [])
+    hold = holds_by_task.get(str(record.get("task_id") or "")) or {}
+    return Waiting(
+        id=str(record.get("id") or ""),
+        source=APPROVAL_SOURCE,
+        kind=kind,
+        tool=str(record.get("tool_name") or ""),
+        args=dict(record.get("tool_args") or {}),
+        reason=str(record.get("reason") or ""),
+        agent=str(record.get("agent_id") or ""),
+        runtime=str(record.get("runtime_name") or ""),
+        session=str(record.get("session_uid") or "") or session_of_hold(hold),
+        resolvers=resolvers,
+        # A deferral is settled by whom its policy names, and nobody else; any
+        # other approval listed for a person waits on them.
+        settles=_named(me, resolvers) if kind == "deferral" else True,
+        held=bool(hold),
+        created=str(record.get("created_at") or ""),
+    )
+
+
+def waiting_of_hold(
+    hold: Dict[str, Any], me: str, level: str, org: str = ""
+) -> Waiting:
+    """A call the gateway holds as a :class:`Waiting`, read at ``level`` by the person ``me``.
+
+    At ``organization`` it was read as an owner of ``org``, who settles it:
+    all but their own call, which no asker settles.
+    """
+    step_up = str(hold.get("kind") or "") == "step_up"
+    resolvers = tuple(str(entry) for entry in hold.get("resolvers") or [])
+    own_call = bool(me) and str(hold.get("askerUid") or "") == me
+    if level == LEVEL_ASKED or own_call:
+        # The person whose call an organization holds never settles it.
+        settles = False
+    elif level == LEVEL_ORGANIZATION:
+        settles = True
+    elif step_up:
+        settles = bool(me) and str(hold.get("userUid") or "") == me
+    else:
+        settles = _named(me, resolvers) or (
+            not resolvers
+            and not hold.get("orgUid")
+            and bool(me)
+            and str(hold.get("userUid") or "") == me
+        )
+    return Waiting(
+        id=str(hold.get("id") or ""),
+        source=HOLD_SOURCE,
+        kind="step_up" if step_up else "deferral",
+        tool=str(hold.get("tool") or hold.get("title") or ""),
+        args={},
+        reason="" if step_up else str(hold.get("reason") or ""),
+        agent=str(hold.get("agentName") or hold.get("agentUid") or ""),
+        runtime="",
+        session=session_of_hold(hold),
+        resolvers=resolvers,
+        settles=settles,
+        held=True,
+        organization=level != LEVEL_PERSONAL or own_call,
+        level=level,
+        org=org,
+        created=str(hold.get("createdAt") or ""),
+        agent_uid=str(hold.get("agentUid") or ""),
+    )
+
+
+def status_of_hold(hold: Dict[str, Any]) -> Tuple[str, str]:
+    """What a hold became, as an approval reads (``approved``, ``rejected``, ``expired``, ``pending``), and its note."""
+    resolution = dict(hold.get("resolution") or {})
+    if not resolution:
+        return (
+            "pending" if str(hold.get("status") or "") == "pending" else "decided"
+        ), ""
+    if resolution.get("outcome") == "allow":
+        return "approved", str(resolution.get("note") or "")
+    status = "expired" if resolution.get("method") == "timeout" else "rejected"
+    return status, str(resolution.get("note") or "")
 
 
 def _resolve_token(token: Optional[str]) -> str:
@@ -58,6 +218,18 @@ def _resolve_token(token: Optional[str]) -> str:
         return AgentClient()._get_api_key() or ""
     except Exception:
         return ""
+
+
+def _uid_of(token: str) -> str:
+    from agent_runtimes.sessions.said import uid_of_token
+
+    return uid_of_token(token)
+
+
+def _resolve_iam_url() -> str:
+    from datalayer_core.utils.urls import DatalayerURLs
+
+    return str(DatalayerURLs.from_environment().iam_url).rstrip("/")
 
 
 def _resolve_base_url(ai_agents_url: Optional[str]) -> str:
@@ -76,7 +248,17 @@ class ApprovalsClient:
         token: str,
         *,
         transport: httpx.BaseTransport | None = None,
+        iam_url: Optional[str] = None,
     ) -> None:
+        #: Where IAM is (the environment's when not said), asked on first use.
+        self._iam_url = iam_url
+        #: The organizations IAM says the person belongs to, read once; those
+        #: ai-agents refused them as an owner of are not asked for again.
+        self._organizations: Optional[List[str]] = None
+        self._not_owned: set[str] = set()
+        #: Whose the token is, as it says (unverified; ``""`` for a key that says nobody): what tells a
+        #: call the person settles from one they asked. ai-agents decides who may.
+        self.me = _uid_of(token)
         if not token:
             raise ApprovalsError(
                 "Not signed in: pass --api-key, set DATALAYER_API_KEY, or run 'datalayer sign in'."
@@ -101,9 +283,37 @@ class ApprovalsClient:
             except Exception:
                 detail = None
             raise ApprovalsError(
-                f"ai-agents answered {response.status_code}: {detail or response.text[:200]}"
+                f"ai-agents answered {response.status_code}: {detail or response.text[:200]}",
+                status=response.status_code,
             )
         return response.json()
+
+    def organizations(self) -> List[str]:
+        """The organizations the person belongs to, by uid, as IAM says them; read once."""
+        if self._organizations is not None:
+            return self._organizations
+        if self._iam_url is None:
+            self._iam_url = _resolve_iam_url()
+        try:
+            response = self._client.get(f"{self._iam_url}{MEMBERSHIPS_PATH}")
+        except httpx.HTTPError as exc:
+            raise ApprovalsError(f"IAM did not answer: {exc}") from exc
+        if response.status_code != 200:
+            raise ApprovalsError(
+                f"IAM answered {response.status_code}", status=response.status_code
+            )
+        try:
+            memberships = list((response.json() or {}).get("memberships") or [])
+        except (ValueError, AttributeError, TypeError) as exc:
+            raise ApprovalsError("IAM said memberships that cannot be read") from exc
+        self._organizations = [
+            str(entry.get("uid"))
+            for entry in memberships
+            if isinstance(entry, dict)
+            and entry.get("type") == "organization"
+            and entry.get("uid")
+        ]
+        return self._organizations
 
     def list(
         self,
@@ -128,12 +338,11 @@ class ApprovalsClient:
         return dict(data.get("approval") or data)
 
     def resolve_id(self, ref: str) -> str:
-        """The whole id of the pending approval *ref* names (itself or its start)."""
+        """The whole id of what waits that *ref* names (itself or its start): an approval, or a held call."""
         ref = ref.strip()
         if not ref:
             raise ApprovalsError("Name an approval by its id.")
-        pending = self.list(status="pending", limit=200)
-        ids = [str(a.get("id", "")) for a in pending]
+        ids = [entry.id for entry in self.waiting(self.me)[0]]
         if ref in ids:
             return ref
         matches = [i for i in ids if i.startswith(ref)]
@@ -157,15 +366,168 @@ class ApprovalsClient:
         )
 
     def holds(
-        self, *, level: str, status: Optional[str] = "pending", limit: int = 50
+        self,
+        *,
+        level: str,
+        status: Optional[str] = "pending",
+        limit: int = 50,
+        org: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
-        """The calls the gateway holds that this token reads at a level (``personal``, ``organization``, ...)."""
+        """The calls the gateway holds that this token reads at a level (``personal``, ``asked``, or ``organization`` with the ``org`` the person owns)."""
         params: dict[str, Any] = {"level": level, "limit": limit}
+        if org:
+            params["org"] = org
         if status:
             params["status"] = status
         return list(
             self._request("GET", "", base=HOLDS_PATH, params=params).get("items") or []
         )
+
+    def hold(self, hold_id: str, *, level: str, org: str = "") -> Dict[str, Any]:
+        """One hold as it stands now, settled or not, read at the level it was listed at; ``{}`` when not found."""
+        return next(
+            (
+                dict(item)
+                for item in self.holds(
+                    level=level, status=None, limit=200, org=org or None
+                )
+                if str(item.get("id")) == hold_id
+            ),
+            {},
+        )
+
+    def organization_holds(self) -> Tuple[List[Tuple[str, Dict[str, Any]]], List[str]]:
+        """The pending held calls of the organizations the person owns, each with its organization, and what could not be read.
+
+        The person's organizations are IAM's to say; ai-agents answers the
+        held calls of one they own and refuses (403) one they do not, which
+        is then no longer asked for. Anything else (IAM or ai-agents not
+        answering) is said, and asked again at the next read.
+        """
+        try:
+            organizations = self.organizations()
+        except ApprovalsError as refused:
+            return [], [
+                f"The organizations you own could not be read ({refused}): "
+                "the calls they hold for their owners are not listed."
+            ]
+        found: List[Tuple[str, Dict[str, Any]]] = []
+        unread: List[str] = []
+        for org in organizations:
+            if org in self._not_owned:
+                continue
+            try:
+                holds = self.holds(
+                    level=LEVEL_ORGANIZATION, status="pending", limit=200, org=org
+                )
+            except ApprovalsError as refused:
+                if refused.status == 403:
+                    # A member's, not an owner's: nothing of it is theirs to settle.
+                    self._not_owned.add(org)
+                else:
+                    unread.append(
+                        f"The calls the organization {org} holds could not be read: {refused}"
+                    )
+                continue
+            found += [(org, hold) for hold in holds]
+        return found, unread
+
+    def _held(
+        self, me: str
+    ) -> Tuple[List[Waiting], Dict[str, Dict[str, Any]], List[str]]:
+        """The held calls this token reads, the holds by their task, and what could not be read."""
+        unread: List[str] = []
+
+        def read(what: str, level: str) -> List[Dict[str, Any]]:
+            try:
+                return self.holds(level=level, status="pending", limit=200)
+            except ApprovalsError as refused:
+                unread.append(f"{what} could not be read: {refused}")
+                return []
+
+        asked = read("Your calls an organization holds for its owners", LEVEL_ASKED)
+        personal = read("The calls the gateway holds for you", LEVEL_PERSONAL)
+        owned, not_read = self.organization_holds()
+        unread += not_read
+        found: List[Waiting] = []
+        seen: set[str] = set()
+        for level, holds in (
+            # Their own calls first: one an organization they own holds is
+            # theirs to read, never to settle.
+            (LEVEL_ASKED, [("", hold) for hold in asked]),
+            (LEVEL_PERSONAL, [("", hold) for hold in personal]),
+            (LEVEL_ORGANIZATION, owned),
+        ):
+            for org, hold in holds:
+                uid = str(hold.get("id") or "")
+                if not uid or uid in seen:
+                    continue
+                if level == LEVEL_PERSONAL and hold.get("kind") == "step_up":
+                    # A person's own step-up is the tool approval that asks
+                    # it: listed once, as that. Its hold still reads pending
+                    # once answered, until the call is made again.
+                    continue
+                seen.add(uid)
+                found.append(waiting_of_hold(hold, me, level, org))
+        by_task = {
+            str(hold.get("taskId")): hold
+            for hold in (*personal, *asked)
+            if hold.get("taskId")
+        }
+        return found, by_task, unread
+
+    def held(self, me: str) -> Tuple[List[Waiting], List[str]]:
+        """The pending calls the gateway holds that this token reads, and what it could not read, in sentences.
+
+        The person's own (``level=personal``), their own calls an
+        organization holds for its owners (``level=asked``, read and never
+        settled), and the held calls of the organizations they own
+        (``level=organization&org=``), which they settle.
+        """
+        found, _, unread = self._held(me)
+        return found, unread
+
+    def waiting(self, me: str) -> Tuple[List[Waiting], List[str]]:
+        """Everything pending that this token reads, and what it could not read, in sentences.
+
+        The person's tool approvals and the deferrals whose policy names them
+        (``GET /tool-approvals``), and the calls the gateway holds
+        (:meth:`held`). A step-up of the person's own is listed once, as the
+        tool approval that asks it, and knows its session by its hold. A
+        route that refuses is said, never raised: the others are still read.
+        """
+        held, by_task, unread = self._held(me)
+        try:
+            approvals = self.list(status="pending", limit=200)
+        except ApprovalsError as refused:
+            approvals = []
+            unread.insert(
+                0, f"The approvals that wait on you could not be read: {refused}"
+            )
+        found = [waiting_of_approval(record, me, by_task) for record in approvals]
+        seen = {entry.id for entry in found}
+        found += [entry for entry in held if entry.id not in seen]
+        return [entry for entry in found if entry.id], unread
+
+    def settle(self, entry: Waiting, *, approve: bool, note: Optional[str]) -> str:
+        """Settle what waits; what it became (``approved``, ``rejected``).
+
+        One door for both (``/tool-approvals/{id}/approve|reject``): ai-agents
+        settles an approval or a held call by its id, and says who may.
+        """
+        decided = self.decide(entry.id, approve=approve, note=note)
+        return str(decided.get("status") or ("approved" if approve else "rejected"))
+
+    def became(self, entry: Waiting) -> Tuple[str, str]:
+        """What a call that waited became, and the note left with it; ``decided`` when it cannot be read."""
+        try:
+            if entry.source == HOLD_SOURCE:
+                found = self.hold(entry.id, level=entry.level, org=entry.org)
+                return status_of_hold(found) if found else ("decided", "")
+            record = self.get(entry.id)
+        except ApprovalsError:
+            return "decided", ""
+        return str(record.get("status") or "decided"), str(record.get("note") or "")
 
     def resolve_hold(
         self, hold_id: str, *, approve: bool, note: Optional[str]
@@ -232,6 +594,29 @@ def _render(approvals: list[dict[str, Any]], *, out: Console) -> None:
         )
 
 
+def _record_of_held(entry: Waiting) -> Dict[str, Any]:
+    """A call the gateway holds as the list shows it: who settles it said where an approval says its arguments."""
+    if not entry.settles:
+        what = f"waits on {entry.waits_on}: not yours to settle"
+    elif entry.org:
+        what = f"held for the organization {entry.org}: yours to settle, as an owner"
+    else:
+        what = entry.reason or "held for you"
+    return {
+        "id": entry.id,
+        "status": "pending",
+        "kind": entry.kind,
+        "source": HOLD_SOURCE,
+        "tool_name": entry.tool,
+        "agent_id": entry.agent,
+        "session_uid": entry.session,
+        "org_uid": entry.org,
+        "created_at": entry.created,
+        "settles": entry.settles,
+        "reason": what,
+    }
+
+
 def _client(api_key: Optional[str], ai_agents_url: Optional[str]) -> ApprovalsClient:
     return ApprovalsClient(_resolve_base_url(ai_agents_url), _resolve_token(api_key))
 
@@ -274,21 +659,35 @@ def tool_approvals_list(
     api_key: Optional[str] = API_KEY_OPTION,
     ai_agents_url: Optional[str] = AI_AGENTS_URL_OPTION,
 ) -> None:
-    """List the tool approvals waiting on you (or, with --status, decided ones)."""
+    """List what waits on you: tool approvals, and the calls the gateway holds — your own, and those of an organization you own (or, with --status, decided approvals)."""
+    unread: List[str] = []
     try:
-        approvals = _client(api_key, ai_agents_url).list(
+        client = _client(api_key, ai_agents_url)
+        approvals = client.list(
             status=None if status == "all" else status,
             agent_id=agent_id,
             tool_name=tool_name,
             limit=limit,
         )
+        if status == "pending":
+            held, unread = client.held(client.me)
+            approvals += [
+                _record_of_held(entry)
+                for entry in held
+                if (not tool_name or entry.tool == tool_name)
+                and (not agent_id or agent_id in (entry.agent, entry.agent_uid))
+            ]
     except ApprovalsError as exc:
         console.print(f"[red]{exc}[/red]")
         raise typer.Exit(1) from exc
     if as_json:
         typer.echo(json.dumps(approvals, indent=2, default=str))
+        for sentence in unread:
+            typer.echo(sentence, err=True)
         return
     _render(approvals, out=console)
+    for sentence in unread:
+        console.print(sentence, style="yellow", markup=False, highlight=False)
 
 
 def _decide(
