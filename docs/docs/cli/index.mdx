@@ -598,6 +598,21 @@ agent share books-finance --team finance --remove     # no more
 
 It never makes an agent public: that is `agent specs deploy --visibility public`.
 
+An agent is shared with an organization or a team only when it **runs for
+that organization**: the account chosen when the agent was made, which
+`agent get` and `agent ls` print. The rules that hold an agent's calls are
+that account's, for whoever asks: an organization's rules, then the asker's
+teams in it, then the asker's own and the agent's. So:
+
+- an agent run for an organization is shared with that organization and its
+  teams (a team of yours, so that its organization is known);
+- an agent run for a team is shared with that team and its organization;
+- an agent run for your own account is shared with people by name. Sharing it
+  with an organization or a team is refused, in a sentence: make the agent
+  anew for the organization, then share it.
+
+Sharing with a person by name is never refused for this.
+
 ### Ask an agent at its address
 
 `agent ask` asks an agent one question as yourself: one of yours, or one shared
