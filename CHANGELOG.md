@@ -7,6 +7,11 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.0
+
+- `agent`, at the start on Datalayer: a draft is launched from the tree. Under a draft, *Launch it* launches it from the terminal as its own agent (no new agent is made), after the environment and the time are asked; a launch refused leaves it a draft. The line sending a draft to its web page is gone.
+- `AgentClient.get_agent_definition(uid)`: an agent's draft definition.
+
 ## 1.13.100
 
 - `agent`, at the start on Datalayer: a tree of your agents, each with its sessions under it and a *New session* line, then *New agent*. An agent's line is a heading the arrow keys pass over; a session a terminal does not open is greyed with why.

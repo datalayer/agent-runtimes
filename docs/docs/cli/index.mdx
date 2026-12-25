@@ -132,7 +132,7 @@ Credits: 12,808.98 left.
      ├─ ◐ Close November       paused · 3h
      └─ + New session · resumes the agent
      ○ Website helper          draft · organization acme
-     └─ draft: launch it first
+     └─ + Launch it
      ✗ Crawler                 failed · personal
      └─ failed: The image could not be pulled.
      · Data Analyst Demo       shared with you · personal, @datalayer-demo
@@ -148,7 +148,7 @@ Credits: 12,808.98 left.
 - **An agent shared with you**: your sessions with an agent that is not yours hang under its name, marked *shared with you*.
 - **New agent**: the last lines launch a new agent, from your default agentspec or from one you pick.
 - **Where it runs**: who the agent runs for, and is billed to: *personal* for your own account, *team &lt;handle&gt;* or *organization &lt;handle&gt;* for one of yours; somebody else's agent names its owner (*personal, @datalayer-demo*).
-- **Picked**: an open session is opened where it runs; a paused one is resumed, its runtime first. *New session* under a running agent starts a new session on it, in this terminal: an always-on one at its address, as `agent connect https://<slug>.agent.datalayer.ai` does; a paused one is resumed on a runtime of the pool, then reached there. A session or an agent the terminal does not reach itself (an always-on agent's session, a team run's seat, a runtime gone) goes on as `agent --resume <address>` does. A draft has never run: it is greyed, launched from its page on the web first (`agent ls --phase draft` lists them). A failed agent is greyed with the reason Datalayer gives; an always-on agent with no agent address is greyed too, opened on the web.
+- **Picked**: an open session is opened where it runs; a paused one is resumed, its runtime first. *New session* under a running agent starts a new session on it, in this terminal: an always-on one at its address, as `agent connect https://<slug>.agent.datalayer.ai` does; a paused one is resumed on a runtime of the pool, then reached there. A session or an agent the terminal does not reach itself (an always-on agent's session, a team run's seat, a runtime gone) goes on as `agent --resume <address>` does. A draft has never run: *Launch it* under it launches it from this terminal, as its own agent (no new agent is made), after the environment and the time are asked; a launch refused leaves it a draft. A failed agent is greyed with the reason Datalayer gives; an always-on agent with no agent address is greyed too, opened on the web.
 - **Nothing to list**: with no session, no agent of yours and no default agentspec, the agentspecs are listed at once.
 - **A list that cannot be read**: `agent` says which, in one sentence, and stops: it never offers half of what is yours.
 

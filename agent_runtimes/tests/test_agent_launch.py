@@ -1186,6 +1186,69 @@ def test_a_default_set_is_offered_and_a_new_agent_lists_the_specs(
     assert picked == ["list"] and client.created["agent_spec_id"] == "terra"
 
 
+def test_a_draft_picked_is_launched_as_its_own_agent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    picked: List[str] = []
+    first = START_QUESTION
+    env = ENVIRONMENT_ASKED
+    # A draft written whole (the Studio's): its spec is sent with the launch.
+    client, asked = _start_recorded(
+        monkeypatch, {first: "agent:01DRAFT", env: "ai-agents-env"}, []
+    )
+    client.agents = [_own_agent("01DRAFT", "Website helper", "draft", "")]
+    spec = {"id": "website-helper", "name": "Website helper"}
+    client.get_agent = lambda uid: {"uid": uid, "made_by": "spec"}
+    client.get_agent_definition = lambda uid: {"spec": spec}
+    started = launch.launch_cloud(
+        None, pick_agent=lambda: _kept(picked, "list", "terra")
+    )
+    started.relay.stop()
+    # The tree, then the environment: no spec list, no Agent made or deleted.
+    assert [q for q, _ in asked] == [first, env]
+    assert "└─ + Launch it" in asked[0][1]
+    assert picked == [] and client.agents_made == [] and client.agents_deleted == []
+    assert client.created["agent_uid"] == "01DRAFT"
+    assert client.created["agentspec"] == spec
+    # A draft made from the catalogue: launched by its agentspec's id.
+    client, asked = _start_recorded(
+        monkeypatch, {first: "agent:01DRAFT", env: "ai-agents-env"}, []
+    )
+    client.agents = [_own_agent("01DRAFT", "Crawler", "draft", "")]
+    client.get_agent = lambda uid: {"uid": uid, "made_by": "catalogue"}
+    client.get_agent_definition = lambda uid: {"spec": {"id": "crawler"}}
+    started = launch.launch_cloud(
+        None, pick_agent=lambda: _kept(picked, "list", "terra")
+    )
+    started.relay.stop()
+    assert client.agents_made == [] and "agentspec" not in client.created
+    assert client.created["agent_spec_id"] == "crawler"
+    assert client.created["agent_uid"] == "01DRAFT"
+
+
+def test_a_draft_refused_at_launch_stays_a_draft(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = _start_recorded(
+        monkeypatch,
+        {START_QUESTION: "agent:01DRAFT", ENVIRONMENT_ASKED: "ai-agents-env"},
+        [],
+    )
+    client.agents = [_own_agent("01DRAFT", "Crawler", "draft", "")]
+    client.get_agent = lambda uid: {"uid": uid, "made_by": "catalogue"}
+    client.get_agent_definition = lambda uid: {"spec": {"id": "crawler"}}
+
+    def refuse(**kwargs: Any) -> Any:
+        raise RuntimeError("No credits left.")
+
+    client.create_runtime = refuse
+    with pytest.raises(launch.CloudRefused) as refused:
+        launch.launch_cloud(None, pick_agent=lambda: "terra")
+    assert "No credits left." in str(refused.value)
+    assert "stays a draft" in str(refused.value)
+    assert client.agents_deleted == []
+
+
 def test_without_a_default_or_running_agents_the_specs_are_listed_first(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

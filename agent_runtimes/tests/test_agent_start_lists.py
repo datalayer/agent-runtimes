@@ -27,7 +27,6 @@ from agent_runtimes.agent import cloud_sessions, launch
 from agent_runtimes.agent.launch import LAUNCH_DEFAULT, LAUNCH_NEW, CloudRefused
 from agent_runtimes.agent.start_lists import (
     ALWAYS_ON_WHY,
-    DRAFT_WHY,
     MORE_SESSIONS,
     READ_ONLY,
     START_QUESTION,
@@ -269,10 +268,12 @@ def test_the_screen_is_a_tree_each_agent_with_its_sessions_then_a_new_session() 
     assert rows[at + 1].text.startswith("├─ ● Quarterly numbers")
     assert "open · 5m" in rows[at + 1].text
     assert rows[at + 2].text == "└─ + New session"
-    # Picked: your sessions, a new session on a running or a paused agent.
+    # Picked: your sessions, a new session on a running or a paused agent,
+    # the launch of a draft.
     assert sorted(picks) == [
         "agent:01AAA",
         "agent:01BBB",
+        "agent:01CCC",
         "session:01AAA:S1",
         "session:01BBB:S2",
         "session:01FFF:S4",
@@ -282,10 +283,11 @@ def test_the_screen_is_a_tree_each_agent_with_its_sessions_then_a_new_session() 
     [bills] = [row.text for row in rows if "Bills Reviewer" in row.text]
     assert bills.startswith("◐ Bills Reviewer") and "paused · team finance" in bills
     greyed = [row.text for row in rows if not row.value]
-    # A collaborator's session, a draft, a failed agent and an always-on one
-    # with no address are drawn, never picked, each saying why.
+    # A draft is launched from the line under it.
+    assert _texts(rows, "agent:01CCC") == ["└─ + Launch it"]
+    # A collaborator's session, a failed agent and an always-on one with no
+    # address are drawn, never picked, each saying why.
     assert any("Where is my refund?" in t and READ_ONLY in t for t in greyed)
-    assert f"└─ {DRAFT_WHY}" in greyed
     assert "└─ failed: The image could not be pulled." in greyed
     assert f"└─ {ALWAYS_ON_WHY}" in greyed
     # Yours with an agent shared with you: under that agent's name.
@@ -299,7 +301,7 @@ def test_the_screen_is_a_tree_each_agent_with_its_sessions_then_a_new_session() 
     assert _texts(rows, LAUNCH_NEW) == ["+ New agent"]
     assert _texts(rows, LAUNCH_DEFAULT) == ["+ New agent · default (🧾 Accountant)"]
     assert any("Read only" in t for t in greyed[-4:])
-    assert any("A draft has never run" in t for t in greyed[-4:])
+    assert not any("draft" in t and "launch" in t.lower() for t in greyed)
     # The state and the place of every line start at one column.
     metas = {row.text.index(" · ") for row in rows if row.kind == "agent"}
     assert len({row.text.rindex("  ") for row in rows if row.kind == "agent"}) == 1
@@ -358,6 +360,13 @@ def test_an_open_session_is_opened_and_a_paused_one_resumed_on_its_runtime() -> 
     assert picked.state == "paused"
 
 
+def test_a_draft_picked_is_a_draft_to_launch() -> None:
+    picked = choose_at_start(
+        _lists(), RUNNING, can_ask=True, ask=_ask("agent:01CCC", [])
+    )
+    assert picked == launch.DraftPick(agent_uid="01CCC", name="Website helper")
+
+
 def test_a_session_on_a_runtime_not_reached_goes_on_as_resume_does() -> None:
     with pytest.raises(GoOnWith) as going:
         choose_at_start(
@@ -405,7 +414,7 @@ def test_a_running_always_on_agent_starts_a_new_session_at_its_address() -> None
     assert going.value.arguments == ["connect", SUPPORT_ADDRESS]
     # Paused and draft rows are as they were.
     assert picks["agent:01BBB"][1].state == "paused"
-    assert "agent:01CCC" not in picks
+    assert picks["agent:01CCC"][1].state == "draft"
 
 
 def _sessions(count: int) -> List[Dict[str, Any]]:

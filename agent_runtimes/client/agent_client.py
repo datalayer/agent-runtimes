@@ -2057,6 +2057,12 @@ class AgentClient(
         """One Agent — ``GET /api/runtimes/v1/agents/{uid}``."""
         return dict(self._agents_call("GET", f"/{agent_uid}").get("agent") or {})
 
+    def get_agent_definition(self, agent_uid: str) -> dict[str, Any]:
+        """An Agent's draft definition, its ``spec`` in it — ``GET /api/runtimes/v1/agents/{uid}/definition``."""
+        return dict(
+            self._agents_call("GET", f"/{agent_uid}/definition").get("definition") or {}
+        )
+
     def delete_agent(self, agent_uid: str) -> None:
         """Delete an Agent with its runtimes — ``DELETE /api/runtimes/v1/agents/{uid}``."""
         self._agents_call("DELETE", f"/{agent_uid}")

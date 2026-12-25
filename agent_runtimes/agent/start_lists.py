@@ -25,8 +25,8 @@ Picked, an open session is opened and a paused one resumed; *New session*
 under a running agent starts one (an always-on agent's at its address, as
 `agent connect` talks to it), under a paused one after resuming it. What a
 terminal does not open is listed all the same, greyed, with why: a
-collaborator's session (read on the web), a draft (launched from its page
-first), a failed agent.
+collaborator's session (read on the web), a failed agent. A draft has never
+run: *Launch it* under it launches it on Datalayer, from this terminal.
 
 An agent with more than `SESSIONS_PER_AGENT` sessions lists its newest,
 then a line saying how many are not shown (picked, it opens them all in the
@@ -86,7 +86,6 @@ EVERYONE_LIMIT = 20
 
 #: What a row a terminal does not open says, short, in its last column.
 READ_ONLY = "read only"
-DRAFT_WHY = "draft: launch it first"
 NO_RUNTIME_WHY = "no runtime left"
 ALWAYS_ON_WHY = "always-on: open it on the web"
 
@@ -97,6 +96,9 @@ NEW_SESSION = "start a new session"
 #: adds for a paused agent.
 NEW_SESSION_ROW = "New session"
 RESUMES_AGENT = "resumes the agent"
+
+#: The line under a draft that launches it.
+LAUNCH_DRAFT_ROW = "Launch it"
 
 #: The line that launches a new agent.
 NEW_AGENT_ROW = "New agent"
@@ -132,10 +134,6 @@ MORE_SESSIONS = "sessions:more"
 READ_ONLY_SAID = (
     "Read only: a collaborator's session with one of your agents, read on the web "
     f"at {WEB_SESSIONS}."
-)
-DRAFT_SAID = (
-    "A draft has never run: launch it from its page, https://datalayer.ai/agents/my/<uid>/run "
-    "(`agent ls --phase draft` lists them)."
 )
 
 
@@ -579,7 +577,7 @@ def agent_action(row: StartAgent, running: Sequence[Any]) -> Tuple[str, str]:
     """What picking an agent does, in words, and why it cannot be picked (``""`` when it can)."""
     listed = _listed_runtimes(running)
     if row.state == "draft":
-        return "", DRAFT_WHY
+        return "launch it", ""
     if row.state == "failed":
         return "", f"failed: {row.reason}" if row.reason else "failed"
     if row.phase in ("starting", "resuming", "pausing"):
@@ -750,7 +748,7 @@ def start_choices_of(
             drafts.append(("note", "", [(DIM, _branch(True)), (DIM, why)], ""))
         else:
             value = f"agent:{agent_row.uid}"
-            said = NEW_SESSION_ROW
+            said = LAUNCH_DRAFT_ROW if agent_row.state == "draft" else NEW_SESSION_ROW
             if agent_row.state == "paused":
                 said += f" {SEPARATOR_DOT} {RESUMES_AGENT}"
             drafts.append(
@@ -812,8 +810,6 @@ def start_choices_of(
     notes: List[str] = []
     if any(not row.yours for row in lists.sessions):
         notes.append(READ_ONLY_SAID)
-    if any(row.state == "draft" for row in lists.agents):
-        notes.append(DRAFT_SAID)
     for sentence in notes:
         rows += [
             TreeRow("note", "", ((DIM, line),))
@@ -867,7 +863,8 @@ def choose_at_start(
     -------
     Any
         A session on a runtime the terminal reaches (`SessionPick`), an agent's
-        runtime (a paused one is resumed by the caller), `LAUNCH_DEFAULT`,
+        runtime (a paused one is resumed by the caller), a draft to launch
+        (`DraftPick`), `LAUNCH_DEFAULT`,
         `LAUNCH_NEW`, or None when nothing was asked: no session, no agent and
         no default, or nobody to ask.
 
@@ -909,6 +906,8 @@ def choose_at_start(
             agent_uid=row.agent_uid or row.address.partition(":")[0],
             state=row.state,
         )
+    if row.state == "draft":
+        return launch.DraftPick(agent_uid=row.uid, name=row.name)
     runtime = reachable.get(row.runtime)
     if runtime is None and row.address:
         # Always-on: a new session at its address, as `agent connect` holds it.
@@ -921,8 +920,6 @@ def choose_at_start(
 
 __all__ = [
     "ALWAYS_ON_WHY",
-    "DRAFT_SAID",
-    "DRAFT_WHY",
     "GoOnWith",
     "MORE_SESSIONS",
     "NEW_SESSION",

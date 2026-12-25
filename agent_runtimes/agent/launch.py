@@ -1165,6 +1165,44 @@ class SessionPick:
         return f"{self.agent_uid}:{self.session_uid}"
 
 
+@dataclass(frozen=True)
+class DraftPick:
+    """A draft of yours picked at the start: launched, as its own Agent."""
+
+    agent_uid: str
+    name: str = ""
+
+
+def draft_to_launch(
+    client: Any, draft: DraftPick
+) -> tuple[str, Optional[dict[str, Any]]]:
+    """What launches a draft: its catalogue agentspec's id when it was made
+    from the catalogue and the catalogue still has it, else its spec whole
+    (as `agent specs run --cloud` launches one). Refused (`CloudRefused`) in
+    the server's sentence, or when the draft holds no spec.
+    """
+    from agent_runtimes.client.agent_client import AgentRefusedError
+
+    try:
+        made_by = str(client.get_agent(draft.agent_uid).get("made_by") or "")
+        spec = dict(client.get_agent_definition(draft.agent_uid).get("spec") or {})
+    except AgentRefusedError as refused:
+        raise CloudRefused(
+            f"Datalayer did not give the draft {draft.name or draft.agent_uid}: {refused.reason}"
+        ) from None
+    if not spec:
+        raise CloudRefused(
+            f"The draft {draft.name or draft.agent_uid} holds no agent spec yet: "
+            "write it in the Studio first."
+        )
+    spec_id = str(spec.get("id") or "")
+    if made_by == "catalogue" and spec_id in _raw_catalogue():
+        return spec_id, None
+    from agent_runtimes.commands.agentspecs import BOOTSTRAP_AGENT_SPEC_ID
+
+    return BOOTSTRAP_AGENT_SPEC_ID, spec
+
+
 def session_line(session: dict[str, Any], runtime: Any, phase: str = "") -> str:
     """A session as the start lists it: its agent, its title, its turns, its
     environment, its phase when known, then its address, once.
@@ -1778,6 +1816,7 @@ def launch_cloud(
         else None
     )
     started = None
+    draft: Optional[DraftPick] = None
     if reconnect and not agentspec:
         phases: dict[str, str] = {}
         sessions: list[dict[str, Any]] = []
@@ -1828,6 +1867,14 @@ def launch_cloud(
                 else None,
                 sessions=sessions,
             )
+        # A draft picked: launched below as its own Agent, its definition
+        # read now; nothing is made for it.
+        if isinstance(started, DraftPick):
+            draft = started
+            started = None
+            with spinning(f"Reading {draft.name or 'the draft'}…"):
+                agent_id, agentspec = draft_to_launch(client, draft)
+            label = draft.name or label
         # A session picked: its runtime reached, the session gone on with.
         session_pick = started if isinstance(started, SessionPick) else None
         if session_pick is not None:
@@ -1905,14 +1952,19 @@ def launch_cloud(
             f"Launching {name} on Datalayer ({chosen.name}; {reserved} min, "
             f"at most {credits_for(chosen, reserved):.2f} credits)…"
         )
-    agent_uid = make_agent(
-        client,
-        agent_id,
-        max_credits=credits_for(chosen, reserved),
-        agentspec=agentspec,
-        label=label,
-    )
-    status(f"Agent {name} created; starting it…")
+    if draft is not None:
+        # The draft is the Agent launched: it stays whatever happens.
+        agent_uid = draft.agent_uid
+        status(f"Starting your draft {name}…")
+    else:
+        agent_uid = make_agent(
+            client,
+            agent_id,
+            max_credits=credits_for(chosen, reserved),
+            agentspec=agentspec,
+            label=label,
+        )
+        status(f"Agent {name} created; starting it…")
     try:
         created = client.create_runtime(
             environment=chosen.name,
@@ -1923,9 +1975,12 @@ def launch_cloud(
             **({"agent_setup": dict(agent_setup)} if agent_setup else {}),
         )
     except (RuntimeError, ValueError) as error:
-        raise CloudRefused(
-            f"Datalayer refused the launch: {error} {draft_left(client, agent_uid)}"
-        ) from None
+        left = (
+            f"{name} stays a draft."
+            if draft is not None
+            else draft_left(client, agent_uid)
+        )
+        raise CloudRefused(f"Datalayer refused the launch: {error} {left}") from None
     relay = Relay(
         target=build_agent_runtimes_base_url(created.ingress), token=token
     ).start()
