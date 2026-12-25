@@ -23,6 +23,7 @@ import type {
   AssistantDrawingProps,
 } from '../../../chat/assistant/characters';
 import { shippedAssistantCharacter } from '../../../chat/assistant/catalogue';
+import { Box } from '@datalayer/primer-addons';
 import type { SceneBackdropFace } from './types';
 
 /** How a backdrop frames a face. */
@@ -64,7 +65,8 @@ export function faceCharacter(
   const initial = member.name.trim().charAt(0).toUpperCase() || '?';
   const scale = frame.scale ?? 1;
   const Face = ({ size, mode, state }: AssistantDrawingProps): JSX.Element => (
-    <span
+    <Box
+      as="span"
       data-scene-face={member.emoji ? 'emoji' : inner ? 'character' : 'initial'}
       style={{
         display: 'flex',
@@ -83,7 +85,9 @@ export function faceCharacter(
       }}
     >
       {member.emoji ? (
-        <span aria-hidden="true">{member.emoji}</span>
+        <Box as="span" aria-hidden="true">
+          {member.emoji}
+        </Box>
       ) : inner ? (
         <inner.Drawing
           size={Math.round(size * 0.72)}
@@ -91,15 +95,18 @@ export function faceCharacter(
           state={state}
         />
       ) : (
-        <span aria-hidden="true">{initial}</span>
+        <Box as="span" aria-hidden="true">
+          {initial}
+        </Box>
       )}
-    </span>
+    </Box>
   );
   const Drawing = (props: AssistantDrawingProps): JSX.Element =>
     scale >= 1 ? (
       <Face {...props} />
     ) : (
-      <span
+      <Box
+        as="span"
         data-scene-mark=""
         style={{
           position: 'relative',
@@ -111,7 +118,8 @@ export function faceCharacter(
         }}
       >
         {frame.orbit && (
-          <span
+          <Box
+            as="span"
             aria-hidden="true"
             data-scene-orbit=""
             style={{
@@ -125,7 +133,7 @@ export function faceCharacter(
           />
         )}
         <Face {...props} size={Math.round(props.size * scale)} />
-      </span>
+      </Box>
     );
   return {
     id: frame.id,

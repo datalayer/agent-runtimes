@@ -25,7 +25,11 @@
 import type { JSX } from 'react';
 import { memo, Suspense } from 'react';
 import type { Node, NodeProps } from '@xyflow/react';
-import { useColorPalette, usePaletteColor } from '@datalayer/primer-addons';
+import {
+  Box,
+  useColorPalette,
+  usePaletteColor,
+} from '@datalayer/primer-addons';
 import type {
   AssistantCharacter,
   AssistantDrawingProps,
@@ -94,20 +98,25 @@ function MemberOrb({
   return (
     <Suspense
       fallback={
-        <span
+        <Box
+          as="span"
           aria-busy="true"
           style={{ display: 'block', width: size, height: size }}
         />
       }
     >
-      <span data-scene-orb={tint ?? 'theme'} style={{ display: 'block' }}>
+      <Box
+        as="span"
+        data-scene-orb={tint ?? 'theme'}
+        style={{ display: 'block' }}
+      >
         <SvgAvatarOrb
           size={size}
           state={orbStateOf(state)}
           tone="theme"
           palette={palette}
         />
-      </span>
+      </Box>
     </Suspense>
   );
 }

@@ -78,7 +78,7 @@ export function NotebookPreviewView({
         in this mode without writing the mode the page shares — two previews
         in two modes side by side would write it in turn, forever.
       */}
-      <span data-jupyter-react-theme-root="notebook-preview" hidden />
+      <Box as="span" data-jupyter-react-theme-root="notebook-preview" hidden />
       <JupyterReactTheme colormode={mode}>
         <Box
           data-notebook-preview-view={id}

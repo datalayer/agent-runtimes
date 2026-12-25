@@ -7,6 +7,11 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.100
+
+- `agent`, at the start on Datalayer: a tree of your agents, each with its sessions under it and a *New session* line, then *New agent*. An agent's line is a heading the arrow keys pass over; a session a terminal does not open is greyed with why.
+- The scene backdrops draw with primer-addons `Box` only (`faces`, `minimal`, `orb`, the notebook preview).
+
 ## 1.13.99
 
 - A Datalayer document is a `.docs` file: the frontend tool descriptions say so (regenerated), and `decksNewArguments` refuses a deck id that names a file (`.deck`, `.yaml`, `.yml`, `.json`).

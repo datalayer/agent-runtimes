@@ -26,6 +26,7 @@
 import type { JSX } from 'react';
 import { memo } from 'react';
 import type { Node, NodeProps } from '@xyflow/react';
+import { Box } from '@datalayer/primer-addons';
 import type {
   AssistantCharacter,
   AssistantDrawingProps,
@@ -78,7 +79,8 @@ export const MINIMAL_LAYOUT: SceneBackdropLayout = {
 function Circle({ size }: AssistantDrawingProps): JSX.Element {
   const diameter = Math.max(10, Math.round(size * CIRCLE_SCALE));
   return (
-    <span
+    <Box
+      as="span"
       data-scene-circle=""
       style={{
         display: 'flex',
@@ -88,7 +90,8 @@ function Circle({ size }: AssistantDrawingProps): JSX.Element {
         height: size,
       }}
     >
-      <span
+      <Box
+        as="span"
         aria-hidden="true"
         data-scene-circle-light=""
         style={{
@@ -102,7 +105,7 @@ function Circle({ size }: AssistantDrawingProps): JSX.Element {
           ].join(', '),
         }}
       />
-    </span>
+    </Box>
   );
 }
 
