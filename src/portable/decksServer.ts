@@ -192,13 +192,16 @@ export function decksServerArguments(port: number): string[] {
  * @param title - Its title.
  *
  * @returns `new <id> --title=<title>`: one argument, so a title that begins with a dash is never read as an option.
+ *
+ * @throws Error when the id is no deck id, or names a file (`.deck`, or the earlier `.yaml`, `.yml` and `.json`).
  */
 export function decksNewArguments(id: string, title: string): string[] {
   deckIdChecked(id);
-  if (/\.ya?ml$/.test(id)) {
-    // `decks new talk.yaml` writes a file where it runs, not a deck in the store.
+  if (/\.(deck|ya?ml|json)$/.test(id)) {
+    // `decks new talk.deck` writes a file where it runs, not a deck in the
+    // store; a name ending in .yaml, .yml or .json it refuses as a file too.
     throw new Error(
-      `${JSON.stringify(id)} names a YAML file to \`decks new\`, not a deck of the store: an id does not end in .yaml or .yml.`,
+      `${JSON.stringify(id)} names a deck file to \`decks new\`, not a deck of the store: an id does not end in .deck, .yaml, .yml or .json.`,
     );
   }
   return ['new', id, `--title=${title.trim() || id}`];
@@ -286,7 +289,7 @@ export function deckIdOf(title: string, taken: readonly string[] = []): string {
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    // No dot: `decks new` reads a name ending in .yaml as a file to write.
+    // No dot: `decks new` reads a name ending in .deck as a file to write.
     .replace(/[^a-z0-9_-]+/g, '-')
     .replace(/^[^a-z0-9]+/, '')
     .slice(0, 56)

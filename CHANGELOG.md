@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.13.99
+
+- A Datalayer document is a `.docs` file: the frontend tool descriptions say so (regenerated), and `decksNewArguments` refuses a deck id that names a file (`.deck`, `.yaml`, `.yml`, `.json`).
+
 ## 1.13.98
 
 - The floating chat is resized by its borders: in "Floating draggable", by every border and corner (least 320 by 320, inside the window); in "Floating popup", by the two borders away from its corner and the corner between them, the popup staying anchored.

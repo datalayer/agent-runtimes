@@ -171,9 +171,23 @@ describe('the arguments', () => {
     ]) {
       expect(() => decksNewArguments(id, 'T')).toThrow(/is not a deck id/);
     }
-    // `decks new talk.yaml` would write a file where it runs.
-    expect(() => decksNewArguments('talk.yaml', 'T')).toThrow(/YAML file/);
-    expect(() => decksNewArguments('talks/talk.yml', 'T')).toThrow(/YAML file/);
+    // `decks new talk.deck` would write a file where it runs; the earlier
+    // names of a deck file are refused with it.
+    for (const id of [
+      'talk.deck',
+      'talks/talk.deck',
+      'talk.yaml',
+      'talks/talk.yml',
+      'talk.json',
+    ]) {
+      expect(() => decksNewArguments(id, 'T')).toThrow(/names a deck file/);
+    }
+    // A dot elsewhere, or the word without the dot, is an id like any other.
+    expect(decksNewArguments('v1.2-deck', 'T')).toEqual([
+      'new',
+      'v1.2-deck',
+      '--title=T',
+    ]);
   });
 });
 
