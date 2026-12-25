@@ -1241,7 +1241,7 @@ def test_a_draft_refused_at_launch_stays_a_draft(
     def refuse(**kwargs: Any) -> Any:
         raise RuntimeError("No credits left.")
 
-    client.create_runtime = refuse
+    client.create_runtime = refuse  # type: ignore[method-assign]
     with pytest.raises(launch.CloudRefused) as refused:
         launch.launch_cloud(None, pick_agent=lambda: "terra")
     assert "No credits left." in str(refused.value)
