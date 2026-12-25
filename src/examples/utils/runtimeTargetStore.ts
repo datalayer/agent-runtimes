@@ -6,12 +6,12 @@
 /**
  * Where an example's code runs, and whether an agent runs with it.
  *
- * Four positions rather than two, because "local or cloud" hid a second
- * question a person actually has: is there an agent here at all? One of these
- * targets is a sandbox and nothing else — an anonymous Jupyter server — and an
- * example mounted on it can execute code but has nobody to talk to. Saying so
- * in the model means the chat can be shown and switched off with a reason,
- * rather than each example guessing.
+ * Four positions, three of them offered: Pyodide in the page, a local Jupyter
+ * server, a cloud runtime. The fourth, the Jupyter server hosted on core1, is
+ * disabled: it stays in the control, in its place, drawn off and saying so
+ * (`disabledReason`), and nothing connects to it. Each offered one brings an
+ * agent, and says so in the model (`hasAgent`), so that a chat asks rather
+ * than each example guessing.
  *
  * The browser has an agent: the loop turns in the page with the Vercel AI SDK,
  * which needs no server behind it.
@@ -33,7 +33,7 @@ export type ExampleRuntimeTarget =
   | 'browser'
   /** A local agent-runtimes server and the Jupyter server beside it. */
   | 'local'
-  /** An anonymous Jupyter server on core1.datalayer.run. Sandbox only. */
+  /** The Jupyter server hosted on core1.datalayer.run. Disabled. */
   | 'jupyter'
   /** An authenticated Datalayer agent runtime. */
   | 'datalayer';
@@ -50,6 +50,8 @@ export interface RuntimeTargetCapabilities {
   readonly requiresAuth: boolean;
   /** Why the chat is off here, when it is. Empty when there is an agent. */
   readonly noAgentReason: string;
+  /** Why it cannot be chosen at all, anywhere. Absent when it can. */
+  readonly disabledReason?: string;
 }
 
 /**
@@ -81,11 +83,14 @@ const CAPABILITIES: Record<ExampleRuntimeTarget, RuntimeTargetCapabilities> = {
     noAgentReason: '',
   },
   jupyter: {
-    label: 'Jupyter',
-    hint: 'An anonymous Jupyter server on core1.datalayer.run. Sandbox only — no agent.',
+    // Its word is in its name: read without a hover.
+    label: 'Jupyter (disabled)',
+    hint: 'The Jupyter server on core1.datalayer.run.',
     hasAgent: false,
     requiresAuth: false,
-    noAgentReason: 'No agent on an anonymous Jupyter server',
+    noAgentReason: 'No agent: the Jupyter server on core1 is disabled',
+    disabledReason:
+      'Disabled: it runs no code any more. Choose Browser (Pyodide), Local (a local Jupyter server) or Datalayer (a cloud runtime).',
   },
   datalayer: {
     label: 'Datalayer',
@@ -110,9 +115,11 @@ export function targetHasAgent(target: ExampleRuntimeTarget): boolean {
 
 const STORAGE_KEY = 'agent-runtimes.examples.runtime-target';
 
+/** A target code can run on: one of the four, and not the disabled one. */
 const isTarget = (value: unknown): value is ExampleRuntimeTarget =>
   typeof value === 'string' &&
-  (RUNTIME_TARGETS as readonly string[]).includes(value);
+  (RUNTIME_TARGETS as readonly string[]).includes(value) &&
+  !CAPABILITIES[value as ExampleRuntimeTarget].disabledReason;
 
 const readStoredTarget = (): ExampleRuntimeTarget => {
   if (typeof window === 'undefined') {
@@ -130,6 +137,13 @@ interface RuntimeTargetState {
 export const runtimeTargetStore = createStore<RuntimeTargetState>(set => ({
   target: readStoredTarget(),
   setTarget: (target: ExampleRuntimeTarget) => {
+    // Refused whoever asks, not only by the control's button.
+    const disabledReason = runtimeTargetCapabilities(target).disabledReason;
+    if (disabledReason) {
+      throw new Error(
+        `${runtimeTargetCapabilities(target).hint} ${disabledReason}`,
+      );
+    }
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(STORAGE_KEY, target);
     }

@@ -23,7 +23,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PageConfig } from '@jupyterlab/coreutils';
 
-const REMOTE = 'https://core1.example/api/jupyter-server';
+const REMOTE = 'https://jupyter.example/api/jupyter-server';
 
 const fake = vi.hoisted(() => ({
   config: undefined as { url: string; token: string } | undefined,
@@ -104,7 +104,7 @@ import {
 describe('the in-page sandbox and the page’s Jupyter configuration', () => {
   beforeEach(() => {
     PageConfig.setOption('baseUrl', REMOTE);
-    PageConfig.setOption('wsUrl', 'wss://core1.example/api/jupyter-server');
+    PageConfig.setOption('wsUrl', 'wss://jupyter.example/api/jupyter-server');
     PageConfig.setOption('token', 'page-token');
     fake.config = undefined;
     fake.seenWhileBuilding = undefined;
@@ -127,7 +127,7 @@ describe('the in-page sandbox and the page’s Jupyter configuration', () => {
     // After: the configured server, as the page had it, wsUrl included.
     expect(PageConfig.getOption('baseUrl')).toBe(REMOTE);
     expect(PageConfig.getOption('wsUrl')).toBe(
-      'wss://core1.example/api/jupyter-server',
+      'wss://jupyter.example/api/jupyter-server',
     );
     expect(PageConfig.getOption('token')).toBe('page-token');
     // jupyter-react's own configuration: not loaded before, not loaded after,

@@ -63,7 +63,7 @@ export const agentPluginsBase = (runtimeUrl: string, appId: string): string =>
  * - **In the browser alone**: none — the page is its own runtime.
  * - **On Datalayer**: the runtime its agent was made on, once reported
  *   (`agent_base_url`) — at its address, embedded, on the agent's own runtime.
- * - **Here** (`local`, `jupyter`): the workspace's server, once it runs —
+ * - **Here** (`local`): the workspace's server, once it runs —
  *   after the agent was made there with the agent, never before.
  */
 export function agentRuntimeOf({

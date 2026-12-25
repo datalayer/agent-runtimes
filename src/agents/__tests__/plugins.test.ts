@@ -348,7 +348,6 @@ describe('moving the sandbox', () => {
       const sandbox = build('browser');
       await sandbox.setTarget('datalayer');
       await sandbox.setTarget('local');
-      await sandbox.setTarget('jupyter');
     } finally {
       globalThis.fetch = original;
     }
@@ -362,23 +361,17 @@ describe('moving the sandbox', () => {
      */
     expect(
       configured.map(a => (a.body as { variant: string }).variant),
-    ).toEqual(['jupyter-server', 'jupyter-server']);
+    ).toEqual(['jupyter-server']);
     /*
-     * Local and the anonymous server run the same variant and differ by the
-     * URL, which is the only thing that tells them apart on the wire.
-     *
      * Local sends an *empty* URL, not none at all. The manager reads a
-     * missing one as "keep what you have", so arriving here from the Jupyter
-     * target would otherwise leave a local agent driving prod1 — the variant
+     * missing one as "keep what you have", so a server last configured for a
+     * named Jupyter server would otherwise keep driving it — the variant
      * says colocated, and only an explicit clear says which server that is.
      */
     expect((configured[0].body as { jupyter_url?: string }).jupyter_url).toBe(
       '',
     );
-    expect(
-      (configured[1].body as { jupyter_url?: string }).jupyter_url,
-    ).toContain('core1.datalayer.run');
-    expect(restarted).toHaveLength(2);
+    expect(restarted).toHaveLength(1);
   });
 
   it('launches Local as an agent with its own Jupyter sandbox', async () => {
@@ -428,8 +421,8 @@ describe('moving the sandbox', () => {
      * This used to stop after creating the agent, on the reasoning that a
      * local agent brings its own sandbox — which is true, and not enough. The
      * server holds one sandbox configuration and reads a missing
-     * `jupyter_url` as "keep what you have", so coming here from the Jupyter
-     * target left the local agent executing on the anonymous server at prod1.
+     * `jupyter_url` as "keep what you have", so a server last configured for a
+     * named Jupyter server left the local agent executing there.
      * Saying "colocated" out loud is what makes it so.
      */
     expect(asked.map(call => `${call.method} ${call.url}`)).toEqual([
@@ -520,7 +513,7 @@ describe('moving the sandbox', () => {
       const sandbox = build('browser');
       // A server-backed target, since that is what a server can refuse.
       // Datalayer asks the host's server for nothing.
-      await expect(sandbox.setTarget('jupyter')).rejects.toThrow(/could not/i);
+      await expect(sandbox.setTarget('local')).rejects.toThrow(/could not/i);
       expect(sandbox.target.peek()).toBe('browser');
     } finally {
       globalThis.fetch = original;

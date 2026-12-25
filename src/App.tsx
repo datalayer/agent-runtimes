@@ -9,11 +9,22 @@ import { JupyterNotebookExample } from './examples/NotebookExample';
 
 import './App.css';
 
+/**
+ * The Jupyter server this page runs code on: a local one, or a cloud
+ * runtime's. None is hosted for it, so the address is asked for.
+ */
+const JUPYTER_SERVER_URL = import.meta.env.VITE_JUPYTER_SERVER_URL;
+const JUPYTER_SERVER_TOKEN = import.meta.env.VITE_JUPYTER_SERVER_TOKEN;
+
 export function App() {
+  if (!JUPYTER_SERVER_URL) {
+    throw new Error(
+      'No Jupyter server to run code on: set VITE_JUPYTER_SERVER_URL (and VITE_JUPYTER_SERVER_TOKEN) to a local Jupyter server or to a cloud runtime.',
+    );
+  }
   const { serviceManager } = useJupyter({
-    jupyterServerUrl: 'https://oss.datalayer.run/api/jupyter-server',
-    jupyterServerToken:
-      '60c1661cc408f978c309d04157af55c9588ff9557c9380e4fb50785750703da6',
+    jupyterServerUrl: JUPYTER_SERVER_URL,
+    jupyterServerToken: JUPYTER_SERVER_TOKEN,
     startDefaultKernel: true,
   });
   return (

@@ -278,19 +278,6 @@ const toAgentRuntimesBaseUrl = (value?: string | null): string | undefined => {
   return normalized;
 };
 
-/**
- * The anonymous Jupyter server the `jupyter` target uses.
- *
- * The same one the jupyter-react examples point at: a real server, reachable
- * without an account, so an example can execute code with nothing installed
- * and nobody signed in. It is a sandbox and only a sandbox — no agent lives
- * there, which is why that target shows the chat switched off.
- */
-const ANONYMOUS_JUPYTER_SERVER_URL =
-  'https://core1.datalayer.run/api/jupyter-server';
-const ANONYMOUS_JUPYTER_SERVER_TOKEN =
-  '60c1661cc408f978c309d04157af55c9588ff9557c9380e4fb50785750703da6';
-
 const resolveLocalJupyterServerUrl = (): string => {
   const normalizeLoopbackHost = (raw: string): string => {
     const trimmed = raw.trim().replace(/\/$/, '');
@@ -341,7 +328,7 @@ let browserServiceManager: Promise<ServiceManager.IManager> | null = null;
 const createBrowserServiceManager =
   async (): Promise<ServiceManager.IManager> => {
     // The in-page server is this page. Whichever target ran before left the
-    // Jupyter base url pointing at its own server — `core1`, or localhost —
+    // Jupyter base url pointing at its own server — a runtime's, or localhost —
     // and JupyterLite builds its kernel WebSocket addresses from that, so
     // without this the browser sandbox dials a remote host for a kernel that
     // only exists here.
@@ -362,20 +349,6 @@ const createBrowserServiceManager =
           throw error;
         });
     return browserServiceManager;
-  };
-
-/** A sandbox on the anonymous Jupyter server — real server, no account. */
-const createAnonymousJupyterServiceManager =
-  async (): Promise<ServiceManager.IManager> => {
-    setJupyterServerUrl(ANONYMOUS_JUPYTER_SERVER_URL);
-    setJupyterServerToken(ANONYMOUS_JUPYTER_SERVER_TOKEN);
-    const serverSettings = createServerSettings(
-      ANONYMOUS_JUPYTER_SERVER_URL,
-      ANONYMOUS_JUPYTER_SERVER_TOKEN,
-    );
-    const manager = new ServiceManager({ serverSettings });
-    await manager.ready;
-    return manager;
   };
 
 const ensureLocalJupyterToken = (): void => {
@@ -809,19 +782,17 @@ const NotebookOnlyAgent: React.FC = () => {
           const manager =
             target === 'browser'
               ? await createBrowserServiceManager()
-              : target === 'jupyter'
-                ? await createAnonymousJupyterServiceManager()
-                : await (async () => {
-                    setJupyterServerUrl(resolveLocalJupyterServerUrl());
-                    ensureLocalJupyterToken();
-                    const serverSettings = createServerSettings(
-                      getJupyterServerUrl(),
-                      getJupyterServerToken(),
-                    );
-                    const local = new ServiceManager({ serverSettings });
-                    await local.ready;
-                    return local;
-                  })();
+              : await (async () => {
+                  setJupyterServerUrl(resolveLocalJupyterServerUrl());
+                  ensureLocalJupyterToken();
+                  const serverSettings = createServerSettings(
+                    getJupyterServerUrl(),
+                    getJupyterServerToken(),
+                  );
+                  const local = new ServiceManager({ serverSettings });
+                  await local.ready;
+                  return local;
+                })();
           setServiceManager(manager);
         }
 
@@ -1166,7 +1137,10 @@ export const ExampleAgent: React.FC = () => {
           case 'browser':
             return createBrowserServiceManager();
           case 'jupyter':
-            return createAnonymousJupyterServiceManager();
+            // Disabled: nothing connects to the Jupyter server on core1.
+            throw new Error(
+              `${runtimeTargetCapabilities(target).hint} ${runtimeTargetCapabilities(target).disabledReason}`,
+            );
           case 'datalayer':
             return createCloudServiceManager();
           case 'local':

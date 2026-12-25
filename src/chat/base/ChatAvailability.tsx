@@ -7,8 +7,7 @@
  * Whether there is an agent to talk to, said once by the host.
  *
  * A chat can be unavailable for a reason that has nothing to do with the chat:
- * the sandbox runs in the browser, or on an anonymous server, and no agent runs
- * beside it. That is the host's knowledge, not the chat's — and not something
+ * the sandbox runs where no agent runs beside it. That is the host's knowledge, not the chat's — and not something
  * every screen rendering a chat should have to work out and pass down.
  *
  * So the host says it once, here, and every `ChatBase` beneath it shows itself

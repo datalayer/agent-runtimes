@@ -7,6 +7,11 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.1
+
+- The Jupyter server on core1 is disabled as a place where code runs. Code runs in the page (Pyodide), on a local Jupyter server, or on a cloud runtime. In the examples' runtime selector and in an agent workspace's sandbox switch the entry stays in its place, named *Jupyter (disabled)*, greyed, with why in its tooltip: it cannot be chosen and nothing connects to it (`JUPYTER_DISABLED_REASON`, `isEnabledTarget`). `ANONYMOUS_JUPYTER_URL` and `ANONYMOUS_JUPYTER_TOKEN` are gone; a host that names `jupyter` as its target is refused with the reason, as is `setTarget('jupyter')`.
+- `App` (the root page) names no hosted Jupyter server: it reads `VITE_JUPYTER_SERVER_URL` and `VITE_JUPYTER_SERVER_TOKEN`, and says so when none is set.
+
 ## 1.14.0
 
 - `agent`, at the start on Datalayer: a draft is launched from the tree. Under a draft, *Launch it* launches it from the terminal as its own agent (no new agent is made), after the environment and the time are asked; a launch refused leaves it a draft. The line sending a draft to its web page is gone.

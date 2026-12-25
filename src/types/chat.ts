@@ -487,8 +487,7 @@ export interface ChatCommonProps {
    * Whether the chat can be used at all.
    *
    * Different from `launching`, which says "not yet": this says "not here".
-   * A sandbox with no agent behind it — code running in the browser, or an
-   * anonymous Jupyter server — has nothing to chat with, and the honest answer
+   * A sandbox with no agent behind it has nothing to chat with, and the honest answer
    * is to show the chat as it will look and say why it is off, rather than
    * hide it and leave the person wondering where it went.
    *

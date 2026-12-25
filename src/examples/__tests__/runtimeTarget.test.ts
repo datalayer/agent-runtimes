@@ -11,23 +11,89 @@
  * is usable, and every target without one has to say why.
  */
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+
+import { unavailableReason } from '../components/ExampleRuntimeSelector';
+import { EXAMPLE_ENTRIES } from '../example-selector';
 
 import {
   RUNTIME_TARGETS,
   runtimeTargetCapabilities,
+  runtimeTargetStore,
   targetHasAgent,
   type ExampleRuntimeTarget,
 } from '../utils/runtimeTargetStore';
 
 describe('the runtime targets', () => {
-  it('offers four, nearest the person first', () => {
+  it('shows four, nearest the person first, the core1 Jupyter server in its place', () => {
     expect([...RUNTIME_TARGETS]).toEqual([
       'browser',
       'local',
       'jupyter',
       'datalayer',
     ]);
+  });
+
+  it('offers exactly three: Pyodide, a local Jupyter server, a cloud runtime', () => {
+    const offered = RUNTIME_TARGETS.filter(
+      target => !runtimeTargetCapabilities(target).disabledReason,
+    );
+    expect(offered).toEqual(['browser', 'local', 'datalayer']);
+  });
+
+  it('draws the core1 Jupyter server disabled, its word in its name', () => {
+    const jupyter = runtimeTargetCapabilities('jupyter');
+    expect(jupyter.label).toBe('Jupyter (disabled)');
+    expect(jupyter.disabledReason).toMatch(/^Disabled/);
+    expect(jupyter.hasAgent).toBe(false);
+    // Whoever is signed in, whatever the example says.
+    for (const signedIn of [true, false]) {
+      expect(unavailableReason('jupyter', { signedIn })).toBe(
+        jupyter.disabledReason,
+      );
+    }
+    const selector = readFileSync(
+      join(__dirname, '..', 'components', 'ExampleRuntimeSelector.tsx'),
+      'utf8',
+    );
+    expect(selector).toContain('const off = disabled || Boolean(reason);');
+    expect(selector).toContain('disabled={off}');
+  });
+
+  it('cannot be selected, and is never what a page starts on', () => {
+    const before = runtimeTargetStore.getState().target;
+    expect(() => runtimeTargetStore.getState().setTarget('jupyter')).toThrow(
+      /Disabled/,
+    );
+    expect(runtimeTargetStore.getState().target).toBe(before);
+    expect(before).not.toBe('jupyter');
+  });
+
+  it('connects to it from nowhere: no address, no token, a refusal where it was built', () => {
+    const examples = join(__dirname, '..');
+    const main = readFileSync(join(examples, 'main.tsx'), 'utf8');
+    const store = readFileSync(
+      join(examples, 'utils', 'runtimeTargetStore.ts'),
+      'utf8',
+    );
+    for (const source of [main, store]) {
+      expect(source).not.toMatch(/https:\/\/[\w.-]+\/api\/jupyter-server/);
+    }
+    expect(main).not.toContain('createAnonymousJupyterServiceManager');
+    const branch = main.slice(main.indexOf("case 'jupyter':"));
+    expect(branch.slice(0, branch.indexOf("case 'datalayer':"))).toContain(
+      'throw new Error(',
+    );
+  });
+
+  it('holds no example back from a target that is not shown', () => {
+    for (const entry of EXAMPLE_ENTRIES) {
+      for (const target of Object.keys(entry.unavailableTargets ?? {})) {
+        expect(RUNTIME_TARGETS, `${entry.id}: ${target}`).toContain(target);
+      }
+    }
   });
 
   it('describes every one of them', () => {
@@ -38,7 +104,7 @@ describe('the runtime targets', () => {
     }
   });
 
-  it('runs an agent everywhere but the anonymous Jupyter server', () => {
+  it('runs an agent everywhere but the disabled Jupyter server', () => {
     // The browser joined this list when the loop learned to turn in the page:
     // the Vercel AI SDK needs no runtime behind it, so "no server" stopped
     // meaning "no agent".

@@ -27,7 +27,6 @@ describe('the Datalayer target', () => {
     expect(TARGET_SPECS.datalayer.configure).toBeUndefined();
     // The server-backed targets still do; this is not a blanket removal.
     expect(TARGET_SPECS.local.configure?.variant).toBe('jupyter-server');
-    expect(TARGET_SPECS.jupyter.configure?.variant).toBe('jupyter-server');
   });
 
   it('still counts as having an agent', () => {
@@ -165,7 +164,7 @@ describe('the server a workspace’s agent is on', () => {
     );
     expect(
       agentServerOf(
-        { target: 'jupyter', agentBaseUrl: 'http://pod:8765' },
+        { target: 'local', agentBaseUrl: 'http://pod:8765' },
         'http://localhost:8765',
       ),
     ).toBe('http://pod:8765');
