@@ -1,34 +1,36 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What `agent` lists as it starts on Datalayer: your sessions and your agents.
+"""What `agent` lists as it starts on Datalayer: your agents, each with its sessions.
 
-Two groups, the ones the web lists:
+A tree, read from what the web lists:
 
-- **Sessions**: the open and paused sessions the Operator holds for you
-  (`cloud_sessions.live_sessions`, what the home's Sessions lists) and, for
-  each agent of yours that is published (a deployment that is not a
-  preview), your collaborators' open and paused sessions with it, read only
-  (``GET /api/ai-agents/v1/agents/sessions?agentspec_uid=…&everyone=true``,
-  the owner's listing). A session a test opened is left out, as the web
-  leaves it out.
 - **Agents**: your own agents (`agent ls`: the Operator's Agent objects you
-  own, never one shared with you nor a demo), running, paused, draft or
-  failed: what the Studio's agents page lists.
+  own, never a demo), running, paused, draft or failed: what the Studio's
+  agents page lists. An agent's line says its state and where it runs:
+  personal, a team or an organization, who the agent runs for and is billed
+  to (its ``launch.billing_entity``). It is a heading, never picked.
+- **Sessions**, under their agent: the open and paused sessions the Operator
+  holds for you (`cloud_sessions.live_sessions`, what the home's Sessions
+  lists) and, for each agent of yours that is published (a deployment that
+  is not a preview), your collaborators' open and paused sessions with it,
+  read only (``GET /api/ai-agents/v1/agents/sessions?agentspec_uid=…&
+  everyone=true``, the owner's listing). A session a test opened is left
+  out, as the web leaves it out. Your sessions with an agent that is not
+  yours hang under that agent's name, *shared with you*.
+- **New session**, the last line under an agent, then **New agent**, the
+  last lines of the tree.
 
-Each row says whose it is (you, or a collaborator) and where its agent runs:
-personal, a team or an organization: who the agent runs for, and is billed
-to (its ``launch.billing_entity``).
+Picked, an open session is opened and a paused one resumed; *New session*
+under a running agent starts one (an always-on agent's at its address, as
+`agent connect` talks to it), under a paused one after resuming it. What a
+terminal does not open is listed all the same, greyed, with why: a
+collaborator's session (read on the web), a draft (launched from its page
+first), a failed agent.
 
-Picked, an open session is opened and a paused one resumed; a running agent
-starts a new session (an always-on one at its address, as `agent connect`
-talks to it) and a paused one is resumed. What a terminal does not open is
-listed all the same, greyed, with why: a collaborator's session (read on the
-web), a draft (launched from its page first), a failed agent.
-
-More than `SESSIONS_SHOWN` sessions are cut: the first three, a row saying
-how many are not shown (picked, it opens them all in the sessions picker,
-`agent --resume`), then the last three.
+An agent with more than `SESSIONS_PER_AGENT` sessions lists its newest,
+then a line saying how many are not shown (picked, it opens them all in the
+sessions picker, `agent --resume`).
 
 A list that cannot be read is a refusal in one sentence (`CloudRefused`):
 the start never goes on with half of what is yours.
@@ -44,12 +46,13 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
-from agent_runtimes.agent.paused import SEPARATOR, WEB_SESSIONS, _ago
+from agent_runtimes.agent.paused import WEB_SESSIONS, _ago
 from agent_runtimes.agent.session_table import cut
 
 #: The question the start asks.
 START_QUESTION = (
-    "Your sessions and agents on Datalayer: go on with one, or launch a new agent."
+    "Your agents on Datalayer and their sessions: go on with a session, "
+    "start a new one, or launch a new agent."
 )
 
 #: The group of a state, as the Studio lists an agent: starting and resuming
@@ -90,10 +93,37 @@ ALWAYS_ON_WHY = "always-on: open it on the web"
 #: What picking a running agent does.
 NEW_SESSION = "start a new session"
 
-#: How many sessions are listed whole; more are cut to the first and the
-#: last `SESSIONS_EACH_END`, with a row for the ones between.
-SESSIONS_SHOWN = 6
-SESSIONS_EACH_END = 3
+#: The line under an agent that starts a new session with it, and what it
+#: adds for a paused agent.
+NEW_SESSION_ROW = "New session"
+RESUMES_AGENT = "resumes the agent"
+
+#: The line that launches a new agent.
+NEW_AGENT_ROW = "New agent"
+
+#: Said beside an agent that is not yours, whose sessions of yours are listed.
+NOT_YOURS = "shared with you"
+
+SEPARATOR_DOT = "·"
+
+#: How many sessions are listed under one agent; more are cut to the newest,
+#: with a line for the others.
+SESSIONS_PER_AGENT = 5
+
+#: How the tree is drawn (prompt_toolkit styles).
+DIM = "fg:#808080"
+NEW_STYLE = "fg:ansicyan bold"
+STATE_STYLES = {
+    "open": "fg:ansigreen",
+    "running": "fg:ansigreen",
+    "paused": "fg:ansiyellow",
+    "draft": DIM,
+    "failed": "fg:ansired",
+}
+
+#: The question's style: questionary marks a line that is not picked with
+#: ``- ``, hidden here so the tree's lines start at one column.
+TREE_STYLE = [("disabled", "hidden"), ("pointer", "fg:ansicyan bold")]
 
 #: The value of the row that stands for the sessions not shown.
 MORE_SESSIONS = "sessions:more"
@@ -217,12 +247,6 @@ def age_said(moment: str, now: Optional[datetime] = None) -> str:
         return "now"
     count, unit = said.split()[:2]
     return f"{count}{unit[0]}"
-
-
-def state_said(state: str, phase: str = "") -> str:
-    """A state with its mark: ``● open``, ``◐ paused``; a phase under way said as it is."""
-    word = phase if phase and phase != state and phase in STATE_OF_PHASE else state
-    return f"{MARKS.get(state, '·')} {word}"
 
 
 # --- reading ----------------------------------------------------------------------
@@ -523,46 +547,6 @@ def read_start_lists(client: Any, token: str) -> StartLists:
 # --- the question -----------------------------------------------------------------
 
 
-def _table(
-    header: Sequence[str],
-    rows: Sequence[Sequence[str]],
-    caps: Sequence[int],
-    flex: int,
-    width: int,
-) -> List[str]:
-    """
-    Lay rows out as aligned columns, two spaces apart.
-
-    The whole is no wider than ``width``: each column as wide as its widest
-    cell up to its cap, the ``flex`` column taking what is left (at least 8),
-    each cut with an ellipsis.
-    """
-    natural = [
-        max([len(header[i])] + [len(row[i]) for row in rows])
-        for i in range(len(header))
-    ]
-    widths = [min(n, cap) if cap else n for n, cap in zip(natural, caps)]
-    others = sum(w for i, w in enumerate(widths) if i != flex) + 2 * (len(widths) - 1)
-    # A narrow terminal: the widest capped columns give first, down to 6.
-    while others + 8 > width:
-        widest = max(
-            (i for i, cap in enumerate(caps) if cap and i != flex),
-            key=lambda i: widths[i],
-        )
-        if widths[widest] <= 6:
-            break
-        widths[widest] -= 1
-        others -= 1
-    widths[flex] = max(8, min(natural[flex], width - others))
-
-    def line(cells: Sequence[str]) -> str:
-        return "  ".join(
-            cut(cell, widths[i]).ljust(widths[i]) for i, cell in enumerate(cells)
-        ).rstrip()
-
-    return [line(header)] + [line(row) for row in rows]
-
-
 def _reachable(running: Sequence[Any]) -> Dict[str, Any]:
     """
     Index the agent runtimes a terminal reaches by lowercase uid.
@@ -618,18 +602,44 @@ def agent_action(row: StartAgent, running: Sequence[Any]) -> Tuple[str, str]:
 
 
 def shown_sessions(sessions: Sequence[StartSession]) -> List[StartSession]:
-    """The sessions the start lists: all of them up to `SESSIONS_SHOWN`,
-    else the first and the last `SESSIONS_EACH_END`.
+    """The sessions listed under one agent: all of them up to
+    `SESSIONS_PER_AGENT`, else the newest `SESSIONS_PER_AGENT - 1`, the row
+    for the others taking the last place.
     """
-    if len(sessions) <= SESSIONS_SHOWN:
+    if len(sessions) <= SESSIONS_PER_AGENT:
         return list(sessions)
-    return [*sessions[:SESSIONS_EACH_END], *sessions[-SESSIONS_EACH_END:]]
+    return list(sessions[: SESSIONS_PER_AGENT - 1])
 
 
 def more_sessions_said(hidden: int) -> str:
-    """The row for the sessions the start does not show."""
+    """The row for the sessions an agent does not show."""
     plural = "" if hidden == 1 else "s"
     return f"… {hidden} more session{plural}: all of them in the sessions picker"
+
+
+@dataclass(frozen=True)
+class TreeRow:
+    """One line of the start's tree: an agent, or what hangs under it.
+
+    ``value`` is what picking it answers, ``""`` for a line that is drawn
+    and never picked (an agent's own line, a session a terminal does not
+    open, a sentence). ``tokens`` are its text in pieces, each with how it
+    is drawn (a prompt_toolkit style).
+    """
+
+    kind: str
+    """``agent``, ``session``, ``new``, ``more`` or ``note``."""
+    value: str
+    tokens: Tuple[Tuple[str, str], ...]
+
+    @property
+    def text(self) -> str:
+        """The line as plain text."""
+        return "".join(piece for _, piece in self.tokens)
+
+
+def _branch(last: bool) -> str:
+    return "└─ " if last else "├─ "
 
 
 def start_choices_of(
@@ -639,123 +649,208 @@ def start_choices_of(
     default: Optional[str] = None,
     width: Optional[int] = None,
     now: Optional[datetime] = None,
-) -> Tuple[List[tuple], Dict[str, Tuple[str, Any]]]:
-    """The start's rows for `_select`, and what each pickable one is.
+) -> Tuple[List[TreeRow], Dict[str, Tuple[str, Any]]]:
+    """The start's tree, and what each pickable line of it is.
 
-    ``(title, value)`` a row that is picked, ``(title, SEPARATOR)`` a line
-    that is drawn grey and never picked: a group's rule, its columns' names,
-    a row a terminal does not open (its last column says why), a sentence.
-    Both are drawn indented alike, so the columns line up.
+    Each agent of yours is a line, never picked itself, with its state and
+    where it runs; under it its sessions, newest first (an open one is
+    opened, a paused one resumed), then *New session* when a terminal can
+    start one there, else why it cannot, greyed. Sessions with an agent
+    that is not yours (one shared with you) hang under that agent's name.
+    Last, *New agent*.
     """
     from agent_runtimes.agent.launch import LAUNCH_DEFAULT, LAUNCH_NEW
 
     columns = width or shutil.get_terminal_size((100, 24)).columns
-    # questionary's gutter (3), the indent of a row (2), one column spare.
+    # questionary's gutter (3), the two columns every line starts with, one spare.
     room = max(60, columns - 6)
-    choices: List[tuple] = []
     picks: Dict[str, Tuple[str, Any]] = {}
 
-    def rule(title: str) -> None:
-        choices.append((f"── {title} ".ljust(min(room, 72), "─"), SEPARATOR))
+    # Each agent's sessions, in the order they are listed (newest first).
+    by_agent: Dict[str, List[StartSession]] = {}
+    for session in lists.sessions:
+        by_agent.setdefault(session.agent_uid, []).append(session)
+    own = {row.uid for row in lists.agents}
+    # Two agents of one name are told apart by the end of their uid.
+    names = Counter(row.name for row in lists.agents)
 
-    def add(text: str, value: str, why: str) -> None:
-        if why:
-            choices.append((text, SEPARATOR))
-        else:
-            # A Choice is drawn without the separator's two spaces: given here.
-            choices.append((f"  {text}", value))
+    # (kind, value, mark style, left pieces, meta): laid out once every
+    # line is known, so the right-hand column starts at one place.
+    Draft = Tuple[str, str, List[Tuple[str, str]], str]
+    drafts: List[Draft] = []
 
-    rule(f"Sessions · {len(lists.sessions)}")
-    if lists.sessions:
-        shown = shown_sessions(lists.sessions)
-        cells = []
-        for row in shown:
+    def sessions_under(sessions: Sequence[StartSession], closes: bool) -> None:
+        shown = shown_sessions(sessions)
+        hidden = len(sessions) - len(shown)
+        for index, row in enumerate(shown):
+            last = closes and not hidden and index == len(shown) - 1
             why = session_action(row)[1]
-            cells.append(
-                [
-                    state_said(row.state),
-                    row.agent,
-                    row.title or "(no title)",
-                    age_said(row.moment, now),
-                    f"{whose_said(row)}, {why}" if why else whose_said(row),
-                    row.runs_for,
-                ]
+            value = "" if why else f"session:{row.address}"
+            meta = f"{row.state} · {age_said(row.moment, now)}"
+            if not row.yours:
+                meta += f" · {whose_said(row)}, {why}"
+            title = row.title or "(no title)"
+            drafts.append(
+                (
+                    "session",
+                    value,
+                    [
+                        (DIM, _branch(last)),
+                        (
+                            DIM if why else STATE_STYLES.get(row.state, DIM),
+                            f"{MARKS.get(row.state, '·')} ",
+                        ),
+                        (DIM if why else "", title),
+                    ],
+                    meta,
+                )
             )
-        # The title takes what is left: an open session is opened, a paused
-        # one resumed, as its state says.
-        header, *lines = _table(
-            ("STATE", "AGENT", "TITLE", "AGE", "WHOSE", "WHERE IT RUNS"),
-            cells,
-            (9, 22, 0, 4, 21, 28),
-            2,
-            room,
-        )
-        choices.append((header, SEPARATOR))
-        hidden = len(lists.sessions) - len(shown)
-        for index, (row, text) in enumerate(zip(shown, lines)):
-            if hidden and index == SESSIONS_EACH_END:
-                # The ones between, all of them in the sessions picker.
-                choices.append((f"  {more_sessions_said(hidden)}", MORE_SESSIONS))
-            value = f"session:{row.address}"
-            why = session_action(row)[1]
-            add(text, value, why)
-            if not why:
+            if value:
                 picks[value] = ("session", row)
-    else:
-        choices.append(("No open or paused session.", SEPARATOR))
-
-    rule(f"Agents · {len(lists.agents)}")
-    if lists.agents:
-        # Two agents of one name are told apart by the end of their uid.
-        names = Counter(row.name for row in lists.agents)
-        cells = []
-        for agent_row in lists.agents:
-            action, why = agent_action(agent_row, running)
-            cells.append(
-                [
-                    state_said(agent_row.state, agent_row.phase),
-                    (
-                        f"{agent_row.name} ·{agent_row.uid[-5:]}"
-                        if names[agent_row.name] > 1
-                        else agent_row.name
-                    ),
-                    "you",
-                    agent_row.runs_for,
-                    why or action,
-                ]
+        if hidden:
+            drafts.append(
+                (
+                    "more",
+                    MORE_SESSIONS,
+                    [(DIM, _branch(closes)), ("", more_sessions_said(hidden))],
+                    "",
+                )
             )
-        header, *lines = _table(
-            ("STATE", "AGENT", "OWNER", "WHERE IT RUNS", ""),
-            cells,
-            (10, 28, 5, 30, 0),
-            4,
-            room,
-        )
-        choices.append((header, SEPARATOR))
-        for agent_row, text in zip(lists.agents, lines):
-            value = f"agent:{agent_row.uid}"
-            why = agent_action(agent_row, running)[1]
-            add(text, value, why)
-            if not why:
-                picks[value] = ("agent", agent_row)
-    else:
-        choices.append(("No agent of yours on Datalayer yet.", SEPARATOR))
 
-    rule("New")
+    for agent_row in lists.agents:
+        action, why = agent_action(agent_row, running)
+        name = (
+            f"{agent_row.name} ·{agent_row.uid[-5:]}"
+            if names[agent_row.name] > 1
+            else agent_row.name
+        )
+        word = (
+            agent_row.phase
+            if agent_row.phase
+            and agent_row.phase != agent_row.state
+            and agent_row.phase in STATE_OF_PHASE
+            else agent_row.state
+        )
+        drafts.append(
+            (
+                "agent",
+                "",
+                [
+                    (
+                        STATE_STYLES.get(agent_row.state, DIM),
+                        f"{MARKS.get(agent_row.state, '·')} ",
+                    ),
+                    ("bold", name),
+                ],
+                f"{word} · {agent_row.runs_for}",
+            )
+        )
+        sessions_under(by_agent.get(agent_row.uid, []), closes=False)
+        if why:
+            drafts.append(("note", "", [(DIM, _branch(True)), (DIM, why)], ""))
+        else:
+            value = f"agent:{agent_row.uid}"
+            said = NEW_SESSION_ROW
+            if agent_row.state == "paused":
+                said += f" {SEPARATOR_DOT} {RESUMES_AGENT}"
+            drafts.append(
+                ("new", value, [(DIM, _branch(True)), (NEW_STYLE, f"+ {said}")], "")
+            )
+            picks[value] = ("agent", agent_row)
+
+    # Sessions with an agent that is not one of yours: under its name.
+    for agent_uid, sessions in by_agent.items():
+        if agent_uid in own:
+            continue
+        drafts.append(
+            (
+                "agent",
+                "",
+                [(DIM, "· "), ("bold", sessions[0].agent or "An agent")],
+                f"{NOT_YOURS} · {sessions[0].runs_for}",
+            )
+        )
+        sessions_under(sessions, closes=True)
+
+    if not lists.agents:
+        drafts.append(("note", "", [(DIM, "No agent of yours on Datalayer yet.")], ""))
+    # A line left empty sets the launches apart from the agents.
+    drafts.append(("note", "", [("", "")], ""))
     if default:
-        choices.append((f"  Launch default agent ({default})", LAUNCH_DEFAULT))
-    choices.append(("  Launch a new agent", LAUNCH_NEW))
-    said = []
+        drafts.append(
+            (
+                "new",
+                LAUNCH_DEFAULT,
+                [(NEW_STYLE, f"+ {NEW_AGENT_ROW} {SEPARATOR_DOT} default ({default})")],
+                "",
+            )
+        )
+    drafts.append(("new", LAUNCH_NEW, [(NEW_STYLE, f"+ {NEW_AGENT_ROW}")], ""))
+
+    # The right-hand column: as wide as its widest text, up to 40; the left
+    # takes what is left, no wider than its own widest line.
+    lefts = [sum(len(piece) for _, piece in left) for _, _, left, _ in drafts]
+    meta_width = min(40, max([len(meta) for *_, meta in drafts] + [0]))
+    with_meta = [n for n, (*_, meta) in zip(lefts, drafts) if meta]
+    left_width = max(20, min(max(with_meta + [0]), room - meta_width - 2))
+
+    rows: List[TreeRow] = []
+    for kind, value, left, meta in drafts:
+        available = left_width if meta else room
+        pieces: List[Tuple[str, str]] = []
+        used = 0
+        for style, piece in left:
+            piece = cut(piece, max(0, available - used))
+            if piece:
+                pieces.append((style, piece))
+                used += len(piece)
+        if meta:
+            pieces.append(("", " " * (left_width - used + 2)))
+            pieces.append((DIM, cut(meta, meta_width)))
+        rows.append(TreeRow(kind, value, tuple(pieces)))
+
+    notes: List[str] = []
     if any(not row.yours for row in lists.sessions):
-        said.append(READ_ONLY_SAID)
+        notes.append(READ_ONLY_SAID)
     if any(row.state == "draft" for row in lists.agents):
-        said.append(DRAFT_SAID)
-    for sentence in said:
-        choices += [
-            (line, SEPARATOR)
+        notes.append(DRAFT_SAID)
+    for sentence in notes:
+        rows += [
+            TreeRow("note", "", ((DIM, line),))
             for line in textwrap.wrap(sentence, room, break_on_hyphens=False)
         ]
-    return choices, picks
+    return rows, picks
+
+
+def tree_question(question: str, rows: Sequence[TreeRow], default: str) -> Any:
+    """The questionary question of the start's tree.
+
+    A line that is picked is a choice drawn from its pieces; one that is not
+    is a disabled choice, which the arrow keys pass over, its ``- `` mark
+    hidden so every line starts at one column.
+    """
+    import questionary
+
+    choices = [
+        questionary.Choice(
+            title=[("", "  "), *row.tokens] if row.value else list(row.tokens),
+            value=row.value or f"\x00line:{index}",
+            disabled=None if row.value else True,
+        )
+        for index, row in enumerate(rows)
+    ]
+    return questionary.select(
+        question,
+        choices=choices,
+        default=default,
+        style=questionary.Style(TREE_STYLE),
+    )
+
+
+def _ask_tree(question: str, rows: Sequence[TreeRow], default: str) -> Optional[str]:
+    from agent_runtimes.agent.launch import _asked
+
+    return _asked(lambda: tree_question(question, rows, default))
 
 
 def choose_at_start(
@@ -792,11 +887,9 @@ def choose_at_start(
 
     if not can_ask or not (lists.sessions or lists.agents or default):
         return None
-    choices, picks = start_choices_of(lists, running, default=default)
-    first = next(
-        (value for _, value in choices if value != SEPARATOR), launch.LAUNCH_NEW
-    )
-    answer = (ask or launch._select)(START_QUESTION, choices, first)
+    rows, picks = start_choices_of(lists, running, default=default)
+    first = next((row.value for row in rows if row.value), launch.LAUNCH_NEW)
+    answer = (ask or _ask_tree)(START_QUESTION, rows, first)
     if answer is None:
         raise KeyboardInterrupt
     if answer in (launch.LAUNCH_DEFAULT, launch.LAUNCH_NEW):
@@ -835,8 +928,10 @@ __all__ = [
     "NEW_SESSION",
     "READ_ONLY",
     "READ_ONLY_SAID",
-    "SESSIONS_EACH_END",
-    "SESSIONS_SHOWN",
+    "NEW_AGENT_ROW",
+    "NEW_SESSION_ROW",
+    "SESSIONS_PER_AGENT",
+    "TreeRow",
     "START_QUESTION",
     "STATE_OF_PHASE",
     "StartAgent",
@@ -853,5 +948,6 @@ __all__ = [
     "more_sessions_said",
     "shown_sessions",
     "start_lists_of",
+    "tree_question",
     "whose_said",
 ]

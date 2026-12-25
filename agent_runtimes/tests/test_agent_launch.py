@@ -1140,6 +1140,13 @@ def _start_recorded(
         return answers[question]
 
     monkeypatch.setattr(launch, "_select", select)
+
+    def tree(question: str, rows: list, default: str) -> str:
+        # The start's tree: each line as its text.
+        asked.append((question, [row.text for row in rows]))
+        return answers[question]
+
+    monkeypatch.setattr("agent_runtimes.agent.start_lists._ask_tree", tree)
     return client, asked
 
 
@@ -1160,12 +1167,11 @@ def test_a_default_set_is_offered_and_a_new_agent_lists_the_specs(
     started.relay.stop()
     label = launch.default_agent_label("crawler")
     assert [q for q, _ in asked] == [first, env]
-    # No session, no agent: the two groups say so, the launches under them.
-    assert [one.strip() for one in asked[0][1] if "Launch" in one] == [
-        f"Launch default agent ({label})",
-        "Launch a new agent",
+    # No agent: the tree says so, the launches under it.
+    assert [one for one in asked[0][1] if "New agent" in one] == [
+        f"+ New agent · default ({label})",
+        "+ New agent",
     ]
-    assert "No open or paused session." in asked[0][1]
     assert "No agent of yours on Datalayer yet." in asked[0][1]
     assert picked == [] and client.created["agent_spec_id"] == "crawler"
     # A new agent: the spec list, then the environment.
@@ -1215,8 +1221,8 @@ def test_running_agents_are_asked_before_any_spec_and_go_back_without_one(
     # Every agent of yours, of any spec, then a new one; a running one picked:
     # a new session on it, no spec, no environment.
     assert [q for q, _ in asked] == [START_QUESTION]
-    assert asked[0][1][-1].strip() == "Launch a new agent"
-    assert sum("new session" in one for one in asked[0][1]) == 2
+    assert asked[0][1][-1] == "+ New agent"
+    assert sum(one == "└─ + New session" for one in asked[0][1]) == 2
     assert picked == [] and back.runtime_name == "01aa" and client.created == {}
     # --spec: only that spec's agents are offered, as running runtimes.
     first = "You have agents on Datalayer."

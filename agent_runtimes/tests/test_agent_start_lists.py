@@ -25,12 +25,10 @@ import pytest
 
 from agent_runtimes.agent import cloud_sessions, launch
 from agent_runtimes.agent.launch import LAUNCH_DEFAULT, LAUNCH_NEW, CloudRefused
-from agent_runtimes.agent.paused import SEPARATOR
 from agent_runtimes.agent.start_lists import (
     ALWAYS_ON_WHY,
     DRAFT_WHY,
     MORE_SESSIONS,
-    NEW_SESSION,
     READ_ONLY,
     START_QUESTION,
     GoOnWith,
@@ -249,18 +247,29 @@ def test_the_agents_are_yours_only_by_state() -> None:
     assert row.state == "running" and row.phase == "starting"
 
 
-def test_the_screen_shows_both_groups_and_greys_what_a_terminal_does_not_open() -> None:
-    choices, picks = start_choices_of(
+def _texts(rows: List[Any], value: str) -> List[str]:
+    return [row.text for row in rows if row.value == value]
+
+
+def test_the_screen_is_a_tree_each_agent_with_its_sessions_then_a_new_session() -> None:
+    rows, picks = start_choices_of(
         _lists(), RUNNING, default="🧾 Accountant", width=140, now=NOW
     )
-    titles = [title for title, _ in choices]
-    assert titles[0].startswith("── Sessions · 4 ")
-    assert any(title.startswith("── Agents · 5 ") for title in titles)
-    assert any(title.startswith("── New ") for title in titles)
-    header = choices[1][0]
-    for column in ("STATE", "AGENT", "TITLE", "AGE", "WHOSE", "WHERE IT RUNS"):
-        assert column in header
-    # Picked: your sessions, the running and the paused agents.
+    # An agent's line is a heading, never picked; its sessions and its new
+    # session hang under it, the last one closing the branch.
+    shape = [(row.kind, row.value) for row in rows]
+    at = next(i for i, row in enumerate(rows) if "Assistant" in row.text)
+    assert shape[at : at + 3] == [
+        ("agent", ""),
+        ("session", "session:01AAA:S1"),
+        ("new", "agent:01AAA"),
+    ]
+    assert rows[at].text.startswith("● Assistant")
+    assert "running · personal" in rows[at].text
+    assert rows[at + 1].text.startswith("├─ ● Quarterly numbers")
+    assert "open · 5m" in rows[at + 1].text
+    assert rows[at + 2].text == "└─ + New session"
+    # Picked: your sessions, a new session on a running or a paused agent.
     assert sorted(picks) == [
         "agent:01AAA",
         "agent:01BBB",
@@ -268,39 +277,61 @@ def test_the_screen_shows_both_groups_and_greys_what_a_terminal_does_not_open() 
         "session:01BBB:S2",
         "session:01FFF:S4",
     ]
-    greyed = [title for title, value in choices if value == SEPARATOR]
+    # A paused agent's new session says it resumes the agent first.
+    assert _texts(rows, "agent:01BBB") == ["└─ + New session · resumes the agent"]
+    [bills] = [row.text for row in rows if "Bills Reviewer" in row.text]
+    assert bills.startswith("◐ Bills Reviewer") and "paused · team finance" in bills
+    greyed = [row.text for row in rows if not row.value]
     # A collaborator's session, a draft, a failed agent and an always-on one
-    # are drawn, never picked, each saying why.
+    # with no address are drawn, never picked, each saying why.
     assert any("Where is my refund?" in t and READ_ONLY in t for t in greyed)
-    assert any("Website helper" in t and DRAFT_WHY in t for t in greyed)
-    assert any(
-        "Crawler" in t and "failed: The image could not be pulled." in t for t in greyed
-    )
-    # Always-on with no agent address: its sessions are the web's.
-    assert any("Support desk" in t and ALWAYS_ON_WHY in t for t in greyed)
-    # Each row says its state, owner and where its agent runs.
-    [s1] = [t for t, v in choices if v == "session:01AAA:S1"]
-    assert "● open" in s1 and "you" in s1 and "personal" in s1 and "5m" in s1
-    [b] = [t for t, v in choices if v == "agent:01BBB"]
-    assert "◐ paused" in b and "team finance" in b
-    assert "resume it" in b
-    [a] = [t for t, v in choices if v == "agent:01AAA"]
-    assert NEW_SESSION in a
-    # The launches last, then what the greyed rows are.
-    values = [value for _, value in choices]
+    assert f"└─ {DRAFT_WHY}" in greyed
+    assert "└─ failed: The image could not be pulled." in greyed
+    assert f"└─ {ALWAYS_ON_WHY}" in greyed
+    # Yours with an agent shared with you: under that agent's name.
+    at = next(i for i, row in enumerate(rows) if "shared with you" in row.text)
+    assert rows[at].kind == "agent" and not rows[at].value
+    assert rows[at + 1].value == "session:01FFF:S4"
+    assert rows[at + 1].text.startswith("└─ ◐ Sales by region")
+    # The launches last, then what the greyed lines are.
+    values = [row.value for row in rows]
     assert values.index(LAUNCH_DEFAULT) < values.index(LAUNCH_NEW)
+    assert _texts(rows, LAUNCH_NEW) == ["+ New agent"]
+    assert _texts(rows, LAUNCH_DEFAULT) == ["+ New agent · default (🧾 Accountant)"]
     assert any("Read only" in t for t in greyed[-4:])
     assert any("A draft has never run" in t for t in greyed[-4:])
-    # Columns line up: a picked row and a greyed one start their columns alike
-    # (a picked row carries the two spaces questionary gives a separator).
-    assert s1.startswith("  ● open")
-    assert choices[1][0].startswith("STATE")
+    # The state and the place of every line start at one column.
+    metas = {row.text.index(" · ") for row in rows if row.kind == "agent"}
+    assert len({row.text.rindex("  ") for row in rows if row.kind == "agent"}) == 1
+    assert metas
+
+
+def test_a_line_that_is_not_picked_is_passed_over_by_the_arrow_keys() -> None:
+    from agent_runtimes.agent.start_lists import tree_question
+
+    rows, _ = start_choices_of(_lists(), RUNNING, width=140, now=NOW)
+    question = tree_question(START_QUESTION, rows, "session:01AAA:S1")
+    [control] = [
+        one
+        for one in question.application.layout.find_all_controls()
+        if hasattr(one, "choices")
+    ]
+    choices = control.choices
+    assert len(choices) == len(rows)
+    for row, choice in zip(rows, choices):
+        assert bool(choice.disabled) == (not row.value)
+    assert control.get_pointed_at().value == "session:01AAA:S1"
+    control.select_next()
+    while not control.is_selection_valid():
+        control.select_next()
+    # The agent's own line is never stopped at: the next one is its new session.
+    assert control.get_pointed_at().value == "agent:01AAA"
 
 
 def test_rows_fit_the_terminal() -> None:
-    choices, _ = start_choices_of(_lists(), RUNNING, width=80, now=NOW)
-    for title, value in choices:
-        assert len(title) <= 80 - 6 + 2, title
+    rows, _ = start_choices_of(_lists(), RUNNING, width=80, now=NOW)
+    for row in rows:
+        assert len(row.text) <= 80 - 6, row.text
 
 
 def _ask(answer: str, seen: List[Any]):
@@ -364,10 +395,9 @@ def test_a_running_always_on_agent_starts_a_new_session_at_its_address() -> None
     lists = _with_address()
     [support] = [row for row in lists.agents if row.uid == "01EEE"]
     assert support.address == SUPPORT_ADDRESS
-    choices, picks = start_choices_of(lists, RUNNING, width=140, now=NOW)
-    [row] = [t for t, v in choices if v == "agent:01EEE"]
-    assert "Support desk" in row and NEW_SESSION in row
-    assert ALWAYS_ON_WHY not in row
+    rows, picks = start_choices_of(lists, RUNNING, width=140, now=NOW)
+    assert _texts(rows, "agent:01EEE") == ["└─ + New session"]
+    assert ALWAYS_ON_WHY not in [row.text[3:] for row in rows]
     assert picks["agent:01EEE"] == ("agent", support)
     # Picked: a new session in this terminal, at its address (`agent connect`).
     with pytest.raises(GoOnWith) as going:
@@ -394,39 +424,36 @@ def _sessions(count: int) -> List[Dict[str, Any]]:
     ]
 
 
-def test_six_sessions_or_fewer_are_listed_whole() -> None:
-    lists = start_lists_of(AGENTS, _sessions(6), [], ME)
-    choices, picks = start_choices_of(lists, RUNNING, width=140, now=NOW)
-    assert choices[0][0].startswith("── Sessions · 6 ")
-    assert [v for _, v in choices if str(v).startswith("session:")] == [
-        f"session:01AAA:S{index:02d}" for index in range(6)
+def test_five_sessions_or_fewer_of_an_agent_are_listed_whole() -> None:
+    lists = start_lists_of(AGENTS, _sessions(5), [], ME)
+    rows, _ = start_choices_of(lists, RUNNING, width=140, now=NOW)
+    values = [row.value for row in rows]
+    assert [v for v in values if v.startswith("session:")] == [
+        f"session:01AAA:S{index:02d}" for index in range(5)
     ]
-    assert MORE_SESSIONS not in [v for _, v in choices]
+    assert MORE_SESSIONS not in values
 
 
-def test_more_than_six_sessions_are_cut_to_the_first_three_and_the_last_three() -> None:
+def test_more_sessions_of_an_agent_are_cut_to_its_newest_four() -> None:
     lists = start_lists_of(AGENTS, _sessions(15), [], ME)
-    choices, picks = start_choices_of(lists, RUNNING, width=140, now=NOW)
-    # The count is of them all.
-    assert choices[0][0].startswith("── Sessions · 15 ")
-    values = [v for _, v in choices]
-    shown = [v for v in values if str(v).startswith("session:")]
-    assert shown == [f"session:01AAA:S{index:02d}" for index in (0, 1, 2, 12, 13, 14)]
-    # Between them, one row says how many are not shown.
+    rows, _ = start_choices_of(lists, RUNNING, width=140, now=NOW)
+    values = [row.value for row in rows]
+    shown = [v for v in values if v.startswith("session:")]
+    assert shown == [f"session:01AAA:S{index:02d}" for index in range(4)]
+    # After them, under the same agent, one line says how many are not shown.
     at = values.index(MORE_SESSIONS)
-    assert values[at - 1] == "session:01AAA:S02"
-    assert values[at + 1] == "session:01AAA:S12"
-    [more] = [t for t, v in choices if v == MORE_SESSIONS]
-    assert more.startswith("  … 9 more sessions")
+    assert values[at - 1] == "session:01AAA:S03"
+    assert values[at + 1] == "agent:01AAA"
+    assert rows[at].text.startswith("├─ … 11 more sessions")
     # Picked, it opens them all in the sessions picker: `agent --resume` alone.
     with pytest.raises(GoOnWith) as going:
         choose_at_start(lists, RUNNING, can_ask=True, ask=_ask(MORE_SESSIONS, []))
     assert going.value.arguments == ["--resume"]
-    # Seven: one between.
-    lists = start_lists_of(AGENTS, _sessions(7), [], ME)
-    choices, _ = start_choices_of(lists, RUNNING, width=140, now=NOW)
-    [more] = [t for t, v in choices if v == MORE_SESSIONS]
-    assert more.startswith("  … 1 more session:")
+    # Six: two not shown.
+    lists = start_lists_of(AGENTS, _sessions(6), [], ME)
+    rows, _ = start_choices_of(lists, RUNNING, width=140, now=NOW)
+    [more] = _texts(rows, MORE_SESSIONS)
+    assert more.startswith("├─ … 2 more sessions:")
 
 
 def test_the_launches_and_nothing_to_ask() -> None:
@@ -596,7 +623,8 @@ def test_a_bare_agent_starts_with_the_lists_and_goes_on_with_a_pick(
         "agent_runtimes.agent.start_lists.read_start_lists", lambda client, token: lists
     )
     monkeypatch.setattr(
-        launch, "_select", lambda question, choices, default: "session:01FFF:S4"
+        "agent_runtimes.agent.start_lists._ask_tree",
+        lambda question, rows, default: "session:01FFF:S4",
     )
     offer = launch.CloudOffer(environments=[], running=list(RUNNING))
     with pytest.raises(GoOnWith) as going:
@@ -621,7 +649,7 @@ def test_two_agents_of_one_name_are_told_apart() -> None:
             [],
         ),
     ]
-    choices, _ = start_choices_of(start_lists_of(twins, [], [], ME), [], width=120)
-    titles = [title for title, _ in choices]
+    rows, _ = start_choices_of(start_lists_of(twins, [], [], ME), [], width=120)
+    titles = [row.text for row in rows]
     assert any("Assistant ·VBR4J" in title for title in titles)
     assert any("Assistant ·CJW2V" in title for title in titles)

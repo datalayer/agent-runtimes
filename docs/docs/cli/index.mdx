@@ -114,36 +114,41 @@ agent -a crawler -q "Summarize the news"  # one query, then the runtime is pause
 
 #### Your sessions and agents, at the start
 
-Signed in, `agent` starts with what is yours on Datalayer, as the web lists it: two groups, then the launches.
+Signed in, `agent` starts with what is yours on Datalayer, as a tree: each agent with its sessions under it, then the launches.
 
 ```text
 $ agent
 
 Credits: 12,808.98 left.
 
-? Your sessions and agents on Datalayer: go on with one, or launch a new agent. (Use arrow keys)
-     ── Sessions · 4 ────────────────────────────────────────────────────────
-     STATE     AGENT                   TITLE                    AGE  WHOSE                 WHERE IT RUNS
- »   ● open    Assistant               Quarterly numbers for…   5m   you                   personal
-     ◐ paused  Bills Reviewer          Close November: bank l…  3h   you                   team finance                
-     ◐ paused  Support desk            Where is my refund?      1d   @01kx7q2z, read only  organization acme
-     ◐ paused  Data Analyst Demo       Sales by region          3d   you                   personal, @datalayer-demo
-     ── Agents · 5 ──────────────────────────────────────────────────────────
-     STATE      AGENT                      OWNER  WHERE IT RUNS
-     ● running  Assistant                  you    personal                       start a new session
-     ● running  Support desk               you    organization acme              start a new session
-     ◐ paused   Bills Reviewer             you    team finance                   resume it
-     ○ draft    Website helper             you    organization acme              draft: launch it first
-     ✗ failed   Crawler                    you    personal                       failed: The image could not be pulled.
-     ── New ─────────────────────────────────────────────────────────────────
-     Launch default agent (🧾 Accountant)
-     Launch a new agent
+? Your agents on Datalayer and their sessions: go on with a session, start a new one, or launch a new agent. (Use arrow keys)
+     ● Assistant               running · personal
+ »   ├─ ● Quarterly numbers    open · 5m
+     └─ + New session
+     ● Support desk            running · organization acme
+     ├─ ◐ Where is my refund?  paused · 1d · @01kx7q2z, read only
+     └─ + New session
+     ◐ Bills Reviewer          paused · team finance
+     ├─ ◐ Close November       paused · 3h
+     └─ + New session · resumes the agent
+     ○ Website helper          draft · organization acme
+     └─ draft: launch it first
+     ✗ Crawler                 failed · personal
+     └─ failed: The image could not be pulled.
+     · Data Analyst Demo       shared with you · personal, @datalayer-demo
+     └─ ◐ Sales by region      paused · 3d
+
+     + New agent · default (🧾 Accountant)
+     + New agent
 ```
 
-- **Sessions**: your open and paused sessions on Datalayer, the most recently active first — the ones the home page's *Sessions* lists. For each agent of yours that is published (deployed, not a preview), your collaborators' open and paused sessions with it are listed too, read only: greyed, never picked, read on the web at [Your sessions](https://datalayer.ai/agent-server/sessions). Each row says its state, its agent, its title, how old it is, whose it is (*you*, or the person's handle) and where its agent runs. With more than six, the first three and the last three are listed, and a row between them says how many are not shown (`… 9 more sessions: all of them in the sessions picker`): picked, it opens every session in the sessions picker, as `agent --resume` alone does.
-- **Agents**: your own agents, running first, then paused, drafts and failed ones — the ones the Studio's agents page lists, never an agent shared with you nor a demo (`agent ls` lists the same). Each row says its state, that you own it and where it runs.
+- **An agent's line**: your own agents, running first, then paused, drafts and failed ones — the ones the Studio's agents page lists (`agent ls` lists the same). The line says its state and where it runs; it is a heading, never picked: the arrow keys pass over it.
+- **Its sessions**: under each agent, its open and paused sessions, the most recently active first, each with its state and how old it is. A collaborator's session with one of your published agents is listed too, greyed and never picked, with whose it is: read it on the web at [Your sessions](https://datalayer.ai/agent-server/sessions). An agent with more than five lists its four newest, then a line saying how many are not shown (`… 9 more sessions: all of them in the sessions picker`): picked, it opens every session in the sessions picker, as `agent --resume` alone does.
+- **New session**: the last line under an agent starts a new session with it. Under a paused agent it says that it resumes the agent first. Where a terminal cannot start one (a draft, a failed agent, one changing state), the line says why instead, greyed.
+- **An agent shared with you**: your sessions with an agent that is not yours hang under its name, marked *shared with you*.
+- **New agent**: the last lines launch a new agent, from your default agentspec or from one you pick.
 - **Where it runs**: who the agent runs for, and is billed to: *personal* for your own account, *team &lt;handle&gt;* or *organization &lt;handle&gt;* for one of yours; somebody else's agent names its owner (*personal, @datalayer-demo*).
-- **Picked**: an open session is opened where it runs; a paused one is resumed, its runtime first. A running agent starts a new session on it, in this terminal: an always-on one at its address, as `agent connect https://<slug>.agent.datalayer.ai` does; a paused one is resumed on a runtime of the pool, then reached there. A session or an agent the terminal does not reach itself (an always-on agent's session, a team run's seat, a runtime gone) goes on as `agent --resume <address>` does. A draft has never run: it is greyed, launched from its page on the web first (`agent ls --phase draft` lists them). A failed agent is greyed with the reason Datalayer gives; an always-on agent with no agent address is greyed too, opened on the web.
+- **Picked**: an open session is opened where it runs; a paused one is resumed, its runtime first. *New session* under a running agent starts a new session on it, in this terminal: an always-on one at its address, as `agent connect https://<slug>.agent.datalayer.ai` does; a paused one is resumed on a runtime of the pool, then reached there. A session or an agent the terminal does not reach itself (an always-on agent's session, a team run's seat, a runtime gone) goes on as `agent --resume <address>` does. A draft has never run: it is greyed, launched from its page on the web first (`agent ls --phase draft` lists them). A failed agent is greyed with the reason Datalayer gives; an always-on agent with no agent address is greyed too, opened on the web.
 - **Nothing to list**: with no session, no agent of yours and no default agentspec, the agentspecs are listed at once.
 - **A list that cannot be read**: `agent` says which, in one sentence, and stops: it never offers half of what is yours.
 
