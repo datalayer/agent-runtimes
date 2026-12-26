@@ -40,12 +40,14 @@ PAP_STAGES = (
 )
 #: The other protocols' Stages, scripted.
 PROTOCOL_STAGES = ("ucp-a-purchase-approved", "pact-a-personal-agent-at-a-business")
+#: The markets' Stages, scripted.
+MARKET_STAGES = ("security-operations-audit",)
 
 
 def test_the_catalogue_holds_the_four_scenes_with_their_faces() -> None:
     assert set(SCENE_CATALOGUE) == set(DEMO_SCENES) | set(PAP_STAGES) | set(
         PROTOCOL_STAGES
-    )
+    ) | set(MARKET_STAGES)
     faces = [scene.emoji for scene in SCENE_CATALOGUE.values()]
     assert len(set(faces)) == len(faces) and "👀" not in faces
     for scene in SCENE_CATALOGUE.values():

@@ -22,6 +22,7 @@ import type { McpServerSelection } from './inference';
 import type { MCPServerTool } from './mcp';
 import type { AgentRuntimeConfig } from './config';
 import type { AgentUploadsSpec } from './agentspecs';
+import type { PresentPerson } from '../portable/sessionPresence';
 import type { ContextSnapshotData } from './context';
 import type { InputPromptVariant } from '../chat/prompt/InputPromptBase';
 import type { MentionableAgent } from '../chat/prompt/plugins/AgentMentionPlugin';
@@ -1530,6 +1531,29 @@ export interface ChatBaseProps {
 
   /** Callback when the information icon is clicked */
   onInformationClick?: () => void;
+
+  /**
+   * Who is in this conversation's session now, and from where, as its ui
+   * socket tells it (`portable/sessionPresence`): told each time it
+   * changes, the whole list (the owner first). A host draws it where it
+   * likes; the chat draws a strip under its header unless
+   * `showSessionPresence` is false.
+   */
+  onPresenceChange?: (people: PresentPerson[]) => void;
+
+  /**
+   * Draw who is in the session now under the header, when somebody besides
+   * the viewer is there.
+   * @default true
+   */
+  showSessionPresence?: boolean;
+
+  /**
+   * The channel this chat says it is on the session's ui socket: what the
+   * others see it connected from (`web`, `vscode`, `desktop`, `mobile`).
+   * @default 'web'
+   */
+  presenceChannel?: string;
 
   /** Custom header content (rendered below title row) */
   headerContent?: ReactNode;

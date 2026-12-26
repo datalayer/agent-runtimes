@@ -415,6 +415,10 @@ class AgentUsageTracker:
         """
         self._model_overrides[agent_id] = model
 
+    def get_model(self, agent_id: str) -> str:
+        """The model an agent runs with, as last set, or ``""``."""
+        return self._model_overrides.get(agent_id, "")
+
     def update_usage(
         self,
         agent_id: str,

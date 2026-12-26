@@ -45,6 +45,7 @@ def test_every_cli_verb_has_its_row_on_the_page() -> None:
         "fork",
         "export",
         "share",
+        "who",
         "import",
     }
     for verb in verbs:

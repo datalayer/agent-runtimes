@@ -591,7 +591,7 @@ def test_a_runtime_gone_back_to_is_left_running_without_somebody_to_ask() -> Non
     )
     said: List[str] = []
     finish_cloud(attached, can_ask=False, say=said.append)
-    assert client.paused == [] and "agent runtimes pause runtime-9" in said[-1]
+    assert client.paused == [] and "agent runtimes pause RUNTIME-9" in said[-1]
 
 
 # --- a cloud runtime, behind the relay --------------------------------------------
@@ -1219,6 +1219,8 @@ def test_agent_offers_the_seed_agents_the_catalogue_enables() -> None:
         "functional-analyst",
         "jupyter",
         "marketer",
+        "security-auditor",
+        "security-coordinator",
         "shopper",
         "terra",
         "traveller",

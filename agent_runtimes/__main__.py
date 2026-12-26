@@ -255,7 +255,7 @@ def main_callback(
         False,
         "--debug",
         "-d",
-        help="Enable chat debug mode when defaulting to chat mode.",
+        help="Chat debug mode: verbose logging, and each model call dumped (the context and the message sent, then the response) when the agent runs on this machine.",
     ),
     codemode_disabled: bool = typer.Option(
         False,

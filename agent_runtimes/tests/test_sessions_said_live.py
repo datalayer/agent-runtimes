@@ -154,7 +154,7 @@ def _read(sockets: List[Socket]) -> List[Dict[str, Any]]:
 
     bodies = asyncio.run(gather())
     assert opened[0] == {
-        "url": "ws://rt/api/v1/agents/ui",
+        "url": "ws://rt/api/v1/agents/ui?channel=cli",
         "subprotocols": ["reactor.ui.v1"],
     }
     return bodies

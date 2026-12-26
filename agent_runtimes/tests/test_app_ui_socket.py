@@ -107,14 +107,19 @@ def test_the_page_receives_the_sessions_ops_and_presses_up_the_socket(
     with remote.websocket_connect(SOCKET, subprotocols=[PROTOCOL]) as ws:
         assert ws.accepted_subprotocol == PROTOCOL
         hello(ws, "ada", live.uid)
+        # Its last op is who is in it now: Ada, as she says hello
+        # (`sessions.presence`), told after what it showed.
         assert ws.receive_json() == {
             "t": "welcome",
             "v": 1,
             "scope": live.uid,
-            "seq": 1,
+            "seq": 2,
         }
         shown = ws.receive_json()
         assert (shown["t"], shown["seq"], shown["op"]["op"]) == ("op", 1, "show")
+        present = ws.receive_json()
+        assert (present["seq"], present["op"]["id"]) == (2, "presence")
+        assert [p["uid"] for p in present["op"]["body"]["presence"]] == ["ada"]
         display = shown["op"]["body"]
         (offer,) = display["actions"]
         press = {
@@ -175,17 +180,18 @@ def test_two_tabs_on_one_session_each_receive_every_op(
             hello(tab, "ada", live.uid)
             assert tab.receive_json()["t"] == "welcome"
             assert tab.receive_json()["op"]["op"] == "show"
-        # A resume after the op it applied gets nothing again.
+        # A resume after the op it applied gets nothing of what it showed
+        # again: who came and left since (`sessions.presence`) alone.
     with remote.websocket_connect(SOCKET) as again:
         hello(again, "ada", live.uid, since=1)
-        assert again.receive_json() == {
-            "t": "welcome",
-            "v": 1,
-            "scope": live.uid,
-            "seq": 1,
-        }
+        welcome = again.receive_json()
+        assert (welcome["t"], welcome["scope"]) == ("welcome", live.uid)
         again.send_text(json.dumps({"t": "ping"}))
-        assert again.receive_json() == {"t": "pong"}
+        frames = [again.receive_json()]
+        while frames[-1] != {"t": "pong"}:
+            frames.append(again.receive_json())
+        assert {frame["op"]["id"] for frame in frames[:-1]} == {"presence"}
+        assert len(frames) - 1 == welcome["seq"] - 1
 
 
 @pytest.mark.parametrize(

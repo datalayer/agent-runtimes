@@ -195,6 +195,19 @@ account, billing and STS action; the role is assumed only with a
 `datalayer-recommendation` session tag naming the recommendation. The agent
 does not use it yet: it recommends, and a person applies the fix.
 
+### The read role of the Security Auditor
+
+The Security Auditor (the agentspec `security-auditor`, AI Security
+Operations) runs in AgentCore in your account as a team seat, asked over A2A
+by the Security Coordinator on Datalayer, and reads the account with the same
+connection's read role (`agent_runtimes.tools.aws_security`): Security Hub's
+findings, IAM, the AgentCore agents and CloudWatch. The Steward's read role
+above lets it read; a narrower one, which grants exactly the twelve reads its
+tools make and denies every other action, is in agentspecs beside its scene,
+`agentspecs/scenes/security-operations-audit/security-read-role.yaml`
+(role `datalayer-security-read`, the same `ExecutionRoleArn` and `ExternalId`
+parameters, the same `ReadRoleArn` output).
+
 ### The week's report
 
 Every Monday at 8:00 the application **Clouder** reports the
@@ -280,7 +293,7 @@ in the account that holds the image:
 
    ```bash
    gh workflow run agentcore-image.yml --repo datalayer/agent-runtimes --ref v1.6.2
-   gh workflow run agentcore-image.yml --repo datalayer/agent-runtimes --ref main -f version=1.14.7
+   gh workflow run agentcore-image.yml --repo datalayer/agent-runtimes --ref main -f version=1.14.8
    ```
 
    Each architecture is pushed as `<version>-amd64` and `<version>-arm64`, then

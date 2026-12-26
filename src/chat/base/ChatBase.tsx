@@ -163,6 +163,12 @@ import { PoweredByTag } from '../display/PoweredByTag';
 import type { ToolbarItem } from '@datalayer/primer-addons';
 import { EphemeralSurfaceControl } from '../EphemeralSurfaceControl';
 import { ChatMessageList } from '../messages/ChatMessageList';
+import { SessionPresenceStrip } from './SessionPresenceStrip';
+import {
+  uiSocketWithChannel,
+  WEB_CHANNEL,
+  type PresentPerson,
+} from '../../portable/sessionPresence';
 import { InputPrompt } from '../prompt/InputPrompt';
 import {
   parseApprovedMcpToolsByServer,
@@ -798,6 +804,9 @@ function ChatBaseInner({
   onReadAloud,
   showInformation = false,
   onInformationClick,
+  onPresenceChange,
+  showSessionPresence = true,
+  presenceChannel = WEB_CHANNEL,
   headerContent,
   headerLeading,
   children,
@@ -2457,6 +2466,13 @@ function ChatBaseInner({
    * yet — they are two connections — waits for it (`placeable`).
    */
   const uiSocketRef = useRef<{ socket: UiSocket; scope: string } | null>(null);
+  /*
+   * Who is in the session now, and from where, as its ui socket tells it
+   * (`portable/sessionPresence`); this page connected from `presenceChannel`.
+   */
+  const [presentPeople, setPresentPeople] = useState<PresentPerson[]>([]);
+  const onPresenceChangeRef = useRef(onPresenceChange);
+  onPresenceChangeRef.current = onPresenceChange;
   const parkedUiOpsRef = useRef<UiOp[]>([]);
   const historyStepsRef = useRef<Set<string>>(new Set());
   const uiSocketUrl = protocol?.uiSocket;
@@ -2575,6 +2591,12 @@ function ChatBaseInner({
       }
       uiStepsRef.current = next.steps;
       const routed = next.routed;
+      if (routed.to === 'presence') {
+        // Who is in the session now: the last one told is the truth.
+        setPresentPeople(routed.people);
+        onPresenceChangeRef.current?.(routed.people);
+        return;
+      }
       if (routed.to === 'said') {
         /*
          * What another person in the session posted, and the agent's
@@ -2685,12 +2707,14 @@ function ChatBaseInner({
     if (open && open.scope === scope) return open.socket;
     // Another conversation: what the last one showed goes with it.
     open?.socket.close();
+    setPresentPeople([]);
     uiStepsRef.current = emptyUiModel();
     uiElementsRef.current = new Set();
     parkedUiOpsRef.current = [];
     historyStepsRef.current = new Set();
     const socket = new UiSocket({
-      url: uiSocketUrl,
+      // Saying the channel it is: what the others see it connected from.
+      url: uiSocketWithChannel(uiSocketUrl, presenceChannel),
       scope,
       token: () => uiSocketTokenRef.current ?? '',
       onOp: (op, _seq, history) => applySocketOpRef.current(op, history),
@@ -2703,7 +2727,7 @@ function ChatBaseInner({
     uiSocketRef.current = { socket, scope };
     socket.connect();
     return socket;
-  }, [uiSocketUrl]);
+  }, [uiSocketUrl, presenceChannel]);
   const ensureUiSocketRef = useRef(ensureUiSocket);
   ensureUiSocketRef.current = ensureUiSocket;
 
@@ -5679,6 +5703,14 @@ function ChatBaseInner({
           inside the chat body column (below) so it follows the chat across
           view modes instead of staying pinned to the top. */}
       {!surfaceVisible && chatHeaderElement}
+
+      {/* Who is in the session now, and from where: when anybody else is. */}
+      {showSessionPresence && (
+        <SessionPresenceStrip
+          people={presentPeople}
+          viewerUid={viewerAuthor?.uid}
+        />
+      )}
 
       {/*
         The agent, described. Over the transcript rather than beside it: the

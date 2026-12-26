@@ -28,6 +28,7 @@ from pydantic_ai.messages import (
 from pydantic_ai.tools import DeferredToolResults, ToolDenied
 from pydantic_ai.tools import ToolDefinition as PydanticToolDefinition
 
+from ..capabilities.debug import with_debug_dump
 from ..context.usage import get_usage_tracker
 from ..guardrails.model_budget import reached, usage_limits_for
 from ..guardrails.tool_approvals import (
@@ -871,7 +872,10 @@ class PydanticAIAdapter(BaseAgent):
 
                 # What is steered into this run reaches its model within the
                 # turn, before its next model request.
-                run_kwargs_base["capabilities"] = [SteerCapability(steer_run)]
+                # The debug dumps last: what was steered included.
+                run_kwargs_base["capabilities"] = with_debug_dump(
+                    [SteerCapability(steer_run)]
+                )
             if model_override:
                 run_kwargs_base["model"] = model_override
                 logger.info(
@@ -1099,7 +1103,9 @@ class PydanticAIAdapter(BaseAgent):
                     "message_history": current_message_history,
                     "toolsets": runtime_toolsets,
                     "event_stream_handler": _event_handler,
-                    "capabilities": [calls_told],
+                    # The debug dumps last among the run's own capabilities:
+                    # they say the request as sent.
+                    "capabilities": with_debug_dump([calls_told]),
                 }
                 if model_override:
                     run_kwargs["model"] = model_override
@@ -1123,10 +1129,10 @@ class PydanticAIAdapter(BaseAgent):
 
                     # What is steered into this run reaches its model within
                     # the turn, before its next model request.
-                    run_kwargs["capabilities"] = [
-                        SteerCapability(steer_run),
-                        calls_told,
-                    ]
+                    # The debug dumps last: what was steered included.
+                    run_kwargs["capabilities"] = with_debug_dump(
+                        [SteerCapability(steer_run), calls_told]
+                    )
 
                 # -- launch agent.run() concurrently --------------------------
                 async def _safe_run() -> Any:

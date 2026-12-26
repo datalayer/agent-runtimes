@@ -213,6 +213,13 @@ class RuntimePlace(Place):
         """
         return dict(await self._ask("GET", f"/{session_uid}/messages"))
 
+    async def presence(self, session_uid: str) -> Dict[str, Any]:
+        """Who is in a session now, and from where (``GET …/{s}/presence``,
+        `sessions.presence`): ``{address, held, connected, people}``, each
+        person with their role and channels.
+        """
+        return dict(await self._ask("GET", f"/{session_uid}/presence"))
+
     async def _read(self, path: str) -> Any:
         """GET a route of the runtime (``path`` from its address): the
         response, whatever its status.

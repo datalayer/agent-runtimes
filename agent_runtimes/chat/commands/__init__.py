@@ -75,8 +75,11 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "resume",
             "transfer",
             "swap",
-            # Who a session is with, and where else it is part of.
+            # Every message of it, in order.
+            "history",
+            # Who a session is with, who is in it now, and where else it is part of.
             "collaborators",
+            "who",
             "channels",
         ),
     ),
@@ -183,6 +186,7 @@ def build_registry(
         exit,
         export,
         help,
+        history,
         mcp_servers,
         models,
         pause,
@@ -200,6 +204,7 @@ def build_registry(
         tools_last,
         transfer,
         voice,
+        who,
         whoami,
     )
 
@@ -237,12 +242,15 @@ def build_registry(
         resume,
         transfer,
         swap,
+        history,
         # What waits on an approval here, and its decision.
         approvals,
         approve,
         reject,
-        # Who works with the agent, where else its session is, what governs it.
+        # Who works with the agent, who is in its session now, where else
+        # its session is, what governs it.
         collaborators,
+        who,
         channels,
         policy,
     ]

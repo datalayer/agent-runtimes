@@ -718,6 +718,8 @@ async def test_a_spoken_turn_cancelled_does_not_make_the_next_turn_spoken(
         memory_token=lambda bearer: bearer,
         said_ids=lambda: set(),
         tell_said=lambda before, author: None,
+        # Who posted is seen in the session: its presence is not what this tests.
+        seen_posting=lambda author: None,
         # The turn runs in its session: the recorder is told of it, with the session's facts.
         recorder=SimpleNamespace(settled=nothing, start=lambda *args, **kwargs: None),
         facts=lambda: {},

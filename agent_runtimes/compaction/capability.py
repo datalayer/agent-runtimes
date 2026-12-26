@@ -514,9 +514,14 @@ class CompactionCapability(AbstractCapability[Any]):
                 f"{previous_summary}\n</previous_summary>"
             )
 
+        # `agent --debug` dumps the summary's model call too.
+        from ..capabilities.debug import build_debug_dump_capabilities
+
         model = self.model if self.model is not None else ctx.model
         agent: Agent[None, str] = Agent(
             model,
+            name="compaction",
+            capabilities=build_debug_dump_capabilities(),
             instructions=(
                 "You are a context summarization assistant. Extract the most "
                 "important information from conversations."

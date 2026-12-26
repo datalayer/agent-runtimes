@@ -88,14 +88,15 @@ Every line names the agent (its agentspec's name, `Assistant` for `assistant`); 
 - **Your sessions and agents**: `agent` alone lists them first, so you go on with what you have rather than pay twice ([Your sessions and agents, at the start](#your-sessions-and-agents-at-the-start)). With `--spec`, only that agentspec's running or paused agents are offered (`Reconnect to Assistant — 0 sessions, ai-agents-env, running, 25 min left · 01k…`), each open or paused session of one first (`Resume Assistant — Quarterly numbers, 3 turns, ai-agents-env · 01k…:01m…`). `--resume <agent-ulid>` opens a new session on that agent without asking, on the runtime that runs it; `--resume <agent-ulid>:<session-ulid>` goes on with that session.
 - **Cost**: a minute costs the environment's burning rate. The reservation (`--minutes`, 30 by default) caps what the runtime can cost, and it is checked against the credits you have left before the launch.
 - **Unmetered**: with `DATALAYER_MAGIC_API_KEY` set in the environment (the platform's magic key, a secret), every runtime the client creates is sent it (`magic_api_key` on `POST /runtimes`), and the platform starts it unmetered: it consumes no credits and never expires. No minutes are asked and no credit is checked; `--minutes` is still validated and sent, and ignored. The launch says so: `Launching Assistant on Datalayer (ai-agents-env; unmetered: no credits used, no time limit)…`, and `● Assistant is running on Datalayer — ai-agents-env (unmetered: no credits used, no time limit) · 01k…`, never a cap of 0.00 credits. Unset, nothing is sent. The key is never printed or logged.
-- **At the end**: `agent` asks whether to pause the agent, because its runtime is billed until it is paused or its reservation ends. Every stop is a pause: the runtime is paused as `agent runtimes pause` pauses it, its conversations kept, and `agent runtimes resume <uid>` or the Datalayer UI carries on with it. `--keep` (or answering No) leaves it running, and `agent` prints, each on its own line, how to open a new session on the agent (`agent --resume <agent-ulid>`), how to go on with the session the prompt was in (`agent --resume <agent-ulid>:<session-ulid>`; the picker, `agent --resume` alone, when neither is known) and how to pause it (`agent runtimes pause <uid>`):
+- **At the end**: `agent` asks whether to pause the agent, because its runtime is billed until it is paused or its reservation ends. Every stop is a pause: the runtime is paused as `agent runtimes pause` pauses it, its conversations kept, and `agent runtimes resume <uid>` or the Datalayer UI carries on with it. `--keep` (or answering No) leaves it running, and `agent` prints each command on its own line with what it does, ULIDs in uppercase: reconnect to the session the prompt was in (`agent --resume <AGENT>:<SESSION>`), create a new session on the agent (`agent --resume <AGENT>`; the picker, `agent --resume` alone, when neither is known), pause that session (`agent sessions pause <AGENT>:<SESSION>`) and pause the agent (`agent runtimes pause <RUNTIME>`; a runtime's uid is accepted in either case):
 
 ```text
 ? Pause the cloud agent Assistant? It is billed until you do. No
-Left running until its reservation ends. Open a new session on it, go on with this one, or pause it:
-    agent --resume 01M…           a new session
-    agent --resume 01M…:01M…      this session
-    agent runtimes pause 01k…
+Left running until its reservation ends.
+    agent --resume 01M…:01M…           Reconnect to this session
+    agent --resume 01M…                Create a new session on this agent
+    agent sessions pause 01M…:01M…     Pause this session
+    agent runtimes pause 01K…          Pause this agent
 ```
 
 A one-shot query (`agent --spec crawler --prompt "…"`) pauses the agent it launched once the query is answered. An agent you attached to without a terminal is left as it was found. Every such line says where it runs and what it is, and names the agent: `Pause the cloud agent <name>? It is billed until you do.`, then ``Paused cloud agent <name>: its conversations are kept; `agent runtimes resume <uid>` or the Datalayer UI carries on.``; `cloud app` when it runs an app (`agent specs run --cloud`, a deployment); an unmetered runtime is said not billed (`It is unmetered and runs until you pause it.`). A launch whose agent never came up is deleted, with nothing to keep, and says so. An agent on this machine is stopped, its process ended: `Stopped local agent.`, or `Stopped local app.` for an app. Before it stops, a session that has a message is asked about (*Keep this session, to resume it later?*): kept, it is paused as `/pause` pauses it, and `agent --resume <agent-ulid>:<session-ulid>` goes on with it; not kept, it is deleted. Without a terminal it is kept.
@@ -202,11 +203,12 @@ agent --local -a assistant --no-codemode \
 
 #### Slash commands on a cloud runtime
 
-The terminal reaches a cloud runtime through a relay on your machine that adds your Datalayer token to every request. Every slash command reads the session's one server address, so on Datalayer `/models`, `/skills`, `/tools`, `/mcp`, `/status`, `/context` and the others query and act on the **cloud runtime**, exactly as they do on a local one:
+The terminal reaches a cloud runtime through a relay on your machine that adds your Datalayer token to every request, and to the hello of every WebSocket it passes on (the session's live messages: what the others in a session say is printed as they say it, on Datalayer as on this machine). Every slash command reads the session's one server address, so on Datalayer `/models`, `/skills`, `/tools`, `/mcp`, `/status`, `/context` and the others query and act on the **cloud runtime**, exactly as they do on a local one:
 
 - `/models` lists the models the cloud runtime offers its agent, under `Models on RUNTIME on Datalayer`: those of the agentspec's `model` and `model_additionals` that ai-inference serves, under **Language**, and Jev under **Decisions**, and below the title who decided — on Datalayer, `ai-inference at … serves …`, the list the runtime asked datalayer-ai-inference for when it was assigned to you. `/models <id>` switches the runtime's agent to a model only if the runtime offers it to this agent and can use it. The switch recreates the agent the session talks to from its agentspec, on that model — its `model_additionals` stay its models, so it can be switched back. Otherwise the switch is refused in a sentence, with what ai-inference serves (`RUNTIME on Datalayer does not offer … to this agent: nothing was switched. ai-inference at … serves ….`), and the sandbox never moves to this machine. Asked directly (`POST /api/v1/runtime-agents/configure-from-spec`), the runtime refuses a model ai-inference does not serve before it touches the agent in place.
 - `/skills`, `/tools` and `/mcp` list and change the skills, tools and MCP servers of the cloud agent.
 - `/status` shows `Agent  RUNTIME on Datalayer (ENVIRONMENT)` and the relay it goes through.
+- `/context` shows the context usage grid of the session you are in: the agent's instructions, tool definitions and context window, and your session's conversation and usage alone, never another person's. It works on an agent that serves a deployment (an always-on agent, for one) too, for whoever may read the session: you in your own, the agent's owner in any of its sessions. `/context agent` shows the grid of the agent as a whole, which an agent that serves a deployment refuses: it holds every visitor's context at once and hands it to nobody, so `/context agent` says so in the runtime's own sentence, and under it what your own session used (`This session (<address>): 1 turn, 3,704 tokens in, 172 out, 2 model requests, 0 tool calls.`). A runtime older than agent-runtimes 1.14.8 does not serve a session's context: `/context` says so, then that usage line. `/export` says the same sentence and points to `/sessions export [file]`, which writes your session's conversation; `/clear` starts a new session as it does elsewhere. A runtime that does not answer is said in a sentence, never as an HTTP error.
 - `/agentspec` shows the spec of the agent you talk to: its emoji and name, then its id, description, model, tags, MCP servers, skills, tools, welcome message, suggestions and system prompt (each on one line, cut at 100 characters), and any other field it has.
 - `/about` plays the About animation, the one `agent about` shows.
 - `/suggestions` lists the agentspec's suggestions, each as its summary and the text it sends, and asks which one to send.
@@ -995,26 +997,39 @@ Approved in advance for 01M8TC4K0Q6V0Z3S7F6YQ4W1AH (1)
 #### Collaborators and channels of a session
 
 In a chat (`agent`, `agent --resume <address>`) and at the prompt of
-`agent sessions join <address>`, three commands say who and what the session
-is with. They are read on Datalayer with your sign-in, not on the agent's
-runtime, so they answer when the runtime does not.
+`agent sessions join <address>`, these commands say who and what the session
+is with. `/collaborators`, `/channels` and `/policy` are read on Datalayer with
+your sign-in, not on the agent's runtime, so they answer when the runtime does
+not; who is connected now is the runtime's to say.
 
 | In the prompt | What it shows |
 | --- | --- |
-| `/collaborators` | The agent's collaborators, each with the most the agent gives them (`view`, `execute`, `update`) and what this session gives them (`view` reads it, `execute` also writes in it, or *not shared*). Read by the session's person and the agent's owner. Outside a session: `agent sessions share <address> --show`, `agent get <agent>`. |
+| `/collaborators` | The agent's members: its owner first (role *Owner*), then its collaborators (role *Collaborator*), each with the most the agent gives them (`view`, `execute`, `update`) and what this session gives them (`view` reads it, `execute` also writes in it, or *not shared*). Each member is led by the emoji of their profile, else by their kind's: 👤 a person, 👥 a team, 🏢 an organization. Under them, **Connected now**: who is in the session at this moment, their role, the channels they are connected from and since when. Read by the session's person and the agent's owner. Outside a session: `agent sessions share <address> --show`, `agent get <agent>`. |
+| `/who` | Who is connected to this session now, and from where: each person once, the owner first, `🦉 @eric · Owner · cli, web · 12m`. Outside a session: `agent sessions who <address>`. |
 | `/channels` | The channels this session is part of (a Slack channel), who declared each, and how its messages are known (`<name> in Slack channel #general`). Outside a session: `agent sessions channels <address>`. |
 | `/policy` | The policy in force for this agent and session, as `agent permissions policy` draws it. `/policy <part>` shows one part (`layers`, `skills`, `guards`, `rules`, `limits`, `tools`); `/policy tools <server>` narrows the tools to a server, or to the names that hold the word. In a session, `/policy` and `/policy rules` add the rules of this session: those added to it, and the policies in force above them. |
 
 ```text
 > /collaborators
-Collaborators of the agent (3)
-| Who      | This session | Kind | On the agent, up to |
-| -------- | ------------ | ---- | ------------------- |
-| @finance | execute      | team | execute             |
-| @ana     | view         | user | view                |
-| @bob     | not shared   | user | execute             |
+Members of the agent (4)
+| Who         | Role         | This session | Kind | On the agent, up to |
+| ----------- | ------------ | ------------ | ---- | ------------------- |
+| 🦉 @eric    | Owner        | owns it      | user | everything          |
+| 👥 @finance | Collaborator | execute      | team | execute             |
+| 🦊 @ana     | Collaborator | view         | user | view                |
+| 👤 @bob     | Collaborator | not shared   | user | execute             |
 Session 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ is shared with team @finance (execute), user @ana (view): view reads it, execute also writes in it (`agent sessions share <address> --user <who> --level view|execute`).
+Connected now (3)
+  🦉 @eric · Owner · cli, web · 12m
+  🦊 @ana · Collaborator · web · 3m
+  👤 Ann (Slack channel #general) · Collaborator · slack · now
 A collaborator works inside the agent's policy and adds no layer to it: /policy.
+
+> /who
+Connected now (3)
+  🦉 @eric · Owner · cli, web · 12m
+  🦊 @ana · Collaborator · web · 3m
+  👤 Ann (Slack channel #general) · Collaborator · slack · now
 
 > /channels
 Channels of session 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ (1)
@@ -1035,6 +1050,24 @@ odoo: 2 tools (0 allow, 1 ask, 1 deny)
 | odoo_search_records | ask      | read   | platform (definitionChanged)      | changed since approved |
 | odoo_delete_records | deny     | delete | organization @acme (toolDenylist) | -                      |
 ```
+
+While you are in a session, who comes and leaves is said in a quiet line above
+the prompt, once, as it happens: `● 🦊 @ana joined from web`, `● 🦊 @ana left cli`,
+`● 🦊 @ana left`. Your own comings and goings are not said.
+
+**Who is connected, and how it is known.** A person is connected while one of
+their clients holds the session's live connection open (the web page on the
+session, the `agent` prompt, `agent sessions join`): from when it opens to when
+it closes, or a minute and a half after nothing was heard on it (a laptop
+closed). Somebody who posts with no live connection (over the API, from a Slack,
+Discord or WhatsApp channel the session declared) is connected for five minutes
+after their last message. Who a person is comes from their sign-in, never from
+what their client says; a client says only what it is (`web`, `cli`, `vscode`,
+`desktop`, `mobile`, else `api`), and only a channel's own token says `slack`,
+`discord` or `whatsapp`. The role is *Owner* for the agent's owner (an
+administrator of the organization a deployment is of included) and
+*Collaborator* for anybody else. Nothing else is said: no address, no browser,
+no token. Whoever reads the session reads who is connected to it.
 
 Before its first message a conversation is not a session yet: `/policy` then
 shows the agent's policy, and `/collaborators` and `/channels` say so. For an
@@ -1467,6 +1500,7 @@ machine and on Datalayer (`--cloud`) alike. The whole of it is on the
 - **`/pause`** pauses this session and leaves. What the conversation holds is given to the agent's memory first, when its agentspec has one. Under `--cloud` the agent runs on with its other sessions, without asking, billed until its reservation ends — a session's pause is never its agent's — and the commands to go back to it or pause it (`agent runtimes pause <uid>`) are printed; on this machine the server stops with the prompt. It prints the way back.
 - **`/resume <n or address>`** goes on with a session, by its number in the last `/sessions` or by its address: its conversation is loaded and your next message is its next turn.
 - **`/sessions <n or address>`** switches the prompt to that session, as `/resume` does; the one it was on is left as it is.
+- **`/history`** lists this session's messages in order, who said each, and its tool calls: see [The history of a session](#the-history-of-a-session).
 - **`/transfer`** moves this session to the other place — from this machine to Datalayer, or back — under the same session uid, and goes on with it there. From Datalayer, the agent it leaves runs on, as after `/pause`, and the command to pause it is printed.
 - **`agent sessions`**, alone, is `agent sessions ls`: your sessions, newest first, each by its address. The picker of `agents` — your sessions in two groups, *On this machine* and *On Datalayer*, one to choose and resume, fork, export, delete or start over, or a new one to start — is `agent --resume` alone. **`agent --continue`** (`-c`) goes on with the most recent one without asking, **`agent --resume <address>`** with the one named, and `agent --resume` alone opens the picker.
 - **Outside the prompt**: `agent sessions ls`, `show`, `messages`, `join`, `new`, `rename`, `pause`, `resume`, `rm`, `fork`, `export` and `import` act on a session by its address — in this machine's files for a local agent, through its runtime on Datalayer for a cloud one (at the agent's address for your session of an agent shared with you), or on the runtime `--server` names. A paused or ended one is read as Datalayer keeps it. `agent sessions pause <address>` pauses that one session and its agent runs on, with its other sessions; `agent sessions resume <address>` opens it again, its conversation given back (`--criu` is refused on a session: a CRIU checkpoint is of a whole runtime).
@@ -1475,6 +1509,26 @@ machine and on Datalayer (`--cloud`) alike. The whole of it is on the
 A session on this machine is kept in the files of its agent under `~/.datalayer/agent-runtimes/sessions/<agent_uid>/`, until you delete it, seen only here. A session on Datalayer is kept by its runtime, and by the platform while paused; it is seen on the web, in the desktop app and from any machine signed in. Signed out, only those on this machine are listed. A session keeps its session uid for its whole life; its address changes with its agent when it moves.
 
 A session is paused on its own (`/pause`, `agent sessions pause <address>`) and its agent runs on; the agent is paused with its runtime (`agent runtimes pause <uid>`), every session on it with it, each given back as it was by its resume. Runtime checkpoints are switched off on Datalayer: no checkpoint is taken by a pause, and none is needed to resume.
+
+#### The history of a session
+
+`/history` lists the messages of the session the prompt is on, in order, numbered from its first: who said each, a person by their emoji and handle (else their `@handle`, else their name) and the agent as `agent`, with the message cut to one line of 200 characters; and each tool call on one line, its name with what it was given and what it answered, both cut (`✗` before the answer of a call that failed).
+
+```
+> /history
+● 3 entries: `/history <n>` says one whole.
+  1  @ada: Which companies are there?
+  2  ⚙ odoo_search(model=res.company, limit=5) → [{"id": 1, "name": "Acme"}, {"id": 2, "name": "Bayart"}]
+  3  agent: Two: Acme and Bayart.
+```
+
+| In the prompt | What it does |
+| --- | --- |
+| `/history` | The last 20 entries, under a line saying how many the session has. |
+| `/history all` | Every entry. |
+| `/history <n>` | Entry `n` whole: every line of a message; a tool call's name, what it was given (as JSON) and what it answered. |
+
+It reads the session where its conversation is kept, on its runtime, on this machine and on Datalayer alike: its export (`GET …/sessions/<uid>/conversation`, what `/sessions export` writes), which says the tool calls, read again only when the session's messages have grown. A runtime counts exports (20 an hour): past that, the messages alone are listed and the runtime's refusal is said under them. Credentials are withheld in everything printed. Before the first message, the conversation is no session yet and `/history` says so. Outside the prompt, `agent sessions messages <address>` prints a session's messages.
 
 ### Agent runtimes on Datalayer: `agent runtimes`
 
@@ -1605,11 +1659,13 @@ Signed out, only the sessions of this machine are listed, and only this machine 
 | `/pause` | | Pause this session and leave: the conversation is kept, what it holds is given to the agent's memory first; on Datalayer the agent runs on with its other sessions (`agent runtimes pause <uid>` pauses it) |
 | `/resume <n or address>` | | Go on with a session, by its number in the last `/sessions` or by its address |
 | `/swap <agent>` | | Swap this session's agent in place; the new agent is told in a sentence |
-| `/collaborators` | | The agent's collaborators with their level, and who this session is shared with. See [Collaborators and channels of a session](#collaborators-and-channels-of-a-session) |
+| `/history [all\|<n>]` | | This session's messages in order, who said each, each tool call on one line: the last 20; `/history all` lists every one, `/history <n>` says entry `n` whole. See [The history of a session](#the-history-of-a-session) |
+| `/collaborators` | | The agent's owner and collaborators with their role and level, who this session is shared with, and who is connected now. See [Collaborators and channels of a session](#collaborators-and-channels-of-a-session) |
+| `/who` | | Who is connected to this session now, their role and the channels they are connected from (web, cli, slack…) |
 | `/channels` | | The channels this session is part of (a Slack channel), and who declared each |
 | `/policy` | | The policy in force for this agent and session: who it runs for, its layers, skills, guards, rules and gateway tools; `/policy tools <server>` narrows. See [Policy](#policy-what-governs-an-agent) |
 | `/status` | `Esc S` | Model, tokens, and connectivity |
-| `/context` | `Esc X` | Visualize context usage grid |
+| `/context` | `Esc X` | Visualize this session's context usage grid (the agent's instructions and tools, this conversation alone); `/context agent` for the agent's as a whole |
 | `/clear` | `Esc C` | Clear conversation history |
 | `/tools` | `Esc T` | List available tools |
 | `/mcp` | `Esc M` | List MCP servers |

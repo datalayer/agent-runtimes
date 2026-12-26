@@ -814,7 +814,8 @@ def _transition(
         level = said_by_client.level
         said_by_client.setLevel(logging.CRITICAL)
         try:
-            answer = getattr(client.runtimes, verb)(uid, **body)
+            # A runtime's uid is its name on the cluster, lowercase; it may be typed uppercase.
+            answer = getattr(client.runtimes, verb)(uid.lower(), **body)
         finally:
             said_by_client.setLevel(level)
         if not isinstance(answer, Mapping) or not answer.get("success", True):

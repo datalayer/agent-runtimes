@@ -1,21 +1,27 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Slash command: /collaborators - Who works with this agent, and who this session is shared with.
+"""Slash command: /collaborators - Who works with this agent, who this session is shared with, and who is connected now.
 
 The agent's owner names its collaborators (``agent share``), each at a level;
 a session is shared within them (``agent sessions share``), at ``view`` to
 read it or ``execute`` to write in it too. ``/collaborators`` lists the
-agent's collaborators, each with the most the agent gives them and what this
+agent's members, its owner first (role *Owner*), then its collaborators
+(role *Collaborator*), each with the most the agent gives them and what this
 session gives them. Read at ai-agents with the person's sign-in
 (``GET …/agents/sessions/{address}/sharing``): the session's person and the
 agent's owner read it; anybody else is told so in ai-agents' sentence.
+
+Under them, *Connected now*: who is in the session at this moment and from
+where (web, cli, slack…), as its runtime says it
+(``GET …/sessions/{uid}/presence``, `sessions.presence`), else as the
+session's live socket last told it. `/who` shows that part alone.
 """
 
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 if TYPE_CHECKING:
     from ..tux import CliTux
@@ -23,7 +29,8 @@ if TYPE_CHECKING:
 NAME = "collaborators"
 ALIASES: list[str] = []
 DESCRIPTION = (
-    "The agent's collaborators with their level, and who this session is shared with"
+    "The agent's owner and collaborators, who this session is shared with, "
+    "and who is connected now"
 )
 SHORTCUT = None
 GROUP = "Sessions"
@@ -50,7 +57,27 @@ async def execute(tux: "CliTux") -> Optional[str]:
     except PolicyRefused as refused:
         tux._failed(str(refused))
         return None
+    present, why = await present_now(tux)
     tux.console.print()
-    draw_collaborators(tux.console, view)
+    draw_collaborators(tux.console, view, present, why)
     tux.console.print()
     return None
+
+
+async def present_now(tux: "CliTux") -> Tuple[Optional[List[Dict[str, Any]]], str]:
+    """Who is in this conversation's session now (`sessions.presence`): as
+    its runtime says it, else as its live socket last told it; ``None`` and
+    why when neither says.
+    """
+    from .sessions_shared import ask, current_uid
+
+    uid = current_uid(tux)
+    if not uid:
+        return None, "no session yet"
+    try:
+        said = await asyncio.to_thread(ask, tux, "GET", f"/{uid}/presence")
+        return list(said.json().get("people") or []), ""
+    except (RuntimeError, OSError, ValueError) as refused:
+        if tux.session_presence:
+            return list(tux.session_presence), ""
+        return None, str(refused)

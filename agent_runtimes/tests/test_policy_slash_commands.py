@@ -168,9 +168,12 @@ def test_collaborators_and_channels_are_read_for_this_session(
     asyncio.run(channels.execute(chat))
     assert datalayer == [
         ("collaborators", "token", SESSION),
+        # Who is connected now, read on the session's runtime.
+        ("rules", "GET", "/01SESSION/presence"),
         ("channels", "token", SESSION),
     ]
-    assert "Collaborators of the agent (3)" in chat.said
+    assert "Members of the agent (4)" in chat.said
+    assert "Connected now: nobody." in chat.said
     assert f"Session {SESSION} is part of no channel." in chat.said
     assert f"agent sessions channels add|rm {SESSION}" in chat.said
 

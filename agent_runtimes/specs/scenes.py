@@ -2531,6 +2531,180 @@ SALES_AND_ACCOUNTING_SCENE_0_0_1 = SceneSpec.model_validate(
     }
 )
 
+SECURITY_OPERATIONS_AUDIT_SCENE_0_0_1 = SceneSpec.model_validate(
+    {
+        "schema": "agent.scene/v1",
+        "id": "security-operations-audit",
+        "version": "0.0.1",
+        "name": "A Security Audit, Coordinated",
+        "description": "A coordinator on Datalayer asks the security agent running in your own AWS account to audit it, and every remediation waits for your approval.",
+        "tags": ["stage", "security", "agentcore", "a2a"],
+        "icon": "people",
+        "emoji": "🛡️",
+        "kind": "scripted",
+        "team": "",
+        "entry": "",
+        "cast": [],
+        "setting": {"systems": [], "period": "", "language": "", "assumes": ""},
+        "script": [],
+        "stage": {
+            "positions": {},
+            "opens_first": "",
+            "transcript": {"tools": True, "narration": True},
+            "inspectors": [],
+            "rests_after": "",
+            "pace": "steady",
+            "backdrop": "studio",
+        },
+        "audience": {"who": "signed-in", "ceiling_per_ask": 0.0, "asks_a_day": 0},
+        "rehearsal": {
+            "beats": [],
+            "within": "",
+            "verified": {"live": [], "recorded": [], "unverified": []},
+        },
+        "deployment": {"account": "", "page": "", "addresses": {}},
+        "actors": [
+            {"id": "ciso", "name": "Sam", "face": "🧑", "is": "the head of security"},
+            {
+                "id": "coordinator",
+                "name": "Security Coordinator",
+                "face": "🧭",
+                "is": "an agent on Datalayer, coordinating the security agents",
+            },
+            {
+                "id": "auditor",
+                "name": "Security Auditor",
+                "face": "🛡️",
+                "is": "an agent in the customer's own Amazon Bedrock AgentCore",
+            },
+            {
+                "id": "account",
+                "name": "The AWS account",
+                "face": "☁️",
+                "is": "the customer's AWS account, a test account here",
+            },
+        ],
+        "lines": [
+            {
+                "from": "ciso",
+                "to": "coordinator",
+                "says": "“Audit the agents running in our AWS account, and give me the report.”",
+                "how": "",
+            },
+            {
+                "from": "coordinator",
+                "to": "auditor",
+                "says": "Asks the Security Auditor, over A2A, to audit the account’s agents.",
+                "how": "The auditor runs in the customer’s AgentCore as a team seat. The request goes through Datalayer’s relay with a token Datalayer signs for that one agent runtime, for a member of the organization; no AWS key leaves Datalayer and none is in the conversation.",
+            },
+            {
+                "from": "auditor",
+                "to": "account",
+                "says": "Reads the agent runtimes, their execution roles, Security Hub’s open findings and the agents’ logs.",
+                "how": "With the read role the customer deployed, assumed from the auditor’s execution role with the organization’s external id. Only Get, List and Describe calls; CloudTrail shows each one.",
+            },
+            {
+                "from": "account",
+                "to": "auditor",
+                "says": "“3 agent runtimes; 1 execution role with AdministratorAccess; 4 open findings; 1 log group kept forever.”",
+                "how": "",
+            },
+            {
+                "from": "auditor",
+                "to": "coordinator",
+                "says": "Answers its findings, each with the evidence it read.",
+                "card": {
+                    "kind": "found",
+                    "title": "The audit, by severity",
+                    "rows": [
+                        ["Critical", "0"],
+                        [
+                            "High",
+                            "1: an agent’s execution role has AdministratorAccess",
+                        ],
+                        [
+                            "Medium",
+                            "2: a runtime on a public network, an unrotated access key",
+                        ],
+                        [
+                            "Low",
+                            "1: the agents’ logs are kept forever, with no key of yours",
+                        ],
+                    ],
+                    "lines": [],
+                },
+                "how": "Each finding carries the call it rests on and when it was read. What the auditor read stays in the account; only its findings leave it.",
+            },
+            {
+                "from": "coordinator",
+                "to": "ciso",
+                "says": "Records each remediation; none is applied. Every one waits for Sam.",
+                "card": {
+                    "kind": "approval",
+                    "title": "Security Coordinator asks you to approve a remediation",
+                    "rows": [
+                        [
+                            "Finding",
+                            "support-agent’s execution role has AdministratorAccess",
+                        ],
+                        ["Severity", "High"],
+                        [
+                            "Change",
+                            "Replace AdministratorAccess with a policy that reads its two tables only",
+                        ],
+                        ["Rollback", "Attach AdministratorAccess again"],
+                        ["Applied by", "A person with a write role, never the agents"],
+                    ],
+                    "lines": [
+                        "Approve this remediation for support-agent’s execution role."
+                    ],
+                },
+                "how": "The remediation is recorded with the auditor’s evidence, and waits under Waiting for you. Approving it changes nothing in the account: it tells the team it is to be done.",
+                "turn": {
+                    "yes": "Approve",
+                    "no": "Dismiss",
+                    "declined": "Sam dismissed it: it is recorded as dismissed, and not recommended again.",
+                },
+            },
+            {
+                "from": "coordinator",
+                "to": "ciso",
+                "says": "Writes the security report, a document in the Security Space, and sends Sam its link.",
+                "card": {
+                    "kind": "done",
+                    "title": "The security report",
+                    "rows": [],
+                    "lines": [
+                        "4 findings, 1 high; 1 remediation approved, 3 waiting for approval."
+                    ],
+                },
+                "how": "The report is a page of the Space the coordinator may write; the team edits it, comments on it and shares it.",
+            },
+            {
+                "from": "coordinator",
+                "to": "",
+                "says": "Keeps a record of the audit.",
+                "card": {
+                    "kind": "record",
+                    "title": "Activity",
+                    "rows": [
+                        [
+                            "Audited",
+                            "The AWS account, by the Security Auditor, read only",
+                        ],
+                        ["Asked over", "A2A, through Datalayer’s relay"],
+                        ["Approved by", "Sam, one remediation"],
+                    ],
+                    "lines": [],
+                },
+                "how": "The run shows in the team’s Interactions, the auditor’s turns as its seat’s session.",
+            },
+        ],
+        "live": "The Security Auditor launched on an organization’s AgentCore as a team seat, its read role and the A2A relay are built; the audit itself has not run in a real customer account yet.",
+        "setup": [],
+    }
+)
+
 UCP_A_PURCHASE_APPROVED_SCENE_0_0_1 = SceneSpec.model_validate(
     {
         "schema": "agent.scene/v1",
@@ -2695,6 +2869,7 @@ SCENE_CATALOGUE: Dict[str, SceneSpec] = {
     "poppy-two-companies": POPPY_TWO_COMPANIES_SCENE_0_0_1,
     "poppy-your-application-a-company": POPPY_YOUR_APPLICATION_A_COMPANY_SCENE_0_0_1,
     "sales-and-accounting": SALES_AND_ACCOUNTING_SCENE_0_0_1,
+    "security-operations-audit": SECURITY_OPERATIONS_AUDIT_SCENE_0_0_1,
     "ucp-a-purchase-approved": UCP_A_PURCHASE_APPROVED_SCENE_0_0_1,
 }
 

@@ -81,6 +81,21 @@ class SessionSocket {
       },
     });
   }
+  /** Who is in the session now, as the runtime tells it. */
+  presence(people: Array<Record<string, unknown>>): void {
+    this.seq += 1;
+    this.down({
+      t: 'op',
+      seq: this.seq,
+      op: {
+        v: 1,
+        op: 'meta',
+        scope: SCOPE,
+        id: 'presence',
+        body: { presence: people },
+      },
+    });
+  }
   close(): void {
     this.readyState = 3;
   }
@@ -226,6 +241,59 @@ describe('a collaborator’s message in a shared session', () => {
     expect(text).not.toContain('Echo of my own');
     expect(text).not.toContain('Answer to me');
     expect(text.split('Not yet.').length - 1).toBe(1);
+    await chat.unmount();
+  });
+
+  it('says who is in the session now, and from where, when anybody else is', async () => {
+    const chat = await mount();
+    const socket = SessionSocket.last;
+    // The page says it is the web: what the others see it connected from.
+    expect(new URL(socket?.url ?? '').searchParams.get('channel')).toBe('web');
+    const present = (uid: string, role: string, channels: string[]) => ({
+      uid,
+      name: uid,
+      handle: uid,
+      emoji: '',
+      role,
+      channels,
+      places: [],
+      since: new Date().toISOString(),
+      last_seen: new Date().toISOString(),
+      connections: 1,
+    });
+    // Bob alone: nothing to show.
+    await act(async () => {
+      socket?.presence([present('bob', 'collaborator', ['web'])]);
+    });
+    await settle();
+    expect(chat.container.querySelector('[data-session-presence]')).toBeNull();
+    await act(async () => {
+      socket?.presence([
+        present('ada', 'owner', ['cli']),
+        present('bob', 'collaborator', ['web']),
+      ]);
+    });
+    await settle();
+    const strip = chat.container.querySelector('[data-session-presence]');
+    expect(strip?.getAttribute('data-session-presence')).toBe('2');
+    const ada = chat.container.querySelector('[data-present="ada"]');
+    expect(ada?.getAttribute('data-present-role')).toBe('owner');
+    expect(ada?.getAttribute('data-present-channels')).toBe('cli');
+    expect(ada?.getAttribute('title')).toContain('@ada · Owner · Terminal');
+    // No emoji on Ada's profile: a person's default one.
+    expect(
+      ada
+        ?.querySelector('[data-message-author-emoji]')
+        ?.getAttribute('data-message-author-emoji'),
+    ).toBe('👤');
+    expect(
+      chat.container
+        .querySelector('[data-present="bob"]')
+        ?.getAttribute('title'),
+    ).toContain('(you)');
+    expect(strip?.textContent).toContain('2 here');
+    // A presence is no message.
+    expect(chat.container.textContent).not.toContain('presence');
     await chat.unmount();
   });
 });

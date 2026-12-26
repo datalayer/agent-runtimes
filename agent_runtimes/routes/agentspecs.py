@@ -1773,6 +1773,18 @@ async def _caller_of(agent_id: str, request: Request) -> Authorized:
     return authorized
 
 
+def _channel_said(request: Any) -> str:
+    """The channel a request says it comes from (`sessions.presence.CHANNEL_HEADER`,
+    else ``?channel=``), ``""`` for none: what its client is, never who.
+    """
+    from agent_runtimes.sessions.presence import CHANNEL_HEADER, CHANNEL_PARAM
+
+    said = request.headers.get(CHANNEL_HEADER) or request.query_params.get(
+        CHANNEL_PARAM
+    )
+    return str(said or "")
+
+
 def _bearer(request: Any) -> str:
     """The token a request presents (``Authorization: Bearer …``), or ``""``."""
     return bearer_of(request.headers.get("authorization")) or ""
@@ -2120,13 +2132,15 @@ async def _driven_by(
     owner's name, as each request says it again from its own caller: tools
     act for whoever posted the turn.
     """
-    from agent_runtimes.agents.sessions import set_request_poster
+    from agent_runtimes.agents.sessions import set_request_channel, set_request_poster
     from agent_runtimes.context.identities import set_request_user_jwt
 
     _reaches(authorized.caller, live.agent_id)
     bearer = bearer_of(request.headers.get("authorization"))
     set_request_user_jwt(bearer or None)
     set_request_poster(authorized.caller)
+    # Where a turn it posts comes from, as its client says it (`sessions.presence`).
+    set_request_channel(_channel_said(request))
     live.acts_as = await _acts_as(
         live.instance,
         authorized.caller,
@@ -3375,6 +3389,167 @@ async def session_thread(
     }
 
 
+@router.get("/{agent_uid}/sessions/{session_uid}/context-table")
+async def session_context_table(
+    agent_uid: str, session_uid: str, request: Request, show_context: bool = True
+) -> Dict[str, Any]:
+    """One session's context, as the grid `/context` prints: its agent's own
+    part (instructions, tool definitions, model, context window) and that
+    session's conversation and usage alone — never another session's nor
+    what the agent holds in memory across them, so an agent that serves a
+    deployment answers it too.
+
+    Read by whoever reads the session's messages: its own person, held or
+    kept; the agent's owner and the people it is shared with, said
+    ``joinable``. A session this runtime does not keep, or somebody else's,
+    is a 404.
+    """
+    from agent_runtimes.agents.sessions import session_of
+    from agent_runtimes.context.session import SessionUsage, get_agent_context_snapshot
+    from agent_runtimes.context.usage import get_usage_tracker
+    from agent_runtimes.sessions import SessionsRefused
+
+    agent_id, sessions = _agent_of(agent_uid)
+    live = session_of(session_uid)
+    if live is not None and live.agent_id == agent_id:
+        live, _, joinable = await _held_for_reading(agent_uid, session_uid, request)
+        info, messages, turns = live.info, list(live.messages), live.turns
+    else:
+        _, scope, joinable, _ = await _kept_for(
+            agent_id, agent_uid, session_uid, request
+        )
+        try:
+            info = await sessions.get(session_uid, scope=scope)
+            conversation = await sessions.conversation(session_uid, scope=scope)
+        except SessionsRefused as refused:
+            raise _sessions_refused(refused) from None
+        messages, turns = list(conversation.messages), info.turns
+    used = dict(info.usage or {})
+    snapshot = get_agent_context_snapshot(
+        agent_id,
+        session_messages=messages,
+        session_usage=SessionUsage(
+            input_tokens=int(used.get("input_tokens") or 0),
+            output_tokens=int(used.get("output_tokens") or 0),
+            requests=int(used.get("requests") or 0),
+            tool_calls=int(used.get("tool_calls") or 0),
+            turns=int(turns or 0),
+        ),
+    )
+    if snapshot is None:
+        raise HTTPException(
+            status_code=404, detail=f"No agent {agent_uid} is on this runtime."
+        )
+    return {
+        "address": info.address,
+        "agentId": agent_id,
+        "model": get_usage_tracker().get_model(agent_id) or None,
+        "contextWindow": snapshot.context_window,
+        "joinable": joinable,
+        "table": snapshot.to_text(show_context=show_context),
+    }
+
+
+async def _presence_role(live: Any, authorized: Authorized, bearer: str) -> str:
+    """The role a caller is present with in a held session
+    (`sessions.presence`): ``owner`` for the agent's owner as the platform
+    says it (`_owns_the_agent`: an organization's administrator of its
+    deployment included), ``collaborator`` for anybody else. When IAM does
+    not answer, the session's own reading (`LiveSession.presence_role`).
+    """
+    from agent_runtimes.sessions.presence import COLLABORATOR, OWNER
+
+    caller = authorized.caller
+    if caller.kind == "local":
+        return OWNER
+    if caller.kind != "person" or not caller.uid:
+        return COLLABORATOR
+    try:
+        owns = await _owns_the_agent(authorized, live.instance, bearer)
+    except HTTPException:
+        return str(live.presence_role(caller))
+    return OWNER if owns else COLLABORATOR
+
+
+@router.get("/{agent_uid}/sessions/{session_uid}/presence")
+async def session_presence(
+    agent_uid: str, session_uid: str, request: Request
+) -> Dict[str, Any]:
+    """Who is in a session now, and from where (`sessions.presence`): each
+    person once, the owner first, with their role (``owner`` or
+    ``collaborator``), the channels they are connected from (``web``,
+    ``cli``, ``slack``…), since when and when last heard. Identity, role
+    and channel only: never an address, a user agent nor a token.
+
+    Read by whoever reads the session (`_held_for_reading`): its person, the
+    agent's owner and the people it is shared with; 404 for anybody else. A
+    session this runtime keeps and does not hold (paused) has nobody in it.
+    The same list is told on the session's ui socket as it changes: a
+    ``meta`` op of id ``presence``.
+    """
+    from agent_runtimes.agents import sessions as live_sessions
+    from agent_runtimes.sessions import SessionsRefused
+
+    agent_id, sessions = _agent_of(agent_uid)
+    live = live_sessions.session_of(session_uid)
+    if live is not None and live.agent_id == agent_id:
+        live, _, joinable = await _held_for_reading(agent_uid, session_uid, request)
+        address, held = live.address, True
+        people = live_sessions.PRESENCE.people(session_uid)
+    else:
+        _, scope, joinable, _ = await _kept_for(
+            agent_id, agent_uid, session_uid, request
+        )
+        try:
+            info = await sessions.get(session_uid, scope=scope)
+        except SessionsRefused as refused:
+            raise _sessions_refused(refused) from None
+        address, held, people = info.address, False, []
+    return {
+        "address": address,
+        "session_uid": session_uid,
+        "held": held,
+        "joinable": joinable,
+        "connected": len(people),
+        "people": people,
+    }
+
+
+@router.get("/{agent_uid}/presence")
+async def agent_presence(agent_uid: str, request: Request) -> Dict[str, Any]:
+    """Who is in each session of the agent this runtime holds, now
+    (`sessions.presence`): for the agent's owner, every session anybody is
+    in; for anybody else, the sessions they opened (a session shared with
+    them is read one at a time, ``…/sessions/{uid}/presence``). A session
+    nobody is in is not listed. What a sessions table shows as *n
+    connected*, read once per agent.
+    """
+    from agent_runtimes.agents import sessions as live_sessions
+
+    agent_id, _ = _agent_of(agent_uid)
+    authorized = await _caller_of(agent_id, request)
+    _, instance = live_sessions.session_app(agent_id)
+    try:
+        owns = await _owns_the_agent(authorized, instance, _bearer(request))
+    except HTTPException:
+        owns = False
+    listed: Dict[str, Any] = {}
+    for uid in live_sessions.PRESENCE.sessions():
+        live = live_sessions.session_of(uid)
+        if live is None or live.agent_id != agent_id:
+            continue
+        if not owns and not live.answers_to(authorized.caller):
+            continue
+        people = live_sessions.PRESENCE.people(uid)
+        if people:
+            listed[uid] = {
+                "address": live.address,
+                "connected": len(people),
+                "people": people,
+            }
+    return {"agent_uid": agent_uid, "sessions": listed}
+
+
 @router.post("/{agent_uid}/sessions/{session_uid}/messages")
 async def session_message(
     agent_uid: str, session_uid: str, body: SessionMessageRequest, request: Request
@@ -3776,6 +3951,8 @@ class _JoinerSocket:
         self._authorized: Optional[Authorized] = None
         self._token = ""
         self._until = 0.0
+        #: The session and the connection its presence is said under (`present`).
+        self._present: Tuple[str, str] = ("", "")
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._websocket, name)
@@ -3810,6 +3987,29 @@ class _JoinerSocket:
         await self.still_joined()
         await self._websocket.send_text(data)
 
+    def present(self, session_uid: str, connection: str) -> None:
+        """Say the presence the socket holds in its session (`sessions.presence`)."""
+        self._present = (session_uid, connection)
+
+    async def receive(self) -> Any:
+        """A frame from the page: whatever is heard says it is still there."""
+        message = await self._websocket.receive()
+        session_uid, connection = self._present
+        if connection:
+            from agent_runtimes.agents import sessions
+
+            sessions.PRESENCE.heard(session_uid, connection)
+        return message
+
+    def leave(self) -> None:
+        """The socket closed: its presence goes with it."""
+        session_uid, connection = self._present
+        if connection:
+            from agent_runtimes.agents import sessions
+
+            sessions.PRESENCE.disconnect(session_uid, connection)
+            self._present = ("", "")
+
 
 @router.websocket("/ui")
 async def session_ui(websocket: WebSocket) -> None:
@@ -3832,6 +4032,8 @@ async def session_ui(websocket: WebSocket) -> None:
     )
 
     from agent_runtimes.agents import sessions
+    from agent_runtimes.sessions.authors import author_of
+    from agent_runtimes.sessions.presence import CHANNEL_PARAM, channel_of_author
 
     async def authenticate(token: str, scope: str) -> Caller:
         live = sessions.session_of(scope)
@@ -3858,6 +4060,22 @@ async def session_ui(websocket: WebSocket) -> None:
         if not live.answers_to(authorized.caller):
             # A joiner's standing is asked again while the socket is open.
             guarded.watch(live, authorized, token)
+        # Who is in the session now: this person, from the channel their
+        # client says (`sessions.presence`), as long as the socket is open.
+        author = author_of(authorized.caller)
+        if author:
+            role = await _presence_role(live, authorized, token)
+            guarded.present(
+                scope,
+                sessions.PRESENCE.connect(
+                    scope,
+                    author,
+                    role,
+                    channel_of_author(
+                        author, websocket.query_params.get(CHANNEL_PARAM)
+                    ),
+                ),
+            )
         return authorized.caller
 
     async def on_action(caller: Caller, scope: str, press: Any) -> Dict[str, str]:
@@ -3876,9 +4094,12 @@ async def session_ui(websocket: WebSocket) -> None:
         return live.press_up(caller, press)
 
     guarded = _JoinerSocket(websocket)
-    await UiSocket(
-        sessions.UI_HUB, authenticate=authenticate, on_action=on_action
-    ).endpoint(cast(WebSocket, guarded))
+    try:
+        await UiSocket(
+            sessions.UI_HUB, authenticate=authenticate, on_action=on_action
+        ).endpoint(cast(WebSocket, guarded))
+    finally:
+        guarded.leave()
 
 
 @router.post("/{agent_uid}/sessions/{session_uid}/stop")
@@ -3942,6 +4163,7 @@ async def resume_session(
         held_from_store,
         session_app,
         session_of,
+        set_request_channel,
         set_request_poster,
     )
     from agent_runtimes.context.identities import set_request_user_jwt
@@ -3974,6 +4196,7 @@ async def resume_session(
         bearer = bearer_of(request.headers.get("authorization"))
         set_request_user_jwt(bearer or None)
         set_request_poster(authorized.caller)
+        set_request_channel(_channel_said(request))
         acts_as = await _acts_as(instance, authorized.caller, bearer, app)
         # Opened again: its user signed again, when its agent takes only that.
         user = _signed_user(app, instance, body.user_token)
@@ -4079,6 +4302,7 @@ async def _agui_session_run(
         new_session,
         session_app,
         session_of,
+        set_request_channel,
         set_request_poster,
     )
     from agent_runtimes.context.identities import set_request_user_jwt
@@ -4096,6 +4320,7 @@ async def _agui_session_run(
     set_request_user_jwt(bearer or None)
     # The run's person's message is its poster's (`sessions.authors`).
     set_request_poster(authorized.caller)
+    set_request_channel(_channel_said(request))
     thread = str(body.get("threadId") or "")
     forwarded = body.get("forwardedProps")
     agent_props = forwarded.get("agent") if isinstance(forwarded, dict) else None
@@ -4217,6 +4442,7 @@ async def chat_session(
         new_session,
         session_app,
         session_of,
+        set_request_channel,
         set_request_poster,
     )
     from agent_runtimes.context.identities import set_request_user_jwt
@@ -4236,6 +4462,7 @@ async def chat_session(
     set_request_user_jwt(token or None)
     # The chat's person's message is its poster's (`sessions.authors`).
     set_request_poster(caller)
+    set_request_channel(_channel_said(request))
     try:
         live = session_of(uid)
         if live is None:

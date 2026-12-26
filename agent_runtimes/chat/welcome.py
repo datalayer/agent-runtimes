@@ -196,14 +196,105 @@ TIPS = (
     ("/exit", "leave"),
 )
 
+
+def resuming_of(arguments: list[str]) -> str:
+    """What `agent` was asked to go on with: the word after ``--resume`` (a
+    session's address, or an agent's ULID), or ``""`` when it starts anew or
+    opens the picker.
+    """
+    for index, word in enumerate(arguments):
+        if word == "--resume" and index + 1 < len(arguments):
+            return arguments[index + 1].strip()
+        if word.startswith("--resume="):
+            return word.split("=", 1)[1].strip()
+    return ""
+
+
+def _tail(uid: str, keep: int = 6) -> str:
+    """The end of a ULID, enough to tell it from its neighbours."""
+    return uid if len(uid) <= keep else f"…{uid[-keep:]}"
+
+
+def resuming_words(resuming: str) -> tuple[str, str]:
+    """What going on with ``resuming`` is called, and which: a session of an
+    agent for an address (``<agent>:<session>``), a new session on an agent for
+    an agent's ULID alone. The ULIDs are shortened to their ends: the whole
+    address is on the line above, in the command.
+    """
+    agent, _, session = resuming.partition(":")
+    if session:
+        return "Resuming", f"session {_tail(session)} of agent {_tail(agent)}"
+    return "Opening", f"a new session on agent {_tail(agent)}"
+
+
+def session_card(row: Any, now: Any = None) -> list[tuple[str, str]]:
+    """The session gone on with, once it is read, as the parts of one line and
+    each part's weight (``title``, ``state``, ``detail``): its title, whether it
+    is open or paused, its age, its turns, its agent, where it runs.
+    """
+    from agent_runtimes.agent.session_table import age
+
+    title = " ".join(str(getattr(row, "title", "") or "").split()) or "Untitled session"
+    parts: list[tuple[str, str]] = [(title, "title")]
+    state = str(getattr(row, "state", "") or "")
+    if state:
+        parts.append((state, "state"))
+    old = age(str(getattr(row, "started_at", "") or ""), now)
+    if old:
+        parts.append((old, "detail"))
+    turns = int(getattr(row, "turns", 0) or 0)
+    if turns:
+        parts.append((f"{turns} turn{'s' if turns != 1 else ''}", "detail"))
+    agent = str(getattr(row, "agentspec_name", "") or getattr(row, "agent", "") or "")
+    if agent:
+        parts.append((agent, "detail"))
+    where = {"cloud": "on Datalayer", "local": "on this machine"}.get(
+        str(getattr(row, "where", "") or "")
+    )
+    if where:
+        parts.append((where, "detail"))
+    return parts
+
+
+def say_session(console: Any, row: Any) -> None:
+    """Say the session gone on with under the welcome, on one line: its title
+    in ink, its state in the accent, the rest muted, cut at the terminal's width.
+    """
+    from rich.padding import Padding
+    from rich.style import Style
+    from rich.text import Text
+
+    styles = {
+        "title": Style(color="white", bold=True),
+        "state": Style(color="rgb(46,204,113)"),
+        "detail": Style(color="rgb(89,89,92)"),
+    }
+    line = Text(no_wrap=True, overflow="ellipsis")
+    line.append("● ", style=styles["state"])
+    for index, (said, weight) in enumerate(session_card(row)):
+        if index:
+            line.append(" · ", style=styles["detail"])
+        line.append(said, style=styles[weight])
+    console.print(Padding(line, (0, 0, 0, 2)))
+    console.print()
+
+
 #: The mark's rows: Datalayer's three bars on their feet, lit from the left.
 _MARK = (("▄▄", "▄▄▄▄"), ("▄▄▄", "▄▄▄"), ("▄▄▄▄", "▄▄"), ("▀", "    ▀"))
 
 
-def draw(console: Any, lines: list[str], cwd: str, note: str = "") -> None:
+def draw(
+    console: Any, lines: list[str], cwd: str, note: str = "", resuming: str = ""
+) -> None:
     """Draw the welcome, with no box around it: the mark with, beside it, the
-    title, the greeting, what Datalayer is and the folder; the slash commands
-    on one line under them; then ``note`` (how to sign in, to a reader signed out).
+    greeting on its second row and the title on its last; under the mark what Datalayer is
+    and the folder; then the slash commands on one line; then ``note`` (how to
+    sign in, to a reader signed out).
+
+    Going on with a session (``resuming``, the word after ``--resume``), the
+    line under the mark says so in place of what Datalayer is, which somebody
+    coming back knows: which session, of which agent. Its title, its state and
+    its age follow once it is read (`say_session`).
     """
     from rich.padding import Padding
     from rich.style import Style
@@ -229,24 +320,28 @@ def draw(console: Any, lines: list[str], cwd: str, note: str = "") -> None:
         "https://datalayer.ai",
         style=primary + Style(underline=True, link="https://datalayer.ai"),
     )
-    # Beside the mark, a row each: the title, the greeting, what it is, where it runs.
+    # Beside the mark two rows only, a row apart: the greeting, then the title on
+    # the mark's last row. What it is and where it runs come under the mark.
+    blank = Text("")
     rows = [
-        Text(
-            agent_heading(by=True),
-            style=primary + Style(bold=True),
-            no_wrap=True,
-            overflow="ellipsis",
-        ),
+        blank,
         Text(
             " ".join(lines),
             style=white + Style(bold=True),
             no_wrap=True,
             overflow="ellipsis",
         ),
-        about,
-        # The working directory, truncated (keeping both ends) only if it overflows.
-        Text(truncate_middle(cwd, beside), style=muted, no_wrap=True),
+        blank,
+        Text(
+            agent_heading(by=True),
+            style=primary + Style(bold=True),
+            no_wrap=True,
+            overflow="ellipsis",
+        ),
     ]
+    below = max(10, console.width - indent)
+    # The working directory, truncated (keeping both ends) only if it overflows.
+    where = Text(truncate_middle(cwd, below), style=muted, no_wrap=True)
 
     grid = Table.grid(padding=(0, gap, 0, 0), pad_edge=False)
     grid.add_column(
@@ -278,6 +373,15 @@ def draw(console: Any, lines: list[str], cwd: str, note: str = "") -> None:
 
     console.print()
     console.print(grid)
+    console.print()
+    if resuming:
+        verb, which = resuming_words(resuming)
+        about = Text(no_wrap=True, overflow="ellipsis")
+        about.append("↻ ", style=primary)
+        about.append(verb, style=primary + Style(bold=True))
+        about.append(f" {which}", style=muted)
+    console.print(Padding(about, (0, 0, 0, indent)))
+    console.print(Padding(where, (0, 0, 0, indent)))
     console.print()
     console.print(Padding(tips, (0, 0, 0, indent)))
     if note:
@@ -321,6 +425,8 @@ def draw_first() -> bool:
         if name is None:
             # Never greeted with this key: the long way looks the name up.
             return False
+    import sys
+
     from rich.console import Console
 
     console = Console()
@@ -329,6 +435,7 @@ def draw_first() -> bool:
         welcome_lines(bool(token), name or getpass.getuser()),
         short_cwd(),
         "" if token else SIGN_IN_NOTE,
+        resuming_of(sys.argv[1:]),
     )
     drawn = True
     wait_under(console)

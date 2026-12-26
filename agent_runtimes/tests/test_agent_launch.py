@@ -45,6 +45,13 @@ class Env:
     metadata: Any = None
 
 
+def said_rows(text: str) -> List[str]:
+    """Each line said, a command and what it does joined by `` | `` however wide its column."""
+    import re
+
+    return [" | ".join(re.split(r"\s{3,}", line.strip())) for line in text.splitlines()]
+
+
 def test_agent_runs_on_datalayer_unless_local(monkeypatch: pytest.MonkeyPatch) -> None:
     """Signed in, `agent` alone is the cloud; --local is this machine; nothing is asked."""
     monkeypatch.setattr(launch, "signed_in", lambda: True)
@@ -265,6 +272,153 @@ def test_the_relay_reaches_the_runtime_as_the_person_and_streams() -> None:
         server.should_exit = True
 
 
+def _socket_upstream() -> tuple[Any, str, List[dict]]:
+    """A runtime stand-in with a ui socket: welcomes a hello, says what it
+    was asked, and closes as a reader too slow is closed (4429) on ``slow``.
+    """
+    import uvicorn
+    from starlette.applications import Starlette
+    from starlette.routing import WebSocketRoute
+    from starlette.websockets import WebSocket
+
+    asked: List[dict] = []
+
+    async def ui(websocket: WebSocket) -> None:
+        await websocket.accept(subprotocol="reactor.ui.v1")
+        hello = json.loads(await websocket.receive_text())
+        asked.append(
+            {
+                "path": websocket.url.path,
+                "query": websocket.url.query,
+                "auth": websocket.headers.get("authorization"),
+                "hello": hello,
+            }
+        )
+        if hello.get("scope") == "another":
+            await websocket.close(code=4403, reason="No session another is held here.")
+            return
+        await websocket.send_text(json.dumps({"t": "welcome", "seq": 0}))
+        while True:
+            said = await websocket.receive_text()
+            if said == "slow":
+                await websocket.close(code=4429, reason="Too slow.")
+                return
+            asked.append({"then": said})
+            await websocket.send_text(f"heard {said}")
+
+    port = launch._free_port()
+    app = Starlette(
+        routes=[WebSocketRoute("/agent-runtimes/pool/runtime/api/v1/agents/ui", ui)]
+    )
+    server = uvicorn.Server(
+        uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error")
+    )
+    threading.Thread(target=server.run, daemon=True).start()
+    deadline = time.monotonic() + 10
+    while not server.started and time.monotonic() < deadline:
+        time.sleep(0.05)
+    return server, f"http://127.0.0.1:{port}/agent-runtimes/pool/runtime", asked
+
+
+def test_the_relay_reaches_the_runtimes_sockets_as_the_person() -> None:
+    """A session's ui socket through the relay: its hello signed as the
+    person, frames both ways, and the runtime's close code as it sent it.
+    A relay that forwarded requests only refused every socket (HTTP 403),
+    and a cloud session's live messages stopped as it was resumed.
+    """
+    import asyncio
+
+    from websockets.asyncio.client import connect
+    from websockets.exceptions import ConnectionClosed
+
+    from agent_runtimes.sessions.said import UI_WS_PROTOCOL, ui_socket_url
+
+    server, target, asked = _socket_upstream()
+    relay = Relay(target=target, token="the-token").start()
+
+    async def talk() -> tuple[str, str, Any, Any]:
+        async with connect(
+            f"{ui_socket_url(relay.url)}?x=1", subprotocols=[UI_WS_PROTOCOL]
+        ) as socket:
+            await socket.send(
+                json.dumps({"t": "hello", "token": "somebody-else", "scope": "S1"})
+            )
+            welcome = await socket.recv()
+            # Only the hello is signed: what follows is passed on as it is.
+            await socket.send(json.dumps({"t": "hello", "token": "kept"}))
+            heard = await socket.recv()
+            await socket.send("slow")
+            with pytest.raises(ConnectionClosed) as closed:
+                await socket.recv()
+            return welcome, heard, socket.subprotocol, closed.value.rcvd
+
+    async def refused() -> Any:
+        async with connect(
+            ui_socket_url(relay.url), subprotocols=[UI_WS_PROTOCOL]
+        ) as socket:
+            await socket.send(
+                json.dumps({"t": "hello", "token": "", "scope": "another"})
+            )
+            with pytest.raises(ConnectionClosed) as closed:
+                await socket.recv()
+            return closed.value.rcvd
+
+    try:
+        welcome, heard, subprotocol, slow = asyncio.run(talk())
+        assert json.loads(welcome) == {"t": "welcome", "seq": 0}
+        assert subprotocol == UI_WS_PROTOCOL
+        assert asked[0] == {
+            "path": "/agent-runtimes/pool/runtime/api/v1/agents/ui",
+            "query": "x=1",
+            "auth": "Bearer the-token",
+            # The person's token, never what the caller sent.
+            "hello": {"t": "hello", "token": "the-token", "scope": "S1"},
+        }
+        assert asked[1] == {"then": json.dumps({"t": "hello", "token": "kept"})}
+        assert heard == "heard " + json.dumps({"t": "hello", "token": "kept"})
+        assert (slow.code, slow.reason) == (4429, "Too slow.")
+        gone = asyncio.run(refused())
+        assert (gone.code, gone.reason) == (4403, "No session another is held here.")
+        assert asked[-1]["hello"]["token"] == "the-token"
+    finally:
+        relay.stop()
+        server.should_exit = True
+
+
+def test_a_socket_the_runtime_does_not_open_is_closed_with_why() -> None:
+    import asyncio
+
+    from websockets.asyncio.client import connect
+    from websockets.exceptions import ConnectionClosed
+
+    relay = Relay(target=f"http://127.0.0.1:{launch._free_port()}", token="t").start()
+
+    async def talk() -> Any:
+        async with connect(f"ws://127.0.0.1:{relay.port}/api/v1/agents/ui") as socket:
+            with pytest.raises(ConnectionClosed) as closed:
+                await socket.recv()
+            return closed.value.rcvd
+
+    try:
+        gone = asyncio.run(talk())
+        assert gone.code == 1011
+        assert gone.reason.startswith(launch.RUNTIME_SILENT)
+    finally:
+        relay.stop()
+
+
+def test_only_a_hello_is_signed() -> None:
+    assert json.loads(launch.signed_hello('{"t": "hello", "scope": "S"}', "tok")) == {
+        "t": "hello",
+        "scope": "S",
+        "token": "tok",
+    }
+    assert launch.signed_hello('{"t": "pong"}', "tok") == '{"t": "pong"}'
+    assert launch.signed_hello("not json", "tok") == "not json"
+    assert launch.socket_url("https://h/x") == "wss://h/x"
+    assert launch.socket_url("http://127.0.0.1:1/x") == "ws://127.0.0.1:1/x"
+
+
 #: What `agent` says once it paused the cloud agent runtime-1 it leaves.
 PAUSED_RUNTIME_1 = (
     "Paused cloud agent runtime-1: its conversations are kept. "
@@ -469,7 +623,7 @@ def test_exit_from_a_cloud_agent_left_running_says_resume_with_its_session() -> 
         _launched(FakeClient()), can_ask=True, ask=lambda q, d: False, say=said.append
     )
     # Known by its ULID alone: given the agent the launch runs.
-    assert "    agent --resume" in said[-1].splitlines()
+    assert "agent --resume | Reconnect to a session" in said_rows(said[-1])
 
 
 def test_a_prompt_ended_otherwise_still_says_its_session() -> None:
@@ -479,11 +633,11 @@ def test_a_prompt_ended_otherwise_still_says_its_session() -> None:
     session_open("runtime-1", "01OPEN")
     said: List[str] = []
     finish_cloud(_launched(FakeClient()), keep=True, say=said.append)
-    assert "    agent --resume" in said[-1].splitlines()
+    assert "agent --resume | Reconnect to a session" in said_rows(said[-1])
     # Said once: the next finish knows no session, and says the picker.
     said.clear()
     finish_cloud(_launched(FakeClient()), keep=True, say=said.append)
-    assert "    agent --resume" in said[-1].splitlines()
+    assert "agent --resume | Reconnect to a session" in said_rows(said[-1])
 
 
 def test_left_running_names_the_agent_and_puts_each_command_on_its_line() -> None:
@@ -501,19 +655,19 @@ def test_left_running_names_the_agent_and_puts_each_command_on_its_line() -> Non
 
     finish_cloud(launch, can_ask=True, ask=ask, say=said.append)
     assert asked == ["Pause the cloud agent Assistant? It is billed until you do."]
-    assert said[-1].splitlines() == [
-        "Left running until its reservation ends. "
-        "Open a new session on it, go on with this one, or pause it:",
-        "    agent --resume 01AGENT             a new session",
-        "    agent --resume 01AGENT:01SESSION   this session",
-        "    agent runtimes pause runtime-1",
+    assert said_rows(said[-1]) == [
+        "Left running until its reservation ends.",
+        "agent --resume 01AGENT:01SESSION | Reconnect to this session",
+        "agent --resume 01AGENT | Create a new session on this agent",
+        "agent sessions pause 01AGENT:01SESSION | Pause this session",
+        "agent runtimes pause RUNTIME-1 | Pause this agent",
     ]
     # No session known, nor the agent: the picker.
     said.clear()
     finish_cloud(_launched(FakeClient()), keep=True, say=said.append)
-    assert said[-1].splitlines()[1:] == [
-        "    agent --resume",
-        "    agent runtimes pause runtime-1",
+    assert said_rows(said[-1])[1:] == [
+        "agent --resume | Reconnect to a session",
+        "agent runtimes pause RUNTIME-1 | Pause this agent",
     ]
     # A session known by its ULID alone, on an agent the launch knows.
     said.clear()
@@ -521,9 +675,9 @@ def test_left_running_names_the_agent_and_puts_each_command_on_its_line() -> Non
     launch.agent_uid = "01AGENT"
     leave_session("runtime-1", "01SESSION")
     finish_cloud(launch, keep=True, say=said.append)
-    assert said[-1].splitlines()[1:3] == [
-        "    agent --resume 01AGENT             a new session",
-        "    agent --resume 01AGENT:01SESSION   this session",
+    assert said_rows(said[-1])[1:3] == [
+        "agent --resume 01AGENT:01SESSION | Reconnect to this session",
+        "agent --resume 01AGENT | Create a new session on this agent",
     ]
 
 
@@ -537,7 +691,7 @@ def test_the_end_of_a_session_pauses_the_runtime_unless_it_is_kept_running() -> 
 
     client = FakeClient()
     finish_cloud(_launched(client), keep=True, say=said.append)
-    assert client.paused == [] and "agent runtimes pause runtime-1" in said[-1]
+    assert client.paused == [] and "agent runtimes pause RUNTIME-1" in said[-1]
 
     client = FakeClient()
     finish_cloud(
@@ -1424,7 +1578,9 @@ def test_a_runtime_reconnected_to_and_left_at_once_says_its_agent_s_address(
     try:
         assert back.runtime_name == "01aa" and back.agent_uid == "01RUNTIMEAGENT"
         lines = launch.left_running_said(back, "Left running.").splitlines()
-        assert lines[1].strip() == "agent --resume 01RUNTIMEAGENT   a new session"
+        assert said_rows("\n".join(lines))[1] == (
+            "agent --resume 01RUNTIMEAGENT | Create a new session on this agent"
+        )
         assert "    agent --resume" not in lines
     finally:
         back.relay.stop()
@@ -1647,10 +1803,11 @@ def test_exit_leaving_a_cloud_agent_running_says_this_session_by_the_runtime_s_a
     asyncio.run(exit_command.execute(tux))  # type: ignore[arg-type]
     said: List[str] = []
     finish_cloud(started, can_ask=True, ask=lambda q, d: False, say=said.append)
-    assert said[-1].splitlines()[1:] == [
-        "    agent --resume 01RUNTIMEAGENT             a new session",
-        "    agent --resume 01RUNTIMEAGENT:01SESSION   this session",
-        "    agent runtimes pause runtime-1",
+    assert said_rows(said[-1])[1:] == [
+        "agent --resume 01RUNTIMEAGENT:01SESSION | Reconnect to this session",
+        "agent --resume 01RUNTIMEAGENT | Create a new session on this agent",
+        "agent sessions pause 01RUNTIMEAGENT:01SESSION | Pause this session",
+        "agent runtimes pause RUNTIME-1 | Pause this agent",
     ]
 
 
@@ -1665,5 +1822,5 @@ def test_leaving_a_session_joined_says_how_to_go_back_to_it(
     launch._OPEN_SESSIONS.pop("runtime-9", None)
     said: List[str] = []
     finish_cloud(back, can_ask=True, ask=lambda q, d: True, say=said.append)
-    assert "    agent --resume A9:S1   this session" in said[-1].splitlines()
+    assert "agent --resume A9:S1 | Reconnect to this session" in said_rows(said[-1])
     assert back.client.paused == []

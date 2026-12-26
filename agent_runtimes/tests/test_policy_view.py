@@ -515,7 +515,7 @@ def test_somebody_who_is_not_its_owner_is_told_in_iams_sentence(
 
 # --- collaborators and channels --------------------------------------------------------
 
-KEPT = {
+KEPT: Dict[str, Any] = {
     "sharing": {
         "access": {"view": {"userUids": ["01ANN"]}, "execute": {"teamUids": [TEAM]}}
     },
@@ -524,6 +524,7 @@ KEPT = {
         {"kind": "user", "uid": "01ANN", "level": "view"},
         {"kind": "user", "uid": "01BOB", "level": "execute"},
     ],
+    "owners": [{"uid": ME, "type": "user"}],
     "everyone": False,
     "audience": "shared",
     "shared_by_uid": ME,
@@ -532,11 +533,17 @@ KEPT = {
 
 def test_collaborators_say_the_agents_level_and_what_the_session_gives() -> None:
     view = collaborators_of(KEPT, PEOPLE, SESSION)
+    # The agent's owner first, said Owner; then its collaborators.
+    assert view["owners"] == [
+        {"kind": "user", "uid": ME, "name": "@eric", "emoji": "", "role": "owner"}
+    ]
     assert view["collaborators"] == [
         {
             "kind": "team",
             "uid": TEAM,
             "name": "@finance",
+            "emoji": "",
+            "role": "collaborator",
             "level": "execute",
             "session": "execute",
         },
@@ -544,6 +551,8 @@ def test_collaborators_say_the_agents_level_and_what_the_session_gives() -> None
             "kind": "user",
             "uid": "01ANN",
             "name": "01ANN",
+            "emoji": "",
+            "role": "collaborator",
             "level": "view",
             "session": "view",
         },
@@ -551,14 +560,40 @@ def test_collaborators_say_the_agents_level_and_what_the_session_gives() -> None
             "kind": "user",
             "uid": "01BOB",
             "name": "01BOB",
+            "emoji": "",
+            "role": "collaborator",
             "level": "execute",
             "session": None,
         },
     ]
     said = plain(draw_collaborators, view)
-    assert "Collaborators of the agent (3)" in said
-    bob = next(line for line in said.splitlines() if line.startswith("| 01BOB"))
-    assert "not shared" in bob and "execute" in bob
+    assert "Members of the agent (4)" in said
+    rows = [line for line in said.splitlines() if line.startswith("| ")]
+    # Each led by an emoji: their profile's, else their kind's own.
+    assert rows[2].startswith("| 👤 @eric") and "Owner" in rows[2]
+    assert rows[3].startswith("| 👥 @finance")
+    bob = next(line for line in said.splitlines() if line.startswith("| 👤 01BOB"))
+    assert "Collaborator" in bob and "not shared" in bob and "execute" in bob
+    # Who is connected now, and from where, under them.
+    assert "Connected now: not read (no session)." in said
+    present = [
+        {
+            "uid": ME,
+            "handle": "eric",
+            "name": "Eric",
+            "emoji": "",
+            "role": "owner",
+            "channels": ["cli", "web"],
+            "places": [],
+            "since": "2026-01-01T00:00:00+00:00",
+        }
+    ]
+    connected = plain(lambda out, v: draw_collaborators(out, v, present), view)
+    assert "Connected now (1)" in connected
+    assert "👤 @eric · Owner · cli, web · " in connected
+    assert "Connected now: nobody." in plain(
+        lambda out, v: draw_collaborators(out, v, []), view
+    )
     assert (
         f"Session {SESSION} is shared with team @finance (execute), user 01ANN (view)"
         in said
@@ -567,6 +602,47 @@ def test_collaborators_say_the_agents_level_and_what_the_session_gives() -> None
     nobody = plain(draw_collaborators, collaborators_of({"everyone": True}))
     assert "open to everyone" in nobody and "has no collaborator" in nobody
     assert "This session is shared with nobody" in nobody
+
+
+def test_each_member_is_led_by_their_profiles_emoji_else_their_kinds() -> None:
+    from agent_runtimes.agents.hosted import People
+    from agent_runtimes.sessions.presence import DEFAULT_EMOJI, emoji_of
+
+    assert DEFAULT_EMOJI == {"user": "👤", "team": "👥", "organization": "🏢"}
+    assert emoji_of("teamUids", "") == "👥"
+    assert emoji_of("organization", None) == "🏢"
+    assert emoji_of("user", " 🦊 ") == "🦊"
+    people = People(
+        uid=ME,
+        handle="eric",
+        emoji="🦉",
+        memberships=(
+            {"type": "team", "uid": TEAM, "handle": "finance", "emoji_s": "💶"},
+            {"type": "organization", "uid": ORG, "handle": "acme"},
+        ),
+    )
+    kept = {
+        **KEPT,
+        "collaborators": [
+            *KEPT["collaborators"],
+            {"kind": "organization", "uid": ORG, "level": "view"},
+        ],
+    }
+    view = collaborators_of(kept, people, SESSION)
+    assert view["owners"][0]["emoji"] == "🦉"
+    by_uid = {row["uid"]: row["emoji"] for row in view["collaborators"]}
+    assert by_uid == {TEAM: "💶", "01ANN": "", "01BOB": "", ORG: ""}
+    # Ann is connected: her sign-in says her emoji.
+    present = [
+        {"uid": "01ANN", "emoji": "🐙", "role": "collaborator", "channels": ["web"]}
+    ]
+    said = plain(lambda out, v: draw_collaborators(out, v, present), view)
+    rows = {
+        line.split("|")[1].strip()
+        for line in said.splitlines()
+        if line.startswith("| ")
+    }
+    assert {"🦉 @eric", "💶 @finance", "🐙 01ANN", "👤 01BOB", "🏢 @acme"} <= rows
 
 
 def test_channels_say_each_place_and_how_its_messages_are_known() -> None:
@@ -657,8 +733,12 @@ def test_a_line_of_a_session_is_answered_and_never_posted(
     assert session_command(out, "/policy everything", SESSION, "token") is True
     assert session_command(out, "/nothing", SESSION, "token") is True
     said = out.file.getvalue()
+    assert session_command(out, "/who", SESSION, "token", present=lambda: []) is True
+    said = out.file.getvalue()
     assert asked == [("collaborators", SESSION), ("channels", SESSION)]
-    assert "Collaborators of the agent (3)" in said
+    assert "Members of the agent (4)" in said
+    assert "Connected now: not read (its live messages are not followed here)." in said
+    assert "Connected now: nobody." in said
     assert "is part of no channel" in said
     assert f"Session: {SESSION}" in said
     assert "Gateway tools matching “odoo”: 2" in said

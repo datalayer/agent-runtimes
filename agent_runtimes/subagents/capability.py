@@ -179,10 +179,12 @@ def _build_subagent_capabilities(
 
     # Credentials are never shown to its model either.
     # A content filter that leaves its model silent is answered with a refusal.
+    # `agent --debug` dumps its model calls as the outer agent's, last.
     from ..capabilities.content_filter import with_refusal
+    from ..capabilities.debug import with_debug_dump
     from ..guardrails.credentials import credentials_withheld
 
-    return credentials_withheld(with_refusal(capabilities))
+    return with_debug_dump(credentials_withheld(with_refusal(capabilities)))
 
 
 @dataclass(frozen=True)

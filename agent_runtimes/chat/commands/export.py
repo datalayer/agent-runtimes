@@ -7,9 +7,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Optional
 
-import httpx
-
-from ..runtime_auth import runtime_headers
+from .sessions_shared import AgentWideRefused, ask_agent, current_uid
 
 if TYPE_CHECKING:
     from ..tux import CliTux
@@ -23,16 +21,19 @@ SHORTCUT = "escape e"
 
 async def execute(tux: "CliTux") -> Optional[str]:
     """Export the current context to a CSV file."""
-    from ..tux import STYLE_ACCENT, STYLE_MUTED
+    from ..tux import STYLE_ACCENT, STYLE_MUTED, STYLE_WARNING
 
     try:
-        async with httpx.AsyncClient(headers=runtime_headers()) as client:
-            url = f"{tux.server_url}/api/v1/configure/agents/{tux.agent_id}/context-export"
-            response = await client.get(url, timeout=10.0)
-            response.raise_for_status()
-            data = response.json()
-    except Exception as e:
-        tux.console.print(f"[red]Error fetching context: {e}[/red]")
+        data = await ask_agent(tux, "GET", "context-export")
+    except AgentWideRefused as refused:
+        # An agent that serves a deployment hands its context to nobody.
+        tux.console.print(f"● {refused}", style=STYLE_WARNING, markup=False)
+        if current_uid(tux):
+            tux.console.print(
+                "  `/sessions export [file]` writes this session's own conversation.",
+                style=STYLE_MUTED,
+                markup=False,
+            )
         return None
 
     if data.get("error"):

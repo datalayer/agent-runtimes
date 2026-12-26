@@ -91,14 +91,102 @@ def ask(tux: "CliTux", method: str, path: str, **kwargs: Any) -> httpx.Response:
         method, f"{sessions_base(tux)}{path}", headers=headers, timeout=120.0, **kwargs
     )
     if response.status_code >= 300:
-        try:
-            detail = response.json().get("detail")
-        except ValueError:
-            detail = response.text
-        raise RuntimeError(
-            str(detail or f"The runtime answered {response.status_code}.")
-        )
+        raise RuntimeError(refusal_of(response))
     return response
+
+
+def refusal_of(response: httpx.Response) -> str:
+    """Why the runtime refused a call, in its own sentence (the answer's
+    ``detail``), else the status it answered: what a command says, never an
+    HTTP error's text with its address.
+    """
+    try:
+        answered = response.json()
+        detail = answered.get("detail") if isinstance(answered, dict) else None
+    except ValueError:
+        detail = response.text
+    if isinstance(detail, str) and detail.strip():
+        return detail.strip()
+    return f"The runtime answered {response.status_code}."
+
+
+class AgentWideRefused(RuntimeError):
+    """An agent-wide route of the runtime did not answer: its sentence, and
+    the status it answered (``0`` when nothing answered).
+    """
+
+    def __init__(self, said: str, status: int = 0) -> None:
+        super().__init__(said)
+        self.status = status
+
+
+async def ask_agent(tux: "CliTux", method: str, path: str) -> Dict[str, Any]:
+    """A call to a route of the runtime that is the agent's as a whole
+    (``/api/v1/configure/agents/<agent>/<path>``: its context, its spec),
+    signed as the prompt signs its local runtime's; its JSON.
+
+    An agent that serves a deployment refuses the reads of what it holds in
+    memory — every visitor's at once (`agents.principal.EVERY_VISITORS`) —
+    with a 404 that says so: the sentence is the refusal's.
+
+    Raises
+    ------
+    AgentWideRefused
+        The runtime's refusal in its sentence, or that it did not answer.
+    """
+    from ..runtime_auth import runtime_headers
+
+    url = f"{tux.server_url}/api/v1/configure/agents/{tux.agent_id}/{path}"
+    try:
+        async with httpx.AsyncClient(headers=runtime_headers()) as client:
+            response = await client.request(method, url, timeout=10.0)
+    except httpx.HTTPError as error:
+        where = getattr(tux, "where", None) or "The agent's runtime"
+        raise AgentWideRefused(
+            f"{where} did not answer ({type(error).__name__})."
+        ) from None
+    if response.status_code >= 300:
+        raise AgentWideRefused(refusal_of(response), response.status_code)
+    try:
+        answered = response.json()
+    except ValueError:
+        raise AgentWideRefused("The runtime's answer could not be read.") from None
+    return answered if isinstance(answered, dict) else {}
+
+
+def session_usage_said(tux: "CliTux") -> str:
+    """What this conversation's session used so far, in a line, as its
+    runtime counts it (``GET …/sessions/<uid>``): its own turns, tokens,
+    model requests and tool calls — a person's own, whatever else the agent
+    serves. ``""`` for a conversation that is no session yet, or one its
+    runtime does not say.
+    """
+    uid = current_uid(tux)
+    if not uid:
+        return ""
+    try:
+        described = ask(tux, "GET", f"/{uid}").json()
+    except (RuntimeError, OSError, ValueError):
+        return ""
+    usage = described.get("usage") or {}
+
+    def counted(count: Any, one: str, many: str) -> str:
+        number = int(count or 0)
+        return f"{number:,} {one if number == 1 else many}"
+
+    return (
+        f"This session ({described.get('address') or uid}): "
+        + ", ".join(
+            (
+                counted(described.get("turns"), "turn", "turns"),
+                f"{int(usage.get('input_tokens') or 0):,} tokens in",
+                f"{int(usage.get('output_tokens') or 0):,} out",
+                counted(usage.get("requests"), "model request", "model requests"),
+                counted(usage.get("tool_calls"), "tool call", "tool calls"),
+            )
+        )
+        + "."
+    )
 
 
 def signing_headers(tux: "CliTux") -> Dict[str, str]:

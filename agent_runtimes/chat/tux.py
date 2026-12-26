@@ -10,7 +10,7 @@ import signal
 import sys
 import time
 from dataclasses import dataclass
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from prompt_toolkit import PromptSession
 from prompt_toolkit.cursor_shapes import CursorShape
@@ -313,6 +313,9 @@ class CliTux:
         # What the others in its session say, read live (`follow_session_said`).
         self._said_follower: Optional["asyncio.Task[None]"] = None
         self._said_follower_of = ""
+        # Who is in its session now, as its ui socket last told it
+        # (`sessions.presence`): what `/who` and `/collaborators` show.
+        self.session_presence: List[Dict[str, Any]] = []
 
         # Initialize prompt session with slash command completer
         # Style for the completion menu matching Datalayer brand colors
@@ -604,13 +607,14 @@ class CliTux:
         """Draw the welcome banner, and how to sign in under it when signed out."""
         from agent_runtimes.agent.launch import key_source
 
-        from .welcome import SIGN_IN_NOTE, draw
+        from .welcome import SIGN_IN_NOTE, draw, resuming_of
 
         draw(
             self.console,
             self._welcome_lines(self._get_display_name()),
             self._get_cwd(),
             "" if key_source() is not None else SIGN_IN_NOTE,
+            resuming_of(sys.argv[1:]),
         )
 
     async def _show_foreign_turns(self) -> None:
@@ -665,6 +669,7 @@ class CliTux:
         """
         from prompt_toolkit.application import run_in_terminal
 
+        from agent_runtimes.sessions.presence import PRESENCE_KEY, presence_changes
         from agent_runtimes.sessions.said import (
             SaidRefused,
             listen,
@@ -673,12 +678,26 @@ class CliTux:
         )
 
         me = uid_of_token(token)
+        self.session_presence = []
 
         def show(line: str) -> None:
             self.console.print(line, style=STYLE_MUTED, markup=False, highlight=False)
 
         try:
-            async for body in listen(base, token, session_uid):
+            async for body in listen(base, token, session_uid, channel="cli"):
+                if PRESENCE_KEY in body:
+                    # Who came or left, in a quiet line; who was there as it
+                    # connected is not said again (`/who` says it).
+                    people = list(body[PRESENCE_KEY])
+                    changes = (
+                        []
+                        if body.get("replayed")
+                        else presence_changes(self.session_presence, people, me)
+                    )
+                    self.session_presence = people
+                    for change in changes:
+                        await run_in_terminal(lambda change=change: show(change))
+                    continue
                 line = said_line(body, me)
                 if line:
                     await run_in_terminal(lambda line=line: show(line))
@@ -1576,9 +1595,12 @@ class CliTux:
                 if is_session_agui_url(self.agent_url):
                     # A session's turns are signed as the session commands
                     # are: its record is written in the person's name.
+                    from agent_runtimes.sessions.presence import CHANNEL_HEADER
+
                     from .commands.sessions_shared import signing_headers
 
-                    headers = signing_headers(self)
+                    # Said from the terminal: the others see it in its presence.
+                    headers = {**signing_headers(self), CHANNEL_HEADER: "cli"}
                 self._agui_client = AGUIClient(self.agent_url, headers=headers)
                 await self._agui_client.connect()
 
@@ -1946,14 +1968,9 @@ class CliTux:
             tools_str += f" (+{len(self.tool_calls) - 3} more)"
 
         self.status_console.print(
-            f"  ⚙ {completed}/{total} tools executed: {tools_str}  ",
+            f"  ⚙ {completed}/{total} tools executed: {tools_str}",
             style=STYLE_MUTED,
-            end="",
             markup=False,
-        )
-        self.status_console.print(
-            "\\[/tools-last for details]",
-            style=Style(color="rgb(89,89,92)", italic=True),
         )
 
     async def _say(self, text: str) -> None:

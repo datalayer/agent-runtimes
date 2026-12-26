@@ -24,10 +24,22 @@ and a 1.0 company accepts or ignores them. A host may turn each on:
     (§3.1). It informs a person, and is never their acceptance. A 1.0 personal agent
     ignores the field.
 
+``AGENT_RUNTIMES_PAP_COMPANY_IMPLEMENTATION_FEEDBACK``
+    A company served at an agent's address also serves draft 1.1, beside the version it
+    publishes: ``poppy.json`` stays that version's document and links the 1.1 one, which
+    lists ``organization.implementation_feedback_uri``, and the company takes implementation
+    reports there, outside any Session (§3.5): each is verified before it is attributed,
+    kept as data, and answered 202. Draft 1.1 defines this and 1.0 does not, so it is the one
+    addition that puts 1.1 on the wire.
+
 Each is off by default, and each needs a Personal Agent Protocol SDK that has it: the SDK's
-pre-release ``personal-agent-protocol==1.1.0a2``, which an installation names itself, since
-``pip`` never takes a pre-release otherwise. The stable SDK (1.0.x) has none: a setting
-turned on there is refused, saying which SDK it needs, instead of being silently off.
+pre-release ``personal-agent-protocol==1.1.0a2`` (``1.1.0a6`` for implementation feedback),
+which an installation names itself, since ``pip`` never takes a pre-release otherwise. The
+stable SDK (1.0.x) has none: a setting turned on there is refused, saying which SDK it
+needs, instead of being silently off.
+
+As a personal agent, a runtime sends no implementation report: nothing here builds or signs
+one.
 """
 
 from __future__ import annotations
@@ -42,10 +54,18 @@ OFFLINE_ACCESS_ENV = "AGENT_RUNTIMES_PAP_OFFLINE_ACCESS"
 OPERATOR_SIGNS_OAUTH_ENV = "AGENT_RUNTIMES_PAP_OPERATOR_SIGNS_OAUTH"
 #: The terms of service a company served at an agent's address links on each entry.
 COMPANY_TERMS_ENV = "AGENT_RUNTIMES_PAP_COMPANY_TERMS"
+#: A company served at an agent's address also serves draft 1.1 and takes implementation reports.
+COMPANY_IMPLEMENTATION_FEEDBACK_ENV = (
+    "AGENT_RUNTIMES_PAP_COMPANY_IMPLEMENTATION_FEEDBACK"
+)
 #: The scope that asks an issuer for a refresh token (OpenID Connect Core 11).
 OFFLINE_ACCESS_SCOPE = "offline_access"
 #: The SDK release that first has the draft's additions.
 DRAFT_SDK = "1.1.0a2"
+#: The SDK release that first has implementation feedback (upstream's draft through 1dccb1c).
+IMPLEMENTATION_FEEDBACK_SDK = "1.1.0a6"
+#: The protocol version that defines implementation feedback.
+DRAFT_PROTOCOL_VERSION = "1.1"
 
 _ON = frozenset({"1", "true", "yes", "on"})
 _OFF = frozenset({"", "0", "false", "no", "off"})
@@ -89,17 +109,35 @@ def sdk_has_terms() -> bool:
     return any(field.name == "tos_uris" for field in dataclasses.fields(CompanyConfig))
 
 
+def sdk_has_implementation_feedback() -> bool:
+    """Whether the installed SDK's company takes implementation reports
+    (``CompanyConfig.implementation_feedback``).
+    """
+    import dataclasses
+
+    from personal_agent_protocol.company import CompanyConfig
+
+    return any(
+        field.name == "implementation_feedback"
+        for field in dataclasses.fields(CompanyConfig)
+    )
+
+
 _SDK_HAS = {
     OFFLINE_ACCESS_ENV: sdk_has_offline_access,
     OPERATOR_SIGNS_OAUTH_ENV: sdk_has_oauth_signatures,
     COMPANY_TERMS_ENV: sdk_has_terms,
+    COMPANY_IMPLEMENTATION_FEEDBACK_ENV: sdk_has_implementation_feedback,
 }
+#: The SDK release a setting needs, when it is not the first with the draft's additions.
+_SDK_SINCE = {COMPANY_IMPLEMENTATION_FEEDBACK_ENV: IMPLEMENTATION_FEEDBACK_SDK}
 
 
 def _unavailable(setting: str) -> PoppyDraftUnavailable:
     return PoppyDraftUnavailable(
         f"{setting} is on, and the installed personal-agent-protocol ({_sdk_version()}) does "
-        f"not have what it turns on: install personal-agent-protocol=={DRAFT_SDK}, or leave "
+        f"not have what it turns on: install "
+        f"personal-agent-protocol=={_SDK_SINCE.get(setting, DRAFT_SDK)}, or leave "
         f"{setting} off"
     )
 
@@ -157,6 +195,26 @@ def company_terms_config(terms: str | None) -> dict[str, Any]:
     return {"tos_uris": {"agent": terms, "openapi": terms, "mcp": terms}}
 
 
+def company_implementation_feedback(chosen: bool | None = None) -> bool:
+    """Whether a company served at an agent's address takes implementation reports (§3.5)."""
+    return enabled(COMPANY_IMPLEMENTATION_FEEDBACK_ENV, chosen)
+
+
+def company_protocol_versions(
+    published: str, implementation_feedback: bool | None = None
+) -> tuple[str, ...]:
+    """The versions a company served at an agent's address serves: ``published`` alone, or
+    draft 1.1 beside it when it takes implementation reports, which 1.0 does not define.
+    ``poppy.json`` stays the document of ``published`` and links the 1.1 one.
+    """
+    if (
+        not company_implementation_feedback(implementation_feedback)
+        or published == DRAFT_PROTOCOL_VERSION
+    ):
+        return (published,)
+    return (published, DRAFT_PROTOCOL_VERSION)
+
+
 def sign_in_scopes(metadata: Any, on: bool) -> dict[str, Any]:
     """What a sign-in is given so that it names ``offline_access`` when the issuer lists it.
 
@@ -191,18 +249,24 @@ def operator_signer(
 
 
 __all__ = [
+    "COMPANY_IMPLEMENTATION_FEEDBACK_ENV",
     "COMPANY_TERMS_ENV",
+    "DRAFT_PROTOCOL_VERSION",
     "DRAFT_SDK",
+    "IMPLEMENTATION_FEEDBACK_SDK",
     "OFFLINE_ACCESS_ENV",
     "OFFLINE_ACCESS_SCOPE",
     "OPERATOR_SIGNS_OAUTH_ENV",
     "PoppyDraftUnavailable",
+    "company_implementation_feedback",
+    "company_protocol_versions",
     "company_terms",
     "company_terms_config",
     "enabled",
     "offline_access",
     "operator_signer",
     "operator_signs_oauth",
+    "sdk_has_implementation_feedback",
     "sdk_has_oauth_signatures",
     "sdk_has_offline_access",
     "sdk_has_terms",
