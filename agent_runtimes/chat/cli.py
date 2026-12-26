@@ -419,6 +419,10 @@ def _start_agent_runtime_server(
         import os
 
         os.environ["AG_CHAT_DEBUG"] = "1"
+        # Each model call dumped: what is sent, what is answered.
+        from agent_runtimes.capabilities.debug import DEBUG_DUMP_ENV
+
+        os.environ[DEBUG_DUMP_ENV] = "1"
 
     # The runtime's token, drawn before its process starts, which inherits
     # it: its loopback is no proof of anybody, and the CLI signs its calls
@@ -1654,7 +1658,7 @@ def main_callback(
         False,
         "--debug",
         "-d",
-        help="Enable debug mode with verbose logging (shows tool execution details)",
+        help="Debug mode: verbose logging, and each model call dumped (the context and the message sent, then the response) when the agent runs on this machine.",
     ),
     codemode_disabled: bool = typer.Option(
         False,

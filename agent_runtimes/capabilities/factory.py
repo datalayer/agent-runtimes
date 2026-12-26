@@ -622,6 +622,12 @@ def build_capabilities_from_agent_spec(
         if compaction_capability is not None:
             capabilities.append(compaction_capability)
 
+    # `agent --debug`: what the model is sent and what it answers. Last, so
+    # the request dumped is the one sent, after compaction and every guard.
+    from .debug import build_debug_dump_capabilities
+
+    capabilities.extend(build_debug_dump_capabilities())
+
     return order_before_approvals(capabilities)
 
 
