@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any, Dict, List, Optional
 
 from reactor.ui import DISPLAY_META_KEY
@@ -117,6 +118,11 @@ def render_display(display: ToolDisplay) -> RenderableType:
 # ---- Values ----------------------------------------------------------------
 
 
+def _literal(value: str, style: Any = "") -> Text:
+    """A tool's words drawn as they are: Rich's markup in them is not read."""
+    return Text(value, style=style)
+
+
 def _cell(value: Any) -> str:
     """One value in a cell: a relation by its name, a structure as JSON."""
     if value is None:
@@ -161,6 +167,15 @@ def _totals(totals: Any) -> str:
 
 # ---- The invoices ----------------------------------------------------------
 
+
+def _as_of(value: Any) -> date:
+    """The day a card says it was made (its ``as_of``), else today."""
+    try:
+        return date.fromisoformat(str(value or "")[:10])
+    except ValueError:
+        return date.today()
+
+
 _KINDS = {
     "out_invoice": "Customer invoice",
     "out_refund": "Customer credit note",
@@ -194,14 +209,16 @@ def _invoices(data: Dict[str, Any]) -> Optional[RenderableType]:
     still due and how late summed here, never taken from the model.
     """
     from agent_runtimes.chat.tux import STYLE_MUTED, STYLE_SECONDARY, STYLE_WARNING
-    from agent_runtimes.tools.cards import show_invoices
+    from agent_runtimes.tools.cards import invoices_card
 
     company = str(data.get("company") or "")
     rows = data.get("invoices")
-    card = show_invoices(
+    card = invoices_card(
         rows if isinstance(rows, list) else [],
         company,
-        currency=str(data.get("currency") or ""),
+        str(data.get("currency") or ""),
+        # The day the card was made: how late each is stays what it said.
+        as_of=_as_of(data.get("as_of")),
     )
     if not isinstance(card, dict):
         # A refusal in a sentence: the answer is drawn as it is.
@@ -214,12 +231,12 @@ def _invoices(data: Dict[str, Any]) -> Optional[RenderableType]:
     if not invoices:
         return Panel(
             Text("No invoices to show.", style=STYLE_MUTED),
-            title=title,
+            title=_literal(title),
             title_align="left",
             border_style=STYLE_SECONDARY,
         )
     table = Table(
-        title=title,
+        title=_literal(title, STYLE_SECONDARY),
         title_justify="left",
         title_style=STYLE_SECONDARY,
         header_style="bold",
@@ -246,7 +263,11 @@ def _invoices(data: Dict[str, Any]) -> Optional[RenderableType]:
             "partial",
         ):
             due = None
-        table.add_row(
+        elif due is None and row.get("payment_state") == "not_paid":
+            # Unpaid, its whole total is due (as the card sums it); a partial
+            # payment's balance not given is not known, and left blank.
+            due = row.get("total")
+        cells = (
             str(row.get("id") or ""),
             str(row.get("number") or "") or "(draft)",
             str(row.get("partner") or ""),
@@ -257,6 +278,9 @@ def _invoices(data: Dict[str, Any]) -> Optional[RenderableType]:
             _amount(due, currency) if due is not None else "",
             _state(row),
             f"{days} d" if days else "",
+        )
+        table.add_row(
+            *(_literal(cell) for cell in cells),
             style=STYLE_WARNING if days else None,
         )
     lines = [f"{len(invoices)} invoice{'s' if len(invoices) != 1 else ''}"]
@@ -290,7 +314,7 @@ def _rows_table(title: str, rows: List[Dict[str, Any]]) -> Table:
             if key not in columns:
                 columns.append(key)
     table = Table(
-        title=_label(title),
+        title=_literal(_label(title), STYLE_SECONDARY),
         title_justify="left",
         title_style=STYLE_SECONDARY,
         header_style="bold",
@@ -305,10 +329,12 @@ def _rows_table(title: str, rows: List[Dict[str, Any]]) -> Table:
         )
         # Folded, never cut: what a display holds is all drawn.
         table.add_column(
-            _label(key), justify="right" if numbers else "left", overflow="fold"
+            _literal(_label(key)),
+            justify="right" if numbers else "left",
+            overflow="fold",
         )
     for row in rows:
-        table.add_row(*(_cell(row.get(key)) for key in columns))
+        table.add_row(*(_literal(_cell(row.get(key))) for key in columns))
     return table
 
 
@@ -320,7 +346,7 @@ def _fields_table(values: Dict[str, Any]) -> Table:
     table.add_column(style=STYLE_MUTED, no_wrap=True)
     table.add_column()
     for key, value in values.items():
-        table.add_row(_label(key), _cell(value))
+        table.add_row(_literal(_label(key)), _literal(_cell(value)))
     return table
 
 
@@ -345,7 +371,7 @@ def _parts(data: Dict[str, Any]) -> List[RenderableType]:
         if isinstance(value, list):
             parts.append(_rows_table(key, value))
         elif isinstance(value, dict) and value:
-            parts.append(Text(_label(key), style="bold"))
+            parts.append(_literal(_label(key), "bold"))
             parts.append(_fields_table(value))
     return parts
 
@@ -362,7 +388,7 @@ def _panel(display: ToolDisplay) -> RenderableType:
         parts.append(Text("Nothing to show.", style=STYLE_MUTED))
     return Panel(
         Group(*parts),
-        title=_label(display.kind),
+        title=_literal(_label(display.kind)),
         title_align="left",
         border_style=STYLE_SECONDARY,
     )

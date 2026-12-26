@@ -35,6 +35,7 @@ from pydantic import (
 )
 
 __all__ = [
+    "invoices_card",
     "show_basket",
     "show_comparison",
     "show_index_result",
@@ -412,6 +413,35 @@ def show_invoices(
         invoice with its ``days_overdue``, the totals summed here, per
         currency —, or a sentence starting ``Refused``.
     """
+    return invoices_card(invoices, company, currency, as_of=_today())
+
+
+def invoices_card(
+    invoices: List[Dict[str, Any]], company: str, currency: str, *, as_of: date
+) -> Any:
+    """
+    The invoices card as `show_invoices` makes it, read on a given day.
+
+    The terminal reads a card again with the day it was made (its ``as_of``),
+    as the web card does: how late each invoice is stays what it said. The
+    model never gives that day: `show_invoices`, its tool, reads today.
+
+    Parameters
+    ----------
+    invoices : list of dict
+        The rows, as `show_invoices` takes them.
+    company : str
+        The session's company.
+    currency : str
+        The currency of an invoice that does not say its own.
+    as_of : datetime.date
+        The day the invoices are read on: how late each is, counted from it.
+
+    Returns
+    -------
+    dict or str
+        The card, or a sentence starting ``Refused``.
+    """
     company = (company or "").strip()
     if not company:
         return (
@@ -439,7 +469,7 @@ def show_invoices(
             f"{company} only, and some name {', '.join(others)})."
         )
     fallback = (currency or "").strip()
-    today = _today()
+    today = as_of
     shown = []
     drafts: Dict[str, float] = {}
     due: Dict[str, float] = {}

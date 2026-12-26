@@ -80,6 +80,8 @@ RUNS_WITHOUT_RUNTIME = frozenset(
         "collaborators",
         "channels",
         "policy",
+        # How this terminal writes the answers.
+        "output",
     }
 )
 
@@ -361,6 +363,32 @@ class CliTux:
             return self.console
         return self._stderr_console
 
+    @property
+    def preamble_console(self) -> Console:
+        """Where the welcome, the start's lines and a stopped turn's line go:
+        standard output, but standard error with the ``json`` and ``yaml``
+        outputs, whose standard output carries the turns alone.
+        """
+        if self.output in MACHINE_OUTPUTS:
+            return self._stderr_console
+        return self.console
+
+    @property
+    def display_console(self) -> Console:
+        """Where the tools' displays are drawn: the console, without colour
+        with the ``plain`` output (read as it is now: ``/output`` switches it).
+        """
+        if self.output != "plain":
+            return self.console
+        colourless = Console(
+            file=self.console.file,
+            color_system=None,
+            width=self.console.width,
+            soft_wrap=self.console.soft_wrap,
+            highlight=False,
+        )
+        return colourless
+
     def _failed(self, problem: str) -> None:
         """Say why the line did not run, and keep it as the line's error."""
         self.last_error = problem
@@ -600,7 +628,11 @@ class CliTux:
         rain (``--preamble-matrix``), the black hole (``--preamble-gif``). Nothing where no
         terminal draws them; an animation that fails is skipped.
         """
-        if not CliTux.welcome_animations or not sys.stdout.isatty():
+        if not CliTux.welcome_animations:
+            return
+        # Drawn where the welcome is: standard error with json and yaml.
+        console = self.preamble_console
+        if not (sys.stderr if self.output in MACHINE_OUTPUTS else sys.stdout).isatty():
             return
         import asyncio
         import threading
@@ -612,7 +644,7 @@ class CliTux:
         def play() -> None:
             for name in CliTux.welcome_animations:
                 try:
-                    asyncio.run(known[name](self.console))
+                    asyncio.run(known[name](console))
                 except Exception:  # noqa: BLE001 - an easter egg never stops the start
                     pass
 
@@ -629,7 +661,7 @@ class CliTux:
         from .welcome import SIGN_IN_NOTE, draw, resuming_of
 
         draw(
-            self.console,
+            self.preamble_console,
             self._welcome_lines(self._get_display_name()),
             self._get_cwd(),
             "" if key_source() is not None else SIGN_IN_NOTE,
@@ -1603,6 +1635,17 @@ class CliTux:
         self.tool_calls = []  # Reset tool calls for this response
         current_tool_call: Optional[ToolCallInfo] = None
         turn_start = time.monotonic()
+        # What the turn's record says (`output.turn_record`), started before
+        # anything connects: a turn that fails is said too, with what came.
+        # A turn said as JSON or YAML is the only thing on standard output.
+        said_whole = self.output in MACHINE_OUTPUTS
+        response_text = ""
+        turn_input_tokens = 0
+        turn_output_tokens = 0
+        # What the tools showed (cards, Reactor displays), for json/yaml.
+        displays: list[dict[str, Any]] = []
+        run_error: Optional[str] = None
+        stopped = False
 
         try:
             # Create or reuse the AG-UI client for conversation history
@@ -1638,8 +1681,6 @@ class CliTux:
 
             # Show thinking indicator: on a terminal only, nothing animates
             # into a pipe.
-            # A turn said as JSON or YAML is the only thing on standard output.
-            said_whole = self.output in MACHINE_OUTPUTS
             animated = self.console.is_terminal and not said_whole
             if animated:
                 from agent_runtimes.chat.spinners import spinning
@@ -1670,15 +1711,9 @@ class CliTux:
                 if show_bullet:
                     self.console.print("● ", style=STYLE_PRIMARY, end="")
 
-            response_text = ""
-            turn_input_tokens = 0
-            turn_output_tokens = 0
             stream_input_tokens: Optional[int] = None
             stream_output_tokens: Optional[int] = None
             run_finished = False
-            # What the tools showed (cards, Reactor displays), for json/yaml.
-            displays: list[dict[str, Any]] = []
-            run_error: Optional[str] = None
 
             # Watch for pending tool approvals in the background and prompt the
             # user in the terminal. The run blocks server-side until a decision
@@ -1805,7 +1840,9 @@ class CliTux:
                                         }
                                     )
                                     if not said_whole:
-                                        self.console.print(render_display(shown))
+                                        self.display_console.print(
+                                            render_display(shown)
+                                        )
                                 break
                         current_tool_call = None
 
@@ -1977,7 +2014,20 @@ class CliTux:
             )
             self.status_console.print()
 
-            if said_whole:
+        except asyncio.CancelledError:
+            # Stopped (Ctrl+C): no turn to say, the prompt comes back.
+            stopped = True
+            raise
+        except ConnectionRefusedError:
+            run_error = "Could not connect to agent server"
+            self._failed(f"Error: {run_error}")
+        except Exception as e:
+            # An HTTP error, a connection that failed, a timeout: the turn is
+            # still said, with the text that came before it.
+            run_error = str(e) or type(e).__name__
+            self._failed(f"Error: {e}")
+        finally:
+            if said_whole and not stopped:
                 # The turn, whole, in the format asked: one object on stdout.
                 self.console.print(
                     dump_turn(
@@ -1988,7 +2038,7 @@ class CliTux:
                             displays=displays,
                             input_tokens=turn_input_tokens,
                             output_tokens=turn_output_tokens,
-                            seconds=elapsed,
+                            seconds=time.monotonic() - turn_start,
                             model=self.model_name,
                             error=run_error,
                         ),
@@ -1998,12 +2048,6 @@ class CliTux:
                     highlight=False,
                     soft_wrap=True,
                 )
-
-        except ConnectionRefusedError:
-            self._failed("Error: Could not connect to agent server")
-        except Exception as e:
-            self._failed(f"Error: {e}")
-        finally:
             # An answer cut short (an error, an interrupt) is still closed and drawn.
             if self._answer is not None:
                 self._answer.end()
@@ -2091,8 +2135,10 @@ class CliTux:
         except asyncio.CancelledError:
             if not stopped:
                 raise
-            self.console.print()
-            self.console.print(
+            # Not a turn: off standard output with json and yaml.
+            said = self.preamble_console
+            said.print()
+            said.print(
                 "● Stopped. The agent's answer was cut short.", style=STYLE_MUTED
             )
             return False
@@ -2171,7 +2217,7 @@ class CliTux:
             else:
                 from agent_runtimes.voice.cli import microphone_name
 
-                self.console.print(
+                self.preamble_console.print(
                     f"● Voice: Ctrl+T to listen with {microphone_name()}, heard "
                     f"{'on this machine' if self.voice_session().hearing.where == 'local' else 'on Datalayer’s servers'}"
                     + (
@@ -2190,12 +2236,14 @@ class CliTux:
                 speaker = self.voice_session().speaker
                 if speaker is not None and speaker.not_here:
                     # Kokoro is installed but could not speak here.
-                    self.console.print(f"● {speaker.not_here}", style=STYLE_MUTED)
+                    self.preamble_console.print(
+                        f"● {speaker.not_here}", style=STYLE_MUTED
+                    )
         if self.startup_message:
             # The message carries raw ANSI color codes; parse them so Rich
             # renders the colors instead of printing the escape sequences.
-            self.console.print(Text.from_ansi(self.startup_message))
-            self.console.print()
+            self.preamble_console.print(Text.from_ansi(self.startup_message))
+            self.preamble_console.print()
         if self.resume_at_start:
             # The paused session picked at the start: its conversation
             # loaded, so the first message goes on with it.

@@ -1246,6 +1246,27 @@ def _choose_where_at_start(*, local: bool, cloud: bool) -> str:
         raise typer.Exit(2)
 
 
+def _preamble_file(output: Optional[str]) -> Any:
+    """
+    Where the start's lines go before the chat: standard output, but standard
+    error with the ``json`` and ``yaml`` outputs, whose standard output
+    carries the turns alone.
+
+    Parameters
+    ----------
+    output : str or None
+        The output format (``--output``), None for the terminal's default.
+
+    Returns
+    -------
+    file
+        ``sys.stdout`` or ``sys.stderr``, read now.
+    """
+    from .output import MACHINE_OUTPUTS
+
+    return sys.stderr if output in MACHINE_OUTPUTS else sys.stdout
+
+
 def _launch_on_datalayer(
     agent_id: Optional[str],
     *,
@@ -1253,6 +1274,7 @@ def _launch_on_datalayer(
     minutes: Optional[int],
     runtime: Optional[str] = None,
     pick_agent: Optional[Callable[[], str]] = None,
+    output: Optional[str] = None,
 ) -> Any:
     """A cloud runtime for the agent, or None to run it on this machine instead.
 
@@ -1281,7 +1303,8 @@ def _launch_on_datalayer(
     from agent_runtimes.chat.activity import Activity
     from agent_runtimes.chat.welcome import stop_waiting
 
-    console = Console()
+    # Standard error with json and yaml (`_preamble_file`).
+    console = Console(file=_preamble_file(output))
     activity = Activity(console)
     # The start's own pulse, drawn under the welcome while the command line
     # was imported (`chat.welcome`), hands over to this one.
@@ -1956,6 +1979,8 @@ def main_callback(
             agent_id=DEFAULT_RUNTIME_AGENT_NAME,
             eggs=eggs,
             extra_suggestions=extra_suggestions,
+            # With json and yaml, the welcome goes to standard error.
+            output=output,
         )
         preview_tux.show_welcome()
 
@@ -1989,7 +2014,7 @@ def main_callback(
         from .welcome import say_session, stop_waiting
 
         stop_waiting()
-        say_session(_Console(), paused)
+        say_session(_Console(file=_preamble_file(output)), paused)
 
         plan = resume_plan(paused)
         # Open on a runtime that still runs it: joined there, nothing launched.
@@ -2025,6 +2050,7 @@ def main_callback(
                     minutes=minutes,
                     keep=keep,
                     runtime=joined,
+                    output=output,
                 )
             except ResumeRefused as refused:
                 print(f"{GREEN_DARK}[ERROR]{RESET} {refused}", file=sys.stderr)
@@ -2060,6 +2086,7 @@ def main_callback(
             minutes=minutes,
             runtime=runtime,
             pick_agent=pick_agent,
+            output=output,
         )
         if cloud_launch is None:
             where = "local"
@@ -2152,6 +2179,7 @@ def main_callback(
                     agent_id=DEFAULT_RUNTIME_AGENT_NAME,
                     eggs=eggs,
                     extra_suggestions=extra_suggestions,
+                    output=output,
                 )
                 preview_tux.show_welcome()
 
@@ -2160,7 +2188,7 @@ def main_callback(
                     actual_port = cloud_launch.port
                 else:
                     # Show starting message with spinner
-                    console = Console()
+                    console = Console(file=_preamble_file(output))
                     with spinning("Starting agent…", console) as live:
                         process, actual_port = _start_agent_runtime_server(
                             agent_id,
@@ -2209,9 +2237,10 @@ def main_callback(
                         actual_port,
                         startup_info,
                         where=cloud_launch.label if cloud_launch else None,
-                    )
+                    ),
+                    file=_preamble_file(output),
                 )
-                print()
+                print(file=_preamble_file(output))
 
                 # Confirmation message based on the selected agent spec.
                 try:

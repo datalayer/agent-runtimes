@@ -130,10 +130,7 @@ class TestWordmark:
         assert lines[4].startswith("  ▀    ▀")
         assert f"Agent Runtimes {AGENT_VERSION} by Datalayer" in lines[4]
         # What it is and where it runs come under the mark.
-        assert (
-            lines[6].strip()
-            == "AI agents for teams · https://datalayer.ai"
-        )
+        assert lines[6].strip() == "AI agents for teams · https://datalayer.ai"
         assert lines[7].strip() == "~/here"
 
         # Going on with a session: the line under the mark says which, in place of what Datalayer is.
@@ -218,6 +215,7 @@ class TestWelcomeAnimations:
         monkeypatch.setattr(CliTux, "welcome_animations", ("matrix", "gif"))
         tux = CliTux.__new__(CliTux)
         tux.console = None
+        tux.output = "markdown"
         drawn: list[str] = []
         monkeypatch.setattr(CliTux, "_draw_welcome", lambda self: drawn.append("panel"))
         tux.show_welcome()
