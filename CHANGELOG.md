@@ -7,6 +7,11 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.8
+
+- `agent --debug` dumps each model call of an agent run on this machine, in a light gray: before the request, its context (instructions, tools, settings, the earlier messages) and the message being sent; after it, the response received. Two pydantic-ai capabilities do it, `ModelRequestDumpCapability` and `ModelResponseDumpCapability` (`agent_runtimes.capabilities.debug`), built when `AGENT_RUNTIMES_ENABLE_CAPABILITY_DEBUG_DUMP` is set, credentials withheld.
+- The docs site is published from a laptop (`make deploy` in `docs/`), no longer from CI: the workflow, now *Build docs*, checks that the site builds and keeps what it built as an artifact (`docs-site`).
+
 ## 1.14.7
 
 - 1.14.6 as released: its tag did not publish. fasta2a 2.1.2 logs an exception a task did not handle with its traceback, and an A2A task's failure could quote a credential there (a gateway's refusal naming the bearer it was sent): what fasta2a's worker logs has its credentials withheld (`transports/a2a.py`), as this runtime's own line already had.
