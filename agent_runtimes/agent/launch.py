@@ -2252,9 +2252,9 @@ def left_running_said(
     launch: CloudLaunch, lead: str, session: Optional[str] = None
 ) -> str:
     """The ``lead`` sentence, then the commands for a cloud agent left running,
-    each on its own line with what it does: a new session created on the agent
-    (`agent --resume <AGENT>`), this session reconnected to (`agent --resume
-    <AGENT>:<SESSION>`; the picker when neither is known), this session paused
+    each on its own line with what it does: this session reconnected to (`agent
+    --resume <AGENT>:<SESSION>`), a new session created on the agent (`agent
+    --resume <AGENT>`; the picker when neither is known), this session paused
     (`agent sessions pause <AGENT>:<SESSION>`), the agent paused (`agent
     runtimes pause <RUNTIME>`). ULIDs are written uppercase.
     """
@@ -2262,13 +2262,13 @@ def left_running_said(
     agent = (address.partition(":")[0] or launch.agent_uid).upper()
     said = [
         *(
-            [(f"agent --resume {agent}", "Create a new session on this agent")]
-            if agent
+            [(f"agent --resume {address}", "Reconnect to this session")]
+            if address
             else []
         ),
         *(
-            [(f"agent --resume {address}", "Reconnect to this session")]
-            if address
+            [(f"agent --resume {agent}", "Create a new session on this agent")]
+            if agent
             else []
         ),
         *([] if agent or address else [("agent --resume", "Reconnect to a session")]),

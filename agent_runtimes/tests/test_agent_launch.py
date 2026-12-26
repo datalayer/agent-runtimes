@@ -657,8 +657,8 @@ def test_left_running_names_the_agent_and_puts_each_command_on_its_line() -> Non
     assert asked == ["Pause the cloud agent Assistant? It is billed until you do."]
     assert said_rows(said[-1]) == [
         "Left running until its reservation ends.",
-        "agent --resume 01AGENT | Create a new session on this agent",
         "agent --resume 01AGENT:01SESSION | Reconnect to this session",
+        "agent --resume 01AGENT | Create a new session on this agent",
         "agent sessions pause 01AGENT:01SESSION | Pause this session",
         "agent runtimes pause RUNTIME-1 | Pause this agent",
     ]
@@ -676,8 +676,8 @@ def test_left_running_names_the_agent_and_puts_each_command_on_its_line() -> Non
     leave_session("runtime-1", "01SESSION")
     finish_cloud(launch, keep=True, say=said.append)
     assert said_rows(said[-1])[1:3] == [
-        "agent --resume 01AGENT | Create a new session on this agent",
         "agent --resume 01AGENT:01SESSION | Reconnect to this session",
+        "agent --resume 01AGENT | Create a new session on this agent",
     ]
 
 
@@ -1804,8 +1804,8 @@ def test_exit_leaving_a_cloud_agent_running_says_this_session_by_the_runtime_s_a
     said: List[str] = []
     finish_cloud(started, can_ask=True, ask=lambda q, d: False, say=said.append)
     assert said_rows(said[-1])[1:] == [
-        "agent --resume 01RUNTIMEAGENT | Create a new session on this agent",
         "agent --resume 01RUNTIMEAGENT:01SESSION | Reconnect to this session",
+        "agent --resume 01RUNTIMEAGENT | Create a new session on this agent",
         "agent sessions pause 01RUNTIMEAGENT:01SESSION | Pause this session",
         "agent runtimes pause RUNTIME-1 | Pause this agent",
     ]
