@@ -1947,14 +1947,9 @@ class CliTux:
             tools_str += f" (+{len(self.tool_calls) - 3} more)"
 
         self.status_console.print(
-            f"  ⚙ {completed}/{total} tools executed: {tools_str}  ",
+            f"  ⚙ {completed}/{total} tools executed: {tools_str}",
             style=STYLE_MUTED,
-            end="",
             markup=False,
-        )
-        self.status_console.print(
-            "\\[/tools-last for details]",
-            style=Style(color="rgb(89,89,92)", italic=True),
         )
 
     async def _say(self, text: str) -> None:

@@ -2213,13 +2213,6 @@ def leave_session(runtime_name: str, uid: str) -> None:
     _LEFT_SESSIONS[runtime_name] = uid
 
 
-#: What leads the commands said for a cloud agent left running.
-TO_GO_ON = "Open a new session on it, go on with this one, or pause it:"
-
-#: The same for one whose session left it (`/transfer`).
-TO_START_OR_PAUSE = "Open a new session on it, or pause it:"
-
-
 def command_line(command: str) -> str:
     """A command to type, on its own indented line: bold on a terminal."""
     if sys.stdout.isatty() and not os.environ.get("NO_COLOR"):
@@ -2258,27 +2251,39 @@ def session_address(launch: CloudLaunch, session: Optional[str]) -> str:
 def left_running_said(
     launch: CloudLaunch, lead: str, session: Optional[str] = None
 ) -> str:
-    """How to go back to a cloud agent left running, and how to pause it: the
-    ``lead`` sentence, then each command on its own line — a new session on the
-    agent (`agent --resume <agent-ulid>`), this session gone on with (`agent
-    --resume <agent-ulid>:<session-ulid>`), the picker when neither is known,
-    the runtime paused (`agent runtimes pause`).
+    """The ``lead`` sentence, then the commands for a cloud agent left running,
+    each on its own line with what it does: a new session created on the agent
+    (`agent --resume <AGENT>`), this session reconnected to (`agent --resume
+    <AGENT>:<SESSION>`; the picker when neither is known), this session paused
+    (`agent sessions pause <AGENT>:<SESSION>`), the agent paused (`agent
+    runtimes pause <RUNTIME>`). ULIDs are written uppercase.
     """
-    address = session_address(launch, session)
-    agent = address.partition(":")[0] or launch.agent_uid
+    address = session_address(launch, session).upper()
+    agent = (address.partition(":")[0] or launch.agent_uid).upper()
     said = [
-        *([(f"agent --resume {agent}", "a new session")] if agent else []),
-        *([(f"agent --resume {address}", "this session")] if address else []),
+        *(
+            [(f"agent --resume {agent}", "Create a new session on this agent")]
+            if agent
+            else []
+        ),
+        *(
+            [(f"agent --resume {address}", "Reconnect to this session")]
+            if address
+            else []
+        ),
+        *([] if agent or address else [("agent --resume", "Reconnect to a session")]),
+        *(
+            [(f"agent sessions pause {address}", "Pause this session")]
+            if address
+            else []
+        ),
+        (f"agent runtimes pause {launch.runtime_name.upper()}", "Pause this agent"),
     ]
-    width = max((len(command) for command, _ in said), default=0)
-    resumes = [f"{command:<{width}}   {what}" for command, what in said] or [
-        "agent --resume"
-    ]
+    width = max(len(command) for command, _ in said)
     return "\n".join(
         [
             lead,
-            *(command_line(resume) for resume in resumes),
-            command_line(f"agent runtimes pause {launch.runtime_name}"),
+            *(command_line(f"{command:<{width}}   {what}") for command, what in said),
         ]
     )
 
@@ -2313,7 +2318,7 @@ def finish_cloud(
             left_running_said(
                 launch,
                 f"The {launch.said} {launch.named} runs on with its other sessions, "
-                f"{'unmetered' if launch.unmetered else 'billed until its reservation ends'}. {TO_GO_ON}",
+                f"{'unmetered' if launch.unmetered else 'billed until its reservation ends'}.",
                 session,
             )
         )
@@ -2326,8 +2331,7 @@ def finish_cloud(
             left_running_said(
                 launch,
                 f"The {launch.said} {launch.named} runs on without the session transferred, "
-                f"{'unmetered' if launch.unmetered else 'billed until its reservation ends'}. "
-                f"{TO_START_OR_PAUSE}",
+                f"{'unmetered' if launch.unmetered else 'billed until its reservation ends'}.",
             )
         )
         return
@@ -2339,8 +2343,7 @@ def finish_cloud(
         say(
             left_running_said(
                 launch,
-                f"Left {launch.named}: it keeps running its session, as it was "
-                f"before you joined. {TO_GO_ON}",
+                f"Left {launch.named}: it keeps running its session.",
                 session,
             )
         )
@@ -2360,7 +2363,7 @@ def finish_cloud(
         say(
             left_running_said(
                 launch,
-                f"The {launch.said} {launch.named} keeps running {until}. {TO_GO_ON}",
+                f"The {launch.said} {launch.named} keeps running {until}.",
                 session,
             )
         )
@@ -2379,7 +2382,7 @@ def finish_cloud(
         pause = answer is not False
     if not pause:
         launch.relay.stop()
-        say(left_running_said(launch, f"Left running {until}. {TO_GO_ON}", session))
+        say(left_running_said(launch, f"Left running {until}.", session))
         return
     if launch.pause():
         say(paused_said(app=launch.app, name=launch.named, uid=launch.runtime_name))

@@ -94,6 +94,8 @@ OWN = {
     ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/agent"),
     ("GET", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/messages"),
     ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/messages"),
+    # The session's own context, never the agent's as a whole.
+    ("GET", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/context-table"),
     ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/press"),
     ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/page"),
     ("PUT", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/settings"),

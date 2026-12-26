@@ -94,24 +94,83 @@ def runtime(monkeypatch: pytest.MonkeyPatch) -> Dict[str, Any]:
     return said
 
 
-def _run(command: Any, tux: Any) -> List[str]:
-    asyncio.run(command.execute(tux))
+def _run(command: Any, tux: Any, *argv: str) -> List[str]:
+    asyncio.run(command.execute(tux, *argv))
     return list(tux.console.lines)
 
 
 def test_context_prints_the_agents_grid(runtime: Dict[str, Any]) -> None:
-    runtime["answers"]["/context-table"] = httpx.Response(
+    runtime["answers"][f"/agents/{AGENT}/context-table"] = httpx.Response(
         200, json={"agentId": AGENT, "table": "the grid\n"}
     )
-    assert _run(context, _prompt()) == ["the grid"]
-    assert runtime["asked"] == [f"GET /api/v1/configure/agents/{AGENT}/context-table"]
+    # Before the first message, and with `agent` in a session.
+    assert _run(context, _prompt(session_uid="")) == ["the grid"]
+    assert _run(context, _prompt(), "agent") == ["the grid"]
+    assert (
+        runtime["asked"] == [f"GET /api/v1/configure/agents/{AGENT}/context-table"] * 2
+    )
+
+
+def test_context_in_a_session_prints_the_sessions_own_grid(
+    runtime: Dict[str, Any],
+) -> None:
+    runtime["answers"]["/sessions/01SESSION/context-table"] = httpx.Response(
+        200,
+        json={
+            "address": "01AGENT:01SESSION",
+            "model": "bedrock:claude",
+            "table": "the session's grid\n",
+        },
+    )
+    assert _run(context, _prompt()) == [
+        "● This session's context (01AGENT:01SESSION, bedrock:claude): "
+        "the agent's instructions and tools, and this conversation alone.",
+        "the session's grid",
+    ]
+    # Never the agent's as a whole.
+    assert runtime["asked"] == [
+        "GET /api/v1/agents/01AGENT/sessions/01SESSION/context-table"
+    ]
+
+
+def test_context_on_an_older_runtime_says_so_then_what_the_session_used(
+    runtime: Dict[str, Any],
+) -> None:
+    runtime["answers"]["/sessions/01SESSION/context-table"] = httpx.Response(
+        404, json={"detail": "Not Found"}
+    )
+    runtime["answers"]["/sessions/01SESSION"] = httpx.Response(200, json=SESSION)
+    assert _run(context, _prompt()) == [
+        f"● {context.OLDER_RUNTIME}",
+        "  This session (01AGENT:01SESSION): 1 turn, 3,704 tokens in, 172 out, "
+        "2 model requests, 0 tool calls.",
+    ]
+
+
+def test_context_of_a_session_not_read_says_the_runtimes_sentence(
+    runtime: Dict[str, Any],
+) -> None:
+    runtime["answers"]["/sessions/01SESSION/context-table"] = httpx.Response(
+        404, json={"detail": "No session 01AGENT:01SESSION is kept here."}
+    )
+    assert _run(context, _prompt()) == [
+        "● This session's context could not be read: "
+        "No session 01AGENT:01SESSION is kept here."
+    ]
+
+
+def test_context_says_what_it_takes(runtime: Dict[str, Any]) -> None:
+    assert _run(context, _prompt(), "everything") == [
+        "● `/context` shows this session's context; `/context agent` the agent's as a whole."
+    ]
+    assert runtime["asked"] == []
 
 
 def test_context_refused_says_why_then_what_the_session_used(
     runtime: Dict[str, Any],
 ) -> None:
     runtime["answers"]["/sessions/01SESSION"] = httpx.Response(200, json=SESSION)
-    said = _run(context, _prompt())
+    said = _run(context, _prompt(), "agent")
     assert said == [
         f"● {REFUSED}",
         "  This session (01AGENT:01SESSION): 1 turn, 3,704 tokens in, 172 out, "

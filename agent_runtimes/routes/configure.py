@@ -1018,10 +1018,6 @@ async def get_agent_context_table_endpoint(
     Returns:
         A dict containing the rendered table text.
     """
-    from io import StringIO
-
-    from rich.console import Console
-
     from ..context.session import get_agent_context_snapshot
     from .history import refuse_every_visitors
 
@@ -1033,18 +1029,7 @@ async def get_agent_context_table_endpoint(
             "agentId": agent_id,
             "table": "",
         }
-
-    table = snapshot.to_table(show_context=show_context)
-    buffer = StringIO()
-    console = Console(
-        record=True,
-        file=buffer,
-        force_terminal=True,
-        color_system="truecolor",
-        width=100,
-    )
-    console.print(table)
-    return {"agentId": agent_id, "table": console.export_text(styles=True)}
+    return {"agentId": agent_id, "table": snapshot.to_text(show_context=show_context)}
 
 
 @router.post("/agents/{agent_id:path}/context-details/reset")

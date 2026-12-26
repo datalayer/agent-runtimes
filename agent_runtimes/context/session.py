@@ -853,6 +853,24 @@ class ContextSnapshot:
 
         return table
 
+    def to_text(self, show_context: bool = True) -> str:
+        """The table (`to_table`) as text with its ANSI styles: what the
+        context-table routes answer and a terminal prints back.
+        """
+        from io import StringIO
+
+        from rich.console import Console
+
+        console = Console(
+            record=True,
+            file=StringIO(),
+            force_terminal=True,
+            color_system="truecolor",
+            width=100,
+        )
+        console.print(self.to_table(show_context=show_context))
+        return console.export_text(styles=True)
+
     def _build_distribution(self) -> dict[str, Any]:
         """Build distribution data for treemap visualization."""
         children = []
@@ -2097,12 +2115,94 @@ def unregister_agent(agent_id: str) -> None:
         del _agents[agent_id]
 
 
-def get_agent_context_snapshot(agent_id: str) -> ContextSnapshot | None:
+def _tracked_tool_definitions(snapshot: ContextSnapshot, stats: Any) -> None:
+    """Give a snapshot that found no tools on its agent the definitions its
+    tracker captured during runs (runtime toolsets are not kept on the
+    agent): what the agent offers the model, nobody's conversation.
+    """
+    if snapshot.tools or stats is None or not stats.tool_definitions:
+        return
+    for name, description, params_schema in stats.tool_definitions:
+        tool_def = {
+            "name": name,
+            "description": description or "",
+            "input_schema": params_schema,
+        }
+        total_tokens = count_tokens_json(tool_def)
+        snapshot.tools.append(
+            ToolSnapshot(
+                name=name,
+                description=description,
+                parameters_tokens=count_tokens_json(params_schema),
+                total_tokens=total_tokens,
+            )
+        )
+        snapshot.tool_tokens += total_tokens
+
+
+def _last_turn_of(messages: Sequence[Any], snapshot: ContextSnapshot) -> TurnUsage:
+    """A conversation's last turn: the model's answers since the person's
+    last prompt, as the snapshot counted them (``per_request_usage``), and
+    how long they took, from the prompt's time to the last answer's.
+    """
+    asked_at: Any = None
+    answered_at: Any = None
+    answers = 0
+    for message in messages:
+        kind = getattr(message, "kind", None)
+        prompt = next(
+            (
+                part
+                for part in getattr(message, "parts", [])
+                if getattr(part, "part_kind", None) in ("user-prompt", "user_prompt")
+            ),
+            None,
+        )
+        if kind == "request" and prompt is not None:
+            asked_at = getattr(prompt, "timestamp", None)
+            answered_at, answers = None, 0
+        elif kind == "response" and getattr(message, "usage", None) is not None:
+            answers += 1
+            answered_at = getattr(message, "timestamp", None)
+    steps = snapshot.per_request_usage[-answers:] if answers else []
+    names: list[str] = []
+    for step in steps:
+        names.extend(name for name in step.tool_names if name not in names)
+    duration = 0.0
+    if answers and asked_at is not None and answered_at is not None:
+        try:
+            duration = max((answered_at - asked_at).total_seconds(), 0.0)
+        except TypeError:
+            duration = 0.0
+    return TurnUsage(
+        input_tokens=sum(step.input_tokens for step in steps),
+        output_tokens=sum(step.output_tokens for step in steps),
+        requests=len(steps),
+        tool_calls=sum(len(step.tool_names) for step in steps),
+        tool_names=names,
+        duration_seconds=round(duration, 2),
+    )
+
+
+def get_agent_context_snapshot(
+    agent_id: str,
+    *,
+    session_messages: Sequence[Any] | None = None,
+    session_usage: SessionUsage | None = None,
+) -> ContextSnapshot | None:
     """
     Get context snapshot for a registered agent.
 
     Args:
         agent_id: The unique identifier for the agent.
+        session_messages: One session's conversation (Pydantic AI's
+            messages). Given, the snapshot is that session's alone: the
+            agent's own part (instructions, tool definitions, context
+            window) and that conversation, never what the agent holds in
+            memory across sessions (every visitor's, on an agent that serves
+            a deployment).
+        session_usage: What that session's store counted it used, with its
+            turns: its SESSION section.
 
     Returns:
         ContextSnapshot if agent is found, None otherwise.
@@ -2120,6 +2220,26 @@ def get_agent_context_snapshot(agent_id: str) -> ContextSnapshot | None:
     tracker = get_usage_tracker()
     context_window = tracker.get_context_window(agent_id)
     stats = tracker.get_agent_stats(agent_id)
+
+    if session_messages is not None:
+        snapshot = extract_context_snapshot(
+            agent,
+            agent_id,
+            context_window,
+            message_history=list(session_messages),
+            session_usage=session_usage,
+        )
+        _tracked_tool_definitions(snapshot, stats)
+        snapshot.total_tokens = (
+            snapshot.system_prompt_tokens
+            + snapshot.tool_tokens
+            + snapshot.tool_call_tokens
+            + snapshot.tool_return_tokens
+            + snapshot.user_message_tokens
+            + snapshot.assistant_message_tokens
+        )
+        snapshot.turn_usage = _last_turn_of(session_messages, snapshot)
+        return snapshot
 
     # The turn, and the session.
     #
@@ -2184,33 +2304,8 @@ def get_agent_context_snapshot(agent_id: str) -> ContextSnapshot | None:
             f"get_agent_context_snapshot: After merge - user_tokens={snapshot.user_message_tokens}, assistant_tokens={snapshot.assistant_message_tokens}"
         )
 
-        # Merge tool definitions from tracker if snapshot has none
-        # (runtime toolsets aren't stored on agent, but captured in tracker)
-        if not snapshot.tools and stats.tool_definitions:
-            logger.debug(
-                f"get_agent_context_snapshot: Using {len(stats.tool_definitions)} tool definitions from tracker"
-            )
-            for name, description, params_schema in stats.tool_definitions:
-                tool_def = {
-                    "name": name,
-                    "description": description or "",
-                    "input_schema": params_schema,
-                }
-                total_tokens = count_tokens_json(tool_def)
-                params_tokens = count_tokens_json(params_schema)
-
-                snapshot.tools.append(
-                    ToolSnapshot(
-                        name=name,
-                        description=description,
-                        parameters_tokens=params_tokens,
-                        total_tokens=total_tokens,
-                    )
-                )
-                snapshot.tool_tokens += total_tokens
-            logger.debug(
-                f"get_agent_context_snapshot: After tool merge - tool_tokens={snapshot.tool_tokens}, tools={len(snapshot.tools)}"
-            )
+        # Runtime toolsets aren't stored on the agent, but captured in the tracker.
+        _tracked_tool_definitions(snapshot, stats)
 
         # Merge per-request usage from tracker if snapshot has none
         # (AG-UI doesn't populate _agent_messages, so snapshot extraction finds nothing)

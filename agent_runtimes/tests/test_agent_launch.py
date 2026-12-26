@@ -45,6 +45,13 @@ class Env:
     metadata: Any = None
 
 
+def said_rows(text: str) -> List[str]:
+    """Each line said, a command and what it does joined by `` | `` however wide its column."""
+    import re
+
+    return [" | ".join(re.split(r"\s{3,}", line.strip())) for line in text.splitlines()]
+
+
 def test_agent_runs_on_datalayer_unless_local(monkeypatch: pytest.MonkeyPatch) -> None:
     """Signed in, `agent` alone is the cloud; --local is this machine; nothing is asked."""
     monkeypatch.setattr(launch, "signed_in", lambda: True)
@@ -616,7 +623,7 @@ def test_exit_from_a_cloud_agent_left_running_says_resume_with_its_session() -> 
         _launched(FakeClient()), can_ask=True, ask=lambda q, d: False, say=said.append
     )
     # Known by its ULID alone: given the agent the launch runs.
-    assert "    agent --resume" in said[-1].splitlines()
+    assert "agent --resume | Reconnect to a session" in said_rows(said[-1])
 
 
 def test_a_prompt_ended_otherwise_still_says_its_session() -> None:
@@ -626,11 +633,11 @@ def test_a_prompt_ended_otherwise_still_says_its_session() -> None:
     session_open("runtime-1", "01OPEN")
     said: List[str] = []
     finish_cloud(_launched(FakeClient()), keep=True, say=said.append)
-    assert "    agent --resume" in said[-1].splitlines()
+    assert "agent --resume | Reconnect to a session" in said_rows(said[-1])
     # Said once: the next finish knows no session, and says the picker.
     said.clear()
     finish_cloud(_launched(FakeClient()), keep=True, say=said.append)
-    assert "    agent --resume" in said[-1].splitlines()
+    assert "agent --resume | Reconnect to a session" in said_rows(said[-1])
 
 
 def test_left_running_names_the_agent_and_puts_each_command_on_its_line() -> None:
@@ -648,19 +655,19 @@ def test_left_running_names_the_agent_and_puts_each_command_on_its_line() -> Non
 
     finish_cloud(launch, can_ask=True, ask=ask, say=said.append)
     assert asked == ["Pause the cloud agent Assistant? It is billed until you do."]
-    assert said[-1].splitlines() == [
-        "Left running until its reservation ends. "
-        "Open a new session on it, go on with this one, or pause it:",
-        "    agent --resume 01AGENT             a new session",
-        "    agent --resume 01AGENT:01SESSION   this session",
-        "    agent runtimes pause runtime-1",
+    assert said_rows(said[-1]) == [
+        "Left running until its reservation ends.",
+        "agent --resume 01AGENT | Create a new session on this agent",
+        "agent --resume 01AGENT:01SESSION | Reconnect to this session",
+        "agent sessions pause 01AGENT:01SESSION | Pause this session",
+        "agent runtimes pause RUNTIME-1 | Pause this agent",
     ]
     # No session known, nor the agent: the picker.
     said.clear()
     finish_cloud(_launched(FakeClient()), keep=True, say=said.append)
-    assert said[-1].splitlines()[1:] == [
-        "    agent --resume",
-        "    agent runtimes pause runtime-1",
+    assert said_rows(said[-1])[1:] == [
+        "agent --resume | Reconnect to a session",
+        "agent runtimes pause RUNTIME-1 | Pause this agent",
     ]
     # A session known by its ULID alone, on an agent the launch knows.
     said.clear()
@@ -668,9 +675,9 @@ def test_left_running_names_the_agent_and_puts_each_command_on_its_line() -> Non
     launch.agent_uid = "01AGENT"
     leave_session("runtime-1", "01SESSION")
     finish_cloud(launch, keep=True, say=said.append)
-    assert said[-1].splitlines()[1:3] == [
-        "    agent --resume 01AGENT             a new session",
-        "    agent --resume 01AGENT:01SESSION   this session",
+    assert said_rows(said[-1])[1:3] == [
+        "agent --resume 01AGENT | Create a new session on this agent",
+        "agent --resume 01AGENT:01SESSION | Reconnect to this session",
     ]
 
 
@@ -684,7 +691,7 @@ def test_the_end_of_a_session_pauses_the_runtime_unless_it_is_kept_running() -> 
 
     client = FakeClient()
     finish_cloud(_launched(client), keep=True, say=said.append)
-    assert client.paused == [] and "agent runtimes pause runtime-1" in said[-1]
+    assert client.paused == [] and "agent runtimes pause RUNTIME-1" in said[-1]
 
     client = FakeClient()
     finish_cloud(
@@ -1571,7 +1578,9 @@ def test_a_runtime_reconnected_to_and_left_at_once_says_its_agent_s_address(
     try:
         assert back.runtime_name == "01aa" and back.agent_uid == "01RUNTIMEAGENT"
         lines = launch.left_running_said(back, "Left running.").splitlines()
-        assert lines[1].strip() == "agent --resume 01RUNTIMEAGENT   a new session"
+        assert said_rows("\n".join(lines))[1] == (
+            "agent --resume 01RUNTIMEAGENT | Create a new session on this agent"
+        )
         assert "    agent --resume" not in lines
     finally:
         back.relay.stop()
@@ -1794,10 +1803,11 @@ def test_exit_leaving_a_cloud_agent_running_says_this_session_by_the_runtime_s_a
     asyncio.run(exit_command.execute(tux))  # type: ignore[arg-type]
     said: List[str] = []
     finish_cloud(started, can_ask=True, ask=lambda q, d: False, say=said.append)
-    assert said[-1].splitlines()[1:] == [
-        "    agent --resume 01RUNTIMEAGENT             a new session",
-        "    agent --resume 01RUNTIMEAGENT:01SESSION   this session",
-        "    agent runtimes pause runtime-1",
+    assert said_rows(said[-1])[1:] == [
+        "agent --resume 01RUNTIMEAGENT | Create a new session on this agent",
+        "agent --resume 01RUNTIMEAGENT:01SESSION | Reconnect to this session",
+        "agent sessions pause 01RUNTIMEAGENT:01SESSION | Pause this session",
+        "agent runtimes pause RUNTIME-1 | Pause this agent",
     ]
 
 
@@ -1812,5 +1822,5 @@ def test_leaving_a_session_joined_says_how_to_go_back_to_it(
     launch._OPEN_SESSIONS.pop("runtime-9", None)
     said: List[str] = []
     finish_cloud(back, can_ask=True, ask=lambda q, d: True, say=said.append)
-    assert "    agent --resume A9:S1   this session" in said[-1].splitlines()
+    assert "agent --resume A9:S1 | Reconnect to this session" in said_rows(said[-1])
     assert back.client.paused == []

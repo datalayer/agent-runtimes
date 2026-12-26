@@ -3375,6 +3375,67 @@ async def session_thread(
     }
 
 
+@router.get("/{agent_uid}/sessions/{session_uid}/context-table")
+async def session_context_table(
+    agent_uid: str, session_uid: str, request: Request, show_context: bool = True
+) -> Dict[str, Any]:
+    """One session's context, as the grid `/context` prints: its agent's own
+    part (instructions, tool definitions, model, context window) and that
+    session's conversation and usage alone — never another session's nor
+    what the agent holds in memory across them, so an agent that serves a
+    deployment answers it too.
+
+    Read by whoever reads the session's messages: its own person, held or
+    kept; the agent's owner and the people it is shared with, said
+    ``joinable``. A session this runtime does not keep, or somebody else's,
+    is a 404.
+    """
+    from agent_runtimes.agents.sessions import session_of
+    from agent_runtimes.context.session import SessionUsage, get_agent_context_snapshot
+    from agent_runtimes.context.usage import get_usage_tracker
+    from agent_runtimes.sessions import SessionsRefused
+
+    agent_id, sessions = _agent_of(agent_uid)
+    live = session_of(session_uid)
+    if live is not None and live.agent_id == agent_id:
+        live, _, joinable = await _held_for_reading(agent_uid, session_uid, request)
+        info, messages, turns = live.info, list(live.messages), live.turns
+    else:
+        _, scope, joinable, _ = await _kept_for(
+            agent_id, agent_uid, session_uid, request
+        )
+        try:
+            info = await sessions.get(session_uid, scope=scope)
+            conversation = await sessions.conversation(session_uid, scope=scope)
+        except SessionsRefused as refused:
+            raise _sessions_refused(refused) from None
+        messages, turns = list(conversation.messages), info.turns
+    used = dict(info.usage or {})
+    snapshot = get_agent_context_snapshot(
+        agent_id,
+        session_messages=messages,
+        session_usage=SessionUsage(
+            input_tokens=int(used.get("input_tokens") or 0),
+            output_tokens=int(used.get("output_tokens") or 0),
+            requests=int(used.get("requests") or 0),
+            tool_calls=int(used.get("tool_calls") or 0),
+            turns=int(turns or 0),
+        ),
+    )
+    if snapshot is None:
+        raise HTTPException(
+            status_code=404, detail=f"No agent {agent_uid} is on this runtime."
+        )
+    return {
+        "address": info.address,
+        "agentId": agent_id,
+        "model": get_usage_tracker().get_model(agent_id) or None,
+        "contextWindow": snapshot.context_window,
+        "joinable": joinable,
+        "table": snapshot.to_text(show_context=show_context),
+    }
+
+
 @router.post("/{agent_uid}/sessions/{session_uid}/messages")
 async def session_message(
     agent_uid: str, session_uid: str, body: SessionMessageRequest, request: Request
