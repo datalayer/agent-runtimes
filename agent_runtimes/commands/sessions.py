@@ -2081,7 +2081,7 @@ def who(
             agent=agent,
             live=True,
         )
-        said = (
+        said: Dict[str, Any] = (
             _run(place.presence(address.rpartition(":")[2]))
             if kept is None and isinstance(place, RuntimePlace)
             else {

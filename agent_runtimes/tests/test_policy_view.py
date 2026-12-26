@@ -515,7 +515,7 @@ def test_somebody_who_is_not_its_owner_is_told_in_iams_sentence(
 
 # --- collaborators and channels --------------------------------------------------------
 
-KEPT = {
+KEPT: Dict[str, Any] = {
     "sharing": {
         "access": {"view": {"userUids": ["01ANN"]}, "execute": {"teamUids": [TEAM]}}
     },
