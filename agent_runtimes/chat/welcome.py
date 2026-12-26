@@ -286,8 +286,8 @@ _MARK = (("▄▄", "▄▄▄▄"), ("▄▄▄", "▄▄▄"), ("▄▄▄▄"
 def draw(
     console: Any, lines: list[str], cwd: str, note: str = "", resuming: str = ""
 ) -> None:
-    """Draw the welcome, with no box around it: the mark with, beside its two
-    middle rows, the title and the greeting; under the mark what Datalayer is
+    """Draw the welcome, with no box around it: the mark with, beside it, the
+    title on its second row and the greeting on its last; under the mark what Datalayer is
     and the folder; then the slash commands on one line; then ``note`` (how to
     sign in, to a reader signed out).
 
@@ -320,8 +320,8 @@ def draw(
         "https://datalayer.ai",
         style=primary + Style(underline=True, link="https://datalayer.ai"),
     )
-    # Beside the mark two rows only, on its middle: the title and the greeting.
-    # What it is and where it runs come under it, so the mark's side is not crowded.
+    # Beside the mark two rows only, a row apart: the title, then the greeting on
+    # the mark's last row. What it is and where it runs come under the mark.
     blank = Text("")
     rows = [
         blank,
@@ -331,13 +331,13 @@ def draw(
             no_wrap=True,
             overflow="ellipsis",
         ),
+        blank,
         Text(
             " ".join(lines),
             style=white + Style(bold=True),
             no_wrap=True,
             overflow="ellipsis",
         ),
-        blank,
     ]
     below = max(10, console.width - indent)
     # The working directory, truncated (keeping both ends) only if it overflows.
