@@ -89,7 +89,10 @@ describe('mounting the workspace', () => {
       '[aria-label="Where code runs"]',
     );
     expect(selector).not.toBeNull();
-    expect(selector?.textContent).toBe('BrowserLocalJupyterDatalayer');
+    // Jupyter is drawn and held, its word in its label (`TARGET_SPECS`).
+    expect(selector?.textContent).toBe(
+      'BrowserLocalJupyter (disabled)Datalayer',
+    );
     // Kept inline because the examples page applies typography list styles
     // after Primer's stylesheet.
     expect(selector?.style.listStyle).toBe('none');

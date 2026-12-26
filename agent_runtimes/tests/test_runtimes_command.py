@@ -579,7 +579,7 @@ def test_pause_wait_goes_pausing_then_paused(fakes: Dict[str, Any]) -> None:
     )
     result = runner.invoke(command.app, ["pause", RUNTIME, "--wait"])
     assert result.exit_code == 0, result.output
-    assert runtimes.paused == [(RUNTIME, {"mode": "light"})]
+    assert runtimes.paused == [(RUNTIME.lower(), {"mode": "light"})]
     assert f"Runtime {RUNTIME} is pausing." in result.stderr
     assert result.stdout.strip() == f"Runtime {RUNTIME} is paused."
     runtimes.records[RUNTIME]["phase"] = "running"
@@ -587,7 +587,10 @@ def test_pause_wait_goes_pausing_then_paused(fakes: Dict[str, Any]) -> None:
         command.app, ["pause", RUNTIME, "--criu", "--why", "the night", "--json"]
     )
     assert criu.exit_code == 0, criu.output
-    assert runtimes.paused[-1] == (RUNTIME, {"mode": "criu", "why": "the night"})
+    assert runtimes.paused[-1] == (
+        RUNTIME.lower(),
+        {"mode": "criu", "why": "the night"},
+    )
     assert _json_of(criu) == {
         "uid": RUNTIME,
         "phase": "pausing",
@@ -641,7 +644,7 @@ def test_a_criu_pause_runtimes_refuses_is_said_once_in_its_words(
     monkeypatch.setattr(runtimes, "pause", refused)
     result = runner.invoke(command.app, ["pause", RUNTIME, "--criu"])
     assert result.exit_code == 1
-    assert runtimes.paused == [(RUNTIME, {"mode": "criu"})]
+    assert runtimes.paused == [(RUNTIME.lower(), {"mode": "criu"})]
     assert result.output.strip() == f"✗ Runtime {RUNTIME} was not paused: {why}"
 
 
@@ -652,7 +655,7 @@ def test_resume_wait_until_running_on_the_same_uid(fakes: Dict[str, Any]) -> Non
     )
     result = runner.invoke(command.app, ["resume", PAUSED, "--wait", "--json"])
     assert result.exit_code == 0, result.output
-    assert runtimes.resumed == [(PAUSED, {})]
+    assert runtimes.resumed == [(PAUSED.lower(), {})]
     assert _json_of(result)["phase"] == "running" and _json_of(result)["uid"] == PAUSED
     assert [
         line for line in result.stderr.splitlines() if line.startswith("Runtime")

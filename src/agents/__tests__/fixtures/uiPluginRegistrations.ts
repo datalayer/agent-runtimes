@@ -161,6 +161,8 @@ export const NOT_UI: Record<string, string> = {
     'A sidebar of the checkpoints example, not mounted by the Agent editor or an agent.',
   'a2ui-scene': 'A scene of the A2UI examples, cast per example.',
   'poppy-example': 'A page of the PAP examples, cast per example.',
+  'custom-ui':
+    'The UI a builder defines in the Studio without code (`customUi` of an agent’s spec), cast per agent by the preset (`customUiPluginsFor`): no UI spec of the catalogue names it.',
   'locked-ui':
     'What a visitor sees locked of the UI an agent brings (each its own UI spec), cast per agent with their words.',
   'limited-preview':

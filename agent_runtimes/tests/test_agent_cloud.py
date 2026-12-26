@@ -1219,6 +1219,8 @@ def test_agent_offers_the_seed_agents_the_catalogue_enables() -> None:
         "functional-analyst",
         "jupyter",
         "marketer",
+        "security-auditor",
+        "security-coordinator",
         "shopper",
         "terra",
         "traveller",

@@ -2060,9 +2060,10 @@ def who(
     ),
     server: Optional[str] = _server_option(),
 ) -> None:
-    """Who is connected to a session now, and from where: each person once,
-    their role (Owner or Collaborator), their channels (web, cli, slack…)
-    and since when.
+    """Who is connected to a session now: role, channels and since when.
+
+    Each person once, their role (Owner or Collaborator), the channels they
+    are connected from (web, cli, slack…) and since when.
 
     Read from the runtime that runs it, by whoever reads the session: its
     person, the agent's owner, the people it is shared with. A session no

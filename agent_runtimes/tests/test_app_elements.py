@@ -211,10 +211,12 @@ async def test_over_the_session_api_an_element_is_a_display_with_where_it_shows(
     async for _ in live.resume():
         pass
     again = [frame.op for frame in sessions.UI_HUB.ops(live.uid, before)]
-    assert [(op.op, op.id, op.body.data["where"]) for op in again] == [
+    # Who is connected is said too (a presence meta op): the displays are what is drawn.
+    dumped = [op.model_dump(mode="json") for op in again if op.op != "meta"]
+    assert [(op["op"], op["id"], op["body"]["data"]["where"]) for op in dumped] == [
         ("show", panel.id, "panel")
     ]
     live._open_stream()
     await live.session.close(panel.id)
-    (closed,) = sessions.UI_HUB.ops(live.uid, before + 1)
+    *_, closed = sessions.UI_HUB.ops(live.uid, before)
     assert (closed.op.op, closed.op.id) == ("remove", panel.id)
