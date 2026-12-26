@@ -396,33 +396,38 @@ export function SpacerMixin<TBase extends Constructor>(Base: TBase) {
     }
 
     // ========================================================================
-    // Content Loading with CDN Support
+    // Content Loading
     // ========================================================================
+    /**
+     * An item's content, read through Spacer with the caller's token: the
+     * buckets behind it are not public, so an item's `cdn_url_s` is never
+     * fetched. A notebook answers its nbformat, a document its Lexical JSON.
+     */
     async getContent(itemId: string): Promise<any> {
       const spacerUrl = (this as any).getSpacerUrl();
       const token = (this as any).getToken();
 
-      // First, get the item to check for CDN URL
       const response = await items.getItem(token, itemId, spacerUrl);
       if (!response.success || !response.item) {
         throw new Error(`Space item '${itemId}' not found`);
       }
-      const item = response.item;
-      const cdnUrl = item.cdn_url_s;
-
-      if (cdnUrl) {
-        // Load content from CDN
-        const cdnResponse = await fetch(cdnUrl);
-        if (!cdnResponse.ok) {
-          throw new Error(
-            `Failed to load content from CDN: ${cdnResponse.statusText}`,
-          );
-        }
-        return await cdnResponse.json();
+      const type = String((response.item as any).type_s || '');
+      let model: unknown;
+      if (type === 'notebook') {
+        model = ((await notebooks.getNotebook(token, itemId, spacerUrl)) as any)
+          .notebook?.model_s;
+      } else if (type === 'document' || type === 'lexical') {
+        model = ((await lexicals.getLexical(token, itemId, spacerUrl)) as any)
+          .document?.model_s;
+      } else {
+        throw new Error(
+          `Space item '${itemId}' is a ${type || 'item'}, whose content this client does not read.`,
+        );
       }
-
-      // No CDN URL, return content from item
-      return item.content;
+      if (typeof model !== 'string') {
+        throw new Error(`Space item '${itemId}' answered no content.`);
+      }
+      return JSON.parse(model);
     }
 
     // ========================================================================

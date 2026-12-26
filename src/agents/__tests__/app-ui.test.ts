@@ -83,7 +83,10 @@ describe('the UI plugins an agent is drawn with (R8)', () => {
           !getFrontendToolSpec(choice.plugin) &&
           // The notebook in the page is a page UI too: it binds the notebook tool sets to its tab.
           choice.plugin !== 'page-notebook' &&
-          choice.plugin !== 'composer-portal',
+          choice.plugin !== 'composer-portal' &&
+          // The company and the open invoices button of an accounting agent's title bar.
+          choice.plugin !== 'odoo-context' &&
+          choice.plugin !== 'open-invoices',
       ),
     ).toEqual(uiOf(own));
   });

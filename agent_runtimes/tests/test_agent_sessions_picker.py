@@ -253,7 +253,7 @@ def test_without_a_terminal_the_two_groups_are_printed(files: Path) -> None:
     # Each group is a markdown table: a header, its separator, one line a session.
     assert (
         lines[3].split()
-        == "| # | Agent UID | Session UID | State | Agent | Turns | Age | Title |".split()
+        == "| # | Agent | Agent UID | Session UID | State | Turns | Age | Title |".split()
     )
     assert set(lines[4]) <= set("|-: ")
     # Under each title, how the place keeps its sessions, in one line.
@@ -716,6 +716,6 @@ def test_yes_without_an_address_is_refused(monkeypatch: pytest.MonkeyPatch) -> N
 
     walked: List[bool] = []
     monkeypatch.setattr(command, "_delete_each", lambda: walked.append(True))
-    result = CliRunner().invoke(command.app, ["delete", "--yes"])
+    result = CliRunner().invoke(command.app, ["rm", "--yes"])
     assert result.exit_code != 0 and walked == []
     assert "never all" in result.output

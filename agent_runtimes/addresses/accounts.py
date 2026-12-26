@@ -40,7 +40,7 @@ class DatalayerAccounts:
         return False
 
     async def signed_out_before(self, account_id: str) -> Optional[datetime]:
-        """A moment after every sign-in, when the deployment's record last read admits
+        """A moment after every sign-in, when the deployment as last read admits
         ``account_id`` no more: every sign-in of theirs ends, whatever clock it was
         stamped with. ``None`` while it admits them, and always for an
         agent served without a deployment (its configuration's policy is fixed).
@@ -53,7 +53,7 @@ class DatalayerAccounts:
         if access is None or getattr(access, "source", None) is None:
             return None
         await access.refresh()
-        if access.last_read.admits(str(account_id)):
+        if not await access.lost(str(account_id)):
             return None
         return datetime.max.replace(tzinfo=timezone.utc)
 

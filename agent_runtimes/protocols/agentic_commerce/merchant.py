@@ -79,16 +79,25 @@ def _error(status: int, code: str, message: str) -> JSONResponse:
 class ExampleOutfitters:
     """The seller's state and its routes."""
 
-    def __init__(self, base: str = "https://outfitters.example") -> None:
-        """Start the example seller with no sessions or orders."""
+    def __init__(
+        self, base: str = "https://outfitters.example", bearer: str = TEST_BEARER
+    ) -> None:
+        """Start the example seller with no sessions or orders.
+
+        `bearer` is the credential it gives agents: the public test one by
+        default, a private one where the seller is deployed.
+        """
+        if not bearer:
+            raise ValueError("the seller needs a bearer to give agents")
         self.base = base
+        self.bearer = bearer
         self.sessions: dict[str, dict[str, Any]] = {}
         self.orders: list[str] = []
         self._replies: dict[str, tuple[str, int, dict[str, Any]]] = {}
 
     def _check(self, request: Request) -> JSONResponse | None:
         """Refuse a request without the seller's bearer."""
-        if request.headers.get("authorization") != f"Bearer {TEST_BEARER}":
+        if request.headers.get("authorization") != f"Bearer {self.bearer}":
             return _error(
                 401, "unauthorized", "a bearer this seller issued is required"
             )

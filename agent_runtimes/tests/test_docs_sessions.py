@@ -35,11 +35,16 @@ def test_every_cli_verb_has_its_row_on_the_page() -> None:
     assert set(verbs) == {
         "ls",
         "show",
+        "messages",
+        "join",
         "new",
         "rename",
-        "delete",
+        "pause",
+        "resume",
+        "rm",
         "fork",
         "export",
+        "share",
         "import",
     }
     for verb in verbs:
@@ -52,7 +57,7 @@ def test_every_cli_verb_has_its_row_on_the_page() -> None:
         "/sessions new",
         "/sessions fork",
         "/sessions rename <title>",
-        "/sessions delete",
+        "/sessions rm",
         "/sessions export [file]",
         "/pause",
         "/resume <n or address>",

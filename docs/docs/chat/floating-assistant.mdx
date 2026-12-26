@@ -417,7 +417,7 @@ with the key of your Datalayer account, never printed nor committed:
 AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE=datalayer \
 DATALAYER_AI_INFERENCE_URL=https://run1.datalayer.run \
 DATALAYER_AI_INFERENCE_API_KEY="$DATALAYER_API_KEY" \
-  python -m agent_runtimes serve local: --port 8765
+  python -m agent_runtimes run local: --port 8765
 ```
 
 then the examples (`npm run examples:vite`, on port 3000), and pick
@@ -684,8 +684,19 @@ conversation is out of sight, holds there the approvals the agent
 waits on when it is given the agent's id (`appId`), answered with
 *Approve* or *Deny*,
 and is dragged and sent away as the chat's own assistant is. Clicked, it opens
-and closes the conversation panel on a page layout, and takes the person to
-the composer where the conversation is always on screen. An id nothing
+its balloon with the chat's own composer in it, the caret ready: the same
+prompt as in the conversation, with its paper clip (files picked, dropped or
+pasted, within the agent's upload limits), its attached files, send and stop,
+history, commands and menus. It is the chat's composer, moved for as long as
+the balloon is open (`AgentChatTurn`'s `composer`): what was typed or attached
+in the conversation is there, and what is typed or attached in the balloon is
+still there once the composer is back. Meanwhile the conversation says *The
+prompt is open beside the avatar*, with *Write here* to bring it back; Escape,
+the × or a second click on the character close the balloon too. A balloon
+shown on hover, or for new words, holds no composer. Where the chat lends no
+composer, a click opens and closes the conversation panel on a page layout,
+and takes the person to the composer where the conversation is always on
+screen. An id nothing
 enabled contributes is said where the character would stand. Datalayer's
 landing adds it with the person's choice from their settings
 (`/settings/appearance`), unless they hid it.

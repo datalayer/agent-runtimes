@@ -54,6 +54,8 @@ from pydantic_ai.conversation_store import (
     InMemoryConversationStore,
 )
 
+from agent_runtimes.sessions.authors import stamp_asked
+
 #: The variable that names where a machine keeps its agents' sessions.
 SESSIONS_PATH_VARIABLE = "AGENT_RUNTIMES_SESSIONS_PATH"
 
@@ -261,6 +263,10 @@ class FileConversationStore(ConversationStore):
         new_entries: Sequence[ConversationEntry] = (),
         expected_revision: str | None,
     ) -> None:
+        """Write a record and the entries it adds, the person's messages
+        among them stamped with the turn's author (`authors.stamp_asked`).
+        """
+        stamp_asked([entry.message for entry in new_entries])
         with self._lock():
             records = self._load_records()
             unsaid = self._held_unsaid(record.conversation_id, records)
@@ -397,6 +403,21 @@ class MemoryConversationStore(InMemoryConversationStore):
     pauses the runtime (``GET /api/v1/agents/{agent_uid}/conversations``)
     and imports them when it resumes it.
     """
+
+    async def write_record(
+        self,
+        record: ConversationRecord,
+        *,
+        new_entries: Sequence[ConversationEntry] = (),
+        expected_revision: str | None,
+    ) -> None:
+        """Write a record and the entries it adds, the person's messages
+        among them stamped with the turn's author (`authors.stamp_asked`).
+        """
+        stamp_asked([entry.message for entry in new_entries])
+        await super().write_record(
+            record, new_entries=new_entries, expected_revision=expected_revision
+        )
 
 
 def now_iso() -> str:

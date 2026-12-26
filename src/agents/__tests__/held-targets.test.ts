@@ -49,7 +49,10 @@ describe('Local, on the web', () => {
     expect(heldTargetReason('local', '')).toMatch(
       /^Not offered on the web for now/,
     );
-    for (const target of SANDBOX_TARGETS.filter(each => each !== 'local')) {
+    // Jupyter is disabled everywhere (chat-gate.test.ts), not held here.
+    for (const target of SANDBOX_TARGETS.filter(
+      each => each !== 'local' && each !== 'jupyter',
+    )) {
       expect([target, heldTargetReason(target, '')]).toEqual([
         target,
         undefined,

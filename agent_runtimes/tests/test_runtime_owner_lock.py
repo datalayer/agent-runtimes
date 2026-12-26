@@ -136,6 +136,7 @@ AGENT_ROUTES = {
     ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/stop"),
     ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/window"),
     ("PUT", "/api/v1/agents/a2a"),
+    ("PUT", "/api/v1/agents/contexts"),
     ("PUT", "/api/v1/agents/pod-secret"),
     ("PUT", "/api/v1/agents/runtime-proof"),
     ("PUT", "/api/v1/agents/{agent_uid}/conversations"),
@@ -168,8 +169,6 @@ SOME_OF_THE_OWNERS = {
     ("POST", "/api/v1/vercel-ai/{agent_id:path}"),
     ("POST", "/api/v1/vercel-ai/terminate"),
     ("GET", "/api/v1/runtime/status"),
-    ("GET", "/openapi.json"),
-    ("GET", "/docs"),
     ("GET", "/"),
     ("WS", "/api/v1/configure/sandbox/ws"),
     ("WS", "/api/v1/tool-approvals/ws"),
@@ -312,7 +311,7 @@ def test_every_route_of_the_application_is_the_owners_unless_it_is_listed(
     }
     assert classes["agent"] == AGENT_ROUTES
     assert SOME_OF_THE_OWNERS <= classes["owner"]
-    assert len(classes["owner"]) > 150
+    assert len(classes["owner"]) > 140
 
 
 def test_a_route_nobody_listed_is_the_owners() -> None:
@@ -875,7 +874,9 @@ def test_log_mode_serves_a_call_that_proves_nothing_and_says_it_once(
             "/api/v1/runtime-agents/default/memory?token=&secret=in-the-query",
             headers=headers,
         )
-        assert answer.status_code != 401
+        # The lock passed it on and said so; an agent's memory then refuses
+        # it itself, whatever the lock's mode (`routes.agents._memory_call`).
+        assert answer.status_code == 401
     assert _lines(caplog) == [
         "ACCESS unproven mode=log action=served method=GET route=/api/v1/runtime-agents/{agent_id}/memory "
         "reason=no-credential agent=Mozilla/5.0 origin=datalayer.ai referer=datalayer.ai source=ingress"

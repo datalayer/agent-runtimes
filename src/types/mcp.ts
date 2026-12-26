@@ -72,6 +72,11 @@ export interface MCPServer {
   emoji?: string;
   /** Tags for categorization */
   tags?: string[];
+  /**
+   * Whether an agent's owner may lend an `as: user` connection to it
+   * (`lent: true`). Said only when it is.
+   */
+  lendable?: boolean;
   /** The environment the server's process is given, `${VAR}` expanded as it starts */
   env?: Record<string, string>;
   /** The variables the code its tools write reads in the code sandbox, never the server (a download's script) */

@@ -51,8 +51,8 @@ import type { AgentSpec } from '../../types/agentspecs';
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-const research = AGENT_CATALOGUE['web-research'];
-const NAME = 'agent-app-web-research';
+const research = AGENT_CATALOGUE['web-investigator'];
+const NAME = 'agent-app-web-investigator';
 
 /** The pair the page's plugin of an agent says. */
 const pagePairOf = (app: AgentSpec) => {
@@ -71,8 +71,8 @@ afterEach(() => {
 
 describe('the pair, named once', () => {
   it('is the agent’s name on both tiers, each declaring the other', () => {
-    expect(agentPluginName('web-research')).toBe(NAME);
-    expect(agentPluginPair('web-research')).toEqual({
+    expect(agentPluginName('web-investigator')).toBe(NAME);
+    expect(agentPluginPair('web-investigator')).toEqual({
       page: { name: NAME, requiredBackendPlugins: [NAME] },
       server: { name: NAME, frontendDependencies: [NAME] },
       extension: NAME,
@@ -243,7 +243,7 @@ describe('a host telling the page what its runtime holds', () => {
     const { reactor, root } = await mounted('local');
     await act(async () => undefined);
     expect(fetcher).toHaveBeenCalledWith(
-      'http://runtime/api/v1/agents/web-research/plugins/state',
+      'http://runtime/api/v1/agents/web-investigator/plugins/state',
     );
     expect(reactor.getManifest(NAME)?.activated).toBe(false);
     held = [NAME];

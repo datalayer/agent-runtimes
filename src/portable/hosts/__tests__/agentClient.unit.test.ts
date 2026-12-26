@@ -714,7 +714,7 @@ describe('DevelopmentCredentials', () => {
       .forTurn(request)
       .catch((error: unknown) => error);
     expect((notAlwaysOn as HostRefusedError).detail).toBe(
-      'The deployment is not always on: turn it on under Ship.',
+      'The deployment is not always on: turn it on under Deploy.',
     );
     const missing = await new DevelopmentCredentials(
       'https://run1.example',

@@ -311,7 +311,7 @@ class TestPrograms:
         runner = CliRunner(env={"NO_COLOR": "1", "TERM": "dumb"})
         runtimes = runner.invoke(app, ["runtimes", "--help"])
         assert runtimes.exit_code == 0
-        for verb in ("ls", "create", "pause", "delete", "inspect"):
+        for verb in ("ls", "create", "pause", "rm", "inspect"):
             assert verb in runtimes.output
         # No alias: `agent agents` is no command.
         assert runner.invoke(app, ["agents", "--help"]).exit_code != 0
@@ -366,26 +366,35 @@ class TestPrograms:
         assert sorted(group.commands) == ["agents", "sandboxes"]
         assert sorted(group.commands["sandboxes"].commands) == [
             "create",
-            "delete",
             "ls",
+            "rm",
         ]
-        assert sorted(group.commands["agents"].commands) == ["delete", "ls"]
+        assert sorted(group.commands["agents"].commands) == ["ls"]
 
     def test_the_datalayer_cli_carries_every_group_of_the_agent_cli(self) -> None:
         from typer.main import get_command
 
         from agent_runtimes.__main__ import app
-        from agent_runtimes.reactor_extension import plugin
+        from agent_runtimes.reactor_extension import (
+            plugin,
+            register_agent_cli_plugins,
+        )
 
         host = typer.Typer(name="datalayer")
         plugin()[1].provide_cli(host)
         hosted = set(get_command(host).commands)
+        # What other distributions add to `agent` (`agent shield`, `agent
+        # ready`) they add to `datalayer` themselves: not this plugin's to carry.
+        others = typer.Typer(name="others")
+        others.command("placeholder")(lambda: None)
+        register_agent_cli_plugins(others)
+        brought = set(get_command(others).commands) - {"placeholder"}
         agent_groups = {
             name
             for name, command in get_command(app).commands.items()
             if hasattr(command, "commands") and name != "chat"
         }
-        assert agent_groups - hosted == set()
+        assert agent_groups - hosted - brought == set()
 
 
 def test_about_is_a_built_in_command_without_the_eggs() -> None:
@@ -413,3 +422,36 @@ def test_export_is_its_command_name() -> None:
 
     assert export.NAME == "export"
     assert export.ALIASES == []
+
+
+def test_snapshots_agents_ls_lists_the_runtimes_held_by_a_criu_pause(
+    monkeypatch,
+) -> None:
+    """`snapshots agents ls` reads `GET /runtimes` (no `/runtime-checkpoints` route exists) and keeps the runtimes
+    whose `pause` is a CRIU one."""
+    from typer.testing import CliRunner
+
+    from agent_runtimes.commands import checkpoints
+
+    asked: list[str] = []
+    runtimes = [
+        {
+            "uid": "01JCRIU",
+            "phase": "paused",
+            "pause": {"mode": "criu", "checkpointUid": "01CKPT"},
+        },
+        {"uid": "01JLIGHT", "phase": "paused", "pause": {"mode": "light"}},
+        {"uid": "01JRUNNING", "phase": "running", "pause": {}},
+    ]
+
+    def fetch(path: str, **_: object) -> dict:
+        asked.append(path)
+        return {"runtimes": runtimes}
+
+    monkeypatch.setattr(checkpoints, "_fetch_api", fetch)
+    result = CliRunner().invoke(checkpoints.app, ["ls"], terminal_width=200)
+
+    assert result.exit_code == 0, result.output
+    assert asked == ["/runtimes"]
+    assert "01JCRIU" in result.output and "01CKPT" in result.output
+    assert "01JLIGHT" not in result.output and "01JRUNNING" not in result.output

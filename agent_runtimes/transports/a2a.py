@@ -32,6 +32,46 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+class _WithheldFilter(logging.Filter):
+    """Withhold the credentials in what fasta2a logs of a task.
+
+    Its worker logs an exception a task did not handle with its traceback,
+    and an exception's message can quote a credential (a gateway's refusal
+    naming the bearer it was sent).
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        """Rewrite the record with its credentials withheld.
+
+        Parameters
+        ----------
+        record : logging.LogRecord
+            What fasta2a logs.
+
+        Returns
+        -------
+        bool
+            Always True: the record is kept.
+        """
+        said = record.getMessage()
+        if record.exc_info and record.exc_info[0] is not None:
+            said += "\n" + "".join(traceback.format_exception(*record.exc_info))
+        elif record.exc_text:
+            said += "\n" + record.exc_text
+        record.msg, record.args = redact(said), None
+        record.exc_info, record.exc_text = None, None
+        return True
+
+
+#: fasta2a's loggers a task's failure is said on.
+_FASTA2A_LOGGERS = ("fasta2a.worker",)
+
+for _name in _FASTA2A_LOGGERS:
+    _theirs = logging.getLogger(_name)
+    if not any(type(f).__name__ == "_WithheldFilter" for f in _theirs.filters):
+        _theirs.addFilter(_WithheldFilter())
+
+
 class A2ATransport(BaseTransport):
     """
     Serve one agent over A2A: the worker side of the protocol.
@@ -844,10 +884,23 @@ class A2AWorker(_FastA2AWorker):
 
         token = context_inference_token(context_id)
         held = use_inference_token(token) if token else nullcontext()
+        # Counted with the minute's traffic (`sessions.traffic`): a caller's
+        # who said who they are only when this runtime's gate verified their
+        # key and marked the run so (`visitors.verified_a2a`); anybody
+        # else's — a visitor's, a run nobody verified — a visitor's.
+        # `count_turn` never raises: the task's outcome is its own.
+        from ..agents.visitors import verified_a2a
+        from ..sessions.traffic import SIGNED_IN, VISITOR, count_turn
+
+        audience = (
+            SIGNED_IN if verified_a2a(params["message"].get("metadata")) else VISITOR
+        )
         try:
             with held:
                 await self._run(task_id, context_id, params, turn)
+            count_turn("a2a", audience)
         except Exception as exc:
+            count_turn("a2a", audience, failed=True)
             # fasta2a marks the task failed and ends the stream, but says
             # nothing about why. Log it, and put the reason on the failed
             # status; closing here keeps the base's own failed status from

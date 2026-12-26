@@ -172,50 +172,17 @@ export abstract class ItemDTO<TData> {
   async getContent(): Promise<any> {
     this._checkDeleted();
 
-    // First try: CDN URL (fastest)
-    const cdnUrl = (this._data as any).cdn_url_s;
-    if (cdnUrl) {
-      try {
-        const response = await fetch(cdnUrl);
-        if (!response.ok) {
-          throw new Error('Failed to fetch content from CDN');
-        }
-        const data = await response.json();
-        if (data.content !== undefined && data.content !== null) {
-          return data.content;
-        }
-      } catch (error) {
-        console.error('Error fetching content from CDN:', error);
-      }
-    }
+    // Never from the item's `cdn_url_s`: the buckets behind it are not
+    // public. The content loaded with the item, else Spacer's answer.
 
-    // Second try: Check if content is already loaded
+    // Content already loaded
     const cachedContent = this.content;
     if (cachedContent !== undefined && cachedContent !== null) {
       return cachedContent;
     }
 
-    // Third try: Fetch full item details from API
-    try {
-      const token = (this._client as any).getToken();
-      const spacerUrl = (this._client as any).getSpacerUrl();
-      const response = await items.getItem(token, this.uid, spacerUrl);
-
-      // Update internal data with full item details
-      if (response.success && response.item) {
-        this._data = response.item as any;
-        const freshContent = this.content;
-        if (freshContent !== undefined && freshContent !== null) {
-          return freshContent;
-        }
-      }
-    } catch (error) {
-      console.error('Error fetching full item details:', error);
-    }
-
-    throw new Error(
-      `Content is not available for item ${this.uid}. The item may not have been fully loaded or the content is not yet available.`,
-    );
+    // Spacer's answer, with the client's token.
+    return await (this._client as any).getContent(this.uid);
   }
 
   // ========================================================================

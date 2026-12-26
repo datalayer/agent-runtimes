@@ -782,7 +782,7 @@ class TestSupportIsMailed:
         assert len(mailbox.sent) == 2
 
     @pytest.mark.asyncio
-    async def test_the_mail_names_the_month_the_total_the_cap_and_the_top_spenders_never_content(
+    async def test_the_mail_names_the_month_the_total_and_the_cap_never_a_person_or_content(
         self, store: Any
     ) -> None:
         mailbox = Mailbox()
@@ -803,7 +803,9 @@ class TestSupportIsMailed:
             )
         ((subject, text),) = mailbox.sent
         assert "Month: 2026-11\nTotal: USD 0.815\nCap: USD 1.00" in text
-        assert f"{ANA}: USD 0.80 in 4 calls\n{BEN}: USD 0.015 in 1 calls" in text
+        # Who spent what is another person's: on the platform's usage page, not here.
+        assert ANA not in text and BEN not in text
+        assert "/admin/usage/platform" in text
         assert "refused until 00:00 UTC on 2026-12-01" in text
         assert "secret" not in text and "draft" not in text and "secret" not in subject
 

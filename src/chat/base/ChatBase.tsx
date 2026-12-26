@@ -46,6 +46,7 @@ import type { INotebookContent } from '@jupyterlab/nbformat';
 import { notebookStore, JupyterReactTheme } from '@datalayer/jupyter-react';
 import {
   Box,
+  Card,
   setupPrimerPortals,
   useThemeStore,
   getColorPalette,
@@ -56,14 +57,15 @@ import { AlertIcon, PersonIcon, UnmuteIcon } from '@primer/octicons-react';
 import { AiAgentIcon } from '@datalayer/icons-react';
 import { QueryClientProvider, QueryClientContext } from '@tanstack/react-query';
 import { useCoreStore } from '@datalayer/core';
+import { useIAMStore } from '@datalayer/core/lib/state';
 import { DEFAULT_SERVICE_URLS } from '@datalayer/core/lib/api/constants';
 import { useChatStore } from '../../stores/chatStore';
 import { useConversationStore } from '../../stores/conversationStore';
-import type { ChatMessage } from '../../types/messages';
+import type { ChatMessage, MessageAuthor } from '../../types/messages';
 import { askedOf } from '../../portable/records';
 import { extractChatMessagesFromFullContext } from './fullContextMessages';
 import {
-  ToolCardSendContext,
+  CardChatProvider,
   type ToolCardSend,
 } from '../../agents/toolCards/kit';
 import {
@@ -97,6 +99,14 @@ import type {
 } from '../../types/tools';
 import { ToolEventTurns } from '../../tools/toolEventTurns';
 import { runPageTool } from './pageTool';
+import {
+  hostMcpToolNames,
+  hostMcpToolSwitched,
+  hostMcpToolsOff,
+  withHostMcpApproved,
+  withHostMcpStatus,
+} from './hostMcp';
+import { useWebMcpDefault, useWebMcpTools } from '../../hooks/useWebMcp';
 import {
   internalQueryClient,
   isToolCallMessage,
@@ -222,6 +232,7 @@ const agentDetailsRefused = lazyViewRefused('agent details');
 const ephemeralNotebookRefused = lazyViewRefused('notebook');
 import { useNotebookTools } from '../../tools/adapters/agent-runtimes/notebookHooks';
 import type { AgentStreamToolApprovalPayload } from '../../types/stream';
+import { oneRowPerCall } from './pendingApprovals';
 import { useAgentInspectorTracer } from '../../components/inspector/agentSpans';
 import {
   chatSpanRecorder,
@@ -238,10 +249,16 @@ import {
   withUiOp,
 } from './uiOps';
 import {
+  heldFilesOf,
+  inlineContent,
   namesFiles,
+  sentFileNotes,
+  withoutFiles,
   withUploadedFiles,
   type UploadToConversation,
 } from './uiFiles';
+import { usePromptAttachments } from '../prompt/PromptAttachments';
+import { DEFAULT_UPLOADS } from '../../agents/agents/uploads';
 import { useChatWords } from '../ChatLanguage';
 
 // Tracks pending prompts already auto-sent for a given conversation scope.
@@ -297,20 +314,20 @@ function CompanionSurfaceSkeleton({ mode }: { mode: 'notebook' | 'document' }) {
         <>
           {/* A few placeholder "cells". */}
           {[0, 1, 2].map(i => (
-            <Box
+            <Card
+              border
+              shadow="none"
+              variant="subtle"
               key={i}
               p={3}
-              border="1px solid"
               borderColor="border.muted"
-              borderRadius={2}
-              bg="canvas.subtle"
               display="flex"
               flexDirection="column"
               gap={2}
             >
               <SkeletonText lines={1} />
               <SkeletonText lines={i === 0 ? 2 : 3} />
-            </Box>
+            </Card>
           ))}
         </>
       ) : (
@@ -515,6 +532,7 @@ const normalizeApprovalPayload = (
 
   return {
     id,
+    platform: true,
     tool_name: toolName,
     tool_args: toolArgs,
     tool_call_id:
@@ -559,7 +577,8 @@ const statusFromApprovalEvent = (
   return undefined;
 };
 
-const RESOLVED_TOOL_CALL_SUPPRESSION_MS = 15_000;
+/** How long a decision is remembered by its call: as long as a run waits for one. */
+const DECIDED_CALL_MS = 5 * 60_000;
 
 const isApprovalForAgent = (
   approval: AgentStreamToolApprovalPayload,
@@ -694,6 +713,11 @@ export function ChatBase(props: ChatBaseProps) {
 
 function ChatBaseInner({
   title,
+  uploads,
+  maxFileSize,
+  maxTotalFileSize,
+  acceptedMimeTypes,
+  acceptedExtensions,
   subtitle,
   showHeader = false,
   showTokenUsage = true,
@@ -703,6 +727,7 @@ function ChatBaseInner({
   showInput = true,
   showModelSelector = true,
   showToolsMenu = true,
+  showMcpMenu,
   showSkillsMenu = true,
   disableInputPrompt = false,
   promptVariant,
@@ -795,6 +820,7 @@ function ChatBaseInner({
   hideMessagesAfterToolUI = false,
   focusTrigger,
   frontendTools: frontendToolsProp,
+  webmcp: webmcpProp,
   enableEphemeralNotebook = false,
   enableEphemeralDocument = false,
   initialEphemeralSurfaceMode,
@@ -825,6 +851,7 @@ function ChatBaseInner({
   pendingPrompt,
   contextSnapshot: externalContextSnapshot,
   mcpStatusData,
+  hostMcpServers,
   sandboxStatusData,
   // Tool approval banner
   showToolApprovalBanner = true,
@@ -865,6 +892,25 @@ function ChatBaseInner({
   );
   const activeAgentId = protocolConfig?.agentId || runtimeId;
   const historyScopeId = runtimeId || activeAgentId;
+  // The signed-in viewer, who writes the messages sent here: their message is
+  // drawn with who wrote it at once, as the runtime stamps it.
+  const viewer = useIAMStore(state => state.user);
+  const viewerAuthor = useMemo<MessageAuthor | undefined>(() => {
+    const uid = viewer ? viewer.uid || viewer.id : '';
+    if (!viewer || !uid) {
+      return undefined;
+    }
+    return {
+      kind: 'person',
+      uid,
+      name: viewer.displayName || viewer.handle || uid,
+      handle: viewer.handle || null,
+      // Their profile's emoji leads their messages, as it leads the others'.
+      emoji: (viewer as { emoji?: string }).emoji || '',
+    };
+  }, [viewer]);
+  const viewerAuthorRef = useRef(viewerAuthor);
+  viewerAuthorRef.current = viewerAuthor;
   // The platform's approvals stream takes its own token when the protocol
   // names one (`aiAgentsToken`, `null` for none): a host's token for its own
   // server is not presented there.
@@ -1121,9 +1167,11 @@ function ChatBaseInner({
     [configuredAiAgentsBaseUrl],
   );
   const aiAgentsApprovalWsRef = useRef<WebSocket | null>(null);
-  const resolvedToolCallSuppressionsRef = useRef<Map<string, number>>(
-    new Map(),
-  );
+  // The calls decided here, by their id: what the platform says of one of them
+  // later, as still waiting, is answered with that decision.
+  const decidedCallsRef = useRef<
+    Map<string, { approved: boolean; note?: string; until: number }>
+  >(new Map());
   const sendAiAgentsApprovalDecision = useCallback(
     (approvalId: string, approved: boolean, note?: string): boolean => {
       const ws = aiAgentsApprovalWsRef.current;
@@ -1173,32 +1221,31 @@ function ChatBaseInner({
       return false;
     }
   }, []);
-  const rememberResolvedToolCall = useCallback((toolCallId?: string): void => {
-    if (!toolCallId) {
-      return;
+  const rememberDecidedCall = useCallback(
+    (
+      toolCallId: string | undefined,
+      approved: boolean,
+      note?: string,
+    ): void => {
+      if (toolCallId) {
+        decidedCallsRef.current.set(toolCallId, {
+          approved,
+          note,
+          until: Date.now() + DECIDED_CALL_MS,
+        });
+      }
+    },
+    [],
+  );
+  const decidedCall = useCallback((toolCallId?: string) => {
+    const decided = toolCallId
+      ? decidedCallsRef.current.get(toolCallId)
+      : undefined;
+    if (toolCallId && decided && decided.until < Date.now()) {
+      decidedCallsRef.current.delete(toolCallId);
+      return undefined;
     }
-    resolvedToolCallSuppressionsRef.current.set(
-      toolCallId,
-      Date.now() + RESOLVED_TOOL_CALL_SUPPRESSION_MS,
-    );
-    logApprovalTrace('suppress_pending_for_tool_call', {
-      toolCallId,
-      windowMs: RESOLVED_TOOL_CALL_SUPPRESSION_MS,
-    });
-  }, []);
-  const isSuppressedPending = useCallback((toolCallId?: string): boolean => {
-    if (!toolCallId) {
-      return false;
-    }
-    const expiresAt = resolvedToolCallSuppressionsRef.current.get(toolCallId);
-    if (!expiresAt) {
-      return false;
-    }
-    if (expiresAt < Date.now()) {
-      resolvedToolCallSuppressionsRef.current.delete(toolCallId);
-      return false;
-    }
-    return true;
+    return decided;
   }, []);
   const queueApprovalDecisionRetry = useCallback(
     (approvalId: string, approved: boolean, note?: string): void => {
@@ -1227,18 +1274,19 @@ function ChatBaseInner({
   );
   const storePendingApprovals: PendingApproval[] = useMemo(() => {
     if (pendingApprovalsProp) return pendingApprovalsProp;
-    return storeApprovals
-      .filter(
+    return oneRowPerCall(
+      storeApprovals.filter(
         a => a.status === 'pending' && isApprovalForAgent(a, activeAgentId),
-      )
-      .map(a => ({
-        id: a.id,
-        toolName: a.tool_name,
-        toolDescription: a.note ?? undefined,
-        args: a.tool_args ?? {},
-        agentId: a.agent_id ?? '',
-        requestedAt: a.created_at ?? new Date().toISOString(),
-      }));
+      ),
+      a => approvalSignature(a.tool_name, a.tool_args ?? {}),
+    ).map(a => ({
+      id: a.id,
+      toolName: a.tool_name,
+      toolDescription: a.note ?? undefined,
+      args: a.tool_args ?? {},
+      agentId: a.agent_id ?? '',
+      requestedAt: a.created_at ?? new Date().toISOString(),
+    }));
   }, [pendingApprovalsProp, storeApprovals, activeAgentId]);
   const pendingApprovals = storePendingApprovals;
 
@@ -1334,7 +1382,7 @@ function ChatBaseInner({
         .getState()
         .approvals.find(a => a.id === approvalId);
       const resolvedToolCallId = approval?.tool_call_id ?? toolCallId;
-      rememberResolvedToolCall(resolvedToolCallId);
+      rememberDecidedCall(resolvedToolCallId, true, note);
       // The host owns the approvals (it passed pendingApprovals): it decides,
       // once, its own way. The chat's sockets would send the same decision a
       // second time, and the later one is answered elsewhere.
@@ -1385,7 +1433,7 @@ function ChatBaseInner({
     },
     [
       activeAgentId,
-      rememberResolvedToolCall,
+      rememberDecidedCall,
       onApproveApprovalProp,
       pendingApprovalsProp,
       persistApprovalDecision,
@@ -1400,7 +1448,7 @@ function ChatBaseInner({
         .getState()
         .approvals.find(a => a.id === approvalId);
       const resolvedToolCallId = approval?.tool_call_id ?? toolCallId;
-      rememberResolvedToolCall(resolvedToolCallId);
+      rememberDecidedCall(resolvedToolCallId, false, note);
       // The host owns the approvals (it passed pendingApprovals): it decides,
       // once, its own way. The chat's sockets would send the same decision a
       // second time, and the later one is answered elsewhere.
@@ -1446,7 +1494,7 @@ function ChatBaseInner({
     },
     [
       activeAgentId,
-      rememberResolvedToolCall,
+      rememberDecidedCall,
       onRejectApprovalProp,
       pendingApprovalsProp,
       queueApprovalDecisionRetry,
@@ -1635,15 +1683,18 @@ function ChatBaseInner({
           if (!isApprovalForAgent(scopedApproval, activeAgentId)) {
             continue;
           }
-          if (
-            scopedApproval.status === 'pending' &&
-            isSuppressedPending(scopedApproval.tool_call_id)
-          ) {
-            logApprovalTrace('drop_transient_pending', {
-              approvalId: scopedApproval.id,
-              toolCallId: scopedApproval.tool_call_id,
-              status: scopedApproval.status,
-            });
+          const decided =
+            scopedApproval.status === 'pending'
+              ? decidedCall(scopedApproval.tool_call_id)
+              : undefined;
+          if (decided) {
+            // Decided here before the platform had it: the platform is told
+            // now, by the person, so that it waits nowhere else.
+            sendAiAgentsApprovalDecision(
+              scopedApproval.id,
+              decided.approved,
+              decided.note,
+            );
             continue;
           }
           logApprovalTrace('apply_tool_approval_update', {
@@ -1693,7 +1744,8 @@ function ChatBaseInner({
     aiAgentsAuthToken,
     protocolConfig?.ownRoutesOnly,
     activeAgentId,
-    isSuppressedPending,
+    decidedCall,
+    sendAiAgentsApprovalDecision,
     reconcileResolvedApprovalInStore,
   ]);
 
@@ -1701,6 +1753,26 @@ function ChatBaseInner({
   // ProtocolConfig (or undefined).  Narrow the type for internal use.
   const protocol: ProtocolConfig | undefined =
     typeof protocolRaw === 'object' ? protocolRaw : undefined;
+
+  // The same tools, offered to the agent of the browser the page is open in
+  // (WebMCP) when they say so or the default does: one definition, one
+  // handler, two callers. Nothing happens in a browser without WebMCP.
+  //
+  // An in-page agent's tools are in its protocol's options rather than in the
+  // list this chat runs (its harness calls them, and both would run each one
+  // twice): they are offered all the same, the chat's first of a name.
+  const protocolTools = (
+    protocol?.options as
+      { frontendTools?: FrontendToolDefinition[] } | undefined
+  )?.frontendTools;
+  const offeredTools = useMemo(
+    () =>
+      protocolTools?.length
+        ? [...(frontendTools ?? []), ...protocolTools]
+        : frontendTools,
+    [frontendTools, protocolTools],
+  );
+  useWebMcpTools(offeredTools, useWebMcpDefault(webmcpProp));
 
   // Stabilize the protocol reference so that the adapter-init effect only
   // re-runs when the protocol *contents* actually change.
@@ -2074,7 +2146,12 @@ function ChatBaseInner({
           | undefined
       )?.frontendTools ?? [];
 
-    const seen = new Set(fromConfig.map(tool => tool.name));
+    // Without the tools of the MCP servers its host holds: the MCP menu
+    // lists those, with their switches.
+    const seen = new Set([
+      ...fromConfig.map(tool => tool.name),
+      ...hostMcpToolNames(hostMcpServers),
+    ]);
     const fromPage = [...(frontendTools ?? []), ...inProtocol]
       .filter(tool => {
         if (seen.has(tool.name)) {
@@ -2100,7 +2177,12 @@ function ChatBaseInner({
      * what the agent does on the server from what it does here.
      */
     return { runtime: fromConfig, frontend: fromPage };
-  }, [configQuery.data?.builtinTools, frontendTools, protocol?.options]);
+  }, [
+    configQuery.data?.builtinTools,
+    frontendTools,
+    protocol?.options,
+    hostMcpServers,
+  ]);
 
   /*
    * Who is answering, as one row when that is all there is.
@@ -2399,6 +2481,19 @@ function ChatBaseInner({
     },
     [uiFilesUrl],
   );
+  /*
+   * Files attached in its composer, sent with the next message: offered
+   * where the chat can carry them — uploaded to the conversation first
+   * (`uiFiles`), else in the AG-UI message itself (`inlineContent`).
+   */
+  const attachable = Boolean(uiFilesUrl) || protocol?.type === 'ag-ui';
+  const attachments = usePromptAttachments(
+    title || 'This agent',
+    attachable ? (uploads === undefined ? DEFAULT_UPLOADS : uploads) : null,
+    undefined,
+    // The chat's own limits, the defaults for what it does not say.
+    { maxFileSize, maxTotalFileSize, acceptedMimeTypes, acceptedExtensions },
+  );
 
   /** The messages as a ui op reads them: their ids, what they show, who said them. */
   const messageStubs = useCallback(() => {
@@ -2480,6 +2575,38 @@ function ChatBaseInner({
       }
       uiStepsRef.current = next.steps;
       const routed = next.routed;
+      if (routed.to === 'said') {
+        /*
+         * What another person in the session posted, and the agent's
+         * answer to them, told to everybody connected as their turn ended:
+         * drawn here, with its author. A turn of the viewer's own came on
+         * their run already, and a message drawn already (the thread read
+         * it) is not drawn twice.
+         */
+        const said = routed.said;
+        if (said.by === (viewerAuthorRef.current?.uid ?? '')) return;
+        if (conversationRef.current.items.some(item => item.id === said.id)) {
+          return;
+        }
+        if (said.author) {
+          const author = said.author;
+          changeLayer(kept => ({
+            ...kept,
+            extras: new Map(kept.extras).set(said.id, {
+              createdAt: new Date(),
+              author,
+            }),
+          }));
+        }
+        reduce({
+          type: 'MESSAGE_SAID',
+          messageId: said.id,
+          role: said.role,
+          text: said.text,
+          streaming: false,
+        });
+        return;
+      }
       if (routed.to === 'window') {
         // For the page it sits in, outside the conversation.
         tellAgentWindow(routed.data);
@@ -3131,6 +3258,12 @@ function ChatBaseInner({
   // ---- Toggle helpers ----
   const toggleMcpTool = useCallback(
     (serverId: string, toolName: string) => {
+      // A server the host holds: no runtime to tell, the chat keeps it.
+      const hosted = hostMcpServers?.find(server => server.id === serverId);
+      if (hosted) {
+        setEnabledMcpTools(prev => hostMcpToolSwitched(prev, hosted, toolName));
+        return;
+      }
       setEnabledMcpTools(prev => {
         const newMap = new Map(prev);
         const serverTools = new Set(prev.get(serverId) || []);
@@ -3158,11 +3291,18 @@ function ChatBaseInner({
         return newMap;
       });
     },
-    [activeAgentId],
+    [activeAgentId, hostMcpServers],
   );
 
   const toggleAllMcpServerTools = useCallback(
     (serverId: string, allToolNames: string[], enable: boolean) => {
+      // A server the host holds: no runtime to tell, the chat keeps it.
+      if (hostMcpServers?.some(server => server.id === serverId)) {
+        setEnabledMcpTools(prev =>
+          new Map(prev).set(serverId, new Set(enable ? allToolNames : [])),
+        );
+        return;
+      }
       setEnabledMcpTools(prev => {
         const newMap = new Map(prev);
         const nextTools = enable ? new Set(allToolNames) : new Set<string>();
@@ -3189,7 +3329,7 @@ function ChatBaseInner({
         return newMap;
       });
     },
-    [activeAgentId],
+    [activeAgentId, hostMcpServers],
   );
 
   const toggleSkill = useCallback(
@@ -3218,6 +3358,10 @@ function ChatBaseInner({
 
   const toggleMcpToolApproval = useCallback(
     (serverId: string, toolName: string) => {
+      // What a server the host holds asks is its own decision.
+      if (hostMcpServers?.some(server => server.id === serverId)) {
+        return;
+      }
       setApprovedMcpTools(prev => {
         const newMap = new Map(prev);
         // No entry for this server: none of its tools is approved yet.
@@ -3248,7 +3392,7 @@ function ChatBaseInner({
         return newMap;
       });
     },
-    [activeAgentId],
+    [activeAgentId, hostMcpServers],
   );
 
   const toggleSkillApproval = useCallback(
@@ -3281,6 +3425,13 @@ function ChatBaseInner({
     });
     return toolNames;
   }, [enabledMcpTools, mcpServers]);
+
+  // The tools of the host's MCP servers the conversation has off: not
+  // offered to the model with the next message. None without such a server.
+  const hostMcpOff = useMemo(
+    () => hostMcpToolsOff(hostMcpServers, enabledMcpTools),
+    [hostMcpServers, enabledMcpTools],
+  );
 
   const getEnabledSkillIds = useCallback((): string[] => {
     return Array.from(enabledSkills);
@@ -4164,6 +4315,36 @@ function ChatBaseInner({
       const messageContent = (messageOverride ?? input).trim();
       if (!messageContent || isLoading) return;
       if (!adapterRef.current && !onSendMessage) return;
+      // What the message says of its files: their names, types and sizes.
+      const fileNotes = sentFileNotes(forwardedPropsGiven);
+      // With no upload route, the files go in the AG-UI message itself.
+      let inlined: ReturnType<typeof inlineContent> | undefined;
+      if (
+        forwardedPropsGiven &&
+        namesFiles(forwardedPropsGiven) &&
+        !uiFilesUrl
+      ) {
+        if (protocol?.type !== 'ag-ui') {
+          setError(
+            new Error(
+              'This chat carries no file: its agent is reached over a protocol that takes none.',
+            ),
+          );
+          return;
+        }
+        try {
+          inlined = inlineContent(
+            messageContent,
+            heldFilesOf(forwardedPropsGiven),
+          );
+        } catch (failure) {
+          setError(
+            failure instanceof Error ? failure : new Error(String(failure)),
+          );
+          return;
+        }
+        forwardedPropsGiven = withoutFiles(forwardedPropsGiven);
+      }
       // Its files are uploaded first: the run names their refs.
       if (forwardedPropsGiven && namesFiles(forwardedPropsGiven)) {
         try {
@@ -4234,12 +4415,28 @@ function ChatBaseInner({
       }
       const userMessage = createUserMessage(
         messageContent,
-        heardAs ? { ...heardAs } : undefined,
+        heardAs || fileNotes.length > 0
+          ? {
+              ...(heardAs ?? {}),
+              // Shown with the message as chips: never their bytes.
+              ...(fileNotes.length > 0 ? { files: fileNotes } : {}),
+            }
+          : undefined,
       );
+      if (viewerAuthor) {
+        // Drawn with who wrote it; the runtime stamps its own from the token.
+        userMessage.author = viewerAuthor;
+      }
       const currentMessages = displayItems.filter(
         (item): item is ChatMessage => !isToolCallMessage(item),
       );
-      const allMessages = [...currentMessages, userMessage];
+      // The run's last message carries the files in it, when inlined.
+      const allMessages = [
+        ...currentMessages,
+        inlined === undefined
+          ? userMessage
+          : ({ ...userMessage, content: inlined } as ChatMessage),
+      ];
 
       {
         const { id, role: _role, content: _content, ...extras } = userMessage;
@@ -4338,6 +4535,7 @@ function ChatBaseInner({
             tools: toolsForRequest,
             builtinTools: enabledMcpToolNames,
             skills: enabledSkillIds,
+            ...(hostMcpOff.length > 0 ? { withoutTools: hostMcpOff } : {}),
             identities: connectedIdentitiesRef.current,
             ...(forwardedProps ? { forwardedProps } : {}),
           } as Parameters<typeof adapterRef.current.sendMessage>[1]);
@@ -4378,13 +4576,17 @@ function ChatBaseInner({
       activeAgentId,
       enableStreaming,
       getEnabledMcpToolNames,
+      hostMcpOff,
       getEnabledSkillIds,
       noteThreadStarted,
       chatText,
       uploadToConversation,
+      uiFilesUrl,
+      protocol?.type,
       changeConversation,
       changeLayer,
       reduce,
+      viewerAuthor,
     ],
   );
   // What a streaming tool's event turn is sent through: the same send as a person's message.
@@ -4553,10 +4755,15 @@ function ChatBaseInner({
   // (*Choose this trip*, *Approve these matches*): `agents/toolCards`.
   const sendFromCard = useCallback<ToolCardSend>(
     message => {
+      // Refused while the chat answers or before it is connected: `handleSend`
+      // would drop it, and the button would say it was sent.
+      if (isLoading || (!adapterRef.current && !onSendMessage)) {
+        return false;
+      }
       void handleSend(message);
       return true;
     },
-    [handleSend],
+    [handleSend, isLoading, onSendMessage],
   );
 
   // ---- handleNewChat ----
@@ -4975,8 +5182,19 @@ function ChatBaseInner({
       }
     }
 
-    return merged;
-  }, [configMcpServers, effectiveMcpStatusData, mcpServers]);
+    // And the servers the chat's host holds itself, after the runtime's.
+    return hostMcpServers?.length ? [...merged, ...hostMcpServers] : merged;
+  }, [configMcpServers, effectiveMcpStatusData, mcpServers, hostMcpServers]);
+  // What the footer's menu reads of the host's servers, beside the runtime's:
+  // their state, and which of their tools ask. Unchanged without one.
+  const footerMcpStatus = useMemo(
+    () => withHostMcpStatus(effectiveMcpStatusData, hostMcpServers),
+    [effectiveMcpStatusData, hostMcpServers],
+  );
+  const footerApprovedMcpTools = useMemo(
+    () => withHostMcpApproved(approvedMcpTools, hostMcpServers),
+    [approvedMcpTools, hostMcpServers],
+  );
 
   // ---- Not ready ----
   if (!ready) {
@@ -5137,7 +5355,7 @@ function ChatBaseInner({
       mx="auto"
       bg="canvas.default"
     >
-      <ToolCardSendContext.Provider value={sendFromCard}>
+      <CardChatProvider send={sendFromCard} busy={isLoading || isStreaming}>
         <ChatMessageList
           displayItems={welcomedItems}
           actOn={protocol?.uiSocket ? actOnDisplay : undefined}
@@ -5174,10 +5392,17 @@ function ChatBaseInner({
             )
           }
         />
-      </ToolCardSendContext.Provider>
+      </CardChatProvider>
       {trailingContent}
     </Box>
   );
+
+  // Its buttons speak as the person, as a card's do.
+  const footerBand = footerContent ? (
+    <CardChatProvider send={sendFromCard} busy={isLoading || isStreaming}>
+      {footerContent}
+    </CardChatProvider>
+  ) : null;
 
   // The microphone, in the composer's footer.
   const voiceControl =
@@ -5277,7 +5502,16 @@ function ChatBaseInner({
       autoFocus={autoFocus}
       focusTrigger={focusTrigger}
       padding={padding}
-      onSend={() => handleSend()}
+      onSend={() => {
+        // The files attached go with this message, and the chips clear.
+        const files =
+          attachments && input.trim() && !isLoading ? attachments.take() : [];
+        void handleSend(
+          undefined,
+          files.length > 0 ? { agent: { files } } : undefined,
+        );
+      }}
+      attachments={attachments}
       onStop={handleStop}
       // Each thread a session (`agentSessions`): its turn stopped is its
       // session paused, until resumed.
@@ -5298,6 +5532,7 @@ function ChatBaseInner({
       agentUsage={agentUsage}
       showModelSelector={showModelSelector}
       showToolsMenu={showToolsMenu}
+      showMcpMenu={showMcpMenu}
       showSkillsMenu={showSkillsMenu}
       codemodeEnabled={codemodeEnabled}
       onToggleCodemode={onToggleCodemode}
@@ -5326,7 +5561,7 @@ function ChatBaseInner({
       enabledMcpTools={enabledMcpTools}
       onToggleMcpTool={toggleMcpTool}
       onToggleAllMcpServerTools={toggleAllMcpServerTools}
-      approvedMcpTools={approvedMcpTools}
+      approvedMcpTools={footerApprovedMcpTools}
       onToggleMcpToolApproval={toggleMcpToolApproval}
       skills={skillsQuery.data?.skills || []}
       skillsLoading={!!skillsQuery.isLoading}
@@ -5335,7 +5570,7 @@ function ChatBaseInner({
       onToggleAllSkills={toggleAllSkills}
       approvedSkills={approvedSkills}
       onToggleSkillApproval={toggleSkillApproval}
-      mcpStatusData={effectiveMcpStatusData}
+      mcpStatusData={footerMcpStatus}
     />
   ) : null;
 
@@ -5396,12 +5631,15 @@ function ChatBaseInner({
     ephemeralSurfaceMode,
     onEphemeralSurfaceModeChange: handleEphemeralSurfaceModeChange,
   };
+  // A button a plugin puts in it speaks as the person, as a card's does.
   const chatHeaderElement = showHeader ? (
-    renderHeader ? (
-      renderHeader(chatHeaderProps)
-    ) : (
-      <ChatBaseHeader {...chatHeaderProps} />
-    )
+    <CardChatProvider send={sendFromCard} busy={isLoading || isStreaming}>
+      {renderHeader ? (
+        renderHeader(chatHeaderProps)
+      ) : (
+        <ChatBaseHeader {...chatHeaderProps} />
+      )}
+    </CardChatProvider>
   ) : null;
 
   // ========================================================================
@@ -5601,7 +5839,10 @@ function ChatBaseInner({
           {/* Right: chat — docked as a sidebar, or floating over the surface
               depending on the selected chat view mode. */}
           {!surfaceCollapsed && (
-            <Box
+            <Card
+              border={surfaceChatFloating}
+              shadow={surfaceChatFloating ? 'large' : 'none'}
+              rounded={surfaceChatFloating ? undefined : 0}
               ref={floatingChatRef}
               sx={
                 surfaceChatFloating
@@ -5631,11 +5872,6 @@ function ChatBaseInner({
                       flexDirection: 'column',
                       minHeight: 0,
                       overflow: 'hidden',
-                      bg: 'canvas.default',
-                      border: '1px solid',
-                      borderColor: 'border.default',
-                      borderRadius: 2,
-                      boxShadow: 'shadow.large',
                       zIndex: 5,
                     }
                   : {
@@ -5647,7 +5883,6 @@ function ChatBaseInner({
                       display: 'flex',
                       flexDirection: 'column',
                       overflow: 'hidden',
-                      bg: 'canvas.default',
                     }
               }
             >
@@ -5687,9 +5922,9 @@ function ChatBaseInner({
               >
                 {messagesContent}
               </Box>
-              {footerContent}
+              {footerBand}
               {inputToolbar}
-            </Box>
+            </Card>
           )}
 
           {surfaceCollapsed &&
@@ -5728,7 +5963,7 @@ function ChatBaseInner({
           </Box>
 
           {/* Footer content */}
-          {footerContent}
+          {footerBand}
 
           {/* Input */}
           {inputToolbar}

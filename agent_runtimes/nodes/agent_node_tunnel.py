@@ -54,7 +54,7 @@ def _auth_token() -> str:
 def _local_base_url() -> str:
     """Where this node answers HTTP, for calling its own AG-UI mount.
 
-    Set by ``serve`` when it starts the server in node mode; the host the
+    Set by ``run`` when it starts the server in node mode; the host the
     server binds to may be ``0.0.0.0``, so it is always given as loopback.
     """
     return (os.environ.get("AGENT_NODE_LOCAL_URL") or "").strip().rstrip("/")

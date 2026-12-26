@@ -45,7 +45,9 @@ owner's key granted to this route that reaches the connections read only
 runs, so they are counted at the gate (:class:`VisitorsOpen`): a few a day per
 visitor (``AGENT_RUNTIMES_A2A_VISITOR_TURNS``, 3) and a ceiling a day for all
 of them together (``AGENT_RUNTIMES_A2A_VISITORS_TURNS_A_DAY``, 100), each said
-in a sentence when reached (429). A visitor whose token ai-inference minted
+in a sentence when reached (429). The runs of a Battle of the catalogue (the
+token names it) are counted apart, a dozen a day per visitor
+(``AGENT_RUNTIMES_A2A_BATTLE_VISITOR_TURNS``, 12), and toward the same ceiling. A visitor whose token ai-inference minted
 from an address on its allowlist (``turns_unlimited``) is not held to the few
 a visitor has, and still counts toward the ceiling for all of them, which is
 the owner's. Only a request that starts a run is counted: reading a task is
@@ -270,9 +272,17 @@ def _with_credential(body: bytes, token: str) -> bytes:
     # not pick the identity its run acts as.
     ours[CREDENTIAL_FIELD] = token
     # Nor the Battle it is played for: only a visitor's token names one.
-    from agent_runtimes.agents.visitors import A2A_BATTLE_FIELD
+    from agent_runtimes.agents.visitors import (
+        A2A_BATTLE_FIELD,
+        A2A_VERIFIED_FIELD,
+        verified_mark,
+    )
 
     ours.pop(A2A_BATTLE_FIELD, None)
+    # A caller whose key the gate verified, whatever the message says of
+    # that: what its turn is counted as (`sessions.traffic`). A run the
+    # message marks a visitor's stays one (`visitors.verified_a2a`).
+    ours[A2A_VERIFIED_FIELD] = verified_mark()
     metadata[DELEGATION_META_KEY] = ours
     message["metadata"] = metadata
     return json.dumps(request).encode()
@@ -294,6 +304,7 @@ def as_visitors_run(
         return body
     from agent_runtimes.agents.visitors import (
         A2A_BATTLE_FIELD,
+        A2A_VERIFIED_FIELD,
         A2A_VISITOR_FIELD,
     )
     from agent_runtimes.context.delegation import (
@@ -313,6 +324,8 @@ def as_visitors_run(
     if key:
         ours[CREDENTIAL_FIELD] = key
     ours[A2A_VISITOR_FIELD] = visitor or "visitor"
+    # A visitor's, whatever the message says of who was verified.
+    ours.pop(A2A_VERIFIED_FIELD, None)
     ours.pop(A2A_BATTLE_FIELD, None)
     if battle:
         ours[A2A_BATTLE_FIELD] = battle
@@ -335,6 +348,11 @@ VISITOR_TURNS_ENV = "AGENT_RUNTIMES_A2A_VISITOR_TURNS"
 VISITORS_DAY_ENV = "AGENT_RUNTIMES_A2A_VISITORS_TURNS_A_DAY"
 DEFAULT_VISITOR_TURNS = 3
 DEFAULT_VISITORS_DAY = 100
+#: A visitor's runs a day for the Battles of the catalogue, counted apart: one
+#: play asks a scene's member once per racer, so a visitor's few runs a day were
+#: spent by the second play, and the racers were left without their member.
+BATTLE_TURNS_ENV = "AGENT_RUNTIMES_A2A_BATTLE_VISITOR_TURNS"
+DEFAULT_BATTLE_TURNS = 12
 
 #: The key all visitors' runs are counted under together.
 _ALL = "*"
@@ -406,15 +424,36 @@ class VisitorsOpen:
         self._all = Turns(
             clock, lambda: _positive(VISITORS_DAY_ENV, DEFAULT_VISITORS_DAY)
         )
+        self._battles = Turns(
+            clock, lambda: _positive(BATTLE_TURNS_ENV, DEFAULT_BATTLE_TURNS)
+        )
 
-    def take(self, visitor: str, agentspec_name: str, unlimited: bool = False) -> str:
+    def take(
+        self,
+        visitor: str,
+        agentspec_name: str,
+        unlimited: bool = False,
+        battle: str = "",
+    ) -> str:
         """Why a visitor's run is refused, or ``""`` — and the run is then counted.
 
         ``unlimited``: ai-inference exempts the visitor's address
         (`Caller.turns_unlimited`): not held to a visitor's runs a day, still
         counted toward the ceiling for all visitors.
+
+        ``battle``: the Battle the visitor's token names, as ai-inference
+        vouches for it. Its runs are counted apart from the visitor's own few
+        (`BATTLE_TURNS_ENV`), and toward the ceiling for all visitors too.
         """
-        taken, limit = (True, 0) if unlimited else self._each.take(visitor)
+        if battle and not unlimited:
+            taken, limit = self._battles.take(visitor)
+            if not taken:
+                return (
+                    f"You have played {agentspec_name} {limit} times today in Battles "
+                    "without an account: sign in to keep going, or come back tomorrow."
+                )
+        else:
+            taken, limit = (True, 0) if unlimited else self._each.take(visitor)
         if not taken:
             return (
                 f"You have asked {agentspec_name} {limit} times today without an account: "
@@ -525,7 +564,7 @@ class A2AGate:
         if refusal is None and visitors is not None:
             body = await read_body(receive)
             why = (
-                visitors.take(visitor, self.agentspec_name, unlimited)
+                visitors.take(visitor, self.agentspec_name, unlimited, battle)
                 if _starts_a_run(body)
                 else ""
             )
@@ -671,6 +710,9 @@ def serve_app_over_a2a(
                         VISITOR_TURNS_ENV, DEFAULT_VISITOR_TURNS
                     ),
                     "turns_a_day": _positive(VISITORS_DAY_ENV, DEFAULT_VISITORS_DAY),
+                    "battle_turns_a_visitor": _positive(
+                        BATTLE_TURNS_ENV, DEFAULT_BATTLE_TURNS
+                    ),
                     "acts_with": "visitors_key"
                     if visitors_key
                     else "the runtime's own",

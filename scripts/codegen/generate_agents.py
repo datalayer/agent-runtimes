@@ -58,6 +58,8 @@ def _suggestion_fields(item: Any) -> dict[str, Any]:
         "text": item.get("text", ""),
         # The label, when the text is too long to be one.
         "summary": item.get("summary"),
+        # The heading it is offered under; unsaid, it goes first.
+        "category": item.get("category"),
         "icon": item.get("icon"),
         "emoji": item.get("emoji"),
     }
@@ -71,7 +73,7 @@ def _fmt_py_suggestions(items: list[Any]) -> str:
     for item in items:
         fields = _suggestion_fields(item)
         parts = [f"text={_fmt_py_literal(fields['text'])}"]
-        for key in ("summary", "icon", "emoji"):
+        for key in ("summary", "category", "icon", "emoji"):
             if fields.get(key):
                 parts.append(f"{key}={_fmt_py_literal(fields[key])}")
         rendered.append(f"AgentSuggestion({', '.join(parts)})")
@@ -86,7 +88,7 @@ def _fmt_ts_suggestions(items: list[Any]) -> str:
     for item in items:
         fields = _suggestion_fields(item)
         parts = [f"text: {_fmt_ts_literal(fields['text'])}"]
-        for key in ("summary", "icon", "emoji"):
+        for key in ("summary", "category", "icon", "emoji"):
             if fields.get(key):
                 parts.append(f"{key}: {_fmt_ts_literal(fields[key])}")
         rendered.append("{ " + ", ".join(parts) + " }")
@@ -328,8 +330,8 @@ def load_yaml_specs(specs_dir: Path) -> List[tuple[str, Dict[str, Any]]]:
 def run_view_of(spec: Dict[str, Any]) -> Dict[str, Any]:
     """An agent as its run view reads it: each MCP server it reaches by its ref.
 
-    An agent says an MCP server as a ref or as `{server, access, as, only}`
-    (how far, in whose name, which tools): the run view starts the server,
+    An agent says an MCP server as a ref or as `{server, access, as, only, lent}`
+    (how far, in whose name, which tools, whether its owner lends it): the run view starts the server,
     and the rules engine reads the rest from the catalogue
     (`agent_runtimes.specs.catalogue`).
     """

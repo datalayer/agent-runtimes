@@ -31,7 +31,7 @@ import React, {
   useState,
 } from 'react';
 import { IconButton, Text, Tooltip } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import {
   XIcon,
   CommentDiscussionIcon,
@@ -42,7 +42,18 @@ import { createPortal } from 'react-dom';
 import { ChatBase } from './base/ChatBase';
 import { ButtonGlow } from './display/ButtonGlow';
 import { useViewportDrag } from './useViewportDrag';
-import { disabledChatViewModes, resolveMountPoint } from './viewModes';
+import {
+  RESIZE_EDGES,
+  useViewportResize,
+  type ResizeEdge,
+} from './useViewportResize';
+import { ChatViewModeToggle } from './header/ChatViewModeToggle';
+import {
+  disabledChatViewModes,
+  readRememberedChatViewMode,
+  rememberChatViewMode,
+  resolveMountPoint,
+} from './viewModes';
 import { AssistantStage } from './assistant/AssistantStage';
 import { ASSISTANT_CLEARANCE_VAR } from './assistant/clearance';
 import { DecisionAsk, useDecisionAsker } from './assistant/DecisionAsk';
@@ -241,6 +252,13 @@ export interface ChatFloatingProps extends ChatCommonProps {
     | 'floating-draggable'
     | 'assistant'
     | 'panel';
+  /**
+   * A key of the browser's storage under which the floating mode the person
+   * chooses is kept, so the chat opens in it again after a reload (a chat
+   * made draggable stays draggable, and resizable). Without it the chat
+   * always opens in `defaultViewMode`.
+   */
+  viewModeMemoryKey?: string;
 
   /**
    * The character of the floating assistant: one this package draws, by id
@@ -377,6 +395,62 @@ const px = (value: number): string => `${Math.round(value)}px`;
 const clamp = (value: number, max: number): number =>
   Math.max(8, Math.min(value, Math.max(8, max)));
 
+/** How thick a border's grip is, and how large a corner's, in pixels. */
+const RESIZE_BORDER = 6;
+const RESIZE_CORNER = 14;
+
+/**
+ * The borders a popup anchored to a corner of the window is resized by: the
+ * two away from its corner, and the corner between them. The anchored
+ * borders stay where they are.
+ */
+export function anchoredResizeEdges(
+  position: string | undefined,
+): readonly ResizeEdge[] {
+  const vertical = position?.includes('top') ? 's' : 'n';
+  const horizontal = position?.includes('left') ? 'e' : 'w';
+  return [vertical, horizontal, `${vertical}${horizontal}` as ResizeEdge];
+}
+
+/**
+ * Where a resize grip sits on the window and the cursor it shows. The grips
+ * are invisible: the cursor over a border or a corner says it can be pulled.
+ * Corners lie over the borders they join.
+ */
+export function resizeHandleSx(edge: ResizeEdge): Record<string, unknown> {
+  const corner = edge.length === 2;
+  const thick = corner ? RESIZE_CORNER : RESIZE_BORDER;
+  const vertical = edge.includes('n')
+    ? 'top'
+    : edge.includes('s')
+      ? 'bottom'
+      : null;
+  const horizontal = edge.includes('w')
+    ? 'left'
+    : edge.includes('e')
+      ? 'right'
+      : null;
+  return {
+    position: 'absolute',
+    zIndex: corner ? 3 : 2,
+    touchAction: 'none',
+    cursor:
+      edge === 'n' || edge === 's'
+        ? 'ns-resize'
+        : edge === 'e' || edge === 'w'
+          ? 'ew-resize'
+          : edge === 'ne' || edge === 'sw'
+            ? 'nesw-resize'
+            : 'nwse-resize',
+    ...(vertical
+      ? { [vertical]: 0, height: `${thick}px` }
+      : { top: 0, bottom: 0 }),
+    ...(horizontal
+      ? { [horizontal]: 0, width: `${thick}px` }
+      : { left: 0, right: 0 }),
+  };
+}
+
 /**
  * ChatFloating component
  * A floating chat window built on ChatBase
@@ -419,11 +493,13 @@ export function ChatFloating({
   offset = 20,
   animationDuration = 200,
   frontendTools,
+  webmcp,
   initialState: _initialState,
   suggestions,
   submitOnSuggestionClick = true,
   hideMessagesAfterToolUI = false,
   defaultViewMode = 'floating',
+  viewModeMemoryKey,
   onViewModeChange,
   sidebarMountPoint = null,
   showPanelBackdrop = false,
@@ -507,7 +583,7 @@ export function ChatFloating({
   const [isHovered, setIsHovered] = useState(false);
   const [viewMode, setViewMode] = useState<
     'floating' | 'floating-small' | 'floating-draggable' | 'assistant' | 'panel'
-  >(defaultViewMode);
+  >(() => readRememberedChatViewMode(viewModeMemoryKey) ?? defaultViewMode);
   const [focusTrigger, setFocusTrigger] = useState(0);
   const [panelInFlow, setPanelInFlow] = useState(false);
   const [panelHostRect, setPanelHostRect] = useState<{
@@ -543,11 +619,30 @@ export function ChatFloating({
    */
   const drag = useViewportDrag(popupRef);
   const resetDrag = drag.reset;
+  /*
+   * And is resized by its borders and corners. A resize says where the
+   * window now is as well as how large: its left and top borders move it.
+   */
+  const placeDrag = drag.place;
+  const viewModeNow = useRef(viewMode);
+  viewModeNow.current = viewMode;
+  const resize = useViewportResize(popupRef, {
+    // The draggable window is placed by its own left and top; the small
+    // popup stays anchored to its corner and only changes size.
+    onResize: rect => {
+      if (viewModeNow.current === 'floating-draggable') {
+        placeDrag(rect.left, rect.top);
+      }
+    },
+  });
+  const resetResize = resize.reset;
   useEffect(() => {
     if (viewMode !== 'floating-draggable') {
       resetDrag();
     }
-  }, [viewMode, resetDrag]);
+    // Each mode starts at its own size.
+    resetResize();
+  }, [viewMode, resetDrag, resetResize]);
 
   /*
    * The floating assistant: a character that acts out
@@ -864,11 +959,12 @@ export function ChatFloating({
           callAssistantBack();
         }
         setViewMode(mode);
+        rememberChatViewMode(viewModeMemoryKey, mode);
         setFocusTrigger(prev => prev + 1);
         onViewModeChange?.(mode);
       }
     },
-    [onViewModeChange, sidebarDisabled, callAssistantBack],
+    [onViewModeChange, sidebarDisabled, callAssistantBack, viewModeMemoryKey],
   );
 
   // Detect whether the chat is mounted inside a parent that is intentionally
@@ -1385,6 +1481,11 @@ export function ChatFloating({
     : conversationBalloon
       ? openBalloonHeight
       : height;
+  // The size somebody gave the draggable window or the small popup, over the one it starts with.
+  const resizable =
+    (viewMode === 'floating-draggable' || viewMode === 'floating-small') &&
+    !isMobile;
+  const resized = resizable ? resize.size : null;
 
   // Mobile full-screen styles
   const mobileStyles: React.CSSProperties = isMobile
@@ -1463,7 +1564,12 @@ export function ChatFloating({
 
   /* The window itself; where it goes is decided below. */
   const chatWindow = (
-    <Box
+    <Card
+      border
+      shadow="none"
+      // A window over the page is an overlay, opaque in every theme: a
+      // theme's panels may be glass, and the page would be read through it.
+      variant={viewMode === 'panel' ? 'default' : 'overlay'}
       ref={popupRef}
       className={className}
       sx={{
@@ -1535,18 +1641,20 @@ export function ChatFloating({
               ? typeof popupWidth === 'number'
                 ? `${popupWidth}px`
                 : popupWidth
-              : (viewMode === 'floating-small' ||
-                    viewMode === 'floating-draggable' ||
-                    viewMode === 'assistant') &&
-                  !isMobile
-                ? typeof popupWidth === 'number'
-                  ? `${popupWidth}px`
-                  : popupWidth
-                : isMobile
-                  ? '100%'
-                  : typeof popupWidth === 'number'
+              : resized
+                ? `${resized.width}px`
+                : (viewMode === 'floating-small' ||
+                      viewMode === 'floating-draggable' ||
+                      viewMode === 'assistant') &&
+                    !isMobile
+                  ? typeof popupWidth === 'number'
                     ? `${popupWidth}px`
-                    : popupWidth,
+                    : popupWidth
+                  : isMobile
+                    ? '100%'
+                    : typeof popupWidth === 'number'
+                      ? `${popupWidth}px`
+                      : popupWidth,
         height:
           viewMode === 'panel' && !isMobile
             ? panelInFlow || dockedInMount
@@ -1556,23 +1664,22 @@ export function ChatFloating({
                 : '100%'
             : viewMode === 'floating' && !isMobile
               ? '100%'
-              : (viewMode === 'floating-small' ||
-                    viewMode === 'floating-draggable' ||
-                    viewMode === 'assistant') &&
-                  !isMobile
-                ? typeof popupHeight === 'number'
-                  ? `${popupHeight}px`
-                  : popupHeight
-                : isMobile
-                  ? '100%'
-                  : typeof popupHeight === 'number'
+              : resized
+                ? `${resized.height}px`
+                : (viewMode === 'floating-small' ||
+                      viewMode === 'floating-draggable' ||
+                      viewMode === 'assistant') &&
+                    !isMobile
+                  ? typeof popupHeight === 'number'
                     ? `${popupHeight}px`
-                    : popupHeight,
+                    : popupHeight
+                  : isMobile
+                    ? '100%'
+                    : typeof popupHeight === 'number'
+                      ? `${popupHeight}px`
+                      : popupHeight,
         display: 'flex',
         flexDirection: 'column',
-        bg: 'canvas.default',
-        border: '1px solid',
-        borderColor: 'border.default',
         borderRadius:
           viewMode === 'panel' || isMobile
             ? 0
@@ -1588,7 +1695,10 @@ export function ChatFloating({
               : 'translateX(100%)'
             : getAnimationTransform(isOpen),
         opacity: viewMode === 'panel' ? 1 : isOpen ? 1 : 0,
-        transition: `transform ${animationDuration}ms ease, opacity ${animationDuration}ms ease, width ${animationDuration}ms ease`,
+        // A border follows the pointer at once: no easing while it is held.
+        transition: resize.resizing
+          ? 'none'
+          : `transform ${animationDuration}ms ease, opacity ${animationDuration}ms ease, width ${animationDuration}ms ease`,
         zIndex:
           viewMode === 'panel' && !isMobile
             ? panelInFlow || dockedInMount
@@ -1621,6 +1731,22 @@ export function ChatFloating({
       {conversationBalloon && !currentOpen ? (
         <ConversationBalloonHeader count={messageCount} />
       ) : null}
+      {/* The borders and corners "Floating draggable" is resized by; the
+          small popup, by the two borders and the corner away from its anchor. */}
+      {resizable
+        ? (viewMode === 'floating-draggable'
+            ? RESIZE_EDGES
+            : anchoredResizeEdges(position)
+          ).map(edge => (
+            <Box
+              key={edge}
+              data-chat-resize={edge}
+              aria-hidden="true"
+              onPointerDown={resize.onEdgePointerDown(edge)}
+              sx={resizeHandleSx(edge)}
+            />
+          ))
+        : null}
       {/* The handle "Floating draggable" is moved by. */}
       {viewMode === 'floating-draggable' && !isMobile && (
         <Box
@@ -1670,6 +1796,13 @@ export function ChatFloating({
               >
                 {title}
               </Text>
+              {/* The same toggle the chat's own header carries: how the
+                  window is shown is chosen before signing in too. */}
+              <ChatViewModeToggle
+                value={chatViewMode}
+                onChange={handleChatViewModeChange}
+                disabledModes={disabledViewModes}
+              />
               {closeButton}
             </Box>
           ) : null}
@@ -1732,6 +1865,7 @@ export function ChatFloating({
           placeholder="Type a message..."
           backgroundColor="canvas.subtle"
           frontendTools={frontendTools}
+          webmcp={webmcp}
           showModelSelector={showModelSelector}
           availableModels={availableModels}
           showToolsMenu={showToolsMenu}
@@ -1780,7 +1914,7 @@ export function ChatFloating({
           )}
         </ChatBase>
       )}
-    </Box>
+    </Card>
   );
 
   /*

@@ -35,9 +35,14 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import { Heading, Text } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { contribution, definePlugin, signal } from '@datalayer/reactor';
-import type { ReactorPlatform, ReactorPlugin } from '@datalayer/reactor';
+import type {
+  PhaseContext,
+  ReactorPlatform,
+  ReactorPlugin,
+} from '@datalayer/reactor';
+import type { ReactorReactOutput } from '@datalayer/reactor/react';
 import {
   pickRenderer,
   Renderers,
@@ -75,6 +80,33 @@ export const ToolCardSendContext = createContext<ToolCardSend | undefined>(
 /** The send of the chat a card is drawn in, if it has one. */
 export function useToolCardSend(): ToolCardSend | undefined {
   return useContext(ToolCardSendContext);
+}
+
+/** Whether the chat is answering: it takes no other turn until it is done. */
+export const ToolCardBusyContext = createContext(false);
+
+/** Whether the chat a card is drawn in is answering. */
+export function useToolCardBusy(): boolean {
+  return useContext(ToolCardBusyContext);
+}
+
+/** What a chat gives the cards and the buttons drawn in it: its send, and whether it is answering. */
+export function CardChatProvider({
+  send,
+  busy,
+  children,
+}: {
+  send: ToolCardSend;
+  busy: boolean;
+  children?: ReactNode;
+}): JSX.Element {
+  return (
+    <ToolCardSendContext.Provider value={send}>
+      <ToolCardBusyContext.Provider value={busy}>
+        {children}
+      </ToolCardBusyContext.Provider>
+    </ToolCardSendContext.Provider>
+  );
 }
 
 /** Sends a form submission as the person's next turn. */
@@ -261,15 +293,14 @@ export function CardFrame({
   maxWidth?: number;
 }): JSX.Element {
   return (
-    <Box
-      as="section"
+    <Card
+      border
+      shadow="none"
+      variant="subtle"
+      role="region"
       aria-label={label ?? title}
       my={2}
       p={3}
-      border="1px solid"
-      borderColor="border.default"
-      borderRadius={2}
-      bg="canvas.subtle"
       width="100%"
       maxWidth={maxWidth}
     >
@@ -282,7 +313,7 @@ export function CardFrame({
         </Text>
       ) : null}
       {children}
-    </Box>
+    </Card>
   );
 }
 
@@ -449,10 +480,19 @@ export const toolCardType = (id: string): string =>
 /**
  * A plugin that draws its tools' calls: one renderer, one binding per tool.
  */
-export function defineToolCardPlugin(
-  options: ToolCardPluginOptions,
+export function defineToolCardPlugin<
+  C = Record<string, never>,
+  O extends object = Record<string, never>,
+>(
+  options: ToolCardPluginOptions & {
+    config?: C;
+    build?: (config: C) => O;
+    register?: (
+      context: PhaseContext<C, unknown, ReactorReactOutput & O>,
+    ) => void;
+  },
   side?: SidePlacement,
-): ReactorPlugin<Record<string, never>, unknown, unknown> {
+): ReactorPlugin<C, unknown, ReactorReactOutput & O> {
   const type = toolCardType(options.id);
   const { Card, Panel } = options;
   if (side && !Panel) {
@@ -472,7 +512,7 @@ export function defineToolCardPlugin(
       ? createElement(CardSideContext.Provider, { value: side }, card)
       : card;
   }
-  const plugin = definePlugin({
+  return definePlugin<C, unknown, ReactorReactOutput & O>({
     name: toolCardPluginName(options.id),
     displayName: options.displayName,
     description: options.description,
@@ -480,6 +520,8 @@ export function defineToolCardPlugin(
     emoji: options.emoji,
     // What its UI spec says, when it is one: the catalogue's facts on its manifest.
     ...uiManifestOf(options.id),
+    config: options.config,
+    register: options.register,
     contributes: [
       contribution(Renderers, defineRenderer({ type, component: Rendered }), {
         id: options.id,
@@ -507,36 +549,38 @@ export function defineToolCardPlugin(
         : []),
     ],
     // Placed in a side panel: its live view there, opened by its first call.
-    ...(side || options.components?.length
+    ...(side || options.components?.length || options.build
       ? {
-          build: () => ({
-            components: [
-              ...(options.components ?? []),
-              ...(side && Panel
-                ? [
-                    {
-                      slot: CHROME_SLOTS[side],
-                      id: `${options.id}-${side}`,
-                      Component: Panel as never,
-                      order: SIDE_PANEL_ORDER,
-                      panel: {
-                        label: options.panelLabel ?? options.displayName,
-                        follows: options.tools,
-                        ...(options.panelWidth
-                          ? { width: options.panelWidth }
-                          : {}),
+          build: ({ config }) => {
+            const built = options.build?.(config) as
+              | (O & { components?: ReactorReactOutput['components'] })
+              | undefined;
+            return {
+              ...built,
+              components: [
+                ...(built?.components ?? []),
+                ...(options.components ?? []),
+                ...(side && Panel
+                  ? [
+                      {
+                        slot: CHROME_SLOTS[side],
+                        id: `${options.id}-${side}`,
+                        Component: Panel as never,
+                        order: SIDE_PANEL_ORDER,
+                        panel: {
+                          label: options.panelLabel ?? options.displayName,
+                          follows: options.tools,
+                          ...(options.panelWidth
+                            ? { width: options.panelWidth }
+                            : {}),
+                        },
                       },
-                    },
-                  ]
-                : []),
-            ],
-          }),
+                    ]
+                  : []),
+              ],
+            } as ReactorReactOutput & O;
+          },
         }
       : {}),
   });
-  return plugin as unknown as ReactorPlugin<
-    Record<string, never>,
-    unknown,
-    unknown
-  >;
 }

@@ -229,9 +229,9 @@ export type EmbeddedAgentProps = {
  * What else a host gives the agent's renderer: its own plugins in the
  * workspace (cards, panels, actions of its menus), the UI plugins its
  * organization turned off, its computer or its builder's sidebar beside its
- * page, whether its composer takes the caret, and where its capability menus
- * are drawn — Datalayer's own page at an agent's address passes these
- * (`Agent`'s `renderer`).
+ * page, whether its composer takes the caret, where its capability menus
+ * are drawn, and what the chat's first view draws — Datalayer's own page
+ * at an agent's address passes these (`Agent`'s `renderer`).
  */
 export type AgentRendererExtras = Partial<
   Pick<
@@ -246,6 +246,7 @@ export type AgentRendererExtras = Partial<
     | 'showSkillsMenu'
     | 'showInlineEquipmentMenus'
     | 'showToolsMenu'
+    | 'emptyState'
   >
 >;
 

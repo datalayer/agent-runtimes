@@ -199,6 +199,8 @@ def test_a_persons_end_goes_through_runtimes_and_the_platforms_token_deletes_her
     # once it is theirs here; a stranger's is not said to exist.
     _opened(remote, uid("cloud-0004"))
     remote.post(f"{S()}/{uid('cloud-0004')}/stop", headers=as_("ada"))
+    # The pause is reported in a task of its own: waited for, not to be taken for what follows.
+    _soon(lambda: any((c["body"] or {}).get("state") == "paused" for c in cloud.calls))
     sessions._SESSIONS.pop(uid("cloud-0004"))
     cloud.calls.clear()
     assert (
@@ -515,3 +517,129 @@ def test_a_visitor_and_an_embed_have_no_credentials_and_a_person_never_sends_the
         assert platform.credentials_of(
             Caller(kind=kind, uid="principal-7"), "its-token", "dep-1"
         ) == {principal.RUNTIME_PROOF_HEADER: PROOF}
+
+
+def _fork_opening_of(cloud: Runtimes, source: str) -> Dict[str, Any]:
+    """The opening posted for a fork: the one posted after the source's."""
+    posted = cloud.of("POST")
+    assert posted[0]["body"]["session_uid"] == source
+    [forked] = posted[1:]
+    return forked
+
+
+@pytest.mark.parametrize("held", [True, False], ids=["held", "kept"])
+def test_a_fork_is_opened_on_the_platform_like_any_session(
+    runtime: Runtime,
+    remote: TestClient,
+    cloud: Runtimes,  # noqa: F811
+    held: bool,
+) -> None:
+    runtime.make(
+        "notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "purpose": "test"}
+    )
+    source = uid("cloud-fork1" if held else "cloud-fork2")
+    _opened(remote, source)
+    if not held:
+        # Kept in the store, held by no process: its details say what it runs.
+        sessions._SESSIONS.pop(source)
+    forked = remote.post(
+        f"{S()}/{source}/fork", headers=as_("ada"), json={"at": 1, "title": "A fork"}
+    )
+    assert forked.status_code == 201, forked.text
+    fork = forked.json()["session_uid"]
+    opened = _fork_opening_of(cloud, source)
+    assert opened["path"] == platform.SESSIONS_PATH
+    assert opened["authorization"] == "Bearer ada"
+    assert opened["body"] == {
+        "session_uid": fork,
+        "agent_uid": agent_uid_of("notes-assistant"),
+        "runs": {
+            "kind": "agent",
+            "agentSpecId": "notes-assistant",
+            "agentspecUid": "app-1",
+        },
+        "placement": {"engine": "datalayer", "runtimeUid": RUNTIME},
+        "opened_by": "ada",
+        "purpose": "test" if held else "",
+        "title": "A fork",
+    }
+
+
+def test_a_fork_on_a_local_runtime_tells_the_platform_nothing(
+    runtime: Runtime,
+    remote: TestClient,
+    cloud: Runtimes,
+    monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+) -> None:
+    monkeypatch.delenv(platform.RUNTIME_ID_VARIABLE)
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
+    _opened(remote, uid("cloud-fork3"))
+    forked = remote.post(
+        f"{S()}/{uid('cloud-fork3')}/fork", headers=as_("ada"), json={}
+    )
+    assert forked.status_code == 201 and cloud.calls == []
+
+
+@pytest.mark.parametrize("held", [True, False], ids=["held", "kept"])
+def test_a_rename_is_reported_to_the_platform_at_once(
+    runtime: Runtime,
+    remote: TestClient,
+    cloud: Runtimes,  # noqa: F811
+    held: bool,
+) -> None:
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
+    session = uid("cloud-name1" if held else "cloud-name2")
+    _opened(remote, session)
+    if not held:
+        sessions._SESSIONS.pop(session)
+    cloud.calls.clear()
+    renamed = remote.put(
+        f"{S()}/{session}", headers=as_("ada"), json={"title": "Renamed"}
+    )
+    assert renamed.status_code == 200, renamed.text
+    _soon(lambda: cloud.of("PATCH"))
+    [said] = cloud.of("PATCH")
+    assert said["path"] == f"{platform.SESSIONS_PATH}/{session}"
+    assert said["authorization"] == "Bearer ada"
+    assert said["body"] == {"title": "Renamed"}
+
+
+def test_a_codes_question_counts_the_persons_messages_on_the_platform_at_once(
+    runtime: Runtime,
+    remote: TestClient,
+    cloud: Runtimes,  # noqa: F811
+) -> None:
+    """A code that waits for an answer has not ended its turn, so no
+    ``turn.completed`` is said yet: the person's messages so far are
+    reported as ``turns`` as it asks, and a listing in between says them."""
+    from agentspecs.agents import dump_agent
+    from agentspecs.agents import get_agent as spec_of
+
+    runtime.make(
+        "customer-interview",
+        dump_agent(spec_of("customer-interview")),
+        {"agentspec_uid": "app-ci", "version": 1, "purpose": "test"},
+    )
+    session = uid("cloud-asks")
+    events_of(
+        remote.post(
+            S("customer-interview"),
+            headers=as_("ada"),
+            json={"session_uid": session, "opener": "Hello"},
+        )
+    )
+    told = lambda: [  # noqa: E731
+        c["body"]["turns"] for c in cloud.of("PATCH") if "turns" in c["body"]
+    ]
+    _soon(lambda: told() == [1])
+    events_of(
+        remote.post(
+            f"{S('customer-interview')}/{session}/messages",
+            headers=as_("ada"),
+            json={"text": "Yes"},
+        )
+    )
+    _soon(lambda: told() == [1, 2])
+    [said] = [c for c in cloud.of("PATCH") if c["body"].get("turns") == 2]
+    assert said["path"] == f"{platform.SESSIONS_PATH}/{session}"
+    assert said["authorization"] == "Bearer ada"

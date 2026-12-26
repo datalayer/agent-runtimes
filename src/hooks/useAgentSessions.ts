@@ -14,7 +14,12 @@
  * ULID with `PUT …/sessions/{session_uid}/conversation`).
  *
  * The current session when none is kept: the one the address names
- * (`requested`), else the most recently active. Every refusal is the
+ * (`requested`), else the most recently active.
+ *
+ * With `everyone`, for the agent's owner: every person's sessions are
+ * listed (`?everyone=true`), each said `yours`, another's `joinable`; the
+ * current one unsaid is the owner's own, and another person's is joined
+ * when switched to: the owner writes in it. Every refusal is the
  * runtime's or the platform's sentence, in `error`; nothing is guessed.
  *
  * @module hooks/useAgentSessions
@@ -86,6 +91,11 @@ export type UseAgentSessionsOptions = {
   storage?: CurrentSessionStore;
   /** Nothing is asked while false (the agent's ULID not known yet). */
   enabled?: boolean;
+  /**
+   * Every person's sessions, for the agent's owner (`list({ everyone: true })`):
+   * anybody else is refused in the runtime's sentence, in `error`.
+   */
+  everyone?: boolean;
 };
 
 const said = (error: unknown): string =>
@@ -112,6 +122,7 @@ export function useAgentSessions({
   refresh,
   storage,
   enabled = true,
+  everyone = false,
 }: UseAgentSessionsOptions) {
   const store = useMemo(() => storage ?? tabStorage(), [storage]);
   const key = agentUid ? currentSessionKey(agentUid) : '';
@@ -179,7 +190,7 @@ export function useAgentSessions({
     let live = true;
     setLoading(true);
     const reads: Promise<void>[] = [
-      client.list().then(
+      (everyone ? client.list({ everyone: true }) : client.list()).then(
         listed => {
           if (!live) {
             return;
@@ -200,11 +211,14 @@ export function useAgentSessions({
             }
           }
           if (!next) {
+            // Unsaid, the current one is the caller's own: another person's is joined only when asked.
+            const own = listed.filter(each => each.joinable !== true);
+            const owned = new Set(own.map(each => each.sessionUid));
             const remembered = kept();
             next =
-              remembered && uids.has(remembered)
+              remembered && owned.has(remembered)
                 ? remembered
-                : (listed[0]?.sessionUid ?? '');
+                : (own[0]?.sessionUid ?? '');
           }
           if (next !== before) {
             keep(next);
@@ -242,7 +256,18 @@ export function useAgentSessions({
     return () => {
       live = false;
     };
-  }, [enabled, agentUid, client, ended, requested, refresh, round, keep, kept]);
+  }, [
+    enabled,
+    agentUid,
+    client,
+    ended,
+    requested,
+    refresh,
+    round,
+    keep,
+    kept,
+    everyone,
+  ]);
 
   const again = useCallback(() => setRound(value => value + 1), []);
 
@@ -389,6 +414,9 @@ export function useAgentSessions({
     ended: endedSessions,
     /** The current live session's uid; `''` when the agent has none. */
     current,
+    /** Whether the current session is another person's, joined by the agent's owner. */
+    currentJoined:
+      sessions.find(each => each.sessionUid === current)?.joinable === true,
     /** The ended conversation open as a transcript, if one is. */
     transcript,
     /** The address being read as a transcript, while it is. */

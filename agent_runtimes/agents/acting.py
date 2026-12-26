@@ -33,6 +33,14 @@ it through `acting_token` as any session does — Gmail and the gateway's
 servers in the person's name alike. A token given is the only one that
 session acts with: ended, nothing more is reached in their name, and IAM is
 never asked with the owner's key in its place.
+
+**A person asked over A2A with their own key**: a key granted
+to the agent's A2A route, minted with the person as its subject, whose
+``datalayer_connection`` detail covers a server in each user's name
+(:func:`covered_over_a2a`), reaches that server itself for that turn: IAM is
+asked no acting grant, and the gateway decides each call for that person.
+The key is held in the turn's toolset's header only: never logged, never
+kept here, never given to the model or a child process.
 """
 
 from __future__ import annotations
@@ -49,12 +57,19 @@ logger = logging.getLogger(__name__)
 __all__ = [
     "ACTING_TOKEN_HEADER",
     "REFRESH_MARGIN_SECONDS",
+    "CONNECTION_DETAIL",
     "acting_token",
+    "catalogue_connections",
+    "connection_acts_as",
+    "connection_server",
+    "covered_over_a2a",
     "forget_acting",
     "given",
+    "only_in_users_name",
     "person_woken_for",
     "remember_servers_in_users_name",
     "servers_in_users_name",
+    "tools_in_users_name",
     "use_iam",
 ]
 
@@ -67,6 +82,9 @@ REFRESH_MARGIN_SECONDS = 120
 #: agent id -> the gateway's servers its agent reaches in each user's name.
 _IN_USERS_NAME: dict[str, frozenset[str]] = {}
 
+#: agent id -> server -> the tools its connections in each user's name offer (`only`).
+_ONLY: dict[str, dict[str, tuple[str, ...]]] = {}
+
 #: (person's token digest, deployment) -> {"token", "expires_at"}. Process memory only.
 _HELD: dict[tuple[str, str], dict[str, Any]] = {}
 
@@ -76,27 +94,114 @@ def _id_of(ref: str) -> str:
     return base if base and "." in version else str(ref)
 
 
+def _field(connection: Any, *keys: str) -> Any:
+    for key in keys:
+        value = (
+            connection.get(key)
+            if isinstance(connection, Mapping)
+            else getattr(connection, key, None)
+        )
+        if value is not None:
+            return value
+    return None
+
+
+def connection_acts_as(connection: Any) -> str:
+    """In whose name a connection (a model or its dict) acts: ``owner`` when it says nothing."""
+    value = _field(connection, "acts_as", "as")
+    return str(getattr(value, "value", value) or "owner")
+
+
+def connection_server(connection: Any) -> str:
+    """The server a connection (a model, its dict or a ref) reaches, without its version."""
+    if isinstance(connection, str):
+        return _id_of(connection)
+    return _id_of(str(_field(connection, "server") or ""))
+
+
+def _on_the_gateway_in_users_name(connections: Iterable[Any] | None) -> list[Any]:
+    from agent_runtimes.mcp.datalayer_gateway import gateway_query
+
+    return [
+        connection
+        for connection in connections or ()
+        if connection_acts_as(connection) == "user"
+        and connection_server(connection)
+        and gateway_query(connection_server(connection)) is not None
+    ]
+
+
+def only_in_users_name(connections: Iterable[Any] | None) -> frozenset[str]:
+    """The gateway's servers an agent connects to in each user's name and never in its owner's.
+
+    The runtime starts no process for them and is given no key for them: each
+    run reaches them with the token of who asks (`toolsets_for_the_run`).
+    """
+    listed = list(connections or ())
+    owners = {
+        connection_server(connection)
+        for connection in listed
+        if connection_acts_as(connection) != "user"
+    }
+    return (
+        frozenset(
+            connection_server(connection)
+            for connection in _on_the_gateway_in_users_name(listed)
+        )
+        - owners
+    )
+
+
+def catalogue_connections(agent_id: str | None) -> list[Any]:
+    """The connections of a catalogue agent, flat over what it extends; none for an id it lacks."""
+    if not agent_id:
+        return []
+    from agentspecs import agents as spec
+
+    found = spec.get_agent(str(agent_id))
+    if found is None:
+        return []
+    return list(spec.resolve_agent(found).mcp_servers)
+
+
 def remember_servers_in_users_name(
     agent_id: str, connections: Iterable[Any] | None
 ) -> None:
-    """Keep which of an agent's connections reach the gateway in each user's name; none forgets."""
-    from agent_runtimes.mcp.datalayer_gateway import gateway_query
+    """Keep which of an agent's connections reach the gateway in each user's name; none forgets.
 
-    servers = frozenset(
-        _id_of(connection.server)
-        for connection in connections or ()
-        if getattr(connection, "acts_as", "owner") == "user"
-        and gateway_query(_id_of(connection.server)) is not None
-    )
+    With them, the tools each may offer (its ``only``): none kept is every tool.
+    """
+    users = _on_the_gateway_in_users_name(connections)
+    servers = frozenset(connection_server(connection) for connection in users)
+    only: dict[str, tuple[str, ...]] = {}
+    unrestricted: set[str] = set()
+    for connection in users:
+        server = connection_server(connection)
+        patterns = tuple(str(pattern) for pattern in _field(connection, "only") or ())
+        if not patterns:
+            unrestricted.add(server)
+        else:
+            only[server] = (*only.get(server, ()), *patterns)
     if servers:
         _IN_USERS_NAME[agent_id] = servers
+        _ONLY[agent_id] = {
+            server: patterns
+            for server, patterns in only.items()
+            if server not in unrestricted
+        }
     else:
         _IN_USERS_NAME.pop(agent_id, None)
+        _ONLY.pop(agent_id, None)
 
 
 def servers_in_users_name(agent_id: str | None) -> frozenset[str]:
     """The gateway's servers the agent an agent extends reaches in each user's name."""
     return _IN_USERS_NAME.get(agent_id or "", frozenset())
+
+
+def tools_in_users_name(agent_id: str | None) -> dict[str, tuple[str, ...]]:
+    """Of those servers, the tools each may offer (its connections' ``only``); unlisted, every tool."""
+    return dict(_ONLY.get(agent_id or "", {}))
 
 
 def forget_acting() -> None:
@@ -201,6 +306,93 @@ def given(
         raise ValueError("The token given naming the agent has ended.")
     key = (hashlib.sha256(bearer.encode()).hexdigest(), deployment_uid)
     _HELD[key] = {"token": token, "expires_at": expires_at, "given": True}
+
+
+#: The detail of a key naming a connection it reaches (`datalayer_common.authorization_details`).
+CONNECTION_DETAIL = "datalayer_connection"
+
+
+def _details_of(claims: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """A token's ``authorization_details``, as a list or as the JSON string IAM may write."""
+    details = claims.get("authorization_details")
+    if isinstance(details, str):
+        try:
+            details = json.loads(details)
+        except ValueError:
+            return []
+    return [
+        detail
+        for detail in (details if isinstance(details, list) else ())
+        if isinstance(detail, Mapping)
+    ]
+
+
+def covered_over_a2a(bearer: Optional[str], servers: Iterable[str]) -> frozenset[str]:
+    """
+    The servers in each user's name a person's own key, granted to an A2A
+    route this runtime serves, reaches with itself.
+
+    A person asked over A2A with a key granted to the agent's route — a task
+    grant's token IAM minted with them as its subject, its task one of this
+    runtime's route (`a2a.task_prefix`), as the gate admitted it — is asked
+    no acting grant of IAM, which refuses one for such a token: the gateway
+    is reached with that key itself, and decides each call for that person.
+    Only for a server its ``datalayer_connection`` detail ``as: owner``
+    covers: the gateway's own (``datalayer``) covers each of its toolsets,
+    another names one. On a person's own task token, ``owner`` is that
+    person.
+
+    Parameters
+    ----------
+    bearer : str | None
+        The token the run's request carries.
+    servers : Iterable[str]
+        The gateway's servers the agent reaches in each user's name.
+
+    Returns
+    -------
+    frozenset[str]
+        Those the key covers; none for any other token: a person's own
+        session's, a deployment's principal, a visitor's, a key for another
+        route, one ended, or one whose details reach nothing in that name.
+    """
+    servers = frozenset(servers)
+    if not bearer or not servers:
+        return frozenset()
+    try:
+        claims = _claims_of(bearer)
+    except ValueError:
+        return frozenset()
+    subject = str(claims.get("sub") or "").strip()
+    if not subject or not str(claims.get("task_grant_uid") or "").strip():
+        return frozenset()
+    from agent_runtimes.agents.a2a import served_apps, task_prefix
+    from agent_runtimes.agents.visitors import is_anonymous_audience
+
+    if is_anonymous_audience(claims):
+        return frozenset()
+    agent_uid = str(claims.get("agent_uid") or "").strip()
+    if agent_uid and agent_uid == subject:
+        # An agent's own principal: nobody's own key.
+        return frozenset()
+    task = str(claims.get("task_id") or "")
+    if not any(task.startswith(task_prefix(app)) for app in served_apps()):
+        return frozenset()
+    try:
+        expires_at = float(claims.get("exp") or 0)
+    except (TypeError, ValueError):
+        return frozenset()
+    if expires_at <= time.time():
+        return frozenset()
+    from agent_runtimes.mcp.datalayer_gateway import GATEWAY_SERVER_IDS
+
+    covered: set[str] = set()
+    for detail in _details_of(claims):
+        if detail.get("type") != CONNECTION_DETAIL or detail.get("as") != "owner":
+            continue
+        named = _id_of(str(detail.get("server") or ""))
+        covered |= servers if named in GATEWAY_SERVER_IDS else servers & {named}
+    return frozenset(covered)
 
 
 async def _ask_iam(deployment_uid: str, bearer: str) -> Optional[dict[str, Any]]:

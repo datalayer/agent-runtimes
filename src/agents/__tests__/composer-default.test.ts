@@ -33,7 +33,7 @@ const leftOut = (app: AgentSpec): AgentSpec => ({
   interface: { ...app.interface, composerPortalDisabled: true },
 });
 
-const research = (): AgentSpec => AGENT_CATALOGUE['web-research'];
+const research = (): AgentSpec => AGENT_CATALOGUE['web-investigator'];
 
 describe('the Composer’s button, every agent’s', () => {
   it('is drawn for an agent that does not list it, last', () => {

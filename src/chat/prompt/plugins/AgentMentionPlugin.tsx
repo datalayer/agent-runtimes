@@ -353,7 +353,11 @@ export function AgentMentionPlugin({
       ),
       editor.registerCommand(
         KEY_ESCAPE_COMMAND,
-        () => {
+        (event: KeyboardEvent) => {
+          // Taken, and said so: whatever holds the prompt (the floating
+          // assistant's balloon, a dialog) closes on an Escape nobody took,
+          // and this one only closes the menu.
+          event?.preventDefault();
           setQuery(null);
           return true;
         },

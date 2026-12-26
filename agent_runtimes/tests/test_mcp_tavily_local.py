@@ -111,7 +111,7 @@ async def test_a_codemode_registry_has_tavily_s_tools_when_the_key_is_there(
     ]
 
 
-@pytest.mark.parametrize("agent_id", ["crawler", "web-researcher-codemode-demo"])
+@pytest.mark.parametrize("agent_id", ["crawler", "web-investigator"])
 def test_an_agent_that_names_it_starts_it_with_the_key_and_without_it_otherwise(
     agent_id: str,
 ) -> None:
@@ -192,7 +192,7 @@ async def test_a_tavily_only_codemode_agent_without_the_key_reaches_no_server(
 def test_serve_with_an_agent_leaves_tavily_out_without_the_key_and_says_so(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The process's own agent (``serve --agent-id``) leaves out what a created one does."""
+    """The process's own agent (``run --agent-id``) leaves out what a created one does."""
     from agent_runtimes.app import startup_left_out
 
     monkeypatch.delenv("TAVILY_API_KEY", raising=False)

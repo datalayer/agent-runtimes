@@ -324,6 +324,7 @@ export function publicLibraryTools(): FrontendToolDefinition[] {
         required: ['uid'],
         additionalProperties: false,
       },
+      annotations: { consequentialHint: true },
       handler: args => publishItem(args as unknown as PublishArgs),
     },
   ];

@@ -22,13 +22,20 @@ tags and a lazy import), and placed in a group of the menu by
 
 Every example shows the runtime selector in the header — *Browser* (Python and
 the agent loop in the page), *Local* (the local agent-runtimes server and
-Jupyter server), *Jupyter* (an anonymous Jupyter server, no agent) and
+Jupyter server), *Jupyter (disabled)* (the Jupyter server on core1) and
 *Datalayer* (a runtime on Datalayer, once signed in) — and runs where it says:
 an example reads the choice (`useRuntimeTargetStore`) and brings no selector
 of its own. A target an example cannot run on stays in the selector, disabled,
 why in its tooltip (`unavailableTargets` in its registry entry): the *AI
-Agent* and *Agent Computer* have no Browser or Jupyter target, since
+Agent* and *Agent Computer* have no Browser target, since
 an agent needs an agent-runtimes server or a Datalayer runtime.
+
+Code runs in three places: in the page (Pyodide), on a local Jupyter server,
+or on a cloud runtime. The Jupyter server on core1 is disabled: its entry
+stays in the selector, in its place, greyed and named *Jupyter (disabled)*;
+it cannot be chosen and nothing connects to it. The same holds for the
+sandbox switch of an agent workspace (`SANDBOX_TARGETS`): a host that names
+it as its target is refused with the reason.
 
 ## The page never scrolls
 
@@ -85,7 +92,7 @@ drawn by [`Agent`](./agent.mdx):
 
 - **what** it shows: an agent spec written in the page (Web Research of the
   catalogue, under another name, with a presentation of its own), or the catalogue's
-  `web-research` by its id;
+  `web-investigator` by its id;
 - **where** it runs: where the examples' header says, with no selector of
   its own: *Local* is the local agent-runtimes server (`runsOn: { kind: 'server' }`,
   on :8765), *Datalayer* a runtime launched on Datalayer

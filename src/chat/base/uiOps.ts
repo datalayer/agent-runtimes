@@ -18,7 +18,10 @@
  * - everything else to the messages (`withUiOp`): a display under a message
  *   (`data.message_id`) kept on it (`ChatMessage.displays`) and drawn by the
  *   renderer a plugin contributed for its type; a `meta` op's `author` the
- *   message's voice; a `remove` of a message's id the message gone.
+ *   message's voice; a `remove` of a message's id the message gone;
+ * - a `meta` op that says a message (`said`, `saidOf`) to the conversation:
+ *   what another person in the session posted, and the agent's answer to
+ *   them, told to everybody connected as their turn ends.
  *
  * An op about a message that has not arrived on the run stream yet — the
  * two are separate connections — waits until it has (`placeable`). A press
@@ -39,7 +42,8 @@ import {
   type UiModel,
   type UiOp,
 } from '@datalayer/reactor/ui';
-import type { MessageSpeaker } from '../../types/messages';
+import { messageAuthorOf } from '../../portable/authors';
+import type { MessageAuthor, MessageSpeaker } from '../../types/messages';
 import { elementOfDisplay, type AgentElementChange } from './agentElement';
 import { isStepDisplay, stepOfDisplay, type AgentStep } from './agentStep';
 import { windowMessageOf } from './agentWindow';
@@ -178,11 +182,69 @@ export function withUiOp<T extends WithDisplays>(items: T[], op: UiOp): T[] {
   }
 }
 
+/** The key of a `meta` op's body that says a message a turn added. */
+export const SAID_KEY = 'said';
+
+/**
+ * A message a turn of the session added, as the runtime tells everybody
+ * connected to it once the turn ended (`meta` op `{said, by}`): the person's
+ * message with its author, or the agent's answer. `by` is the uid of who
+ * posted the turn (`''` for nobody the runtime names): they have its
+ * messages from their own run already.
+ */
+export interface SaidMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  /** Who wrote a person's message; `null` for none (and on an answer). */
+  author: MessageAuthor | null;
+  by: string;
+}
+
+/**
+ * The message a `meta` op says (`{said, by}`), or `null` for a `meta` op
+ * that says something else (a message's `author`) or any other op.
+ *
+ * Throws for a said message that is not one: no id, not the op's, a role
+ * but the person's or the assistant's, no words, no `by`.
+ */
+export function saidOf(op: UiOp): SaidMessage | null {
+  if (op.op !== 'meta' || !(SAID_KEY in op.body)) {
+    return null;
+  }
+  const said = op.body[SAID_KEY];
+  const by = op.body.by;
+  const { id, role, content, author } =
+    said && typeof said === 'object' && !Array.isArray(said)
+      ? (said as Record<string, unknown>)
+      : ({} as Record<string, unknown>);
+  if (
+    typeof id !== 'string' ||
+    !id ||
+    id !== op.id ||
+    (role !== 'user' && role !== 'assistant') ||
+    typeof content !== 'string' ||
+    typeof by !== 'string'
+  ) {
+    throw new Error(
+      `A meta op says ${JSON.stringify(op.body)}: not a message said`,
+    );
+  }
+  return {
+    id,
+    role,
+    text: content,
+    author: role === 'user' ? messageAuthorOf(author) : null,
+    by,
+  };
+}
+
 /** Where an op goes (`routeUiOp`). */
 export type RoutedUiOp =
   | { to: 'window'; data: unknown }
   | { to: 'step'; step: AgentStep }
   | { to: 'element'; change: AgentElementChange }
+  | { to: 'said'; said: SaidMessage }
   | { to: 'messages'; op: UiOp };
 
 /**
@@ -237,6 +299,12 @@ export function routeUiOp(
         };
       }
       return { routed: { to: 'messages', op }, steps };
+    }
+    case 'meta': {
+      const said = saidOf(op);
+      return said
+        ? { routed: { to: 'said', said }, steps }
+        : { routed: { to: 'messages', op }, steps };
     }
     default:
       return { routed: { to: 'messages', op }, steps };

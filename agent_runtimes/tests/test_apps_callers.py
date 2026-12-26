@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from typing import Any, List
+from typing import Any, Dict, List, Optional, Tuple
 
 import jwt
 import pytest
@@ -38,15 +38,20 @@ def token(**claims: Any) -> str:
 
 
 class Platform:
-    """IAM and Spacer, as the runtime sees them: an answer per address."""
+    """IAM and Spacer, as the runtime sees them: an answer per address,
+    IAM's whoami with the person's ``profile``.
+    """
 
-    def __init__(self, status: int = 200):
+    def __init__(self, status: int = 200, profile: Optional[Dict[str, Any]] = None):
         self.status = status
+        self.profile = profile or {}
         self.asked: List[str] = []
 
-    async def __call__(self, url: str, bearer: str) -> int:
+    async def __call__(self, url: str, bearer: str) -> Tuple[int, Dict[str, Any]]:
         self.asked.append(url)
-        return self.status
+        if self.status != 200 or not url.endswith("/whoami"):
+            return self.status, {}
+        return self.status, {"success": True, "profile": dict(self.profile)}
 
 
 @pytest.fixture(autouse=True)
@@ -65,6 +70,18 @@ def test_a_person_is_whom_iam_accepts_and_is_asked_once() -> None:
     assert (caller.kind, caller.uid) == ("person", "u1")
     asyncio.run(verifier.verify(person))
     assert platform.asked == ["http://iam/api/iam/v1/whoami"]
+
+
+def test_a_persons_emoji_is_what_iams_whoami_says_of_them() -> None:
+    """Their token carries no emoji: IAM's whoami, asked as the token is
+    verified, says the one they chose (``profile.emoji_s``), none as ``""``."""
+    chose = CallerVerifier(fetch=Platform(profile={"uid": "u1", "emoji_s": "🦊"}))
+    assert asyncio.run(chose.verify(token(sub="u1"))).emoji == "🦊"
+    none = CallerVerifier(fetch=Platform(profile={"uid": "u2"}))
+    assert asyncio.run(none.verify(token(sub="u2"))).emoji == ""
+    # A token's own claim is never read for it.
+    claimed = token(sub="u3", user={"handle": "u3", "emoji": "🐍"})
+    assert asyncio.run(none.verify(claimed)).emoji == ""
 
 
 def test_a_principals_own_token_is_a_principal_never_a_person() -> None:
@@ -134,11 +151,13 @@ def test_a_task_grants_token_is_refused_once_its_grant_no_longer_stands() -> Non
 def test_an_embed_token_is_whom_spacer_accepts_for_its_application() -> None:
     platform = Platform()
     verifier = CallerVerifier(fetch=platform)
-    embed = token(sub="owner", aud=AGENT_EMBED_AUDIENCE, agentspec_uid="web-research")
-    caller = asyncio.run(verifier.verify(embed, "web-research"))
-    assert (caller.kind, caller.agentspec_uid) == ("embed", "web-research")
+    embed = token(
+        sub="owner", aud=AGENT_EMBED_AUDIENCE, agentspec_uid="web-investigator"
+    )
+    caller = asyncio.run(verifier.verify(embed, "web-investigator"))
+    assert (caller.kind, caller.agentspec_uid) == ("embed", "web-investigator")
     assert platform.asked == [
-        "http://spacer/api/spacer/v1/agents/web-research/embedded"
+        "http://spacer/api/spacer/v1/agents/web-investigator/embedded"
     ]
     with pytest.raises(CallerRefused, match="another agent"):
         asyncio.run(verifier.verify(embed, "inbox-triage"))
@@ -151,13 +170,13 @@ def test_an_embed_token_says_its_visit_and_what_it_may_do() -> None:
     claims = {
         "sub": "owner",
         "aud": AGENT_EMBED_AUDIENCE,
-        "agentspec_uid": "web-research",
+        "agentspec_uid": "web-investigator",
     }
     named = token(**claims, jti="t-1", visit="v-9", scope="read decide session")
-    caller = asyncio.run(verifier.verify(named, "web-research"))
+    caller = asyncio.run(verifier.verify(named, "web-investigator"))
     assert (caller.visit, caller.scopes) == ("v-9", ("read", "decide", "session"))
     unnamed = token(**claims, jti="t-2")
-    caller = asyncio.run(verifier.verify(unnamed, "web-research"))
+    caller = asyncio.run(verifier.verify(unnamed, "web-investigator"))
     assert (caller.visit, caller.scopes) == ("t-2", ())
 
 
@@ -241,9 +260,9 @@ def test_the_small_rules() -> None:
     assert origin_allowed("http://127.0.0.1:8765", ())
 
 
-WEB_RESEARCH = {
+WEB_INVESTIGATOR = {
     "schema": "agent/v1",
-    "id": "web-research",
+    "id": "web-investigator",
     "name": "Web research",
     "kind": "chat",
     "extends": "crawler:0.0.1",
@@ -277,28 +296,28 @@ def run(app: dict) -> None:
 
 
 def test_a_remote_call_without_a_token_is_refused(remote: Any) -> None:
-    run(WEB_RESEARCH)
+    run(WEB_INVESTIGATOR)
     for method, path in (
         ("post", "/api/v1/agents/configure"),
         ("get", "/api/v1/agents"),
         ("get", "/api/v1/agents/current"),
     ):
         response = getattr(remote, method)(
-            path, **({"json": {"app": WEB_RESEARCH}} if method == "post" else {})
+            path, **({"json": {"app": WEB_INVESTIGATOR}} if method == "post" else {})
         )
         assert response.status_code == 401, path
     assert remote.platform.asked == []
 
 
 def test_a_person_reads_and_an_embed_cannot_configure(remote: Any) -> None:
-    run(WEB_RESEARCH)
+    run(WEB_INVESTIGATOR)
     person = {"Authorization": f"Bearer {token(sub='u1')}"}
     assert (
         remote.get("/api/v1/agents/current", headers=person).json()["id"]
-        == "web-research"
+        == "web-investigator"
     )
     embed = {
-        "Authorization": f"Bearer {token(sub='u1', aud=AGENT_EMBED_AUDIENCE, agentspec_uid='web-research')}"
+        "Authorization": f"Bearer {token(sub='u1', aud=AGENT_EMBED_AUDIENCE, agentspec_uid='web-investigator')}"
     }
     assert (
         remote.post(
@@ -308,7 +327,9 @@ def test_a_person_reads_and_an_embed_cannot_configure(remote: Any) -> None:
     )
     assert (
         remote.post(
-            "/api/v1/agents/configure", headers=embed, json={"agentspec": WEB_RESEARCH}
+            "/api/v1/agents/configure",
+            headers=embed,
+            json={"agentspec": WEB_INVESTIGATOR},
         ).status_code
         == 403
     )
@@ -326,7 +347,7 @@ def test_a_page_elsewhere_cannot_reach_a_local_runtime_through_the_browser(
         response = local.post(
             "/api/v1/agents/configure",
             headers=hostile,
-            json={"agentspec": WEB_RESEARCH},
+            json={"agentspec": WEB_INVESTIGATOR},
         )
         assert response.status_code == 403
         assert (
@@ -343,8 +364,8 @@ def test_an_application_configured_while_a_token_is_checked_is_not_answered_for(
 ) -> None:
     from agent_runtimes.agents.loading import load_agent
 
-    run(WEB_RESEARCH)
-    other = load_agent({**WEB_RESEARCH, "id": "other-app", "name": "Another"})
+    run(WEB_INVESTIGATOR)
+    other = load_agent({**WEB_INVESTIGATOR, "id": "other-app", "name": "Another"})
     verify = callers.VERIFIER.verify
 
     async def slow(token: str, agentspec_uid: str = "") -> Any:
@@ -355,11 +376,11 @@ def test_an_application_configured_while_a_token_is_checked_is_not_answered_for(
 
     monkeypatch.setattr(callers.VERIFIER, "verify", slow)
     embed = {
-        "Authorization": f"Bearer {token(sub='u1', aud=AGENT_EMBED_AUDIENCE, agentspec_uid='web-research')}"
+        "Authorization": f"Bearer {token(sub='u1', aud=AGENT_EMBED_AUDIENCE, agentspec_uid='web-investigator')}"
     }
     assert (
         remote.get("/api/v1/agents/current", headers=embed).json()["id"]
-        == "web-research"
+        == "web-investigator"
     )
 
 
@@ -370,7 +391,7 @@ def test_a_public_application_answers_nobody_without_a_token(
     visitor's token: no runtime answers a caller who says nobody."""
     run(
         {
-            **WEB_RESEARCH,
+            **WEB_INVESTIGATOR,
             "deployment": {
                 "hosted": {"visibility": "public"},
                 "embedded": {"origins": ["https://shop.example"]},
@@ -388,7 +409,7 @@ def test_a_public_application_answers_nobody_without_a_token(
     )
     assert (
         remote.post(
-            "/api/v1/agents/configure", json={"agentspec": WEB_RESEARCH}
+            "/api/v1/agents/configure", json={"agentspec": WEB_INVESTIGATOR}
         ).status_code
         == 401
     )

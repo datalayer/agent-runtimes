@@ -47,6 +47,8 @@ export function agentBundleTools(
       description: entry.description,
       parameters: entry.parameters ?? NO_ARGUMENTS,
       location: 'frontend' as const,
+      ...(entry.annotations ? { annotations: entry.annotations } : {}),
+      ...(entry.webmcp !== undefined ? { webmcp: entry.webmcp } : {}),
       handler: async (args: Record<string, unknown>) => {
         if (!reactor) {
           throw new Error(

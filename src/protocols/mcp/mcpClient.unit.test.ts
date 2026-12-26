@@ -173,4 +173,26 @@ describe('McpClient: a server of the SDK answering the fixture', () => {
       await server.close();
     }
   });
+
+  it('lists the tools as the server lists them, and says its instructions', async () => {
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const server = new Server(fixture.server, {
+      capabilities: { tools: {} },
+      instructions: 'Paths are relative to the folder.',
+    });
+    server.setRequestHandler(ListToolsRequestSchema, () =>
+      ListToolsResultSchema.parse(fixture.tools.wire),
+    );
+    await server.connect(serverSide);
+    const client = await McpClient.connect({ transport: clientSide });
+    try {
+      expect(await client.listToolDefinitions()).toEqual(
+        ListToolsResultSchema.parse(fixture.tools.wire).tools,
+      );
+      expect(client.instructions).toBe('Paths are relative to the folder.');
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
 });

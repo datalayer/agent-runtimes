@@ -13,6 +13,7 @@ host's approval surface. No token, Session JWT or device code in any answer.
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -144,9 +145,10 @@ def _no_secret(said: list[Any]) -> None:
         "device_code",
         "refresh_token",
         "Poppy-Session",
-        "eyJ",
     ):
         assert secret not in text, secret
+    # A signed token: its header, a dot, its claims. Three letters alone turn up in a random reference.
+    assert not re.search(r"eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}", text)
 
 
 @pytest.mark.asyncio

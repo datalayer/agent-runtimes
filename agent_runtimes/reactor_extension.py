@@ -52,15 +52,16 @@ COMMAND_GROUPS: tuple[str, ...] = (
     "agent_runtimes.commands.agent_nodes",
     "agent_runtimes.commands.agentcore",
     "agent_runtimes.commands.benchmarks",
+    "agent_runtimes.commands.conformance",
     "agent_runtimes.commands.console",
     "agent_runtimes.commands.envs",
-    "agent_runtimes.commands.evals",
     "agent_runtimes.commands.events",
     "agent_runtimes.commands.executions",
     "agent_runtimes.commands.harness",
     "agent_runtimes.commands.kagent",
     "agent_runtimes.commands.mcp",
     "agent_runtimes.commands.memory",
+    "agent_runtimes.commands.permissions",
     "agent_runtimes.commands.plugins",
     "agent_runtimes.commands.pools",
     "agent_runtimes.commands.ray",
@@ -71,8 +72,32 @@ COMMAND_GROUPS: tuple[str, ...] = (
     "agent_runtimes.commands.sessions",
     "agent_runtimes.commands.snapshots",
     "agent_runtimes.commands.specs",
+    "agent_runtimes.commands.stages",
     "agent_runtimes.commands.tool_approvals",
 )
+
+
+#: The entry-point group the `agent` CLI reads for commands other
+#: distributions add to it: `agent ready …` comes from agent-ready this way.
+#: Not `datalayer.cli`: this package is in that one, and `agent` would then
+#: contain itself.
+AGENT_CLI_GROUP = "agent.cli"
+
+
+def register_agent_cli_plugins(cli: typer.Typer) -> list[str]:
+    """Add to the `agent` CLI the commands installed plugins bring.
+
+    A distribution advertises a reactor plugin under ``agent.cli``; its
+    ``provide_cli(cli)`` adds its command group. Returns the names of the
+    plugins that added something. One that fails is skipped with a warning
+    (the reactor's rule): a broken extension never costs the command line.
+    """
+    from reactor import PluginPlatform
+    from reactor.cli import extend
+
+    platform = PluginPlatform()
+    platform.discover(AGENT_CLI_GROUP)
+    return extend(cli, platform)
 
 
 class AgentRuntimesCliExtension:
@@ -103,7 +128,7 @@ class AgentRuntimesCliExtension:
 
 
 def run_agent_cli(ctx: typer.Context) -> None:
-    """`datalayer agent …` is `agent …`: its workspace, `serve`, `chat`, `exec`
+    """`datalayer agent …` is `agent …`: its workspace, `run`, `chat`, `exec`
     and every other command, with its own options and help.
 
     Loaded when it runs, not when the host starts: the agent CLI's top imports

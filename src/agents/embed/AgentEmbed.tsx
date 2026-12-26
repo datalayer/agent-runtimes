@@ -191,6 +191,7 @@ export function AgentEmbed({
       preset.promptPlacement,
       preset.autoFocusPrompt,
       preset.suggestionLabels,
+      JSON.stringify(preset.emptyState ?? {}),
       preset.fullScreenTopOffset,
       preset.showAgentVariants,
       preset.agentSummary,

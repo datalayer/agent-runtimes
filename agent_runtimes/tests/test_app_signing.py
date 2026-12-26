@@ -248,8 +248,8 @@ def test_a_person_is_named_from_the_token_iam_accepted_and_never_by_uid(
     assert person_name({"sub": "u-ana", "user": {"handle": "ana"}}) == ""
     assert person_name({"sub": "u-ana"}) == ""
 
-    async def iam(url: str, bearer: str) -> int:
-        return 200
+    async def iam(url: str, bearer: str) -> Tuple[int, Dict[str, Any]]:
+        return 200, {"profile": {"uid": "u-ana"}}
 
     token = jwt.encode(
         {"exp": int(time.time()) + 3600, **claims}, "s" * 32, algorithm="HS256"

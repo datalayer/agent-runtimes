@@ -110,7 +110,9 @@ def test_the_gateway_is_reached_with_the_books_key_in_a_battle(
     _given(monkeypatch)
     seen: list[dict[str, str]] = []
     monkeypatch.setattr(
-        datalayer_gateway, "tracing_client", lambda headers: seen.append(headers)
+        datalayer_gateway,
+        "tracing_client",
+        lambda headers, **_kwargs: seen.append(headers),
     )
     monkeypatch.delenv("DATALAYER_MCP_SERVER_URL", raising=False)
     process = [SimpleNamespace(id="chart"), SimpleNamespace(id="odoo-accounting")]

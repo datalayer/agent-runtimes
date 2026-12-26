@@ -59,8 +59,8 @@ def go_on_command(address: str) -> List[str]:
 
 
 def _go_on_at_exit(arguments: List[str]) -> None:
-    """Once the prompt has ended and its runtime is stopped or given back,
-    this process becomes `agent --resume <address>`.
+    """Once the prompt has ended — its server on this machine stopped, its
+    runtime on Datalayer left running — this process becomes `agent --resume <address>`.
     """
     atexit.register(lambda: os.execvp(sys.argv[0], [sys.argv[0], *arguments]))
 
@@ -218,10 +218,12 @@ async def execute(
     )
     runtime = getattr(tux, "cloud_runtime", None)
     if runtime:
-        # Its runtime on Datalayer is given back as the prompt ends.
-        from agent_runtimes.agent.launch import give_back
+        # Its runtime on Datalayer runs on as the prompt ends, without
+        # asking, as after `/pause`: the agent's other sessions are not this
+        # transfer's, and `agent runtimes pause` is the agent's own pause.
+        from agent_runtimes.agent.launch import session_moved
 
-        give_back(str(runtime))
+        session_moved(str(runtime))
     client = getattr(tux, "_agui_client", None)
     if client is not None:
         await client.disconnect()

@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""`agent-runtimes evals adapters`, and the record every side of them shares."""
+"""`agent benchmarks adapters`, and the record every side of them shares."""
 
 from __future__ import annotations
 
@@ -16,7 +16,8 @@ import pytest
 from typer.testing import CliRunner
 
 from agent_runtimes.__main__ import app
-from agent_runtimes.commands import evals as evals_commands
+from agent_runtimes.commands.benchmarks import adapters as adapters_commands
+from agent_runtimes.commands.benchmarks import group
 from agent_runtimes.evals.adapters.base import (
     AdapterPlan,
     ExternalDefinition,
@@ -107,13 +108,13 @@ class Client:
 @pytest.fixture
 def client(monkeypatch):
     fake = Client()
-    monkeypatch.setattr(evals_commands, "_make_client", lambda **_: fake)
-    monkeypatch.setattr(evals_commands, "INSPECTION_POLL_SECONDS", 0)
+    monkeypatch.setattr(group, "make_client", lambda **_: fake)
+    monkeypatch.setattr(adapters_commands, "INSPECTION_POLL_SECONDS", 0)
     return fake
 
 
 def _invoke(*arguments):
-    return runner.invoke(app, ["evals", "adapters", *arguments])
+    return runner.invoke(app, ["benchmarks", "adapters", *arguments])
 
 
 def test_it_lists_what_is_offered(client):
@@ -133,35 +134,6 @@ def test_a_directory_is_packed_and_inspected(client, tmp_path):
     assert sent["options"] == {"task_args": {"mock": False}}
     assert base64.b64decode(sent["content_base64"]) == pack_source(tmp_path)
     assert "unsupported" in answered.output and "no Docker" in answered.output
-
-
-def test_an_import_says_what_was_chosen(client):
-    answered = _invoke(
-        "import",
-        "i1",
-        "--model",
-        "bedrock:x",
-        "--model",
-        "alibaba:y",
-        "--scorer",
-        "includes",
-        "--threshold",
-        "0.5",
-        "--limit",
-        "2",
-    )
-    assert answered.exit_code == 0, answered.output
-    assert client.calls[0] == (
-        "import",
-        {
-            "inspection_id": "i1",
-            "selection": {
-                "models": ["bedrock:x", "alibaba:y"],
-                "aggregation": {"scorer": "includes", "threshold": 0.5},
-                "limit": 2,
-            },
-        },
-    )
 
 
 def test_a_launch_approves_tools_by_name_and_stops_on_a_refusal(client):

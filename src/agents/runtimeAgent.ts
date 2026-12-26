@@ -110,6 +110,9 @@ export async function readRuntimeAgents({
 export const NO_SUCH_AGENT = (agentId: string): string =>
   `The runtime lists no agent ${agentId}.`;
 
+/** The runtime answered, and its agent is not on it yet, or has no ULID yet. */
+class NotThereYet extends Error {}
+
 /**
  * The ULID of the agent named `agentId` on the runtime, under which its
  * sessions are addressed. Throws when the runtime lists no such agent, or
@@ -124,10 +127,10 @@ export async function readAgentUid({
   const entries = await readRuntimeAgents({ baseUrl, token, fetcher });
   const entry = entries.find(each => each.id === agentId);
   if (!entry) {
-    throw new Error(NO_SUCH_AGENT(agentId));
+    throw new NotThereYet(NO_SUCH_AGENT(agentId));
   }
   if (!entry.agentUid) {
-    throw new Error(OLDER_RUNTIME(''));
+    throw new NotThereYet(OLDER_RUNTIME(''));
   }
   return entry.agentUid;
 }
@@ -139,21 +142,34 @@ export type RuntimeSessions = {
   agentUid: string;
   /** Whether the agent keeps its conversations as sessions. */
   capable: boolean;
-  /** The most recently active session, to go on with; `''` when there is none yet. */
+  /** The caller's own most recently active session, to go on with; `''` when there is none yet. */
   held: string;
-  /** The caller's sessions of the agent, most recently active first. */
+  /**
+   * The caller's sessions of the agent, most recently active first; with
+   * `everyone` (the agent's owner), every person's, another's `joinable`.
+   */
   sessions: AgentSessionInfo[];
 };
 
-/** The caller's sessions of an agent, most recently active first (`GET …/api/v1/agents/{agent_uid}/sessions`). */
+/**
+ * The caller's sessions of an agent, most recently active first
+ * (`GET …/api/v1/agents/{agent_uid}/sessions`). With `everyone`, for the
+ * agent's owner alone, every person's (`?everyone=true`): the owner may
+ * join another's and write in it.
+ */
 export async function readAgentSessions({
   baseUrl,
   agentUid,
   token,
+  everyone = false,
   fetcher = fetch,
-}: Asked & { agentUid: string }): Promise<AgentSessionInfo[]> {
+}: Asked & {
+  agentUid: string;
+  everyone?: boolean;
+}): Promise<AgentSessionInfo[]> {
   const base = baseUrl.replace(/\/+$/, '');
-  const listed = await fetcher(`${base}${sessionsPathOf(agentUid)}`, {
+  const query = everyone ? '?everyone=true' : '';
+  const listed = await fetcher(`${base}${sessionsPathOf(agentUid)}${query}`, {
     headers: headersOf(token),
   });
   if (!listed.ok) {
@@ -183,8 +199,13 @@ export async function readRuntimeSessions({
   baseUrl,
   token,
   recordAgentId = '',
+  everyone = false,
   fetcher,
-}: Asked & { recordAgentId?: string }): Promise<RuntimeSessions> {
+}: Asked & {
+  recordAgentId?: string;
+  /** The agent's owner: every person's sessions listed, so one is joined by its address. */
+  everyone?: boolean;
+}): Promise<RuntimeSessions> {
   const entries = await readRuntimeAgents({ baseUrl, token, fetcher });
   const agentId = runtimeAgentAnswering(
     entries.map(entry => entry.id),
@@ -201,13 +222,15 @@ export async function readRuntimeSessions({
     baseUrl,
     agentUid,
     token,
+    everyone,
     fetcher,
   });
   return {
     agentId,
     agentUid,
     capable: true,
-    held: sessions[0]?.sessionUid ?? '',
+    // The caller's own: another person's is gone on with only when named.
+    held: sessions.find(each => each.joinable !== true)?.sessionUid ?? '',
     sessions,
   };
 }
@@ -333,19 +356,27 @@ export type AgentUidFound = { agentUid: string } | { error: string };
 
 /**
  * The ULID of the agent named `agentId` on the runtime at `url`, under which
- * its sessions are addressed; asked once per runtime, agent and token.
- * Undefined while it is asked, and when there is no runtime or no agent to ask for.
+ * its sessions are addressed. A runtime just launched answers before its
+ * agent is on it: asked again until it lists it, and why there is none said
+ * only when it keeps having none; a runtime that refuses, or does not answer,
+ * is said at once. Undefined while it is asked, and when there
+ * is no runtime or no agent to ask for.
  */
 export function useAgentUid({
   url,
   agentId,
   token,
   fetcher,
+  askEveryMs = 3000,
+  askAtMost = 20,
 }: {
   url?: string;
   agentId?: string;
   token?: string | null;
   fetcher?: typeof fetch;
+  /** How often a runtime still coming up is asked again, and how many times before it is said. */
+  askEveryMs?: number;
+  askAtMost?: number;
 }): AgentUidFound | undefined {
   const [found, setFound] = useState<AgentUidFound>();
   const fetchRef = useRef(fetcher);
@@ -365,28 +396,38 @@ export function useAgentUid({
       return undefined;
     }
     let current = true;
-    readAgentUid({
-      baseUrl: url,
-      agentId,
-      token,
-      fetcher: fetchRef.current ?? fetch,
-    }).then(
-      agentUid => {
-        if (current) {
-          setFound({ agentUid });
-        }
-      },
-      error => {
-        if (current) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ask = (attempt: number): void => {
+      readAgentUid({
+        baseUrl: url,
+        agentId,
+        token,
+        fetcher: fetchRef.current ?? fetch,
+      }).then(
+        agentUid => {
+          if (current) {
+            setFound({ agentUid });
+          }
+        },
+        error => {
+          if (!current) {
+            return;
+          }
+          if (error instanceof NotThereYet && attempt < askAtMost) {
+            timer = setTimeout(() => ask(attempt + 1), askEveryMs);
+            return;
+          }
           setFound({
             error: error instanceof Error ? error.message : String(error),
           });
-        }
-      },
-    );
+        },
+      );
+    };
+    ask(1);
     return () => {
       current = false;
+      clearTimeout(timer);
     };
-  }, [url, agentId, token]);
+  }, [url, agentId, token, askEveryMs, askAtMost]);
   return found;
 }

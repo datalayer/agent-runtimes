@@ -122,6 +122,10 @@ describe('the chat, anonymous', () => {
       /const anonymousValidating = Boolean\(\s+anonymousConfig &&\s+visitors &&\s+!visitor\.error &&/,
     );
     expect(CHAT_VIEW).toContain('? ANONYMOUS_WORDS.validating');
+    // The header gives it no line: the key's indicator says it.
+    expect(CHAT_VIEW).toContain(
+      'disableReason={anonymousValidating ? undefined : disabledReason}',
+    );
   });
 
   it('takes a turn each time the agent sets to work', () => {

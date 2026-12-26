@@ -1,0 +1,179 @@
+---
+sidebar_position: 4
+title: WebMCP
+---
+
+# WebMCP
+
+A frontend tool runs in the page: it selects a cell of the notebook on
+screen, reads the document being edited, moves a slide. The chat's agent
+calls it through AG-UI. With WebMCP, the agent of the **browser** the page is
+open in can call it too, while the page is open, without going through a
+runtime.
+
+The tool is defined once. Its name, its description, its JSON Schema and its
+handler are the same for both callers; `webmcp: true` is what offers it to
+the second one.
+
+```tsx
+import { useFrontendTool } from '@datalayer/agent-runtimes/lib/hooks';
+
+useFrontendTool(
+  {
+    name: 'selectNotebookCell',
+    description: 'Select a cell of the notebook on the page, by its index.',
+    parameters: [
+      { name: 'index', type: 'number', description: 'Which cell, from 0.', required: true },
+    ],
+    handler: async ({ index }) => {
+      selectCell(index);
+      return `Cell ${index} is selected.`;
+    },
+    webmcp: true,
+  },
+  [],
+);
+```
+
+WebMCP is a draft of the Web Machine Learning Community Group
+([the specification](https://webmachinelearning.github.io/webmcp/)), shipped
+by Chrome as an origin trial
+([Chrome's guide](https://developer.chrome.com/docs/ai/webmcp/imperative-api)).
+In a browser without it, `webmcp: true` does nothing: the tool works for the
+chat's agent as before, nothing is installed in the browser's place, and
+nothing is logged.
+
+## Turning it on
+
+Per tool, or for every tool at once.
+
+| Where | How | What it does |
+| --- | --- | --- |
+| A tool | `webmcp: true` on its definition (`useFrontendTool`, a `FrontendToolDefinition`, a `ToolDefinition` of `@datalayer/reactor/tools`, a command of an `AgentTools` bundle) | offers that tool |
+| A tool | `webmcp: false` | never offers it, whatever the default |
+| A chat | `<Chat webmcp />`, `<ChatFloating webmcp />` | the default for the tools of that chat that say nothing |
+| An agent's workspace | `<AgentWorkspace webmcp />` | builds its reactor platform with the option |
+| A reactor platform | `buildReactorFromPlugins(plugins, { webmcp: true })` | the default for every chat mounted on it that says nothing |
+
+The default is off everywhere. A chat's own `webmcp` wins over its
+platform's, and a tool's own `webmcp` wins over both.
+
+```tsx
+import { buildReactorFromPlugins } from '@datalayer/reactor';
+import { useReactor } from '@datalayer/reactor/react';
+import { Chat } from '@datalayer/agent-runtimes';
+
+const reactor = buildReactorFromPlugins(plugins, { webmcp: true });
+
+function Page() {
+  useReactor(reactor);
+  const notebookTools = useNotebookTools('my-notebook');
+  return <Chat protocol="ag-ui" agentId="analyst" frontendTools={notebookTools} />;
+}
+```
+
+## Which tools are offered
+
+A default that is on does not offer everything. In this order:
+
+1. A tool with **no handler** in the page, a backend tool, or one that
+   **streams** is never offered.
+2. A tool **a person must approve** is never offered, even with
+   `webmcp: true`: one with `renderAndWaitForResponse`, one with
+   `requiresApproval`, and a document tool whose definition says
+   `config.requiresConfirmation` (the notebook's `insertCell` and
+   `deleteCells`, the document's `insertBlock`, `updateBlock`,
+   `deleteBlocks`, `runBlock` and `runAllBlocks`). A browser's agent has
+   nobody on the page to ask, and the approval is not skipped for it.
+3. A tool that says `webmcp: false` is not offered; one that says
+   `webmcp: true` is.
+4. A tool that says nothing follows the default, **unless it is
+   consequential**: it says `annotations.consequentialHint`, or its name says
+   it deletes, removes, clears, destroys, drops, resets, publishes, pays,
+   purchases, buys, checks out or sends. A consequential tool is offered only
+   when it says `webmcp: true` itself. A tool whose name misleads says
+   `annotations: { consequentialHint: false }`.
+
+### In an embedded agent
+
+An agent embedded on somebody else's page (`<datalayer-agent>` running an
+embedded deployment) does not follow a default. Its owner turns WebMCP on
+tool by tool under *Deploy → Embedded*; the server serves that list, and the
+chat sets `webmcp: true` on the tools it names and `webmcp: false` on every
+other before rule 3 is read. Rules 1 and 2 still hold: a tool a person must
+approve is not offered even when a list names it, and the server refuses to
+keep such a list. See
+[The tools of an embedded agent](../agents/embedding#the-tools-of-an-embedded-agent).
+
+`webMcpExposure(tool, byDefault)` (`tools/webmcp`) answers which rule
+applies to a tool: `exposed`, `off`, `no-handler`, `approval`, `streams`,
+`consequential` or `unnamed` (a name WebMCP refuses: other than 1 to 128
+ASCII letters, digits, `_`, `-` and `.`; or an empty description).
+
+## Annotations
+
+What a tool says of its own effects, in WebMCP's words. They are hints a
+caller reads before it calls; they protect nothing by themselves.
+
+| Annotation | Meaning |
+| --- | --- |
+| `readOnlyHint` | it reads and changes nothing |
+| `untrustedContentHint` | what it answers holds content the page's author did not write: a person's, another site's |
+| `consequentialHint` | what it does is significant or cannot be undone; a browser may ask its person before it calls |
+
+```ts
+const readCell: FrontendToolDefinition = {
+  name: 'notebookReadCell',
+  description: 'Read a cell of the notebook on the page, by its index.',
+  parameters: { type: 'object', properties: { index: { type: 'integer', description: 'Which cell.' } }, required: ['index'] },
+  annotations: { readOnlyHint: true, untrustedContentHint: true },
+  handler: async ({ index }) => readCellAt(index as number),
+};
+```
+
+A definition may also say `outputSchema`, the JSON Schema of what its
+handler returns; left out, any JSON value is announced.
+
+## What a browser's agent gets
+
+- **The same handler.** A call runs the handler the chat runs, with the
+  object the caller sent as its arguments.
+- **What the handler returned**, as it is; the browser serializes it as JSON
+  (a handler that returns nothing answers `null`). A handler that throws
+  fails the call with its error.
+- **While the tool is mounted.** A tool is registered when its chat (or the
+  component that called `useFrontendTool`) mounts and taken back when it
+  unmounts. A registration is kept across renders while the tool's name,
+  description, schema and annotations stay the same, and a call always runs
+  the handler of the current render.
+- **Not in the conversation.** A call by a browser's agent is not a turn of
+  the chat: no card is drawn for it and the chat's agent is not told.
+
+A tool is registered with `window.toolManager.registerTool(tool, { signal })`
+where the browser has it (the specification's draft of 14 December 2026), and
+with `document.modelContext.registerTool(tool, { signal })` otherwise (what
+Chrome documents). One object describes the tool for both: `description`,
+`inputSchema` and `annotations` beside `name`, and the same under
+`naturalLanguageProperties`.
+
+## Checking a page
+
+`agent-ready webmcp-audit <url>` opens the page in a browser and lists the
+tools it registered, each scored on its name, its description and its
+schema. A tool's inputs each want a `description` in its schema. The audit
+also asks for verb-first `snake_case` names (`read_cell`); the tools of this
+package are named in camelCase after their surface (`notebookReadCell`), the
+name the chat's agent calls them by, and are registered under that same name.
+
+## Without React
+
+```ts
+import { registerWebMcpTools } from '@datalayer/agent-runtimes/lib/tools/webmcp';
+
+const takeBack = registerWebMcpTools(tools, { byDefault: true });
+// later
+takeBack();
+```
+
+`useWebMcpTools(tools, byDefault)` and `useWebMcpDefault(explicit?)`
+(`hooks/useWebMcp`) are what the chat itself uses.

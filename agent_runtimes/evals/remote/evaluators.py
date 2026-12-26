@@ -6,9 +6,12 @@
 Implements the common Datalayer evaluators (``equals_expected``, ``equals``,
 ``contains``, ``pass_rate_threshold``) so examples, the CLI, and integrations
 can grade *real* agent outputs instead of fabricating scores. Evaluator names
-mirror the evaluator catalog (see ``agent_runtimes/specs/evals``); unknown names
-degrade gracefully to a skipped record so callers never crash on an unsupported
-evaluator.
+mirror the evaluator catalog (see ``agent_runtimes/specs/evals``). An evaluator
+the runner cannot execute is an error that names it
+(:class:`UnexecutableEvaluatorError`), raised before anything is graded: a case
+is never passed by an evaluator that did not run. Nor by one with nothing to
+compare: a case graded by ``equals_expected`` with no expected output is refused
+the same way (:class:`MissingExpectationError`).
 """
 
 from __future__ import annotations
@@ -17,9 +20,13 @@ import re
 from typing import Any, Callable
 
 from agent_runtimes.evals.common import as_dict
+from agent_runtimes.evals.spec_schema import report_arguments_problem
 
 CaseEvaluator = Callable[[Any, Any, dict[str, Any]], dict[str, Any]]
 ReportEvaluator = Callable[[list[dict[str, Any]], dict[str, Any]], dict[str, Any]]
+
+#: The pass rate a benchmark is held to when `pass_rate_threshold` names none.
+DEFAULT_MIN_PASS_RATE = 0.8
 
 
 def _coerce_text(value: Any) -> str:
@@ -44,7 +51,8 @@ def _evaluate_equals_expected(
     expected_text = _coerce_text(expected).strip()
     output_text = _coerce_text(output).strip()
     if not expected_text:
-        return {"passed": True, "score": 1.0, "reason": "no expected output"}
+        # Graded against nothing, every answer would pass.
+        raise MissingExpectationError(["this case"], evaluators=["equals_expected"])
     passed = output_text == expected_text
     return {
         "passed": passed,
@@ -53,15 +61,13 @@ def _evaluate_equals_expected(
     }
 
 
-def _evaluate_contains(
-    output: Any, expected: Any, arguments: dict[str, Any]
-) -> dict[str, Any]:
-    output_text = _coerce_text(output)
-    case_sensitive = bool(arguments.get("case_sensitive"))
+def _contains_needles(arguments: Any, expected: Any) -> list[str]:
+    """What ``contains`` looks for in the answer.
 
-    # Prefer explicit ``tokens`` (or a single ``substring``/``value``) from the
-    # evaluator arguments; fall back to the case ``expected_output`` text only
-    # when no needles are configured.
+    The evaluator's ``tokens`` (or its single ``substring``/``value``), else
+    the text of the case's expected output; empty ones are left out.
+    """
+    arguments = arguments if isinstance(arguments, dict) else {}
     tokens = arguments.get("tokens")
     if isinstance(tokens, (list, tuple)) and tokens:
         needles = [str(token) for token in tokens]
@@ -71,10 +77,19 @@ def _evaluate_contains(
             needles = [str(single)]
         else:
             needles = [_coerce_text(expected)]
+    return [needle for needle in needles if needle]
 
-    needles = [needle for needle in needles if needle]
+
+def _evaluate_contains(
+    output: Any, expected: Any, arguments: dict[str, Any]
+) -> dict[str, Any]:
+    output_text = _coerce_text(output)
+    case_sensitive = bool(arguments.get("case_sensitive"))
+
+    needles = _contains_needles(arguments, expected)
     if not needles:
-        return {"passed": True, "score": 1.0, "reason": "no expected substring"}
+        # Looking for nothing, every answer would pass.
+        raise MissingExpectationError(["this case"], evaluators=["contains"])
 
     haystack = output_text if case_sensitive else output_text.lower()
     missing = [
@@ -98,8 +113,15 @@ def _evaluate_pass_rate_threshold(
     total = len(case_results)
     passed = sum(1 for case in case_results if case.get("passed"))
     rate = passed / total if total else 0.0
-    min_pass_rate = arguments.get("min_pass_rate", 0.8)
-    threshold = float(min_pass_rate) if isinstance(min_pass_rate, (int, float)) else 0.8
+    problem = report_arguments_problem("pass_rate_threshold", arguments)
+    if problem:
+        return {
+            "passed": False,
+            "score": round(rate, 4),
+            "observed": round(rate, 4),
+            "summary": problem,
+        }
+    threshold = float(arguments.get("min_pass_rate", DEFAULT_MIN_PASS_RATE))
     ok = total > 0 and rate >= threshold
     return {
         "passed": ok,
@@ -482,6 +504,176 @@ REPORT_EVALUATORS: dict[str, ReportEvaluator] = {
 }
 
 
+class UnexecutableEvaluatorError(ValueError):
+    """Evaluators the runner cannot execute, named.
+
+    ``names`` lists them as the spec spelled them.
+    """
+
+    def __init__(self, names: list[str], *, source: str = "") -> None:
+        self.names = sorted(set(names))
+        where = f"{source}: " if source else ""
+        super().__init__(
+            f"{where}{', '.join(self.names)} cannot be executed. "
+            f"Executable case evaluators: {', '.join(sorted(CASE_EVALUATORS))}; "
+            f"report evaluators: {', '.join(sorted(REPORT_EVALUATORS))}."
+        )
+
+
+class MissingExpectationError(UnexecutableEvaluatorError):
+    """Cases graded by an evaluator that has nothing to compare with, named.
+
+    ``equals_expected`` with no expected output, ``contains`` with no tokens
+    and no expected output: compared with nothing, every answer would pass,
+    so such a case cannot be graded. ``cases`` lists the cases by name,
+    ``names`` the evaluators.
+    """
+
+    def __init__(
+        self,
+        cases: list[str],
+        *,
+        source: str = "",
+        evaluators: list[str] | None = None,
+    ) -> None:
+        self.cases = sorted(set(cases))
+        self.names = sorted(set(evaluators or EXPECTATION_EVALUATORS))
+        where = f"{source}: " if source else ""
+        ValueError.__init__(self, f"{where}{missing_expectation_message(self.cases)}")
+
+
+#: The evaluators that compare the answer with the case's expected output.
+EXPECTATION_EVALUATORS = frozenset({"equals_expected", "equals"})
+
+
+def missing_expectation_message(cases: list[str]) -> str:
+    """The sentence that refuses cases graded against nothing, naming them."""
+    return (
+        "equals_expected needs an expected_output, and contains needs tokens or an "
+        f"expected_output: {', '.join(cases)} gives none. Give each one, "
+        "or grade it with another evaluator."
+    )
+
+
+def _expected_of(case: dict[str, Any]) -> Any:
+    """Return a case's expected output (``expected_output``, else ``expected``)."""
+    expected = case.get("expected_output")
+    if expected is None:
+        expected = case.get("expected")
+    return expected
+
+
+def evaluator_lacks_expectation(ref: Any, expected: Any) -> bool:
+    """Whether an evaluator would grade an answer against nothing.
+
+    Parameters
+    ----------
+    ref : dict
+        The evaluator, as a spec names it (``name``, ``arguments``).
+    expected : Any
+        The expected output of what it grades (``None`` for an answer that
+        answers no case).
+
+    Returns
+    -------
+    bool
+        ``True`` for ``equals_expected`` with no expected text, and for
+        ``contains`` with no tokens and no expected text.
+    """
+    if not isinstance(ref, dict):
+        return False
+    name = _normalize_name(ref.get("name"))
+    if name in EXPECTATION_EVALUATORS:
+        return not _coerce_text(expected).strip()
+    if name == "contains":
+        return not _contains_needles(ref.get("arguments"), expected)
+    return False
+
+
+def cases_missing_expectation(spec: dict[str, Any]) -> list[str]:
+    """The cases an evaluator would grade against nothing.
+
+    A case is graded by its own evaluators, else by the evalset's.
+    ``equals_expected`` needs the case's expected output; ``contains`` needs
+    its own tokens (``tokens``, ``substring`` or ``value``), else the case's
+    expected output. An expected output that reads as empty text counts as
+    none.
+
+    Parameters
+    ----------
+    spec : dict
+        An evalset spec or record: ``cases`` and ``evalset_evaluators``.
+
+    Returns
+    -------
+    list of str
+        The case names (``case <index>`` for an unnamed case), in spec order.
+    """
+    defaults = [
+        ref for ref in spec.get("evalset_evaluators") or [] if isinstance(ref, dict)
+    ]
+    missing: list[str] = []
+    for index, case in enumerate(spec.get("cases") or []):
+        if not isinstance(case, dict):
+            continue
+        own = [ref for ref in case.get("evaluators") or [] if isinstance(ref, dict)]
+        expected = _expected_of(case)
+        if any(evaluator_lacks_expectation(ref, expected) for ref in own or defaults):
+            missing.append(str(case.get("name") or f"case {index}"))
+    return missing
+
+
+def unexecutable_evaluators(spec: dict[str, Any]) -> list[str]:
+    """The evaluators an evalset spec names that the runner cannot execute.
+
+    Case and evalset evaluators are looked up in :data:`CASE_EVALUATORS`,
+    report evaluators in :data:`REPORT_EVALUATORS`, names compared as the
+    service compares them (lower case, ``-`` read as ``_``).
+    """
+    unknown: list[str] = []
+
+    def collect(refs: Any, allowed: dict[str, Any]) -> None:
+        for ref in refs if isinstance(refs, list) else []:
+            if (
+                isinstance(ref, dict)
+                and _normalize_name(ref.get("name")) not in allowed
+            ):
+                unknown.append(str(ref.get("name") or "(unnamed)"))
+
+    collect(spec.get("evalset_evaluators"), CASE_EVALUATORS)
+    collect(spec.get("report_evaluators"), REPORT_EVALUATORS)
+    for case in spec.get("cases") or []:
+        if isinstance(case, dict):
+            collect(case.get("evaluators"), CASE_EVALUATORS)
+    return sorted(set(unknown))
+
+
+def require_executable_evaluators(spec: dict[str, Any], *, source: str = "") -> None:
+    """Refuse a spec whose evaluators cannot grade it, before anything runs.
+
+    Parameters
+    ----------
+    spec : dict
+        An evalset spec or record.
+    source : str
+        What the spec is, for the message.
+
+    Raises
+    ------
+    UnexecutableEvaluatorError
+        When the spec names an evaluator the runner cannot execute.
+    MissingExpectationError
+        When a case graded by ``equals_expected`` gives no expected output, or
+        one graded by ``contains`` gives neither tokens nor an expected output.
+    """
+    unknown = unexecutable_evaluators(spec)
+    if unknown:
+        raise UnexecutableEvaluatorError(unknown, source=source)
+    missing = cases_missing_expectation(spec)
+    if missing:
+        raise MissingExpectationError(missing, source=source)
+
+
 def run_case_evaluators(
     *,
     output: Any,
@@ -493,8 +685,16 @@ def run_case_evaluators(
     Returns ``{"passed": bool, "score": float, "evaluators": [...]}``. A case
     passes when every applicable evaluator passes; the score is the mean of the
     evaluator scores (and defaults to ``1.0`` when no evaluator applies).
-    Unsupported evaluators are recorded as ``skipped`` and ignored.
+    Raises :class:`UnexecutableEvaluatorError` naming any evaluator the runner
+    cannot execute, and :class:`MissingExpectationError` when ``equals_expected``
+    or ``contains`` would grade against nothing, before grading with the others.
     """
+    require_executable_evaluators(
+        {
+            "evalset_evaluators": evaluators or [],
+            "cases": [{"name": "this case", "expected_output": expected}],
+        }
+    )
     records: list[dict[str, Any]] = []
     scores: list[float] = []
     passed_all = True
@@ -504,10 +704,7 @@ def run_case_evaluators(
             continue
         name = _normalize_name(evaluator.get("name"))
         arguments = evaluator.get("arguments") or {}
-        func = CASE_EVALUATORS.get(name)
-        if func is None:
-            records.append({"name": name or "evaluator", "skipped": True})
-            continue
+        func = CASE_EVALUATORS[name]
         outcome = func(output, expected, arguments)
         outcome_passed = bool(outcome.get("passed"))
         outcome_score = float(outcome.get("score", 1.0 if outcome_passed else 0.0))
@@ -548,20 +745,24 @@ def evaluate_run(
     report-level evaluators run once over the resulting case outcomes. The
     returned metrics mirror the synthetic shape (``case_results`` and
     ``evaluator_results``) so the UI and report render real and synthetic runs
-    identically.
+    identically. Raises :class:`UnexecutableEvaluatorError` naming every
+    evaluator the runner cannot execute, and :class:`MissingExpectationError`
+    naming every case ``equals_expected`` or ``contains`` would grade against
+    nothing, before any case is graded.
     """
+    require_executable_evaluators(
+        {
+            "evalset_evaluators": evalset_evaluators or [],
+            "report_evaluators": report_evaluators or [],
+            "cases": cases,
+        }
+    )
     evalset_evaluators = [
         item for item in (evalset_evaluators or []) if isinstance(item, dict)
     ]
     report_evaluators = [
         item for item in (report_evaluators or []) if isinstance(item, dict)
     ]
-
-    def _expected_for(case: dict[str, Any]) -> Any:
-        expected = case.get("expected_output")
-        if expected is None:
-            expected = case.get("expected")
-        return expected
 
     def _status_for(idx: int) -> str:
         if statuses and idx < len(statuses):
@@ -571,7 +772,7 @@ def evaluate_run(
     case_results: list[dict[str, Any]] = []
     for idx, case in enumerate(cases):
         metadata = case.get("metadata") or {}
-        expected = _expected_for(case)
+        expected = _expected_of(case)
         output = outputs[idx] if idx < len(outputs) else None
         case_evaluators = [
             item for item in (case.get("evaluators") or []) if isinstance(item, dict)
@@ -632,7 +833,7 @@ def evaluate_run(
             ]:
                 continue
             applicable_cases += 1
-            expected = _expected_for(case)
+            expected = _expected_of(case)
             output = outputs[idx] if idx < len(outputs) else None
             single = run_case_evaluators(
                 output=output, expected=expected, evaluators=[evaluator]
@@ -666,18 +867,7 @@ def evaluate_run(
 
     for evaluator in report_evaluators:
         name = str(evaluator.get("name") or "evaluator")
-        func = REPORT_EVALUATORS.get(_normalize_name(evaluator.get("name")))
-        if func is None:
-            evaluator_results.append(
-                {
-                    "name": name,
-                    "scope": "report",
-                    "score": None,
-                    "passed": False,
-                    "summary": f"{name} not executed (unsupported)",
-                }
-            )
-            continue
+        func = REPORT_EVALUATORS[_normalize_name(evaluator.get("name"))]
         outcome = func(case_results, evaluator.get("arguments") or {})
         entry: dict[str, Any] = {
             "name": name,

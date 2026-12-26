@@ -14,11 +14,13 @@ person's own AWS account:
 
 Here the **actor** is the person: the trusted ``user_id`` of the runtime's
 owner (``memory.identity``), never a value the model or a caller names. The
-**session** is the agent: its agentspec's id, so each agent of the person
-keeps its own turns. Long-term records live in the namespaces of the
-memory's strategies, with ``{actorId}`` (and ``{sessionId}``, when the
-strategy names it) filled in: a namespace that does not name ``{actorId}``
-would be read across people, and is refused.
+**session** is the agent's session the memory was made in: the agentspec's
+id and the session's ULID (``<agent>-<SESSION_ULID>``), so each agent of the
+person keeps its own turns, session by session. Long-term records live in the
+namespaces of the memory's strategies, with ``{actorId}`` and ``{sessionId}``
+filled in: a namespace that does not name ``{actorId}`` would be read across
+people, and one that does not name ``{sessionId}`` across sessions; both are
+refused.
 
 The memory resource is configured, never created per call: its id and
 region come from the agentspec's ``memory_config`` (``memory_id``,
@@ -39,7 +41,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
-from .base import BaseMemoryBackend
+from .base import BaseMemoryBackend, session_of, sessions_of
 from .config import MemoryNotConfigured
 
 logger = logging.getLogger(__name__)
@@ -119,17 +121,23 @@ def _actor_id(user_id: str) -> str:
     return actor
 
 
-def _session_id(agent_id: str | None) -> str:
-    """The agent's id as an AgentCore session id: anything else it holds becomes -."""
+def _agent_part(agent_id: str | None) -> str:
+    """The agent's id as AgentCore takes it in a session id: anything else it holds becomes -."""
     raw = str(agent_id or "").strip()
     if not raw:
         raise ValueError(
             "An agent's memories are kept under its agentspec's id: none was given."
         )
-    session = re.sub(r"[^a-zA-Z0-9\-_]", "-", raw)[:100]
-    if not _SESSION_ID.match(session):
-        session = f"a{session}"[:100]
-    return session
+    part = re.sub(r"[^a-zA-Z0-9\-_]", "-", raw)[:72]
+    if not _SESSION_ID.match(part):
+        part = f"a{part}"[:72]
+    return part
+
+
+def _session_id(agent_part: str, session: str) -> str:
+    """The AgentCore session id of an agent's session: ``<agent>-<SESSION_ULID>``."""
+    uid = re.sub(r"[^a-zA-Z0-9_]", "_", session_of(session))[:27]
+    return f"{agent_part}-{uid}"
 
 
 def _metadata(metadata: dict[str, Any] | None) -> dict[str, Any]:
@@ -168,7 +176,7 @@ class AgentCoreMemory(BaseMemoryBackend):
     user_id : str
         The trusted personal-account id of the runtime's owner: the actor.
     agent_id : str
-        The agentspec's id: the session its turns are kept in.
+        The agentspec's id: with a session's ULID, the session its turns are kept in.
     config : dict | None
         ``memory_id``, ``region``, ``namespaces`` (see
         `resolve_agentcore_memory_config`).
@@ -192,12 +200,16 @@ class AgentCoreMemory(BaseMemoryBackend):
         self.user_id = user_id
         self.agent_id = agent_id
         self.actor_id = _actor_id(user_id)
-        self.session_id = _session_id(agent_id)
+        self.agent_part = _agent_part(agent_id)
         self.memory_id: str = resolved["memory_id"]
         self.region: str = resolved["region"]
-        self._namespaces: list[str] | None = (
-            self._scoped(resolved["namespaces"]) if resolved["namespaces"] else None
+        self._templates: list[tuple[str, str | None]] | None = (
+            [(template, None) for template in resolved["namespaces"]]
+            if resolved["namespaces"]
+            else None
         )
+        if self._templates is not None:
+            self._check(self._templates)
         self._data = data_client
         self._control = control_client
 
@@ -217,52 +229,81 @@ class AgentCoreMemory(BaseMemoryBackend):
             )
         return self._control
 
-    def _scoped(
-        self, templates: list[str], strategy_id: str | None = None
-    ) -> list[str]:
-        """The namespaces of this actor (and agent), from their templates."""
-        scoped: list[str] = []
-        for template in templates:
+    @staticmethod
+    def _check(templates: list[tuple[str, str | None]]) -> None:
+        """Refuse a namespace read across people or across sessions."""
+        for template, strategy_id in templates:
             if "{actorId}" not in template:
                 raise MemoryNotConfigured(
                     f"The AgentCore namespace {template!r} does not name {{actorId}}: its "
                     "records would be read across people."
                 )
-            namespace = template.replace("{actorId}", self.actor_id).replace(
-                "{sessionId}", self.session_id
-            )
-            if "{memoryStrategyId}" in namespace:
-                if not strategy_id:
-                    raise MemoryNotConfigured(
-                        f"The AgentCore namespace {template!r} names {{memoryStrategyId}}: "
-                        "give the namespace with the strategy's id filled in."
-                    )
-                namespace = namespace.replace("{memoryStrategyId}", strategy_id)
-            scoped.append(namespace)
-        return scoped
+            if "{sessionId}" not in template:
+                raise MemoryNotConfigured(
+                    f"The AgentCore namespace {template!r} does not name {{sessionId}}: its "
+                    "records would be read across sessions, and memory belongs to the "
+                    "session it was made in."
+                )
+            if "{memoryStrategyId}" in template and not strategy_id:
+                raise MemoryNotConfigured(
+                    f"The AgentCore namespace {template!r} names {{memoryStrategyId}}: "
+                    "give the namespace with the strategy's id filled in."
+                )
 
-    def _strategy_namespaces(self) -> list[str]:
-        """The long-term namespaces of this actor, read once from the memory's strategies."""
-        if self._namespaces is not None:
-            return self._namespaces
+    def _scoped(self, session_id: str) -> list[str]:
+        """The namespaces of this actor's session, from their templates."""
+        return [
+            template.replace("{actorId}", self.actor_id)
+            .replace("{sessionId}", session_id)
+            .replace("{memoryStrategyId}", strategy_id or "")
+            for template, strategy_id in self._strategy_templates()
+        ]
+
+    def _strategy_templates(self) -> list[tuple[str, str | None]]:
+        """The long-term namespace templates, read once from the memory's strategies."""
+        if self._templates is not None:
+            return self._templates
         memory = self._control_client().get_memory(memoryId=self.memory_id)["memory"]
-        namespaces: list[str] = []
-        for strategy in memory.get("strategies") or []:
-            namespaces += self._scoped(
-                list(strategy.get("namespaceTemplates") or []),
-                strategy.get("strategyId"),
-            )
-        if not namespaces:
+        templates: list[tuple[str, str | None]] = [
+            (template, strategy.get("strategyId"))
+            for strategy in memory.get("strategies") or []
+            for template in strategy.get("namespaceTemplates") or []
+        ]
+        if not templates:
             raise MemoryNotConfigured(
                 f"The AgentCore memory {self.memory_id} has no long-term strategy: "
                 "nothing is searched until one is added (a semantic or user "
                 "preference strategy)."
             )
-        self._namespaces = namespaces
-        return namespaces
+        self._check(templates)
+        self._templates = templates
+        return templates
+
+    def _sessions(self, session: str | None) -> list[str]:
+        """The AgentCore sessions read: the one named, else every one of the agent's."""
+        if session is not None:
+            return [_session_id(self.agent_part, session)]
+        params: dict[str, Any] = {
+            "memoryId": self.memory_id,
+            "actorId": self.actor_id,
+            "maxResults": _PAGE,
+        }
+        found: list[str] = []
+        while True:
+            answer = self._data_client().list_sessions(**params)
+            found += [
+                str(summary.get("sessionId") or "")
+                for summary in answer.get("sessionSummaries") or []
+                if str(summary.get("sessionId") or "").rpartition("-")[0]
+                == self.agent_part
+            ]
+            token = answer.get("nextToken")
+            if not token:
+                return found
+            params["nextToken"] = token
 
     def _create_event(
-        self, messages: list[dict], metadata: dict[str, Any] | None
+        self, messages: list[dict], metadata: dict[str, Any] | None, session_id: str
     ) -> None:
         payload = []
         for message in messages:
@@ -278,7 +319,7 @@ class AgentCoreMemory(BaseMemoryBackend):
         params: dict[str, Any] = {
             "memoryId": self.memory_id,
             "actorId": self.actor_id,
-            "sessionId": self.session_id,
+            "sessionId": session_id,
             "eventTimestamp": datetime.now(timezone.utc),
             "payload": payload,
         }
@@ -291,38 +332,46 @@ class AgentCoreMemory(BaseMemoryBackend):
         self,
         messages: list[dict],
         metadata: dict[str, Any] | None = None,
+        *,
+        session: str,
     ) -> None:
         """Keep the messages as one event of the person's session with the agent."""
-        await asyncio.to_thread(self._create_event, messages, metadata)
+        session_id = _session_id(self.agent_part, session)
+        await asyncio.to_thread(self._create_event, messages, metadata, session_id)
 
-    def _events(self, limit: int) -> list[dict[str, Any]]:
-        params: dict[str, Any] = {
-            "memoryId": self.memory_id,
-            "actorId": self.actor_id,
-            "sessionId": self.session_id,
-            "includePayloads": True,
-            "maxResults": max(1, min(limit, _PAGE)),
-        }
+    def _events(self, limit: int, session: str | None) -> list[dict[str, Any]]:
         events: list[dict[str, Any]] = []
-        while len(events) < limit:
-            answer = self._data_client().list_events(**params)
-            events += answer.get("events") or []
-            token = answer.get("nextToken")
-            if not token:
-                break
-            params["nextToken"] = token
+        for session_id in self._sessions(session):
+            params: dict[str, Any] = {
+                "memoryId": self.memory_id,
+                "actorId": self.actor_id,
+                "sessionId": session_id,
+                "includePayloads": True,
+                "maxResults": max(1, min(limit, _PAGE)),
+            }
+            while len(events) < limit:
+                answer = self._data_client().list_events(**params)
+                events += answer.get("events") or []
+                token = answer.get("nextToken")
+                if not token:
+                    break
+                params["nextToken"] = token
         return events[:limit]
 
-    async def list_all(self, limit: int = 50) -> list[dict[str, Any]]:
-        """The person's turns with the agent (short-term events), newest first."""
-        events = await asyncio.to_thread(self._events, limit)
+    async def list_all(
+        self, limit: int = 50, *, session: str | None = None
+    ) -> list[dict[str, Any]]:
+        """The person's turns with the agent (short-term events) of a session, newest first."""
+        events = await asyncio.to_thread(self._events, limit, sessions_of(session))
         listed = [_event_entry(event) for event in events]
         return sorted(listed, key=lambda entry: entry["created_at"] or "", reverse=True)
 
-    def _retrieve(self, query: str, limit: int) -> list[dict[str, Any]]:
+    def _retrieve(
+        self, query: str, limit: int, session_id: str
+    ) -> list[dict[str, Any]]:
         found: list[dict[str, Any]] = []
         top = max(1, min(limit, _PAGE))
-        for namespace in self._strategy_namespaces():
+        for namespace in self._scoped(session_id):
             answer = self._data_client().retrieve_memory_records(
                 memoryId=self.memory_id,
                 namespace=namespace,
@@ -342,45 +391,57 @@ class AgentCoreMemory(BaseMemoryBackend):
         found.sort(key=lambda entry: entry["score"], reverse=True)
         return found[:limit]
 
-    async def search(self, query: str, limit: int = 10) -> list[dict[str, Any]]:
-        """The person's long-term records nearest ``query``, nearest first."""
+    async def search(
+        self, query: str, limit: int = 10, *, session: str | None
+    ) -> list[dict[str, Any]]:
+        """The person's long-term records of a session nearest ``query``, nearest first.
+
+        One session at a time: its namespaces name the session.
+        """
+        if session is None:
+            raise MemoryNotConfigured(
+                "AgentCore Memory searches one session at a time: its namespaces name the session."
+            )
+        session_id = _session_id(self.agent_part, session)
         if not " ".join(str(query or "").split()):
             return []
-        return await asyncio.to_thread(self._retrieve, query, limit)
+        return await asyncio.to_thread(self._retrieve, query, limit, session_id)
 
-    def _delete_event(self, event_id: str) -> None:
+    def _delete_event(self, event: dict[str, Any]) -> None:
         self._data_client().delete_event(
             memoryId=self.memory_id,
             actorId=self.actor_id,
-            sessionId=self.session_id,
-            eventId=event_id,
+            sessionId=event["sessionId"],
+            eventId=event["eventId"],
         )
 
     async def forget(self, memory_id: str) -> bool:
-        """Delete one turn of the person's session with the agent; False when it is not one.
+        """Delete one turn of the person's sessions with the agent; False when it is not one.
 
-        The event is looked up in this actor's session first: an id of
-        somebody else's, or of another agent's, is not found.
+        The event is looked up in this actor's sessions of the agent first:
+        an id of somebody else's, or of another agent's, is not found.
         """
-        events = await asyncio.to_thread(self._events, 10_000)
-        if not any(event.get("eventId") == memory_id for event in events):
+        events = await asyncio.to_thread(self._events, 10_000, None)
+        event = next((e for e in events if e.get("eventId") == memory_id), None)
+        if event is None:
             return False
-        await asyncio.to_thread(self._delete_event, memory_id)
+        await asyncio.to_thread(self._delete_event, event)
         return True
 
-    async def forget_all(self, batch: int = 500) -> int:
-        """Delete every turn of the person's session with the agent; answers how many.
+    async def forget_all(self, batch: int = 500, *, session: str | None = None) -> int:
+        """Delete every turn of the person's sessions (or one session) with the agent.
 
-        Long-term records the strategies already extracted are AgentCore's
-        to keep or expire; they are not deleted here.
+        Answers how many. Long-term records the strategies already extracted
+        are AgentCore's to keep or expire; they are not deleted here.
         """
+        session = sessions_of(session)
         forgotten = 0
         while True:
-            events = await asyncio.to_thread(self._events, batch)
+            events = await asyncio.to_thread(self._events, batch, session)
             if not events:
                 return forgotten
             for event in events:
-                await asyncio.to_thread(self._delete_event, event["eventId"])
+                await asyncio.to_thread(self._delete_event, event)
             forgotten += len(events)
 
 
@@ -399,6 +460,7 @@ def _event_entry(event: dict[str, Any]) -> dict[str, Any]:
         "content": "\n".join(word for word in words if word),
         "score": 0.0,
         "metadata": metadata,
+        "session_id": str(event.get("sessionId") or "").rpartition("-")[2],
         "created_at": _iso(event.get("eventTimestamp")),
         "updated_at": None,
     }

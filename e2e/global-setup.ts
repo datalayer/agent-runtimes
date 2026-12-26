@@ -40,7 +40,7 @@ export const apiUrl = (): string =>
   );
 /** An example's public demo, an always-on agent at its own address (`<example>-demo`). */
 export const demoAddress = (): string =>
-  process.env.E2E_DEMO_ADDRESS || 'web-research-demo';
+  process.env.E2E_DEMO_ADDRESS || 'web-investigator-demo';
 export const address = (): string => process.env.E2E_ADDRESS || '';
 export const refusedAddress = (): string =>
   process.env.E2E_REFUSED_ADDRESS || 'demo-accounting';

@@ -120,6 +120,8 @@ export type ServerRow = EquipmentRow & {
   tools: ToolRow[];
   /** Why its switches cannot be used; none when they can. */
   locked?: string;
+  /** Why its tools' approval cannot be switched, where its other switches can. */
+  approvalLocked?: string;
 };
 
 /** A skill, with the conversation's switches. */
@@ -402,6 +404,9 @@ function serverRows(sources: EquipmentSources): ServerRow[] {
       ...(reason ? { reason } : {}),
       ...(note ? { note } : {}),
       ...(locked ? { locked } : {}),
+      ...(configured?.approvalLocked
+        ? { approvalLocked: configured.approvalLocked }
+        : {}),
     };
   });
 }

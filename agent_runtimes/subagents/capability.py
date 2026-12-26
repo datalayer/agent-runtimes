@@ -178,9 +178,11 @@ def _build_subagent_capabilities(
             )
 
     # Credentials are never shown to its model either.
+    # A content filter that leaves its model silent is answered with a refusal.
+    from ..capabilities.content_filter import with_refusal
     from ..guardrails.credentials import credentials_withheld
 
-    return credentials_withheld(capabilities)
+    return credentials_withheld(with_refusal(capabilities))
 
 
 @dataclass(frozen=True)

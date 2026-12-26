@@ -30,6 +30,7 @@ import {
   SESSION_RULE_CLASSES,
   SESSION_RULE_DECISIONS,
   addSessionRule,
+  SessionNotThereYet,
   readSessionRules,
   removeSessionRule,
   sessionRuleInWords,
@@ -213,12 +214,17 @@ export function SessionRules({
   agentUid,
   sessionUid,
   token,
+  askEveryMs = 2000,
+  askAtMost = 15,
 }: {
   agentServerUrl: string;
   /** The agent's ULID, under which the session is addressed. */
   agentUid: string;
   sessionUid: string;
   token: string;
+  /** How often a session not opened yet is asked for again, and how many times. */
+  askEveryMs?: number;
+  askAtMost?: number;
 }): JSX.Element {
   const [inForce, setInForce] = useState<RulesInForce | null>(null);
   const [problem, setProblem] = useState('');
@@ -228,16 +234,28 @@ export function SessionRules({
   const [busy, setBusy] = useState(false);
   const refresh = useCallback(() => {
     let cancelled = false;
-    readSessionRules(agentServerUrl, agentUid, token, sessionUid).then(
-      value => !cancelled && setInForce(value),
-      (error: unknown) =>
-        !cancelled &&
-        setProblem(error instanceof Error ? error.message : String(error)),
-    );
+    let again: ReturnType<typeof setTimeout> | undefined;
+    const ask = (asked: number) => {
+      readSessionRules(agentServerUrl, agentUid, token, sessionUid).then(
+        value => !cancelled && setInForce(value),
+        (error: unknown) => {
+          if (cancelled) {
+            return;
+          }
+          if (error instanceof SessionNotThereYet && asked < askAtMost) {
+            again = setTimeout(() => ask(asked + 1), askEveryMs);
+            return;
+          }
+          setProblem(error instanceof Error ? error.message : String(error));
+        },
+      );
+    };
+    ask(1);
     return () => {
       cancelled = true;
+      clearTimeout(again);
     };
-  }, [agentServerUrl, agentUid, token, sessionUid]);
+  }, [agentServerUrl, agentUid, token, sessionUid, askEveryMs, askAtMost]);
   useEffect(refresh, [refresh]);
   const act = async (work: () => Promise<RulesInForce>) => {
     setBusy(true);

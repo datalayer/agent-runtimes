@@ -12,11 +12,16 @@
  * layout's current-turn panel is the first of these; the point is open to any
  * plugin.
  *
+ * Lent to the floating assistant's balloon (`lent`), the composer stands
+ * there without its panels — the balloon says the turn itself — and where it
+ * stood in the flow the chat says so, with *Write here* to bring it back.
+ *
  * @module agents/plugins/input-prompt/ComposerView
  */
 
 import type { JSX } from 'react';
 import { useMemo } from 'react';
+import { Button, Text } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import { useContributions } from '@datalayer/reactor/react';
 import { InputPrompt } from '../../../chat/prompt/InputPrompt';
@@ -36,6 +41,7 @@ function byOrder(
 export function ComposerView({
   workspace,
   composer,
+  lent,
 }: AgentChatComposerProps): JSX.Element {
   const panels = useContributions(AgentPromptPanel);
   const { above, below } = useMemo(() => {
@@ -60,9 +66,30 @@ export function ComposerView({
     <Box flex="0 0 auto">
       <InputPrompt
         {...composer}
-        leadingPanel={stack(above)}
-        trailingPanel={stack(below)}
+        leadingPanel={lent ? undefined : stack(above)}
+        trailingPanel={lent ? undefined : stack(below)}
       />
+      {lent?.inPlace ? (
+        <Box
+          // Its place kept: the floating assistant stays above it.
+          data-chat-composer=""
+          data-chat-composer-lent=""
+          display="flex"
+          alignItems="center"
+          flexWrap="wrap"
+          gap={2}
+          px={3}
+          py={2}
+          borderTop="1px solid"
+          borderColor="border.default"
+          bg="canvas.subtle"
+        >
+          <Text sx={{ fontSize: 1, color: 'fg.muted' }}>{lent.says}</Text>
+          <Button size="small" onClick={lent.onBack}>
+            {lent.back}
+          </Button>
+        </Box>
+      ) : null}
     </Box>
   );
 }

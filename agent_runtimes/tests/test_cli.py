@@ -24,7 +24,7 @@ VALID_AGENT_ID = "assistant"
 
 @pytest.fixture(autouse=True)
 def _environ_restored() -> Iterator[None]:
-    """Give back the environment ``serve`` sets (``AGENT_RUNTIMES_*``).
+    """Give back the environment ``run`` sets (``AGENT_RUNTIMES_*``).
 
     Left behind, a later test's ``create_app()`` would register their agent.
 
@@ -47,14 +47,14 @@ class TestCLIHelp:
         result = runner.invoke(app, ["--help"])
         assert result.exit_code == 0
         assert "Agent Runtimes CLI" in result.stdout
-        assert "serve" in result.stdout
+        assert "run" in result.stdout
         assert "runtimes" in result.stdout and "specs" in result.stdout
         for gone in ("list-agents", "list-specs", "list-events", "exec"):
             assert f" {gone} " not in result.stdout
 
     def test_serve_help_flag(self) -> None:
-        """Test that serve --help returns usage information."""
-        result = runner.invoke(app, ["serve", "local:", "--help"])
+        """Test that run --help returns usage information."""
+        result = runner.invoke(app, ["run", "local:", "--help"])
         assert result.exit_code == 0
         assert "Serve an agent" in result.stdout
         assert "local:" in result.stdout and "cloud:" in result.stdout
@@ -106,12 +106,12 @@ class TestCLICompletion:
 
 
 class TestServeValidation:
-    """Tests for serve command argument validation."""
+    """Tests for run command argument validation."""
 
     def test_agent_name_requires_a_local_spec(self) -> None:
         """--agent-name with local: alone (no agent) fails."""
         with patch("uvicorn.run") as mock_run:
-            result = runner.invoke(app, ["serve", "local:", "--agent-name", "my-agent"])
+            result = runner.invoke(app, ["run", "local:", "--agent-name", "my-agent"])
             assert result.exit_code == 1
             # uvicorn should not be called
             mock_run.assert_not_called()
@@ -119,13 +119,13 @@ class TestServeValidation:
     def test_invalid_local_spec(self) -> None:
         """local:<spec> of a spec the library does not have fails."""
         with patch("uvicorn.run"):
-            result = runner.invoke(app, ["serve", "local:nonexistent-agent"])
+            result = runner.invoke(app, ["run", "local:nonexistent-agent"])
             assert result.exit_code == 1
 
     def test_valid_local_spec(self) -> None:
         """local:<spec> of a spec the library has is served."""
         with patch("uvicorn.run") as mock_run:
-            result = runner.invoke(app, ["serve", f"local:{VALID_AGENT_ID}"])
+            result = runner.invoke(app, ["run", f"local:{VALID_AGENT_ID}"])
             assert result.exit_code == 0
             # Check environment variable was set
             assert os.environ.get("AGENT_RUNTIMES_DEFAULT_AGENT") == VALID_AGENT_ID
@@ -137,7 +137,7 @@ class TestServeValidation:
             result = runner.invoke(
                 app,
                 [
-                    "serve",
+                    "run",
                     f"local:{VALID_AGENT_ID}",
                     "--agent-name",
                     "my-agent",
@@ -150,12 +150,12 @@ class TestServeValidation:
 
 
 class TestServeEnvironmentVariables:
-    """Tests for serve command environment variable setting."""
+    """Tests for run command environment variable setting."""
 
     def test_no_config_mcp_servers_flag_sets_env_var(self) -> None:
         """Test that --no-config-mcp-servers sets the environment variable."""
         with patch("uvicorn.run"):
-            result = runner.invoke(app, ["serve", "local:", "--no-config-mcp-servers"])
+            result = runner.invoke(app, ["run", "local:", "--no-config-mcp-servers"])
             assert result.exit_code == 0
             assert os.environ.get("AGENT_RUNTIMES_NO_CONFIG_MCP_SERVERS") == "true"
 
@@ -166,7 +166,7 @@ class TestServeEnvironmentVariables:
             os.environ, {"AGENT_RUNTIMES_NO_CONFIG_MCP_SERVERS": "true"}, clear=False
         ):
             with patch("uvicorn.run"):
-                result = runner.invoke(app, ["serve", "local:"])
+                result = runner.invoke(app, ["run", "local:"])
                 assert result.exit_code == 0
                 # The env var should remain set (Typer reads it)
                 assert os.environ.get("AGENT_RUNTIMES_NO_CONFIG_MCP_SERVERS") == "true"
@@ -174,7 +174,7 @@ class TestServeEnvironmentVariables:
     def test_disable_tool_approvals_flag_sets_env_var(self) -> None:
         """Test that --disable-tool-approvals sets the environment variable."""
         with patch("uvicorn.run"):
-            result = runner.invoke(app, ["serve", "local:", "--disable-tool-approvals"])
+            result = runner.invoke(app, ["run", "local:", "--disable-tool-approvals"])
             assert result.exit_code == 0
             assert os.environ.get("AGENT_RUNTIMES_DISABLE_TOOL_APPROVALS") == "true"
 
@@ -186,7 +186,7 @@ class TestServeEnvironmentVariables:
             clear=False,
         ):
             with patch("uvicorn.run"):
-                result = runner.invoke(app, ["serve", "local:"])
+                result = runner.invoke(app, ["run", "local:"])
                 assert result.exit_code == 0
                 assert os.environ.get("AGENT_RUNTIMES_DISABLE_TOOL_APPROVALS") == "true"
 
@@ -198,7 +198,7 @@ class TestTyperEnvVarDefaults:
         """Test AGENT_RUNTIMES_PORT env var sets default port."""
         with patch.dict(os.environ, {"AGENT_RUNTIMES_PORT": "9090"}, clear=False):
             with patch("uvicorn.run") as mock_run:
-                result = runner.invoke(app, ["serve", "local:"])
+                result = runner.invoke(app, ["run", "local:"])
                 assert result.exit_code == 0
                 call_kwargs = mock_run.call_args[1]
                 assert call_kwargs["port"] == 9090
@@ -207,7 +207,7 @@ class TestTyperEnvVarDefaults:
         """Test AGENT_RUNTIMES_HOST env var sets default host."""
         with patch.dict(os.environ, {"AGENT_RUNTIMES_HOST": "0.0.0.0"}, clear=False):
             with patch("uvicorn.run") as mock_run:
-                result = runner.invoke(app, ["serve", "local:"])
+                result = runner.invoke(app, ["run", "local:"])
                 assert result.exit_code == 0
                 call_kwargs = mock_run.call_args[1]
                 assert call_kwargs["host"] == "0.0.0.0"
@@ -216,7 +216,7 @@ class TestTyperEnvVarDefaults:
         """Test AGENT_RUNTIMES_WORKERS env var sets default workers."""
         with patch.dict(os.environ, {"AGENT_RUNTIMES_WORKERS": "4"}, clear=False):
             with patch("uvicorn.run") as mock_run:
-                result = runner.invoke(app, ["serve", "local:"])
+                result = runner.invoke(app, ["run", "local:"])
                 assert result.exit_code == 0
                 call_kwargs = mock_run.call_args[1]
                 assert call_kwargs["workers"] == 4
@@ -225,18 +225,18 @@ class TestTyperEnvVarDefaults:
         """Test AGENT_RUNTIMES_LOG_LEVEL env var sets default log level."""
         with patch.dict(os.environ, {"AGENT_RUNTIMES_LOG_LEVEL": "debug"}, clear=False):
             with patch("uvicorn.run") as mock_run:
-                result = runner.invoke(app, ["serve", "local:"])
+                result = runner.invoke(app, ["run", "local:"])
                 assert result.exit_code == 0
                 call_kwargs = mock_run.call_args[1]
                 assert call_kwargs["log_level"] == "debug"
 
     def test_the_default_agent_variable_names_no_agent(self) -> None:
-        """AGENT_RUNTIMES_DEFAULT_AGENT is no input of serve: local:<spec> names the agent."""
+        """AGENT_RUNTIMES_DEFAULT_AGENT is no input of run: local:<spec> names the agent."""
         with patch.dict(
             os.environ, {"AGENT_RUNTIMES_DEFAULT_AGENT": "crawler"}, clear=False
         ):
             with patch("uvicorn.run"):
-                result = runner.invoke(app, ["serve", f"local:{VALID_AGENT_ID}"])
+                result = runner.invoke(app, ["run", f"local:{VALID_AGENT_ID}"])
                 assert result.exit_code == 0
                 assert os.environ.get("AGENT_RUNTIMES_DEFAULT_AGENT") == VALID_AGENT_ID
 
@@ -244,7 +244,7 @@ class TestTyperEnvVarDefaults:
         """Test that CLI arguments override env var defaults."""
         with patch.dict(os.environ, {"AGENT_RUNTIMES_PORT": "9090"}, clear=False):
             with patch("uvicorn.run") as mock_run:
-                result = runner.invoke(app, ["serve", "local:", "--port", "8888"])
+                result = runner.invoke(app, ["run", "local:", "--port", "8888"])
                 assert result.exit_code == 0
                 call_kwargs = mock_run.call_args[1]
                 # CLI should override env var
@@ -252,12 +252,12 @@ class TestTyperEnvVarDefaults:
 
 
 class TestServeUvicornOptions:
-    """Tests for serve command uvicorn configuration."""
+    """Tests for run command uvicorn configuration."""
 
     def test_default_host_and_port(self) -> None:
         """Test default host and port values."""
         with patch("uvicorn.run") as mock_run:
-            result = runner.invoke(app, ["serve", "local:"])
+            result = runner.invoke(app, ["run", "local:"])
             assert result.exit_code == 0
             mock_run.assert_called_once()
             call_kwargs = mock_run.call_args[1]
@@ -268,7 +268,7 @@ class TestServeUvicornOptions:
         """Test custom host and port values."""
         with patch("uvicorn.run") as mock_run:
             result = runner.invoke(
-                app, ["serve", "local:", "--host", "0.0.0.0", "--port", "8080"]
+                app, ["run", "local:", "--host", "0.0.0.0", "--port", "8080"]
             )
             assert result.exit_code == 0
             call_kwargs = mock_run.call_args[1]
@@ -278,7 +278,7 @@ class TestServeUvicornOptions:
     def test_reload_flag(self) -> None:
         """Test --reload flag."""
         with patch("uvicorn.run") as mock_run:
-            result = runner.invoke(app, ["serve", "local:", "--reload"])
+            result = runner.invoke(app, ["run", "local:", "--reload"])
             assert result.exit_code == 0
             call_kwargs = mock_run.call_args[1]
             assert call_kwargs["reload"] is True
@@ -288,7 +288,7 @@ class TestServeUvicornOptions:
     def test_workers_without_reload(self) -> None:
         """Test --workers without --reload."""
         with patch("uvicorn.run") as mock_run:
-            result = runner.invoke(app, ["serve", "local:", "--workers", "4"])
+            result = runner.invoke(app, ["run", "local:", "--workers", "4"])
             assert result.exit_code == 0
             call_kwargs = mock_run.call_args[1]
             assert call_kwargs["workers"] == 4
@@ -296,7 +296,7 @@ class TestServeUvicornOptions:
     def test_log_level(self) -> None:
         """Test --log-level option."""
         with patch("uvicorn.run") as mock_run:
-            result = runner.invoke(app, ["serve", "local:", "--log-level", "debug"])
+            result = runner.invoke(app, ["run", "local:", "--log-level", "debug"])
             assert result.exit_code == 0
             call_kwargs = mock_run.call_args[1]
             assert call_kwargs["log_level"] == "debug"
@@ -329,7 +329,7 @@ class TestShortOptions:
     def test_short_host_option(self) -> None:
         """Test -h short option for --host."""
         with patch("uvicorn.run") as mock_run:
-            result = runner.invoke(app, ["serve", "local:", "-h", "0.0.0.0"])
+            result = runner.invoke(app, ["run", "local:", "-h", "0.0.0.0"])
             assert result.exit_code == 0
             call_kwargs = mock_run.call_args[1]
             assert call_kwargs["host"] == "0.0.0.0"
@@ -337,7 +337,7 @@ class TestShortOptions:
     def test_short_port_option(self) -> None:
         """Test -p short option for --port."""
         with patch("uvicorn.run") as mock_run:
-            result = runner.invoke(app, ["serve", "local:", "-p", "9000"])
+            result = runner.invoke(app, ["run", "local:", "-p", "9000"])
             assert result.exit_code == 0
             call_kwargs = mock_run.call_args[1]
             assert call_kwargs["port"] == 9000
@@ -345,7 +345,7 @@ class TestShortOptions:
     def test_local_spec_names_the_agent(self) -> None:
         """local:<spec> names the agent hosted (no -a/--agent-id any more)."""
         with patch("uvicorn.run"):
-            result = runner.invoke(app, ["serve", f"local:{VALID_AGENT_ID}"])
+            result = runner.invoke(app, ["run", f"local:{VALID_AGENT_ID}"])
             assert result.exit_code == 0
             assert os.environ.get("AGENT_RUNTIMES_DEFAULT_AGENT") == VALID_AGENT_ID
 
@@ -353,7 +353,7 @@ class TestShortOptions:
         """Test -n short option for --agent-name."""
         with patch("uvicorn.run"):
             result = runner.invoke(
-                app, ["serve", f"local:{VALID_AGENT_ID}", "-n", "my-agent"]
+                app, ["run", f"local:{VALID_AGENT_ID}", "-n", "my-agent"]
             )
             assert result.exit_code == 0
             assert os.environ.get("AGENT_RUNTIMES_AGENT_NAME") == "my-agent"
@@ -361,7 +361,7 @@ class TestShortOptions:
     def test_short_reload_option(self) -> None:
         """Test -r short option for --reload."""
         with patch("uvicorn.run") as mock_run:
-            result = runner.invoke(app, ["serve", "local:", "-r"])
+            result = runner.invoke(app, ["run", "local:", "-r"])
             assert result.exit_code == 0
             call_kwargs = mock_run.call_args[1]
             assert call_kwargs["reload"] is True
@@ -369,13 +369,13 @@ class TestShortOptions:
     def test_short_debug_option(self) -> None:
         """Test -d short option for --debug."""
         with patch("uvicorn.run"):
-            result = runner.invoke(app, ["serve", "local:", "-d"])
+            result = runner.invoke(app, ["run", "local:", "-d"])
             assert result.exit_code == 0
 
     def test_short_workers_option(self) -> None:
         """Test -w short option for --workers."""
         with patch("uvicorn.run") as mock_run:
-            result = runner.invoke(app, ["serve", "local:", "-w", "2"])
+            result = runner.invoke(app, ["run", "local:", "-w", "2"])
             assert result.exit_code == 0
             call_kwargs = mock_run.call_args[1]
             assert call_kwargs["workers"] == 2
@@ -383,7 +383,7 @@ class TestShortOptions:
     def test_short_log_level_option(self) -> None:
         """Test -l short option for --log-level."""
         with patch("uvicorn.run") as mock_run:
-            result = runner.invoke(app, ["serve", "local:", "-l", "warning"])
+            result = runner.invoke(app, ["run", "local:", "-l", "warning"])
             assert result.exit_code == 0
             call_kwargs = mock_run.call_args[1]
             assert call_kwargs["log_level"] == "warning"
@@ -391,7 +391,7 @@ class TestShortOptions:
     def test_short_codemode_option(self) -> None:
         """Test -c short option for --codemode."""
         with patch("uvicorn.run"):
-            result = runner.invoke(app, ["serve", "local:", "-c"])
+            result = runner.invoke(app, ["run", "local:", "-c"])
             assert result.exit_code == 0
             assert os.environ.get("AGENT_RUNTIMES_CODEMODE") == "true"
 
@@ -399,7 +399,7 @@ class TestShortOptions:
         """Test -s short option for --skills (requires --codemode)."""
         with patch("uvicorn.run"):
             result = runner.invoke(
-                app, ["serve", "local:", "-c", "-s", "web_search,github_lookup"]
+                app, ["run", "local:", "-c", "-s", "web_search,github_lookup"]
             )
             assert result.exit_code == 0
             assert os.environ.get("AGENT_RUNTIMES_SKILLS") == "web_search,github_lookup"
@@ -411,7 +411,7 @@ class TestCodeModeOptions:
     def test_codemode_flag_sets_env_var(self) -> None:
         """Test that --codemode sets the environment variable."""
         with patch("uvicorn.run"):
-            result = runner.invoke(app, ["serve", "local:", "--codemode"])
+            result = runner.invoke(app, ["run", "local:", "--codemode"])
             assert result.exit_code == 0
             assert os.environ.get("AGENT_RUNTIMES_CODEMODE") == "true"
 
@@ -419,7 +419,7 @@ class TestCodeModeOptions:
         """Test that AGENT_RUNTIMES_CODEMODE env var sets the flag via Typer."""
         with patch.dict(os.environ, {"AGENT_RUNTIMES_CODEMODE": "true"}, clear=False):
             with patch("uvicorn.run"):
-                result = runner.invoke(app, ["serve", "local:"])
+                result = runner.invoke(app, ["run", "local:"])
                 assert result.exit_code == 0
                 assert os.environ.get("AGENT_RUNTIMES_CODEMODE") == "true"
 
@@ -431,9 +431,7 @@ class TestCodeModeOptions:
         }
         with patch.dict(os.environ, env_without_codemode, clear=True):
             with patch("uvicorn.run") as mock_run:
-                result = runner.invoke(
-                    app, ["serve", "local:", "--skills", "web_search"]
-                )
+                result = runner.invoke(app, ["run", "local:", "--skills", "web_search"])
                 assert result.exit_code == 1
                 mock_run.assert_not_called()
 
@@ -443,7 +441,7 @@ class TestCodeModeOptions:
             result = runner.invoke(
                 app,
                 [
-                    "serve",
+                    "run",
                     "local:",
                     "--codemode",
                     "--skills",
@@ -458,7 +456,7 @@ class TestCodeModeOptions:
         """Test --codemode combined with local:<spec>."""
         with patch("uvicorn.run"):
             result = runner.invoke(
-                app, ["serve", f"local:{VALID_AGENT_ID}", "--codemode"]
+                app, ["run", f"local:{VALID_AGENT_ID}", "--codemode"]
             )
             assert result.exit_code == 0
             assert os.environ.get("AGENT_RUNTIMES_DEFAULT_AGENT") == VALID_AGENT_ID
@@ -470,7 +468,7 @@ class TestCodeModeOptions:
             result = runner.invoke(
                 app,
                 [
-                    "serve",
+                    "run",
                     f"local:{VALID_AGENT_ID}",
                     "--codemode",
                     "--skills",
@@ -490,7 +488,7 @@ class TestMcpServersOption:
         """Test that --mcp-servers sets the environment variable."""
         with patch("uvicorn.run"):
             result = runner.invoke(
-                app, ["serve", "local:", "--mcp-servers", "tavily,github"]
+                app, ["run", "local:", "--mcp-servers", "tavily,github"]
             )
             assert result.exit_code == 0
             assert os.environ.get("AGENT_RUNTIMES_MCP_SERVERS") == "tavily,github"
@@ -501,7 +499,7 @@ class TestMcpServersOption:
             os.environ, {"AGENT_RUNTIMES_MCP_SERVERS": "tavily,github"}, clear=False
         ):
             with patch("uvicorn.run"):
-                result = runner.invoke(app, ["serve", "local:"])
+                result = runner.invoke(app, ["run", "local:"])
                 assert result.exit_code == 0
                 assert os.environ.get("AGENT_RUNTIMES_MCP_SERVERS") == "tavily,github"
 
@@ -509,7 +507,7 @@ class TestMcpServersOption:
         """Test --mcp-servers with --codemode sets both env vars."""
         with patch("uvicorn.run"):
             result = runner.invoke(
-                app, ["serve", "local:", "--codemode", "--mcp-servers", "tavily,github"]
+                app, ["run", "local:", "--codemode", "--mcp-servers", "tavily,github"]
             )
             assert result.exit_code == 0
             assert os.environ.get("AGENT_RUNTIMES_MCP_SERVERS") == "tavily,github"
@@ -521,7 +519,7 @@ class TestMcpServersOption:
             result = runner.invoke(
                 app,
                 [
-                    "serve",
+                    "run",
                     f"local:{VALID_AGENT_ID}",
                     "--mcp-servers",
                     "filesystem",
@@ -534,7 +532,7 @@ class TestMcpServersOption:
     def test_short_mcp_servers_option(self) -> None:
         """Test -m short option for --mcp-servers."""
         with patch("uvicorn.run"):
-            result = runner.invoke(app, ["serve", "local:", "-m", "tavily,github"])
+            result = runner.invoke(app, ["run", "local:", "-m", "tavily,github"])
             assert result.exit_code == 0
             assert os.environ.get("AGENT_RUNTIMES_MCP_SERVERS") == "tavily,github"
 
@@ -544,7 +542,7 @@ class TestMcpServersOption:
             result = runner.invoke(
                 app,
                 [
-                    "serve",
+                    "run",
                     "local:",
                     "--codemode",
                     "--mcp-servers",
@@ -688,7 +686,7 @@ class TestServeOrchestrator:
     def test_an_agentspec_root_is_handed_to_the_app(self) -> None:
         with patch.dict(os.environ, {}, clear=False), patch("uvicorn.run") as mock_run:
             result = runner.invoke(
-                app, ["serve", "local:", "--orchestrator-root", VALID_AGENT_ID]
+                app, ["run", "local:", "--orchestrator-root", VALID_AGENT_ID]
             )
             assert result.exit_code == 0
             assert os.environ.get("AGENT_RUNTIMES_ORCHESTRATOR_ROOT") == VALID_AGENT_ID
@@ -697,16 +695,14 @@ class TestServeOrchestrator:
     def test_an_endpoint_is_a_root_too(self) -> None:
         root = "ws://agents.example/api/v1/acp/ws/reviewer"
         with patch.dict(os.environ, {}, clear=False), patch("uvicorn.run"):
-            result = runner.invoke(
-                app, ["serve", "local:", "--orchestrator-root", root]
-            )
+            result = runner.invoke(app, ["run", "local:", "--orchestrator-root", root])
             assert result.exit_code == 0
             assert os.environ.get("AGENT_RUNTIMES_ORCHESTRATOR_ROOT") == root
 
     def test_a_root_the_library_does_not_have_is_refused(self) -> None:
         with patch.dict(os.environ, {}, clear=False), patch("uvicorn.run") as mock_run:
             result = runner.invoke(
-                app, ["serve", "local:", "--orchestrator-root", "no-such-agent"]
+                app, ["run", "local:", "--orchestrator-root", "no-such-agent"]
             )
             assert result.exit_code == 1
             mock_run.assert_not_called()

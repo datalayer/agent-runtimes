@@ -91,6 +91,24 @@ describe('reading an Agentspec', () => {
     expect(dumpAgentspec(plain).interface ?? {}).not.toHaveProperty('actions');
   });
 
+  it('reads and writes a connection its owner lends, said only when it is', () => {
+    const lent = { server: 'odoo:0.0.1', as: 'user', lent: true };
+    const own = { server: 'odoo-accounting:0.0.1', as: 'user', lent: false };
+    const { app, problems } = parseAgentspec({
+      id: 'a',
+      name: 'A',
+      kind: 'chat',
+      mcp_servers: [lent, own],
+    });
+    expect(problems).toEqual([]);
+    expect(app.mcpServers[0].lent).toBe(true);
+    expect(app.mcpServers[1]).not.toHaveProperty('lent');
+    expect(dumpAgentspec(app).mcp_servers).toEqual([
+      lent,
+      { server: 'odoo-accounting:0.0.1', as: 'user' },
+    ]);
+  });
+
   it('gives a kind its layout, and a retention its days', () => {
     const { app } = parseAgentspec({ id: 'w', name: 'W', kind: 'worker' });
     expect(app.interface.layout).toBe('split');
@@ -506,13 +524,13 @@ describe('writing an Agentspec', () => {
     expect(said({ protocols: ['mcp', 'mcp'] })).toEqual([
       "It lists the protocol 'mcp' twice.",
     ]);
-    // TAP is shipped (a draft at test merchants): no protocol is planned.
+    // TAP is shipped (a draft at test merchants): x402 alone is planned.
     expect(said({ protocols: ['ucp', 'tap'] })).toEqual([]);
     expect(
-      Object.values(PROTOCOL_CATALOGUE).filter(
-        spec => spec.status === 'planned',
-      ),
-    ).toEqual([]);
+      Object.values(PROTOCOL_CATALOGUE)
+        .filter(spec => spec.status === 'planned')
+        .map(spec => spec.id),
+    ).toEqual(['x402']);
     // The rule, held on TAP made planned for the test.
     const shipped = PROTOCOL_CATALOGUE.tap;
     PROTOCOL_CATALOGUE.tap = { ...shipped, status: 'planned' };

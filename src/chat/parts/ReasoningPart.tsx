@@ -12,7 +12,7 @@
 
 import React from 'react';
 import { Text, Button } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { ChevronDownIcon } from '@primer/octicons-react';
 import { Streamdown } from 'streamdown';
 import { REHYPE_PLUGINS_WITHOUT_HTML } from '../messages/markdownWithoutHtml';
@@ -84,20 +84,19 @@ export function ReasoningPart({ text, isStreaming }: ReasoningPartProps) {
         </Box>
       </Button>
       {isExpanded && (
-        <Box
+        <Card
+          border
+          shadow="none"
+          variant="inset"
           marginTop={2}
           padding={3}
-          backgroundColor="canvas.inset"
-          borderRadius={2}
-          border="1px solid"
-          borderColor="border.default"
           color="fg.muted"
           sx={streamdownMarkdownStyles}
         >
           <Streamdown rehypePlugins={REHYPE_PLUGINS_WITHOUT_HTML}>
             {text}
           </Streamdown>
-        </Box>
+        </Card>
       )}
     </Box>
   );

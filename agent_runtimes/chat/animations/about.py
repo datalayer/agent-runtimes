@@ -4,11 +4,11 @@
 """About/logo animation for Agent TUX."""
 
 import asyncio
+import sys
 import time
 
 from rich.console import Console, Group
 from rich.live import Live
-from rich.panel import Panel
 from rich.style import Style
 from rich.text import Text
 
@@ -19,10 +19,10 @@ from .utils import check_escape_pressed, raw_terminal
 STYLE_PRIMARY = Style(color="rgb(26,188,156)")
 
 
-def _about_panel(content: Text) -> Panel:
-    """The about box: its title the first line inside, never in its border."""
-    heading = Text(f" {agent_heading()}", style=STYLE_PRIMARY + Style(bold=True))
-    return Panel(Group(heading, content), border_style=STYLE_PRIMARY)
+def _about_panel(content: Text) -> Group:
+    """Compose the about page: its title on the first line, the mark and the text under it, no box around."""
+    heading = Text(agent_heading(), style=STYLE_PRIMARY + Style(bold=True))
+    return Group(heading, content)
 
 
 async def about_animation(console: Console) -> None:
@@ -33,64 +33,63 @@ async def about_animation(console: Console) -> None:
     """
     # Simple Datalayer logo animation frames with tagline
     tagline = (
-        "[bold white]AI Agents for Data Analysis[/bold white]\n"
-        "[dim]─────────────────────────────────────[/dim]\n"
-        "[dim]AI Agents for Data Analysis[/dim]\n"
-        "[dim]─────────────────────────────────────[/dim]\n"
+        "[bold white]Collaborative AI agents for teams[/bold white]\n"
+        "[dim]Work with your team in the same agent session[/dim]\n"
+        "[dim]─────────────────────────────────────────────[/dim]\n"
         "[link=https://datalayer.ai][cyan]https://datalayer.ai[/cyan][/link]"
     )
     frames = [
         # Frame 1
         Text.from_markup(f"""
-   [cyan]▄▄▄▄▄▄[/cyan]
-   [cyan]▄▄▄▄▄▄[/cyan]
-   [cyan]▄▄▄▄▄▄[/cyan]
-   [cyan]▀    ▀[/cyan]
+[cyan]▄▄▄▄▄▄[/cyan]
+[cyan]▄▄▄▄▄▄[/cyan]
+[cyan]▄▄▄▄▄▄[/cyan]
+[cyan]▀    ▀[/cyan]
 
 {tagline}
 """),
         # Frame 2
         Text.from_markup(f"""
-   [green]▄▄[/green][cyan]▄▄▄▄[/cyan]
-   [green]▄▄▄[/green][cyan]▄▄▄[/cyan]
-   [green]▄▄▄▄[/green][cyan]▄▄[/cyan]
-   [green]▀[/green]    [cyan]▀[/cyan]
+[green]▄▄[/green][cyan]▄▄▄▄[/cyan]
+[green]▄▄▄[/green][cyan]▄▄▄[/cyan]
+[green]▄▄▄▄[/green][cyan]▄▄[/cyan]
+[green]▀[/green]    [cyan]▀[/cyan]
 
 {tagline}
 """),
         # Frame 3
         Text.from_markup(f"""
-   [bright_green]▄▄[/bright_green][green]▄▄▄▄[/green]
-   [bright_green]▄▄▄[/bright_green][green]▄▄▄[/green]
-   [bright_green]▄▄▄▄[/bright_green][green]▄▄[/green]
-   [bright_green]▀[/bright_green]    [green]▀[/green]
+[bright_green]▄▄[/bright_green][green]▄▄▄▄[/green]
+[bright_green]▄▄▄[/bright_green][green]▄▄▄[/green]
+[bright_green]▄▄▄▄[/bright_green][green]▄▄[/green]
+[bright_green]▀[/bright_green]    [green]▀[/green]
 
 {tagline}
 """),
         # Frame 4 - pulse
         Text.from_markup(f"""
-   [bold bright_green]▄▄[/bold bright_green][bright_green]▄▄▄▄[/bright_green]
-   [bold bright_green]▄▄▄[/bold bright_green][bright_green]▄▄▄[/bright_green]
-   [bold bright_green]▄▄▄▄[/bold bright_green][bright_green]▄▄[/bright_green]
-   [bold bright_green]▀[/bold bright_green]    [bright_green]▀[/bright_green]
+[bold bright_green]▄▄[/bold bright_green][bright_green]▄▄▄▄[/bright_green]
+[bold bright_green]▄▄▄[/bold bright_green][bright_green]▄▄▄[/bright_green]
+[bold bright_green]▄▄▄▄[/bold bright_green][bright_green]▄▄[/bright_green]
+[bold bright_green]▀[/bold bright_green]    [bright_green]▀[/bright_green]
 
 {tagline}
 """),
         # Frame 5
         Text.from_markup(f"""
-   [bright_green]▄▄[/bright_green][green]▄▄▄▄[/green]
-   [bright_green]▄▄▄[/bright_green][green]▄▄▄[/green]
-   [bright_green]▄▄▄▄[/bright_green][green]▄▄[/green]
-   [bright_green]▀[/bright_green]    [green]▀[/green]
+[bright_green]▄▄[/bright_green][green]▄▄▄▄[/green]
+[bright_green]▄▄▄[/bright_green][green]▄▄▄[/green]
+[bright_green]▄▄▄▄[/bright_green][green]▄▄[/green]
+[bright_green]▀[/bright_green]    [green]▀[/green]
 
 {tagline}
 """),
         # Frame 6
         Text.from_markup(f"""
-   [green]▄▄[/green][cyan]▄▄▄▄[/cyan]
-   [green]▄▄▄[/green][cyan]▄▄▄[/cyan]
-   [green]▄▄▄▄[/green][cyan]▄▄[/cyan]
-   [green]▀[/green]    [cyan]▀[/cyan]
+[green]▄▄[/green][cyan]▄▄▄▄[/cyan]
+[green]▄▄▄[/green][cyan]▄▄▄[/cyan]
+[green]▄▄▄▄[/green][cyan]▄▄[/cyan]
+[green]▀[/green]    [cyan]▀[/cyan]
 
 {tagline}
 """),
@@ -99,18 +98,24 @@ async def about_animation(console: Console) -> None:
     console.print()
     console.print()
 
-    def _initial_static_panel() -> Panel:
+    def _initial_static_panel() -> Group:
         initial = Text.from_markup(f"""
-   [rgb(46,204,113)]▄▄[/rgb(46,204,113)][rgb(22,160,133)]▄▄▄▄[/rgb(22,160,133)]
-   [rgb(46,204,113)]▄▄▄[/rgb(46,204,113)][rgb(22,160,133)]▄▄▄[/rgb(22,160,133)]
-   [rgb(46,204,113)]▄▄▄▄[/rgb(46,204,113)][rgb(22,160,133)]▄▄[/rgb(22,160,133)]
-   [rgb(46,204,113)]▀[/rgb(46,204,113)][rgb(22,160,133)]    ▀[/rgb(22,160,133)]
+[rgb(46,204,113)]▄▄[/rgb(46,204,113)][rgb(22,160,133)]▄▄▄▄[/rgb(22,160,133)]
+[rgb(46,204,113)]▄▄▄[/rgb(46,204,113)][rgb(22,160,133)]▄▄▄[/rgb(22,160,133)]
+[rgb(46,204,113)]▄▄▄▄[/rgb(46,204,113)][rgb(22,160,133)]▄▄[/rgb(22,160,133)]
+[rgb(46,204,113)]▀[/rgb(46,204,113)][rgb(22,160,133)]    ▀[/rgb(22,160,133)]
 
 {tagline}
 """)
         return _about_panel(initial)
 
     escaped = False
+
+    if not (console.is_terminal and sys.stdin.isatty()):
+        # A pipe or a file: nothing moves, the page is printed once.
+        console.print(_initial_static_panel())
+        console.print()
+        return
 
     try:
         with (
@@ -144,7 +149,7 @@ async def about_animation(console: Console) -> None:
             # Line 3: ▄▄▄▄▄▄
             # Line 4: ▀    ▀  (feet)
 
-            base_offset = 3  # Starting offset (spaces before logo)
+            base_offset = 0  # Starting offset (spaces before logo)
 
             if not escaped:
                 for step in range(22):  # 22 steps to the right

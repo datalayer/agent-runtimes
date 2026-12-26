@@ -25,7 +25,7 @@
 
 import type { JSX } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { Text } from '@primer/react';
 import {
   Cell,
@@ -309,16 +309,14 @@ export function NotebookToolSurfaces({
       {defaultUI}
       {liveOutputs || outputs ? (
         /* An execution's outputs, and nothing else — see above. */
-        <Box
+        <Card
+          border
+          shadow="none"
           mt={1}
           // The full column, not the content's own width: a surface sized
           // to its longest line reads as a fragment.
           width="100%"
-          border="1px solid"
-          borderColor="border.default"
-          borderRadius={2}
           overflow="hidden"
-          bg="canvas.default"
         >
           <Box
             px={2}
@@ -355,23 +353,21 @@ export function NotebookToolSurfaces({
               />
             )}
           </Box>
-        </Box>
+        </Card>
       ) : null}
       {cellModel ? (
         /*
           Drawn as a surface, the way the A2UI example presents an execution:
           a captioned card, the change first, the outputs after.
         */
-        <Box
+        <Card
+          border
+          shadow="none"
           mt={1}
           // The full column, not the content's own width: a surface sized
           // to its longest line reads as a fragment.
           width="100%"
-          border="1px solid"
-          borderColor="border.default"
-          borderRadius={2}
           overflow="hidden"
-          bg="canvas.default"
         >
           <Box
             px={2}
@@ -411,7 +407,7 @@ export function NotebookToolSurfaces({
               />
             </Box>
           ) : null}
-        </Box>
+        </Card>
       ) : null}
     </>
   );

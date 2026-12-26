@@ -8,7 +8,7 @@ verbs on the current one.
 one marked; ``/sessions <n|address>`` switches the prompt to one;
 ``/sessions new`` opens a new one and switches to it; ``/sessions fork``
 forks the current one; ``/sessions rename <title>`` renames it;
-``/sessions delete`` deletes it for good (its conversation written beside
+``/sessions rm`` removes it for good (its conversation written beside
 you first); ``/sessions export [file]`` writes its conversation as JSON.
 """
 
@@ -37,18 +37,18 @@ NAME = "sessions"
 ALIASES: list[str] = []
 DESCRIPTION = (
     "This agent's sessions, numbered, local and cloud told apart, the current one marked; "
-    "`/sessions <n or address>` switches; `new`, `fork`, `rename <title>`, `delete`, `export [file]` act"
+    "`/sessions <n or address>` switches; `new`, `fork`, `rename <title>`, `rm`, `export [file]` act"
 )
 SHORTCUT = None
 GROUP = "Sessions"
 ARGS = (
     CommandArgSpec(
         name="what",
-        description="A session's number or address to switch to; or new, fork, rename, delete, export",
+        description="A session's number or address to switch to; or new, fork, rename, rm, export",
     ),
 )
 
-VERBS = ("new", "fork", "rename", "delete", "export")
+VERBS = ("new", "fork", "rename", "rm", "export")
 
 
 def _said(tux: "CliTux", text: str, **style: Any) -> None:
@@ -217,7 +217,7 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
             _said(tux, "  /sessions rename <title>")
             return None
         await _rename(tux, uid, rest.strip())
-    elif verb == "delete":
+    elif verb == "rm":
         await _delete(tux, uid)
     elif verb == "export":
         await _export(tux, uid, rest.strip())

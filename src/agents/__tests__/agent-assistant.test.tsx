@@ -21,7 +21,11 @@ import {
   definePlugin,
   signal,
 } from '@datalayer/reactor';
-import { ReactorSlot, useReactor } from '@datalayer/reactor/react';
+import {
+  ReactorSlot,
+  useReactor,
+  useSignalValue,
+} from '@datalayer/reactor/react';
 import {
   AssistantCharactersPlugin,
   assistantCharacterFor,
@@ -33,7 +37,17 @@ import {
   cornerBottomAbove,
 } from '../plugins/assistant';
 import { CHAT_WORDS } from '../../chat/words';
-import { ChatAvailabilityProvider } from '../../chat/base/ChatAvailability';
+import {
+  ChatAvailabilityProvider,
+  useChatAvailability,
+} from '../../chat/base/ChatAvailability';
+import { createTurnFeed } from '../plugins/chat/turnState';
+import { ComposerView } from '../plugins/input-prompt/ComposerView';
+import type { InputPromptProps } from '../../chat/prompt/InputPrompt';
+import { usePromptAttachments } from '../../chat/prompt/PromptAttachments';
+import { DEFAULT_UPLOADS } from '../agents/uploads';
+import type { AgentUploadsSpec } from '../../types/agentspecs';
+import type { GivenFile } from '../../components/a2ui/datalayer/FileUpload';
 import {
   AgentAssistantCharacter,
   AgentAssistantMenu,
@@ -380,7 +394,7 @@ describe('the balloon, as the configuration says', () => {
 describe('an approval waits in the balloon', () => {
   const asked = {
     id: 'ap-1',
-    agent_id: 'web-research',
+    agent_id: 'web-investigator',
     tool_name: 'send_email',
     tool_args: { _rule: 'Send anything: ask me first' },
     status: 'pending',
@@ -393,7 +407,7 @@ describe('an approval waits in the balloon', () => {
     const el = await mount([
       AssistantCharactersPlugin,
       TurnPlugin,
-      configurePlugin(AgentAssistantPlugin, { appId: 'web-research' }),
+      configurePlugin(AgentAssistantPlugin, { appId: 'web-investigator' }),
     ]);
     const balloon = el.querySelector('[data-balloon-approval]') as HTMLElement;
     expect(balloon.getAttribute('data-balloon-approval')).toBe('ap-1');
@@ -417,7 +431,7 @@ describe('an approval waits in the balloon', () => {
     const el = await mount([
       AssistantCharactersPlugin,
       TurnPlugin,
-      configurePlugin(AgentAssistantPlugin, { appId: 'web-research' }),
+      configurePlugin(AgentAssistantPlugin, { appId: 'web-investigator' }),
     ]);
     expect(el.querySelector('[data-balloon-approval]')).toBeNull();
     expect(document.body.textContent).toContain(ASSISTANT_WORDS.waiting);
@@ -597,152 +611,362 @@ describe('the way to the conversation on the page', () => {
   });
 });
 
-describe('the balloon carries its own prompt', () => {
+describe('the balloon holds the chat’s own composer', () => {
   const words = CHAT_WORDS.en;
 
-  function composerOf(disabled = false) {
-    const composer = document.createElement('div');
-    composer.setAttribute('data-chat-composer', '');
-    const box = document.createElement('textarea');
-    box.disabled = disabled;
-    composer.appendChild(box);
-    return { composer, box };
-  }
+  const read = async (file: File): Promise<GivenFile> => ({
+    name: file.name,
+    type: file.type,
+    size: file.size,
+    data_url: `data:${file.type};base64,eA==`,
+  });
 
-  function workspaceSending() {
-    const sent: string[] = [];
-    return {
-      sent,
-      workspace: {
-        submit: async (message: string) => {
-          sent.push(message);
-          return { handled: true };
+  /**
+   * A chat lending its composer as the chat view does: one draft, one set
+   * of attached files, one composer (the input-prompt plugin's view around
+   * `InputPrompt`), mounted in the balloon's element while it is lent.
+   */
+  function lendingChat(options: { uploads?: AgentUploadsSpec | null } = {}) {
+    const feed = createTurnFeed();
+    const sent: { message: string; files: string[] }[] = [];
+    const uploads =
+      options.uploads === undefined ? DEFAULT_UPLOADS : options.uploads;
+    function Chat(): React.JSX.Element {
+      const [draft, setDraft] = React.useState('');
+      const attachments = usePromptAttachments('Desk', uploads, read);
+      const host = useSignalValue(feed.composer.host);
+      const availability = useChatAvailability();
+      React.useEffect(() => {
+        feed.offerComposer(true);
+        return () => feed.offerComposer(false);
+      }, []);
+      const composer: InputPromptProps = {
+        input: draft,
+        setInput: setDraft,
+        isLoading: false,
+        connectionConfirmed: !availability.disabled,
+        disableInputPrompt: availability.disabled,
+        placeholder:
+          availability.disableReason ??
+          (availability.disabled ? words.notReadyToWrite : 'Ask Desk…'),
+        autoFocus: false,
+        padding: 3,
+        promptVariant: 'text',
+        attachments,
+        onSend: () => {
+          sent.push({
+            message: draft,
+            files: (attachments?.take() ?? []).map(file => file.name),
+          });
+          setDraft('');
         },
-      },
-    };
+        onStop: () => {},
+        showTokenUsage: false,
+        showModelSelector: false,
+        showToolsMenu: false,
+        showSkillsMenu: false,
+        codemodeEnabled: false,
+        isA2AProtocol: false,
+        hasConfigData: true,
+        hasSkillsData: true,
+        ...(host ? { container: host } : {}),
+      };
+      return (
+        <div data-test-chat="">
+          <ComposerView
+            workspace={{} as never}
+            composer={composer}
+            lent={
+              host
+                ? {
+                    says: words.composerAway,
+                    back: words.composerBack,
+                    onBack: () => feed.composer.recall(),
+                    inPlace: true,
+                  }
+                : undefined
+            }
+          />
+        </div>
+      );
+    }
+    const plugin = definePlugin({
+      name: 'test-lending-chat',
+      contributes: [
+        contribution(
+          AgentChatTurn,
+          {
+            id: 'turn',
+            turn: feed.turn,
+            conversation: feed.conversation,
+            presence: feed.presence,
+            composer: feed.composer,
+          },
+          { id: 'turn' },
+        ),
+      ],
+      build: () => ({
+        components: [
+          { id: 'test-chat', slot: AgentSlots.root, Component: Chat },
+        ],
+      }),
+    });
+    return { feed, sent, plugin };
   }
 
-  const balloonInput = () =>
+  const balloonPrompt = () =>
     document.querySelector(
-      '[data-speech-balloon] [data-balloon-prompt] input',
-    ) as HTMLInputElement | null;
+      '[data-speech-balloon] [data-balloon-prompt]',
+    ) as HTMLElement | null;
+  const boxIn = (where: Element | null) =>
+    (where?.querySelector('[data-chat-composer] textarea') ??
+      null) as HTMLTextAreaElement | null;
+  const chatOf = (el: HTMLElement) =>
+    el.querySelector('[data-test-chat]') as HTMLElement;
+  const figureOf = (el: HTMLElement) =>
+    el.querySelector('[data-assistant-figure]') as HTMLElement;
 
-  async function type(input: HTMLInputElement, text: string) {
+  async function type(box: HTMLTextAreaElement, text: string) {
     const setValue = Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
+      HTMLTextAreaElement.prototype,
       'value',
     )!.set!;
     await act(async () => {
-      setValue.call(input, text);
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    await act(async () => {
-      input
-        .closest('form')!
-        .dispatchEvent(
-          new Event('submit', { bubbles: true, cancelable: true }),
-        );
+      setValue.call(box, text);
+      box.dispatchEvent(new Event('input', { bubbles: true }));
     });
   }
 
-  async function playOn(page: 'with its composer' | 'without one') {
-    const { sent, workspace } = workspaceSending();
-    const own = composerOf();
-    const el = await mount(
-      [AssistantCharactersPlugin, TurnPlugin, AgentAssistantPlugin],
-      workspace,
-    );
-    if (page === 'with its composer') {
-      el.appendChild(own.composer);
-    }
-    const figure = el.querySelector('[data-assistant-figure]') as HTMLElement;
-    // Its words say what a click does.
-    expect(figure.closest('[data-assistant-state]')).not.toBeNull();
-    await act(async () => figure.click());
-    const input = balloonInput();
-    expect(input).not.toBeNull();
-    expect(input!.getAttribute('placeholder')).toBe(words.writeToMe);
-    // The caret in the balloon's line, not in the page's composer.
-    expect(document.activeElement).toBe(input);
-    expect(document.activeElement).not.toBe(own.box);
-    await type(input!, 'Where does the close stand?');
-    expect(sent).toEqual(['Where does the close stand?']);
-    // Still open, emptied, for what comes next.
-    expect(balloonInput()?.value).toBe('');
-    // Escape closes it; a click opens it again; another click puts it away.
+  async function attach(where: Element, files: File[]) {
+    const input = where.querySelector(
+      'input[data-prompt-attach]',
+    ) as HTMLInputElement;
+    Object.defineProperty(input, 'files', { value: files, configurable: true });
     await act(async () => {
-      balloonInput()!.dispatchEvent(
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+
+  const chipsIn = (where: Element | null) =>
+    Array.from(
+      where?.querySelectorAll('[data-file-chip] [data-file-name]') ?? [],
+    ).map(chip => chip.textContent);
+
+  it('a click opens the balloon with the chat’s composer in it — the attach control too — the caret in it, and the chat says where its composer went', async () => {
+    const chat = lendingChat();
+    const el = await mount([
+      AssistantCharactersPlugin,
+      chat.plugin,
+      AgentAssistantPlugin,
+    ]);
+    // In the chat until asked for.
+    expect(boxIn(chatOf(el))).not.toBeNull();
+    expect(chat.feed.composer.host.value).toBeNull();
+    await act(async () => figureOf(el).click());
+    const prompt = balloonPrompt();
+    expect(prompt).not.toBeNull();
+    expect(prompt!.getAttribute('aria-label')).toBe(words.writeToMe);
+    expect(chat.feed.composer.host.value).toBe(prompt);
+    // The composer itself, not a bare line: its box and its paper clip.
+    const box = boxIn(prompt);
+    expect(box).not.toBeNull();
+    expect(prompt!.querySelector('input[data-prompt-attach]')).not.toBeNull();
+    expect(prompt!.querySelector('input[type="text"]')).toBeNull();
+    expect(document.activeElement).toBe(box);
+    // One composer on the page: the chat says where it went.
+    expect(
+      document.querySelectorAll('[data-chat-composer] textarea'),
+    ).toHaveLength(1);
+    expect(boxIn(chatOf(el))).toBeNull();
+    const away = chatOf(el).querySelector('[data-chat-composer-lent]');
+    expect(away?.textContent).toContain(words.composerAway);
+    expect(away?.textContent).toContain(words.composerBack);
+  });
+
+  it('holds no composer while only hovered: the chat keeps it until a click', async () => {
+    const chat = lendingChat();
+    const el = await mount([
+      AssistantCharactersPlugin,
+      chat.plugin,
+      AgentAssistantPlugin,
+    ]);
+    const stage = el.querySelector('[data-assistant-state]') as HTMLElement;
+    await act(async () => {
+      stage.dispatchEvent(
+        new MouseEvent('mouseover', {
+          bubbles: true,
+          relatedTarget: document.body,
+        }),
+      );
+    });
+    expect(el.querySelector('[data-speech-balloon]')).not.toBeNull();
+    expect(document.body.textContent).toContain(words.clickToWrite);
+    expect(balloonPrompt()).toBeNull();
+    expect(boxIn(chatOf(el))).not.toBeNull();
+  });
+
+  it('sends through the chat’s own send, with the files attached in the balloon; the draft and the files are the chat’s', async () => {
+    const chat = lendingChat();
+    const el = await mount([
+      AssistantCharactersPlugin,
+      chat.plugin,
+      AgentAssistantPlugin,
+    ]);
+    // Begun in the chat: the words follow the composer into the balloon.
+    await type(boxIn(chatOf(el))!, 'Book this');
+    await act(async () => figureOf(el).click());
+    const prompt = balloonPrompt()!;
+    expect(boxIn(prompt)!.value).toBe('Book this');
+    await attach(prompt, [
+      new File(['x'], 'invoice.pdf', { type: 'application/pdf' }),
+    ]);
+    expect(chipsIn(prompt)).toEqual(['invoice.pdf']);
+    await type(boxIn(prompt)!, 'Book this invoice');
+    await act(async () => {
+      boxIn(prompt)!.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Enter',
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    expect(chat.sent).toEqual([
+      { message: 'Book this invoice', files: ['invoice.pdf'] },
+    ]);
+    // Still open, emptied, for what comes next.
+    expect(boxIn(balloonPrompt())!.value).toBe('');
+    expect(chipsIn(balloonPrompt())).toEqual([]);
+  });
+
+  it('gives the composer back to the chat, with what it holds, on Escape, on a second click, and when the chat asks for it', async () => {
+    const chat = lendingChat();
+    const el = await mount([
+      AssistantCharactersPlugin,
+      chat.plugin,
+      AgentAssistantPlugin,
+    ]);
+    const figure = figureOf(el);
+    await act(async () => figure.click());
+    await attach(balloonPrompt()!, [
+      new File(['x'], 'ledger.csv', { type: 'text/csv' }),
+    ]);
+    await type(boxIn(balloonPrompt())!, 'Half written');
+    // Escape, heard on the balloon's element.
+    await act(async () => {
+      boxIn(balloonPrompt())!.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
       );
     });
-    expect(balloonInput()).toBeNull();
+    expect(balloonPrompt()).toBeNull();
+    expect(chat.feed.composer.host.value).toBeNull();
+    expect(boxIn(chatOf(el))!.value).toBe('Half written');
+    expect(chipsIn(chatOf(el))).toEqual(['ledger.csv']);
+    expect(chatOf(el).querySelector('[data-chat-composer-lent]')).toBeNull();
+    // A click opens it again; another puts it away.
     await act(async () => figure.click());
-    expect(balloonInput()).not.toBeNull();
+    expect(boxIn(balloonPrompt())!.value).toBe('Half written');
     await act(async () => figure.click());
-    expect(balloonInput()).toBeNull();
-    own.composer.remove();
-  }
-
-  it('on a page with its own prompt box: a click opens the balloon, the caret in its line, and sends into the conversation', async () => {
-    await playOn('with its composer');
+    expect(balloonPrompt()).toBeNull();
+    expect(boxIn(chatOf(el))).not.toBeNull();
+    // *Write here*, in the chat: the balloon closes.
+    await act(async () => figure.click());
+    expect(boxIn(balloonPrompt())).not.toBeNull();
+    const back = Array.from(chatOf(el).querySelectorAll('button')).find(
+      each => each.textContent === words.composerBack,
+    )!;
+    await act(async () => back.click());
+    expect(balloonPrompt()).toBeNull();
+    expect(boxIn(chatOf(el))!.value).toBe('Half written');
   });
 
-  it('on a page without one (the Playground’s frame): the same', async () => {
-    await playOn('without one');
-  });
-
-  it('is disabled, and says so, while the conversation cannot take words yet', async () => {
-    const { sent, workspace } = workspaceSending();
-    // Its runtime is still being assigned: the page's composer is greyed.
-    const own = composerOf(true);
-    document.body.appendChild(own.composer);
-    try {
-      const el = await mount(
-        [AssistantCharactersPlugin, TurnPlugin, AgentAssistantPlugin],
-        workspace,
+  it('an Escape the composer took for itself (a menu of its own) leaves the balloon open', async () => {
+    const chat = lendingChat();
+    const el = await mount([
+      AssistantCharactersPlugin,
+      chat.plugin,
+      AgentAssistantPlugin,
+    ]);
+    await act(async () => figureOf(el).click());
+    const box = boxIn(balloonPrompt())!;
+    box.addEventListener('keydown', event => event.preventDefault(), {
+      once: true,
+    });
+    await act(async () => {
+      box.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+        }),
       );
-      const figure = el.querySelector('[data-assistant-figure]') as HTMLElement;
-      await act(async () => figure.click());
-      const input = balloonInput()!;
-      expect(input.disabled).toBe(true);
-      expect(input.getAttribute('placeholder')).toBe(words.notReadyToWrite);
-      expect(sent).toEqual([]);
-    } finally {
-      own.composer.remove();
-    }
+    });
+    expect(balloonPrompt()).not.toBeNull();
+  });
+
+  it('offers no attach control where the chat cannot carry a file', async () => {
+    const chat = lendingChat({ uploads: null });
+    const el = await mount([
+      AssistantCharactersPlugin,
+      chat.plugin,
+      AgentAssistantPlugin,
+    ]);
+    await act(async () => figureOf(el).click());
+    expect(boxIn(balloonPrompt())).not.toBeNull();
+    expect(
+      balloonPrompt()!.querySelector('input[data-prompt-attach]'),
+    ).toBeNull();
+  });
+
+  it('is disabled, and says so as the composer does, while the conversation cannot take words yet', async () => {
+    const chat = lendingChat();
+    const el = await mount(
+      [AssistantCharactersPlugin, chat.plugin, AgentAssistantPlugin],
+      undefined,
+      { disabled: true },
+    );
+    await act(async () => figureOf(el).click());
+    const box = boxIn(balloonPrompt())!;
+    expect(box.disabled).toBe(true);
+    expect(box.getAttribute('placeholder')).toBe(words.notReadyToWrite);
+    expect(chat.sent).toEqual([]);
   });
 
   it('is disabled with its host’s reason while its host switched the conversation off (an agent paused)', async () => {
-    const { sent, workspace } = workspaceSending();
+    const chat = lendingChat();
     const reason = 'Paused: deploy it again to write to it.';
     const el = await mount(
-      [AssistantCharactersPlugin, TurnPlugin, AgentAssistantPlugin],
-      workspace,
+      [AssistantCharactersPlugin, chat.plugin, AgentAssistantPlugin],
+      undefined,
       { disabled: true, disableReason: reason },
     );
-    const figure = el.querySelector('[data-assistant-figure]') as HTMLElement;
-    await act(async () => figure.click());
-    const input = balloonInput()!;
-    expect(input.disabled).toBe(true);
-    expect(input.getAttribute('placeholder')).toBe(reason);
-    expect(sent).toEqual([]);
+    await act(async () => figureOf(el).click());
+    const box = boxIn(balloonPrompt())!;
+    expect(box.disabled).toBe(true);
+    expect(box.getAttribute('placeholder')).toBe(reason);
   });
 
-  it('without a workspace to send to, a click puts the caret in its own workspace’s composer, not another chat’s', async () => {
+  it('with no composer to borrow, a click puts the caret in its own workspace’s composer, not another chat’s, and opens no prompt', async () => {
+    const composerOf = () => {
+      const composer = document.createElement('div');
+      composer.setAttribute('data-chat-composer', '');
+      const box = document.createElement('textarea');
+      composer.appendChild(box);
+      return { composer, box };
+    };
     const other = composerOf();
     document.body.prepend(other.composer);
-    const el = await mount([
-      AssistantCharactersPlugin,
-      TurnPlugin,
-      AgentAssistantPlugin,
-    ]);
+    // A workspace to send to is not a composer: nothing is borrowed.
+    const el = await mount(
+      [AssistantCharactersPlugin, TurnPlugin, AgentAssistantPlugin],
+      { submit: async () => ({ handled: true }) },
+    );
     const own = composerOf();
     el.appendChild(own.composer);
     try {
-      const figure = el.querySelector('[data-assistant-figure]') as HTMLElement;
-      await act(async () => figure.click());
+      await act(async () => figureOf(el).click());
       expect(document.activeElement).toBe(own.box);
-      expect(balloonInput()).toBeNull();
+      expect(balloonPrompt()).toBeNull();
     } finally {
       other.composer.remove();
       own.composer.remove();

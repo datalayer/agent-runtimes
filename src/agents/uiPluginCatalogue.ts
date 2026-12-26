@@ -7,7 +7,7 @@
  * The UI plugins as a Reactor lists them, before any of their code is
  * fetched: one lazy plugin per UI spec on a platform that is never started,
  * so a host reads each plugin's manifest (`getManifest`) — what the
- * Agentspecs pages show — without loading the 74 plugin modules.
+ * Agentspecs pages show — without loading the plugin modules.
  *
  * A lazy plugin's reference *is* its manifest, and its `load` the entry
  * point: each reference here spreads the same `uiManifestOfSpec` its plugin
@@ -48,6 +48,7 @@ export const UI_PLUGIN_MODULES: Record<
 > = {
   a2ui: () => import('./plugins/a2ui'),
   'a2ui-surface': () => import('./plugins/a2ui-surface'),
+  'accounting-actions': () => import('./plugins/accounting-actions'),
   agentspecs: () => import('./plugins/agentspecs'),
   'analysis-header': () => import('./plugins/analysis-header'),
   'app-activity': () => import('./plugins/app-activity'),
@@ -81,6 +82,7 @@ export const UI_PLUGIN_MODULES: Record<
   'earth-index': () => import('./plugins/earth-index'),
   'earth-scenes': () => import('./plugins/earth-scenes'),
   'input-prompt': () => import('./plugins/input-prompt'),
+  'invoice-approval': () => import('./plugins/invoice-approval'),
   'linkedin-link': () => import('./plugins/linkedin-link'),
   'linkedin-post-preview': () => import('./plugins/linkedin-post-preview'),
   models: () => import('./plugins/models'),
@@ -90,6 +92,7 @@ export const UI_PLUGIN_MODULES: Record<
   'notebook-view': () => import('./plugins/notebook-view'),
   notices: () => import('./plugins/notices'),
   'odoo-context': () => import('./plugins/odoo-context'),
+  'open-invoices': () => import('./plugins/open-invoices'),
   'page-deck': () => import('./plugins/page-deck'),
   'page-document': () => import('./plugins/page-document'),
   'page-excalidraw': () => import('./plugins/page-excalidraw'),
@@ -106,6 +109,7 @@ export const UI_PLUGIN_MODULES: Record<
   'public-library': () => import('./plugins/public-library'),
   prompt: () => import('./plugins/prompt'),
   'shop-header': () => import('./plugins/shop-header'),
+  scrollbar: () => import('./plugins/scrollbar'),
   'shopping-basket': () => import('./plugins/shopping-basket'),
   'side-panels': () => import('./plugins/side-panels'),
   'social-accounts': () => import('./plugins/social-accounts'),

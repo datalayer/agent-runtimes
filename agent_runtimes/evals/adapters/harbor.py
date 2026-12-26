@@ -237,7 +237,7 @@ def _source_capabilities(configuration: Mapping[str, Any]) -> list[Capability]:
             f"source:{item}",
             "source",
             "remote_source_not_fetched",
-            f"The job names a remote source, which a sandbox cannot fetch: inspect it with `evals adapters inspect harbor {item}`.",
+            f"The job names a remote source, which a sandbox cannot fetch: inspect it with `agent benchmarks adapters inspect harbor {item}`.",
         )
         for item in configuration.get("remote") or []
     ]
@@ -249,7 +249,7 @@ def _source_capabilities(configuration: Mapping[str, Any]) -> list[Capability]:
                     f"dataset:{name}",
                     "source",
                     "dataset_task_not_held",
-                    f"The dataset names {name}, which the source does not hold: fetch it with `evals adapters inspect harbor --registry {name}@{digest}`.",
+                    f"The dataset names {name}, which the source does not hold: fetch it with `agent benchmarks adapters inspect harbor --registry {name}@{digest}`.",
                 )
             )
         elif ref.get("held_digest") != digest:

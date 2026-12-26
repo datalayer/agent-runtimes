@@ -50,7 +50,7 @@
   },
   "evalset_evaluators": [],
   "report_evaluators": [
-    { "name": "pass_rate_threshold", "arguments": { "threshold": 0.6 } }
+    { "name": "pass_rate_threshold", "arguments": { "min_pass_rate": 0.6 } }
   ],
   "cases": [
     {

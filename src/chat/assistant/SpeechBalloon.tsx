@@ -33,8 +33,8 @@
 
 import type { JSX, KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { Button, IconButton, Text, TextInput } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Button, IconButton, Text } from '@primer/react';
+import { Box, Card } from '@datalayer/primer-addons';
 import { CheckIcon, CopyIcon, XIcon } from '@primer/octicons-react';
 import type { BalloonApproval } from './state';
 import type { DisplayItem } from '../../types/chat';
@@ -56,6 +56,7 @@ import {
 import { BalloonExpandButton } from './BalloonVisual';
 import { ScreenFullIcon } from '@primer/octicons-react';
 import { useChatWords } from '../ChatLanguage';
+import { ASSISTANT_CLEARANCE_VAR } from './clearance';
 
 /** A suggestion the balloon offers: its label, and the prompt it sends. */
 export type BalloonSuggestion = { label: string; prompt: string };
@@ -97,92 +98,140 @@ export function BalloonSuggestions({
 }
 
 /**
- * The balloon's own prompt: a line to type in, *Send*
- * beside it, Enter sends and Escape closes, whatever the page around it.
- * Disabled with `notReady` as its words while the conversation cannot take
- * a message yet.
+ * The balloon's prompt: the chat's own composer, standing in the balloon
+ * while it is open — the same draft, attached files, send and stop as in the
+ * chat, never a second one. The balloon gives the element (`onHost`) and
+ * whoever owns the composer mounts it there; `onHost(null)` when the balloon
+ * closes gives it back. Escape in it closes the balloon.
  */
 export type BalloonPromptConfig = {
-  /** Its words while empty, and its accessible name. */
+  /** Its accessible name. */
   label: string;
-  /** The button's word. */
-  send: string;
-  /** Said in it, disabled, while it cannot take a message yet. */
-  notReady?: string;
-  onSend: (message: string) => void;
+  /** The element the composer stands in; `null` once the balloon closed. */
+  onHost: (host: HTMLElement | null) => void;
   onClose: () => void;
   /** Changed to put the caret in it: each click on the character. */
   focusKey?: number;
 };
 
-/** The balloon's own prompt line. */
-export function BalloonPrompt({
+/** The balloon's width with the composer in it: room for its controls. */
+export const BALLOON_PROMPT_WIDTH = 380;
+
+/** What is typed in, in a composer: enabled only. */
+const PROMPT_EDITABLE = 'textarea:not([disabled]), [contenteditable="true"]';
+
+/**
+ * Where the chat's composer stands in the balloon. The composer is mounted
+ * by its owner through a portal: its events reach the page through the
+ * document, not through this balloon's components, so Escape is heard on
+ * the element itself.
+ */
+export function BalloonPromptHost({
   label,
-  send,
-  notReady,
-  onSend,
+  onHost,
   onClose,
   focusKey = 0,
 }: BalloonPromptConfig): JSX.Element {
-  const [text, setText] = useState('');
-  const ref = useRef<HTMLInputElement>(null);
-  const disabled = Boolean(notReady);
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
-    if (focusKey > 0 && !disabled) {
-      ref.current?.focus();
+    const element = ref.current;
+    if (!element) {
+      return;
     }
-  }, [focusKey, disabled]);
-  const message = text.trim();
-  const sendIt = () => {
-    if (message && !disabled) {
-      onSend(message);
-      setText('');
+    onHost(element);
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      // A menu of the composer that took Escape for itself keeps it.
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        event.stopPropagation();
+        close.current();
+      }
+    };
+    element.addEventListener('keydown', onKey);
+    return () => {
+      element.removeEventListener('keydown', onKey);
+      onHost(null);
+    };
+  }, [onHost]);
+  // The caret in it: now, or once the composer has arrived.
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || focusKey <= 0) {
+      return;
     }
-  };
+    const focus = () => {
+      const editable = element.querySelector<HTMLElement>(PROMPT_EDITABLE);
+      editable?.focus();
+      return Boolean(editable);
+    };
+    if (focus() || typeof MutationObserver === 'undefined') {
+      return;
+    }
+    // Waited for only while the person is still here: once they pressed
+    // somewhere else, a composer that arrives (or becomes ready) later does
+    // not take the caret from where they went.
+    const stop = () => {
+      arrivals.disconnect();
+      document.removeEventListener('pointerdown', elsewhere, true);
+    };
+    const elsewhere = (event: globalThis.PointerEvent) => {
+      if (!(event.target instanceof Node && element.contains(event.target))) {
+        stop();
+      }
+    };
+    // Where the caret was when it was asked for: the character, clicked.
+    const from = document.activeElement;
+    const arrivals = new MutationObserver(() => {
+      const active = document.activeElement;
+      const left =
+        !!active &&
+        active !== document.body &&
+        active !== from &&
+        !element.contains(active);
+      if (left || focus()) {
+        stop();
+      }
+    });
+    arrivals.observe(element, {
+      childList: true,
+      subtree: true,
+      // A composer already there, not ready yet: `contenteditable`, `disabled`.
+      attributes: true,
+      attributeFilter: ['contenteditable', 'disabled'],
+    });
+    document.addEventListener('pointerdown', elsewhere, true);
+    return stop;
+  }, [focusKey]);
   return (
     <Box
-      as="form"
+      ref={ref}
+      role="group"
+      aria-label={label}
       data-balloon-prompt=""
-      display="flex"
-      gap={1}
       mt={2}
-      onSubmit={(event: { preventDefault: () => void }) => {
-        event.preventDefault();
-        sendIt();
+      border="1px solid"
+      borderColor="border.default"
+      borderRadius={2}
+      overflow="hidden"
+      sx={{
+        // The composer stands in the balloon, never under the character:
+        // its controls keep their own padding.
+        [ASSISTANT_CLEARANCE_VAR]: 'initial',
+        // The composer's own top rule, under this frame's: one line.
+        '& > *': { marginTop: '-1px' },
+        // Narrow: its controls wrap rather than run out of the balloon.
+        '& [data-prompt-stack]': { flexWrap: 'wrap', rowGap: 1 },
       }}
-      onClick={(event: MouseEvent<HTMLElement>) => event.stopPropagation()}
-    >
-      <TextInput
-        ref={ref}
-        size="small"
-        block
-        aria-label={notReady ?? label}
-        placeholder={notReady ?? label}
-        disabled={disabled}
-        value={text}
-        onChange={event => setText(event.target.value)}
-        onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
-          if (event.key === 'Escape') {
-            event.stopPropagation();
-            onClose();
-          }
-        }}
-        sx={{ flex: 1, minWidth: 0 }}
-      />
-      <Button
-        type="submit"
-        size="small"
-        variant="primary"
-        disabled={disabled || !message}
-      >
-        {send}
-      </Button>
-    </Box>
+    />
   );
 }
 
 export interface SpeechBalloonProps {
-  /** Its own prompt line, under everything else. */
+  /**
+   * The chat's composer, standing under everything else; the balloon is
+   * then at least `BALLOON_PROMPT_WIDTH` wide.
+   */
   prompt?: BalloonPromptConfig;
   text: string;
   /** There is more than the balloon holds. */
@@ -467,15 +516,15 @@ export function SpeechBalloon({
   // History with messages to list: all of them, not the newest line alone.
   const listed = !current && history && history.length > 0 ? history : null;
   return (
-    <Box
+    <Card
+      border
+      shadow="medium"
+      variant="overlay"
+      rounded="bubble"
       data-speech-balloon=""
       data-balloon-display={display}
       px={3}
       py={2}
-      color="fg.default"
-      border="1px solid"
-      borderRadius="bubble"
-      boxShadow="shadow.medium"
       fontSize={1}
       textAlign="left"
       // Pixels, as strings: a number here is read as the theme's space
@@ -485,12 +534,12 @@ export function SpeechBalloon({
       sx={{
         position: 'absolute',
         [align]: 0,
-        // Fixed, whatever it says: never sized by its words.
-        width,
+        // Fixed, whatever it says: never sized by its words. Wider with
+        // the composer in it.
+        width: prompt ? Math.max(width, BALLOON_PROMPT_WIDTH) : width,
         // The window, not the containing block: the balloon is absolute in
         // an avatar's box, a few dozen pixels wide.
         maxWidth: 'calc(100vw - 32px)',
-        bg: 'canvas.overlay',
         // The current balloon is the agent's voice now: its accent's edge.
         borderColor: current ? 'accent.muted' : 'border.default',
         // The tail, toward what speaks.
@@ -719,8 +768,8 @@ export function SpeechBalloon({
       ) : null}
       {!current ? <ToolLineAnnouncer line={tool} /> : null}
       {decide && <DecisionAsk ask={decide} onActiveChange={onDecisionActive} />}
-      {prompt ? <BalloonPrompt {...prompt} /> : null}
-    </Box>
+      {prompt ? <BalloonPromptHost {...prompt} /> : null}
+    </Card>
   );
 }
 

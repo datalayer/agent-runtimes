@@ -39,7 +39,7 @@ os.environ["AGENT_RUNTIMES_SESSIONS_PATH"] = os.path.join(
 os.environ.pop("DATALAYER_MAGIC_API_KEY", None)
 
 from collections.abc import Iterator, Mapping  # noqa: E402
-from typing import Any, Dict, List, Optional  # noqa: E402
+from typing import Any, Dict, List, Optional, Tuple  # noqa: E402
 
 import pytest  # noqa: E402
 
@@ -112,6 +112,37 @@ def _environment_prices_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> No
 
 
 @pytest.fixture(autouse=True)
+def _shield_home_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> Iterator[None]:
+    """Each test keeps the agent's key, its receipts and its deferrals in a
+    directory of its own: never the person's ``~/.agent-shield``, read or written.
+
+    Yields
+    ------
+    None
+        While the test runs.
+    """
+    from agent_runtimes.guardrails import aarm
+
+    monkeypatch.setenv("AGENT_SHIELD_HOME", str(tmp_path / "agent-shield"))
+    monkeypatch.delenv(aarm.SIGNING_URL_VARIABLE, raising=False)
+    aarm.forget_processes_keys()
+    yield
+    aarm.forget_processes_keys()
+
+
+@pytest.fixture(autouse=True)
+def _harness_home_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> None:
+    """Each test's harness reads its own skills from a home of its own: the
+    person's ``~/.claude/skills`` is never searched, nor set aside.
+    """
+    from agent_runtimes.guardrails import harness_permissions
+
+    # Beside the test's directory, not in it: a test may check that stays empty.
+    home = tmp_path.parent / f"{tmp_path.name}-harness-home"
+    monkeypatch.setattr(harness_permissions, "harness_home", lambda: home)
+
+
+@pytest.fixture(autouse=True)
 def _agent_preferences_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> None:
     """Each test keeps `agent`'s preferences (the default agentspec) in a file
     of its own: never the person's ``~/.datalayer/agent.json``, read or written.
@@ -172,6 +203,37 @@ def _no_start_lists_datalayer_s_sessions(monkeypatch: Any) -> None:
         return []
 
     monkeypatch.setattr(cloud_sessions, "live_sessions", none)
+
+    # Nor your collaborators' sessions, read from ai-agents (`start_lists`).
+    from agent_runtimes.agent import start_lists
+
+    real_collaborators = start_lists.collaborators_sessions
+
+    async def no_collaborators(token: str) -> tuple:
+        if cloud_sessions._TRANSPORT is not None:
+            return await real_collaborators(token)
+        return [], {}
+
+    monkeypatch.setattr(start_lists, "collaborators_sessions", no_collaborators)
+
+
+@pytest.fixture(autouse=True)
+def _no_test_leaves_its_session_to_the_next() -> Iterator[None]:
+    """No test leaves the session of its run to the next test.
+
+    A recorder started in a test sets the run's session for the rest of the
+    process; the next test's gateway requests then carried that session.
+
+    Yields
+    ------
+    None
+        Control to the test; after it, the session is the default again.
+    """
+    from agent_runtimes.agents import record
+
+    token = record._SESSION.set("")
+    yield
+    record._SESSION.reset(token)
 
 
 @pytest.fixture(autouse=True)
@@ -425,3 +487,77 @@ def _ai_agents_not_asked_for_code() -> Iterator[None]:
     principal.use_code_reader(none)
     yield
     principal.use_code_reader(None)
+
+
+@pytest.fixture(autouse=True)
+def _no_test_asks_ai_agents_whose_a_held_call_is() -> Iterator[None]:
+    """Keep a held call's owner unread in a test, unless the test says who answers.
+
+    A call the gateway holds is said to the model by whose it is to settle,
+    read at ai-agents with the asker's token (`held_calls.use_whose`): a test
+    whose gateway answers a hold would ask the real service.
+
+    Yields
+    ------
+    None
+        Control to the test; after it, ai-agents answers again.
+    """
+    from agent_runtimes.mcp import held_calls
+
+    async def unread(bearer: str, task_id: str) -> str:
+        return ""
+
+    held_calls.use_whose(unread)
+    yield
+    held_calls.use_whose(None)
+
+
+@pytest.fixture(autouse=True)
+def _no_test_asks_ai_agents_what_is_shared() -> Iterator[None]:
+    """Share no session with anybody in a test, unless the test says who answers.
+
+    A runtime asks ai-agents whether a session is shared with a caller who
+    did not open it (`sessions.shared.use_shared_asker`): without this, a
+    test of another person's session would ask the real service.
+
+    Yields
+    ------
+    None
+        Control to the test; after it, ai-agents answers again.
+    """
+    from agent_runtimes.sessions import shared
+
+    async def nothing(
+        path: str, bearer: str, params: Optional[Dict[str, str]] = None
+    ) -> Any:
+        return None
+
+    shared.use_shared_asker(nothing)
+    yield
+    shared.use_shared_asker(None)
+
+
+@pytest.fixture(autouse=True)
+def _no_test_asks_ai_agents_who_joins_a_session() -> Iterator[None]:
+    """Let nobody into a session they did not open, unless the test says who answers.
+
+    A runtime asks ai-agents whether a person who did not open a session —
+    its agent's owner, somebody it is shared with — reads it or posts in it
+    (`agents.opening.use_session_opener`): without this, a test of a joined
+    session would ask the real service.
+
+    Yields
+    ------
+    None
+        Control to the test; after it, ai-agents answers again.
+    """
+    from agent_runtimes.agents import opening
+
+    async def nobody(
+        deployment_uid: str, bearer: str, session: str, reading: bool
+    ) -> Tuple[int, str]:
+        return 503, "This test did not say who answers for a session its caller joins."
+
+    opening.use_session_opener(nobody)
+    yield
+    opening.use_session_opener(None)

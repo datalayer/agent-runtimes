@@ -124,6 +124,7 @@ Three hooks, three surfaces:
 | Hook | Surface | Discovered under |
 |---|---|---|
 | `provide_cli(cli)` | The command line — a Typer application the plugin adds command groups to | `datalayer.cli`, `datalayer.reactor.cli` |
+| `provide_cli(cli)` | The `agent` command line itself: a plugin adds a command group to `agent` (and so to `datalayer agent`) | `agent.cli` |
 | `provide_slash_commands(registry)` | The interactive session — the [Agent REPL](/agent-repl)'s slash menu | `agent.plugins` |
 | Tool hooks (`before_tool_execute`, …) | The agent's tool lifecycle — see [Hooks](/hooks) | agentspec configuration |
 
@@ -132,6 +133,25 @@ commands from any distribution advertising under `agent.plugins`. As an
 **extension**, `agent_runtimes.reactor_extension` packages this package's
 command groups so the `datalayer` and `reactor` CLIs carry them — nothing
 spawns another executable; the groups register in-process at startup.
+
+A distribution adds a command group to the `agent` CLI by advertising a
+reactor plugin under `agent.cli`; its `provide_cli(cli)` receives the `agent`
+application. [agent-ready](https://github.com/datalayer/agent-ready) does so:
+installed beside Agent Runtimes, `agent ready audit https://example.com` and
+`datalayer agent ready audit https://example.com` exist.
+
+```toml
+[project.entry-points."agent.cli"]
+my-package = "my_package.reactor_extension:plugin"
+```
+
+```python
+class MyCliExtension:
+    def provide_cli(self, cli) -> None:
+        from my_package.cli import app  # a Typer application
+
+        cli.add_typer(app, name="mine")  # `agent mine …`
+```
 
 ```toml
 # A distribution shipping a /deploy command for the REPL:
@@ -144,7 +164,7 @@ class MyAgentPlugin:
     def provide_slash_commands(self, registry) -> None:
         registry.try_register(SlashCommandSpec(
             name="deploy",
-            description="Ship it",
+            description="Deploy it",
             handler=deploy,
             source="my-package",
         ))

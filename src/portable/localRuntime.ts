@@ -14,7 +14,7 @@
  *   settings name, else `PATH`, then `uv tool`'s and `pipx`'s bins), checked
  *   to be at least {@link AGENT_MIN_VERSION}, and refused in a sentence naming
  *   the install line when it is absent, too old or does not answer.
- * - **Starting it.** A local runtime is `agent serve --host 127.0.0.1 --port 0`
+ * - **Starting it.** A local runtime is `agent run --host 127.0.0.1 --port 0`
  *   for one folder, its port read from the first line that names it. The
  *   process is given a trimmed environment plus the credentials the
  *   harnesses declare by name (the environment first, the host's secret
@@ -35,15 +35,15 @@
  * @module portable/localRuntime
  */
 
-/** The oldest Agent Runtimes whose `agent` a host starts: the release whose `agent serve` takes its place, `local:` for a server on this machine (bare `serve` is a runtime on Datalayer). */
-export const AGENT_MIN_VERSION = '1.10.11';
+/** The oldest Agent Runtimes whose `agent` a host starts: the release whose command is `agent run`, `local:` for a server on this machine (bare `run` is a runtime on Datalayer). */
+export const AGENT_MIN_VERSION = '1.13.84';
 
 /** The one line that installs `agent` with the Shield. */
 export const INSTALL_LINE = "uv tool install 'agent-runtimes[shield]'";
 
 /** How a local runtime is started: on this machine (`local:`), no agent, loopback, a free port picked by the server. */
 export const AGENT_SERVE_ARGUMENTS: readonly string[] = [
-  'serve',
+  'run',
   'local:',
   '--host',
   '127.0.0.1',
@@ -90,7 +90,7 @@ export const TRIMMED_VARIABLES: readonly string[] = [
  * extension and a desktop application, the rules do not.
  */
 export interface LocalRuntimeHost {
-  /** *this extension*, *Datalayer Desktop*: the subject of *needs 1.10.11 or later*. */
+  /** *this extension*, *Datalayer Desktop*: the subject of *needs 1.13.84 or later*. */
   name: string;
   /** How a path to `agent` is set by hand: *set datalayer.local.agentPath to where it is*. */
   agentPathHint: string;
@@ -137,10 +137,32 @@ export interface DetectHost {
  * @returns Candidate paths, the first that exists being `agent`.
  */
 export function candidateAgentPaths(host: DetectHost): string[] {
+  return candidateCommandPaths(host, 'agent', ['agent-runtimes']);
+}
+
+/**
+ * Where a command a Python package installs may be, in the order it is
+ * looked for: the configured path, each `PATH` entry, `~/.local/bin`, then
+ * the `uv tool` and `pipx` bins of each name the package is installed
+ * under. The one search `agent` and `decks` are found by.
+ *
+ * @param host - The host's platform, home, `PATH` and configured path.
+ * @param command - The executable's name (`agent`, `decks`).
+ * @param packages - The names `uv tool` and `pipx` keep the package under (`agent-runtimes`; `datalayer-decks`).
+ *
+ * @returns Candidate paths, the first that exists being the command.
+ */
+export function candidateCommandPaths(
+  host: DetectHost,
+  command: string,
+  packages: readonly string[],
+): string[] {
   const windows = host.platform === 'win32';
   const separator = windows ? ';' : ':';
   const slash = windows ? '\\' : '/';
-  const names = windows ? ['agent.exe', 'agent.cmd', 'agent'] : ['agent'];
+  const names = windows
+    ? [`${command}.exe`, `${command}.cmd`, command]
+    : [command];
   const candidates: string[] = [];
   const configured = host.configured.trim();
   if (configured) {
@@ -159,13 +181,15 @@ export function candidateAgentPaths(host: DetectHost): string[] {
   const bins = windows
     ? [
         `${home}\\.local\\bin`,
-        `${home}\\AppData\\Roaming\\uv\\tools\\agent-runtimes\\Scripts`,
-        `${home}\\pipx\\venvs\\agent-runtimes\\Scripts`,
+        ...packages.map(
+          name => `${home}\\AppData\\Roaming\\uv\\tools\\${name}\\Scripts`,
+        ),
+        ...packages.map(name => `${home}\\pipx\\venvs\\${name}\\Scripts`),
       ]
     : [
         `${home}/.local/bin`,
-        `${home}/.local/share/uv/tools/agent-runtimes/bin`,
-        `${home}/.local/pipx/venvs/agent-runtimes/bin`,
+        ...packages.map(name => `${home}/.local/share/uv/tools/${name}/bin`),
+        ...packages.map(name => `${home}/.local/pipx/venvs/${name}/bin`),
       ];
   for (const dir of bins) {
     for (const name of names) {
@@ -283,7 +307,7 @@ export function agentDetection(
 }
 
 /**
- * The port a `agent serve` line names: `Auto-selected free port 41231`,
+ * The port a `agent run` line names: `Auto-selected free port 41231`,
  * `Uvicorn running on http://127.0.0.1:41231`, `API docs available at http://127.0.0.1:41231/docs`.
  *
  * @param line - One line of the process's output.

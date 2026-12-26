@@ -4,8 +4,9 @@
 """`snapshots`: what is kept of a running thing, to start it again from.
 
 `snapshots sandboxes` keeps a code sandbox's files and state; `snapshots
-agents` lists and deletes the checkpoints of an agent's runtime (a CRIU
-checkpoint of the whole runtime, taken by `runtimes pause --criu`).
+agents` lists the agents' runtimes held by a CRIU pause, with their
+checkpoint (taken by `runtimes pause --criu`, gone when the runtime is
+resumed or removed).
 """
 
 import typer
@@ -35,5 +36,5 @@ app.add_typer(
 app.add_typer(
     checkpoints.app,
     name="agents",
-    help="Snapshots of agents' runtimes (CRIU checkpoints): ls, delete.",
+    help="Agents' runtimes held by a CRIU pause: ls.",
 )

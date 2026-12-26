@@ -26,7 +26,7 @@
 
 import type { CSSProperties, JSX } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import type { ReactComponentImplementation } from '@a2ui/react/v0_9';
 import {
   Catalog,
@@ -180,31 +180,23 @@ export function InlineSurface({
         }}
       >
         {notice ? (
-          <Box
+          <Card
+            border
+            shadow="none"
+            variant="danger"
             role="alert"
             px={3}
             py={2}
-            borderRadius={2}
-            bg="danger.subtle"
-            border="1px solid"
-            borderColor="danger.muted"
             color="danger.fg"
             fontSize={1}
           >
             {notice}
-          </Box>
+          </Card>
         ) : null}
         {surfaces.map(surface => (
-          <Box
-            key={surface.id}
-            border="1px solid"
-            borderColor="border.default"
-            borderRadius={2}
-            p={3}
-            bg="canvas.default"
-          >
+          <Card border shadow="none" key={surface.id} p={3}>
             <A2uiSurfaceComposed surface={surface} />
-          </Box>
+          </Card>
         ))}
       </Box>
     </A2uiMarkdownProvider>

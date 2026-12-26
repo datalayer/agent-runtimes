@@ -94,6 +94,28 @@ BOOKING_DEMAND_API_KEY_SPEC_0_0_1 = EnvvarSpec(
     emoji="🔑",
 )
 
+DATALAYER_ODOO_API_KEY_SPEC_0_0_1 = EnvvarSpec(
+    id="DATALAYER_ODOO_API_KEY",
+    version="0.0.1",
+    name="Odoo API key",
+    description="An API key of your own Odoo user, made in Odoo under your profile, Account Security, New API Key. Datalayer's MCP gateway calls Odoo with it, so Odoo's access rights, record rules and field permissions decide what an agent reaches. Keep it in your Datalayer secrets.",
+    registrationUrl="https://www.odoo.com/documentation/latest/developer/reference/external_api.html#api-keys",
+    tags=["authentication", "odoo"],
+    icon="key",
+    emoji="🔑",
+)
+
+DATALAYER_ODOO_URL_SPEC_0_0_1 = EnvvarSpec(
+    id="DATALAYER_ODOO_URL",
+    version="0.0.1",
+    name="Odoo URL",
+    description="The address of your Odoo, for example `https://mycompany.odoo.com`. Datalayer's MCP gateway reaches your Odoo there for the odoo and odoo-accounting servers. Keep it in your Datalayer secrets.",
+    registrationUrl="https://www.odoo.com/documentation/latest/developer/reference/external_api.html",
+    tags=["configuration", "url", "odoo"],
+    icon="link",
+    emoji="🔗",
+)
+
 DISCORD_BOT_TOKEN_SPEC_0_0_1 = EnvvarSpec(
     id="DISCORD_BOT_TOKEN",
     version="0.0.1",
@@ -454,6 +476,8 @@ ENVVAR_CATALOG: Dict[str, EnvvarSpec] = {
     "BLUESKY_SERVICE_URL": BLUESKY_SERVICE_URL_SPEC_0_0_1,
     "BOOKING_AFFILIATE_ID": BOOKING_AFFILIATE_ID_SPEC_0_0_1,
     "BOOKING_DEMAND_API_KEY": BOOKING_DEMAND_API_KEY_SPEC_0_0_1,
+    "DATALAYER_ODOO_API_KEY": DATALAYER_ODOO_API_KEY_SPEC_0_0_1,
+    "DATALAYER_ODOO_URL": DATALAYER_ODOO_URL_SPEC_0_0_1,
     "DISCORD_BOT_TOKEN": DISCORD_BOT_TOKEN_SPEC_0_0_1,
     "DISCORD_GUILD_ID": DISCORD_GUILD_ID_SPEC_0_0_1,
     "EARTHDATA_PASSWORD": EARTHDATA_PASSWORD_SPEC_0_0_1,

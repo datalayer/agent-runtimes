@@ -104,7 +104,7 @@ def test_it_remembers_in_whose_name_an_application_reaches_gmail() -> None:
 @pytest.mark.asyncio
 async def test_no_deployment_reaches_nobodys_gmail(iam: list[str]) -> None:
     gw.remember_gmail_connection(AGENT, [_connection("google-workspace", "user")])
-    with pytest.raises(gw.GmailRefused, match="an agent its owner shipped"):
+    with pytest.raises(gw.GmailRefused, match="an agent its owner deployed"):
         await gw.gmail_access_token(AGENT, "persons-own-token")
     assert iam == []
 
@@ -235,7 +235,7 @@ async def test_a_run_nobodys_gmail_is_reached_for_has_no_gmail_tool(
     )
     async with toolset:
         assert await toolset.get_tools(None) == {}
-    assert "an agent its owner shipped" in toolset.refusal
+    assert "an agent its owner deployed" in toolset.refusal
     assert entered == [] and iam == []
     assert toolset.id == "google-workspace"
 

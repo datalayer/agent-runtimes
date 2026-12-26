@@ -41,6 +41,11 @@ export {
   type AgentPythonEditorProps,
 } from './AgentPythonEditor';
 export { AgentEditorWithPreview } from './AgentEditorWithPreview';
+export {
+  CustomUiEditor,
+  CustomUiSection,
+  type CustomUiEditorProps,
+} from './CustomUiEditor';
 export { CodeEditor, type CodeEditorProps } from './CodeEditor';
 export { KeptWhileHidden } from './KeptWhileHidden';
 export { draftOfAgentspec, type AgentDraft } from './draft';

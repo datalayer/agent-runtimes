@@ -45,6 +45,12 @@ class FakeAiAgents:
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
         assert request.headers["Authorization"] == "Bearer TOKEN"
+        if request.url.path.endswith("/memberships"):
+            # IAM: this person belongs to no organization.
+            return httpx.Response(200, json={"memberships": []})
+        if request.url.path.endswith("/server/approvals"):
+            # The gateway holds no call of theirs.
+            return httpx.Response(200, json={"items": []})
         path = request.url.path.removeprefix("/api/ai-agents/v1/tool-approvals")
         if request.method == "GET" and path == "":
             status = request.url.params.get("status")
@@ -95,6 +101,22 @@ def test_list_shows_the_pending_approvals(ai_agents: FakeAiAgents) -> None:
     assert result.exit_code == 0, result.output
     assert [r["id"] for r in json.loads(result.output)] == [r["id"] for r in PENDING]
     assert ai_agents.requests[0].url.params["status"] == "pending"
+
+
+def test_the_list_reads_in_a_narrow_terminal(
+    ai_agents: FakeAiAgents, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("COLUMNS", "80")
+    result = runner.invoke(command.app, ["ls"])
+
+    assert result.exit_code == 0, result.output
+    # Every id whole on one line: it is what the person copies to decide.
+    for record in PENDING:
+        assert str(record["id"]) in result.output
+    # Nothing is pending but what is listed, so no status column; and how to decide.
+    assert "Status" not in result.output
+    assert "agent approvals approve <id>" in result.output
+    assert "agent approvals reject <id>" in result.output
 
 
 def test_list_all_asks_for_every_status(ai_agents: FakeAiAgents) -> None:

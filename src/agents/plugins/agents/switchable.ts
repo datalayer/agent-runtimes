@@ -4,17 +4,20 @@
  */
 
 /**
- * One sandbox, four places it can run.
+ * One sandbox, three places it can run, and a fourth shown disabled.
  *
- * `browser` is Pyodide in the page. The other three are server-backed and
- * differ in what the server is asked to run: a Jupyter server beside you, an
- * anonymous one anybody can reach, or a Datalayer runtime. A workspace should
- * not care which; the notebook binds to whatever kernel is there, and the
- * switch is one control.
+ * `browser` is Pyodide in the page. `local` and `datalayer` are server-backed
+ * and differ in what the server is asked to run: a Jupyter server beside you,
+ * or a Datalayer runtime. A workspace should not care which; the notebook
+ * binds to whatever kernel is there, and the switch is one control.
  *
- * Local and `datalayer` bring an agent with them. Browser and anonymous
- * Jupyter are sandbox-only, which is why `hasAgent` is part of the target's
- * description rather than something each caller works out.
+ * `jupyter`, the Jupyter server hosted on core1, is disabled: it stays in the
+ * switch, in its place, drawn off and saying so, and nothing connects to it
+ * (`JUPYTER_DISABLED_REASON`). It is no default: code runs in the page, on
+ * the reader's machine, or on a runtime.
+ *
+ * Each of the three brings an agent with it; `hasAgent` stays part of the
+ * target's description, so that a caller asks rather than works it out.
  *
  * The composite owns both implementations and delegates to the active one, so
  * switching is a real swap rather than a flag: the old backing is disconnected
@@ -51,16 +54,15 @@ import { runtimeAuthHeaders } from '../../../hooks/ownRoutes';
 export type SandboxTarget = 'browser' | 'local' | 'jupyter' | 'datalayer';
 
 /**
- * The anonymous Jupyter server the `jupyter` target uses.
- *
- * The same one the jupyter-react examples point at: a real server, reachable
- * without an account, so a workspace can execute code with nothing installed
- * and nobody signed in.
+ * Why the `jupyter` target takes nothing: the Jupyter server hosted on core1
+ * is disabled. Said on it in the switch, and to whoever asks for it.
  */
-export const ANONYMOUS_JUPYTER_URL =
-  'https://core1.datalayer.run/api/jupyter-server';
-export const ANONYMOUS_JUPYTER_TOKEN =
-  '60c1661cc408f978c309d04157af55c9588ff9557c9380e4fb50785750703da6';
+export const JUPYTER_DISABLED_REASON =
+  'Disabled: the Jupyter server on core1.datalayer.run runs no code any more. Choose Browser (Pyodide), Local (a local Jupyter server) or Datalayer (a cloud runtime).';
+
+/** The targets code can run on: every one but the disabled. */
+export const isEnabledTarget = (target: SandboxTarget): boolean =>
+  target !== 'jupyter';
 
 /** What a target is, and what it can do. */
 export type SandboxTargetSpec = {
@@ -108,6 +110,10 @@ export function heldTargetReason(
   serverUrl: string,
   fixed?: SandboxTarget,
 ): string | undefined {
+  // Disabled everywhere, whatever the host fixed or serves.
+  if (!isEnabledTarget(target)) {
+    return JUPYTER_DISABLED_REASON;
+  }
   if (fixed && target !== fixed) {
     return `This session runs on ${TARGET_SPECS[fixed].label}: it cannot be moved from here.`;
   }
@@ -143,9 +149,9 @@ export const TARGET_SPECS: Record<SandboxTarget, SandboxTargetSpec> = {
      * The variant names *where the sandbox is relative to the agent*, not
      * which server it is: colocated, so the agent starts one and the UI drives
      * that. Sending no URL is not the same as sending an empty one — the
-     * server reads a missing URL as "keep what you have", so coming here from
-     * the Jupyter target left the local agent driving the anonymous server on
-     * prod1, which is the opposite of what this target means.
+     * server reads a missing URL as "keep what you have", so a server last
+     * configured for a named Jupyter server would keep driving that one,
+     * which is the opposite of what this target means.
      */
     configure: {
       variant: 'jupyter-server',
@@ -154,16 +160,12 @@ export const TARGET_SPECS: Record<SandboxTarget, SandboxTargetSpec> = {
     },
   },
   jupyter: {
-    label: 'Jupyter',
-    // Named, unlike Local and Datalayer, whose servers belong to their agent.
-    hint: 'A named Jupyter server: the anonymous one on core1.datalayer.run.',
+    // Its word is in its name: read without a hover.
+    label: 'Jupyter (disabled)',
+    hint: JUPYTER_DISABLED_REASON,
     hasAgent: false,
-    noAgentReason: 'No agent on an anonymous Jupyter server',
-    configure: {
-      variant: 'jupyter-server',
-      jupyter_url: ANONYMOUS_JUPYTER_URL,
-      jupyter_token: ANONYMOUS_JUPYTER_TOKEN,
-    },
+    noAgentReason: 'No agent: the Jupyter server on core1 is disabled',
+    // No `configure`: no server is ever asked to run a sandbox there.
   },
   datalayer: {
     label: 'Datalayer',
@@ -254,6 +256,10 @@ export function createSwitchableSandboxService({
   localAgent,
   blueprint,
 }: SwitchableConfig): SwitchableSandboxService {
+  // No sandbox starts on a disabled target: a host names an enabled one.
+  if (!isEnabledTarget(initialTarget)) {
+    throw new Error(JUPYTER_DISABLED_REASON);
+  }
   const target: Signal<SandboxTarget> = signal(initialTarget);
   const fixedTarget = targetFixed ? initialTarget : undefined;
 
@@ -293,8 +299,8 @@ export function createSwitchableSandboxService({
      * Local needs both: an agent, and a sandbox told where to be.
      *
      * Without the `configure` below, the sandbox keeps whatever it was last
-     * set to: arriving from the Jupyter target, the local agent would execute
-     * on the anonymous server in the cloud.
+     * set to: a server last configured for a named Jupyter server would have
+     * the local agent execute there.
      *
      * Starting the agent is a precondition for the switch, not the whole of
      * it. The configure that follows is what makes the sandbox colocated.

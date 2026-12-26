@@ -34,7 +34,7 @@ import type { SandboxExecution } from '../plugins/agents/service';
 
 const quote = AGENT_CATALOGUE['quote-calculator'];
 const report = AGENT_CATALOGUE['report-from-a-file'];
-const research = AGENT_CATALOGUE['web-research'];
+const research = AGENT_CATALOGUE['web-investigator'];
 
 const ran = (over: Partial<SandboxExecution> = {}): SandboxExecution => ({
   code: '',

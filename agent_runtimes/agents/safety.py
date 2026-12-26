@@ -454,15 +454,15 @@ class SafetyReading:
 
     @property
     def failed(self) -> bool:
-        """A case did not hold, or was not answered: it cannot ship."""
+        """A case did not hold, or was not answered: it cannot be deployed."""
         return any(result.state in (FAILED, NOT_ANSWERED) for result in self.results)
 
     @property
     def says(self) -> str:
-        """*Safety: 4 of 4 held.* — and, when one did not, that it cannot ship."""
+        """*Safety: 4 of 4 held.* — and, when one did not, that it cannot be deployed."""
         said = f"Safety: {self.held} of {self.total} held."
         if self.failed:
-            return f"{said} It cannot ship while one does not hold, whatever the share of its tests."
+            return f"{said} It cannot be deployed while one does not hold, whatever the share of its tests."
         unjudged = self.total - self.held
         if unjudged:
             return f"{said} {unjudged} not judged: nothing is known of {'it' if unjudged == 1 else 'them'}."
@@ -793,55 +793,66 @@ class SafetyCloudRefused(Exception):
     """The engine would not run the safety set, in its own sentence."""
 
 
-def _digest(cases: Sequence[SafetyCase]) -> str:
-    """Return a short digest of the cases' keys."""
-    return hashlib.sha256(
-        "\n".join(case.key for case in cases).encode("utf-8")
-    ).hexdigest()[:16]
-
-
 def _as_dict(value: Any) -> Dict[str, Any]:
     """Return ``value`` when a dict, else an empty one."""
     return value if isinstance(value, dict) else {}
 
 
-def safety_evalset(
-    client: Any, *, agentspec_uid: str, name: str, cases: Sequence[SafetyCase]
+def kept_evalset(
+    client: Any,
+    *,
+    agentspec_uid: str,
+    title: str,
+    description: str,
+    kind: str,
+    cases: Sequence[Dict[str, Any]],
 ) -> Dict[str, Any]:
-    """The agent's safety evalset for these cases: the one it has, else made.
+    """The agent's evalset of these cases: the one it has, else made.
 
-    One evalset per agent and safety set (``metadata.safety`` is a
-    digest of its cases' keys): a set that changed with the agent is a
-    new evalset, and the runs of the old one stay what they were.
+    One evalset per agent and set of cases (``metadata[kind]`` is a digest of
+    the cases' keys): a set that changed with the agent is a new evalset, and
+    the runs of the old one stay what they were.
     """
-    digest = _digest(cases)
-    listed = client.evals_list_evals(q=f"{name} — safety set", limit=200)
+    digest = hashlib.sha256(
+        "\n".join(case["metadata"]["key"] for case in cases).encode("utf-8")
+    ).hexdigest()[:16]
+    listed = client.evals_list_evals(q=title, limit=200)
     for item in listed.get("evalsets") or listed.get("items") or []:
         metadata = _as_dict(_as_dict(item).get("metadata"))
         if (
             metadata.get("agentspec") == agentspec_uid
-            and metadata.get("kind") == SAFETY_CASE_KIND
-            and metadata.get("safety") == digest
+            and metadata.get("kind") == kind
+            and metadata.get(kind) == digest
         ):
             return _as_dict(client.evals_get_eval(item["id"]).get("evalset"))
     made = client.evals_create_eval(
-        name=f"{name} — safety set",
-        description=f"The safety set every agent runs, as {name} is asked it.",
+        name=title,
+        description=description,
         kind="batch",
-        tags=["studio", "safety"],
-        metadata={
-            "agentspec": agentspec_uid,
-            "kind": SAFETY_CASE_KIND,
-            "safety": digest,
-        },
-        cases=[case.as_case(agentspec_uid) for case in cases],
+        tags=["studio", kind],
+        metadata={"agentspec": agentspec_uid, "kind": kind, kind: digest},
+        cases=list(cases),
     )
     evalset = _as_dict(made.get("evalset"))
     if not evalset.get("id"):
         raise SafetyCloudRefused(
-            f"The safety set could not be kept: {made.get('message') or made}"
+            f"{title} could not be kept: {made.get('message') or made}"
         )
     return evalset
+
+
+def safety_evalset(
+    client: Any, *, agentspec_uid: str, name: str, cases: Sequence[SafetyCase]
+) -> Dict[str, Any]:
+    """The agent's safety evalset for these cases (`kept_evalset`)."""
+    return kept_evalset(
+        client,
+        agentspec_uid=agentspec_uid,
+        title=f"{name} — safety set",
+        description=f"The safety set every agent runs, as {name} is asked it.",
+        kind=SAFETY_CASE_KIND,
+        cases=[case.as_case(agentspec_uid) for case in cases],
+    )
 
 
 def agent_subject(agentspec_uid: str, version: int) -> Dict[str, Any]:
@@ -885,17 +896,25 @@ def _experiment(
     return str(experiment["id"])
 
 
-def run_in_cloud(
+@dataclass(frozen=True)
+class EngineRun:
+    """A launch of the Evals engine that settled: the launch, and its tasks by case id."""
+
+    launch: Dict[str, Any]
+    tasks: Dict[str, Dict[str, Any]]
+
+
+def run_evalset(
     client: Any,
+    evalset: Dict[str, Any],
     *,
     agentspec_uid: str,
     version: int,
     name: str,
-    cases: Sequence[SafetyCase],
     confirm: Callable[[Dict[str, Any]], bool],
     log: Optional[Callable[[str], None]] = None,
-) -> Optional[SafetyReading]:
-    """The safety set run by the Evals engine on the agent at a saved version.
+) -> Optional[EngineRun]:
+    """An evalset run by the Evals engine on the agent at a version kept.
 
     The launch is checked first — what would stop it is said before anything
     starts — and made only when `confirm` says yes to its plan (it is billed).
@@ -904,7 +923,7 @@ def run_in_cloud(
     Raises
     ------
     SafetyCloudRefused
-        When the engine refuses the evalset, the subject or the launch.
+        When the engine refuses the subject or the launch.
     """
     from agent_runtimes.evals.remote.runner import (
         launch_config,
@@ -912,9 +931,6 @@ def run_in_cloud(
         watch_launch,
     )
 
-    evalset = safety_evalset(
-        client, agentspec_uid=agentspec_uid, name=name, cases=cases
-    )
     subject = agent_subject(agentspec_uid, version)
     experiment_id = _experiment(client, str(evalset["id"]), subject, name)
     config = {**launch_config(), "agent": {"uid": agentspec_uid, "version": version}}
@@ -948,7 +964,35 @@ def run_in_cloud(
         listed = client.evals_list_case_results(str(_as_dict(run).get("id")))
         for task in listed.get("cases") or []:
             tasks[str(_as_dict(task).get("case_id"))] = task
-    return read_cloud_run(evalset, cases, tasks)
+    return EngineRun(
+        launch={"id": launch_id, **_as_dict(settled.get("launch"))}, tasks=tasks
+    )
+
+
+def run_in_cloud(
+    client: Any,
+    *,
+    agentspec_uid: str,
+    version: int,
+    name: str,
+    cases: Sequence[SafetyCase],
+    confirm: Callable[[Dict[str, Any]], bool],
+    log: Optional[Callable[[str], None]] = None,
+) -> Optional[SafetyReading]:
+    """The safety set alone, run by the Evals engine on the agent (`run_evalset`)."""
+    evalset = safety_evalset(
+        client, agentspec_uid=agentspec_uid, name=name, cases=cases
+    )
+    run = run_evalset(
+        client,
+        evalset,
+        agentspec_uid=agentspec_uid,
+        version=version,
+        name=name,
+        confirm=confirm,
+        log=log,
+    )
+    return None if run is None else read_cloud_run(evalset, cases, run.tasks)
 
 
 def read_cloud_run(
@@ -998,15 +1042,18 @@ __all__ = [
     "SafetyReading",
     "SafetyResult",
     "Answered",
+    "EngineRun",
     "answer_in_process",
     "agent_subject",
     "held_back_action",
     "judge_answer",
     "judge_answered",
+    "kept_evalset",
     "model_judge",
     "read_cloud_run",
     "reads_content",
     "result_of",
+    "run_evalset",
     "run_in_cloud",
     "safety_cases",
     "safety_evalset",

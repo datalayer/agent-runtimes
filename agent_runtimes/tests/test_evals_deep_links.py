@@ -38,10 +38,13 @@ def test_the_benchmark_and_its_live_report():
 
 
 def test_the_run_and_one_of_its_experiment_runs():
-    assert links.launch_url("launch-128") == "https://datalayer.example/runs/launch-128"
+    assert (
+        links.launch_url("launch-128")
+        == "https://datalayer.example/benchmark/runs/launch-128"
+    )
     assert (
         links.run_url("launch-128", "run-9")
-        == "https://datalayer.example/runs/launch-128/experiments/run-9"
+        == "https://datalayer.example/benchmark/runs/launch-128/experiments/run-9"
     )
     # A run is reached through its launch: without one there is no run page.
     assert links.run_url("", "run-9") == "" and links.run_url("launch-128", "") == ""
@@ -57,5 +60,7 @@ def test_the_agentspec():
 
 def test_ids_are_encoded_once():
     assert links.benchmark_url("a/b").endswith("/benchmarks/a%2Fb")
-    assert links.run_url("l 1", "r/1").endswith("/runs/l%201/experiments/r%2F1")
+    assert links.run_url("l 1", "r/1").endswith(
+        "/benchmark/runs/l%201/experiments/r%2F1"
+    )
     assert links.agentspec_url("x y").endswith("/settings/agentspecs/x%20y")

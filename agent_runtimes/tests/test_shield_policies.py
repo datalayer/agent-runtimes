@@ -199,6 +199,7 @@ class TestManagedFromIam:
             policies = runtime_policies()
             policies.poll_seconds = 3600.0  # the poll cannot be the one that told it
             policies.use_socket(f"ws://127.0.0.1:{port}/api/ai-agents/v1/ws?token=t")
+            pushed_before = policies.pushed
             changed: List[List[Policy]] = []
             stop = policies.listen(
                 lambda got: changed.append(list(got)), lambda _: None
@@ -231,7 +232,7 @@ class TestManagedFromIam:
                 assert changed and [p.limits for p in changed[0]] == [
                     tightened.limits
                 ], "told within a second, not the poll"
-                assert policies.pushed == 1
+                assert policies.pushed - pushed_before == 1
                 assert [p.limits for p in policies.in_force()] == [tightened.limits]
             finally:
                 stop()
@@ -1212,7 +1213,7 @@ class TestTheDeploymentsSpendLimit:
             in said
         )
         assert said.endswith(
-            "the owner raising the limit under Ship, or a person's word, would let it go on"
+            "the owner raising the limit under Deploy, or a person's word, would let it go on"
         )
         assert "in the team policy" not in said
         assert recorded[-1]["sentence"] == said and recorded[-1]["limit"] == "spend"

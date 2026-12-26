@@ -34,6 +34,8 @@ def _suggestion_fields(item: Any) -> Dict[str, Any]:
         "text": item.get("text", ""),
         # The label, when the text is too long to be one.
         "summary": item.get("summary"),
+        # The heading it is offered under; unsaid, it goes first.
+        "category": item.get("category"),
         "icon": item.get("icon"),
         "emoji": item.get("emoji"),
     }

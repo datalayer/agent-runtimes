@@ -10,11 +10,14 @@ Provides pluggable memory storage for durable agents:
 - ``Mem0Backend`` — integration with the Mem0 memory framework
 - ``AgentCoreMemory`` — Amazon Bedrock AgentCore Memory, in the person's AWS account
 
+Every memory belongs to the session it was made in (`session_of`): a
+session reads its own memories only.
+
 Other backends (memU, SimpleMem) are planned for future iterations.
 """
 
 from .agentcore_backend import AgentCoreMemory
-from .base import BaseMemoryBackend
+from .base import NO_SESSION, BaseMemoryBackend, session_of
 from .capability import MemoryCapability, build_memory_capability
 from .config import resolve_mem0_config
 from .ephemeral import EphemeralMemory
@@ -31,6 +34,8 @@ from .sqlite_backend import SqliteMemory
 __all__ = [
     "AgentCoreMemory",
     "BaseMemoryBackend",
+    "NO_SESSION",
+    "session_of",
     "EphemeralMemory",
     "Mem0Backend",
     "SqliteMemory",

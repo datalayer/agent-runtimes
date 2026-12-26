@@ -197,6 +197,9 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
         # The UI plugins it brings to the chat.
         if spec.get("ui"):
             lines.append(f"    ui={json.dumps(list(spec['ui']), ensure_ascii=False)},")
+        # Whether an agent's owner may lend a connection to it: said only when so.
+        if spec.get("lendable"):
+            lines.append("    lendable=True,")
         # What the code its tools write reads in the code sandbox: given there
         # when the account has them, never required.
         sandbox_envvars = spec.get("sandbox_envvars", [])
@@ -418,6 +421,7 @@ def generate_typescript_code(specs: list[dict[str, Any]]) -> str:
                     if spec.get("ui")
                     else []
                 ),
+                *(["  lendable: true,"] if spec.get("lendable") else []),
                 *(
                     [f"  tags: {json.dumps(list(spec['tags']), ensure_ascii=False)},"]
                     if spec.get("tags")

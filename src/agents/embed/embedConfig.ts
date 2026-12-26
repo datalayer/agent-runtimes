@@ -4,13 +4,16 @@
  */
 
 /**
- * An agent in another product's page, as its host writes it: one script tag and one element, `<datalayer-agent>`,
- * whose attributes — or, for the theme, the host's CSS variables — say what
- * it shows and how it looks.
+ * An agent in another product's page, as its host writes it: one script tag and one element, `<datalayer-agent>`.
+ * Embedding an agent is embedding a Reactor application: the tag, the
+ * loader, the shadow-root mount and the host bridge are Reactor's
+ * (`@datalayer/reactor/embed`); what is here is the agent's own: the
+ * element's attributes — or, for the theme, the host's CSS variables — which
+ * say what it shows and how it looks.
  *
  * Pure: what the element's attributes mean, the four modes and the chat each
  * floats in, what a host may override and how it is checked, and the snippet
- * the *Ship* tab copies. Nothing here touches the DOM, so all of it is read
+ * the *Deploy* tab copies. Nothing here touches the DOM, so all of it is read
  * and tested without one.
  *
  * @module agents/embed/embedConfig
@@ -28,6 +31,7 @@ import {
   type ParsedAgentspec,
 } from '../agents/agentspec';
 import { LANGUAGE_TAG } from '../agents/language';
+import { embedSnippet } from '@datalayer/reactor/embed';
 
 /** The element's name: the one a host writes. */
 export const EMBED_TAG = 'datalayer-agent';
@@ -354,45 +358,12 @@ export function inlineHeightOf(value: string | null | undefined): number {
   return Number.isFinite(height) && height >= 240 ? height : 640;
 }
 
-const attributeValue = (value: string): string =>
-  value
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-
 /**
- * The element's properties a page may set: what it passes, the
- * functions it offers and the embed token.
+ * The element's properties a page may set: what it passes and the
+ * functions it offers (every Reactor embed's, `@datalayer/reactor/embed`),
+ * and the embed token.
  */
 export const EMBED_PROPERTIES = ['context', 'functions', 'token'] as const;
-
-/**
- * Hand the element's own setters what the page set before it was defined.
- *
- * The script is loaded `async` and its module is imported after it, so a page
- * that sets `element.functions` or `element.context` right after writing the
- * element sets them on an element not yet upgraded: each becomes a property
- * of that object, which shadows the class's accessor once it is defined, and
- * the agent would never be offered the page's functions. Called as the
- * element is constructed.
- */
-export function adoptPropertiesSetEarly(
-  element: object,
-  names: readonly string[] = EMBED_PROPERTIES,
-): string[] {
-  const adopted: string[] = [];
-  const record = element as Record<string, unknown>;
-  for (const name of names) {
-    if (Object.prototype.hasOwnProperty.call(element, name)) {
-      const value = record[name];
-      delete record[name];
-      record[name] = value;
-      adopted.push(name);
-    }
-  }
-  return adopted;
-}
 
 /** What a snippet says beside the agent's id. */
 export type EmbedSnippetOptions = {
@@ -400,7 +371,7 @@ export type EmbedSnippetOptions = {
   origin: string;
   /** The agent's id. */
   agent: string;
-  /** Written when given — the *Ship* tab writes the Agentspec's own. */
+  /** Written when given — the *Deploy* tab writes the Agentspec's own. */
   mode?: AgentEmbedMode;
   /** An embed token, for an agent that is not public. */
   token?: string;
@@ -443,15 +414,13 @@ export function embedSnippetOf(options: EmbedSnippetOptions): string {
     ['font', options.font ? checkedFont(options.font) : undefined],
     ['token', options.token],
   ];
-  const written = attributes
-    .filter((entry): entry is [string, string] => Boolean(entry[1]))
-    .map(([name, value]) => ` ${name}="${attributeValue(value)}"`)
-    .join('');
-  return [
-    ...(options.listens ? [EMBED_MICROPHONE_NOTE] : []),
-    `<script src="${attributeValue(origin + EMBED_SCRIPT_PATH)}" async></script>`,
-    `<${EMBED_TAG}${written}></${EMBED_TAG}>`,
-  ].join('\n');
+  // Written as every Reactor application's embed is (`@datalayer/reactor/embed`).
+  return embedSnippet({
+    script: origin + EMBED_SCRIPT_PATH,
+    tag: EMBED_TAG,
+    attributes,
+    notes: options.listens ? [EMBED_MICROPHONE_NOTE] : [],
+  });
 }
 
 /** The run page an agent on Datalayer is framed from. */

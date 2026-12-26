@@ -1272,6 +1272,7 @@ def _launch_on_datalayer(
         offer_lines,
         read_offer,
     )
+    from agent_runtimes.agent.start_lists import GoOnWith
     from agent_runtimes.chat.activity import Activity
     from agent_runtimes.chat.welcome import stop_waiting
 
@@ -1327,6 +1328,14 @@ def _launch_on_datalayer(
         activity.stop(failed=True)
         console.print(f"[red]✗[/red] {refused}")
         raise typer.Exit(1)
+    except GoOnWith as going:
+        # A session or an agent picked at the start that its runtime does not
+        # let the start reach itself: gone on with as `agent --resume` does.
+        from agent_runtimes.commands.sessions import _run_loop
+
+        activity.stop()
+        _run_loop(going.arguments)
+        raise typer.Exit(0)
     # The agent's name leads; the runtime's uid is said once, dimmed, for
     # `agent runtimes pause`.
     if launch.unmetered:
@@ -1634,12 +1643,12 @@ def main_callback(
         help="Port for the agent-runtimes server (0 = auto-select random free port)",
     ),
     matrix: bool = typer.Option(
-        False, "--preamble-matrix", help="Play the Matrix rain under the welcome panel."
+        False, "--preamble-matrix", help="Play the Matrix rain under the welcome."
     ),
     gif: bool = typer.Option(
         False,
         "--preamble-gif",
-        help="Play the black hole animation under the welcome panel.",
+        help="Play the black hole animation under the welcome.",
     ),
     debug: bool = typer.Option(
         False,
@@ -2407,7 +2416,13 @@ def connect(
     ``agent --runtime <uid>`` does: through a relay with your Datalayer token,
     with every slash command.
 
+    An agent's own address (``https://<slug>.agent.datalayer.ai``) is a
+    conversation with it as yourself, with your Datalayer key, when it is
+    yours or shared with you; ``agent ask`` asks it one question.
+
     Examples:
+
+        agent connect https://my-agent.agent.datalayer.ai
 
         agent connect http://localhost:8000/api/v1/ag-ui/my-agent/
 
@@ -2416,7 +2431,17 @@ def connect(
         agent connect https://run1.datalayer.run/agent-runtimes/ai-agents-pool/<uid>/api/v1/ag-ui/default/
     """
     from agent_runtimes.agent.launch import runtime_of_url
+    from agent_runtimes.agents.hosted import slug_of_address
 
+    if slug_of_address(url) is not None:
+        if transport != Transport.ag_ui:
+            raise typer.BadParameter(
+                "An agent's address is asked over AG-UI: drop --transport."
+            )
+        from agent_runtimes.commands.ask import converse
+
+        converse(url)
+        return
     on_datalayer = runtime_of_url(url)
     if on_datalayer is not None:
         if transport != Transport.ag_ui:

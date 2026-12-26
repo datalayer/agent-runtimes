@@ -33,6 +33,7 @@ import { Box } from '@datalayer/primer-addons';
 import {
   buildReactorFromPlugins,
   onView,
+  type BuildOptions,
   type PlatformInput,
   type PluginRef,
   type ReactorPlatform,
@@ -173,6 +174,14 @@ export type AgentWorkspaceProps = {
    * a `panel` layout the sidebar stays a stack under the view.
    */
   sidebarRail?: boolean;
+  /**
+   * Offer the page's frontend tools to a browser's agent through WebMCP,
+   * by default: the `webmcp` option of the platform the workspace builds
+   * (`buildReactorFromPlugins(extensions, { webmcp: true })`), which its
+   * chat reads. A host that hands its own `reactor` builds it with the
+   * option itself. False by default.
+   */
+  webmcp?: boolean;
 };
 
 /** What the workspace says where its view goes, while there is none to draw. */
@@ -186,8 +195,9 @@ export const WORKSPACE_WORDS = {
 /** Build the platform for a set of plugins, and of extensions grouping them. */
 export function buildAgentReactor(
   extensions: PlatformInput[],
+  options: BuildOptions = {},
 ): ReactorPlatform {
-  return buildReactorFromPlugins(extensions);
+  return buildReactorFromPlugins(extensions, options);
 }
 
 export function AgentWorkspace(props: AgentWorkspaceProps): JSX.Element {
@@ -211,12 +221,13 @@ export function AgentWorkspace(props: AgentWorkspaceProps): JSX.Element {
     headerContainer,
     sidebarRail = false,
     initialSidePanel,
+    webmcp = false,
   } = props;
 
   // Building the platform is a one-time act: rebuilding it on every render
   // would restart every plugin.
   const reactor = useMemo(
-    () => providedReactor ?? buildAgentReactor(extensions),
+    () => providedReactor ?? buildAgentReactor(extensions, { webmcp }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [providedReactor],
   );

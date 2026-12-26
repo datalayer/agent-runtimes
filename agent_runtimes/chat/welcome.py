@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The welcome panel, drawn before anything heavy is imported.
+"""The welcome, drawn before anything heavy is imported.
 
 `agent` imports pydantic-ai, the transports, the Datalayer client and every
 command group before it can run a command: seconds. The welcome panel needs
@@ -162,7 +162,7 @@ SIGN_IN_NOTE = (
 
 def welcome_lines(signed_in: bool, display_name: str) -> list[str]:
     """Who the terminal greets: by name when signed in. Signed out, the
-    greeting alone: how to sign in is said under the box (`SIGN_IN_NOTE`).
+    greeting alone: how to sign in is said under it (`SIGN_IN_NOTE`).
     """
     if not signed_in:
         return ["Welcome!"]
@@ -188,15 +188,26 @@ def truncate_middle(text: str, max_len: int) -> str:
     return f"{text[:head]}…{text[-tail:]}" if tail else f"{text[:keep]}…"
 
 
+#: The slash commands named under the welcome, with what each does.
+TIPS = (
+    ("/context", "context usage"),
+    ("/status", "connection"),
+    ("/clear", "start fresh"),
+    ("/exit", "leave"),
+)
+
+#: The mark's rows: Datalayer's three bars on their feet, lit from the left.
+_MARK = (("▄▄", "▄▄▄▄"), ("▄▄▄", "▄▄▄"), ("▄▄▄▄", "▄▄"), ("▀", "    ▀"))
+
+
 def draw(console: Any, lines: list[str], cwd: str, note: str = "") -> None:
-    """Draw the welcome panel: the mark, the greeting, the tips, the folder,
-    then ``note`` under it (how to sign in, to a reader signed out).
+    """Draw the welcome, with no box around it: the mark with, beside it, the
+    title, the greeting, what Datalayer is and the folder; the slash commands
+    on one line under them; then ``note`` (how to sign in, to a reader signed out).
     """
-    from rich.box import ROUNDED
-    from rich.columns import Columns
-    from rich.console import Group
-    from rich.panel import Panel
+    from rich.padding import Padding
     from rich.style import Style
+    from rich.table import Table
     from rich.text import Text
 
     from .banner import agent_heading
@@ -207,83 +218,70 @@ def draw(console: Any, lines: list[str], cwd: str, note: str = "") -> None:
     muted = Style(color="rgb(89,89,92)")
     white = Style(color="white")
 
-    # ASCII art logo - Datalayer inspired (3 horizontal bars + feet).
-    logo = Text()
-    logo.append("   ▄▄", style=accent)
-    logo.append("▄▄▄▄\n", style=secondary)
-    logo.append("   ▄▄▄", style=accent)
-    logo.append("▄▄▄\n", style=secondary)
-    logo.append("   ▄▄▄▄", style=accent)
-    logo.append("▄▄\n", style=secondary)
-    logo.append("   ▀", style=accent)
-    logo.append("    ▀\n", style=secondary)
+    indent, gap = 2, 3
+    mark_width = max(len(lit) + len(shade) for lit, shade in _MARK)
+    beside = max(10, console.width - indent - mark_width - gap)
 
-    left_content = Text()
-    left_content.append(logo)
-    left_content.append("\n", style=muted)
-    for line in lines:
-        left_content.append(f"  {line}\n", style=white)
-    left_content.append("\n", style=muted)
-    left_content.append("  ", style=muted)
-    left_content.append(
-        "https://datalayer.ai\n",
-        style=Style(
-            color="rgb(26,188,156)", underline=True, link="https://datalayer.ai"
+    about = Text(no_wrap=True, overflow="ellipsis")
+    about.append("Collaborative AI agents for teams", style=muted)
+    about.append(" · ", style=muted)
+    about.append(
+        "https://datalayer.ai",
+        style=primary + Style(underline=True, link="https://datalayer.ai"),
+    )
+    # Beside the mark, a row each: the title, the greeting, what it is, where it runs.
+    rows = [
+        Text(
+            agent_heading(by=True),
+            style=primary + Style(bold=True),
+            no_wrap=True,
+            overflow="ellipsis",
         ),
-    )
-
-    right_content = Text()
-    right_content.append("Tips for getting started\n", style=white)
-    right_content.append("Type ", style=muted)
-    right_content.append("/", style=primary)
-    right_content.append(" to see all commands\n", style=muted)
-    right_content.append("─" * 40 + "\n", style=muted)
-    right_content.append("\n", style=muted)
-
-    tips = (
-        ("/context", "View context usage"),
-        ("/status", "Check connection status"),
-        ("/clear", "Start fresh conversation"),
-        ("/exit", "Exit from agent"),
-    )
-    for index, (command, description) in enumerate(tips):
-        right_content.append(f"{command:<9}", style=primary)
-        last = index == len(tips) - 1
-        right_content.append(
-            f"- {description}" if last else f"- {description}\n", style=muted
-        )
-
-    inner_panel_height = 11
-    left_panel = Panel(
-        left_content, border_style=secondary, width=40, height=inner_panel_height
-    )
-    right_panel = Panel(
-        right_content, border_style=secondary, width=50, height=inner_panel_height
-    )
-    footer = Text(" AI Agents for Data Analysis", style=muted)
-
-    # The title is the box's first line, not its border's.
-    heading = Text(
-        f" {agent_heading(by=True)}",
-        style=primary + Style(bold=True),
-    )
-
-    main_panel = Panel(
-        Group(
-            heading,
-            Columns([left_panel, right_panel], equal=False, expand=True),
-            footer,
+        Text(
+            " ".join(lines),
+            style=white + Style(bold=True),
+            no_wrap=True,
+            overflow="ellipsis",
         ),
-        border_style=primary,
-        box=ROUNDED,
-    )
+        about,
+        # The working directory, truncated (keeping both ends) only if it overflows.
+        Text(truncate_middle(cwd, beside), style=muted, no_wrap=True),
+    ]
 
-    console.print(main_panel)
-    # The working directory, full-width beneath the box, truncated (keeping
-    # both ends) only if it overflows the terminal.
-    console.print(f" {truncate_middle(cwd, max(10, console.width - 2))}", style=muted)
+    grid = Table.grid(padding=(0, gap, 0, 0), pad_edge=False)
+    grid.add_column(
+        width=indent + mark_width, min_width=indent + mark_width, no_wrap=True
+    )
+    grid.add_column(max_width=beside, no_wrap=True, overflow="ellipsis")
+    for (lit, shade), row in zip(_MARK, rows):
+        mark = Text(" " * indent)
+        mark.append(lit, style=accent)
+        mark.append(shade, style=secondary)
+        grid.add_row(mark, row)
+
+    # The commands on one line when it holds them, each kept whole where it does not.
+    pairs = [*TIPS, ("/", "all commands")]
+    room = max(20, console.width - indent)
+    tips = Text()
+    used = 0
+    for command, does in pairs:
+        width = len(command) + 1 + len(does)
+        if used and used + 3 + width > room:
+            tips.append("\n")
+            used = 0
+        elif used:
+            tips.append("   ")
+            used += 3
+        tips.append(command, style=primary)
+        tips.append(f" {does}", style=muted)
+        used += width
+
+    console.print()
+    console.print(grid)
+    console.print()
+    console.print(Padding(tips, (0, 0, 0, indent)))
     if note:
-        console.print(f" {note}", style=muted)
+        console.print(Padding(Text(note, style=muted), (0, 0, 0, indent)))
     console.print()
 
 

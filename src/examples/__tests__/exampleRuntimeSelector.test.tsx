@@ -21,7 +21,10 @@ import {
   unavailableReason,
 } from '../components/ExampleRuntimeSelector';
 import { getExampleEntries } from '../example-selector';
-import { RUNTIME_TARGETS } from '../utils/runtimeTargetStore';
+import {
+  RUNTIME_TARGETS,
+  runtimeTargetCapabilities,
+} from '../utils/runtimeTargetStore';
 
 afterEach(() => cleanup());
 
@@ -47,7 +50,11 @@ describe('the runtime selector, on every example', () => {
           `[data-example-runtime-target="${target}"]`,
         ) as HTMLButtonElement | null;
         expect(button, `${entry.id}: ${target}`).not.toBeNull();
-        const reason = entry.unavailableTargets?.[target];
+        // The core1 Jupyter server is disabled on every example; the
+        // others, where the example says so.
+        const reason =
+          runtimeTargetCapabilities(target).disabledReason ??
+          entry.unavailableTargets?.[target];
         expect(
           button!.getAttribute('aria-disabled') === 'true' || button!.disabled,
           `${entry.id}: ${target}`,
@@ -58,6 +65,32 @@ describe('the runtime selector, on every example', () => {
       }
     },
   );
+
+  it('shows the core1 Jupyter server disabled, by name, and takes no click on it', () => {
+    const chosen: string[] = [];
+    const { container } = render(
+      <ThemeProvider>
+        <ExampleRuntimeSelector
+          target="local"
+          signedIn
+          onChange={target => chosen.push(target)}
+        />
+      </ThemeProvider>,
+    );
+    const buttons = [
+      ...container.querySelectorAll('[data-example-runtime-target]'),
+    ] as HTMLButtonElement[];
+    expect(
+      buttons.map(each => each.getAttribute('data-example-runtime-target')),
+    ).toEqual(['browser', 'local', 'jupyter', 'datalayer']);
+    const off = buttons.filter(
+      each => each.disabled || each.getAttribute('aria-disabled') === 'true',
+    );
+    expect(off.map(each => each.textContent)).toEqual(['Jupyter (disabled)']);
+    expect(off[0].getAttribute('title')).toMatch(/core1.*Disabled/);
+    off[0].click();
+    expect(chosen).toEqual([]);
+  });
 
   it('asks for a sign-in on the targets that need one', () => {
     expect(unavailableReason('datalayer', { signedIn: false })).toBe(

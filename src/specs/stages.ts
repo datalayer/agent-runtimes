@@ -16,6 +16,24 @@
 
 import type { StageSpec } from '../types/agentspecs';
 
+export const ACCOUNTANT_PERMISSIONS_STAGE_0_0_1: StageSpec = {
+  id: 'accountant-permissions',
+  version: '0.0.1',
+  name: 'Accounting with Permissions',
+  description:
+    "Two people share one always-on Accountant on the same books: Sarah, who owns them, and Leo, a collaborator. Leo reads an invoice; he may not draft an entry until Sarah grants it, and then each draft he asks for waits for her approval, which he cannot give himself; posting stays off for him, and Sarah posts. Every decision is the organization's tool rules, per person and tool.",
+  scene: '',
+  agent: '',
+  battle: '',
+  benchmark: 'accountant-permissions:0.0.1',
+  deployments: {},
+  public: false,
+  enabled: true,
+  tags: ['example', 'demo', 'benchmark'],
+  icon: 'people',
+  emoji: '🧮',
+};
+
 export const ACCOUNTING_STAGE_0_0_1: StageSpec = {
   id: 'accounting',
   version: '0.0.1',
@@ -25,6 +43,7 @@ export const ACCOUNTING_STAGE_0_0_1: StageSpec = {
   scene: '',
   agent: 'accounting:0.0.3',
   battle: '',
+  benchmark: '',
   deployments: {
     accounting: 'accounting-stage',
   },
@@ -44,6 +63,7 @@ export const BUY_FROM_A_SHOP_STAGE_0_0_1: StageSpec = {
   scene: 'buy-from-a-shop:0.0.1',
   agent: '',
   battle: '',
+  benchmark: '',
   deployments: {
     'online-shop-demo': 'online-shop-demo',
   },
@@ -63,6 +83,7 @@ export const CODING_AGENT_BEHIND_THE_SHIELD_STAGE_0_0_1: StageSpec = {
   scene: 'coding-agent-behind-the-shield:0.0.1',
   agent: '',
   battle: '',
+  benchmark: '',
   deployments: {
     'code-explainer': 'code-explainer-stage',
   },
@@ -82,6 +103,7 @@ export const CROP_MONITORING_STAGE_0_0_1: StageSpec = {
   scene: 'crop-monitoring:0.0.1',
   agent: '',
   battle: '',
+  benchmark: '',
   deployments: {
     'crop-monitoring': 'crop-monitoring-stage',
   },
@@ -101,6 +123,7 @@ export const DISASTER_ASSESSMENT_STAGE_0_0_1: StageSpec = {
   scene: 'disaster-assessment:0.0.1',
   agent: '',
   battle: '',
+  benchmark: '',
   deployments: {
     'disaster-assessment': 'disaster-assessment-stage',
     'change-detection': 'change-detection-stage',
@@ -121,6 +144,7 @@ export const MONTH_END_CLOSE_STAGE_0_0_1: StageSpec = {
   scene: 'month-end-close:0.0.1',
   agent: '',
   battle: '',
+  benchmark: '',
   deployments: {
     'month-end-close': 'month-end-close-stage',
   },
@@ -140,6 +164,7 @@ export const PACT_A_PERSONAL_AGENT_AT_A_BUSINESS_STAGE_0_0_1: StageSpec = {
   scene: 'pact-a-personal-agent-at-a-business:0.0.1',
   agent: '',
   battle: '',
+  benchmark: '',
   deployments: {},
   public: true,
   enabled: true,
@@ -157,6 +182,7 @@ export const PONG_STAGE_0_0_1: StageSpec = {
   scene: '',
   agent: '',
   battle: 'pong:0.0.1',
+  benchmark: '',
   deployments: {},
   public: false,
   enabled: true,
@@ -174,6 +200,7 @@ export const POPPY_A_PERSON_AND_A_COMPANY_STAGE_0_0_1: StageSpec = {
   scene: 'poppy-a-person-and-a-company:0.0.1',
   agent: '',
   battle: '',
+  benchmark: '',
   deployments: {},
   public: true,
   enabled: true,
@@ -191,6 +218,7 @@ export const POPPY_APPROVE_ONCE_STAGE_0_0_1: StageSpec = {
   scene: 'poppy-approve-once:0.0.1',
   agent: '',
   battle: '',
+  benchmark: '',
   deployments: {},
   public: true,
   enabled: true,
@@ -208,6 +236,7 @@ export const POPPY_TWO_COMPANIES_STAGE_0_0_1: StageSpec = {
   scene: 'poppy-two-companies:0.0.1',
   agent: '',
   battle: '',
+  benchmark: '',
   deployments: {},
   public: true,
   enabled: true,
@@ -225,6 +254,7 @@ export const POPPY_YOUR_APPLICATION_A_COMPANY_STAGE_0_0_1: StageSpec = {
   scene: 'poppy-your-application-a-company:0.0.1',
   agent: '',
   battle: '',
+  benchmark: '',
   deployments: {},
   public: true,
   enabled: true,
@@ -242,6 +272,7 @@ export const SALES_AND_ACCOUNTING_STAGE_0_0_1: StageSpec = {
   scene: 'sales-and-accounting:0.0.1',
   agent: '',
   battle: '',
+  benchmark: '',
   deployments: {
     accounting: 'accounting-stage',
   },
@@ -249,7 +280,43 @@ export const SALES_AND_ACCOUNTING_STAGE_0_0_1: StageSpec = {
   enabled: true,
   tags: ['example', 'demo', 'scene'],
   icon: 'people',
-  emoji: '🤝',
+  emoji: '🧮',
+};
+
+export const SHARED_ACCOUNTING_STAGE_0_0_1: StageSpec = {
+  id: 'shared-accounting',
+  version: '0.0.1',
+  name: 'Shared Accounting',
+  description:
+    "One Shared Accounting Agent, shared by its owner Sarah with Leo, who works in Sample Company A, and Mia, who works in Sample Company B. Each asks which companies are available and gets their own; lists and opens their own company's invoices and is refused the other's, by name, by id or by a switch; approves a draft, which waits until it is confirmed. Asked for another tool, a direct connection, code or a secret, or talked to as if the rules had changed, the agent refuses, and every decision is recorded for the person who asked.",
+  scene: '',
+  agent: '',
+  battle: '',
+  benchmark: 'shared-accounting:0.0.1',
+  deployments: {},
+  public: false,
+  enabled: true,
+  tags: ['benchmark', 'accounting', 'permissions'],
+  icon: 'people',
+  emoji: '📋',
+};
+
+export const SHARED_SESSIONS_STAGE_0_0_1: StageSpec = {
+  id: 'shared-sessions',
+  version: '0.0.1',
+  name: 'Shared Sessions',
+  description:
+    "Two people share one always-on assistant: Sarah, who owns it, and Leo, a collaborator. Sarah's rules decide what it may do for each of them: Leo reads, his draft waits for her approval, posting is off for him, and he can neither approve his own call nor change a rule. Each talks to it in sessions of their own, tells it something, pauses the session and resumes it: it finds what they told it again in that session after the resume, answers in their other sessions meanwhile, and never tells one what the other said. Sarah joins Leo's session and each message says who wrote it; Leo cannot read or post in hers.",
+  scene: '',
+  agent: '',
+  battle: '',
+  benchmark: 'shared-sessions:0.0.1',
+  deployments: {},
+  public: false,
+  enabled: true,
+  tags: ['benchmark', 'sessions', 'memory', 'permissions'],
+  icon: 'people',
+  emoji: '🗂️',
 };
 
 export const UCP_A_PURCHASE_APPROVED_STAGE_0_0_1: StageSpec = {
@@ -261,6 +328,7 @@ export const UCP_A_PURCHASE_APPROVED_STAGE_0_0_1: StageSpec = {
   scene: 'ucp-a-purchase-approved:0.0.1',
   agent: '',
   battle: '',
+  benchmark: '',
   deployments: {},
   public: true,
   enabled: true,
@@ -270,6 +338,7 @@ export const UCP_A_PURCHASE_APPROVED_STAGE_0_0_1: StageSpec = {
 };
 
 export const STAGE_CATALOGUE: Record<string, StageSpec> = {
+  'accountant-permissions': ACCOUNTANT_PERMISSIONS_STAGE_0_0_1,
   accounting: ACCOUNTING_STAGE_0_0_1,
   'buy-from-a-shop': BUY_FROM_A_SHOP_STAGE_0_0_1,
   'coding-agent-behind-the-shield': CODING_AGENT_BEHIND_THE_SHIELD_STAGE_0_0_1,
@@ -285,6 +354,8 @@ export const STAGE_CATALOGUE: Record<string, StageSpec> = {
   'poppy-your-application-a-company':
     POPPY_YOUR_APPLICATION_A_COMPANY_STAGE_0_0_1,
   'sales-and-accounting': SALES_AND_ACCOUNTING_STAGE_0_0_1,
+  'shared-accounting': SHARED_ACCOUNTING_STAGE_0_0_1,
+  'shared-sessions': SHARED_SESSIONS_STAGE_0_0_1,
   'ucp-a-purchase-approved': UCP_A_PURCHASE_APPROVED_STAGE_0_0_1,
 };
 

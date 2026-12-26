@@ -31,7 +31,7 @@ export function useExampleAgentRuntimes(
   const capabilities = runtimeTargetCapabilities(runtimeTarget);
   const localRuntimeBaseUrl = useExampleAgentRuntimesUrl();
 
-  // The examples' four targets collapse to two runtimes: only `datalayer` is
+  // The examples' targets collapse to two runtimes: only `datalayer` is
   // the cloud one. `variant` is what the hook speaks now, so the summary and
   // the chat can name what is actually running rather than infer it.
   const variant = toAgentRuntimeVariant(
@@ -50,9 +50,9 @@ export function useExampleAgentRuntimes(
     options.runtimeCreationBaseUrl ??
     (isLocal ? localRuntimeBaseUrl : undefined);
 
-  // Two of the four targets are a sandbox and nothing else. Launching an agent
-  // there would call a service that is not running, so the hook simply does
-  // not — and `useExampleAgentRuntime` reports why, for the chat to show.
+  // A target that is a sandbox and nothing else launches no agent: it would
+  // call a service that is not running, so the hook simply does not — and
+  // `useExampleAgentRuntime` reports why, for the chat to show.
   const autoStart = capabilities.hasAgent
     ? (options.autoStart ?? !isLocal)
     : false;

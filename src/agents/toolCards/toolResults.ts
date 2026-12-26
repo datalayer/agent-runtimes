@@ -27,6 +27,8 @@ export type RecordedToolCall = {
   toolName: string;
   args: Record<string, unknown>;
   result: unknown;
+  /** Why it failed, when it ended without an answer (`endedCallsOf` alone gives it). */
+  error?: string;
   /** In the order answered. */
   order: number;
 };
@@ -48,16 +50,27 @@ export class ToolResultsStore {
       args?: Record<string, unknown>;
       result?: unknown;
       status?: string;
+      error?: string;
     }>,
   ): void {
     let changed = false;
     for (const item of items) {
       if (
         item.type !== 'tool-call' ||
-        item.status !== 'complete' ||
+        (item.status !== 'complete' && item.status !== 'error') ||
         !item.toolCallId ||
-        !item.toolName ||
-        this.calls.has(item.toolCallId)
+        !item.toolName
+      ) {
+        continue;
+      }
+      // A call held for an approval says so first, then what came of it.
+      const known = this.calls.get(item.toolCallId);
+      if (
+        known &&
+        (known.error === undefined
+          ? typeof known.result !== 'string' ||
+            (item.status === 'complete' && known.result === item.result)
+          : item.status === 'error')
       ) {
         continue;
       }
@@ -66,6 +79,7 @@ export class ToolResultsStore {
         toolName: item.toolName,
         args: item.args ?? {},
         result: item.result,
+        ...(item.status === 'error' ? { error: item.error || 'failed' } : {}),
         order: (this.counter += 1),
       });
       changed = true;
@@ -88,6 +102,11 @@ export class ToolResultsStore {
 
   /** The calls of these tools (a server's prefix allowed), oldest first. */
   callsOf(names: readonly string[]): RecordedToolCall[] {
+    return this.endedCallsOf(names).filter(call => call.error === undefined);
+  }
+
+  /** The same with the calls that failed, each with its `error`. */
+  endedCallsOf(names: readonly string[]): RecordedToolCall[] {
     const patterns = names.map(toolPattern);
     return [...this.calls.values()]
       .filter(call => patterns.some(pattern => pattern.test(call.toolName)))
@@ -108,7 +127,7 @@ export class ToolResultsStore {
   latestOrder(): number {
     let latest = 0;
     for (const call of this.calls.values()) {
-      latest = Math.max(latest, call.order);
+      latest = Math.max(latest, call.error === undefined ? call.order : 0);
     }
     return latest;
   }
@@ -120,8 +139,11 @@ export const PAGE_TOOL_RESULTS = new ToolResultsStore();
 export const ToolResultsContext =
   createContext<ToolResultsStore>(PAGE_TOOL_RESULTS);
 
-/** The answered calls of these tools, oldest first, kept current. */
-export function useToolCalls(names: readonly string[]): RecordedToolCall[] {
+/** The answered calls of these tools, oldest first, kept current; `ended`, those that failed too. */
+export function useToolCalls(
+  names: readonly string[],
+  { ended = false }: { ended?: boolean } = {},
+): RecordedToolCall[] {
   const store = useContext(ToolResultsContext);
   const revision = useSyncExternalStore(
     store.subscribe,
@@ -130,9 +152,9 @@ export function useToolCalls(names: readonly string[]): RecordedToolCall[] {
   );
   const key = names.join(',');
   return useMemo(
-    () => store.callsOf(names),
+    () => (ended ? store.endedCallsOf(names) : store.callsOf(names)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [store, revision, key],
+    [store, revision, key, ended],
   );
 }
 

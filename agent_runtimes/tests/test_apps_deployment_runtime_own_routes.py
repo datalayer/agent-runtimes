@@ -5,7 +5,8 @@
 
 the release gates: a deployment's kept
 runtime — and the one a hosted page launched for it — answers anybody but the
-pod itself on the agent's own routes only (its sessions, its chat, its
+pod itself and its owner (who reaches every route: the runtime's page is
+theirs) on the agent's own routes only (its sessions, its chat, its
 page's plugins and files, its computer, what it remembers, what ai-agents keeps
 it with, the agent an agent extends over A2A, the chat's reads of its models,
 health). Every other route — configuring it, its inference token, codemode,
@@ -336,3 +337,116 @@ def test_the_studio_tools_and_configure_are_not_the_applications() -> None:
         "/api/v1/agents/eject",
     ):
         assert not path_answered("POST", path)
+
+
+def _through_the_gate_with(method: str, path: str, token: str) -> Any:
+    """What the gate does with a request that presents a token: None when it lets it through."""
+    reached: List[str] = []
+    sent: List[dict[str, Any]] = []
+
+    async def inner(scope: Any, receive: Any, send: Any) -> None:
+        reached.append(scope["path"])
+
+    async def receive() -> dict[str, Any]:
+        return {"type": "http.request", "body": b""}
+
+    async def send(message: dict[str, Any]) -> None:
+        sent.append(message)
+
+    websocket = method == "WS"
+    scope: dict[str, Any] = {
+        "type": "websocket" if websocket else "http",
+        "path": path,
+        "method": "GET" if websocket else method,
+        "client": OUTSIDE,
+        # A browser opens a websocket without headers of its own: the token
+        # query parameter.
+        "headers": []
+        if websocket
+        else [(b"authorization", f"Bearer {token}".encode())],
+        "query_string": f"token={token}".encode() if websocket else b"",
+        "extensions": {"websocket.http.response": {}},
+    }
+    asyncio.run(OwnRoutesOnly(inner)(scope, receive, send))
+    return None if reached else sent
+
+
+def _proved(kind: str) -> Any:
+    """A `proves_the_runtime` that says the call proved the runtime, by ``kind``."""
+    from agent_runtimes.agents import callers
+
+    async def proved(scope: Any, verifier: Any = None) -> Any:
+        return callers.Proof(True, kind=kind)
+
+    return proved
+
+
+#: What the runtime's page calls: its agent, the chat, its history, its tool
+#: approvals, the sandbox's websocket, its inference token.
+PAGE_ROUTES = [
+    ("GET", f"/api/v1/runtime-agents/{SHIPPED}"),
+    ("POST", f"/api/v1/ag-ui/{SHIPPED}/"),
+    ("POST", f"/api/v1/vercel-ai/{SHIPPED}"),
+    ("GET", "/api/v1/history"),
+    ("WS", "/api/v1/tool-approvals/ws"),
+    ("WS", "/api/v1/configure/sandbox/ws"),
+    ("PUT", "/api/v1/configure/inference/token"),
+]
+
+
+def test_its_owner_reaches_every_route_of_an_always_on_runtime(
+    deployment: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The runtime's page is its owner's, an always-on runtime's too (22 December 2026)."""
+    from agent_runtimes.agents import callers
+
+    monkeypatch.setattr(callers, "proves_the_runtime", _proved("owner"))
+    for method, path in PAGE_ROUTES:
+        assert _through_the_gate_with(method, path, "the-owners-token") is None, (
+            method,
+            path,
+        )
+
+
+@pytest.mark.parametrize(
+    "kind", ["sandbox-token", "runtime-token", "handle", "skill", "pod"]
+)
+def test_what_the_runtime_or_its_sandbox_hold_opens_nothing_more(
+    kind: str, deployment: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Code the agent runs reaches these: they never open every route of an always-on runtime."""
+    from agent_runtimes.agents import callers
+
+    monkeypatch.setattr(callers, "proves_the_runtime", _proved(kind))
+    for method, path in PAGE_ROUTES:
+        answer = _through_the_gate_with(method, path, "held-by-the-runtime")
+        assert answer is not None, (kind, method, path)
+
+
+def test_the_runtimes_own_token_opens_nothing_more(deployment: None) -> None:
+    """This process's token, sent from outside, is refused there as before (no network asked)."""
+    from agent_runtimes.agents.callers import runtime_token
+
+    for method, path in PAGE_ROUTES:
+        assert _through_the_gate_with(method, path, runtime_token()) is not None, (
+            method,
+            path,
+        )
+
+
+def test_a_token_that_proves_nothing_keeps_the_agents_own_routes(
+    deployment: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A stranger's token (one the platform does not accept for the runtime's owner) is refused."""
+    from agent_runtimes.agents import callers
+
+    async def refused(scope: Any, verifier: Any = None) -> Any:
+        return callers.Proof(False, reason="another-account")
+
+    monkeypatch.setattr(callers, "proves_the_runtime", refused)
+    answer = _through_the_gate_with(
+        "POST", f"/api/v1/ag-ui/{SHIPPED}/", "a-strangers-token"
+    )
+    assert answer is not None
+    assert answer[0]["status"] == 404
+    assert _through_the_gate_with("GET", "/health", "a-strangers-token") is None

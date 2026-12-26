@@ -167,7 +167,18 @@ def session_kind(agentspec_uid: Any) -> str:
 #: sent, and that it asked the person and waits (`asked`, what
 #: ai-agents tells them of).
 ALWAYS_KEPT = frozenset(
-    {"session", "run", "notification", "thread", "asked", "rule", *SESSION_KINDS}
+    {
+        "session",
+        "run",
+        "notification",
+        "thread",
+        "asked",
+        "rule",
+        # The mediator's signed receipt of each decision (AARM): the evidence
+        # of what was decided, kept whatever the record includes.
+        "receipt",
+        *SESSION_KINDS,
+    }
 )
 
 #: How a run ended, in the `output` entry that ends it (`AgentRecorder.ended`):
@@ -1227,6 +1238,19 @@ class AgentRecorder:
     def approvals_unread(self, why: str) -> None:
         """What the person approved in advance could not be read: they are asked."""
         self.add("decision", why, {"approvals_unread": why})
+
+    def receipted(self, receipt: Mapping[str, Any]) -> None:
+        """A receipt of the mediator (AARM): the decision, signed and chained,
+        whole — its hash and signature verify from the agent's public key
+        alone (``agent conformance aarm verify``). It names the action by its digest and
+        never carries its arguments.
+        """
+        action = receipt.get("action") or {}
+        self.add(
+            "receipt",
+            f"{action.get('tool', '?')}: {receipt.get('decision', '?')}",
+            dict(receipt),
+        )
 
     def checked(self, stage: str, verdict: Any) -> None:
         """A check's verdict: the stage, what it did, the Gate that decided

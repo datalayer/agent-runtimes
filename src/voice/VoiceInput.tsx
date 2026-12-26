@@ -25,7 +25,7 @@
 import type { JSX } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, IconButton, Text, Tooltip } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { MicrophoneIcon } from '@datalayer/icons-react';
 import { MuteIcon } from '@primer/octicons-react';
 import { MicrophoneRefused, openMicrophone, type Capture } from './capture';
@@ -469,7 +469,10 @@ export function VoiceInput({
         />
       </Tooltip>
       {state === 'asking' && (
-        <Box
+        <Card
+          border
+          shadow="large"
+          variant="overlay"
           role="dialog"
           aria-label="Talk instead of typing"
           data-voice-consent=""
@@ -479,11 +482,6 @@ export function VoiceInput({
           mb={2}
           width={280}
           p={3}
-          bg="canvas.overlay"
-          border="1px solid"
-          borderColor="border.default"
-          borderRadius={2}
-          boxShadow="shadow.large"
           zIndex={10}
         >
           <Text as="p" sx={{ fontSize: 1, mb: 2 }}>
@@ -515,7 +513,7 @@ export function VoiceInput({
               Use the microphone
             </Button>
           </Box>
-        </Box>
+        </Card>
       )}
       {/* What the microphone does, and what was heard, for a screen reader. */}
       <Box

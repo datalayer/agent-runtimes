@@ -228,10 +228,6 @@ export const agentQueryKeys = {
     detail: (runtimeName: string) =>
       [...agentQueryKeys.agentRuntimes.details(), runtimeName] as const,
   },
-  checkpoints: {
-    all: () => ['checkpoints'] as const,
-    lists: () => [...agentQueryKeys.checkpoints.all(), 'list'] as const,
-  },
 } as const;
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1506,11 +1502,6 @@ export function useDeleteAgentRuntime() {
       queryClient.refetchQueries({
         queryKey: agentQueryKeys.agentRuntimes.lists(),
         type: 'active',
-      });
-      // Stopping also removes any checkpoint records, so a paused agent does
-      // not linger in the checkpoint views after it is gone.
-      queryClient.invalidateQueries({
-        queryKey: agentQueryKeys.checkpoints.all(),
       });
     },
   });

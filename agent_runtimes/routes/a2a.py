@@ -182,6 +182,142 @@ def set_a2a_app(app: Any, api_prefix: str = "/api/v1") -> None:
     _api_prefix = api_prefix
 
 
+#: JSON-RPC 2.0's codes for a request that does not hold.
+_PARSE_ERROR, _INVALID_REQUEST, _METHOD_NOT_FOUND, _INVALID_PARAMS = (
+    -32700,
+    -32600,
+    -32601,
+    -32602,
+)
+
+
+def malformed_a2a_request(body: bytes) -> tuple[Any, int, str, list[Any]] | None:
+    """Why an A2A JSON-RPC request does not hold, or ``None`` when it does.
+
+    Read as the agent's A2A server reads it — an A2A 1.0 method name as the
+    method it names — against its schema: ``(id, code, sentence, errors)``,
+    the JSON-RPC code and the reason in a sentence naming each field.
+    """
+    import json
+
+    from fasta2a.jsonrpc_v1 import from_v1_request
+    from fasta2a.schema import a2a_request_ta
+    from pydantic import ValidationError
+
+    try:
+        request = json.loads(body)
+    except ValueError:
+        return None, _PARSE_ERROR, "The A2A request is not JSON.", []
+    if not isinstance(request, dict):
+        return (
+            None,
+            _INVALID_REQUEST,
+            "The A2A request is a JSON-RPC 2.0 object.",
+            [],
+        )
+    request_id = request.get("id")
+    if request.get("jsonrpc") != "2.0" or not isinstance(request.get("method"), str):
+        return (
+            request_id,
+            _INVALID_REQUEST,
+            'The A2A request is a JSON-RPC 2.0 object: "jsonrpc": "2.0", an id and a method.',
+            [],
+        )
+    v1 = from_v1_request(request)
+    try:
+        a2a_request_ta.validate_json(json.dumps(v1).encode() if v1 else body)
+    except ValidationError as invalid:
+        errors = invalid.errors(include_url=False, include_context=False)
+        if any(error.get("type") == "union_tag_invalid" for error in errors):
+            return (
+                request_id,
+                _METHOD_NOT_FOUND,
+                f"An A2A agent answers no method {request['method']!r}.",
+                [],
+            )
+        said = "; ".join(
+            f"{'.'.join(str(part) for part in error.get('loc', ())[1:]) or 'the request'}: "
+            f"{error.get('msg')}"
+            for error in errors
+        )
+        return (
+            request_id,
+            _INVALID_PARAMS,
+            f"The A2A request {request['method']} does not hold: {said}.",
+            [
+                {"loc": list(error.get("loc", ())[1:]), "msg": error.get("msg")}
+                for error in errors
+            ],
+        )
+    return None
+
+
+class MalformedA2ARefused:
+    """ASGI middleware: an A2A JSON-RPC request that does not hold is a 400
+    with the reason, before the agent's A2A server reads it.
+
+    Its body is a JSON-RPC error naming each field that is wrong or missing
+    (``params.configuration.acceptedOutputModes: Field required``): never a
+    500. Every other request — a card read, a request that holds — passes
+    untouched, its body replayed.
+    """
+
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope.get("type") != "http" or scope.get("method") != "POST":
+            await self.app(scope, receive, send)
+            return
+        import json
+
+        chunks: list[bytes] = []
+        more = True
+        while more:
+            event = await receive()
+            if event["type"] == "http.disconnect":
+                return
+            chunks.append(event.get("body", b""))
+            more = event.get("more_body", False)
+        body = b"".join(chunks)
+        wrong = malformed_a2a_request(body)
+        if wrong is not None:
+            request_id, code, sentence, errors = wrong
+            answer = json.dumps(
+                {
+                    "jsonrpc": "2.0",
+                    "id": request_id,
+                    "error": {
+                        "code": code,
+                        "message": sentence,
+                        **({"data": errors} if errors else {}),
+                    },
+                }
+            ).encode("utf-8")
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": 400,
+                    "headers": [
+                        (b"content-type", b"application/json"),
+                        (b"content-length", str(len(answer)).encode()),
+                    ],
+                }
+            )
+            await send({"type": "http.response.body", "body": answer})
+            return
+        sent = False
+
+        async def replayed() -> dict[str, Any]:
+            nonlocal sent
+            if not sent:
+                sent = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            return await receive()
+
+        await self.app(scope, replayed, send)
+
+
 def register_a2a_agent(
     agent: BaseAgent,
     card: A2AAgentCard,
@@ -357,7 +493,9 @@ def register_a2a_agent(
         # task is made: the agent sees its transcript.
         from ..voice.protocol_audio import HearA2AAudio
 
-        heard_app = HearA2AAudio(a2a_app) if hears_audio else a2a_app
+        # A request that does not hold is a 400 with the reason, never a 500.
+        checked_app = MalformedA2ARefused(a2a_app)
+        heard_app = HearA2AAudio(checked_app) if hears_audio else checked_app
         served = gate(heard_app) if gate is not None else heard_app
         # An agent that signs its requests (Web Bot Auth)
         # is verified before anything else: a signature that does not
@@ -503,7 +641,7 @@ async def start_a2a_task_managers() -> None:
         if registration.app:
             if getattr(registration.app, "_lifespan_task", None) is not None:
                 # Registered while the server was starting (the agent of
-                # ``serve --agent-id``): its lifespan already runs in a task of
+                # ``run --agent-id``): its lifespan already runs in a task of
                 # its own, and a second start breaks both.
                 continue
             try:

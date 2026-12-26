@@ -37,7 +37,10 @@ import {
 import { Button } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 /* By file, not through the barrel: the barrel reaches the sign-in form. */
-import { AnonymousKeyTimer } from '@datalayer/core/lib/components/anonymous/AnonymousKeyTimer';
+import {
+  AnonymousKeyPending,
+  AnonymousKeyTimer,
+} from '@datalayer/core/lib/components/anonymous/AnonymousKeyTimer';
 import {
   ANONYMOUS_MINUTES,
   ANONYMOUS_WORDS,
@@ -164,16 +167,30 @@ export function useAnonymousSignIn(config: ChatAnonymous): () => void {
 
 /**
  * The temporary key's clock: full and still until the first question, then
- * the conversation's minutes counting down.
+ * the conversation's minutes counting down. While the key is asked for and
+ * checked, the same pill with another icon, glowing, and its tooltip: the
+ * status is said there, and takes no line of its own.
  */
 export function AnonymousKeyClock({
   state,
 }: {
-  state: Pick<AnonymousChatState, 'startedAt' | 'minutes' | 'name'>;
+  state: Pick<AnonymousChatState, 'startedAt' | 'minutes' | 'name'> &
+    Partial<Pick<AnonymousChatState, 'validating'>>;
 }): JSX.Element {
   const granted = state.minutes * 60_000;
   // Read once while paused, so that the full ring does not re-render each tick.
   const [openedAt] = useState(() => Date.now());
+  if (state.validating) {
+    return (
+      <Box
+        display="inline-flex"
+        alignItems="center"
+        data-anonymous-key-clock="validating"
+      >
+        <AnonymousKeyPending label={ANONYMOUS_WORDS.validating} />
+      </Box>
+    );
+  }
   return (
     <Box
       display="inline-flex"

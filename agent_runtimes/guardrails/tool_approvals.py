@@ -42,6 +42,32 @@ logger = logging.getLogger(__name__)
 # the same chat scope even if capability instances are recreated per request.
 _APPROVED_TOOL_GRANTS_BY_SCOPE: dict[str, set[str]] = {}
 
+#: Who asked each approval the manager filed, by its local id: the digest of the
+#: token their request carried (``""`` for none). An approval is reused only for
+#: the person who asked it: another's same call on the same agent is asked again.
+_ASKED_BY: dict[str, str] = {}
+_ASKED_BY_REMEMBERED = 1024
+
+
+def _asker_of(token: str | None) -> str:
+    """Name who asks by the digest of their request's token, never the token.
+
+    Parameters
+    ----------
+    token : str or None
+        The token the request carries.
+
+    Returns
+    -------
+    str
+        Its SHA-256 digest, or ``""`` for no token.
+    """
+    if not token:
+        return ""
+    import hashlib
+
+    return hashlib.sha256(token.encode()).hexdigest()
+
 
 def _agent_scope_key(agent_id: str | None) -> str:
     """Build the scope key used when no chat/conversation id is available.
@@ -523,7 +549,7 @@ class ToolApprovalManager:
             _APPROVALS_LOCK,
             ToolApprovalCreateRequest,
             _create_approval,
-            forward_approval_to_ai_agents,
+            file_approval_once,
             register_approval_credentials,
             register_pending_approval_event,
             register_remote_approval_mapping,
@@ -538,9 +564,27 @@ class ToolApprovalManager:
         # Reuse only applies to the same approved tool-call envelope.
         recent_window_seconds = 120.0
         now = datetime.now(timezone.utc)
+        # Resolve the user JWT token: prefer per-request context (set by transports
+        # like vercel_ai/agui/acp) and fall back to the static config token loaded
+        # from env. This ensures MCP and skill capabilities — which build their own
+        # ToolApprovalManager via ToolApprovalConfig.from_env() and would otherwise
+        # have no token — still forward approvals to the ai-agents backend so the
+        # SaaS UI sees them.
+        try:
+            from ..context.identities import get_request_user_jwt
+
+            request_jwt = get_request_user_jwt()
+        except Exception:
+            request_jwt = None
+        effective_user_jwt = request_jwt or self.config.user_jwt_token
+        asker = _asker_of(effective_user_jwt)
         async with _APPROVALS_LOCK:
             for approval in _APPROVALS.values():
                 if approval.status != "approved":
+                    continue
+                # Another person's approval is theirs: on an agent two people
+                # talk to, the same call of the other is asked again.
+                if _ASKED_BY.get(approval.id, "") != asker:
                     continue
                 if not _approval_envelope_matches(
                     approval,
@@ -603,6 +647,9 @@ class ToolApprovalManager:
         )
         record = await _create_approval(req)
         approval_id = record.id
+        _ASKED_BY.setdefault(approval_id, asker)
+        while len(_ASKED_BY) > _ASKED_BY_REMEMBERED:
+            _ASKED_BY.pop(next(iter(_ASKED_BY)))
 
         # Fast-path: if the record was already decided (e.g. continuation turn
         # returned an existing approved/rejected record), skip the wait.
@@ -624,20 +671,6 @@ class ToolApprovalManager:
         # Register waiter first so any mirrored decision can immediately unblock.
         event, result = register_pending_approval_event(approval_id)
 
-        # Resolve the user JWT token: prefer per-request context (set by transports
-        # like vercel_ai/agui/acp) and fall back to the static config token loaded
-        # from env. This ensures MCP and skill capabilities — which build their own
-        # ToolApprovalManager via ToolApprovalConfig.from_env() and would otherwise
-        # have no token — still forward approvals to the ai-agents backend so the
-        # SaaS UI sees them.
-        try:
-            from ..context.identities import get_request_user_jwt
-
-            request_jwt = get_request_user_jwt()
-        except Exception:
-            request_jwt = None
-        effective_user_jwt = request_jwt or self.config.user_jwt_token
-
         remote_approval_id: str | None = None
         if effective_user_jwt:
             # Always remember the JWT so that even if the upfront forward
@@ -647,10 +680,11 @@ class ToolApprovalManager:
             register_approval_credentials(approval_id, effective_user_jwt)
             # Sync creation to ai-agents first so we can correlate future decisions
             # by its remote approval id even when tool_call_id is missing.
-            remote_approval_id = await forward_approval_to_ai_agents(
-                record, effective_user_jwt
+            remote_approval_id = await file_approval_once(
+                record, effective_user_jwt, waits_for=self.config.timeout
             )
-            if remote_approval_id:
+            # Decided here meanwhile: there is nothing left to listen for.
+            if remote_approval_id and not event.is_set():
                 # Store the local→remote mapping so that a WS decision arriving
                 # on the runtime-local socket is relayed back to the ai-agents
                 # backend and becomes visible in the main UI tool-approvals view.
@@ -1142,6 +1176,22 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
             if hasattr(requests, "build_results"):
                 return requests.build_results(approvals=refused)
             return DeferredToolResults(approvals=refused)
+
+        # Nor has a turn written from a session's channel: its author is no
+        # person signed in, and no approval is addressed to anybody.
+        from agent_runtimes.sessions.channels import channel_refusal
+
+        if channel_refusal("", ASK_FIRST):
+            unasked: dict[str, bool | ToolDenied] = {
+                call.tool_call_id: ToolDenied(
+                    channel_refusal(call.tool_name, ASK_FIRST)
+                )
+                for call in requests.approvals
+                if getattr(call, "tool_call_id", None)
+            }
+            if hasattr(requests, "build_results"):
+                return requests.build_results(approvals=unasked)
+            return DeferredToolResults(approvals=unasked)
 
         manager = self._get_manager()
         approvals: dict[str, bool | ToolDenied] = {}

@@ -671,7 +671,7 @@ def build_eval_report_lexical(
     )
     children.append(
         _paragraph(
-            f"datalayer evals runs launch {experiment_flags} --run-mode batch",
+            f"datalayer benchmarks runs launch {experiment_flags} --run-mode batch",
             on(),
             IS_CODE,
         )

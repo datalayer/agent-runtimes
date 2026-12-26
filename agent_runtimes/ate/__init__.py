@@ -8,7 +8,7 @@ microVM sandboxes on Kubernetes, suspends an idle actor to a snapshot of its
 memory and files, and resumes it on the next request. This package answers its
 contract:
 
-- :mod:`.settings` — what ``serve --target ate`` is started with.
+- :mod:`.settings` — what ``run --target ate`` is started with.
 - :mod:`.identity` — the actor's identity, read from its ``systemInfo`` volume
   at the time of use, never at start: every actor of a template starts from the
   same golden snapshot, so anything read at start is the golden actor's.

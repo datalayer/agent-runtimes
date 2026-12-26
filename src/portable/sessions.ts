@@ -109,7 +109,61 @@ export type AgentSessionInfo = {
   held: boolean;
   /** While held: `idle`, `running` or `waiting` (a question asked); `''` otherwise. */
   turn: string;
+  /**
+   * Whose it is (`owner_uid`, its scope), said when the agent's owner lists
+   * everyone's (`list({ everyone: true })`) or reads another person's.
+   */
+  ownerUid?: string;
+  /** Their name, when the caller knows it: the runtime says uids alone. */
+  ownerName?: string;
+  /** In everyone's list: whether it is the caller's own. */
+  yours?: boolean;
+  /**
+   * Another person's, for the agent's owner: the owner may join it and
+   * write in it, each message said with who wrote it.
+   */
+  joinable?: boolean;
+  /** The caller's own session of another account's agent: that agent's owner reads it. */
+  ownerCanRead?: boolean;
+  /**
+   * Another person's, shared with the caller: they read it and, when it is
+   * shared to be written in (`sharedLevel`), write in it as themselves, and
+   * never rename, fork, delete or share it.
+   */
+  shared?: boolean;
+  /** Who shared it with the caller (`shared_by_uid`); `''` when unsaid. */
+  sharedByUid?: string;
+  /** Their name, when the caller knows it: the runtime says uids alone. */
+  sharedByName?: string;
+  /** What it gives the caller (`shared_level`): `view` reads, `execute` writes too. */
+  sharedLevel?: SessionSharedLevel;
 };
+
+/**
+ * The level a session is shared at, in the words an agent's sharing uses:
+ * `view` — list it, read it, follow it live, export it; `execute` — that,
+ * and write in it.
+ */
+export type SessionSharedLevel = 'view' | 'execute';
+
+/** A level as the runtime or ai-agents said it; `undefined` for what is none. */
+export function sessionSharedLevelOf(
+  raw: unknown,
+): SessionSharedLevel | undefined {
+  return raw === 'view' || raw === 'execute' ? raw : undefined;
+}
+
+/**
+ * Whether the caller writes in a session: their own and one they join as
+ * the agent's owner, always; one shared with them, only when it is shared
+ * to be written in. A shared one whose level is unsaid is read (fail closed).
+ */
+export function sessionIsWritable(session: {
+  shared?: boolean;
+  sharedLevel?: SessionSharedLevel;
+}): boolean {
+  return session.shared !== true || session.sharedLevel === 'execute';
+}
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -157,6 +211,33 @@ export function agentSessionInfoOf(raw: unknown): AgentSessionInfo {
     forkedFrom: raw.forked_from ? said(raw.forked_from) : null,
     held: raw.held === true,
     turn: said(raw.turn),
+    ...ownershipOf(raw),
+  };
+}
+
+/** Whose a session is and who reads it, as the runtime says it: only what it said. */
+function ownershipOf(raw: Record<string, unknown>): {
+  ownerUid?: string;
+  yours?: boolean;
+  joinable?: boolean;
+  ownerCanRead?: boolean;
+  shared?: boolean;
+  sharedByUid?: string;
+  sharedLevel?: SessionSharedLevel;
+} {
+  const level = sessionSharedLevelOf(raw.shared_level);
+  return {
+    ...(raw.owner_uid === undefined ? {} : { ownerUid: said(raw.owner_uid) }),
+    ...(typeof raw.yours === 'boolean' ? { yours: raw.yours } : {}),
+    ...(typeof raw.joinable === 'boolean' ? { joinable: raw.joinable } : {}),
+    ...(raw.owner_can_read === true ? { ownerCanRead: true } : {}),
+    ...(raw.shared === true
+      ? {
+          shared: true,
+          sharedByUid: said(raw.shared_by_uid),
+          ...(level ? { sharedLevel: level } : {}),
+        }
+      : {}),
   };
 }
 
@@ -173,6 +254,38 @@ export type ConversationExport = {
   revision: string;
   messages: unknown[];
   usage: Record<string, unknown>;
+  /** Whose it is, when the agent's owner reads another person's. */
+  owner_uid?: string;
+  owner_name?: string;
+  /** Another person's, which the agent's owner may join. */
+  joinable?: boolean;
+  /** The caller's own session of another account's agent: its owner reads it. */
+  owner_can_read?: boolean;
+  /** Another person's, shared with the caller, who shared it and at which level. */
+  shared?: boolean;
+  shared_by_uid?: string;
+  shared_level?: SessionSharedLevel;
+};
+
+/**
+ * A session's conversation as AG-UI messages, read
+ * (`GET …/sessions/{session_uid}/messages`): the caller's own, or, for the
+ * agent's owner, another person's, which the owner may join; or one shared
+ * with the caller (`shared`), who joins it too.
+ */
+export type SessionThread = {
+  uid: string;
+  address: string;
+  messages: ChatMessage[];
+  /** Whose it is, when the agent's owner reads one not held here or another person's. */
+  ownerUid?: string;
+  ownerName?: string;
+  joinable?: boolean;
+  ownerCanRead?: boolean;
+  /** Another person's, shared with the caller, who shared it and at which level. */
+  shared?: boolean;
+  sharedByUid?: string;
+  sharedLevel?: SessionSharedLevel;
 };
 
 /** An export as the runtime or ai-agents answers it; a sentence when it is not one. */
@@ -190,6 +303,18 @@ export function conversationExportOf(raw: unknown): ConversationExport {
     revision: said(raw.revision),
     messages: raw.messages,
     usage: isRecord(raw.usage) ? raw.usage : {},
+    ...(raw.owner_uid === undefined ? {} : { owner_uid: said(raw.owner_uid) }),
+    ...(typeof raw.joinable === 'boolean' ? { joinable: raw.joinable } : {}),
+    ...(raw.owner_can_read === true ? { owner_can_read: true } : {}),
+    ...(raw.shared === true
+      ? {
+          shared: true,
+          shared_by_uid: said(raw.shared_by_uid),
+          ...(sessionSharedLevelOf(raw.shared_level)
+            ? { shared_level: sessionSharedLevelOf(raw.shared_level) }
+            : {}),
+        }
+      : {}),
   };
 }
 
@@ -399,19 +524,36 @@ export function agentSessionsClient(options: AgentSessionsClientOptions) {
     /** The session's details (`agentSessionInfoOf`). */
     info: async (uid: string): Promise<AgentSessionInfo> =>
       agentSessionInfoOf(await json(at(uid))),
-    /** The caller's sessions of the agent, most recently active first (`?state=open|paused`, `?locality=`, `?q=`, `?limit=`). */
+    /**
+     * The caller's sessions of the agent, most recently active first
+     * (`?state=open|paused`, `?locality=`, `?q=`, `?limit=`). With
+     * `everyone`, every person's, for the agent's owner alone (a
+     * `RuntimeRefusal` 403 for anybody else): each says `ownerUid`, `yours`
+     * and, for another person's, `joinable`.
+     */
     list: async (
       params: {
         state?: AgentSessionState | '';
         locality?: SessionLocality | '';
         q?: string;
         limit?: number;
+        everyone?: boolean;
       } = {},
     ): Promise<AgentSessionInfo[]> => {
       const body = await json(`${sessions()}${query(params)}`);
-      return Array.isArray(body.sessions)
+      const listed = Array.isArray(body.sessions)
         ? body.sessions.map(agentSessionInfoOf)
         : [];
+      if (params.everyone) {
+        for (const one of listed) {
+          if (one.ownerUid === undefined || one.yours === undefined) {
+            throw new Error(
+              `The runtime listed everyone's sessions without saying whose ${one.address} is: it predates ?everyone=true.`,
+            );
+          }
+        }
+      }
+      return listed;
     },
     /** Rename the session (at most 200 characters; `''` takes the title back). */
     rename: async (uid: string, title: string): Promise<AgentSessionInfo> =>
@@ -472,6 +614,36 @@ export function agentSessionsClient(options: AgentSessionsClientOptions) {
     /** Its conversation as a person reads it (`messagesOfThread`). */
     messages: async (uid: string): Promise<ChatMessage[]> =>
       messagesOfThread((await json(`${at(uid)}/messages`)).messages),
+    /**
+     * Its conversation as a person reads it, and whose it is: the caller's
+     * own, or another person's the agent's owner joins (`joinable`), held
+     * here or kept, open or paused.
+     */
+    thread: async (uid: string): Promise<SessionThread> => {
+      const body = await json(`${at(uid)}/messages`);
+      const ownership = ownershipOf(body);
+      return {
+        uid: said(body.uid) || uid,
+        address: said(body.address),
+        messages: messagesOfThread(body.messages),
+        ...(ownership.ownerUid === undefined
+          ? {}
+          : { ownerUid: ownership.ownerUid }),
+        ...(ownership.joinable === undefined
+          ? {}
+          : { joinable: ownership.joinable }),
+        ...(ownership.ownerCanRead ? { ownerCanRead: true } : {}),
+        ...(ownership.shared
+          ? {
+              shared: true,
+              sharedByUid: ownership.sharedByUid ?? '',
+              ...(ownership.sharedLevel
+                ? { sharedLevel: ownership.sharedLevel }
+                : {}),
+            }
+          : {}),
+      };
+    },
   };
 }
 

@@ -44,10 +44,11 @@ FRAMEWORK_AGENT = next(
 
 
 @pytest.fixture()
-def rebinder() -> Any:
+def rebinder(monkeypatch: pytest.MonkeyPatch) -> Any:
     """A double of configure-from-spec, recording what it was asked to bind;
     and IAM stood in for, serving the organization's policy the new harness
-    is admitted by (pulled before its first turn, fail closed).
+    is admitted by (pulled before its first turn, fail closed); a managed
+    runtime is given the gateway its receipts are sent to.
     """
     from agent_shield.policy import Harnesses, Policy
 
@@ -60,6 +61,7 @@ def rebinder() -> Any:
         bound.append((live.uid, agent))
 
     sessions.use_rebinder(rebind)
+    monkeypatch.setenv("DATALAYER_MCP_SERVER_URL", "http://127.0.0.1:9/mcp")
     managed_policies.use_source(
         FakeIam(
             served(Policy(scope="organization", harnesses=Harnesses(admit=["codex"])))

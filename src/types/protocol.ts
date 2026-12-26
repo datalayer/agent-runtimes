@@ -231,6 +231,11 @@ export interface ProtocolAdapter {
       builtinTools?: string[];
       /** Skill IDs to enable */
       skills?: string[];
+      /**
+       * The agent's own tools the model is not offered for this run, by
+       * name: an in-page agent's, switched off in the chat.
+       */
+      withoutTools?: string[];
       /** Connected identity tokens to pass to backend for tool execution */
       identities?: Array<{
         provider: string;

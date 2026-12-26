@@ -235,7 +235,13 @@ class _GatewayTools:
     """A company's toolset as the gateway serves it: every `pap` tool, by its own name."""
 
     def __init__(
-        self, url: str, *, id: str, http_client: Any, renew_token: Any = None
+        self,
+        url: str,
+        *,
+        id: str,
+        http_client: Any,
+        renew_token: Any = None,
+        on_held: Any = None,
     ) -> None:  # noqa: A002
         self.url, self.id, self.renew_token = url, id, renew_token
         _GatewayTools.made.append(self)

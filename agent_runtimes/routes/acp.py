@@ -595,7 +595,7 @@ async def websocket_endpoint(websocket: WebSocket, agent_id: str) -> None:
 
             # ACP spec method: authenticate. A browser opens a websocket with
             # no header of its own, so a notebook's panel says
-            # who it is in a message, as agent-shield's `serve` takes it:
+            # who it is in a message, as agent-shield's `server` takes it:
             # methodId `bearer`, the token in `_meta.token` — never in the
             # address. The token is the connection's from then on, as the
             # `Authorization` header's would be.
@@ -1379,6 +1379,14 @@ async def _handle_prompt(
         turn.settle()
 
         duration_ms = (time.perf_counter() - start_time) * 1000.0
+        # Counted with the minute's traffic (`sessions.traffic`), on a
+        # runtime launched for a deployment: no words, which way and whose.
+        # This route verifies nobody: who the prompt says it is from (its
+        # identity hints, an unverified token's claims) is the caller's own
+        # word, so its turn is counted a visitor's. `count_turn` never raises.
+        from ..sessions.traffic import VISITOR, count_turn
+
+        count_turn("acp", VISITOR, failed=not completed_without_error)
         record_prompt_turn_completion(
             prompt=prompt,
             response="".join(response_chunks),

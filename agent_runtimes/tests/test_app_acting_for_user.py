@@ -156,3 +156,159 @@ def test_a_company_in_each_persons_name_is_left_out_of_a_turn_nobody_signed_in_t
         poppy_connections.forget()
     assert [toolset.wrapped.id for toolset in toolsets] == [owners]
     assert seen == [{"Authorization": f"Bearer {PRINCIPAL}"}]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("minted", [200, 403])
+async def test_iam_is_asked_with_the_persons_own_bearer_both_times(
+    monkeypatch: Any, minted: int
+) -> None:
+    """A member's session on a shared agent: their grant listed, then their token minted, as them.
+
+    IAM asks whom the agent is shown to with the same ``Authorization`` before
+    it mints a token for a connection its owner lends; refused, there is no token.
+    """
+    from datalayer_core.utils.urls import DatalayerURLs
+
+    asked: list[tuple[str, str, str]] = []
+
+    def iam(request: httpx.Request) -> httpx.Response:
+        asked.append(
+            (request.method, request.url.path, request.headers["Authorization"])
+        )
+        if request.method == "GET":
+            standing = {"deployment_uid": "dep-1", "state": "standing"}
+            return httpx.Response(
+                200,
+                json={
+                    "acting": [
+                        {**standing, "uid": "g-other", "deployment_uid": "dep-2"},
+                        {**standing, "uid": "g-ended", "state": "ended"},
+                        {**standing, "uid": "g-1"},
+                    ]
+                },
+            )
+        return httpx.Response(minted, json={"access_token": PERSON, "expires_in": 900})
+
+    client = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kwargs: client(transport=httpx.MockTransport(iam), **kwargs),
+    )
+    monkeypatch.setattr(
+        DatalayerURLs,
+        "from_environment",
+        lambda: SimpleNamespace(iam_url="https://iam.example"),
+    )
+    token = await acting.acting_token("dep-1", "members-bearer")
+    assert token == (PERSON if minted == 200 else "")
+    route = "/api/iam/v1/oauth/task-grants/acting"
+    assert asked == [
+        ("GET", route, "Bearer members-bearer"),
+        ("POST", f"{route}/g-1/token", "Bearer members-bearer"),
+    ]
+
+
+def test_a_lent_connection_is_one_in_each_users_name() -> None:
+    """The shared accounting agent's servers are reached with the token of whoever asks."""
+    from agent_runtimes.specs.catalogue import AGENT_CATALOGUE
+
+    shared = AGENT_CATALOGUE["shared-accounting"]
+    assert [(c.acts_as, c.lent) for c in shared.mcp_servers] == [("user", True)] * 2
+    acting.remember_servers_in_users_name("agent-1", shared.mcp_servers)
+    assert acting.servers_in_users_name("agent-1") == {"odoo", "odoo-accounting"}
+
+
+def _headers_seen(monkeypatch: Any) -> list:
+    seen: list = []
+
+    def client(
+        headers: dict[str, str] | None = None, **kwargs: Any
+    ) -> httpx.AsyncClient:
+        seen.append(dict(headers or {}))
+        return httpx.AsyncClient(headers=headers)
+
+    monkeypatch.setattr(datalayer_gateway, "tracing_client", client)
+    return seen
+
+
+def test_a_server_in_each_users_name_the_process_never_started_is_added_to_the_run(
+    monkeypatch: Any,
+) -> None:
+    """The Bills Reviewer's Odoo servers: no process holds them, each run reaches them as who asks."""
+    seen = _headers_seen(monkeypatch)
+    # Set, and never sent: the account's key reaches none of them.
+    monkeypatch.setenv("DATALAYER_API_KEY", "the-accounts-key")
+    other = SimpleNamespace(id="tavily")
+    toolsets = toolsets_for_the_run(
+        [other],
+        PRINCIPAL,
+        in_users_name=frozenset({"odoo", "odoo-accounting"}),
+        users_token=PERSON,
+    )
+    assert toolsets[0] is other
+    assert sorted(toolset.id for toolset in toolsets[1:]) == ["odoo", "odoo-accounting"]
+    assert seen == [{"Authorization": f"Bearer {PERSON}"}] * 2
+    # Nobody to reach them in the name of: left out, the run goes on without them.
+    seen.clear()
+    assert toolsets_for_the_run(
+        [other], PRINCIPAL, in_users_name=frozenset({"odoo", "odoo-accounting"})
+    ) == [other]
+    assert seen == []
+
+
+def test_the_only_of_a_connection_in_each_users_name_holds_on_the_run(
+    monkeypatch: Any,
+) -> None:
+    _headers_seen(monkeypatch)
+    acting.remember_servers_in_users_name(
+        "agent-1", acting.catalogue_connections("bills-reviewer")
+    )
+    only = acting.tools_in_users_name("agent-1")
+    assert only["odoo"] == ("odoo_list_companies", "odoo_get_context")
+    [odoo] = toolsets_for_the_run(
+        [],
+        PRINCIPAL,
+        in_users_name=frozenset({"odoo"}),
+        tools_in_users_name=only,
+        users_token=PERSON,
+    )
+    # Under its server's id still: a held call is resumed on it.
+    assert odoo.id == "odoo"
+    offered = odoo.filter_func
+    assert offered(None, SimpleNamespace(name="odoo_list_companies"))
+    assert not offered(None, SimpleNamespace(name="odoo_search_read"))
+
+
+def test_the_process_path_reaches_a_server_in_each_users_name_as_who_asks_alone(
+    monkeypatch: Any,
+) -> None:
+    """An agent with no instance of its own: its other toolsets as the process holds them."""
+    from agent_runtimes.mcp.datalayer_gateway import (
+        toolsets_in_users_name_for_the_run,
+    )
+
+    seen = _headers_seen(monkeypatch)
+    monkeypatch.setenv("DATALAYER_API_KEY", "the-accounts-key")
+    held = SimpleNamespace(id="datalayer")
+    assert toolsets_in_users_name_for_the_run(
+        [held], frozenset({"odoo"}), users_token=""
+    ) == [held]
+    toolsets = toolsets_in_users_name_for_the_run(
+        [held], frozenset({"odoo"}), users_token=PERSON
+    )
+    assert toolsets[0] is held and toolsets[1].id == "odoo"
+    assert seen == [{"Authorization": f"Bearer {PERSON}"}]
+
+
+def test_only_a_gateway_server_connected_in_each_users_name_alone_is_kept_out_of_the_process() -> (
+    None
+):
+    connections = [
+        {"server": "odoo:0.0.1", "as": "user"},
+        {"server": "odoo-accounting", "as": "user"},
+        {"server": "odoo-accounting", "as": "owner"},
+        {"server": "google-workspace", "as": "user"},
+    ]
+    assert acting.only_in_users_name(connections) == {"odoo"}

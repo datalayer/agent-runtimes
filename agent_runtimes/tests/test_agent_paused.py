@@ -413,16 +413,12 @@ def test_the_application_of_a_session_is_read_to_start_it_again() -> None:
             assert uid == "01M4APP"
             return Item(self.model)
 
-    from agent_runtimes.agents.store import AGENTSPEC_ITEM_FORMAT
-
     spec = {"schema": "agent/v1", "id": "notes", "name": "Notes", "kind": "chat"}
     # One the person keeps in the Studio: recorded under the Studio's uid.
-    document, uid = resumed_application(
-        "01M4APP", catalogue, Studio({"format": AGENTSPEC_ITEM_FORMAT, "spec": spec})
-    )
+    document, uid = resumed_application("01M4APP", catalogue, Studio({"spec": spec}))
     assert (document, uid) == (spec, "01M4APP")
-    with pytest.raises(ResumeRefused, match="older form"):
-        resumed_application("01M4APP", catalogue, Studio({"format": "old"}))
+    with pytest.raises(ResumeRefused, match="holds no agent spec"):
+        resumed_application("01M4APP", catalogue, Studio({"question": "?"}))
 
 
 def test_an_application_picked_is_started_and_resumed() -> None:
@@ -483,7 +479,6 @@ def test_an_application_kept_on_datalayer_is_configured_under_its_uid(
 
 def test_a_deployment_of_the_persons_is_read_to_start_its_agent_again() -> None:
     from agent_runtimes.agents.deployments import Deployment
-    from agent_runtimes.agents.store import AGENTSPEC_ITEM_FORMAT
     from agent_runtimes.commands.agentspecs import ResumeRefused, deployed_application
 
     spec = {"schema": "agent/v1", "id": "notes", "name": "Notes", "kind": "chat"}
@@ -493,7 +488,7 @@ def test_a_deployment_of_the_persons_is_read_to_start_its_agent_again() -> None:
 
         def __init__(self, version: int) -> None:
             self.version = version
-            self.model = {"format": AGENTSPEC_ITEM_FORMAT, "spec": spec}
+            self.model = {"spec": spec}
 
     class Studio:
         def __init__(self, kept: int) -> None:

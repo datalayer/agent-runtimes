@@ -230,7 +230,11 @@ def test_a_skills_script_still_mails_its_person(
 AGENT_MEMORY = (
     ("GET", "/api/v1/runtime-agents/crawler/memory", None),
     ("POST", "/api/v1/runtime-agents/crawler/memory/search", {"query": "tea"}),
-    ("POST", "/api/v1/runtime-agents/crawler/memory", {"content": "Likes tea."}),
+    (
+        "POST",
+        "/api/v1/runtime-agents/crawler/memory",
+        {"session": "01KS0000000000000000000001", "content": "Likes tea."},
+    ),
     ("DELETE", "/api/v1/runtime-agents/crawler/memory/m-1", None),
     ("DELETE", "/api/v1/runtime-agents/crawler/memory?count=0", None),
 )
@@ -257,7 +261,7 @@ class _Memory:
         self.reached.append("forget")
         return True
 
-    async def forget_all(self) -> int:
+    async def forget_all(self, **_: Any) -> int:
         self.reached.append("forget_all")
         return 0
 
@@ -312,11 +316,14 @@ def test_a_call_from_elsewhere_is_judged_by_its_token_as_before(
     from agent_runtimes.routes import agents
 
     stranger = {"Origin": "https://evil.example"}
+    # No origin is refused off the loopback (no 403): with no token it is
+    # nobody's call, and an agent's memory answers it 401 itself, whatever
+    # the lock's mode.
     assert (
         _served(agents.router, OUTSIDE)
         .get("/api/v1/runtime-agents/crawler/memory", headers=stranger)
         .status_code
-        == 200
+        == 401
     )
     assert (
         _served(agents.router)
@@ -368,7 +375,7 @@ def test_a_script_still_reaches_what_an_application_remembers(
         return "u-owner"
 
     monkeypatch.setattr(apps, "_whose", whose)
-    monkeypatch.setattr(apps, "_memory_of", lambda app, user: Remembered())
+    monkeypatch.setattr(apps, "_memory_of", lambda app, user, request: Remembered())
     for headers in [{}, *OUR_OWN]:
         answered = _served(apps.router).get(
             "/api/v1/agents/memories/app-1", headers=headers

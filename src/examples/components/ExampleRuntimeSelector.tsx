@@ -7,7 +7,8 @@
  * Where the example runs — Browser, Local, Jupyter, Datalayer — in the
  * examples' header, on every example. One control for the page: an
  * example reads the choice (`useRuntimeTargetStore`) and brings none of its
- * own. A target the example cannot run on is shown disabled, why in its
+ * own. The Jupyter server on core1 is disabled on every example, and says so
+ * in its name and its tooltip. A target the example cannot run on is shown disabled, why in its
  * tooltip (`ExampleEntry.unavailableTargets`); one that needs an account is
  * disabled until the person signs in.
  *
@@ -46,6 +47,9 @@ export function unavailableReason(
   }: Pick<ExampleRuntimeSelectorProps, 'signedIn' | 'unavailable'>,
 ): string | undefined {
   const capabilities = runtimeTargetCapabilities(target);
+  if (capabilities.disabledReason) {
+    return capabilities.disabledReason;
+  }
   if (unavailable?.[target]) {
     return `Not for this example: ${unavailable[target]}`;
   }

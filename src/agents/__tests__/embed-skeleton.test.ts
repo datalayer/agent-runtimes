@@ -3,7 +3,7 @@
  * Distributed under the terms of the Modified BSD License.
  */
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -16,29 +16,32 @@ const read = (file: string): string =>
  * agent.
  */
 describe('<datalayer-agent> while it loads', () => {
-  it('gets a placeholder from the loader before the module is imported, removed once the element is defined', () => {
-    const loader = read('loader.ts');
-    const placeholderAt = loader.indexOf(
-      "document.querySelectorAll('datalayer-agent').forEach(placeholder);",
+  it("is loaded by Reactor's embed loader, which draws a placeholder the element removes", () => {
+    // The loader is Reactor's (`@datalayer/reactor/embed`, tested there):
+    // the build writes it for this element, and no loader is kept here.
+    const build = readFileSync(
+      join(__dirname, '..', '..', '..', 'vite.embed.config.ts'),
+      'utf8',
     );
-    const importAt = loader.indexOf('import(/* @vite-ignore */ main)');
-    expect(placeholderAt).toBeGreaterThan(0);
-    expect(placeholderAt).toBeLessThan(importAt);
-    expect(loader).toContain("const SKELETON = 'data-datalayer-skeleton';");
-    expect(loader).toContain('new MutationObserver(');
-    expect(loader).not.toMatch(/Loading…|Loading\.\.\./);
-    const element = read('element.tsx');
-    expect(element).toMatch(
-      /this\.querySelectorAll\(':scope > \[data-datalayer-skeleton\]'\)\.forEach\(\s*node => node\.remove\(\),?\s*\);/,
+    expect(build).toContain(
+      "import { embedLoaderSource } from '@datalayer/reactor/embed';",
+    );
+    expect(build).toContain("tag: 'datalayer-agent',");
+    expect(build).toContain("noun: 'the agent',");
+    expect(existsSync(join(__dirname, '..', 'embed', 'loader.ts'))).toBe(false);
+    // The element is a Reactor embed element, which removes the placeholder.
+    expect(read('element.tsx')).toContain(
+      'class DatalayerAgentElement extends ReactorEmbedElement {',
     );
   });
 
   it('draws its own skeleton while it reads the agent, inline only', () => {
     const element = read('element.tsx');
     const connected = element.slice(
-      element.indexOf('connectedCallback(): void {'),
-      element.indexOf('disconnectedCallback(): void {'),
+      element.indexOf('protected override embedConnected(): void {'),
+      element.indexOf('protected override embedDisconnected(): void {'),
     );
+    expect(connected.indexOf('this.waiting();')).toBeGreaterThan(0);
     expect(connected.indexOf('this.waiting();')).toBeLessThan(
       connected.indexOf('void this.load();'),
     );

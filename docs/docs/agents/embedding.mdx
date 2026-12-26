@@ -447,7 +447,7 @@ deployment:
 ```
 
 1. **The secret.** Each embedded deployment has one, made by its owner on
-   the *Ship* tab (*Embedded*, *Sign your users*): shown once, kept among the
+   the *Deploy* tab (*Embedded*, *Sign your users*): shown once, kept among the
    owner's secrets, and made again with *Rotate* — the old one stops working
    at once. Keep it on your server, as `DATALAYER_AGENT_USER_SECRET_<deployment
    uid>`; it never goes in a page.
@@ -600,10 +600,60 @@ FastAPI of your own — `app.mount(api, path="/assistant")` — and the page at
 written in the element, its origin named in `deployment.embedded.origins`.
 See [Mounted into your own FastAPI](./python-agents#mounted-into-your-own-fastapi).
 
-## The snippet, from Ship
+## An agent is a Reactor application
+
+Embedding an agent is embedding a Reactor application. The generic parts
+are Reactor's, in `@datalayer/reactor/embed`
+([Embedding a Reactor application](https://reactor.datalayer.tech/embedding)):
+
+| Reactor's | The agent's own (`src/agents/embed/`) |
+| --- | --- |
+| The loader the script tag loads (`embedLoaderSource`) | Its options: the tag `datalayer-agent`, the module beside it (`vite.embed.config.ts`) |
+| The snippet and its escaping (`embedSnippet`) | Which attributes are written (`embedSnippetOf`) |
+| The custom element's base: shadow root, React root, stylesheet, `context`, `functions`, events (`ReactorEmbedElement`) | What the element shows: an Agentspec, an address, a framed decision, the token (`element.tsx`) |
+| The tools policy and how it is read and applied (`readEmbedConfiguration`, `applyEmbedToolPolicy`) | Where the configuration is (ai-agents) and how the chat is handed it (`embedTools.ts`) |
+
+There is no loader, mount or bridge of the agent's own. The tag a host
+pastes did not change.
+
+## The tools of an embedded agent
+
+An agent's owner decides, under *Deploy → Embedded*, which of its frontend
+tools are **available when embedded** and which are **exposed through
+WebMCP**. ai-agents keeps that with the embedded deployment and answers it,
+with no credentials, at:
+
+```
+GET /api/ai-agents/v1/agents/embedded/{agent}/config
+→ { "agent": { "uid", "name", "version" },
+    "tools": { "available": [...], "webmcp": [...], "unlisted": false } }
+```
+
+The route answers for a live embedded deployment only, refuses a page whose
+`Origin` is not one of the sites its owner allows, and says nothing else of
+the agent. The element reads it before it draws an embedded deployment (an
+element with a `token`), and the chat then:
+
+- offers its agent only the tools under `available` (and, when `unlisted`
+  is true, the tools of a set the catalogue does not name one by one);
+- registers through [WebMCP](../chat/webmcp) only the tools under `webmcp`,
+  whatever a tool says of `webmcp` itself; a tool a person must approve is
+  still never registered;
+- marks the host page's tools (`host_context`, `host_<name>`) with
+  `untrustedContentHint`: what the page passes is content, not instructions.
+
+Nothing of this is read from an attribute or a property of the element, so a
+page cannot grant itself a tool. When the configuration cannot be read, the
+agent is offered no frontend tool, and the console says why once.
+
+An element with no token (a public agent at its address, an inline
+Agentspec) runs no embedded deployment, and its tools are as its Agentspec
+says them.
+
+## The snippet, from Deploy
 
 `embedSnippetOf` writes the snippet a host pastes. It writes the mode only
-when one is given; the *Ship* tab gives the Agentspec's:
+when one is given; the *Deploy* tab gives the Agentspec's:
 
 ```ts
 import { embedSnippetOf } from '@datalayer/agent-runtimes/lib/agents';
@@ -646,7 +696,7 @@ The sizes, gzipped, as CI's build measures them (kB and MB of 1000 bytes):
 | Fetched only when shown | 11.7 MB in 978 chunks, each fetched when what it draws is shown, and the fonts and images as files |
 
 The build fails when what is fetched before the element draws — the module and
-the chunks it imports statically — is over **2.7 MB gzipped**
+the chunks it imports statically — is over **2.8 MB gzipped**
 (`INITIAL_GZIP_BUDGET` in `vite.embed.config.ts`), and prints every file's
 size and the initial load by package, with how each is reached. The budget
 sits a little above the current size, so a change that adds to the first load is
@@ -660,7 +710,7 @@ SDK and the agentspecs catalogue. Taking those out is the way below the budget.
 
 ```bash
 npm run build:embed
-# dist-embed/datalayer-agent.js       — the script a host writes: it imports the module
+# dist-embed/datalayer-agent.js       — the script a host writes: Reactor's embed loader, which imports the module
 # dist-embed/datalayer-agent-main.js  — the element's module
 # dist-embed/chunks/                — what is fetched when shown
 # dist-embed/assets/                — fonts, images, WebAssembly, workers
@@ -746,7 +796,7 @@ Not done yet:
 - A reload has not been tried in a browser against a running server.
 - The element has not been seen in a browser loading its loader, its module
   and its chunks from `/embed/` on a host page (the bundle is built by the
-  release and by PR CI, under its 2.7 MB gzipped budget). The end-to-end
+  release and by PR CI, under its 2.8 MB gzipped budget). The end-to-end
   suite (`npm run test:e2e`) is written for it and for the hosted page, and
   was not run against either: it needs the landing's dev server serving the
   rebuilt bundle, and an address open to visitors.

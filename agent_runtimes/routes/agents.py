@@ -17,6 +17,7 @@ import logging
 import os
 import re
 import tempfile
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Literal, Mapping, cast
@@ -60,6 +61,7 @@ from ..guardrails.declared_secrets import (
 )
 from ..mcp import get_mcp_manager, initialize_config_mcp_servers
 from ..mcp.catalog_mcp_servers import MCP_SERVER_CATALOG
+from ..mcp.held_calls import held_calls_instruction
 from ..mcp.lifecycle import background_start_timeout, get_mcp_lifecycle_manager
 from ..models.models import (
     remember_agentspec_instance,
@@ -664,23 +666,76 @@ LAUNCH_SPEC_FIELDS: tuple[tuple[str, ...], ...] = (
 )
 
 
+def _is_directive(entry: Any) -> bool:
+    """Whether a list entry is a directive of composition (`!replace`, `!remove <ref>`)."""
+    from agentspecs.compose import REMOVE_PREFIX, REPLACE_MARKER
+
+    return isinstance(entry, str) and (
+        entry == REPLACE_MARKER or entry.startswith(REMOVE_PREFIX)
+    )
+
+
+def _says_a_directive(value: Any) -> bool:
+    """Whether a value, at any depth, holds a directive of composition."""
+    if isinstance(value, list):
+        return any(_is_directive(entry) or _says_a_directive(entry) for entry in value)
+    if isinstance(value, Mapping):
+        return any(_says_a_directive(inner) for inner in value.values())
+    return False
+
+
+def launch_spec_flat(launch_spec: Mapping[str, Any]) -> Mapping[str, Any]:
+    """A launch's spec as the agent it describes: flat. One written as an agent/v1
+    document is written (the Operator's definition of an agent: the catalogue's
+    file, an Operator-declared agent's, the Studio's YAML) can extend another
+    (`extends`), include fragments (`includes`) and open a list with a directive
+    of composition (`!replace`, `!remove <ref>`): resolved by agentspecs
+    (`resolve_agent`) as the library resolves its own, never read as a value.
+    A spec that composes nothing is itself; one that does not resolve is
+    refused (422) in agentspecs' sentence.
+    """
+    if not (
+        launch_spec.get("extends")
+        or launch_spec.get("includes")
+        or _says_a_directive(dict(launch_spec))
+    ):
+        return launch_spec
+    from agentspecs.agents import AgentError, resolve_agent
+
+    try:
+        flat = resolve_agent(dict(launch_spec))
+    except AgentError as wrong:
+        raise HTTPException(
+            status_code=422,
+            detail=f"The launch's agent spec does not resolve: {wrong}",
+        ) from None
+    return flat.model_dump(mode="json", by_alias=True, exclude_unset=True)
+
+
 def launch_over_library(
     library_spec: Any, launch_spec: Mapping[str, Any] | None
 ) -> Any:
     """The spec an agent is made from: the launch's where it says one of
-    `LAUNCH_SPEC_FIELDS`, the library's otherwise; the library's alone when the
-    launch sent no spec. A field the launch says in a form the spec does not take
-    is refused (422), naming it: never read as the library's.
+    `LAUNCH_SPEC_FIELDS` otherwise than the library, the library's otherwise; the
+    library's alone when the launch sent no spec, or says each as the library
+    does. The launch's spec is read flat (`launch_spec_flat`): an agent/v1
+    document as written says what it resolves to. A field the launch says in a
+    form the spec does not take is refused (422), naming it: never read as the
+    library's.
     """
     if not launch_spec:
         return library_spec
     from pydantic import ValidationError
 
+    launch_spec = launch_spec_flat(launch_spec)
+    library_said = library_spec.model_dump(mode="json", by_alias=False)
     said: dict[str, Any] = {}
     for keys in LAUNCH_SPEC_FIELDS:
         for key in keys:
             if key in launch_spec and launch_spec[key] is not None:
-                said[keys[0]] = launch_spec[key]
+                # Said as the library says it, it is the library's: not said.
+                if launch_spec[key] != library_said.get(keys[0]):
+                    said[keys[0]] = launch_spec[key]
                 break
     if not said:
         return library_spec
@@ -1502,10 +1557,13 @@ class CreateAgentRequest(BaseModel):
         default=None,
         alias="agentUid",
         description=(
-            "The agent's ULID, what its sessions are addressed under: the one "
-            "recorded for it (the Operator resuming a paused runtime passes it, "
-            "so addresses survive the pause); unsaid, a new one on a cloud "
-            "runtime, the one its agentspec keeps on this machine."
+            "The agent's ULID, what its sessions are addressed under: the "
+            "Operator Agent's own uid for an agent launched for one (its "
+            "deployment's payload names it), or the one recorded for it (the "
+            "Operator resuming a paused runtime passes it, so addresses survive "
+            "the pause); unsaid, a new one on a cloud runtime, the one its "
+            "agentspec keeps on this machine. One ULID names one agent of a "
+            "runtime: another agent holding it is a 409."
         ),
     )
 
@@ -1626,8 +1684,9 @@ async def _as_deployed(
         {key: instance[key] for key in _INSTANCE_THE_CALLER_SAYS if key in instance}
     )
     # The ULID the create names is the agent's address, nothing it runs: the
-    # Operator relaunching an always-on agent names the recorded one,
-    # so the agent keeps it and its sessions their addresses.
+    # payload names the Operator Agent's own uid; the Operator relaunching an
+    # always-on agent names the recorded one, so the agent keeps it and its
+    # sessions their addresses.
     if str(request.agent_uid or "").strip():
         payload["agent_uid"] = str(request.agent_uid).strip()
     return CreateAgentRequest(**payload), answer
@@ -1696,14 +1755,34 @@ async def _harness_agent_of(
     return agent
 
 
+def _held_by_another(agent_id: str, agent_uid: str) -> None:
+    """A 409 when another agent of this runtime is addressed under ``agent_uid``:
+    one ULID names one agent, its sessions' addresses would name two.
+    """
+    from agent_runtimes.sessions import agent_id_of
+
+    holder = agent_id_of(agent_uid) if agent_uid else None
+    if holder is not None and holder != agent_id:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"The agent {holder} of this runtime is addressed under "
+                f"{agent_uid.upper()} already: one ULID names one agent."
+            ),
+        )
+
+
 def _sessions_of_new_agent(agent_id: str, request: "CreateAgentRequest") -> Any:
     """The sessions capability of an agent being made, whatever runs it — a
-    Pydantic AI agent or a harness: under the ULID the create names (a
-    resume), else its agentspec's kept on this machine, else a new one (a
-    cloud runtime). A ULID that is none is a 422 in a sentence.
+    Pydantic AI agent or a harness: under the ULID the create names (the
+    Operator Agent's own uid, or the one recorded for a resume), else its
+    agentspec's kept on this machine, else a new one (a cloud runtime). A
+    ULID that is none is a 422 in a sentence; one another agent here holds,
+    a 409.
     """
     from agent_runtimes.sessions import NotAnAddress, new_sessions
 
+    _held_by_another(agent_id, str(request.agent_uid or "").strip())
     try:
         return new_sessions(
             agent_id,
@@ -1740,6 +1819,7 @@ async def _under_its_recorded_uid(
     if sessions.agent_uid != wanted:
         if await sessions.list(limit=1):
             return None
+        _held_by_another(agent_id, wanted)
         logger.info(
             "Agent %s is now addressed under %s, the ULID recorded for it (was %s).",
             agent_id,
@@ -1862,6 +1942,21 @@ async def _create_agent(
     # Generate agent ID from name (lowercase, replace spaces with hyphens)
     agent_id = request.name.lower().replace(" ", "-")
 
+    # The platform's instance of a named spec, and any agent of a runtime that
+    # serves a deployment, is made with nothing its spec does not name
+    # (`ceiling.create_refusal`), whoever asks and whatever spec was forwarded
+    # beside it. An agent made on its caller's own runtime for no such instance
+    # is its caller's to author: its fields, or a spec laid over the library's,
+    # say what it is.
+    from agent_runtimes.agents.ceiling import create_refusal, made_for_the_platform
+    from agent_runtimes.agents.principal import a_deployment_is_served
+
+    narrow_only = (
+        made_for_the_platform(request.agentspec_instance)
+        or bool(launched_for())
+        or a_deployment_is_served()
+    )
+
     # Check if agent already exists
     if agent_id in _agents:
         rekeyed = await _under_its_recorded_uid(agent_id, request)
@@ -1893,7 +1988,15 @@ async def _create_agent(
 
         # Normalize optional UI-forwarded spec payload to make applying defaults easier.
         # This accepts both camelCase and snake_case keys.
-        forwarded_spec = request.agent_spec or {}
+        # Read flat: an agent/v1 document as written says what it resolves to
+        # (`launch_spec_flat`), never its directives of composition as values.
+        # Kept flat on the request too: its creation record is read again
+        # (`_declared_for_agents`, the spec it serves).
+        forwarded_spec = (
+            launch_spec_flat(request.agent_spec) if request.agent_spec else {}
+        )
+        if request.agent_spec:
+            request.agent_spec = dict(forwarded_spec)
         # What it declares is read before anything is made of it.
         declared_by_it = declared_secrets(
             get_library_agent_spec(request.agent_spec_id)
@@ -1931,9 +2034,20 @@ async def _create_agent(
                     status_code=404,
                     detail=f"Agent spec '{request.agent_spec_id}' not found in library.",
                 )
-            if forwarded_spec:
-                # The launch's spec wins: the person's edits (a trigger's prompt among them).
-                library_spec = launch_over_library(library_spec, forwarded_spec)
+            # The launch's spec wins: the person's edits (a trigger's prompt among
+            # them). A saved agent's version comes as `agentspec` (the Evals
+            # engine, a deployment): saved under the library agent's own id,
+            # its prompt, welcome and suggestions are its own, never the
+            # library's. Under another id it runs on that agent's view, and
+            # what it says over it is added after its contexts (below).
+            launch_spec = forwarded_spec or (
+                launch_spec_flat(request.agentspec)
+                if request.agentspec
+                and request.agentspec.get("id") == request.agent_spec_id
+                else {}
+            )
+            if launch_spec:
+                library_spec = launch_over_library(library_spec, launch_spec)
                 logger.info(
                     f"Using the launch's spec for agent '{agent_id}', over library spec '{request.agent_spec_id}'"
                 )
@@ -2030,7 +2144,7 @@ async def _create_agent(
                 "acp",
                 "a2a",
             }:
-                request.transport = library_spec.transport  # type: ignore[assignment]
+                request.transport = library_spec.transport
             # Apply MCP servers from spec when not explicitly selected
             if (
                 not selected_mcp_servers_explicit
@@ -2483,16 +2597,93 @@ async def _create_agent(
             request.memory, request.memory_config = agent_memory(
                 running_app, request.agentspec_instance
             )
+        # Every default is laid by now, and nothing is started or built yet.
+        if narrow_only:
+            from agent_runtimes.agents.loading import agent_id_of as _run_view_of
+
+            named_spec = (
+                _run_view_of(running_app)
+                if running_app is not None
+                else request.agent_spec_id
+            )
+            beyond_spec = create_refusal(
+                {
+                    "enable_codemode": request.enable_codemode,
+                    "sandbox_variant": request.sandbox_variant,
+                    "skills": request.skills,
+                    "backend_tools": request.backend_tools,
+                    "selected_mcp_servers": request.selected_mcp_servers,
+                },
+                app=running_app,
+                library=get_library_agent_spec(named_spec) if named_spec else None,
+            )
+            if beyond_spec:
+                raise HTTPException(status_code=422, detail=beyond_spec)
+        # What its organization, teams and person let it load and require to
+        # run, read from IAM now (fail closed on a managed runtime): the skills
+        # they withhold left out before its model sees them, kept for its
+        # record and for refusing a call that names one.
+        from agent_shield.policy.files import PolicyRefused
+
+        from agent_runtimes.guardrails.aarm import check_local_policy
+        from agent_runtimes.guardrails.aarm_gateway import (
+            ReceiptGatewayUnconfigured,
+            managed_gateway,
+        )
+        from agent_runtimes.guardrails.agent_permissions import (
+            PermissionsUnavailable,
+            agent_permissions,
+            withhold_skills,
+        )
+
+        try:
+            permissions = agent_permissions()
+            # The Shield's local policy file, on a machine IAM does not manage.
+            check_local_policy()
+            # Where a managed runtime sends its receipts: said now, not at the first one.
+            managed_gateway()
+        except (
+            PermissionsUnavailable,
+            PolicyRefused,
+            ReceiptGatewayUnconfigured,
+        ) as unavailable:
+            raise HTTPException(status_code=503, detail=str(unavailable)) from None
+        request.skills = withhold_skills(agent_id, request.skills, permissions)
+        # The gateway's servers it connects to in each user's name alone: no
+        # process is started for them, with no key of the runtime's; each run
+        # reaches them with the token of who asks (`toolsets_for_the_run`).
+        from agent_runtimes.agents.acting import (
+            catalogue_connections,
+            only_in_users_name,
+        )
+
+        its_connections = (
+            list(running_app.mcp_servers)
+            if running_app is not None
+            else catalogue_connections(request.agent_spec_id)
+        )
+        in_their_name = only_in_users_name(its_connections)
         # Every server it named left out (a Tavily-only agent without the key,
         # or on Kagent): it reaches none, never every server the runtime knows.
         every_server_left_out = False
+        if in_their_name:
+            in_process = [
+                server
+                for server in selected_mcp_servers
+                if _ref_id_of(server.id) not in in_their_name
+            ]
+            every_server_left_out = bool(selected_mcp_servers) and not in_process
+            selected_mcp_servers = in_process
+            request.selected_mcp_servers = selected_mcp_servers
         if left_out.servers:
             kept_servers = [
                 server
                 for server in selected_mcp_servers
                 if _ref_id_of(server.id) not in left_out.servers
             ]
-            every_server_left_out = bool(selected_mcp_servers) and not kept_servers
+            every_server_left_out = every_server_left_out or (
+                bool(selected_mcp_servers) and not kept_servers
+            )
             selected_mcp_servers = kept_servers
             request.selected_mcp_servers = selected_mcp_servers
 
@@ -3179,12 +3370,22 @@ async def _create_agent(
                     agent_id=agent_id,
                     given=capabilities,
                     organization=organization_frames,
+                    permissions=permissions,
                 )
                 logger.info(
                     "Agent %s on agent %s: its rules, checks and record attached.",
                     running_app.id,
                     agent_id,
                 )
+
+            # A call naming a skill its levels withhold is refused in their
+            # sentence. Always there: a skill none withholds now may be
+            # withheld at a later session's start, and it reads them at each call.
+            from agent_runtimes.guardrails.agent_permissions import (
+                AgentPermissionsCapability,
+            )
+
+            capabilities.append(AgentPermissionsCapability(agent_id=agent_id))
 
             # And always count what the runs cost.
             #
@@ -3219,7 +3420,12 @@ async def _create_agent(
 
             agent_kwargs: dict[str, Any] = {
                 # The date per run: an always-on runtime outlives the day it started.
-                "instructions": [final_system_prompt, today_instruction],
+                "instructions": [
+                    final_system_prompt,
+                    today_instruction,
+                    # What became of the calls held earlier in the conversation.
+                    held_calls_instruction,
+                ],
                 # Don't pass toolsets here - they'll be dynamically provided at run time
             }
             if capabilities:
@@ -3323,9 +3529,7 @@ async def _create_agent(
             # with the token of who talks to it.
             from agent_runtimes.agents.acting import remember_servers_in_users_name
 
-            remember_servers_in_users_name(
-                agent_id, running_app.mcp_servers if running_app is not None else None
-            )
+            remember_servers_in_users_name(agent_id, its_connections)
             # The companies it works with as a personal agent, each the
             # gateway's `pap` toolset for it (ADR-1).
             from agent_runtimes.agents.poppy_connections import remember_agent
@@ -3340,10 +3544,13 @@ async def _create_agent(
             )
             # Credentials are never shown to the model: last, so
             # it wraps every tool call innermost and reads every request last.
+            # A content filter that leaves the model silent is answered with
+            # a refusal, the turn kept (`capabilities.content_filter`).
+            from agent_runtimes.capabilities.content_filter import with_refusal
             from agent_runtimes.guardrails.credentials import credentials_withheld
 
             agent_kwargs["capabilities"] = credentials_withheld(
-                list(agent_kwargs.get("capabilities") or [])
+                with_refusal(list(agent_kwargs.get("capabilities") or []))
             )
             resolved_model = resolve_model_for_inference_provider(
                 request.model,
@@ -3967,34 +4174,287 @@ async def list_agents(agent_spec_id: str = "") -> AgentListResponse:
     return AgentListResponse(agents=agents)
 
 
-@router.get("/{agent_id}/memory", dependencies=_NO_STRANGERS_PAGE)
-async def list_agent_memory(agent_id: str) -> dict[str, Any]:
-    """List durable memories stored for an agent.
+#: Said to a memory skill's script while the code of several turns runs.
+SEVERAL_TURNS = (
+    "Code of several turns is running on this runtime, which has one sandbox "
+    "for them all: which one asks a memory cannot be told, so nothing is read "
+    "or kept. Ask again when one runs alone."
+)
 
+#: Said to a call that says nobody, in a pod or where an agent is served to others.
+NO_TURN_RUNNING = (
+    "This call says neither which code run it is of nor whose it is: an "
+    "agent's memory is read and kept by a skill's script while a session's "
+    "turn runs it, or by the runtime's owner with their token."
+)
+
+#: Said of a memory to keep that names no session, outside a turn's code.
+NO_SESSION_NAMED = (
+    "A memory is kept in a session: name it (session), or keep it from a "
+    "skill's script while the session's turn runs it."
+)
+
+#: Said to a call whose code run is over, or never was.
+NO_SUCH_CODE_RUN = (
+    "The code run this call says it is of is not running: an agent's memory "
+    "is read and kept by a skill's script while the turn that started it runs it."
+)
+
+#: Said to a call that says a code run and is no skill's script.
+NOT_A_SKILLS_SCRIPT = (
+    "Only a skill's script in this runtime's sandbox says which code run it "
+    "is of: one that a proxy passed on, a browser made or that presents a "
+    "credential is not one."
+)
+
+#: Said to a turn's script once the sandbox has run code for several people.
+SEVERAL_PEOPLE = (
+    "This runtime's sandbox has run code for several people, so a script's "
+    "call cannot be taken for one of them: nothing is read or kept through "
+    "it. The agent's own memory tools still remember in this session, and "
+    "each person reads and forgets their memories from the agent's page or "
+    "with `agent memory`."
+)
+
+#: Said to a call that presents a pod secret that is not this pod's.
+NOT_THE_POD = "The pod secret sent is not this pod's."
+
+#: Said in a turn of an agent whose memory is its runtime owner's alone.
+OWNERS_MEMORY_ONLY = (
+    "What this agent remembers is kept for the owner of its runtime alone: "
+    "nothing of it is read or kept from a session of somebody else."
+)
+
+#: Said to a turn's script about a memory kept in another session.
+ANOTHER_SESSIONS = (
+    "The code running is of another session: it keeps and forgets nothing "
+    "in the one named."
+)
+
+#: How a call proved the runtime is its caller's, when it acts as its owner:
+#: the owner's own Datalayer token, the pod's companion, the runtime itself
+#: (`callers.Proof.kind`). Never what the sandbox holds.
+_OWNERS_PROOFS = frozenset({"owner", "pod", "runtime-token"})
+
+
+@dataclass(frozen=True)
+class _MemoryCall:
+    """Whose call of an agent's memory this is: a turn's, or the owner's own.
+
+    A memory skill's script in the sandbox holds no credential and knows no
+    session: it says which code run it is of, with the handle that run's code
+    was given, and its call is made in that run's turn — its session, and
+    whoever it remembers for, with their token
+    (`agents.memory.remember_for`). Any other call is the runtime owner's own,
+    and names the session it keeps a memory in.
+    """
+
+    turn: Any = None
+    """The turn's context, for a skill's script; None for the owner's own call."""
+
+    def session(self) -> str:
+        """The turn's session; a refusal when the turn is in none."""
+        from ..memory.base import NO_SESSION
+        from ..memory.capability import run_session
+
+        session = str(self.turn.run(run_session) or "")
+        if not session:
+            raise HTTPException(status_code=409, detail=NO_SESSION)
+        return session
+
+    def session_to_write_in(self, named: str | None, *, required: bool) -> str | None:
+        """The session a memory is kept in, or forgotten from.
+
+        A turn writes in its own session and no other: one it names must be
+        its own. The owner's own call names the session (``required``: a
+        memory to keep), or none for every session's.
+        """
+        named = str(named or "").strip()
+        if self.turn is None:
+            if not named and required:
+                raise HTTPException(status_code=422, detail=NO_SESSION_NAMED)
+            return named or None
+        from ..memory.base import session_of
+
+        session = self.session()
+        if named and session_of(named) != session_of(session):
+            raise HTTPException(status_code=403, detail=ANOTHER_SESSIONS)
+        return session
+
+    async def made(self, call: Any) -> Any:
+        """Await a call of the memory, in the turn's context when it is a turn's."""
+        if self.turn is None:
+            return await call
+        return await asyncio.get_running_loop().create_task(
+            call, context=self.turn.copy()
+        )
+
+
+def _memory_call(agent_id: str, request: Request) -> _MemoryCall:
+    """Whose call this is, or a refusal: nothing a caller says alone makes it the owner's.
+
+    - A **pod secret** is the companion's: the pod's own makes the call the
+      owner's, any other value is refused (403), never read as nothing.
+    - A **code run's handle** (`callers.CODE_RUN_HEADER`) makes it a turn's: a
+      skill's script (the loopback, no proxy, no browser, no credential),
+      whose run is the one code run under way on the runtime — the sandbox is
+      one for every agent — and is of the agent named. Its backend must be one
+      that remembers per person, unless the turn is the runtime owner's own.
+      Once the sandbox has run code for several people, no handle is one
+      person's any more, and the turn's path is shut (409).
+    - **Neither**: the owner's own call, on a proof the lock verified
+      (`own_routes.OwnersOnly`): their token, the pod's companion, the
+      runtime itself. Without one, only the machine itself is the owner — the
+      loopback, no proxy, no credential — and only on a runtime that holds no
+      pod secret and serves no agent to others; in a pod, a call that says
+      nobody is a script without its handle, and is refused. Whatever the
+      lock's mode: an unproven call it lets through in ``log`` mode is
+      refused here.
+    """
+    from agent_runtimes.agents import principal
+    from agent_runtimes.agents.callers import (
+        CODE_RUN_HEADER,
+        POD_SECRET_HEADER,
+        credential_of,
+        is_a_skills_call,
+        is_forwarded,
+        is_loopback,
+    )
+    from agent_runtimes.agents.enforcement import (
+        code_run_of,
+        sandbox_has_run_code_for_several,
+        the_only_code_run,
+    )
+    from agent_runtimes.agents.own_routes import (
+        NOT_PROVEN,
+        PROOF_KIND_SCOPE_KEY,
+        held_to_own_routes,
+    )
+
+    headers = request.headers
+    secret = headers.get(POD_SECRET_HEADER)
+    if secret is not None:
+        if not (principal.holds_a_pod_secret() and principal.pod_secret_is(secret)):
+            raise HTTPException(status_code=403, detail=NOT_THE_POD)
+        return _MemoryCall()
+    handle = headers.get(CODE_RUN_HEADER)
+    if handle is not None:
+        host = request.client.host if request.client else None
+        if credential_of(request.scope) or not is_a_skills_call(
+            request.method, request.url.path, host, headers
+        ):
+            raise HTTPException(status_code=403, detail=NOT_A_SKILLS_SCRIPT)
+        run = code_run_of(handle)
+        if run is None:
+            raise HTTPException(status_code=403, detail=NO_SUCH_CODE_RUN)
+        if sandbox_has_run_code_for_several():
+            # The handle lives in the sandbox, where what another person's
+            # code left behind can read it: it is nobody's proof any more.
+            raise HTTPException(status_code=409, detail=SEVERAL_PEOPLE)
+        if the_only_code_run() is not run:
+            raise HTTPException(status_code=409, detail=SEVERAL_TURNS)
+        if run.agent_id != agent_id:
+            raise HTTPException(
+                status_code=403,
+                detail=f"The code running is {run.agent_id or 'another agent'}'s: "
+                f"it reaches nothing {agent_id} remembers.",
+            )
+        return _MemoryCall(run.context)
+    if request.scope.get(PROOF_KIND_SCOPE_KEY) in _OWNERS_PROOFS:
+        return _MemoryCall()
+    # No proof the lock verified, whatever its mode: the route decides itself.
+    host = request.client.host if request.client else None
+    said_nobody = (
+        is_loopback(host)
+        and not is_forwarded(headers)
+        and not credential_of(request.scope)
+    )
+    if principal.holds_a_pod_secret() or held_to_own_routes():
+        # In a pod the loopback is the sandbox's too, and where an agent is
+        # served the people talking are not the owner: a call that says
+        # nobody is a script without its handle, never the owner. The owner
+        # by hand sends their token, or the runtime's.
+        if said_nobody:
+            raise HTTPException(status_code=409, detail=NO_TURN_RUNNING)
+        raise HTTPException(
+            status_code=401, detail=NOT_PROVEN, headers={"WWW-Authenticate": "Bearer"}
+        )
+    if said_nobody:
+        # A person's own machine, no companion beside it: the machine itself.
+        return _MemoryCall()
+    # From elsewhere, or with a credential nobody verified: not the owner's.
+    raise HTTPException(
+        status_code=401, detail=NOT_PROVEN, headers={"WWW-Authenticate": "Bearer"}
+    )
+
+
+def _per_person(call: _MemoryCall, backend: Any) -> None:
+    """Refuse a turn's call of a memory that is the runtime owner's alone.
+
+    An agent's memory that remembers per person (`agents.memory.AgentMemory`)
+    reads and keeps for whoever the turn is of. Any other is bound to the
+    runtime's owner: a turn of somebody else, or any turn on a runtime that
+    serves an agent to others, is told so and reads nothing of it.
+    """
+    if call.turn is None:
+        return
+    from agent_runtimes.agents.memory import AgentMemory, rememberer
+    from agent_runtimes.agents.own_routes import held_to_own_routes
+
+    from ..memory.identity import resolve_memory_identity
+
+    if isinstance(backend, AgentMemory):
+        return
+    who = call.turn.run(rememberer)
+    if (
+        held_to_own_routes()
+        or who.withheld
+        or who.user_id != resolve_memory_identity().user_id
+    ):
+        raise HTTPException(status_code=409, detail=OWNERS_MEMORY_ONLY)
+
+
+@router.get("/{agent_id}/memory", dependencies=_NO_STRANGERS_PAGE)
+async def list_agent_memory(
+    agent_id: str, request: Request, session: str | None = Query(None)
+) -> dict[str, Any]:
+    """List durable memories stored for an agent, each with its session.
+
+    ``?session=`` (a session's ULID or address) lists that session's only.
     Returns an empty list when the agent has no durable memory backend, so the
-    UI can degrade gracefully.
+    UI can degrade gracefully. A memory that cannot be read here says why
+    (409), never an empty list.
     """
     from ..memory import get_memory_backend
 
+    call = _memory_call(agent_id, request)
     backend = get_memory_backend(agent_id)
     if backend is None:
         return {"memories": []}
+    _per_person(call, backend)
     try:
-        memories = await backend.list_all()
+        memories = await call.made(backend.list_all(session=session))
     except Exception as exc:
-        logger.warning("Failed to list memory for %s: %s", agent_id, exc)
-        memories = []
+        raise _memory_refusal(exc) from exc
     return {"memories": memories}
 
 
 @router.post("/{agent_id}/memory/search", dependencies=_NO_STRANGERS_PAGE)
 async def search_agent_memory(agent_id: str, request: Request) -> dict[str, Any]:
-    """Search an agent's durable memory for a query string."""
+    """Search an agent's durable memory for a query string.
+
+    ``{"query", "session"}``: the session's memories (its ULID or address);
+    every session's when none is named — what a memory kept in one session is
+    found by from another. A memory that cannot be read here says why (409),
+    never an empty answer.
+    """
     from ..memory import get_memory_backend
 
+    call = _memory_call(agent_id, request)
     backend = get_memory_backend(agent_id)
     if backend is None:
         return {"results": []}
+    _per_person(call, backend)
     try:
         payload = await request.json()
     except Exception:
@@ -4002,11 +4462,11 @@ async def search_agent_memory(agent_id: str, request: Request) -> dict[str, Any]
     query = str(payload.get("query", "")).strip() if isinstance(payload, dict) else ""
     if not query:
         return {"results": []}
+    session = str(payload.get("session") or "").strip() or None
     try:
-        memories = await backend.search(query)
+        memories = await call.made(backend.search(query, session=session))
     except Exception as exc:
-        logger.warning("Failed to search memory for %s: %s", agent_id, exc)
-        memories = []
+        raise _memory_refusal(exc) from exc
     return {"results": memories}
 
 
@@ -4015,8 +4475,14 @@ MEMORY_TEXT_LIMIT = 2000
 
 
 class MemoryToKeep(BaseModel):
-    """What the agent is to remember of the person."""
+    """What the agent is to remember of the person.
 
+    ``session`` (its ULID or address) is named by the runtime owner's own
+    call. A memory skill's script names none: its memory is kept in the
+    session of the turn that runs it.
+    """
+
+    session: str | None = None
     content: str
     metadata: dict[str, Any] | None = None
 
@@ -4025,8 +4491,9 @@ def _durable_memory_of(agent_id: str) -> Any:
     """The memory backend an agent of this runtime keeps the person's memories in.
 
     Its scope is the backend's own — the runtime owner's account and the
-    agent (``memory.identity``) — never one the caller names. An agent
-    without durable memory is not found, in a sentence.
+    agent (``memory.identity``), or whoever the turn remembers for — never one
+    the caller names. An agent without durable memory is not found, in a
+    sentence.
     """
     from ..memory import get_memory_backend
 
@@ -4040,16 +4507,20 @@ def _durable_memory_of(agent_id: str) -> Any:
 
 
 def _memory_refusal(exc: Exception) -> HTTPException:
-    """A memory that cannot be kept here, said in its own sentence (409)."""
+    """A memory that cannot be kept or read here, said in its own sentence (409)."""
+    from agent_runtimes.agents.memory import MemoryNotKept, SharesUnread
+
     from ..memory.config import MemoryNotConfigured
 
-    if isinstance(exc, MemoryNotConfigured):
+    if isinstance(exc, (MemoryNotConfigured, MemoryNotKept, SharesUnread)):
         return HTTPException(status_code=409, detail=str(exc))
     raise exc
 
 
 @router.post("/{agent_id}/memory", dependencies=_NO_STRANGERS_PAGE)
-async def add_agent_memory(agent_id: str, memory: MemoryToKeep) -> dict[str, Any]:
+async def add_agent_memory(
+    agent_id: str, memory: MemoryToKeep, request: Request
+) -> dict[str, Any]:
     """Keep one thing in an agent's durable memory of the person, in their words."""
     words = " ".join(memory.content.split())
     if not words:
@@ -4061,10 +4532,17 @@ async def add_agent_memory(agent_id: str, memory: MemoryToKeep) -> dict[str, Any
             status_code=422,
             detail=f"A memory is at most {MEMORY_TEXT_LIMIT} characters, not {len(words)}.",
         )
+    call = _memory_call(agent_id, request)
     backend = _durable_memory_of(agent_id)
+    _per_person(call, backend)
+    session = call.session_to_write_in(memory.session, required=True)
     try:
-        await backend.add(
-            [{"role": "user", "content": words}], metadata=memory.metadata
+        await call.made(
+            backend.add(
+                [{"role": "user", "content": words}],
+                metadata=memory.metadata,
+                session=session,
+            )
         )
     except Exception as exc:
         raise _memory_refusal(exc) from exc
@@ -4072,9 +4550,17 @@ async def add_agent_memory(agent_id: str, memory: MemoryToKeep) -> dict[str, Any
 
 
 @router.delete("/{agent_id}/memory/{memory_id}", dependencies=_NO_STRANGERS_PAGE)
-async def forget_agent_memory(agent_id: str, memory_id: str) -> dict[str, Any]:
-    """Forget one memory of the agent; somebody else's, or another agent's, is not found."""
+async def forget_agent_memory(
+    agent_id: str, memory_id: str, request: Request
+) -> dict[str, Any]:
+    """Forget one memory of the agent; somebody else's, or another agent's, is not found.
+
+    A turn's script forgets what its own session kept: one of another
+    session is not found here.
+    """
+    call = _memory_call(agent_id, request)
     backend = _durable_memory_of(agent_id)
+    _per_person(call, backend)
     forget = getattr(backend, "forget", None)
     if forget is None:
         raise HTTPException(
@@ -4082,7 +4568,17 @@ async def forget_agent_memory(agent_id: str, memory_id: str) -> dict[str, Any]:
             detail=f"The memory of {agent_id} cannot forget one memory.",
         )
     try:
-        forgotten = await forget(memory_id)
+        if call.turn is not None:
+            own = await call.made(backend.list_all(limit=1000, session=call.session()))
+            if not any(str(entry.get("id")) == memory_id for entry in own):
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"{agent_id} remembers nothing as {memory_id} in this "
+                    "session: a turn forgets what its own session kept.",
+                )
+        forgotten = await call.made(forget(memory_id))
+    except HTTPException:
+        raise
     except Exception as exc:
         raise _memory_refusal(exc) from exc
     if not forgotten:
@@ -4095,14 +4591,23 @@ async def forget_agent_memory(agent_id: str, memory_id: str) -> dict[str, Any]:
 
 @router.delete("/{agent_id}/memory", dependencies=_NO_STRANGERS_PAGE)
 async def forget_all_agent_memory(
-    agent_id: str, count: int = Query(..., ge=0)
+    agent_id: str,
+    request: Request,
+    count: int = Query(..., ge=0),
+    session: str | None = Query(None),
 ) -> dict[str, Any]:
     """Forget everything the agent remembers of the person — no more than ``count``.
 
+    ``?session=`` forgets what was remembered in that session only.
+
     ``count`` is what the person was shown and confirmed: when it remembers
-    more now, nothing is forgotten (409).
+    more now, nothing is forgotten (409). A turn's script forgets what its
+    own session kept, and nothing of another.
     """
+    call = _memory_call(agent_id, request)
     backend = _durable_memory_of(agent_id)
+    _per_person(call, backend)
+    session = call.session_to_write_in(session, required=False)
     forget_all = getattr(backend, "forget_all", None)
     if forget_all is None:
         raise HTTPException(
@@ -4110,13 +4615,16 @@ async def forget_all_agent_memory(
             detail=f"The memory of {agent_id} cannot forget everything.",
         )
     try:
-        if len(await backend.list_all(limit=count + 1)) > count:
+        if (
+            len(await call.made(backend.list_all(limit=count + 1, session=session)))
+            > count
+        ):
             raise HTTPException(
                 status_code=409,
                 detail=f"It remembers more than the {count} you confirmed now. "
                 "Nothing was forgotten.",
             )
-        forgotten = await forget_all()
+        forgotten = await call.made(forget_all(session=session))
     except HTTPException:
         raise
     except Exception as exc:
@@ -5142,15 +5650,24 @@ async def _start_mcp_servers_for_agent(
             return
         is_config = getattr(selection, "origin", "catalog") == "config"
 
+        # Started before its secrets came: started again, with them.
+        late = lifecycle_manager.given_since(
+            server_id, {ev.name: ev.value for ev in env_vars}
+        )
+        if late:
+            logger.info(
+                f"_start_mcp_servers_for_agent: Server '{server_id}' was started without {sorted(late)}: started again"
+            )
+            await lifecycle_manager.stop_to_start_again(server_id, is_config=is_config)
         # Check if already running
-        if lifecycle_manager.is_server_running(server_id, is_config=is_config):
+        elif lifecycle_manager.is_server_running(server_id, is_config=is_config):
             logger.info(
                 f"_start_mcp_servers_for_agent: Server '{server_id}' is already running"
             )
             lifecycle_manager.withdraw(server_id)
             already_running.append(server_id)
             return
-        if lifecycle_manager.is_start_under_way(server_id):
+        elif lifecycle_manager.is_start_under_way(server_id):
             # Started once: another start of it is not asked for, its result
             # is the one said.
             logger.info(
@@ -6093,7 +6610,9 @@ class ConfigureFromSpecRequest(BaseModel):
     the Operator: declared with this spec, so its agent made later finds its
     connections' secrets. Not the agent's own ``agentspec``."""
     launch_agentspec_instance: dict[str, Any] | None = None
-    """Where that agent runs: its agentspec_uid and deployment_uid."""
+    """Where that agent runs: its agentspec_uid and deployment_uid. Its
+    ``agentspec_uid``, the Operator Agent's uid, is the ULID the default
+    agent is made under."""
     owner_uid: str | None = None
     """Who the runtime is assigned to, named by its companion alone, once: its
     agent's memories are kept under them (`_take_owner`)."""
@@ -6227,7 +6746,9 @@ async def declared_secrets_endpoint(body: DeclaredSecretsRequest) -> dict[str, A
             )
         declared = declared_secrets(
             spec,
-            forwarded_spec=body.agent_spec,
+            forwarded_spec=launch_spec_flat(body.agent_spec)
+            if body.agent_spec
+            else None,
             resolve_agent=get_library_agent_spec,
         ).merged(launched())
     else:
@@ -6361,7 +6882,7 @@ async def configure_from_spec_endpoint(
     _note_launched_app(body.launch_agentspec, body.launch_agentspec_instance)
     declared = declared_secrets(
         spec,
-        forwarded_spec=body.agent_spec,
+        forwarded_spec=launch_spec_flat(body.agent_spec) if body.agent_spec else None,
         agentspec=body.agentspec,
         agentspec_instance=body.agentspec_instance,
         resolve_agent=get_library_agent_spec,
@@ -6458,7 +6979,16 @@ async def configure_from_spec_endpoint(
         )
 
     # ── 4. Build the CreateAgentRequest that represents this spec ────
-    server_codemode = os.environ.get("AGENT_RUNTIMES_CODEMODE", "").lower() == "true"
+    # The process's switch turns codemode on for its operator's own agents; the
+    # platform's instance of a library spec has the codemode its spec says (an
+    # agent/v1 one, its shell's).
+    from agent_runtimes.agents.ceiling import made_for_the_platform
+
+    server_codemode = os.environ.get(
+        "AGENT_RUNTIMES_CODEMODE", ""
+    ).lower() == "true" and (
+        body.agentspec is not None or not made_for_the_platform(body.agentspec_instance)
+    )
 
     # Recreated on the transport it is served on: an agent served over AG-UI
     # and recreated on the default transport was never registered for AG-UI
@@ -6468,8 +6998,17 @@ async def configure_from_spec_endpoint(
     served_on = body.transport or (
         "ag-ui" if get_agui_adapter(target_agent_name) is not None else None
     )
+    # The agent the runtime was launched for (its default one) is made under
+    # the Operator Agent's own uid, as the launch names it: one id names it
+    # on the Agent, the Runtime and its sessions' addresses.
+    launched_uid = (
+        str((body.launch_agentspec_instance or {}).get("agentspec_uid") or "").strip()
+        if target_agent_name == "default"
+        else ""
+    )
     create_request = CreateAgentRequest(
         name=target_agent_name,
+        **({"agent_uid": launched_uid} if launched_uid else {}),
         **({"transport": served_on} if served_on else {}),
         agent_spec_id=body.agent_spec_id,
         agent_spec=body.agent_spec,
@@ -6491,9 +7030,9 @@ async def configure_from_spec_endpoint(
         mcp_servers_in_background=True,
         **(
             (
-                {"skills": [str(s) for s in spec.skills]}
+                cast(dict[str, Any], {"skills": [str(s) for s in spec.skills]})
                 if spec.skills
-                else {"enable_skills": False}
+                else cast(dict[str, Any], {"enable_skills": False})
             )
             if body.without_skills
             else {}

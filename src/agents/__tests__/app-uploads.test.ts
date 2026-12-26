@@ -7,24 +7,22 @@
  * What a person sends: the kinds and sizes an agent takes
  * in its composer without asking, read and written as agentspecs says them,
  * checked as it checks them, refused in the runtime's sentences before
- * anything is read, and sent once with the next message.
+ * anything is read, and told to the chat whose paper clip holds them.
  */
 
-import { createElement, act } from 'react';
-import { createRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
-import { AgentRunProps, runForwardedProps } from '../core';
-import {
-  defineAgentComposerPlugin,
-  holdUploads,
-} from '../agents/AgentComposer';
+import { AgentChatExtras, AgentRunProps } from '../core';
+import { defineAgentComposerPlugin } from '../agents/AgentComposer';
 import { agentPreset } from '../agents/AgentRenderer';
 import { dumpAgentspec, parseAgentspec } from '../agents/agentspec';
 import { checkAgentspec } from '../agents/checks';
 import {
+  DEFAULT_UPLOADS,
   acceptsFile,
+  holdFiles,
   kindTakes,
   uploadsAccept,
+  uploadsOf,
   uploadsInWords,
   uploadsRefusal,
 } from '../agents/uploads';
@@ -51,10 +49,6 @@ const UPLOADS = {
 const DESK = { ...BASE, interface: { uploads: UPLOADS } };
 
 const MB = 1024 * 1024;
-
-(
-  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-).IS_REACT_ACT_ENVIRONMENT = true;
 
 const sent = (name: string, type: string, size = 10) => ({ name, type, size });
 
@@ -112,15 +106,30 @@ describe('what a person sends', () => {
         sent('c.csv', 'text/csv'),
       ]),
     ).toBe('3 files were sent at once: Desk takes at most 2.');
+    // Naming none, it takes the default kinds.
+    const plain = parseAgentspec(BASE).app;
+    expect(uploadsOf(plain)).toBe(DEFAULT_UPLOADS);
+    expect(uploadsRefusal(plain, [sent('a.csv', 'text/csv')])).toBeNull();
+    expect(uploadsRefusal(plain, [sent('a.zip', 'application/zip')])).toMatch(
+      /^a\.zip is not a kind of file Desk takes: it takes image\/\*, audio\/\*, application\/pdf, text\/\*/,
+    );
+    // 25 MB together at most, whatever each may weigh.
     expect(
-      uploadsRefusal(parseAgentspec(BASE).app, [sent('a.csv', 'text/csv')]),
+      uploadsRefusal(plain, [
+        sent('a.png', 'image/png', 9 * MB),
+        sent('b.png', 'image/png', 9 * MB),
+        sent('c.png', 'image/png', 9 * MB),
+      ]),
     ).toBe(
-      'Desk takes no file sent with a message: its Agentspec names none it takes (interface.uploads).',
+      'The files sent at once are 27.0 MB together: at most 25 MB go with one message.',
     );
     const uploads = app.interface.uploads!;
     expect(uploadsAccept(uploads)).toBe('image/*,application/pdf,.csv');
     expect(uploadsInWords(uploads)).toBe(
-      'Takes image/* up to 5 MB, application/pdf up to 10 MB, .csv up to 1.5 MB; 2 at most at once.',
+      'Takes image/* up to 5 MB, application/pdf up to 10 MB, .csv up to 1.5 MB; 2 at most at once, 25 MB together.',
+    );
+    expect(uploadsInWords(DEFAULT_UPLOADS)).toBe(
+      'Takes images, recordings and PDFs up to 10 MB each, and text files up to 0.5 MB; 5 at most at once, 25 MB together.',
     );
   });
 
@@ -159,23 +168,35 @@ describe('what a person sends', () => {
       data_url: `data:${file.type};base64,eA==`,
     });
     const png = new File(['x'], 'p.png', { type: 'image/png' });
-    const first = await holdUploads(app, [], [png], read);
+    const first = await holdFiles(app.name, uploadsOf(app), [], [png], read);
     expect(first.refused).toBeNull();
     expect(first.files.map(file => file.name)).toEqual(['p.png']);
     const zip = new File(['x'], 'a.zip', { type: 'application/zip' });
-    const second = await holdUploads(app, first.files, [zip], read);
+    const second = await holdFiles(
+      app.name,
+      uploadsOf(app),
+      first.files,
+      [zip],
+      read,
+    );
     expect(second).toEqual({
       files: first.files,
       refused:
         'a.zip is not a kind of file Desk takes: it takes image/*, application/pdf, .csv.',
     });
-    const third = await holdUploads(app, first.files, [png, png], read);
+    const third = await holdFiles(
+      app.name,
+      uploadsOf(app),
+      first.files,
+      [png, png],
+      read,
+    );
     expect(third.refused).toBe(
       '3 files were sent at once: Desk takes at most 2.',
     );
   });
 
-  it('is offered in the composer only by an agent that names uploads', () => {
+  it('is told to the chat by an agent that names uploads, sent by none of its run props', () => {
     const names = (spec: unknown) =>
       agentPreset(parseAgentspec(spec).app).plugins.map(
         item => (item as { name: string }).name,
@@ -185,18 +206,40 @@ describe('what a person sends', () => {
       '@datalayer/agent-plugin-app-composer-desk',
     );
     const plugin = defineAgentComposerPlugin(parseAgentspec(DESK).app);
-    const props = (plugin.contributes ?? []).filter(
-      (item: { point?: unknown }) => item.point === AgentRunProps,
-    ) as Array<{ value: { props: () => Record<string, unknown> } }>;
-    expect(props).toHaveLength(1);
-    // Nothing held: nothing goes with the run.
-    expect(runForwardedProps(props.map(entry => entry.value))).toEqual({});
-    const plain = defineAgentComposerPlugin(parseAgentspec(BASE).app);
+    const contributed = plugin.contributes ?? [];
+    // The chat's paper clip holds and sends the files: no run props here.
     expect(
-      (plain.contributes ?? []).filter(
+      contributed.filter(
         (item: { point?: unknown }) => item.point === AgentRunProps,
       ),
     ).toEqual([]);
+    const [told] = contributed.filter(
+      (item: { point?: unknown }) => item.point === AgentChatExtras,
+    ) as Array<{
+      value: { extras: { value: { uploads?: unknown } } };
+    }>;
+    expect(told.value.extras.value.uploads).toEqual(
+      parseAgentspec(DESK).app.interface.uploads,
+    );
+  });
+
+  it('takes no file in the composer of an agent whose page asks for its files', () => {
+    const app = parseAgentspec({
+      ...BASE,
+      interface: {
+        surface: {
+          protocol: 'a2ui',
+          components: [{ id: 'f', component: 'FileUpload' }],
+          composed_by: 'x',
+          composed_at: 'y',
+        },
+      },
+    }).app;
+    expect(app.interface.surface?.components).toHaveLength(1);
+    expect(uploadsOf(app)).toBeNull();
+    expect(uploadsRefusal(app, [sent('a.csv', 'text/csv')])).toBe(
+      'Desk takes no file sent with a message: its page asks for the files it takes.',
+    );
   });
 
   it('lets a File upload block take kinds as the spec says them', () => {
@@ -209,65 +252,5 @@ describe('what a person sends', () => {
     expect(
       refusal({ name: 'a.txt', size: 1, type: 'text/plain' }, ['image/*'], 1),
     ).toBe('a.txt is not one it takes (image/*).');
-  });
-
-  it('holds what is attached, says a refusal, and sends the files once', async () => {
-    const plugin = defineAgentComposerPlugin(parseAgentspec(DESK).app);
-    const built = (
-      plugin as unknown as {
-        build: () => {
-          components: Array<{ id: string; Component: () => unknown }>;
-        };
-      }
-    ).build();
-    const attach = built.components.find(item => item.id === 'app-uploads')!;
-    const [props] = (plugin.contributes ?? []).filter(
-      (item: { point?: unknown }) => item.point === AgentRunProps,
-    ) as Array<{ value: { props: () => Record<string, unknown> } }>;
-    const container = document.createElement('div');
-    document.body.appendChild(container);
-    const root = createRoot(container);
-    await act(async () => {
-      root.render(createElement(attach.Component as () => null));
-    });
-    const input = container.querySelector(
-      'input[type="file"]',
-    ) as HTMLInputElement;
-    expect(input.accept).toBe('image/*,application/pdf,.csv');
-    expect(input.multiple).toBe(true);
-    const give = async (file: File) => {
-      Object.defineProperty(input, 'files', {
-        value: [file],
-        configurable: true,
-      });
-      await act(async () => {
-        input.dispatchEvent(new Event('change', { bubbles: true }));
-      });
-      // FileReader reports on a later task.
-      await act(async () => new Promise(resolve => setTimeout(resolve, 20)));
-    };
-    await give(new File(['x'], 'a.zip', { type: 'application/zip' }));
-    expect(container.textContent).toContain(
-      'a.zip is not a kind of file Desk takes',
-    );
-    expect(props.value.props()).toEqual({});
-    await give(new File(['%PDF'], 'a.pdf', { type: 'application/pdf' }));
-    expect(container.textContent).toContain('a.pdf');
-    expect(container.textContent).not.toContain('is not a kind');
-    let sentNow: Record<string, unknown> = {};
-    await act(async () => {
-      sentNow = props.value.props();
-    });
-    const files = (sentNow.agent as { files: GivenFile[] }).files;
-    expect(files.map(file => [file.name, file.type])).toEqual([
-      ['a.pdf', 'application/pdf'],
-    ]);
-    expect(files[0].data_url.startsWith('data:application/pdf;base64,')).toBe(
-      true,
-    );
-    // Sent once: the next message carries none.
-    expect(props.value.props()).toEqual({});
-    await act(async () => root.unmount());
-    container.remove();
   });
 });

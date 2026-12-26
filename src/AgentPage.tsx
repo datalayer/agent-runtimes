@@ -62,6 +62,12 @@ const AgentThemeProvider = ({ children }: { children: React.ReactNode }) => {
 
 const BASE_URL = window.location.origin;
 
+/** What an agent made without a spec is asked first. */
+const OPENERS = [
+  { title: 'Hello', message: 'Hello, what can you do?' },
+  { title: 'Help', message: 'What tools do you have available?' },
+];
+
 function getAgentId(): string {
   const params = new URLSearchParams(window.location.search);
   return params.get('agentId') || 'default';
@@ -76,6 +82,8 @@ function getAgentId(): string {
 export const AgentPage: React.FC = () => {
   const [agentId] = useState(getAgentId);
   const [isReady, setIsReady] = useState(false);
+  // Its agentspec, whose UI the chat draws; unsaid for an agent made without one.
+  const [specId, setSpecId] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
 
   // Ensure the agent exists on mount — create it if it doesn't
@@ -89,7 +97,11 @@ export const AgentPage: React.FC = () => {
           `${BASE_URL}/api/v1/runtime-agents/${encodeURIComponent(agentId)}`,
         );
         if (getResp.ok) {
-          if (!cancelled) setIsReady(true);
+          const details = await getResp.json().catch(() => ({}));
+          if (!cancelled) {
+            setSpecId(details.agent_spec_id || undefined);
+            setIsReady(true);
+          }
           return;
         }
 
@@ -186,7 +198,8 @@ export const AgentPage: React.FC = () => {
         agentId={agentId}
         title="Agent"
         placeholder="Send a message..."
-        description="Chat with the agent"
+        // An agent with a spec says its own welcome and starters.
+        description={specId ? undefined : 'Chat with the agent'}
         showHeader={true}
         height={'100vh'}
         showModelSelector={true}
@@ -197,17 +210,9 @@ export const AgentPage: React.FC = () => {
         autoFocus
         runtimeId={agentId}
         historyEndpoint={`${BASE_URL}/api/v1/history`}
-        suggestions={[
-          {
-            title: 'Hello',
-            message: 'Hello, what can you do?',
-          },
-          {
-            title: 'Help',
-            message: 'What tools do you have available?',
-          },
-        ]}
+        suggestions={specId ? undefined : OPENERS}
         submitOnSuggestionClick
+        uiAgentSpecId={specId}
       />
     </AgentThemeProvider>
   );

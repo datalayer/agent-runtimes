@@ -92,6 +92,56 @@ export interface MessageSpeaker {
   initials?: string;
 }
 
+/** Who wrote a person's message: a signed-in person, or the local user of a runtime with no accounts. */
+export type MessageAuthorKind = 'person' | 'local' | 'channel';
+
+/**
+ * Where a channel's author wrote: a place of another service that a session
+ * declared as part of itself (a Slack channel).
+ */
+export interface MessageAuthorChannel {
+  /** The channel's kind: `slack`. */
+  kind: string;
+  /** What the kind is called: `Slack`. */
+  label: string;
+  /** What one of its places is called: `channel`. */
+  place: string;
+  /** The place's name: `general`. */
+  name: string;
+  /** What leads the name where it is shown: `#`. */
+  sigil: string;
+}
+
+/**
+ * Who wrote a user message, stamped by the runtime on every message a person
+ * sends (`author` on the session's messages, the ui socket's full context,
+ * and Vercel AI's `metadata.author`). Several people write in one session
+ * when the agent's owner joins another person's: each message is drawn with
+ * its own author. Assistant messages have none.
+ */
+export interface MessageAuthor {
+  kind: MessageAuthorKind;
+  /** The person's uid (IAM), or the local user's id. */
+  uid: string;
+  /** The name shown beside the message. */
+  name: string;
+  /** Their handle, when they have one. */
+  handle: string | null;
+  /**
+   * The emoji they chose for their profile, `''` when none: it leads each of
+   * their messages, in place of their face.
+   */
+  emoji: string;
+  /**
+   * For a `channel` author: where they wrote. The message reads
+   * "<name> in Slack channel #<place>"; its `uid` is a pseudonym, no
+   * person's.
+   */
+  channel?: MessageAuthorChannel;
+}
+
+export { channelSaidBy, messageAuthorOf } from '../portable/authors';
+
 /**
  * Core message interface
  */
@@ -123,6 +173,14 @@ export interface ChatMessage {
    * "<speaker> asks/steers <directedTo>"; ignored without `speaker`.
    */
   directedTo?: MessageSpeaker;
+
+  /**
+   * Who wrote this user message, as the runtime stamped it; `null` for a
+   * message stored before messages had authors, and none on an assistant's.
+   * `ChatMessageList` draws the author's avatar and name beside it, so the
+   * people writing in one session read apart.
+   */
+  author?: MessageAuthor | null;
 
   /**
    * `true` for a person's instruction to an agent already working, `false`

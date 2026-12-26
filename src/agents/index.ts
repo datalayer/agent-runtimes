@@ -347,7 +347,36 @@ export {
   type WindowFrameProps,
 } from './plugins/window-frame';
 export { AgentCommandsPlugin, COMMANDS_PLUGIN_NAME } from './plugins/commands';
+export {
+  AgentScrollbarPlugin,
+  SCROLLBAR_PLUGIN_NAME,
+} from './plugins/scrollbar';
 export { PromptPlugin, PROMPT_PLUGIN_NAME } from './plugins/prompt';
+// The UI plugins a builder defines in the Studio, without code (`customUi`):
+// the rules, the views the Studio previews with a sample result, the plugins.
+export {
+  CUSTOM_UI_FORMATS,
+  CUSTOM_UI_ICONS,
+  CUSTOM_UI_ICON_COMPONENTS,
+  CUSTOM_UI_KINDS,
+  CUSTOM_UI_LIMITS,
+  CUSTOM_UI_PLACEMENTS,
+  CUSTOM_UI_WORDS,
+  CustomUiButton,
+  CustomUiIndicator,
+  CustomUiMessageCard,
+  customUiPlacementOf,
+  customUiPluginId,
+  customUiPluginsFor,
+  fillCustomUiTurn,
+  formatCustomUiValue,
+  isCustomUiPath,
+  readCustomUiPath,
+  validateCustomUi,
+  type CustomUiIcon,
+  type CustomUiPlacement,
+  type CustomUiViewProps,
+} from './plugins/custom-ui';
 // Agent, ready to drop into somebody else's page.
 export { AgentEmbed, type AgentEmbedProps } from './embed/AgentEmbed';
 // An agent as a React component of the host's own page, in visitor,

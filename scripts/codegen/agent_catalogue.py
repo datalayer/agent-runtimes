@@ -59,6 +59,7 @@ CAMEL = {
     "plugin_manager_disabled": "pluginManagerDisabled",
     "settings_ui": "settingsUi",
     "custom_components": "customComponents",
+    "custom_ui": "customUi",
     # Personal Agent Protocol (pap.connections[], pap.company, its operations).
     "sign_in": "signIn",
     "signed_out": "signedOut",
@@ -168,6 +169,10 @@ def load_specs(specs_dir: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         # What it says `null`: what it extends is reset, not inherited.
         if written[identity].resets:
             spec["resets"] = list(written[identity].resets)
+        # A connection says `lent` only when its owner lends it, as TypeScript does.
+        for connection in spec.get("mcp_servers") or []:
+            if not connection["lent"]:
+                del connection["lent"]
         # What TypeScript reads only when it is said: off, or none.
         deployment = spec.get("deployment") or {}
         if (deployment.get("hosted") or {}).get("avatar_alone") is False:
@@ -229,6 +234,9 @@ def load_specs(specs_dir: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         # Components of its own: said only when it has some.
         if not spec["interface"].get("custom_components"):
             spec["interface"].pop("custom_components", None)
+        # The UI its builder defined without code: said only when it has some.
+        if not spec.get("custom_ui"):
+            spec.pop("custom_ui", None)
         # Personal Agent Protocol only when the agent says something of it:
         # a spec that does not mention `pap` reads back with none (the TypeScript
         # reader's rule), so the catalogue leaves the defaults out too.
@@ -325,7 +333,7 @@ def load_specs(specs_dir: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
 
 
 def _const_name(spec: dict[str, Any]) -> str:
-    """`web-research` 0.0.1 → `WEB_RESEARCH_AGENT_0_0_1`: apart from the run views'
+    """`web-investigator` 0.0.4 → `WEB_INVESTIGATOR_AGENT_0_0_4`: apart from the run views'
     `*_AGENTSPEC_*` and every other catalogue's names in the specs barrel.
     """
     base = spec["id"].upper().replace("-", "_").replace(".", "_")

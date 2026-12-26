@@ -12,8 +12,11 @@ for it:
   — and sent with the block's action;
 - **sent without being asked** — attached in the composer to a message —
   and limited by the agent spec's ``interface.uploads``: the kinds it takes, each
-  with its largest size, and how many at once. Without ``uploads`` a file
-  sent with a message is refused.
+  with its largest size, and how many at once. An agent spec that names no
+  ``uploads`` takes `DEFAULT_UPLOADS` — images, recordings, PDFs and text
+  files — unless its page asks for its files (a File upload block): then
+  its page says what it takes, and the composer none. Whatever the spec says, the files sent at once are
+  `MAX_TOTAL_MB` together at most.
 
 The page refuses what these do not take before it is sent; the runtime
 refuses it again here, in the same sentences, when it was sent all the same.
@@ -24,15 +27,72 @@ The rules are agentspecs' (``AgentUploads.kind_of``, ``refusal``, ``too_many``,
 
 from __future__ import annotations
 
-from typing import Any, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
-from agent_runtimes.types import AgentSpec, AgentUploadKindSpec
+from agent_runtimes.types import AgentSpec, AgentUploadKindSpec, AgentUploadsSpec
 
 #: The component of a page that asks for a file.
 FILE_UPLOAD = "FileUpload"
 
 #: What a File upload block takes when it does not say, in megabytes.
 FILE_UPLOAD_MAX_MB = 25.0
+
+
+#: The most the files sent with one message weigh together, in megabytes.
+MAX_TOTAL_MB = 25.0
+
+#: The largest file one message carries, in megabytes, and the most files:
+#: agentspecs' ceilings for ``interface.uploads``.
+MAX_FILE_MB = 25.0
+MAX_FILES = 20
+
+#: The largest text file, in megabytes: a text file goes in the message.
+TEXT_MAX_MB = 0.5
+
+#: The kinds of file read as text (`sessions.is_text`), by type and extension.
+TEXT_KINDS: Tuple[str, ...] = (
+    "text/*",
+    "application/json",
+    "application/xml",
+    "application/yaml",
+    "application/x-yaml",
+    "application/csv",
+    ".csv",
+    ".tsv",
+    ".txt",
+    ".md",
+    ".json",
+    ".jsonl",
+    ".xml",
+    ".yaml",
+    ".yml",
+    ".log",
+)
+
+#: What an agent whose spec names no ``interface.uploads`` takes in its
+#: composer: images, recordings and PDFs of 10 MB each, which its model is
+#: given whole, and text files, which go in the message; five at once.
+DEFAULT_UPLOADS = AgentUploadsSpec(
+    kinds=[
+        AgentUploadKindSpec(type="image/*", max_mb=10),
+        AgentUploadKindSpec(type="audio/*", max_mb=10),
+        AgentUploadKindSpec(type="application/pdf", max_mb=10),
+        *(AgentUploadKindSpec(type=kind, max_mb=TEXT_MAX_MB) for kind in TEXT_KINDS),
+    ],
+    max_files=5,
+)
+
+
+def uploads_of(app: AgentSpec) -> Optional[AgentUploadsSpec]:
+    """What an agent takes in its composer: its spec's ``interface.uploads``;
+    else none when its page asks for its files (`page_asks`); else
+    `DEFAULT_UPLOADS`.
+    """
+    if app.interface.uploads is not None:
+        return app.interface.uploads
+    if page_asks(app):
+        return None
+    return DEFAULT_UPLOADS
 
 
 def kind_takes(kind: str, name: str, media_type: str) -> bool:
@@ -61,8 +121,8 @@ def _megabytes(size: int) -> str:
 def kind_of(
     app: AgentSpec, name: str, media_type: str
 ) -> Optional[AgentUploadKindSpec]:
-    """The first kind of ``interface.uploads`` that takes a file, or None."""
-    uploads = app.interface.uploads
+    """The first kind of what it takes (`uploads_of`) that takes a file, or None."""
+    uploads = uploads_of(app)
     if uploads is None:
         return None
     return next(
@@ -94,18 +154,18 @@ def page_asks(app: AgentSpec) -> List[Tuple[Tuple[str, ...], float]]:
 
 def unasked_refused(app: AgentSpec, files: Sequence[Any]) -> Optional[str]:
     """Why files sent without being asked are refused, in a sentence; None
-    when ``interface.uploads`` takes every one of them.
+    when what it takes (`uploads_of`) takes every one of them.
 
     ``files`` are `UploadedFile` s: a ``name``, a ``media_type`` and a
     ``content``.
     """
     if not files:
         return None
-    uploads = app.interface.uploads
+    uploads = uploads_of(app)
     if uploads is None:
         return (
-            f"{app.name} takes no file sent with a message: its agent spec names "
-            "none it takes (interface.uploads)."
+            f"{app.name} takes no file sent with a message: its page asks for "
+            "the files it takes."
         )
     if len(files) > uploads.max_files:
         return (
@@ -124,6 +184,17 @@ def unasked_refused(app: AgentSpec, files: Sequence[Any]) -> Optional[str]:
                 f"{file.name} is {_megabytes(len(file.content))}: {app.name} takes "
                 f"{kind.type} of at most {kind.max_mb:g} MB."
             )
+    return total_refused([len(file.content) for file in files])
+
+
+def total_refused(sizes: Sequence[int]) -> Optional[str]:
+    """Why files sent at once are refused for their weight together, or None."""
+    total = sum(sizes)
+    if total > MAX_TOTAL_MB * 1024 * 1024:
+        return (
+            f"The files sent at once are {_megabytes(total)} together: "
+            f"at most {MAX_TOTAL_MB:g} MB go with one message."
+        )
     return None
 
 
@@ -196,3 +267,109 @@ def media_part(media_type: str, data: str) -> Mapping[str, Any]:
         "type": kind if kind in ("image", "audio", "video") else "document",
         "source": {"type": "data", "value": data, "mimeType": media_type},
     }
+
+
+#: The AG-UI parts a user message carries a file in, and what each takes.
+INLINE_PARTS: Mapping[str, Tuple[str, ...]] = {
+    "image": ("image/*",),
+    "audio": ("audio/*",),
+    "document": ("application/pdf",),
+}
+
+
+def _binary_source(part: Mapping[str, Any]) -> Tuple[Dict[str, Any], str]:
+    """An AG-UI ``binary`` part as the media parts say it: its source, and
+    the kind its media type makes it (``image``, ``audio``, ``document``).
+    """
+    media_type = str(part.get("mimeType") or "")
+    kind = next(
+        (
+            name
+            for name, taken in INLINE_PARTS.items()
+            if accepts(taken, "", media_type)
+        ),
+        "binary",
+    )
+    data = part.get("data")
+    url = part.get("url")
+    if isinstance(data, str) and data:
+        return {"type": "data", "value": data, "mimeType": media_type}, kind
+    if isinstance(url, str) and url.startswith("data:") and "," in url:
+        return {
+            "type": "data",
+            "value": url.split(",", 1)[1],
+            "mimeType": media_type,
+        }, kind
+    if isinstance(url, str) and url:
+        return {"type": "url", "value": url, "mimeType": media_type}, kind
+    return {"mimeType": media_type}, kind
+
+
+def inline_refused(messages: Any) -> Optional[str]:
+    """Why the files a chat put in its last user message are refused, in a
+    sentence; None when every one is taken.
+
+    A chat speaking to a runtime's agent over AG-UI with no session puts
+    the files attached in the composer in the message itself
+    (`media_part`; a text file as text): an image, a recording or a PDF,
+    its bytes inline (or a URL its model's provider fetches): `MAX_FILE_MB` each and `MAX_TOTAL_MB` together at
+    most, `MAX_FILES` at once — the ceilings; the chat holds the files to what
+    the agent takes before they are sent. AG-UI's ``binary`` part is read the
+    same way, by its ``mimeType``. Any other part — a video, a document that
+    is not a PDF — is refused rather than dropped:
+    pydantic-ai would drop it, and the model never see it.
+    """
+    if not isinstance(messages, list):
+        return None
+    last = next(
+        (
+            message
+            for message in reversed(messages)
+            if isinstance(message, Mapping) and message.get("role") == "user"
+        ),
+        None,
+    )
+    content = last.get("content") if last else None
+    if not isinstance(content, list):
+        return None
+    sizes: List[int] = []
+    for index, part in enumerate(content):
+        if not isinstance(part, Mapping) or part.get("type") == "text":
+            continue
+        kind = str(part.get("type") or "")
+        source = part.get("source")
+        if kind == "binary":
+            # AG-UI's own file part: its type in `mimeType`, its bytes in
+            # `data` or at `url` (a `data:` URL carries them too).
+            source, kind = _binary_source(part)
+        media_type = (
+            str(source.get("mimeType") or "") if isinstance(source, Mapping) else ""
+        )
+        named = f"Part {index + 1} ({media_type or kind or 'unnamed'})"
+        taken = INLINE_PARTS.get(kind)
+        if taken is None:
+            return (
+                f"{named} is not a file an agent is given: it takes images, "
+                "recordings and PDFs, and text files as text."
+            )
+        if not accepts(taken, "", media_type):
+            return f"{named} is not a {kind} an agent is given: it takes {', '.join(taken)}."
+        if isinstance(source, Mapping) and source.get("type") == "url":
+            # Fetched by its model's provider, not carried: nothing to weigh.
+            continue
+        if not isinstance(source, Mapping) or source.get("type") != "data":
+            return f"{named} carries no data: a file goes in the message as base64."
+        data = source.get("value")
+        if not isinstance(data, str):
+            return f"{named} carries no data: a file goes in the message as base64."
+        size = len(data) * 3 // 4
+        sizes.append(size)
+        if size > MAX_FILE_MB * 1024 * 1024:
+            return (
+                f"{named} is {_megabytes(size)}: a file is {MAX_FILE_MB:g} MB at most."
+            )
+    if len(sizes) > MAX_FILES:
+        return (
+            f"{len(sizes)} files were sent at once: an agent takes at most {MAX_FILES}."
+        )
+    return total_refused(sizes)

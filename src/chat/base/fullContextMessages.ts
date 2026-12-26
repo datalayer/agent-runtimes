@@ -8,14 +8,14 @@
  * the `agent.snapshot` it sends), drawn as messages — kept out of `ChatBase`
  * so it can be read and tested without rendering a chat.
  *
- * A shipped agent's page opens on this conversation, so a turn a
+ * A deployed agent's page opens on this conversation, so a turn a
  * personal agent asked over PAP or PACT is drawn through `askedOf`: the
  * preamble the runtime told the agent (`<asked-for>…</asked-for>`) is
  * kept in the record for the builder and never shown to the person.
  */
 
 import { askedOf } from '../../portable/records';
-import type { ChatMessage } from '../../types/messages';
+import { messageAuthorOf, type ChatMessage } from '../../types/messages';
 
 export function extractChatMessagesFromFullContext(
   fullContext: Record<string, unknown> | null,
@@ -124,6 +124,8 @@ export function extractChatMessagesFromFullContext(
         role,
         content: role === 'user' ? askedOf(rawContent) : rawContent,
         createdAt,
+        // Who wrote a person's message, as the runtime stamped it.
+        ...(role === 'user' ? { author: messageAuthorOf(msg.author) } : {}),
       } as ChatMessage;
     })
     .filter((m): m is ChatMessage => m !== null);

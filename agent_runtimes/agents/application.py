@@ -657,7 +657,7 @@ class Agent:
 
         An agent's settings are the JSON Schema of a form,
         an object of named fields, drawn with ``@datalayer/primer-rjsf`` beside
-        the conversation and on a deployment's Ship card; what a run is given
+        the conversation and on a deployment's Deploy card; what a run is given
         is checked against it.
 
         Parameters
@@ -1066,7 +1066,7 @@ class Agent:
         publish_skills : bool
             Whether the agent's skills are published to personal agents
             as a ``skill_index`` (PAP 0.3 §9.4): only the public, secret-free
-            ones, which the platform decides at Ship.
+            ones, which the platform decides at Deploy.
         web_unscoped : bool
             Whether a browser signed in for the person on its website has
             everything the account can do there (PAP ``web.unscoped``, draft
@@ -1336,7 +1336,7 @@ class Agent:
     ) -> Any:
         """Answer people's personal agents as a PACT 1.0 business
         (``pact.business``): published at the
-        deployment's own address when it ships, its card naming Datalayer as the
+        deployment's own address when it is deployed, its card naming Datalayer as the
         Provider and ``brand`` (the agent's owner when empty) as the
         Brand. Only the personal agents registered here are accepted, each
         proving itself with a JWT its keys sign; with ``scopes``, a person signs

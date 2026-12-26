@@ -479,6 +479,16 @@ class AGUITransport(BaseTransport):
                         from starlette.responses import JSONResponse
 
                         return JSONResponse({"detail": str(refused)}, status_code=422)
+                    # The files the chat put in its message: what an agent
+                    # is given whole, or refused in a sentence — never
+                    # dropped on the way to its model.
+                    from agent_runtimes.agents.uploads import inline_refused
+
+                    file_refused = inline_refused(body.get("messages"))
+                    if file_refused:
+                        from starlette.responses import JSONResponse
+
+                        return JSONResponse({"detail": file_refused}, status_code=422)
                     # An empty model is none: the agent's own.
                     model = body.get("model") or None
                     if model:
@@ -608,6 +618,45 @@ class AGUITransport(BaseTransport):
 
                         return JSONResponse({"detail": str(refused)}, status_code=400)
 
+                # What the run names — native tools, MCP tools to turn on,
+                # tools of its own (AG-UI's `tools`, which the adapter runs
+                # as the page's) — narrowed to the agent's spec
+                # (`agents.ceiling`): a native tool it may not have, or a file
+                # attached by its web address to an agent that does not
+                # browse, is refused in a sentence, before anything runs; a
+                # page's tool its spec does not declare is left out. Over
+                # AG-UI no native tool is offered at all: one its spec gives
+                # is taken and unused.
+                from ..agents.ceiling import (
+                    RequestRefused,
+                    narrow_request,
+                    narrowed_mcp_selection,
+                )
+
+                try:
+                    narrowed = narrow_request(
+                        transport_self._agent_id,
+                        builtin_tools=builtin_tools_from_request,
+                        frontend_tools=(
+                            body.get("tools") if isinstance(body, dict) else None
+                        ),
+                        messages=(
+                            body.get("messages") if isinstance(body, dict) else None
+                        ),
+                    )
+                except RequestRefused as refused:
+                    from starlette.responses import JSONResponse
+
+                    return JSONResponse(
+                        {"detail": refused.sentence}, status_code=refused.status
+                    )
+                if narrowed.frontend_tools is not None and len(
+                    narrowed.frontend_tools
+                ) != len(body["tools"]):
+                    # The adapter reads the run's tools from the body itself.
+                    body["tools"] = narrowed.frontend_tools
+                    body_bytes = json.dumps(body).encode()
+
                 # Apply per-turn enablement to backend guardrail state.
                 try:
                     from agent_runtimes.streams.pubsub import (
@@ -617,17 +666,21 @@ class AGUITransport(BaseTransport):
                         set_agent_turn_enabled_skills,
                     )
 
-                    if isinstance(builtin_tools_from_request, list):
+                    if narrowed.mcp_selection is not None:
                         set_agent_enabled_mcp_tool_names(
                             transport_self._agent_id,
-                            builtin_tools_from_request,
+                            narrowed.mcp_selection,
                         )
                     elif not has_agent_mcp_tool_selection(transport_self._agent_id):
                         # AG-UI clients (including TUX) may omit builtinTools.
-                        # Seed a first-turn MCP selection from all discovered
-                        # MCP tools so approval-driven flows can execute tools
-                        # instead of being blocked as "disabled by user selection".
-                        known_mcp_tools = sorted(get_known_mcp_tool_names())
+                        # Seed a first-turn MCP selection from the discovered
+                        # MCP tools its spec reaches, so approval-driven flows
+                        # can execute tools instead of being blocked as
+                        # "disabled by user selection".
+                        known_mcp_tools = narrowed_mcp_selection(
+                            transport_self._agent_id,
+                            sorted(get_known_mcp_tool_names()),
+                        )
                         if known_mcp_tools:
                             set_agent_enabled_mcp_tool_names(
                                 transport_self._agent_id,
@@ -829,6 +882,13 @@ class AGUITransport(BaseTransport):
                     agent_id,
                     runtime_toolsets,
                     extract_jwt_token(request.headers.get("authorization"), None),
+                )
+
+                # Never a tool its spec's server config turns off.
+                from ..agents.ceiling import within_spec
+
+                runtime_toolsets = within_spec(
+                    transport_self._agent_id, runtime_toolsets
                 )
 
                 # Log detailed toolset information

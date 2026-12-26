@@ -21,6 +21,12 @@ from agent_runtimes.sessions.addresses import LOCAL, parse_address
 from agent_runtimes.sessions.agents import local_store
 from agent_runtimes.sessions.capability import SessionsCapability, SessionsRefused
 
+#: Said of a pause or a resume asked of a session in this machine's files.
+NOTHING_RUNS_HERE = (
+    "Session {} is in this machine's files, where nothing runs it: "
+    "`--server <url>` names the local runtime that does."
+)
+
 
 class Place:
     """An agent's sessions, somewhere: the operations the CLI and a transfer need."""
@@ -56,6 +62,18 @@ class Place:
     async def import_(
         self, session_uid: str, exported: Mapping[str, Any], *, replace: bool = False
     ) -> Dict[str, Any]:
+        raise NotImplementedError
+
+    async def pause(self, session_uid: str) -> Dict[str, Any]:
+        """Pause one session on the runtime that runs it: the runtime and its
+        other sessions run on.
+        """
+        raise NotImplementedError
+
+    async def resume(self, session_uid: str) -> Dict[str, Any]:
+        """Resume a paused session on the runtime that holds it: its
+        conversation given back.
+        """
         raise NotImplementedError
 
     def address_of(self, session_uid: str) -> str:
@@ -118,6 +136,16 @@ class LocalPlace(Place):
             )
         ).as_dict()
 
+    async def pause(self, session_uid: str) -> Dict[str, Any]:
+        raise SessionsRefused(
+            409, NOTHING_RUNS_HERE.format(self.address_of(session_uid))
+        )
+
+    async def resume(self, session_uid: str) -> Dict[str, Any]:
+        raise SessionsRefused(
+            409, NOTHING_RUNS_HERE.format(self.address_of(session_uid))
+        )
+
 
 @dataclass
 class RuntimePlace(Place):
@@ -130,6 +158,10 @@ class RuntimePlace(Place):
     where: str = "cloud"
     client: Any = None
     """An ``httpx`` client standing in for the network (a test)."""
+    deployment_uid: str = ""
+    """The deployment its agent serves, when the caller knows it: the runtime
+    says it to its owner alone, and somebody it is shared with learns it where
+    they learn its address (`agents.hosted.at_address`)."""
 
     @property
     def url(self) -> str:
@@ -162,11 +194,24 @@ class RuntimePlace(Place):
             )
         return response.json() if response.content else {}
 
-    async def list(self) -> List[Dict[str, Any]]:
-        return list((await self._ask("GET", "")).get("sessions") or [])
+    async def list(self, *, everyone: bool = False) -> List[Dict[str, Any]]:
+        """The caller's sessions of the agent; ``everyone``: every person's,
+        for the agent's owner alone (``?everyone=true``, 403 for anybody
+        else), each with whose it is (``owner_uid``), ``yours`` and ``joinable``.
+        """
+        params = {"everyone": "true"} if everyone else None
+        return list((await self._ask("GET", "", params=params)).get("sessions") or [])
 
     async def get(self, session_uid: str) -> Dict[str, Any]:
         return dict(await self._ask("GET", f"/{session_uid}"))
+
+    async def messages(self, session_uid: str) -> Dict[str, Any]:
+        """A session's conversation as AG-UI messages (``GET …/{s}/messages``):
+        each of the person's with its ``author`` (``{kind, uid, name,
+        handle}``); another person's, for the agent's owner, with whose it is
+        (``owner_uid``) and ``joinable``.
+        """
+        return dict(await self._ask("GET", f"/{session_uid}/messages"))
 
     async def _read(self, path: str) -> Any:
         """GET a route of the runtime (``path`` from its address): the
@@ -198,6 +243,8 @@ class RuntimePlace(Place):
         SessionsRefused
             When the runtime cannot say (it does not answer, or IAM does not).
         """
+        if self.deployment_uid:
+            return {"deployment_uid": self.deployment_uid}
         listed = await self._read("/api/v1/runtime-agents")
         agents = (
             (listed.json() or {}).get("agents") or []
@@ -358,6 +405,53 @@ class RuntimePlace(Place):
 
     async def rename(self, session_uid: str, title: str) -> Dict[str, Any]:
         return dict(await self._ask("PUT", f"/{session_uid}", json={"title": title}))
+
+    async def pause(self, session_uid: str) -> Dict[str, Any]:
+        """``POST …/{s}/stop``: what runs in it is cancelled, its conversation
+        given to its agent's memory when it has one (``remembered``), and it
+        is ``paused`` on the runtime and at the Operator. The runtime, and
+        every other session on it, run on. An open session the runtime does
+        not hold but its store keeps — a runtime resumed by the Operator holds
+        none until asked — is held again first (``…/{s}/resume``), as `say`
+        does. One its store keeps paused is refused as a held one is (409):
+        never resumed to be paused again.
+        """
+        try:
+            return dict(await self._ask("POST", f"/{session_uid}/stop"))
+        except SessionsRefused as refused:
+            if refused.status != 404:
+                raise
+        # Not held: what its store keeps of it (404 for none of the caller's).
+        if str((await self.get(session_uid)).get("state") or "") == "paused":
+            raise SessionsRefused(409, f"Session {session_uid} is paused already.")
+        await self._stream(f"/{session_uid}/resume", {}, 120.0)
+        return dict(await self._ask("POST", f"/{session_uid}/stop"))
+
+    async def resume(self, session_uid: str) -> Dict[str, Any]:
+        """``POST …/{s}/resume`` (a stream, read whole), then the session as
+        the runtime answers it, ``open``, with its conversation's turns
+        (``replayed``: the person's messages the resume gave back).
+        """
+        import json
+
+        streamed = await self._stream(f"/{session_uid}/resume", {}, 120.0)
+        replayed = 0
+        for block in streamed.split("\n\n"):
+            data = "".join(
+                line[len("data:") :].strip()
+                for line in block.splitlines()
+                if line.startswith("data:")
+            )
+            if not data:
+                continue
+            event = json.loads(data)
+            if event.get("type") == "MESSAGES_SNAPSHOT":
+                replayed = sum(
+                    1
+                    for message in event.get("messages") or []
+                    if message.get("role") == "user"
+                )
+        return {**await self.get(session_uid), "replayed": replayed}
 
     async def delete(self, session_uid: str) -> Dict[str, Any]:
         return dict(await self._ask("DELETE", f"/{session_uid}"))

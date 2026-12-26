@@ -7,7 +7,7 @@
  * The local runtime and the harness on the machine:
  * where `agent` is looked for, the version
  * read, the refusals (absent, too old, unanswered) each naming the install
- * line in the host's words, the port parsed from `agent serve`'s lines, the
+ * line in the host's words, the port parsed from `agent run`'s lines, the
  * loopback origins a policy admits, the environment handed (the trimmed
  * set, the declared credentials by name and nothing undeclared, the folder
  * as the workspace, the file store, the token when signed in), the chat's
@@ -77,8 +77,8 @@ describe('where agent is looked for', () => {
 });
 
 describe('the version read', () => {
-  it('is 1.10.11 at least: the release whose serve takes local: for a server on this machine', () => {
-    expect(AGENT_MIN_VERSION).toBe('1.10.11');
+  it('is 1.13.84 at least: the release whose command is agent run', () => {
+    expect(AGENT_MIN_VERSION).toBe('1.13.84');
   });
 
   it('reads agent --version in both of its shapes, colours stripped', () => {
@@ -114,13 +114,13 @@ describe("the refusals, in the host's words", () => {
 
   it('refuses an agent older than the release the host needs', () => {
     const detection = agentDetection(
-      { path: '/usr/bin/agent', versionOutput: 'agent_runtimes: 1.10.10' },
+      { path: '/usr/bin/agent', versionOutput: 'agent_runtimes: 1.13.81' },
       DESKTOP_HOST,
     );
     expect(detection.ok).toBe(false);
     if (!detection.ok) {
       expect(detection.reason).toBe('too-old');
-      expect(detection.sentence).toContain('1.10.10');
+      expect(detection.sentence).toContain('1.13.81');
       expect(detection.sentence).toContain(
         `Datalayer Desktop needs ${AGENT_MIN_VERSION} or later`,
       );
@@ -150,14 +150,14 @@ describe("the refusals, in the host's words", () => {
       agentDetection(
         {
           path: '/usr/bin/agent',
-          versionOutput: 'Agent Runtimes Chat v1.10.11',
+          versionOutput: 'Agent Runtimes Chat v1.13.84',
         },
         DESKTOP_HOST,
       ),
-    ).toEqual({ ok: true, path: '/usr/bin/agent', version: '1.10.11' });
+    ).toEqual({ ok: true, path: '/usr/bin/agent', version: '1.13.84' });
     expect(
       agentDetection(
-        { path: '/usr/bin/agent', versionOutput: 'agent_runtimes: 1.11.0' },
+        { path: '/usr/bin/agent', versionOutput: 'agent_runtimes: 1.14.0' },
         VSCODE_HOST,
       ).ok,
     ).toBe(true);
@@ -165,9 +165,9 @@ describe("the refusals, in the host's words", () => {
 });
 
 describe('the port and the start', () => {
-  it('starts agent serve local: on loopback with a free port', () => {
+  it('starts agent run local: on loopback with a free port', () => {
     expect(AGENT_SERVE_ARGUMENTS).toEqual([
-      'serve',
+      'run',
       'local:',
       '--host',
       '127.0.0.1',
@@ -176,7 +176,7 @@ describe('the port and the start', () => {
     ]);
   });
 
-  it('reads the port from the lines agent serve writes', () => {
+  it('reads the port from the lines agent run writes', () => {
     expect(
       portOf(
         'INFO agent_runtimes.commands.serve Auto-selected free port 41231',

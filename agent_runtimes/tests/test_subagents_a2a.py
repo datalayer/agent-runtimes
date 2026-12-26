@@ -499,7 +499,12 @@ class TestEnsureAgent:
         calls: list[tuple[str, str]] = []
         listing = {
             "agents": [
-                {"id": "a2a-researcher", "name": "a2a-researcher", "transport": "a2a"}
+                {
+                    "id": "a2a-researcher",
+                    "name": "a2a-researcher",
+                    "transport": "a2a",
+                    "agent_spec_id": "researcher-a2a:0.0.1",
+                }
             ]
         }
         monkeypatch.setattr(
@@ -536,6 +541,7 @@ class TestEnsureAgent:
                     "id": "a2a-researcher",
                     "name": "a2a-researcher",
                     "transport": "vercel-ai",
+                    "agent_spec_id": "researcher-a2a",
                 }
             ]
         }
@@ -543,8 +549,9 @@ class TestEnsureAgent:
             agent_client.requests, "get", lambda url, **kw: self._Response(200, listing)
         )
 
-        def delete(url: str, **kw: Any) -> None:
+        def delete(url: str, **kw: Any) -> Any:
             calls.append(("delete", url))
+            return self._Response(204, None)
 
         def post(url: str, **kw: Any) -> Any:
             calls.append(("post", url))
@@ -566,6 +573,81 @@ class TestEnsureAgent:
             ("delete", "http://127.0.0.1:8765/api/v1/runtime-agents/a2a-researcher"),
             ("post", "http://127.0.0.1:8765/api/v1/runtime-agents"),
         ]
+
+    def _ensure(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        listings: list[dict[str, Any]],
+        deleted: int = 204,
+        made: int = 200,
+    ) -> tuple[Any, list[str]]:
+        """Ask for `writer` on a server that lists each of `listings` in turn, as `default`."""
+        from agent_runtimes.client import agent_client
+
+        calls: list[str] = []
+
+        def get(url: str, **kw: Any) -> Any:
+            agent = listings.pop(0) if listings else {}
+            return self._Response(200, {"agents": [agent] if agent else []})
+
+        def delete(url: str, **kw: Any) -> Any:
+            calls.append("delete")
+            return self._Response(deleted, None)
+
+        def post(url: str, **kw: Any) -> Any:
+            calls.append(f"post {kw['json']['agent_spec_id']}")
+            answer = self._Response(made, {"id": "default"})
+            answer.text = "Agent with ID 'default' already exists"
+            return answer
+
+        monkeypatch.setattr(agent_client.requests, "get", get)
+        monkeypatch.setattr(agent_client.requests, "delete", delete)
+        monkeypatch.setattr(agent_client.requests, "post", post)
+        try:
+            found: Any = agent_client.ensure_local_agent(
+                base_url="http://127.0.0.1:8765",
+                agent_name="default",
+                token="",
+                agent_spec_id="writer",
+            )
+        except RuntimeError as refused:
+            found = refused
+        return found, calls
+
+    @staticmethod
+    def _default(spec: str) -> dict[str, Any]:
+        return {
+            "id": "default",
+            "name": "default",
+            "transport": "vercel-ai",
+            "agent_spec_id": spec,
+        }
+
+    @pytest.mark.parametrize("spec", ["researcher", ""])
+    def test_an_agent_of_another_agentspec_is_replaced(
+        self, monkeypatch: pytest.MonkeyPatch, spec: str
+    ) -> None:
+        found, calls = self._ensure(monkeypatch, [self._default(spec)])
+        assert (found, calls) == ("default", ["delete", "post writer"])
+
+    def test_an_agent_of_another_agentspec_that_stays_is_never_used(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        found, calls = self._ensure(
+            monkeypatch, [self._default("researcher")], deleted=403
+        )
+        assert isinstance(found, RuntimeError) and calls == ["delete"]
+        assert "runs researcher on vercel-ai, not writer" in str(found)
+
+    def test_an_agent_made_meanwhile_is_kept_only_when_it_is_the_one_asked_for(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        found, _ = self._ensure(monkeypatch, [{}, self._default("writer")], made=409)
+        assert found == "default"
+        found, _ = self._ensure(
+            monkeypatch, [{}, self._default("researcher")], made=409
+        )
+        assert isinstance(found, RuntimeError)
 
 
 class TestWorker:

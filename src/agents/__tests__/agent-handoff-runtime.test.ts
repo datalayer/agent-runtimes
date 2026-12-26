@@ -87,7 +87,10 @@ describe('a session on Datalayer', () => {
     const sandbox = sandboxOf(config);
     expect(sandbox.target.peek()).toBe('datalayer');
     expect(sandbox.fixedTarget).toBe('datalayer');
-    for (const target of SANDBOX_TARGETS.filter(t => t !== 'datalayer')) {
+    // Jupyter is disabled everywhere, with its own reason (chat-gate.test.ts).
+    for (const target of SANDBOX_TARGETS.filter(
+      t => t !== 'datalayer' && t !== 'jupyter',
+    )) {
       expect(heldTargetReason(target, RELAY, sandbox.fixedTarget)).toBe(
         'This session runs on Datalayer: it cannot be moved from here.',
       );

@@ -24,9 +24,12 @@
  * what the agent is doing while a tool runs — the turn's `activity` — is said
  * there, and heard once as it starts.
  *
- * The workspace's chat is the conversation: on a page layout, its side panel
- * is opened and closed; where the conversation is always on screen, a click
- * takes the person to its composer.
+ * The workspace's chat is the conversation. A click opens its balloon with
+ * the chat's own composer standing in it — the same draft, attached files,
+ * send and stop, lent by the chat (`AgentChatTurn`'s `composer`) for as long
+ * as the balloon is open, then back where it stood. Without a composer to
+ * borrow, a click opens the page layout's side panel, or takes the person to
+ * the composer on the page.
  *
  * @module agents/plugins/assistant
  */
@@ -37,7 +40,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { definePlugin, signal } from '@datalayer/reactor';
 import { useContributions, useSignalValue } from '@datalayer/reactor/react';
 import { Text } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Card } from '@datalayer/primer-addons';
 import { useIAMStore } from '@datalayer/core/lib/state/substates/IAMState';
 import {
   pageLayoutPanelOpen,
@@ -93,7 +96,6 @@ import type {
   BalloonToolLine,
 } from '../../../chat/assistant/toolLine';
 import { useChatWords } from '../../../chat/ChatLanguage';
-import { useChatAvailability } from '../../../chat/base/ChatAvailability';
 
 export const AGENT_ASSISTANT_PLUGIN_NAME = '@datalayer/agent-plugin-assistant';
 
@@ -158,6 +160,9 @@ export function balloonHistoryOf(
   return items;
 }
 const NO_PRESENCE = signal<PresenceState>('idle');
+/* Read when no chat lends its composer. */
+const NO_COMPOSER = signal(false);
+const NO_RECALL = signal(0);
 
 /**
  * What the character acts out, from what the agent is doing as
@@ -269,8 +274,8 @@ function seen(element: HTMLElement): boolean {
  * view, when one is seen there (`focused`); `not-ready` while it cannot be
  * typed in yet (its runtime is still being assigned); `none` when there is
  * none it can reach — none on the page, or one out of sight in a frame or a
- * closed panel. Used when there is no workspace to send to: with one, a click
- * opens the balloon's own prompt.
+ * closed panel. Used when the chat lends no composer: with one, a click
+ * opens the balloon with that composer in it.
  */
 export function focusComposer(from?: HTMLElement | null): ComposerReach {
   const editable = ownComposer(from);
@@ -327,7 +332,11 @@ export function cornerBottomAbove(
 const COMPOSER_CHECK_MS = 400;
 
 /** `cornerBottomAbove`, read from the page while `enabled`. */
-function useCornerBottom(enabled: boolean, size: number): number {
+function useCornerBottom(
+  enabled: boolean,
+  size: number,
+  stageRef: RefObject<HTMLElement | null>,
+): number {
   const [bottom, setBottom] = useState(CORNER);
   useEffect(() => {
     if (!enabled) {
@@ -338,6 +347,8 @@ function useCornerBottom(enabled: boolean, size: number): number {
       const boxes = Array.from(
         document.querySelectorAll<HTMLElement>('[data-chat-composer]'),
       )
+        // Not the composer standing in its own balloon.
+        .filter(element => !stageRef.current?.contains(element))
         .map(element => element.getBoundingClientRect())
         .filter(box => box.width > 0 && box.height > 0);
       setBottom(
@@ -355,35 +366,8 @@ function useCornerBottom(enabled: boolean, size: number): number {
       window.clearInterval(timer);
       window.removeEventListener('resize', check);
     };
-  }, [enabled, size]);
+  }, [enabled, size, stageRef]);
   return bottom;
-}
-
-/** How often its composer is read for whether it takes words yet. */
-const READY_CHECK_MS = 500;
-
-/**
- * Whether its workspace's composer is there and cannot be typed in yet (its
- * runtime still being assigned): the balloon's prompt is then disabled, said
- * so. No composer at all is not that: the prompt sends through the
- * workspace, which holds a message until the chat is ready.
- */
-function useComposerNotReady(stageRef: RefObject<HTMLElement | null>): boolean {
-  const [notReady, setNotReady] = useState(false);
-  useEffect(() => {
-    const check = () => {
-      const editable = ownComposer(stageRef.current);
-      setNotReady(
-        !!editable &&
-          ((editable instanceof HTMLTextAreaElement && editable.disabled) ||
-            editable.getAttribute('contenteditable') === 'false'),
-      );
-    };
-    check();
-    const timer = window.setInterval(check, READY_CHECK_MS);
-    return () => window.clearInterval(timer);
-  }, [stageRef]);
-  return notReady;
 }
 
 export function AgentAssistant({
@@ -526,12 +510,27 @@ export function AgentAssistant({
   const drag = useViewportDrag(stageRef, { whole: true });
   // In its corner, above its own conversation's composer when that reaches
   // the corner (the conversation on the page, not in a panel).
-  const cornerBottom = useCornerBottom(!onPageLayout && !drag.position, SIZE);
-  // Its composer cannot take words yet: the balloon's prompt says so.
-  const notReady = useComposerNotReady(stageRef);
-  // Its host switched its conversation off (an agent paused, a model
-  // not served): the balloon's prompt is off too, with the host's reason.
-  const availability = useChatAvailability();
+  const cornerBottom = useCornerBottom(
+    !onPageLayout && !drag.position,
+    SIZE,
+    stageRef,
+  );
+  // The chat's composer, borrowed by the balloon while it is open: the
+  // composer itself says when it cannot take words yet, and why.
+  const composerLoan = turnEntries[0]?.value.composer;
+  const composerOffered = useSignalValue(composerLoan?.offered ?? NO_COMPOSER);
+  const composerRecalled = useSignalValue(composerLoan?.recalled ?? NO_RECALL);
+  const prompt = useMemo(
+    () =>
+      composerLoan && composerOffered
+        ? {
+            label: chatText.writeToMe,
+            onHost: composerLoan.lend,
+            closeKey: composerRecalled,
+          }
+        : undefined,
+    [composerLoan, composerOffered, composerRecalled, chatText.writeToMe],
+  );
   // Offered only when the agent decides: the runtime says it.
   const decide = useDecisionAsker(
     decisions?.serverUrl
@@ -549,7 +548,10 @@ export function AgentAssistant({
   if ('problem' in chosen) {
     // Not replaced by another: what was named is said, where it would stand.
     return (
-      <Box
+      <Card
+        border
+        shadow="medium"
+        variant="attention"
         role="status"
         data-assistant-problem={chosen.saidBy}
         position="fixed"
@@ -558,14 +560,9 @@ export function AgentAssistant({
         zIndex={1000}
         maxWidth={320}
         p={2}
-        borderRadius={2}
-        border="1px solid"
-        borderColor="attention.muted"
-        bg="attention.subtle"
-        boxShadow="shadow.medium"
       >
         <Text sx={{ fontSize: 1 }}>{chosen.problem}</Text>
-      </Box>
+      </Card>
     );
   }
 
@@ -619,11 +616,11 @@ export function AgentAssistant({
                     },
                   })
                 : withHistory({
-                    // A click opens its balloon with the caret in its
-                    // prompt; without a workspace to send to, it opens the
+                    // A click opens its balloon with the caret in the
+                    // chat's composer; without one to borrow, it opens the
                     // conversation (its panel on a page layout).
                     text:
-                      workspace?.submit || !onPageLayout
+                      prompt || !onPageLayout
                         ? chatText.clickToWrite
                         : chatText.clickToOpen,
                   });
@@ -645,25 +642,6 @@ export function AgentAssistant({
     }
     focusComposer(stageRef.current);
   };
-  // Its balloon's own prompt, sent as its composer sends.
-  const submit = workspace?.submit;
-  const prompt = submit
-    ? {
-        label: chatText.writeToMe,
-        send: chatText.send,
-        notReady: availability.disabled
-          ? (availability.disableReason ?? chatText.notReadyToWrite)
-          : notReady
-            ? chatText.notReadyToWrite
-            : undefined,
-        onSend: (message: string) => {
-          if (saying) {
-            setHeardId(saying.id);
-          }
-          void submit(message);
-        },
-      }
-    : undefined;
   const onDismiss = (next: AssistantAway) => {
     keepAway(next);
     setLeaving(true);

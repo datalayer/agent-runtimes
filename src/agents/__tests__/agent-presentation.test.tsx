@@ -173,7 +173,7 @@ describe('the Marketer’s presentation, from its spec', () => {
       screen.getByRole('link', { name: 'Poppy agents, in slides' }),
     );
     expect(navigate).toHaveBeenLastCalledWith(
-      '/visitors/decks/agents/poppy-agents',
+      '/visitors/decks/poppy/poppy-agents',
     );
   });
 
@@ -192,9 +192,7 @@ describe('the Marketer’s presentation, from its spec', () => {
     });
     expect(slides.querySelector('svg')).not.toBeNull();
     fireEvent.click(slides);
-    expect(open).toHaveBeenLastCalledWith(
-      '/visitors/decks/agents/poppy-agents',
-    );
+    expect(open).toHaveBeenLastCalledWith('/visitors/decks/poppy/poppy-agents');
     expect(navigate).not.toHaveBeenCalled();
     // Not the host's: navigated to.
     fireEvent.click(screen.getByRole('button', { name: /Start building/ }));

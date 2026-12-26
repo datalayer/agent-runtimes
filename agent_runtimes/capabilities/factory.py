@@ -490,7 +490,9 @@ def build_capabilities_from_agent_spec(
         if app_memory_key:
             from ..agents.memory import app_memory_capability
 
-            memory_capability = app_memory_capability(app_memory_key)
+            memory_capability = app_memory_capability(
+                app_memory_key, register_as=agent_id or ""
+            )
         else:
             memory_capability = build_memory_capability(
                 memory_type,
@@ -694,7 +696,12 @@ def build_default_choice_guardrails(
         if isinstance(capability, ToolsGuardrailCapability)
         for pattern in capability.config.tools_requiring_approval
     ]
+    from ..agents.enforcement import CodeRunning
+
     return [
+        # Every agent's turns are held while they run code: the runtime's
+        # sandbox is one for all its agents (`enforcement.code_runs`).
+        CodeRunning(agent_id=agent_id),
         SkillsGuardrailCapability(agent_id=agent_id),
         MCPToolsGuardrailCapability(
             agent_id=agent_id, requiring_approval=requiring_approval

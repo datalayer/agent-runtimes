@@ -39,7 +39,11 @@ from agent_runtimes.evals.remote.evals import (
     timestamp_slug,
     write_eval_reports,
 )
-from agent_runtimes.evals.remote.evaluators import evaluate_evalset
+from agent_runtimes.evals.remote.evaluators import (
+    evaluate_evalset,
+    require_executable_evaluators,
+)
+from agent_runtimes.evals.spec_schema import refuse_people
 from agent_runtimes.utils.agent_utils import teardown_agent_execution_resources
 
 DEFAULT_ENVIRONMENT_NAME = "ai-agents-env"
@@ -85,9 +89,14 @@ def resolve_evalset(
     loaded dict) through the service's import route — the one the wizard
     uses — or found by id.
 
-    Returns ``{evalset_id, evalset, imported, unsupported_evaluators}``. The
-    evaluators the platform cannot run are dropped by the import and named
-    here, so a benchmark never claims a grade it will not compute.
+    Returns ``{evalset_id, evalset, imported}``. A spec naming an evaluator
+    the platform cannot run, or a case ``equals_expected`` would grade with no
+    expected output, is refused here (:class:`UnexecutableEvaluatorError`)
+    before anything is imported, as the import route refuses it: a benchmark
+    never claims a grade it will not compute.
+
+    A benchmark with people is refused (`BenchmarkNeedsStage`) before anything
+    is created: it is played as a Stage.
     """
     spec: Optional[dict[str, Any]] = None
     if isinstance(spec_or_id, dict):
@@ -100,12 +109,22 @@ def resolve_evalset(
         evalset_id = str(spec_or_id).strip()
         if not evalset_id:
             raise ValueError("Provide an evalset spec file or an evalset id.")
+        refuse_people(
+            as_dict(
+                client.evals_export_eval(
+                    evalset_id,
+                    billing_entity_uid=billing_entity_uid,
+                    account_uid=account_uid,
+                )
+            )
+        )
         return {
             "evalset_id": evalset_id,
             "evalset": None,
             "imported": False,
-            "unsupported_evaluators": [],
         }
+    refuse_people(spec)
+    require_executable_evaluators(spec, source=str(spec.get("name") or "evalset spec"))
     if name:
         spec["name"] = str(name)
     payload = client.evals_import_eval(
@@ -120,18 +139,14 @@ def resolve_evalset(
         raise RuntimeError(
             f"Unable to import the evalset: {payload.get('message') or payload}"
         )
-    unsupported = [str(item) for item in (payload.get("unsupported_evaluators") or [])]
     if log is not None:
         log(
             f"Imported evalset: {evalset_id} ({evalset.get('name') or spec.get('name') or ''})"
         )
-        if unsupported:
-            log("Dropped evaluators the platform cannot run: " + ", ".join(unsupported))
     return {
         "evalset_id": evalset_id,
         "evalset": evalset,
         "imported": True,
-        "unsupported_evaluators": unsupported,
     }
 
 
@@ -533,6 +548,9 @@ def execute_evalset_spec(
     ValueError
         If ``agentspec_ids`` is empty, the spec has no cases, or
         ``execution_target`` is not ``cloud``/``local``.
+    UnexecutableEvaluatorError
+        If the spec names an evaluator the runner cannot execute (a
+        ``ValueError``), before the evalset is imported.
     RuntimeError
         If the platform returns an unexpected create response or a cloud
         runtime is missing its ingress/pod.
@@ -559,6 +577,9 @@ def execute_evalset_spec(
     cases = [item for item in (spec.get("cases") or []) if isinstance(item, dict)]
     if not cases:
         raise ValueError("Evalset spec has no cases; cannot execute real runs.")
+    # Before the evalset is imported or a run starts: an evaluator that
+    # cannot run would leave its cases passed unchecked.
+    require_executable_evaluators(spec, source=str(spec.get("name") or "evalset spec"))
 
     metadata_raw = spec.get("metadata")
     metadata = metadata_raw if isinstance(metadata_raw, dict) else {}

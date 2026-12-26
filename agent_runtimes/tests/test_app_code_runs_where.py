@@ -57,7 +57,7 @@ def test_a_spec_of_anybodys_own_runs_no_code_whatever_it_is_called() -> None:
     assert own.id == example.id and own.version != example.version
     assert sessions.code_of(own) is None
     # A spec of any other id runs no code at all.
-    assert sessions.code_of(AGENT_CATALOGUE["web-research"]) is None
+    assert sessions.code_of(AGENT_CATALOGUE["web-investigator"]) is None
 
 
 def test_the_loaders_a_service_imports_run_no_application_code(

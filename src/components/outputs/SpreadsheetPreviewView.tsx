@@ -19,7 +19,7 @@ import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
 import { Button, Text } from '@primer/react';
 import { DownloadIcon } from '@primer/octicons-react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import {
   CellsProvider,
   createCellsModel,
@@ -103,18 +103,18 @@ export function SpreadsheetPreviewView({
   const several = read.model.sheets.length > 1;
   return (
     <CellsProvider model={read.model}>
-      <Box
+      <Card
+        border
+        shadow="none"
         data-spreadsheet-preview-sheets={read.model.sheets.length}
-        border="1px solid"
         borderColor="border.muted"
-        borderRadius={2}
         overflow="hidden"
       >
         <Box height={height}>
           <Spreadsheet model={read.model} aria-label={`${name}, read-only`} />
         </Box>
         {several ? <SheetTabs aria-label={`The sheets of ${name}`} /> : null}
-      </Box>
+      </Card>
       <Box mt={1}>
         <Button
           size="small"

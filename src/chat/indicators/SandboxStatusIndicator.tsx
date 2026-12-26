@@ -22,7 +22,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import type {
   SandboxAggregateStatus,
   SandboxWsStatus,
@@ -266,7 +266,10 @@ export function SandboxStatusIndicator({
       </button>
 
       {isOverlayOpen && (
-        <Box
+        <Card
+          border
+          shadow="medium"
+          variant="overlay"
           role="tooltip"
           position="absolute"
           right={0}
@@ -274,14 +277,9 @@ export function SandboxStatusIndicator({
           minWidth={220}
           px={2}
           py={2}
-          borderRadius={2}
-          bg="canvas.overlay"
           color="fg.default"
           fontSize={0}
           lineHeight={1.5}
-          boxShadow="shadow.medium"
-          border="1px solid"
-          borderColor="border.default"
           zIndex={1000}
           fontFamily="mono"
           pointerEvents="none"
@@ -333,7 +331,7 @@ export function SandboxStatusIndicator({
               No sandbox configured for this agent.
             </Box>
           )}
-        </Box>
+        </Card>
       )}
     </Box>
   );

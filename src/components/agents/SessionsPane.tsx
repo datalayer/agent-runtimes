@@ -6,9 +6,11 @@
 /**
  * The sessions of one agent, beside its chat: *New* at the top, the live
  * sessions (title, turns, last activity, the address small), the current
- * one marked, each row with a menu — Rename, Fork, Export, Delete — and,
- * under their own heading, the **ended** ones, which open as a read-only
- * transcript with *Fork*.
+ * one marked, each row with a menu — Rename, Fork, Export, Delete, and
+ * Share when the host shares sessions — and, under their own heading, the
+ * **ended** ones, which open as a read-only transcript with *Fork*. A
+ * session another person shared with the reader says who shared it, and
+ * offers Export alone.
  *
  * Presentational: what it shows and the verbs it offers are given
  * (`useAgentSessions` feeds it). Rename is typed in the row; Delete asks in
@@ -33,6 +35,7 @@ import {
   CheckIcon,
   GitBranchIcon,
   KebabHorizontalIcon,
+  PeopleIcon,
   PlusIcon,
 } from '@primer/octicons-react';
 import { Box } from '@datalayer/primer-addons';
@@ -57,6 +60,17 @@ export const SESSIONS_PANE_WORDS = {
     'A new conversation that starts from this one; this one goes on as it was',
   export: 'Export',
   exportHint: 'The whole conversation as a JSON file',
+  share: 'Share',
+  shareHint:
+    'Choose who among the agent’s collaborators reads it, and who writes in it',
+  channels: 'Channels',
+  channelsHint:
+    'Make a Slack channel part of it: what is asked of the agent there is a turn of this session',
+  sharedBy: (who: string): string =>
+    who ? `Shared by ${who}` : 'Shared with you',
+  /** What a session shared with the reader lets them do, after who shared it. */
+  sharedTo: (level: string | undefined): string =>
+    level === 'execute' ? 'to read and write' : 'to read',
   delete: 'Delete',
   deleteAsk:
     'Delete this conversation for good? Its export is handed to you first.',
@@ -87,6 +101,17 @@ export type SessionsPaneProps = {
   onFork: (uid: string) => void;
   onDelete: (uid: string) => void;
   onExport: (uid: string) => void;
+  /**
+   * Share a session: *Share* is offered on every session but the ones
+   * shared with the reader. Left out, nothing is shared from here.
+   */
+  onShare?: (uid: string) => void;
+  /**
+   * A session's channels (a Slack channel that is part of it): *Channels*
+   * is offered on every session the reader writes in. Left out, no channel
+   * is declared from here.
+   */
+  onChannels?: (uid: string) => void;
   onOpenEnded?: (address: string) => void;
   onForkEnded?: (address: string) => void;
   /** Something is being asked of the runtime. */
@@ -152,6 +177,8 @@ function LiveRow({
   onFork,
   onDelete,
   onExport,
+  onShare,
+  onChannels,
 }: {
   session: AgentSessionInfo;
   current: boolean;
@@ -162,7 +189,11 @@ function LiveRow({
   onFork: (uid: string) => void;
   onDelete: (uid: string) => void;
   onExport: (uid: string) => void;
+  onShare?: (uid: string) => void;
+  onChannels?: (uid: string) => void;
 }): JSX.Element {
+  // Another person's, shared with the reader: read and written in, nothing else.
+  const shared = session.shared === true;
   const [renaming, setRenaming] = useState(false);
   const [title, setTitle] = useState(session.title);
   const [deleting, setDeleting] = useState(false);
@@ -174,6 +205,7 @@ function LiveRow({
       as="li"
       data-session-row={session.sessionUid}
       data-session-current={current ? '' : undefined}
+      data-session-shared={shared ? '' : undefined}
       aria-current={current ? 'true' : undefined}
       display="flex"
       flexDirection="column"
@@ -262,6 +294,27 @@ function LiveRow({
               </>
             ) : null}
           </Text>
+          {shared ? (
+            <Text
+              as="span"
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1,
+                fontSize: 0,
+                color: 'fg.muted',
+              }}
+              data-session-shared-by={session.sharedByUid ?? ''}
+            >
+              <PeopleIcon size={12} />
+              {words.sharedBy(
+                session.sharedByName || session.sharedByUid || '',
+              )}{' '}
+              <span data-session-shared-level={session.sharedLevel ?? 'view'}>
+                {words.sharedTo(session.sharedLevel)}
+              </span>
+            </Text>
+          ) : null}
           <Address address={session.address} />
         </Box>
         <ActionMenu>
@@ -276,25 +329,51 @@ function LiveRow({
           </ActionMenu.Anchor>
           <ActionMenu.Overlay width="small">
             <ActionList>
-              <ActionList.Item
-                // After the menu has closed and given the focus back: the
-                // input takes it then, and keeps it.
-                onSelect={() => {
-                  window.setTimeout(() => setRenaming(true), 0);
-                }}
-                data-session-action="rename"
-              >
-                {words.rename}
-              </ActionList.Item>
-              <ActionList.Item
-                onSelect={() => onFork(session.sessionUid)}
-                data-session-action="fork"
-              >
-                {words.fork}
-                <ActionList.Description variant="block">
-                  {words.forkHint}
-                </ActionList.Description>
-              </ActionList.Item>
+              {shared ? null : (
+                <ActionList.Item
+                  // After the menu has closed and given the focus back: the
+                  // input takes it then, and keeps it.
+                  onSelect={() => {
+                    window.setTimeout(() => setRenaming(true), 0);
+                  }}
+                  data-session-action="rename"
+                >
+                  {words.rename}
+                </ActionList.Item>
+              )}
+              {shared ? null : (
+                <ActionList.Item
+                  onSelect={() => onFork(session.sessionUid)}
+                  data-session-action="fork"
+                >
+                  {words.fork}
+                  <ActionList.Description variant="block">
+                    {words.forkHint}
+                  </ActionList.Description>
+                </ActionList.Item>
+              )}
+              {onShare && !shared ? (
+                <ActionList.Item
+                  onSelect={() => onShare(session.sessionUid)}
+                  data-session-action="share"
+                >
+                  {words.share}
+                  <ActionList.Description variant="block">
+                    {words.shareHint}
+                  </ActionList.Description>
+                </ActionList.Item>
+              ) : null}
+              {onChannels && (!shared || session.sharedLevel === 'execute') ? (
+                <ActionList.Item
+                  onSelect={() => onChannels(session.sessionUid)}
+                  data-session-action="channels"
+                >
+                  {words.channels}
+                  <ActionList.Description variant="block">
+                    {words.channelsHint}
+                  </ActionList.Description>
+                </ActionList.Item>
+              ) : null}
               <ActionList.Item
                 onSelect={() => onExport(session.sessionUid)}
                 data-session-action="export"
@@ -304,14 +383,16 @@ function LiveRow({
                   {words.exportHint}
                 </ActionList.Description>
               </ActionList.Item>
-              <ActionList.Divider />
-              <ActionList.Item
-                variant="danger"
-                onSelect={() => setDeleting(true)}
-                data-session-action="delete"
-              >
-                {words.delete}
-              </ActionList.Item>
+              {shared ? null : <ActionList.Divider />}
+              {shared ? null : (
+                <ActionList.Item
+                  variant="danger"
+                  onSelect={() => setDeleting(true)}
+                  data-session-action="delete"
+                >
+                  {words.delete}
+                </ActionList.Item>
+              )}
             </ActionList>
           </ActionMenu.Overlay>
         </ActionMenu>
@@ -447,8 +528,9 @@ function EndedRow({
 
 /**
  * The sessions of one agent beside its chat: New, the live ones with the
- * current marked, each with Rename, Fork, Export and Delete; the ended ones
- * under their heading, read only, with Fork.
+ * current marked, each with Rename, Fork, Export and Delete (and Share when
+ * `onShare` is given); the ended ones under their heading, read only, with
+ * Fork.
  */
 export function SessionsPane({
   sessions,
@@ -461,6 +543,8 @@ export function SessionsPane({
   onFork,
   onDelete,
   onExport,
+  onShare,
+  onChannels,
   onOpenEnded,
   onForkEnded,
   busy = false,
@@ -541,6 +625,8 @@ export function SessionsPane({
               onFork={onFork}
               onDelete={onDelete}
               onExport={onExport}
+              onShare={onShare}
+              onChannels={onChannels}
             />
           ))}
         </Box>

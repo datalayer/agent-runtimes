@@ -18,7 +18,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any, Callable, Union
 
-from .base import BaseMemoryBackend
+from .base import BaseMemoryBackend, session_of, sessions_of
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +29,8 @@ class Mem0Backend(BaseMemoryBackend):
     Stored memories are keyed by the composite ``(user_id, agent_id)``: the
     user (personal account) is the ownership boundary that memories never
     cross, and the agent uid namespaces memories per agent within that user.
+    Each is kept in the session it was made in, as mem0's ``run_id``, and a
+    session searches its own only.
 
     Parameters
     ----------
@@ -99,19 +101,27 @@ class Mem0Backend(BaseMemoryBackend):
         )
         return self._memory
 
-    def _scope(self) -> dict[str, Any]:
-        """The memories this backend reads and writes: its user's, of its agent."""
+    def _scope(self, session_id: str | None = None) -> dict[str, Any]:
+        """The memories this backend reads and writes: its user's, of its agent, of a session.
+
+        mem0 calls a session a run (``run_id``); ``None`` is every session's.
+        """
         scope: dict[str, Any] = {"user_id": self.user_id}
         if self.agent_id:
             scope["agent_id"] = self.agent_id
+        if session_id is not None:
+            scope["run_id"] = session_id
         return scope
 
     async def add(
         self,
         messages: list[dict],
         metadata: dict[str, Any] | None = None,
+        *,
+        session: str,
     ) -> None:
-        """Add messages to Mem0 memory."""
+        """Add messages to Mem0 memory, in a session."""
+        session_id = session_of(session)
         memory = self._ensure_initialized()
         scoped_metadata: dict[str, Any] = dict(metadata or {})
         scoped_metadata.setdefault("scope", "agent" if self.agent_id else "user")
@@ -120,7 +130,7 @@ class Mem0Backend(BaseMemoryBackend):
             messages,
             metadata=scoped_metadata,
             infer=self.infer,
-            **self._scope(),
+            **self._scope(session_id),
         )
         logger.debug("Added %d messages to Mem0 (user=%s)", len(messages), self.user_id)
 
@@ -128,23 +138,30 @@ class Mem0Backend(BaseMemoryBackend):
         self,
         query: str,
         limit: int = 10,
+        *,
+        session: str | None,
     ) -> list[dict[str, Any]]:
-        """Search Mem0 memory for relevant entries.
+        """Search Mem0 memory of a session for relevant entries.
 
         Mem0 2.x takes who the memories are of as ``filters``, never as
         arguments of their own: it refuses ``user_id`` and ``agent_id`` there.
         """
         memory = self._ensure_initialized()
         results = await asyncio.to_thread(
-            memory.search, query, top_k=limit, filters=self._scope()
+            memory.search,
+            query,
+            top_k=limit,
+            filters=self._scope(sessions_of(session)),
         )
         return [_normalized(item) for item in _results_of(results)]
 
-    async def list_all(self, limit: int = 50) -> list[dict[str, Any]]:
-        """Every memory of the user and agent, newest first, up to ``limit``."""
+    async def list_all(
+        self, limit: int = 50, *, session: str | None = None
+    ) -> list[dict[str, Any]]:
+        """Every memory of the user and agent (of a session), newest first, up to ``limit``."""
         memory = self._ensure_initialized()
         results = await asyncio.to_thread(
-            memory.get_all, filters=self._scope(), top_k=limit
+            memory.get_all, filters=self._scope(sessions_of(session)), top_k=limit
         )
         listed = [_normalized(item) for item in _results_of(results)]
         return sorted(listed, key=lambda entry: entry["created_at"] or "", reverse=True)
@@ -188,13 +205,14 @@ class Mem0Backend(BaseMemoryBackend):
         await asyncio.to_thread(memory.update, memory_id, text, metadata=metadata)
         return _normalized(await asyncio.to_thread(memory.get, memory_id))
 
-    async def forget_all(self, batch: int = 500) -> int:
-        """Delete every memory of the user and agent; answers how many."""
+    async def forget_all(self, batch: int = 500, *, session: str | None = None) -> int:
+        """Delete every memory of the user and agent (of a session); answers how many."""
         memory = self._ensure_initialized()
+        scope = self._scope(sessions_of(session))
         forgotten = 0
         while True:
             results = await asyncio.to_thread(
-                memory.get_all, filters=self._scope(), top_k=batch
+                memory.get_all, filters=scope, top_k=batch
             )
             ids = [
                 str(item.get("id")) for item in _results_of(results) if item.get("id")
@@ -225,6 +243,7 @@ def _normalized(item: dict[str, Any]) -> dict[str, Any]:
         "content": item.get("memory", item.get("content", "")),
         "score": item.get("score") or 0.0,
         "metadata": item.get("metadata") or {},
+        "session_id": item.get("run_id"),
         "created_at": item.get("created_at"),
         "updated_at": item.get("updated_at"),
     }

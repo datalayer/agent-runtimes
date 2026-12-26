@@ -1,0 +1,48 @@
+---
+title: Publish, publications and the leaderboard
+---
+
+# Publish, publications and the leaderboard
+
+Two things are published of a benchmark, and they do different jobs.
+
+- **The benchmark itself** (`agent benchmarks publish <id>`): its definition,
+  and an imported benchmark's source read-only, become readable by anybody,
+  in the Library. `unpublish` takes them back. Nothing of its results is
+  published this way.
+- **A publication package** (`agent benchmarks publications create <id>`):
+  the immutable snapshot of everything the numbers depend on, the version of
+  the benchmark, the launches whose results are published, a report, and the
+  comments and decisions selected. A package cannot be edited, and
+  withdrawing it (`publications rm <id> <package>`) takes it out of the
+  Library without changing what it holds.
+
+## The leaderboard counts packages only
+
+`agent benchmarks leaderboard <id>` lists the subjects that ran a published
+benchmark, best first. Only runs inside a published package are counted: a
+leaderboard of whatever runs the owner happens to have could not be checked
+by anybody. Each row names the package its best run came from.
+
+```bash
+agent benchmarks publish <id>
+agent benchmarks publications create <id> --launch <launch> --note "December run"
+agent benchmarks leaderboard <id>
+```
+
+## What refuses a package
+
+A package that would name a secret, cite source data that is not public,
+carry a prompt marked restricted or publish a report nobody approved is
+refused, with each reason, and nothing is written:
+
+```text
+422: This package cannot be published. secret: names OPENAI_KEY
+```
+
+## Taking a published benchmark
+
+Anybody can take a published benchmark into their own account:
+`agent benchmarks clone <id>` makes a private copy to change (a fork), and
+`clone <id> --compare` one to run against their own agent. The Library
+counts both.

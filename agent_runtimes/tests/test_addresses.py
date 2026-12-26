@@ -300,14 +300,19 @@ def test_the_policy_is_the_deployments_or_the_configurations(
         {
             "visibility": "private",
             "owner": {"uid": "o"},
-            "allowed": [{"uid": "a", "handle": "ann"}],
+            "allowed": [
+                {"uid": "a", "handle": "ann", "level": "execute"},
+                {"uid": "v", "handle": "vic", "level": "view"},
+            ],
+            "groups": ["team-1"],
         }
     )
     assert (policy.visibility, policy.owner_uid, policy.allowed) == (
         "private",
         "o",
-        frozenset({"a"}),
+        frozenset({"a", "v"}),
     )
+    assert (policy.level("v"), policy.groups) == ("view", frozenset({"team-1"}))
     monkeypatch.delenv("AGENT_RUNTIMES_ADDRESS_VISIBILITY", raising=False)
     assert policy_from_environment().visibility == "private"
     monkeypatch.setenv("AGENT_RUNTIMES_ADDRESS_VISIBILITY", "public")
@@ -418,7 +423,7 @@ async def test_the_mcp_server_lists_one_tool_per_operation_and_answers_a_call() 
     async with served(mcp_app(addressed(Answers({"total": 9})))) as url:
         async with connected(f"{url}/mcp") as session:
             tools = {tool.name: tool for tool in (await session.list_tools()).tools}
-            assert set(tools) == {"getProduct", "quote"}
+            assert set(tools) == {"getProduct", "quote", "report_outcome"}
             assert tools["quote"].input_schema["required"] == ["items"]
             assert tools["quote"].output_schema["required"] == ["total"]
             assert "The total of a basket" in (tools["quote"].description or "")
@@ -759,14 +764,14 @@ def test_serve_mode_needs_an_application() -> None:
 
     from agent_runtimes.__main__ import app
 
-    result = CliRunner().invoke(app, ["serve", "local:", "--mode", "mcp"])
+    result = CliRunner().invoke(app, ["run", "local:", "--mode", "mcp"])
     assert result.exit_code == 1
     result = CliRunner().invoke(
-        app, ["serve", "local:", "--mode", "nope", "--agent", "x"]
+        app, ["run", "local:", "--mode", "nope", "--agent", "x"]
     )
     assert result.exit_code == 1
-    # A mode serves on this machine: refused for Datalayer (bare serve).
-    result = CliRunner().invoke(app, ["serve", "--mode", "mcp", "--agent", "x"])
+    # A mode serves on this machine: refused for Datalayer (bare run).
+    result = CliRunner().invoke(app, ["run", "--mode", "mcp", "--agent", "x"])
     assert result.exit_code == 2
 
 
@@ -1154,7 +1159,17 @@ def test_the_agent_host_serves_the_a2a_card_its_application_serves_at_its_own_ur
 
     async def card(_: Any) -> JSONResponse:
         return JSONResponse(
-            {"name": "Shop", "url": "http://inside/api/v1/a2a/agents/shop-agent"}
+            {
+                "name": "Shop",
+                "url": "http://inside/api/v1/a2a/agents/shop-agent",
+                "supportedInterfaces": [
+                    {
+                        "protocolBinding": "JSONRPC",
+                        "url": "https://elsewhere.test/deployments/at/shop/a2a/",
+                        "protocolVersion": "1.0",
+                    }
+                ],
+            }
         )
 
     served = Starlette(routes=[Route("/.well-known/agent-card.json", card)])
@@ -1165,7 +1180,18 @@ def test_the_agent_host_serves_the_a2a_card_its_application_serves_at_its_own_ur
     said = client.get(
         "/.well-known/agent-card.json", headers={"host": "shop.agent.datalayer.ai"}
     ).json()
-    assert said == {"name": "Shop", "url": "https://shop.agent.datalayer.ai/a2a/"}
+    # Its ``url`` and the interface an A2A 1.0 client calls: both this host's.
+    assert said == {
+        "name": "Shop",
+        "url": "https://shop.agent.datalayer.ai/a2a/",
+        "supportedInterfaces": [
+            {
+                "protocolBinding": "JSONRPC",
+                "url": "https://shop.agent.datalayer.ai/a2a/",
+                "protocolVersion": "1.0",
+            }
+        ],
+    }
 
 
 # --- a company's MCP server is an OAuth protected resource (PAP 1.0 §4.5, §7) -----------
@@ -1470,6 +1496,7 @@ async def test_a_public_companys_mcp_server_stays_open_to_anybody() -> None:
             assert {tool.name for tool in (await session.list_tools()).tools} == {
                 "getProduct",
                 "quote",
+                "report_outcome",
             }
             answer = await session.call_tool("quote", {"items": [1, 2]})
             assert answer.structured_content == {"total": 3}
@@ -1589,6 +1616,7 @@ async def test_another_mcp_client_calls_what_its_scopes_allow_as_the_person() ->
             assert {tool.name for tool in (await session.list_tools()).tools} == {
                 "getProduct",
                 "quote",
+                "report_outcome",
             }
             answer = await session.call_tool("getProduct", {"product_id": 7})
             assert answer.is_error is not True

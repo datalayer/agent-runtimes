@@ -20,7 +20,7 @@
 import type { JSX } from 'react';
 import { useEffect, useRef } from 'react';
 import { Button, IconButton, Text } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { XIcon } from '@primer/octicons-react';
 import type { BalloonApproval } from './state';
 import { useChatWords } from '../ChatLanguage';
@@ -168,13 +168,13 @@ export function BalloonApprovalMessage({
       py={2}
       display="flex"
     >
-      <Box
+      <Card
+        border
+        shadow="none"
+        variant="attention"
         maxWidth="90%"
         px={3}
         py={2}
-        bg="attention.subtle"
-        border="1px solid"
-        borderColor="attention.muted"
         borderRadius="var(--theme-radius-bubble, 16px)"
         fontSize={1}
       >
@@ -211,7 +211,7 @@ export function BalloonApprovalMessage({
             </Text>
           ) : null}
         </Box>
-      </Box>
+      </Card>
     </Box>
   );
 }

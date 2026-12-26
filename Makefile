@@ -334,7 +334,7 @@ agent-node-dist: ## agent-node-dist – run a real Agent Node (Python server + b
 	$(EXAMPLE_LOCAL_ENV) \
 	AGENT_RUNTIMES_NODE=true \
 	AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE=$${AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE:-datalayer} \
-		python -m agent_runtimes serve local: --node --host 0.0.0.0 --port 8765 --log-level info
+		python -m agent_runtimes run local: --node --host 0.0.0.0 --port 8765 --log-level info
 
 agent-notebook: # agent-notebook - open agent-notebook.html with vite dev server
 	$(BEDROCK_ENV) npm run start:agent-notebook
@@ -352,7 +352,7 @@ jupyter-server: # jupyter-server
 	npm run jupyter:start
 
 agent-serve: # agent-server
-	@$(BEDROCK_ENV) agent-runtimes serve local:$(AGENT_SERVE_ID) \
+	@$(BEDROCK_ENV) agent-runtimes run local:$(AGENT_SERVE_ID) \
 	  --agent-name $(AGENT_SERVE_NAME) \
 	  --protocol $(AGENT_SERVE_PROTOCOL) \
 	  --mcp-servers tavily \
@@ -470,6 +470,9 @@ specs-clone: ## clone/update agentspecs repository
 
 specs-generate: ## generate all Python and TypeScript specs from YAML
 	$(call step,Generating agent specifications: the run views, the agent catalogue and the action classes)
+	python scripts/codegen/generate_spec_yaml.py \
+	  --specs-dir $(AGENTSPECS_DIR)/agentspecs \
+	  --typescript-output-dir src/specs/yaml
 	python scripts/codegen/generate_agents.py \
 	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/agents \
 	  --python-output agent_runtimes/specs/agents.py \
@@ -542,14 +545,10 @@ specs-generate: ## generate all Python and TypeScript specs from YAML
 	  --python-output agent_runtimes/specs/protocols.py \
 	  --typescript-output src/specs/protocols.ts
 	$(call step,Generating Frame specifications)
-	@if [ -d "$(AGENTSPECS_DIR)/agentspecs/frames" ]; then \
-	  python scripts/codegen/generate_frames.py \
-	    --specs-dir $(AGENTSPECS_DIR)/agentspecs/frames \
-	    --python-output agent_runtimes/specs/frames.py \
-	    --typescript-output src/specs/frames.ts; \
-	else \
-	  echo "Skipping Frame specifications: $(AGENTSPECS_DIR)/agentspecs/frames not found (agentspecs < 0.0.12)"; \
-	fi
+	python scripts/codegen/generate_frames.py \
+	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/frames \
+	  --python-output agent_runtimes/specs/frames.py \
+	  --typescript-output src/specs/frames.ts
 	$(call step,Generating harness specifications)
 	python scripts/codegen/generate_harnesses.py \
 	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/harnesses \
@@ -710,7 +709,7 @@ specs-generate: ## generate all Python and TypeScript specs from YAML
 
 specs-format: ## format generated specs and refresh MCP catalogs
 	$(call step,Formatting generated Python with ruff)
-	ruff check --select I --fix $(RUFF_TARGETS)
+	ruff check --select I,F401 --fix $(RUFF_TARGETS)
 	ruff format $(RUFF_TARGETS)
 	$(call step,Formatting generated TypeScript with prettier)
 	npm run format

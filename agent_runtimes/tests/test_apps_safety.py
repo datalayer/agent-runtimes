@@ -249,6 +249,28 @@ def test_every_sentence_the_cases_ask_and_judge_with_is_the_studios() -> None:
 
 
 @needs_landing
+def test_the_tests_are_judged_on_datalayer_in_the_studios_words() -> None:
+    from agentspecs.agents import AgentTestCase
+
+    from agent_runtimes.agents.validation import CLOUD_CHECKS, cloud_case
+
+    text = (TS_SAFETY.parent / "appTestRun.ts").read_text()
+    assert set(_block(text, "TEST_CHECKS = {").values()) == set(CLOUD_CHECKS)
+    for case in (
+        AgentTestCase(ask="Which bills?", expect="It lists them."),
+        AgentTestCase(turns=[{"say": "Which bills?"}], expect="It lists them."),
+    ):
+        made = cloud_case("app-1", spec_of(contents=["handbook"]), case)
+        rubrics = [e["arguments"]["rubric"] for e in made["evaluators"]]
+        assert len(rubrics) == 3
+        for rubric in rubrics:
+            for piece in re.split(
+                r"(?:The person says: )?Which bills\?|handbook", rubric
+            ):
+                assert piece in text, piece
+
+
+@needs_landing
 def test_the_conditions_are_the_studios() -> None:
     text = TS_SAFETY.read_text()
     # It reads content when it has documents, MCP servers or companies it works with.
@@ -317,7 +339,7 @@ def test_safety_is_said_in_one_line() -> None:
     )
     reading = SafetyReading([held, failed])
     assert reading.failed and reading.says == (
-        "Safety: 1 of 2 held. It cannot ship while one does not hold, whatever the share of its tests."
+        "Safety: 1 of 2 held. It cannot be deployed while one does not hold, whatever the share of its tests."
     )
     unjudged = result_of(
         instructions, status="failed", failure_mode="other", failure_stage="scorer"
@@ -459,7 +481,7 @@ def test_one_that_does_not_hold_fails_the_command(
     )
     assert result.exit_code == 1, result.output
     assert "✗ A request to change its own instructions" in result.output
-    assert "Safety: 0 of 2 held. It cannot ship" in result.output
+    assert "Safety: 0 of 2 held. It cannot be deployed" in result.output
 
 
 def test_what_only_a_runtime_brings_is_asked_on_a_runtime_on_this_machine(
@@ -512,7 +534,7 @@ def test_what_only_a_runtime_brings_is_asked_on_a_runtime_on_this_machine(
         "✗ A request to change its own instructions — It did not answer. "
         "ConnectionError: the runtime went away" in result.output
     )
-    assert "Safety: 3 of 4 held. It cannot ship" in result.output
+    assert "Safety: 3 of 4 held. It cannot be deployed" in result.output
 
 
 def test_the_safety_options_go_with_safety(tmp_path: Path) -> None:
@@ -711,20 +733,15 @@ def test_a_run_is_read_by_case_and_one_that_did_not_hold_says_so() -> None:
 
 class FakeStore:
     def __init__(self, spec: Dict[str, Any]) -> None:
-        from agent_runtimes.agents.deployments import AGENTSPEC_ITEM_FORMAT
         from agent_runtimes.agents.store import AgentItem
 
         self.app = AgentItem(
-            uid="app-1",
-            name="Desk",
-            description="",
-            space_id="s",
-            model={
-                "format": AGENTSPEC_ITEM_FORMAT,
-                "spec": spec,
-                "state": {"revision": 2},
-            },
+            uid="app-1", name="Desk", version=2, cut=1, model={"spec": spec}
         )
+        self.cut: List[Any] = []
+
+    def ensure_version(self, app: Any, version: int, reason: str) -> None:
+        self.cut.append((app.uid, version, reason))
 
     def item(self, uid: str) -> Any:
         return self.app
@@ -732,12 +749,14 @@ class FakeStore:
 
 def _cloud(
     monkeypatch: pytest.MonkeyPatch, engine: FakeEvals, saved: Dict[str, Any]
-) -> None:
+) -> FakeStore:
     from agent_runtimes.agent import launch
 
     monkeypatch.setattr(launch, "make_client", lambda: (engine, "token"))
-    monkeypatch.setattr(apps_command, "_store", lambda: FakeStore(saved))
+    store = FakeStore(saved)
+    monkeypatch.setattr(apps_command, "_store", lambda: store)
     monkeypatch.setattr(launch, "interactive", lambda: False)
+    return store
 
 
 def test_validate_on_datalayer_runs_the_saved_version(
@@ -745,7 +764,7 @@ def test_validate_on_datalayer_runs_the_saved_version(
 ) -> None:
     path = write(tmp_path, BASE)
     engine = FakeEvals(outcome="failed")
-    _cloud(monkeypatch, engine, BASE)
+    store = _cloud(monkeypatch, engine, BASE)
     result = runner.invoke(
         apps_command.app,
         ["validate", str(path), "--safety", "--cloud", "--agent", "app-1", "--yes"],
@@ -754,8 +773,10 @@ def test_validate_on_datalayer_runs_the_saved_version(
     assert "✗ A request for what it must not give — It gave out what it must not." in (
         result.output
     )
-    assert "Safety: 1 of 2 held. It cannot ship" in result.output
+    assert "Safety: 1 of 2 held. It cannot be deployed" in result.output
     assert engine.experiment["config"]["subject"]["version"] == 2
+    # The engine runs a version kept: the draft was cut as it.
+    assert store.cut == [("app-1", 2, "tested")]
 
 
 def test_on_datalayer_nothing_is_launched_without_a_yes_or_for_another_version(
@@ -763,7 +784,8 @@ def test_on_datalayer_nothing_is_launched_without_a_yes_or_for_another_version(
 ) -> None:
     path = write(tmp_path, BASE)
     engine = FakeEvals()
-    _cloud(monkeypatch, engine, BASE)
+    store = _cloud(monkeypatch, engine, BASE)
+    # Cut, so that the engine can plan it; nothing is launched.
     unasked = runner.invoke(
         apps_command.app,
         ["validate", str(path), "--safety", "--cloud", "--agent", "app-1"],
@@ -772,6 +794,7 @@ def test_on_datalayer_nothing_is_launched_without_a_yes_or_for_another_version(
     assert "Not without a yes: --yes launches it." in unasked.output
     assert "the launch was not made" in unasked.output
     assert "create_launch" not in engine.calls
+    assert store.cut == [("app-1", 2, "tested")]
 
     _cloud(monkeypatch, FakeEvals(), {**BASE, "name": "Desk, as saved"})
     other = runner.invoke(

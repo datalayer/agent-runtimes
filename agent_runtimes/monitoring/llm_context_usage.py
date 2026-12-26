@@ -94,6 +94,14 @@ class LLMContextUsageCapability(AbstractCapability[Any]):
         except Exception:
             all_messages = list(ctx.messages)
         tool_names = self._extract_tool_names(all_messages)
+        # The person's message of a session's turn is its poster's
+        # (`sessions.authors`): stamped before the context snapshot reads it.
+        try:
+            from agent_runtimes.sessions.authors import stamp_asked
+
+            stamp_asked(result.new_messages())
+        except AttributeError:
+            pass
 
         tracker.update_usage(
             agent_id=self.agent_id,

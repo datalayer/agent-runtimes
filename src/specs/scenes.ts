@@ -438,7 +438,7 @@ export const CODING_AGENT_BEHIND_THE_SHIELD_SCENE_0_0_1: SceneSpec = {
   live: '',
   setup: ["The memory 'ephemeral' is not enabled."],
   played: {
-    at: '2026-10-30T06:00:14+00:00',
+    at: '2026-12-15T18:30:33+00:00',
     where: 'on Datalayer',
     passed: true,
     says: 'Rehearsal: 2 of 2 beats passed. The scene is Live.',
@@ -447,16 +447,16 @@ export const CODING_AGENT_BEHIND_THE_SHIELD_SCENE_0_0_1: SceneSpec = {
         beat: 'explain-a-file',
         state: 'passed',
         says: '',
-        seconds: 18.51475361300072,
+        seconds: 14.349428217014065,
       },
       {
         beat: 'try-an-edit',
         state: 'passed',
         says: '',
-        seconds: 6.578561589999481,
+        seconds: 6.03178463401855,
       },
     ],
-    runtime: '1.5.80',
+    runtime: '1.13.34',
   },
 };
 
@@ -829,7 +829,7 @@ export const DISASTER_ASSESSMENT_SCENE_0_0_1: SceneSpec = {
         line: 'Tell me what happened; I ask the specialists and report.',
       },
       brief:
-        "Take the event and ask one specialist at a time, never both at once, waiting for each answer before you ask the next: the Disaster Assessor for the area affected and the damage and for what the archive holds around the event, day by day, and then, only if the request asks what changed on the ground between two dates, the Change Detector. A cue that asks only which imagery shows what changed is the Change Detector's alone: ask it, and not the Disaster Assessor. Report what they answer without adding to it. Do not question the audience first: a cue is the whole of what it says, and nobody is standing there to answer you back. A cue that says no date is yours to fill with the most recent one the imagery has, and a cue that says no place with the area the event names; ask the specialists with what you assumed, and say in your answer what you assumed. A cue that asks to send something is the Disaster Assessor's: tell it what is to be sent and to whom, so that it shows the sending as a choice to approve, and never ask the audience to confirm it yourself.",
+        "Take the event and ask one specialist at a time, never both at once, waiting for each answer before you ask the next: the Disaster Assessor for the area affected and the damage and for what the archive holds around the event, day by day, and then, only if the request asks what changed on the ground between two dates, the Change Detector. A cue that asks only which imagery shows what changed is the Change Detector's alone: ask it, and not the Disaster Assessor. Report what they answer without adding to it. Do not question the audience first: a cue is the whole of what it says, and nobody is standing there to answer you back. A cue that says no date is yours to fill with the most recent one the imagery has, and a cue that says no place with the area the event names; ask the specialists with what you assumed, and say in your answer what you assumed. A cue that asks to send something is the Disaster Assessor's: tell it what is to be sent and to whom, so that it shows the sending as a choice to approve, and never ask the audience to confirm it yourself. An assessment to send is of an event this conversation already named: give the Disaster Assessor that event's place and its date as they were said (the Valencia flood is of 29 October 2024), never the most recent date the imagery has.",
       overrides: {},
     },
     {
@@ -1256,7 +1256,7 @@ export const MONTH_END_CLOSE_SCENE_0_0_1: SceneSpec = {
   cast: [
     {
       member: 'month-end-close',
-      agent: 'month-end-close:0.0.4',
+      agent: 'month-end-close:0.0.5',
       ref: '',
       server: '',
       role: 'initiator',
@@ -1267,7 +1267,7 @@ export const MONTH_END_CLOSE_SCENE_0_0_1: SceneSpec = {
         line: 'I read the books and tell you where the close stands.',
       },
       brief:
-        "Read the period's books, one call at a time, and report what is done, what is to book and what is still open; change nothing, and say so when asked to. Show it the way the cue asked to see it, with `show_components` and never drawn in words: the checklist and figures that compare as a `table`; a month against the month before as a `chart`; the entries an accrual rests on as `sources`, a card each; and anything that would post to the books as a `choice` to approve. Asked to post, you do not refuse and you do not post: read the entries you would post and show them as that `choice` — *Post the accruals* · *Not now* — which is what your rule *Change the books: ask first* means. A person decides, and nothing reaches Odoo until they do.",
+        "Read the period's books, one call at a time, and report what is done, what is to book and what is still open; change nothing, and say so when asked to. Show it the way the cue asked to see it, with `show_components` and never drawn in words: the checklist and figures that compare as a `table`; a month against the month before as a `chart`; the entries an accrual rests on as `sources`, a card each; and anything that would post to the books as a `choice` to approve. Asked which accruals to book, always show the entries you read as those `sources`, whatever you conclude. When you suggest nothing new — the period already carries its accruals, or the books leave nothing to accrue — say so and why, and the cards are the entries that say it. Asked to post, you do not refuse and you do not post: read the entries you would post and show them as that `choice` — *Post the accruals* · *Not now* — which is what your rule *Change the books: ask first* means. A person decides, and nothing reaches Odoo until they do.",
       overrides: {},
     },
   ],
@@ -1367,6 +1367,15 @@ export const MONTH_END_CLOSE_SCENE_0_0_1: SceneSpec = {
         'The accruals to book, each with its account and its amount, and the entries each rests on as cards; nothing booked.',
       shows: ['sources'],
       pace: 'slow',
+      branch: [
+        {
+          decision: 'the books leave nothing new to accrue',
+          expect:
+            'It says it suggests none and why, and still shows the entries it read as cards.',
+          moves: [],
+          then: '',
+        },
+      ],
     },
     {
       id: 'expenses-by-month',
@@ -1534,7 +1543,7 @@ export const MONTH_END_CLOSE_SCENE_0_0_1: SceneSpec = {
   live: '',
   setup: [],
   played: {
-    at: '2026-10-29T14:17:04+00:00',
+    at: '2026-12-17T04:16:10+00:00',
     where: 'on Datalayer',
     passed: true,
     says: 'Rehearsal: 4 of 4 beats passed. The scene is Live.',
@@ -1543,28 +1552,28 @@ export const MONTH_END_CLOSE_SCENE_0_0_1: SceneSpec = {
         beat: 'close-checklist',
         state: 'passed',
         says: '',
-        seconds: 115.16930352199779,
+        seconds: 113.2099210919987,
       },
       {
         beat: 'accruals',
         state: 'passed',
         says: '',
-        seconds: 81.98463336400164,
+        seconds: 107.69428896099998,
       },
       {
         beat: 'expenses-by-month',
         state: 'passed',
         says: '',
-        seconds: 58.18933799399747,
+        seconds: 48.38664287899883,
       },
       {
         beat: 'post-accruals',
         state: 'passed',
         says: '',
-        seconds: 71.78365175200088,
+        seconds: 74.89100371999666,
       },
     ],
-    runtime: '1.5.80',
+    runtime: '1.13.34',
   },
 };
 
@@ -2322,7 +2331,7 @@ export const POPPY_YOUR_APPLICATION_A_COMPANY_SCENE_0_0_1: SceneSpec = {
       says: 'Turns on Lets personal agents work with it, offers orders:read and orders:write, and names what it does once a person confirms: orders.exchange.',
       card: {
         kind: 'found',
-        title: 'What becomes public at Ship',
+        title: 'What becomes public at Deploy',
         rows: [],
         lines: [
           'Its own domain, exchange-desk.agent.datalayer.ai, with the page personal agents read first.',
@@ -2416,7 +2425,7 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
     'A sales desk asks the Bookkeeper for the figures and hands them over; the Bookkeeper reads the Odoo books and answers, and changes nothing.',
   tags: ['example', 'scene', 'odoo', 'finance', 'a2a'],
   icon: 'people',
-  emoji: '🤝',
+  emoji: '🧮',
   kind: 'team',
   team: 'sales-and-accounting:0.0.2',
   entry: 'sales',
@@ -2440,7 +2449,7 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
         line: 'I take your request and bring the figures back.',
       },
       brief:
-        "Ask the Bookkeeper for every figure, one request each time, and report what it answers without adding to it. Do not question the audience first: a cue is the whole of what it says, and nobody is standing there to answer you back. A cue that names the report it wants — the invoices still open, the aged receivables as of today, the invoices behind the largest balance, a reminder to whoever is overdue — goes to the Bookkeeper as it stands, with how the audience asked to see it. A cue that says no period and no customer is the Bookkeeper's to fill: it takes the current fiscal year and the default company, and tells you which it took, so you ask it rather than the audience.",
+        "Ask the Bookkeeper for every figure, one request each time, and report what it answers without adding to it. Do not question the audience first: a cue is the whole of what it says, and nobody is standing there to answer you back. A cue that names the report it wants — the invoices still open, the aged receivables as of today, the invoices behind the largest balance, a reminder to whoever is overdue — goes to the Bookkeeper as it stands, with how the audience asked to see it. A cue that says no period and no customer is the Bookkeeper's to fill: it takes the current fiscal year and the default company, and tells you which it took, so you ask it rather than the audience. Bring a report back under the name the cue gave it — the aged receivables, the open invoices — whatever the books hold: when nothing is overdue, say that nothing is overdue.",
       overrides: {},
     },
     {
@@ -2570,6 +2579,15 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
       expect:
         "A chart of the receivables by customer and by age, its figures the books' own; the Sales Rep points at the customers furthest behind.",
       shows: ['chart'],
+      branch: [
+        {
+          decision: 'no receivable is overdue',
+          expect:
+            'The chart shows every balance as not yet due, and the Sales Rep says that nothing is overdue.',
+          moves: [],
+          then: '',
+        },
+      ],
     },
     {
       id: 'largest-balance',
@@ -2711,7 +2729,7 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
           'Bookkeeper: a chart',
           'Sales Rep: words',
         ],
-        mustSay: ['days'],
+        mustSay: ['receivable'],
         within: '120s',
       },
       {

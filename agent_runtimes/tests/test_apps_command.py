@@ -120,7 +120,7 @@ def test_every_agent_of_the_catalogue_is_valid_and_says_its_setup() -> None:
         "marketer",
         "shopper",
         "online-shop-demo",
-        "web-research",
+        "web-investigator",
         "crawler",
         "assistant",
     } <= set(reports)
@@ -138,7 +138,7 @@ def test_every_agent_of_the_catalogue_is_valid_and_says_its_setup() -> None:
             if step != "The memory 'ephemeral' is not enabled."
         ]
 
-    assert setup("web-research") == []
+    assert setup("web-investigator") == []
     # The public pages' demos run on the seven agents the catalogue enables.
     for demo in (
         "marketer",

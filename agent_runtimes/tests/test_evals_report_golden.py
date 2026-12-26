@@ -54,7 +54,7 @@ EVALSET: dict[str, Any] = {
     "kind": "batch",
     "schema": {},
     "evalset_evaluators": [
-        {"name": "pass_rate_threshold", "arguments": {"threshold": 0.6}}
+        {"name": "pass_rate_threshold", "arguments": {"min_pass_rate": 0.6}}
     ],
     "report_evaluators": [],
     "tags": ["reference"],

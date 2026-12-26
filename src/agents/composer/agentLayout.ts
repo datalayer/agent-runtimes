@@ -9,7 +9,7 @@
  * agent-runtimes says in a sentence (`surfaceUnshown`), and the fix is one
  * edit of the spec, to `page` or `split`, chosen on the Canvas's Configuration
  * (`AgentLayoutChooser`). A refusal that says that sentence, wherever it is
- * read (Save, Ship, a runtime that cannot start), is explained in plain words
+ * read (Save, Deploy, a runtime that cannot start), is explained in plain words
  * with the way to the chooser (`layoutFixOf`).
  *
  * @module agents/composer/agentLayout

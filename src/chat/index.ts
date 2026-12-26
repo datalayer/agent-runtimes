@@ -80,6 +80,15 @@ export {
   InputPromptBase,
   type InputPromptBaseProps,
 } from './prompt';
+// The composer's own file limits (`ChatBase`'s `maxFileSize`, …): the
+// defaults, to extend rather than retype.
+export {
+  DEFAULT_ACCEPTED_EXTENSIONS,
+  DEFAULT_ACCEPTED_MIME_TYPES,
+  DEFAULT_MAX_FILE_SIZE,
+  DEFAULT_MAX_TOTAL_FILE_SIZE,
+  type PromptFileLimits,
+} from './prompt/promptFileLimits';
 export {
   type McpServerStatus,
   type McpAggregateStatus,

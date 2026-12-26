@@ -128,9 +128,12 @@ async def _watch_approvals(
     jwt: str, ai_agents_url: str, client: httpx.AsyncClient | None = None
 ) -> None:
     """A narrowed token's approvals, each read at ai-agents until it is decided
-    (``GET /tool-approvals/{id}``): the approvals forwarded with this token only.
+    (``GET /tool-approvals/{id}``): the approvals and deferrals filed with this token only.
     """
-    from agent_runtimes.routes.tool_approvals import _REMOTE_APPROVAL_REGISTRY
+    from agent_runtimes.routes.tool_approvals import (
+        _REMOTE_APPROVAL_REGISTRY,
+        deferrals_filed_with,
+    )
 
     url = f"{_service_base(ai_agents_url)}/api/ai-agents/v1/tool-approvals"
     owned = client is None
@@ -141,7 +144,7 @@ async def _watch_approvals(
                 remote
                 for remote, token in list(_REMOTE_APPROVAL_REGISTRY.values())
                 if token == jwt
-            ]:
+            ] + deferrals_filed_with(jwt):
                 try:
                     answer = await http.get(
                         f"{url}/{remote_id}", headers={"Authorization": f"Bearer {jwt}"}
@@ -184,6 +187,7 @@ async def _handle_record(record: dict[str, Any]) -> None:
     from agent_runtimes.routes.tool_approvals import (
         _APPROVALS,
         _APPROVALS_LOCK,
+        settle_deferral,
         update_local_approval_status,
     )
 
@@ -194,6 +198,9 @@ async def _handle_record(record: dict[str, Any]) -> None:
     if status == "approved_with_changes":
         status = "approved"
     if status not in {"approved", "rejected"}:
+        return
+    # A call the agent's policy deferred, filed here: its store settles it.
+    if settle_deferral(record):
         return
 
     note = record.get("note")

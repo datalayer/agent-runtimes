@@ -34,7 +34,7 @@ import {
   TextInput,
   Textarea,
 } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { signal } from '@datalayer/reactor';
 import { useContributions, useSignalValue } from '@datalayer/reactor/react';
 import { useIAMStore } from '@datalayer/core/lib/state/substates/IAMState';
@@ -135,11 +135,11 @@ function Terminal({
           {COMPUTER_WORDS.nothingRan}
         </Text>
       ) : (
-        <Box
-          bg="canvas.inset"
-          border="1px solid"
+        <Card
+          border
+          shadow="none"
+          variant="inset"
           borderColor="border.muted"
-          borderRadius={2}
           p={2}
           maxHeight={320}
           overflow="auto"
@@ -158,7 +158,7 @@ function Terminal({
               )}
             </Box>
           ))}
-        </Box>
+        </Card>
       )}
     </Box>
   );

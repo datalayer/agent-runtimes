@@ -124,8 +124,12 @@ export type ChatWords = {
   notReadyToWrite: string;
   /** The × that hides the balloon. */
   hideBalloon: string;
-  /** Its own prompt, opened when no composer is in reach. */
+  /** Its balloon's prompt (the chat's composer, standing there): its name. */
   writeToMe: string;
+  /** Said in the chat where its composer was, while it stands in the balloon. */
+  composerAway: string;
+  /** Brings the composer back from the balloon to the chat. */
+  composerBack: string;
   /** It waits on the person's yes. */
   waitingForYou: string;
   /** Its deployment is paused. */
@@ -224,6 +228,8 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     notReadyToWrite: 'You can write to me as soon as I am ready.',
     hideBalloon: 'Hide the balloon',
     writeToMe: 'Write to me…',
+    composerAway: 'The prompt is open beside the avatar.',
+    composerBack: 'Write here',
     waitingForYou: 'Waiting for you',
     paused: 'Paused — it answers again once it is resumed.',
     moreWaiting: count => `${count} more`,
@@ -316,6 +322,8 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     notReadyToWrite: 'Vous pourrez m’écrire dès que je serai prêt.',
     hideBalloon: 'Masquer la bulle',
     writeToMe: 'Écrivez-moi…',
+    composerAway: 'La saisie est ouverte près de l’avatar.',
+    composerBack: 'Écrire ici',
     waitingForYou: 'Il vous attend',
     paused: 'En pause — il répondra de nouveau une fois relancé.',
     moreWaiting: count => `${count} de plus`,
@@ -409,6 +417,8 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     notReadyToWrite: 'Podrás escribirme en cuanto esté listo.',
     hideBalloon: 'Ocultar el globo',
     writeToMe: 'Escríbeme…',
+    composerAway: 'El mensaje se escribe junto al avatar.',
+    composerBack: 'Escribir aquí',
     waitingForYou: 'Te está esperando',
     paused: 'En pausa: responderá de nuevo cuando se reanude.',
     moreWaiting: count => `${count} más`,
@@ -502,6 +512,8 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     notReadyToWrite: 'Du kannst mir schreiben, sobald ich bereit bin.',
     hideBalloon: 'Sprechblase ausblenden',
     writeToMe: 'Schreib mir…',
+    composerAway: 'Die Eingabe ist beim Avatar geöffnet.',
+    composerBack: 'Hier schreiben',
     waitingForYou: 'Wartet auf dich',
     paused: 'Pausiert – antwortet wieder, sobald es fortgesetzt wird.',
     moreWaiting: count => `${count} weitere`,
@@ -596,6 +608,8 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     notReadyToWrite: 'Potrai scrivermi appena sarò pronto.',
     hideBalloon: 'Nascondi il fumetto',
     writeToMe: 'Scrivimi…',
+    composerAway: 'Il messaggio si scrive accanto all’avatar.',
+    composerBack: 'Scrivi qui',
     waitingForYou: 'Ti sta aspettando',
     paused: 'In pausa: risponderà di nuovo quando verrà ripreso.',
     moreWaiting: count => `altri ${count}`,
@@ -690,6 +704,8 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     notReadyToWrite: 'Você poderá me escrever assim que eu estiver pronto.',
     hideBalloon: 'Ocultar o balão',
     writeToMe: 'Escreva para mim…',
+    composerAway: 'A mensagem é escrita ao lado do avatar.',
+    composerBack: 'Escrever aqui',
     waitingForYou: 'Esperando por você',
     paused: 'Em pausa — volta a responder quando for retomado.',
     moreWaiting: count => `mais ${count}`,

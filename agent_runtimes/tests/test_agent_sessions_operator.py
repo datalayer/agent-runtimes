@@ -257,6 +257,46 @@ def test_placements_in_the_records_words() -> None:
     )
 
 
+def test_a_listed_session_carries_its_scope_usage_owner_and_opening() -> None:
+    answer = {
+        "session_uid": OPEN_UID,
+        "agent_uid": AGENT_UID,
+        "owner": {"userUid": "u-1", "accountUid": "u-1"},
+        "opened_by": "u-1",
+        "runs": {"kind": "agent", "agentSpecId": "desk"},
+        "placement": {"engine": "datalayer", "runtimeUid": "01rt"},
+        "state": "open",
+        "title": "Drill",
+        "turns": 4,
+        "usage": {"input_tokens": 25064, "output_tokens": 58, "requests": 14},
+        "opened_at": "2026-12-22T00:10:00Z",
+        "last_activity_at": 1797900000.0,
+    }
+    listed = cloud_sessions.as_listed(answer)
+    assert listed["scope"] == "u-1" and listed["owner_uid"] == "u-1"
+    assert listed["usage"] == {
+        "input_tokens": 25064,
+        "output_tokens": 58,
+        "requests": 14,
+    }
+    # Opened is when it was opened, never its last activity.
+    assert listed["opened_at"] == listed["started_at"] == "2026-12-22T00:10:00Z"
+    assert listed["last_activity_at"] != listed["opened_at"]
+    shown = "\n".join(command.show_lines(listed))
+    assert (
+        "scope      u-1" in shown
+        and "usage      25064 in, 58 out, 14 requests" in shown
+    )
+    # A host's person's session is theirs; a principal's said with its kind.
+    assert (
+        cloud_sessions.as_listed({**answer, "opened_by": "host:u-2"})["scope"] == "u-2"
+    )
+    assert (
+        cloud_sessions.as_listed({**answer, "opened_by": "principal:p-1"})["scope"]
+        == "principal:p-1"
+    )
+
+
 def test_the_cli_opens_no_session_at_the_operator() -> None:
     source = Path(cloud_sessions.__file__).read_text()
     assert ".post(" not in source and ".patch(" not in source

@@ -73,3 +73,25 @@ def test_the_runtime_runs_the_agent_said_over_what_it_extends() -> None:
     # The memory of the agent it extends where it says none; reset where it says `null`.
     assert agent_memory(load_agent(desk))[0] == "mem0"
     assert agent_memory(load_agent({**desk, "memory": None}))[0] == "ephemeral"
+
+
+@pytest.mark.asyncio
+async def test_a_saved_agent_of_a_library_id_runs_with_its_own_prompt(
+    creation_spy: dict,  # noqa: F811
+) -> None:
+    # A saved version comes as `agentspec` (the Evals engine, a deployment),
+    # under the id of the library's agent it was made from: its prompt is its own.
+    from agent_runtimes.specs.agents import get_agent_spec
+
+    library = get_agent_spec("blank")
+    assert library is not None
+    spec = {
+        "schema": "agent/v1",
+        "id": "blank",
+        "version": library.version,
+        "name": "Blank, as saved",
+        "system_prompt": "Answer every question in English alone.",
+    }
+    request = CreateAgentRequest(name="blank", agent_spec_id="blank", agentspec=spec)
+    await create_agent(request, _DummyRequest())
+    assert request.system_prompt == "Answer every question in English alone."

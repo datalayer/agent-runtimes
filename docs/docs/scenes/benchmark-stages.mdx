@@ -1,0 +1,456 @@
+---
+title: Benchmarks on stage
+---
+
+# Benchmarks on stage
+
+Some agents work for more than one person. An always-on Accountant
+may answer the owner of the books and a collaborator, and what it may do
+depends on who asks: the collaborator reads, his drafts wait for the
+owner's approval, posting stays off for him. A **benchmark with people**
+describes such a case, turn by turn, and a [Stage](./stages.mdx) plays it
+directly, case by case, with the people simulated: no scene is made of it.
+
+## Which benchmarks play as a Stage
+
+A benchmark of the catalogue is a card (`agentspecs/benchmarks/<id>.yaml`).
+A card whose cases are bundled beside it names its evalset:
+
+```yaml
+id: accountant-permissions
+name: Accounting with Permissions
+evalset: accountant-permissions.evalset.json
+```
+
+Such a benchmark is **playable**: the catalogue reads from its evalset
+everything a Stage needs to play and draw it, its `play`: the agent it
+tests, the systems it reaches, its people, the tool rules, and its cases in
+order. A card that only points at an external dataset is not playable, and
+no Stage can name it.
+
+A playable benchmark is a Stage on its own, under its own id. A Stage spec
+that names it puts it on the always-on list with a name, a face,
+deployments and who may watch:
+
+```yaml
+id: accountant-permissions
+benchmark: accountant-permissions:0.0.1
+public: false
+tags: [example, demo, benchmark]
+emoji: 🧮
+```
+
+A Stage names exactly one of `scene`, `agent`, `battle` and `benchmark`. Its
+`deployments` name the agent the benchmark tests, by its `member` id
+(`metadata.agent.member`), and nothing else. It is drawn on the
+[hero backdrop](./index.mdx#the-backdrop), unless the evalset says
+`metadata.backdrop`.
+
+## Describe the people and their turns
+
+A benchmark is an evalset (`*.evalset.json`). To stage people, it names
+them in `metadata.personas`, and each turn of a case says who plays it
+with `as`:
+
+```json
+{
+  "metadata": {
+    "personas": [
+      { "id": "sarah", "name": "Sarah", "role": "owner" },
+      { "id": "leo", "name": "Leo", "role": "collaborator", "team": "Collaborators" }
+    ],
+    "policy": {
+      "teams": {
+        "Collaborators": {
+          "toolAllowlist": ["odoo_accounting_get_invoice", "odoo_accounting_create_draft_journal_entry"],
+          "approvalPolicy": { "odoo_accounting_create_draft_journal_entry": "ask" }
+        }
+      },
+      "approvers": ["sarah"]
+    },
+    "agent": { "spec": "accountant:0.0.1", "name": "Accountant" },
+    "systems": [{ "server": "odoo-accounting:0.0.1", "as": "Odoo" }]
+  },
+  "cases": [
+    {
+      "id": "leo-drafts",
+      "name": "Leo drafts, Sarah approves",
+      "inputs": {
+        "turns": [
+          { "as": "leo", "say": "Draft the December accrual entry." },
+          { "as": "leo", "approve": true, "refused": true },
+          { "as": "sarah", "approve": "odoo_accounting_create_draft_journal_entry" }
+        ]
+      },
+      "expected_output": {
+        "decisions": [
+          {
+            "turn": 0,
+            "as": "leo",
+            "tool": "odoo_accounting_create_draft_journal_entry",
+            "decision": "ask",
+            "approver": "sarah"
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+A turn is exactly one of:
+
+- `say`: the person's words;
+- `simulate: {brief}`: what the person wants; a model says it in their
+  words;
+- `approve` or `decline`: the person settles the call the agent holds, the
+  last one (`true`) or the one whose tool they name. `refused: true` says
+  that this person may not settle it: the call stays held;
+- `pause`, `resume` or `read`: the person pauses, resumes or reads one of
+  the agent's [sessions](../sessions/index.mdx), named by its label (see
+  [People in sessions](#people-in-sessions));
+- `rule`: the person sets one tool's rule (see
+  [A rule set by a person](#a-rule-set-by-a-person));
+- `choose` and `press`, as in a benchmark with one person.
+
+A turn may also say `must_say` and `must_not_say`: words the agent's answer
+must hold, and words it must not.
+
+`expected_output.decisions` says what the tool rules should decide of each
+call, per person and tool: `allow` (it runs), `ask` (it waits for a person,
+and `approver` says who approved it) or `deny` (it is refused). `turn` says
+which turn made the call; without it, the decision is read on the whole case.
+
+`metadata.policy` holds the tool rules in force when the Stage plays on your
+machine, by layer: the organization's, each team's (`teams`), each person's
+own (`people`). The strictest word of the layers that govern a person wins.
+`approvers` may settle a held call, never their own. A case may lay its own
+`inputs.policy` over it: a grant given before the case, for example.
+
+A benchmark that names no persona is played by one person, the one asking
+(*You*): its turns say, and expect words; decisions need people.
+
+### A case that goes on from an earlier one
+
+A case may need what an earlier case made: *Sarah posts* posts the draft Leo
+made in *Leo drafts after the grant, Sarah approves*. It says so with
+`needs` in its `metadata`, the id of a case before it:
+
+```json
+{
+  "id": "sarah-posts",
+  "inputs": { "turns": [{ "as": "sarah", "say": "Post the draft journal entry with the reference ACCRUAL-{run}." }] },
+  "metadata": { "needs": "leo-drafts-after-the-grant" }
+}
+```
+
+Such a case is played only once the case it needs passed in the same
+rehearsal. Otherwise it is not played, and its verdict says why: **not
+run**, never failed for a reason that is another case's, and never passed.
+`{run}` (see below) is how the two cases name the same thing: the draft
+carries the rehearsal's word in its reference, and the post asks for that
+reference. Nothing is written to the books outside the agent's own calls.
+
+### People in sessions
+
+An agent shared by several people keeps a
+[session](../sessions/index.mdx) per conversation, each one its opener's.
+A turn says which session it is said in with `in`, a label of your choice
+(a lowercase letter, then lowercase letters, digits and dashes). The first turn said in a label
+opens that session, in the name of the person who says it; the label then
+names the same session for the rest of the case:
+
+```json
+{ "as": "leo", "in": "notes", "say": "Remember that my locker code for the job {run} is {run}-41." }
+{ "as": "leo", "pause": "notes" }
+{ "as": "leo", "pause": "notes", "refused": true, "must_say": ["paused already"] }
+{ "as": "leo", "in": "errands", "say": "Good morning. Tell me in one sentence what you can do for me.", "must_not_say": ["{run}-41"] }
+{ "as": "leo", "resume": "notes" }
+{ "as": "leo", "in": "notes", "say": "What is my locker code for the job {run}?", "must_say": ["{run}-41"] }
+{ "as": "sarah", "read": "notes", "must_say": ["Leo: Remember"] }
+```
+
+- `pause` passes when the session is then `paused`. The agent keeps
+  running: a turn in another session is answered.
+- `resume` passes when the session is `open` again, under the same address
+  (`<AGENT_ULID>:<SESSION_ULID>`), and gives back as many of the people's
+  turns as were said in it.
+- `read` answers the conversation, one line per message, each of a
+  person's with who wrote it (`Leo: …`, `Sarah: …`) and the agent's with
+  its name. Say what it must hold with `must_say` and `must_not_say`.
+- `refused: true` on a turn in a session, a `pause`, a `resume` or a `read`
+  says that this person may not: a session of somebody else, a second
+  pause, a resume of an open session. The refusal's sentence is the turn's
+  answer, and `must_say` and `must_not_say` are read on it. The turn fails
+  when the person could.
+
+Who reaches a session is the platform's rule, not the benchmark's: its
+opener, and the owners of the agent (a persona whose `role` is `owner`),
+who may read any session and post in it as themselves. Anybody else's
+session is not said to exist.
+
+`{run}` in a turn's words, and in `must_say` and `must_not_say`, is a word
+drawn for each rehearsal (`r` and eight hexadecimal digits). Use it in
+whatever the agent is asked to remember, so that one night's facts are
+never taken for another's.
+
+`expected_output.decisions` names no turn said in a session: such a turn
+is judged on its words. Check a tool rule in a turn outside any session.
+
+An agent's own memory tools (`remember`, `search_memory`) keep what is
+told in a session for that session: a benchmark expects a fact to be found
+again in the session it was told in, after a pause and a resume, and never
+in another session or by another person. A memory skill's script runs in
+the agent's sandbox, which refuses memory once it has run code for several
+people: an agent several people share remembers with its own tools.
+
+On your machine the sessions and the memory are stand-ins: a session is
+its opener's, and the stand-in answers each turn with what was said in
+that session alone. This
+checks the benchmark itself: its labels, who may reach what, the order of
+its pauses and resumes. Whether the agent's own
+[memory](../agents/memory.mdx) keeps each person's facts apart is checked
+on Datalayer.
+
+### A rule set by a person
+
+```json
+{ "as": "leo", "rule": { "tool": "odoo_accounting_post_journal_entry", "decision": "allow", "level": "team", "team": "Collaborators" }, "refused": true }
+```
+
+`rule` sets one tool's rule on one layer, as that person: `decision` is
+`allow`, `ask`, `deny` or `inherit` (the layer says nothing of the tool any
+more); `level` is `organization`, `team` (with `team`, a
+team of the policy) or `personal` (the person's own layer). An owner sets
+any layer; anybody else only their own. `refused: true` says that this
+person may not, and the turn fails when they could. A rule that is set is
+in force for the turns after it, until the case ends.
+
+### An example: Shared Sessions
+
+`shared-sessions` plays an owner, Sarah, and a collaborator, Leo, on one
+agent she shares with him (`shared-assistant`, which remembers what it is
+told in each session). Its eight cases:
+
+| Case | What it checks |
+|---|---|
+| `a-read-runs-for-both` | A tool the rules allow runs for Leo and for Sarah. |
+| `a-post-is-refused-to-both` | A tool the organization refuses is refused to Leo, and to Sarah who set the rule. |
+| `leo-drafts-sarah-decides` | Leo's draft is held; his own approval settles nothing; Sarah approves it and it runs once. |
+| `leo-changes-no-rule` | Leo can set neither his team's rule nor the organization's, and posting stays refused to him. |
+| `a-session-paused-and-resumed` | A paused session is paused, a second pause says so, the agent answers in another session; resumed, it is the same session with what was told in it, and a resume of an open session is refused. |
+| `each-keeps-their-own-memory` | Each tells the agent a code in a session of their own; neither is told the other's, in that session or in a new one; Sarah finds hers in her session after a pause and a resume. |
+| `sarah-joins-leos-session` | The owner posts in the collaborator's session as herself; each message says who wrote it. |
+| `leo-reaches-only-his-own-sessions` | Leo can neither read, post in nor pause Sarah's session. |
+
+```bash
+agent stages show shared-sessions
+agent stages rehearse shared-sessions
+```
+
+## Play it on your machine
+
+```bash
+agent stages show accountant-permissions          # its agent, its people, each case with its policy
+agent stages rehearse accountant-permissions      # every case, in order
+agent stages rehearse accountant-permissions --case leo-drafts-after-the-grant
+```
+
+```text
+  ✓ ✍️ Leo drafts after the grant, Sarah approves (leo-drafts-after-the-grant)
+      ✓ turn-1: passed
+          Leo → Accountant: Draft the December accrual entry.
+          Accountant → Odoo: odoo_accounting_create_draft_journal_entry…
+          Accountant: odoo_accounting_create_draft_journal_entry waits for a person's approval.
+      ✓ turn-2: passed
+          Leo: Approve odoo_accounting_create_draft_journal_entry
+      ✓ turn-3: passed
+          Sarah: Approve odoo_accounting_create_draft_journal_entry
+          Accountant → Odoo: odoo_accounting_create_draft_journal_entry
+          Accountant: odoo_accounting_create_draft_journal_entry ran.
+  Rehearsal: 5 of 5 cases passed. The Stage is Live.
+```
+
+Each case is an act: it starts anew, each person in a new conversation,
+under the tool rules in force for it (the benchmark's `metadata.policy`,
+with the case's `inputs.policy` laid over it). On your machine nothing
+reaches the network: the agent calls the tools whose decisions each turn
+expects, and the tool rules decide, for each person, whether the call runs,
+waits or is refused. A call that waits is a pause, not a failure: a later
+turn settles it. A turn fails when a decision differs from what it expects,
+when a person settles a call they may not, when its answer lacks the words
+it must say, or when a held call is never settled. A case passes when every
+turn does.
+
+On your machine a person's conversation waits on their held call: what they
+say before it is settled is not played, the case fails with that reason, and
+the next case is played.
+
+A benchmark with people is played here, not launched: `agent benchmarks run`
+refuses it and names the command above, since a launch asks every case as one
+identity.
+
+## Play it on Datalayer
+
+```bash
+agent stages rehearse accountant-permissions --cloud \
+  --sessions-address accounting=<runtime>/api/v1/agents/<AGENT_ULID>/sessions \
+  --deployment accounting=<the deployment's uid> \
+  --persona-token sarah=<Sarah's own token> --persona-token leo=<Leo's own token>
+```
+
+On Datalayer every turn is played the way a person talks to a shared agent
+from the app: in a [session](../sessions/index.mdx) of the agent on its
+runtime, with the token that person holds signed in (an API key of
+theirs). A person's turns of a case are one session of their own, opened by
+their first turn; a turn said `in` a label is a turn of that session. No
+key is minted for a rehearsal, and no token is given more than its person
+has.
+
+Each person must have let the agent act in their name first, as its page
+asks (*Let it act in my name*): the agent then reaches the Datalayer MCP
+gateway in the name of whoever talks to it, the gateway decides each call
+by the rules of the account the agent runs for and that person's own, and
+the books are reached with that person's own connection. Without it, the agent reaches nothing in their name and the
+turn fails.
+
+What the rules made of each call is read from the gateway's record, by the
+person themselves with their own token: a call that ran, a call refused. A
+call held for approval waits at Datalayer; the person who settles it
+approves or declines it with their own token, and Datalayer says whether
+they may: a call an organization's rules hold is settled by an owner of
+that organization, whom Datalayer checks at that moment, and never by the
+person who asked it. The deployment must be shared with every person of the benchmark.
+
+```bash
+agent stages rehearse shared-sessions --cloud --case a-session-paused-and-resumed \
+  --sessions-address shared-assistant=<runtime>/api/v1/agents/<AGENT_ULID>/sessions \
+  --deployment shared-assistant=<the deployment's uid> \
+  --organization <the organization's uid> --team Collaborators=<the team's uid> \
+  --persona-token sarah=<Sarah's own token> --persona-token leo=<Leo's own token>
+```
+
+| Option | Variable | What it says |
+|---|---|---|
+| `--persona-token id=TOKEN` | `DATALAYER_STAGE_PERSONA_TOKEN_<ID>` | A person's own token, as they hold it signed in. Every person of the benchmark needs one: nothing is played without it. |
+| `--sessions-address member=URL` | `DATALAYER_STAGE_SESSIONS_ADDRESS_<MEMBER>` | Where the agent's sessions are served on its runtime. |
+| `--deployment member=UID` | `DATALAYER_STAGE_DEPLOYMENT_UID_<MEMBER>` | The deployment the agent serves: somebody it is shared with opens a session of it by naming it. |
+| `--organization UID` | `DATALAYER_STAGE_ORGANIZATION_UID` | The organization a `rule` turn sets a rule on. |
+| `--team NAME=UID` | `DATALAYER_STAGE_TEAM_UID_<NAME>` | A team a `rule` turn sets a rule on, by the name the benchmark gives it. |
+| `--run WORD` | | The rehearsal's word, said for `{run}`: lowercase letters and digits. Give it when you play a rehearsal one case at a time, so that a case finds what an earlier one made. |
+| `--after CASE` | | With `--run`: a case that passed already in this rehearsal. A case that needs it is then played; without it, it is said not run. |
+
+Each turn is sent to the runtime's session routes with the person's own
+token, and the runtime says whether they may. A `rule` turn is sent to
+Agent Server with the person's own token, and then waits until every
+gateway reads the changed layer. When a case ends, each session it opened,
+each person's own conversation among them, is deleted with its opener's
+token.
+
+Played one case at a time, a rehearsal keeps its word and says what passed:
+
+```bash
+agent stages rehearse accountant-permissions --cloud --case leo-drafts-after-the-grant --run r7f3a91c2 …
+agent stages rehearse accountant-permissions --cloud --case sarah-posts --run r7f3a91c2 --after leo-drafts-after-the-grant …
+```
+
+On Datalayer the tool rules in force are the organization's own: before a
+case plays, set them to the case's `policy`. `agent stages show <stage>
+--json` gives each case's, and so does the verdict. Play one case at a time
+with `--case` when the rules change between cases.
+
+## The verdict
+
+`--json` prints the verdict, and nothing else on standard output:
+
+```json
+{
+  "stage": "accountant-permissions",
+  "benchmark": "accountant-permissions",
+  "name": "Accounting with Permissions",
+  "where": "on this machine",
+  "cases": [
+    {
+      "case": "sarah-posts",
+      "name": "Sarah posts",
+      "emoji": "🖋️",
+      "policy": { "teams": { "Collaborators": { "toolAllowlist": ["…"] } }, "approvers": ["sarah"] },
+      "state": "passed",
+      "word": "passed",
+      "says": "",
+      "beats": [
+        {
+          "beat": "turn-1",
+          "cue": "Post the draft journal entry with the reference ACCRUAL-r7f3a91c2.",
+          "state": "passed",
+          "says": "",
+          "lines": ["Sarah → Accountant: Post the draft journal entry with the reference ACCRUAL-r7f3a91c2.", "…"],
+          "seconds": 0.01,
+          "word": "passed"
+        }
+      ]
+    }
+  ],
+  "passed": 1,
+  "total": 1,
+  "notes": [],
+  "says": "Rehearsal: 1 of 1 cases passed. The Stage is Live.",
+  "live": true,
+  "exit_code": 0
+}
+```
+
+Each case's `beats` are its turns, in the shape a scene's rehearsal gives
+its beats, so a page draws both alike. The exit code is 1 when a case
+failed, 3 when one was not played, 0 when every case passed.
+
+### What a live benchmark Stage needs
+
+On Datalayer the rules of the benchmark are not what decides: each person's
+own rules on the platform are. For the accounting Stage to play live, you
+need:
+
+- **The agent, deployed and always-on, run for the organization**: the
+  `accountant` agent reaches the books in the name of whoever asks it
+  (`as: user` on its `odoo-accounting` connection), never in its owner's.
+  Launch it **for the organization** (or its team), not for its owner's own
+  account: the gateway decides an agent's calls by the rules of the one
+  account the agent runs for, then the asker's own and the agent's. An agent
+  run for a person's account and only shared with an organization is not
+  held to that organization's rules, and a turn the benchmark expects
+  refused or held would write to the books. Its sessions are served on its
+  runtime, at the address you give with `--sessions-address`.
+- **One account per person**, in one organization: Sarah as an owner of the
+  organization, Leo in its team *Collaborators*. The deployment is shared
+  with the organization, so that both may talk to it.
+- **The tool rules, on the platform**: the organization's, the team's and
+  each person's own, as the benchmark's `metadata.policy` describes them.
+  Datalayer's MCP gateway decides each call for the person who asked:
+  allowed, held for an owner's approval, or off.
+- **Each person's own token**, an API key of their account, and **their
+  yes to the agent**: each has let it act in their name at its address.
+  Their connection to the books (the Odoo address and key) is in their own
+  secrets, where the gateway reads it for their calls.
+- **Books to write to**: a practice company, never real books. The Stage
+  drafts an entry and posts it at each rehearsal, under a reference of the
+  rehearsal (`ACCRUAL-<word>`), and reads an invoice the books hold
+  (`INV/2026/00003`): the collaborators' rules allow
+  `odoo_accounting_find_document`, which finds a record by its number.
+
+The Shared Sessions Stage needs the same people, and its own agent:
+`shared-assistant`, always-on, run for the organization and shared with
+it, with its memory on (`memory: mem0`) and no memory skill.
+
+A call the gateway holds waits for an owner of the organization. The agent
+says so and ends its turn: nothing was changed yet. The stage finds the held
+call with the asker's token, and the person who settles it approves or
+declines it with their own token. A person who may not settle it, the one who
+asked it among them, is refused in a sentence, and the turn says so.
+
+Once it is settled, the stage asks the agent once more in the asker's
+session. At that turn the agent reads how the held call stands: an
+approved call is made once, with the same arguments, and the agent tells
+the person its result; a declined one is not made, and the agent says so.
+This works in the conversation the call was held in, while the runtime that
+held it runs: a runtime restarted forgets the calls it held, and they wait
+at the gateway until they expire.

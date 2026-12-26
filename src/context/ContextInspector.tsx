@@ -7,7 +7,7 @@
  */
 
 import { Text, Button, Label, ProgressBar } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import {
   AiModelIcon,
   TerminalIcon,
@@ -130,18 +130,18 @@ function CollapsibleSection({
 
   return (
     <Box mb={2}>
-      <Box
+      <Card
+        border
+        shadow="none"
+        variant="subtle"
         as="button"
         onClick={() => setExpanded(!expanded)}
         display="flex"
+        flexDirection="row"
         alignItems="center"
         gap={2}
         width="100%"
         p={2}
-        bg="canvas.subtle"
-        border="1px solid"
-        borderColor="border.default"
-        borderRadius={2}
         cursor="pointer"
         hover={{ bg: 'canvas.inset' }}
       >
@@ -164,17 +164,17 @@ function CollapsibleSection({
             {formatTokens(tokens)} tokens
           </Text>
         )}
-      </Box>
+      </Card>
       {expanded && (
-        <Box
-          border="1px solid"
-          borderColor="border.default"
+        <Card
+          border
+          shadow="none"
           borderTop="none"
           borderRadius="0 0 6px 6px"
           p={2}
         >
           {children}
-        </Box>
+        </Card>
       )}
     </Box>
   );
@@ -188,14 +188,7 @@ function ToolDetailView({ tool }: { tool: ToolDetail }) {
   const [showSource, setShowSource] = useState(false);
 
   return (
-    <Box
-      p={2}
-      mb={2}
-      bg="canvas.default"
-      border="1px solid"
-      borderColor="border.muted"
-      borderRadius={2}
-    >
+    <Card border shadow="none" p={2} mb={2} borderColor="border.muted">
       <Box display="flex" alignItems="center" gap={2} mb={1}>
         <Text sx={{ fontWeight: 'bold', fontFamily: 'mono', fontSize: 1 }}>
           {tool.name}
@@ -272,7 +265,7 @@ function ToolDetailView({ tool }: { tool: ToolDetail }) {
           {tool.sourceCode}
         </Box>
       )}
-    </Box>
+    </Card>
   );
 }
 
@@ -301,29 +294,17 @@ export function ContextInspector({
 
   if (!contextData) {
     return (
-      <Box
-        p={3}
-        bg="attention.subtle"
-        borderRadius={2}
-        border="1px solid"
-        borderColor="attention.muted"
-      >
+      <Card border shadow="none" variant="attention" p={3}>
         <Text sx={{ color: 'attention.fg' }}>No context data available.</Text>
-      </Box>
+      </Card>
     );
   }
 
   if (contextData.error) {
     return (
-      <Box
-        p={3}
-        bg="attention.subtle"
-        borderRadius={2}
-        border="1px solid"
-        borderColor="attention.muted"
-      >
+      <Card border shadow="none" variant="attention" p={3}>
         <Text sx={{ color: 'attention.fg' }}>{contextData.error}</Text>
-      </Box>
+      </Card>
     );
   }
 
@@ -419,13 +400,13 @@ export function ContextInspector({
           </Text>
         ) : (
           contextData.systemPrompts.map((prompt, idx) => (
-            <Box
+            <Card
+              border
+              shadow="none"
+              variant="inset"
               key={idx}
               p={2}
               mb={2}
-              bg="canvas.inset"
-              borderRadius={2}
-              border="1px solid"
               borderColor="border.muted"
             >
               <Box display="flex" justifyContent="space-between" mb={1}>
@@ -448,7 +429,7 @@ export function ContextInspector({
               >
                 {prompt.content}
               </Text>
-            </Box>
+            </Card>
           ))
         )}
       </CollapsibleSection>

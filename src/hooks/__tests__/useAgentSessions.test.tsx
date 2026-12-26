@@ -159,6 +159,34 @@ describe('useAgentSessions', () => {
     expect(w.ended.list).toHaveBeenCalledWith({ agentUid: AGENT });
   });
 
+  it('lists everyone’s for the agent’s owner, the owner’s own current, another’s joinable', async () => {
+    const w = world([
+      info(S2, {
+        scope: 'bob',
+        ownerUid: 'bob',
+        yours: false,
+        joinable: true,
+        lastActivityAt: '2026-12-02T11:00:00Z',
+      }),
+      info(S1, { ownerUid: 'ada', yours: true }),
+    ]);
+    const { result } = renderHook(() =>
+      useAgentSessions({
+        agentUid: AGENT,
+        client: w.client,
+        storage: w.storage,
+        everyone: true,
+      }),
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(w.client.list).toHaveBeenCalledWith({ everyone: true });
+    // Bob's is the most recent, but the current one unsaid is Ada's own.
+    expect(result.current.current).toBe(S1);
+    expect(result.current.currentJoined).toBe(false);
+    act(() => result.current.switchTo(S2));
+    expect(result.current.currentJoined).toBe(true);
+  });
+
   it('lands on the kept session after a reload, and on the address’s when it names one of the agent’s', async () => {
     const w = world([info(S2), info(S1)]);
     w.store.set(currentSessionKey(AGENT), S1);

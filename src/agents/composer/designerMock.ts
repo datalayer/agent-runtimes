@@ -8,7 +8,7 @@
  * mock />`): on a slide, in the documentation. It is the catalogue's
  * Accounting example, read from its Agentspec as the generated catalogue
  * holds it (agentspecs `agents/accounting.yaml`) — its agent, its Odoo
- * accounting server read only, its two rules, its four tests, and the UI
+ * accounting server read only, its three rules, its five tests, and the UI
  * plugins its file lists: the chat, and the surfaces its
  * answers draw in the conversation, exposed through A2UI — the paper clip
  * on its agent, and with what its own file says it speaks placed as the

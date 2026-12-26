@@ -85,6 +85,7 @@ not change.
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import ctypes
 import hashlib
 import hmac
@@ -759,6 +760,14 @@ def principal_token(deployment_uid: str) -> Optional[str]:
     return str(_HELD[deployment_uid]["token"])
 
 
+#: The address of the session the request under way posts in without its
+#: caller having opened it (somebody it is shared with): said to ai-agents
+#: with the principal's token asked for, which lets them in for that session.
+POSTED_SESSION: "contextvars.ContextVar[str]" = contextvars.ContextVar(
+    "agent_runtimes_posted_session", default=""
+)
+
+
 async def _ask_ai_agents(deployment_uid: str, bearer: str) -> dict[str, Any]:
     import httpx
     from datalayer_core.utils.urls import DatalayerURLs
@@ -780,6 +789,7 @@ async def _ask_ai_agents(deployment_uid: str, bearer: str) -> dict[str, Any]:
         raise PrincipalTokenMissing(
             f"The principal of deployment {deployment_uid} cannot be asked for: no ai-agents is configured."
         )
+    posted_in = POSTED_SESSION.get()
     try:
         async with httpx.AsyncClient(timeout=20.0) as client:
             response = await _asked_with_proof(
@@ -787,6 +797,8 @@ async def _ask_ai_agents(deployment_uid: str, bearer: str) -> dict[str, Any]:
                 url,
                 lambda proved: client.post(
                     f"{url.rstrip('/')}/api/ai-agents/v1/agents/deployments/{deployment_uid}/principal-token",
+                    # The session a person posts in without having opened it.
+                    params={"session": posted_in} if posted_in else None,
                     # An embed's page, which ai-agents checks against the
                     # sites its owner allows it on.
                     headers={
@@ -1155,7 +1167,9 @@ async def _ensure_held(
     return {}
 
 
-async def ensure_principal_token(deployment_uid: str, bearer: Optional[str]) -> str:
+async def ensure_principal_token(
+    deployment_uid: str, bearer: Optional[str], *, session: str = ""
+) -> str:
     """
     The principal's token for a deployment, asked for when none is held or it runs out.
 
@@ -1165,6 +1179,12 @@ async def ensure_principal_token(deployment_uid: str, bearer: Optional[str]) -> 
         The deployment the agent serves.
     bearer : str | None
         The token of whoever opened the session or sent the request.
+    session : str
+        The address of the session the caller posts in without having
+        opened it (somebody it is shared with), ``""`` for a session of
+        their own: said to ai-agents with the question, and kept for the
+        request (`POSTED_SESSION`) so a renewal during their turn says it
+        too — the agent's own sharing does not let them in.
 
     Returns
     -------
@@ -1177,6 +1197,7 @@ async def ensure_principal_token(deployment_uid: str, bearer: Optional[str]) -> 
         When none is held and none could be had: the agent is not made, or
         calls nothing.
     """
+    POSTED_SESSION.set(session)
     answer = await _ensure_held(
         deployment_uid,
         bearer,
@@ -1360,7 +1381,10 @@ def _deployment_renewal(
 
 
 async def gateway_toolsets_of_the_run(
-    agent_id: Optional[str], toolsets: list[Any], bearer: Optional[str]
+    agent_id: Optional[str],
+    toolsets: list[Any],
+    bearer: Optional[str],
+    conversation: str = "",
 ) -> list[Any]:
     """
     An agent's run reaches the Datalayer MCP gateway as the agent, never with the runtime's key.
@@ -1379,20 +1403,55 @@ async def gateway_toolsets_of_the_run(
         Its toolsets, as the process holds them.
     bearer : str | None
         The token the run's request carries.
+    conversation : str
+        The conversation the run is a turn of: an A2A request's context, a
+        session's uid; the session the run records in when unsaid
+        (`record.current_session`). The gateway keeps its holds under it, and
+        the calls it held for this person in it are resumed now
+        (`held_calls.resume`).
 
     Returns
     -------
     list[Any]
         The toolsets, the gateway's reached with the agent's token.
     """
+    from agent_runtimes.agents.record import current_session
+    from agent_runtimes.mcp import held_calls
+
+    conversation = conversation or current_session()
+    reached = await _gateway_toolsets(agent_id, toolsets, bearer, conversation)
+    await held_calls.resume(bearer or "", conversation, reached)
+    return reached
+
+
+async def _gateway_toolsets(
+    agent_id: Optional[str],
+    toolsets: list[Any],
+    bearer: Optional[str],
+    conversation: str,
+) -> list[Any]:
+    """The toolsets of `gateway_toolsets_of_the_run`, before the held calls are resumed."""
+    from agent_runtimes.agents.acting import servers_in_users_name, tools_in_users_name
     from agent_runtimes.agents.poppy_connections import companies_of_agent
-    from agent_runtimes.mcp.datalayer_gateway import toolsets_for_the_run
+    from agent_runtimes.mcp.datalayer_gateway import (
+        toolsets_for_the_run,
+        toolsets_in_users_name_for_the_run,
+    )
     from agent_runtimes.models.models import agentspec_instance_of
 
     instance = agentspec_instance_of(agent_id)
     if not instance or not str(instance.get("agentspec_uid") or "").strip():
-        # As the process holds them.
-        return toolsets
+        # As the process holds them, but the gateway's servers in each user's
+        # name: reached with the token of who asks, never the process's key,
+        # left out when nobody asks with one.
+        return toolsets_in_users_name_for_the_run(
+            toolsets,
+            servers_in_users_name(agent_id),
+            tools_in_users_name=tools_in_users_name(agent_id),
+            users_token=bearer or "",
+            conversation=conversation,
+            asker=bearer or "",
+        )
     deployment = deployment_of(instance)
     if not deployment:
         # A Preview: its session's run carries the person's token narrowed to
@@ -1401,8 +1460,12 @@ async def gateway_toolsets_of_the_run(
         return toolsets_for_the_run(
             toolsets,
             bearer or "",
+            in_users_name=servers_in_users_name(agent_id),
+            tools_in_users_name=tools_in_users_name(agent_id),
             users_token=bearer or "",
             companies=companies_of_agent(agent_id),
+            conversation=conversation,
+            asker=bearer or "",
         )
     from agent_runtimes.agents.visitors import in_visitor_turn
 
@@ -1418,7 +1481,6 @@ async def gateway_toolsets_of_the_run(
         # `pap_mcp_call` could reach the company's order operation around the
         # approval the gateway records, so the model never sees it.
         from agent_runtimes.agents import visitors_poppy
-        from agent_runtimes.agents.acting import servers_in_users_name
         from agent_runtimes.agents.poppy_connections import domain_of
 
         let_in: dict[str, tuple[str, ...]] = {}
@@ -1429,6 +1491,7 @@ async def gateway_toolsets_of_the_run(
             toolsets,
             principal_token(deployment) or "",
             in_users_name=servers_in_users_name(agent_id),
+            tools_in_users_name=tools_in_users_name(agent_id),
             users_token="",
             companies=tuple(
                 (sid, acting)
@@ -1440,23 +1503,32 @@ async def gateway_toolsets_of_the_run(
             renew=renewer_after_execution_ended(
                 deployment, _deployment_renewal(deployment, None)
             ),
+            conversation=conversation,
         )
-    from agent_runtimes.agents.acting import acting_token, servers_in_users_name
+    from agent_runtimes.agents.acting import acting_token, covered_over_a2a
 
     in_users_name = servers_in_users_name(agent_id)
     companies = companies_of_agent(agent_id)
-    in_their_name = bool(in_users_name) or any(
+    # A person asked over A2A with their own key reaches the servers it
+    # covers with it, IAM asked nothing for them; the others as before.
+    own_servers = covered_over_a2a(bearer, in_users_name)
+    in_their_name = bool(in_users_name - own_servers) or any(
         acting != "owner" for _, acting in companies
     )
     return toolsets_for_the_run(
         toolsets,
         principal_token(deployment) or "",
         in_users_name=in_users_name,
+        tools_in_users_name=tools_in_users_name(agent_id),
         users_token=(await acting_token(deployment, bearer) if in_their_name else ""),
+        own_servers=own_servers,
+        own_token=(bearer or "") if own_servers else "",
         companies=companies,
         renew=renewer_after_execution_ended(
             deployment, _deployment_renewal(deployment, bearer)
         ),
+        conversation=conversation,
+        asker=bearer or "",
     )
 
 

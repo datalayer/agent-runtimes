@@ -16,6 +16,8 @@ from pydantic import (
     model_validator,
 )
 
+from .custom_ui import CustomUi, checked_custom_ui
+
 
 class EnvvarSpec(BaseModel):
     """
@@ -1070,6 +1072,149 @@ class AIModels(str, Enum):
     pass
 
 
+class BenchmarkPolicySpec(BaseModel):
+    """The tool rules in force, by layer: the organization's, each team's, each person's."""
+
+    organization: Dict[str, Any] = Field(default_factory=dict)
+    teams: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
+    people: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
+    approvers: List[str] = Field(
+        default_factory=list, description="Who may settle a held call, by id"
+    )
+
+
+class BenchmarkPersonSpec(BaseModel):
+    """A person of a benchmark: someone who talks to the agent, or settles what it holds."""
+
+    id: str = Field(...)
+    name: str = Field(..., description="The name the audience sees")
+    role: str = Field(default="")
+    team: str = Field(default="", description="The team whose tool rules govern them")
+    face: str = Field(default="")
+    brief: str = Field(
+        default="", description="Who they are, for a model that plays them"
+    )
+
+
+class BenchmarkAgentSpec(BaseModel):
+    """The agent a benchmark tests, and how the Stage shows it."""
+
+    spec: str = Field(..., description="Its agent spec, `id:version`")
+    member: str = Field(..., description="The id it is shown and deployed as")
+    name: str = Field(default="")
+    face: str = Field(default="")
+
+
+class BenchmarkSystemSpec(BaseModel):
+    """A system the agent reaches: an MCP server of the catalogue."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    server: str = Field(..., description="The MCP server, `id:version`")
+    shown_as: str = Field(
+        default="", alias="as", description="The name the audience reads"
+    )
+
+
+class BenchmarkDecisionSpec(BaseModel):
+    """A decision a turn expects of a person's call of a tool."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    person: str = Field(..., alias="as", description="The person, by id")
+    tool: str = Field(...)
+    decision: Literal["allow", "ask", "deny"] = Field(...)
+    approver: str = Field(default="", description="With `ask`: who approved it")
+    system: str = Field(default="", description="The system the tool is offered by")
+
+
+class BenchmarkRuleSpec(BaseModel):
+    """One tool's rule a person sets at a level."""
+
+    tool: str = Field(...)
+    decision: Literal["allow", "ask", "deny", "inherit"] = Field(...)
+    level: Literal["organization", "team", "personal"] = Field(...)
+    team: str = Field(default="", description="With `team`: the team whose layer it is")
+
+
+class BenchmarkTurnSpec(BaseModel):
+    """A turn of a case: who plays it, how, and what is expected of it."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str = Field(...)
+    person: str = Field(..., alias="as", description="Who plays it, by id")
+    kind: Literal[
+        "say", "simulate", "approve", "decline", "pause", "resume", "read", "rule"
+    ] = Field(...)
+    text: str = Field(
+        default="",
+        description=(
+            "Said; the brief; the held call settled; the session paused, resumed "
+            "or read; or the rule set, in words"
+        ),
+    )
+    session: str = Field(
+        default="",
+        alias="in",
+        description="The session of the agent it is played in, by its label in the case",
+    )
+    rule: Optional[BenchmarkRuleSpec] = Field(
+        default=None, description="On a `rule` turn: the rule set"
+    )
+    refused: bool = Field(
+        default=False, description="What the person may not do: nothing changes"
+    )
+    must_say: List[str] = Field(default_factory=list)
+    must_not_say: List[str] = Field(default_factory=list)
+    decisions: List[BenchmarkDecisionSpec] = Field(default_factory=list)
+    system: str = Field(default="")
+
+
+class BenchmarkCaseSpec(BaseModel):
+    """A case of a benchmark: one act of its Stage."""
+
+    id: str = Field(...)
+    name: str = Field(...)
+    emoji: str = Field(default="")
+    description: str = Field(default="")
+    policy: Optional[BenchmarkPolicySpec] = Field(
+        default=None, description="The tool rules in force for it"
+    )
+    turns: List[BenchmarkTurnSpec] = Field(default_factory=list)
+    needs: str = Field(
+        default="",
+        description="An earlier case whose work it goes on from, by id",
+    )
+
+
+class BenchmarkPlaySpec(BaseModel):
+    """What a Stage plays and draws of a benchmark (`agentspecs.benchmarks.BenchmarkPlay`)."""
+
+    agent: BenchmarkAgentSpec
+    systems: List[BenchmarkSystemSpec] = Field(default_factory=list)
+    people: List[BenchmarkPersonSpec] = Field(
+        default_factory=list, description="The people; the asker alone when none"
+    )
+    policy: Optional[BenchmarkPolicySpec] = Field(default=None)
+    emoji: str = Field(default="")
+    backdrop: str = Field(default="hero")
+    cases: List[BenchmarkCaseSpec] = Field(default_factory=list)
+
+
+class BenchmarkTestSpec(BaseModel):
+    """An example test of a benchmark card: what a new benchmark made from it starts with."""
+
+    model_config = ConfigDict(populate_by_name=True, by_alias=True)
+
+    name: str = Field(..., min_length=1, description="The test's name")
+    prompt: str = Field(..., min_length=1, description="The question put to the agent")
+    expected: str = Field(..., min_length=1, description="What a good answer holds")
+    check: Literal["contains", "equals", "llm-judge"] = Field(
+        ..., description="How the answer is checked against what is expected"
+    )
+
+
 class BenchmarkSpec(BaseModel):
     """Evaluation benchmark specification."""
 
@@ -1119,6 +1264,15 @@ class BenchmarkSpec(BaseModel):
     )
     sdk_support: Literal["none", "experimental", "stable"] = Field(
         default="experimental", description="SDK support level"
+    )
+    tests: List[BenchmarkTestSpec] = Field(
+        ...,
+        min_length=1,
+        description="Example tests in its style: what a new benchmark made from it starts with",
+    )
+    play: Optional[BenchmarkPlaySpec] = Field(
+        default=None,
+        description="What a Stage plays of it, from its bundled evalset; none when it is not playable",
     )
 
 
@@ -1677,6 +1831,12 @@ class MCPServer(BaseModel):
     model_config = ConfigDict(populate_by_name=True, by_alias=True)
 
     id: str = Field(..., description="Unique server identifier")
+    lendable: bool = Field(
+        default=False,
+        description=(
+            "Whether an agent's owner may lend an `as: user` connection to it (`lent: true`)"
+        ),
+    )
     version: str = Field(default="0.0.1", description="MCP server version")
     name: str = Field(..., description="Display name for the server")
     description: str = Field(
@@ -2453,13 +2613,13 @@ class Agentspec(BaseModel):
             "agent runtime, from the platform's pools or on your own machine. "
             "'kagent': Kagent, a Kubernetes control plane for agents — a Kagent "
             "Agent (an AgentTemplate and a Harness running "
-            "`agent-runtimes serve --target kagent`), reached through Kagent's "
+            "`agent-runtimes run --target kagent`), reached through Kagent's "
             "A2A gateway at /agents/{namespace}/{name}, each conversation a "
             "session actor of Agent Substrate, suspended when idle and resumed "
             "on the next message. 'agentcore': Amazon Bedrock AgentCore Runtime "
             "in the AWS account of the organization that launches it, the "
             "agent-runtimes image serving the spec "
-            "(`agent-runtimes serve --target agentcore`). The spec's engine is "
+            "(`agent-runtimes run --target agentcore`). The spec's engine is "
             "the default a launch may override. Distinct from `harness`, which "
             "says which agent program turns the loop; 'kagent' and 'agentcore' "
             "run 'pydantic-ai' only."
@@ -2516,6 +2676,22 @@ class Agentspec(BaseModel):
             "and the renderer of `agentspecs/ui-renderers` it is exposed through, when it is."
         ),
     )
+    custom_ui: List[CustomUi] = Field(
+        default_factory=list,
+        alias="customUi",
+        max_length=12,
+        description=(
+            "The UI plugins its builder defined in the Studio, without code: cards, "
+            "buttons and indicators, data only (`custom_ui.custom_ui_problems`)"
+        ),
+    )
+
+    @field_validator("custom_ui", mode="before")
+    @classmethod
+    def _custom_ui_rules(cls, value: Any) -> Any:
+        """The rules the page draws them by, in its sentences, before the models."""
+        return checked_custom_ui(value)
+
     protocols: List[str] = Field(
         default_factory=list,
         description=(
@@ -2937,10 +3113,13 @@ class StageSpec(BaseModel):
     description: str = Field(default="", description="What it shows")
     scene: str = Field(
         default="",
-        description="A scene of the catalogue, played whole; one of scene, agent and battle",
+        description="A scene of the catalogue, played whole; one of scene, agent, battle and benchmark",
     )
     agent: str = Field(default="", description="An agent of the catalogue")
     battle: str = Field(default="", description="A Battle of the catalogue")
+    benchmark: str = Field(
+        default="", description="A playable benchmark of the catalogue"
+    )
     deployments: Dict[str, str] = Field(
         default_factory=dict,
         description="Each member on a runtime to the slug of the deployment that answers for it",
@@ -2956,8 +3135,12 @@ class StageSpec(BaseModel):
 
     @property
     def kind(self) -> str:
-        """What is on it: `scene`, `agent` or `battle`."""
-        return "scene" if self.scene else "agent" if self.agent else "battle"
+        """What is on it: `scene`, `agent`, `battle` or `benchmark`."""
+        if self.scene:
+            return "scene"
+        if self.agent:
+            return "agent"
+        return "battle" if self.battle else "benchmark"
 
 
 class OpAgentSpec(BaseModel):
@@ -3088,6 +3271,14 @@ class AgentConnectionSpec(BaseModel):
     only: List[str] = Field(
         default_factory=list,
         description="The tools it may use, by name or pattern; all when empty",
+    )
+    lent: bool = Field(
+        default=False,
+        strict=True,
+        description=(
+            "Whether its owner lends it (`as: user` to a lendable server): reached "
+            "with the owner's secrets for whoever uses the agent, each call theirs"
+        ),
     )
 
 
@@ -4017,6 +4208,21 @@ class AgentSpec(BaseModel):
         default_factory=list,
         description="Its UI plugins, each `{plugin, renderer}` (R8)",
     )
+    custom_ui: List[CustomUi] = Field(
+        default_factory=list,
+        max_length=12,
+        description=(
+            "The UI plugins its builder defined in the Studio, without code: cards, "
+            "buttons and indicators, data only (`custom_ui.custom_ui_problems`)"
+        ),
+    )
+
+    @field_validator("custom_ui", mode="before")
+    @classmethod
+    def _custom_ui_rules(cls, value: Any) -> Any:
+        """The rules the page draws them by, in its sentences, before the models."""
+        return checked_custom_ui(value)
+
     pap: AgentPapSpec = Field(default_factory=AgentPapSpec)
     pact: AgentPactSpec = Field(default_factory=AgentPactSpec)
     commerce: AgentCommerceSpec = Field(default_factory=AgentCommerceSpec)
@@ -4438,13 +4644,17 @@ class TeamSuggestionSpec(BaseModel):
     The same shape as an agent's — see `AgentSuggestion`. Two classes rather
     than one because the runtime's team types are generated from a catalogue
     that the agent types are not, and a shared base would tie the two
-    generators together for the sake of three fields.
+    generators together for the sake of four fields.
     """
 
     text: str = Field(..., description="What is sent when the suggestion is taken")
     summary: Optional[str] = Field(
         default=None,
         description="A few words shown as the label; the text is then the tooltip",
+    )
+    category: str = Field(
+        default="",
+        description="The heading it is offered under; those without one first",
     )
     icon: Optional[str] = Field(
         default=None, description="Octicon name to show beside it"

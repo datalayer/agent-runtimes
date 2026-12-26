@@ -49,7 +49,7 @@ import {
   ToolsIcon,
   XCircleFillIcon,
 } from '@primer/octicons-react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { streamdownCodeBlockStyles } from '../styles/streamdownStyles';
 import { ChatMarkdown, type ChatDensity } from './ChatMarkdown';
 import { ToolCallDisplay } from '../tools/ToolCallDisplay';
@@ -59,6 +59,8 @@ import { TypingDots } from '../indicators/TypingDots';
 import { TurnFooter } from './TurnFooter';
 import { parseFormSubmission } from './formSubmission';
 import { FormSubmissionMessage } from './FormSubmissionMessage';
+import { FileChip } from '../prompt/PromptAttachments';
+import { MessageAuthorAvatar, MessageAuthorName } from './MessageAuthorFace';
 
 import { isToolCallMessage, getMessageText } from '../../utils';
 import { A2AAgentDialog, a2aAgentDetails } from '../tools/A2AAgentDialog';
@@ -487,7 +489,9 @@ export function SubagentChatPanel({
         ? 'launching\u2026'
         : 'working\u2026';
   return (
-    <Box
+    <Card
+      border
+      shadow="none"
       data-subagent-panel={subagentName}
       data-subagent-transport={overA2A ? 'a2a' : 'in-process'}
       mt={2}
@@ -495,9 +499,7 @@ export function SubagentChatPanel({
       flexDirection="column"
       height={height}
       width="100%"
-      border="1px solid"
       borderColor={`${tone}.emphasis`}
-      borderRadius={2}
       overflow="hidden"
       bg="canvas.default"
     >
@@ -571,7 +573,7 @@ export function SubagentChatPanel({
           }
         />
       </Box>
-    </Box>
+    </Card>
   );
 }
 
@@ -1044,6 +1046,10 @@ export function ChatMessageList({
     const message = item as ChatMessage;
     const isUser = message.role === 'user';
     const speaker = message.speaker;
+    // Who wrote a person's message, as the runtime stamped it: drawn with
+    // their face and name, so several people in one session read apart.
+    // None (or `null`, stored before authors) keeps the plain look.
+    const author = isUser && !speaker ? (message.author ?? null) : null;
 
     /*
      * A note — a wait, a failure, a stop — is not a speaker's turn: no
@@ -1071,15 +1077,17 @@ export function ChatMessageList({
           px={padding}
           py={1}
         >
-          <Box
+          <Card
+            border
+            shadow="none"
+            variant="subtle"
             display="inline-flex"
+            flexDirection="row"
             gap={2}
             alignItems="center"
             px={3}
             py={1}
             borderRadius={999}
-            bg="canvas.subtle"
-            border="1px solid"
             borderColor="border.muted"
             color={noteColor}
             fontSize={0}
@@ -1096,7 +1104,7 @@ export function ChatMessageList({
                 sx={{ color: 'fg.muted' }}
               />
             ) : null}
-          </Box>
+          </Card>
         </Box>
       );
     }
@@ -1198,7 +1206,13 @@ export function ChatMessageList({
           width="100%"
         >
           {/* Avatar */}
-          {avatarConfig.showAvatars && (
+          {avatarConfig.showAvatars && author ? (
+            <MessageAuthorAvatar
+              author={author}
+              size={avatarConfig.avatarSize}
+            />
+          ) : null}
+          {avatarConfig.showAvatars && !author && (
             <Box
               width={avatarConfig.avatarSize}
               height={avatarConfig.avatarSize}
@@ -1279,6 +1293,26 @@ export function ChatMessageList({
                 ) : speaker.role ? (
                   <Label size="small">{speaker.role}</Label>
                 ) : null}
+                {message.createdAt ? (
+                  <RelativeTime
+                    datetime={message.createdAt.toISOString()}
+                    sx={{ fontSize: 0, color: 'fg.muted' }}
+                  />
+                ) : null}
+              </Box>
+            ) : null}
+
+            {/* Author header — who wrote a person's message */}
+            {author ? (
+              <Box
+                display="flex"
+                gap={2}
+                alignItems="baseline"
+                flexWrap="wrap"
+                flexDirection="row-reverse"
+                mb={1}
+              >
+                <MessageAuthorName author={author} />
                 {message.createdAt ? (
                   <RelativeTime
                     datetime={message.createdAt.toISOString()}
@@ -1392,6 +1426,28 @@ export function ChatMessageList({
                 />
               )}
             </Box>
+            {/* The files sent with it: a chip each, its details on hover. */}
+            {isUser && Array.isArray(message.metadata?.files) ? (
+              <Box
+                data-message-files=""
+                display="flex"
+                flexWrap="wrap"
+                justifyContent="flex-end"
+                gap={1}
+                mt={1}
+                aria-label="Files sent"
+              >
+                {(
+                  message.metadata.files as Array<{
+                    name: string;
+                    type: string;
+                    size: number;
+                  }>
+                ).map((file, fileIndex) => (
+                  <FileChip key={`${file.name}-${fileIndex}`} file={file} />
+                ))}
+              </Box>
+            ) : null}
             {/* What it shows besides its words: each
                 display drawn by its type's renderer, else its text. */}
             {message.displays?.length ? (

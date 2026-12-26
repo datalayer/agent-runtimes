@@ -19,8 +19,53 @@ import {
   generateMessageId,
   generateSessionUid,
   createAssistantMessage,
+  messageAuthorOf,
 } from '../types/messages';
 import { BaseProtocolAdapter } from './BaseProtocolAdapter';
+
+/**
+ * A Vercel AI message (`UIMessage`: `id`, `role`, `parts`, `metadata`) of a
+ * history or a resume, as the chat draws it: its text parts in words, and a
+ * person's message with who wrote it (`metadata.author`, stamped by the
+ * runtime; `null` for one stored before authors). `null` for anything that
+ * is not a person's or an assistant's message with words.
+ */
+export function chatMessageOfVercel(raw: unknown): ChatMessage | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return null;
+  }
+  const { id, role, parts, metadata } = raw as Record<string, unknown>;
+  if (typeof id !== 'string' || (role !== 'user' && role !== 'assistant')) {
+    return null;
+  }
+  const text = (Array.isArray(parts) ? parts : [])
+    .filter(
+      (part): part is { type: 'text'; text: string } =>
+        Boolean(part) &&
+        typeof part === 'object' &&
+        (part as { type?: unknown }).type === 'text' &&
+        typeof (part as { text?: unknown }).text === 'string',
+    )
+    .map(part => part.text)
+    .join('');
+  if (!text.trim()) {
+    return null;
+  }
+  if (role === 'assistant') {
+    return { id, role, content: text, createdAt: new Date() };
+  }
+  const said =
+    metadata && typeof metadata === 'object' && !Array.isArray(metadata)
+      ? (metadata as Record<string, unknown>)
+      : {};
+  return {
+    id,
+    role,
+    content: text,
+    createdAt: new Date(),
+    author: messageAuthorOf(said.author),
+  };
+}
 
 /**
  * Vercel AI specific configuration

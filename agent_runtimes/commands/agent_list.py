@@ -1,26 +1,49 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Your agents on Datalayer: `agent ls`.
+"""Your agents on Datalayer: `agent ls`, `agent get`, `agent share`, `agent limits`.
 
 Reads ``GET /api/runtimes/v1/agents`` (`AgentClient.list_agents`), the
 Operator's `Agent` objects, and keeps yours (the Operator says `access:
 owner`): never an agent shared with you, nor another account's public one
 such as the Operator's always-on demos (the user, 5 December 2026). Each with its
 uid, name, phase (draft, starting, running, pausing, paused, resuming,
-failed), where it runs and who it is billed to, and, under its row, the
+failed), where it runs, who it runs for (and is billed to), its address when it
+is deployed and who it is shared with, and, under its row, the
 Operator's reason when it gives one: why an agent is paused with no runtime
 (its runtime ended without a pause, its conversation not kept) or why it
 failed. ``--phase`` lists one phase only (draft, running, paused, failed). A refusal is a sentence on
 standard error and the command exits 1.
+
+`agent get AGENT` says one agent whole, and `agent share AGENT` who may reach
+it, read or changed by its owner. ``AGENT`` is its uid, the slug it is deployed
+at, or its address (``https://<slug>.agent.datalayer.ai``). Who it runs for and
+who it is shared with are the Operator's object's; its address, always on and
+its spend limit are its deployment's, kept by ai-agents
+(`agent_runtimes.agents.hosted`).
+
+`agent limits` says how many agents you hold as drafts, running and paused,
+each against its limit (``GET /api/runtimes/v1/agents/limits``).
 """
 
 from __future__ import annotations
 
-from typing import Any, Dict, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 import typer
 
+from agent_runtimes.agents.hosted import (
+    LEVELS,
+    HostedRefused,
+    People,
+    addresses_of,
+    entity_says,
+    principals_of,
+    read_people,
+    shared_with,
+    sharing_says,
+    slug_of_address,
+)
 from agent_runtimes.client.agent_client import AGENT_PHASES, AgentRefusedError
 from agent_runtimes.commands.runtimes import (
     _API_KEY,
@@ -31,6 +54,7 @@ from agent_runtimes.commands.runtimes import (
     _markdown_table,
     _print_json,
     _refuse,
+    _say,
     console,
 )
 
@@ -47,26 +71,64 @@ def page_of(uid: str) -> str:
 
 
 def billed_to(agent: Mapping[str, Any]) -> str:
-    """Who an agent is billed to, in words: its handle (or uid) and the kind of account."""
+    """Who an agent runs for and is billed to, in words: its handle (or uid) and the kind of account."""
     entity = (agent.get("launch") or {}).get("billing_entity") or {}
     who = str(entity.get("handle") or entity.get("uid") or "")
     kind = str(entity.get("type") or "")
     return f"{who} ({kind})" if who and kind else who
 
 
-def row_of(agent: Mapping[str, Any]) -> Dict[str, Any]:
-    """An agent as `agent list` says it."""
+def row_of(
+    agent: Mapping[str, Any],
+    deployment: Optional[Mapping[str, Any]] = None,
+    people: Optional[People] = None,
+) -> Dict[str, Any]:
+    """An agent as `agent ls` says it, with where it is deployed when it is."""
     launch = agent.get("launch") or {}
+    sharing = agent.get("sharing") or {}
+    slug = str((deployment or {}).get("slug") or "")
     return {
         "uid": str(agent.get("uid") or ""),
         "name": str(agent.get("name") or ""),
         "phase": str(agent.get("phase") or ""),
         "engine": str((launch.get("engine") or {}).get("name") or ""),
         "billed_to": billed_to(agent),
+        "runs_for": dict(launch.get("billing_entity") or {}),
         "always_on": bool(agent.get("always_on")),
         "access": str(agent.get("access") or ""),
+        "slug": slug,
+        "address": _address(slug, bool((deployment or {}).get("addresses"))),
+        "shared_with": sharing_says(sharing, people),
+        "sharing": dict(sharing),
         "reason": str(agent.get("reason") or ""),
     }
+
+
+def _address(slug: str, addresses: bool) -> str:
+    """Where an agent is opened: its agent address when it answers there, else its page on the site."""
+    import os
+
+    if not slug:
+        return ""
+    if addresses:
+        return addresses_of(slug)["agent"]
+    base = (os.environ.get("DATALAYER_UI_URL") or SITE_URL).rstrip("/")
+    return f"{base}/agents/{slug}"
+
+
+def _hosted_by(client: Any) -> Any:
+    """The caller's deployments and the HTTP client that reads them; a test's to replace."""
+    import logging
+
+    from agent_runtimes.agents.deployments import Deployments
+
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    return Deployments(
+        client.urls.spacer_url,
+        client._get_api_key(),
+        ai_agents_url=client.urls.ai_agents_url,
+        runtimes_url=client.urls.runtimes_url,
+    )
 
 
 def own_agents(agents: list[Dict[str, Any]]) -> list[Dict[str, Any]]:
@@ -82,11 +144,9 @@ def print_rows(rows: list[Dict[str, Any]]) -> None:
     """
     from rich.text import Text
 
-    names = ("UID", "Name", "Phase", "Engine", "Billed to")
-    cells = [
-        (row["uid"], row["name"], row["phase"], row["engine"], row["billed_to"])
-        for row in rows
-    ]
+    names = ("UID", "Name", "Phase", "Engine", "Runs for", "Address", "Shared with")
+    keys = ("uid", "name", "phase", "engine", "billed_to", "address", "shared_with")
+    cells = [tuple(str(row[key]) for key in keys) for row in rows]
     header, rule, *lines = _markdown_table(names, cells)
     console.print(header, markup=False, highlight=False)
     console.print(rule, markup=False, highlight=False)
@@ -110,9 +170,10 @@ def list_agents_command(
     iam_url: Optional[str] = _IAM_URL,
     runtimes_url: Optional[str] = _RUNTIMES_URL,
 ) -> None:
-    """Your agents on Datalayer: uid, name, phase, engine, billed to.
+    """Your agents on Datalayer: uid, name, phase, engine, who each runs for, its address, who it is shared with.
 
-    Yours only: not those shared with you, nor the demos. The phase is the
+    Yours only: not those shared with you, nor the demos. Who one runs for is
+    billed for it, and its policies apply. The phase is the
     Operator's: draft (never launched), starting, running, pausing, paused,
     resuming or failed. Every stop is a pause: a paused agent resumes its
     runtime, or is launched again when it has none. Under an agent paused
@@ -129,7 +190,12 @@ def list_agents_command(
     except AgentRefusedError as refused:
         _refuse(f"Your agents could not be listed: {refused.reason}")
         return
-    rows = [row_of(agent) for agent in own_agents(agents)]
+    mine = own_agents(agents)
+    deployed, people = _where_and_who(client, mine) if mine else ({}, None)
+    rows = [
+        row_of(agent, deployed.get(str(agent.get("uid") or "")), people)
+        for agent in mine
+    ]
     if as_json:
         _print_json({"agents": rows})
         return
@@ -142,3 +208,394 @@ def list_agents_command(
         )
         return
     print_rows(rows)
+
+
+#: The kinds `agent limits` says, in order.
+LIMIT_KINDS = ("drafts", "running", "paused")
+
+
+def limits_command(
+    as_json: bool = _json_option("the limits"),
+    token: Optional[str] = _API_KEY,
+    iam_url: Optional[str] = _IAM_URL,
+    runtimes_url: Optional[str] = _RUNTIMES_URL,
+) -> None:
+    """Show how many agents you hold as drafts, running and paused, against each limit.
+
+    Counted by the Operator: a limit reached refuses one more of that kind
+    (a draft, a launch, a pause) with its sentence, said under the table.
+    """
+    try:
+        client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
+        limits = client.agent_limits()
+    except AgentRefusedError as refused:
+        _refuse(f"Your agent limits could not be read: {refused.reason}")
+        return
+    if as_json:
+        _print_json({"limits": limits})
+        return
+    kinds = [kind for kind in LIMIT_KINDS if kind in limits] + sorted(
+        kind for kind in limits if kind not in LIMIT_KINDS
+    )
+    cells = [
+        (
+            kind,
+            str(limits[kind].get("count", "")),
+            str(limits[kind].get("max", "")),
+            "yes" if limits[kind].get("reached") else "no",
+        )
+        for kind in kinds
+    ]
+    for line in _markdown_table(("Agents", "Count", "Max", "Reached"), cells):
+        console.print(line, markup=False, highlight=False)
+    for kind in kinds:
+        if limits[kind].get("reached") and limits[kind].get("message"):
+            console.print(limits[kind]["message"], markup=False, highlight=False)
+
+
+def to_remove(
+    agents: List[Dict[str, Any]], named: List[str], phase: Optional[str]
+) -> Tuple[List[Dict[str, Any]], List[str]]:
+    """The caller's own agents to delete, and the names said that are none of them.
+
+    By uid (any case), or every agent of ``phase``: never one shared with the
+    caller, nor a demo.
+    """
+    mine = own_agents(agents)
+    if phase:
+        return [a for a in mine if str(a.get("phase") or "") == phase], []
+    by_uid = {str(a.get("uid") or "").upper(): a for a in mine}
+    chosen: List[Dict[str, Any]] = []
+    unknown: List[str] = []
+    for said in named:
+        agent = by_uid.get(said.strip().upper())
+        if agent is None:
+            unknown.append(said)
+        elif agent not in chosen:
+            chosen.append(agent)
+    return chosen, unknown
+
+
+def remove_agents_command(
+    agents: List[str] = typer.Argument(
+        None, help="The agents to delete, by uid (`agent ls` lists them)."
+    ),
+    phase: Optional[str] = typer.Option(
+        None,
+        "--phase",
+        help="Every agent of yours in this phase instead: draft, running, paused or failed.",
+    ),
+    yes: bool = typer.Option(
+        False, "--yes", "-y", help="Delete without asking: there is no undo."
+    ),
+    token: Optional[str] = _API_KEY,
+    iam_url: Optional[str] = _IAM_URL,
+    runtimes_url: Optional[str] = _RUNTIMES_URL,
+) -> None:
+    """Delete agents of yours, as the Studio's Delete: their runtimes end, their definition goes.
+
+    By uid, or every agent of one phase with --phase (``agent rm --phase
+    draft`` removes your drafts). Yours only: an agent shared with you, or a
+    demo, is never deleted. Asks once for all of them, unless --yes.
+    """
+    said = str(phase or "").strip().lower()
+    if said and said not in AGENT_PHASES:
+        _refuse(f"An agent's phase is one of {', '.join(AGENT_PHASES)}.")
+        return
+    named = list(agents or [])
+    if bool(said) == bool(named):
+        _refuse("Name the agents by uid, or give --phase: one or the other.")
+        return
+    try:
+        client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
+        chosen, unknown = to_remove(
+            client.list_agents(phase=said or None), named, said or None
+        )
+    except AgentRefusedError as refused:
+        _refuse(f"Your agents could not be listed: {refused.reason}")
+        return
+    if unknown:
+        _refuse(
+            f"None of your agents has the uid {', '.join(unknown)}: `agent ls` lists them."
+        )
+        return
+    if not chosen:
+        console.print(f"No agent of yours is {said}.", markup=False)
+        return
+    for agent in chosen:
+        console.print(
+            f"  {agent.get('uid')}  {agent.get('name') or ''}  ({agent.get('phase') or ''})",
+            markup=False,
+            highlight=False,
+        )
+    if not yes and not typer.confirm(
+        f"Delete these {len(chosen)} agent(s)? There is no undo.", default=False
+    ):
+        raise typer.Exit(1)
+    failed = 0
+    for agent in chosen:
+        uid = str(agent.get("uid") or "")
+        try:
+            client.delete_agent(uid)
+        except AgentRefusedError as refused:
+            failed += 1
+            _say(f"{uid} could not be deleted: {refused.reason}")
+            continue
+        console.print(
+            f"Deleted {agent.get('name') or uid} ({uid}).",
+            markup=False,
+            highlight=False,
+        )
+    if failed:
+        raise typer.Exit(1)
+
+
+def _where_and_who(
+    client: Any, agents: List[Dict[str, Any]]
+) -> Tuple[Dict[str, Dict[str, Any]], Optional[People]]:
+    """Each agent's hosted deployment by its uid, and who the caller knows by name.
+
+    What could not be read is said on standard error, and the list goes on
+    without it: addresses left out, principals named by their uids.
+    """
+    import httpx
+
+    from agent_runtimes.agents.deployments import DeployRefused
+
+    hosted = _hosted_by(client)
+    deployed: Dict[str, Dict[str, Any]] = {}
+    people: Optional[People] = None
+    try:
+        for one in hosted.records():
+            if one.get("target") == "hosted":
+                deployed.setdefault(str(one.get("agent_uid") or ""), one)
+    except (DeployRefused, httpx.HTTPError) as refused:
+        _say(f"Their addresses are left out. {refused}")
+    if any(principals_of(agent.get("sharing") or {}) for agent in agents):
+        try:
+            people = read_people(hosted.http, client.urls.iam_url)
+        except (HostedRefused, httpx.HTTPError) as refused:
+            _say(f"Who they are shared with is said by uid. {refused}")
+    return deployed, people
+
+
+def _found(hosted: Any, agent: str) -> Tuple[Dict[str, Any], Optional[Dict[str, Any]]]:
+    """The agent ``agent`` names and its hosted deployment, when it has one.
+
+    Raises
+    ------
+    HostedRefused
+        When a slug or an address is not one of the caller's agents.
+    """
+    from agent_runtimes.utils.ulid import is_ulid
+
+    said = agent.strip()
+    records = [d for d in hosted.records() if d.get("target") == "hosted"]
+    if is_ulid(said.upper()):
+        uid = said.upper()
+        deployment = next((d for d in records if d.get("agent_uid") == uid), None)
+    else:
+        slug = slug_of_address(said) if "://" in said else said
+        deployment = next((d for d in records if d.get("slug") == slug), None)
+        if deployment is None:
+            raise HostedRefused(
+                f"None of your agents is deployed at “{said}”: `agent ls` lists them."
+            )
+        uid = str(deployment.get("agent_uid") or "")
+    return dict(hosted.app(uid).view), deployment
+
+
+def get_agent_command(
+    agent: str = typer.Argument(
+        ..., help="The agent: its uid, its slug, or its address."
+    ),
+    as_json: bool = _json_option("the agent"),
+    token: Optional[str] = _API_KEY,
+    iam_url: Optional[str] = _IAM_URL,
+    runtimes_url: Optional[str] = _RUNTIMES_URL,
+) -> None:
+    """Show one agent: who it runs for, its addresses, who it is shared with."""
+    import httpx
+
+    from agent_runtimes.agents.deployments import DeployRefused
+
+    try:
+        client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
+        hosted = _hosted_by(client)
+        view, deployment = _found(hosted, agent)
+        people = read_people(hosted.http, client.urls.iam_url)
+    except (DeployRefused, HostedRefused, httpx.HTTPError, ValueError) as refused:
+        _refuse(refused)
+        return
+    deployed = deployment or {}
+    row = {
+        **row_of(view, deployment, people),
+        "deployment_uid": str(deployed.get("uid") or ""),
+        "version": deployed.get("version"),
+        "state": str(deployed.get("state") or ""),
+        "spend_limit": deployed.get("spend_limit"),
+        "addresses": addresses_of(deployed["slug"])
+        if deployed.get("addresses")
+        else {},
+    }
+    if as_json:
+        _print_json(row)
+        return
+    lines = [
+        ("Agent", f"{row['name']} ({row['uid']})"),
+        ("Phase", row["phase"] + (f": {row['reason']}" if row["reason"] else "")),
+        ("Runs for", entity_says(row["runs_for"])),
+        ("Shared with", row["shared_with"]),
+    ]
+    if deployment:
+        lines += [
+            ("Deployed", f"version {row['version']}, {row['state']}"),
+            (
+                "Always on",
+                f"yes, at most {row['spend_limit']} credits a day"
+                if row["always_on"]
+                else "no",
+            ),
+            ("Page", _address(row["slug"], False)),
+            *((kind, url) for kind, url in row["addresses"].items()),
+        ]
+    else:
+        lines.append(("Deployed", f"no: agent specs deploy {row['uid']} --slug <slug>"))
+    for label, value in lines:
+        console.print(f"{label + ':':<13}{value}", markup=False, highlight=False)
+
+
+def share_command(
+    agent: str = typer.Argument(
+        ..., help="The agent: its uid, its slug, or its address."
+    ),
+    team: List[str] = typer.Option(
+        [], "--team", "-t", help="A team of yours, by uid or handle. Repeatable."
+    ),
+    organization: List[str] = typer.Option(
+        [],
+        "--organization",
+        "-o",
+        help="An organization of yours, by uid or handle. Repeatable.",
+    ),
+    user: List[str] = typer.Option(
+        [], "--user", "-u", help="A person, by uid or handle. Repeatable."
+    ),
+    level: str = typer.Option(
+        "execute",
+        "--level",
+        "-l",
+        help="What they may do: view (open its page), execute (talk to it) or update.",
+    ),
+    remove: bool = typer.Option(
+        False, "--remove", help="Share it with them no more, at any level."
+    ),
+    show: bool = typer.Option(
+        False, "--show", help="Show who it is shared with, and change nothing."
+    ),
+    as_json: bool = _json_option("who it is shared with"),
+    token: Optional[str] = _API_KEY,
+    iam_url: Optional[str] = _IAM_URL,
+    runtimes_url: Optional[str] = _RUNTIMES_URL,
+) -> None:
+    """Share a deployed agent with a team, an organization or a person.
+
+    Yours alone to say, and private until you do. Naming nobody shows who it
+    is shared with. They reach it while it runs: an always-on agent always.
+    Each is at one level: naming them again moves them. Open to everyone is
+    said when it is deployed (--visibility public).
+    """
+    import httpx
+
+    from agent_runtimes.agents.deployments import DeployRefused
+
+    asked = [("team", t) for t in team]
+    asked += [("organization", o) for o in organization]
+    asked += [("user", u) for u in user]
+    if level not in LEVELS:
+        _refuse(f"--level is view, execute or update, not {level!r}.")
+        return
+    if show and (asked or remove):
+        _refuse("--show changes nothing: say it alone.")
+        return
+    if remove and not asked:
+        _refuse("Say who it is shared with no more: --team, --organization or --user.")
+        return
+    try:
+        client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
+        hosted = _hosted_by(client)
+        view, deployment = _found(hosted, agent)
+        if deployment is None:
+            raise HostedRefused(
+                f"{view.get('name')} is at no address yet: `agent specs deploy {view.get('uid')} "
+                "--slug <slug>` first, then share it."
+            )
+        iam = client.urls.iam_url
+        people = read_people(hosted.http, iam)
+        kept = hosted.sharing(deployment["uid"])
+        if asked:
+            named = [
+                (kind, _principal(hosted.http, iam, people, kind, who, kept, remove))
+                for kind, who in asked
+            ]
+            said = shared_with(kept["sharing"], level, named, remove=remove)
+            kept = hosted.sharing(deployment["uid"], said)
+    except (DeployRefused, HostedRefused, httpx.HTTPError, ValueError) as refused:
+        _refuse(refused)
+        return
+    sharing = kept.get("sharing") or {}
+    if as_json:
+        _print_json(
+            {
+                "agent_uid": view.get("uid"),
+                "deployment_uid": deployment["uid"],
+                "slug": deployment.get("slug"),
+                "audience": kept.get("audience"),
+                "running": bool(kept.get("running")),
+                "sharing": sharing,
+            }
+        )
+        return
+    console.print(
+        f"{view.get('name')} is shared with: {sharing_says(sharing, people)}.",
+        markup=False,
+        highlight=False,
+    )
+    if principals_of(sharing) and not kept.get("running"):
+        console.print(
+            "It is not running now: they reach it while it runs.", markup=False
+        )
+
+
+def _principal(
+    http: Any,
+    iam_url: str,
+    people: People,
+    kind: str,
+    who: str,
+    kept: Mapping[str, Any],
+    remove: bool,
+) -> str:
+    """The uid of who an agent is shared with, or no more with."""
+    from urllib.parse import quote
+
+    said = who.strip().lstrip("@")
+    if remove and any(
+        uid == said for _, held, uid in principals_of(kept["sharing"]) if held == kind
+    ):
+        # Named by the uid it is shared under: a team left since is one of nobody's memberships.
+        return said
+    if kind != "user":
+        return str(people.member(kind, said)["uid"])
+    for path in (f"by-uid/{quote(said, safe='')}", quote(said, safe="")):
+        answered = http.get(f"{iam_url.rstrip('/')}/api/iam/v1/users/public/{path}")
+        if answered.status_code in (404, 422):
+            continue
+        if answered.status_code >= 300:
+            raise HostedRefused(
+                f"IAM did not say who {said} is ({answered.status_code})."
+            )
+        profile = answered.json().get("profile") or {}
+        if profile.get("uid"):
+            return str(profile["uid"])
+    raise HostedRefused(f"Nobody on Datalayer is “{said}”.")

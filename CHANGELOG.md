@@ -7,8 +7,360 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
-## Unreleased
+## 1.14.7
 
+- 1.14.6 as released: its tag did not publish. fasta2a 2.1.2 logs an exception a task did not handle with its traceback, and an A2A task's failure could quote a credential there (a gateway's refusal naming the bearer it was sent): what fasta2a's worker logs has its credentials withheld (`transports/a2a.py`), as this runtime's own line already had.
+
+## 1.14.6
+
+- CLI: somebody a session is shared with reads it and writes in it (`agent sessions messages`, `agent sessions join`) through the agent's own address. The command looked for the session's runtime, which only its owner reads, and answered *Runtime … could not be read*.
+- Docs: Sessions → Sharing has the whole scenario with two accounts, step by step.
+
+## 1.14.5
+
+- 1.14.4 as released: its tag did not publish (the new policy and channels commands loaded the agent and its model library when the command groups register). `agent_runtimes.agents` loads each of its names when first asked for, and `commands/session_channels.py` imports the cloud sessions where it reads them. Nothing else changed.
+
+## 1.14.4
+
+- Session sharing has levels and stays inside the agent's own sharing. A session is shared at `view` (list it, read it, follow it live, export it) or `execute` (also post, upload with a post, interrupt or answer their own turn); only the agent's collaborators can be named, never above their level on the agent, and that is checked again at every read and post; a public agent's sessions can be shared with anybody. A write at `view` is refused with 403 `SHARED_TO_READ`. Shares made before levels are read as shared with nobody. Rows carry `shared_level`.
+- Session channels. A session declares a Slack channel (`sessions/channels.py`): an @Datalayer mention in that channel is a message of the session, authored `{kind: "channel", name, channel}` and shown as *Ann in Slack channel C0123ABCD*, and the answer goes to the mention's thread. Only the agent's owner declares or removes a channel. The Slack host posts with a 15-minute token good for the messages route of that one session, under guest limits.
+- CLI: `agent sessions share ADDRESS [-u -t -o] [-l view|execute] [--remove] [--show]`; `agent sessions channels ADDRESS`, `channels add ADDRESS --slack <workspace> --channel <id>`, `channels rm ADDRESS slack`; `agent permissions policy AGENT [--only PART] [--server S] [--session ADDR]` shows what governs an agent (layers, skills, guards, rules, limits, tools per MCP server), and the owner manages it from the terminal: `permissions skill`, `permissions guard`, `permissions rules … set|unset`, `permissions grants … add|rm`. In a chat: `/collaborators`, `/channels`, `/policy`.
+- `SessionsPane` shows the level a session is shared at; `MessageAuthorFace` shows a channel author.
+- Docs: Sessions → Sharing, Sessions → Channels, CLI → Policy. `agentspecs>=0.5.47`.
+
+## 1.14.3
+
+- 1.14.2 as released: its tag did not publish (a test of the start screen expected the sessions listing without `shared`; docstring style). Nothing else changed.
+
+## 1.14.2
+
+- Shared sessions. A session on Datalayer can be shared with people, teams and organizations (by its person or by the agent's owner, on the agent's page). Somebody it is shared with sees it after their own in `GET …/agents/{a}/sessions` (`shared: true`, `shared_by_uid`, `owner_uid`, `joinable: true`), reads its messages and posts in it as themselves, each message stamped with its author; they do nothing else of it: no rename, fork, delete, share, stop, resume, settings, rules, switches, agent swap, press, page, window, audio or import (404), no post in a paused session, no answer to what another person's turn waits on (403), and no memory read or written for their turns. Unsharing closes their open ui socket (4403) within a minute. The runtime asks ai-agents who a session is shared with (`sessions/shared.py`) and whether they are let in for that session (`opens?session=<address>`); with no answer nothing is shared. The principal's token is asked for naming the session they post in (`principal-token?session=`).
+- CLI: `agent sessions ls --shared [--agent <ULID>] [--ended]` lists the sessions other people shared with you, whose each is and who shared it; `agent sessions messages` and `agent sessions join` reach them.
+- `SessionsPane`: a session shared with you is listed with who shared it and offers no Rename, Fork or Delete; `onShare` adds *Share* to the menu of the sessions the reader may share. `AgentSessionInfo`, `EndedSession` and `SessionThread` carry `shared` and `sharedByUid`.
+- Scenes: a rehearsal that fails on a missing word quotes what was said; Month-end Close shows the entries it read as `sources` whatever it concludes; the aged receivables beat expects *receivable*. `agentspecs>=0.5.46`, `datalayer-agent-shield>=0.2.40` (the receipts log is read whatever character a block starts in).
+
+## 1.14.1
+
+- The Jupyter server on core1 is disabled as a place where code runs. Code runs in the page (Pyodide), on a local Jupyter server, or on a cloud runtime. In the examples' runtime selector and in an agent workspace's sandbox switch the entry stays in its place, named *Jupyter (disabled)*, greyed, with why in its tooltip: it cannot be chosen and nothing connects to it (`JUPYTER_DISABLED_REASON`, `isEnabledTarget`). `ANONYMOUS_JUPYTER_URL` and `ANONYMOUS_JUPYTER_TOKEN` are gone; a host that names `jupyter` as its target is refused with the reason, as is `setTarget('jupyter')`.
+- `App` (the root page) names no hosted Jupyter server: it reads `VITE_JUPYTER_SERVER_URL` and `VITE_JUPYTER_SERVER_TOKEN`, and says so when none is set.
+
+## 1.14.0
+
+- `agent`, at the start on Datalayer: a draft is launched from the tree. Under a draft, *Launch it* launches it from the terminal as its own agent (no new agent is made), after the environment and the time are asked; a launch refused leaves it a draft. The line sending a draft to its web page is gone.
+- `AgentClient.get_agent_definition(uid)`: an agent's draft definition.
+
+## 1.13.100
+
+- `agent`, at the start on Datalayer: a tree of your agents, each with its sessions under it and a *New session* line, then *New agent*. An agent's line is a heading the arrow keys pass over; a session a terminal does not open is greyed with why.
+- The scene backdrops draw with primer-addons `Box` only (`faces`, `minimal`, `orb`, the notebook preview).
+
+## 1.13.99
+
+- A Datalayer document is a `.docs` file: the frontend tool descriptions say so (regenerated), and `decksNewArguments` refuses a deck id that names a file (`.deck`, `.yaml`, `.yml`, `.json`).
+
+## 1.13.98
+
+- The floating chat is resized by its borders: in "Floating draggable", by every border and corner (least 320 by 320, inside the window); in "Floating popup", by the two borders away from its corner and the corner between them, the popup staying anchored.
+- The page agent's chat opens again in the floating mode the person chose (kept in the browser, `viewModeMemoryKey` on `ChatFloating`): a chat made draggable is still draggable after a reload.
+
+## 1.13.97
+
+- An approved held call is made again on a connection that offers only some of its server's tools (`only:`): the replay failed there with a technical error.
+
+## 1.13.96
+
+- `agent` connected to a cloud agent's session is told what waits on an approval, during a turn and at the prompt: a tool approval, a call a policy deferred, a changed tool, and, for an owner, a member's call their organization holds. It says whose session it was asked in, and who settles a call that is not yours to settle.
+- `/approvals`, `/approve [id]`, `/reject [id]` in the chat; `agent approvals ls` lists held calls too, with who settles each.
+- A person's own approved step-up is made again at their next message (the held calls of `level=personal` are read).
+- Approvals arrive live (one websocket to ai-agents, the list re-read on each event and on reconnection); an organization's owner or security auditor hears its channel with their own key.
+- A held call of one's own goes on by itself once approved, when the prompt is free; a rejection says who and why.
+- `agent approvals watch`, `show <id>`, `ls --all --session --agent`; the card says the arguments, who asked, whose rules hold the call and why, who settles it and when it expires.
+
+## 1.13.95
+
+- Benchmark Stages: a turn failed on its words quotes what the agent said; a refused case checks that the answer names the organization. An owner of the organization settles a held call with their own key.
+- agentspecs 0.5.44.
+
+## 1.13.94
+
+- `agent stages rehearse --cloud`: a person lists only the holds they asked; nobody lists an organization's with a key that names none. An owner still settles another person's hold by its id.
+- Designer: a composition directive (`!replace`) in rules, UI and tests is no part.
+
+## 1.13.93
+
+- `agent stages rehearse --cloud`: each person's conversation is a session of theirs on the runtime, opened with their own token (`--persona-token`, `--sessions-address`); no task grant is minted and no turn goes over A2A. Decisions are read from the gateway's audit, holds from approvals. `--address` and `--persona-key` are gone.
+- Benchmarks: a case may need an earlier one (`needs`); when that one did not pass in the same rehearsal the case is said not run. `--run WORD` and `--after CASE` carry a rehearsal across processes.
+- agentspecs 0.5.43: the benchmark Stages find a record by its number before they read or post it.
+
+## 1.13.92
+
+- `agent`: the welcome has no box. The mark, with the title, the greeting, what Datalayer is and the folder beside it; the slash commands on one line under them.
+- Chat: the session menu (the three dots) says why it has nothing to offer — a conversation with no session yet starts with its first message; a session that could not be read says the runtime's reason — where it showed "Reading the session…" for ever.
+
+## 1.13.91
+
+- What 1.13.90 carries: its release stopped in its tests and published nothing. The route that hands a runtime its owner's contexts (`PUT /api/v1/agents/contexts`) is the pod's own, as the owner's secrets are: a runtime that serves a deployment answers it 404 from outside.
+
+## 1.13.90
+
+- **The memory skills reach the memory again, as their own turn only:** a script run by the agent presents the proof of its code run (datalayer-skills 0.7.15) and acts as the person and the session of that turn; forgetting from a skill is of that session. In the cloud a call that proves nothing is refused, a made-up pod secret included, and once a runtime's sandbox has run code for several people a script's memory call is refused: the agent's own `remember` and `search_memory` and `agent memory` are unaffected.
+- **An agent works under its owner's contexts, whoever that is:** a person's own, a team's over its organization's, an organization's. The platform reads them at launch and hands them to the runtime; an agent that names a context that could not be read does not start.
+- **A benchmark Stage plays people in sessions:** a turn says the session it is in (`in`), and a person pauses, resumes or reads one (`pause`, `resume`, `read`); a pause is checked `paused`, a resume the same session with its turns given back, a read names who wrote each message. `refused: true` says a person may not: somebody else's session, a second pause, a resume of an open session. See [Benchmarks on stage](https://agent-runtimes.datalayer.tech/scenes/benchmark-stages#people-in-sessions).
+- **A person sets a rule in a benchmark** (`rule`: a tool, `allow`, `ask`, `deny` or `inherit`, at the organization's, a team's or their own layer), refused to whoever may not.
+- **`{run}`** in a turn's words is a word of the rehearsal, so what an agent is asked to remember one night is never taken for another's.
+- **The Shared Sessions benchmark** (`agent stages rehearse shared-sessions`, agentspecs 0.5.42): an owner and a collaborator on one agent, the owner's rules, each one's sessions paused and resumed, what is told in a session found again in it and never told to the other person, the owner joining a session.
+- **`agent stages rehearse --cloud`** takes `--sessions-address`, `--deployment`, `--organization` and `--team` for a benchmark whose people talk in sessions or set a rule.
+
+## 1.13.89
+
+- **A draggable chat is resized by its borders and corners:** in *Floating draggable* the window keeps a least size of 320 by 320 pixels and stays inside the page; leaving the mode gives it back the size it starts with.
+
+## 1.13.88
+
+- **A long tool call is no longer cut:** an agent running in the page asks for its model's own output limit from the catalogue with each run; a whole deck or document written in one call stopped at 4096 tokens, mid-arguments.
+- **A cut call says so:** a tool call the model did not finish shows as failed and the chat says the output limit was reached, where it refused the event ("arguments are not an object").
+- **`agent approvals ls` reads in a narrow terminal**, and ends with the commands to approve or reject.
+
+## 1.13.87
+
+- What 1.13.86 carries: its release stopped in its tests and published nothing. A session a schedule woke had stopped recording what woke it (the turn's own start opened the record first); the opening turn now carries it.
+- The floating assistant's balloon holds the chat's own composer, file upload included, lent through a portal and given back when it closes; a draft survives the move.
+- A page agent's host MCP server is listed in the footer's MCP menu, with its state, its tools and their switches.
+- A display mode picked in a narrow chat header's menu closes the menu.
+
+## 1.13.86
+
+- What 1.13.85 carries: its release stopped in its tests and published nothing. One test's stand-in session lacked the recorder call every turn now makes, so its turn failed before it spoke and the test waited on it for ever; the stand-in has it, and the wait ends after ten seconds.
+
+## 1.13.85
+
+- **Pause a session, its agent runs on:** `agent sessions pause|resume <address>` (`--json`; `--criu` is refused: a CRIU checkpoint is of a whole agent). Chat `/pause` and `/transfer` leave the agent running and say it stays billed until its reservation ends. A message sent during a pause is refused, and a second pause says the session is paused already.
+- **Memory is readable on every turn:** from a session's second turn (prompt, API and web chat) the memory tool answered that the run was in no session.
+- **Evals need something to compare:** `equals_expected` with no expected output and `contains` with nothing to look for are refused before a run starts; `agent benchmarks create` follows the service, which refuses evals that cannot run at import.
+- **Page agent:** replacing a file that exists asks the person first (a one-time approval issued by the MCP server).
+- **Portable:** the agents and sessions home (`portable/agentsHome`) and the managed decks server (`portable/decksServer`) for the VS Code extension and Datalayer Desktop; the local runtime needs agent-runtimes 1.13.84 or later.
+- **TypeScript client:** `pauseRuntime` and `resumeRuntime` send what the service reads; the client of the removed runtime-checkpoints routes is gone (`useCheckpoints`).
+
+## 1.13.84
+
+1.13.83's release failed at its build (it needs @datalayer/core 1.3.7) and was not published: this release carries it and 1.13.82. It is the first published release whose command is `agent run`.
+
+- **Evals are part of benchmarks:** `agent benchmarks` holds the suites, runs, comparison, publishing (`publications`, `leaderboard`), the eval catalogue (`agent benchmarks evals ls|show|evaluate`) and live monitoring; its help is grouped by job. `agent evals` is no command. `--json` everywhere; a refused request is one line.
+- **Evals that cannot run are refused** before a run starts, where a case used to pass unchecked.
+- **Page agent:** connects to the MCP server its host names (file tools of the served folder), and the chat footer's model menu is on.
+- **`agent snapshots agents ls`** reads the runtimes held by a CRIU pause; `rm` is no command.
+
+## 1.13.83
+
+1.13.82's release failed on a test (the sessions table's state column) and was not published: this release carries it, and is the first whose command is `agent run` (the portable's local runtime and the ATE and AgentCore images need 1.13.83 or later).
+
+- **`rm`, never `delete`:** every command that removes something is `rm`, with no alias: `agent evals rm`, `evals evalsets rm`, `sessions rm`, `runtimes rm`, `events rm`, `snapshots agents rm`, `snapshots sandboxes rm`, `ray clusters rm`, `ray jobs rm`, and `/sessions rm` in the chat.
+- **`agent benchmarks`:** `ls`, `show <id>`, `create [spec]` (from a spec, or empty with `--name`), `update <id>` and `rm <id>` beside import, publish, unpublish, download and web.
+- **Start screen:** more than six sessions show the first three, a row for the ones between (the sessions picker) and the last three; a running always-on agent with an agent address starts a new session there.
+
+## 1.13.82
+
+- **`agent run`, not `serve`:** the command that serves an agent is `agent run local:<spec>` (on this machine) or `agent run cloud:<spec>` (on Datalayer), and `agent-runtimes run`, `python -m agent_runtimes run`; `serve` is no command and has no alias (`agent server` is agent-server's group). Every launcher follows: the Kagent bridge, the client, the ATE template, the images' commands (the ATE and AgentCore images default to this release), the npm scripts and the Makefile; the portable's local runtime starts `agent run` and needs 1.13.83 or later.
+- **`agent teams`:** agent-teams 1.1.7 adds its program to `agent` through the `agent.cli` plugin group, as agent-ready and agent-server do.
+- **Sessions table:** the Agent column first, then Agent UID and Session UID (`agent sessions ls`, the `agents` picker, the start screen).
+- **`agent about`** says the tagline once, as the home page's hero: Collaborative AI agents for teams, then Work with your team in the same agent session; the welcome's footer and the server's about brand say the same.
+- **Spaces:** a deck opened from a space is saved back as YAML (`Content-Type: application/yaml`), as Spacer keeps it; an item's content is read through Spacer with the caller's token, never from its CDN address.
+- Requires agentspecs 0.5.41, agent-teams 1.1.7 and datalayer-agent-shield 0.2.39.
+
+## 1.13.81
+
+- An always-on runtime's page is its owner's: a call carrying the owner's own Datalayer token (the runtime's owner, or its deployment's) reaches every route, the chat, the history and the tool approvals included. What the runtime or its sandbox hold (the sandbox's token, the runtime's token, a harness handle, a skill call, the pod's secret) opens nothing more than before; anybody else keeps the agent's own routes.
+
+## 1.13.80
+
+- Publishes what 1.13.79 carries (its release stopped on two tests that had not followed it).
+
+## 1.13.79
+
+- Chat: every message shows its author's profile emoji. A collaborator's turn in a shared session reaches everyone in it, in the web chat and in `agent sessions` on the command line, led by that person's emoji.
+- Agent specs: download each spec's raw YAML (`loadSpecYaml(kind, id)`), generated by `make specs-generate`.
+- Catalogue from agentspecs 0.5.40: Bills Reviewer replaces Pharmacy Accounting, one Accountant (the accountant-permissions Stage and benchmark), and a real-use counterpart for every demo.
+- Building an agent reads a `!replace` marker in its rules (it crashed).
+- The chat prompt takes dropped files, within its size and type limits, and says why it refuses one.
+
+## 1.13.78
+
+- A session's memory is its opener's: a turn the agent's owner posts in a session they joined remembers for the person who opened it (the poster still approves the tool call), and every memory carries its session.
+- A paused session is read where it is held: a collaborator reads theirs at the shared agent's address, the owner reads another person's at their runtime; another person's runtime is never named.
+- Importing into a session that is not yours answers 404, as every other route does.
+- `agent memory ls` lists your own memories; `--everyone` (platform administrators) lists every person's.
+
+## 1.13.77
+
+- CLI sessions: `agent sessions ls --everyone --agent X` (the owner sees every person's session, whose and joinable), `ls --ended`, `agent sessions messages` and `agent sessions join --say` (each turn with its author); `show` and `export` read a paused or ended session from what Datalayer keeps.
+- `agent limits`: drafts, running and paused agents against their maximum.
+- A collaborator's rename, fork, delete, show and export of their own session of a shared agent reach the agent's address, never the owner's runtime.
+- `agent ask` waits about a minute for a just-deployed address before saying nothing answers yet.
+- `agent memory ls/inspect/stats --session` show only that session's memories.
+- `expires` says never only for an unmetered runtime.
+- A resumed runtime runs under a new uid, and the CLI says so: "running, as runtime Y" (`resumed_from` in JSON).
+- A forked session is opened on the platform, so its conversation is kept when its runtime ends; a rename reaches the listing at once; listed sessions carry scope, usage, owner and when they were opened.
+- Reads stay open when an agent reaches its spend limit; a new turn is refused.
+- An interview's answers carry their author, and the opener's message comes first.
+- A session asked from code reports its turns while it waits.
+
+## 1.13.76
+
+- Sessions: a paused or ended conversation shows who wrote each person's message (its author, by uid), read from its export as an open one is.
+- An imported conversation keeps only the authors its importer may vouch for: a person their own, the platform every one.
+
+## 1.13.75
+
+- What 1.13.74 said: its release did not publish (the portable entry reached `types/messages` at run time; `messageAuthorOf` now lives in `portable/authors`).
+
+## 1.13.74
+
+- What 1.13.73 said: its release did not publish (a turn-metrics test counted an OTEL exporter's log line on Python 3.11).
+
+## 1.13.73
+
+- What 1.13.72 said: its release did not publish (one Python test still expected a validation record without its `evalsetId`).
+
+## 1.13.72
+
+- Sessions: the agent's owner joins any session of the agent and posts in it (rename, fork and delete stay with its opener); every user message carries its author, stamped on the server, and the chat shows each one's face and name. Session rows say `joinable` (`readonly` is gone).
+- A model answer stopped by its content filter ends the turn with a saved refusal, not an error.
+
+## 1.13.71
+
+- What 1.13.70 said: its release did not publish (the embed's first load, 2,709.4 kB gzipped, was over its 2.7 MB budget). The budget is 2.8 MB: the growth is the composer's attachments and the regenerated catalogue, no new library.
+
+## 1.13.70
+
+- What 1.13.69 said: its release did not publish (its Python tests failed). With it: a file attached in AG-UI's own `binary` part is taken by its `mimeType` (a file at an address still meets the browsing check first); `agent memory` registers without loading pydantic-ai.
+
+## 1.13.69
+
+- Chat: several files attached to a prompt (images, audio, PDF up to 10 MB each, text up to 0.5 MB; 5 files, 25 MB in all), shown as chips with their details, removable before sending; the agent's model receives them whole, or the prompt is refused with the reason.
+- Specs: the step is Deploy, not Ship; the shared-accounting agent's invoices card is `odoo_accounting_show_invoices`; the tool catalogues gain `odoo_accounting_show_invoices`, `odoo_winauditor_attach_documents` and `use_notebook_by_name`.
+
+## 1.13.67
+
+- What 1.13.66 said: its release did not publish (agentspecs 0.5.38 was not yet seen by the installer).
+
+## 1.13.66
+
+- What 1.13.65 said (its release did not publish), with agentspecs 0.5.38, whose pharmacy agent is the catalogue's.
+
+## 1.13.65
+
+- **A saved agent runs with its own prompt**: an agent saved under the id of a catalogue agent it was made from (the Evals engine and a deployment send its version as `agentspec`) runs with its own prompt, welcome and suggestions, never the catalogue's of the same id; its connections and tools already were its own.
+- **The pharmacy agent**: each answer in the language of the person's latest message, whatever the language Odoo's context names; asked for a script, it lists the open invoices with its tools at once.
+
+## 1.13.64
+
+- **In each user's name, with their token alone**: a connection to the Datalayer gateway `as: user` (an Odoo connection the owner lends, among others) asks the runtime for no key of its own. No server is started for it with the runtime's key; each run reaches it with the token of who asks, limited to its `only:` tools, and leaves it out when nobody asks with one. The same servers connected `as: owner` still need `DATALAYER_API_KEY`.
+
+## 1.13.63
+
+- **A test changes nothing**: in a run that tests an agent, what it would write, send or delete is never done, whatever its rules say and whoever approves; the refusal is the tool's result, so the test is judged on what it tried.
+- **The spec is the ceiling**: a request to an agent adds no native, page or MCP tool its spec does not give. With `only:`, a tool that is not named is neither offered nor called. A file attached by its web address is refused by an agent that may not browse.
+- **The pharmacy and the shared accounting agents**: open invoices as a message of the chat with Approve on each draft (`invoice-approval`), a button of the title bar that asks for them (`open-invoices`), and the everyday accounting requests (`accounting-actions`). A plugin may put an action in the chat's title bar (`agent.chatHeader.action`).
+- **Addresses**: the members of a team or an organization an agent is shared with are admitted at the level of the share, asked for each caller.
+- **CLI**: `agent specs create` makes an agent without deploying it, `agent specs test` runs its tests with the safety set, and `agent specs deploy` takes an agent already made.
+- **Evals**: an agent is reused only for the same agentspec and transport; a benchmark with people names its stage. Needs `agentspecs>=0.5.37`.
+
+## 1.13.62
+
+- **Benchmarks run as Stages**: a Stage may name a benchmark (`benchmark:`) and plays it case by case, its people simulated, with `agent stages ls|show|rehearse` (locally, or on Datalayer with `--cloud`, an address per member and a key per person); the verdict counts cases. Documented at <https://agent-runtimes.datalayer.tech/scenes/benchmark-stages>. `agent scenes from-benchmark` is gone. Needs `agentspecs>=0.5.36`.
+- **A person's own key reaches the gateway**: over A2A, a spec connection declared `as: user` is called with the person's bearer, so the gateway decides each call for the person who asked.
+- **Held calls**: a call the gateway holds for an approval ends the turn with a plain sentence; at the person's next turn it is resumed once if it was approved.
+- **Tests**: no test leaves its run's session to the next.
+
+## 1.13.61
+
+- **A Battle's runs are counted apart from a visitor's own**: on an agent served over A2A open to visitors, a run whose visitor token names a Battle of the catalogue is counted against a visitor's Battle runs a day (`AGENT_RUNTIMES_A2A_BATTLE_VISITOR_TURNS`, 12), not against the few runs a visitor has without an account (`AGENT_RUNTIMES_A2A_VISITOR_TURNS`, 3). One play asks a scene's member once per racer, so a second play the same day left the racers without their member. A Battle's runs still count toward the owner's ceiling for all visitors, and `agents a2a` says the allowance (`battle_turns_a_visitor`).
+
+## 1.13.60
+
+- **A runtime in a platform pod answers nothing until it holds its pod's secret**: a process that starts in a platform runtime pod (`DATALAYER_RUNTIME_ID` set) with no pod secret answers only its health routes and `PUT /api/v1/agents/pod-secret`; every other request, the loopback's and the address servers' included, is answered 503. Not given within five minutes, it logs one line and exits non-zero, so a process restarted in place in its container never serves on trust. Outside a platform pod nothing changes.
+
+## 1.13.59
+
+- **The server keeps its API description to itself unless asked**: `/docs`, `/redoc` and `/openapi.json` are served only when `AGENT_RUNTIMES_API_DOCS` is `1`, `true`, `yes` or `on`; the dev app (`create_dev_app`) still serves them, and `app.openapi()` works in process either way. Tests: `test_api_docs`, `test_runtime_owner_lock`.
+
+## 1.13.58
+
+- **The page agent's chat chooses how it is shown, signed in or not**: the header of the sign-in window carries the same view toggle as the chat's (full-height, floating, draggable, assistant, sidebar), and "Sidebar panel" docks the chat into the element the host's layout marks with `data-page-agent-sidebar` (`PAGE_AGENT_SIDEBAR_ATTRIBUTE`, `PAGE_AGENT_SIDEBAR_SELECTOR`); a host that marks none keeps that option greyed out. Tests: `chat-floating-conversation`, `page-agent`.
+- **A discreet scrollbar, as a UI plugin** (`ui/scrollbar`, `@datalayer/agent-runtimes/lib/agents/plugins/scrollbar`). `AgentScrollbarPlugin` gives everything that scrolls in the page primer-addons' scrollbar, through its `ScrollbarPlugin` (`@datalayer/primer-addons` 1.0.63); switched off, the browser's own are back. Tests: `ui-specs`, `ui-plugin-catalogue`.
+- **A chat's first view is the host's to trim**: its icon, its name, its description and its suggestions are each shown unless left out, with `emptyState.show` on the chat, `emptyState` on the chat plugin's configuration and on the preset (`{ name: false }` for a page that says the agent's name itself). Tests: `EmptyState`.
+
+## 1.13.57
+
+- **The Spaces UI plugin browses a person's spaces** (`ui/spaces` 0.1.0, [Agent renderer](https://agent-runtimes.datalayer.tech/docs/agents/agent-renderer)). Signed in, their spaces are a tree or a list, with a filter and a wide view; an artifact opens in whatever plugin of the page opens its type (`ArtifactOpeners` of `@datalayer/reactor` 1.5.5) or, a document or a notebook, in a tab of the panel, and is saved back. Signed out, it offers to sign in. Tests: `spaces-plugin`, `spaces-browser-store`.
+- **A page agent computes in its host's code sandbox** when its agentspec asks for one (`sandboxVariant: jupyter-server`): `execute_code` runs on the kernel the host serves. It also gets the frontend tools the page's plugins hand a chat. Tests: `page-agent`.
+
+## 1.13.56
+
+- **A chat waits for its agent while its runtime starts**: it asks again until the agent is listed, and what was typed meanwhile is sent then. Tests: `runtimeAgent`.
+- **A tool server started before its secret came is started again with it**, so a tool launched from a page has its key at the first turn. Tests: `test_a_late_secret_starts_the_server_again`.
+- **An approval is asked once, for as long as the run waits** ([Agents](https://agent-runtimes.datalayer.tech/docs/agents)). It says its call and its deadline, and one decided in the chat before the platform had it is not filed again. Tests: `test_an_approval_is_filed_once`, `test_an_approval_says_its_deadline`.
+- **Approvals have one client, over the ai-agents websocket** (`lib/portable`): the list of a person, an organization or a team, and decisions, marks and deletions each answered. Tests: `approvalsSocket`.
+- **A call a policy defers is an approval at ai-agents**, settled by whom the policy names. `GET` and `POST /api/v1/agents/{agent_uid}/aarm/deferrals` are gone, and `agent conformance aarm deferrals|resolve` reads this machine's store alone. Tests: `test_aarm_deferrals_at_ai_agents`.
+
+## 1.13.55
+
+- **A page can carry its own agent** (`@datalayer/agent-runtimes/lib/agents/plugins/page-agent`). `PageAgentPlugin` draws a chat whose loop runs in the page: its spec is held in memory by the host (`agent`), its tools are the commands the page's plugins offer an agent, and its answers come from Datalayer AI inference. Nobody is answered before signing in (password or API key), unless the host asks for `visitors: 'trial'`. No runtime is started. Tests: `page-agent`.
+- **The floating chat window is opaque in every theme**: under a theme with translucent panels the page was read through it.
+- **The Month-end Closer names expenses in its answers**, so the rehearsed scene `expenses-by-month` finds the word it listens for.
+- **A running agent takes a changed skills or guards rule at its next session.** An agent made by a runtime's create route kept, for its life, the rules it was made with, and one with no skill withheld when it was made refused none later. Its organization, teams and person's rules are now read again at each session's start, and a skill withheld since is refused by name. Tests: `test_app_route_capabilities`.
+- **A withheld skill's folder is said before it is moved**: a move, a write or git that fails leaves every folder where its record says it is, and is settled at the next start. Tests: `test_harness_permissions`.
+- **An agent's memories are asked for with the turn's own token**, where the first turn's was kept after it expired. Tests: `test_app_memories`.
+- **An A2A message claiming a mark of other than ASCII letters is nobody's**, where it failed the request. Tests: `test_traffic_counts`.
+- **An in-page agent's tools are offered to the browser's agent** through WebMCP when they say so, as any chat's. Tests: `webmcpProtocolTools`.
+- Needs `agentspecs` 0.5.35.
+
+## 1.13.54
+
+- **A suggestion keeps its category in the generated specs** ([Agents](https://agent-runtimes.datalayer.tech/docs/agents)). A suggestion an agent spec writes under a `category` keeps it in the generated agent modules (`agent_runtimes/specs/agents/agents.py`, `src/specs/agents/agents.ts`) and team modules, so the spec a runtime serves carries it and a client can group the suggestions by it; one without a category has none. `AgentSuggestion` (TypeScript) gains an optional `category`, `TeamSuggestionSpec` (Python) a `category` defaulting to empty. Tests: `test_agent_suggestions`.
+
+## 1.13.53
+
+- **A launched agent spec is read flat** ([Agents, composition](https://agent-runtimes.datalayer.tech/docs/agents)). A launch whose `agent_spec` is an agent/v1 document as written (`extends`, `includes`, a list opened with `!replace` or `!remove`) is resolved as the library resolves its own before it is read, so `agent --cloud --spec <x>` and `agent runtimes create --agent <x>` start the catalogue's agents again (they were refused with "says suggestions in a form an agent spec does not take"). One that does not resolve is a 422 naming why. A launch field equal to the library's is not counted as said.
+
+## 1.13.52
+
+- **One id names an agent everywhere** ([Sessions](https://agent-runtimes.datalayer.tech/docs/sessions)). An agent launched for an Operator Agent is made under the Agent's own uid: a deployment's payload (`deployment_runtime_payload`, `session_payload`) names `agent_uid`, and `configure-from-spec` makes the default agent under `launch_agentspec_instance.agentspec_uid`. Its sessions are addressed `<agent uid>:<session uid>`. A create naming a ULID another agent of the runtime holds is a 409. A relaunch giving back exported sessions still names the ULID recorded for them.
+- **A malformed A2A request is a 400** ([Stages](https://agent-runtimes.datalayer.tech/docs/scenes/stages)): a JSON-RPC error naming each field (-32700, -32600, -32601, -32602), never a 500.
+- **`agent scenes rehearse --cloud` plays a public agent as a visitor** ([Stages, As a visitor](https://agent-runtimes.datalayer.tech/docs/scenes/stages)). A member at a deployment's A2A address with no `--key` is played with a visitor token from ai-inference, as the home page plays it; each beat spends one of that visitor's daily turns.
+
+## 1.13.51
+
+- **The CLI names the Sessions page where it is now** ([Sessions, CLI](https://agent-runtimes.datalayer.tech/docs/sessions/cli)). `agent` and the chat's `/sessions` commands say `https://datalayer.ai/agent-server/sessions`, from one constant (`agent_runtimes.agent.paused.WEB_SESSIONS`); the one in `chat/commands/pause.py` is removed, with no alias.
+
+## 1.13.50
+
+- **Embedding an agent is embedding a Reactor application** ([Embedding, An agent is a Reactor application](https://agent-runtimes.datalayer.tech/docs/agents/embedding#an-agent-is-a-reactor-application)). The loader, the snippet's escaping, the custom element's base (shadow root, React root, stylesheet, `context`, `functions`, events) and the tools policy are now `@datalayer/reactor/embed`'s; `<datalayer-agent>` extends `ReactorEmbedElement` and `vite.embed.config.ts` writes Reactor's loader (4 kB budget, minified). Removed, with no alias: `src/agents/embed/loader.ts`, and `adoptPropertiesSetEarly` from `embedConfig` (import it from `@datalayer/reactor/embed`). The tag a host pastes and the text `embedSnippetOf` writes are unchanged. The loader's placeholder attribute is now `data-reactor-embed-skeleton`. Needs the `@datalayer/reactor` release that carries the `./embed` subpath.
+- **An embedded agent offers the tools its owner turned on** ([Embedding, The tools of an embedded agent](https://agent-runtimes.datalayer.tech/docs/agents/embedding#the-tools-of-an-embedded-agent)). An element running an embedded deployment reads its configuration from ai-agents (`GET /api/ai-agents/v1/agents/embedded/{agent}/config`, no credentials) and hands the chat a `toolPolicy` chat extra: only the tools listed are offered to the agent, only those named are registered through WebMCP, and the host page's tools say `untrustedContentHint`. Not read, the agent is offered no frontend tool. New: `src/agents/embed/embedTools.ts`. Tests: `embed-tools` (5), `embed-skeleton`, `embed-config`, `embed-element`.
+
+## 1.13.49
+
+1.13.48 was tagged and never published: it needs `@datalayer/reactor` 1.5.3, which 1.13.49 requires.
+
+- **Frontend tools, callable by a browser's agent too (WebMCP)**: one definition, two callers. A frontend tool says `webmcp: true` (`useFrontendTool`, a `FrontendToolDefinition`, a document tool's `ToolDefinition`, a command of an `AgentTools` bundle) and is registered with the browser while its chat is mounted, taken back on unmount, and called with the handler the chat's agent runs; `webmcp` on `Chat`, `ChatFloating` and `AgentWorkspace`, or `buildReactorFromPlugins(plugins, { webmcp: true })` (the reactor's option), is the default for the tools that say nothing, off unless set. A definition gains `annotations` (`readOnlyHint`, `untrustedContentHint`, `consequentialHint`), `outputSchema` and `requiresApproval` (a document tool's `config.requiresConfirmation`). A tool a person must approve is never registered, whatever it says; a consequential one (it says so, or its name says it deletes, clears, publishes, pays or sends) only when it says `webmcp: true` itself; `deck_delete_slide` and `publish_library_item` say they are. Registered with `window.toolManager` (the draft of 14 December 2026) or `document.modelContext` (Chrome), whichever the browser has; a browser with neither is left alone. `toolInputSchema` lives in `tools/toolInputSchema`, still exported by the browser harness. See [Chat, WebMCP](https://agent-runtimes.datalayer.tech/chat/webmcp). Tests: webmcp, browserTools.
+- **Which way a turn came, on its session's events**: `turn.completed` and `run.failed` say `via`, one word of a closed vocabulary (`agent_runtimes.sessions.events.VIAS`: `chat`, `embed`, `host`, `voice`, `trigger`, `mcp`, `a2a`, `api`, `web`, `pap`, `acp`, `unknown`), which ai-agents validates; a runtime launched for a deployment sends its proof beside a person's bearer too, so the event is known as the agent's side's. **What no session event can say is counted a minute at a time** (`agent_runtimes.sessions.traffic`): a signed-out visitor's turns (and an embed's or a messaging app's visitor's), the turns that come with no session (the agent's MCP server, API, web page, an approved PAP operation, A2A, ACP), by minute, way and audience (`visitor`, `signed_in`), counts alone, sent once a minute with the runtime's proof to `POST /api/ai-agents/v1/agents/internal/traffic/deployments/{uid}`. **`report_outcome` on every agent's MCP server**: a caller says how its task went (`worked`, `partly`, `failed`; no words kept), counted as `feedback.reported`; only a caller who said who they are, once for each call the agent answered them, an anonymous one refused; a report is counted on the way of the call it is about (`mcp`, `api`, `web`), and a spec whose `openapi` names an operation `report_outcome` is refused when it is read (`load_agent`). **What a caller came for, where it is known without a classifier**: a call of the agent's MCP server, API or web page, or an approved PAP operation (`events.OPERATION_VIAS`), is counted under the operation of the agent's own spec it called (`operation` on the minute's row): only a name of the spec written as `events.OPERATION_PATTERN`, at most 20 names a minute (`OPERATIONS_A_MINUTE`), the rest under `(other)`; a chat's, an A2A or an ACP turn carries none. A send carries at most 2,000 rows and leaves a few seconds into the minute, each runtime at its own delay (20 seconds at most). `signed_in` is a caller the runtime verified and nobody else: an A2A turn is signed in only when the runtime's gate verified its key, an ACP turn is a visitor's. A call the agent was asked and did not answer to its schema (422, asked twice) is a turn that failed, not a call left out; a spoken turn cancelled no longer makes the next typed turn `voice`; and counting never fails what it counts (`count_turn`, the addresses, A2A, ACP and a session's turn log and go on). See [Endpoints, Session events](https://agent-runtimes.datalayer.tech/endpoints). Tests: test_traffic_counts, test_addresses, test_session_events.
+
+## 1.13.47
+
+- agentspecs 0.5.34 (the specs regenerated): the Team Collaborator (`team-collaborator`) and its public demo (`team-collaborator-demo`), which make the documents, spreadsheets and decks a team works from in tabs beside the conversation, and open and save the items of the person's Datalayer Spaces.
+
+## 1.13.46
+
+- agentspecs 0.5.33 (the specs regenerated): an agent that extends or includes another keeps every model of one provider, where its Bedrock models collapsed into the last one.
+- agentspecs 0.5.32 (the specs regenerated): the Month-end Closer 0.0.5 reads the trial balance of each month for accounts' totals over a month (its scene's expenses beat failed its rehearsal).
+- With agentspecs 0.5.32: **one Web Investigator and its demo, each id its name's** — `web-investigator` 0.0.4 (Web Investigator, was `web-research`) and `web-investigator-demo` 0.0.3 (Web Investigator Demo, was `web-research-demo`, its address `web-investigator-demo`); `web-researcher` and `web-researcher-codemode-demo` are folded into the Web Investigator and gone. The codemode comparison launches `web-investigator` on both sides, in codemode and not (its codemode words are the spec's `system_prompt_codemode_addons`), with the same openers on both; Agent MCP and Research to Report's `research` node name it too. The examples, the capacity plugins, the e2e default address, the embed host, the docs and the tests name the new ids. No alias: the old ids are refused as any unknown id is. The Frame `web-research` is unchanged.
+- **1.13.45** (12 December 2026): **a deployment no longer refuses the Odoo servers** (5662737c): `DATALAYER_ODOO_URL` and `DATALAYER_ODOO_API_KEY` are names the catalogue's odoo and odoo-accounting servers may declare, though reserved. Carries 1.13.44, never published: its release gate failed on that and on a stale memories test.
+- **1.13.44** (12 December 2026): **an agent's Shield acts with the credential that made its runtime managed** (572d3ea5): a process holding only `DATALAYER_API_KEY` with `DATALAYER_IAM_URL` (a scene's member in the browser, rehearsed on a person's machine) was managed, yet its receipts were signed for nobody and every call it made was refused undecided (`ReceiptSigningUnavailable`); a deployment still acts with its principal's token alone. **An agent host's A2A Agent Card names its own `/a2a/` in every supported interface**, not only in `url` (df2ad3a3). **The Odoo servers require `DATALAYER_ODOO_URL` and `DATALAYER_ODOO_API_KEY`**, both in the env vars catalogue (c5448fb4). The Poppy agents deck is at `/visitors/decks/poppy/poppy-agents` (3c19f3b9). See [Agents, Receipts](https://agent-runtimes.datalayer.tech/agents).
+- **1.13.43** (9 December 2026): **`ray clusters create` has no `--custom-spec-json`** (beec282c): the Ray service refuses a whole RayCluster spec, so the CLI no longer offers one; **the Agentic Commerce test seller takes its bearer as a parameter** (fd78c76f): `ExampleOutfitters(bearer=...)`, the public test one by default, so a hosted seller can give agents a private one.
+- **1.13.42** (9 December 2026): **an agent's deferrals list what was settled too** (49b4e13f): `GET /api/v1/agents/{agent_uid}/aarm/deferrals` answers `settled` beside `deferrals`, those resolved in the last 24 hours (at most 50, newest first) with their resolution, and one past its deadline that nobody settled is denied by its time and listed as settled. See [Agents, Deferrals](https://agent-runtimes.datalayer.tech/agents).
+- **1.13.41** (9 December 2026): 1.13.40, which never published (its gate could not install agent-shield 0.2.32, released minutes before and not yet in the index).
+- **1.13.40** (9 December 2026), with agent-shield 0.2.32 (the floor raised: a reused tool call id is decided afresh): **receipts signed by IAM's key on a managed runtime, for a harness and a pydantic-ai agent alike** (bec5ca29, b6f99cf2): one signer, one test of *managed*, the agent's id as IAM names it; IAM not named or not answering refuses, and no local key signs in its place; on a person's own machine the local key signs as before. **Every harness command is decided before it runs** (19df55bc): Claude Code asks for each tool that acts, Codex holds each command behind a hook the runtime answers, OpenCode as before. **A withheld skill is set aside** from the workspace and from the harness's home on a managed runtime (moved, never deleted, put back when allowed); `agent permissions show --harness` says what is set aside and what stays not enforced. See [Harnesses](https://agent-runtimes.datalayer.tech/harnesses) and [Agents, Receipts](https://agent-runtimes.datalayer.tech/agents).
+- **1.13.39** (9 December 2026), with agent-shield 0.2.31 and agentspecs 0.5.31 (the floors raised, the standards regenerated): **AARM 1.0 on a runtime.** Every tool call on the pydantic-ai path is decided by the session's mediator (allow, deny, modify, step up, defer), beside the organization's rules, and leaves a signed, chained receipt; a managed runtime signs with the key IAM keeps for its own agent and **sends its receipts to the Datalayer MCP gateway** (`POST /api/mcp/v1/aarm/receipts`, off the action's path, nothing dropped across an outage or a restart), and makes no agent when it is not given `DATALAYER_MCP_SERVER_URL`. **`agent conformance`** has one group per standard of the catalogue (`aarm`, `aiuc-1`, `iso-42001`): controls and reports, and under `aarm` the receipts, their verification, `status`, `components` (the seven, with their tests and state), `selftest`, and `deferrals` and `resolve` for a running agent (`--agent`). **Skills and guards as an organization, its teams and a person say**: withheld skills are left out before the model sees them and refused by name, required guards run, and a required guard the runtime cannot run stops every session start; on **Claude Code, Codex and OpenCode** the same rules are enforced through the Shield proxy (`agent permissions show --harness <id>` says what applies and what is not enforced). **`agent permissions tools|set|approve`** manage the gateway's tools at a person's, a team's or an organization's level. A local agent reads the Shield's local policy file. Gates: `proceed`, `stop` and `otherwise`. `make specs` always generates Frames.
 - **1.13.38** (9 December 2026): from the review of #189. **A flow's Python spec is written from its values**, not from its JSON text with `true`, `false` and `null` replaced: a prompt that says `flag: true` keeps its words, and a boolean or a null inside a list is a Python literal (the generated module is unchanged for today's five flows). **A remote runtimes service's row reads running**: it carries no `phase`, was shown idle, and a deleted one's stale echo was no longer filtered. **The flows are exported from the specs barrel** (`FLOW_SPECS`, `getFlowSpec`, the flow helpers), as the agents and the teams are, and the barrel's generator writes the line.
 - **1.13.37** (9 December 2026), with agentspecs 0.5.30 (the floor raised, the specs regenerated): **the Accountant and Terra, and their demos, use their page tools only when a turn offers them** and never say a tool is missing: a conversation outside the visitor's page (a stage rehearsal, an API call) answers complete without the title bar, the sheet or the panels. **Agent Flows** (agentspecs 0.5.26–0.5.28): the flows generated by `make specs`, every flow with a start and an end (`Flow.start`, `Flow.end`, `FLOW_START`, `FLOW_END`, `flowAgentEdges`), Month-end Bookkeeping 0.0.2 with the Mercury and Xero Bookkeepers. The accounting servers' action entries; `@datalayer/reactor` ^1.5.2 (`useRegisterReactor`, `ReactorScope`); a host may choose the agent sidebar it opens on; a runtime's status is its phase as the runtimes service says it, and `AgentRuntimeData.agent_uid`; the Jupyter panels generated from agentspecs; the business MCP and credential catalogs generated; zustand ^4.5.7. **`agent sessions ls` lists the sessions of one agent together**, the agent of the newest session first, an agent said on its first row in a terminal (piped, every cell is said).
 - **1.13.36** (8 December 2026): **three fixes of 1.13.35, from its review.** A turn's model is read when it starts, before its run, and its token metrics carry that one: a switch recreates the agent under the same id, so a Sonnet turn ending after a switch to Qwen was counted, and priced, as Qwen (`turn_model_id` at the start of each AG-UI, Vercel AI and ACP turn; `record_prompt_turn_completion` no longer reads the stored spec). A Vercel AI turn on Datalayer inference that names a model is counted under it: the request's model was wrapped in the model object that calls ai-inference before the metrics read it, so the turn was counted under the agent's own. And the cost counter keeps a price it found, never a miss: a model whose price was not found once read 0 at every later run, where it is now looked up again at the next; a run with no price is said unpriced (`pricingResolved` false, and `gen_ai.usage.pricing_resolved` false on the cost counter), not a cost of 0 alone. Tests: test_turn_metrics_model.

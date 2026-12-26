@@ -18,6 +18,7 @@
  */
 
 import type { ChatMessage } from '../types/messages';
+import { messageAuthorOf } from './authors';
 import { eventsOfStream, REACTOR_UI_NAME } from './agui';
 import { askedOf } from './records';
 
@@ -35,7 +36,8 @@ export const THREAD_WORDS = {
  * without what the runtime told the application before the person's words
  * (`askedOf`). What its messages showed comes on the
  * conversation's ui socket (RU-W), never here: a `reactor.ui`
- * activity in a thread is refused.
+ * activity in a thread is refused. Each person's message keeps who wrote it
+ * (`author`), so a session several people wrote in reads apart.
  */
 export function messagesOfThread(messages: unknown): ChatMessage[] {
   if (!Array.isArray(messages)) {
@@ -46,11 +48,12 @@ export function messagesOfThread(messages: unknown): ChatMessage[] {
     if (!message || typeof message !== 'object') {
       continue;
     }
-    const { id, role, content, activityType } = message as {
+    const { id, role, content, activityType, author } = message as {
       id?: unknown;
       role?: unknown;
       content?: unknown;
       activityType?: unknown;
+      author?: unknown;
     };
     if (role === 'activity' && activityType === REACTOR_UI_NAME) {
       throw new Error(
@@ -63,12 +66,18 @@ export function messagesOfThread(messages: unknown): ChatMessage[] {
       typeof content === 'string' &&
       content.trim()
     ) {
-      drawn.push({
-        id,
-        role,
-        content: role === 'user' ? askedOf(content) : content,
-        createdAt: new Date(),
-      });
+      drawn.push(
+        role === 'user'
+          ? {
+              id,
+              role,
+              content: askedOf(content),
+              createdAt: new Date(),
+              // Who wrote it, as the runtime stamped it; `null` before authors.
+              author: messageAuthorOf(author),
+            }
+          : { id, role, content, createdAt: new Date() },
+      );
     }
   }
   return drawn;
@@ -80,7 +89,10 @@ export function messagesOfThread(messages: unknown): ChatMessage[] {
  * with their `parts`) drawn as what was said (`user-prompt` parts) and
  * answered (`text` parts). Tool calls, their returns and the system prompt
  * are not words of the conversation and are not drawn. What a kept
- * conversation — paused or ended — shows as a read-only transcript.
+ * conversation — paused or ended — shows as a read-only transcript. Each
+ * person's message keeps who wrote it, as the runtime stamped it on its
+ * request (`metadata.author`, `{kind, uid, name, handle}`): `null` for one
+ * kept before authors were stamped.
  */
 export function messagesOfExport(messages: unknown): ChatMessage[] {
   if (!Array.isArray(messages)) {
@@ -91,10 +103,11 @@ export function messagesOfExport(messages: unknown): ChatMessage[] {
     if (!message || typeof message !== 'object') {
       return;
     }
-    const { kind, parts, timestamp } = message as {
+    const { kind, parts, timestamp, metadata } = message as {
       kind?: unknown;
       parts?: unknown;
       timestamp?: unknown;
+      metadata?: unknown;
     };
     if (!Array.isArray(parts)) {
       return;
@@ -103,6 +116,10 @@ export function messagesOfExport(messages: unknown): ChatMessage[] {
       typeof timestamp === 'string' && timestamp
         ? new Date(timestamp)
         : new Date();
+    const author =
+      kind === 'request' && metadata && typeof metadata === 'object'
+        ? messageAuthorOf((metadata as { author?: unknown }).author)
+        : null;
     parts.forEach((part, at) => {
       if (!part || typeof part !== 'object') {
         return;
@@ -126,6 +143,7 @@ export function messagesOfExport(messages: unknown): ChatMessage[] {
           role: 'user',
           content: askedOf(text),
           createdAt: when,
+          author,
         });
       } else if (kind === 'response' && partKind === 'text') {
         drawn.push({

@@ -24,7 +24,7 @@ deployment, the owner's secrets.
 token, so what is sent reaches the agent's owner, in the
 owner's channels. A Preview — a builder trying a draft — asks with the
 person's own token, so it reaches that person, in their own channels, and
-nobody else: that is how a builder sees the channels work before shipping.
+nobody else: that is how a builder sees the channels work before deploying.
 
 **Never silent.** A channel Datalayer does not offer (Teams today) is refused
 here with the sentence the setup states say and not sent; one

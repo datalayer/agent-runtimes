@@ -45,6 +45,8 @@ import { createTeamSelection, type TeamSelection } from './team';
 import {
   createSwitchableSandboxService,
   heldTargetReason,
+  isEnabledTarget,
+  JUPYTER_DISABLED_REASON,
   type SandboxTarget,
   type SwitchableSandboxService,
   TARGET_SPECS,
@@ -214,7 +216,13 @@ export type AgentsOutput = {
 const offeredTarget = (
   target: SandboxTarget,
   serverUrl: string,
-): SandboxTarget => (heldTargetReason(target, serverUrl) ? 'browser' : target);
+): SandboxTarget => {
+  // A disabled target is not moved to the page for the host: it is refused.
+  if (!isEnabledTarget(target)) {
+    throw new Error(JUPYTER_DISABLED_REASON);
+  }
+  return heldTargetReason(target, serverUrl) ? 'browser' : target;
+};
 
 export const AgentsPlugin = definePlugin<AgentsConfig, unknown, AgentsOutput>({
   name: AGENTS_PLUGIN_NAME,

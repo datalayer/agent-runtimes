@@ -104,7 +104,8 @@ def test_a_turn_whose_model_cannot_be_told_names_none_and_says_so_once(
         assert offered.turn_model_id("nobody", None) is None
         assert offered.turn_model_id(desk, "acme:unlisted") == "acme:unlisted"
         assert offered.turn_model_id(desk, "acme:unlisted") == "acme:unlisted"
-    warned = [r.getMessage() for r in caplog.records]
+    # Only its own warnings: a background exporter may log in the meantime.
+    warned = [r.getMessage() for r in caplog.records if r.name == offered.logger.name]
     assert len(warned) == 2
     assert "nobody" in warned[0] and "acme:unlisted" in warned[1]
 

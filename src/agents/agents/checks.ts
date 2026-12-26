@@ -549,9 +549,10 @@ export const isOrganizationFrame = (ref: string): boolean =>
   idOf(ref).startsWith(ORGANIZATION_FRAME_PREFIX);
 
 /**
- * Every reference that does not resolve, in sentences. A context of an
- * organization's own resolves among `organizationFrames`, the contexts of the
- * organization the agent belongs to; with none known, it is refused.
+ * Every reference that does not resolve, in sentences. A context of its
+ * owner's own (`org-…`) resolves among `organizationFrames`, the contexts in
+ * force for whom the agent is billed to — a person, a team over its
+ * organization, an organization; with none known, it is refused.
  */
 function referenceProblems(
   app: AgentSpec,
@@ -576,15 +577,29 @@ function referenceProblems(
       if (!getFrame(idOf(ref))) missing('Frame', ref);
     } else if (organizationFrames === undefined) {
       problems.push(
-        `“${ref}” is a context of an organization’s own: it is checked with the organization the agent belongs to, which was not said.`,
+        `“${ref}” is a context of its owner’s own: it is checked with the person, team or organization the agent is billed to, which was not said.`,
       );
     } else if (!organizationFrames.includes(idOf(ref))) {
-      problems.push(`Its organization has no context named “${ref}”.`);
+      problems.push(
+        `Its owner — the person, team or organization it is billed to — has no context named “${ref}”.`,
+      );
     }
   }
   for (const connection of app.mcpServers) {
     if (!own(MCP_SERVER_LIBRARY, idOf(connection.server))) {
       missing('MCP server', connection.server);
+    }
+    if (connection.lent && connection.as !== 'user') {
+      problems.push(
+        `The connection to ${connection.server} is lent only in the name of who uses the agent (as: user): an as: owner connection is the owner's already.`,
+      );
+    } else if (
+      connection.lent &&
+      !own(MCP_SERVER_LIBRARY, idOf(connection.server))?.lendable
+    ) {
+      problems.push(
+        `The connection to ${connection.server} cannot be lent: the catalogue does not say its server is lendable.`,
+      );
     }
   }
   for (const ref of app.skills) {
@@ -1050,7 +1065,7 @@ function shapeProblemsOf(document: unknown): string[] {
     at('listed', 'is true or false');
   if (d.enabled !== undefined && typeof d.enabled !== 'boolean')
     at('enabled', 'is true or false');
-  // Its MCP servers: each a ref, or `{server, access, as, only}`.
+  // Its MCP servers: each a ref, or `{server, access, as, only, lent}`.
   const servers = entries(d.mcp_servers);
   if (servers !== undefined && !Array.isArray(servers)) {
     at('mcp_servers', 'is a list');
@@ -1059,7 +1074,7 @@ function shapeProblemsOf(document: unknown): string[] {
       const where = `mcp_servers.${index}`;
       if (typeof item === 'string') return;
       if (!isRaw(item)) {
-        at(where, 'is a ref, or a mapping `{server, access, as, only}`');
+        at(where, 'is a ref, or a mapping `{server, access, as, only, lent}`');
         return;
       }
       required(item, 'server', where);
@@ -1067,9 +1082,11 @@ function shapeProblemsOf(document: unknown): string[] {
       oneOf(item.access, ENUMS.access, `${where}.access`);
       oneOf(item.as, ENUMS.as, `${where}.as`);
       texts(item.only, `${where}.only`);
+      if (item.lent !== undefined && typeof item.lent !== 'boolean')
+        at(`${where}.lent`, 'is true or false');
       unknownKeys(
         item,
-        ['server', 'access', 'as', 'only'],
+        ['server', 'access', 'as', 'only', 'lent'],
         where,
         'an MCP server',
       );

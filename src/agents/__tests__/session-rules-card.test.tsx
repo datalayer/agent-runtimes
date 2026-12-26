@@ -67,6 +67,8 @@ const draw = () =>
       agentUid={AGENT_UID}
       sessionUid={SESSION_UID}
       token="t"
+      askEveryMs={1}
+      askAtMost={3}
     />,
   );
 
@@ -97,6 +99,29 @@ describe('the Rules card, this session', () => {
     expect(calls[1].method).toBe('POST');
     expect(calls[1].body).toMatchObject({ name: rule.name });
     expect(view.queryByText(SESSION_RULES_WORDS.none)).toBeNull();
+  });
+
+  it('waits for a session its first turn has not opened yet, and says one that never is', async () => {
+    const notThere = { detail: 'No session is kept here.' };
+    const calls = runtime([
+      [404, notThere],
+      [404, notThere],
+      [200, inForce([])],
+    ]);
+    const view = draw();
+    await waitFor(() => view.getByText(SESSION_RULES_WORDS.none));
+    expect(calls).toHaveLength(3);
+    expect(view.queryByText(notThere.detail)).toBeNull();
+    cleanup();
+
+    const gone = runtime([
+      [404, notThere],
+      [404, notThere],
+      [404, notThere],
+    ]);
+    const other = draw();
+    await waitFor(() => other.getByText(notThere.detail));
+    expect(gone).toHaveLength(3);
   });
 
   it('removes a rule the person added', async () => {

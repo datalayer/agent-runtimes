@@ -21,7 +21,7 @@ query, each with a default:
 | `embed`  | `http://localhost:3063/embed/datalayer-agent.js` | The script a host writes, where the bundle is served     |
 | `origin` | `http://localhost:3063`                          | Where Datalayer is (the landing)                         |
 | `api`    | `https://run1.datalayer.run`                     | Datalayer's services: ai-agents, ai-inference            |
-| `agent`  | `web-research`                                   | A public example, an agent's address, or a decision's id |
+| `agent`  | `web-investigator`                               | A public example, an agent's address, or a decision's id |
 | `mode`   | `inline`                                         | `inline`, `bubble`, `panel` or `assistant`               |
 | `token`  | —                                                | An embed token, for a private agent                      |
 | `server` | —                                                | An agent-runtimes server of the host's own               |
@@ -35,6 +35,6 @@ names the embed token as what it takes.
 
 The function the page offers is called only by an agent whose Agentspec
 names it under `deployment.embedded.host.functions`, as the rule naming
-`host_open_ticket` decides; `web-research` names none, so with it the page's
+`host_open_ticket` decides; `web-investigator` names none, so with it the page's
 `context` and `functions` are offered and never asked for. The end-to-end
 suite in `e2e/` drives this page as one of its two mounts.

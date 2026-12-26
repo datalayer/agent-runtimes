@@ -148,7 +148,7 @@ async def transfer(
     except SessionsRefused as refused:
         raise TransferRefused(
             f"Session {uid} is on {SAID[destination.where]} now, but it could not be deleted "
-            f"from {SAID[source.where]}: {refused}. Delete it there by hand: `agent sessions delete {exported.get('address')}`."
+            f"from {SAID[source.where]}: {refused}. Remove it there by hand: `agent sessions rm {exported.get('address')}`."
         ) from None
     return Transferred(
         uid=uid,

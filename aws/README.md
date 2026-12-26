@@ -230,7 +230,7 @@ nothing is written in your AWS account.
 ## The AgentCore image
 
 AgentCore Runtime runs one image for every agentspec: agent-runtimes from
-PyPI, started with `agent-runtimes serve local: --target agentcore` and the agentspec
+PyPI, started with `agent-runtimes run local: --target agentcore` and the agentspec
 id in `AGENT_SPEC_ID` ([`docker/Dockerfile.agentcore`](../docker/Dockerfile.agentcore):
 Python 3.11 on Debian slim, wheels only, a non-root user, ports 8080 and
 9000; no Node.js, so no npm MCP server and no coding-agent harness). The
@@ -280,7 +280,7 @@ in the account that holds the image:
 
    ```bash
    gh workflow run agentcore-image.yml --repo datalayer/agent-runtimes --ref v1.6.2
-   gh workflow run agentcore-image.yml --repo datalayer/agent-runtimes --ref main -f version=1.6.2
+   gh workflow run agentcore-image.yml --repo datalayer/agent-runtimes --ref main -f version=1.14.7
    ```
 
    Each architecture is pushed as `<version>-amd64` and `<version>-arm64`, then

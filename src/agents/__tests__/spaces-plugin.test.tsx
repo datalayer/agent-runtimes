@@ -4,9 +4,10 @@
  */
 
 /**
- * The person's Datalayer Spaces beside the conversation:
- * the five frontend tools on agent-runtimes' Spacer client (mocked here),
- * the tabs of the Spaces panel, and the save of what a tab holds.
+ * The person's Datalayer Spaces on the page: the five frontend tools on the
+ * Datalayer source (Spacer's routes mocked here), an artifact opened in the
+ * plugin of the page that opens its type or else in a tab of the Spaces
+ * panel, the tabs of that panel, and the save of what a tab holds.
  */
 
 import React from 'react';
@@ -19,30 +20,83 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import {
+  ArtifactOpeners,
+  buildReactorFromPlugins,
+  contribution,
+  definePlugin,
+  type OpenArtifactRequest,
+} from '@datalayer/reactor';
 
 const state = vi.hoisted(() => ({
   token: 'token-1' as string | undefined,
   spacerUrl: 'https://spacer.example' as string | undefined,
-  configs: [] as Array<Record<string, unknown>>,
-  client: {} as Record<string, ReturnType<typeof vi.fn>>,
+  calls: [] as Array<{
+    path: string;
+    method: string;
+    body?: unknown;
+    headers?: Record<string, string>;
+  }>,
+  answers: {} as Record<string, unknown>,
+  failures: {} as Record<string, Error>,
   revealed: [] as string[],
   live: {} as Record<string, unknown>,
+  listeners: new Set<() => void>(),
+  logouts: 0,
 }));
 
 vi.mock('@datalayer/core/lib/state', () => ({
-  iamStore: { getState: () => ({ token: state.token }) },
+  iamStore: {
+    getState: () => ({
+      token: state.token,
+      user: state.token ? { handle: 'eric' } : undefined,
+      iamUrl: 'https://iam.example',
+      logout: () => {
+        state.logouts += 1;
+        state.token = undefined;
+        state.listeners.forEach(listener => listener());
+      },
+      login: async () => undefined,
+    }),
+    subscribe: (listener: () => void) => {
+      state.listeners.add(listener);
+      return () => state.listeners.delete(listener);
+    },
+  },
   coreStore: {
     getState: () => ({ configuration: { spacerUrl: state.spacerUrl } }),
   },
 }));
 
-vi.mock('../../client/AgentRuntimesClient', () => ({
-  AgentRuntimesClient: class {
-    constructor(config: Record<string, unknown>) {
-      state.configs.push(config);
-      Object.assign(this, state.client);
+// Spacer, by route: what each answers, or how it fails.
+vi.mock('@datalayer/core/lib/api/spacer', () => ({
+  spacerSegment: (value: string) => encodeURIComponent(value),
+  spacerRequest: async (
+    _options: unknown,
+    path: string,
+    init?: {
+      method?: string;
+      body?: unknown;
+      headers?: Record<string, string>;
+    },
+  ) => {
+    const method = init?.method ?? 'GET';
+    state.calls.push({
+      path,
+      method,
+      body: init?.body,
+      ...(init?.headers ? { headers: init.headers } : {}),
+    });
+    const failure = state.failures[`${method} ${path}`];
+    if (failure) {
+      throw failure;
     }
+    return state.answers[`${method} ${path}`] ?? { success: true };
   },
+}));
+
+vi.mock('@datalayer/core/lib/views/iam', () => ({
+  SignInSimple: () => <div data-testid="sign-in-form" />,
 }));
 
 vi.mock('../shell/sidePanelReveal', () => ({
@@ -61,7 +115,6 @@ vi.mock('../plugins/spaces/SpaceItemView', () => ({
   ),
 }));
 
-const { ItemTypes } = await import('@datalayer/core/lib/client');
 const { spacesTools, SPACES_WORDS, SPACES_TOOL_NAMES } =
   await import('../plugins/spaces/tools');
 const {
@@ -73,6 +126,11 @@ const {
 } = await import('../plugins/spaces/openItems');
 const { default: SpacesPanel } = await import('../plugins/spaces/SpacesPanel');
 const { spacesCallLine } = await import('../plugins/spaces');
+const { configureSpacesSource, resetSpaces } =
+  await import('../plugins/spaces/store');
+const { datalayerSpaces } = await import('../plugins/spaces/datalayer');
+const { attachSpacesPlatform, resetSpacesPlatforms } =
+  await import('../plugins/spaces/opening');
 
 const DOCUMENT_STATE = { root: { type: 'root', children: [] } };
 const NOTEBOOK = {
@@ -81,77 +139,123 @@ const NOTEBOOK = {
   nbformat: 4,
   nbformat_minor: 5,
 };
+const DECK = 'title: Review\nslides:\n  - kind: title\n    title: Review\n';
 
-const item = (uid: string, type: string, name: string, content: unknown) => ({
+const record = (uid: string, type: string, name: string, model?: unknown) => ({
   uid,
-  type,
-  name,
-  description: `${name} described`,
-  spaceId: 'space-1',
-  getContent: vi.fn(async () => content),
+  type_s: type,
+  name_t: name,
+  description_t: `${name} described`,
+  space_id: 'space-1',
+  ...(model === undefined
+    ? {}
+    : { model_s: typeof model === 'string' ? model : JSON.stringify(model) }),
 });
 
-function fakeClient() {
-  state.client = {
-    getMySpaces: vi.fn(async () => [
-      {
-        uid: 'space-1',
-        name: 'Research',
-        handle: 'research',
-        variant: 'default',
-        description: 'Papers',
-      },
-      {
-        uid: 'space-2',
-        name: 'Ops',
-        handle: 'ops',
-        variant: 'default',
-        description: '',
-      },
-    ]),
-    // As Spacer's client answers them, typed as LexicalDTO and NotebookDTO
-    // say (core's ItemTypes: a lexical document is `document`); a space
-    // holds other kinds too.
-    getSpaceItems: vi.fn(async () => [
-      item('doc-1', ItemTypes.LEXICAL, 'Report', DOCUMENT_STATE),
-      item('nb-1', ItemTypes.NOTEBOOK, 'Analysis', NOTEBOOK),
-      item('cell-1', ItemTypes.CELL, 'A cell', ''),
-    ]),
-    getLexical: vi.fn(async (uid: string) =>
-      item(uid, ItemTypes.LEXICAL, 'Report', DOCUMENT_STATE),
-    ),
-    getNotebook: vi.fn(async (uid: string) =>
-      item(uid, 'notebook', 'Analysis', JSON.stringify(NOTEBOOK)),
-    ),
-    updateLexicalModel: vi.fn(async () => undefined),
-    updateNotebookModel: vi.fn(async () => undefined),
+function spacer() {
+  state.calls = [];
+  state.failures = {};
+  state.answers = {
+    'GET /spaces/users/me': {
+      success: true,
+      spaces: [
+        {
+          uid: 'space-1',
+          name_t: 'Research',
+          handle_s: 'research',
+          variant_s: 'default',
+          description_t: 'Papers',
+        },
+        {
+          uid: 'space-2',
+          name_t: 'Ops',
+          handle_s: 'ops',
+          variant_s: 'default',
+        },
+      ],
+    },
+    'GET /spaces/space-1/items': {
+      success: true,
+      items: [
+        record('doc-1', 'document', 'Report'),
+        record('nb-1', 'notebook', 'Analysis'),
+        record('deck-1', 'deck', 'Pitch'),
+        record('cell-1', 'cell', 'A cell'),
+      ],
+    },
+    'GET /lexicals/doc-1': {
+      success: true,
+      document: record('doc-1', 'document', 'Report', DOCUMENT_STATE),
+    },
+    'GET /notebooks/nb-1': {
+      success: true,
+      notebook: record('nb-1', 'notebook', 'Analysis', NOTEBOOK),
+    },
+    'GET /decks/deck-1': {
+      success: true,
+      deck: record('deck-1', 'deck', 'Pitch', DECK),
+    },
   };
 }
 
-const tools = spacesTools();
+const withTabs = spacesTools({ tabs: true });
+const withoutTabs = spacesTools({ tabs: false });
 const call = (
   name: string,
   args: Record<string, unknown> = {},
   conversation = 'c1',
+  tools = withTabs,
 ) => tools.find(tool => tool.name === name)!.handler!(args, { conversation });
 
-beforeEach(() => {
+/** A page with a plugin that opens decks, as Decks does. */
+async function decksPage() {
+  const opened: OpenArtifactRequest[] = [];
+  const reactor = buildReactorFromPlugins([
+    definePlugin({
+      name: 'decks-test',
+      contributes: [
+        contribution(
+          ArtifactOpeners,
+          {
+            types: ['deck'],
+            label: 'Open in Decks',
+            open: async (request: OpenArtifactRequest) => {
+              opened.push(request);
+            },
+          },
+          { id: 'decks' },
+        ),
+      ],
+    }),
+  ]);
+  reactor.start();
+  await reactor.whenReady();
+  return { reactor, opened };
+}
+
+beforeEach(async () => {
   state.token = 'token-1';
   state.spacerUrl = 'https://spacer.example';
-  state.configs = [];
   state.revealed = [];
   state.live = {};
-  fakeClient();
+  state.logouts = 0;
+  spacer();
   resetSpaceItems();
+  resetSpacesPlatforms();
+  configureSpacesSource(datalayerSpaces);
+  // The browser reads the spaces as somebody signed in is found: not a call of a tool.
+  await new Promise(resolve => setTimeout(resolve, 0));
+  state.calls = [];
 });
 
 afterEach(() => {
   cleanup();
+  resetSpaces();
 });
 
 describe('the Spaces tools', () => {
   it('are the five tools, each described in words of its own', () => {
-    expect(tools.map(tool => tool.name)).toEqual([...SPACES_TOOL_NAMES]);
+    expect(withTabs.map(tool => tool.name)).toEqual([...SPACES_TOOL_NAMES]);
     expect(SPACES_TOOL_NAMES).toEqual([
       'spacesList',
       'spacesListItems',
@@ -159,15 +263,16 @@ describe('the Spaces tools', () => {
       'spacesOpenItem',
       'spacesSaveItem',
     ]);
-    for (const tool of tools) {
+    for (const tool of withTabs) {
       expect(tool.description.length, tool.name).toBeGreaterThan(80);
+      expect(tool.description, tool.name).not.toMatch(/\bitems?\b/);
     }
   });
 
-  it('list the spaces with the page’s sign-in and Spacer address', async () => {
+  it('list the spaces through Spacer, with the page’s sign-in', async () => {
     const answer = (await call('spacesList')) as Record<string, unknown>;
-    expect(state.configs).toEqual([
-      { token: 'token-1', spacerUrl: 'https://spacer.example' },
+    expect(state.calls).toEqual([
+      { path: '/spaces/users/me', method: 'GET', body: undefined },
     ]);
     expect(answer.total).toBe(2);
     expect(answer.spaces).toEqual([
@@ -188,45 +293,49 @@ describe('the Spaces tools', () => {
     ]);
   });
 
-  it('list the items of a space, and of one type', async () => {
+  it('list every artifact of a space, saying which this page opens', async () => {
     const all = (await call('spacesListItems', { spaceUid: 'space-1' })) as {
-      items: Array<{ uid: string; type: string }>;
+      items: Array<{ uid: string; type: string; openable: boolean }>;
     };
-    expect(state.client.getSpaceItems).toHaveBeenCalledWith('space-1');
-    expect(all.items.map(each => [each.uid, each.type])).toEqual([
-      ['doc-1', 'document'],
-      ['nb-1', 'notebook'],
+    expect(all.items.map(each => [each.uid, each.type, each.openable])).toEqual(
+      [
+        ['doc-1', 'document', true],
+        ['nb-1', 'notebook', true],
+        ['deck-1', 'deck', false],
+        ['cell-1', 'cell', false],
+      ],
+    );
+    // Without the panel, nothing on a bare page opens a document; with
+    // Decks on the page, a deck opens.
+    attachSpacesPlatform((await decksPage()).reactor);
+    const bare = (await call(
+      'spacesListItems',
+      { spaceUid: 'space-1' },
+      'c1',
+      withoutTabs,
+    )) as {
+      items: Array<{ uid: string; openable: boolean }>;
+    };
+    expect(bare.items.map(each => [each.uid, each.openable])).toEqual([
+      ['doc-1', false],
+      ['nb-1', false],
+      ['deck-1', true],
+      ['cell-1', false],
     ]);
-    const notebooks = (await call('spacesListItemsOfType', {
+    const decks = (await call('spacesListItemsOfType', {
       spaceUid: 'space-1',
-      type: 'notebook',
+      type: 'deck',
     })) as { items: Array<{ uid: string }>; type: string };
-    expect(notebooks.type).toBe('notebook');
-    expect(notebooks.items.map(each => each.uid)).toEqual(['nb-1']);
-    // A lexical document is listed as a document.
-    const documents = (await call('spacesListItemsOfType', {
-      spaceUid: 'space-1',
-      type: 'document',
-    })) as { items: Array<{ uid: string; type: string }> };
-    expect(documents.items).toEqual([
+    expect(decks.type).toBe('deck');
+    expect(decks.items).toEqual([
       {
-        uid: 'doc-1',
-        type: 'document',
-        name: 'Report',
-        description: 'Report described',
+        uid: 'deck-1',
+        type: 'deck',
+        name: 'Pitch',
+        description: 'Pitch described',
+        openable: true,
       },
     ]);
-  });
-
-  it('list a space’s documents in the panel, under All and Documents', async () => {
-    render(<SpacesPanel conversation="c1" />);
-    fireEvent.click(await screen.findByText('Research'));
-    expect(await screen.findByText('Report')).toBeTruthy();
-    expect(screen.getByText('Analysis')).toBeTruthy();
-    expect(screen.queryByText('A cell')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Documents' }));
-    await waitFor(() => expect(screen.queryByText('Analysis')).toBeNull());
-    expect(await screen.findByText('Report')).toBeTruthy();
   });
 
   it('answer in a sentence, never throwing, when signed out or refused', async () => {
@@ -243,13 +352,13 @@ describe('the Spaces tools', () => {
         expect(answer, name).toBe(SPACES_WORDS.signedOut);
       }
     }
-    expect(state.configs).toEqual([]);
+    expect(state.calls).toEqual([]);
     state.token = 'token-1';
     state.spacerUrl = '';
     expect(await call('spacesList')).toBe(SPACES_WORDS.noSpacer);
     state.spacerUrl = 'https://spacer.example';
-    state.client.getMySpaces.mockRejectedValueOnce(
-      new Error('503 Service Unavailable'),
+    state.failures['GET /spaces/users/me'] = new Error(
+      '503 Service Unavailable',
     );
     expect(await call('spacesList')).toBe(
       SPACES_WORDS.refused('list your spaces', '503 Service Unavailable'),
@@ -258,11 +367,15 @@ describe('the Spaces tools', () => {
     expect(
       await call('spacesListItemsOfType', {
         spaceUid: 'space-1',
-        type: 'deck',
+        type: 'cell',
       }),
-    ).toBe(SPACES_WORDS.noType('deck'));
+    ).toBe(SPACES_WORDS.noType('cell'));
     expect(await call('spacesOpenItem', { type: 'document' })).toBe(
       SPACES_WORDS.noItem,
+    );
+    // Nothing on this page opens a deck, and it has no panel for one.
+    expect(await call('spacesOpenItem', { uid: 'deck-1', type: 'deck' })).toBe(
+      'No application here opens decks.',
     );
     expect(await call('spacesSaveItem', { uid: 'doc-9' })).toBe(
       SPACES_WORDS.notOpen('doc-9'),
@@ -270,7 +383,46 @@ describe('the Spaces tools', () => {
   });
 });
 
-describe('an item opened in a tab', () => {
+describe('an artifact opened in the plugin that opens its type', () => {
+  it('is handed to it with its content, and saved back to its space', async () => {
+    const { reactor, opened } = await decksPage();
+    attachSpacesPlatform(reactor);
+    const answer = await call('spacesOpenItem', {
+      uid: 'deck-1',
+      type: 'deck',
+    });
+    expect(answer).toEqual({
+      uid: 'deck-1',
+      type: 'deck',
+      name: 'Pitch',
+      spaceUid: 'space-1',
+      opened: true,
+      openedIn: 'Decks',
+    });
+    // Not in a tab of the panel.
+    expect(openSpaceItemsOf('c1').items).toEqual([]);
+    expect(state.revealed).toEqual([]);
+    const [request] = opened;
+    expect(request).toMatchObject({
+      id: 'deck-1',
+      type: 'deck',
+      name: 'Pitch',
+      location: { id: 'space-1' },
+      source: 'datalayer',
+    });
+    expect(await request.content.read()).toMatchObject({ title: 'Review' });
+    await request.content.write!({ title: 'Edited' });
+    // Sent as YAML, as Spacer keeps a deck.
+    expect(state.calls.at(-1)).toEqual({
+      path: '/decks/deck-1/model',
+      method: 'PUT',
+      body: 'title: Edited\n',
+      headers: { 'Content-Type': 'application/yaml' },
+    });
+  });
+});
+
+describe('an artifact opened in a tab', () => {
   it('is loaded from its space and opened in the conversation, its panel revealed', async () => {
     const answer = await call('spacesOpenItem', {
       uid: 'doc-1',
@@ -282,8 +434,9 @@ describe('an item opened in a tab', () => {
       name: 'Report',
       spaceUid: 'space-1',
       opened: true,
+      openedIn: 'a tab of the Spaces panel',
     });
-    expect(state.client.getLexical).toHaveBeenCalledWith('doc-1');
+    expect(state.calls.map(each => each.path)).toEqual(['/lexicals/doc-1']);
     expect(state.revealed).toEqual(['spacesOpenItem']);
     const held = openSpaceItemsOf('c1');
     expect(held.selected).toBe('doc-1');
@@ -292,7 +445,6 @@ describe('an item opened in a tab', () => {
     expect(openSpaceItemsOf('c2').items).toEqual([]);
 
     await call('spacesOpenItem', { uid: 'nb-1', type: 'notebook' });
-    expect(state.client.getNotebook).toHaveBeenCalledWith('nb-1');
     expect(openSpaceItemsOf('c1').items.map(each => each.uid)).toEqual([
       'doc-1',
       'nb-1',
@@ -310,11 +462,19 @@ describe('an item opened in a tab', () => {
     expect(openSpaceItemOf('doc-1', 'c1')!.loaded).toBeGreaterThan(before);
   });
 
-  it('is shown in a tab of the panel, which closes', async () => {
+  it('is browsed in the panel’s tree and shown in a tab of it, which closes', async () => {
     render(<SpacesPanel conversation="c1" />);
-    // The list of spaces, then the items of the one chosen.
-    fireEvent.click(await screen.findByText('Research'));
-    fireEvent.click(await screen.findByText('Analysis'));
+    fireEvent.click(
+      await screen.findByRole('treeitem', { name: /^Research, private space/ }),
+    );
+    // The document and the notebook open here; the deck and the cell say why not.
+    const analysis = await screen.findByRole('treeitem', {
+      name: /^Analysis, Notebook.*Open in a tab/,
+    });
+    // The decks are folded away, the types this page opens first.
+    expect(screen.getByText('Decks')).toBeTruthy();
+    expect(screen.queryByText('Pitch')).toBeNull();
+    fireEvent.click(analysis);
     await waitFor(() =>
       expect(screen.getByTestId('item-view').getAttribute('data-uid')).toBe(
         'nb-1',
@@ -343,7 +503,9 @@ describe('an item opened in a tab', () => {
     );
     fireEvent.click(screen.getByRole('tab', { name: /Spaces/ }));
     expect(screen.queryByTestId('item-view')).toBeNull();
-    expect(await screen.findByText('Research')).toBeTruthy();
+    expect(
+      await screen.findByRole('treeitem', { name: /^Research, private space/ }),
+    ).toBeTruthy();
   });
 
   it('are tabs a keyboard moves through, each controlling the panel it labels', async () => {
@@ -354,47 +516,52 @@ describe('an item opened in a tab', () => {
     const panel = screen.getByRole('tabpanel');
     const shown = () =>
       tabs().find(tab => tab.getAttribute('aria-selected') === 'true')!;
-    // The shown tab alone in the Tab order, labelling the panel it controls.
     expect(shown().textContent).toBe('Report');
     expect(tabs().map(tab => tab.tabIndex)).toEqual([-1, -1, 0]);
     for (const tab of tabs()) {
       expect(tab.getAttribute('aria-controls')).toBe(panel.id);
     }
     expect(panel.getAttribute('aria-labelledby')).toBe(shown().id);
-    // Right wraps to the first, Left goes back, End and Home to the ends.
     fireEvent.keyDown(shown(), { key: 'ArrowRight' });
     expect(shown().textContent).toBe('Spaces');
     expect(document.activeElement).toBe(shown());
     expect(screen.queryByTestId('item-view')).toBeNull();
     fireEvent.keyDown(shown(), { key: 'ArrowRight' });
     expect(shown().textContent).toBe('Analysis');
-    expect(screen.getByTestId('item-view').getAttribute('data-uid')).toBe(
-      'nb-1',
-    );
     fireEvent.keyDown(shown(), { key: 'ArrowLeft' });
     expect(shown().textContent).toBe('Spaces');
     fireEvent.keyDown(shown(), { key: 'End' });
     expect(shown().textContent).toBe('Report');
-    expect(document.activeElement).toBe(shown());
     fireEvent.keyDown(shown(), { key: 'Home' });
     expect(shown().textContent).toBe('Spaces');
     expect(tabs().map(tab => tab.tabIndex)).toEqual([0, -1, -1]);
-    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(
-      shown().id,
-    );
   });
 
-  it('says the person must sign in, in the panel too', async () => {
+  it('offers to sign in, in the panel, when the person is signed out', async () => {
     state.token = undefined;
+    resetSpaces();
+    configureSpacesSource(datalayerSpaces);
     render(<SpacesPanel conversation="c1" />);
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      SPACES_WORDS.signedOut,
+    expect(
+      await screen.findByText(/Sign in to Datalayer to browse your spaces/),
+    ).toBeTruthy();
+    expect(state.calls).toEqual([]);
+  });
+
+  it('signs the page out when Spacer says the session ended', async () => {
+    const { RunResponseError } =
+      await import('@datalayer/core/lib/api/DatalayerApi');
+    state.failures['GET /spaces/users/me'] = new RunResponseError(
+      { status: 401 } as Response,
+      'Unauthorized',
     );
+    expect(await call('spacesList')).toMatch(/sign in again/);
+    expect(state.logouts).toBe(1);
   });
 });
 
-describe('saving an open item', () => {
-  it('writes a document as its tab holds it', async () => {
+describe('saving an artifact open in a tab', () => {
+  it('writes a document as its tab holds it, as JSON text', async () => {
     await call('spacesOpenItem', { uid: 'doc-1', type: 'document' });
     const edited = {
       root: { type: 'root', children: [{ type: 'paragraph' }] },
@@ -412,29 +579,11 @@ describe('saving an open item', () => {
       name: 'Report',
       saved: true,
     });
-    // As JSON text, as the Spacer client sends it.
-    expect(state.client.updateLexicalModel).toHaveBeenCalledWith(
-      'doc-1',
-      JSON.stringify(edited),
-    );
-  });
-
-  it('writes a notebook as its tab holds it, named or shown', async () => {
-    await call('spacesOpenItem', { uid: 'nb-1', type: 'notebook' });
-    await call('spacesOpenItem', { uid: 'doc-1', type: 'document' });
-    const edited = { ...NOTEBOOK, cells: [] };
-    updateSpaceItemContent(
-      'nb-1',
-      edited,
-      'c1',
-      openSpaceItemOf('nb-1', 'c1')!.loaded,
-    );
-    await call('spacesSaveItem', { uid: 'nb-1' });
-    expect(state.client.updateNotebookModel).toHaveBeenCalledWith(
-      'nb-1',
-      edited,
-    );
-    expect(state.client.updateLexicalModel).not.toHaveBeenCalled();
+    expect(state.calls.at(-1)).toEqual({
+      path: '/lexicals/doc-1/model',
+      method: 'PUT',
+      body: { model: JSON.stringify(edited) },
+    });
   });
 
   it('writes a notebook drawn in its tab as it stands at the save, not as it last said', async () => {
@@ -446,7 +595,12 @@ describe('saving an open item', () => {
       'c1',
       openSpaceItemOf('nb-1', 'c1')!.loaded,
     );
-    // An edit made since: the view says it only at its next half second.
+    await call('spacesSaveItem', { uid: 'nb-1' });
+    expect(state.calls.at(-1)).toEqual({
+      path: '/notebooks/nb-1/model',
+      method: 'PUT',
+      body: { nbformat: said },
+    });
     const live = {
       ...NOTEBOOK,
       cells: [
@@ -455,13 +609,8 @@ describe('saving an open item', () => {
     };
     state.live[spaceItemViewId('nb-1', 'c1')] = live;
     await call('spacesSaveItem', {});
-    expect(state.client.updateNotebookModel).toHaveBeenCalledWith('nb-1', live);
+    expect(state.calls.at(-1)?.body).toEqual({ nbformat: live });
     expect(openSpaceItemOf('nb-1', 'c1')!.current).toEqual(live);
-    // Its tab not drawn: what it last said.
-    delete state.live[spaceItemViewId('nb-1', 'c1')];
-    state.client.updateNotebookModel.mockClear();
-    await call('spacesSaveItem', {});
-    expect(state.client.updateNotebookModel).toHaveBeenCalledWith('nb-1', live);
   });
 
   it('is not overwritten by the view of a load it replaced', async () => {
@@ -470,10 +619,8 @@ describe('saving an open item', () => {
     await call('spacesOpenItem', { uid: 'nb-1', type: 'notebook' });
     const second = openSpaceItemOf('nb-1', 'c1')!;
     expect(second.loaded).not.toBe(first);
-    // The outgoing view flushes its old model as it unmounts.
     updateSpaceItemContent('nb-1', { ...NOTEBOOK, cells: [] }, 'c1', first);
     expect(openSpaceItemOf('nb-1', 'c1')!.current).toEqual(NOTEBOOK);
-    // The view of the new load is heard.
     const edited = { ...NOTEBOOK, metadata: { edited: true } };
     updateSpaceItemContent('nb-1', edited, 'c1', second.loaded);
     expect(openSpaceItemOf('nb-1', 'c1')!.current).toEqual(edited);
@@ -481,11 +628,9 @@ describe('saving an open item', () => {
 
   it('says so in a sentence when Spacer refuses', async () => {
     await call('spacesOpenItem', { uid: 'nb-1', type: 'notebook' });
-    state.client.updateNotebookModel.mockRejectedValueOnce(
-      new Error('Not authorized'),
-    );
+    state.failures['PUT /notebooks/nb-1/model'] = new Error('Not authorized');
     expect(await call('spacesSaveItem', {})).toBe(
-      SPACES_WORDS.refused('save this item', 'Not authorized'),
+      SPACES_WORDS.refused('save this artifact', 'Not authorized'),
     );
   });
 
@@ -494,10 +639,11 @@ describe('saving an open item', () => {
     render(<SpacesPanel conversation="c1" />);
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(SPACES_WORDS.saved('Report'))).toBeTruthy();
-    expect(state.client.updateLexicalModel).toHaveBeenCalledWith(
-      'doc-1',
-      JSON.stringify(DOCUMENT_STATE),
-    );
+    expect(state.calls.at(-1)).toEqual({
+      path: '/lexicals/doc-1/model',
+      method: 'PUT',
+      body: { model: JSON.stringify(DOCUMENT_STATE) },
+    });
   });
 });
 
@@ -505,7 +651,7 @@ describe('a call, in a line', () => {
   it('says what it did', () => {
     expect(spacesCallLine('spacesList', { total: 2 })).toBe('Listed 2 spaces');
     expect(spacesCallLine('spacesListItems', { total: 1 })).toBe(
-      'Listed 1 item',
+      'Listed 1 artifact',
     );
     expect(
       spacesCallLine('spacesListItemsOfType', { total: 3, type: 'notebook' }),

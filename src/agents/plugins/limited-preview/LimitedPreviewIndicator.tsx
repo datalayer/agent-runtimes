@@ -206,7 +206,7 @@ export function LimitedPreviewIndicator({
         </Box>
       </AnchoredOverlay>
       {/* The key's clock, when there is no header to hold it. */}
-      {state.headerShown || status.validating || status.refused ? null : (
+      {state.headerShown || status.refused ? null : (
         <AnonymousKeyClock state={state} />
       )}
     </Box>

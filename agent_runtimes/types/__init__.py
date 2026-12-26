@@ -3,6 +3,13 @@
 
 """Model functions and configuration types."""
 
+from .custom_ui import (
+    CUSTOM_UI_ICONS,
+    CustomUi,
+    CustomUiAction,
+    CustomUiField,
+    custom_ui_problems,
+)
 from .types import (
     AGENT_CAPABILITIES,
     BUILTIN_HARNESSES,
@@ -71,7 +78,17 @@ from .types import (
     BattleRefereeSpec,
     BattleRehearsalSpec,
     BattleSpec,
+    BenchmarkAgentSpec,
+    BenchmarkCaseSpec,
+    BenchmarkDecisionSpec,
+    BenchmarkPersonSpec,
+    BenchmarkPlaySpec,
+    BenchmarkPolicySpec,
+    BenchmarkRuleSpec,
     BenchmarkSpec,
+    BenchmarkSystemSpec,
+    BenchmarkTestSpec,
+    BenchmarkTurnSpec,
     BuiltinTool,
     ChatRequest,
     ComponentBindingsSpec,
@@ -172,6 +189,11 @@ from .types import (
 )
 
 __all__ = [
+    "CUSTOM_UI_ICONS",
+    "CustomUi",
+    "CustomUiAction",
+    "CustomUiField",
+    "custom_ui_problems",
     "AgentSkillSpec",
     "Agentspec",
     "AgentspecOptional",
@@ -269,7 +291,17 @@ __all__ = [
     "StageSpec",
     "AIModelRuntime",
     "AIModels",
+    "BenchmarkAgentSpec",
+    "BenchmarkCaseSpec",
+    "BenchmarkDecisionSpec",
+    "BenchmarkPersonSpec",
+    "BenchmarkPlaySpec",
+    "BenchmarkPolicySpec",
+    "BenchmarkRuleSpec",
     "BenchmarkSpec",
+    "BenchmarkTestSpec",
+    "BenchmarkSystemSpec",
+    "BenchmarkTurnSpec",
     "BuiltinTool",
     "ChatRequest",
     "EnvvarSpec",

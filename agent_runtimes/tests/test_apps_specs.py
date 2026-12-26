@@ -111,9 +111,13 @@ class TestTheCatalogue:
             "inbox-triage",
             "pipeline-report",
         ]
-        assert get_catalogue_agent("web-research") is AGENT_CATALOGUE["web-research"]
         assert (
-            get_catalogue_agent("web-research:0.0.1") is AGENT_CATALOGUE["web-research"]
+            get_catalogue_agent("web-investigator")
+            is AGENT_CATALOGUE["web-investigator"]
+        )
+        assert (
+            get_catalogue_agent("web-investigator:0.0.4")
+            is AGENT_CATALOGUE["web-investigator"]
         )
         assert get_catalogue_agent("nope") is None
 
@@ -127,8 +131,8 @@ class TestTheCatalogue:
         assert triage.setup == [
             "The agent 'mail-triage:0.0.1' it extends is not enabled."
         ]
-        assert AGENT_CATALOGUE["web-research"].setup == []
-        assert AGENT_CATALOGUE["web-research"].interface.layout == "chat"
+        assert AGENT_CATALOGUE["web-investigator"].setup == []
+        assert AGENT_CATALOGUE["web-investigator"].interface.layout == "chat"
 
     def test_a_decision_arrives_whole(self) -> None:
         decision = AGENT_CATALOGUE["ship-or-fix"].decision
@@ -450,7 +454,7 @@ def test_samples_are_in_the_catalogue_and_kept_by_a_runtime() -> None:
     supplier = AGENT_CATALOGUE["supplier-comparison"]
     first = supplier.samples.alternatives[0]
     assert (first.name, first.metrics["Price"]) == ("Northfield Components", 18400)
-    assert AGENT_CATALOGUE["web-research"].samples.documents == []
+    assert AGENT_CATALOGUE["web-investigator"].samples.documents == []
     loaded = load_agent(dump_agent(spec_of("quote-calculator")))
     assert loaded.samples == quote.samples
 

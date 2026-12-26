@@ -13,7 +13,7 @@
  *
  * When the page composed here is hidden by a Chat layout, the chooser says so
  * at its top, in plain words, with the fix in one click (Split). A fix button
- * elsewhere (Save, Ship, a runtime that cannot start) leads here
+ * elsewhere (Save, Deploy, a runtime that cannot start) leads here
  * (`AGENT_LAYOUT_ID`, `focus`): the chooser scrolls into view and takes the focus.
  *
  * A radio group: Tab reaches the one in use, the arrows move and choose.

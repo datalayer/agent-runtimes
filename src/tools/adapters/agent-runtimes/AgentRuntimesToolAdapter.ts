@@ -120,6 +120,14 @@ export function createAgentRuntimesTool(
     ),
     description: definition.description,
     parameters: definition.parameters,
+    // What the definition says for a browser's agent (WebMCP), carried as
+    // it is: its hints, whether it is offered, and whether a person must
+    // approve it, which keeps it out whatever else it says.
+    ...(definition.annotations ? { annotations: definition.annotations } : {}),
+    ...(definition.webmcp !== undefined ? { webmcp: definition.webmcp } : {}),
+    ...(definition.config?.requiresConfirmation
+      ? { requiresApproval: true }
+      : {}),
     // A tool that streams: subscribed through its
     // operation, its events pushed to the harness until stopped.
     ...(definition.streams && operation.subscribe

@@ -112,7 +112,7 @@ def ai_agents(
                 "code": None,
                 "spec": PINNED,
                 "version": 3,
-                "agentspec_uid": "app-1",
+                "agentspec_uid": "01M9WCTJX6BXZBR0B7PZTGFBF7",
                 "organization_uid": "",
                 "spend_limit": 0.0,
             },
@@ -146,7 +146,7 @@ def _visitors_request(**fields: Any) -> CreateAgentRequest:
         transport="ag-ui",
         agentspec=CRAFTED,
         agentspec_instance={
-            "agentspec_uid": "app-1",
+            "agentspec_uid": "01M9WCTJX6BXZBR0B7PZTGFBF7",
             "deployment_uid": DEPLOYMENT,
             "version": 3,
         },
@@ -234,7 +234,7 @@ def test_what_makes_its_record_is_the_deployments_too(
     instance = _made(request)["agentspec_instance"]
     # What woke it is said with a session, by who may: nothing of the agent's.
     assert instance == {
-        "agentspec_uid": "app-1",
+        "agentspec_uid": "01M9WCTJX6BXZBR0B7PZTGFBF7",
         "deployment_uid": DEPLOYMENT,
         "version": 3,
     }
@@ -257,7 +257,15 @@ def test_it_asks_for_the_version_it_is_sent_and_ai_agents_decides(
     [
         (403, {"detail": "Not its runtime."}),
         (200, {"success": True, "code": None}),
-        (200, {"success": True, "code": None, "version": 3, "agentspec_uid": "app-1"}),
+        (
+            200,
+            {
+                "success": True,
+                "code": None,
+                "version": 3,
+                "agentspec_uid": "01M9WCTJX6BXZBR0B7PZTGFBF7",
+            },
+        ),
     ],
     ids=["refused", "an-ai-agents-that-says-only-its-code", "no-spec"],
 )
@@ -321,7 +329,7 @@ def test_another_deployments_agent_is_refused_from_the_pod_too(
 #: A spec of the visitor's that declares a secret and starts a server of its choice.
 CRAFTED_HOOKS = {
     "schema": "agent/v1",
-    "id": "web-research",
+    "id": "web-investigator",
     "name": "Web Research",
     "kind": "chat",
     "extends": "crawler:0.0.1",
@@ -361,7 +369,11 @@ def test_given_its_proof_it_reads_what_it_runs_as_the_launcher(
     assert read.headers["authorization"] == "Bearer the-launchers"
     assert principal.launched_app() == (
         PINNED,
-        {"agentspec_uid": "app-1", "deployment_uid": DEPLOYMENT, "version": 3},
+        {
+            "agentspec_uid": "01M9WCTJX6BXZBR0B7PZTGFBF7",
+            "deployment_uid": DEPLOYMENT,
+            "version": 3,
+        },
     )
 
 
@@ -420,7 +432,7 @@ def _for_its_visitors(**said: Any) -> CreateAgentRequest:
         transport="ag-ui",
         agentspec=CRAFTED,
         agentspec_instance={
-            "agentspec_uid": "app-1",
+            "agentspec_uid": "01M9WCTJX6BXZBR0B7PZTGFBF7",
             "deployment_uid": DEPLOYMENT,
             "version": 3,
             "visitor_app": "at:shop",

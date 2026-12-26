@@ -11,12 +11,19 @@
  * agentspecs' own (`AgentUploads.refusal`, `too_many`, `upload_kind_takes`),
  * said again for the page.
  *
+ * An agent whose Agentspec names no uploads takes `DEFAULT_UPLOADS` —
+ * images, recordings, PDFs and text files — unless its page asks for its
+ * files (a File upload block): then its page says what it takes, and the
+ * composer none. The files sent at once weigh `MAX_TOTAL_MB` together at
+ * most. The runtime's `agents/uploads.py` says the same.
+ *
  * Pure: no React, no network.
  *
  * @module agents/agents/uploads
  */
 
 import type { AgentSpec, AgentUploadsSpec } from '../../types/agentspecs';
+import type { GivenFile } from '../../components/a2ui/datalayer/FileUpload';
 
 /** The largest file a person may send an agent, in megabytes. */
 export const MAX_UPLOAD_MB = 25;
@@ -26,6 +33,66 @@ export const DEFAULT_UPLOAD_MB = 10;
 
 /** How many files go with one message when it does not say. */
 export const DEFAULT_MAX_FILES = 5;
+
+/** The most the files sent with one message weigh together, in megabytes. */
+export const MAX_TOTAL_MB = 25;
+
+/** The largest text file, in megabytes: a text file goes in the message. */
+export const TEXT_MAX_MB = 0.5;
+
+/** The kinds of file read as text, by type and extension (the runtime's `TEXT_KINDS`). */
+export const TEXT_KINDS: readonly string[] = [
+  'text/*',
+  'application/json',
+  'application/xml',
+  'application/yaml',
+  'application/x-yaml',
+  'application/csv',
+  '.csv',
+  '.tsv',
+  '.txt',
+  '.md',
+  '.json',
+  '.jsonl',
+  '.xml',
+  '.yaml',
+  '.yml',
+  '.log',
+];
+
+/**
+ * What an agent whose Agentspec names no uploads takes in its composer:
+ * images, recordings and PDFs of 10 MB each, which its model is given
+ * whole, and text files, which go in the message; five at once.
+ */
+export const DEFAULT_UPLOADS: AgentUploadsSpec = {
+  kinds: [
+    { type: 'image/*', maxMb: DEFAULT_UPLOAD_MB },
+    { type: 'audio/*', maxMb: DEFAULT_UPLOAD_MB },
+    { type: 'application/pdf', maxMb: DEFAULT_UPLOAD_MB },
+    ...TEXT_KINDS.map(type => ({ type, maxMb: TEXT_MAX_MB })),
+  ],
+  maxFiles: DEFAULT_MAX_FILES,
+};
+
+/** Whether an agent's page asks for its files: a File upload block. */
+export const pageAsksFiles = (app: Pick<AgentSpec, 'interface'>): boolean =>
+  (app.interface.surface?.components ?? []).some(
+    component => component.component === 'FileUpload',
+  );
+
+/**
+ * What an agent takes in its composer: its Agentspec's uploads; else none
+ * when its page asks for its files; else `DEFAULT_UPLOADS`.
+ */
+export function uploadsOf(
+  app: Pick<AgentSpec, 'interface'>,
+): AgentUploadsSpec | null {
+  if (app.interface.uploads) {
+    return app.interface.uploads;
+  }
+  return pageAsksFiles(app) ? null : DEFAULT_UPLOADS;
+}
 
 /** A media type, a family of them, or an extension, lowercase. */
 export const UPLOAD_KIND =
@@ -70,19 +137,28 @@ export const uploadsAccept = (uploads: AgentUploadsSpec): string =>
  * Why files sent without being asked are refused, in a sentence — the
  * runtime's — or `null` when the agent takes every one of them.
  */
-export function uploadsRefusal(
+export const uploadsRefusal = (
   app: Pick<AgentSpec, 'name' | 'interface'>,
+  files: readonly SentFile[],
+): string | null => filesRefusal(app.name, uploadsOf(app), files);
+
+/**
+ * Why files are refused by what `name` takes (`uploads`; none when
+ * `null`), in a sentence, or `null` when every one is taken.
+ */
+export function filesRefusal(
+  name: string,
+  uploads: AgentUploadsSpec | null,
   files: readonly SentFile[],
 ): string | null {
   if (files.length === 0) {
     return null;
   }
-  const uploads = app.interface.uploads;
   if (!uploads) {
-    return `${app.name} takes no file sent with a message: its Agentspec names none it takes (interface.uploads).`;
+    return `${name} takes no file sent with a message: its page asks for the files it takes.`;
   }
   if (files.length > uploads.maxFiles) {
-    return `${files.length} files were sent at once: ${app.name} takes at most ${uploads.maxFiles}.`;
+    return `${files.length} files were sent at once: ${name} takes at most ${uploads.maxFiles}.`;
   }
   for (const file of files) {
     const kind = uploads.kinds.find(candidate =>
@@ -90,19 +166,58 @@ export function uploadsRefusal(
     );
     if (!kind) {
       const taken = uploads.kinds.map(candidate => candidate.type).join(', ');
-      return `${file.name} is not a kind of file ${app.name} takes: it takes ${taken}.`;
+      return `${file.name} is not a kind of file ${name} takes: it takes ${taken}.`;
     }
     if (file.size > kind.maxMb * 1024 * 1024) {
-      return `${file.name} is ${megabytes(file.size)}: ${app.name} takes ${kind.type} of at most ${kind.maxMb} MB.`;
+      return `${file.name} is ${megabytes(file.size)}: ${name} takes ${kind.type} of at most ${kind.maxMb} MB.`;
     }
+  }
+  const total = files.reduce((sum, file) => sum + file.size, 0);
+  if (total > MAX_TOTAL_MB * 1024 * 1024) {
+    return `The files sent at once are ${megabytes(total)} together: at most ${MAX_TOTAL_MB} MB go with one message.`;
   }
   return null;
 }
 
+/** What is held to send: the files, and why the last were refused. */
+export type HeldFiles = { files: GivenFile[]; refused: string | null };
+
+/**
+ * Files chosen, held for the next message: the refusal the runtime would
+ * say for what `name` does not take, else the files read. Nothing is read
+ * when one is refused.
+ */
+export async function holdFiles(
+  name: string,
+  uploads: AgentUploadsSpec | null,
+  held: readonly GivenFile[],
+  chosen: readonly File[],
+  read: (file: File) => Promise<GivenFile>,
+): Promise<HeldFiles> {
+  const refused = filesRefusal(name, uploads, [
+    ...held,
+    ...chosen.map(file => ({
+      name: file.name,
+      type: file.type,
+      size: file.size,
+    })),
+  ]);
+  if (refused) {
+    return { files: [...held], refused };
+  }
+  return {
+    files: [...held, ...(await Promise.all(chosen.map(read)))],
+    refused: null,
+  };
+}
+
 /** What the composer says it takes, in a sentence. */
 export function uploadsInWords(uploads: AgentUploadsSpec): string {
+  if (uploads === DEFAULT_UPLOADS) {
+    return `Takes images, recordings and PDFs up to ${DEFAULT_UPLOAD_MB} MB each, and text files up to ${TEXT_MAX_MB} MB; ${uploads.maxFiles} at most at once, ${MAX_TOTAL_MB} MB together.`;
+  }
   const kinds = uploads.kinds
     .map(kind => `${kind.type} up to ${kind.maxMb} MB`)
     .join(', ');
-  return `Takes ${kinds}; ${uploads.maxFiles} at most at once.`;
+  return `Takes ${kinds}; ${uploads.maxFiles} at most at once, ${MAX_TOTAL_MB} MB together.`;
 }

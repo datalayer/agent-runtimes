@@ -19,7 +19,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { simulateReadableStream } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 
-import { BrowserAgentAdapter } from '../../protocols/BrowserAgentAdapter';
+import {
+  BrowserAgentAdapter,
+  OUTPUT_LIMIT_REACHED,
+} from '../../protocols/BrowserAgentAdapter';
+import { conversationEventsOf } from '../../portable/adapterEvents';
+import { emptyConversation } from '../../portable/conversation';
+import { DEFAULT_BROWSER_MODEL } from '../browser/model';
+import { getModel } from '../../specs/models';
 import type { ChatMessage } from '../../types/messages';
 import type { FrontendToolDefinition } from '../../types/tools';
 
@@ -124,6 +131,39 @@ describe('the browser adapter as a protocol adapter', () => {
     expect(new Set(messages.map(event => event.message.id)).size).toBe(1);
   });
 
+  it('does not offer the model the tools a run is sent without', async () => {
+    const offered: string[][] = [];
+    const model = new MockLanguageModelV4({
+      doStream: async options => {
+        offered.push((options.tools ?? []).map(each => each.name));
+        return {
+          stream: simulateReadableStream({ chunks: [FINISH] as never[] }),
+        };
+      },
+    });
+    const adapter = new BrowserAgentAdapter({
+      protocol: 'browser-vercel-ai',
+      baseUrl: '',
+      languageModel: model,
+      frontendTools: ['read_file', 'write_file'].map(name => ({
+        name,
+        description: name,
+        parameters: { type: 'object', properties: {} },
+        handler: async () => 'done',
+      })),
+    });
+    await adapter.connect();
+    await adapter.sendMessage(userMessage('one'), {
+      messages: [userMessage('one')],
+      withoutTools: ['write_file'],
+    });
+    // For that run only: the set is the agent's, whole, for the next.
+    await adapter.sendMessage(userMessage('two'), {
+      messages: [userMessage('two')],
+    });
+    expect(offered).toEqual([['read_file'], ['read_file', 'write_file']]);
+  });
+
   it('finishes with a done event carrying the usage', async () => {
     const events = await turn(modelStreaming([FINISH]));
     const done = events.find(event => event.type === 'done');
@@ -191,6 +231,65 @@ describe('the browser adapter as a protocol adapter', () => {
       success: true,
       result: { cells: 31 },
     });
+  });
+
+  it('shows a tool call cut at the output limit as failed, and says the limit was reached', async () => {
+    // What a whole deck in one call did under a 4096-token cap: the arguments
+    // stop mid-JSON, the SDK hands them over as raw text, and the chat's
+    // protocol refused the event ("arguments are not an object").
+    const handler = vi.fn(async () => ({ ok: true }));
+    const tools: FrontendToolDefinition[] = [
+      {
+        name: 'writeDeck',
+        description: 'Write the deck.',
+        parameters: {
+          type: 'object',
+          properties: { yaml: { type: 'string' } },
+          required: ['yaml'],
+        },
+        handler,
+      },
+    ];
+
+    const events = await turn(
+      modelStreaming([
+        {
+          type: 'tool-call',
+          toolCallId: 'call-cut',
+          toolName: 'writeDeck',
+          input: '{"yaml": "slides:\\n  - title: Functional an',
+        },
+        { ...FINISH, finishReason: { unified: 'length', raw: 'max_tokens' } },
+      ]),
+      tools,
+    );
+
+    expect(handler).not.toHaveBeenCalled();
+
+    const call = events.find(event => event.type === 'tool-call');
+    expect(call.toolCall).toMatchObject({
+      toolCallId: 'call-cut',
+      toolName: 'writeDeck',
+      args: {},
+      argsComplete: true,
+    });
+    // Every event the chat is handed reads under the conversation protocol.
+    const state = emptyConversation();
+    for (const event of events) {
+      expect(() => conversationEventsOf(event, state)).not.toThrow();
+    }
+
+    const result = events.find(event => event.type === 'tool-result');
+    expect(result.toolResult).toMatchObject({
+      toolCallId: 'call-cut',
+      success: false,
+    });
+    expect(result.toolResult.error).toBeTruthy();
+
+    const errors = events.filter(event => event.type === 'error');
+    expect(errors.map(event => event.error.message)).toContain(
+      OUTPUT_LIMIT_REACHED,
+    );
   });
 
   it('keeps what the model says after a tool call in its own message', async () => {
@@ -339,6 +438,36 @@ describe('the browser adapter as a protocol adapter', () => {
       'https://wrong-host.example/api/ai-inference/v1',
     );
     expect(error.error.message).toMatch(/control plane/);
+  });
+
+  it('asks for the model’s own output limit, so a long tool call is not cut at the default', async () => {
+    const asked: Array<Record<string, unknown>> = [];
+    const adapter = new BrowserAgentAdapter({
+      protocol: 'browser-vercel-ai',
+      baseUrl: '',
+      inference: {
+        inferenceUrl: 'https://inference.example',
+        token: 'tok',
+        fetch: async (_input, init) => {
+          asked.push(JSON.parse(String(init?.body)));
+          throw new TypeError('Failed to fetch');
+        },
+      },
+    });
+    adapter.subscribe(() => undefined);
+    // The catalogue's model, then one it does not hold.
+    await adapter.sendMessage(userMessage('hello'), { messages: [] });
+    await adapter.sendMessage(userMessage('hello'), {
+      messages: [],
+      model: 'bedrock:not-in-the-catalogue',
+    });
+
+    const limit = getModel(DEFAULT_BROWSER_MODEL)?.tokensLimit;
+    expect(limit).toBeGreaterThan(4096);
+    const limitOf = (body: Record<string, unknown>) =>
+      body.max_completion_tokens ?? body.max_tokens;
+    expect(limitOf(asked[0])).toBe(limit);
+    expect(limitOf(asked[1])).toBeUndefined();
   });
 
   it('asks the inference service for the model the chat picked', async () => {

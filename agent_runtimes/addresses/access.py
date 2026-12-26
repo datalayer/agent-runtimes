@@ -10,15 +10,19 @@ The same rule for its agent, MCP, API and web hosts:
   the caller says who they are;
 - **private** — a Datalayer API key (``X-API-Key``), or a bearer token
   (a Datalayer token, the PAP delegated token of a person, or the access token
-  of a browser signed in with Datalayer, kept in its cookie), of the owner or
-  of a person the owner allowed; nobody else.
+  of a browser signed in with Datalayer, kept in its cookie), of the owner, of
+  a person the owner allowed, or of a member of a team or an organization it is
+  shared with; nobody else. Each at the level of that share: ``view`` opens it,
+  ``execute`` and ``update`` also ask it something.
 
 What a key or a token says is asked of whoever can tell (:class:`KeyChecker`,
 :class:`TokenChecker`): IAM for a Datalayer key or token, the company service
 for a PAP token. The policy is the deployment's, read from ai-agents
 (:func:`read_deployment_record`) and read again while the runtime runs
 (:class:`DeploymentPolicy`: somebody removed is refused within
-:data:`POLICY_READ_SECONDS`), or the configuration's for a local run
+:data:`POLICY_READ_SECONDS`). Who is a member of what it is shared with is asked of
+ai-agents, which asks IAM, for each caller (:func:`read_caller_level`) and kept as
+long; unanswered, it lets nobody in. Or the policy is the configuration's, for a local run
 (:func:`policy_from_environment`).
 """
 
@@ -55,6 +59,10 @@ class AddressPolicy:
     owner_uid: str = ""
     #: The uids of the people the owner allowed (private).
     allowed: frozenset[str] = field(default_factory=frozenset)
+    #: Those of them who may open it and not talk to it.
+    view_only: frozenset[str] = field(default_factory=frozenset)
+    #: The teams and organizations it is shared with (private).
+    groups: frozenset[str] = field(default_factory=frozenset)
     #: Calls per caller per minute.
     rate_per_minute: int = DEFAULT_RATE_PER_MINUTE
 
@@ -67,10 +75,22 @@ class AddressPolicy:
             raise ValueError("a rate cap admits at least one call a minute")
 
     def admits(self, uid: str) -> bool:
-        """Whether the account ``uid`` may call."""
+        """Whether the account ``uid`` may call, by its uid alone: a member of one of
+        :attr:`groups` is asked about (:meth:`AddressAccess.level`).
+        """
+        return self.level(uid) is not None
+
+    def level(self, uid: str) -> Optional[str]:
+        """The most ``uid`` may do, by its uid alone: ``update``, ``execute``, ``view`` or ``None``."""
         if self.visibility == "public":
-            return True
-        return bool(uid) and (uid == self.owner_uid or uid in self.allowed)
+            return "execute"
+        if not uid:
+            return None
+        if uid == self.owner_uid:
+            return "update"
+        if uid not in self.allowed:
+            return None
+        return "view" if uid in self.view_only else "execute"
 
 
 @dataclass(frozen=True)
@@ -131,6 +151,21 @@ POLICY_READ_SECONDS = 10.0
 #: ai-agents does not answer; after it, its owner alone is admitted until it answers.
 POLICY_GRACE_SECONDS = 30.0
 
+#: The levels that let somebody ask the agent something.
+TALKS = ("execute", "update")
+
+#: Said to a caller who may open it and not talk to it, as ai-agents says it.
+VIEW_ONLY = "Its owner lets you see it, not talk to it."
+
+#: Said when whether a caller is a member of what it is shared with was not answered.
+CALLER_UNREAD = (
+    "Whether it is shared with a team or an organization of yours could not be read: "
+    "try again shortly."
+)
+
+#: How many callers' levels are kept at most.
+CALLERS_KEPT = 1024
+
 #: Told of each record read (``record``, the policy before, the policy now).
 RecordListener = Callable[
     [Dict[str, Any], "AddressPolicy", "AddressPolicy"], Awaitable[None]
@@ -161,11 +196,16 @@ class DeploymentPolicy:
         record: Mapping[str, Any],
         *,
         read: Callable[[str], Awaitable[Mapping[str, Any]]],
+        read_caller: Callable[[str, str], Awaitable[Optional[str]]],
         clock: Callable[[], float] = time.monotonic,
         rate_per_minute: int = DEFAULT_RATE_PER_MINUTE,
     ) -> None:
         self.slug = slug
         self.read = read
+        #: The most one caller may do now, as ai-agents says it.
+        self.read_caller = read_caller
+        #: ``uid -> (level, when it was read)``, kept as long as the record.
+        self._callers: Dict[str, tuple[Optional[str], float]] = {}
         self.clock = clock
         self.rate_per_minute = rate_per_minute
         self.record: Dict[str, Any] = dict(record)
@@ -197,6 +237,23 @@ class DeploymentPolicy:
             )
         return policy
 
+    async def caller_level(self, uid: str) -> Optional[str]:
+        """The most ``uid`` may do as a member of what the deployment is shared with,
+        as last answered within :data:`POLICY_READ_SECONDS`. Raises when ai-agents, or
+        IAM behind it, does not answer: an answer kept longer would let in somebody
+        who left.
+        """
+        now = self.clock()
+        kept = self._callers.get(uid)
+        if kept is not None and now - kept[1] < POLICY_READ_SECONDS:
+            return kept[0]
+        self._callers.pop(uid, None)
+        level = await self.read_caller(self.slug, uid)
+        if len(self._callers) >= CALLERS_KEPT:
+            self._callers.clear()
+        self._callers[uid] = (level, now)
+        return level
+
     def _fresh(self) -> bool:
         return self.clock() - self.read_at < POLICY_READ_SECONDS
 
@@ -219,6 +276,7 @@ class DeploymentPolicy:
             before, self.record, self.policy = self.policy, record, policy
             self.read_ok_at = self.clock()
             if before != policy:
+                self._callers.clear()
                 logger.info("Who may call %s changed", self.slug)
             for listener in self.listeners:
                 try:
@@ -232,12 +290,13 @@ class DeploymentPolicy:
 
 
 def lost_access(before: AddressPolicy, after: AddressPolicy) -> bool:
-    """Whether somebody ``before`` admitted is not admitted ``after``: anybody, when a
-    public deployment turned private; somebody removed, else.
+    """Whether somebody ``before`` admitted may not be admitted ``after``: anybody, when a
+    public deployment turned private; somebody removed, or a member of a team or an
+    organization it is no longer shared with, else.
     """
     if after.visibility == "public":
         return False
-    if before.visibility == "public":
+    if before.visibility == "public" or before.groups - after.groups:
         return True
     return any(
         not after.admits(uid) for uid in (before.owner_uid, *before.allowed) if uid
@@ -291,6 +350,48 @@ class AddressAccess:
         await self.refresh()
         return self.policy
 
+    async def level(self, uid: str) -> Optional[str]:
+        """The most the account ``uid`` may do now: ``update``, ``execute``, ``view``, or
+        ``None`` for somebody not let in. Named by its sharing, or a member of a team or an
+        organization it names; :class:`OperationError` 503 when that was not answered.
+        """
+        policy = await self.current_policy()
+        named = policy.level(uid)
+        if not uid or not policy.groups or self.source is None or named in TALKS:
+            return named
+        try:
+            return await self.source.caller_level(uid) or named
+        except Exception as error:  # noqa: BLE001 - said; nobody is let in on it
+            logger.warning(
+                "Whether %s may call %s was not read: %s", uid, self.source.slug, error
+            )
+            if named is not None:
+                return named
+            raise OperationError(503, CALLER_UNREAD) from None
+
+    async def admits(self, uid: str, *, talk: bool = False) -> bool:
+        """Whether ``uid`` may call now (``talk``: ask it something); ``False`` when not answered."""
+        try:
+            level = await self.level(uid)
+        except OperationError:
+            return False
+        return level in TALKS if talk else level is not None
+
+    async def lost(self, uid: str) -> bool:
+        """Whether ``uid`` is let in no more, by the last record *read*: an outage, of
+        ai-agents or of IAM, refuses people for a while and is never a removal.
+        """
+        policy = self.last_read
+        if policy.admits(uid):
+            return False
+        if not policy.groups or self.source is None:
+            return True
+        try:
+            return await self.source.caller_level(uid) is None
+        except Exception as error:  # noqa: BLE001 - said; nothing ends on it
+            logger.warning("Whether %s left was not read: %s", uid, error)
+            return False
+
     async def _who(self, headers: Mapping[str, str]) -> tuple[str, str]:
         """``(kind, uid)`` from the request's credential; ``("anonymous", "")`` without one."""
         key = _header(headers, "x-api-key")
@@ -325,7 +426,7 @@ class AddressAccess:
 
     async def admit(self, headers: Mapping[str, str], peer: str = "") -> Caller:
         """The caller, admitted and counted; :class:`OperationError` 401, 403 or 429 otherwise."""
-        caller = await self.identify(headers, peer)
+        caller = await self.identify(headers, peer, talk=True)
         self.count(caller)
         return caller
 
@@ -335,8 +436,12 @@ class AddressAccess:
         if wait:
             raise OperationError(429, f"Too many calls: try again in {wait} seconds.")
 
-    async def identify(self, headers: Mapping[str, str], peer: str = "") -> Caller:
-        """The caller, when they may call at all (not counted); 401 or 403 otherwise."""
+    async def identify(
+        self, headers: Mapping[str, str], peer: str = "", *, talk: bool = False
+    ) -> Caller:
+        """The caller, when they may call at all (not counted) and, with ``talk``, ask it
+        something; 401 or 403 otherwise, 503 when it could not be read.
+        """
         kind, uid = await self._who(headers)
         caller = Caller(kind=kind, uid=uid, address=client_address(headers, peer))  # type: ignore[arg-type]
         policy = await self.current_policy()
@@ -348,15 +453,18 @@ class AddressAccess:
                     "call with your Datalayer API key or token as a Bearer "
                     "(Authorization: Bearer <key>).",
                 )
-            if not policy.admits(uid):
+            level = await self.level(uid)
+            if level is None:
                 raise OperationError(403, "Its owner has not allowed you to call it.")
+            if talk and level not in TALKS:
+                raise OperationError(403, VIEW_ONLY)
         return caller
 
 
 # --- the policy and its checkers, from the configuration ----------------------------
 
 
-#: The local configuration of who may call (a run of `agent-runtimes serve local: --mode`).
+#: The local configuration of who may call (a run of `agent-runtimes run local: --mode`).
 VISIBILITY_VARIABLE = "AGENT_RUNTIMES_ADDRESS_VISIBILITY"
 OWNER_VARIABLE = "AGENT_RUNTIMES_ADDRESS_OWNER"
 ALLOWED_VARIABLE = "AGENT_RUNTIMES_ADDRESS_ALLOWED"
@@ -386,14 +494,15 @@ def policy_of_deployment(
     """Who may call, from ai-agents' record of the deployment
     (``GET /agents/internal/addresses/{slug}``'s ``deployment``).
     """
+    people = [person for person in deployment.get("allowed") or () if person.get("uid")]
     return AddressPolicy(
         visibility=str(deployment["visibility"]),  # type: ignore[arg-type]
         owner_uid=str((deployment.get("owner") or {}).get("uid") or ""),
-        allowed=frozenset(
-            str(person.get("uid"))
-            for person in deployment.get("allowed") or ()
-            if person.get("uid")
+        allowed=frozenset(str(person["uid"]) for person in people),
+        view_only=frozenset(
+            str(person["uid"]) for person in people if person["level"] == "view"
         ),
+        groups=frozenset(str(uid) for uid in deployment["groups"]),
         rate_per_minute=rate_per_minute,
     )
 
@@ -402,10 +511,10 @@ class AddressRecordUnread(RuntimeError):
     """The ai-agents service did not say the deployment's record."""
 
 
-async def read_deployment_record(slug: str) -> dict[str, Any]:
-    """The record of the deployment this runtime was launched for, at ``slug``, from
-    ai-agents (``GET /api/ai-agents/v1/agents/internal/addresses/{slug}``), asked with
-    this runtime's proof.
+async def _address_asked(slug: str, path: str = "") -> tuple[str, dict[str, Any]]:
+    """The deployment this runtime was launched for, and what ai-agents answers of its
+    address (``GET /api/ai-agents/v1/agents/internal/addresses/{slug}{path}``), asked
+    with this runtime's proof.
     """
     import httpx
     from datalayer_core.utils.urls import DatalayerURLs
@@ -427,7 +536,7 @@ async def read_deployment_record(slug: str) -> dict[str, Any]:
             deployment_uid,
             url,
             lambda proved: client.get(
-                f"{url.rstrip('/')}/api/ai-agents/v1/agents/internal/addresses/{slug}",
+                f"{url.rstrip('/')}/api/ai-agents/v1/agents/internal/addresses/{slug}{path}",
                 headers=proved,
             ),
         )
@@ -435,7 +544,26 @@ async def read_deployment_record(slug: str) -> dict[str, Any]:
         raise AddressRecordUnread(
             f"ai-agents did not say who may call {slug} ({response.status_code})."
         )
-    deployment = (response.json() or {}).get("deployment")
+    return deployment_uid, dict(response.json() or {})
+
+
+async def read_caller_level(slug: str, uid: str) -> Optional[str]:
+    """The most the account ``uid`` may do at ``slug`` now, ``None`` when it is not let
+    in: ai-agents' decision, the members of its teams and organizations as IAM says.
+    """
+    from urllib.parse import quote
+
+    _, said = await _address_asked(slug, f"/callers/{quote(uid, safe='')}")
+    level = said.get("level")
+    if level not in ("", "view", *TALKS):
+        raise AddressRecordUnread(f"ai-agents did not say what {uid} may do at {slug}.")
+    return level or None
+
+
+async def read_deployment_record(slug: str) -> dict[str, Any]:
+    """The record of the deployment this runtime was launched for, at ``slug``."""
+    deployment_uid, said = await _address_asked(slug)
+    deployment = said.get("deployment")
     if not isinstance(deployment, dict) or deployment.get("uid") != deployment_uid:
         raise AddressRecordUnread(
             f"ai-agents said another deployment's record for {slug}."
@@ -517,5 +645,6 @@ __all__ = [
     "lost_access",
     "policy_from_environment",
     "policy_of_deployment",
+    "read_caller_level",
     "read_deployment_record",
 ]

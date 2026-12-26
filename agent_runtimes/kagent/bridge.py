@@ -14,7 +14,7 @@ Kagent runs a BYO Harness's image as a Substrate actor and expects of it:
   **TaskStore** gRPC (kagent-core's ``KAgentTaskStore`` and
   ``KAgentRequestHandler``).
 
-The bridge does those, and nothing else: it starts ``agent-runtimes serve local:
+The bridge does those, and nothing else: it starts ``agent-runtimes run local:
 --target kagent`` beside it (loopback, the agentspec of ``AGENT_SPEC_ID``)
 and forwards each A2A task to that server's own A2A mount (fasta2a, A2A 1.0
 JSON-RPC), relaying the artifacts and the final state. ``/readyz`` answers
@@ -814,7 +814,7 @@ async def serve() -> int:
     if mode is None:
         child = await asyncio.create_subprocess_exec(
             os.environ.get(COMMAND_VARIABLE) or DEFAULT_COMMAND,
-            "serve",
+            "run",
             "local:",
             "--target",
             "kagent",

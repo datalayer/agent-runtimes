@@ -27,7 +27,7 @@ import { json } from '@codemirror/lang-json';
 import { yaml } from '@codemirror/lang-yaml';
 import { python } from '@codemirror/lang-python';
 import { basicSetup } from 'codemirror';
-import { Box } from '@datalayer/primer-addons';
+import { Card } from '@datalayer/primer-addons';
 
 export type CodeEditorProps = {
   value: string;
@@ -150,12 +150,11 @@ export const CodeEditor = ({
   }, [value]);
 
   return (
-    <Box
+    <Card
+      border
+      shadow="none"
       ref={host}
       overflow="hidden"
-      border="1px solid"
-      borderColor="border.default"
-      borderRadius={2}
       sx={{
         height,
         '& .cm-editor': { height: '100%' },

@@ -157,12 +157,21 @@ class VercelAIChatHandler(APIHandler):
                 )
                 usage_limits = apply_model_output_tokens_limit(usage_limits, model)
 
-                # Convert frontend builtinTools ids to native tool capabilities.
-                native_capabilities = []
-                for tool_id in builtin_tools:
-                    tool_cls = NATIVE_TOOL_TYPES.get(tool_id)
-                    if tool_cls is not None:
-                        native_capabilities.append(NativeTool(tool_cls()))
+                # The native tools the request names, as every transport
+                # narrows them (`agents.ceiling`): this chat's agent has no
+                # spec, so the Shield's documents decide; one they deny is
+                # refused in a sentence.
+                from ...agents.ceiling import RequestRefused, narrow_request
+
+                try:
+                    narrowed = narrow_request(None, builtin_tools=builtin_tools)
+                except RequestRefused as refused:
+                    self.set_status(refused.status)
+                    self.finish(json.dumps({"detail": refused.sentence}))
+                    return
+                native_capabilities = [
+                    NativeTool(NATIVE_TOOL_TYPES[kind]()) for kind in narrowed.native
+                ]
 
                 # Use VercelAITransport.dispatch_request (new API)
                 response = await VercelAIAdapter.dispatch_request(

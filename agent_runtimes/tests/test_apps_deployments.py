@@ -16,32 +16,72 @@ from agent_runtimes.agents.deployments import (
     deployment_of,
     slug_of,
     slug_problem,
-    version_of_model,
+    stored_app_of,
 )
 from agent_runtimes.utils.ulid import new_ulid
 
+#: What ai-agents takes to deploy: it refuses any other key.
+CREATE_KEYS = {
+    "agent_uid",
+    "version",
+    "target",
+    "slug",
+    "agentspec_name",
+    "settings",
+    "runtime_engine",
+    "organization_uid",
+}
 
-class FakeSpacer:
-    """The Spacer's items and ai-agents' deployments, as much as a deployment touches."""
+
+class FakePlatform:
+    """The Operator's agents, through Runtimes, and ai-agents' deployments, as much as a deployment touches."""
 
     def __init__(self) -> None:
-        self.items: dict[str, dict[str, Any]] = {
-            "app-1": {
-                "uid": "app-1",
-                "type_s": "agentspec",
-                "name_t": "Web Research",
-                "metadata_s": json.dumps({"space": "space-1"}),
-                "model_s": json.dumps(
-                    {
-                        "format": "agentspec.item/v1",
-                        "spec": {},
-                        "state": {"revision": 3},
-                    }
-                ),
-            }
-        }
+        self.objects: dict[str, dict[str, Any]] = {}
+        self.drafts: dict[str, dict[str, Any]] = {}
+        #: Each version as it was cut, never written again.
+        self.cuts: dict[tuple[str, int], dict[str, Any]] = {}
         self.deployments: dict[str, dict[str, Any]] = {}
         self.created = 0
+        self.keep("app-1", "Web Investigator", {"spec": {}}, versions=2)
+
+    def keep(
+        self, uid: str, name: str, definition: dict[str, Any], versions: int = 0
+    ) -> None:
+        """An agent, with versions cut before its draft was saved again."""
+        self.drafts[uid] = definition
+        for number in range(1, versions + 1):
+            self.cuts[uid, number] = {"spec": {"was": number}}
+        self.objects[uid] = {
+            "uid": uid,
+            "name": name,
+            "launch": {
+                "billing_entity": {"type": "user", "uid": "me", "handle": "ana"}
+            },
+            "sharing": {"public": False, "access": {}},
+            "definition": {
+                "versions": [
+                    {"number": n + 1, "hash": f"cut-{n + 1}"} for n in range(versions)
+                ]
+            },
+        }
+
+    def view(self, uid: str) -> dict[str, Any]:
+        agent = self.objects[uid]
+        draft = json.dumps(self.drafts[uid], sort_keys=True)
+        return {**agent, "definition": {**agent["definition"], "draft_hash": draft}}
+
+    def cut(self, uid: str, reason: str) -> dict[str, Any]:
+        """Cut the draft as it is as the next version."""
+        versions = self.objects[uid]["definition"]["versions"]
+        version = {
+            "number": len(versions) + 1,
+            "hash": self.view(uid)["definition"]["draft_hash"],
+            "reason": reason,
+        }
+        self.cuts[uid, version["number"]] = json.loads(json.dumps(self.drafts[uid]))
+        versions.append(version)
+        return version
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -49,18 +89,26 @@ class FakeSpacer:
             return self.agents(
                 request, path.removeprefix("/api/ai-agents/v1/agents/deployments")
             )
-        path = path.removeprefix("/api/spacer/v1")
-        if request.method == "GET" and path.startswith("/lexicals/"):
-            uid = path.split("/")[2]
-            if uid not in self.items:
-                return httpx.Response(404, json={"success": False, "message": "no"})
+        uid, _, rest = path.removeprefix("/api/runtimes/v1/agents/").partition("/")
+        if uid not in self.objects:
+            return httpx.Response(404, json={"detail": f"No agent {uid}."})
+        if request.method == "GET" and not rest:
+            return httpx.Response(200, json={"success": True, "agent": self.view(uid)})
+        if rest == "definition" and request.method == "PUT":
+            self.drafts[uid] = json.loads(request.content)
+            return httpx.Response(200, json={"success": True, "hash": "h"})
+        if rest == "definition":
             return httpx.Response(
-                200, json={"success": True, "document": self.items[uid]}
+                200, json={"success": True, "definition": self.drafts[uid]}
             )
-        if request.method == "PUT" and path.endswith("/model"):
-            uid = path.split("/")[2]
-            self.items[uid]["model_s"] = json.loads(request.content)["model"]
-            return httpx.Response(200, json={"success": True})
+        if rest == "versions" and request.method == "POST":
+            cut = self.cut(uid, json.loads(request.content)["reason"])
+            return httpx.Response(201, json={"success": True, "version": cut})
+        if rest.startswith("versions/"):
+            kept = self.cuts.get((uid, int(rest.removeprefix("versions/"))))
+            if kept is None:
+                return httpx.Response(404, json={"detail": "It has no such version."})
+            return httpx.Response(200, json={"success": True, "definition": kept})
         return httpx.Response(405)
 
     def agents(self, request: httpx.Request, rest: str) -> httpx.Response:
@@ -71,6 +119,13 @@ class FakeSpacer:
             )
         if request.method == "POST" and not rest:
             body = json.loads(request.content)
+            if set(body) - CREATE_KEYS or not body.get("agent_uid"):
+                return httpx.Response(
+                    422, json={"detail": "Extra inputs are not permitted"}
+                )
+            kept = self.objects[body["agent_uid"]]["definition"]["versions"]
+            if body["version"] not in [v["number"] for v in kept]:
+                return httpx.Response(404, json={"detail": "It has no such version."})
             if any(d["slug"] == body["slug"] for d in self.deployments.values()):
                 return httpx.Response(
                     422, json={"detail": "already the address of an agent"}
@@ -96,30 +151,32 @@ class FakeSpacer:
 
 
 @pytest.fixture
-def spacer() -> FakeSpacer:
-    return FakeSpacer()
+def platform() -> FakePlatform:
+    return FakePlatform()
 
 
 @pytest.fixture
-def deployments(spacer: FakeSpacer) -> Deployments:
-    client = httpx.Client(transport=httpx.MockTransport(spacer.handle))
-    return Deployments("http://spacer", "token", client=client)
+def deployments(platform: FakePlatform) -> Deployments:
+    client = httpx.Client(transport=httpx.MockTransport(platform.handle))
+    return Deployments("http://platform", "token", client=client)
 
 
-def test_a_first_deploy_creates_it_at_an_address_from_its_name(deployments, spacer):
+def test_a_first_deploy_creates_it_at_an_address_from_its_name(deployments, platform):
     deployment, done = deploy(deployments, "app-1")
     assert done == "created"
     assert (deployment.version, deployment.slug, deployment.state) == (
         3,
-        "web-research",
+        "web-investigator",
         "live",
     )
-    stored = spacer.deployments[deployment.uid]
-    assert (stored["agentspec_uid"], stored["space_uid"], stored["agentspec_name"]) == (
+    stored = platform.deployments[deployment.uid]
+    assert (stored["agent_uid"], stored["agentspec_name"]) == (
         "app-1",
-        "space-1",
-        "Web Research",
+        "Web Investigator",
     )
+    # Its draft, never cut, was cut as the version deployed first.
+    cut = platform.objects["app-1"]["definition"]["versions"][-1]
+    assert (cut["number"], cut["reason"]) == (3, "shipped")
 
 
 def test_another_version_moves_it_and_the_same_one_changes_nothing(deployments):
@@ -135,9 +192,9 @@ def test_another_version_moves_it_and_the_same_one_changes_nothing(deployments):
     assert done == "unchanged"
 
 
-def test_a_paused_deployment_is_resumed(deployments, spacer):
+def test_a_paused_deployment_is_resumed(deployments, platform):
     first, _ = deploy(deployments, "app-1")
-    spacer.deployments[first.uid]["state"] = "paused"
+    platform.deployments[first.uid]["state"] = "paused"
     resumed, done = deploy(deployments, "app-1")
     assert (done, resumed.state) == ("resumed", "live")
 
@@ -154,15 +211,17 @@ def test_what_stands_in_the_way_is_said(deployments):
         deploy(deployments, "missing")
 
 
-def test_an_address_another_account_holds_is_refused_by_ai_agents(deployments, spacer):
-    spacer.deployments["theirs"] = {
+def test_an_address_another_account_holds_is_refused_by_ai_agents(
+    deployments, platform
+):
+    platform.deployments["theirs"] = {
         "uid": "theirs",
-        "agentspec_uid": "x",
+        "agent_uid": "x",
         "slug": "desk",
         "version": 1,
     }
     # Theirs is not listed to us in production; the server says no all the same.
-    spacer.deployments["theirs"]["agentspec_uid"] = "someone-elses"
+    platform.deployments["theirs"]["agent_uid"] = "someone-elses"
     with pytest.raises(DeployRefused):
         deploy(deployments, "app-1", slug="desk")
 
@@ -171,18 +230,22 @@ def test_a_deployment_is_read_as_ai_agents_answers():
     assert slug_of("Web Research!") == "web-research"
     assert slug_problem("", []) and not slug_problem("ok-1", [])
     parsed = deployment_of(
-        {"uid": "x", "agentspec_uid": "a", "version": "2", "state": "paused"}
+        {"uid": "x", "agent_uid": "a", "version": "2", "state": "paused"}
     )
     assert (parsed.version, parsed.state, parsed.target) == (2, "paused", "hosted")
     assert deployment_of(None).version == 1
-    assert (
-        version_of_model('{"format": "agentspec.item/v1", "state": {"revision": 4}}')
-        == 4
+
+
+def test_the_version_of_a_draft_is_the_one_cut_from_it_or_the_next() -> None:
+    cut = [{"number": 1, "hash": "a"}, {"number": 2, "hash": "b"}]
+    same = stored_app_of(
+        {"uid": "u", "name": "n", "definition": {"draft_hash": "b", "versions": cut}}
     )
-    # Another form is refused, not guessed at.
-    for older in ('{"version": 4}', "not json", None):
-        with pytest.raises(DeployRefused, match="older form"):
-            version_of_model(older)
+    assert (same.version, same.cut) == (2, 2)
+    changed = stored_app_of({"definition": {"draft_hash": "c", "versions": cut}})
+    assert (changed.version, changed.cut) == (3, 2)
+    never = stored_app_of({"definition": {"draft_hash": "c", "versions": []}})
+    assert (never.version, never.cut) == (1, 0)
 
 
 # --- a session of a deployment, woken by its trigger ----------------
@@ -241,6 +304,8 @@ def test_a_woken_session_is_created_with_its_deployment_and_what_woke_it():
         "version": 4,
         "woken_by": woken,
     }
+    # Made under the Operator Agent's own uid: one id names it everywhere.
+    assert payload["agent_uid"] == "app-1"
     with pytest.raises(DeployRefused, match="extends no agent of the catalogue"):
         session_payload(
             {
@@ -506,6 +571,9 @@ def test_a_kept_deployment_is_made_as_its_hosted_page_would_make_it():
         "version": 4,
         "organization_uid": "org-1",
     }
+    # Made under the Operator Agent's own uid: its sessions are addressed
+    # `<agentspec_uid>:<session_uid>`, as the Agent and the Runtime name it.
+    assert payload["agent_uid"] == "app-1"
     assert (
         "organization_uid"
         not in deployment_runtime_payload(

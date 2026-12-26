@@ -17,7 +17,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   LIFECYCLE_OPERATIONS,
-  runtimeCheckpointsUrl,
   runtimePauseUrl,
   runtimeResumeUrl,
   runtimeUrl,
@@ -108,12 +107,9 @@ describe('the runtime URLs', () => {
     );
   });
 
-  it('keeps snapshots and checkpoints as their own resources', () => {
+  it('keeps snapshots as their own resource', () => {
     expect(sandboxSnapshotUrl(BASE, 'snap-1')).toBe(
       `${BASE}/api/runtimes/v1/sandbox-snapshots/snap-1`,
-    );
-    expect(runtimeCheckpointsUrl(BASE)).toBe(
-      `${BASE}/api/runtimes/v1/runtime-checkpoints`,
     );
   });
 });

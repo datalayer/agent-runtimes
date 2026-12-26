@@ -1,7 +1,12 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Runtime Checkpoint commands for Datalayer CLI (CRIU full-pod checkpoints)."""
+"""`snapshots agents`: the agents' runtimes held by a CRIU pause.
+
+A CRIU checkpoint is the record of a runtime's pause (`runtimes pause --criu`), kept on its Runtime object
+(`status.pause`) and answered as the runtime's `pause` by `GET /api/runtimes/v1/runtimes`. A runtime keeps one,
+the one of its last pause; it goes when the runtime is resumed or removed, so there is nothing to delete here.
+"""
 
 import os
 from typing import Any, Optional
@@ -15,7 +20,7 @@ from agent_runtimes.displays.runtime_checkpoints import display_runtime_checkpoi
 # Create a Typer app for checkpoint commands
 app = typer.Typer(
     name="checkpoints",
-    help="Manage runtime checkpoints (CRIU full-pod checkpoints).",
+    help="The agents' runtimes held by a CRIU pause.",
     invoke_without_command=True,
     pretty_exceptions_show_locals=False,
 )
@@ -47,7 +52,7 @@ def _fetch_api(
     token: Optional[str] = None,
     runtimes_url: Optional[str] = None,
 ) -> Any:
-    """Make an authenticated request to the runtimes checkpoints API."""
+    """Make an authenticated request to the Runtimes API."""
     import requests
 
     resolved_token = _resolve_token(token)
@@ -66,9 +71,14 @@ def _fetch_api(
 
 @app.callback()
 def checkpoints_callback(ctx: typer.Context) -> None:
-    """Runtime checkpoint management commands."""
+    """The agents' runtimes held by a CRIU pause."""
     if ctx.invoked_subcommand is None:
         typer.echo(ctx.get_help())
+
+
+def criu_paused(runtimes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The runtimes whose pause is a CRIU one, each with its pause record."""
+    return [r for r in runtimes if (r.get("pause") or {}).get("mode") == "criu"]
 
 
 @app.command(name="ls")
@@ -77,7 +87,7 @@ def checkpoints_list(
         None,
         "--agent",
         "-a",
-        help="Only this agent runtime's checkpoints, by its uid; all of them when omitted.",
+        help="Only this runtime, by its uid; every runtime held by a CRIU pause when omitted.",
     ),
     token: Optional[str] = typer.Option(
         None,
@@ -90,108 +100,20 @@ def checkpoints_list(
         help="Datalayer Runtimes server URL.",
     ),
 ) -> None:
-    """List runtime checkpoints."""
+    """List the runtimes held by a CRIU pause, with their checkpoint."""
     try:
+        data = _fetch_api("/runtimes", token=token, runtimes_url=runtimes_url)
+        held = criu_paused(data.get("runtimes") or [])
         if agent_uid:
-            path = f"/runtime-checkpoints/{agent_uid}"
-        else:
-            path = "/runtime-checkpoints"
-        data = _fetch_api(path, token=token, runtimes_url=runtimes_url)
-        checkpoints = data.get("checkpoints", [])
-        if not checkpoints:
-            console.print("[yellow]No checkpoints found.[/yellow]")
+            held = [
+                r for r in held if str(r.get("uid", "")).upper() == agent_uid.upper()
+            ]
+        if not held:
+            console.print("[yellow]No runtime is held by a CRIU pause.[/yellow]")
             raise typer.Exit(0)
-        display_runtime_checkpoints(checkpoints)
+        display_runtime_checkpoints(held)
     except typer.Exit:
         raise
     except Exception as e:
-        console.print(f"[red]Error listing checkpoints: {e}[/red]")
-        raise typer.Exit(1)
-
-
-def checkpoints_ls(
-    agent_uid: Optional[str] = typer.Option(
-        None,
-        "--agent",
-        "-a",
-        help="Only this agent runtime's checkpoints, by its uid; all of them when omitted.",
-    ),
-    token: Optional[str] = typer.Option(
-        None,
-        "--api-key",
-        help="API key (Bearer token for API requests).",
-    ),
-    runtimes_url: Optional[str] = typer.Option(
-        None,
-        "--runtimes-url",
-        help="Datalayer Runtimes server URL.",
-    ),
-) -> None:
-    """List runtime checkpoints."""
-    checkpoints_list(agent_uid=agent_uid, token=token, runtimes_url=runtimes_url)
-
-
-@app.command(name="delete")
-def checkpoints_delete(
-    checkpoint_uid: str = typer.Argument(..., help="Checkpoint UID to delete"),
-    agent_uid: Optional[str] = typer.Option(
-        None,
-        "--agent",
-        "-a",
-        help="Agent UID that owns the checkpoint. If omitted, will be looked up automatically.",
-    ),
-    token: Optional[str] = typer.Option(
-        None,
-        "--api-key",
-        help="API key (Bearer token for API requests).",
-    ),
-    runtimes_url: Optional[str] = typer.Option(
-        None,
-        "--runtimes-url",
-        help="Datalayer Runtimes server URL.",
-    ),
-    yes: bool = typer.Option(
-        False,
-        "--yes",
-        "-y",
-        help="Skip confirmation prompt.",
-    ),
-) -> None:
-    """Delete a runtime checkpoint."""
-    try:
-        # If agent_uid not provided, look up the checkpoint first.
-        if not agent_uid:
-            # List all checkpoints and find the one matching the uid.
-            data = _fetch_api(
-                "/runtime-checkpoints", token=token, runtimes_url=runtimes_url
-            )
-            checkpoints = data.get("checkpoints", [])
-            match = next((c for c in checkpoints if c["id"] == checkpoint_uid), None)
-            if not match:
-                console.print(f"[red]Checkpoint {checkpoint_uid} not found.[/red]")
-                raise typer.Exit(1)
-            agent_uid = match["runtime_uid"]
-
-        if not yes:
-            typer.confirm(
-                f"Delete checkpoint {checkpoint_uid} from agent {agent_uid}?",
-                abort=True,
-            )
-
-        _fetch_api(
-            f"/runtime-checkpoints/{agent_uid}/{checkpoint_uid}",
-            method="DELETE",
-            token=token,
-            runtimes_url=runtimes_url,
-        )
-        console.print(
-            f"[green]Checkpoint {checkpoint_uid} deleted successfully.[/green]"
-        )
-
-    except typer.Exit:
-        raise
-    except typer.Abort:
-        console.print("[yellow]Aborted.[/yellow]")
-    except Exception as e:
-        console.print(f"[red]Error deleting checkpoint: {e}[/red]")
+        console.print(f"[red]Error listing the CRIU checkpoints: {e}[/red]")
         raise typer.Exit(1)

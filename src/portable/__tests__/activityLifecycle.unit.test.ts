@@ -119,6 +119,77 @@ describe('activity', () => {
       'There is no session state "stopped" (session a): one of open, paused, ended.',
     );
     expect(() => sessionRowOf({ state: 'open' })).toThrow(/names its uid/);
+    // The two shapes a runtime answers one session in
+    // (`GET /api/v1/agents/{agent_uid}/sessions/{session_uid}`): one it
+    // holds (`AgentSession.describe`), and one its store keeps and it does not
+    // hold (`SessionInfo.as_dict`, said `held: false`, `turn: idle`).
+    const kept = {
+      address: '01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TD0Z8QW5R2N7K4P1V9B3HM',
+      agent_uid: '01M8TC4K0Q6V0Z3S7F6YQ4W1AH',
+      session_uid: '01M8TD0Z8QW5R2N7K4P1V9B3HM',
+      locality: 'cloud',
+      scope: 'user-1',
+      title: 'The close',
+      state: 'open',
+      turns: 3,
+      usage: {},
+      opened_at: '2026-12-23T10:00:00Z',
+      last_activity_at: '2026-12-23T10:05:00Z',
+      agent_spec_id: 'month-end-close',
+      forked_from: null,
+      held: false,
+      turn: 'idle',
+    };
+    expect(sessionRowOf(kept)).toMatchObject({
+      uid: '01M8TD0Z8QW5R2N7K4P1V9B3HM',
+      address: kept.address,
+      state: 'open',
+      turn: 'idle',
+      held: false,
+      agent: 'month-end-close',
+      ownerUid: 'user-1',
+      startedAt: kept.opened_at,
+      runsOn: null,
+    });
+    const heldHere = {
+      ...kept,
+      uid: kept.session_uid,
+      kind: 'chat',
+      agent: 'month-end-close',
+      agentspec: {
+        id: 'month-end-close',
+        version: '0.0.3',
+        name: 'Month-end close',
+        kind: 'chat',
+      },
+      instance: { agentspec_uid: '01APP', deployment_uid: 'dep-1', version: 3 },
+      preview: false,
+      acts_as: { kind: 'user', uid: 'user-1' },
+      opened_by: { kind: 'user', uid: 'user-1' },
+      user: null,
+      turn: 'waiting',
+      held: true,
+      harness: '',
+      runs_on: { kind: 'runtime', uid: '01m8tb0z8qw5r2n7k4p1v9b3hm' },
+      settings: {},
+      profile: null,
+      asking: null,
+      actions: [],
+      files: [],
+      python: false,
+      started_at: '2026-12-23T10:00:01Z',
+      resumed: false,
+    };
+    expect(sessionRowOf(heldHere)).toMatchObject({
+      uid: '01M8TD0Z8QW5R2N7K4P1V9B3HM',
+      state: 'open',
+      turn: 'waiting',
+      held: true,
+      deploymentUid: 'dep-1',
+      version: 3,
+      openedBy: 'user-1',
+      runsOn: { kind: 'runtime', uid: '01m8tb0z8qw5r2n7k4p1v9b3hm' },
+    });
     expect(
       sessionPageOf({
         sessions: [{ uid: 'a', state: 'open' }],

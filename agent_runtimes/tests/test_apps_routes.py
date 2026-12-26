@@ -26,9 +26,9 @@ from agent_runtimes.routes import agentspecs as routes
 
 pytest.importorskip("agentspecs.agents")
 
-WEB_RESEARCH = {
+WEB_INVESTIGATOR = {
     "schema": "agent/v1",
-    "id": "web-research",
+    "id": "web-investigator",
     "name": "Web Research",
     "kind": "chat",
     "emoji": "\U0001f50e",
@@ -104,51 +104,53 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 def test_an_application_is_read_validated_and_typed_for_the_runtime() -> None:
-    app = load_agent(WEB_RESEARCH)
+    app = load_agent(WEB_INVESTIGATOR)
     assert (app.id, app.interface.layout, app.emoji) == (
-        "web-research",
+        "web-investigator",
         "chat",
         "\U0001f50e",
     )
     # In the catalogue itself: it runs on its own run view.
-    assert agent_id_of(app) == "web-research"
+    assert agent_id_of(app) == "web-investigator"
     assert connected_server_ids(app) == ["tavily"]
     rules = load_agent(TRIAGE_LIKE).rules
     assert rules[0].applies_to == ["delete"]
     with pytest.raises(AgentNotRunnable) as refused:
-        load_agent({**WEB_RESEARCH, "extends": "no-such-agent"})
+        load_agent({**WEB_INVESTIGATOR, "extends": "no-such-agent"})
     assert "There is no agent 'no-such-agent'" in refused.value.problems[0]
 
 
 def test_configure_runs_the_applications_agent_with_what_it_says(client: Any) -> None:
-    response = client.post("/api/v1/agents/configure", json={"agentspec": WEB_RESEARCH})
+    response = client.post(
+        "/api/v1/agents/configure", json={"agentspec": WEB_INVESTIGATOR}
+    )
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["agentspec"] == {
-        "id": "web-research",
+        "id": "web-investigator",
         "version": "0.0.1",
         "name": "Web Research",
         "emoji": "\U0001f50e",
     }
     [request] = client.created
-    assert request.agent_spec_id == "web-research"
+    assert request.agent_spec_id == "web-investigator"
     assert request.model == "bedrock:us.anthropic.claude-sonnet-4-6"
-    assert request.agentspec == WEB_RESEARCH
+    assert request.agentspec == WEB_INVESTIGATOR
     # Spoken to over AG-UI by its page and the terminal, whatever the runtime
     # started its default agent on.
     assert request.transport == "ag-ui"
     current = client.get("/api/v1/agents/current").json()
-    assert (current["id"], current["kind"]) == ("web-research", "chat")
+    assert (current["id"], current["kind"]) == ("web-investigator", "chat")
     assert current["suggestions"] == [
         {"summary": suggestion.label, "text": suggestion.text}
-        for suggestion in load_agent(WEB_RESEARCH).suggestions
+        for suggestion in load_agent(WEB_INVESTIGATOR).suggestions
     ]
 
 
 def test_current_answers_the_agents_suggestions(client: Any) -> None:
     """What a host suggests asking, each summary with its text."""
     suggested = {
-        **WEB_RESEARCH,
+        **WEB_INVESTIGATOR,
         "suggestions": [
             "!replace",
             {"summary": "Compare", "text": "Compare the two launch options."},
@@ -172,7 +174,7 @@ def test_what_the_builders_checks_refuse_is_refused_before_anything_runs(
 ) -> None:
     response = client.post(
         "/api/v1/agents/configure",
-        json={"agentspec": {**WEB_RESEARCH, "colour": "red"}},
+        json={"agentspec": {**WEB_INVESTIGATOR, "colour": "red"}},
     )
     assert response.status_code == 422
     assert "colour is not a field" in response.json()["detail"]["problems"][0]
@@ -212,8 +214,8 @@ def test_the_runtime_lists_applications_from_reactor_and_runs_its_own(
     client: Any,
 ) -> None:
     listed = client.get("/api/v1/agents").json()["agentspecs"]
-    assert "web-research" in {app["id"] for app in listed}
-    edited = {**WEB_RESEARCH, "name": "Web research, edited"}
+    assert "web-investigator" in {app["id"] for app in listed}
+    edited = {**WEB_INVESTIGATOR, "name": "Web research, edited"}
     assert (
         client.post("/api/v1/agents/configure", json={"agentspec": edited}).status_code
         == 200
@@ -223,8 +225,8 @@ def test_the_runtime_lists_applications_from_reactor_and_runs_its_own(
         app["id"]: app["name"]
         for app in client.get("/api/v1/agents").json()["agentspecs"]
     }
-    assert names["web-research"] == "Web research, edited"
-    assert plugins.PLATFORM.has_plugin("agent-app-web-research")
+    assert names["web-investigator"] == "Web research, edited"
+    assert plugins.PLATFORM.has_plugin("agent-app-web-investigator")
 
 
 def test_feedback_on_a_conversation_is_kept_in_the_record(
@@ -233,7 +235,7 @@ def test_feedback_on_a_conversation_is_kept_in_the_record(
     """A thumb and a comment, through the recorder of the session."""
     from agent_runtimes.agents.record import AgentRecorder
 
-    keeps = {**WEB_RESEARCH, "record": {"include": ["outputs", "feedback"]}}
+    keeps = {**WEB_INVESTIGATOR, "record": {"include": ["outputs", "feedback"]}}
     assert (
         client.post("/api/v1/agents/configure", json={"agentspec": keeps}).status_code
         == 200
@@ -286,12 +288,12 @@ def test_feedback_is_heard_by_its_code(
     from agent_runtimes.agents.callers import Caller
     from agent_runtimes.agents.record import AgentRecorder
 
-    keeps = {**WEB_RESEARCH, "record": {"include": ["outputs", "feedback"]}}
+    keeps = {**WEB_INVESTIGATOR, "record": {"include": ["outputs", "feedback"]}}
     assert (
         client.post("/api/v1/agents/configure", json={"agentspec": keeps}).status_code
         == 200
     )
-    application = Agent(id="web-research", extends="assistant")
+    application = Agent(id="web-investigator", extends="assistant")
     heard: list = []
 
     @application.feedback
@@ -367,12 +369,12 @@ def test_feedback_is_refused_when_the_application_keeps_none(client: Any) -> Non
 
     assert (
         client.post(
-            "/api/v1/agents/configure", json={"agentspec": WEB_RESEARCH}
+            "/api/v1/agents/configure", json={"agentspec": WEB_INVESTIGATOR}
         ).status_code
         == 200
     )
 
-    recorder = AgentRecorder(app=load_agent(WEB_RESEARCH))
+    recorder = AgentRecorder(app=load_agent(WEB_INVESTIGATOR))
     recorder.start("thread-8")
     refused = client.post(
         "/api/v1/agents/feedback", json={"session": "thread-8", "liked": True}
@@ -401,7 +403,7 @@ def test_configure_says_a_block_of_a_plugin_its_organization_turned_off(
         )
 
     monkeypatch.setattr(httpx, "get", get)
-    with_table = {**WEB_RESEARCH, "interface": {"components": ["Table"]}}
+    with_table = {**WEB_INVESTIGATOR, "interface": {"components": ["Table"]}}
     response = client.post(
         "/api/v1/agents/configure",
         json={"agentspec": with_table, "organization_uid": "01ORG", "user_token": "t"},
@@ -418,7 +420,7 @@ def test_configure_says_a_block_of_a_plugin_its_organization_turned_off(
 
 
 def test_configure_with_no_organization_takes_none_off_and_says_so(client: Any) -> None:
-    with_table = {**WEB_RESEARCH, "interface": {"components": ["Table"]}}
+    with_table = {**WEB_INVESTIGATOR, "interface": {"components": ["Table"]}}
     body = client.post(
         "/api/v1/agents/configure", json={"agentspec": with_table}
     ).json()
@@ -473,14 +475,14 @@ def test_eject_answers_an_app_py_that_builds_the_same_spec(client: Any) -> None:
     """The Studio's Eject — nothing kept on the runtime."""
     import yaml
 
-    spec = yaml.safe_dump(WEB_RESEARCH, sort_keys=False, allow_unicode=True)
+    spec = yaml.safe_dump(WEB_INVESTIGATOR, sort_keys=False, allow_unicode=True)
     ejected = client.post("/api/v1/agents/eject", json={"spec": spec})
     assert ejected.status_code == 200, ejected.text
     body = ejected.json()
     assert body["code"]["file"] == "app.py"
     assert "Written by `agent specs eject`" in body["code"]["text"]
     assert body["spec"].startswith("# Built from app.py by `agent specs build`")
-    assert yaml.safe_load(body["spec"]) == WEB_RESEARCH
+    assert yaml.safe_load(body["spec"]) == WEB_INVESTIGATOR
     refused = client.post("/api/v1/agents/eject", json={"spec": "- a list\n"})
     assert refused.status_code == 422
     assert "is not an agent's spec" in refused.json()["detail"]["problems"][0]

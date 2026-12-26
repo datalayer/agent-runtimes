@@ -311,6 +311,21 @@ def give_inference_token(token: str | None) -> float | None:
     return _given["expires_at"]
 
 
+def given_inference_token() -> str | None:
+    """
+    The token the platform gave this runtime as it was assigned, or ``None``.
+
+    Its owner's, whatever call is under way: what the runtime keeps of its
+    own (its protocols' records, its budget counters) is kept as its owner's.
+
+    Returns
+    -------
+    str | None
+        The token, when one was given.
+    """
+    return _given["token"]
+
+
 #: The token of the calls under way, when the request that started them
 #: brought its own (an AgentCore invocation's exchanged token): it wins
 #: over the one the runtime was given, for those calls only.

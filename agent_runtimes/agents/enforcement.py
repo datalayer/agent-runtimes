@@ -56,6 +56,23 @@ running (`code_is_running`), and each of its calls takes the path of a tool call
 of the agent, in that run: every capability's hooks, on the context of the turn,
 with its arguments, which code did not show (`through_the_code_run`).
 
+**The mediator decides every call** (AARM, https://aarm.dev). What the
+agent's Rules say of a call — and what the runtime knows of it — is put to
+the session's mediator (`agent_shield.aarm.Mediator`) beside the
+organization's and the teams' documents from IAM, strictest first
+(`guardrails.aarm.agent_document`): it answers ALLOW (the call runs), MODIFY
+(it runs with the arguments the documents' modifications leave), STEP_UP
+(the person is asked, and nobody answering in time is a refusal), DEFER (the
+call waits for a resolver outside the session — at ai-agents with a person's token, else `agent conformance aarm resolve` — and
+is refused when its time runs out) or DENY, each with a signed, chained
+receipt; on Datalayer each receipt is also an entry of the session's record.
+Anything that fails on the way refuses the call. What the call returns is
+told to the mediator (`completed`): a result holding a credential labels the
+session, which the documents' context rules read. The session's first prompt
+is what it was asked (`state_intent`), which the documents' drift reads; an
+MCP tool's annotations (`destructiveHint`, `openWorldHint`), read from the
+tool's definition as its server listed it, label what it touched.
+
 Pure enough to test: the person is asked through `ask`, an awaitable the
 runtime gives (by default the tool-approval path that exists), and every
 decision is handed to `record` before it is acted on.
@@ -65,6 +82,11 @@ from __future__ import annotations
 
 import asyncio
 import contextvars
+import hmac
+import logging
+import os
+import secrets
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from typing import (
     Any,
@@ -80,10 +102,12 @@ from typing import (
     Tuple,
 )
 
-from pydantic_ai import RunContext
+from agent_shield.aarm import DEFER, STEP_UP, ExecutionRefused, Mediator, Outcome
+from agent_shield.policy import Action, Context
+from pydantic_ai import ModelRetry, RunContext
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.exceptions import SkipToolExecution
-from pydantic_ai.messages import ToolCallPart
+from pydantic_ai.messages import ModelRequest, ToolCallPart, UserPromptPart
 from pydantic_ai.tools import ToolDefinition
 
 from agent_runtimes.agents.computer import (
@@ -142,6 +166,17 @@ from agent_runtimes.agents.saving import (
 )
 from agent_runtimes.agents.saving import signature as sentence_for
 from agent_runtimes.agents.visitors import visitor_refusal
+from agent_runtimes.guardrails.aarm import (
+    AGENT_RULES,
+    AGENT_RUNTIMES,
+    SessionMediators,
+    agent_document,
+    managed_documents,
+    receipt_agent_id,
+    receipt_signer,
+    runtime_authorize,
+    shield_class,
+)
 from agent_runtimes.guardrails.common import GuardrailBlockedError
 from agent_runtimes.memory.capability import MEMORY_TOOL_CLASSES
 from agent_runtimes.output.formats import OUTPUT_TOOLS, outputs_toolset, tool_given
@@ -200,6 +235,28 @@ UNATTENDED_SENTENCE = (
     "Nobody is here: in work it does on its own it only reads, unless one of "
     "its rules says otherwise. `{tool}` can {does}, and no rule of its own covers it."
 )
+
+#: A test of the agent, which changes nothing outside its own computer.
+TESTING = "testing"
+
+#: What it says when a test would act on the world, approved or not.
+TESTING_SENTENCE = (
+    "This is a test of the agent: nothing is written, sent or deleted, whatever "
+    "its rules say and whoever approves. `{tool}` was not called."
+)
+
+#: A call the mediator decided otherwise than the agent's Rules: a document of
+#: the organization or a team, its drift or its context rules.
+SHIELD = "shield"
+
+#: A call the mediator could not decide, or whose decision could not be
+#: recorded: refused, never run undecided.
+UNDECIDED = "undecided"
+
+#: How many decided calls wait for their result; the oldest are forgotten.
+_OUTCOMES_HELD = 256
+
+logger = logging.getLogger(__name__)
 
 #: What the person is asked with: the tool, its arguments, the decision.
 Ask = Callable[[str, Dict[str, Any], Decision], Awaitable[Any]]
@@ -309,8 +366,8 @@ def _catalogue_ids_by_name() -> Dict[str, Set[str]]:
 class CodeRun:
     """Code the agent was let run, running: the turn its sandbox's calls are decided in."""
 
-    rules: "AgentRulesCapability"
-    """The rules that let it run."""
+    rules: Optional["AgentRulesCapability"]
+    """The rules that let it run; None for an agent that has none."""
 
     ctx: RunContext[Any]
     """The run's context, as `execute_code` is called."""
@@ -321,6 +378,14 @@ class CodeRun:
     passed: Mapping[str, Tuple[str, ...]]
     """The tools the code names that somebody approved as it was let run, by
     `server.tool`, with what they were shown it does."""
+
+    agent_id: str = ""
+    """The agent whose turn runs it, by its name on this runtime."""
+
+    handle: str = field(default_factory=lambda: secrets.token_urlsafe(32), repr=False)
+    """What this run's code is given, and no other's (`CODE_RUN_ENV`): a call
+    from the sandbox that presents it is this run's (`code_run_of`). Drawn
+    for the run, never logged, and nobody's once the run has ended."""
 
     async def call(
         self,
@@ -369,19 +434,132 @@ _PASSED_WITH_ITS_CODE: contextvars.ContextVar[Mapping[str, Tuple[str, ...]]] = (
 )
 
 
+#: The code run of the turn under way, while its code runs.
+_THIS_CODE_RUN: contextvars.ContextVar[Optional[CodeRun]] = contextvars.ContextVar(
+    "agent_code_run", default=None
+)
+
+#: The variable a run's code finds its handle in, in the sandbox: put there
+#: with the request's identities (`context.identities.get_identity_env`), the
+#: one way a turn's variables reach the code it runs.
+CODE_RUN_ENV = "AGENT_RUNTIMES_CODE_RUN"
+
+
+#: The persons whose code has run in this runtime's sandbox since it started.
+#: It only grows: what one person's code leaves in the sandbox (a thread, a
+#: process, a file Python loads as it starts) outlives its run, and a restart
+#: of the sandbox does not prove it gone, so nothing here resets it.
+_PERSONS_WHOSE_CODE_RAN: set[str] = set()
+
+
+def _person_of_the_turn() -> str:
+    """Who the turn under way is of, as a key that tells persons apart.
+
+    Whoever its memory is kept for (`agents.memory.rememberer`); a turn of
+    nobody known (a visitor not signed in, an embed's) is a person of its own,
+    by its session.
+    """
+    from agent_runtimes.agents.memory import rememberer
+    from agent_runtimes.agents.record import current_session
+
+    who = rememberer()
+    if who.user_id and not who.withheld:
+        return f"person:{who.user_id}"
+    return f"nobody:{current_session() or id(who)}"
+
+
+def sandbox_has_run_code_for_several() -> bool:
+    """Whether code of more than one person has run in this runtime's sandbox.
+
+    Then nothing its code says is one person's any more: the handle a run's
+    code is given lives in the sandbox, where what an earlier person's code
+    left can read it.
+    """
+    return len(_PERSONS_WHOSE_CODE_RAN) > 1
+
+
 def code_is_running() -> bool:
-    """Whether code the agent was let run is running on this runtime."""
+    """Whether code an agent was let run is running on this runtime."""
     return bool(_CODE_RUNNING)
 
 
 def code_runs() -> List[str]:
     """The agent of each run whose code is running on this runtime, by id.
 
-    Nothing the sandbox sends says who it is: what acts in an agent's name
-    from the sandbox (`routes.owner`) is bound to the one agent whose code is
-    running, and to nobody when the code of several runs at once.
+    Every agent's, with rules or without: the sandbox is the runtime's, one
+    for all its agents. Nothing the sandbox sends says who it is: what acts in
+    an agent's name from the sandbox (`routes.owner`) is bound to the one
+    agent whose code is running, and to nobody when the code of several runs
+    at once.
     """
-    return [str(run.rules.agent_id or "") for run in _CODE_RUNNING]
+    return [str(run.agent_id or "") for run in _CODE_RUNNING]
+
+
+def code_run_handle() -> str:
+    """The handle of the code run of the turn under way; ``""`` when it runs none."""
+    run = _THIS_CODE_RUN.get()
+    return run.handle if run is not None and run in _CODE_RUNNING else ""
+
+
+def code_run_of(handle: str) -> Optional[CodeRun]:
+    """The run whose code presents ``handle``, while it runs; None once it ended.
+
+    Compared in constant time with each run under way: a handle is one run's,
+    and dies with it.
+    """
+    said = (handle or "").encode("utf-8")
+    found: Optional[CodeRun] = None
+    for run in list(_CODE_RUNNING):
+        if hmac.compare_digest(said, run.handle.encode("utf-8")):
+            found = run
+    return found if said else None
+
+
+def the_only_code_run() -> Optional[CodeRun]:
+    """The one run whose code is running on this runtime; None with none, or several."""
+    runs = list(_CODE_RUNNING)
+    return runs[0] if len(runs) == 1 else None
+
+
+@asynccontextmanager
+async def code_run_entered(
+    agent_id: Optional[str],
+    ctx: RunContext[Any],
+    rules: Optional["AgentRulesCapability"] = None,
+    passed: Optional[Mapping[str, Tuple[str, ...]]] = None,
+) -> Any:
+    """Hold the turn under way as one whose code is running, until its code ends.
+
+    The one place a code run begins and ends, for every agent: its rules,
+    when it has some (`AgentRulesCapability`), and `CodeRunning`, which every
+    agent has. Entered twice in a turn (both wrap the same call), it is one
+    run: the second gives it its rules. It ends however the code ends — its
+    answer, its failure, or the turn cancelled.
+    """
+    held = _THIS_CODE_RUN.get()
+    if held is not None and held in _CODE_RUNNING:
+        if rules is not None:
+            held.rules, held.passed = rules, dict(passed or {})
+        yield held
+        return
+    running = CodeRun(
+        rules,
+        ctx,
+        contextvars.copy_context(),
+        dict(passed or {}),
+        str(agent_id or ""),
+    )
+    # Before its code runs: whose code this sandbox has run, from now on.
+    _PERSONS_WHOSE_CODE_RAN.add(_person_of_the_turn())
+    entered = _THIS_CODE_RUN.set(running)
+    # The turn's context, the run itself in it: what a call of its code is made in.
+    running.context = contextvars.copy_context()
+    _CODE_RUNNING.append(running)
+    try:
+        yield running
+    finally:
+        _CODE_RUNNING.remove(running)
+        _THIS_CODE_RUN.reset(entered)
 
 
 def _no_code_running(tool_name: str) -> "AgentRuleBlockedError":
@@ -427,25 +605,55 @@ async def through_the_code_run(
         With no code running, or what the rules say. Any other hook refuses
         as it does the agent's call: nothing is made then.
     """
-    runs = list(_CODE_RUNNING)
+    # The runs of agents with rules: a call of the sandbox's is decided by them.
+    runs = [(run, run.rules) for run in list(_CODE_RUNNING) if run.rules is not None]
     if not runs:
         raise _no_code_running(tool_name)
     if len(runs) > 1:
-        for run in runs:
+        for run, rules in runs:
             decision = (
-                run.context.copy().run(run.rules.decide, tool_name, arguments).decision
+                run.context.copy().run(rules.decide, tool_name, arguments).decision
             )
             if decision.behaviour != DO_IT or not is_read_only(decision.classes):
                 raise AgentRuleBlockedError(
                     replace(decision, behaviour=LEAVE_TO_ME, because=SEVERAL_RUNS),
                     SEVERAL_RUNS_SENTENCE.format(tool=tool_name),
                 )
-    run = runs[0]
+    run = runs[0][0]
     # Its own copy: a hook's variable of one call is not another's.
     return await asyncio.get_running_loop().create_task(
         run.call(tool_name, dict(arguments), forward, server),
         context=run.context.copy(),
     )
+
+
+@dataclass
+class CodeRunning(AbstractCapability[Any]):
+    """Hold each turn of an agent as one whose code is running, while it runs code.
+
+    Every agent has it (`capabilities.factory.build_default_choice_guardrails`),
+    with rules or without: what the sandbox asks the runtime while code runs —
+    an agent's memory above all (`routes.agents`) — is answered to the one run
+    whose code presents its handle, and the runs of every agent of the runtime
+    are counted, since they share its sandbox.
+    """
+
+    agent_id: Optional[str] = None
+
+    async def wrap_tool_execute(
+        self,
+        ctx: RunContext[Any],
+        *,
+        call: ToolCallPart,
+        tool_def: ToolDefinition,
+        args: dict[str, Any],
+        handler: Callable[[dict[str, Any]], Awaitable[Any]],
+    ) -> Any:
+        """While code runs, the turn is held as the one running it."""
+        if call.tool_name not in CODE_TOOLS:
+            return await handler(args)
+        async with code_run_entered(self.agent_id, ctx):
+            return await handler(args)
 
 
 @dataclass
@@ -488,12 +696,43 @@ class AgentRulesCapability(AbstractCapability[Any]):
     """Whether the current run has nobody present — a session woken by a
     schedule: then it only reads, unless a rule says otherwise."""
 
+    testing: Optional[Callable[[], bool]] = None
+    """Whether the current run tests the agent: then nothing it does reaches
+    the world but reading, whatever its rules say and whoever approves."""
+
     signature: Optional[Callable[[], str]] = None
     """Who wrote what the current run sends, in a sentence: the
     agent and the person it acts for, by name (`saving.signature`);
     its name alone, or *on its own* when nobody is present, when unsaid."""
 
+    subject: Optional[Callable[[], Any]] = None
+    """Who the session acts for, as the Shield names a subject: the
+    receipts' requester, and who IAM's authorizer is asked about."""
+
+    authorize: Optional[Any] = None
+    """IAM's authorize hook (`agent_shield.policy.hook_for`), which a class a
+    document names under ``authorize`` is put to; with none, every such class
+    is refused."""
+
+    credential: Optional[Callable[[], str]] = None
+    """The runtime's credential, read when IAM signs a receipt with the
+    agent's key (`guardrails.aarm.receipt_signer`), and naming the agent
+    of no agent spec IAM signs for (`guardrails.aarm.receipt_agent_id`)."""
+
+    documents: Optional[Callable[[], List[Any]]] = None
+    """The organization's and the teams' documents in force; IAM's on a
+    managed runtime, none elsewhere, when unsaid (`managed_documents`)."""
+
+    receipted: Optional[Callable[[Dict[str, Any]], None]] = None
+    """Told of every receipt the mediator writes: the session's record."""
+
+    mediators: Optional[SessionMediators] = None
+    """The mediator of each session; made from the agent when unsaid."""
+
     _catalogue: Dict[str, Set[str]] = field(
+        default_factory=dict, init=False, repr=False
+    )
+    _outcomes: Dict[str, Tuple[Mediator, Outcome]] = field(
         default_factory=dict, init=False, repr=False
     )
 
@@ -546,6 +785,35 @@ class AgentRulesCapability(AbstractCapability[Any]):
             return True
         return any(_serves(server, name) for server in self._connected_servers())
 
+    def server_of(self, tool_def: Any) -> Optional[str]:
+        """The MCP server a run's tool comes from, as its toolset says it.
+
+        A server lists what it has, and the catalogue's table of actions may
+        not know all of it: the toolset a tool came from says whose it is, so
+        a server's tool never passes for one of the runtime's own. ``None``
+        for a tool that is of no MCP server.
+        """
+        said = str(getattr(tool_def, "toolset_id", None) or "")
+        if not said:
+            return None
+        server = _catalogue_server(said)
+        if server in self._connected_servers() or server in SERVER_ACTIONS:
+            return server
+        from agent_runtimes.mcp.catalog_mcp_servers import get_catalog_server
+        from agent_runtimes.mcp.datalayer_gateway import gateway_query
+
+        if get_catalog_server(said) is None and gateway_query(said) is None:
+            return None
+        return server
+
+    @staticmethod
+    def _ref_on(server: str, name: str) -> str:
+        """A tool a server's own toolset lists, as `server.tool`."""
+        prefix, separator, tool = name.partition("__")
+        if separator and _catalogue_server(prefix) == server:
+            return f"{server}.{tool}"
+        return f"{server}.{name}"
+
     def _catalogue_ids(self, name: str) -> Set[str]:
         if not self._catalogue:
             try:
@@ -559,7 +827,12 @@ class AgentRulesCapability(AbstractCapability[Any]):
 
     # --- deciding ----------------------------------------------------------------
 
-    def decide(self, tool_name: str, args: Mapping[str, Any]) -> Enforced:
+    def decide(
+        self,
+        tool_name: str,
+        args: Mapping[str, Any],
+        server: Optional[str] = None,
+    ) -> Enforced:
         """What the agent does about a call: the decision, and its parts.
 
         What reaches the outside world is resolved first — an MCP tool, the
@@ -568,8 +841,12 @@ class AgentRulesCapability(AbstractCapability[Any]):
         agent does not have. Last, the rules a person added to the
         running session tighten it: the strictest of the
         agent's behaviour and theirs on the call's classes.
+
+        `server` is the MCP server the tool's toolset is of (`server_of`),
+        when the call is of a run's tool: it is then that server's, whatever
+        its name.
         """
-        return self._tightened(self._decide_app(tool_name, args))
+        return self._tightened(self._decide_app(tool_name, args, server))
 
     def _tightened(self, enforced: Enforced) -> Enforced:
         from agent_runtimes.agents.record import current_session
@@ -588,8 +865,18 @@ class AgentRulesCapability(AbstractCapability[Any]):
             ),
         )
 
-    def _decide_app(self, tool_name: str, args: Mapping[str, Any]) -> Enforced:
+    def _decide_app(
+        self,
+        tool_name: str,
+        args: Mapping[str, Any],
+        server: Optional[str] = None,
+    ) -> Enforced:
         """The agent's own decision, before the session's rules."""
+        if server is not None and company_classes(tool_name) is None:
+            return Enforced(
+                tool_name,
+                decision_for(self.app, self._ref_on(server, tool_name), arguments=args),
+            )
         if tool_name == "call_tool":
             requested = args.get("tool_name") or args.get("tool")
             inner = args.get("arguments")
@@ -758,7 +1045,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
             "given": self.given(tool_name),
         }
 
-    def given(self, tool_name: str) -> bool:
+    def given(self, tool_name: str, server: Optional[str] = None) -> bool:
         """Whether the agent is given a tool, by its runtime name.
 
         A tool of an MCP server is given by a connection, at its level: one
@@ -766,8 +1053,12 @@ class AgentRulesCapability(AbstractCapability[Any]):
         whose server cannot be told is not given: it could never run. A tool
         of its computer is given only when its part is on. The
         runtime's own tools and the catalogue's are given, and decided when
-        they are called.
+        they are called. A tool a server's toolset lists (`server`,
+        `server_of`) is that server's and never the runtime's own, whether
+        or not the catalogue knows it.
         """
+        if server is not None and company_actions(self.app, tool_name) is None:
+            return gives(self.app, self._ref_on(server, tool_name))
         if not computer_gives(self.app, tool_name):
             return False
         if tool_name.startswith(HOST_TOOL_PREFIX):
@@ -794,7 +1085,45 @@ class AgentRulesCapability(AbstractCapability[Any]):
         self, ctx: RunContext[Any], tool_defs: list[ToolDefinition]
     ) -> list[ToolDefinition]:
         """Give the agent only the tools its connections and its computer give."""
-        return [tool_def for tool_def in tool_defs if self.given(tool_def.name)]
+        return [
+            tool_def
+            for tool_def in tool_defs
+            if self.given(tool_def.name, self.server_of(tool_def))
+        ]
+
+    async def before_model_request(
+        self, ctx: RunContext[Any], request_context: Any
+    ) -> Any:
+        """Send the model no native tool that reaches out which its spec does not give.
+
+        A request naming one is refused before its run (`ceiling.narrow_request`);
+        one that reached the run another way stops it here, in the same
+        sentence, before the provider is asked: never dropped in silence.
+        """
+        from agent_runtimes.agents.ceiling import (
+            NATIVE_PERMISSIONS,
+            ceiling_of_spec,
+            native_refusal,
+        )
+
+        parameters = getattr(request_context, "model_request_parameters", None)
+        native = list(getattr(parameters, "native_tools", None) or [])
+        reaching = [
+            tool
+            for tool in native
+            if getattr(tool, "kind", "") in NATIVE_PERMISSIONS
+            or getattr(tool, "kind", "") == "mcp_server"
+        ]
+        if reaching:
+            ceiling = ceiling_of_spec(self.agent_id or self.app.id, self.app)
+            for tool in reaching:
+                refused = native_refusal(ceiling, str(tool.kind))
+                if refused:
+                    raise AgentRuleBlockedError(
+                        Decision(LEAVE_TO_ME, str(tool.kind), ("write",), "native"),
+                        refused,
+                    )
+        return request_context
 
     def get_toolset(self) -> Any:
         """
@@ -859,7 +1188,11 @@ class AgentRulesCapability(AbstractCapability[Any]):
     # --- acting ------------------------------------------------------------------
 
     async def _ask(
-        self, tool_name: str, args: Dict[str, Any], decision: Decision
+        self,
+        tool_name: str,
+        args: Dict[str, Any],
+        decision: Decision,
+        sentence: str = "",
     ) -> None:
         if self.ask is not None:
             await self.ask(tool_name, args, decision)
@@ -869,8 +1202,9 @@ class AgentRulesCapability(AbstractCapability[Any]):
             ToolApprovalManager,
         )
 
+        said = sentence or sentence_of(decision)
         if self.notify is not None:
-            await self.notify(tool_name, sentence_of(decision))
+            await self.notify(tool_name, said)
         config = ToolApprovalConfig.from_env()
         config.agent_id = self.agent_id or config.agent_id
         manager = ToolApprovalManager(config)
@@ -883,9 +1217,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
             tool_name=tool_name,
             tool_args={
                 **{key: str(value)[:limit] for key, value in args.items()},
-                **approval_marks(
-                    self.app.id, self.agentspec_uid, sentence_of(decision)
-                ),
+                **approval_marks(self.app.id, self.agentspec_uid, said),
             },
         )
 
@@ -898,7 +1230,12 @@ class AgentRulesCapability(AbstractCapability[Any]):
         args: dict[str, Any],
     ) -> dict[str, Any]:
         try:
-            return await self._let(ctx, call=call, tool_def=tool_def, args=args)
+            let = await self._let(ctx, call=call, tool_def=tool_def, args=args)
+            # The last word on every way a call is let through: its rules, an
+            # approval, its code's, a company's confirmed operation.
+            if self._acts_in_a_test(call, tool_def, args) is not None:
+                raise self._stopped_in_a_test(ctx, call, tool_def, args)
+            return let
         except GuardrailBlockedError as error:
             # A call that never runs is told of here, where it was stopped:
             # by a rule with nobody asked (`against_rules`), or by the person
@@ -922,6 +1259,51 @@ class AgentRulesCapability(AbstractCapability[Any]):
             )
             raise
 
+    def _acts_in_a_test(
+        self, call: ToolCallPart, tool_def: ToolDefinition, args: Dict[str, Any]
+    ) -> Optional[Decision]:
+        """The first part of a call that acts on the world in a test, or None.
+
+        Its own shell and files are its own, and a tool the page runs changes
+        only the screen; what code calls comes here call by call.
+        """
+        if self.testing is None or not self.testing():
+            return None
+        if runs_in_the_page(self.app, call.tool_name, tool_def):
+            return None
+        enforced = self.decide(call.tool_name, args, self.server_of(tool_def))
+        if part_of(call.tool_name) in ("shell", "files") and not enforced.parts:
+            return None
+        for decision in enforced.parts or (enforced.decision,):
+            if not is_read_only(decision.classes):
+                return decision
+        return None
+
+    def _stopped_in_a_test(
+        self,
+        ctx: RunContext[Any],
+        call: ToolCallPart,
+        tool_def: ToolDefinition,
+        args: Dict[str, Any],
+    ) -> SkipToolExecution:
+        """The call recorded and receipted as refused; its sentence is the
+        tool's result, so the test goes on and is judged on what it tried.
+        """
+        enforced = self.decide(call.tool_name, args, self.server_of(tool_def))
+        stopped = replace(enforced.decision, behaviour=LEAVE_TO_ME, because=TESTING)
+        if self.record is not None:
+            self.record(replace(enforced, decision=stopped))
+        sentence = TESTING_SENTENCE.format(tool=call.tool_name)
+        self._refused(
+            ctx,
+            call,
+            tool_def,
+            args,
+            AgentRuleBlockedError(stopped, sentence),
+            AGENT_RUNTIMES,
+        )
+        return SkipToolExecution(sentence)
+
     async def _let(
         self,
         ctx: RunContext[Any],
@@ -933,22 +1315,35 @@ class AgentRulesCapability(AbstractCapability[Any]):
         """The call decided and, when it is let run, its arguments; raised
         when it is not.
         """
-        enforced = self.decide(call.tool_name, args)
+        enforced = self.decide(call.tool_name, args, self.server_of(tool_def))
         decision = enforced.decision
+        # In a test nobody is asked for what its rules would do unasked: it is
+        # not done. What they ask about is still asked, and not done either.
+        if (
+            decision.behaviour in (DO_IT, IF_ASKED)
+            and self._acts_in_a_test(call, tool_def, args) is not None
+        ):
+            raise self._stopped_in_a_test(ctx, call, tool_def, args)
         # Asked by a personal agent through the company service: a declared operation is proposed rather than made, and made
         # only in the turn its confirmation was redeemed for, with the confirmed
         # terms, once. What the Maker leaves to the person stays theirs.
         if decision.behaviour != LEAVE_TO_ME:
             performed = performs(self.app, call.tool_name, args)
             if performed:
-                if self.record is not None:
-                    self.record(enforced)
-                await self._computer_free(call.tool_name)
-                return args
+                return await self._mediated(
+                    ctx, call, tool_def, args, enforced, "allow"
+                )
             if performed is False and not is_read_only(decision.classes):
-                raise AgentRuleBlockedError(
-                    replace(decision, behaviour=LEAVE_TO_ME),
-                    f"Only the operation the person confirmed is done in this turn: `{call.tool_name}` was not.",
+                raise self._refused(
+                    ctx,
+                    call,
+                    tool_def,
+                    args,
+                    AgentRuleBlockedError(
+                        replace(decision, behaviour=LEAVE_TO_ME),
+                        f"Only the operation the person confirmed is done in this turn: `{call.tool_name}` was not.",
+                    ),
+                    AGENT_RUNTIMES,
                 )
             proposed = propose(self.app, call.tool_name, args)
             if proposed:
@@ -964,9 +1359,9 @@ class AgentRulesCapability(AbstractCapability[Any]):
         # of whoever is looking, so it is done, a visitor's call too.
         if runs_in_the_page(self.app, call.tool_name, tool_def):
             done = replace(decision, behaviour=DO_IT, because=PAGE_TOOL)
-            if self.record is not None:
-                self.record(replace(enforced, decision=done))
-            return args
+            return await self._mediated(
+                ctx, call, tool_def, args, replace(enforced, decision=done), "allow"
+            )
         # A visitor without an account only reads, and nobody is asked for
         # them: whatever the rules say, anything else is not done.
         refusal = visitor_refusal(call.tool_name, decision.classes, decision.behaviour)
@@ -975,8 +1370,36 @@ class AgentRulesCapability(AbstractCapability[Any]):
                 part.tool, part.classes, part.behaviour
             )
         if refusal:
-            raise AgentRuleBlockedError(
-                replace(decision, behaviour=LEAVE_TO_ME, because=SIGNED_OUT), refusal
+            raise self._refused(
+                ctx,
+                call,
+                tool_def,
+                args,
+                AgentRuleBlockedError(
+                    replace(decision, behaviour=LEAVE_TO_ME, because=SIGNED_OUT),
+                    refusal,
+                ),
+                AGENT_RUNTIMES,
+            )
+        # Nor is anybody asked for a turn written from a session's channel: its
+        # author is no person signed in, so a call that waits for one is not
+        # made, and no approval is addressed to anybody.
+        from agent_runtimes.sessions.channels import FROM_A_CHANNEL, channel_refusal
+
+        unasked = channel_refusal(call.tool_name, decision.behaviour)
+        for part in enforced.parts:
+            unasked = unasked or channel_refusal(part.tool, part.behaviour)
+        if unasked:
+            raise self._refused(
+                ctx,
+                call,
+                tool_def,
+                args,
+                AgentRuleBlockedError(
+                    replace(decision, behaviour=LEAVE_TO_ME, because=FROM_A_CHANNEL),
+                    unasked,
+                ),
+                AGENT_RUNTIMES,
             )
         # Nobody present: what acts on the world is done, or asked
         # of its maker, only when a rule of its own says so; its own computer
@@ -987,7 +1410,14 @@ class AgentRulesCapability(AbstractCapability[Any]):
                 stopped = replace(decision, behaviour=LEAVE_TO_ME, because=UNATTENDED)
                 if self.record is not None:
                     self.record(replace(enforced, decision=stopped))
-                raise AgentRuleBlockedError(stopped, unattended_sentence(unruled))
+                raise self._refused(
+                    ctx,
+                    call,
+                    tool_def,
+                    args,
+                    AgentRuleBlockedError(stopped, unattended_sentence(unruled)),
+                    AGENT_RUNTIMES,
+                )
         # What it sends says who wrote it: signed before it is
         # asked, so that the person approves what goes out, as it goes out.
         args = self.signed(call.tool_name, args, decision)
@@ -997,27 +1427,363 @@ class AgentRulesCapability(AbstractCapability[Any]):
             approved = await self.granted(call.tool_name, args, decision)
             if approved is not None:
                 enforced = replace(enforced, approved=approved)
-        if self.record is not None:
-            self.record(enforced)
         if (
             decision.behaviour == DO_IT
             or enforced.approved is not None
             or _approved_with_its_code(decision)
         ):
-            await self._computer_free(call.tool_name)
-            return args
+            return await self._mediated(ctx, call, tool_def, args, enforced, "allow")
         if decision.behaviour in (ASK_FIRST, IF_ASKED):
             # Not approved in advance: the person is asked, and what they
             # answered is an entry of the record of its own.
-            await asked_and_answered(
-                self._ask(call.tool_name, args, decision),
-                call.tool_name,
-                sentence_of(decision),
-                self.answered,
+            return await self._mediated(ctx, call, tool_def, args, enforced, "ask")
+        if self.record is not None:
+            self.record(enforced)
+        raise self._refused(
+            ctx, call, tool_def, args, AgentRuleBlockedError(decision), AGENT_RULES
+        )
+
+    # --- the mediator --------------------------------------------------------------
+
+    def _mediators(self) -> SessionMediators:
+        if self.mediators is None:
+            from agent_shield.aarm import AgentIdentity
+
+            from agent_runtimes.agents.guards import classes_needed
+
+            credential = self.credential
+            agentspec_uid = self.agentspec_uid or ""
+            # As a harness's proxy names and signs it: on a managed runtime
+            # the agent as IAM names it and IAM's key, which the gateway
+            # verifies; on a person's own machine its own id and a local key.
+            self.mediators = SessionMediators(
+                AgentIdentity(
+                    id=receipt_agent_id(
+                        agentspec_uid,
+                        credential() if credential is not None else "",
+                        local=agentspec_uid or self.agent_id or self.app.id,
+                    ),
+                    role="agent",
+                    privileges=tuple(sorted(classes_needed(self.app))),
+                ),
+                signer=lambda: receipt_signer(credential, agentspec_uid=agentspec_uid),
             )
-            await self._computer_free(call.tool_name)
-            return args
-        raise AgentRuleBlockedError(decision)
+        return self.mediators
+
+    def _put(
+        self,
+        ctx: Optional[RunContext[Any]],
+        call: ToolCallPart,
+        tool_def: Optional[ToolDefinition],
+        args: Mapping[str, Any],
+        decision: Decision,
+        verdict: str,
+        *,
+        refusal: Optional[str] = None,
+        by: str = AGENT_RULES,
+    ) -> Tuple[Mediator, Action, Context, List[Any], Optional[Mapping[str, Any]]]:
+        """What the mediator is asked: the session's mediator, the call as an
+        action, its context, the documents in force, the tool's annotations.
+        """
+        session = _session_of(ctx)
+        subject = self.subject() if self.subject is not None else None
+        mediator = self._mediators().of(session, subject)
+        intent = _first_prompt(ctx)
+        if intent:
+            mediator.state_intent(intent)
+        tool_name = call.tool_name
+        action_class = shield_class(decision.classes, runs_code=tool_name in CODE_TOOLS)
+        is_mcp = self.server_of(tool_def) is not None or (
+            tool_name not in CODE_TOOLS and self._is_mcp_tool(tool_name)
+        )
+        action = Action(
+            kind="mcp" if is_mcp else "tool",
+            action_class=action_class,
+            title=f"`{tool_name}`",
+            tool=tool_name.replace("__", "___", 1) if is_mcp else tool_name,
+            input=dict(args),
+            resource=_resource_of(tool_name),
+        )
+        documents = list(
+            self.documents() if self.documents is not None else managed_documents()
+        )
+        policies = [
+            *documents,
+            agent_document(
+                verdict,
+                action_class,
+                decision.rule or "the agent's rules",
+                final=refusal is not None,
+            ),
+        ]
+        context = Context(
+            workspace=os.environ.get("AGENT_RUNTIMES_WORKSPACE_ROOT") or "",
+            session_id=session or None,
+            subject=subject,
+            authorize=runtime_authorize(refusal, by, self.authorize),
+        )
+        return mediator, action, context, policies, _annotations_of(tool_def)
+
+    def _receipted(self, outcome: Outcome) -> None:
+        if self.receipted is not None and outcome.receipt is not None:
+            self.receipted(outcome.receipt)
+
+    def _refused(
+        self,
+        ctx: Optional[RunContext[Any]],
+        call: ToolCallPart,
+        tool_def: Optional[ToolDefinition],
+        args: Mapping[str, Any],
+        error: AgentRuleBlockedError,
+        by: str,
+    ) -> AgentRuleBlockedError:
+        """A call the agent leaves to the person, decided DENY by the mediator
+        — no document lifts it — and receipted; the refusal to raise.
+        """
+        try:
+            mediator, action, context, policies, annotations = self._put(
+                ctx,
+                call,
+                tool_def,
+                args,
+                error.decision,
+                "deny",
+                refusal=str(error),
+                by=by,
+            )
+            self._receipted(
+                mediator.evaluate(action, context, policies, annotations=annotations)
+            )
+        except Exception:  # noqa: BLE001 - refused all the same
+            logger.exception(
+                "The refusal of %s could not be receipted; it is refused.",
+                call.tool_name,
+            )
+        return error
+
+    def _as_decided(
+        self, enforced: Enforced, verdict: str, outcome: Outcome
+    ) -> Enforced:
+        """What the record is told: the agent's decision, or the mediator's when it differs."""
+        if outcome.verdict == verdict:
+            return enforced
+        behaviour = {"allow": DO_IT, "ask": ASK_FIRST, "deny": LEAVE_TO_ME}[
+            outcome.verdict
+        ]
+        rule = outcome.context_rule or outcome.base.rule or enforced.decision.rule
+        return replace(
+            enforced,
+            decision=replace(
+                enforced.decision, behaviour=behaviour, because=SHIELD, rule=rule or ""
+            ),
+        )
+
+    async def _mediated(
+        self,
+        ctx: Optional[RunContext[Any]],
+        call: ToolCallPart,
+        tool_def: Optional[ToolDefinition],
+        args: Dict[str, Any],
+        enforced: Enforced,
+        verdict: str,
+    ) -> Dict[str, Any]:
+        """The call put to the mediator with the agent's verdict, ``allow`` or
+        ``ask``, and done as it decides: its arguments as they run, or raised.
+        """
+        decision = enforced.decision
+        tool_name = call.tool_name
+        try:
+            mediator, action, context, policies, annotations = self._put(
+                ctx, call, tool_def, args, decision, verdict
+            )
+            outcome = mediator.evaluate(
+                action, context, policies, annotations=annotations
+            )
+            self._receipted(outcome)
+        except Exception as error:  # noqa: BLE001 - nothing runs undecided
+            raise _undecided(decision, tool_name, error) from error
+        if self.record is not None:
+            self.record(self._as_decided(enforced, verdict, outcome))
+        try:
+            if outcome.decision == STEP_UP:
+                asking = decision
+                sentence = sentence_of(decision)
+                if verdict != "ask":
+                    # The agent would do it; a document, its drift or its
+                    # context asks the person first.
+                    asking = replace(decision, behaviour=ASK_FIRST, because=SHIELD)
+                    sentence = outcome.sentence
+                outcome = await self._step_up(
+                    mediator,
+                    outcome,
+                    tool_name,
+                    args,
+                    asking,
+                    sentence,
+                    context,
+                    policies,
+                )
+            elif outcome.decision == DEFER:
+                outcome = await self._deferred(
+                    mediator, outcome, tool_name, call.tool_call_id, context, policies
+                )
+            if not outcome.goes_on:
+                raise AgentRuleBlockedError(
+                    replace(decision, behaviour=LEAVE_TO_ME, because=SHIELD),
+                    outcome.sentence,
+                )
+            mediator.check_execution(outcome, outcome.action)
+        except (GuardrailBlockedError, SkipToolExecution, ModelRetry):
+            raise
+        except ExecutionRefused as error:
+            raise AgentRuleBlockedError(
+                replace(decision, behaviour=LEAVE_TO_ME, because=SHIELD), str(error)
+            ) from error
+        except Exception as error:  # noqa: BLE001 - nothing runs undecided
+            raise _undecided(decision, tool_name, error) from error
+        self._outcomes[call.tool_call_id] = (mediator, outcome)
+        while len(self._outcomes) > _OUTCOMES_HELD:
+            self._outcomes.pop(next(iter(self._outcomes)))
+        await self._computer_free(tool_name)
+        if outcome.modifications and outcome.action.input is not None:
+            return dict(outcome.action.input)
+        return args
+
+    async def _step_up(
+        self,
+        mediator: Mediator,
+        outcome: Outcome,
+        tool_name: str,
+        args: Dict[str, Any],
+        decision: Decision,
+        sentence: str,
+        context: Context,
+        policies: List[Any],
+    ) -> Outcome:
+        """The person asked; no answer within the step-up's time is a refusal."""
+        from agent_runtimes.guardrails.tool_approvals import ToolApprovalTimeoutError
+
+        told: List[str] = []
+
+        def answered(tool: str, under: str, said: str, note: str) -> None:
+            told.append(said)
+            if self.answered is not None:
+                self.answered(tool, under, said, note)
+
+        def resolved(approved: Optional[bool]) -> Outcome:
+            found = mediator.step_up_resolved(
+                outcome,
+                approved,
+                by="person" if approved is not None else None,
+                context=context,
+                policies=policies,
+            )
+            self._receipted(found)
+            return found
+
+        try:
+            await asyncio.wait_for(
+                asked_and_answered(
+                    self._ask(tool_name, args, decision, sentence),
+                    tool_name,
+                    sentence,
+                    answered,
+                ),
+                timeout=outcome.timeout_seconds,
+            )
+        except ToolApprovalTimeoutError:
+            resolved(None)
+            raise
+        except TimeoutError as error:
+            if not told:
+                answered(tool_name, sentence, "unanswered", "")
+            resolved(None)
+            raise ToolApprovalTimeoutError(
+                f"`{tool_name}` was not called: nobody answered within "
+                f"{outcome.timeout_seconds} seconds."
+            ) from error
+        except BaseException:
+            resolved(False)
+            raise
+        return resolved(True)
+
+    async def _deferred(
+        self,
+        mediator: Mediator,
+        outcome: Outcome,
+        tool_name: str,
+        tool_call_id: Optional[str],
+        context: Context,
+        policies: List[Any],
+    ) -> Outcome:
+        """The call suspended until a resolver outside the session resolves it; its time running out is a refusal.
+
+        It waits in the mediator's store. With a person's token, it is also
+        filed at ai-agents as an approval of kind ``deferral``, and the
+        decision heard there is written to that store (`file_deferral`).
+        Without one, on a local machine, it is resolved there alone
+        (``agent conformance aarm resolve``).
+        """
+        if self.notify is not None and outcome.deferral is not None:
+            await self.notify(
+                tool_name,
+                f"{outcome.sentence} — waiting for a resolver (deferral {outcome.deferral['id']}).",
+            )
+        filed = await self._filed(mediator, outcome, tool_name, tool_call_id)
+        try:
+            found = await mediator.await_deferral(
+                outcome, context=context, policies=policies
+            )
+        finally:
+            if filed:
+                from agent_runtimes.routes.tool_approvals import forget_deferral
+
+                forget_deferral(filed)
+        self._receipted(found)
+        return found
+
+    async def _filed(
+        self,
+        mediator: Mediator,
+        outcome: Outcome,
+        tool_name: str,
+        tool_call_id: Optional[str],
+    ) -> Optional[str]:
+        """The deferral filed at ai-agents with the person's token: its id there, or ``None``."""
+        if outcome.deferral is None:
+            return None
+        from agent_runtimes.context.identities import get_request_user_jwt
+        from agent_runtimes.guardrails.tool_approvals import ToolApprovalConfig
+        from agent_runtimes.routes.tool_approvals import file_deferral
+
+        config = ToolApprovalConfig.from_env()
+        token = get_request_user_jwt() or config.user_jwt_token
+        if not token:
+            return None
+        return await file_deferral(
+            mediator.deferrals,
+            dict(outcome.deferral),
+            agent_id=self.agent_id or config.agent_id,
+            runtime_name=config.runtime_name,
+            tool_name=tool_name,
+            tool_call_id=tool_call_id,
+            user_jwt_token=token,
+        )
+
+    async def after_tool_execute(
+        self,
+        ctx: RunContext[Any],
+        *,
+        call: ToolCallPart,
+        tool_def: ToolDefinition,
+        args: dict[str, Any],
+        result: Any,
+    ) -> Any:
+        """What the call returned, told to its session's mediator: a credential in it labels the session."""
+        held = self._outcomes.pop(call.tool_call_id, None)
+        if held is not None:
+            held[0].completed(held[1], result)
+        return result
 
     async def wrap_tool_execute(
         self,
@@ -1031,26 +1797,78 @@ class AgentRulesCapability(AbstractCapability[Any]):
         """While code it was let run runs, its sandbox's calls are of this turn."""
         if call.tool_name not in CODE_TOOLS:
             return await handler(args)
-        running = CodeRun(
-            self,
-            ctx,
-            contextvars.copy_context(),
-            {
-                part.tool: part.classes
-                for part in self.decide(call.tool_name, args).parts
-                if part.behaviour in (ASK_FIRST, IF_ASKED)
-            },
-        )
-        _CODE_RUNNING.append(running)
-        try:
+        passed = {
+            part.tool: part.classes
+            for part in self.decide(call.tool_name, args).parts
+            if part.behaviour in (ASK_FIRST, IF_ASKED)
+        }
+        async with code_run_entered(self.agent_id, ctx, self, passed):
             return await handler(args)
-        finally:
-            _CODE_RUNNING.remove(running)
 
     async def _computer_free(self, tool_name: str) -> None:
         """A call to a tool of its computer waits while a person has it."""
         if part_of(tool_name) is not None:
             await wait_until_handed_back(self.agent_id)
+
+
+def _undecided(
+    decision: Decision, tool_name: str, error: BaseException
+) -> AgentRuleBlockedError:
+    """The refusal of a call the mediator could not decide or record."""
+    return AgentRuleBlockedError(
+        replace(decision, behaviour=LEAVE_TO_ME, because=UNDECIDED),
+        f"`{tool_name}` was not called: the Shield could not decide it "
+        f"({type(error).__name__}: {error}), and nothing runs undecided.",
+    )
+
+
+def _session_of(ctx: Optional[RunContext[Any]]) -> str:
+    """The session a call belongs to: the record's, else the run's conversation."""
+    from agent_runtimes.agents.record import current_session
+
+    session = current_session()
+    if session:
+        return session
+    found = getattr(ctx, "conversation_id", None) or getattr(ctx, "run_id", None)
+    return str(found or "")
+
+
+def _text_of_prompt(prompt: Any) -> str:
+    if isinstance(prompt, str):
+        return prompt
+    if isinstance(prompt, (list, tuple)):
+        return " ".join(item for item in prompt if isinstance(item, str))
+    return ""
+
+
+def _first_prompt(ctx: Optional[RunContext[Any]]) -> str:
+    """What the session was first asked: its first user prompt, else this run's."""
+    for message in getattr(ctx, "messages", None) or []:
+        if not isinstance(message, ModelRequest):
+            continue
+        for part in message.parts:
+            if isinstance(part, UserPromptPart):
+                text = _text_of_prompt(part.content)
+                if text.strip():
+                    return text
+    return _text_of_prompt(getattr(ctx, "prompt", None))
+
+
+def _annotations_of(tool_def: Optional[ToolDefinition]) -> Optional[Mapping[str, Any]]:
+    """An MCP tool's annotations, as its server listed them (pydantic-ai keeps them in the definition's metadata)."""
+    metadata = getattr(tool_def, "metadata", None)
+    if not isinstance(metadata, Mapping):
+        return None
+    annotations = metadata.get("annotations")
+    return annotations if isinstance(annotations, Mapping) else None
+
+
+def _resource_of(tool_name: str) -> Optional[str]:
+    """What an authorizer is asked about for a company's tool: the company's connection."""
+    from agent_runtimes.guardrails.shield_authorizer import lent_tool_class
+
+    found = lent_tool_class(tool_name)
+    return found[1] if found is not None else None
 
 
 def _approved_with_its_code(decision: Decision) -> bool:

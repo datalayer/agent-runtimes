@@ -321,6 +321,9 @@ class FakeLifecycle:
     def is_server_running(self, server_id: str, is_config: bool = False) -> bool:
         return False
 
+    def given_since(self, server_id: str, given: dict[str, str]) -> set[str]:
+        return set()
+
     def is_start_under_way(self, server_id: str) -> bool:
         return False
 
@@ -662,7 +665,7 @@ def test_what_a_server_s_scripts_read_is_offered_to_the_kernel_never_required() 
 
 WEB_APP = {
     "schema": "agent/v1",
-    "id": "web-research",
+    "id": "web-investigator",
     "name": "Web Research",
     "kind": "chat",
     # An agent that starts with nothing optional: Tavily is required of it.
@@ -780,7 +783,9 @@ def test_mcp_servers_start_sets_a_launched_application_s_secrets_before_its_agen
             json={**body, "env_vars": ACCOUNT},
         )
         assert refused.status_code == 422, refused.text
-        assert "needs TAVILY_API_KEY" in (agents.set_up_refused("web-research") or "")
+        assert "needs TAVILY_API_KEY" in (
+            agents.set_up_refused("web-investigator") or ""
+        )
 
 
 # --- a running kernel gives back what a configure takes away -------------------
@@ -931,6 +936,49 @@ def test_the_catalogue_declares_nothing_reserved_but_what_it_may() -> None:
         assert {n for n in names if is_reserved(n)} <= CATALOGUE_MAY_DECLARE, server
     for skill, spec in SKILLS_CATALOG.items():
         assert not any(is_reserved(env_name(n)) for n in spec.envvars), skill
+
+
+#: The person's Odoo: read by the gateway of their secrets in IAM, never a runtime's.
+_ODOO_SECRET = re.compile(r"ODOO", re.IGNORECASE)
+
+
+def test_no_server_declares_an_odoo_secret_for_the_runtime() -> None:
+    """The gateway reads the Odoo url and key; a runtime is never given them."""
+    for server, names in _catalogue_declares().items():
+        odoo = sorted(name for name in names if _ODOO_SECRET.search(name))
+        assert not odoo, f"{server} declares {odoo} as runtime envvars"
+    assert not {n for n in CATALOGUE_MAY_DECLARE if _ODOO_SECRET.search(n)}
+
+
+def test_no_server_spec_declares_an_odoo_secret_for_the_runtime() -> None:
+    """The same of the specs the catalogue is generated from, where they are checked out."""
+    import yaml
+
+    specs = (
+        Path(__file__).resolve().parents[2]
+        / "agentspecs"
+        / "agentspecs"
+        / "mcp-servers"
+    )
+    if not specs.is_dir():
+        pytest.skip("the agentspecs checkout is not beside agent-runtimes")
+    read = sorted(specs.glob("*.yaml"))
+    assert read, specs
+    for path in read:
+        spec = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        declared = [env_name(ref) for ref in spec.get("envvars") or []]
+        declared += list((spec.get("env") or {}).keys())
+        declared += [env_name(ref) for ref in spec.get("optional_envvars") or []]
+        odoo = sorted(name for name in declared if _ODOO_SECRET.search(str(name)))
+        assert not odoo, f"{path.name} declares {odoo} as runtime envvars"
+
+
+@pytest.mark.parametrize("name", ["DATALAYER_ODOO_API_KEY", "DATALAYER_ODOO_URL"])
+def test_a_catalogue_server_declaring_the_odoo_key_is_refused_on_a_deployment(
+    name: str,
+) -> None:
+    with pytest.raises(ReservedSecretName):
+        refuse_server_names("odoo-accounting", [name], from_catalogue=True, held=True)
 
 
 @pytest.mark.parametrize(
@@ -1117,6 +1165,9 @@ async def test_a_server_that_declares_one_is_not_started_with_it(
     class Lifecycle:
         def is_server_running(self, *_: Any, **__: Any) -> bool:
             return False
+
+        def given_since(self, *_: Any) -> set[str]:
+            return set()
 
         def is_start_under_way(self, *_: Any) -> bool:
             return False
@@ -1375,3 +1426,108 @@ def test_a_persons_own_runtime_keeps_its_kernel(runtime: Any) -> None:
     assert response.status_code == 200, response.text
     _settle()
     assert runtime.sandbox.kernel == {"R19_SKILL_TOKEN": SKILL_SECRET}
+
+
+def test_the_agent_a_runtime_is_launched_for_is_made_under_the_operator_agents_uid(
+    runtime: Any,
+) -> None:
+    """One id names it everywhere: the Operator Agent's uid, as the launch
+    names it, is the ULID its default agent is made under."""
+    from agent_runtimes.routes.agents import _agentspecs
+    from agent_runtimes.utils.ulid import new_ulid
+
+    agent_uid = new_ulid()
+    response = runtime.post(
+        "/api/v1/runtime-agents/configure-from-spec",
+        json={
+            "agent_spec_id": "r19-bare",
+            "launch_agentspec_instance": {
+                "agentspec_uid": agent_uid,
+                "deployment_uid": "",
+            },
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert _agentspecs["default"]["agent_uid"] == agent_uid
+    # A runtime launched for no Agent names none: a ULID of its own.
+    assert _configure(runtime, "r19-bare", []).status_code == 200
+    assert _agentspecs["default"]["agent_uid"] is None
+
+
+# --- the gateway's servers in each user's name ----------------------------------
+
+
+def _reviewer(acts_as: str) -> Dict[str, Any]:
+    return {
+        "id": "my-bills-reviewer",
+        "name": "My bills reviewer",
+        "kind": "chat",
+        "extends": "bills-reviewer:0.0.1",
+        "mcp_servers": [
+            "!replace",
+            {"server": "odoo:0.0.1", "as": acts_as},
+            {"server": "odoo-accounting:0.0.1", "as": acts_as, "access": "write"},
+        ],
+    }
+
+
+@pytest.mark.parametrize("agent_id", ["bills-reviewer", "shared-accounting"])
+def test_a_gateway_server_in_each_users_name_declares_no_account_key(
+    agent_id: str,
+) -> None:
+    """Reached with the token of who asks: the runtime is given no key for it."""
+    from agent_runtimes.specs.library import get_library_agent_spec
+
+    library = get_library_agent_spec(agent_id)
+    assert {server.id for server in library.mcp_servers} == {
+        "odoo",
+        "odoo-accounting",
+    }
+    for declared in (
+        declared_secrets(library, resolve_agent=get_library_agent_spec),
+        # The servers named again by a selection, by id: nothing more.
+        declared_secrets(
+            library,
+            mcp_servers=["odoo", "odoo-accounting:0.0.1"],
+            resolve_agent=get_library_agent_spec,
+        ),
+        # Its agent spec, as the platform sends it, said over the library's.
+        declared_secrets(
+            library,
+            agentspec=_reviewer("user"),
+            resolve_agent=get_library_agent_spec,
+        ),
+    ):
+        assert "DATALAYER_API_KEY" not in declared.runtime
+        assert not declared.servers
+        assert declared.missing(lambda name: False, agent_id) == []
+
+
+def test_the_same_servers_in_the_owners_name_still_need_the_account_key() -> None:
+    from agent_runtimes.specs.library import get_library_agent_spec
+
+    declared = declared_secrets(
+        get_library_agent_spec("bills-reviewer"),
+        agentspec=_reviewer("owner"),
+        resolve_agent=get_library_agent_spec,
+    )
+    assert "DATALAYER_API_KEY" in declared.runtime
+    assert declared.servers["odoo"] == {"DATALAYER_API_KEY"}
+    sentences = declared.missing(lambda name: False, "My bills reviewer")
+    assert sentences and all("DATALAYER_API_KEY" in one for one in sentences)
+    # A server, not a connection, says no one's name: the owner's.
+    plain = declared_secrets(BARE_AGENT, mcp_servers=["odoo"])
+    assert plain.servers["odoo"] == {"DATALAYER_API_KEY"}
+
+
+def test_the_bills_reviewer_is_configured_with_no_secret_on_the_runtime(
+    runtime: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A pooled runtime is never given an account key: the Bills Reviewer configures."""
+    from agent_runtimes.routes import agents
+    from agent_runtimes.specs.library import get_library_agent_spec
+
+    monkeypatch.setattr(agents, "get_library_agent_spec", get_library_agent_spec)
+    response = _configure(runtime, "bills-reviewer", [])
+    assert response.status_code == 200, response.text
+    assert "DATALAYER_API_KEY" not in os.environ

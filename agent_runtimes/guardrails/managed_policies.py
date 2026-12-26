@@ -19,6 +19,17 @@ runtime whose socket is down. The engine is the package's; this module is
 the runtime's one place that knows IAM's URL and the account's token, and
 that fans a change out to every agent and every session's budget.
 
+**For one Agent.** A runtime the Operator launched for an Agent says its uid
+in ``DATALAYER_AGENT_UID`` (the Operator's Agent, never the runtime nor its
+pod). It reads ``GET /mcp-policies/shield/agents/{agent_uid}`` in place of
+the account's route: the policies of the one entity the agent runs for (a
+team: its organization's and the team's; an organization: its own; a person:
+nothing of the owner's memberships) and the agent's own document last, which
+only narrows. A refusal of that route (403, 404, 503) is an outage like any
+other: the copy held is honoured until it expires, then every action is
+refused; the account's route is never read in its place. A push for scope
+``agent`` pulls only when it names this agent.
+
 **The credential is read at each read.** The account is decided once, by the
 credential the runtime first holds; what IAM is asked with is read every time
 (:meth:`RuntimePolicies.credential_now`): the principal's token of a deployment
@@ -51,9 +62,12 @@ import json
 import logging
 import os
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from typing import Any, Awaitable, Callable, List, Mapping, Optional, Tuple, Union
 
-from agent_shield.policy import Policy
+from agent_shield.policy import Policy, PolicyRefused
 from agent_shield.saas import (
     POLL_SECONDS,
     IamPolicySource,
@@ -62,17 +76,22 @@ from agent_shield.saas import (
     PolicyUnavailable,
     ServedPolicies,
 )
+from agent_shield.saas.policies import _parse_served
 
 logger = logging.getLogger(__name__)
 
 __all__ = [
     "SOCKET_EVENT",
+    "AGENT_UID_VARIABLE",
     "CurrentCredentialSource",
+    "IamAgentPolicySource",
     "PolicyUnavailable",
     "RuntimePolicies",
     "account_of_token",
+    "agent_of_runtime",
     "ai_agents_socket_url",
     "runtime_policies",
+    "shield_agent_policies_path",
     "use_source",
 ]
 
@@ -84,6 +103,13 @@ TOKEN_VARIABLE = "DATALAYER_USER_TOKEN"  # noqa: S105 - a variable's name, not a
 API_KEY_VARIABLE = "DATALAYER_API_KEY"
 #: Where ai-agents is, whose ``/ws`` pushes a policy change (the approvals' socket).
 AI_AGENTS_URL_VARIABLE = "DATALAYER_AI_AGENTS_URL"
+#: The Operator's Agent this runtime runs for: its policies are read for that agent.
+AGENT_UID_VARIABLE = "DATALAYER_AGENT_UID"
+
+#: IAM's route for what applies to one agent, under its API prefix.
+_AGENTS_ROUTE = "/api/iam/v1/mcp-policies/shield/agents/{agent_uid}"
+#: The scope a push says when an agent's own document changed.
+AGENT_SCOPE = "agent"
 
 #: The event ai-agents broadcasts on the account's channel when IAM wrote a document.
 SOCKET_EVENT = "shield_policy_changed"
@@ -104,6 +130,82 @@ def ai_agents_socket_url(ai_agents_url: str, token: str) -> str:
     scheme = "wss" if base.startswith("https") else "ws"
     host = base.replace("https://", "").replace("http://", "")
     return f"{scheme}://{host}/api/ai-agents/v1/ws?{urlencode({'token': token})}"
+
+
+def agent_of_runtime() -> str:
+    """The Agent this runtime runs for (``DATALAYER_AGENT_UID``), or ``""`` when it runs for none."""
+    return (os.environ.get(AGENT_UID_VARIABLE) or "").strip()
+
+
+def shield_agent_policies_path(agent_uid: str) -> str:
+    """Return IAM's path for the Shield documents that apply to one agent."""
+    return _AGENTS_ROUTE.format(agent_uid=urllib.parse.quote(agent_uid, safe=""))
+
+
+class IamAgentPolicySource:
+    """IAM over HTTP, asked what applies to one agent: its entity's documents, then its own.
+
+    The account's route (:class:`agent_shield.saas.IamPolicySource`) for one
+    agent: the same answer's shape, the same sentences, and fail closed the
+    same way, a refusal being an outage and never a reason to read anything
+    else.
+    """
+
+    def __init__(
+        self, iam_url: str, token: str, agent_uid: str, *, timeout: float = 10.0
+    ) -> None:
+        if not iam_url:
+            raise ValueError("IAM's URL is needed to pull the Shield's policy")
+        if not token:
+            raise ValueError("a token is needed to pull the Shield's policy from IAM")
+        if not agent_uid:
+            raise ValueError("the agent whose policies are pulled must be named")
+        if not iam_url.startswith(("https://", "http://")):
+            raise ValueError(f"IAM's URL is http(s), not {iam_url!r}")
+        self.iam_url = iam_url.rstrip("/")
+        self._token = token
+        self.agent_uid = agent_uid
+        self.timeout = timeout
+
+    @property
+    def where(self) -> str:
+        return f"IAM at {self.iam_url}"
+
+    @property
+    def url(self) -> str:
+        return self.iam_url + shield_agent_policies_path(self.agent_uid)
+
+    def fetch(self) -> ServedPolicies:
+        request = urllib.request.Request(  # noqa: S310 - http(s) only, checked at construction
+            self.url,
+            headers={
+                "Authorization": f"Bearer {self._token}",
+                "Accept": "application/json",
+            },
+        )
+        path = shield_agent_policies_path(self.agent_uid)
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as answer:  # noqa: S310  # nosec B310 - IAM's own address
+                body = answer.read().decode("utf-8")
+        except urllib.error.HTTPError as error:
+            raise PolicyUnavailable(
+                f"{self.where} answered {error.code} to {path}"
+            ) from None
+        except (urllib.error.URLError, OSError, TimeoutError) as error:
+            reason = getattr(error, "reason", None) or error
+            raise PolicyUnavailable(
+                f"{self.where} could not be reached ({reason})"
+            ) from None
+        try:
+            data = json.loads(body)
+        except ValueError:
+            raise PolicyUnavailable(
+                f"{self.where} answered something that is not JSON"
+            ) from None
+        try:
+            return _parse_served(data, self.where)
+        except PolicyRefused as refused:
+            raise PolicyUnavailable(str(refused)) from None
 
 
 OnChange = Callable[[List[Policy]], Union[None, Awaitable[None]]]
@@ -152,23 +254,45 @@ def account_of_token(token: str) -> str:
 
 
 class CurrentCredentialSource:
-    """IAM over HTTP (:class:`agent_shield.saas.IamPolicySource`), asked for one account
-    with the credential held at each read: the first one's expiry ends nothing.
+    """IAM over HTTP, asked for one account (:class:`agent_shield.saas.IamPolicySource`)
+    or, named, for one agent (:class:`IamAgentPolicySource`), with the credential
+    held at each read: the first one's expiry ends nothing.
     """
 
     def __init__(
-        self, iam_url: str, credential: Callable[[], str], account_uid: str
+        self,
+        iam_url: str,
+        credential: Callable[[], str],
+        account_uid: str,
+        *,
+        agent_uid: str = "",
     ) -> None:
         self._credential = credential
-        # Refuses a URL, a credential or an account that cannot be asked with, now.
-        self._built = IamPolicySource(iam_url, credential(), account_uid)
+        self.agent_uid = agent_uid
+        # Refuses a URL, a credential, an account or an agent that cannot be asked with, now.
+        self._built: Union[IamPolicySource, IamAgentPolicySource] = (
+            IamAgentPolicySource(iam_url, credential(), agent_uid)
+            if agent_uid
+            else IamPolicySource(iam_url, credential(), account_uid)
+        )
 
     @property
     def where(self) -> str:
         return self._built.where
 
+    @property
+    def url(self) -> str:
+        return self._built.url
+
     def fetch(self) -> ServedPolicies:
         built = self._built
+        if isinstance(built, IamAgentPolicySource):
+            return IamAgentPolicySource(
+                built.iam_url,
+                self._credential(),
+                built.agent_uid,
+                timeout=built.timeout,
+            ).fetch()
         return IamPolicySource(
             built.iam_url, self._credential(), built.account_uid, timeout=built.timeout
         ).fetch()
@@ -184,6 +308,8 @@ class RuntimePolicies:
         #: What the runtime first held, and the account it names (`credential_now`).
         self._credential: str = ""
         self._account: str = ""
+        #: The Agent the documents are read for (`agent_of_runtime`), ``""`` for the account's.
+        self._agent: str = ""
         self._said_unmanaged = False
         self._listeners: List[Tuple[OnChange, OnUnavailable]] = []
         self._watcher: Optional[asyncio.Task[None]] = None
@@ -200,6 +326,7 @@ class RuntimePolicies:
         self._managed = None
         self._credential = ""
         self._account = ""
+        self._agent = ""
         self._said_unmanaged = False
         self.stop_watching()
 
@@ -282,7 +409,10 @@ class RuntimePolicies:
             )
         self._credential = credential
         self._account = account
-        return CurrentCredentialSource(iam_url, self.credential_now, account)
+        self._agent = agent_of_runtime()
+        return CurrentCredentialSource(
+            iam_url, self.credential_now, account, agent_uid=self._agent
+        )
 
     def managed(self, token: Optional[str] = None) -> Optional[ManagedPolicies]:
         """Build the managed documents once; ``None`` on an unmanaged runtime."""
@@ -296,6 +426,23 @@ class RuntimePolicies:
     @property
     def is_managed(self) -> bool:
         return self._managed is not None
+
+    @property
+    def agent_uid(self) -> str:
+        """The Agent the documents are read for, ``""`` when they are the account's."""
+        return self._agent
+
+    def concerns(self, told: Mapping[str, Any]) -> bool:
+        """Whether a push is about the documents read here.
+
+        An agent's own document concerns only the runtime of that agent: a
+        push for another agent, or for an agent on a runtime that reads an
+        account's documents, is not a reason to read IAM. Any other scope may
+        change what applies (IAM decides which entity's do), so it pulls.
+        """
+        if str(told.get("scope") or "") != AGENT_SCOPE:
+            return True
+        return bool(self._agent) and str(told.get("subject_uid") or "") == self._agent
 
     # -- reading -----------------------------------------------------------------------
 
@@ -408,6 +555,8 @@ class RuntimePolicies:
                             and message.get("event") == SOCKET_EVENT
                         ):
                             told = message.get("data") or {}
+                            if not isinstance(told, dict) or not self.concerns(told):
+                                continue
                             logger.info(
                                 "Shield policies: told of a change (%s %s, version %s); pulling IAM now",
                                 told.get("scope", "?"),

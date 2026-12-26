@@ -5,7 +5,9 @@
 
 An agent remembers when its agent spec says so — ``memory: mem0``, the
 memory of the catalogue enabled today; any other is not enabled, and its
-setup notes say so. It remembers **per person and agent**: its
+setup notes say so. Its memory **belongs to the session** it was made in: a
+session reads what was remembered in it, never another session's
+(`agent_runtimes.memory.base.session_of`). It remembers **per person and agent**: its
 memories are kept in mem0 under the person and the agent's key,
 ``app:<its uid>`` — the `app` item the platform keeps it as — or
 ``app:<its id>`` for an agent run from its file, which has no item.
@@ -14,14 +16,17 @@ no memories of its own.
 
 **Each person apart**: a turn remembers under whoever opened its
 session — its owner, or a visitor at its address under the visitor's own uid,
-apart from its owner and from each other (`remember_for`). Nobody is never
+apart from its owner and from each other (`remember_for`). Whoever posts the
+turn: one the agent's owner posts in another person's session, after joining
+it, remembers in that person's memories, with their token. Nobody is never
 the owner: a visitor who is not signed in, or one of an embed, which does not
 know who its visitor is, has nothing remembered, and the agent is told so in
-a sentence. A run outside a session — the scheduler's tick — is its owner's.
+a sentence. A tick of its schedule runs in a session of its own, and
+remembers in it; a run in no session remembers nothing.
 
 **Shared with the agents a person allows**: besides its
 own, the agent an agent extends reads what the other agents the person
-allowed remember of them — and never any other's. The allowances are the
+allowed remember of them, in any of their sessions — and never any other's. The allowances are the
 person's, kept by the runtimes service beside the memories
 (``/api/runtimes/v1/memory-shares``), and read once per turn with the
 caller's token (`read_shares`). What it learns it writes under its own key
@@ -40,7 +45,17 @@ import os
 from collections import OrderedDict
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional, Tuple
+from typing import (
+    Any,
+    Awaitable,
+    Callable,
+    Dict,
+    List,
+    Mapping,
+    Optional,
+    Tuple,
+    Union,
+)
 
 import httpx
 
@@ -69,8 +84,29 @@ EMBEDDED = (
     "know who its visitor is."
 )
 
+#: What the agent is told in a turn of a person's session it holds no token of theirs for.
+NO_OPENER_TOKEN = (
+    "Nothing is remembered in this turn: what is remembered in a session is "
+    "kept in the memories of the person who opened it, and this runtime holds "
+    "no token of theirs yet. Their own next message in the session gives it."
+)
+
 #: Where the runtimes service keeps a person's allowances.
 SHARES_PATH = "/api/runtimes/v1/memory-shares"
+
+
+class Withheld(str):
+    """Why a turn remembers nothing, said where its token would be: what
+    `LiveSession.memory_token` answers for a turn whose poster has no memory
+    in the session, and `remember_for` reads.
+    """
+
+
+#: Said of a turn somebody the session is shared with posted.
+SHARED_TURN = (
+    "This turn was posted by somebody the session is shared with: nothing is "
+    "remembered or recalled for it. The session's memory is its opener's."
+)
 
 
 @dataclass
@@ -103,11 +139,30 @@ def remember_for(caller: Any, token: str) -> None:
     the machine itself and the runtime's owner remember as the owner; another
     person who is signed in, under their own uid; an embed's visitor, or a
     visitor who is not signed in, has nothing remembered — never the owner's.
+
+    ``token`` is the opener's own (`LiveSession.memory_token`), whoever posts
+    the turn: the runtimes service keeps a memory under the person its token
+    names, so a turn the agent's owner posts in another person's session
+    remembers in that person's memories. On a Datalayer runtime, another
+    person with no token held has nothing remembered (`NO_OPENER_TOKEN`).
+    A `Withheld` in place of the token (a turn somebody the session is
+    shared with posted) remembers nothing and recalls nothing, in its words.
     """
+    from agent_runtimes.memory.config import on_datalayer_runtime
+
+    if isinstance(token, Withheld):
+        # The turn's poster has no memory here: nothing read, nothing written.
+        _TURN.set(Rememberer(withheld=str(token)))
+        return
     identity = resolve_memory_identity()
     kind, uid = getattr(caller, "kind", ""), str(getattr(caller, "uid", "") or "")
     if kind == "local" or (kind == "person" and uid and uid == identity.user_uid):
         who = Rememberer(user_id=identity.user_id, token=token)
+    elif kind == "person" and uid and not token and on_datalayer_runtime():
+        # On Datalayer their memories are kept with their own token: with
+        # none, nothing is kept — never under the runtime's owner, whose
+        # token is the runtime's own.
+        who = Rememberer(withheld=NO_OPENER_TOKEN)
     elif kind in ("person", "host") and uid:
         # A host's person is that person, through a host.
         who = Rememberer(user_id=uid, token=token)
@@ -232,24 +287,39 @@ def agent_memory(
     }
 
 
-def app_memory(key: str, user_id: str) -> Mem0Backend:
+def app_memory(  # nosec B107 - an empty token says there is none
+    key: str, user_id: str, token: Union[str, Callable[[], str]] = ""
+) -> BaseMemoryBackend:
     """The memories kept under a key for a person.
 
-    `MemoryNotKept` when this runtime has no mem0 to reach them with.
+    On a Datalayer runtime, the runtimes service's (`DatalayerMemory`), asked
+    with ``token`` — the bearer of whoever opened the session, or what reads
+    it at each call, for memories kept open from one turn to the next — else
+    the runtime's own (its owner's): the service decides whose they are from
+    the token, and the runtime holds no credential of the memory database.
+    Anywhere else, mem0's; `MemoryNotKept` when mem0 is not installed.
     """
+    from agent_runtimes.memory.config import on_datalayer_runtime
+
+    if on_datalayer_runtime():
+        from agent_runtimes.memory.datalayer_backend import DatalayerMemory
+        from agent_runtimes.models import offered
+
+        def bearer() -> str:
+            said = token() if callable(token) else token
+            return said or offered.inference_token() or ""
+
+        return DatalayerMemory(agent_id=key, token=bearer)
     try:
         import mem0  # noqa: F401
     except ImportError:
         raise MemoryNotKept(
             "This runtime keeps no memories: mem0 is not installed on it."
         ) from None
-    from agent_runtimes.memory.config import on_datalayer_runtime
-
     return Mem0Backend(
         user_id=user_id,
         agent_id=key,
         config=lambda: resolve_mem0_config(user_id=user_id, agent_id=key),
-        infer=not on_datalayer_runtime(),
     )
 
 
@@ -268,13 +338,15 @@ class AgentMemory(BaseMemoryBackend):
     def __init__(self, key: str):
         """Remember under ``key``, the agent's: ``app:<its uid>``."""
         self.key = key
-        self._open: "OrderedDict[Tuple[str, str], Mem0Backend]" = OrderedDict()
+        self._open: "OrderedDict[Tuple[str, str], BaseMemoryBackend]" = OrderedDict()
 
-    def _store(self, user_id: str, key: str) -> Mem0Backend:
+    def _store(self, user_id: str, key: str) -> BaseMemoryBackend:
         """The person's memories of one agent, kept open for the next turn."""
         held = self._open.get((user_id, key))
         if held is None:
-            held = app_memory(key, user_id)
+            # The token is the turn's, read at each call: a token kept from
+            # the first turn would expire, or have been signed out since.
+            held = app_memory(key, user_id, lambda: rememberer().token)
             self._open[(user_id, key)] = held
             while len(self._open) > KEPT_OPEN:
                 self._open.popitem(last=False)
@@ -300,18 +372,29 @@ class AgentMemory(BaseMemoryBackend):
         return who.shared
 
     async def add(
-        self, messages: list[dict], metadata: dict[str, Any] | None = None
+        self,
+        messages: list[dict],
+        metadata: dict[str, Any] | None = None,
+        *,
+        session: str,
     ) -> None:
-        """Keep what it learned under its own key, for the person of the turn."""
-        await self._store(self._who().user_id, self.key).add(messages, metadata)
+        """Keep what it learned under its own key, for the person of the turn, in its session."""
+        await self._store(self._who().user_id, self.key).add(
+            messages, metadata, session=session
+        )
 
-    async def search(self, query: str, limit: int = 10) -> list[dict[str, Any]]:
-        """Find its own first, then what the agents allowed remember of the person."""
+    async def search(
+        self, query: str, limit: int = 10, *, session: str | None
+    ) -> list[dict[str, Any]]:
+        """Find its own of the session first, then what the agents allowed remember of the person."""
         who = self._who()
-        found = await self._store(who.user_id, self.key).search(query, limit=limit)
+        found = await self._store(who.user_id, self.key).search(
+            query, limit=limit, session=session
+        )
         for source in await self.readable():
+            # Another agent's memories are of its own sessions, never this one.
             for entry in await self._store(who.user_id, source).search(
-                query, limit=limit
+                query, limit=limit, session=None
             ):
                 found.append(
                     {
@@ -321,15 +404,41 @@ class AgentMemory(BaseMemoryBackend):
                 )
         return found
 
-    async def list_all(self, limit: int = 50) -> list[dict[str, Any]]:
-        """List what it remembers of the person of the turn, newest first."""
-        return await self._store(self._who().user_id, self.key).list_all(limit=limit)
+    async def list_all(
+        self, limit: int = 50, *, session: str | None = None
+    ) -> list[dict[str, Any]]:
+        """List what it remembers of the person of the turn (in a session), newest first."""
+        return await self._store(self._who().user_id, self.key).list_all(
+            limit=limit, session=session
+        )
+
+    async def forget(self, memory_id: str) -> bool:
+        """Forget one memory it keeps of the person of the turn; False when it is not theirs."""
+        store: Any = self._store(self._who().user_id, self.key)
+        return bool(await store.forget(memory_id))
+
+    async def forget_all(self, batch: int = 500, *, session: str | None = None) -> int:
+        """Forget what it remembers of the person of the turn (in a session); answers how many."""
+        store: Any = self._store(self._who().user_id, self.key)
+        return int(await store.forget_all(batch, session=session))
 
     async def close(self) -> None:
         """Let go of the stores it kept open."""
         self._open.clear()
 
 
-def app_memory_capability(key: str) -> MemoryCapability:
-    """The memory of the agent an agent extends: per person, shared as they allow."""
-    return MemoryCapability(backend=AgentMemory(key), agent_id=key, withheld=withheld)
+def app_memory_capability(key: str, register_as: str) -> MemoryCapability:
+    """The memory of the agent an agent extends: per person, shared as they allow.
+
+    ``register_as`` is the agent's name on this runtime: what the memory
+    routes (the memory skills) and a session paused look its memory up by —
+    never its key, which names where its memories are kept.
+    """
+    register_as = str(register_as or "").strip()
+    if not register_as:
+        raise ValueError(
+            "An agent's memory is looked up by its name on this runtime: none was given."
+        )
+    return MemoryCapability(
+        backend=AgentMemory(key), agent_id=register_as, withheld=withheld
+    )

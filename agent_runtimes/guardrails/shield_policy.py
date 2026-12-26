@@ -309,7 +309,7 @@ def deployment_said(
     is the deployment's limit of so many credits a day, held here for this
     session, which its keeper holds across the day — so the person reads why
     this session stops while the deployment's computer runs on, and the
-    owner what to raise under Ship.
+    owner what to raise under Deploy.
     """
     sentence = str(decision.sentence)
     if spend_limit <= 0 or decision.rule != "spend" or decision.scope != "team":
@@ -329,7 +329,7 @@ def deployment_said(
     )
     return said.replace(
         "a wider spend limit or a person's word would let it go on",
-        "the owner raising the limit under Ship, or a person's word, would let it go on",
+        "the owner raising the limit under Deploy, or a person's word, would let it go on",
         1,
     )
 

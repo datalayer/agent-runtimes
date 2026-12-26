@@ -107,14 +107,23 @@ def get_identity_env() -> dict[str, str]:
     - google -> GOOGLE_ACCESS_TOKEN
     - microsoft -> AZURE_ACCESS_TOKEN
 
+    While the turn runs code, the handle of its code run too
+    (``AGENT_RUNTIMES_CODE_RUN``): what a skill's script sends back to the
+    runtime so that its call is taken for this run's and no other's.
+
     Returns:
         Dictionary of environment variable names to token values.
     """
+    env: dict[str, str] = {}
+    # Lazily: the enforcement imports half the runtime, this module nothing.
+    from agent_runtimes.agents.enforcement import CODE_RUN_ENV, code_run_handle
+
+    handle = code_run_handle()
+    if handle:
+        env[CODE_RUN_ENV] = handle
     identities = get_request_identities()
     if not identities:
-        return {}
-
-    env: dict[str, str] = {}
+        return env
 
     # Map provider names to environment variable names
     provider_env_map = {

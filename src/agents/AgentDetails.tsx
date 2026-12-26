@@ -27,7 +27,7 @@ import {
   Spinner,
   ToggleSwitch,
 } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { AiAgentIcon } from '@datalayer/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { ContextPanel } from '../context/ContextPanel';
@@ -499,15 +499,15 @@ export function AgentDetails({
       {/* Content */}
       <Box p={padded ? 3 : 0} display="flex" flexDirection="column" gap={4}>
         {/* Agent Info Section */}
-        <Box
+        <Card
+          border
+          shadow="none"
+          variant="subtle"
           display="flex"
+          flexDirection="row"
           alignItems="center"
           gap={3}
           p={3}
-          bg="canvas.subtle"
-          borderRadius={2}
-          border="1px solid"
-          borderColor="border.default"
         >
           <Box p={2} bg="accent.subtle" borderRadius={2}>
             {icon ? (
@@ -531,7 +531,7 @@ export function AgentDetails({
               <Text sx={{ fontSize: 0, color: 'fg.muted' }}>ID: {agentId}</Text>
             )}
           </Box>
-        </Box>
+        </Card>
 
         {/* What the host knows: spec, model, where it runs */}
         {summary &&
@@ -552,12 +552,11 @@ export function AgentDetails({
               >
                 Agent
               </Heading>
-              <Box
+              <Card
+                border
+                shadow="none"
+                variant="subtle"
                 p={3}
-                bg="canvas.subtle"
-                borderRadius={2}
-                border="1px solid"
-                borderColor="border.default"
                 display="flex"
                 flexDirection="column"
                 gap={1}
@@ -599,7 +598,7 @@ export function AgentDetails({
                     </Box>
                   </Box>
                 )}
-              </Box>
+              </Card>
             </Box>
           )}
 
@@ -618,13 +617,7 @@ export function AgentDetails({
               >
                 Connection
               </Heading>
-              <Box
-                p={3}
-                bg="canvas.subtle"
-                borderRadius={2}
-                border="1px solid"
-                borderColor="border.default"
-              >
+              <Card border shadow="none" variant="subtle" p={3}>
                 <Box display="flex" alignItems="center" gap={2}>
                   <Label variant="accent" size="small">
                     {protocol.toUpperCase().replace(/-/g, ' ')}
@@ -639,7 +632,7 @@ export function AgentDetails({
                     {url}
                   </Text>
                 </Box>
-              </Box>
+              </Card>
             </Box>
           </>
         )}
@@ -659,13 +652,7 @@ export function AgentDetails({
               >
                 Agentspec
               </Heading>
-              <Box
-                p={3}
-                bg="canvas.subtle"
-                borderRadius={2}
-                border="1px solid"
-                borderColor="border.default"
-              >
+              <Card border shadow="none" variant="subtle" p={3}>
                 {specLoading ? (
                   <Box display="flex" alignItems="center" gap={2}>
                     <Spinner size="small" />
@@ -772,12 +759,10 @@ export function AgentDetails({
                           System Prompt
                         </Text>
                       </Box>
-                      <Box
+                      <Card
+                        border
+                        shadow="none"
                         p={2}
-                        bg="canvas.default"
-                        borderRadius={2}
-                        border="1px solid"
-                        borderColor="border.default"
                         maxHeight={200}
                         overflow="auto"
                       >
@@ -792,7 +777,7 @@ export function AgentDetails({
                         >
                           {agentSpec.system_prompt}
                         </Text>
-                      </Box>
+                      </Card>
                     </Box>
 
                     {/* Codemode Addon System Prompt */}
@@ -819,12 +804,10 @@ export function AgentDetails({
                             </Label>
                           )}
                         </Box>
-                        <Box
+                        <Card
+                          border
+                          shadow="none"
                           p={2}
-                          bg="canvas.default"
-                          borderRadius={2}
-                          border="1px solid"
-                          borderColor="border.default"
                           maxHeight={200}
                           overflow="auto"
                         >
@@ -839,7 +822,7 @@ export function AgentDetails({
                           >
                             {agentSpec.system_prompt_codemode_addons}
                           </Text>
-                        </Box>
+                        </Card>
                       </Box>
                     )}
                   </Box>
@@ -848,7 +831,7 @@ export function AgentDetails({
                     No agent spec available
                   </Text>
                 )}
-              </Box>
+              </Card>
             </Box>
 
             {/* Code Sandbox Section */}
@@ -865,13 +848,7 @@ export function AgentDetails({
                 >
                   Code Sandbox
                 </Heading>
-                <Box
-                  p={3}
-                  bg="canvas.subtle"
-                  borderRadius={2}
-                  border="1px solid"
-                  borderColor="border.default"
-                >
+                <Card border shadow="none" variant="subtle" p={3}>
                   <Box display="flex" flexDirection="column" gap={2}>
                     {/* Variant */}
                     <Box display="flex" alignItems="center" gap={2}>
@@ -1081,7 +1058,7 @@ export function AgentDetails({
                       </Box>
                     )}
                   </Box>
-                </Box>
+                </Card>
               </Box>
             )}
 
@@ -1098,13 +1075,7 @@ export function AgentDetails({
               >
                 Config MCP Servers
               </Heading>
-              <Box
-                p={3}
-                bg="canvas.subtle"
-                borderRadius={2}
-                border="1px solid"
-                borderColor="border.default"
-              >
+              <Card border shadow="none" variant="subtle" p={3}>
                 {!hasMcpLiveData && mcpLoading ? (
                   <Box display="flex" alignItems="center" gap={2}>
                     <Spinner size="small" />
@@ -1202,7 +1173,7 @@ export function AgentDetails({
                     Failed to load MCP status
                   </Text>
                 )}
-              </Box>
+              </Card>
             </Box>
 
             {/* Codemode Section */}
@@ -1218,13 +1189,7 @@ export function AgentDetails({
               >
                 Codemode
               </Heading>
-              <Box
-                p={3}
-                bg="canvas.subtle"
-                borderRadius={2}
-                border="1px solid"
-                borderColor="border.default"
-              >
+              <Card border shadow="none" variant="subtle" p={3}>
                 {!hasCodemodeLiveData && codemodeLoading ? (
                   <Box display="flex" alignItems="center" gap={2}>
                     <Spinner size="small" />
@@ -1273,15 +1238,13 @@ export function AgentDetails({
 
                     {/* Sandbox Status */}
                     {codemodeStatus.sandbox && (
-                      <Box
+                      <Card
+                        border
+                        shadow="none"
                         display="flex"
                         flexDirection="column"
                         gap={2}
                         p={2}
-                        bg="canvas.default"
-                        borderRadius={2}
-                        border="1px solid"
-                        borderColor="border.default"
                       >
                         <Box display="flex" alignItems="center" gap={2}>
                           <CodeIcon size={16} />
@@ -1512,7 +1475,7 @@ export function AgentDetails({
                             </Box>
                           )}
                         </Box>
-                      </Box>
+                      </Card>
                     )}
 
                     {/* Active Skills */}
@@ -1615,7 +1578,7 @@ export function AgentDetails({
                     Failed to load Codemode status
                   </Text>
                 )}
-              </Box>
+              </Card>
             </Box>
 
             {/* Unified Context Panel - usage, distribution, and history */}
@@ -1663,19 +1626,13 @@ export function AgentDetails({
                     Download
                   </Button>
                 </Box>
-                <Box
-                  p={3}
-                  bg="canvas.subtle"
-                  borderRadius={2}
-                  border="1px solid"
-                  borderColor="border.default"
-                >
+                <Card border shadow="none" variant="subtle" p={3}>
                   <ContextInspector
                     agentId={agentId}
                     apiBase={apiBase}
                     liveData={resolvedFullContext}
                   />
-                </Box>
+                </Card>
               </Box>
             )}
 

@@ -22,6 +22,8 @@ import {
   isAddress,
   parseAddress,
   RuntimeRefusal,
+  sessionIsWritable,
+  sessionSharedLevelOf,
   sessionsPathOf,
 } from '../sessions';
 import { messagesOfExport } from '../thread';
@@ -172,6 +174,41 @@ describe('what the runtime answers', () => {
     ]);
     expect(messagesOfExport(null)).toEqual([]);
   });
+
+  it('keeps who wrote each person’s message of an export, by uid, and none for one kept before authors', () => {
+    const ada = {
+      kind: 'person',
+      uid: '01ADA',
+      name: 'Ada',
+      handle: 'ada',
+      emoji: '🦊',
+    };
+    const bob = { kind: 'person', uid: '01BOB', name: 'Bob', handle: null };
+    const asked = (content: string, metadata?: unknown) => ({
+      kind: 'request',
+      parts: [{ part_kind: 'user-prompt', content }],
+      ...(metadata === undefined ? {} : { metadata }),
+    });
+    const said = messagesOfExport([
+      asked('Tea?', { author: bob }),
+      {
+        kind: 'response',
+        parts: [{ part_kind: 'text', content: 'Earl Grey.' }],
+        metadata: { author: ada },
+      },
+      asked('Milk?', { id: 'u2', author: ada }),
+      asked('Sugar?'),
+      asked('Lemon?', { author: { uid: '01X' } }),
+    ]);
+    expect(said.map(m => [m.role, m.author?.uid ?? m.author])).toEqual([
+      ['user', '01BOB'],
+      ['assistant', undefined],
+      ['user', '01ADA'],
+      ['user', null],
+      ['user', null],
+    ]);
+    expect(said[2].author).toEqual(ada);
+  });
 });
 
 describe('an agent’s sessions client', () => {
@@ -302,6 +339,241 @@ describe('an agent’s sessions client', () => {
     });
     await expect(unknown.list()).rejects.toThrow(
       "The agent's uid is not known yet",
+    );
+  });
+});
+
+describe('everyone’s sessions, for the agent’s owner', () => {
+  const client = (fetcher: typeof fetch) =>
+    agentSessionsClient({
+      baseUrl: 'https://r/agent-runtimes/rt',
+      agentUid: AGENT,
+      getAccessToken: () => 'tok',
+      fetch: fetcher,
+    });
+
+  it('lists every person’s with whose it is, and reads another’s the owner may join', async () => {
+    const { asked, fetcher } = fakeFetch({
+      '/sessions?everyone=true': {
+        sessions: [
+          { ...ROW, owner_uid: '01jq', yours: true },
+          {
+            ...ROW,
+            session_uid: FORKED,
+            address: `${AGENT}:${FORKED}`,
+            scope: 'bob',
+            owner_uid: 'bob',
+            yours: false,
+            joinable: true,
+          },
+        ],
+      },
+      [`/sessions/${FORKED}/conversation`]: {
+        ...EXPORT,
+        session_uid: FORKED,
+        owner_uid: 'bob',
+        joinable: true,
+      },
+      [`/sessions/${FORKED}/messages`]: {
+        uid: FORKED,
+        address: `${AGENT}:${FORKED}`,
+        messages: [
+          {
+            id: 'm1',
+            role: 'user',
+            content: 'Hi',
+            name: 'Bob',
+            author: {
+              kind: 'person',
+              uid: 'bob',
+              name: 'Bob',
+              handle: 'bob',
+              emoji: '🐢',
+            },
+          },
+          { id: 'm2', role: 'assistant', content: 'Hello Bob' },
+          {
+            id: 'm3',
+            role: 'user',
+            content: 'Joining',
+            name: 'Ada',
+            author: { kind: 'person', uid: 'ada', name: 'Ada', handle: null },
+          },
+          { id: 'm4', role: 'user', content: 'Before authors', author: null },
+        ],
+        owner_uid: 'bob',
+        joinable: true,
+      },
+      [`/sessions/${SESSION}/messages`]: {
+        uid: SESSION,
+        address: `${AGENT}:${SESSION}`,
+        messages: [],
+        owner_can_read: true,
+      },
+    });
+    const sessions = client(fetcher);
+    const listed = await sessions.list({ everyone: true });
+    expect(
+      listed.map(one => [
+        one.sessionUid,
+        one.ownerUid,
+        one.yours,
+        one.joinable,
+      ]),
+    ).toEqual([
+      [SESSION, '01jq', true, undefined],
+      [FORKED, 'bob', false, true],
+    ]);
+    expect(await sessions.exportConversation(FORKED)).toMatchObject({
+      owner_uid: 'bob',
+      joinable: true,
+    });
+    const read = await sessions.thread(FORKED);
+    expect(read).toMatchObject({
+      uid: FORKED,
+      ownerUid: 'bob',
+      joinable: true,
+    });
+    expect(read).not.toHaveProperty('readonly');
+    expect(read.messages.map(one => [one.id, one.author])).toEqual([
+      [
+        'm1',
+        { kind: 'person', uid: 'bob', name: 'Bob', handle: 'bob', emoji: '🐢' },
+      ],
+      ['m2', undefined],
+      // Ada's, stamped before emojis: none.
+      [
+        'm3',
+        { kind: 'person', uid: 'ada', name: 'Ada', handle: null, emoji: '' },
+      ],
+      ['m4', null],
+    ]);
+    expect(await sessions.thread(SESSION)).toMatchObject({
+      ownerCanRead: true,
+    });
+    const base = `https://r/agent-runtimes/rt/api/v1/agents/${AGENT}/sessions`;
+    expect(asked[0].url).toBe(`${base}?everyone=true`);
+  });
+
+  it('says a session shared with the caller, and who shared it', async () => {
+    const shared = {
+      ...ROW,
+      session_uid: FORKED,
+      address: `${AGENT}:${FORKED}`,
+      owner_uid: 'bob',
+      yours: false,
+      joinable: true,
+      shared: true,
+      shared_by_uid: 'carol',
+    };
+    expect(agentSessionInfoOf(shared)).toMatchObject({
+      ownerUid: 'bob',
+      joinable: true,
+      shared: true,
+      sharedByUid: 'carol',
+    });
+    expect(agentSessionInfoOf(ROW)).not.toHaveProperty('shared');
+    expect(agentSessionInfoOf(ROW)).not.toHaveProperty('sharedByUid');
+    const { fetcher } = fakeFetch({
+      [`/sessions/${FORKED}/messages`]: {
+        uid: FORKED,
+        address: `${AGENT}:${FORKED}`,
+        messages: [],
+        owner_uid: 'bob',
+        joinable: true,
+        shared: true,
+        shared_by_uid: 'carol',
+      },
+      [`/sessions/${FORKED}/conversation`]: {
+        ...EXPORT,
+        session_uid: FORKED,
+        owner_uid: 'bob',
+        joinable: true,
+        shared: true,
+        shared_by_uid: 'carol',
+      },
+    });
+    const sessions = client(fetcher);
+    expect(await sessions.thread(FORKED)).toMatchObject({
+      ownerUid: 'bob',
+      joinable: true,
+      shared: true,
+      sharedByUid: 'carol',
+    });
+    expect(await sessions.exportConversation(FORKED)).toMatchObject({
+      shared: true,
+      shared_by_uid: 'carol',
+    });
+  });
+
+  it('says the level a session is shared at, and that only one shared to be written in is', async () => {
+    const shared = {
+      ...ROW,
+      owner_uid: 'bob',
+      yours: false,
+      joinable: true,
+      shared: true,
+      shared_by_uid: 'carol',
+    };
+    expect(
+      agentSessionInfoOf({ ...shared, shared_level: 'view' }).sharedLevel,
+    ).toBe('view');
+    expect(
+      agentSessionInfoOf({ ...shared, shared_level: 'execute' }).sharedLevel,
+    ).toBe('execute');
+    // A level that is none is not said, and such a session is read, not written in.
+    for (const level of [undefined, '', 'update', 'EXECUTE', true]) {
+      const info = agentSessionInfoOf({ ...shared, shared_level: level });
+      expect(info).not.toHaveProperty('sharedLevel');
+      expect(sessionIsWritable(info)).toBe(false);
+    }
+    expect(sessionSharedLevelOf('view')).toBe('view');
+    expect(sessionSharedLevelOf('update')).toBeUndefined();
+    expect(sessionIsWritable({ shared: true, sharedLevel: 'view' })).toBe(
+      false,
+    );
+    expect(sessionIsWritable({ shared: true, sharedLevel: 'execute' })).toBe(
+      true,
+    );
+    // The caller's own, and one the agent's owner joins, are written in.
+    expect(sessionIsWritable(agentSessionInfoOf(ROW))).toBe(true);
+    expect(sessionIsWritable({})).toBe(true);
+    const { fetcher } = fakeFetch({
+      [`/sessions/${FORKED}/messages`]: {
+        uid: FORKED,
+        address: `${AGENT}:${FORKED}`,
+        messages: [],
+        owner_uid: 'bob',
+        joinable: true,
+        shared: true,
+        shared_by_uid: 'carol',
+        shared_level: 'view',
+      },
+      [`/sessions/${FORKED}/conversation`]: {
+        ...EXPORT,
+        session_uid: FORKED,
+        shared: true,
+        shared_by_uid: 'carol',
+        shared_level: 'view',
+      },
+    });
+    const sessions = client(fetcher);
+    expect((await sessions.thread(FORKED)).sharedLevel).toBe('view');
+    expect((await sessions.exportConversation(FORKED)).shared_level).toBe(
+      'view',
+    );
+  });
+
+  it('says a session of the agent’s owner’s, and refuses a list that does not say whose', async () => {
+    expect(
+      agentSessionInfoOf({ ...ROW, owner_can_read: true }).ownerCanRead,
+    ).toBe(true);
+    expect(agentSessionInfoOf(ROW)).not.toHaveProperty('joinable');
+    const { fetcher } = fakeFetch({
+      '/sessions?everyone=true': { sessions: [ROW] },
+    });
+    await expect(client(fetcher).list({ everyone: true })).rejects.toThrow(
+      'without saying whose',
     );
   });
 });

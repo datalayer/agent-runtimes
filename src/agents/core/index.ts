@@ -630,6 +630,18 @@ export type AgentChatComposerProps = {
   workspace: AgentWorkspaceContext;
   /** The standard composer's props, fully assembled by the chat view. */
   composer: import('../../chat/prompt/InputPrompt').InputPromptProps;
+  /**
+   * The composer stands elsewhere for now (`composer.container`: the
+   * floating assistant's balloon): what the chat says in its place, and the
+   * way to bring it back. Nothing is said in place of a composer that
+   * floated over the page (`inPlace` false): it left no gap.
+   */
+  lent?: {
+    says: string;
+    back: string;
+    onBack: () => void;
+    inPlace: boolean;
+  };
 };
 
 export type ChatComposerContribution = {
@@ -826,6 +838,10 @@ export type ChatSuggestionItem = {
    * its name, those without one first — an agent's starter's category.
    */
   group?: string;
+  /** What it does, in a line: with it or an icon, the empty chat offers a larger choice than a chip. */
+  description?: string;
+  /** Its icon, an octicon. */
+  Icon?: ComponentType<{ size?: number }>;
 };
 
 /**
@@ -838,6 +854,8 @@ export type ChatSuggestionContribution = {
   /** Stable id, for the registry and the graph. */
   id: string;
   suggestions: ChatSuggestionItem[];
+  /** The same in the language the chat speaks, read in place of `suggestions` when given. */
+  suggestionsIn?: (language: string) => ChatSuggestionItem[];
 };
 
 export const AgentChatSuggestion =
@@ -941,6 +959,13 @@ export type AgentChatExtrasValue = {
    */
   agentToolBundles?: string[];
   /**
+   * The tools an embedded agent offers, as its owner decided on the
+   * server (`@datalayer/reactor/embed`): the chat hands its agent, and
+   * registers through WebMCP, only what the policy lists. Left out, every
+   * tool is offered as it says itself.
+   */
+  toolPolicy?: import('@datalayer/reactor/embed').EmbedToolPolicy;
+  /**
    * Take the composer off the screen, live.
    *
    * The chat plugin's `hidePrompt` is configuration — set once when the
@@ -951,6 +976,13 @@ export type AgentChatExtrasValue = {
    * and losing the notebook the visitor was just working in.
    */
   hidePrompt?: boolean;
+  /**
+   * What the composer's paper clip takes: an agent's own
+   * (`interface.uploads`), contributed by its composer plugin; `null` when it
+   * takes none there (its page asks for its files). The default kinds
+   * (`DEFAULT_UPLOADS`) unless said.
+   */
+  uploads?: import('../../types/agentspecs').AgentUploadsSpec | null;
   /**
    * Whether the composer draws its usage band — context, session, turn.
    * True unless a host says otherwise: a public page turns the counters off,
@@ -1320,6 +1352,14 @@ export const AgentSlots = {
    */
   chatHeaderEnd: 'agent.chatHeader.end',
   /**
+   * A button in the chat's title bar that acts in the conversation: it stands
+   * among the chat's own and stays on the bar however narrow it is (pinned,
+   * never in its "…" menu), so it draws itself as an icon alone there. It
+   * speaks as the person through the chat it stands in (`useToolCardSend`,
+   * `useToolCardBusy`), as a card does.
+   */
+  chatHeaderAction: 'agent.chatHeader.action',
+  /**
    * Above the conversation, under the chat's title bar: a band, as the
    * anonymous preview's box stands (the `banner` placement of an agent's UI:
    * *Link LinkedIn in Settings*). Empty, nothing drawn.
@@ -1622,6 +1662,33 @@ export type ChatTurnContribution = {
    * floating assistant.
    */
   presence: ReadonlySignal<PresenceState>;
+  /**
+   * The chat's composer, lent to whoever shows it away from the chat: the
+   * floating assistant's open balloon. One composer, one draft, one set of
+   * attached files — the chat view's own, standing elsewhere for a while.
+   * Absent when the contributor has no composer to lend.
+   */
+  composer?: ChatComposerLoan;
+};
+
+/**
+ * The chat's composer, lent: the chat view says whether it has one
+ * (`offered`), a borrower gives the element it should stand in (`lend`),
+ * and the chat view mounts it there in place of its own place until the
+ * borrower gives it back (`lend(null)`). The chat may ask for it back
+ * (`recall`): the borrower then closes what held it.
+ */
+export type ChatComposerLoan = {
+  /** The chat has a composer on screen to lend. */
+  offered: ReadonlySignal<boolean>;
+  /** Where the composer stands while lent; `null` in its own place. */
+  host: ReadonlySignal<HTMLElement | null>;
+  /** Mount the composer in this element; `null` gives it back. */
+  lend: (host: HTMLElement | null) => void;
+  /** Counts each time the chat asked for its composer back. */
+  recalled: ReadonlySignal<number>;
+  /** The chat asks for its composer back: the borrower closes. */
+  recall: () => void;
 };
 
 export const AgentChatTurn =

@@ -4,7 +4,7 @@
  */
 
 /**
- * A shipped agent's page opens on the conversation its runtime's agent
+ * A deployed agent's page opens on the conversation its runtime's agent
  * holds: a turn a personal agent asked over PAP is drawn without what the
  * runtime told the agent before it.
  */
@@ -54,6 +54,37 @@ describe('a conversation drawn from the agent it is held by', () => {
     expect(() =>
       drawn([{ role: 'user', content: '<asked-for>Asked over PAP by…' }]),
     ).toThrow(/never closes/);
+  });
+
+  it("keeps who wrote each person's message, and none on an answer", () => {
+    const messages = extractChatMessagesFromFullContext({
+      messages: [
+        {
+          role: 'user',
+          content: 'Is the jacket in stock?',
+          author: {
+            kind: 'person',
+            uid: 'bob',
+            name: 'Bob',
+            handle: 'bob',
+            emoji: '🐢',
+          },
+        },
+        { role: 'assistant', content: 'Yes.' },
+        {
+          role: 'user',
+          content: 'Joining to help.',
+          author: { kind: 'person', uid: 'ada', name: 'Ada', handle: null },
+        },
+        { role: 'user', content: 'Said before authors.', author: null },
+      ],
+    });
+    expect(messages.map(one => one.author)).toEqual([
+      { kind: 'person', uid: 'bob', name: 'Bob', handle: 'bob', emoji: '🐢' },
+      undefined,
+      { kind: 'person', uid: 'ada', name: 'Ada', handle: null, emoji: '' },
+      null,
+    ]);
   });
 
   it('leaves system messages out', () => {

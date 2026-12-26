@@ -57,6 +57,21 @@ describe('Runtimes API', () => {
     expect(result.memories).toHaveLength(1);
   });
 
+  it("lists one session's memories by its ULID", async () => {
+    vi.mocked(requestDatalayerAPI).mockResolvedValue({
+      success: true,
+      count: 0,
+      memories: [],
+    });
+    await runtimes.listRuntimeMemories(MOCK_JWT_TOKEN, {
+      sessionId: '01KS0000000000000000000001',
+    });
+    const call = vi.mocked(requestDatalayerAPI).mock.calls.at(-1)?.[0] as any;
+    expect(String(call?.url || '')).toContain(
+      'session_id=01KS0000000000000000000001',
+    );
+  });
+
   it('forgets one memory of the caller by its id', async () => {
     vi.mocked(requestDatalayerAPI).mockResolvedValue({
       success: true,
@@ -154,5 +169,67 @@ describe('Runtimes API', () => {
     await expect(
       runtimes.allowRuntimeMemoryShare(MOCK_JWT_TOKEN, ' ', 'app:01B'),
     ).rejects.toThrow();
+  });
+  it('pauses with the body the Operator reads: mode, why, agentspec', async () => {
+    const answer = {
+      success: true,
+      message: 'Runtime rt-1 is pausing.',
+      runtime_object: 'runtime-rt-1',
+      runtime_uid: 'rt-1',
+      phase: 'pausing',
+    };
+    vi.mocked(requestDatalayerAPI).mockResolvedValue(answer);
+
+    const result = await runtimes.pauseRuntime(
+      MOCK_JWT_TOKEN,
+      'rt-1',
+      'https://runtimes.example',
+      { mode: 'criu', why: 'before the upgrade' },
+    );
+
+    expect(requestDatalayerAPI).toHaveBeenCalledWith({
+      url: 'https://runtimes.example/api/runtimes/v1/runtimes/rt-1/pause',
+      method: 'POST',
+      token: MOCK_JWT_TOKEN,
+      body: { mode: 'criu', why: 'before the upgrade' },
+    });
+    expect(result.phase).toBe('pausing');
+  });
+
+  it('resumes with the body the Operator reads, and none when nothing is given', async () => {
+    vi.mocked(requestDatalayerAPI).mockResolvedValue({
+      success: true,
+      message: 'Runtime rt-1 is resuming.',
+      runtime_object: 'runtime-rt-1',
+      runtime_uid: 'rt-2',
+      phase: 'resuming',
+    });
+
+    await runtimes.resumeRuntime(
+      MOCK_JWT_TOKEN,
+      'rt-1',
+      'https://runtimes.example',
+      {
+        credits_limit: 5,
+        environment_name: 'ai-agents-env',
+      },
+    );
+    expect(requestDatalayerAPI).toHaveBeenLastCalledWith({
+      url: 'https://runtimes.example/api/runtimes/v1/runtimes/rt-1/resume',
+      method: 'POST',
+      token: MOCK_JWT_TOKEN,
+      body: { credits_limit: 5, environment_name: 'ai-agents-env' },
+    });
+
+    await runtimes.resumeRuntime(
+      MOCK_JWT_TOKEN,
+      'rt-1',
+      'https://runtimes.example',
+    );
+    expect(requestDatalayerAPI).toHaveBeenLastCalledWith({
+      url: 'https://runtimes.example/api/runtimes/v1/runtimes/rt-1/resume',
+      method: 'POST',
+      token: MOCK_JWT_TOKEN,
+    });
   });
 });

@@ -198,7 +198,7 @@ class AgentRuntimesExtensionApp(ExtensionAppJinjaMixin, ExtensionApp):
         )
 
         about = Unicode(
-            "AI Agents for Data Analysis",
+            "Collaborative AI agents for teams",
             config=True,
             help=("About brand."),
         )

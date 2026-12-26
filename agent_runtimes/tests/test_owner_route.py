@@ -501,7 +501,7 @@ def _run_of(agent_id: str) -> Any:
     """A run whose code is running, as the enforcement keeps it: its rules name its agent."""
     from types import SimpleNamespace
 
-    return SimpleNamespace(rules=SimpleNamespace(agent_id=agent_id))
+    return SimpleNamespace(agent_id=agent_id, rules=SimpleNamespace(agent_id=agent_id))
 
 
 @pytest.mark.parametrize(

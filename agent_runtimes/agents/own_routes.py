@@ -6,7 +6,8 @@
 Two gates, one in front of the other:
 
 - :class:`OwnRoutesOnly` says *which* routes a runtime that serves a
-  deployment answers from outside: the agent's own (:func:`path_answered`),
+  deployment answers from outside to anybody but its owner (who reaches
+  every route, the runtime's page being theirs): the agent's own (:func:`path_answered`),
   its sessions, its chat, its page's plugins and files, an agent over A2A, the
   chat's reads of its models, health. Making, configuring, listing or deleting
   agents, MCP servers, the sandbox and the monitoring stream are the pod's own.
@@ -28,6 +29,7 @@ from typing import Any, Callable, Mapping, Optional
 
 __all__ = [
     "ACCESS_MODE_ENV",
+    "PROOF_KIND_SCOPE_KEY",
     "NOT_PROVEN",
     "OWN_PROOF_ROUTES",
     "PUBLIC_ROUTES",
@@ -54,6 +56,7 @@ _NOT_THE_APPLICATIONS = (
     "/api/v1/agents/build",
     "/api/v1/agents/eject",
     "/api/v1/agents/owner-secrets",
+    "/api/v1/agents/contexts",
 )
 
 #: Where an agent is served over A2A: its own when it runs an agent.
@@ -99,6 +102,48 @@ def sandbox_may_publish(method: str, path: str) -> bool:
         and publication_place_refusal() is None
         and code_is_running()
     )
+
+
+#: An agent's memory, as the memory skills reach it from the sandbox
+#: (`routes.agents`).
+_AGENT_MEMORY = re.compile(
+    r"^/api/v1/runtime-agents/[^/]+/memory(?:/search|/[^/]+)?/?$"
+)
+
+
+def sandbox_may_remember(scope: Any) -> bool:
+    """Whether a call is a memory skill's script, of a code run under way.
+
+    A skill's call (`callers.is_a_skills_call`: the loopback, passed on by no
+    proxy, made by no browser) to an agent's memory, that presents the handle
+    of a run whose code is running (`enforcement.code_run_of`) and nothing
+    else: no credential — what the sandbox holds, its Jupyter token, opens
+    nothing here — and no pod secret, which is the companion's to say. The
+    route acts in that run's turn (its session, whoever it remembers for), so
+    a visitor's turn reaches the visitor's memories and never the owner's.
+    """
+    from agent_runtimes.agents.callers import (
+        CODE_RUN_HEADER,
+        POD_SECRET_HEADER,
+        credential_of,
+        headers_of,
+        is_a_skills_call,
+    )
+    from agent_runtimes.agents.enforcement import code_run_of
+
+    path = scope.get("path") or ""
+    method = scope.get("method") or "GET"
+    if scope.get("type") != "http" or _AGENT_MEMORY.match(path) is None:
+        return False
+    if method not in ("GET", "POST", "DELETE"):
+        return False
+    headers = headers_of(scope)
+    host = (scope.get("client") or (None,))[0]
+    if not is_a_skills_call(method, path, host, headers):
+        return False
+    if POD_SECRET_HEADER.lower() in headers or credential_of(scope, headers):
+        return False
+    return code_run_of(headers.get(CODE_RUN_HEADER.lower(), "")) is not None
 
 
 #: What Amazon Bedrock AgentCore Runtime calls a runtime started for it at.
@@ -150,8 +195,9 @@ class OwnRoutesOnly:
     allocated with. Every other route — configuring it, its inference token,
     codemode, its sandbox and its websocket, making, changing, listing or
     deleting agents, MCP servers, skills, history, the monitoring stream —
-    answers 404 in a sentence, over HTTP and on a websocket's handshake alike.
-    The pod itself (`callers.is_the_pod`) is answered everywhere, and the
+    answers 404 in a sentence, over HTTP and on a websocket's handshake alike,
+    to anybody but its owner: a call that proves the runtime is its caller's
+    reaches every route. The pod itself (`callers.is_the_pod`) is answered everywhere, and the
     sandbox's tool calls through the MCP proxy from its loopback only while
     code the agent was let run is running (`enforcement.code_is_running`),
     each decided as a tool call of that run.
@@ -215,6 +261,9 @@ class OwnRoutesOnly:
             # A skill asking who the runtime runs for, or for its agent's
             # events (`routes.owner`): no credential reaches the sandbox.
             or (is_loopback(host) and sandbox_may_ask(method, scope["path"]))
+            # A memory skill reading or keeping what its turn remembers
+            # (`routes.agents`): the turn's own, in its session.
+            or sandbox_may_remember(scope)
             # Launched for a deployment, it is held here from its launch; the
             # one thing it still answers is the making of that deployment's
             # agent (`principal.agent_refused_here`, in the route).
@@ -225,6 +274,23 @@ class OwnRoutesOnly:
                 and scope["path"].rstrip("/") == "/api/v1/runtime-agents"
             )
         ):
+            await self.app(scope, receive, send)
+            return
+        # Its owner reaches every route of it, an always-on runtime's as any
+        # other's: the runtime's page (/agents/runtimes/<uid>) is theirs, its
+        # chat, notebook, terminal, sandbox and monitoring included (the user,
+        # 22 December 2026). Its owner, and nobody else: a person's own
+        # Datalayer token whose user is the runtime's owner, or its
+        # deployment's (`callers.proves_the_runtime`, kind ``owner``). Never
+        # what the runtime or its sandbox hold — the sandbox's Jupyter token,
+        # this process's token, a harness's handle, a skill's call, the pod's
+        # secret: code the agent runs reaches those, and must not reach
+        # every route through them. Anybody else keeps the agent's own
+        # routes, and `OwnersOnly` behind still checks the owner's routes.
+        from agent_runtimes.agents.callers import proves_the_runtime
+
+        proof = await proves_the_runtime(scope)
+        if proof.sufficient and proof.kind == "owner":
             await self.app(scope, receive, send)
             return
         refused = JSONResponse(
@@ -247,6 +313,11 @@ ACCESS_MODE_ENV = "AGENT_RUNTIMES_ACCESS_MODE"
 
 #: Where the lock says its mode in a request's scope, for the routes behind it.
 ACCESS_MODE_SCOPE_KEY = "agent_runtimes.access_mode"
+
+#: Where the lock says how a call proved the runtime is its caller's
+#: (`callers.Proof.kind`), for the routes behind it: ``""`` for a call that
+#: proved nothing and is served all the same (``log`` mode).
+PROOF_KIND_SCOPE_KEY = "agent_runtimes.proof_kind"
 
 #: The two modes, and the one a runtime starts in when the setting is not there.
 ACCESS_MODES = ("log", "enforce")
@@ -590,6 +661,8 @@ class OwnersOnly:
             return
         # What the routes behind read the lock's mode by (`callers.reads_the_sandbox_token`).
         scope[ACCESS_MODE_SCOPE_KEY] = self.mode
+        # Nothing proved yet; said below, by the lock alone.
+        scope[PROOF_KIND_SCOPE_KEY] = ""
         method = (
             "WS" if scope["type"] == "websocket" else (scope.get("method") or "GET")
         )
@@ -606,6 +679,8 @@ class OwnersOnly:
         )
 
         proof = await proves_the_runtime(scope)
+        # Set here and nowhere else: a caller cannot say its own proof.
+        scope[PROOF_KIND_SCOPE_KEY] = proof.kind if proof.sufficient else ""
         if proof.sufficient:
             await self.app(scope, receive, send)
             return

@@ -161,7 +161,7 @@ def start_local_agent_runtime(
 
     command = [
         "agent-runtimes",
-        "serve",
+        "run",
         f"local:{agent_spec_id}",
         "--host",
         host,
@@ -235,6 +235,32 @@ def _agent_transport(agent: dict[str, Any]) -> str:
     return str(value).strip().lower().replace("_", "-")
 
 
+def _bare_spec_id(value: Any) -> str:
+    """An agentspec's id without its version: the library runs `id:version` as `id`."""
+    ref = str(value or "").strip()
+    base, _, version = ref.rpartition(":")
+    return base if base and "." in version else ref
+
+
+def _agent_named(base: str, headers: dict[str, str], name: str) -> dict[str, Any]:
+    """The agent of that id or name a server lists; empty when it lists none."""
+    try:
+        response = requests.get(
+            f"{base}/api/v1/runtime-agents", headers=headers, timeout=30
+        )
+        payload = response.json() if response.content else {}
+    except Exception:
+        payload = {}
+    agents = payload.get("agents") if isinstance(payload, dict) else None
+    for agent in agents if isinstance(agents, list) else []:
+        if isinstance(agent, dict) and name in (
+            str(agent.get("id") or "").strip(),
+            str(agent.get("name") or "").strip(),
+        ):
+            return agent
+    return {}
+
+
 def ensure_local_agent(
     *,
     base_url: str,
@@ -252,8 +278,9 @@ def ensure_local_agent(
     """Ensure an agent with the expected transport is registered on an agent-runtimes server.
 
     The server may be the local one or the one on a cloud runtime; only its
-    base URL differs. An agent of that name already answering on ``transport``
-    is kept; one on another transport is replaced. Returns the agent's id.
+    base URL differs. An agent of that name already running ``agent_spec_id``
+    on ``transport`` is kept; one of another agentspec, or on another
+    transport, is replaced. Returns the agent's id.
 
     An agent an agentspec defines is registered by its id. One defined inline
     is registered from ``fields``: its system prompt, model, tools and MCP
@@ -262,39 +289,37 @@ def ensure_local_agent(
     base = base_url.rstrip("/")
     headers = {"Authorization": f"Bearer {token}"} if token else {}
     wanted_transport = str(transport or "").strip().lower().replace("_", "-")
-    try:
-        response = requests.get(
-            f"{base}/api/v1/runtime-agents", headers=headers, timeout=30
+    wanted_spec = _bare_spec_id(agent_spec_id)
+
+    def is_the_one(agent: dict[str, Any]) -> bool:
+        return (
+            _agent_transport(agent) == wanted_transport
+            and _bare_spec_id(agent.get("agent_spec_id")) == wanted_spec
         )
-        payload = response.json() if response.content else {}
-    except Exception:
-        payload = {}
-    existing_agents = payload.get("agents") if isinstance(payload, dict) else []
-    if not isinstance(existing_agents, list):
-        existing_agents = []
-    for agent in existing_agents:
-        if not isinstance(agent, dict):
-            continue
-        existing_id = str(agent.get("id") or "").strip()
-        existing_name = str(agent.get("name") or "").strip()
-        if agent_name and (existing_id == agent_name or existing_name == agent_name):
-            existing_transport = _agent_transport(agent)
-            if existing_transport == wanted_transport:
-                return existing_id or agent_name
-            delete_target = existing_id or agent_name
-            try:
-                requests.delete(
-                    f"{base}/api/v1/runtime-agents/{delete_target}",
-                    headers=headers,
-                    timeout=30,
-                )
-            except Exception as exc:
-                raise RuntimeError(
-                    "Agent exists with incompatible transport "
-                    f"'{existing_transport or 'unknown'}' and could not be "
-                    f"replaced: {exc}"
-                ) from exc
-            break
+
+    existing = _agent_named(base, headers, agent_name) if agent_name else {}
+    if existing:
+        existing_id = str(existing.get("id") or "").strip() or agent_name
+        if is_the_one(existing):
+            return existing_id
+        what = (
+            f"agent '{existing_id}' runs "
+            f"{existing.get('agent_spec_id') or 'no known agentspec'} on "
+            f"{_agent_transport(existing) or 'an unknown transport'}, not "
+            f"{agent_spec_id or 'an inline definition'} on {transport}"
+        )
+        try:
+            deleted = requests.delete(
+                f"{base}/api/v1/runtime-agents/{existing_id}",
+                headers=headers,
+                timeout=30,
+            )
+        except Exception as exc:
+            raise RuntimeError(f"The {what}, and could not be replaced: {exc}") from exc
+        if deleted.status_code >= 400 and deleted.status_code != 404:
+            raise RuntimeError(
+                f"The {what}, and could not be replaced ({deleted.status_code})."
+            )
     body = {
         "name": agent_name,
         "description": description
@@ -322,7 +347,7 @@ def ensure_local_agent(
         raise RuntimeError(
             "Agent bootstrap request failed: "
             f"{exc}. Start agent-runtimes first, for example: "
-            f"agent-runtimes serve local: --host {host} --port {port} "
+            f"agent-runtimes run local: --host {host} --port {port} "
             f"--agent-id {agent_spec_id} --agent-name {agent_name} "
             f"(base URL: {scheme}://{host}:{port})."
         ) from exc
@@ -335,7 +360,11 @@ def ensure_local_agent(
         return str(agent_id or agent_name)
     body_text = response.text or ""
     if response.status_code == 409 and "already exists" in body_text.lower():
-        return agent_name
+        # Made meanwhile by another caller, or not listed above: kept only when
+        # it is the agent asked for.
+        made = _agent_named(base, headers, agent_name)
+        if made and is_the_one(made):
+            return str(made.get("id") or agent_name)
     raise RuntimeError(
         f"Agent bootstrap failed ({response.status_code}): "
         f"{body_text or 'unknown error'}"
@@ -1966,8 +1995,12 @@ class AgentClient(
         home_folder: bool = False,
         volume_uids: Optional[list[str]] = None,
         fork_of: Optional[str] = None,
+        beside_spec: Optional[dict[str, Any]] = None,
     ) -> dict[str, Any]:
         """Make an Agent with its launch choices — ``POST /api/runtimes/v1/agents``.
+
+        ``beside_spec`` is the rest of its definition, as `agents.store.definition_of`
+        writes it: the text its spec was written as, its ``app.py``.
 
         ``billing_entity`` unsaid, the account the CLI bills
         (`billing_entity`). Answers the Agent (``AgentView``); a refusal
@@ -1991,7 +2024,7 @@ class AgentClient(
                     "volume_uids": list(volume_uids or []),
                 },
             },
-            "definition": {"spec": spec},
+            "definition": {**(beside_spec or {}), "spec": spec},
         }
         if fork_of:
             body["fork_of"] = fork_of
@@ -2007,9 +2040,28 @@ class AgentClient(
         answer = self._agents_call("GET", params={"phase": phase} if phase else None)
         return [dict(a) for a in answer.get("agents") or [] if isinstance(a, dict)]
 
+    def agent_limits(self) -> dict[str, Any]:
+        """How many agents the caller holds of each kind, against the limit —
+        ``GET /api/runtimes/v1/agents/limits``: ``drafts``, ``running`` and
+        ``paused``, each ``{count, max, reached}`` and, when reached, the
+        sentence that says it (``message``).
+        """
+        answer = self._agents_call("GET", "/limits")
+        return {
+            kind: dict(said)
+            for kind, said in answer.items()
+            if kind != "success" and isinstance(said, dict)
+        }
+
     def get_agent(self, agent_uid: str) -> dict[str, Any]:
         """One Agent — ``GET /api/runtimes/v1/agents/{uid}``."""
         return dict(self._agents_call("GET", f"/{agent_uid}").get("agent") or {})
+
+    def get_agent_definition(self, agent_uid: str) -> dict[str, Any]:
+        """An Agent's draft definition, its ``spec`` in it — ``GET /api/runtimes/v1/agents/{uid}/definition``."""
+        return dict(
+            self._agents_call("GET", f"/{agent_uid}/definition").get("definition") or {}
+        )
 
     def delete_agent(self, agent_uid: str) -> None:
         """Delete an Agent with its runtimes — ``DELETE /api/runtimes/v1/agents/{uid}``."""
@@ -2081,7 +2133,7 @@ class AgentClient(
         timeout: int = 120,
         disable_tool_approvals: bool = False,
     ) -> str:
-        """Ensure a local agent with the expected transport is registered.
+        """Ensure a local agent of the expected agentspec and transport is registered.
 
         Parameters
         ----------

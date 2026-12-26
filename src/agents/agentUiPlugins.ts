@@ -32,9 +32,14 @@
  */
 
 import type { ComponentType } from 'react';
-import type { PluginRef } from '@datalayer/reactor';
+import {
+  configurePlugin,
+  type PluginRef,
+  type ReactorPlugin,
+} from '@datalayer/reactor';
 import { UI_CATALOGUE } from '../specs/ui';
 import type { UiChoice } from '../types/agentspecs';
+import type { ChatSuggestionItem } from './core';
 import { ANONYMOUS_WORDS } from '../chat/anonymous/anonymousMode';
 import {
   CHROME_SLOTS,
@@ -44,6 +49,11 @@ import {
   type ChromeComponentProps,
   type ChromePlacement,
 } from './toolCards/chrome';
+import {
+  AccountingActions,
+  accountingActionsPlugin,
+  accountingOpeners,
+} from './plugins/accounting-actions';
 import { awsHeaderPlugin } from './plugins/aws-header';
 import { AwsSavingsPlugin } from './plugins/aws-savings';
 import {
@@ -51,6 +61,7 @@ import {
   awsSavingsBadgePlugin,
 } from './plugins/aws-savings-badge';
 import { BankReconciliationPlugin } from './plugins/bank-reconciliation';
+import { InvoiceApprovalPlugin } from './plugins/invoice-approval';
 import { BelgianFederalPlugin } from './plugins/belgian-federal';
 import {
   ComposerPortalButton,
@@ -74,6 +85,10 @@ import { notebookHeaderPlugin } from './plugins/notebook-header';
 import { analysisHeaderPlugin } from './plugins/analysis-header';
 import { OdooContextChip, odooContextPlugin } from './plugins/odoo-context';
 import { NoticesPlugin } from './plugins/notices';
+import {
+  OpenInvoicesButton,
+  openInvoicesPlugin,
+} from './plugins/open-invoices';
 import { pageNotebookSidePlugin } from './plugins/page-notebook';
 import { pageDocumentSidePlugin } from './plugins/page-document';
 import { PageDeckPlugin, pageDeckSidePlugin } from './plugins/page-deck';
@@ -138,6 +153,17 @@ export type AgentUiPlugin = {
   chrome?: (placement: ChromePlacement, tab?: string) => PluginRef;
   /** What it draws in the chat's chrome (`Chat`, outside an Agent workspace). */
   Chrome?: ComponentType<ChromeComponentProps>;
+  /** In the header of a `Chat`: it stays on a narrow bar, never in its "…" menu. */
+  pinned?: boolean;
+  /**
+   * What it offers to ask on the empty conversation of a `Chat`, in the
+   * language the chat speaks. In an Agent workspace its plugin contributes
+   * the same to `AgentChatSuggestion`.
+   */
+  openers?: (
+    language: string,
+    settings?: Record<string, unknown>,
+  ) => ChatSuggestionItem[];
 };
 
 /** Each agent UI plugin, by its UI spec's id. */
@@ -207,6 +233,25 @@ export const AGENT_UI_PLUGINS: Readonly<Record<string, AgentUiPlugin>> = {
     needsConnection: false,
     message: BankReconciliationPlugin,
   },
+  // The shared accounting agent: one company's invoices, approved per draft.
+  'invoice-approval': {
+    needsConnection: false,
+    message: InvoiceApprovalPlugin,
+  },
+  // The same agent's buttons: each sends its request as the person's turn.
+  'accounting-actions': {
+    needsConnection: false,
+    chrome: accountingActionsPlugin,
+    Chrome: AccountingActions,
+    openers: accountingOpeners,
+  },
+  // The request it answers with those invoices, in the title bar.
+  'open-invoices': {
+    needsConnection: false,
+    chrome: openInvoicesPlugin,
+    Chrome: OpenInvoicesButton,
+    pinned: true,
+  },
   'trial-balance': { needsConnection: false, message: TrialBalancePlugin },
   'vat-summary': { needsConnection: false, message: VatSummaryPlugin },
   'odoo-context': {
@@ -274,9 +319,10 @@ export const AGENT_UI_PLUGINS: Readonly<Record<string, AgentUiPlugin>> = {
     side: pageDocumentSidePlugin,
   },
   /*
-   * The person's Datalayer Spaces: their
-   * documents and notebooks listed, opened in tabs of a side panel and saved
-   * back, with their own sign-in. Kept from a visitor, who has no Spaces.
+   * The person's Datalayer Spaces: browsed in a side panel, each artifact
+   * opened in the application of the page that opens it or, a document or a
+   * notebook, in a tab of the panel, and saved back, with their own sign-in.
+   * Kept from a visitor, who has no Spaces.
    */
   spaces: {
     needsConnection: true,
@@ -352,7 +398,7 @@ export const PRESET_UI_LOCKED: Readonly<Record<string, string>> = {
   'browser-session': ANONYMOUS_WORDS.locked.linkedin,
 };
 
-import { placementOf, type AgentUiChoice } from './agentUiChoices';
+import { placementOf, settingsOf, type AgentUiChoice } from './agentUiChoices';
 
 // The agent's UI choices, read from its spec without loading any plugin
 // (`agents/agentUiChoices`): kept apart so that a page listing them (the
@@ -435,7 +481,12 @@ export function agentUiPluginsFor(
     }
     if (plugin) {
       seen.add(choice.plugin);
-      plugins.push(plugin);
+      const settings = settingsOf(choice);
+      plugins.push(
+        settings
+          ? configurePlugin(plugin as ReactorPlugin<any, any, any>, settings)
+          : plugin,
+      );
     }
   }
   return plugins;
@@ -473,6 +524,30 @@ export function agentUiChromeOf(
     }
   }
   return placed;
+}
+
+/**
+ * What these choices offer to ask on the empty conversation of a `Chat`, in
+ * the order named; none when no UI offers any, and the chat's own stand.
+ */
+export function agentUiOpenersOf(
+  given: ReadonlyArray<string | UiChoice | AgentUiChoice> | undefined,
+  language: string,
+  options: { anonymous?: boolean } = {},
+): ChatSuggestionItem[] {
+  const seen = new Set<string>();
+  return (given ?? []).map(asChoice).flatMap(choice => {
+    const entry = AGENT_UI_PLUGINS[choice.plugin];
+    if (
+      !entry?.openers ||
+      seen.has(choice.plugin) ||
+      (options.anonymous && entry.needsConnection)
+    ) {
+      return [];
+    }
+    seen.add(choice.plugin);
+    return entry.openers(language, settingsOf(choice));
+  });
 }
 
 /**

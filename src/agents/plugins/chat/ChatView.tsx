@@ -37,6 +37,8 @@ import { computed, signal } from '@datalayer/reactor';
 import type { ChatLayoutContribution } from '../../core';
 
 /* A signal to read when the layout publishes no live stance: the hook needs one. */
+/* Read when no feed lends the composer: the hook needs a signal. */
+const NO_COMPOSER_HOST = signal<HTMLElement | null>(null);
 const NO_STANCE = signal<ChatLayoutContribution['prompt'] | undefined>(
   undefined,
 );
@@ -72,6 +74,7 @@ import {
 } from '../../agents/agent';
 import type { ProtocolConfig } from '../../../types/protocol';
 import { namedFrontendTools } from '../../../tools/frontendToolNames';
+import { embedPolicedTools } from '../../embed/embedTools';
 import {
   targetRunsAgentInPage,
   type SandboxTarget,
@@ -171,6 +174,7 @@ import {
   AgentFrontendTool,
   AgentRunProps,
   mergeChatExtras,
+  type ChatSuggestionItem,
   AgentSlots,
   agentServerOf,
   noRuntimeSaid,
@@ -229,11 +233,16 @@ import {
   newestIsAnswer,
   type AssistantSaying,
 } from '../../../chat/assistant/state';
-import { useChatWords } from '../../../chat/ChatLanguage';
+import { useChatLanguage, useChatWords } from '../../../chat/ChatLanguage';
 import { ComposerVoice } from '../../../voice/ComposerVoice';
 import { settledVoice, voiceAskedAs } from '../../../voice/chatVoice';
 import { useVoiceSettings } from '../../../voice/useVoiceSettings';
 import type { SpokenMetadata } from '../../../voice/types';
+import {
+  usePromptAttachments,
+  type PromptAttachments,
+} from '../../../chat/prompt/PromptAttachments';
+import { DEFAULT_UPLOADS } from '../../agents/uploads';
 
 type ChatControls = {
   send: (message: string, forwardedProps?: Record<string, unknown>) => void;
@@ -252,6 +261,10 @@ type ChatControls = {
 };
 
 /** No editor: the conversation on its own. */
+
+/** Said under the prompt while a message waits for its agent: sent by itself once the agent answers. */
+export const MESSAGE_WAITS =
+  'The agent is starting. Your message is sent as soon as it answers.';
 
 /**
  * How fast the full-screen control breathes once it starts asking.
@@ -272,6 +285,7 @@ const NO_ANONYMOUS: ChatAnonymous = {};
 
 export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   const chatText = useChatWords();
+  const chatLanguage = useChatLanguage();
   /* The active theme's own colours. Read from the store rather than a
      provider, so a workspace mounted without the addons theme still gets the
      default palette instead of throwing. */
@@ -382,6 +396,11 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
      memoised with empty deps and must not go stale on it. */
   const turnFeedRef = useRef<TurnFeed | undefined>(turnFeed);
   turnFeedRef.current = turnFeed;
+  /* Where the composer stands while lent (the floating assistant's open
+     balloon): the same composer, draft and attached files, mounted there. */
+  const composerLentTo = useSignalValue(
+    turnFeed?.composer.host ?? NO_COMPOSER_HOST,
+  );
   /* Who is working, for the activity line — read through a ref by a
      handler memoised with empty deps. Set once the spec is resolved below. */
   const agentNameRef = useRef<string>('');
@@ -637,6 +656,8 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   const runProps = useContributions(AgentRunProps);
   const runPropsRef = useRef(runProps);
   runPropsRef.current = runProps;
+  /** The files attached in the composer: they go with the next message sent. */
+  const attachmentsRef = useRef<PromptAttachments | undefined>(undefined);
   /*
    * Every message that goes to the agent goes through here: the composer's
    * (through the workspace's dispatch and the prompt channel), a host's, and
@@ -662,8 +683,20 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
       // run, and the chat marks the message spoken.
       const spoken = spokenRef.current;
       spokenRef.current = undefined;
+      // The files attached in the composer go with it, and its chips clear.
+      const attached = attachmentsRef.current?.take() ?? [];
       const forwardedProps = runForwardedProps(
-        runPropsRef.current.map(entry => entry.value),
+        [
+          ...runPropsRef.current.map(entry => entry.value),
+          ...(attached.length > 0
+            ? [
+                {
+                  id: 'chat-attachments',
+                  props: () => ({ agent: { files: attached } }),
+                },
+              ]
+            : []),
+        ],
         spoken ? { ...(given ?? {}), voice: spoken } : given,
       );
       // The page's files, or those attached in the composer.
@@ -715,6 +748,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
       const send = controlsRef.current?.send;
       if (!send) {
         heldForAdapter.current.push([message, forwardedProps]);
+        setTransient(MESSAGE_WAITS);
         return;
       }
       send(message, forwardedProps);
@@ -765,6 +799,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
       0,
       heldForAdapter.current.length,
     );
+    setTransient(said => (said === MESSAGE_WAITS ? null : said));
     for (const [message, forwardedProps] of held) {
       sayThread();
       controlsRef.current?.send(message, forwardedProps);
@@ -1152,7 +1187,8 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   const hiddenOpeners = chatExtras.hiddenOpeners;
   const hideOpeners = chatExtras.hideOpeners;
   const liveOpeners = chatExtras.openers;
-  const suggestions = useMemo((): (AgentSuggestion & { group?: string })[] => {
+  const suggestions = useMemo((): (AgentSuggestion &
+    Pick<ChatSuggestionItem, 'group' | 'description' | 'Icon'>)[] => {
     if (hideOpeners) {
       return [];
     }
@@ -1167,7 +1203,8 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
       return offered(liveOpeners);
     }
     const contributed = suggestionEntries.flatMap(
-      entry => entry.value.suggestions,
+      entry =>
+        entry.value.suggestionsIn?.(chatLanguage) ?? entry.value.suggestions,
     );
     if (contributed.length > 0) {
       return offered(contributed);
@@ -1190,6 +1227,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
     ];
   }, [
     suggestionEntries,
+    chatLanguage,
     team,
     spec,
     member,
@@ -1213,6 +1251,8 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
         title: item.summary ?? item.text,
         message: (item as { message?: string }).message ?? item.text,
         group: item.group,
+        ...(item.description ? { description: item.description } : {}),
+        ...(item.Icon ? { Icon: item.Icon } : {}),
       })),
     [suggestions],
   );
@@ -1288,16 +1328,22 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
    * spec names none of these: they follow the plugin.
    */
   const commandTools = useAgentCommandTools();
+  // Embedded, only what its owner offers, each exposed through WebMCP or
+  // not as they said (`embed/embedTools`): applied where the lists are
+  // made, so nothing downstream holds a tool the policy leaves out.
+  const toolPolicy = chatExtras.toolPolicy;
   const agentTools = useMemo(() => {
-    if (commandTools.length === 0) {
-      return namedFrontendTools(notebookTools);
-    }
     const taken = new Set(notebookTools.map(tool => tool.name));
-    return namedFrontendTools([
-      ...notebookTools,
-      ...commandTools.filter(tool => !taken.has(tool.name)),
-    ]);
-  }, [notebookTools, commandTools]);
+    const named = namedFrontendTools(
+      commandTools.length === 0
+        ? notebookTools
+        : [
+            ...notebookTools,
+            ...commandTools.filter(tool => !taken.has(tool.name)),
+          ],
+    );
+    return toolPolicy ? embedPolicedTools(named, toolPolicy) : named;
+  }, [notebookTools, commandTools, toolPolicy]);
   /*
    * The frontend tools for an agent on a server: the active surface's
    * contributions (the notebook's live cell tools, for example), a host
@@ -1313,19 +1359,19 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   const handedBundles = chatExtras.agentToolBundles;
   const pageTools = useMemo(() => {
     const own = notebookTools;
-    if (!handedBundles?.length) {
-      return namedFrontendTools(own);
-    }
-    const handed = agentBundleToolDefinitions(
-      bundles.filter(bundle => handedBundles.includes(bundle.id)),
-      reactor,
-    );
+    const handed = handedBundles?.length
+      ? agentBundleToolDefinitions(
+          bundles.filter(bundle => handedBundles.includes(bundle.id)),
+          reactor,
+        )
+      : [];
     const taken = new Set(own.map(tool => tool.name));
-    return namedFrontendTools([
+    const named = namedFrontendTools([
       ...own,
       ...handed.filter(tool => !taken.has(tool.name)),
     ]);
-  }, [notebookTools, handedBundles, bundles, reactor]);
+    return toolPolicy ? embedPolicedTools(named, toolPolicy) : named;
+  }, [notebookTools, handedBundles, bundles, reactor, toolPolicy]);
   // The page's sandbox, while the agent turned here runs its code in it.
   pageSandboxRef.current =
     inPage && holdsBrowserCodeTool(agentTools)
@@ -1631,6 +1677,8 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   const promptStatus = useSlotComponents(AgentSlots.promptStatus);
   // Same question for the chat's own title bar, which plugins may add to.
   const chatHeaderItems = useSlotComponents(AgentSlots.chatHeader);
+  // The buttons that stay on it (`AgentSlots.chatHeaderAction`).
+  const chatHeaderActionItems = useSlotComponents(AgentSlots.chatHeaderAction);
   // Its trailing end, after full screen (`AgentSlots.chatHeaderEnd`), and who
   // answers, when a plugin names the agent (`AgentSlots.chatHeaderTitle`).
   const chatHeaderEndItems = useSlotComponents(AgentSlots.chatHeaderEnd);
@@ -1713,8 +1761,8 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   /*
    * The agent's ULID (`GET …/api/v1/runtime-agents`), under which its
    * sessions are addressed (`/api/v1/agents/{agent_uid}/sessions…`): asked
-   * once per runtime and agent, with the token the runtime takes. Until it
-   * is known, nothing of the agent's sessions is asked and the agent's
+   * until the runtime lists the agent, with the token the runtime takes. Until
+   * it is known, nothing of the agent's sessions is asked and the agent's
    * protocol is not made: the chat does not connect on a guess.
    */
   const agentUidFound = useAgentUid({
@@ -2389,8 +2437,30 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
         signIn: signInAnonymous,
       }
     : null;
+  /*
+   * Files attached in the composer: what the agent takes
+   * (`AgentChatExtras.uploads`, its Agentspec's), else the default kinds;
+   * offered where the chat can carry them — over AG-UI (uploaded to its
+   * session, else in the message), or into the sandbox of an agent turned in
+   * this page.
+   */
+  const attachments = usePromptAttachments(
+    member?.name ?? spec?.name ?? 'This agent',
+    protocol?.type === 'ag-ui' || inPage
+      ? chatExtras.uploads === undefined
+        ? DEFAULT_UPLOADS
+        : chatExtras.uploads
+      : null,
+  );
+  attachmentsRef.current = attachments;
+  const composerFloats =
+    floatingPrompt ||
+    promptStance === 'floating' ||
+    promptStance === 'floating-top' ||
+    promptStance === 'floating-bottom';
   const composerProps: InputPromptProps = {
     onSend: () => void handleSend(draft),
+    attachments,
     input: draft,
     setInput: setDraft,
     focusTrigger:
@@ -2399,13 +2469,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
         : undefined,
     // In a draggable card over the workspace when the host asked for the
     // floating placement; the dragging is the prompt's own feature.
-    placement:
-      floatingPrompt ||
-      promptStance === 'floating' ||
-      promptStance === 'floating-top' ||
-      promptStance === 'floating-bottom'
-        ? 'floating'
-        : 'docked',
+    placement: composerFloats ? 'floating' : 'docked',
     // Where a floating card starts: the page layout wants it over the top
     // of the sheet, like a document's title bar; everyone else, bottom.
     floatingAnchor: promptStance === 'floating-top' ? 'top' : 'bottom',
@@ -2587,10 +2651,55 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
     // An agent's equipment, as its runtime says it.
     ...(equipmentShown ? { equipment } : {}),
     switchesLocked,
+    /*
+      Lent to the floating assistant's balloon: mounted there, in the flow
+      of the balloon whatever its stance on the page, tighter, and without
+      the context band (the balloon is for writing). Disabled with no reason
+      of its own, it says it is not ready yet.
+    */
+    ...(composerLentTo
+      ? {
+          container: composerLentTo,
+          placement: 'docked' as const,
+          padding: 2,
+          showTokenUsage: false,
+          placeholder:
+            disabledReason ??
+            (chatDisabled
+              ? chatText.notReadyToWrite
+              : (chatExtras.sendInstead?.says ?? placeholder)),
+        }
+      : {}),
   };
   const ComposerComponent = composerEntries[0]?.value.Component;
+  /* A composer the balloon may borrow: the one on screen, or, where the
+     chat hides its own (`hidePrompt`), one mounted only while borrowed. */
+  const composerOffered = !!ComposerComponent;
+  useEffect(() => {
+    turnFeed?.offerComposer(composerOffered);
+    return () => turnFeed?.offerComposer(false);
+  }, [turnFeed, composerOffered]);
   const prompt = ComposerComponent ? (
-    <ComposerComponent workspace={workspace} composer={composerProps} />
+    <ComposerComponent
+      workspace={workspace}
+      composer={composerProps}
+      lent={
+        composerLentTo
+          ? {
+              says: chatText.composerAway,
+              back: chatText.composerBack,
+              // *Write here*: back in its place, the caret in it, whether
+              // or not this chat takes the caret when it opens.
+              onBack: () => {
+                turnFeed?.composer.recall();
+                setFocusAsked(nonce => nonce + 1);
+              },
+              // A floating card, or a hidden prompt, left no gap on the page.
+              inPlace: !composerFloats && !promptHidden,
+            }
+          : undefined
+      }
+    />
   ) : null;
 
   /*
@@ -2824,7 +2933,10 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
               // placeholder does: a dead control with no explanation is worse
               // than an absent one.
               disabled={chatDisabled}
-              disableReason={disabledReason}
+              // While the visitor's key is asked for, the key's indicator
+              // says so (its icon glows, its tooltip has the words): no line
+              // that takes room under the title and then leaves.
+              disableReason={anonymousValidating ? undefined : disabledReason}
               protocol={protocol}
               /*
                 The page's own tools — a host page's functions, an
@@ -2899,6 +3011,8 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
                 ) : undefined
               }
               emptyState={{
+                // The host's choice of what is drawn (all four by default).
+                show: config?.emptyState,
                 // An agent's own face, at the page's size of the three:
                 // the thing a person's eye lands on first.
                 icon: presence?.face ? (
@@ -3040,9 +3154,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
                     ]
                   : []),
                 // The temporary key's clock.
-                ...(anonymousState &&
-                !anonymousState.validating &&
-                !anonymousState.refused
+                ...(anonymousState && !anonymousState.refused
                   ? [
                       {
                         key: 'anonymous-key-clock',
@@ -3074,6 +3186,9 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
                             uid={threadUid || undefined}
                             describe={uid => sessionsClient.described(uid)}
                             context={sessionContext}
+                            // A visit's thread before its first message: the
+                            // runtime holds no session of it, and is not asked.
+                            held={held}
                           />
                         ),
                       },
@@ -3083,6 +3198,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
                    each contribution its own item — the slot's own list, so a
                    contribution that draws nothing takes no room. */
                 ...headerSlotItems(chatHeaderItems, workspace, 'items'),
+                ...headerSlotItems(chatHeaderActionItems, workspace, 'action'),
                 /* The right panel's toggle, trailing the bar on the side
                    its panel opens from (`chatHeaderTrailing`): pinned, as
                    the left one leads it. */
@@ -3417,6 +3533,9 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
         back exactly as they left them, rather than a fresh workspace that
         has forgotten the question they just asked.
       */}
+        {/* A hidden prompt has no place in the chat: borrowed by the
+            balloon, it is mounted from here, into the balloon. */}
+        {promptHidden && composerLentTo ? prompt : null}
         {keyExpired ? (
           <Box
             position="absolute"

@@ -21,6 +21,7 @@ import type { OtelLiveTracer } from '@datalayer/core/lib/otel/live';
 import type { McpServerSelection } from './inference';
 import type { MCPServerTool } from './mcp';
 import type { AgentRuntimeConfig } from './config';
+import type { AgentUploadsSpec } from './agentspecs';
 import type { ContextSnapshotData } from './context';
 import type { InputPromptVariant } from '../chat/prompt/InputPromptBase';
 import type { MentionableAgent } from '../chat/prompt/plugins/AgentMentionPlugin';
@@ -220,6 +221,10 @@ export interface Suggestion {
   title: string;
   /** Message to send when clicked */
   message: string;
+  /** What it does, in a line: with it or an icon, a larger choice than a chip. */
+  description?: string;
+  /** Its icon, an octicon. */
+  Icon?: ComponentType<{ size?: number }>;
   /**
    * A heading this opener is offered under, where a surface draws headings.
    *
@@ -273,10 +278,27 @@ export interface HeaderButtonsConfig {
   onSettings?: () => void;
 }
 
+/** The elements of an empty state a host may leave out; all are drawn by default. */
+export interface EmptyStateShow {
+  /** The icon (an agent's face, or the brand's). */
+  icon?: boolean;
+  /** The name: the empty state's title. */
+  name?: boolean;
+  /** The description under the name. */
+  description?: boolean;
+  /** The openers, as chips. */
+  suggestions?: boolean;
+}
+
 /**
  * Empty state configuration
  */
 export interface EmptyStateConfig {
+  /**
+   * Which of the empty state's elements are drawn: the icon, the name, the
+   * description and the suggestions. Each is drawn unless said `false`.
+   */
+  show?: EmptyStateShow;
   /** Custom empty state icon */
   icon?: ReactNode;
   /** Empty state title */
@@ -348,6 +370,31 @@ export interface MCPServerConfig {
   icon?: string;
   /** Drawn where there is no icon. */
   emoji?: string;
+  /**
+   * Why its tools' approval cannot be switched in the chat; none when it can.
+   * A server that decides itself what asks the person says so here.
+   */
+  approvalLocked?: string;
+}
+
+/**
+ * An MCP server the chat's host holds itself, for an agent with no runtime
+ * (its loop runs in the page): the host connects to it and hands the agent
+ * its tools, and says here what the footer's MCP menu shows of it — its
+ * name, its connection, its tools. The chat keeps which of its tools the
+ * conversation has on, and offers the model the others of the agent's tools
+ * only (`ChatBaseProps.hostMcpServers`).
+ */
+export interface HostMcpServer extends MCPServerConfig {
+  /** Its connection, as the host holds it. */
+  state: 'starting' | 'started' | 'failed';
+  /** Why it failed, in a sentence the menu shows. */
+  reason?: string;
+  /**
+   * Its tools that may ask the person before they act, as the server
+   * decides; the others run without asking.
+   */
+  asks: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -440,8 +487,7 @@ export interface ChatCommonProps {
    * Whether the chat can be used at all.
    *
    * Different from `launching`, which says "not yet": this says "not here".
-   * A sandbox with no agent behind it — code running in the browser, or an
-   * anonymous Jupyter server — has nothing to chat with, and the honest answer
+   * A sandbox with no agent behind it has nothing to chat with, and the honest answer
    * is to show the chat as it will look and say why it is off, rather than
    * hide it and leave the person wondering where it went.
    *
@@ -592,6 +638,18 @@ export interface ChatCommonProps {
 
   /** Frontend tool definitions to register with the chat */
   frontendTools?: FrontendToolDefinition[];
+
+  /**
+   * Offer the chat's frontend tools to a browser's agent through WebMCP,
+   * by default: each tool that says nothing of `webmcp` is registered with
+   * the browser while the chat is mounted, and runs the same handler. A
+   * tool's own `webmcp` decides for itself; one a person must approve is
+   * never offered, and a consequential one only when it says `webmcp:
+   * true`. Left out, the reactor platform's `webmcp` option decides
+   * (`buildReactorFromPlugins(plugins, { webmcp: true })`), and that is off
+   * by default. A browser without WebMCP ignores it.
+   */
+  webmcp?: boolean;
 
   /**
    * Show an in-memory "ephemeral notebook" next to the chat, toggled from the
@@ -908,6 +966,47 @@ export type ResumedThread = {
 
 export interface ChatBaseProps {
   /**
+   * What the composer's paper clip takes: the agent's `interface.uploads`.
+   * The default kinds (`DEFAULT_UPLOADS`: images, recordings, PDFs, text
+   * files) unless said; `null` offers no paper clip. Offered only where the
+   * chat can carry a file: a conversation with an upload route
+   * (`protocol.uiFiles`), else AG-UI, the files in the message itself.
+   */
+  uploads?: AgentUploadsSpec | null;
+  /**
+   * The largest file attached in the composer (picked, dropped or pasted),
+   * in bytes. A larger one is not attached: a chip says it is too large,
+   * its size and this limit. Checked before the agent's own `uploads`.
+   * @default 10485760 (10 MB, `DEFAULT_MAX_FILE_SIZE`)
+   */
+  maxFileSize?: number;
+  /**
+   * The most the files attached to one message weigh together, in bytes.
+   * @default 26214400 (25 MB, `DEFAULT_MAX_TOTAL_FILE_SIZE`: the runtime's
+   * own ceiling for one message)
+   */
+  maxTotalFileSize?: number;
+  /**
+   * The media types the composer takes (`image/*` takes a family). A file is
+   * taken when its type is one of these, or its extension one of
+   * `acceptedExtensions`; a browser giving no type leaves it to the
+   * extension. Also the file picker's `accept`. `[]` with `[]` extensions
+   * takes any kind.
+   * @default `DEFAULT_ACCEPTED_MIME_TYPES`: text and code, PDF and office
+   * documents (docx, xlsx, pptx, odt, ods), images (png, jpeg, gif, webp,
+   * svg), recordings
+   */
+  acceptedMimeTypes?: readonly string[];
+  /**
+   * The extensions the composer takes, with or without their dot
+   * (`.csv` or `csv`). See `acceptedMimeTypes`.
+   * @default `DEFAULT_ACCEPTED_EXTENSIONS`: txt, md, csv, tsv, json, jsonl,
+   * yaml, yml, xml, html, css, js, jsx, ts, tsx, py, ipynb, sql, sh, log,
+   * pdf, docx, xlsx, pptx, odt, ods, png, jpg, jpeg, gif, webp, svg, mp3,
+   * wav, ogg, m4a
+   */
+  acceptedExtensions?: readonly string[];
+  /**
    * Hands an imperative send function to the host, once the chat is able to
    * send.
    *
@@ -1016,6 +1115,22 @@ export interface ChatBaseProps {
    * When provided, their rows show its live status.
    */
   mcpStatusData?: import('./mcp').McpToolsetsStatusResponse | null;
+
+  /**
+   * The MCP servers the chat's host holds itself, for an agent with no
+   * runtime to serve any: listed in the footer's MCP menu after the
+   * runtime's, with the state the host says. Their tools are among the
+   * agent's own (its protocol's frontend tools); one switched off in the
+   * menu is not offered to the model from the next message on, and they are
+   * not repeated in the Tools menu.
+   */
+  hostMcpServers?: HostMcpServer[];
+
+  /**
+   * Whether the footer has its MCP servers' menu. As `showToolsMenu` unless
+   * said.
+   */
+  showMcpMenu?: boolean;
 
   /**
    * External codemode status data. When provided, it is forwarded to
@@ -1516,6 +1631,18 @@ export interface ChatBaseProps {
    * These tools execute in the browser and their results are sent back to the agent.
    */
   frontendTools?: FrontendToolDefinition[];
+
+  /**
+   * Offer the chat's frontend tools to a browser's agent through WebMCP,
+   * by default: each tool that says nothing of `webmcp` is registered with
+   * the browser while the chat is mounted, and runs the same handler. A
+   * tool's own `webmcp` decides for itself; one a person must approve is
+   * never offered, and a consequential one only when it says `webmcp:
+   * true`. Left out, the reactor platform's `webmcp` option decides
+   * (`buildReactorFromPlugins(plugins, { webmcp: true })`), and that is off
+   * by default. A browser without WebMCP ignores it.
+   */
+  webmcp?: boolean;
 
   // ============ Ephemeral Notebook ============
 

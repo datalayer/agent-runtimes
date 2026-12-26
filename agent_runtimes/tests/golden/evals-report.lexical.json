@@ -5309,7 +5309,7 @@
                 "format": 0,
                 "mode": "normal",
                 "style": "",
-                "text": "Benchmark gates: pass_rate_threshold {'threshold': 0.6}.",
+                "text": "Benchmark gates: pass_rate_threshold {'min_pass_rate': 0.6}.",
                 "type": "text",
                 "version": 1
               }
@@ -7015,7 +7015,7 @@
             "format": 16,
             "mode": "normal",
             "style": "",
-            "text": "datalayer evals runs launch --experiment-id experiment-1 --run-mode batch",
+            "text": "datalayer benchmarks runs launch --experiment-id experiment-1 --run-mode batch",
             "type": "text",
             "version": 1
           }

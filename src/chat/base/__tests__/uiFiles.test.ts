@@ -11,7 +11,15 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import type { FileRef } from '@datalayer/reactor/ui';
-import { blobOfDataUrl, namesFiles, withUploadedFiles } from '../uiFiles';
+import {
+  blobOfDataUrl,
+  heldFilesOf,
+  inlineContent,
+  namesFiles,
+  sentFileNotes,
+  withoutFiles,
+  withUploadedFiles,
+} from '../uiFiles';
 
 /** A Blob's text, read as jsdom can: its Blob has no `text()`. */
 const textOf = (blob: Blob): Promise<string> =>
@@ -100,5 +108,66 @@ describe('withUploadedFiles', () => {
     expect(blob.name).toBe('a.txt');
     expect(blob.type).toBe('text/plain');
     expect(await textOf(blob)).toBe('hello there');
+  });
+});
+
+describe('files in the message itself, with no upload route', () => {
+  it('gives an image or a PDF whole and a text file as its text, after the words', () => {
+    const png = held('p.png', 'image/png', 'PNG');
+    const pdf = held('a.pdf', 'application/pdf', '%PDF');
+    const md = held('notes.md', 'text/markdown', '# Tea\n');
+    expect(inlineContent('Read them.', [png, md, pdf])).toEqual([
+      {
+        type: 'text',
+        text:
+          'Read them.\n\nThe file p.png (image/png) is attached.\n\n' +
+          'The file notes.md (text/markdown):\n```\n# Tea\n```\n\n' +
+          'The file a.pdf (application/pdf) is attached.',
+      },
+      {
+        type: 'image',
+        source: { type: 'data', value: btoa('PNG'), mimeType: 'image/png' },
+      },
+      {
+        type: 'document',
+        source: {
+          type: 'data',
+          value: btoa('%PDF'),
+          mimeType: 'application/pdf',
+        },
+      },
+    ]);
+    // Text alone: the words and the text, one string.
+    expect(inlineContent('Hi', [md])).toBe(
+      'Hi\n\nThe file notes.md (text/markdown):\n```\n# Tea\n```',
+    );
+    expect(inlineContent('Hi', [])).toBe('Hi');
+  });
+
+  it('refuses a file its model would never see, in a sentence', () => {
+    expect(() =>
+      inlineContent('Look', [held('a.zip', 'application/zip', 'PK')]),
+    ).toThrow(
+      'a.zip is not a file an agent is given here: it takes images, recordings and PDFs, and text files.',
+    );
+  });
+
+  it('says the files sent with the message, never their bytes, and takes them off the run', () => {
+    const props = {
+      voice: { input: 'voice' },
+      agent: {
+        modes: { tone: 'warm' },
+        files: [held('p.png', 'image/png', 'PNG')],
+      },
+    };
+    expect(sentFileNotes(props)).toEqual([
+      { name: 'p.png', type: 'image/png', size: 3 },
+    ]);
+    expect(heldFilesOf(props).map(file => file.name)).toEqual(['p.png']);
+    expect(withoutFiles(props)).toEqual({
+      voice: { input: 'voice' },
+      agent: { modes: { tone: 'warm' } },
+    });
+    expect(withoutFiles({ agent: { files: [] } })).toBeUndefined();
   });
 });

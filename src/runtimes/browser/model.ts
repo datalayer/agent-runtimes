@@ -36,6 +36,7 @@
  */
 
 import { createOpenAI } from '@ai-sdk/openai';
+import { getModel } from '../../specs/models';
 import type { LanguageModel } from 'ai';
 
 /** Where the inference service's OpenAI-compatible API lives under its host. */
@@ -122,6 +123,18 @@ function describingFetch(
       );
     }
   };
+}
+
+/**
+ * What a model may write in one answer, from the catalogue.
+ *
+ * Asked for with each run: a request that names no limit is answered under
+ * the provider library's default of 4096 tokens, which cuts a long tool call
+ * (a whole deck, a whole document) in the middle of its arguments. Nothing is
+ * said of a model the catalogue does not hold.
+ */
+export function outputLimitOf(model?: string): number | undefined {
+  return getModel(model || DEFAULT_BROWSER_MODEL)?.tokensLimit ?? undefined;
 }
 
 /**

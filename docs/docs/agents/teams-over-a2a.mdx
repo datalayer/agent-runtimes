@@ -162,7 +162,10 @@ plays each beat's cue through the scene and judges it:
   served at (`--address <member>=<url>`, or the variable the scene's
   `deployment.addresses` names: a deployment's stable address, a runtime kept
   with `--keep`), asked with a key granted to its route (`--key
-  <member>=<key>`), its tool calls read off the working statuses of the
+  <member>=<key>`) or, a public deployment's address given no key, as a
+  visitor without an account with a visitor's token from ai-inference (which
+  spends that visitor's daily turns; the verdict says *played as a
+  visitor*), its tool calls read off the working statuses of the
   stream as `askA2APeer` reads them. A runtime Datalayer refuses or does not
   set up in time is the member's sentence; nothing crashes.
 - **One grammar**: what happens is recorded as the spans the Agent Inspector
@@ -331,14 +334,14 @@ anonymous rate and its ceiling for the day.
 ## At a stable address: an always-on agent
 
 An agent is an agent however it was launched; **always on** is an attribute
-you set on its Ship tab, with a budget (its spend limit, in credits a day).
+you set on its Deploy tab, with a budget (its spend limit, in credits a day).
 It is not a kind of agent: the same agent, deployed at its address, is kept
 on a runtime of its own for as long as the attribute is on, and stays an
 agent when you turn it off. The Operator keeps it: it launches the runtime,
 relaunches it when it ends, stops it at its limit and resumes it. The
 platform's own always-on agents are declared in the platform configuration
 and managed by the Operator in every case (ensured, launched, kept,
-relaunched, stopped and resumed); the ones you turn always on under Ship are
+relaunched, stopped and resumed); the ones you turn always on under Deploy are
 kept by the Operator in the same way.
 
 `agent specs run --cloud --a2a` serves an agent from a runtime, at that
@@ -921,7 +924,7 @@ assessment :8770, Change detection :8771, Month-end close :8772.
 `examples/sales-accounting-a2a/serve_scenes.py` serves them by the same rule
 (`npm run examples` runs it as `server:scenes`): Accounting on the runtime
 already running at `--url`, and each other member on a runtime the script
-starts (`python -m agent_runtimes serve local: --port N`) and keeps up; `--only`
+starts (`python -m agent_runtimes run local: --port N`) and keeps up; `--only`
 names the members to serve, `--no-start` serves on runtimes already at
 their ports. A member whose setup is incomplete — the Odoo or Earthdata
 keys missing on this machine — is not served, and the script prints what it

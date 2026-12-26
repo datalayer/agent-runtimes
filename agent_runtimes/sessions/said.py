@@ -1,0 +1,263 @@
+# Copyright (c) 2025-2026 Datalayer, Inc.
+# Distributed under the terms of the Modified BSD License.
+
+"""What the other people in a session say, read live in a terminal.
+
+Several people write in one session: its opener, and the agent's owner who
+joined it. The run stream of a turn reaches only who posted it; as the turn
+ends, the runtime tells everybody connected to the session each message it
+added — on the session's ui socket (``/api/v1/agents/ui``, Reactor's RU-W),
+a ``meta`` op per message whose body is ``{said: <the message>, by: <the
+uid of the turn's poster>}`` (`agents.sessions.LiveSession.tell_said`).
+
+`listen` reads those from the moment it connects — what was said before is
+the conversation the terminal printed already — and `said_line` writes each
+one that is not the reader's own turn as a line: the person's message led by
+their emoji (else their handle, else their name), the agent's answer to them
+as ``agent:``. Used by ``agent sessions join`` and by the ``agent`` prompt
+on a session.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from typing import Any, AsyncIterator, Callable, Dict, Optional
+
+logger = logging.getLogger(__name__)
+
+#: The route of a runtime's ui socket.
+UI_SOCKET_PATH = "/api/v1/agents/ui"
+
+#: The WebSocket subprotocol the socket speaks.
+UI_WS_PROTOCOL = "reactor.ui.v1"
+
+#: The key of a ``meta`` op's body that carries a message
+#: (`agents.sessions.SAID_KEY`, said again here so a terminal imports no
+#: runtime).
+SAID_KEY = "said"
+
+#: The close code of a reader too slow: it resumes from its last op.
+CLOSE_SLOW = 4429
+
+
+class SaidRefused(RuntimeError):
+    """The socket refused or closed, in a sentence."""
+
+
+def ui_socket_url(base: str) -> str:
+    """The ui socket of the runtime at ``base`` (``http`` becomes ``ws``).
+
+    Parameters
+    ----------
+    base : str
+        The runtime's address, ``https://…`` or ``http://127.0.0.1:…``.
+
+    Returns
+    -------
+    str
+        Its ``ws://`` or ``wss://`` socket.
+    """
+    trimmed = base.rstrip("/")
+    if trimmed.startswith("https://"):
+        trimmed = "wss://" + trimmed[len("https://") :]
+    elif trimmed.startswith("http://"):
+        trimmed = "ws://" + trimmed[len("http://") :]
+    return f"{trimmed}{UI_SOCKET_PATH}"
+
+
+def uid_of_token(token: str) -> str:
+    """Whose a token is, as it says (``sub``), unverified: the reader's own
+    turns are left out of what is printed, nothing is decided with it.
+
+    Parameters
+    ----------
+    token : str
+        The bearer the terminal signs with; ``""`` for none.
+
+    Returns
+    -------
+    str
+        Its ``sub`` (else ``uid``), ``""`` for none or a token that is no JWT.
+    """
+    if not token:
+        return ""
+    try:
+        import jwt
+
+        claims = jwt.decode(token, options={"verify_signature": False})
+    except Exception:  # noqa: BLE001 - an API key is no JWT: nobody named
+        return ""
+    if not isinstance(claims, dict):
+        return ""
+    return str(claims.get("sub") or claims.get("uid") or "")
+
+
+def lead_of(author: Any) -> str:
+    """What leads a person's message: their emoji, else ``@handle``, else
+    their name, else their uid; ``someone`` for a message with no author.
+
+    Parameters
+    ----------
+    author : dict or None
+        The message's author (`sessions.authors`).
+
+    Returns
+    -------
+    str
+        The lead.
+    """
+    if not isinstance(author, dict):
+        return "someone"
+    from agent_runtimes.sessions.channels import said_by
+
+    # Written in a place the session declared: who, and where.
+    channel = said_by(author)
+    if channel:
+        return channel
+    emoji = str(author.get("emoji") or "").strip()
+    handle = str(author.get("handle") or "").strip()
+    name = str(author.get("name") or "").strip()
+    if emoji:
+        return f"{emoji} {handle or name or author.get('uid') or ''}".rstrip()
+    if handle:
+        return f"@{handle}"
+    return name or str(author.get("uid") or "someone")
+
+
+def said_line(body: Any, me: str) -> Optional[str]:
+    """A message another person's turn added, as a line; ``None`` for one
+    of the reader's own turns (``by`` them: they have it from their run) or
+    for a message that says nothing.
+
+    Parameters
+    ----------
+    body : dict
+        A said op's body: ``{said: {role, content, author?}, by}``.
+    me : str
+        The reader's uid (`uid_of_token`).
+
+    Returns
+    -------
+    str or None
+        ``<lead>: <words>`` for a person's message, ``agent: <words>`` for
+        the agent's answer.
+    """
+    if not isinstance(body, dict) or str(body.get("by") or "") == me:
+        return None
+    said = body.get(SAID_KEY)
+    if not isinstance(said, dict):
+        return None
+    words = said.get("content")
+    text = words if isinstance(words, str) else ""
+    if not text.strip():
+        return None
+    first, *rest = text.splitlines() or [""]
+    who = lead_of(said.get("author")) if said.get("role") == "user" else "agent"
+    return "\n".join([f"{who}: {first}", *(f"    {line}" for line in rest)])
+
+
+async def listen(
+    base: str,
+    token: str,
+    session_uid: str,
+    *,
+    connect: Optional[Callable[..., Any]] = None,
+) -> AsyncIterator[Dict[str, Any]]:
+    """Each said op's body of a session, from now on, as the runtime tells
+    everybody connected to it.
+
+    The socket's hello replays what it keeps: those, numbered up to its
+    welcome's ``seq``, are what was said before and are passed over. A
+    reader too slow is closed (4429) and goes on from its last op.
+
+    Parameters
+    ----------
+    base : str
+        The runtime's address.
+    token : str
+        The bearer the session's other routes take.
+    session_uid : str
+        The session's ULID: the socket's scope.
+    connect : callable, optional
+        ``websockets``' ``connect``, or a stand-in (a test).
+
+    Yields
+    ------
+    dict
+        ``{said, by}``.
+
+    Raises
+    ------
+    SaidRefused
+        The socket refused the hello (4401, 4403) or closed for good.
+    """
+    if connect is None:
+        from websockets.asyncio.client import connect as websockets_connect
+
+        connect = websockets_connect
+
+    since: Optional[int] = None
+    while True:
+        try:
+            async with connect(
+                ui_socket_url(base), subprotocols=[UI_WS_PROTOCOL]
+            ) as socket:
+                await socket.send(
+                    json.dumps(
+                        {
+                            "t": "hello",
+                            "token": token,
+                            "scope": session_uid,
+                            "since": since,
+                        }
+                    )
+                )
+                welcome = json.loads(await socket.recv())
+                if welcome.get("t") != "welcome":
+                    raise SaidRefused(f"The session's socket answered {welcome}.")
+                if since is None:
+                    since = int(welcome.get("seq") or 0)
+                async for raw in socket:
+                    frame = json.loads(raw)
+                    kind = frame.get("t")
+                    if kind == "ping":
+                        await socket.send(json.dumps({"t": "pong"}))
+                        continue
+                    if kind != "op":
+                        continue
+                    seq = int(frame.get("seq") or 0)
+                    if seq <= since:
+                        continue
+                    since = seq
+                    op = frame.get("op") or {}
+                    body = op.get("body")
+                    if (
+                        op.get("op") == "meta"
+                        and isinstance(body, dict)
+                        and SAID_KEY in body
+                    ):
+                        yield body
+                code = getattr(socket, "close_code", None)
+        except SaidRefused:
+            raise
+        except Exception as error:  # noqa: BLE001 - said as the reason it stopped
+            code = getattr(getattr(error, "rcvd", None), "code", None)
+            if code != CLOSE_SLOW:
+                raise SaidRefused(
+                    f"The session's live messages stopped: {error}"
+                ) from None
+        if code != CLOSE_SLOW:
+            return
+
+
+__all__ = [
+    "SAID_KEY",
+    "SaidRefused",
+    "UI_SOCKET_PATH",
+    "lead_of",
+    "listen",
+    "said_line",
+    "uid_of_token",
+    "ui_socket_url",
+]

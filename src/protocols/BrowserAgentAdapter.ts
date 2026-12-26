@@ -39,6 +39,7 @@ import { BaseProtocolAdapter } from './BaseProtocolAdapter';
 import type { TeamContextSharing } from '../types/teams';
 import {
   createBrowserModel,
+  outputLimitOf,
   frontendToolsToVercelAI,
   subagentTools,
   type BrowserSubagent,
@@ -110,6 +111,15 @@ function messageText(message: ChatMessage): string {
 /** The roles a model can be sent. Everything else is presentation. */
 function isModelRole(role: string): role is 'user' | 'assistant' | 'system' {
   return role === 'user' || role === 'assistant' || role === 'system';
+}
+
+/** What the chat says when the model's answer stopped at its output limit. */
+export const OUTPUT_LIMIT_REACHED =
+  'The model reached its output limit before it finished. Ask for the work in smaller parts.';
+
+/** Whether a tool call's input is a set of named arguments. */
+function isArgumentSet(input: unknown): input is Record<string, unknown> {
+  return typeof input === 'object' && input !== null && !Array.isArray(input);
 }
 
 /**
@@ -266,6 +276,8 @@ export class BrowserAgentAdapter extends BaseProtocolAdapter {
       messages?: ChatMessage[];
       model?: string;
       forwardedProps?: Record<string, unknown>;
+      /** The agent's tools the model is not offered for this run, by name. */
+      withoutTools?: string[];
     },
   ): Promise<void> {
     this.abortController?.abort();
@@ -329,11 +341,27 @@ export class BrowserAgentAdapter extends BaseProtocolAdapter {
             .filter(Boolean)
             .join('\n\n')
         : instructions;
+      const without = new Set(options?.withoutTools ?? []);
+      const requested = modes?.model || options?.model;
+      // The host's own model keeps the host's own limits.
+      const maxOutputTokens = this.browserConfig.languageModel
+        ? undefined
+        : outputLimitOf(requested || this.browserConfig.model);
       const result = streamText({
-        model: this.resolveModel(modes?.model || options?.model),
+        model: this.resolveModel(requested),
+        ...(maxOutputTokens ? { maxOutputTokens } : {}),
         system,
         messages: history,
         tools: this.tools,
+        // What the person switched off in the chat is not offered for this
+        // run; the set itself is the agent's, whole, for the next.
+        ...(without.size > 0
+          ? {
+              activeTools: Object.keys(this.tools).filter(
+                name => !without.has(name),
+              ),
+            }
+          : {}),
         stopWhen: stepCountIs(
           this.browserConfig.maxSteps ?? DEFAULT_BROWSER_MAX_STEPS,
         ),
@@ -367,7 +395,13 @@ export class BrowserAgentAdapter extends BaseProtocolAdapter {
               toolCall: {
                 toolCallId: part.toolCallId,
                 toolName: part.toolName,
-                args: (part.input ?? {}) as Record<string, unknown>,
+                /*
+                 * A call the model did not finish writing, cut at its output
+                 * limit for one, comes with its arguments as the raw text the
+                 * SDK could not read. The call is shown with none, and the
+                 * SDK's own error follows as its result, saying why.
+                 */
+                args: isArgumentSet(part.input) ? part.input : {},
                 // The SDK hands over a whole argument set in one part; unlike
                 // AG-UI, nothing more is coming.
                 argsComplete: true,
@@ -422,6 +456,13 @@ export class BrowserAgentAdapter extends BaseProtocolAdapter {
              * provider may report the parts but not the sum: `totalTokens`
              * is the one field the chat's local accounting keys on.
              */
+            if (part.finishReason === 'length') {
+              this.emit({
+                type: 'error',
+                error: new Error(OUTPUT_LIMIT_REACHED),
+                timestamp: new Date(),
+              });
+            }
             const counted = part.totalUsage;
             const promptTokens = counted?.inputTokens ?? 0;
             const completionTokens = counted?.outputTokens ?? 0;

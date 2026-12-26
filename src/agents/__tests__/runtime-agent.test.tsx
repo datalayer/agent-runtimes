@@ -183,6 +183,42 @@ describe('what a runtime keeps of an agent', () => {
     ]);
   });
 
+  it('lists every person’s for the agent’s owner, and goes on with the owner’s own', async () => {
+    const { calls, fetcher } = runtime(
+      [DEFAULT],
+      [
+        {
+          ...session('S-BOB', '2026-12-21T10:00:00Z'),
+          owner_uid: 'bob',
+          yours: false,
+          joinable: true,
+        },
+        {
+          ...session('S-ADA', '2026-12-20T10:00:00Z'),
+          owner_uid: 'ada',
+          yours: true,
+        },
+      ],
+    );
+    const said = await readRuntimeSessions({
+      baseUrl: 'https://x/rt',
+      fetcher,
+      token: 'ada',
+      everyone: true,
+    });
+    // Bob's is the most recent: the one gone on with unnamed is Ada's own.
+    expect(said.held).toBe('S-ADA');
+    expect(said.sessions.map(each => [each.sessionUid, each.joinable])).toEqual(
+      [
+        ['S-BOB', true],
+        ['S-ADA', undefined],
+      ],
+    );
+    expect(calls[1]).toBe(
+      `https://x/rt/api/v1/agents/${AGENT_UID}/sessions?everyone=true`,
+    );
+  });
+
   it('guesses nothing: a runtime that does not answer is an error', async () => {
     await expect(
       readRuntimeSessions({
@@ -335,7 +371,13 @@ describe('useAgentUid', () => {
     );
     expect(calls).toEqual(['https://x/rt/api/v1/runtime-agents']);
     const refused = renderHook(() =>
-      useAgentUid({ url: 'https://x/rt', agentId: 'crawler', fetcher }),
+      useAgentUid({
+        url: 'https://x/rt',
+        agentId: 'crawler',
+        fetcher,
+        askEveryMs: 1,
+        askAtMost: 2,
+      }),
     );
     await waitFor(() =>
       expect(refused.result.current).toEqual({
@@ -346,5 +388,30 @@ describe('useAgentUid', () => {
       useAgentUid({ url: undefined, agentId: 'default', fetcher }),
     );
     expect(none.result.current).toBeUndefined();
+  });
+
+  it('asks again until a runtime just launched lists the agent, saying nothing meanwhile', async () => {
+    const listings = [[], [DEFAULT], [DEFAULT, MARKETER]];
+    let asked = 0;
+    const said: unknown[] = [];
+    const fetcher = (async () =>
+      new Response(JSON.stringify({ agents: listings[Math.min(asked++, 2)] }), {
+        status: 200,
+      })) as typeof fetch;
+    const { result } = renderHook(() => {
+      const found = useAgentUid({
+        url: 'https://x/rt',
+        agentId: 'marketer',
+        fetcher,
+        askEveryMs: 1,
+      });
+      said.push(found);
+      return found;
+    });
+    await waitFor(() =>
+      expect(result.current).toEqual({ agentUid: OTHER_UID }),
+    );
+    expect(asked).toBe(3);
+    expect(said.some(each => each && 'error' in (each as object))).toBe(false);
   });
 });

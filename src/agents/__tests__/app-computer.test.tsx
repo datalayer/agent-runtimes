@@ -55,7 +55,7 @@ import type { AgentSpec } from '../../types/agentspecs';
 const app = (
   computer: Partial<AgentSpec['permissions']['computer']>,
 ): AgentSpec => {
-  const base = AGENT_CATALOGUE['web-research'];
+  const base = AGENT_CATALOGUE['web-investigator'];
   return {
     ...base,
     permissions: {
@@ -85,7 +85,7 @@ const CONVERSATION: ConversationEntry[] = [
 
 const workspace = {
   serverUrl: 'http://runtime.test',
-  agentId: 'web-research',
+  agentId: 'web-investigator',
   sandbox: { state: 'running' },
 } as unknown as AgentWorkspaceContext;
 
@@ -157,7 +157,7 @@ function runtime(routes: Record<string, Route>) {
     vi.fn(async (url: string, init?: RequestInit) => {
       calls.push([url, init]);
       const tail = url.replace(
-        'http://runtime.test/api/v1/agents/agents/web-research/computer',
+        'http://runtime.test/api/v1/agents/agents/web-investigator/computer',
         '',
       );
       const key = `${init?.method ?? 'GET'} ${tail.split('?')[0]}`;
@@ -174,8 +174,8 @@ function runtime(routes: Record<string, Route>) {
 }
 
 const state = (held: unknown = null, yours = false, servedFrom = '') => ({
-  agent: 'web-research',
-  app: 'web-research',
+  agent: 'web-investigator',
+  app: 'web-investigator',
   parts: { browse: false, files: true, shell: true },
   browser: false,
   page: null,
@@ -281,7 +281,7 @@ describe('its agent, created on a runtime', () => {
 
 describe('the preset, asked for the sidebar', () => {
   it('mounts the computer in the sidebar slot, and not unless asked', async () => {
-    const name = '@datalayer/agent-plugin-app-computer-web-research';
+    const name = '@datalayer/agent-plugin-app-computer-web-investigator';
     const preset = agentPreset(app({ shell: true }), { sidebar: true });
     expect(preset.plugins.map(plugin => plugin.name)).toContain(name);
     const reactor = buildReactorFromPlugins(preset.plugins);
@@ -387,7 +387,7 @@ describe('the computer view', () => {
       await act(async () => new Promise(resolve => setTimeout(resolve, 0)));
     }
     expect(calls.map(([url]) => url)).toContain(
-      'http://runtime.test/api/v1/agents/agents/web-research/computer/file?path=files%2Fa.csv',
+      'http://runtime.test/api/v1/agents/agents/web-investigator/computer/file?path=files%2Fa.csv',
     );
     expect(created).toEqual(['blob:1']);
     expect(saved).toHaveBeenCalledTimes(1);
@@ -418,7 +418,7 @@ describe('the computer view', () => {
       'GET ': () => state(null, false, 'https://user-apps.datalayer.run'),
       'GET /files': () => files,
       // The file is asked of the other origin, so the stub sees its whole URL.
-      'GET https://user-apps.datalayer.run/api/v1/agents/agents/web-research/computer/file':
+      'GET https://user-apps.datalayer.run/api/v1/agents/agents/web-investigator/computer/file':
         () => 'a,b',
     });
     URL.createObjectURL = vi.fn(() => 'blob:1');
@@ -439,7 +439,7 @@ describe('the computer view', () => {
     }
     const asked = calls.map(([url]) => String(url));
     expect(asked).toContain(
-      'https://user-apps.datalayer.run/api/v1/agents/agents/web-research/computer/file?path=files%2Fa.csv',
+      'https://user-apps.datalayer.run/api/v1/agents/agents/web-investigator/computer/file?path=files%2Fa.csv',
     );
     expect(asked.some(url => url.startsWith('http://runtime.test/'))).toBe(
       true,

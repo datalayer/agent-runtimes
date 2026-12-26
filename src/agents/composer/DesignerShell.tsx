@@ -618,17 +618,15 @@ export function DesignerDock({
 
   const floated = floating && position;
   return (
-    <Box
+    <Card
       ref={box}
       as="aside"
       aria-label="Designer"
       data-designer-dock={floated ? 'floating' : 'docked'}
+      border
+      shadow="none"
       display="flex"
       flexDirection="column"
-      border="1px solid"
-      borderColor="border.default"
-      borderRadius={2}
-      bg="canvas.default"
       overflow="hidden"
       sx={
         floated
@@ -702,7 +700,7 @@ export function DesignerDock({
           {footer}
         </Box>
       </DockBar>
-    </Box>
+    </Card>
   );
 }
 
@@ -849,24 +847,23 @@ export function DesignerShell({
       >
         <Box minWidth={0}>
           {caption}
-          <Box
+          <Card
             aria-label={DESIGNER_WORDS.surface}
             data-designer-surface=""
-            border="1px solid"
-            borderColor="border.default"
-            borderRadius={2}
+            border
+            shadow="none"
+            variant="inset"
             p={3}
             minHeight={420}
             sx={{
               // A form designer's dotted grid, in the theme's own muted border colour.
-              backgroundColor: 'canvas.inset',
               backgroundImage:
                 'radial-gradient(var(--borderColor-muted, rgba(0,0,0,0.12)) 1px, transparent 1px)',
               backgroundSize: '16px 16px',
             }}
           >
             {surface}
-          </Box>
+          </Card>
         </Box>
         {controls ? (
           <Box

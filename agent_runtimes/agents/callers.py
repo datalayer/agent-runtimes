@@ -86,7 +86,7 @@ class Caller:
     ``at:<slug>`` for an agent at its address.
     """
 
-    kind: str  # "person" | "principal" | "embed" | "visitor" | "host" | "local"
+    kind: str  # "person" | "principal" | "embed" | "visitor" | "host" | "channel" | "local"
     uid: str = ""
     agentspec_uid: str = ""
     #: For an embed: the visit its token was issued for — the host's, kept
@@ -102,6 +102,13 @@ class Caller:
     #: For a person: their name, as their verified token's profile says it
     #: (`person_name`); ``""`` when it says none — never their uid.
     name: str = ""
+    #: For a person: their handle, as their verified token's profile says it
+    #: (`person_handle`); ``""`` when it says none.
+    handle: str = ""
+    #: For a person: the emoji they chose for their profile, as IAM's
+    #: ``whoami`` says it as it verifies their token (`person_emoji`); ``""``
+    #: when they chose none.
+    emoji: str = ""
     #: For a visitor: the catalogue Battle their token is played for, as
     #: ai-inference says it; ``""`` for none.
     battle: str = ""
@@ -111,6 +118,13 @@ class Caller:
     #: and the deployment set, and said back by ``/anonymous/whoami``; the
     #: runtime, which sees only Traefik, never sees that address.
     turns_unlimited: bool = False
+    #: For a channel (`sessions.channels`): the address of the one session
+    #: its token posts in; ``""`` for anybody else.
+    session: str = ""
+    #: For a channel: the place the session declared, as ``(kind, label,
+    #: place, name, sigil)`` — ``("slack", "Slack", "channel", "general",
+    #: "#")``; empty for anybody else. Its ``name`` is who wrote there.
+    channel: Tuple[str, ...] = ()
 
 
 LOCAL = Caller(kind="local")
@@ -150,6 +164,11 @@ def is_loopback(host: Optional[str]) -> bool:
 
 #: The header the pod's companion is told by, on any runtime it gave its secret.
 POD_SECRET_HEADER = "X-Datalayer-Pod-Secret"
+
+#: The header a skill's script says which code run it is of, with the handle
+#: that run's code was given (`enforcement.CODE_RUN_ENV`): no credential of
+#: anybody's, and nobody's once the run has ended.
+CODE_RUN_HEADER = "X-Datalayer-Code-Run"
 
 
 def is_the_pod(host: Optional[str], secret: Optional[str]) -> bool:
@@ -229,12 +248,55 @@ def person_name(claims: Dict[str, Any]) -> str:
     return " ".join(part for part in parts if part)
 
 
+def person_handle(claims: Dict[str, Any]) -> str:
+    """A person's handle, as the profile their token carries says it
+    (``user.handle``); ``""`` when it says none.
+
+    Parameters
+    ----------
+    claims : dict
+        The claims of a token IAM accepted.
+
+    Returns
+    -------
+    str
+        The handle, or ``""``.
+    """
+    user = claims.get("user")
+    if not isinstance(user, dict):
+        return ""
+    return str(user.get("handle") or "").strip()
+
+
+def person_emoji(whoami: Dict[str, Any]) -> str:
+    """The emoji a person chose for their profile, as IAM's ``whoami`` says
+    it (``profile.emoji_s``): their token carries none, and IAM's answer is
+    read as it verifies the token, so a new choice shows once the
+    verification is asked again; ``""`` when they chose none.
+
+    Parameters
+    ----------
+    whoami : dict
+        IAM's ``whoami`` answer for the token: ``{profile: {...}}``.
+
+    Returns
+    -------
+    str
+        The emoji, or ``""``.
+    """
+    profile = whoami.get("profile")
+    if not isinstance(profile, dict):
+        return ""
+    return str(profile.get("emoji_s") or "").strip()
+
+
 def _platform_url(name: str) -> str:
     return (os.environ.get(name) or "").strip().rstrip("/")
 
 
-#: Asks the platform: (url, token) -> status code.
-Fetch = Callable[[str, str], Awaitable[int]]
+#: Asks the platform: (url, token) -> its status code, and what it answered
+#: (its JSON object, ``{}`` for anything else).
+Fetch = Callable[[str, str], Awaitable[Tuple[int, Dict[str, Any]]]]
 
 #: IAM's answer on a task grant's token: its status, and whether the grant stands.
 FetchLive = Callable[[str, str], Awaitable[Tuple[int, bool]]]
@@ -246,10 +308,16 @@ FetchLive = Callable[[str, str], Awaitable[Tuple[int, bool]]]
 TASK_GRANT_LIVE = "/api/iam/v1/oauth/task-grants/live"
 
 
-async def _fetch(url: str, token: str) -> int:
+async def _fetch(url: str, token: str) -> Tuple[int, Dict[str, Any]]:
     async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS) as client:
         response = await client.get(url, headers={"Authorization": f"Bearer {token}"})
-        return response.status_code
+        if response.status_code != 200:
+            return response.status_code, {}
+        try:
+            body = response.json()
+        except ValueError:
+            return 200, {}
+        return 200, body if isinstance(body, dict) else {}
 
 
 async def _fetch_live(url: str, token: str) -> Tuple[int, bool]:
@@ -325,7 +393,7 @@ class CallerVerifier:
                     503,
                     "This runtime does not know where Spacer is, so it cannot verify an embed token.",
                 )
-            status = await self._ask(
+            status, _ = await self._ask(
                 f"{spacer}/api/spacer/v1/agents/{agentspec_uid}/embedded", token
             )
             caller = Caller(
@@ -342,6 +410,8 @@ class CallerVerifier:
                     503,
                     "This runtime does not know where IAM is, so it cannot verify a token.",
                 )
+            # What IAM's whoami says of the person: their profile's emoji.
+            whoami: Dict[str, Any] = {}
             if str(claims.get("task_grant_uid") or "").strip():
                 # A run's key, a deployment's principal, an always-on runtime's key:
                 # each exchanged from a task grant, verified where IAM takes
@@ -352,7 +422,7 @@ class CallerVerifier:
                         401, "The task grant behind this token no longer stands."
                     )
             else:
-                status = await self._ask(f"{iam}/api/iam/v1/whoami", token)
+                status, whoami = await self._ask(f"{iam}/api/iam/v1/whoami", token)
             agent = str(claims.get("agent_uid") or "")
             if agent and agent == str(claims.get("sub") or ""):
                 # A principal's own token — an agent's, as a deployment
@@ -367,6 +437,8 @@ class CallerVerifier:
                     kind="person",
                     uid=str(claims.get("sub") or claims.get("uid") or ""),
                     name=person_name(claims),
+                    handle=person_handle(claims),
+                    emoji=person_emoji(whoami),
                 )
         if status in (401, 403, 404):
             raise CallerRefused(401, "The platform does not accept this token.")
@@ -447,14 +519,30 @@ class CallerVerifier:
                 f"ai-agents could not verify the host token ({response.status_code}).",
             )
         said = response.json()
+        from agent_runtimes.sessions.channels import channel_caller
+
+        # A place a session declared: it names no person, only the session
+        # it posts in and who wrote there.
+        channel = channel_caller(said) if "channel" in said else None
+        if "channel" in said and channel is None:
+            raise CallerRefused(401, "The channel token names no session.")
         caller = Caller(
             # A person who never linked, answered as a visitor.
-            kind="visitor" if said.get("visitor") is True else "host",
+            kind=(
+                str(channel["kind"])
+                if channel
+                else "visitor"
+                if said.get("visitor") is True
+                else "host"
+            ),
             uid=str(said.get("sub") or ""),
             agentspec_uid=str(said.get("agentspec_uid") or ""),
             visit=str(said.get("azp") or ""),
             scopes=tuple(str(said.get("scope") or "").split()),
             deployment_uid=str(said.get("deployment_uid") or ""),
+            name=str((channel or {}).get("name") or ""),
+            session=str((channel or {}).get("session") or ""),
+            channel=tuple((channel or {}).get("channel") or ()),
         )
         if not caller.uid or not caller.deployment_uid:
             raise CallerRefused(401, "The host token names nobody.")
@@ -535,7 +623,7 @@ class CallerVerifier:
                 f"The platform could not be reached to verify the token ({type(error).__name__}).",
             ) from None
 
-    async def _ask(self, url: str, token: str) -> int:
+    async def _ask(self, url: str, token: str) -> Tuple[int, Dict[str, Any]]:
         try:
             return await self._fetch(url, token)
         except httpx.HTTPError as error:
@@ -981,7 +1069,7 @@ def sandbox_token() -> str:
 
 
 #: Where the runtime's own token is said, for a runtime started on a person's
-#: machine (`agent-runtimes serve local:`, the CLI's local runtime) or by a client
+#: machine (`agent-runtimes run local:`, the CLI's local runtime) or by a client
 #: that starts one and signs its calls with it.
 RUNTIME_TOKEN_ENV = "AGENT_RUNTIMES_TOKEN"
 
@@ -994,7 +1082,7 @@ def runtime_token() -> str:
     :data:`RUNTIME_TOKEN_ENV` when it is set; else one drawn when first asked,
     held in this process alone and never written to its environment, so that
     nothing it starts inherits it. Whoever holds it proves the runtime is
-    theirs, as the owner does: `agent-runtimes serve local:` on a person's machine
+    theirs, as the owner does: `agent-runtimes run local:` on a person's machine
     prints it, and the runtime's own calls to itself send it
     (:func:`runtime_auth_headers`).
     """

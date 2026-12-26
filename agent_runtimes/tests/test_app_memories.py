@@ -14,6 +14,7 @@ correction is embedded again: the embedder answers a fixed vector here.
 """
 
 import asyncio
+import contextvars
 import inspect
 import json
 import uuid
@@ -27,7 +28,7 @@ from pydantic_ai.toolsets import FunctionToolset
 from reactor import PluginPlatform
 
 from agent_runtimes.agents import memory as app_memories
-from agent_runtimes.agents import plugins
+from agent_runtimes.agents import plugins, record
 from agent_runtimes.agents.callers import Caller
 from agent_runtimes.agents.loading import load_agent
 from agent_runtimes.agents.memory import (
@@ -53,6 +54,10 @@ mem0 = pytest.importorskip("mem0")
 pytest.importorskip("agentspecs.agents")
 
 DIMS = 4
+
+#: Two sessions (their ULIDs): what an agent remembers belongs to the one it was made in.
+S1 = "01KS0000000000000000000001"
+S2 = "01KS0000000000000000000002"
 
 TRIAGE = {
     "schema": "agent/v1",
@@ -93,7 +98,13 @@ def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Dict[str, Any]:
 
 
 def learned(
-    backend: Mem0Backend, what: str, *, user: str, agent: str, when: str
+    backend: Mem0Backend,
+    what: str,
+    *,
+    user: str,
+    agent: str,
+    when: str,
+    session: str = S1,
 ) -> str:
     """A memory as mem0 keeps one it learned, put straight into its vector store."""
     memory = backend._ensure_initialized()
@@ -106,6 +117,7 @@ def learned(
                 "hash": uuid.uuid4().hex,
                 "user_id": user,
                 "agent_id": agent,
+                "run_id": session,
                 "created_at": when,
             }
         ],
@@ -118,6 +130,7 @@ def learned(
 def remembered(store: Dict[str, Any]) -> Dict[str, str]:
     """Keep Ada's memories of two agents, and Bob's of the first."""
     backend = app_memory(key_of("app-1"), "ada")
+    assert isinstance(backend, Mem0Backend)
     return {
         "tone": learned(
             backend,
@@ -139,6 +152,7 @@ def remembered(store: Dict[str, Any]) -> Dict[str, str]:
             user="ada",
             agent="app:app-2",
             when="2026-10-02T09:00:00+00:00",
+            session=S2,
         ),
         "bob": learned(
             backend,
@@ -204,7 +218,8 @@ def test_its_agent_remembers_under_its_key_for_whoever_the_turn_is_of(
     )()
     capabilities = build_capabilities_from_agent_spec(spec, agent_id="inbox-triage")
     assert any(isinstance(c, MemoryCapability) for c in capabilities)
-    backend = get_memory_backend("app:app-1")
+    # Looked up by its name on this runtime, kept under its key.
+    backend = get_memory_backend("inbox-triage")
     assert isinstance(backend, AgentMemory)
     assert backend.key == "app:app-1"
     [capability] = [c for c in capabilities if isinstance(c, MemoryCapability)]
@@ -247,7 +262,8 @@ def test_it_remembers_each_person_apart_and_never_a_visitor_as_its_owner(
         "",
         EMBEDDED,
     )
-    # Outside a session — the scheduler's tick, as its owner — it remembers.
+    # Outside a turn the person is its owner (and its memory capability keeps
+    # nothing in a run of no session: memory belongs to a session).
     assert (rememberer().user_id, withheld()) == ("ada", "")
 
 
@@ -255,7 +271,10 @@ def test_a_withheld_conversation_reads_and_writes_nothing() -> None:
     class Kept(EphemeralMemory):
         asked = 0
 
-        async def get_relevant_context(self, query: str, max_tokens: int = 2000) -> str:
+        async def get_relevant_context(
+            self, query: str, max_tokens: int = 2000, *, session: str
+        ) -> str:
+            assert session == S1
             Kept.asked += 1
             return "## Relevant memories\n- Prefers short replies"
 
@@ -276,7 +295,14 @@ def test_a_withheld_conversation_reads_and_writes_nothing() -> None:
     assert asyncio.run(tools["search_memory"].function("French")) == NOT_SIGNED_IN
     assert asyncio.run(backend.list_all()) == []
     why["value"] = ""
+    # Outside a session nothing is read either.
     asyncio.run(capability.before_run(run))
+    assert Kept.asked == 0
+    token = record._SESSION.set(S1)
+    try:
+        asyncio.run(capability.before_run(run))
+    finally:
+        record._SESSION.reset(token)
     assert Kept.asked == 1
 
 
@@ -295,10 +321,10 @@ def test_mem0_is_asked_with_filters_as_its_api_takes_them() -> None:
             return {"results": [{"id": "m1", "memory": "Prefers short replies"}]}
 
     backend._memory = Recording()
-    found = asyncio.run(backend.search("tone", limit=3))
+    found = asyncio.run(backend.search("tone", limit=3, session=S1))
     assert asked["search"] == {
         "top_k": 3,
-        "filters": {"user_id": "ada", "agent_id": "app:app-1"},
+        "filters": {"user_id": "ada", "agent_id": "app:app-1", "run_id": S1},
     }
     assert found[0]["content"] == "Prefers short replies"
 
@@ -358,6 +384,7 @@ def test_correcting_one_changes_its_words_and_keeps_who_and_when(
     remembered: Dict[str, str],
 ) -> None:
     backend = app_memory(key_of("app-1"), "ada")
+    assert isinstance(backend, Mem0Backend)
     asked = embeds_corrections(backend)
     # Bob's, and another agent's, are not found by their id.
     assert asyncio.run(backend.correct(remembered["bob"], "x", "ada")) is None
@@ -416,6 +443,7 @@ def test_its_owner_reads_what_it_remembers(
     assert body["memories"][0] == {
         "id": remembered["boss"],
         "memory": "Mail from Grace is urgent",
+        "session_id": S1,
         "created_at": "2026-10-03T09:00:00+00:00",
         "updated_at": None,
         "corrected_by": None,
@@ -542,13 +570,15 @@ def embeds(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def found_by(
-    caller: Caller, token: str = "", key: str = "app:app-1"
+    caller: Caller, token: str = "", key: str = "app:app-1", session: str = S1
 ) -> List[Dict[str, Any]]:
     """What the agent of an agent finds in a turn of a session ``caller`` opened."""
 
     async def turn() -> List[Dict[str, Any]]:
         remember_for(caller, token)
-        return await AgentMemory(key).search("What do you know of me?", limit=10)
+        return await AgentMemory(key).search(
+            "What do you know of me?", limit=10, session=session
+        )
 
     return asyncio.run(turn())
 
@@ -563,6 +593,8 @@ def test_its_agent_finds_what_it_remembers_of_whoever_opened_the_session(
     # A visitor at its address: his own, apart from its owner's.
     assert what(found_by(Caller(kind="person", uid="bob"))) == ["Bob reads in French"]
     assert what(found_by(Caller(kind="person", uid="carol"))) == []
+    # Another session of the agent finds nothing of this one.
+    assert what(found_by(Caller(kind="person", uid="ada"), session=S2)) == []
 
 
 def test_what_it_learns_of_a_visitor_is_kept_under_the_visitor(
@@ -570,14 +602,19 @@ def test_what_it_learns_of_a_visitor_is_kept_under_the_visitor(
 ) -> None:
     kept: List[tuple[str, str]] = []
 
-    async def add(self: Mem0Backend, messages: list, metadata: Any = None) -> None:
+    async def add(
+        self: Mem0Backend, messages: list, metadata: Any = None, *, session: str
+    ) -> None:
         kept.append((self.user_id, str(self.agent_id)))
+        assert session == S1
 
     monkeypatch.setattr(Mem0Backend, "add", add)
 
     async def turn(caller: Caller) -> None:
         remember_for(caller, "")
-        await AgentMemory("app:app-1").add([{"role": "user", "content": "Call me Bo"}])
+        await AgentMemory("app:app-1").add(
+            [{"role": "user", "content": "Call me Bo"}], session=S1
+        )
 
     asyncio.run(turn(Caller(kind="person", uid="bob")))
     asyncio.run(turn(Caller(kind="local")))
@@ -587,7 +624,9 @@ def test_what_it_learns_of_a_visitor_is_kept_under_the_visitor(
 def test_a_visitor_nobody_knows_has_nothing_remembered_nor_read(
     remembered: Dict[str, str], embeds: None
 ) -> None:
-    capability = app_memories.app_memory_capability("app:app-1")
+    capability = app_memories.app_memory_capability(
+        "app:app-1", register_as="inbox-triage"
+    )
     toolset = capability.get_toolset()
     assert isinstance(toolset, FunctionToolset)
 
@@ -659,8 +698,10 @@ def test_it_reads_another_application_only_when_the_person_allows_it(
         "https://runtimes.example/api/runtimes/v1/memory-shares?reader=app%3Aapp-1",
         "ada",
     )
-    # Another agent Ada allowed nothing reads only its own.
-    assert what(found_by(ada, "ada", key="app:app-2")) == ["Reports go out on Fridays"]
+    # Another agent Ada allowed nothing reads only its own, of its session.
+    assert what(found_by(ada, "ada", key="app:app-2", session=S2)) == [
+        "Reports go out on Fridays"
+    ]
     # Bob's allowance reads Bob's memories, never Ada's.
     assert what(found_by(Caller(kind="person", uid="bob"), "bob")) == [
         "Bob reads in French"
@@ -679,3 +720,47 @@ def test_without_a_token_it_reads_its_own_and_an_unknown_service_is_said(
     monkeypatch.delenv("DATALAYER_RUNTIMES_URL")
     with pytest.raises(SharesUnread, match="DATALAYER_RUNTIMES_URL"):
         found_by(Caller(kind="person", uid="ada"), "ada")
+
+
+def test_on_a_datalayer_runtime_a_visitor_s_memories_are_asked_with_their_bearer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The runtimes service decides whose they are from the token: no database credential on the runtime."""
+    from agent_runtimes.memory.datalayer_backend import DatalayerMemory
+    from agent_runtimes.models import models, offered
+
+    monkeypatch.setattr(models, "effective_inference_provider", lambda: "datalayer")
+    monkeypatch.setattr(offered, "inference_token", lambda: "owner-inference-token")
+    visitor = app_memory(key_of("app-1"), "bob", "bob-session-token")
+    owner = app_memory(key_of("app-1"), "ada")
+    assert isinstance(visitor, DatalayerMemory) and isinstance(owner, DatalayerMemory)
+    assert visitor.agent_id == owner.agent_id == "app:app-1"
+    assert visitor.token is not None and owner.token is not None
+    assert visitor.token() == "bob-session-token"
+    assert owner.token() == "owner-inference-token"
+
+
+def test_memories_kept_open_are_asked_with_the_turn_s_own_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A person signed in again, or with a renewed token, is not asked for with the first one."""
+    from agent_runtimes.agents.memory import AgentMemory
+    from agent_runtimes.memory.datalayer_backend import DatalayerMemory
+    from agent_runtimes.models import models, offered
+
+    monkeypatch.setattr(models, "effective_inference_provider", lambda: "datalayer")
+    monkeypatch.setattr(offered, "inference_token", lambda: "owner-inference-token")
+    memory = AgentMemory(key_of("app-1"))
+
+    def turn(token: str) -> DatalayerMemory:
+        def run() -> DatalayerMemory:
+            remember_for(Caller(kind="person", uid="bob"), token)
+            store = memory._store("bob", memory.key)
+            assert isinstance(store, DatalayerMemory) and store.token is not None
+            assert store.token() == token
+            return store
+
+        return contextvars.copy_context().run(run)
+
+    # One store, kept open for both turns.
+    assert turn("bob-at-nine") is turn("bob-at-ten")

@@ -23,6 +23,11 @@ only for a page of a site its owner allows it on: the runtime says
 the page's origin, as the visitor's browser sent it (`PAGE_ORIGIN`). A
 caller with no token who is not a visitor holds no session. The machine
 itself is not asked about.
+
+A person who reads or posts in a session they did not open — its agent's
+owner, somebody it is shared with — is asked about with the session's
+address (``opens?session=<address>``): ai-agents lets somebody a session is
+shared with in for that session, when the deployment's own sharing does not.
 """
 
 from __future__ import annotations
@@ -41,6 +46,7 @@ __all__ = [
     "forget_openings",
     "use_computer_asker",
     "use_opener",
+    "use_session_opener",
 ]
 
 #: The origin of the page an embed's visitor is on, for this request: what
@@ -76,8 +82,8 @@ class NotLetIn(Exception):
         super().__init__(reason)
 
 
-#: (deployment uid, caller uid) -> (refusal or None, until).
-_ANSWERS: Dict[Tuple[str, str], Tuple[Optional[NotLetIn], float]] = {}
+#: (deployment uid, caller uid, hold or read) -> (refusal or None, until).
+_ANSWERS: Dict[Tuple[str, str, str], Tuple[Optional[NotLetIn], float]] = {}
 
 
 def forget_openings() -> None:
@@ -117,23 +123,82 @@ async def _ask_ai_agents(
     return response.status_code, detail
 
 
-#: Who answers; replaced by a test.
+#: What a reader of a session of theirs is asked about: whether they may
+#: hold it, never whether it has spent its limit — a read spends nothing.
+READING_ROUTE = "opens?reading=true"
+
+
+async def _ask_reading(deployment_uid: str, bearer: str) -> Tuple[int, str]:
+    return await _ask_ai_agents(deployment_uid, bearer, READING_ROUTE)
+
+
+async def _ask_of_session(
+    deployment_uid: str, bearer: str, session: str, reading: bool
+) -> Tuple[int, str]:
+    """What ai-agents answers a caller who reads or posts in a session they
+    did not open, named by its address.
+    """
+    from urllib.parse import quote
+
+    route = f"opens?session={quote(session, safe='')}"
+    return await _ask_ai_agents(
+        deployment_uid, bearer, f"{route}&reading=true" if reading else route
+    )
+
+
+#: Who answers for a session its caller did not open; replaced by a test.
+_session_opener: Dict[
+    str, Callable[[str, str, str, bool], Awaitable[Tuple[int, str]]]
+] = {"ask": _ask_of_session}
+
+
+def use_session_opener(
+    opener: Optional[Callable[[str, str, str, bool], Awaitable[Tuple[int, str]]]],
+) -> None:
+    """Who answers whether a caller reads or posts in a session they did not
+    open: ai-agents, or a test; ``None`` for ai-agents.
+
+    Parameters
+    ----------
+    opener : callable or None
+        ``async (deployment_uid, bearer, session, reading) -> (status, detail)``.
+    """
+    _session_opener["ask"] = opener or _ask_of_session
+    forget_openings()
+
+
+#: Who answers, for a session held (``ask``) and read (``read``); replaced by a test.
 _opener: Dict[str, Callable[[str, str], Awaitable[Tuple[int, str]]]] = {
-    "ask": _ask_ai_agents
+    "ask": _ask_ai_agents,
+    "read": _ask_reading,
 }
 
 
 def use_opener(
     opener: Optional[Callable[[str, str], Awaitable[Tuple[int, str]]]],
+    reader: Optional[Callable[[str, str], Awaitable[Tuple[int, str]]]] = None,
 ) -> None:
-    """Who answers who may open a deployment: ai-agents, or a test; ``None`` for ai-agents."""
+    """Who answers who may open a deployment: ai-agents, or a test; ``None``
+    for ai-agents. ``reader`` answers a read (the opener's answer unsaid).
+    """
     _opener["ask"] = opener or _ask_ai_agents
+    _opener["read"] = reader or opener or _ask_reading
     forget_openings()
 
 
-async def ensure_may_open(deployment_uid: str, caller: Any, bearer: str) -> None:
+async def ensure_may_open(
+    deployment_uid: str,
+    caller: Any,
+    bearer: str,
+    *,
+    reading: bool = False,
+    session: str = "",
+) -> None:
     """
     Let the caller hold a session of the deployment, or refuse them.
+
+    ``reading`` asks for a read of a session of theirs (its messages, its
+    export): a deployment that has spent its limit for today still lets it.
 
     Parameters
     ----------
@@ -143,6 +208,9 @@ async def ensure_may_open(deployment_uid: str, caller: Any, bearer: str) -> None
         Who called (`agent_runtimes.agents.callers`).
     bearer : str
         The caller's token.
+    session : str
+        The address of the session a person reads or posts in without
+        having opened it; ``""`` for a session of their own.
 
     Raises
     ------
@@ -150,6 +218,8 @@ async def ensure_may_open(deployment_uid: str, caller: Any, bearer: str) -> None
         When the deployment does not let them in, in ai-agents' sentence.
     """
     kind = getattr(caller, "kind", "")
+    if kind != "person":
+        session = ""
     if kind == "local":
         return
     if kind == "visitor":
@@ -166,13 +236,21 @@ async def ensure_may_open(deployment_uid: str, caller: Any, bearer: str) -> None
         else f"embed:{getattr(caller, 'visit', '')}@{PAGE_ORIGIN.get()}"
         if kind == "embed"
         else str(getattr(caller, "uid", "") or bearer),
+        ("read" if reading else "hold") + (f":{session.upper()}" if session else ""),
     )
     remembered = _ANSWERS.get(key)
     if remembered and remembered[1] > time.monotonic():
         if remembered[0] is not None:
             raise remembered[0]
         return
-    status, detail = await _opener["ask"](deployment_uid, bearer)
+    if session:
+        status, detail = await _session_opener["ask"](
+            deployment_uid, bearer, session, reading
+        )
+    else:
+        status, detail = await _opener["read" if reading else "ask"](
+            deployment_uid, bearer
+        )
     if status == 200:
         _ANSWERS[key] = (None, time.monotonic() + REMEMBERED_SECONDS)
         return

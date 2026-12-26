@@ -14,7 +14,7 @@
 
 import type { ReactNode } from 'react';
 import { Heading, Text } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Card } from '@datalayer/primer-addons';
 
 /** The theme's card radius, Primer's 6px where no theme sets it. */
 export const CARD_RADIUS = 'var(--theme-radius-card, 6px)';
@@ -35,8 +35,10 @@ export function BlockFrame({
   testId: string;
 }) {
   return (
-    <Box
-      as="section"
+    <Card
+      border
+      shadow="none"
+      role="region"
       aria-label={title || label}
       data-testid={testId}
       display="flex"
@@ -45,10 +47,7 @@ export function BlockFrame({
       minWidth={0}
       boxSizing="border-box"
       p={3}
-      border="1px solid"
-      borderColor="border.default"
       borderRadius={CARD_RADIUS}
-      bg="canvas.default"
       color="fg.default"
       flex={typeof weight === 'number' ? `${weight}` : undefined}
       minHeight={typeof weight === 'number' ? 0 : undefined}
@@ -59,7 +58,7 @@ export function BlockFrame({
         </Heading>
       ) : null}
       {children}
-    </Box>
+    </Card>
   );
 }
 

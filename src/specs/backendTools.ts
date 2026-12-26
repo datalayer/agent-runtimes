@@ -702,6 +702,27 @@ export const SHOW_INDEX_RESULT_BACKEND_TOOL_SPEC_0_0_1: BackendToolSpec = {
   emoji: '🌿',
 };
 
+export const SHOW_INVOICES_BACKEND_TOOL_SPEC_0_0_1: BackendToolSpec = {
+  id: 'show-invoices',
+  version: '0.0.1',
+  name: 'Show Invoices',
+  description:
+    "Show the person the invoices of the session's company, as odoo_accounting_list_invoices read them, with Approve on each draft; an approval comes back as the person's turn and is posted with odoo_accounting_post_invoice. Drawn by the invoice-approval UI plugin.",
+  tags: ['accounting', 'card', 'invoices'],
+  enabled: true,
+  ui: [{ plugin: 'invoice-approval' }],
+  approval: 'auto',
+  timeout: undefined,
+  requiresApproval: false,
+  runtime: {
+    language: 'python',
+    package: 'agent_runtimes.tools.cards',
+    method: 'show_invoices',
+  },
+  icon: '@primer/octicons-react:file',
+  emoji: '🧾',
+};
+
 export const SHOW_ITINERARY_BACKEND_TOOL_SPEC_0_0_1: BackendToolSpec = {
   id: 'show-itinerary',
   version: '0.0.1',
@@ -1241,6 +1262,7 @@ export const BACKEND_TOOL_CATALOG: Record<string, BackendToolSpec> = {
   'show-basket': SHOW_BASKET_BACKEND_TOOL_SPEC_0_0_1,
   'show-comparison': SHOW_COMPARISON_BACKEND_TOOL_SPEC_0_0_1,
   'show-index-result': SHOW_INDEX_RESULT_BACKEND_TOOL_SPEC_0_0_1,
+  'show-invoices': SHOW_INVOICES_BACKEND_TOOL_SPEC_0_0_1,
   'show-itinerary': SHOW_ITINERARY_BACKEND_TOOL_SPEC_0_0_1,
   'show-reconciliation': SHOW_RECONCILIATION_BACKEND_TOOL_SPEC_0_0_1,
   'show-scenes': SHOW_SCENES_BACKEND_TOOL_SPEC_0_0_1,

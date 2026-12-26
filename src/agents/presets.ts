@@ -78,6 +78,8 @@ import {
 } from './agentUiPlugins';
 import type { AgentUiChoice } from './agentUiChoices';
 import { limitedPreviewPlugin } from './plugins/limited-preview';
+import { customUiPluginsFor } from './plugins/custom-ui';
+import { getAgentspecs } from '../specs/agents';
 import type { UiChoice } from '../types/agentspecs';
 
 export type AgentPresetOptions = {
@@ -122,6 +124,12 @@ export type AgentPresetOptions = {
    * `ChatPluginConfig.suggestionLabels`.
    */
   suggestionLabels?: boolean;
+  /**
+   * Which elements the chat's empty state draws: the icon, the name, the
+   * description and the suggestions. Each is drawn unless said `false`. See
+   * `ChatPluginConfig.emptyState`.
+   */
+  emptyState?: import('../types/chat').EmptyStateShow;
   /**
    * Pixels to reserve at the top of the workspace when it goes full screen,
    * for a host's own fixed header. Passed through to the chat plugin — see
@@ -369,6 +377,7 @@ export function agentPlugins(options: AgentPresetOptions = {}): PluginRef[] {
     promptPlacement,
     autoFocusPrompt = true,
     suggestionLabels = true,
+    emptyState,
     fullScreenTopOffset = 0,
     showAgentVariants = false,
     agentSummary = true,
@@ -451,6 +460,12 @@ export function agentPlugins(options: AgentPresetOptions = {}): PluginRef[] {
       promptPlacement: floatingPrompt ? 'floating' : promptPlacement,
       autoFocusPrompt,
       suggestionLabels,
+      emptyState: {
+        icon: emptyState?.icon !== false,
+        name: emptyState?.name !== false,
+        description: emptyState?.description !== false,
+        suggestions: emptyState?.suggestions !== false,
+      },
       fullScreenTopOffset,
       themeVariant,
       themeOverrides,
@@ -499,6 +514,15 @@ export function agentPlugins(options: AgentPresetOptions = {}): PluginRef[] {
     // The agent's own: what its spec names under `ui` — each draws one of
     // its tools or one fact, so every other chat stays as it was.
     ...agentUiPluginsFor(agentUi, { anonymous: visitorUi }),
+    // The UI its builder defined in the Studio, without code (`customUi`):
+    // cards, buttons and indicators that only show and send turns, so a
+    // visitor has them too.
+    ...customUiPluginsFor(
+      datalayerAgentSpecId || localAgentSpec
+        ? getAgentspecs((datalayerAgentSpecId || localAgentSpec) as string)
+            ?.customUi
+        : undefined,
+    ),
     // To a visitor, what of it needs their own connection, locked in the
     // title bar: *Sign in to LinkedIn*, *Sign in to post on X*…
     ...(visitorUi ? lockedUiPluginsFor(agentUi) : []),

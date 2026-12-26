@@ -27,7 +27,7 @@ import {
   Button,
   SegmentedControl,
 } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import ReactECharts from 'echarts-for-react';
 import { useState, useMemo } from 'react';
 
@@ -480,13 +480,13 @@ export function ContextPanel({
         >
           Context Usage
         </Heading>
-        <Box
+        <Card
+          border
+          shadow="none"
+          variant="subtle"
           p={3}
-          bg="canvas.subtle"
-          borderRadius={2}
-          border="1px solid"
-          borderColor="border.default"
           display="flex"
+          flexDirection="row"
           alignItems="center"
           gap={2}
         >
@@ -494,7 +494,7 @@ export function ContextPanel({
           <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
             Loading context details...
           </Text>
-        </Box>
+        </Card>
       </Box>
     );
   }
@@ -513,17 +513,11 @@ export function ContextPanel({
         >
           Context Usage
         </Heading>
-        <Box
-          p={3}
-          bg="attention.subtle"
-          borderRadius={2}
-          border="1px solid"
-          borderColor="attention.muted"
-        >
+        <Card border shadow="none" variant="attention" p={3}>
           <Text sx={{ fontSize: 1, color: 'attention.fg' }}>
             Waiting for context data from WebSocket stream...
           </Text>
-        </Box>
+        </Card>
       </Box>
     );
   }
@@ -577,13 +571,7 @@ export function ContextPanel({
         </Box>
       </Box>
 
-      <Box
-        p={3}
-        bg="canvas.subtle"
-        borderRadius={2}
-        border="1px solid"
-        borderColor="border.default"
-      >
+      <Card border shadow="none" variant="subtle" p={3}>
         {/* Context usage */}
         <Box mb={3}>
           <Text sx={{ fontSize: 1, fontWeight: 'semibold' }}>
@@ -595,13 +583,13 @@ export function ContextPanel({
         {(sessionUsage || turnUsage) && (
           <Box display="flex" gap={3} mb={3} flexWrap="wrap">
             {sessionUsage && (
-              <Box
+              <Card
+                border
+                shadow="none"
+                display="block"
                 flex={1}
                 minWidth={120}
                 p={2}
-                bg="canvas.default"
-                borderRadius={2}
-                border="1px solid"
                 borderColor="border.muted"
               >
                 <Text sx={{ fontSize: 0, color: 'fg.muted', display: 'block' }}>
@@ -616,16 +604,16 @@ export function ContextPanel({
                   {' '}
                   in {formatDuration(sessionUsage.durationSeconds)}
                 </Text>
-              </Box>
+              </Card>
             )}
             {turnUsage && (
-              <Box
+              <Card
+                border
+                shadow="none"
+                display="block"
                 flex={1}
                 minWidth={120}
                 p={2}
-                bg="canvas.default"
-                borderRadius={2}
-                border="1px solid"
                 borderColor="border.muted"
               >
                 <Text sx={{ fontSize: 0, color: 'fg.muted', display: 'block' }}>
@@ -638,7 +626,7 @@ export function ContextPanel({
                   {' '}
                   in {formatDuration(turnUsage.durationSeconds)}
                 </Text>
-              </Box>
+              </Card>
             )}
           </Box>
         )}
@@ -740,12 +728,11 @@ export function ContextPanel({
 
             {/* Detailed breakdown */}
             {showDetails && hasDistributionData && (
-              <Box
+              <Card
+                border
+                shadow="none"
                 mt={3}
                 p={2}
-                bg="canvas.default"
-                borderRadius={2}
-                border="1px solid"
                 borderColor="border.muted"
                 fontSize={0}
               >
@@ -831,7 +818,7 @@ export function ContextPanel({
                     </Box>
                   </Box>
                 )}
-              </Box>
+              </Card>
             )}
           </Box>
         )}
@@ -892,7 +879,7 @@ export function ContextPanel({
             <Text sx={{ color: 'fg.muted', fontSize: 1 }}>No history</Text>
           </Box>
         )}
-      </Box>
+      </Card>
     </Box>
   );
 }

@@ -21,6 +21,7 @@ __all__ = [
     "agentspec_url",
     "benchmark_report_url",
     "benchmark_url",
+    "evals_catalogue_url",
     "launch_url",
     "run_url",
     "ui_base_url",
@@ -57,9 +58,18 @@ def benchmark_report_url(evalset_id: str) -> str:
     return f"{page}/report" if page else ""
 
 
+def evals_catalogue_url() -> str:
+    """The eval catalogue: the Evals tab of the benchmarks."""
+    return f"{ui_base_url()}/benchmarks/evals"
+
+
 def launch_url(launch_id: str) -> str:
     """The launch's page: its runs, and the live report of each."""
-    return f"{ui_base_url()}/runs/{_segment(launch_id)}" if _named(launch_id) else ""
+    return (
+        f"{ui_base_url()}/benchmark/runs/{_segment(launch_id)}"
+        if _named(launch_id)
+        else ""
+    )
 
 
 def run_url(launch_id: str, run_id: str) -> str:

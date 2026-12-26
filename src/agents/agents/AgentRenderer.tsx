@@ -84,6 +84,7 @@ import {
   effectiveUiOf,
   lockedUiPluginsFor,
 } from '../agentUiPlugins';
+import { customUiPluginsFor } from '../plugins/custom-ui';
 import { drawnUiOf, dumpAgentspec } from './agentspec';
 import { defineAgentActivityPlugin } from '../plugins/app-activity';
 import { AgentElementsPlugin } from '../plugins/app-elements';
@@ -573,6 +574,11 @@ export function agentPreset(
       ...agentUiPluginsFor(drawnUiOf({ ...app, ui: effectiveUiOf(app) }), {
         anonymous: visitor,
       }),
+      // The UI its builder defined in the Studio, without code
+      // (`customUi`): cards, buttons and indicators that only show what its
+      // tools answered and send turns in the person's name — a visitor's
+      // too. A definition the rules refuse refuses the agent, with why.
+      ...customUiPluginsFor(app.customUi),
       // To a visitor, what of it needs their own connection, locked in the
       // title bar, each signing them in.
       ...(visitor ? lockedUiPluginsFor(keptFromVisitor) : []),

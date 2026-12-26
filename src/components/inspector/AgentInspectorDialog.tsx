@@ -204,22 +204,22 @@ function MemberSpecs({
               Copy
             </Button>
           </Box>
-          <Box
+          <Card
+            border
+            shadow="none"
+            variant="subtle"
             as="pre"
+            display="block"
             m={0}
             p={3}
             overflow="auto"
             maxHeight="calc(90vh - 200px)"
-            bg="canvas.subtle"
-            border="1px solid"
-            borderColor="border.default"
-            borderRadius={2}
             fontFamily="mono"
             fontSize={0}
             data-agent-inspector-spec={member.id}
           >
             {yaml}
-          </Box>
+          </Card>
         </Box>
       ) : (
         <Text sx={{ color: 'fg.muted' }}>

@@ -1104,6 +1104,101 @@ A2UI_VIEW_UI_0_0_1 = UISpec(
     components=[],
 )
 
+ACCOUNTING_ACTIONS_UI_0_0_1 = UISpec(
+    id="accounting-actions",
+    version="0.0.1",
+    name="Accounting actions",
+    description="Buttons for the accounting requests made every day (unpaid bills, overdue bills, drafts to approve, unpaid customer invoices, this month, the company): choices on the empty conversation, then one line over the composer. Each sends its request as your turn; the plugin calls no tool. In French and English.",
+    emoji="🔘",
+    octicon="checklist",
+    plugin="@datalayer/agent-plugin-accounting-actions",
+    folder="accounting-actions",
+    implementation=UiImplementationSpec(
+        package="@datalayer/agent-runtimes",
+        module="lib/agents/plugins/accounting-actions",
+        export="accountingActionsPlugin",
+        kind="factory",
+    ),
+    per=None,
+    contributions=UiContributionsSpec(
+        slots=[],
+        points=["agent.chat.suggestion", "agent.prompt.panel"],
+        commands=[],
+    ),
+    contribution_points=[],
+    settings={
+        "type": "object",
+        "properties": {
+            "language": {
+                "type": "string",
+                "title": "Language",
+                "description": "The language of the buttons and of their requests, fr or en; empty, the language the chat speaks.",
+                "enum": ["", "en", "fr"],
+                "default": "",
+            },
+            "actions": {
+                "type": "array",
+                "title": "Buttons",
+                "description": "The buttons, in order, in place of the plugin's own; empty, its own. One that names the id of one of its own (unpaid-bills, overdue-bills, drafts, unpaid-customer-invoices, this-month, company) changes only what it says; a new one has a label and a prompt.",
+                "default": [],
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "id": {
+                            "type": "string",
+                            "title": "Id",
+                            "description": "One of the plugin's own, to keep or change it, or a new one's.",
+                        },
+                        "label": {
+                            "type": "string",
+                            "title": "Label",
+                            "description": "Its words on the button.",
+                        },
+                        "description": {
+                            "type": "string",
+                            "title": "Description",
+                            "description": "What it shows, in a line, on the empty conversation.",
+                        },
+                        "prompt": {
+                            "type": "string",
+                            "title": "Request",
+                            "description": "What is sent as the person's turn; {today}, {month_start} and {month_end} are filled with their dates.",
+                        },
+                        "icon": {
+                            "type": "string",
+                            "title": "Icon",
+                            "description": "Its octicon.",
+                            "enum": [
+                                "alert",
+                                "calendar",
+                                "checklist",
+                                "clock",
+                                "credit-card",
+                                "file",
+                                "organization",
+                                "people",
+                                "question",
+                                "search",
+                            ],
+                        },
+                        "group": {
+                            "type": "string",
+                            "title": "Group",
+                            "description": "The heading it stands under on the empty conversation; the line over the composer is divided between groups.",
+                        },
+                    },
+                },
+            },
+        },
+    },
+    renderers=[],
+    placements=["footer"],
+    header=None,
+    supersedes=[],
+    catalog="",
+    components=[],
+)
+
 AGENTSPECS_UI_0_0_1 = UISpec(
     id="agentspecs",
     version="0.0.1",
@@ -1997,6 +2092,39 @@ CHAT_UI_0_0_1 = UISpec(
                 "description": "The openers shown as labels by the composer, not only in its menu.",
                 "default": True,
             },
+            "emptyState": {
+                "type": "object",
+                "title": "Before the first message",
+                "description": "What the conversation shows before its first message.",
+                "properties": {
+                    "icon": {
+                        "type": "boolean",
+                        "title": "Icon",
+                        "description": "The agent's icon.",
+                    },
+                    "name": {
+                        "type": "boolean",
+                        "title": "Name",
+                        "description": "The agent's name.",
+                    },
+                    "description": {
+                        "type": "boolean",
+                        "title": "Description",
+                        "description": "The agent's description.",
+                    },
+                    "suggestions": {
+                        "type": "boolean",
+                        "title": "Suggestions",
+                        "description": "What the agent can be asked.",
+                    },
+                },
+                "default": {
+                    "icon": True,
+                    "name": True,
+                    "description": True,
+                    "suggestions": True,
+                },
+            },
             "fullScreenTopOffset": {
                 "type": ["number", "string"],
                 "title": "Room kept at the top",
@@ -2352,6 +2480,37 @@ INPUT_PROMPT_UI_0_0_1 = UISpec(
     components=[],
 )
 
+INVOICE_APPROVAL_UI_0_0_1 = UISpec(
+    id="invoice-approval",
+    version="0.0.1",
+    name="Invoice approval",
+    description="The invoices of the session's company as the agent read them in Odoo, the overdue first, with what is still due, Details on each and Approve on each draft; each press is sent back as your next turn and the agent posts an approved invoice through its tools (show_invoices). What a policy refuses, or an approval holds, is said in a sentence.",
+    emoji="🧾",
+    octicon="file",
+    plugin="@datalayer/agent-plugin-invoice-approval",
+    folder="invoice-approval",
+    implementation=UiImplementationSpec(
+        package="@datalayer/agent-runtimes",
+        module="lib/agents/plugins/invoice-approval",
+        export="InvoiceApprovalPlugin",
+        kind="plugin",
+    ),
+    per=None,
+    contributions=UiContributionsSpec(
+        slots=[],
+        points=["reactor.ui.renderer", "reactor.ui.toolBinding"],
+        commands=[],
+    ),
+    contribution_points=[],
+    settings={},
+    renderers=[],
+    placements=["message"],
+    header=None,
+    supersedes=[],
+    catalog="",
+    components=[],
+)
+
 LINKEDIN_LINK_UI_0_0_1 = UISpec(
     id="linkedin-link",
     version="0.0.1",
@@ -2654,6 +2813,37 @@ ODOO_CONTEXT_UI_0_0_1 = UISpec(
     settings={},
     renderers=[],
     placements=["header", "footer"],
+    header=None,
+    supersedes=[],
+    catalog="",
+    components=[],
+)
+
+OPEN_INVOICES_UI_0_0_1 = UISpec(
+    id="open-invoices",
+    version="0.0.1",
+    name="Open invoices",
+    description="A button in the chat's title bar that asks for the open invoices, the drafts to approve and those posted and not fully paid, as your turn; the plugin calls no tool. In French and English.",
+    emoji="📂",
+    octicon="file",
+    plugin="@datalayer/agent-plugin-open-invoices",
+    folder="open-invoices",
+    implementation=UiImplementationSpec(
+        package="@datalayer/agent-runtimes",
+        module="lib/agents/plugins/open-invoices",
+        export="openInvoicesPlugin",
+        kind="factory",
+    ),
+    per=None,
+    contributions=UiContributionsSpec(
+        slots=["agent.chatHeader.action"],
+        points=[],
+        commands=[],
+    ),
+    contribution_points=[],
+    settings={},
+    renderers=[],
+    placements=["header"],
     header=None,
     supersedes=[],
     catalog="",
@@ -3187,6 +3377,37 @@ PUBLIC_LIBRARY_UI_0_0_1 = UISpec(
     components=[],
 )
 
+SCROLLBAR_UI_0_0_1 = UISpec(
+    id="scrollbar",
+    version="0.0.1",
+    name="Scrollbar",
+    description="A discreet scrollbar, thin and in the theme's colors, on everything that scrolls.",
+    emoji="↕️",
+    octicon="unfold",
+    plugin="@datalayer/agent-plugin-scrollbar",
+    folder="scrollbar",
+    implementation=UiImplementationSpec(
+        package="@datalayer/agent-runtimes",
+        module="lib/agents/plugins/scrollbar",
+        export="AgentScrollbarPlugin",
+        kind="plugin",
+    ),
+    per=None,
+    contributions=UiContributionsSpec(
+        slots=[],
+        points=[],
+        commands=[],
+    ),
+    contribution_points=[],
+    settings={},
+    renderers=[],
+    placements=[],
+    header=None,
+    supersedes=[],
+    catalog="",
+    components=[],
+)
+
 SHOP_HEADER_UI_0_0_1 = UISpec(
     id="shop-header",
     version="0.0.1",
@@ -3407,11 +3628,11 @@ SOCIAL_HEADER_UI_0_0_1 = UISpec(
     components=[],
 )
 
-SPACES_UI_0_0_1 = UISpec(
+SPACES_UI_0_1_0 = UISpec(
     id="spaces",
-    version="0.0.1",
+    version="0.1.0",
     name="Datalayer Spaces",
-    description="The person's Datalayer Spaces beside the conversation: their documents and notebooks listed, opened in tabs of a side panel (a document in a Lexical editor, a notebook in a notebook view) and saved back, by the agent or by the person.",
+    description="The person's Datalayer Spaces on the page: browsed as a tree or a list, with a filter and a wide view, in the shell's sidebar or a side panel beside the conversation; each artifact opened in the application of the page that opens its type (a deck in Decks, a document in Docs, a spreadsheet in Cells, a notebook in Notebooks) or, in the side panel, a document or a notebook in a tab of its own (a Lexical editor, a notebook view), and saved back, by the agent or by the person.",
     emoji="🗃️",
     octicon="repo",
     plugin="@datalayer/agent-plugin-spaces",
@@ -3424,12 +3645,40 @@ SPACES_UI_0_0_1 = UISpec(
     ),
     per=None,
     contributions=UiContributionsSpec(
-        slots=[],
+        slots=["sidebar", "root"],
         points=["agent.chat.extras", "reactor.ui.renderer", "reactor.ui.toolBinding"],
-        commands=[],
+        commands=["spaces.browse", "spaces.signIn"],
     ),
     contribution_points=[],
-    settings={},
+    settings={
+        "type": "object",
+        "properties": {
+            "slot": {
+                "type": "string",
+                "title": "Browser slot",
+                "description": "The shell slot the browser of the spaces renders in.",
+                "default": "sidebar",
+            },
+            "order": {
+                "type": "number",
+                "title": "Order",
+                "description": "The browser's place among that slot's components; equal orders keep plugin order.",
+                "default": 0,
+            },
+            "title": {
+                "type": "string",
+                "title": "Heading",
+                "description": "The heading of the browser.",
+                "default": "Spaces",
+            },
+            "dialogSlot": {
+                "type": "string",
+                "title": "Dialog slot",
+                "description": "The slot the sign-in and wide-view dialogs mount in, rendered once at the root.",
+                "default": "root",
+            },
+        },
+    },
     renderers=[],
     placements=["right", "left"],
     header=None,
@@ -3947,6 +4196,7 @@ X_POST_PREVIEW_UI_0_0_1 = UISpec(
 UI_CATALOGUE: Dict[str, UISpec] = {
     "a2ui-surface": A2UI_SURFACE_UI_0_0_1,
     "a2ui-view": A2UI_VIEW_UI_0_0_1,
+    "accounting-actions": ACCOUNTING_ACTIONS_UI_0_0_1,
     "agentspecs": AGENTSPECS_UI_0_0_1,
     "analysis-header": ANALYSIS_HEADER_UI_0_0_1,
     "app-activity": APP_ACTIVITY_UI_0_0_1,
@@ -3980,6 +4230,7 @@ UI_CATALOGUE: Dict[str, UISpec] = {
     "earth-index": EARTH_INDEX_UI_0_0_1,
     "earth-scenes": EARTH_SCENES_UI_0_0_1,
     "input-prompt": INPUT_PROMPT_UI_0_0_1,
+    "invoice-approval": INVOICE_APPROVAL_UI_0_0_1,
     "linkedin-link": LINKEDIN_LINK_UI_0_0_1,
     "linkedin-post-preview": LINKEDIN_POST_PREVIEW_UI_0_0_1,
     "models": MODELS_UI_0_0_1,
@@ -3989,6 +4240,7 @@ UI_CATALOGUE: Dict[str, UISpec] = {
     "notebook": NOTEBOOK_UI_0_0_1,
     "notices": NOTICES_UI_0_0_1,
     "odoo-context": ODOO_CONTEXT_UI_0_0_1,
+    "open-invoices": OPEN_INVOICES_UI_0_0_1,
     "page-deck": PAGE_DECK_UI_0_0_1,
     "page-document": PAGE_DOCUMENT_UI_0_0_1,
     "page-excalidraw": PAGE_EXCALIDRAW_UI_0_0_1,
@@ -4004,12 +4256,13 @@ UI_CATALOGUE: Dict[str, UISpec] = {
     "product-comparison": PRODUCT_COMPARISON_UI_0_0_1,
     "prompt": PROMPT_UI_0_0_1,
     "public-library": PUBLIC_LIBRARY_UI_0_0_1,
+    "scrollbar": SCROLLBAR_UI_0_0_1,
     "shop-header": SHOP_HEADER_UI_0_0_1,
     "shopping-basket": SHOPPING_BASKET_UI_0_0_1,
     "side-panels": SIDE_PANELS_UI_0_0_1,
     "social-accounts": SOCIAL_ACCOUNTS_UI_0_0_1,
     "social-header": SOCIAL_HEADER_UI_0_0_1,
-    "spaces": SPACES_UI_0_0_1,
+    "spaces": SPACES_UI_0_1_0,
     "spreadsheet-view": SPREADSHEET_VIEW_UI_0_0_1,
     "spreadsheet": SPREADSHEET_UI_0_0_1,
     "stripe-checkout": STRIPE_CHECKOUT_UI_0_0_1,

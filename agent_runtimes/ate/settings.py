@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What ``agent-runtimes serve local: --target ate`` is started with.
+"""What ``agent-runtimes run local: --target ate`` is started with.
 
 An actor's template gives the container its command and literal environment
 variables. Agent Substrate routes the actor's traffic to port 80 unless a
@@ -19,7 +19,7 @@ import os
 from dataclasses import dataclass
 from typing import Mapping, Optional
 
-#: The target's name, on ``serve --target`` and in ``AGENT_RUNTIMES_TARGET``.
+#: The target's name, on ``run --target`` and in ``AGENT_RUNTIMES_TARGET``.
 TARGET = "ate"
 
 #: Where the target is written for the app the server loads.

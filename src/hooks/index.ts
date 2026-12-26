@@ -55,7 +55,9 @@ export {
   usePendingToolCalls,
   ActionRegistrar,
   type UseFrontendToolFn,
+  type FrontendToolOptions,
 } from './useTools';
+export { useWebMcpDefault, useWebMcpTools } from './useWebMcp';
 
 /**
  * ChatBase infrastructure hooks.
@@ -177,23 +179,9 @@ export { useAgentsService, useNotebookAgents } from './useAgentsService';
  * Focused hooks split by responsibility.
  */
 export {
-  useCheckpoints,
-  useCheckpointsQuery,
-  useRefreshCheckpoints,
-  useResumePausedAgentRuntime,
-  usePauseAgent,
-  useResumeAgent,
-  useCheckpointAgent,
   useTerminateAgent,
-  useAgentLifecycle,
-  type CheckpointData,
-  type PauseAgentParams,
-  type ResumeAgentParams,
-  type CheckpointAgentParams,
   type TerminateAgentParams,
-  type AgentLifecycleOptions,
-  type AgentLifecycleReturn,
-} from './useCheckpoints';
+} from './useTerminateAgent';
 
 // One agent's sessions beside its chat: the live ones, the ended ones, the current one kept per agent.
 export {
@@ -213,6 +201,14 @@ export {
   usePendingApprovalCount,
   useApproveToolRequest,
   useRejectToolRequest,
+  useMarkToolApprovalRead,
+  useMarkToolApprovalUnread,
+  useDeleteToolApproval,
+  type ApprovalAnswer,
+  type ApprovalMutation,
+  type ApprovalRecord,
+  type ApprovalScope,
+  type ApprovalsQuery,
 } from './useToolApprovals';
 
 export {

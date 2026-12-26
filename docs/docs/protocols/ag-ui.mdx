@@ -26,7 +26,7 @@ the thinking events the runtime writes.
 Name it when the server starts, or when the agent is made:
 
 ```bash
-agent-runtimes serve local:world-clock --protocol ag-ui --port 8765
+agent-runtimes run local:world-clock --protocol ag-ui --port 8765
 ```
 
 ```bash
@@ -35,7 +35,7 @@ curl -X POST http://localhost:8765/api/v1/runtime-agents \
   -d '{"name": "Demo", "transport": "ag-ui"}'
 ```
 
-`serve` registers the agent as `default` unless `--agent-name` says otherwise.
+`agent-runtimes run` registers the agent as `default` unless `--agent-name` says otherwise.
 The create route derives the id from the name: *Demo* is `demo`. An agent on
 another transport moves over with
 `PATCH /api/v1/runtime-agents/{agent_id}/transport {"transport": "ag-ui"}`.

@@ -55,8 +55,10 @@ starts anything.
 
 from __future__ import annotations
 
+import hmac
 import os
 import re
+import secrets
 import threading
 import time
 from contextvars import ContextVar
@@ -79,6 +81,8 @@ __all__ = [
     "session_minutes",
     "turns_a_day",
     "use_turn_token",
+    "verified_a2a",
+    "verified_mark",
     "visitor_refusal",
 ]
 
@@ -184,6 +188,40 @@ def visitor_of_a2a(meta: Any) -> str:
     ours = meta.get(DELEGATION_META_KEY) if isinstance(meta, Mapping) else None
     visitor = ours.get(A2A_VISITOR_FIELD) if isinstance(ours, Mapping) else None
     return visitor if isinstance(visitor, str) else ""
+
+
+#: Where the gate marks the A2A run of a caller whose key it verified (a
+#: person's key granted to the route, the deployment's own principal), under
+#: the delegation's `_meta` key: this process's own mark (`_VERIFIED_MARK`),
+#: which no caller knows, so a message that says it of itself is not believed.
+A2A_VERIFIED_FIELD = "verified"
+
+#: What the gate of this process marks a verified caller's run with: drawn at
+#: start, never sent anywhere but in the message the gate hands its own worker.
+_VERIFIED_MARK = secrets.token_urlsafe(24)
+
+
+def verified_mark() -> str:
+    """The mark this runtime's gate puts on the run of a caller it verified."""
+    return _VERIFIED_MARK
+
+
+def verified_a2a(meta: Any) -> bool:
+    """Whether an A2A message is of a caller this runtime's gate verified
+    and that is no visitor: marked by the gate with this process's own mark.
+    A message that reached the worker any other way, or says so of itself,
+    is nobody's who was verified.
+    """
+    from agent_runtimes.context.delegation import DELEGATION_META_KEY
+
+    ours = meta.get(DELEGATION_META_KEY) if isinstance(meta, Mapping) else None
+    if not isinstance(ours, Mapping) or ours.get(A2A_VISITOR_FIELD):
+        return False
+    mark = ours.get(A2A_VERIFIED_FIELD)
+    # As bytes: a mark of other than ASCII letters is refused, not an error.
+    return isinstance(mark, str) and hmac.compare_digest(
+        mark.encode("utf-8", "surrogatepass"), _VERIFIED_MARK.encode("utf-8")
+    )
 
 
 #: Where the gate marks a visitor's A2A run with the catalogue Battle their

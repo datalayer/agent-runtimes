@@ -13,7 +13,7 @@
 import React from 'react';
 import type { ToolUIPart } from 'ai';
 import { Text, Button } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { ChevronDownIcon, AlertIcon } from '@primer/octicons-react';
 import { printedOf, type ExecutionResult } from '../../types/execution';
 import { SpecMark, hasMark, marksOfToolCall } from '../marks';
@@ -126,13 +126,7 @@ export function ToolPart({ part }: ToolPartProps) {
   const effectiveExitOutput = printedOf(part.output);
 
   return (
-    <Box
-      marginBottom={2}
-      border="1px solid"
-      borderColor="border.default"
-      borderRadius={2}
-      overflow="hidden"
-    >
+    <Card border shadow="none" marginBottom={2} overflow="hidden">
       {/* Tool Header - Collapsible Trigger */}
       <Button
         variant="invisible"
@@ -213,13 +207,7 @@ export function ToolPart({ part }: ToolPartProps) {
             >
               Parameters
             </Text>
-            <Box
-              backgroundColor="canvas.inset"
-              borderRadius={2}
-              overflow="auto"
-              border="1px solid"
-              borderColor="border.default"
-            >
+            <Card border shadow="none" variant="inset" overflow="auto">
               <pre
                 style={{
                   margin: 0,
@@ -232,7 +220,7 @@ export function ToolPart({ part }: ToolPartProps) {
               >
                 {JSON.stringify(part.input, null, 2)}
               </pre>
-            </Box>
+            </Card>
           </Box>
 
           {/* Tool Output */}
@@ -251,13 +239,7 @@ export function ToolPart({ part }: ToolPartProps) {
               >
                 Result
               </Text>
-              <Box
-                backgroundColor="canvas.default"
-                borderRadius={2}
-                overflow="auto"
-                border="1px solid"
-                borderColor="border.default"
-              >
+              <Card border shadow="none" overflow="auto">
                 <pre
                   style={{
                     margin: 0,
@@ -274,7 +256,7 @@ export function ToolPart({ part }: ToolPartProps) {
                       : JSON.stringify(part.output, null, 2)
                     : 'No output'}
                 </pre>
-              </Box>
+              </Card>
             </Box>
           )}
 
@@ -294,12 +276,11 @@ export function ToolPart({ part }: ToolPartProps) {
               >
                 <AlertIcon size={12} /> Execution Error
               </Text>
-              <Box
-                backgroundColor="danger.subtle"
-                borderRadius={2}
+              <Card
+                border
+                shadow="none"
+                variant="danger"
                 overflow="auto"
-                border="1px solid"
-                borderColor="danger.muted"
                 padding={2}
               >
                 <Text sx={{ fontSize: 0, color: 'danger.fg' }}>
@@ -316,7 +297,7 @@ export function ToolPart({ part }: ToolPartProps) {
                 >
                   The sandbox or execution environment failed to run the code.
                 </Text>
-              </Box>
+              </Card>
             </Box>
           )}
 
@@ -338,11 +319,11 @@ export function ToolPart({ part }: ToolPartProps) {
                 >
                   Code Error: {executionResult.code_error.name}
                 </Text>
-                <Box
+                <Card
+                  border
+                  shadow="none"
                   backgroundColor="severe.subtle"
-                  borderRadius={2}
                   overflow="hidden"
-                  border="1px solid"
                   borderColor="severe.muted"
                 >
                   <Box padding={2}>
@@ -373,7 +354,7 @@ export function ToolPart({ part }: ToolPartProps) {
                       </pre>
                     </Box>
                   )}
-                </Box>
+                </Card>
               </Box>
             )}
 
@@ -397,12 +378,11 @@ export function ToolPart({ part }: ToolPartProps) {
                 >
                   Process Exited
                 </Text>
-                <Box
-                  backgroundColor="attention.subtle"
-                  borderRadius={2}
+                <Card
+                  border
+                  shadow="none"
+                  variant="attention"
                   overflow="hidden"
-                  border="1px solid"
-                  borderColor="attention.muted"
                   padding={2}
                 >
                   <Text sx={{ fontSize: 0, color: 'attention.fg' }}>
@@ -419,11 +399,11 @@ export function ToolPart({ part }: ToolPartProps) {
                     The code called sys.exit() with a non-zero exit code.
                   </Text>
                   {effectiveExitOutput && (
-                    <Box
+                    <Card
+                      border
+                      shadow="none"
+                      variant="inset"
                       mt={2}
-                      backgroundColor="canvas.inset"
-                      borderRadius={2}
-                      border="1px solid"
                       borderColor="attention.muted"
                       overflow="auto"
                     >
@@ -441,9 +421,9 @@ export function ToolPart({ part }: ToolPartProps) {
                       >
                         {effectiveExitOutput}
                       </pre>
-                    </Box>
+                    </Card>
                   )}
-                </Box>
+                </Card>
               </Box>
             )}
 
@@ -466,23 +446,22 @@ export function ToolPart({ part }: ToolPartProps) {
                 >
                   Error
                 </Text>
-                <Box
-                  backgroundColor="danger.subtle"
-                  borderRadius={2}
+                <Card
+                  border
+                  shadow="none"
+                  variant="danger"
                   overflow="auto"
-                  border="1px solid"
-                  borderColor="danger.muted"
                   padding={2}
                 >
                   <Text sx={{ fontSize: 0, color: 'danger.fg' }}>
                     {part.errorText}
                   </Text>
-                </Box>
+                </Card>
               </Box>
             )}
         </Box>
       )}
-    </Box>
+    </Card>
   );
 }
 

@@ -724,7 +724,7 @@ describe('a part dragged from the toolbox: dropped on the node of its kind, nowh
     });
   });
 
-  it('offers the protocols, the UI and the avatars, none of the protocols planned', () => {
+  it('offers the protocols, the UI and the avatars, saying which protocol is planned', () => {
     draw();
     openToolbox();
     for (const group of ['protocol', 'ui', 'avatar']) {
@@ -733,14 +733,16 @@ describe('a part dragged from the toolbox: dropped on the node of its kind, nowh
         Boolean(host.querySelector(`[data-designer-tool-group="${group}"]`)),
       ]).toEqual([group, true]);
     }
-    // Every protocol of the catalogue ships since TAP did: none says it is not enabled.
+    // Every protocol of the catalogue ships but x402, which says it is not enabled.
     const protocols = [
       ...host.querySelectorAll('[data-designer-tool^="protocol:"]'),
     ];
     expect(protocols.length).toBeGreaterThan(0);
     expect(
-      protocols.filter(tool => tool.textContent?.includes('Not enabled today')),
-    ).toEqual([]);
+      protocols
+        .filter(tool => tool.textContent?.includes('Not enabled today'))
+        .map(tool => tool.getAttribute('data-designer-tool')),
+    ).toEqual(['protocol:x402']);
     fire(
       $('[data-designer-tool="protocol:poppy"]'),
       new MouseEvent('click', { bubbles: true }),
@@ -1064,8 +1066,11 @@ describe('the mock designer (`mock`): a picture of the Accounting example', () =
 
   it('selects and unfolds, and reaches no write: Remove and Delete are out of reach, a tool dropped says it is a demo', () => {
     drawMock();
+    // Its rules open with `!replace` (its own, not the Accountant's), which is no part and keeps its place:
+    // the second rule is the list's third entry.
+    expect($('[data-designer-part="rule-0"]')).toBeNull();
     fire(
-      $('[data-designer-part="rule-1"]'),
+      $('[data-designer-part="rule-2"]'),
       new MouseEvent('click', { bubbles: true }),
     );
     expect($('[data-properties-of]').getAttribute('data-properties-of')).toBe(
@@ -1074,13 +1079,13 @@ describe('the mock designer (`mock`): a picture of the Accounting example', () =
     expect(
       (
         $(
-          '[data-designer-section-part="rule-1"] button[disabled]',
+          '[data-designer-section-part="rule-2"] button[disabled]',
         ) as HTMLButtonElement
       ).textContent,
     ).toContain('Remove');
     // Delete on a selected part is refused before it reaches a change (which would throw).
     fire(
-      $('[data-designer-part="rule-1"]'),
+      $('[data-designer-part="rule-2"]'),
       new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }),
     );
     openToolbox();

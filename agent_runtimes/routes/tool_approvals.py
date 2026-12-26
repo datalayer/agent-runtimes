@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -121,6 +121,19 @@ _REMOTE_APPROVAL_REGISTRY: dict[str, tuple[str, str]] = {}
 # (SaaS UI, other participants) always see the outcome, regardless of
 # which surface made the decision.
 _APPROVAL_CREDENTIALS: dict[str, str] = {}
+
+# The filing of each approval at ai-agents, under way or done: a decision made
+# on this runtime before it ends waits for it, rather than filing it again.
+_FILINGS: dict[str, "asyncio.Task[str | None]"] = {}
+_FILINGS_REMEMBERED = 256
+
+#: How long a decision sent to ai-agents waits for its answer, in seconds.
+RELAY_ANSWER_SECONDS = 5.0
+
+# Each call a policy deferred that was filed at ai-agents, by its id there:
+# the token it was filed with, the store the waiting call reads, and its id
+# in that store.
+_DEFERRALS_FILED: dict[str, tuple[str, Any, str]] = {}
 
 
 def _normalize_tool_args_for_match(raw_args: Any) -> dict[str, str]:
@@ -290,23 +303,32 @@ async def _relay_decision_to_ai_agents_ws(
     approved: bool,
     note: str | None,
     user_jwt_token: str,
-) -> None:
-    """Send the ``tool_approval_decision`` to the datalayer-ai-agents backend
-    so the SaaS UI (ToolApprovals view) can observe the decision.
+) -> bool:
+    """Send a decision taken on this runtime to ai-agents, where every surface sees it.
 
-    Strategy:
-      1. Open a short-lived WS connection and send ``tool_approval_decision``
-         (matches the message shape that the SaaS UI itself uses).
-      2. Wait briefly for the ``tool_approval_approved|rejected`` echo so the
-         server has time to update its store before we close the socket.
+    It is sent over ai-agents' WebSocket as ``tool_approval_decision`` with a
+    ``requestId``, and ai-agents answers that request: the approval as
+    settled, or a refusal in a sentence, which is logged. Answers whether
+    ai-agents settled it. A narrowed token decides nothing for a person:
+    nothing is sent with one.
     """
     import json as _json
 
-    from agent_runtimes.routes.tool_approvals_listener import _no_websocket
+    from agent_runtimes.routes.tool_approvals_listener import (
+        _no_websocket,
+        is_narrowed,
+    )
 
+    if is_narrowed(user_jwt_token):
+        logger.info(
+            "[tool-approval:relay] remote_id=%s is decided at ai-agents by the person",
+            remote_id,
+        )
+        return False
     if _no_websocket():
-        await _relay_decision_over_http(remote_id, approved, note, user_jwt_token)
-        return
+        return await _relay_decision_over_http(
+            remote_id, approved, note, user_jwt_token
+        )
     try:
         from datalayer_core.utils.urls import DatalayerURLs
         from websockets.asyncio.client import connect as ws_connect
@@ -317,8 +339,9 @@ async def _relay_decision_to_ai_agents_ws(
             remote_id,
             exc,
         )
-        return
+        return False
 
+    verb = "approval" if approved else "rejection"
     try:
         urls = DatalayerURLs.from_environment()
         ai_agents_url = getattr(urls, "ai_agents_url", None)
@@ -328,46 +351,27 @@ async def _relay_decision_to_ai_agents_ws(
                 "cannot relay decision for remote_id=%s",
                 remote_id,
             )
-            return
+            return False
 
-        ws_base = str(ai_agents_url).rstrip("/")
-        # Strip any API prefix the env may have included so we land at /ws.
-        for suffix in ("/api/ai-agents/v1", "/api/ai-agents"):
-            if ws_base.endswith(suffix):
-                ws_base = ws_base[: -len(suffix)]
-                break
-        stripped = ws_base.replace("https://", "").replace("http://", "")
-        scheme = "wss" if ai_agents_url.startswith("https") else "ws"
-        # The ai-agents WS server authenticates via the ``?token=`` query
-        # parameter (the browser WebSocket API cannot set an Authorization
-        # header), so we pass the JWT both as a query param AND as a header
-        # to match what the SaaS UI does and maximise compatibility.
-        from urllib.parse import urlencode as _urlencode
+        from agent_runtimes.routes.tool_approvals_listener import _resolve_ws_url
 
-        query = _urlencode({"token": user_jwt_token}) if user_jwt_token else ""
-        sep = "?" if query else ""
-        ws_url = f"{scheme}://{stripped}/api/ai-agents/v1/ws{sep}{query}"
-
+        ws_url = _resolve_ws_url(str(ai_agents_url), user_jwt_token)
+        request_id = uuid4().hex
         msg = _json.dumps(
             {
                 "type": "tool_approval_decision",
                 "approvalId": remote_id,
                 "approved": approved,
+                "requestId": request_id,
                 **({"note": note} if note else {}),
             }
         )
-        expected_event = (
-            "tool_approval_approved" if approved else "tool_approval_rejected"
-        )
-
         logger.info(
-            "[tool-approval:relay] Connecting to ai-agents WS %s to relay "
-            "%s decision for remote_id=%s",
-            ws_url.split("?", 1)[0],
-            "approve" if approved else "reject",
+            "[tool-approval:relay] Sending the %s of remote_id=%s to ai-agents WS %s",
+            verb,
             remote_id,
+            ws_url.split("?", 1)[0],
         )
-
         async with ws_connect(
             ws_url,
             additional_headers={"Authorization": f"Bearer {user_jwt_token}"},
@@ -375,56 +379,53 @@ async def _relay_decision_to_ai_agents_ws(
             open_timeout=5.0,
         ) as ws:
             await ws.send(msg)
-            logger.info(
-                "[tool-approval:relay] Sent decision message to ai-agents WS "
-                "(remote_id=%s, approved=%s)",
-                remote_id,
-                approved,
-            )
-
-            # Wait briefly for the server echo so the decision is definitely
-            # processed before we close the socket. Any other messages
-            # (unrelated broadcasts) are ignored.
-            import asyncio as _asyncio
-
-            deadline = 3.0
-            try:
-                while True:
-                    raw = await _asyncio.wait_for(ws.recv(), timeout=deadline)
-                    parsed: dict[str, Any] | None = None
-                    try:
-                        maybe_parsed = _json.loads(raw)
-                        if isinstance(maybe_parsed, dict):
-                            parsed = maybe_parsed
-                    except _json.JSONDecodeError:
-                        parsed = None
-                    if parsed is None:
-                        continue
-                    event = parsed.get("event")
-                    data = parsed.get("data")
-                    rid = data.get("id") if isinstance(data, dict) else None
-                    if event == expected_event and rid == remote_id:
-                        logger.info(
-                            "[tool-approval:relay] Got server echo %s for remote_id=%s",
-                            event,
-                            remote_id,
-                        )
-                        return
-            except _asyncio.TimeoutError:
-                logger.warning(
-                    "[tool-approval:relay] No %s echo for remote_id=%s within "
-                    "%ss — decision was sent, server may still process it",
-                    expected_event,
-                    remote_id,
-                    deadline,
+            # The answer to this request; broadcasts on the socket are skipped.
+            loop = asyncio.get_running_loop()
+            deadline = loop.time() + RELAY_ANSWER_SECONDS
+            while True:
+                raw = await asyncio.wait_for(
+                    ws.recv(), timeout=max(0.0, deadline - loop.time())
                 )
+                try:
+                    answer = _json.loads(raw)
+                except (TypeError, _json.JSONDecodeError):
+                    continue
+                if (
+                    not isinstance(answer, dict)
+                    or answer.get("requestId") != request_id
+                ):
+                    continue
+                if "error" in answer:
+                    logger.warning(
+                        "[tool-approval:relay] ai-agents refused the %s of remote_id=%s (%s): %s",
+                        verb,
+                        remote_id,
+                        answer.get("status"),
+                        answer.get("error"),
+                    )
+                    return False
+                logger.info(
+                    "[tool-approval:relay] ai-agents settled the %s of remote_id=%s",
+                    verb,
+                    remote_id,
+                )
+                return True
+    except asyncio.TimeoutError:
+        logger.warning(
+            "[tool-approval:relay] ai-agents did not answer the %s of remote_id=%s within %ss",
+            verb,
+            remote_id,
+            RELAY_ANSWER_SECONDS,
+        )
+        return False
     except Exception as exc:
         logger.warning(
-            "[tool-approval:relay] Failed to relay decision for remote_id=%s: %s",
+            "[tool-approval:relay] Failed to relay the %s of remote_id=%s: %s",
+            verb,
             remote_id,
-            exc,
-            exc_info=True,
+            type(exc).__name__,
         )
+        return False
 
 
 async def _relay_decision_over_http(
@@ -432,7 +433,7 @@ async def _relay_decision_over_http(
     approved: bool,
     note: str | None,
     user_jwt_token: str,
-) -> None:
+) -> bool:
     """The decision sent to ai-agents over plain HTTP (``POST /tool-approvals/{id}/approve|reject``).
 
     What an Agent Substrate actor does instead of the WebSocket its egress
@@ -451,7 +452,7 @@ async def _relay_decision_over_http(
                 "[tool-approval:relay] ai_agents_url not configured; cannot relay decision for remote_id=%s",
                 remote_id,
             )
-            return
+            return False
         verb = "approve" if approved else "reject"
         async with httpx.AsyncClient(
             timeout=10.0, headers={"Authorization": f"Bearer {user_jwt_token}"}
@@ -460,25 +461,32 @@ async def _relay_decision_over_http(
                 f"{_service_base(str(ai_agents_url))}/api/ai-agents/v1/tool-approvals/{remote_id}/{verb}",
                 json={"note": note} if note else {},
             )
-        if response.status_code >= 300 and response.status_code != 409:
+        if response.status_code >= 300:
+            try:
+                detail = response.json().get("detail")
+            except Exception:
+                detail = None
             logger.warning(
-                "[tool-approval:relay] ai-agents answered %s to the %s of remote_id=%s",
-                response.status_code,
+                "[tool-approval:relay] ai-agents refused the %s of remote_id=%s (%s): %s",
                 verb,
                 remote_id,
+                response.status_code,
+                detail or "",
             )
-            return
+            return False
         logger.info(
             "[tool-approval:relay] Sent the %s of remote_id=%s over HTTP",
             verb,
             remote_id,
         )
+        return True
     except Exception as exc:
         logger.warning(
             "[tool-approval:relay] Failed to relay decision for remote_id=%s over HTTP: %s",
             remote_id,
             type(exc).__name__,
         )
+        return False
 
 
 # ─── Inline approval event registry (asyncio.Event-based) ────────────────────
@@ -624,11 +632,145 @@ async def update_local_approval_status(
         remove_approval_credentials(approval_id)
 
 
+async def file_approval_once(
+    record: "ToolApprovalRecord",
+    user_jwt_token: str,
+    *,
+    waits_for: float | None = None,
+) -> str | None:
+    """File a pending approval at ai-agents, once, and answer its id there.
+
+    Asked again while the first filing is under way, or after it: the same
+    answer. One that failed is tried again.
+    """
+    filing = _FILINGS.get(record.id)
+    if filing is None or (filing.done() and not filing.result()):
+        filing = asyncio.create_task(
+            forward_approval_to_ai_agents(record, user_jwt_token, waits_for=waits_for)
+        )
+        _FILINGS[record.id] = filing
+        while len(_FILINGS) > _FILINGS_REMEMBERED:
+            _FILINGS.pop(next(iter(_FILINGS)))
+    return await asyncio.shield(filing)
+
+
+async def file_deferral(
+    store: Any,
+    deferral: dict[str, Any],
+    *,
+    agent_id: str,
+    runtime_name: str,
+    tool_name: str,
+    tool_call_id: str | None,
+    user_jwt_token: str,
+) -> str | None:
+    """File a call the agent's policy deferred at ai-agents, as an approval of kind ``deferral``.
+
+    It says the tool as the agent calls it, why, whom the policy names to settle it and until when;
+    never the call's arguments. The decision heard there is written to
+    ``store`` (`settle_deferral`), where the waiting call reads it. Answers
+    its id at ai-agents, or ``None`` when it was not filed.
+    """
+    now = _now_iso()
+    record = ToolApprovalRecord(
+        id=str(deferral["id"]),
+        agent_id=agent_id,
+        runtime_name=runtime_name,
+        tool_name=tool_name,
+        tool_args={},
+        tool_call_id=tool_call_id,
+        created_at=now,
+        updated_at=now,
+    )
+    expires_at = datetime.fromisoformat(str(deferral["expires_at"]))
+    remote_id = await forward_approval_to_ai_agents(
+        record,
+        user_jwt_token,
+        waits_for=max(0.0, (expires_at - datetime.now(timezone.utc)).total_seconds()),
+        kind="deferral",
+        reason=str(deferral.get("reason") or ""),
+        resolvers=[str(entry) for entry in deferral.get("resolvers") or []],
+    )
+    if not remote_id:
+        return None
+    _DEFERRALS_FILED[remote_id] = (user_jwt_token, store, record.id)
+    register_approval_credentials(f"deferral:{remote_id}", user_jwt_token)
+    return remote_id
+
+
+def forget_deferral(remote_id: str) -> None:
+    """Stop listening for the decision of a deferral filed at ai-agents."""
+    _DEFERRALS_FILED.pop(remote_id, None)
+    remove_approval_credentials(f"deferral:{remote_id}")
+
+
+def deferrals_filed_with(user_jwt_token: str) -> list[str]:
+    """The ids at ai-agents of the deferrals filed with this token that wait."""
+    return [
+        remote_id
+        for remote_id, (token, _, _) in list(_DEFERRALS_FILED.items())
+        if token == user_jwt_token
+    ]
+
+
+def settle_deferral(record: dict[str, Any]) -> bool:
+    """A decision heard from ai-agents on a deferral filed there, written to its store.
+
+    It settles the waiting call as the resolver its policy names who decided
+    (``resolved_by``, by uid or ``user:<uid>``), or as whoever decided when it
+    names nobody. Answers whether the record was a deferral filed here; one
+    decided by somebody the policy does not name leaves the call to its time.
+    """
+    from agent_shield.aarm.deferral import DeferralError
+
+    remote_id = str(record.get("id") or "")
+    filed = _DEFERRALS_FILED.pop(remote_id, None)
+    if filed is None:
+        return False
+    _, store, deferral_id = filed
+    approved = str(record.get("status") or "").lower() in {
+        "approved",
+        "approved_with_changes",
+    }
+    named = [str(e) for e in (store.get(deferral_id) or {}).get("resolvers") or []]
+    resolver = str(record.get("resolved_by") or "")
+    by = next((e for e in named if e in (resolver, f"user:{resolver}")), None)
+    if by is None and resolver and not named:
+        # A policy that names nobody leaves it to the agent's owner, whom ai-agents checked.
+        by = f"user:{resolver}"
+    if by is None:
+        logger.warning(
+            "[tool-approval:deferral] remote_id=%s was decided by %s, whom its policy does not name: "
+            "the call waits for its time",
+            remote_id,
+            resolver or "nobody",
+        )
+        return True
+    note = record.get("note")
+    try:
+        store.resolve(
+            deferral_id,
+            "allow" if approved else "deny",
+            by=by,
+            method="api",
+            note=note if isinstance(note, str) and note else None,
+        )
+    except DeferralError as already:
+        logger.info(
+            "[tool-approval:deferral] remote_id=%s not settled: %s", remote_id, already
+        )
+    return True
+
+
 async def forward_approval_to_ai_agents(
     record: "ToolApprovalRecord",
     user_jwt_token: str | None,
     *,
     deployment_uid: str = "",
+    waits_for: float | None = None,
+    kind: str = "tool",
+    reason: str = "",
+    resolvers: list[str] | None = None,
 ) -> str | None:
     """Best-effort forward a pending approval to the datalayer-ai-agents backend.
 
@@ -642,6 +784,14 @@ async def forward_approval_to_ai_agents(
     the approval then goes to the address that token is put in for, on a
     runtime that does not hold it (`principal.principal_address`). A person's
     own token never says it, and goes to the usual address.
+
+    ``waits_for`` is how long the run waits for the answer, in seconds: past
+    it the run has been refused, and the approval reads ``expired`` rather
+    than inviting a decision that reaches nobody.
+
+    ``kind`` is ``tool``, a question to the person, or ``deferral``, a call
+    the agent's policy deferred: then ``reason`` says why and ``resolvers``
+    whom its policy names to settle it.
     """
     if not user_jwt_token:
         return None
@@ -677,6 +827,25 @@ async def forward_approval_to_ai_agents(
                     "tool_args": record.tool_args or {},
                     "tool_call_id": record.tool_call_id,
                     **({"session_uid": session_uid} if session_uid else {}),
+                    **(
+                        {
+                            "kind": kind,
+                            "reason": reason,
+                            "resolvers": list(resolvers or []),
+                        }
+                        if kind != "tool"
+                        else {}
+                    ),
+                    **(
+                        {
+                            "expires_at": (
+                                datetime.now(timezone.utc)
+                                + timedelta(seconds=waits_for)
+                            ).isoformat()
+                        }
+                        if waits_for is not None
+                        else {}
+                    ),
                 },
             )
             resp.raise_for_status()
@@ -1006,7 +1175,7 @@ async def _lazy_forward_and_relay(
     ensuring observers always see the outcome.
     """
     try:
-        remote_id = await forward_approval_to_ai_agents(record, user_jwt_token)
+        remote_id = await file_approval_once(record, user_jwt_token)
     except Exception as exc:
         logger.warning(
             "[tool-approval:lazy-relay] forward failed for local_id=%s: %s",

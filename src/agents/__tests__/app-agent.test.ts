@@ -52,7 +52,7 @@ const inPage = (app: (typeof AGENT_CATALOGUE)[string]) => {
 
 describe('an agent’s base agent in the page', () => {
   it('runs on the agent’s model when it names one', () => {
-    const research = AGENT_CATALOGUE['web-research'];
+    const research = AGENT_CATALOGUE['web-investigator'];
     const app = {
       ...research,
       model: 'openai:gpt-4.1',
@@ -66,7 +66,7 @@ describe('an agent’s base agent in the page', () => {
   });
 
   it('refuses an agent that resolves to nothing, in a sentence', () => {
-    const research = AGENT_CATALOGUE['web-research'];
+    const research = AGENT_CATALOGUE['web-investigator'];
     const { spec, instructions, refusal } = inPage({
       ...research,
       id: 'my-desk',

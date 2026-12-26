@@ -21,7 +21,10 @@ and its rehearsal, the shape each beat's transcript must take.
   it is already served at (``--address member=URL``, or the variable the
   scene's ``deployment.addresses`` names: a deployment's stable address, a
   runtime kept with ``--keep``), asked with a key granted to its route
-  (``--key``) — reads the transcript from what happened and compares it to
+  (``--key``), or, a public deployment's address given no key, as a visitor
+  without an account, as the home page plays it (a visitor's token
+  ai-inference mints, which spends that visitor's daily turns; the verdict
+  says *played as a visitor*) — reads the transcript from what happened and compares it to
   the beat's expected lines, words and time. Each beat is **passed**,
   **failed** with what differed, or **not run** with why, in the Validate
   tab's words; the exit code is `agent specs validate`'s (1 when a beat failed,
@@ -375,13 +378,23 @@ def stage_in_cloud(
     that the runtime is given the secrets its connections declare and no
     other, then configured with it and served over A2A. One at an
     ``addresses`` entry is asked there instead, and nothing is launched for
-    it. A member the scene puts in the browser is played here, as the browser
+    it: with its key, or — a deployment's stable address given no key — as a
+    visitor without an account, with a visitor's token ai-inference mints as
+    the home page's (`visitor_token`), which spends that visitor's daily
+    turns. A member the scene puts in the browser is played here, as the browser
     plays it. A launch Datalayer refuses, or does not set up in time, is the
     member's sentence, never a crash; what its runtime says is to set up is
     the member's notes. Returns the stage and the launches, to finish.
     """
     from agent_runtimes.agent.launch import CloudRefused, NotSignedIn, launch_cloud
-    from agent_runtimes.agent.scenes.stage import Stage, members_of, refused_here
+    from agent_runtimes.agent.scenes.stage import (
+        Stage,
+        VisitorRefused,
+        deployment_origin,
+        members_of,
+        refused_here,
+        visitor_token,
+    )
     from agent_runtimes.client.agent_client import build_agent_runtimes_base_url
     from agent_runtimes.commands.agentspecs import BOOTSTRAP_AGENT_SPEC_ID, configure_on
 
@@ -400,12 +413,29 @@ def stage_in_cloud(
             member.reason = refused_here(member)
             continue
         if member.address:
-            if not member.key:
-                member.reason = (
-                    f"{member.name} is served at {member.address} and answers a key granted "
-                    f"to its route: give it with --key {member.id}=<key> "
-                    f"(or DATALAYER_SCENE_KEY_{member.id.upper().replace('-', '_')})."
-                )
+            if member.key:
+                continue
+            if deployment_origin(member.address):
+                # A deployment's stable address, and no key: played as a
+                # visitor without an account, as the home page plays it.
+                try:
+                    member.key = visitor_token(
+                        member.address, str(member.document.get("id") or member.id)
+                    )
+                except VisitorRefused as refused:
+                    member.reason = (
+                        f"{member.name} is served at {member.address}, and no visitor plays it: "
+                        f"{refused} Give a key granted to its route with --key {member.id}=<key>."
+                    )
+                    continue
+                member.visitor = True
+                status(f"{member.name} is played as a visitor at {member.address}.")
+                continue
+            member.reason = (
+                f"{member.name} is served at {member.address} and answers a key granted "
+                f"to its route: give it with --key {member.id}=<key> "
+                f"(or DATALAYER_SCENE_KEY_{member.id.upper().replace('-', '_')})."
+            )
             continue
         try:
             launch = launch_cloud(
@@ -483,7 +513,12 @@ def scenes_rehearse(
     keys: List[str] = typer.Option(
         None,
         "--key",
-        help="With --cloud: a key granted to a member's A2A route, as member=KEY (or DATALAYER_SCENE_KEY_<MEMBER>).",
+        help=(
+            "With --cloud: a key granted to a member's A2A route, as member=KEY (or DATALAYER_SCENE_KEY_<MEMBER>). "
+            "A member at a public deployment's address given no key is played as a visitor without an account, "
+            "as the home page plays it: ai-inference mints a visitor's token for its agent, and each beat spends "
+            "one of that visitor's daily turns."
+        ),
     ),
     addresses: List[str] = typer.Option(
         None,
@@ -515,6 +550,11 @@ def scenes_rehearse(
     """Play each beat's cue through the scene and check the transcript.
 
     The transcript is compared to what the rehearsal expects.
+
+    With --cloud, a member at a public deployment's address (--address, or the
+    scene's variable) and no --key is played as a visitor without an account,
+    as the home page plays it: a visitor's token from ai-inference, and each
+    beat spends one of that visitor's daily turns. The verdict says so.
 
     Exit 1 when a beat failed, 3 when one was not run, 0 when every beat passed.
     """
@@ -571,6 +611,14 @@ def scenes_rehearse(
         else:
             stage = stage_here(scene)
         for member in stage.members.values():
+            if getattr(member, "visitor", False):
+                notes.append(
+                    f"{member.name} played as a visitor at {member.address}: a visitor's token "
+                    "from ai-inference, as the home page plays it; each beat spent one of that "
+                    "visitor's daily turns."
+                )
+                if not as_json:
+                    console.print(f"  · {notes[-1]}", highlight=False)
             for note in getattr(member, "notes", None) or []:
                 notes.append(f"{member.name}, on its runtime: {note}")
                 if not as_json:

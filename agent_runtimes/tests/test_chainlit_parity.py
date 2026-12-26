@@ -307,8 +307,12 @@ def test_the_copilot_sits_in_the_host_page_and_talks_to_it(
         )
     )
     assert answer_of(started) == "Hello, world!"
-    # Told on the session's ui socket (RU-W).
-    [told] = sessions.UI_HUB.ops(uid("session-c-001"))
+    # Told on the session's ui socket (RU-W), beside what the turn said.
+    [told] = [
+        frame
+        for frame in sessions.UI_HUB.ops(uid("session-c-001"))
+        if frame.op.op == "window"
+    ]
     assert told.op.body.model_dump() == {
         "name": "message",
         "args": {"data": "Server: Normal message received: Hi"},
@@ -320,7 +324,11 @@ def test_the_copilot_sits_in_the_host_page_and_talks_to_it(
         )
     )
     assert answer_of(answered) == "Window message received: Client: hello from the page"
-    told = sessions.UI_HUB.ops(uid("session-c-001"))[-1]
+    told = [
+        frame
+        for frame in sessions.UI_HUB.ops(uid("session-c-001"))
+        if frame.op.op == "window"
+    ][-1]
     assert told.op.body.model_dump() == {
         "name": "message",
         "args": {

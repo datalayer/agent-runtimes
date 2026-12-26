@@ -6,7 +6,7 @@
 /**
  * `@datalayer/agent-plugin-agent-mcp` — the capacity, as a plugin.
  *
- * Mounts the `web-researcher` agent and offers what it is worth asking. Cast
+ * Mounts the `web-investigator` agent and offers what it is worth asking. Cast
  * from the shared capacity mould; see `agents/plugins/agent-capacity`.
  *
  * The openers are the spec's own.
@@ -22,7 +22,7 @@ export const AgentMcpPlugin = defineAgentCapacityPlugin({
   key: 'mcp',
   displayName: 'Agent MCP',
   description: 'Agent MCP',
-  specId: 'web-researcher',
+  specId: 'web-investigator',
   octicon: 'plug',
   emoji: '🔌',
 });

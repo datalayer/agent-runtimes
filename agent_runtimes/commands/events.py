@@ -187,8 +187,8 @@ def events_create(
         raise typer.Exit(1)
 
 
-@app.command(name="delete")
-def events_delete(
+@app.command(name="rm")
+def events_rm(
     event_id: str = typer.Argument(..., help="ID of the event to delete."),
     agent_id: Optional[str] = typer.Option(
         None, "--agent-id", help="Agent ID owning the event (recommended)."
@@ -200,7 +200,7 @@ def events_delete(
         None, "--base-url", help="Datalayer run base URL."
     ),
 ) -> None:
-    """Delete an event by ID."""
+    """Remove an event by ID."""
     try:
         resolved_token = _resolve_token(token)
         resolved_base_url = _resolve_base_url(base_url)

@@ -104,6 +104,76 @@ Sonnet 4.6 · 4 to choose from*), an agent's mode switch by its mode and
 the option it is on (*Depth: Quick*) — as a screen reader reads them
 (`chat/prompt/__tests__/toolbarNames`).
 
+### Attaching files
+
+The prompt takes files with a message. The paper clip beside the send
+button picks one or several; files dragged from your computer and dropped on
+the prompt, or pasted in it, are attached the same way. While files are
+dragged over the prompt, a dashed panel over it says *Drop files to attach*
+and what it takes; words dragged into the prompt are typed as before. Each
+file attached shows as a chip above the typing: its name,
+cut short when long, a tooltip with its whole name, type and size, and a
+button (*Remove &lt;name&gt;*) that takes it off before the message is sent.
+Once the message is sent the chips clear, and the files show under the
+message in the conversation, by name.
+
+The chat's own limits come first, set by its host on `ChatBase`, to keep the
+context and the network light:
+
+| Prop | Type | Default | What it limits |
+| --- | --- | --- | --- |
+| `maxFileSize` | `number` (bytes) | 10 MB | The largest file. |
+| `maxTotalFileSize` | `number` (bytes) | 25 MB | The files of one message together. |
+| `acceptedMimeTypes` | `string[]` | text and code, PDF and office documents, images, recordings | The media types taken (`image/*` takes a family). |
+| `acceptedExtensions` | `string[]` | `.txt` `.md` `.csv` `.tsv` `.json` `.jsonl` `.yaml` `.yml` `.xml` `.html` `.css` `.js` `.jsx` `.ts` `.tsx` `.py` `.ipynb` `.sql` `.sh` `.log` `.pdf` `.docx` `.xlsx` `.pptx` `.odt` `.ods` `.png` `.jpg` `.jpeg` `.gif` `.webp` `.svg` `.mp3` `.wav` `.ogg` `.m4a` | The extensions taken, with or without their dot. |
+
+A file is taken when its media type is accepted or its extension is: a
+browser gives no type for many code files, and then the extension decides.
+The paper clip's file picker offers the same kinds. The defaults are
+exported from `chat/prompt/promptFileLimits` (`DEFAULT_MAX_FILE_SIZE`,
+`DEFAULT_ACCEPTED_MIME_TYPES`, …), to extend rather than retype:
+
+```tsx
+<ChatBase
+  maxFileSize={5 * 1024 * 1024}
+  acceptedExtensions={[...DEFAULT_ACCEPTED_EXTENSIONS, '.parquet']}
+/>
+```
+
+A file over a limit, or of a kind not taken, is not attached: a chip in the
+danger tone says so — *big.pdf is too large: 14.2 MB, 10 MB at most per
+file.* — flashing a few times as it comes (still, for a reader who asked
+for less motion), then staying until it is dismissed (*Dismiss*) or the next
+files are attached.
+
+Then what may be attached is the agent's: its Agentspec's `interface.uploads`
+when it names them, else the default kinds — images, recordings and PDFs of
+10 MB each, text files (`text/*`, JSON, YAML, `.csv`, `.md`…) of 0.5 MB,
+five at once. The files sent with one message weigh 25 MB together at most.
+A file the agent does not take is refused in the same chip
+(*notes.docx is not a kind of file Desk takes: it takes image/\*, …*) and never
+read; the runtime refuses it again, in the same sentence, when a client sent
+it around the page.
+
+How the files reach the agent depends on the chat's address:
+
+- **An agent's session** (`protocol.uiFiles`): each file is uploaded to the
+  conversation first, and the run names its reference
+  (`forwardedProps.agent.files`) — its bytes never ride in the run.
+- **A runtime's agent over AG-UI**: the files go in the message itself. An
+  image, a recording or a PDF is AG-UI's typed part (`image`, `audio`,
+  `document`), its bytes inline in base64, which pydantic-ai gives the model
+  whole (`BinaryContent`); a text file goes after the words, fenced. The
+  runtime refuses, with 422 and a sentence, a part its model would never
+  see — a video, a document that is not a PDF — rather than dropping it.
+- **An agent turned in the page**: the files are put in its browser
+  sandbox, and the message says where.
+
+A chat reached over another protocol offers no paper clip. A host sets what
+the paper clip takes with `ChatBase`'s `uploads` (`null` offers none); in the
+Agent workspace the agent's composer plugin tells it
+(`AgentChatExtras.uploads`).
+
 ### Prompt regions
 
 Four regions surround the input, each a *list* of bands rather than a single
@@ -141,6 +211,19 @@ runtime's backend tools and, under their own heading, the **Frontend tools** —
 the page runs — each with its mark, and each MCP server's row with the
 server's; the **Skills** menu each skill with its own.
 
+An agent whose loop runs in the page has no runtime to bring MCP servers, and
+its host may hold one itself — `docs server`, `decks server`, `cells server`
+and `jupyter-react server` serve their folder's file tools to the page's
+agent. That server is in the same **MCP servers** menu (`hostMcpServers` on
+`ChatBase`, set by the page-agent plugin): its name, whether it is *Starting*,
+*Running* or *Failed* and why, and once connected its tools, each with its
+switch and the server's own to switch them all. A tool switched off is not
+offered to the model from the next message on; switched on, it is again. What
+asks you first — replacing a file that exists — is the server's decision, so a
+tool's *Approved* switch says it and is not yours to set. Those tools are not
+repeated in the **Tools** menu, which lists the page's own; a page whose host
+serves no MCP server has no MCP menu.
+
 ## The empty state
 
 `ChatEmptyState` introduces the agent — icon, name, description, and its
@@ -156,11 +239,45 @@ and *Sidebar panel*, when the page gives it a place to dock. See [The
 floating assistant](./floating-assistant.mdx) for the modes, the character,
 its balloon, and the floating popup that blinks and speaks on hover.
 
+In *Floating draggable* the window is moved by the handle along its top and
+resized by its borders and corners: the pointer changes over them, and the
+opposite side stays where it is. It keeps a least size of 320 by 320 pixels
+and stays inside the page while it is resized. Leaving the mode gives the
+window back the size and the place it starts with.
+
 `ChatFloating` can also hold a conversation its host draws — the Agent
 workspace — in place of its chat (`conversation`): the window, the button,
 the panel and the assistant stay, and the host tells it what the
 conversation is doing and what it last said. That is how an embedded
 agent floats ([Embedding an agent](../agents/embedding.mdx)).
+
+## Several people in one session
+
+A session can have more than one person writing in it: the person who
+opened it, and the agent's owner, who joins any session of their agent to
+read and post in it ([a session the agent's owner
+joined](../sessions/index.mdx#a-session-the-agents-owner-joined)).
+
+- **Who wrote each message.** Each person's message is drawn with its
+  author: the emoji they chose for their profile leads it (set it in
+  *Settings › Profile*), else their picture or their initials, with their
+  name above the bubble. Your own messages are drawn the same way, with
+  your emoji. The agent's answers carry the agent's face.
+- **Live.** What another person posts, and the agent's answer to them,
+  appears in your chat while you have it open, without reloading: as their
+  turn ends, the runtime tells everybody connected to the session each
+  message the turn added, on the session's ui socket (a `meta` op
+  `{said, by}`, `by` the uid of whoever posted the turn). Your own turns
+  reach you on your run as before, and are not drawn twice.
+- **In a terminal.** `agent sessions join <address>`, and the `agent`
+  prompt on a session, print what the others say as they say it, each
+  person's message led by their emoji (else their `@handle`), and the
+  agent's answer to them as `agent:` ([`agent sessions`](../sessions/cli.mdx)).
+
+The author's emoji comes from their profile, as IAM says it when the
+runtime verifies their token: a new choice shows on their next messages,
+within a few minutes. Someone with no emoji is drawn with their picture
+or initials, and led by their handle in a terminal.
 
 ## An agent's presence
 

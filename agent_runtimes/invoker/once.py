@@ -271,7 +271,7 @@ class OnceInvoker(BaseInvoker):
 
         Asks the Datalayer platform to pause it (by ``runtime_id``, the
         runtime's uid), as ``agent runtimes pause`` does: its agent and its
-        conversations are kept, and it resumes on the same uid.
+        conversations are kept, and it is resumed by the same uid.
         """
         await pause_runtime(
             runtime_id=self.runtime_id,

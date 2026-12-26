@@ -17,7 +17,7 @@ every surface — the terminal, the web, the routes, the Operator.
 | Field | Meaning |
 | --- | --- |
 | `address` | `<agent_uid>:<session_uid>`: the agent's ULID and the session's. ULIDs are 26 characters of Crockford's base32, minted uppercase and compared without regard to case. |
-| `agent_uid` | The agent's ULID. A local agent (`agent` on a machine) gets one the first time its agentspec is started on the machine and keeps it across restarts (`agents.json` in the sessions folder). A cloud agent gets one when its runtime creates it (`POST /api/v1/runtime-agents`), unless the body names `agent_uid` — the Operator passes the recorded one when it resumes a paused runtime, so addresses survive a pause. |
+| `agent_uid` | The agent's ULID. A local agent (`agent` on a machine) gets one the first time its agentspec is started on the machine and keeps it across restarts (`agents.json` in the sessions folder). A cloud agent launched for an Agent of the Operator is made under that Agent's own uid (`spec.agentUid`, the launch's `agentspec_uid`): one id names it on the Agent, the Runtime, its sessions' addresses and its runtime's routes (`/api/v1/agents/<agent_uid>/…`). The Operator passes the recorded one instead when it resumes a paused runtime, so addresses survive a pause. Any other cloud agent gets a new one when its runtime creates it (`POST /api/v1/runtime-agents`), unless the body names `agent_uid`. One ULID names one agent of a runtime: a create naming one another agent there holds is refused (409). |
 | `session_uid` | The session's ULID: its AG-UI thread id, its Vercel AI chat id ([a chat is a session](#a-chat-is-a-session)). |
 | `locality` | `local` (kept in files on this machine) or `cloud` (kept by its runtime on Datalayer, exported whole when the runtime pauses). A local agent may hold a cloud session, transferred from Datalayer; a cloud agent holds cloud ones. |
 | `scope` | Whose it is: the person who opened it. On a runtime shared with other people, each sees and drives **their own sessions only**; another person's is not said to exist (404). |
@@ -45,13 +45,13 @@ and the Operator exports a paused runtime's conversations whole.
 | --- | --- | --- |
 | **open** | `POST /api/v1/agents/{agent_uid}/sessions`, `agent sessions new <agent>`, `/sessions new`, the first message of a chat over Vercel AI or AG-UI | A new session of the agent, the caller's, with a new ULID unless the body names one; a chat's is named by the chat's id. |
 | **turn** | the session's `messages`, `press`, `audio` routes, the agent's AG-UI and Vercel AI endpoints | The conversation grows by what was asked and answered; the store saves it as the turn ends. |
-| **pause** | `POST …/stop`, `/pause` | What runs is cancelled; the conversation is given to the agent's memory when it has one; the session is `paused` until resumed. On Datalayer, a person's pause is reported to the platform. |
-| **resume** | `POST …/resume`, `/resume <address>`, `agent --resume <address>` | The conversation so far replayed as a `MESSAGES_SNAPSHOT`, a Python agent's `resume` run, the session open again — on this runtime, or on a new one that holds it again from its store. |
-| **rename** | `PUT …/sessions/{session_uid}`, `agent sessions rename`, `/sessions rename <title>` | Its title, at most 200 characters. |
-| **fork** | `POST …/fork`, `agent sessions fork`, `/sessions fork` | A new session of the same agent sharing the history so far (or its first `at` messages) — the entries are shared, not copied — open, going its own way. |
+| **pause** | `POST …/stop`, `agent sessions pause <address>`, `/pause` | What runs is cancelled; the conversation is given to the agent's memory when it has one; the session is `paused` until resumed. The agent runs on, with its other sessions: pausing the agent is the runtime's pause (`agent runtimes pause <uid>`), every session with it. On Datalayer, a person's pause is reported to the platform. A CRIU checkpoint is of a whole runtime, never of one session. |
+| **resume** | `POST …/resume`, `agent sessions resume <address>`, `/resume <address>`, `agent --resume <address>` | The conversation so far replayed as a `MESSAGES_SNAPSHOT`, a Python agent's `resume` run, the session open again — on this runtime, or on a new one that holds it again from its store. |
+| **rename** | `PUT …/sessions/{session_uid}`, `agent sessions rename`, `/sessions rename <title>` | Its title, at most 200 characters. On Datalayer, the platform's record of the session takes it at once. |
+| **fork** | `POST …/fork`, `agent sessions fork`, `/sessions fork` | A new session of the same agent sharing the history so far (or its first `at` messages) — the entries are shared, not copied — open, going its own way. On Datalayer the fork is the platform's like any session, opened with its source's agent and opener: listed, renamed, ended, and its conversation kept on a pause or a delete. |
 | **export** | `GET …/conversation`, `agent sessions export`, `/sessions export` | The conversation whole as JSON: `{address, agent_uid, session_uid, details, revision, messages, usage}`. |
 | **import** | `PUT …/conversation`, `agent sessions import` | The same JSON, read under the address's session uid as the caller's session; a transfer landing, the Operator resuming one session. |
-| **delete** | `DELETE …/sessions/{session_uid}`, `agent sessions delete`, `/sessions delete` | Ends the session (its code's `end` runs when it is held) and deletes it for good; the answer is its export, so whoever ends a session gets its conversation in one call. Nothing of it stays here. On Datalayer, a person's delete goes through the platform, which keeps the conversation as an ended one, readable, and answers the person; the platform's own call is what deletes on the runtime. |
+| **delete** | `DELETE …/sessions/{session_uid}`, `agent sessions rm`, `/sessions rm` | Ends the session (its code's `end` runs when it is held) and deletes it for good; the answer is its export, so whoever ends a session gets its conversation in one call. Nothing of it stays here. On Datalayer, a person's delete goes through the platform, which keeps the conversation as an ended one, readable, and answers the person; the platform's own call is what deletes on the runtime. |
 | **swap** | `POST …/agent`, `/swap <agent>` | Another agentspec bound to the session's agent in place; the conversation carried, the new agent told in a sentence. |
 | **transfer** | `/transfer` | The conversation exported from where it is, imported into the other place under the same session uid, deleted where it was. |
 
@@ -156,7 +156,8 @@ agentspec whose `harness` is not `pydantic-ai`) has sessions as a Pydantic AI
 agent has. The create route gives it its sessions capability and its ULID
 before the harness's process is launched: `POST /api/v1/runtime-agents`
 answers its `agent_uid` (a new one, or the one the body names — a ULID that
-is none is refused, 422, with nothing started),
+is none is refused, 422, one another agent there holds, 409, with nothing
+started),
 `GET /api/v1/runtime-agents` lists it, and the session routes answer under
 it: list, show, new, say, pause, resume, rename, export, import, end.
 
@@ -234,10 +235,13 @@ session, its id the session's address `<AGENT_ULID>:<SESSION_ULID>`:
   deleted with the session or after `DATALAYER_ENDED_CONVERSATIONS_KEEP_DAYS`
   (30 days).
 
-Every stop of an agent's runtime is a pause: leaving `agent`, `agent runtimes
+Every stop of an agent's runtime is a pause: `agent runtimes
 pause`, the reservation running out, idleness and spent credits all export
-its conversations as `paused_conversation`. The only real end is a delete
-(`agent runtimes delete`, the Operator's `DELETE /runtimes/{uid}`): it ends
+its conversations as `paused_conversation`, and its resume gives every session
+back as it was — one paused on its own before the runtime's pause stays
+paused. A session's own pause (`agent sessions pause`, `/pause`) stops no
+runtime. The only real end is a delete
+(`agent runtimes rm`, the Operator's `DELETE /runtimes/{uid}`): it ends
 each open session with its export first, so every conversation is kept as an
 `ended_conversation`, then removes the runtime. A runtime lost without warning
 (its pod gone) could export nothing: the conversations it held in memory are
@@ -257,7 +261,118 @@ whole-agent export and import, and for the deletion of a session on Datalayer
 (a person's delete there goes through the platform). An embed's visitor and a visitor not signed
 in drive their own session and nothing else: they fork, export and import
 nothing. A stranger's session — an organization's administrator included —
-is a 404.
+is a 404, on every route: an import under its uid as well, held here or
+kept, answers the same 404 (`No session … is kept here.`); only the
+agent's owner, who reads it, is told it is held or kept already (409).
+
+### A session the agent's owner joined
+
+The agent's owner joins another person's session to read and post in it
+(`agent sessions join`). The session stays its **opener's**: its store
+scope, and what is remembered in it.
+
+- **Who wrote each message**: the person's messages carry who posted them
+  (`ModelRequest.metadata["author"]`, `{kind, uid, name, handle, emoji}`),
+  stamped on the server from the request's caller; `emoji` is the one they
+  chose for their profile (`""` for none), which leads their messages in
+  the chat and the terminal.
+- **Everybody connected reads every turn**: as a turn ends, each message it
+  added — the person's, with its author, and the agent's answer — is told
+  on the session's ui socket to every chat and terminal connected to it
+  (`meta` op `{said, by}`), so the opener sees what the owner posted, and
+  the owner what the opener posted, without reloading
+  ([several people in one session](../chat/index.mdx#several-people-in-one-session)).
+- **Memory is the opener's.** What the agent remembers during a turn of the
+  session — its `remember` tool, what a pause gives its memory — is kept in
+  the opener's memories, whoever posted the turn, and with the session's
+  ULID, so `agent memory ls --session <address>` finds it. Every turn of the
+  session runs in it, the first and each one after, so its memory reads back
+  on each turn what it was told — after the session's pause and resume, and
+  after its runtime's. On Datalayer the
+  runtimes service keeps a memory under the person whose token asks: the
+  runtime keeps the token of the opener's latest request (opening, a turn,
+  a read, a resume) and a turn the owner posts remembers with it. When it
+  holds none yet — the runtime held the session again and its opener has
+  made no request since — that turn remembers nothing, and the agent is
+  told so in a sentence; the opener's next message gives it back.
+- **Tools act for whoever posted the turn**, and a tool call's approval is
+  asked of the poster's policy, filed with the poster's token: the owner
+  who posts a turn that calls `remember` approves that call as for any of
+  their own calls, while the memory it writes is the opener's.
+
+### A session shared with other people
+
+On Datalayer a session can be shared with people, teams and organizations:
+by the person who opened it, or by the agent's owner — one session at a
+time, or every session of the agent at once. Sharing is done on the agent's
+page or with `agent sessions share`; the platform keeps who each session is
+shared with. [Sharing a session](./sharing.mdx) is the page for whoever
+shares one or is shared one.
+
+- **Within the agent's collaborators, at two levels.** A session is shared
+  only with the people, teams and organizations the agent's owner shares the
+  agent with, at `view` (read) or `execute` (read and write), and never
+  above what the agent gives them: somebody who only sees the agent reads
+  its sessions. The platform computes the level at every check, so a
+  collaborator removed from the agent, or lowered on it, loses what they had
+  at once.
+
+- **Somebody it is shared with sees it in their sessions**: after their own
+  in `GET …/agents/{agent_uid}/sessions`, with `shared: true`, who shared it
+  (`shared_by_uid`), what they do in it (`shared_level`: `view` or
+  `execute`), whose it is (`owner_uid`) and `joinable: true`; in a
+  terminal, `agent sessions ls --shared`.
+- **What they may do**, and nothing else — every other route of the session
+  answers them `404`, as for a session that is not theirs:
+
+  | They may | Route |
+  | --- | --- |
+  | list it, describe it, read its messages | `GET …/sessions`, `GET …/sessions/{s}`, `GET …/sessions/{s}/messages` |
+  | export it | `GET …/sessions/{s}/conversation` |
+  | follow it on the ui socket | `/api/v1/agents/ui` |
+  | **at `execute` only**: post a turn, while it is open | `POST …/sessions/{s}/messages`, AG-UI, a Vercel AI chat |
+  | **at `execute` only**: upload the file that goes with their post | `POST …/agents/{agent}/files` |
+  | **at `execute` only**: interrupt a turn they posted | `POST …/sessions/{s}/interrupt` |
+
+  At `view`, a post, a file or an interrupt is refused `403` with a sentence
+  saying the session is shared with them to read.
+
+- **What they may not do**: rename, fork or delete it; stop it or resume it
+  (a paused session is resumed by its person or the agent's owner, never by
+  a post of theirs, and one no runtime holds is not held again for them);
+  swap its agent; read, add or remove its rules; read or change its
+  switches (tool and skill approvals included); change its settings — also
+  through `forwardedProps.agent` of an AG-UI run, of which only `files` and
+  `press` are kept for them; press over `POST …/press`, run its page, post to its window, send
+  audio; import a conversation over it; share it.
+- **They answer only what a turn of their own asks.** While a turn waits on
+  a question, an approval or a step-up, a message or a press from somebody
+  the session is shared with is refused (`403`) unless they posted that
+  turn; its poster, the session's person and the agent's owner answer it. A
+  tool approval is filed with the token of whoever posted the turn, so the
+  platform asks that person, never a guest of the session.
+- **Each of their messages carries its author**, and the session stays its
+  opener's. **Nothing is remembered for a turn they post**, and nothing of
+  the opener's memories is recalled for it: the turn runs with no memory
+  token and no memory identity. A turn the agent's owner posts after joining
+  remembers in the opener's memories, as before.
+- **A session shared with them lets them reach the agent for that session
+  only**, on the deployment that holds it, while it runs and within its
+  spending limit (a read spends nothing and is still answered at the
+  limit); the agent's other sessions stay closed to them. The principal's
+  token is renewed for them naming the session, so a long turn of theirs
+  goes on. The policy that applies is the one of the account the agent runs
+  for, whoever posts.
+- **Unsharing takes effect within a minute**, also on a ui socket already
+  open: a subscriber who did not open the session is asked about again
+  before a frame is delivered once the answer has aged a minute, and the
+  socket is closed `4403` when the session is shared with them no more.
+- A share lasts as long as its sharer may share: one said by the session's
+  person holds only while the agent still lets that person in.
+- The runtime asks the platform who a session is shared with, and whether
+  they are let in, with the caller's own token; with no answer — a timeout,
+  an error, an answer it cannot read — nothing is shared (404). Answers are
+  remembered a minute, in a bounded cache.
 
 See also: [the capability in Python](./python.mdx), [`agent sessions`](./cli.mdx),
 [the routes](../endpoints/index.mdx#sessions), [the plugin points](./plugins.mdx),

@@ -85,6 +85,7 @@ import { PROTOCOL_CATALOGUE } from '../../specs/protocols';
 import { UI_CATALOGUE } from '../../specs/ui';
 import { UI_RENDERER_CATALOGUE } from '../../specs/uiRenderers';
 import { DEFAULT_MAX_FILES, DEFAULT_UPLOAD_MB } from './uploads';
+import { validateCustomUi } from '../plugins/custom-ui/customUi';
 
 /** The version of the spec itself. */
 export const AGENT_SCHEMA = 'agent/v1';
@@ -752,6 +753,7 @@ const KNOWN_KEYS = [
   'transport',
   'protocols',
   'ui',
+  'custom_ui',
   'pap',
   'pact',
   'commerce',
@@ -898,7 +900,7 @@ function parseTool(data: Data): AgentCodeToolSpec {
   };
 }
 
-/** An MCP server it reaches: a ref, or `{server, access, as, only}`. */
+/** An MCP server it reaches: a ref, or `{server, access, as, only, lent}`. */
 function parseConnection(entry: Data | string): AgentConnectionSpec {
   const data: Data = typeof entry === 'string' ? { server: entry } : entry;
   return {
@@ -906,6 +908,8 @@ function parseConnection(entry: Data | string): AgentConnectionSpec {
     access: oneOf(data.access, ['read', 'write'] as const, 'read'),
     as: oneOf(data.as, ['owner', 'user'] as const, 'owner'),
     only: texts(data.only),
+    // Lent by its owner: said only when it is (agentspecs refuses it off an `as: user` connection).
+    ...(data.lent === true ? { lent: true } : {}),
   };
 }
 
@@ -2109,6 +2113,15 @@ export function parseAgentspec(document: unknown): ParsedAgentspec {
   if (isData(data.a2a)) {
     app.a2a = parseA2A(data.a2a);
   }
+  // The UI its builder defined without code: data only, each definition
+  // checked by the rules the plugins draw it by (`validateCustomUi`), kept
+  // as written so that an editor shows what is wrong.
+  if (data.custom_ui !== undefined && data.custom_ui !== null) {
+    problems.push(...validateCustomUi(data.custom_ui));
+    if (Array.isArray(data.custom_ui)) {
+      app.customUi = JSON.parse(JSON.stringify(data.custom_ui));
+    }
+  }
   problems.push(...protocolsProblems(app), ...uiProblems(app));
   return { app, problems };
 }
@@ -2673,7 +2686,8 @@ export function dumpAgentspec(app: AgentSpec): Data {
           .text('server', connection.server, '\u0000')
           .value<string>('access', connection.access, 'read')
           .value<string>('as', connection.as, 'owner')
-          .list('only', connection.only).data;
+          .list('only', connection.only)
+          .value<boolean>('lent', connection.lent === true, false).data;
         // Nothing but its server said: a ref, as a person writes it.
         return Object.keys(written).length === 1 ? connection.server : written;
       }),
@@ -2687,6 +2701,12 @@ export function dumpAgentspec(app: AgentSpec): Data {
         ...(choice.placement ? { placement: choice.placement } : {}),
         ...(choice.tab ? { tab: choice.tab } : {}),
       })),
+    )
+    .list(
+      'custom_ui',
+      (app.customUi ?? []).map(definition =>
+        JSON.parse(JSON.stringify(definition)),
+      ),
     )
     .part('pap', dumpPap(app.pap))
     .part('pact', dumpPact(app.pact))

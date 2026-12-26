@@ -149,6 +149,8 @@ export interface AgentStreamToolApprovalPayload {
   note?: string | null;
   created_at?: string;
   updated_at?: string;
+  /** Read from the platform, not from the runtime that asks it. */
+  platform?: boolean;
 }
 
 export interface AgentStreamSnapshotPayload {

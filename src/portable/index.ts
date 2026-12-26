@@ -19,11 +19,27 @@ export {
   seatSaid,
   whyAsked,
   type ApprovalArgs,
+  type ApprovalKind,
   type ApprovalRecord,
   type MessageAsked,
   type SeatAsked,
   type SeatSource,
 } from './approvals';
+
+// Approvals over the websocket: read, answered and told.
+export {
+  ApprovalRefused,
+  ApprovalsSocket,
+  APPROVALS_SOCKET_WORDS,
+  PERSONAL_APPROVALS,
+  approvalScopeKey,
+  approvalsChannel,
+  approvalsSocketUrl,
+  type ApprovalScope,
+  type ApprovalsConnection,
+  type ApprovalsList,
+  type SocketLike,
+} from './approvalsSocket';
 
 // An approval as every card says it.
 export {
@@ -347,6 +363,7 @@ export {
   type SessionAddress,
   type SessionLocality,
   type SessionStart,
+  type SessionThread,
   type StreamOptions,
 } from './sessions';
 

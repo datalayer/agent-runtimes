@@ -12,6 +12,7 @@
 import { describe, expect, it } from 'vitest';
 import { AGENT_CATALOGUE } from '../agentCatalogue';
 import { BATTLE_CATALOGUE } from '../battles';
+import { BENCHMARK_CATALOG } from '../benchmarks';
 import { SCENE_CATALOGUE } from '../scenes';
 import { STAGE_CATALOGUE, getStage, listStages } from '../stages';
 import { stageKindOf, stagedRefOf } from '../../types/agentspecs';
@@ -22,25 +23,34 @@ const idOf = (ref: string): string => {
 };
 
 describe('the Stage catalogue', () => {
-  it('holds fourteen stages: twelve scenes, one agent, one battle', () => {
-    expect(Object.keys(STAGE_CATALOGUE)).toHaveLength(14);
+  it('holds seventeen stages: twelve scenes, one agent, one battle, three benchmarks', () => {
+    expect(Object.keys(STAGE_CATALOGUE)).toHaveLength(17);
     const kinds = listStages().map(stage => stageKindOf(stage));
     expect(kinds.filter(kind => kind === 'scene')).toHaveLength(12);
     expect(kinds.filter(kind => kind === 'agent')).toEqual(['agent']);
     expect(kinds.filter(kind => kind === 'battle')).toEqual(['battle']);
+    expect(kinds.filter(kind => kind === 'benchmark')).toEqual([
+      'benchmark',
+      'benchmark',
+      'benchmark',
+    ]);
   });
 
   it('stages what the catalogue holds, one thing each', () => {
     for (const stage of listStages()) {
       expect(
-        [stage.scene, stage.agent, stage.battle].filter(Boolean),
+        [stage.scene, stage.agent, stage.battle, stage.benchmark].filter(
+          Boolean,
+        ),
       ).toHaveLength(1);
-      const held =
+      const held: Record<string, unknown> =
         stageKindOf(stage) === 'scene'
           ? SCENE_CATALOGUE
           : stageKindOf(stage) === 'agent'
             ? AGENT_CATALOGUE
-            : BATTLE_CATALOGUE;
+            : stageKindOf(stage) === 'battle'
+              ? BATTLE_CATALOGUE
+              : BENCHMARK_CATALOG;
       expect([stage.id, idOf(stagedRefOf(stage)) in held]).toEqual([
         stage.id,
         true,
@@ -53,7 +63,7 @@ describe('the Stage catalogue', () => {
     expect(stage).toBeDefined();
     expect([stage?.name, stage?.emoji, stage?.public]).toEqual([
       'Sales & Accounting',
-      '🤝',
+      '🧮',
       true,
     ]);
     expect(stage?.deployments).toEqual({ accounting: 'accounting-stage' });
@@ -70,7 +80,9 @@ describe('the Stage catalogue', () => {
   });
 
   it('keeps the six demo stages public, with deployments', () => {
-    const demo = listStages().filter(stage => stage.tags.includes('demo'));
+    const demo = listStages().filter(
+      stage => stage.tags.includes('demo') && stageKindOf(stage) === 'scene',
+    );
     expect(demo.map(stage => stage.id).sort()).toEqual([
       'buy-from-a-shop',
       'coding-agent-behind-the-shield',
@@ -86,5 +98,35 @@ describe('the Stage catalogue', () => {
         Object.keys(stage.deployments).length > 0,
       ]).toEqual([stage.id, true, true]);
     }
+  });
+
+  it('puts a benchmark on stage, private, at no deployment yet', () => {
+    const stage = getStage('accountant-permissions');
+    expect([
+      stage?.benchmark,
+      stage?.scene,
+      stage?.emoji,
+      stage?.public,
+      stage?.deployments,
+      stage?.tags,
+    ]).toEqual([
+      'accountant-permissions:0.0.1',
+      '',
+      '🧮',
+      false,
+      {},
+      ['example', 'demo', 'benchmark'],
+    ]);
+  });
+
+  it('puts the shared accounting benchmark on stage, private, at no deployment yet', () => {
+    const stage = getStage('shared-accounting');
+    expect([
+      stage?.benchmark,
+      stage?.scene,
+      stage?.emoji,
+      stage?.public,
+      stage?.deployments,
+    ]).toEqual(['shared-accounting:0.0.1', '', '📋', false, {}]);
   });
 });

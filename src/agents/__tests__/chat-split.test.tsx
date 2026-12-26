@@ -26,6 +26,7 @@ import {
   CHAT_HEADER_PLUGIN_NAME,
 } from '../plugins/chat-header';
 import { AgentChatComposer, AgentChatHeader } from '../core';
+import { createTurnFeed } from '../plugins/chat/turnState';
 import { ChatViewPlugin } from '../plugins/chat-view';
 import { NotebookViewPlugin } from '../plugins/notebook-view';
 import { DocumentViewPlugin } from '../plugins/document-view';
@@ -79,6 +80,44 @@ describe('the chat split', () => {
       'const headerShown = !config?.hideHeader && !!HeaderComponent;',
     );
     expect(source).toContain('showHeader={headerShown}');
+  });
+});
+
+describe('the composer lent to the floating assistant’s balloon', () => {
+  it('is the chat view’s own, mounted in the balloon’s element: no second composer, draft or attachments', () => {
+    const source = chatViewSource();
+    // Where the borrower asked for it, read from the chat's own feed.
+    expect(source).toContain('turnFeed?.composer.host ?? NO_COMPOSER_HOST');
+    // The same props, standing elsewhere: in the flow there, whatever its
+    // stance on the page.
+    expect(source).toContain('container: composerLentTo,');
+    expect(source).toContain("placement: 'docked' as const,");
+    // One attachments state for the chat, wherever its composer stands.
+    expect(source.match(/usePromptAttachments\(/g)).toHaveLength(1);
+    // Offered while there is a composer; a hidden prompt is mounted only
+    // while borrowed.
+    expect(source).toContain('turnFeed?.offerComposer(composerOffered);');
+    expect(source).toContain(
+      '{promptHidden && composerLentTo ? prompt : null}',
+    );
+    // The chat can ask for it back, the caret with it.
+    expect(source).toMatch(
+      /onBack: \(\) => \{\s+turnFeed\?\.composer\.recall\(\);\s+setFocusAsked\(nonce => nonce \+ 1\);\s+\},/,
+    );
+  });
+
+  it('is lent by the chat’s feed: offered by the view, hosted by the borrower, recalled by the chat', () => {
+    const feed = createTurnFeed();
+    expect(feed.composer.offered.value).toBe(false);
+    feed.offerComposer(true);
+    expect(feed.composer.offered.value).toBe(true);
+    const host = document.createElement('div');
+    feed.composer.lend(host);
+    expect(feed.composer.host.value).toBe(host);
+    feed.composer.recall();
+    expect(feed.composer.recalled.value).toBe(1);
+    feed.composer.lend(null);
+    expect(feed.composer.host.value).toBeNull();
   });
 });
 

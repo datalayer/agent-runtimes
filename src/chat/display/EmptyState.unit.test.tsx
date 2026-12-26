@@ -48,6 +48,34 @@ describe('groupSuggestions', () => {
 });
 
 describe('ChatEmptyState', () => {
+  it('offers an opener that says what it does as a button, its words in full', () => {
+    const submit = vi.fn();
+    const { container, getByRole } = render(
+      <ChatEmptyState
+        description="d"
+        suggestions={[
+          {
+            title: 'Overdue bills',
+            message: 'Show the overdue bills',
+            description: 'Oldest first',
+            group: 'Bills',
+            Icon: () => <svg data-testid="icon" />,
+          },
+        ]}
+        onSuggestionSubmit={submit}
+      />,
+    );
+    const choice = getByRole('button', {
+      name: /Overdue bills\s*Oldest first/,
+    });
+    expect(choice.tagName).toBe('BUTTON');
+    expect(container.querySelector('[data-chat-choices]')).toBeTruthy();
+    fireEvent.click(choice);
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Show the overdue bills' }),
+    );
+  });
+
   it('draws the team’s openers, then the member’s own under its name', () => {
     const submit = vi.fn();
     const { container, getByText } = render(
@@ -182,5 +210,58 @@ describe('ChatEmptyState description', () => {
     expect(line).not.toBeNull();
     expect(line.getAttribute('title')).toBe(welcome);
     expect(line.textContent).toBe(welcome);
+  });
+});
+
+describe('ChatEmptyState, each element shown unless left out', () => {
+  const draw = (show?: {
+    icon?: boolean;
+    name?: boolean;
+    description?: boolean;
+    suggestions?: boolean;
+  }) =>
+    render(
+      <ChatEmptyState
+        emptyState={{
+          show,
+          icon: <span data-testid="face">F</span>,
+          title: 'Accountant Demo',
+          subtitle: 'I read the books and change nothing.',
+        }}
+        description="d"
+        suggestions={[
+          { title: 'Open invoices', message: 'List open invoices' },
+        ]}
+      />,
+    );
+
+  it('draws the icon, the name, the description and the suggestions by default', () => {
+    const { container } = draw();
+    const text = container.textContent ?? '';
+    expect(container.querySelector('[data-testid="face"]')).not.toBeNull();
+    expect(text).toContain('Accountant Demo');
+    expect(text).toContain('I read the books and change nothing.');
+    expect(text).toContain('Open invoices');
+  });
+
+  it('leaves the name out alone, when the host says so', () => {
+    const { container } = draw({ name: false });
+    const text = container.textContent ?? '';
+    expect(text).not.toContain('Accountant Demo');
+    expect(container.querySelector('[data-testid="face"]')).not.toBeNull();
+    expect(text).toContain('I read the books and change nothing.');
+    expect(text).toContain('Open invoices');
+  });
+
+  it('leaves the icon, the description or the suggestions out, each alone', () => {
+    expect(
+      draw({ icon: false }).container.querySelector('[data-testid="face"]'),
+    ).toBeNull();
+    expect(draw({ description: false }).container.textContent).not.toContain(
+      'I read the books',
+    );
+    const bare = draw({ suggestions: false }).container.textContent ?? '';
+    expect(bare).not.toContain('Open invoices');
+    expect(bare).toContain('Accountant Demo');
   });
 });

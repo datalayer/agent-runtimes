@@ -62,8 +62,10 @@ function download(name: string, text: string): void {
 
 export default function SheetStage({
   model,
+  zoom,
 }: {
   model: CellsModel;
+  zoom?: number;
 }): JSX.Element {
   const subscribe = useCallback(
     (listener: () => void) => {
@@ -86,7 +88,8 @@ export default function SheetStage({
   const written = cellsWritten(model);
   return (
     <Card
-      as="section"
+      // Reveal treats descendant section elements as slides.
+      role="region"
       aria-label={`${PAGE_SHEET_WORDS.kicker}: ${tab}`}
       data-page-sheet=""
       data-page-sheet-tab={tab}
@@ -161,7 +164,11 @@ export default function SheetStage({
         <FormulaBar />
         {/* The grid fills the box it is given: it has no size of its own. */}
         <Box height={PAGE_SHEET_GRID_HEIGHT} position="relative">
-          <Spreadsheet model={model} aria-label={`Spreadsheet: ${tab}`} />
+          <Spreadsheet
+            model={model}
+            zoom={zoom}
+            aria-label={`Spreadsheet: ${tab}`}
+          />
         </Box>
         <SheetTabs />
       </CellsProvider>

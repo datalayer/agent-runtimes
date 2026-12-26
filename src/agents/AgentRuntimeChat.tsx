@@ -24,7 +24,7 @@
 
 import { type ReactNode, useEffect, useMemo, useRef } from 'react';
 import { Text } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Card } from '@datalayer/primer-addons';
 import { useIAMStore } from '@datalayer/core/lib/state';
 import { Chat } from '../chat';
 import { useAgentRuntimes } from '../hooks/useAgentRuntimes';
@@ -257,19 +257,19 @@ export function AgentRuntimeChat({
 
   if (launchingError) {
     return (
-      <Box
+      <Card
+        border
+        shadow="none"
+        variant="danger"
         p={3}
-        borderRadius={2}
-        border="1px solid"
         borderColor="danger.emphasis"
-        bg="danger.subtle"
         color="danger.fg"
       >
         <Text sx={{ fontWeight: 600 }}>Failed to launch the agent</Text>
         <Text sx={{ display: 'block', mt: 1, fontSize: 1 }}>
           {launchingError}
         </Text>
-      </Box>
+      </Card>
     );
   }
 

@@ -195,7 +195,10 @@ class _Lister:
 
 @pytest.fixture
 def lister(monkeypatch: pytest.MonkeyPatch) -> Any:
-    from agent_runtimes.commands import runtimes
+    from agent_runtimes.commands import agent_list, runtimes
+
+    # Where they are deployed: `test_hosted_agents`.
+    monkeypatch.setattr(agent_list, "_where_and_who", lambda *_: ({}, None))
 
     def use(fake: _Lister) -> Any:
         runtimes.use_clients(datalayer=fake)
@@ -215,7 +218,9 @@ def _invoke(*args: str) -> Any:
     return CliRunner().invoke(app, list(args))
 
 
-def test_agent_list_prints_uid_name_phase_engine_and_billed_to(lister: Any) -> None:
+def test_agent_list_prints_uid_name_phase_engine_and_who_it_runs_for(
+    lister: Any,
+) -> None:
     fake = lister(_Lister([AGENT]))
     result = _invoke("--phase", "draft")
     assert result.exit_code == 0, result.output
@@ -226,9 +231,12 @@ def test_agent_list_prints_uid_name_phase_engine_and_billed_to(lister: Any) -> N
         " Name    ",
         " Phase ",
         " Engine    ",
-        " Billed to   ",
+        " Runs for    ",
+        " Address ",
+        " Shared with ",
     ]
     assert "| 01KAGENT | Crawler | draft | datalayer | eric (user) |" in result.stdout
+    assert lines[2].rstrip(" |").endswith("private")
     as_json = _invoke("--json")
     assert '"billed_to": "eric (user)"' in as_json.stdout and fake.asked[-1] is None
 
