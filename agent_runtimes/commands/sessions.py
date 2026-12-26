@@ -822,10 +822,18 @@ def reached_session(
             and row.get("state") in ("open", "paused")
             and runs_on.get("kind") == "runtime"
         ):
-            try:
-                base = _runtime_base_of(token, str(runs_on.get("uid") or ""))
-            except RuntimeNotRunning:
-                return None, None
+            slug = str(row.get("agent_slug") or "")
+            if row.get("shared") and slug:
+                # Somebody it is shared with does not read its owner's runtime:
+                # the agent's own address answers for the session.
+                from agent_runtimes.agents.hosted import addresses_of
+
+                base = addresses_of(slug)["agent"]
+            else:
+                try:
+                    base = _runtime_base_of(token, str(runs_on.get("uid") or ""))
+                except RuntimeNotRunning:
+                    return None, None
             return runtime_place(base, parsed.agent_uid, token), None
         return None, None
 

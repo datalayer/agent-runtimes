@@ -7,6 +7,11 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.6
+
+- CLI: somebody a session is shared with reads it and writes in it (`agent sessions messages`, `agent sessions join`) through the agent's own address. The command looked for the session's runtime, which only its owner reads, and answered *Runtime … could not be read*.
+- Docs: Sessions → Sharing has the whole scenario with two accounts, step by step.
+
 ## 1.14.5
 
 - 1.14.4 as released: its tag did not publish (the new policy and channels commands loaded the agent and its model library when the command groups register). `agent_runtimes.agents` loads each of its names when first asked for, and `commands/session_channels.py` imports the cloud sessions where it reads them. Nothing else changed.

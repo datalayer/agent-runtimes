@@ -136,6 +136,158 @@ agent sessions share $A --user ana --remove      # this session only
 agent share books-finance --user ana --remove    # the agent, and with it every session of it
 ```
 
+## A walkthrough with two accounts {#walkthrough}
+
+This is the whole scenario from two terminals: **Ann** owns the agent, **Ben**
+is a second person with his own account. `<agent>` is the agent's uid,
+`<address>` is the session's address (`<agent>:<session>`), `<ben>` is Ben's
+uid or handle. Every sentence below is what the command prints.
+
+### 1. The agent needs an address
+
+Sharing goes through the agent's collaborators, and collaborators are named on
+a deployed agent that answers at its addresses. Ann deploys hers and opens a
+session by asking it something:
+
+```bash
+agent specs deploy <agent> --slug tea-shop --addresses --spend-limit 5
+agent ask tea-shop "Reply with the single word: ready"
+# Session <address> opened.
+# ready
+```
+
+A session on a plain runtime (an agent at no address) stays its person's
+alone: it can be read by them and shared with nobody.
+
+### 2. Nobody yet
+
+```bash
+agent sessions share <address> --show
+# Session <address> is shared with: private.
+# It may be shared with: nobody: the agent's owner first shares the agent (`agent share <agent> --user <who>`).
+```
+
+Naming Ben now is refused, because he is no collaborator of the agent:
+
+```bash
+agent sessions share <address> -u <ben> -l view
+# ✗ The person <ben> is not a collaborator of this agent, so no session of it is shared with them: ...
+```
+
+### 3. Ann names Ben on the agent, to see it
+
+```bash
+agent share <agent> -u <ben> --level view
+# Tea shop is shared with: user <ben> (view).
+```
+
+A session is never shared above what the agent gives. Ben only sees the
+agent, so sharing the session to write in is refused, and sharing it to read
+works:
+
+```bash
+agent sessions share <address> -u <ben> -l execute
+# ✗ The person <ben> may see this agent, not talk to it, so a session of it is shared with them to read only: ...
+
+agent sessions share <address> -u <ben> -l view
+# Session <address> is shared with: user <ben> (view).
+# It may be shared with: user <ben> (up to view).
+```
+
+### 4. Ben reads, and cannot write
+
+In Ben's terminal, signed in as himself:
+
+```bash
+agent sessions ls --shared
+# | Address   | Whose | Shared by | You  | State | Joinable | Turns | Title |
+# | <address> | <ann> | <ann>     | read | open  | yes      | 1     | ...   |
+
+agent sessions messages <address>
+# <address>  open  <ann>'s  joinable  shared with you to read
+# Ann (<ann>): Reply with the single word: ready
+# agent: ready
+
+agent sessions join <address> --say "Hello"
+# ✗ Session <address> is shared with you to read: you post nothing in it. ...
+```
+
+Ben reaches the session through the agent's own address. He never reads Ann's
+runtime, and nothing about it is shown to him.
+
+### 5. Ann lets Ben write
+
+She raises him on the agent first, then on the session:
+
+```bash
+agent share <agent> -u <ben> --level execute
+agent sessions share <address> -u <ben> -l execute
+# Session <address> is shared with: user <ben> (execute).
+```
+
+Ben posts, and Ann sees who wrote each message:
+
+```bash
+# Ben
+agent sessions join <address> --say "Reply with the single word: joined"
+# agent: joined
+
+# Ann
+agent sessions messages <address>
+# Ben (<ben>): Reply with the single word: joined
+# agent: joined
+```
+
+A change of level reaches a session that is being read within a minute: a
+post sent a few seconds after the change can still be answered with the
+earlier level.
+
+Ben still cannot say who the session is shared with:
+
+```bash
+agent sessions share <address> -u <someone> -l view
+# ✗ Only the person who opened a session and the agent's owner say who it is shared with.
+```
+
+### 6. Lowering the agent lowers every session
+
+Ann moves Ben back to `view` on the agent. She does not touch the session's
+own sharing, and Ben's line in his listing goes from *read and write* to
+*read*: his next post is refused. The agent's level is checked again at every
+read and every post.
+
+```bash
+agent share <agent> -u <ben> --level view
+```
+
+### 7. Stop sharing
+
+```bash
+agent sessions share <address> -u <ben> --remove
+# Session <address> is shared with: private.
+```
+
+For Ben the session is gone, in the same words as a session that never
+existed:
+
+```bash
+agent sessions ls --shared
+# No session is shared with you.
+agent sessions messages <address>
+# ✗ No session ... of yours is on Datalayer: `agent sessions ls --cloud` lists them.
+```
+
+### Channels and policy in the same scenario
+
+- `agent sessions channels <address>` is read by both. Only Ann, the agent's
+  owner, declares or removes a channel: Ben's `channels add` answers
+  *Only the agent's owner links a channel to a session of it.* See
+  [Session channels](./channels.mdx).
+- `agent permissions policy <agent>` shows Ann what governs the agent, down to
+  each tool of each MCP server. Sharing a session adds no policy layer: the
+  agent runs under the policy of the account it runs for, whoever reads or
+  writes in its sessions. See [Policy](../cli/index.mdx#policy-what-governs-an-agent).
+
 ## In the app
 
 - **One session**: on the agent's page, open the session's menu in the pane

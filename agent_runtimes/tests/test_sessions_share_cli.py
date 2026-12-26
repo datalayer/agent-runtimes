@@ -387,3 +387,43 @@ def test_messages_and_the_listing_say_the_level(
         }
     )
     assert (kept["shared"], kept["shared_level"]) == (True, "view")
+
+
+def test_a_shared_session_is_reached_at_its_agents_address_not_its_owners_runtime(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Somebody a session is shared with may not read its owner's runtime:
+    the agent's own address answers for the session."""
+
+    def nowhere(*args: Any, **kwargs: Any) -> Any:
+        raise command.SessionsRefused("No session of yours.")
+
+    def unreadable(token: str, runtime_uid: str) -> str:
+        raise AssertionError("the owner's runtime is not read")
+
+    row = {
+        "address": ADDRESS,
+        "state": "open",
+        "shared": True,
+        "shared_level": "view",
+        "agent_slug": "tea-shop",
+        "runs_on": {"kind": "runtime", "uid": "01runtime"},
+    }
+    reached: Dict[str, Any] = {}
+
+    def place(base: str, agent_uid: str, token: str) -> Any:
+        reached.update(base=base, agent_uid=agent_uid, token=token)
+        return "the place"
+
+    monkeypatch.setattr(command, "place_of_address", nowhere)
+    monkeypatch.setattr(command, "_on_a_runtime", lambda server: False)
+    monkeypatch.setattr(command, "others_session", lambda token, address, agent: row)
+    monkeypatch.setattr(command, "_runtime_base_of", unreadable)
+    monkeypatch.setattr(command, "runtime_place", place)
+    found = command.reached_session(ADDRESS, token="their-token", live=True)
+    assert found == ("the place", None)
+    assert reached == {
+        "base": "https://tea-shop.agent.datalayer.ai",
+        "agent_uid": AGENT_UID,
+        "token": "their-token",
+    }
