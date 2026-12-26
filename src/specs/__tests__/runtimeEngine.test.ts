@@ -43,13 +43,14 @@ describe('runtimeEngine', () => {
     expect(onKagent[0].harness).toBe('pydantic-ai');
   });
 
-  it('is agentcore for Clouder and the demo that extends it, on pydantic-ai', () => {
+  it('is agentcore for Clouder, the demo that extends it and the Security Auditor, on pydantic-ai', () => {
     const onAgentCore = specs.filter(
       spec => spec.runtimeEngine === 'agentcore',
     );
     expect(onAgentCore.map(spec => spec.id).sort()).toEqual([
       'clouder',
       'clouder-demo',
+      'security-auditor',
     ]);
     for (const spec of onAgentCore) {
       expect(spec.harness).toBe('pydantic-ai');

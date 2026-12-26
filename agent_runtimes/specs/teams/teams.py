@@ -1942,6 +1942,64 @@ SALES_AND_ACCOUNTING_TEAM_SPEC_0_0_2 = TeamSpec(
     ],
 )
 
+SECURITY_OPERATIONS_TEAM_SPEC_0_0_1 = TeamSpec(
+    id="security-operations",
+    version="0.0.1",
+    name="Security Operations",
+    description="The Security Auditor audits your AWS account from inside it, in your own Amazon Bedrock AgentCore; the Security Coordinator, on Datalayer, turns its findings into remediations you approve and a report your team edits.",
+    tags=["security", "agentcore", "aws", "a2a"],
+    enabled=True,
+    icon="shield",
+    emoji="🛡️",
+    color="red",
+    agent_spec_id="",
+    orchestration_protocol="datalayer",
+    execution_mode="sequential",
+    supervisor=TeamSupervisorSpec(
+        name="Security Coordinator",
+        ref="",
+        agent="security-coordinator:0.0.1",
+        model="",
+        goal="",
+        instructions="",
+        approval="auto",
+        can_terminate=True,
+    ),
+    routing_instructions="The Security Auditor audits the account first, read only; the Security Coordinator answers after it, from its findings and their evidence alone.",
+    suggestions=[
+        TeamSuggestionSpec(
+            text="Audit the AgentCore agents of our AWS account and write the security report.",
+            summary="An audit and its report",
+            icon="shield",
+            emoji="🛡️",
+        )
+    ],
+    delegation=TeamDelegationSpec(
+        max_depth=2, allow_peer_delegation=False, include_general_purpose=False
+    ),
+    context=TeamContextSpec(sharing="shared"),
+    validation=TeamValidationSpec(
+        timeout="900s", retry_on_failure=False, max_retries=0
+    ),
+    agents=[
+        TeamAgentspec(
+            id="auditor",
+            name="Security Auditor",
+            ref="",
+            agent="security-auditor:0.0.1",
+            role="initiator",
+            goal="Audit the AWS account with the read role — the AgentCore agents, their execution roles, Security Hub's open findings and CloudWatch — and answer each finding with its evidence; change nothing.",
+            depends_on=[],
+            subagents=[],
+            model="",
+            mcp_server="",
+            tools=[],
+            trigger="",
+            approval="auto",
+        ),
+    ],
+)
+
 SYNC_CRM_CONTACTS_TEAM_SPEC_0_0_1 = TeamSpec(
     id="sync-crm-contacts",
     version="0.0.1",
@@ -2089,6 +2147,7 @@ TEAM_SPECS: Dict[str, TeamSpec] = {
     "process-citizen-requests": PROCESS_CITIZEN_REQUESTS_TEAM_SPEC_0_0_1,
     "process-clinical-trial-data": PROCESS_CLINICAL_TRIAL_DATA_TEAM_SPEC_0_0_1,
     "sales-and-accounting": SALES_AND_ACCOUNTING_TEAM_SPEC_0_0_2,
+    "security-operations": SECURITY_OPERATIONS_TEAM_SPEC_0_0_1,
     "sync-crm-contacts": SYNC_CRM_CONTACTS_TEAM_SPEC_0_0_1,
 }
 

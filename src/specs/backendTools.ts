@@ -18,6 +18,47 @@ import type { BackendToolSpec } from '../types';
 // Backend Tool Definitions
 // ============================================================================
 
+export const AWS_AGENTCORE_INVENTORY_BACKEND_TOOL_SPEC_0_0_1: BackendToolSpec =
+  {
+    id: 'aws-agentcore-inventory',
+    version: '0.0.1',
+    name: 'AWS AgentCore Inventory',
+    description:
+      "Read the agents of the AWS account's Amazon Bedrock AgentCore — each agent runtime, one in detail with its execution role, network and authorizer, their endpoints, the Gateways and the workload identities — with the read role, answered as evidence.",
+    tags: ['aws', 'security', 'agentcore'],
+    enabled: true,
+    approval: 'auto',
+    timeout: undefined,
+    requiresApproval: false,
+    runtime: {
+      language: 'python',
+      package: 'agent_runtimes.tools.aws_security',
+      method: 'aws_agentcore_inventory',
+    },
+    icon: '@primer/octicons-react:dependabot',
+    emoji: '🤖',
+  };
+
+export const AWS_CLOUDWATCH_BACKEND_TOOL_SPEC_0_0_1: BackendToolSpec = {
+  id: 'aws-cloudwatch',
+  version: '0.0.1',
+  name: 'AWS CloudWatch',
+  description:
+    "Read the AWS account's CloudWatch alarms and the log groups of its AgentCore runtimes, with their retention and encryption, with the read role, answered as evidence.",
+  tags: ['aws', 'security', 'observability'],
+  enabled: true,
+  approval: 'auto',
+  timeout: undefined,
+  requiresApproval: false,
+  runtime: {
+    language: 'python',
+    package: 'agent_runtimes.tools.aws_security',
+    method: 'aws_cloudwatch',
+  },
+  icon: '@primer/octicons-react:pulse',
+  emoji: '📈',
+};
+
 export const AWS_COMPUTE_OPTIMIZER_BACKEND_TOOL_SPEC_0_0_1: BackendToolSpec = {
   id: 'aws-compute-optimizer',
   version: '0.0.1',
@@ -78,6 +119,46 @@ export const AWS_COST_OPTIMIZATION_HUB_BACKEND_TOOL_SPEC_0_0_1: BackendToolSpec 
     icon: '@primer/octicons-react:graph',
     emoji: '💰',
   };
+
+export const AWS_IAM_BACKEND_TOOL_SPEC_0_0_1: BackendToolSpec = {
+  id: 'aws-iam',
+  version: '0.0.1',
+  name: 'AWS IAM',
+  description:
+    "Read the AWS account's IAM — its summary (root MFA and access keys, the counts of users, roles and policies), its roles with their trust policies, and the policies attached to one role — with the read role, answered as evidence.",
+  tags: ['aws', 'security'],
+  enabled: true,
+  approval: 'auto',
+  timeout: undefined,
+  requiresApproval: false,
+  runtime: {
+    language: 'python',
+    package: 'agent_runtimes.tools.aws_security',
+    method: 'aws_iam',
+  },
+  icon: '@primer/octicons-react:key',
+  emoji: '🔑',
+};
+
+export const AWS_SECURITY_HUB_BACKEND_TOOL_SPEC_0_0_1: BackendToolSpec = {
+  id: 'aws-security-hub',
+  version: '0.0.1',
+  name: 'AWS Security Hub',
+  description:
+    "Read AWS Security Hub's active findings still to work on in a region — GuardDuty, Inspector, Config, IAM Access Analyzer and the security best practices — by severity, each with the resources it is about and AWS's remediation; with the read role, answered as evidence.",
+  tags: ['aws', 'security'],
+  enabled: true,
+  approval: 'auto',
+  timeout: undefined,
+  requiresApproval: false,
+  runtime: {
+    language: 'python',
+    package: 'agent_runtimes.tools.aws_security',
+    method: 'aws_security_hub_findings',
+  },
+  icon: '@primer/octicons-react:shield',
+  emoji: '🛡️',
+};
 
 export const CREATE_PLAN_BACKEND_TOOL_SPEC_0_0_1: BackendToolSpec = {
   id: 'create-plan',
@@ -1223,10 +1304,14 @@ export const UPDATE_PLAN_STEP_BACKEND_TOOL_SPEC_0_0_1: BackendToolSpec = {
 // ============================================================================
 
 export const BACKEND_TOOL_CATALOG: Record<string, BackendToolSpec> = {
+  'aws-agentcore-inventory': AWS_AGENTCORE_INVENTORY_BACKEND_TOOL_SPEC_0_0_1,
+  'aws-cloudwatch': AWS_CLOUDWATCH_BACKEND_TOOL_SPEC_0_0_1,
   'aws-compute-optimizer': AWS_COMPUTE_OPTIMIZER_BACKEND_TOOL_SPEC_0_0_1,
   'aws-cost-explorer': AWS_COST_EXPLORER_BACKEND_TOOL_SPEC_0_0_1,
   'aws-cost-optimization-hub':
     AWS_COST_OPTIMIZATION_HUB_BACKEND_TOOL_SPEC_0_0_1,
+  'aws-iam': AWS_IAM_BACKEND_TOOL_SPEC_0_0_1,
+  'aws-security-hub': AWS_SECURITY_HUB_BACKEND_TOOL_SPEC_0_0_1,
   'create-plan': CREATE_PLAN_BACKEND_TOOL_SPEC_0_0_1,
   'current-time': CURRENT_TIME_BACKEND_TOOL_SPEC_0_0_1,
   decide: DECIDE_BACKEND_TOOL_SPEC_0_0_1,
