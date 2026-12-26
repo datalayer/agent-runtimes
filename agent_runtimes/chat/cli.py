@@ -1435,6 +1435,7 @@ def run_prompts(
     eggs: bool = False,
     agent_setup: Optional[dict] = None,
     resume: Optional[str] = None,
+    output: Optional[str] = None,
 ) -> int:
     """``agent --prompt``: launch the agent, run each line in one session, pause it.
 
@@ -1480,6 +1481,9 @@ def run_prompts(
         A session to go on with (``--resume <uid>``, ``--continue``): resumed
         first, as ``/resume <uid>`` would be, so the lines continue its
         conversation; a refused resume stops before any line runs.
+    output : str or None
+        How the answers are written (``--output``, `chat.output`): markdown,
+        plain, json or yaml; markdown on a terminal, plain elsewhere.
 
     Returns
     -------
@@ -1589,6 +1593,7 @@ def run_prompts(
             jupyter_url=cloud_launch.jupyter_url if cloud_launch else None,
             where=cloud_launch.label if cloud_launch else None,
             cloud_runtime=cloud_launch.runtime_name if cloud_launch else None,
+            output=output,
         )
         lines = ([f"/resume {resume}"] if resume else []) + list(prompts)
         return asyncio.run(_run_lines(tux, lines))
@@ -1774,6 +1779,18 @@ def main_callback(
         "--speak",
         help="Say the answers through this machine's speaker, by Datalayer's speech service (VO-15).",
     ),
+    output: Optional[str] = typer.Option(
+        None,
+        "--output",
+        "-o",
+        help=(
+            "How the answers are written, in the chat and with --prompt: markdown "
+            "(drawn: tables, lists, code, the tools' displays; the default on a "
+            "terminal), plain (the text as it comes; the default when not a "
+            "terminal), json (each turn as one JSON object per line) or yaml "
+            "(each turn as one YAML document). /output switches in a chat."
+        ),
+    ),
 ) -> None:
     """Agent Runtimes Chat assistant.
 
@@ -1804,6 +1821,8 @@ def main_callback(
 
         agent -a assistant --prompt "/models" --prompt "Hello"
 
+        agent -a assistant -o json --prompt "List the open invoices"  # One JSON object per turn
+
     The agent runs on Datalayer unless --local says this machine; nothing is
     asked. `agents` lists your sessions to go on with one.
     """
@@ -1812,6 +1831,20 @@ def main_callback(
         return
 
     _quiet_the_logs(debug)
+
+    if output is not None:
+        from .output import output_format
+
+        try:
+            output = output_format(output)
+        except ValueError as refused:
+            raise typer.BadParameter(str(refused), param_hint="--output")
+        if query:
+            raise typer.BadParameter(
+                "--output writes the chat's answers and those of --prompt: "
+                "give the line with --prompt.",
+                param_hint="--output",
+            )
 
     if show_version:
         _show_version()
@@ -1882,6 +1915,7 @@ def main_callback(
                 eggs=eggs,
                 agent_setup=_agent_setup(without_mcp_servers, without_skills),
                 resume=resumed,
+                output=output,
             )
         )
     if without_mcp_servers or without_skills:
@@ -2303,6 +2337,7 @@ def main_callback(
                             voice=voice,
                             speak=speak,
                             resume=resume_uid,
+                            output=output,
                         )
                     )
                 finally:

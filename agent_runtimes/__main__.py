@@ -369,6 +369,17 @@ def main_callback(
         "--speak",
         help="Say the answers through this machine's speaker (chat mode, VO-15).",
     ),
+    output: str | None = typer.Option(
+        None,
+        "--output",
+        "-o",
+        help=(
+            "How the answers are written (chat mode and --prompt): markdown (drawn; "
+            "the default on a terminal), plain (the text as it comes; the default "
+            "when not a terminal), json (one JSON object per turn) or yaml (one "
+            "YAML document per turn). /output switches in a chat."
+        ),
+    ),
 ) -> None:
     """Main callback to handle global options."""
     # The pulse `agent` drew under its welcome while this was imported
@@ -507,6 +518,8 @@ def main_callback(
             chat_args.append("--voice")
         if speak:
             chat_args.append("--speak")
+        if output is not None:
+            chat_args.extend(["--output", output])
         # Forward any additional CLI args to the chat, so every option of
         # the chat is an option of `agent`.
         chat_args.extend(ctx.args)
