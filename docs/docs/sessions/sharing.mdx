@@ -288,6 +288,42 @@ agent sessions messages <address>
   agent runs under the policy of the account it runs for, whoever reads or
   writes in its sessions. See [Policy](../cli/index.mdx#policy-what-governs-an-agent).
 
+## Who is connected now {#who-is-connected}
+
+Sharing says who **may** read or write in a session. Its presence says who
+**is** there right now, and from where. Each person is listed once, the agent's
+owner first, with their role and the channels they are connected from:
+
+| Role | Who |
+| --- | --- |
+| *Owner* | The agent's owner (an administrator of the organization a deployment is of included). |
+| *Collaborator* | Anybody else in the session: a person it is shared with, a person in their own session of another account's agent, somebody writing from a Slack, Discord or WhatsApp channel the session declared. |
+
+| Channel | Connected from |
+| --- | --- |
+| `web` | A page on the session (the agent's page, the sessions table's chat). |
+| `cli` | The `agent` prompt, or `agent sessions join`. |
+| `vscode`, `desktop`, `mobile` | Datalayer's VS Code extension, desktop app and mobile app. |
+| `slack`, `discord`, `whatsapp` | A place the session declared ([its channels](./channels.mdx)). |
+| `api` | Anything else that posts in it. |
+
+- **In a terminal**: `/collaborators` adds a *Connected now* section under the
+  agent's members, `/who` says it alone, and `agent sessions who <address>`
+  says it outside a chat. Who comes and leaves is said in a quiet line above
+  the prompt: `● 🦊 @ana joined from web` (each person led by their profile's emoji, else 👤).
+- **In the app**: a strip under the chat's header shows each person's face,
+  a badge for their channel, the owner ringed, when anybody besides you is
+  there; hover a face for who, their role, their channels and since when. The
+  sessions table says *n connected* beside an open session's state.
+
+Somebody is connected while one of their clients holds the session's live
+connection open, and up to a minute and a half after nothing was heard on it
+(a laptop closed). Somebody who posted with no live connection is connected
+for five minutes after their last message. Who they are comes from their
+sign-in, never from what their client says; nothing else is said of them: no
+address, no browser, no token. Whoever reads the session reads who is
+connected to it; nobody else learns it exists.
+
 ## In the app
 
 - **One session**: on the agent's page, open the session's menu in the pane
@@ -308,3 +344,13 @@ and `GET|PUT /api/ai-agents/v1/agents/{agentspec_uid}/sessions/sharing`
 owners, collaborators, everyone }`. The runtime asks the platform for the
 caller's level at each request and enforces it on its own routes; see
 [a session shared with other people](./index.mdx#a-session-shared-with-other-people).
+
+Who is connected now is the runtime's: `GET /api/v1/agents/{agent_uid}/sessions/{session_uid}/presence`
+(`{address, held, connected, people}`, read by whoever reads the session) and
+`GET /api/v1/agents/{agent_uid}/presence` (every session of the agent for its
+owner, the caller's own otherwise, by session uid). It is told as it changes on
+the session's ui socket (`/api/v1/agents/ui`): a `meta` op of id `presence`,
+its body `{presence: [...]}`, the whole list each time. A client says its
+channel with `?channel=` on that socket, or the `X-Datalayer-Channel` header on
+a request that posts a turn. A runtime holds an agent's sessions in one
+process: presence is kept in its memory.

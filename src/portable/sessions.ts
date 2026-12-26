@@ -29,6 +29,12 @@ import { readRunStream, type AgUiEvent } from './agui';
 import { agUiRefusal, refusalBody } from './agUiRefusal';
 import { messagesOfExport, messagesOfThread } from './thread';
 import { sessionRowOf, type SessionRow } from './activity';
+import {
+  agentPresenceOf,
+  sessionPresenceOf,
+  type PresentPerson,
+  type SessionPresence,
+} from './sessionPresence';
 
 /** Where a runtime is, and as whom it is asked. */
 export type RuntimeClientOptions = {
@@ -611,6 +617,22 @@ export function agentSessionsClient(options: AgentSessionsClientOptions) {
         'PUT',
         said,
       )) as ConversationSwitchesState,
+    /**
+     * Who is in the session now, and from where (`sessionPresenceOf`): each
+     * person once, the owner first, with their role and channels. Read by
+     * whoever reads the session; a session no runtime holds has nobody.
+     */
+    presence: async (uid: string): Promise<SessionPresence> =>
+      sessionPresenceOf(await json(`${at(uid)}/presence`)),
+    /**
+     * Who is in each session of the agent this runtime holds, by session
+     * uid (`agentPresenceOf`): every session for the agent's owner, the
+     * caller's own otherwise; a session nobody is in is absent.
+     */
+    agentPresence: async (): Promise<Record<string, PresentPerson[]>> =>
+      agentPresenceOf(
+        await json(`${sessions().replace(/\/sessions$/, '')}/presence`),
+      ),
     /** Its conversation as a person reads it (`messagesOfThread`). */
     messages: async (uid: string): Promise<ChatMessage[]> =>
       messagesOfThread((await json(`${at(uid)}/messages`)).messages),

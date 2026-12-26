@@ -902,7 +902,8 @@ def collaborators_of(
     ----------
     kept : Mapping
         What ai-agents answers of a session's sharing: ``sharing``,
-        ``collaborators``, ``everyone``, ``audience`` and ``shared_by_uid``.
+        ``owners``, ``collaborators``, ``everyone``, ``audience`` and
+        ``shared_by_uid``.
     people : People or None
         Who the person knows by handle; uids are said otherwise.
     address : str
@@ -911,8 +912,11 @@ def collaborators_of(
     Returns
     -------
     dict
-        ``address``, ``everyone``, ``audience``, ``shared_by_uid`` and
-        ``collaborators``, each ``{kind, uid, name, level, session}``:
+        ``address``, ``everyone``, ``audience``, ``shared_by_uid``,
+        ``owners`` (each ``{kind, uid, name, emoji, role}``, the agent's
+        owner) and ``collaborators``, each ``{kind, uid, name, emoji, role,
+        level, session}`` (``emoji`` their profile's where it is known here,
+        else ``""``):
         ``level`` the most the agent gives them, ``session`` what this session
         gives them (``None`` when it is not shared with them).
     """
@@ -921,16 +925,38 @@ def collaborators_of(
     def named(kind: str, uid: str) -> str:
         return people.name_of(kind, uid) if people is not None else uid
 
+    def chosen(kind: str, uid: str) -> str:
+        # The profile's emoji where it is known here; the kind's own is said at drawing.
+        return people.emoji_of(kind, uid) if people is not None else ""
+
+    owners = []
+    for one in kept.get("owners") or []:
+        uid = str(one.get("uid") or "") if isinstance(one, Mapping) else ""
+        if uid:
+            kind = str(one.get("type") or "user")
+            owners.append(
+                {
+                    "kind": kind,
+                    "uid": uid,
+                    "name": named(kind, uid),
+                    "emoji": chosen(kind, uid),
+                    "role": "owner",
+                }
+            )
     rows = []
-    seen = set()
+    seen = {(one["kind"], one["uid"]) for one in owners}
     for one in kept.get("collaborators") or []:
         kind, uid = str(one.get("kind") or ""), str(one.get("uid") or "")
+        if (kind, uid) in seen:
+            continue
         seen.add((kind, uid))
         rows.append(
             {
                 "kind": kind,
                 "uid": uid,
                 "name": named(kind, uid),
+                "emoji": chosen(kind, uid),
+                "role": "collaborator",
                 "level": str(one.get("level") or ""),
                 "session": shared.get((kind, uid)),
             }
@@ -942,6 +968,8 @@ def collaborators_of(
                     "kind": kind,
                     "uid": uid,
                     "name": named(kind, uid),
+                    "emoji": chosen(kind, uid),
+                    "role": "collaborator",
                     "level": "",
                     "session": level,
                 }
@@ -951,12 +979,20 @@ def collaborators_of(
         "everyone": bool(kept.get("everyone")),
         "audience": kept.get("audience"),
         "shared_by_uid": kept.get("shared_by_uid"),
+        "owners": owners,
         "collaborators": rows,
     }
 
 
-def draw_collaborators(out: Any, view: Mapping[str, Any]) -> None:
-    """Draw an agent's collaborators, each with their level and what this session gives them.
+def draw_collaborators(
+    out: Any,
+    view: Mapping[str, Any],
+    present: Optional[Sequence[Mapping[str, Any]]] = None,
+    present_why: str = "",
+) -> None:
+    """Draw an agent's owner and collaborators, each with their role, their
+    level and what this session gives them; then who is connected to the
+    session now, and from where (`sessions.presence`).
 
     Parameters
     ----------
@@ -964,31 +1000,64 @@ def draw_collaborators(out: Any, view: Mapping[str, Any]) -> None:
         Where it is drawn.
     view : Mapping
         What :func:`collaborators_of` says.
+    present : list of Mapping, optional
+        Who is in the session now (`SessionPresence.people`); ``None`` when
+        it was not read (``present_why`` says why).
+    present_why : str
+        Why who is connected was not read.
     """
+    from agent_runtimes.sessions.presence import emoji_of
+
+    owners = list(view.get("owners") or [])
     rows = view["collaborators"]
+    # A person's profile emoji, as their sign-in says it when they are connected.
+    connected = {
+        str(person.get("uid") or ""): str(person.get("emoji") or "")
+        for person in present or []
+    }
+
+    def who(row: Mapping[str, Any]) -> str:
+        chosen = row.get("emoji") or (
+            connected.get(row["uid"], "") if row["kind"] == "user" else ""
+        )
+        return f"{emoji_of(row['kind'], chosen)} {row['name']}"
+
     if view["everyone"]:
         _say(out, "The agent is open to everyone on Datalayer.")
+    members = [
+        (
+            who(row),
+            "Owner",
+            "owns it",
+            row["kind"],
+            "everything",
+        )
+        for row in owners
+    ] + [
+        (
+            who(row),
+            "Collaborator",
+            row["session"] or "not shared",
+            row["kind"],
+            row["level"] or "no longer a collaborator",
+        )
+        for row in rows
+    ]
+    if members:
+        _table(
+            out,
+            f"Members of the agent ({len(members)})",
+            ("Who", "Role", "This session", "Kind", "On the agent, up to"),
+            members,
+            [DECISION_STYLES["allow"] for _ in owners]
+            + [DECISION_STYLES["allow"] if row["session"] else "dim" for row in rows],
+        )
     if not rows:
         _say(
             out,
             "The agent has no collaborator: its owner names them with "
             "`agent share <agent> --user <who>`.",
-        )
-    else:
-        _table(
-            out,
-            f"Collaborators of the agent ({len(rows)})",
-            ("Who", "This session", "Kind", "On the agent, up to"),
-            [
-                (
-                    row["name"],
-                    row["session"] or "not shared",
-                    row["kind"],
-                    row["level"] or "no longer a collaborator",
-                )
-                for row in rows
-            ],
-            [DECISION_STYLES["allow"] if row["session"] else "dim" for row in rows],
+            "dim",
         )
     shared = [row for row in rows if row["session"]]
     where = f"Session {view['address']}" if view["address"] else "This session"
@@ -1005,11 +1074,40 @@ def draw_collaborators(out: Any, view: Mapping[str, Any]) -> None:
         + ": view reads it, execute also writes in it "
         "(`agent sessions share <address> --user <who> --level view|execute`).",
     )
+    draw_present(out, present, present_why)
     _say(
         out,
         "A collaborator works inside the agent's policy and adds no layer to it: /policy.",
         "dim",
     )
+
+
+def draw_present(
+    out: Any, present: Optional[Sequence[Mapping[str, Any]]], why: str = ""
+) -> None:
+    """Draw who is connected to a session now, and from where: one line
+    each, ``@eric · Owner · cli, web · 12m`` (`sessions.presence`).
+
+    Parameters
+    ----------
+    out : Console
+        Where it is drawn.
+    present : list of Mapping or None
+        Who is in the session now; ``None`` when it was not read.
+    why : str
+        Why it was not read.
+    """
+    from agent_runtimes.sessions.presence import connected_line
+
+    if present is None:
+        _say(out, f"Connected now: not read ({why or 'no session'}).", "dim")
+        return
+    if not present:
+        _say(out, "Connected now: nobody.", "dim")
+        return
+    _say(out, f"Connected now ({len(present)})")
+    for person in present:
+        _say(out, f"  {connected_line(person)}", DECISION_STYLES["allow"])
 
 
 def draw_channels(out: Any, kept: Mapping[str, Any], address: str = "") -> None:
@@ -1144,7 +1242,11 @@ def _people(token: str) -> Any:
 
 #: The lines a session answers itself, with what each shows.
 SESSION_LINES: Dict[str, str] = {
-    "/collaborators": "the agent's collaborators, and who this session is shared with",
+    "/collaborators": (
+        "the agent's owner and collaborators, who this session is shared with, "
+        "and who is connected to it now"
+    ),
+    "/who": "who is connected to this session now, and from where",
     "/channels": "the channels this session is part of",
     "/policy": (
         "the policy in force: who the agent runs for, its layers, skills, guards, "
@@ -1210,7 +1312,13 @@ def draw_rules_of_session(out: Any, read: Callable[[], Mapping[str, Any]]) -> No
     draw_session_rules(out, said)
 
 
-def session_command(out: Any, line: str, address: str, token: str) -> bool:
+def session_command(
+    out: Any,
+    line: str,
+    address: str,
+    token: str,
+    present: Optional[Callable[[], Optional[Sequence[Mapping[str, Any]]]]] = None,
+) -> bool:
     """Answer a line of a session that is one of its own commands.
 
     Parameters
@@ -1223,6 +1331,9 @@ def session_command(out: Any, line: str, address: str, token: str) -> bool:
         The session's address (``<agent>:<session>``).
     token : str
         The person's token.
+    present : callable, optional
+        Who is in the session now, as its ui socket last told it
+        (`sessions.presence`); ``None`` before it told anything.
 
     Returns
     -------
@@ -1235,8 +1346,14 @@ def session_command(out: Any, line: str, address: str, token: str) -> bool:
         return False
     name, _, argv = typed.partition(" ")
     try:
+        people = present() if present is not None else None
+        not_read = "its live messages are not followed here"
         if name == "/collaborators":
-            draw_collaborators(out, read_collaborators(token, address))
+            draw_collaborators(
+                out, read_collaborators(token, address), people, not_read
+            )
+        elif name == "/who":
+            draw_present(out, people, not_read)
         elif name == "/channels":
             draw_channels(out, read_channels(token, address), address)
         elif name == "/policy":
@@ -1269,6 +1386,7 @@ __all__ = [
     "draw_channels",
     "draw_collaborators",
     "draw_policy",
+    "draw_present",
     "draw_rules_of_session",
     "draw_tools",
     "layer_words",

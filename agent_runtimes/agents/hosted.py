@@ -73,6 +73,8 @@ class People:
     handle: str
     #: Each ``{type: team|organization, uid, handle, organization_uid}``.
     memberships: tuple[Mapping[str, Any], ...] = ()
+    #: The emoji the caller chose for their profile (``profile.emoji_s``), ``""`` for none.
+    emoji: str = ""
 
     def of_kind(self, kind: str) -> list[Mapping[str, Any]]:
         """The teams, or the organizations, the caller is a member of."""
@@ -112,6 +114,19 @@ class People:
             )
         return found[0]
 
+    def emoji_of(self, kind: str, uid: str) -> str:
+        """The emoji somebody chose for their profile, when it is known here
+        (the caller's own; a team's or an organization's as IAM's memberships
+        say it); ``""`` otherwise (`sessions.presence.emoji_of` then says the
+        kind's own).
+        """
+        if kind == "user":
+            return self.emoji if uid == self.uid else ""
+        for one in self.of_kind(kind):
+            if one.get("uid") == uid:
+                return str(one.get("emoji_s") or one.get("emoji") or "").strip()
+        return ""
+
     def name_of(self, kind: str, uid: str) -> str:
         """How somebody is written: their handle when it is known here, else their uid."""
         if kind == "user" and uid == self.uid:
@@ -132,6 +147,7 @@ def read_people(http: httpx.Client, iam_url: str) -> People:
     return People(
         uid=str(profile.get("uid") or ""),
         handle=str(profile.get("handle_s") or profile.get("handle") or ""),
+        emoji=str(profile.get("emoji_s") or "").strip(),
         memberships=tuple(
             m for m in body.get("memberships") or [] if isinstance(m, dict)
         ),

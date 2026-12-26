@@ -43,6 +43,11 @@ import {
   type UiOp,
 } from '@datalayer/reactor/ui';
 import { messageAuthorOf } from '../../portable/authors';
+import {
+  PRESENCE_KEY,
+  presentPeopleOf,
+  type PresentPerson,
+} from '../../portable/sessionPresence';
 import type { MessageAuthor, MessageSpeaker } from '../../types/messages';
 import { elementOfDisplay, type AgentElementChange } from './agentElement';
 import { isStepDisplay, stepOfDisplay, type AgentStep } from './agentStep';
@@ -239,12 +244,28 @@ export function saidOf(op: UiOp): SaidMessage | null {
   };
 }
 
+/**
+ * Who is in the session now, as a `meta` op of id `presence` says it
+ * (`{presence: [...]}`, the whole list each time), or `null` for any other op.
+ */
+export function presenceOf(op: UiOp): PresentPerson[] | null {
+  if (
+    op.op !== 'meta' ||
+    op.id !== PRESENCE_KEY ||
+    !(PRESENCE_KEY in op.body)
+  ) {
+    return null;
+  }
+  return presentPeopleOf(op.body[PRESENCE_KEY]);
+}
+
 /** Where an op goes (`routeUiOp`). */
 export type RoutedUiOp =
   | { to: 'window'; data: unknown }
   | { to: 'step'; step: AgentStep }
   | { to: 'element'; change: AgentElementChange }
   | { to: 'said'; said: SaidMessage }
+  | { to: 'presence'; people: PresentPerson[] }
   | { to: 'messages'; op: UiOp };
 
 /**
@@ -301,6 +322,9 @@ export function routeUiOp(
       return { routed: { to: 'messages', op }, steps };
     }
     case 'meta': {
+      // Who is in the session now: for the page's presence, never a message's.
+      const people = presenceOf(op);
+      if (people) return { routed: { to: 'presence', people }, steps };
       const said = saidOf(op);
       return said
         ? { routed: { to: 'said', said }, steps }

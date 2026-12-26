@@ -37,6 +37,10 @@ UI_WS_PROTOCOL = "reactor.ui.v1"
 #: runtime).
 SAID_KEY = "said"
 
+#: The key of a ``meta`` op's body that carries who is in the session
+#: (`sessions.presence.PRESENCE_KEY`).
+PRESENCE_KEY = "presence"
+
 #: The close code of a reader too slow: it resumes from its last op.
 CLOSE_SLOW = 4429
 
@@ -45,13 +49,16 @@ class SaidRefused(RuntimeError):
     """The socket refused or closed, in a sentence."""
 
 
-def ui_socket_url(base: str) -> str:
+def ui_socket_url(base: str, channel: str = "") -> str:
     """The ui socket of the runtime at ``base`` (``http`` becomes ``ws``).
 
     Parameters
     ----------
     base : str
         The runtime's address, ``https://…`` or ``http://127.0.0.1:…``.
+    channel : str
+        The channel the reader says it is (``?channel=``, `sessions.presence`):
+        what the others see it connected from; ``""`` says none.
 
     Returns
     -------
@@ -63,7 +70,8 @@ def ui_socket_url(base: str) -> str:
         trimmed = "wss://" + trimmed[len("https://") :]
     elif trimmed.startswith("http://"):
         trimmed = "ws://" + trimmed[len("http://") :]
-    return f"{trimmed}{UI_SOCKET_PATH}"
+    said = f"?channel={channel}" if channel else ""
+    return f"{trimmed}{UI_SOCKET_PATH}{said}"
 
 
 def uid_of_token(token: str) -> str:
@@ -162,13 +170,17 @@ async def listen(
     token: str,
     session_uid: str,
     *,
+    channel: str = "cli",
     connect: Optional[Callable[..., Any]] = None,
 ) -> AsyncIterator[Dict[str, Any]]:
     """Each said op's body of a session, from now on, as the runtime tells
-    everybody connected to it.
+    everybody connected to it; and who is in it (`sessions.presence`), as
+    ``{presence: [...], replayed: bool}``.
 
     The socket's hello replays what it keeps: those, numbered up to its
-    welcome's ``seq``, are what was said before and are passed over. A
+    welcome's ``seq``, are what was said before and are passed over — but
+    the presence among them is yielded, ``replayed``, so the reader knows
+    who is there when it comes (the last one replayed is the truth). A
     reader too slow is closed (4429) and goes on from its last op.
 
     Parameters
@@ -179,13 +191,15 @@ async def listen(
         The bearer the session's other routes take.
     session_uid : str
         The session's ULID: the socket's scope.
+    channel : str
+        The channel the reader is connected from, as the others see it.
     connect : callable, optional
         ``websockets``' ``connect``, or a stand-in (a test).
 
     Yields
     ------
     dict
-        ``{said, by}``.
+        ``{said, by}``, or ``{presence, replayed}``.
 
     Raises
     ------
@@ -201,7 +215,7 @@ async def listen(
     while True:
         try:
             async with connect(
-                ui_socket_url(base), subprotocols=[UI_WS_PROTOCOL]
+                ui_socket_url(base, channel), subprotocols=[UI_WS_PROTOCOL]
             ) as socket:
                 await socket.send(
                     json.dumps(
@@ -218,6 +232,7 @@ async def listen(
                     raise SaidRefused(f"The session's socket answered {welcome}.")
                 if since is None:
                     since = int(welcome.get("seq") or 0)
+                welcomed = int(welcome.get("seq") or 0)
                 async for raw in socket:
                     frame = json.loads(raw)
                     kind = frame.get("t")
@@ -227,16 +242,22 @@ async def listen(
                     if kind != "op":
                         continue
                     seq = int(frame.get("seq") or 0)
+                    op = frame.get("op") or {}
+                    body = op.get("body")
+                    if op.get("op") != "meta" or not isinstance(body, dict):
+                        since = max(since, seq)
+                        continue
+                    if PRESENCE_KEY in body and isinstance(body[PRESENCE_KEY], list):
+                        since = max(since, seq)
+                        yield {
+                            PRESENCE_KEY: body[PRESENCE_KEY],
+                            "replayed": seq <= welcomed,
+                        }
+                        continue
                     if seq <= since:
                         continue
                     since = seq
-                    op = frame.get("op") or {}
-                    body = op.get("body")
-                    if (
-                        op.get("op") == "meta"
-                        and isinstance(body, dict)
-                        and SAID_KEY in body
-                    ):
+                    if SAID_KEY in body:
                         yield body
                 code = getattr(socket, "close_code", None)
         except SaidRefused:
@@ -252,6 +273,7 @@ async def listen(
 
 
 __all__ = [
+    "PRESENCE_KEY",
     "SAID_KEY",
     "SaidRefused",
     "UI_SOCKET_PATH",

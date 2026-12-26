@@ -1,0 +1,619 @@
+# Copyright (c) 2025-2026 Datalayer, Inc.
+# Distributed under the terms of the Modified BSD License.
+
+"""Who is in a session now, and from where: its presence.
+
+Sharing says who *may* read or write in a session (`/collaborators`); its
+presence says who *is* there, each person once, with their role and the
+channels they are connected from:
+
+- **a live connection** — the session's ui socket (``/api/v1/agents/ui``),
+  which the web page and the ``agent`` prompt both hold while a session is on
+  screen. It is present from its hello to its close, and refreshed by every
+  frame heard on it (the socket's ping and pong every 20 s): a socket nothing
+  is heard on for `CONNECTED_SECONDS` is gone, whatever its TCP says (a
+  laptop closed).
+- **a turn posted** with no live connection — over HTTP (the messages route,
+  AG-UI, a Vercel AI chat, A2A) or from a place the session declared (a
+  Slack channel, a Discord channel, a WhatsApp chat). That person is present
+  for `POSTED_SECONDS` after their last turn. A person already connected
+  over a socket is only refreshed: their API post is no channel of its own.
+
+**Identity comes from the token, never from the client.** Who a connection
+is, is the author its authorized caller is stamped with
+(`sessions.authors.author_of`): uid, name, handle, emoji; for a channel, the
+name the host says and the place. The client says one thing alone, its
+channel (`channel_asked`), and only among `CLIENT_CHANNELS`: a person on a
+web page cannot say they are in Slack. A host's channel (``slack``,
+``discord``, ``whatsapp``…) is said by its channel token alone.
+
+Presence says identity, role and channel: never an address, a user agent nor
+a token. It is read by whoever reads the session (``GET …/sessions/{uid}/
+presence``) and told on the session's ui socket as it changes: a ``meta`` op
+of id `PRESENCE_KEY`, its body ``{presence: [<person>, …]}``, the whole list
+each time (the last one told is the truth; one replayed is harmless).
+
+A runtime holds an agent's sessions in one process (one pod per agent, one
+event loop): the registry is that process's, in memory, and is lost with it
+— as its sockets are.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import itertools
+import logging
+import time
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+
+logger = logging.getLogger(__name__)
+
+__all__ = [
+    "CHANNEL_HEADER",
+    "CHANNEL_PARAM",
+    "CLIENT_CHANNELS",
+    "COLLABORATOR",
+    "CONNECTED_SECONDS",
+    "OWNER",
+    "POSTED_SECONDS",
+    "PRESENCE_KEY",
+    "ROLES",
+    "DEFAULT_EMOJI",
+    "ROLE_WORDS",
+    "SessionPresence",
+    "channel_asked",
+    "channel_of_author",
+    "connected_line",
+    "emoji_of",
+    "principal_kind",
+    "presence_changes",
+    "since_said",
+    "who_of",
+]
+
+#: The key of a ``meta`` op's body that carries a session's presence, and the op's id.
+PRESENCE_KEY = "presence"
+
+#: The agent's owner (or the machine itself, a local runtime's person).
+OWNER = "owner"
+
+#: Anybody else in the session: who it is shared with, a person who opened
+#: their own session of another account's agent, a channel's writer.
+COLLABORATOR = "collaborator"
+
+#: The roles, the owner first.
+ROLES = (OWNER, COLLABORATOR)
+
+#: The channels a client says it is (``?channel=`` on the socket, the
+#: `CHANNEL_HEADER` on a post); anything else is ``api``.
+CLIENT_CHANNELS = ("web", "cli", "vscode", "desktop", "mobile", "api")
+
+#: Where a client says its channel on a socket.
+CHANNEL_PARAM = "channel"
+
+#: Where a client says its channel on a request that posts a turn.
+CHANNEL_HEADER = "X-Datalayer-Channel"
+
+#: How long a live connection nothing is heard on stays present (the ui
+#: socket pings every 20 s and closes after 60 s of silence: this is the backstop).
+CONNECTED_SECONDS = 90.0
+
+#: How long a person who posted a turn, with no live connection, stays present.
+POSTED_SECONDS = 300.0
+
+#: How often expired presence is swept while anybody is present.
+SWEEP_SECONDS = 30.0
+
+#: A connection's kind: a socket held open, or a turn posted.
+_SOCKET, _POST = "socket", "post"
+
+#: The fields of an author a presence says.
+_IDENTITY = ("uid", "name", "handle", "emoji")
+
+
+def channel_asked(said: Optional[str]) -> str:
+    """The channel a client says it is, among `CLIENT_CHANNELS`; ``api`` otherwise.
+
+    Parameters
+    ----------
+    said : str or None
+        What the client said (``?channel=``, `CHANNEL_HEADER`).
+
+    Returns
+    -------
+    str
+        One of `CLIENT_CHANNELS`.
+    """
+    channel = str(said or "").strip().lower()
+    return channel if channel in CLIENT_CHANNELS else "api"
+
+
+def channel_of_author(author: Mapping[str, Any], asked: str = "") -> str:
+    """The channel a turn came from: a place's kind for a channel's author
+    (said by its token), else what the client said (`channel_asked`).
+
+    Parameters
+    ----------
+    author : Mapping
+        The turn's author (`sessions.authors.author_of`).
+    asked : str
+        What the request said of its channel.
+
+    Returns
+    -------
+    str
+        ``slack``, ``discord``, ``whatsapp``… or one of `CLIENT_CHANNELS`.
+    """
+    channel = author.get("channel")
+    if author.get("kind") == "channel" and isinstance(channel, Mapping):
+        kind = "".join(
+            c
+            for c in str(channel.get("kind") or "").lower()
+            if c.isalnum() or c in "-_"
+        )
+        return kind[:32] or "api"
+    return channel_asked(asked)
+
+
+def _place_of(author: Mapping[str, Any]) -> str:
+    """Where a channel's writer is (``Slack channel #general``); ``""`` for a person."""
+    channel = author.get("channel")
+    if author.get("kind") != "channel" or not isinstance(channel, Mapping):
+        return ""
+    place = f"{channel.get('sigil') or ''}{channel.get('name') or ''}"
+    return " ".join(
+        part
+        for part in (
+            str(channel.get("label") or ""),
+            str(channel.get("place") or "channel"),
+            place,
+        )
+        if part
+    )
+
+
+def _iso(at: float) -> str:
+    """A wall-clock time as ISO 8601, in UTC."""
+    return datetime.fromtimestamp(at, tz=timezone.utc).isoformat()
+
+
+@dataclass
+class _Connection:
+    """One way a person is in a session."""
+
+    kind: str
+    identity: Dict[str, Any]
+    role: str
+    channel: str
+    place: str
+    connected_at: float
+    last_seen: float
+
+    def expired(self, now: float) -> bool:
+        lasts = CONNECTED_SECONDS if self.kind == _SOCKET else POSTED_SECONDS
+        return now - self.last_seen > lasts
+
+
+#: What is told of a session's presence when it changes: its uid and its people.
+Tell = Callable[[str, List[Dict[str, Any]]], None]
+
+
+class SessionPresence:
+    """Who is in each session of this runtime now (see the module).
+
+    Parameters
+    ----------
+    tell : callable, optional
+        Told ``(session_uid, people)`` each time a session's presence
+        changes: who, their role, their channels (never a mere refresh).
+    clock : callable, optional
+        The wall clock, in seconds (a test's own).
+    """
+
+    def __init__(
+        self, tell: Optional[Tell] = None, clock: Callable[[], float] = time.time
+    ) -> None:
+        self._tell = tell
+        self._clock = clock
+        self._sessions: Dict[str, Dict[str, _Connection]] = {}
+        self._told: Dict[str, Tuple[Any, ...]] = {}
+        self._ids = itertools.count(1)
+        self._sweeper: Optional["asyncio.Task[None]"] = None
+
+    # --- connections -------------------------------------------------------
+
+    def connect(
+        self, session_uid: str, author: Mapping[str, Any], role: str, channel: str
+    ) -> str:
+        """A live connection to a session opened: present until `disconnect`
+        (or `CONNECTED_SECONDS` with nothing `heard`).
+
+        Parameters
+        ----------
+        session_uid : str
+            The session.
+        author : Mapping
+            Who it is, as their token says (`sessions.authors.author_of`).
+        role : str
+            `OWNER` or `COLLABORATOR`.
+        channel : str
+            Where from (`channel_of_author`).
+
+        Returns
+        -------
+        str
+            The connection's id, for `heard` and `disconnect`.
+        """
+        connection = f"c{next(self._ids)}"
+        now = self._clock()
+        self._sessions.setdefault(session_uid, {})[connection] = _Connection(
+            kind=_SOCKET,
+            identity={key: author.get(key) for key in _IDENTITY},
+            role=role if role in ROLES else COLLABORATOR,
+            channel=channel,
+            place=_place_of(author),
+            connected_at=now,
+            last_seen=now,
+        )
+        self._changed(session_uid)
+        self._sweep_soon()
+        return connection
+
+    def heard(self, session_uid: str, connection: str) -> None:
+        """Something was heard on a live connection: it is still there."""
+        known = self._sessions.get(session_uid, {}).get(connection)
+        if known is not None:
+            known.last_seen = self._clock()
+
+    def disconnect(self, session_uid: str, connection: str) -> None:
+        """A live connection closed."""
+        held = self._sessions.get(session_uid)
+        if held is None or held.pop(connection, None) is None:
+            return
+        if not held:
+            self._sessions.pop(session_uid, None)
+        self._changed(session_uid)
+
+    def posted(
+        self, session_uid: str, author: Mapping[str, Any], role: str, channel: str
+    ) -> None:
+        """A person posted a turn: refreshed where they are connected live,
+        else present from ``channel`` for `POSTED_SECONDS`.
+
+        Parameters
+        ----------
+        session_uid : str
+            The session.
+        author : Mapping
+            Who posted, as their token says.
+        role : str
+            `OWNER` or `COLLABORATOR`, unless a live connection said it already.
+        channel : str
+            Where from (`channel_of_author`).
+        """
+        uid = str(author.get("uid") or "")
+        if not uid:
+            return
+        now = self._clock()
+        held = self._sessions.setdefault(session_uid, {})
+        live = [
+            one
+            for one in held.values()
+            if one.kind == _SOCKET and one.identity.get("uid") == uid
+        ]
+        if live and channel in CLIENT_CHANNELS:
+            for one in live:
+                one.last_seen = now
+            return
+        key = f"post:{uid}:{channel}"
+        known = held.get(key)
+        if known is not None:
+            known.last_seen = now
+            return
+        held[key] = _Connection(
+            kind=_POST,
+            identity={key_: author.get(key_) for key_ in _IDENTITY},
+            role=live[0].role if live else (role if role in ROLES else COLLABORATOR),
+            channel=channel,
+            place=_place_of(author),
+            connected_at=now,
+            last_seen=now,
+        )
+        self._changed(session_uid)
+        self._sweep_soon()
+
+    def role_of(self, session_uid: str, uid: str) -> str:
+        """The role a person is present with in a session, ``""`` when absent."""
+        for one in self._sessions.get(session_uid, {}).values():
+            if one.identity.get("uid") == uid:
+                return one.role
+        return ""
+
+    # --- reading ----------------------------------------------------------------
+
+    def people(self, session_uid: str) -> List[Dict[str, Any]]:
+        """Who is in a session now, each person once: the owner first, then
+        by when they came.
+
+        Returns
+        -------
+        list of dict
+            ``{uid, name, handle, emoji, role, channels, places, since,
+            last_seen, connections}``: ``channels`` sorted, ``places`` the
+            channels' places (``Slack channel #general``), ``since`` and
+            ``last_seen`` ISO 8601 in UTC.
+        """
+        self._expire(session_uid)
+        return self._people_now(session_uid)
+
+    def count(self, session_uid: str) -> int:
+        """How many people are in a session now."""
+        return len(self.people(session_uid))
+
+    def sessions(self) -> List[str]:
+        """The sessions anybody is in now."""
+        for uid in list(self._sessions):
+            self._expire(uid)
+        return list(self._sessions)
+
+    def sweep(self) -> None:
+        """Let go of every connection nothing was heard on in time, and tell."""
+        for uid in list(self._sessions):
+            self._expire(uid)
+
+    # --- inside ----------------------------------------------------------------
+
+    def _people_now(self, session_uid: str) -> List[Dict[str, Any]]:
+        by_person: Dict[str, Dict[str, Any]] = {}
+        for one in self._sessions.get(session_uid, {}).values():
+            uid = str(one.identity.get("uid") or "")
+            person = by_person.get(uid)
+            if person is None:
+                person = by_person[uid] = {
+                    **one.identity,
+                    "role": one.role,
+                    "channels": set(),
+                    "places": set(),
+                    "since": one.connected_at,
+                    "last_seen": one.last_seen,
+                    "connections": 0,
+                }
+            if one.role == OWNER:
+                person["role"] = OWNER
+            person["channels"].add(one.channel)
+            if one.place:
+                person["places"].add(one.place)
+            person["since"] = min(person["since"], one.connected_at)
+            person["last_seen"] = max(person["last_seen"], one.last_seen)
+            person["connections"] += 1
+        ordered = sorted(
+            by_person.values(),
+            key=lambda person: (ROLES.index(person["role"]), person["since"]),
+        )
+        return [
+            {
+                **person,
+                "channels": sorted(person["channels"]),
+                "places": sorted(person["places"]),
+                "since": _iso(person["since"]),
+                "last_seen": _iso(person["last_seen"]),
+            }
+            for person in ordered
+        ]
+
+    def _expire(self, session_uid: str) -> None:
+        held = self._sessions.get(session_uid)
+        if held is None:
+            return
+        now = self._clock()
+        gone = [key for key, one in held.items() if one.expired(now)]
+        for key in gone:
+            held.pop(key, None)
+        if not held:
+            self._sessions.pop(session_uid, None)
+        if gone:
+            self._changed(session_uid)
+
+    def _changed(self, session_uid: str) -> None:
+        """Tell a session's presence when who is there, as what or from where, changed."""
+        people = self._people_now(session_uid)
+        said = tuple(
+            (
+                person["uid"],
+                person["role"],
+                tuple(person["channels"]),
+                tuple(person["places"]),
+            )
+            for person in people
+        )
+        if self._told.get(session_uid, ()) == said:
+            return
+        if said:
+            self._told[session_uid] = said
+        else:
+            self._told.pop(session_uid, None)
+        if self._tell is None:
+            return
+        try:
+            self._tell(session_uid, people)
+        except Exception as error:  # noqa: BLE001 - telling never fails a connection
+            logger.warning(
+                "Session %s: its presence was not told: %s", session_uid, error
+            )
+
+    def _sweep_soon(self) -> None:
+        """Sweep while anybody is present: expired presence is told without a reader asking."""
+        if self._sweeper is not None and not self._sweeper.done():
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        self._sweeper = loop.create_task(self._sweeping())
+
+    async def _sweeping(self) -> None:
+        while self._sessions:
+            await asyncio.sleep(SWEEP_SECONDS)
+            self.sweep()
+
+
+# --- as a terminal says it -------------------------------------------------------
+
+#: A role, as it is said.
+ROLE_WORDS = {OWNER: "Owner", COLLABORATOR: "Collaborator"}
+
+#: What leads somebody who chose no emoji for their profile, by the kind of
+#: principal they are: a person, a team, an organization. The web's
+#: presence strip says the same (`portable/sessionPresence.DEFAULT_EMOJI`).
+DEFAULT_EMOJI = {"user": "👤", "team": "👥", "organization": "🏢"}
+
+
+def principal_kind(kind: str) -> str:
+    """A principal's kind, as `DEFAULT_EMOJI` names it: ``user``, ``team`` or
+    ``organization`` (``teamUids``, ``organizationUids`` and the like said so).
+    """
+    said = str(kind or "").lower()
+    if said.startswith("team"):
+        return "team"
+    if said.startswith("org"):
+        return "organization"
+    return "user"
+
+
+def emoji_of(kind: str, chosen: Any = "") -> str:
+    """What leads a principal: the emoji they chose for their profile, else
+    their kind's own (`DEFAULT_EMOJI`).
+
+    Parameters
+    ----------
+    kind : str
+        ``user`` (a person, a channel's writer), ``team`` or ``organization``.
+    chosen : str
+        The emoji of their profile; ``""`` for none.
+
+    Returns
+    -------
+    str
+        The emoji.
+    """
+    said = str(chosen or "").strip()
+    return said or DEFAULT_EMOJI[principal_kind(kind)]
+
+
+def who_of(person: Mapping[str, Any]) -> str:
+    """Who a present person is, in a word: their profile's emoji (else a
+    person's own, `DEFAULT_EMOJI`) and ``@handle``, else their name, else
+    their uid; a channel's writer with their place
+    (``👤 Ann (Slack channel #general)``).
+
+    Parameters
+    ----------
+    person : Mapping
+        One of `SessionPresence.people`.
+
+    Returns
+    -------
+    str
+        How they are named.
+    """
+    handle = str(person.get("handle") or "").strip()
+    name = str(person.get("name") or "").strip()
+    named = f"@{handle}" if handle else (name or str(person.get("uid") or "someone"))
+    places = [str(place) for place in person.get("places") or [] if place]
+    # Their profile's emoji, else a person's own.
+    said = f"{emoji_of('user', person.get('emoji'))} {named}"
+    return f"{said} ({', '.join(places)})" if places else said
+
+
+def since_said(iso: str, now: Optional[float] = None) -> str:
+    """How long ago an ISO 8601 time was, in one short word: ``now``,
+    ``12m``, ``3h``, ``2d``.
+
+    Parameters
+    ----------
+    iso : str
+        The time (`SessionPresence.people`'s ``since``).
+    now : float, optional
+        The wall clock, in seconds.
+
+    Returns
+    -------
+    str
+        The age; ``""`` for a time that is none.
+    """
+    try:
+        then = datetime.fromisoformat(str(iso)).timestamp()
+    except ValueError:
+        return ""
+    seconds = max(0.0, (time.time() if now is None else now) - then)
+    if seconds < 60:
+        return "now"
+    if seconds < 3600:
+        return f"{int(seconds // 60)}m"
+    if seconds < 86400:
+        return f"{int(seconds // 3600)}h"
+    return f"{int(seconds // 86400)}d"
+
+
+def connected_line(person: Mapping[str, Any], now: Optional[float] = None) -> str:
+    """A present person in a line: ``@eric · Owner · cli, web · 12m``.
+
+    Parameters
+    ----------
+    person : Mapping
+        One of `SessionPresence.people`.
+    now : float, optional
+        The wall clock, in seconds.
+
+    Returns
+    -------
+    str
+        Who, their role, their channels and since when.
+    """
+    role = ROLE_WORDS.get(str(person.get("role") or ""), "Collaborator")
+    channels = ", ".join(str(one) for one in person.get("channels") or []) or "api"
+    since = since_said(str(person.get("since") or ""), now)
+    return " · ".join(part for part in (who_of(person), role, channels, since) if part)
+
+
+def presence_changes(
+    before: Sequence[Mapping[str, Any]],
+    after: Sequence[Mapping[str, Any]],
+    me: str = "",
+) -> List[str]:
+    """What changed between two presences of a session, a quiet line each:
+    ``● @alice joined from web``, ``● @alice left``. The reader's own
+    comings and goings (``me``) are not said.
+
+    Parameters
+    ----------
+    before, after : list of Mapping
+        Two `SessionPresence.people`, in that order.
+    me : str
+        The reader's uid.
+
+    Returns
+    -------
+    list of str
+        One line per person who came, left, or came or left from a channel.
+    """
+    was = {str(one.get("uid") or ""): one for one in before}
+    now = {str(one.get("uid") or ""): one for one in after}
+    lines = []
+    for uid, person in now.items():
+        if not uid or uid == me:
+            continue
+        channels = set(person.get("channels") or [])
+        known = was.get(uid)
+        came = sorted(channels - set(known.get("channels") or [] if known else []))
+        if came:
+            lines.append(f"● {who_of(person)} joined from {', '.join(came)}")
+        gone = sorted(set(known.get("channels") or []) - channels) if known else []
+        if gone:
+            lines.append(f"● {who_of(person)} left {', '.join(gone)}")
+    for uid, person in was.items():
+        if uid and uid != me and uid not in now:
+            lines.append(f"● {who_of(person)} left")
+    return lines
