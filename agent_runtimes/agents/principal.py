@@ -85,6 +85,7 @@ not change.
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import ctypes
 import hashlib
 import hmac
@@ -759,6 +760,14 @@ def principal_token(deployment_uid: str) -> Optional[str]:
     return str(_HELD[deployment_uid]["token"])
 
 
+#: The address of the session the request under way posts in without its
+#: caller having opened it (somebody it is shared with): said to ai-agents
+#: with the principal's token asked for, which lets them in for that session.
+POSTED_SESSION: "contextvars.ContextVar[str]" = contextvars.ContextVar(
+    "agent_runtimes_posted_session", default=""
+)
+
+
 async def _ask_ai_agents(deployment_uid: str, bearer: str) -> dict[str, Any]:
     import httpx
     from datalayer_core.utils.urls import DatalayerURLs
@@ -780,6 +789,7 @@ async def _ask_ai_agents(deployment_uid: str, bearer: str) -> dict[str, Any]:
         raise PrincipalTokenMissing(
             f"The principal of deployment {deployment_uid} cannot be asked for: no ai-agents is configured."
         )
+    posted_in = POSTED_SESSION.get()
     try:
         async with httpx.AsyncClient(timeout=20.0) as client:
             response = await _asked_with_proof(
@@ -787,6 +797,8 @@ async def _ask_ai_agents(deployment_uid: str, bearer: str) -> dict[str, Any]:
                 url,
                 lambda proved: client.post(
                     f"{url.rstrip('/')}/api/ai-agents/v1/agents/deployments/{deployment_uid}/principal-token",
+                    # The session a person posts in without having opened it.
+                    params={"session": posted_in} if posted_in else None,
                     # An embed's page, which ai-agents checks against the
                     # sites its owner allows it on.
                     headers={
@@ -1155,7 +1167,9 @@ async def _ensure_held(
     return {}
 
 
-async def ensure_principal_token(deployment_uid: str, bearer: Optional[str]) -> str:
+async def ensure_principal_token(
+    deployment_uid: str, bearer: Optional[str], *, session: str = ""
+) -> str:
     """
     The principal's token for a deployment, asked for when none is held or it runs out.
 
@@ -1165,6 +1179,12 @@ async def ensure_principal_token(deployment_uid: str, bearer: Optional[str]) -> 
         The deployment the agent serves.
     bearer : str | None
         The token of whoever opened the session or sent the request.
+    session : str
+        The address of the session the caller posts in without having
+        opened it (somebody it is shared with), ``""`` for a session of
+        their own: said to ai-agents with the question, and kept for the
+        request (`POSTED_SESSION`) so a renewal during their turn says it
+        too — the agent's own sharing does not let them in.
 
     Returns
     -------
@@ -1177,6 +1197,7 @@ async def ensure_principal_token(deployment_uid: str, bearer: Optional[str]) -> 
         When none is held and none could be had: the agent is not made, or
         calls nothing.
     """
+    POSTED_SESSION.set(session)
     answer = await _ensure_held(
         deployment_uid,
         bearer,

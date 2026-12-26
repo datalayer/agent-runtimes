@@ -300,6 +300,66 @@ scope, and what is remembered in it.
   who posts a turn that calls `remember` approves that call as for any of
   their own calls, while the memory it writes is the opener's.
 
+### A session shared with other people
+
+On Datalayer a session can be shared with people, teams and organizations:
+by the person who opened it, or by the agent's owner — one session at a
+time, or every session of the agent at once. Sharing is done on the agent's
+page; the platform keeps who each session is shared with.
+
+- **Somebody it is shared with sees it in their sessions**: after their own
+  in `GET …/agents/{agent_uid}/sessions`, with `shared: true`, who shared it
+  (`shared_by_uid`), whose it is (`owner_uid`) and `joinable: true`; in a
+  terminal, `agent sessions ls --shared`.
+- **What they may do**, and nothing else — every other route of the session
+  answers them `404`, as for a session that is not theirs:
+
+  | They may | Route |
+  | --- | --- |
+  | list it, describe it, read its messages | `GET …/sessions`, `GET …/sessions/{s}`, `GET …/sessions/{s}/messages` |
+  | export it | `GET …/sessions/{s}/conversation` |
+  | post a turn, **while it is open** | `POST …/sessions/{s}/messages`, AG-UI, a Vercel AI chat |
+  | upload the file that goes with their post | `POST …/agents/{agent}/files` |
+  | interrupt a turn **they posted** | `POST …/sessions/{s}/interrupt` |
+  | follow it on the ui socket | `/api/v1/agents/ui` |
+
+- **What they may not do**: rename, fork or delete it; stop it or resume it
+  (a paused session is resumed by its person or the agent's owner, never by
+  a post of theirs, and one no runtime holds is not held again for them);
+  swap its agent; read, add or remove its rules; read or change its
+  switches (tool and skill approvals included); change its settings — also
+  through `forwardedProps.agent` of an AG-UI run, of which only `files` and
+  `press` are kept for them; press over `POST …/press`, run its page, post to its window, send
+  audio; import a conversation over it; share it.
+- **They answer only what a turn of their own asks.** While a turn waits on
+  a question, an approval or a step-up, a message or a press from somebody
+  the session is shared with is refused (`403`) unless they posted that
+  turn; its poster, the session's person and the agent's owner answer it. A
+  tool approval is filed with the token of whoever posted the turn, so the
+  platform asks that person, never a guest of the session.
+- **Each of their messages carries its author**, and the session stays its
+  opener's. **Nothing is remembered for a turn they post**, and nothing of
+  the opener's memories is recalled for it: the turn runs with no memory
+  token and no memory identity. A turn the agent's owner posts after joining
+  remembers in the opener's memories, as before.
+- **A session shared with them lets them reach the agent for that session
+  only**, on the deployment that holds it, while it runs and within its
+  spending limit (a read spends nothing and is still answered at the
+  limit); the agent's other sessions stay closed to them. The principal's
+  token is renewed for them naming the session, so a long turn of theirs
+  goes on. The policy that applies is the one of the account the agent runs
+  for, whoever posts.
+- **Unsharing takes effect within a minute**, also on a ui socket already
+  open: a subscriber who did not open the session is asked about again
+  before a frame is delivered once the answer has aged a minute, and the
+  socket is closed `4403` when the session is shared with them no more.
+- A share lasts as long as its sharer may share: one said by the session's
+  person holds only while the agent still lets that person in.
+- The runtime asks the platform who a session is shared with, and whether
+  they are let in, with the caller's own token; with no answer — a timeout,
+  an error, an answer it cannot read — nothing is shared (404). Answers are
+  remembered a minute, in a bounded cache.
+
 See also: [the capability in Python](./python.mdx), [`agent sessions`](./cli.mdx),
 [the routes](../endpoints/index.mdx#sessions), [the plugin points](./plugins.mdx),
 [harness capabilities](./harnesses.mdx).

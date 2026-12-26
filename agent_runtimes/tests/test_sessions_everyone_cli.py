@@ -204,6 +204,7 @@ AGENT_UID = new_ulid()
 SESSION_UID = new_ulid()
 ADDRESS = f"{AGENT_UID}:{SESSION_UID}"
 OWNED_AGENT = new_ulid()
+SHARED_UID = new_ulid()
 
 
 def _request(text: str, author: Any) -> Dict[str, Any]:
@@ -309,6 +310,27 @@ def on_datalayer(
                         ]
                     },
                 )
+            if params.get("shared") == "only":
+                return httpx.Response(
+                    200,
+                    json={
+                        "sessions": [
+                            {
+                                "uid": SHARED_UID,
+                                "address": f"{AGENT_UID}:{SHARED_UID}",
+                                "agent_uid": AGENT_UID,
+                                "state": "open",
+                                "title": "Stock",
+                                "turns": 2,
+                                "owner_uid": "bob",
+                                "yours": False,
+                                "joinable": True,
+                                "shared": True,
+                                "shared_by_uid": "carol",
+                            }
+                        ]
+                    },
+                )
             if params.get("state") == "ended":
                 return httpx.Response(
                     200,
@@ -368,6 +390,32 @@ def test_everyones_sessions_of_an_agent_not_yours_are_refused_plainly(
         "Only the agent's owner sees everyone's sessions of it: you see your own."
         in result.output
     )
+
+
+def test_ls_shared_lists_what_others_shared_with_you_and_who_shared_it(
+    on_datalayer: List[httpx.Request],
+) -> None:
+    result = runner.invoke(command.app, ["ls", "--shared", "--json"])
+    assert result.exit_code == 0, result.output
+    [row] = json.loads(result.stdout)["sessions"]
+    assert (
+        row["address"],
+        row["owner_uid"],
+        row["yours"],
+        row["joinable"],
+        row["shared"],
+        row["shared_by_uid"],
+    ) == (f"{AGENT_UID}:{SHARED_UID}", "bob", False, True, True, "carol")
+    [listing] = [r for r in on_datalayer if r.url.params.get("shared")]
+    assert listing.headers["authorization"] == "Bearer the-token"
+    table = runner.invoke(command.app, ["ls", "--shared", "--agent", AGENT_UID])
+    assert table.exit_code == 0, table.output
+    assert "Shared by" in table.stdout
+    line = next(row for row in table.stdout.splitlines() if SHARED_UID in row)
+    assert "| bob " in line and "| carol " in line and "| yes " in line
+    assert on_datalayer[-1].url.params["agent_uid"] == AGENT_UID
+    both = runner.invoke(command.app, ["ls", "--shared", "--everyone"])
+    assert both.exit_code == 1 and "say one" in both.output
 
 
 def test_ls_ended_lists_your_ended_sessions(

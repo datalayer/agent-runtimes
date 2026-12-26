@@ -256,6 +256,14 @@ TEXT_TYPES = frozenset(
 TEXT_EXTENSIONS = re.compile(r"\.(csv|tsv|txt|md|json|jsonl|xml|ya?ml|log)$", re.I)
 
 
+#: Said to somebody a session is shared with who answers what another
+#: person's turn asks: a question, an approval, a step-up.
+NOT_YOURS_TO_ANSWER = (
+    "This session waits for an answer to a turn you did not post: the person "
+    "who posted it, the session's person or the agent's owner answers it."
+)
+
+
 class SessionRefused(Exception):
     """What the session API will not do: its HTTP status, and why in a sentence."""
 
@@ -870,6 +878,10 @@ class LiveSession:
     _turn_via: str = field(default="", init=False, repr=False)
     _joiners: Set[str] = field(default_factory=set, init=False, repr=False)
     """The persons the agent's owner check let join it (`joined_by`): they press in it on the ui socket too."""
+    _guests: Set[str] = field(default_factory=set, init=False, repr=False)
+    """The persons it is shared with who joined it (`joined_by`, shared): they read it and post in it, and answer only what their own turn asks."""
+    _turn_poster_uid: str = field(default="", init=False, repr=False)
+    """The uid of the person who posted the turn under way, or the last one: who else may answer what it asks (`may_answer`)."""
     _opener_token: str = field(default="", init=False, repr=False)
     """Its opener's own token, from their latest request: what a turn another person posts remembers with (`memory_token`)."""
     """Which way the turn under way came, when not its opener's own (`via_of_caller`): spoken, ``voice``."""
@@ -1450,19 +1462,110 @@ class LiveSession:
             self.opened_by.visit,
         )
 
-    def joined_by(self, caller: Caller) -> None:
-        """Say the agent's owner joined the session: a person the route found
-        to own its agent (`routes.agentspecs._may_drive`), who then presses
-        in it on the ui socket as its opener does. Its store scope stays its
-        opener's.
+    def joined_by(self, caller: Caller, *, shared: bool = False) -> None:
+        """Say a person who did not open the session joined it, as the route
+        found them (`routes.agentspecs._may_drive`): the agent's owner, who
+        then presses in it on the ui socket as its opener does; or, with
+        ``shared``, somebody it is shared with, who reads it and posts in
+        it and answers only what a turn of their own asks. Its store scope
+        stays its opener's.
 
         Parameters
         ----------
         caller : Caller
-            The agent's owner, a person.
+            Who joined, a person.
+        shared : bool
+            True for somebody it is shared with; false for the agent's owner.
+        """
+        if caller.kind != "person" or not caller.uid:
+            return
+        if shared:
+            self._joiners.discard(caller.uid)
+            self._guests.add(caller.uid)
+        else:
+            self._guests.discard(caller.uid)
+            self._joiners.add(caller.uid)
+
+    def left_by(self, caller: Caller) -> None:
+        """Say a person joins the session no more: it is shared with them no
+        longer, or they own its agent no longer.
+
+        Parameters
+        ----------
+        caller : Caller
+            Who it was.
         """
         if caller.kind == "person" and caller.uid:
-            self._joiners.add(caller.uid)
+            self._joiners.discard(caller.uid)
+            self._guests.discard(caller.uid)
+
+    def shared_with(self, caller: Caller) -> bool:
+        """Whether a caller joined the session as somebody it is shared with
+        (`joined_by`, shared): neither its opener nor the agent's owner.
+
+        Parameters
+        ----------
+        caller : Caller
+            Who asks.
+
+        Returns
+        -------
+        bool
+            True for a guest of the session.
+        """
+        return (
+            caller.kind == "person"
+            and bool(caller.uid)
+            and caller.uid in self._guests
+            and not self.answers_to(caller)
+        )
+
+    def turn_posted_by(self, caller: Caller) -> bool:
+        """Whether a person posted the turn under way, or the last one.
+
+        Parameters
+        ----------
+        caller : Caller
+            Who asks.
+
+        Returns
+        -------
+        bool
+            True when the turn is theirs.
+        """
+        return (
+            caller.kind == "person"
+            and bool(caller.uid)
+            and caller.uid == self._turn_poster_uid
+        )
+
+    def may_answer(self, caller: Optional[Caller]) -> bool:
+        """Whether a caller answers what the turn under way waits on — a
+        question, an approval, a step-up: its opener, the agent's owner who
+        joined it, and whoever posted the turn that asks. Somebody the
+        session is shared with never answers what another person's turn asks.
+
+        Parameters
+        ----------
+        caller : Caller or None
+            Who answers; ``None`` for a request that names nobody (the
+            session's own).
+
+        Returns
+        -------
+        bool
+            True when the answer is theirs to give.
+        """
+        if caller is None or self.answers_to(caller):
+            return True
+        if caller.kind != "person" or not caller.uid:
+            return False
+        return caller.uid in self._joiners or self.turn_posted_by(caller)
+
+    def _answered_by_whom_may(self) -> None:
+        """Refuse an answer from somebody who may not give it (`may_answer`)."""
+        if not self.may_answer(_REQUEST_POSTER.get()):
+            raise SessionRefused(403, NOT_YOURS_TO_ANSWER)
 
     def keep_opener_token(self, caller: Caller, bearer: str) -> None:
         """Keep the token of a request its opener made, for its memory.
@@ -1491,7 +1594,9 @@ class LiveSession:
         turn remembers with its own token, kept for later; a turn the
         agent's owner posts after joining remembers with the opener's kept
         token — ``""`` when the opener made no request since this runtime
-        held the session, and the turn then remembers nothing, said so.
+        held the session, and the turn then remembers nothing, said so. A
+        turn somebody the session is shared with posts remembers nothing and
+        recalls nothing (`agents.memory.Withheld`).
 
         Parameters
         ----------
@@ -1503,6 +1608,8 @@ class LiveSession:
         str
             The opener's token for the turn's memory.
         """
+        from agent_runtimes.agents.memory import SHARED_TURN, Withheld
+
         poster = _REQUEST_POSTER.get()
         if poster is None:
             # A request that names no poster: the session's own (its opener's).
@@ -1510,11 +1617,16 @@ class LiveSession:
         if self.answers_to(poster):
             self.keep_opener_token(poster, bearer)
             return bearer
+        if self.shared_with(poster):
+            # Somebody it is shared with: nothing of the opener's memory is
+            # read or written for their turn, with the opener's token or uid.
+            return Withheld(SHARED_TURN)
         return self._opener_token
 
     def pressed_by(self, caller: Caller) -> bool:
         """Whether a caller presses in this session: who drives it
-        (`answers_to`), or the agent's owner who joined it (`joined_by`).
+        (`answers_to`), or the agent's owner who joined it (`joined_by`);
+        somebody it is shared with, only what a turn of their own waits on.
 
         Parameters
         ----------
@@ -1528,10 +1640,14 @@ class LiveSession:
         """
         if self.answers_to(caller):
             return True
+        if caller.kind != "person" or not caller.uid:
+            return False
+        if caller.uid in self._joiners:
+            return True
         return (
-            caller.kind == "person"
-            and bool(caller.uid)
-            and (caller.uid in self._joiners)
+            caller.uid in self._guests
+            and self.turn == "waiting"
+            and self.turn_posted_by(caller)
         )
 
     # --- streaming -----------------------------------------------------------------
@@ -1661,6 +1777,7 @@ class LiveSession:
         turns_before = self.turns
         # Who posted it: the person's messages of the turn are theirs.
         author = author_of(request_poster(self))
+        self._turn_poster_uid = str(request_poster(self).uid or "")
         # What the conversation said before it: the rest is told as it ends.
         before = self.said_ids()
 
@@ -2538,6 +2655,7 @@ class LiveSession:
         question, asked = self._question, self._asked
         if self.turn != "waiting" or question is None or asked is None:
             raise SessionRefused(409, f"{self.app.name} asks nothing now.")
+        self._answered_by_whom_may()
         if press.display_id != asked.id:
             raise SessionRefused(409, "That question is no longer asked.")
         given = Answer.model_validate(press.payload).value
@@ -2565,6 +2683,7 @@ class LiveSession:
         head: str = "",
     ) -> AsyncIterator[str]:
         """Answer what the code waits on with what came, or say what it waits for."""
+        self._answered_by_whom_may()
         question = self._question
         if isinstance(question, FormQuestion) and values is not None:
             return self._go_on(dict(values), run_id=run_id, head=head)
@@ -2622,6 +2741,11 @@ class LiveSession:
         """
         if press.action == ANSWER_ACTION:
             return self._answered(press, run_id=run_id, head=head)
+        poster = _REQUEST_POSTER.get()
+        if poster is not None and self.shared_with(poster):
+            # Somebody it is shared with answers what a turn of their own
+            # asks, and presses nothing else of it.
+            raise SessionRefused(403, NOT_YOURS_TO_ANSWER)
         if self.turn == "waiting":
             raise SessionRefused(409, self._waiting_for())
         given = list(files or [])
@@ -3214,6 +3338,7 @@ class LiveSession:
         if self.turn == "waiting":
             raise SessionRefused(409, self._waiting_for())
         self._may_go_on()
+        self._turn_poster_uid = str(request_poster(self).uid or "")
         turn = ChatTurn(
             live=self,
             asked=asked,

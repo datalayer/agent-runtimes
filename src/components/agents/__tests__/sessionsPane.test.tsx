@@ -167,6 +167,64 @@ describe('the sessions pane', () => {
     expect(on.onRename).toHaveBeenCalledWith(S1, 'Coffee');
   });
 
+  it('offers Share on a row’s menu when the host shares sessions, and never without', () => {
+    const without = draw();
+    fireEvent.click(
+      without.container.querySelector(`[data-session-menu="${S1}"]`)!,
+    );
+    expect(document.querySelector('[data-session-action="share"]')).toBeNull();
+    cleanup();
+
+    const onShare = vi.fn();
+    const { container } = draw({ onShare });
+    fireEvent.click(container.querySelector(`[data-session-menu="${S2}"]`)!);
+    const share = document.querySelector<HTMLElement>(
+      '[data-session-action="share"]',
+    )!;
+    expect(share.textContent).toContain(SESSIONS_PANE_WORDS.share);
+    fireEvent.click(share);
+    expect(onShare).toHaveBeenCalledWith(S2);
+  });
+
+  it('says who shared a session with the reader, and offers Export alone on it', () => {
+    const onShare = vi.fn();
+    const { container } = draw({
+      onShare,
+      sessions: [
+        info(S1, { title: 'Tea' }),
+        info(S2, {
+          title: 'Stock',
+          ownerUid: 'bob',
+          joinable: true,
+          shared: true,
+          sharedByUid: 'bob',
+          sharedByName: 'Bob Smith',
+        }),
+      ],
+    });
+    const row = container.querySelector<HTMLElement>(
+      `[data-session-row="${S2}"]`,
+    )!;
+    expect(row.hasAttribute('data-session-shared')).toBe(true);
+    expect(row.querySelector('[data-session-shared-by]')?.textContent).toBe(
+      SESSIONS_PANE_WORDS.sharedBy('Bob Smith'),
+    );
+    expect(
+      container
+        .querySelector(`[data-session-row="${S1}"]`)!
+        .hasAttribute('data-session-shared'),
+    ).toBe(false);
+    fireEvent.click(container.querySelector(`[data-session-menu="${S2}"]`)!);
+    expect(
+      ['rename', 'fork', 'export', 'delete', 'share'].map(id =>
+        Boolean(document.querySelector(`[data-session-action="${id}"]`)),
+      ),
+    ).toEqual([false, false, true, false, false]);
+    // Unnamed, the uid; unsaid, that it is shared.
+    expect(SESSIONS_PANE_WORDS.sharedBy('bob')).toBe('Shared by bob');
+    expect(SESSIONS_PANE_WORDS.sharedBy('')).toBe('Shared with you');
+  });
+
   it('lists the ended ones under their heading, read only, opened and forked by their address', () => {
     const { container, on } = draw();
     const section = container.querySelector<HTMLElement>(

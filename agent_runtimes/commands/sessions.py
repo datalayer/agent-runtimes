@@ -545,7 +545,36 @@ def whose_row(row: Dict[str, Any], agent_uid: str = "") -> Dict[str, Any]:
         "turns": int(row.get("turns") or 0),
         "title": str(row.get("title") or ""),
         "runs_on": dict(row.get("runs_on") or {}),
+        **(
+            {"shared": True, "shared_by_uid": str(row.get("shared_by_uid") or "")}
+            if row.get("shared")
+            else {}
+        ),
     }
+
+
+def shared_rows(agent: str = "") -> List[Dict[str, Any]]:
+    """The sessions other people shared with you on Datalayer, each with
+    whose it is and who shared it; one agent's with ``agent`` (its ULID).
+
+    Raises
+    ------
+    SessionsRefused
+        Signed out, or ai-agents does not answer.
+    """
+    from agent_runtimes.agent.cloud_sessions import shared_sessions
+    from agent_runtimes.utils.ulid import is_ulid
+
+    token = _token()
+    if not token:
+        raise SessionsRefused(
+            "The sessions shared with you on Datalayer are read signed in: `datalayer sign in`."
+        )
+    if agent and not is_ulid(agent.upper()):
+        raise SessionsRefused(
+            "The sessions shared with you are narrowed to one agent by its ULID: --agent <ULID>."
+        )
+    return [whose_row(row) for row in _cloud(shared_sessions(token, agent.upper()))]
 
 
 def everyones_rows(agent: str, server: Optional[str]) -> List[Dict[str, Any]]:
@@ -595,10 +624,12 @@ def print_whose_table(rows: List[Dict[str, Any]]) -> None:
     """Print everyone's sessions as a markdown table: address, whose, state, joinable, turns, title."""
     from agent_runtimes.commands.runtimes import _markdown_table
 
+    shared = any(row.get("shared") for row in rows)
     cells = [
         (
             row["address"],
             "you" if row["yours"] else row["owner_uid"] or "(unsaid)",
+            *((row.get("shared_by_uid") or "(unsaid)",) if shared else ()),
             row["state"],
             "yes" if row["joinable"] else "",
             str(row["turns"]),
@@ -606,7 +637,15 @@ def print_whose_table(rows: List[Dict[str, Any]]) -> None:
         )
         for row in rows
     ]
-    names = ("Address", "Whose", "State", "Joinable", "Turns", "Title")
+    names = (
+        "Address",
+        "Whose",
+        *(("Shared by",) if shared else ()),
+        "State",
+        "Joinable",
+        "Turns",
+        "Title",
+    )
     for line in _markdown_table(names, cells):
         console.print(line, markup=False, highlight=False)
 
@@ -657,16 +696,20 @@ def ended_rows(agent: str) -> List[Dict[str, Any]]:
 def others_session(
     token: str, address: str, agent: str = ""
 ) -> Optional[Dict[str, Any]]:
-    """Another person's session of an agent you own, as everyone's listing
-    says it: of the agent ``agent`` names, else looked for among your agents
-    on Datalayer. ``None`` when none of them has it.
+    """Another person's session you may read and post in, as its listing
+    says it: one of an agent you own (everyone's listing of the agent
+    ``agent`` names, else looked for among your agents on Datalayer), else
+    one shared with you. ``None`` when it is neither.
 
     Raises
     ------
     SessionsRefused
         For the agent named, when its listing is refused (not yours).
     """
-    from agent_runtimes.agent.cloud_sessions import everyones_sessions
+    from agent_runtimes.agent.cloud_sessions import (
+        everyones_sessions,
+        shared_sessions,
+    )
     from agent_runtimes.sessions.addresses import parse_address
 
     parsed = parse_address(address)
@@ -685,6 +728,15 @@ def others_session(
         for row in rows:
             if str(row.get("address") or "").upper() == str(parsed).upper():
                 return row
+    if agent:
+        return None
+    try:
+        shared = _cloud(shared_sessions(token, parsed.agent_uid))
+    except SessionsRefused:
+        return None
+    for row in shared:
+        if str(row.get("address") or "").upper() == str(parsed).upper():
+            return row
     return None
 
 
@@ -1318,6 +1370,7 @@ def sessions(
             cloud=False,
             agent="",
             everyone=False,
+            shared=False,
             ended=False,
             as_json=as_json,
             server=None,
@@ -1392,10 +1445,15 @@ def ls(
         "--everyone",
         help="Every person's sessions of the agent --agent names, which you own: whose each is, and whether you join it.",
     ),
+    shared: bool = typer.Option(
+        False,
+        "--shared",
+        help="The sessions other people shared with you on Datalayer: whose each is, and who shared it.",
+    ),
     ended: bool = typer.Option(
         False,
         "--ended",
-        help="Your ended sessions on Datalayer, whose conversations are kept (with --everyone, everyone's).",
+        help="Your ended sessions on Datalayer, whose conversations are kept (with --everyone or --shared, theirs).",
     ),
     as_json: bool = typer.Option(False, "--json", help="Print them as JSON."),
     server: Optional[str] = _server_option(),
@@ -1406,19 +1464,30 @@ def ls(
     (signed in). With --everyone, every person's sessions of an agent you
     own, each with whose it is (its owner_uid), its state and whether you
     join it (`agent sessions join <address>`); anybody else is refused. With
+    --shared, the sessions other people shared with you: you read them and
+    post in them (`agent sessions join <address>`), as yourself. With
     --ended, the ended ones, read with `agent sessions messages <address>`.
     """
     _quiet()
     try:
-        if everyone:
-            rows = everyones_rows(agent, server)
+        if everyone and shared:
+            raise SessionsRefused(
+                "--everyone lists an agent you own, --shared what others shared with you: say one."
+            )
+        if everyone or shared:
+            rows = shared_rows(agent) if shared else everyones_rows(agent, server)
             if ended:
                 rows = [row for row in rows if row["state"] == "ended"]
             if as_json:
                 print(json.dumps({"sessions": rows}, indent=1))
                 return
             if not rows:
-                console.print(f"No session of {agent} yet.", markup=False)
+                console.print(
+                    "No session is shared with you."
+                    if shared
+                    else f"No session of {agent} yet.",
+                    markup=False,
+                )
                 return
             print_whose_table(rows)
             return
@@ -1977,6 +2046,7 @@ __all__ = [
     "SessionsRefused",
     "app",
     "everyones_rows",
+    "shared_rows",
     "reached_session",
     "said_turns",
     "delete_session",

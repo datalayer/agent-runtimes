@@ -50,8 +50,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from dataclasses import dataclass
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Tuple, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -1422,8 +1423,13 @@ async def _acts_as(
     app: AgentSpec,
     *,
     reading: bool = False,
+    session: str = "",
 ) -> Dict[str, str]:
     """In whose name a session runs: a deployment's principal, else the person.
+
+    ``session`` is the address of the session a person who did not open it
+    reads or posts in (its agent's owner, somebody it is shared with):
+    ai-agents lets somebody a session is shared with in for that session.
 
     A deployment's caller is let in by its level first
     (`agents.opening`), on every request of the session. Its principal's
@@ -1537,11 +1543,18 @@ async def _acts_as(
     # Who may open it, before its principal acts for them: the token
     # held for the deployment is no reason to let anybody else talk to it.
     try:
-        await ensure_may_open(deployment, caller, bearer, reading=reading)
+        await ensure_may_open(
+            deployment, caller, bearer, reading=reading, session=session
+        )
     except NotLetIn as refused:
         raise HTTPException(status_code=refused.status, detail=refused.reason) from None
     try:
-        await ensure_principal_token(deployment, bearer or None)
+        # Somebody a session is shared with is given it for that session.
+        await ensure_principal_token(
+            deployment,
+            bearer or None,
+            session=session if caller.kind == "person" else "",
+        )
     except PrincipalTokenMissing as missing:
         raise _refused(SessionRefused(403, str(missing))) from None
     return {
@@ -1755,16 +1768,17 @@ def _bearer(request: Any) -> str:
     return bearer_of(request.headers.get("authorization")) or ""
 
 
-async def _may_drive(live: Any, authorized: Authorized, bearer: str) -> bool:
-    """Whether a caller may drive a held session: post in it, run a turn of
-    it over AG-UI or Vercel AI, press on its ui socket.
+#: How a caller stands to a session they reach: who opened it, the owner of
+#: its agent, or somebody it is shared with.
+OPENER, OWNER, SHARED = "opener", "owner", "shared"
 
-    Who it answers to (`LiveSession.answers_to`: its opener, the machine
-    itself), or the agent's owner (`_owns_the_agent`), who joins another
-    person's session to read and post in it — the agent's owner alone,
-    never a member of a team it is shared with. A joined session stays its
-    opener's in the store (its scope is never the joiner's); the owner's
-    messages in it are stamped with the owner (`sessions.authors`).
+
+async def _standing(live: Any, authorized: Authorized, bearer: str) -> str:
+    """How a caller stands to a held session: `OPENER` (who it answers to,
+    `LiveSession.answers_to`: its opener, the machine itself), `OWNER` (the
+    agent's owner, `_owns_the_agent`), `SHARED` (somebody the session is
+    shared with, `_shared_with`), or ``""`` for anybody else — a member of
+    a team the agent alone is shared with included.
 
     Parameters
     ----------
@@ -1777,24 +1791,171 @@ async def _may_drive(live: Any, authorized: Authorized, bearer: str) -> bool:
 
     Returns
     -------
-    bool
-        True when the caller drives it; the owner is then said to have
-        joined it (`LiveSession.joined_by`).
+    str
+        One of `OPENER`, `OWNER`, `SHARED`, or ``""``.
     """
     if live.answers_to(authorized.caller):
         # Its opener's token, kept: a turn the owner posts remembers with it.
         live.keep_opener_token(authorized.caller, bearer)
-        return True
+        return OPENER
     if authorized.caller.kind != "person":
+        return ""
+    if await _owns_the_agent(authorized, live.instance, bearer):
+        return OWNER
+    if await _shared_with(authorized, live.address, bearer):
+        return SHARED
+    return ""
+
+
+async def _may_drive(
+    live: Any, authorized: Authorized, bearer: str, *, shared: bool = False
+) -> bool:
+    """Whether a caller may drive a held session on the route that asks.
+
+    Its opener, and the agent's owner who joined it, on every route. With
+    ``shared``, somebody the session is shared with too, while it is open:
+    said only by the routes such a person uses — posting a turn (the
+    messages route, AG-UI, a Vercel AI chat), the file that goes with it,
+    interrupting a turn of their own, and the ui socket they read it on.
+    Every other route leaves ``shared`` unsaid, and refuses them. A joined
+    session stays its opener's in the store (its scope is never the
+    joiner's); the joiner's messages in it are stamped with the joiner
+    (`sessions.authors`).
+
+    Parameters
+    ----------
+    live : LiveSession
+        The session.
+    authorized : Authorized
+        The caller, as the request authorized them.
+    bearer : str
+        The caller's own token, ``""`` for none.
+    shared : bool
+        True on a route somebody the session is shared with uses.
+
+    Returns
+    -------
+    bool
+        True when the caller drives it there; a joiner is then said to have
+        joined it (`LiveSession.joined_by`).
+    """
+    standing = await _standing(live, authorized, bearer)
+    if standing == OPENER:
+        return True
+    if standing == OWNER:
+        live.joined_by(authorized.caller)
+        return True
+    if standing == SHARED:
+        live.joined_by(authorized.caller, shared=True)
+        # Only while it runs: a paused session is resumed by its person or
+        # the agent's owner, never by somebody it is shared with.
+        return shared and live.state == "open"
+    live.left_by(authorized.caller)
+    return False
+
+
+#: What a run of somebody a session is shared with carries besides its
+#: message: the files given with it, and the press that answers what a turn
+#: of their own asks. Its settings, profile, modes and title bar stay as
+#: its opener set them.
+GUEST_PROPS = ("files", "press")
+
+
+def _guest_props(agent_props: Any) -> Dict[str, Any]:
+    """The part of ``forwardedProps.agent`` a guest's run keeps (`GUEST_PROPS`)."""
+    if not isinstance(agent_props, dict):
+        return {}
+    return {key: agent_props[key] for key in GUEST_PROPS if key in agent_props}
+
+
+async def _shared_with(authorized: Authorized, address: str, bearer: str) -> bool:
+    """Whether a session is shared with the caller, as the platform says it
+    (`sessions.shared`): by name, through a team or an organization they
+    are in. A person alone, asked about with their own token; anybody else,
+    and a platform that does not answer, is shared nothing.
+
+    Parameters
+    ----------
+    authorized : Authorized
+        The caller, as the request authorized them.
+    address : str
+        The session's address.
+    bearer : str
+        The caller's own token, ``""`` for none.
+
+    Returns
+    -------
+    bool
+        True for somebody the session is shared with.
+    """
+    from agent_runtimes.sessions.shared import shared_by
+
+    caller = authorized.caller
+    if caller.kind != "person" or not caller.uid or not bearer:
         return False
-    if not await _owns_the_agent(authorized, live.instance, bearer):
-        return False
-    live.joined_by(authorized.caller)
-    return True
+    return await shared_by(address, caller.uid, bearer) is not None
+
+
+async def _joins(
+    authorized: Authorized, instance: Mapping[str, Any], bearer: str, address: str
+) -> bool:
+    """Whether a caller who did not open a session joins it, to read it and
+    post in it: the agent's owner (`_owns_the_agent`), or somebody the
+    session is shared with (`_shared_with`).
+
+    Parameters
+    ----------
+    authorized : Authorized
+        The caller, as the request authorized them.
+    instance : Mapping
+        What the platform runs, for the owner check.
+    bearer : str
+        The caller's own token, ``""`` for none.
+    address : str
+        The session's address.
+
+    Returns
+    -------
+    bool
+        True when they join it.
+    """
+    if await _owns_the_agent(authorized, instance, bearer):
+        return True
+    return await _shared_with(authorized, address, bearer)
+
+
+def _shared_marks(address: str, caller: Caller) -> Dict[str, Any]:
+    """What a session read by somebody it is shared with says of it:
+    ``shared`` and who shared it (``shared_by_uid``); nothing for the
+    agent's owner, whom nobody shared it with.
+
+    Parameters
+    ----------
+    address : str
+        The session's address.
+    caller : Caller
+        Who reads it.
+
+    Returns
+    -------
+    dict
+        ``{shared: True, shared_by_uid}``, or ``{}``.
+    """
+    from agent_runtimes.sessions.shared import remembered_sharer
+
+    if caller.kind != "person" or not caller.uid:
+        return {}
+    sharer = remembered_sharer(address, caller.uid)
+    return {} if sharer is None else {"shared": True, "shared_by_uid": sharer}
 
 
 async def _held_by(
-    agent_uid: str, uid: str, request: Request, *, joins: bool = True
+    agent_uid: str,
+    uid: str,
+    request: Request,
+    *,
+    joins: bool = True,
+    shared: bool = False,
 ) -> Tuple[Any, str, Caller]:
     """A session of this runtime its caller may drive (`_may_drive`), under
     the agent the address names, the caller's token and who they are;
@@ -1803,6 +1964,8 @@ async def _held_by(
     ``joins`` false keeps a route to the session's own driver
     (`LiveSession.answers_to`): what the agent's owner does not do to
     another person's session they joined — rename, fork or delete it.
+    ``shared`` true opens a route to somebody the session is shared with:
+    unsaid, they are refused as anybody else is (404).
     """
     from agent_runtimes.agents.sessions import session_of
 
@@ -1814,7 +1977,7 @@ async def _held_by(
         request, False, live.app, str(live.instance.get("agentspec_uid") or "")
     )
     drives = (
-        await _may_drive(live, authorized, _bearer(request))
+        await _may_drive(live, authorized, _bearer(request), shared=shared)
         if joins
         else live.answers_to(authorized.caller)
     )
@@ -1843,16 +2006,29 @@ async def _driven_by(
     set_request_user_jwt(bearer or None)
     set_request_poster(authorized.caller)
     live.acts_as = await _acts_as(
-        live.instance, authorized.caller, bearer, live.app, reading=reading
+        live.instance,
+        authorized.caller,
+        bearer,
+        live.app,
+        reading=reading,
+        # A joiner is let in for this session: its opener for any of theirs.
+        session="" if live.answers_to(authorized.caller) else live.address,
     )
     return live, bearer, authorized.caller
 
 
 async def _held(
-    agent_uid: str, uid: str, request: Request, *, joins: bool = True
+    agent_uid: str,
+    uid: str,
+    request: Request,
+    *,
+    joins: bool = True,
+    shared: bool = False,
 ) -> Tuple[Any, str]:
     """A session of this runtime its caller may drive (`_held_by`), and the caller's token."""
-    live, bearer, _ = await _held_by(agent_uid, uid, request, joins=joins)
+    live, bearer, _ = await _held_by(
+        agent_uid, uid, request, joins=joins, shared=shared
+    )
     return live, bearer
 
 
@@ -1939,9 +2115,9 @@ async def _held_for_reading(
 ) -> Tuple[Any, Caller, bool]:
     """A held session its caller reads: the session, the caller, and whether
     it is another person's the caller may join. Its own driver's as
-    `_held_by` takes it; another person's read by the agent's owner
-    (`_owns_the_agent`), joinable; 404 for anybody else, as `_held_by` says
-    it.
+    `_held_by` takes it; another person's read by the agent's owner or by
+    somebody it is shared with (`_joins`), joinable; 404 for anybody else,
+    as `_held_by` says it.
 
     Nothing of a session read by its joiner is taken in hand: whom it acts
     as stays its person's until the owner posts in it (every route that
@@ -1961,7 +2137,7 @@ async def _held_for_reading(
         # A read spends nothing: a deployment at its spend limit still lets it.
         live, _, caller = await _driven_by(live, authorized, request, reading=True)
         return live, caller, False
-    if not await _owns_the_agent(authorized, live.instance, _bearer(request)):
+    if not await _joins(authorized, live.instance, _bearer(request), live.address):
         raise _not_kept(agent_uid, uid)
     return live, authorized.caller, True
 
@@ -1988,8 +2164,8 @@ async def _kept_for(
         await sessions.get(uid, scope=own)
         return authorized, own, False, instance
     except SessionsRefused as refused:
-        if refused.status != 404 or not await _owns_the_agent(
-            authorized, instance, _bearer(request)
+        if refused.status != 404 or not await _joins(
+            authorized, instance, _bearer(request), sessions.address_of(uid)
         ):
             raise _sessions_refused(refused) from None
     return authorized, None, True, instance
@@ -2054,6 +2230,8 @@ async def _opener_of_kept(
         other = await kept.find(uid)
     except SessionsRefused as refused:
         raise SessionRefused(refused.status, refused.reason) from None
+    # Held again for the agent's owner alone: somebody a session is shared
+    # with reads and posts in it only while this runtime holds it.
     if other is None or not await _owns_the_agent(authorized, instance, bearer):
         return None
     said = dict((other.metadata or {}).get("opened_by") or {})
@@ -2357,6 +2535,11 @@ async def list_sessions(
     alone (`_owns_the_agent`; 403 for anybody else), each said with whose it
     is (``owner_uid``), ``yours`` and ``joinable`` (another person's: the
     owner joins it, to read and post in it).
+
+    After a person's own come the sessions of the agent **shared with
+    them** (`_shared_sessions`), as the platform says them: each with
+    whose it is (``owner_uid``), ``yours: false``, ``joinable``,
+    ``shared: true`` and who shared it (``shared_by_uid``).
     """
     from agent_runtimes.agents.sessions import (
         SessionRefused,
@@ -2409,7 +2592,80 @@ async def list_sessions(
         if q and q.lower() not in str(said.get("title") or "").lower():
             continue
         listed.append(said)
+    if not everyone and locality in ("", "cloud"):
+        seen = {
+            str(said.get("session_uid") or said.get("uid") or "") for said in listed
+        }
+        for said in await _shared_sessions(
+            agent_id, sessions, authorized.caller, _bearer(request)
+        ):
+            if str(said.get("session_uid") or said.get("uid") or "") in seen:
+                continue
+            if wanted and said["state"] != wanted:
+                continue
+            if q and q.lower() not in str(said.get("title") or "").lower():
+                continue
+            listed.append(said)
     return {"sessions": listed[: max(1, min(int(limit or 50), 200))]}
+
+
+async def _shared_sessions(
+    agent_id: str, sessions: Any, caller: Caller, bearer: str
+) -> List[Dict[str, Any]]:
+    """The sessions of an agent shared with a person, as this runtime holds
+    or keeps them: the platform says which (`sessions.shared.shared_rows`),
+    the runtime what each is. One this runtime neither holds nor keeps is
+    left out: it is not joined here.
+
+    Parameters
+    ----------
+    agent_id : str
+        The agent, as this runtime names it.
+    sessions : SessionsCapability
+        The agent's sessions.
+    caller : Caller
+        Who lists: a person alone is shared anything.
+    bearer : str
+        Their own token, ``""`` for none.
+
+    Returns
+    -------
+    list of dict
+        Each as `list_sessions` says a joinable one, with ``yours: False``,
+        ``shared: True`` and ``shared_by_uid``.
+    """
+    from agent_runtimes.agents.sessions import scope_of, session_of
+    from agent_runtimes.sessions import SessionsRefused
+    from agent_runtimes.sessions.shared import shared_rows
+
+    if caller.kind != "person" or not caller.uid or not bearer:
+        return []
+    mine = scope_of(caller)
+    shared: List[Dict[str, Any]] = []
+    for row in await shared_rows(sessions.agent_uid, caller.uid, bearer):
+        uid = str(row.get("uid") or "").upper()
+        live = session_of(uid)
+        if live is not None and live.agent_id == agent_id:
+            said, scope = dict(live.describe()), live.scope
+        else:
+            try:
+                info = await sessions.find(uid)
+            except SessionsRefused:
+                info = None
+            if info is None:
+                continue
+            said, scope = {**info.as_dict(), "held": False, "turn": "idle"}, info.scope
+        if scope == mine:
+            continue
+        shared.append(
+            {
+                **_joinable(said, scope),
+                "yours": False,
+                "shared": True,
+                "shared_by_uid": str(row.get("shared_by_uid") or ""),
+            }
+        )
+    return shared
 
 
 @router.get("/{agent_uid}/sessions/{session_uid}")
@@ -2428,9 +2684,14 @@ async def get_session(
     agent_id, sessions = _agent_of(agent_uid)
     live = session_of(session_uid)
     if live is not None and live.agent_id == agent_id:
-        live, _, joinable = await _held_for_reading(agent_uid, session_uid, request)
+        live, reader, joinable = await _held_for_reading(
+            agent_uid, session_uid, request
+        )
         if joinable:
-            return _joinable(dict(live.describe()), live.scope)
+            return {
+                **_joinable(dict(live.describe()), live.scope),
+                **_shared_marks(live.address, reader),
+            }
         described = dict(live.describe())
         # Its harness's row, with the vendor's own session id when the
         # adapter exposes it: what `agent sessions show` prints.
@@ -2447,7 +2708,10 @@ async def get_session(
         raise _sessions_refused(refused) from None
     said = {**info.as_dict(), "held": False, "turn": "idle"}
     if joinable:
-        return _joinable(said, info.scope)
+        return {
+            **_joinable(said, info.scope),
+            **_shared_marks(info.address, authorized.caller),
+        }
     return _told_owner_reads(said, instance, authorized.caller)
 
 
@@ -2944,7 +3208,9 @@ async def session_thread(
     agent_id, sessions = _agent_of(agent_uid)
     live = session_of(session_uid)
     if live is not None and live.agent_id == agent_id:
-        live, _, joinable = await _held_for_reading(agent_uid, session_uid, request)
+        live, reader, joinable = await _held_for_reading(
+            agent_uid, session_uid, request
+        )
         said = {
             "uid": live.uid,
             "address": live.address,
@@ -2952,15 +3218,22 @@ async def session_thread(
             "messages": live.thread(),
         }
         if joinable:
-            return {**said, "owner_uid": live.scope, "joinable": True}
+            return {
+                **said,
+                "owner_uid": live.scope,
+                "joinable": True,
+                **_shared_marks(live.address, reader),
+            }
         return _told_owner_reads(said, live.instance, live.opened_by)
-    # Not held: the agent's owner alone reads it from the store.
+    # Not held: the agent's owner, or somebody it is shared with, reads it from the store.
     authorized = await _caller_of(agent_id, request)
     try:
         _, instance = session_app(agent_id)
     except SessionRefused as refused:
         raise _refused(refused) from None
-    if not await _owns_the_agent(authorized, instance, _bearer(request)):
+    if not await _joins(
+        authorized, instance, _bearer(request), sessions.address_of(session_uid)
+    ):
         raise _not_kept(agent_uid, session_uid)
     try:
         info = await sessions.get(session_uid)
@@ -2975,6 +3248,7 @@ async def session_thread(
         "messages": thread_of(conversation.messages),
         "owner_uid": info.scope,
         "joinable": not yours and authorized.caller.kind != "local",
+        **_shared_marks(info.address, authorized.caller),
     }
 
 
@@ -2985,9 +3259,9 @@ async def session_message(
     """A message: the next turn, or the answer to what the agent asked."""
     from agent_runtimes.agents.sessions import SessionRefused
 
-    live, bearer, caller = await _held_by(agent_uid, session_uid, request)
-    # Whoever drives it — who opened it, or the agent's owner who joined it
-    # (`_held_by`): their turns, named.
+    live, bearer, caller = await _held_by(agent_uid, session_uid, request, shared=True)
+    # Whoever drives it — who opened it, the agent's owner who joined it, or
+    # somebody it is shared with (`_held_by`): their turns, named.
     turn_key = _turn_key(caller, request, body.external_event_id)
     try:
         if turn_key:
@@ -3272,7 +3546,10 @@ async def interrupt_session(
     """
     from agent_runtimes.agents.sessions import SessionRefused
 
-    live, _ = await _held(agent_uid, session_uid, request)
+    # Somebody the session is shared with interrupts a turn of their own, no other.
+    live, _, caller = await _held_by(agent_uid, session_uid, request, shared=True)
+    if live.shared_with(caller) and not live.turn_posted_by(caller):
+        raise _not_kept(agent_uid, session_uid)
     try:
         await live.interrupt()
     except SessionRefused as refused:
@@ -3317,7 +3594,8 @@ async def upload_file(agent: str, request: Request) -> Any:
             raise UnknownUiFile(str(refused.detail)) from None
         if live is not None and (
             live.agent_id != agent
-            or not await _may_drive(live, authorized, _bearer(request))
+            # The file that goes with a post: somebody it is shared with posts too.
+            or not await _may_drive(live, authorized, _bearer(request), shared=True)
         ):
             # Somebody else's conversation is not said to exist.
             raise UnknownUiFile(f"No session {scope} of {agent} is held here.")
@@ -3349,6 +3627,65 @@ async def download_file(scope: str, ref: str, request: Request) -> Any:
     return await UiFilesRoutes(
         sessions.UI_FILES, authenticate=nobody, prefix=sessions.FILES_PREFIX
     ).download(request, scope, ref)
+
+
+#: How long a joiner's standing is trusted on an open ui socket before it is
+#: asked again: as long as the platform's answer is remembered.
+JOINER_RECHECK_SECONDS = 60.0
+
+
+class _JoinerSocket:
+    """A ui socket whose subscriber did not open the session: the agent's
+    owner, or somebody the session is shared with.
+
+    The socket authenticates once, at hello; a joiner's standing may end
+    while it is open (the session unshared). It is asked again
+    (`_standing`) once `JOINER_RECHECK_SECONDS` have passed, before the next
+    frame is delivered — a ping at the latest — and before a press is
+    taken: no longer a joiner, nothing more is delivered, the socket is
+    closed 4403 and they are dropped from the session's joiners. Its
+    opener's socket is never asked again.
+    """
+
+    def __init__(self, websocket: WebSocket) -> None:
+        self._websocket = websocket
+        self._live: Any = None
+        self._authorized: Optional[Authorized] = None
+        self._token = ""
+        self._until = 0.0
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._websocket, name)
+
+    def watch(self, live: Any, authorized: Authorized, token: str) -> None:
+        """Say the subscriber is a joiner of ``live``, as just found."""
+        self._live, self._authorized, self._token = live, authorized, token
+        self._until = time.monotonic() + JOINER_RECHECK_SECONDS
+
+    async def still_joined(self) -> None:
+        """Ask a joiner's standing again when it is due.
+
+        Raises
+        ------
+        UiSocketRefused
+            4403 for somebody who joins the session no more.
+        """
+        from reactor.ui.ws import CLOSE_FORBIDDEN, UiSocketRefused
+
+        if self._authorized is None or time.monotonic() < self._until:
+            return
+        standing = await _standing(self._live, self._authorized, self._token)
+        if standing not in (OPENER, OWNER, SHARED):
+            self._live.left_by(self._authorized.caller)
+            raise UiSocketRefused(
+                CLOSE_FORBIDDEN, f"No session {self._live.uid} is held here."
+            )
+        self._until = time.monotonic() + JOINER_RECHECK_SECONDS
+
+    async def send_text(self, data: str) -> None:
+        """Deliver a frame, to a joiner only while they still join."""
+        await self.still_joined()
+        await self._websocket.send_text(data)
 
 
 @router.websocket("/ui")
@@ -3391,22 +3728,33 @@ async def session_ui(websocket: WebSocket) -> None:
                 CLOSE_UNAUTHORIZED if refused.status_code == 401 else CLOSE_FORBIDDEN,
                 str(refused.detail),
             ) from None
-        if not await _may_drive(live, authorized, token):
+        if not await _may_drive(live, authorized, token, shared=True):
             # Somebody else's is not said to exist.
             raise UiSocketRefused(CLOSE_FORBIDDEN, f"No session {scope} is held here.")
+        if not live.answers_to(authorized.caller):
+            # A joiner's standing is asked again while the socket is open.
+            guarded.watch(live, authorized, token)
         return authorized.caller
 
-    def on_action(caller: Caller, scope: str, press: Any) -> Dict[str, str]:
-        from reactor.ui import UnknownUiAction
+    async def on_action(caller: Caller, scope: str, press: Any) -> Dict[str, str]:
+        from reactor.ui import UiActionRefused, UnknownUiAction
 
         live = sessions.session_of(scope)
         if live is None:
             raise UnknownUiAction(f"Session {scope} is no longer held here.")
+        try:
+            await guarded.still_joined()
+        except UiSocketRefused:
+            # Its next frame closes the socket (`_JoinerSocket.send_text`).
+            raise UiActionRefused(
+                f"Session {scope} is not yours to press in."
+            ) from None
         return live.press_up(caller, press)
 
+    guarded = _JoinerSocket(websocket)
     await UiSocket(
         sessions.UI_HUB, authenticate=authenticate, on_action=on_action
-    ).endpoint(websocket)
+    ).endpoint(cast(WebSocket, guarded))
 
 
 @router.post("/{agent_uid}/sessions/{session_uid}/stop")
@@ -3653,15 +4001,25 @@ async def _agui_session_run(
                 uid=thread,
                 user=user,
             )
-        elif live.agent_id != agent or not await _may_drive(live, authorized, bearer):
+        elif live.agent_id != agent or not await _may_drive(
+            live, authorized, bearer, shared=True
+        ):
             raise SessionRefused(404, f"No session {thread} of {agent} is held here.")
         else:
-            # Its tools act for whoever posts the turn: its opener, or the
-            # agent's owner who joined it.
-            live.acts_as = await _acts_as(instance, authorized.caller, bearer, app)
-        return _stream(
-            live.run_agui(body, agent_props=agent_props or {}, bearer=bearer)
-        )
+            # Its tools act for whoever posts the turn: its opener, the
+            # agent's owner who joined it, or somebody it is shared with,
+            # who is let in for this session.
+            live.acts_as = await _acts_as(
+                instance,
+                authorized.caller,
+                bearer,
+                app,
+                session="" if live.answers_to(authorized.caller) else live.address,
+            )
+        props = agent_props or {}
+        if live.shared_with(authorized.caller):
+            props = _guest_props(props)
+        return _stream(live.run_agui(body, agent_props=props, bearer=bearer))
     except SessionRefused as refused:
         raise _refused(refused) from None
 
@@ -3779,10 +4137,18 @@ async def chat_session(
                 if opener is not caller:
                     live.joined_by(caller)
             live.keep_opener_token(caller, token)
-        elif live.agent_id != agent or not await _may_drive(live, authorized, token):
+        elif live.agent_id != agent or not await _may_drive(
+            live, authorized, token, shared=True
+        ):
             raise SessionRefused(404, f"No session {uid} of {agent} is held here.")
         else:
-            live.acts_as = await _acts_as(instance, caller, token, app)
+            live.acts_as = await _acts_as(
+                instance,
+                caller,
+                token,
+                app,
+                session="" if live.answers_to(caller) else live.address,
+            )
         if live.state == "paused":
             # The chat goes on: its session is resumed, what a resume says
             # (the conversation so far) not read by a chat that holds it.

@@ -125,6 +125,15 @@ export type AgentSessionInfo = {
   joinable?: boolean;
   /** The caller's own session of another account's agent: that agent's owner reads it. */
   ownerCanRead?: boolean;
+  /**
+   * Another person's, shared with the caller: they read it and write in it
+   * as themselves (`joinable`), and never rename, fork, delete or share it.
+   */
+  shared?: boolean;
+  /** Who shared it with the caller (`shared_by_uid`); `''` when unsaid. */
+  sharedByUid?: string;
+  /** Their name, when the caller knows it: the runtime says uids alone. */
+  sharedByName?: string;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -183,12 +192,17 @@ function ownershipOf(raw: Record<string, unknown>): {
   yours?: boolean;
   joinable?: boolean;
   ownerCanRead?: boolean;
+  shared?: boolean;
+  sharedByUid?: string;
 } {
   return {
     ...(raw.owner_uid === undefined ? {} : { ownerUid: said(raw.owner_uid) }),
     ...(typeof raw.yours === 'boolean' ? { yours: raw.yours } : {}),
     ...(typeof raw.joinable === 'boolean' ? { joinable: raw.joinable } : {}),
     ...(raw.owner_can_read === true ? { ownerCanRead: true } : {}),
+    ...(raw.shared === true
+      ? { shared: true, sharedByUid: said(raw.shared_by_uid) }
+      : {}),
   };
 }
 
@@ -212,12 +226,16 @@ export type ConversationExport = {
   joinable?: boolean;
   /** The caller's own session of another account's agent: its owner reads it. */
   owner_can_read?: boolean;
+  /** Another person's, shared with the caller, and who shared it. */
+  shared?: boolean;
+  shared_by_uid?: string;
 };
 
 /**
  * A session's conversation as AG-UI messages, read
  * (`GET …/sessions/{session_uid}/messages`): the caller's own, or, for the
- * agent's owner, another person's, which the owner may join.
+ * agent's owner, another person's, which the owner may join; or one shared
+ * with the caller (`shared`), who joins it too.
  */
 export type SessionThread = {
   uid: string;
@@ -228,6 +246,9 @@ export type SessionThread = {
   ownerName?: string;
   joinable?: boolean;
   ownerCanRead?: boolean;
+  /** Another person's, shared with the caller, and who shared it. */
+  shared?: boolean;
+  sharedByUid?: string;
 };
 
 /** An export as the runtime or ai-agents answers it; a sentence when it is not one. */
@@ -248,6 +269,9 @@ export function conversationExportOf(raw: unknown): ConversationExport {
     ...(raw.owner_uid === undefined ? {} : { owner_uid: said(raw.owner_uid) }),
     ...(typeof raw.joinable === 'boolean' ? { joinable: raw.joinable } : {}),
     ...(raw.owner_can_read === true ? { owner_can_read: true } : {}),
+    ...(raw.shared === true
+      ? { shared: true, shared_by_uid: said(raw.shared_by_uid) }
+      : {}),
   };
 }
 
@@ -566,6 +590,9 @@ export function agentSessionsClient(options: AgentSessionsClientOptions) {
           ? {}
           : { joinable: ownership.joinable }),
         ...(ownership.ownerCanRead ? { ownerCanRead: true } : {}),
+        ...(ownership.shared
+          ? { shared: true, sharedByUid: ownership.sharedByUid ?? '' }
+          : {}),
       };
     },
   };

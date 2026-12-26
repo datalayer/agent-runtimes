@@ -39,7 +39,7 @@ os.environ["AGENT_RUNTIMES_SESSIONS_PATH"] = os.path.join(
 os.environ.pop("DATALAYER_MAGIC_API_KEY", None)
 
 from collections.abc import Iterator, Mapping  # noqa: E402
-from typing import Any, Dict, List, Optional  # noqa: E402
+from typing import Any, Dict, List, Optional, Tuple  # noqa: E402
 
 import pytest  # noqa: E402
 
@@ -510,3 +510,54 @@ def _no_test_asks_ai_agents_whose_a_held_call_is() -> Iterator[None]:
     held_calls.use_whose(unread)
     yield
     held_calls.use_whose(None)
+
+
+@pytest.fixture(autouse=True)
+def _no_test_asks_ai_agents_what_is_shared() -> Iterator[None]:
+    """Share no session with anybody in a test, unless the test says who answers.
+
+    A runtime asks ai-agents whether a session is shared with a caller who
+    did not open it (`sessions.shared.use_shared_asker`): without this, a
+    test of another person's session would ask the real service.
+
+    Yields
+    ------
+    None
+        Control to the test; after it, ai-agents answers again.
+    """
+    from agent_runtimes.sessions import shared
+
+    async def nothing(
+        path: str, bearer: str, params: Optional[Dict[str, str]] = None
+    ) -> Any:
+        return None
+
+    shared.use_shared_asker(nothing)
+    yield
+    shared.use_shared_asker(None)
+
+
+@pytest.fixture(autouse=True)
+def _no_test_asks_ai_agents_who_joins_a_session() -> Iterator[None]:
+    """Let nobody into a session they did not open, unless the test says who answers.
+
+    A runtime asks ai-agents whether a person who did not open a session —
+    its agent's owner, somebody it is shared with — reads it or posts in it
+    (`agents.opening.use_session_opener`): without this, a test of a joined
+    session would ask the real service.
+
+    Yields
+    ------
+    None
+        Control to the test; after it, ai-agents answers again.
+    """
+    from agent_runtimes.agents import opening
+
+    async def nobody(
+        deployment_uid: str, bearer: str, session: str, reading: bool
+    ) -> Tuple[int, str]:
+        return 503, "This test did not say who answers for a session its caller joins."
+
+    opening.use_session_opener(nobody)
+    yield
+    opening.use_session_opener(None)

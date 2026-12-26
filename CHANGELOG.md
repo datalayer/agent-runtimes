@@ -7,6 +7,13 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.2
+
+- Shared sessions. A session on Datalayer can be shared with people, teams and organizations (by its person or by the agent's owner, on the agent's page). Somebody it is shared with sees it after their own in `GET …/agents/{a}/sessions` (`shared: true`, `shared_by_uid`, `owner_uid`, `joinable: true`), reads its messages and posts in it as themselves, each message stamped with its author; they do nothing else of it: no rename, fork, delete, share, stop, resume, settings, rules, switches, agent swap, press, page, window, audio or import (404), no post in a paused session, no answer to what another person's turn waits on (403), and no memory read or written for their turns. Unsharing closes their open ui socket (4403) within a minute. The runtime asks ai-agents who a session is shared with (`sessions/shared.py`) and whether they are let in for that session (`opens?session=<address>`); with no answer nothing is shared. The principal's token is asked for naming the session they post in (`principal-token?session=`).
+- CLI: `agent sessions ls --shared [--agent <ULID>] [--ended]` lists the sessions other people shared with you, whose each is and who shared it; `agent sessions messages` and `agent sessions join` reach them.
+- `SessionsPane`: a session shared with you is listed with who shared it and offers no Rename, Fork or Delete; `onShare` adds *Share* to the menu of the sessions the reader may share. `AgentSessionInfo`, `EndedSession` and `SessionThread` carry `shared` and `sharedByUid`.
+- Scenes: a rehearsal that fails on a missing word quotes what was said; Month-end Close shows the entries it read as `sources` whatever it concludes; the aged receivables beat expects *receivable*. `agentspecs>=0.5.46`, `datalayer-agent-shield>=0.2.40` (the receipts log is read whatever character a block starts in).
+
 ## 1.14.1
 
 - The Jupyter server on core1 is disabled as a place where code runs. Code runs in the page (Pyodide), on a local Jupyter server, or on a cloud runtime. In the examples' runtime selector and in an agent workspace's sandbox switch the entry stays in its place, named *Jupyter (disabled)*, greyed, with why in its tooltip: it cannot be chosen and nothing connects to it (`JUPYTER_DISABLED_REASON`, `isEnabledTarget`). `ANONYMOUS_JUPYTER_URL` and `ANONYMOUS_JUPYTER_TOKEN` are gone; a host that names `jupyter` as its target is refused with the reason, as is `setTarget('jupyter')`.

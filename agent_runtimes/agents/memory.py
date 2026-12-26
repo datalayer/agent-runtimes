@@ -95,6 +95,19 @@ NO_OPENER_TOKEN = (
 SHARES_PATH = "/api/runtimes/v1/memory-shares"
 
 
+class Withheld(str):
+    """Why a turn remembers nothing, said where its token would be: what
+    `LiveSession.memory_token` answers for a turn whose poster has no memory
+    in the session, and `remember_for` reads."""
+
+
+#: Said of a turn somebody the session is shared with posted.
+SHARED_TURN = (
+    "This turn was posted by somebody the session is shared with: nothing is "
+    "remembered or recalled for it. The session's memory is its opener's."
+)
+
+
 @dataclass
 class Rememberer:
     """Whose memories a turn reads and writes, or why none."""
@@ -131,9 +144,15 @@ def remember_for(caller: Any, token: str) -> None:
     names, so a turn the agent's owner posts in another person's session
     remembers in that person's memories. On a Datalayer runtime, another
     person with no token held has nothing remembered (`NO_OPENER_TOKEN`).
+    A `Withheld` in place of the token (a turn somebody the session is
+    shared with posted) remembers nothing and recalls nothing, in its words.
     """
     from agent_runtimes.memory.config import on_datalayer_runtime
 
+    if isinstance(token, Withheld):
+        # The turn's poster has no memory here: nothing read, nothing written.
+        _TURN.set(Rememberer(withheld=str(token)))
+        return
     identity = resolve_memory_identity()
     kind, uid = getattr(caller, "kind", ""), str(getattr(caller, "uid", "") or "")
     if kind == "local" or (kind == "person" and uid and uid == identity.user_uid):

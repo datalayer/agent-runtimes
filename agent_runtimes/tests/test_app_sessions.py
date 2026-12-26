@@ -282,6 +282,7 @@ def runtime(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Runtime
     monkeypatch.setattr(routes, "VERIFIER", Verifier())
     # Everybody may open every deployment, unless a test says otherwise.
     opening.use_opener(_lets_everybody_in)
+    opening.use_session_opener(_lets_everybody_in_for)
     made = Runtime()
     yield made
     for agent_id in list(made.models):
@@ -292,6 +293,14 @@ def runtime(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Runtime
     sessions.forget_sessions()
     principal.use_asker(None)
     opening.use_opener(None)
+    opening.use_session_opener(None)
+
+
+async def _lets_everybody_in_for(
+    deployment: str, bearer: str, session: str, reading: bool
+) -> Tuple[int, str]:
+    """Whoever joins a session they did not open is let in for it."""
+    return 200, ""
 
 
 async def _lets_everybody_in(deployment: str, bearer: str) -> Tuple[int, str]:

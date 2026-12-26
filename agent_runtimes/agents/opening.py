@@ -23,6 +23,11 @@ only for a page of a site its owner allows it on: the runtime says
 the page's origin, as the visitor's browser sent it (`PAGE_ORIGIN`). A
 caller with no token who is not a visitor holds no session. The machine
 itself is not asked about.
+
+A person who reads or posts in a session they did not open — its agent's
+owner, somebody it is shared with — is asked about with the session's
+address (``opens?session=<address>``): ai-agents lets somebody a session is
+shared with in for that session, when the deployment's own sharing does not.
 """
 
 from __future__ import annotations
@@ -41,6 +46,7 @@ __all__ = [
     "forget_openings",
     "use_computer_asker",
     "use_opener",
+    "use_session_opener",
 ]
 
 #: The origin of the page an embed's visitor is on, for this request: what
@@ -126,6 +132,40 @@ async def _ask_reading(deployment_uid: str, bearer: str) -> Tuple[int, str]:
     return await _ask_ai_agents(deployment_uid, bearer, READING_ROUTE)
 
 
+async def _ask_of_session(
+    deployment_uid: str, bearer: str, session: str, reading: bool
+) -> Tuple[int, str]:
+    """What ai-agents answers a caller who reads or posts in a session they
+    did not open, named by its address."""
+    from urllib.parse import quote
+
+    route = f"opens?session={quote(session, safe='')}"
+    return await _ask_ai_agents(
+        deployment_uid, bearer, f"{route}&reading=true" if reading else route
+    )
+
+
+#: Who answers for a session its caller did not open; replaced by a test.
+_session_opener: Dict[
+    str, Callable[[str, str, str, bool], Awaitable[Tuple[int, str]]]
+] = {"ask": _ask_of_session}
+
+
+def use_session_opener(
+    opener: Optional[Callable[[str, str, str, bool], Awaitable[Tuple[int, str]]]],
+) -> None:
+    """Who answers whether a caller reads or posts in a session they did not
+    open: ai-agents, or a test; ``None`` for ai-agents.
+
+    Parameters
+    ----------
+    opener : callable or None
+        ``async (deployment_uid, bearer, session, reading) -> (status, detail)``.
+    """
+    _session_opener["ask"] = opener or _ask_of_session
+    forget_openings()
+
+
 #: Who answers, for a session held (``ask``) and read (``read``); replaced by a test.
 _opener: Dict[str, Callable[[str, str], Awaitable[Tuple[int, str]]]] = {
     "ask": _ask_ai_agents,
@@ -146,7 +186,12 @@ def use_opener(
 
 
 async def ensure_may_open(
-    deployment_uid: str, caller: Any, bearer: str, *, reading: bool = False
+    deployment_uid: str,
+    caller: Any,
+    bearer: str,
+    *,
+    reading: bool = False,
+    session: str = "",
 ) -> None:
     """
     Let the caller hold a session of the deployment, or refuse them.
@@ -162,6 +207,9 @@ async def ensure_may_open(
         Who called (`agent_runtimes.agents.callers`).
     bearer : str
         The caller's token.
+    session : str
+        The address of the session a person reads or posts in without
+        having opened it; ``""`` for a session of their own.
 
     Raises
     ------
@@ -169,6 +217,8 @@ async def ensure_may_open(
         When the deployment does not let them in, in ai-agents' sentence.
     """
     kind = getattr(caller, "kind", "")
+    if kind != "person":
+        session = ""
     if kind == "local":
         return
     if kind == "visitor":
@@ -185,14 +235,21 @@ async def ensure_may_open(
         else f"embed:{getattr(caller, 'visit', '')}@{PAGE_ORIGIN.get()}"
         if kind == "embed"
         else str(getattr(caller, "uid", "") or bearer),
-        "read" if reading else "hold",
+        ("read" if reading else "hold") + (f":{session.upper()}" if session else ""),
     )
     remembered = _ANSWERS.get(key)
     if remembered and remembered[1] > time.monotonic():
         if remembered[0] is not None:
             raise remembered[0]
         return
-    status, detail = await _opener["read" if reading else "ask"](deployment_uid, bearer)
+    if session:
+        status, detail = await _session_opener["ask"](
+            deployment_uid, bearer, session, reading
+        )
+    else:
+        status, detail = await _opener["read" if reading else "ask"](
+            deployment_uid, bearer
+        )
     if status == 200:
         _ANSWERS[key] = (None, time.monotonic() + REMEMBERED_SECONDS)
         return
