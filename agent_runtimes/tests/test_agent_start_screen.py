@@ -239,6 +239,7 @@ def test_agents_alone_draws_the_picker_and_agent_sessions_alone_lists(
             "cloud": False,
             "agent": "",
             "everyone": False,
+            "shared": False,
             "ended": False,
             "as_json": False,
             "server": None,

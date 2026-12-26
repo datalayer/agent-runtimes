@@ -98,7 +98,8 @@ SHARES_PATH = "/api/runtimes/v1/memory-shares"
 class Withheld(str):
     """Why a turn remembers nothing, said where its token would be: what
     `LiveSession.memory_token` answers for a turn whose poster has no memory
-    in the session, and `remember_for` reads."""
+    in the session, and `remember_for` reads.
+    """
 
 
 #: Said of a turn somebody the session is shared with posted.

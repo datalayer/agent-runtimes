@@ -48,8 +48,9 @@ from agent_runtimes.tests.test_session_owner_reads import (  # noqa: F401 - fixt
 
 
 class Platform:
-    """ai-agents, as far as a runtime asks it what is shared: who each
-    session is shared with, and by whom."""
+    """The ai-agents service, as far as a runtime asks it what is shared: who each
+    session is shared with, and by whom.
+    """
 
     def __init__(self) -> None:
         #: session uid -> (who shared it, the people it is shared with).
@@ -272,7 +273,7 @@ def test_somebody_the_agent_does_not_let_in_is_let_in_for_the_session_shared_wit
     assert (refused.status_code, refused.json()["detail"]) == (403, not_named)
     at = f"{S()}/{uid('own-bob')}"
     events_of(remote.post(f"{at}/messages", headers=as_("carol"), json={"text": "One"}))
-    run = {
+    run: Dict[str, Any] = {
         "threadId": uid("own-bob"),
         "runId": "run-1",
         "state": None,
@@ -691,8 +692,9 @@ class _Answer:
 
 
 def _ai_agents(monkeypatch: pytest.MonkeyPatch, answer: Any) -> List[str]:
-    """ai-agents, as `shared._ask` calls it on a runtime on Datalayer: what
-    it answers (an `_Answer`, or an exception raised), and the urls asked."""
+    """The ai-agents service, as `shared._ask` calls it on a runtime on Datalayer: what
+    it answers (an `_Answer`, or an exception raised), and the urls asked.
+    """
     import httpx
 
     from agent_runtimes.sessions import agents as session_agents

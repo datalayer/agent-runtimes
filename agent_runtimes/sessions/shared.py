@@ -61,7 +61,8 @@ MAX_REMEMBERED = 4096
 
 def _remember(key: Tuple[str, str], sharer: Optional[str]) -> None:
     """Remember an answer for a minute, forgetting the expired ones first
-    and, past `MAX_REMEMBERED`, the ones that expire soonest."""
+    and, past `MAX_REMEMBERED`, the ones that expire soonest.
+    """
     now = time.monotonic()
     for stale in [one for one, (_, until) in _STANDINGS.items() if until <= now]:
         del _STANDINGS[stale]
@@ -85,7 +86,8 @@ def _ai_agents_url() -> str:
 async def _ask(path: str, bearer: str, params: Optional[Dict[str, str]] = None) -> Any:
     """What ai-agents answers a GET of its sessions API as the caller: the
     JSON of a 200, ``None`` for anything else (a refusal, no service, an
-    answer that is not JSON)."""
+    answer that is not JSON).
+    """
     import httpx
 
     from agent_runtimes.sessions.addresses import CLOUD
@@ -210,7 +212,7 @@ async def shared_rows(
     Returns
     -------
     list of dict
-        ai-agents' rows (``uid``, ``address``, ``owner_uid``,
+        The rows of ai-agents (``uid``, ``address``, ``owner_uid``,
         ``shared_by_uid``, …); none when nothing is shared with them or the
         platform does not answer.
     """

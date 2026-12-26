@@ -136,7 +136,8 @@ async def _ask_of_session(
     deployment_uid: str, bearer: str, session: str, reading: bool
 ) -> Tuple[int, str]:
     """What ai-agents answers a caller who reads or posts in a session they
-    did not open, named by its address."""
+    did not open, named by its address.
+    """
     from urllib.parse import quote
 
     route = f"opens?session={quote(session, safe='')}"

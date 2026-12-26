@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.3
+
+- 1.14.2 as released: its tag did not publish (a test of the start screen expected the sessions listing without `shared`; docstring style). Nothing else changed.
+
 ## 1.14.2
 
 - Shared sessions. A session on Datalayer can be shared with people, teams and organizations (by its person or by the agent's owner, on the agent's page). Somebody it is shared with sees it after their own in `GET …/agents/{a}/sessions` (`shared: true`, `shared_by_uid`, `owner_uid`, `joinable: true`), reads its messages and posts in it as themselves, each message stamped with its author; they do nothing else of it: no rename, fork, delete, share, stop, resume, settings, rules, switches, agent swap, press, page, window, audio or import (404), no post in a paused session, no answer to what another person's turn waits on (403), and no memory read or written for their turns. Unsharing closes their open ui socket (4403) within a minute. The runtime asks ai-agents who a session is shared with (`sessions/shared.py`) and whether they are let in for that session (`opens?session=<address>`); with no answer nothing is shared. The principal's token is asked for naming the session they post in (`principal-token?session=`).
