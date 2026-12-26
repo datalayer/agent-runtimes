@@ -319,9 +319,10 @@ ACCESS_MODE_SCOPE_KEY = "agent_runtimes.access_mode"
 #: proved nothing and is served all the same (``log`` mode).
 PROOF_KIND_SCOPE_KEY = "agent_runtimes.proof_kind"
 
-#: The two modes, and the one a runtime starts in when the setting is not there.
+#: The two modes, and the one a runtime starts in when the setting is not
+#: there: it fails closed, ``log`` only when said.
 ACCESS_MODES = ("log", "enforce")
-DEFAULT_ACCESS_MODE = "log"
+DEFAULT_ACCESS_MODE = "enforce"
 
 #: Answered with no credential, by design: the probes of whatever keeps the
 #: runtime (they say nothing of its sandbox's credentials to such a caller),
@@ -385,6 +386,9 @@ NOT_PROVEN = (
 
 def access_mode(environ: Optional[Mapping[str, str]] = None) -> str:
     """The mode this runtime's lock runs in, read when it starts.
+
+    Unsaid, ``enforce`` (:data:`DEFAULT_ACCESS_MODE`): a runtime refuses
+    whoever proves nothing unless it is told ``log``.
 
     Raises
     ------

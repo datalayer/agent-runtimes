@@ -57,6 +57,12 @@ SPEC = "marketer"
 PATH = f"/api/v1/agents/agents/{AGENT}/ag-ui/"
 
 
+@pytest.fixture(autouse=True)
+def adas_runtime(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The runtime is Ada's: a session of an agent run as such is its owner's."""
+    monkeypatch.setenv("DATALAYER_USER_UID", "ada")
+
+
 class Memory:
     """A memory that keeps what it is given, or refuses."""
 
@@ -227,12 +233,12 @@ def test_a_run_opens_a_session_listed_paused_resumed_and_ended(
         "My name is Ada.",
         "And I sell tea.",
     ]
-    # Somebody else resumes nothing of it.
+    # Somebody else resumes nothing of it: the runtime is not theirs.
     sessions._SESSIONS.clear()
     refused = remote.post(
         f"{S(AGENT)}/{uid('session-a001')}/resume", headers=as_("bob"), json={}
     )
-    assert refused.status_code == 404
+    assert refused.status_code == 403
 
     # A third turn goes on, with what was said before.
     events_of(

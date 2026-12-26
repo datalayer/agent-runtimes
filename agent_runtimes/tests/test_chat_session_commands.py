@@ -100,6 +100,12 @@ def _make(agent_id: str, model: Said) -> None:
     agents._agentspecs[agent_id] = {"agent_spec_id": SPEC, "name": "The Marketer"}
 
 
+@pytest.fixture(autouse=True)
+def adas_runtime(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The runtime is Ada's: a session of an agent run as such is its owner's."""
+    monkeypatch.setenv("DATALAYER_USER_UID", "ada")
+
+
 @pytest.fixture()
 def marketer(runtime: Runtime) -> Iterator[Said]:  # noqa: F811 - the fixture
     """An agent made as such — no agent spec — its sessions in its store."""

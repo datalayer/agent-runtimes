@@ -216,16 +216,30 @@ class TestTheFrontendConfig:
 
 @pytest.mark.asyncio
 async def test_the_configuration_returns_the_agents_history() -> None:
+    from starlette.requests import Request
+
     from agent_runtimes.routes.configure import get_configuration
 
+    # The machine itself, in `log` mode: the runtime's own page.
+    request = Request(
+        {
+            "type": "http",
+            "method": "GET",
+            "path": "/api/v1/configure",
+            "headers": [],
+            "query_string": b"",
+            "client": ("127.0.0.1", 50000),
+            "agent_runtimes.access_mode": "log",
+        }
+    )
     agent_id = "test-prompt-history-config"
     clear_prompt_history(agent_id)
     record_prompt(agent_id, "describe the dataset")
     record_prompt(agent_id, "plot it")
     try:
-        config = await get_configuration(agent_id=agent_id)
+        config = await get_configuration(request, agent_id=agent_id)
         assert config.prompt_history == ["describe the dataset", "plot it"]
-        other = await get_configuration(agent_id="test-prompt-history-other")
+        other = await get_configuration(request, agent_id="test-prompt-history-other")
         assert other.prompt_history == []
     finally:
         clear_prompt_history(agent_id)

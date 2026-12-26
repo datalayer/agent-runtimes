@@ -33,6 +33,13 @@ os.environ["AGENT_RUNTIMES_SESSIONS_PATH"] = os.path.join(
     tempfile.mkdtemp(prefix="agent-runtimes-tests-"), "sessions"
 )
 
+# A runtime's lock refuses whoever proves nothing unless it is told `log`
+# (`agents.own_routes.access_mode`). The tests of other routes call them
+# without proving the runtime theirs, as a log-mode runtime serves them; the
+# tests of the lock set its mode themselves, and the default's own test
+# unsets it.
+os.environ["AGENT_RUNTIMES_ACCESS_MODE"] = "log"
+
 # A machine with the platform's magic key launches unmetered: no credits asked,
 # a reservation that never ends. The tests of launching expect a metered one;
 # the test of the key sets it itself.

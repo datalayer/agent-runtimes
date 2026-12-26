@@ -77,10 +77,10 @@ The lock runs in one of two modes, set by `AGENT_RUNTIMES_ACCESS_MODE` and read 
 
 | Mode | A call to an owner's route that proves nothing |
 |------|-----------------------------------------------|
-| `log` (the default) | Is served as before, and said in one line of the runtime's log and on one OpenTelemetry counter. A call from the machine itself without a token is still told the sandbox's token, unless it comes from another site's page. |
-| `enforce` | Is refused: `401` with a sentence over HTTP, a denial at the handshake for a websocket. |
+| `log` | Is served as before, and said in one line of the runtime's log and on one OpenTelemetry counter. A call from the machine itself without a token is still told the sandbox's token, unless it comes from another site's page. |
+| `enforce` (the default) | Is refused: `401` with a sentence over HTTP, a denial at the handshake for a websocket. |
 
-Any other value stops the runtime from starting: it never takes a setting it cannot read for either mode.
+Unset, a runtime runs in `enforce`: it refuses whoever proves nothing unless it is told `log`. Any other value stops the runtime from starting: it never takes a setting it cannot read for either mode.
 
 The log line names the route by its template, never by the path that was asked, and never carries a token or a query:
 
@@ -92,4 +92,4 @@ ACCESS unproven mode=log action=served method=GET route=/api/v1/runtime-agents/{
 - `agent`, `origin` and `referer` are the client's product and the hosts a browser names; `source` is where the call entered: `loopback` (its peer is the machine itself, whatever headers it sends), `ingress` (a proxy passed it on) or `cluster`.
 - The line is written at most once a minute for one route, reason and caller. The counter `agent_runtimes.access.unproven` counts every call, with the same attributes.
 
-Run a deployment in `log` mode first, fix the clients the log names, and switch to `enforce` once it has stayed quiet.
+To find the clients that do not sign their calls yet, run a runtime with `AGENT_RUNTIMES_ACCESS_MODE=log` on a machine of your own, fix the clients the log names, and leave it unset.

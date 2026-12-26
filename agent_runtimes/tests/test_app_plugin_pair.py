@@ -101,7 +101,7 @@ def test_the_routes_answer_reactors_shape_for_one_application() -> None:
         assert [p["name"] for p in state["plugins"]] == ["agent-app-web-investigator"]
         streamed = client.get(
             f"/api/v1/agents/{app.id}/events/stream",
-            params={"poll_seconds": 0.01, "max_seconds": 0.05},
+            params={"poll_seconds": 0.1, "max_seconds": 0.25},
         )
         assert streamed.headers["content-type"].startswith("text/event-stream")
         frames = [

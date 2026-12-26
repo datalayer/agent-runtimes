@@ -498,7 +498,8 @@ def _fetch_startup_info(host: str, port: int) -> dict | None:
 
     url = f"http://{host}:{port}/health/startup"
     try:
-        response = httpx.get(url, timeout=3.0)
+        # What it runs is said to the runtime's owner: its token goes with it.
+        response = httpx.get(url, timeout=3.0, headers=runtime_headers())
         if response.status_code == 200:
             return response.json()
     except Exception:

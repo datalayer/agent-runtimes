@@ -390,8 +390,40 @@ async def _visitors_agent(agent: str, request: Request) -> None:
 
 
 async def a_person(request: Request) -> Authorized:
-    """A person, or the machine itself: who may configure the runtime."""
+    """A person, or the machine itself: any account the platform accepts."""
     return await _authorize(request, person_only=True)
+
+
+#: Said to a person who is not the runtime's owner, on what only its owner does.
+NOT_THE_RUNTIMES_OWNER = (
+    "Only the owner of this runtime configures its agent, or builds and ejects "
+    "an agent's code on it."
+)
+
+#: How a call proves the runtime is its caller's, for what only its owner does:
+#: the owner's own Datalayer token, the pod's companion, the runtime itself
+#: (`callers.Proof.kind`).
+_OWNERS_PROOFS = frozenset({"owner", "pod", "runtime-token"})
+
+
+async def the_runtimes_owner(request: Request) -> Authorized:
+    """The runtime's owner, or the machine itself: who configures its agent and
+    runs an agent's code on it.
+
+    Any person the platform accepts is not enough: configuring the agent
+    reaches the runtime's sandbox and credentials, and building runs code in
+    the runtime's own process. A person's token proves the runtime is theirs
+    as the lock reads it (`callers.proves_the_runtime`); 403 for anybody else.
+    """
+    from agent_runtimes.agents.callers import proves_the_runtime
+
+    authorized = await _authorize(request, person_only=True)
+    if authorized.caller.kind == "local":
+        return authorized
+    proof = await proves_the_runtime(request.scope)
+    if not (proof.sufficient and proof.kind in _OWNERS_PROOFS):
+        raise HTTPException(status_code=403, detail=NOT_THE_RUNTIMES_OWNER)
+    return authorized
 
 
 #: Said to anybody but its owner on what keeps a deployment on this runtime.
@@ -483,7 +515,7 @@ def connections_not_started(adapter: Any) -> List[Tuple[str, str]]:
 async def configure_app(
     http_request: Request,
     body: ConfigureAppRequest,
-    authorized: Authorized = Depends(a_person),
+    authorized: Authorized = Depends(the_runtimes_owner),
 ) -> Dict[str, Any]:
     """Make the runtime's agent the one the agent runs.
 
@@ -1030,7 +1062,7 @@ class EjectRequest(BaseModel):
 
 @router.post("/build")
 async def build_file(
-    body: BuildRequest, authorized: Authorized = Depends(a_person)
+    body: BuildRequest, authorized: Authorized = Depends(the_runtimes_owner)
 ) -> Dict[str, Any]:
     """Build an ``app.py`` in a process of its own: the Studio's *Run*.
 
@@ -1052,7 +1084,7 @@ async def build_file(
 
 @router.post("/eject")
 async def eject_spec(
-    body: EjectRequest, authorized: Authorized = Depends(a_person)
+    body: EjectRequest, authorized: Authorized = Depends(the_runtimes_owner)
 ) -> Dict[str, Any]:
     """Write an agent built by spec as an ``app.py``.
 
@@ -1425,6 +1457,31 @@ def _stream(chunks: Any) -> Any:
     )
 
 
+#: Said to a person opening a session of an agent run as such on a runtime
+#: that is not theirs.
+NOT_THE_AGENTS_RUNTIME = (
+    "This agent runs on another account's runtime: only its owner opens a "
+    "session of it."
+)
+
+
+async def _owns_this_runtime(caller: Caller, bearer: str) -> bool:
+    """Whether a verified person is the account this runtime is assigned to.
+
+    As the lock reads it (`callers.runtime_owner_uid`; on an Agent Substrate
+    actor nobody named an owner to, IAM's reservation, asked with the
+    person's own token). A runtime that is nobody's yet is nobody's here.
+    """
+    from agent_runtimes.agents.callers import owner_by_reservation, runtime_owner_uid
+
+    if not caller.uid:
+        return False
+    owner = runtime_owner_uid()
+    if not owner and bearer:
+        owner, _ = await owner_by_reservation(caller.uid, bearer)
+    return bool(owner) and owner == caller.uid
+
+
 async def _acts_as(
     instance: Dict[str, Any],
     caller: Caller,
@@ -1537,7 +1594,13 @@ async def _acts_as(
             and session_kind(instance.get("agentspec_uid")) == "runtime-agent"
         ):
             # An agent run as such is no Preview: it runs as the person,
-            # with their own token, as their agent always did.
+            # with their own token, as their agent always did. Nothing on
+            # the platform says who else may talk to it, so a session of
+            # their own on it is its runtime's owner's alone: it runs in the
+            # owner's sandbox, with the owner's connections. Somebody a
+            # session of it is shared with joins that session (``session``).
+            if not session and not await _owns_this_runtime(caller, bearer):
+                raise HTTPException(status_code=403, detail=NOT_THE_AGENTS_RUNTIME)
             return {"kind": "person", "uid": caller.uid}
         if caller.kind == "person":
             try:

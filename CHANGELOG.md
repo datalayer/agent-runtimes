@@ -15,6 +15,21 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 - The tagline reads *AI agents for teams* (`agent about`, the welcome screen, the Jupyter server, the disclaimer banner).
 - `agent sessions resume`, `messages`, `show` and `join` reach a paused session whose runtime is gone (its agent redeployed or relaunched onto another) at the owner's running runtime of the same agent and deployment, as the web's Resume does; they said the session was on a runtime not theirs.
 
+### Security
+
+- The Jupyter server extension's `/agent_runtimes/chat` asks for a signed-in user (403 otherwise); its unused `/agent_runtimes/login` is gone (GHSA-vr4q-57wr-45w6).
+- `/api/v1/agents/configure`, `/build` and `/eject` are the runtime's owner's alone: any signed-in person could run code with the runtime's environment on another person's runtime.
+- A session of an agent on a person's runtime is opened by that runtime's owner only; one shared with you is joined as before.
+- `GET /api/v1/configure` no longer fetches an address the caller names (`mcp_url` is gone), and gives prompt history and MCP server credentials only to a caller who proved the runtime is theirs.
+- A runtime's lock on its own routes starts in `enforce` unless `AGENT_RUNTIMES_ACCESS_MODE=log` is set.
+- The sandbox's Jupyter token proves the runtime only on the routes the sandbox needs (skills, the MCP proxy, the Operator's pause and resume).
+- A visitor's turn carries the AG-UI input and the model only: no skills, tools or identities that switch the agent for others.
+- `GET /health/startup` tells a caller who proved nothing only its status.
+- The MCP sign-in callback page escapes what the link carries (reflected script).
+- A chat's body approves only its own agent's waiting tool calls, never one a person rejected, and never in a visitor's turn.
+- An identity names only the listed providers' variables in the sandbox.
+- The plugin event stream refuses a poll interval under 0.1 s (it looped the server); an agent served over A2A must be behind its gate.
+
 ## 1.14.8
 
 - **Who is connected to a session now, and from where** (session presence). Sharing says who may read or write in a session; its presence says who is there: each person once, the agent's owner first, their role (*Owner* or *Collaborator*), the channels they are connected from (`web`, `cli`, `vscode`, `desktop`, `mobile`, `slack`, `discord`, `whatsapp`, `api`) and since when. A person is connected while a client of theirs holds the session's ui socket open (the web page, the `agent` prompt, `agent sessions join`), until it closes or 90 s after nothing was heard on it; a turn posted with no socket (the API, a channel the session declared) keeps its poster connected 5 minutes. Who they are comes from their token, never from the client, which says only its channel (`?channel=` on the socket, the `X-Datalayer-Channel` header on a post; a host's channel is said by its channel token alone); no address, user agent or token is said. Read by whoever reads the session at `GET /api/v1/agents/<agent_uid>/sessions/<session_uid>/presence`, and for every session of an agent at `GET /api/v1/agents/<agent_uid>/presence` (its owner: all; anybody else: their own); told on the session's ui socket as it changes, a `meta` op of id `presence` (`agent_runtimes.sessions.presence`, kept in the runtime's process).
