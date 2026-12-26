@@ -396,14 +396,51 @@ _HOP_HEADERS = frozenset(
 )
 
 
+def socket_url(url: str) -> str:
+    """An address as a WebSocket's: ``http`` becomes ``ws``, ``https`` ``wss``."""
+    if url.startswith("https://"):
+        return "wss://" + url[len("https://") :]
+    if url.startswith("http://"):
+        return "ws://" + url[len("http://") :]
+    return url
+
+
+def signed_hello(frame: str, token: str) -> str:
+    """A socket's first frame as the relay passes it on: a hello
+    (``{"t": "hello", …}``, the ui socket's, whose credential is its
+    ``token``, never a header or the URL) carries the person's token, never
+    what the caller sent, as a request's ``Authorization`` does; any other
+    frame is passed on as it is.
+    """
+    try:
+        hello = json.loads(frame)
+    except ValueError:
+        return frame
+    if not isinstance(hello, dict) or hello.get("t") != "hello":
+        return frame
+    return json.dumps({**hello, "token": token})
+
+
+#: The close codes a relay may send as it received them (RFC 6455: 1005,
+#: 1006 and 1015 are never sent), else `_CLOSE_UPSTREAM_GONE`.
+_CLOSE_UNSENDABLE = frozenset({1005, 1006, 1015})
+
+#: What the relay closes a socket with when the cloud runtime's end is gone
+#: without a code of its own, or never opened.
+_CLOSE_UPSTREAM_GONE = 1011
+
+
 def relay_app(target: str, token: str) -> Any:
-    """An agent that forwards every request to ``target``, as the person."""
+    """An agent that forwards every request, and every WebSocket, to
+    ``target``, as the person.
+    """
     import httpx
     from starlette.applications import Starlette
     from starlette.background import BackgroundTask
     from starlette.requests import Request
     from starlette.responses import JSONResponse, StreamingResponse
-    from starlette.routing import Route
+    from starlette.routing import Route, WebSocketRoute
+    from starlette.websockets import WebSocket
 
     base = target.rstrip("/")
     client = httpx.AsyncClient(timeout=httpx.Timeout(30.0, read=None))
@@ -441,6 +478,87 @@ def relay_app(target: str, token: str) -> Any:
             background=BackgroundTask(upstream.aclose),
         )
 
+    async def forward_socket(websocket: WebSocket) -> None:
+        """A WebSocket of the runtime, both ways: the session's ui socket
+        (what the others in a session say, `sessions.said.listen`). Opened
+        there with the subprotocols offered here, its hello signed as the
+        person (`signed_hello`), and closed here with the code and reason
+        the runtime closed it with — a reader told it is too slow (4429), or
+        refused (4401, 4403), reads them as from the runtime itself.
+        """
+        from websockets.asyncio.client import connect
+        from websockets.exceptions import ConnectionClosed, InvalidStatus
+
+        url = socket_url(f"{base}/{websocket.path_params.get('path', '')}")
+        if websocket.url.query:
+            url = f"{url}?{websocket.url.query}"
+        offered = list(websocket.scope.get("subprotocols") or [])
+        try:
+            upstream = await connect(
+                url,
+                subprotocols=offered or None,
+                additional_headers={"Authorization": f"Bearer {token}"},
+                max_size=None,
+            )
+        except Exception as error:  # noqa: BLE001 - said as the socket's close reason
+            status = (
+                f"HTTP {error.response.status_code}"
+                if isinstance(error, InvalidStatus)
+                else type(error).__name__
+            )
+            await websocket.accept(subprotocol=offered[0] if offered else None)
+            await websocket.close(
+                code=_CLOSE_UPSTREAM_GONE, reason=f"{RUNTIME_SILENT} ({status})."
+            )
+            return
+        await websocket.accept(subprotocol=upstream.subprotocol)
+
+        async def up() -> None:
+            first = True
+            while True:
+                message = await websocket.receive()
+                if message["type"] == "websocket.disconnect":
+                    return
+                text = message.get("text")
+                if text is not None:
+                    await upstream.send(signed_hello(text, token) if first else text)
+                    first = False
+                elif message.get("bytes") is not None:
+                    await upstream.send(message["bytes"])
+
+        async def down() -> None:
+            async for frame in upstream:
+                if isinstance(frame, str):
+                    await websocket.send_text(frame)
+                else:
+                    await websocket.send_bytes(frame)
+
+        sent_up = asyncio.ensure_future(up())
+        sent_down = asyncio.ensure_future(down())
+        try:
+            await asyncio.wait(
+                {sent_up, sent_down}, return_when=asyncio.FIRST_COMPLETED
+            )
+        finally:
+            for pump in (sent_up, sent_down):
+                pump.cancel()
+            await asyncio.gather(sent_up, sent_down, return_exceptions=True)
+            code = upstream.close_code
+            if code is None:
+                # This end left: the runtime's is let go.
+                await upstream.close()
+            else:
+                try:
+                    await websocket.close(
+                        code=_CLOSE_UPSTREAM_GONE
+                        if code in _CLOSE_UNSENDABLE
+                        else code,
+                        reason=upstream.close_reason or "",
+                    )
+                except (RuntimeError, ConnectionClosed):
+                    # Closed from this end meanwhile: nothing left to say.
+                    pass
+
     methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
 
     @contextlib.asynccontextmanager
@@ -449,7 +567,11 @@ def relay_app(target: str, token: str) -> Any:
         await client.aclose()
 
     return Starlette(
-        routes=[Route("/{path:path}", forward, methods=methods)], lifespan=lifespan
+        routes=[
+            Route("/{path:path}", forward, methods=methods),
+            WebSocketRoute("/{path:path}", forward_socket),
+        ],
+        lifespan=lifespan,
     )
 
 

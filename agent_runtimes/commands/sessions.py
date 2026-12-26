@@ -857,27 +857,62 @@ def said_text(content: Any) -> str:
     return ""
 
 
-def said_turns(messages: Sequence[Any]) -> List[Dict[str, Any]]:
+#: The parts of a kept message that are a tool's call, and those that are
+#: what it answered (a retry prompt is a call's error).
+_TOOL_CALL_PARTS = ("tool-call", "builtin-tool-call")
+_TOOL_RETURN_PARTS = ("tool-return", "builtin-tool-return", "retry-prompt")
+
+
+def said_turns(messages: Sequence[Any], *, tools: bool = False) -> List[Dict[str, Any]]:
     """A conversation's turns as ``{role, author, text}``: the person's
     messages with who wrote them (``author``, ``None`` when unsaid) and the
     agent's words. Read from AG-UI messages (a runtime's ``…/messages``,
     ``author`` on each) or from an export (``metadata.author`` on each request).
+
+    With ``tools``, each tool call is a turn of its own where it was made:
+    ``{role: "tool", name, args, result, failed}``, its ``result`` what the
+    tool answered (``None`` while it has not) and ``failed`` whether that
+    was an error. Only an export says them: AG-UI messages are the words.
     """
     turns: List[Dict[str, Any]] = []
+    calls: Dict[str, Dict[str, Any]] = {}
+
+    def called(part: Mapping[str, Any]) -> None:
+        call = {
+            "role": "tool",
+            "author": None,
+            "name": str(part.get("tool_name") or "tool"),
+            "args": part.get("args"),
+            "result": None,
+            "failed": False,
+        }
+        calls[str(part.get("tool_call_id") or "")] = call
+        turns.append(call)
+
+    def answered(part: Mapping[str, Any]) -> None:
+        call = calls.get(str(part.get("tool_call_id") or ""))
+        if call is None:
+            return
+        call["result"] = part.get("content")
+        call["failed"] = part.get("part_kind") == "retry-prompt" or str(
+            part.get("outcome") or "success"
+        ) not in ("success", "")
+
     for message in messages or []:
         if not isinstance(message, dict):
             continue
         role = message.get("role")
         kind = message.get("kind")
+        parts = [part for part in message.get("parts") or [] if isinstance(part, dict)]
         if role in ("user", "assistant"):
             text = said_text(message.get("content"))
             author = message.get("author") if role == "user" else None
         elif kind == "request":
-            prompts = [
-                part
-                for part in message.get("parts") or []
-                if part.get("part_kind") == "user-prompt"
-            ]
+            if tools:
+                for part in parts:
+                    if part.get("part_kind") in _TOOL_RETURN_PARTS:
+                        answered(part)
+            prompts = [part for part in parts if part.get("part_kind") == "user-prompt"]
             if not prompts:
                 continue
             role, author = "user", (message.get("metadata") or {}).get("author")
@@ -886,13 +921,19 @@ def said_turns(messages: Sequence[Any]) -> List[Dict[str, Any]]:
             role, author = "assistant", None
             text = "".join(
                 str(part.get("content") or "")
-                for part in message.get("parts") or []
+                for part in parts
                 if part.get("part_kind") == "text"
             )
         else:
             continue
         if text.strip():
             turns.append({"role": role, "author": author, "text": text})
+        if tools and kind == "response":
+            for part in parts:
+                if part.get("part_kind") in _TOOL_CALL_PARTS:
+                    called(part)
+                elif part.get("part_kind") in _TOOL_RETURN_PARTS:
+                    answered(part)
     return turns
 
 

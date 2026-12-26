@@ -264,6 +264,7 @@ session's address.
 | `/resume <n or address>` | Go on with a session here, by its number in the last `/sessions` or by its address: held again from its store when the runtime no longer holds it, its conversation loaded, so your next message is its next turn. Another agent's session says so, and that `agent --resume <address>` starts its agent. |
 | `/transfer [cloud\|local] [--yes]` | Move this session to the other place, under the same session uid, and go on with it there. See [Transfer](#transfer-between-this-machine-and-datalayer). |
 | `/swap <agent>` | Swap this session's agent in place; the new agent is told in a sentence. |
+| `/history [all\|<n>]` | This session's messages in order, who said each, each tool call on one line: the last 20, every one with `all`, entry `n` whole with its number. See [The history of a session](../cli/index.mdx#the-history-of-a-session). |
 | `/collaborators` | The agent's collaborators, each with their level, and who this session is shared with. |
 | `/channels` | The channels this session is part of, and who declared each. |
 | `/policy` | The policy in force for this agent and session; `/policy tools <server>` narrows its tools; `/policy rules` shows the agent's own rules and this session's. See [Policy: what governs an agent](../cli/index.mdx#policy-what-governs-an-agent). |

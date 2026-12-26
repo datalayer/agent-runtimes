@@ -84,22 +84,17 @@ def spec_lines(spec: dict[str, Any]) -> list[str]:
 
 async def execute(tux: "CliTux") -> Optional[str]:
     """Print the spec of the agent this terminal talks to."""
-    import httpx
-
-    from ..runtime_auth import runtime_headers
     from ..tux import STYLE_MUTED, STYLE_PRIMARY
+    from .sessions_shared import AgentWideRefused, ask_agent
 
-    url = f"{tux.server_url}/api/v1/configure/agents/{tux.agent_id}/spec"
     tux.console.print()
     try:
-        async with httpx.AsyncClient(headers=runtime_headers()) as client:
-            response = await client.get(url, timeout=10.0)
-        response.raise_for_status()
-        spec = response.json()
-    except Exception as error:  # noqa: BLE001 - said, not raised
+        spec = await ask_agent(tux, "GET", "spec")
+    except AgentWideRefused as refused:
         tux.console.print(
-            f"● The spec of {tux.agent_id} could not be read: {error}",
+            f"● The spec of {tux.agent_id} could not be read: {refused}",
             style=STYLE_MUTED,
+            markup=False,
         )
         tux.console.print()
         return None

@@ -265,6 +265,153 @@ def test_the_relay_reaches_the_runtime_as_the_person_and_streams() -> None:
         server.should_exit = True
 
 
+def _socket_upstream() -> tuple[Any, str, List[dict]]:
+    """A runtime stand-in with a ui socket: welcomes a hello, says what it
+    was asked, and closes as a reader too slow is closed (4429) on ``slow``.
+    """
+    import uvicorn
+    from starlette.applications import Starlette
+    from starlette.routing import WebSocketRoute
+    from starlette.websockets import WebSocket
+
+    asked: List[dict] = []
+
+    async def ui(websocket: WebSocket) -> None:
+        await websocket.accept(subprotocol="reactor.ui.v1")
+        hello = json.loads(await websocket.receive_text())
+        asked.append(
+            {
+                "path": websocket.url.path,
+                "query": websocket.url.query,
+                "auth": websocket.headers.get("authorization"),
+                "hello": hello,
+            }
+        )
+        if hello.get("scope") == "another":
+            await websocket.close(code=4403, reason="No session another is held here.")
+            return
+        await websocket.send_text(json.dumps({"t": "welcome", "seq": 0}))
+        while True:
+            said = await websocket.receive_text()
+            if said == "slow":
+                await websocket.close(code=4429, reason="Too slow.")
+                return
+            asked.append({"then": said})
+            await websocket.send_text(f"heard {said}")
+
+    port = launch._free_port()
+    app = Starlette(
+        routes=[WebSocketRoute("/agent-runtimes/pool/runtime/api/v1/agents/ui", ui)]
+    )
+    server = uvicorn.Server(
+        uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error")
+    )
+    threading.Thread(target=server.run, daemon=True).start()
+    deadline = time.monotonic() + 10
+    while not server.started and time.monotonic() < deadline:
+        time.sleep(0.05)
+    return server, f"http://127.0.0.1:{port}/agent-runtimes/pool/runtime", asked
+
+
+def test_the_relay_reaches_the_runtimes_sockets_as_the_person() -> None:
+    """A session's ui socket through the relay: its hello signed as the
+    person, frames both ways, and the runtime's close code as it sent it.
+    A relay that forwarded requests only refused every socket (HTTP 403),
+    and a cloud session's live messages stopped as it was resumed.
+    """
+    import asyncio
+
+    from websockets.asyncio.client import connect
+    from websockets.exceptions import ConnectionClosed
+
+    from agent_runtimes.sessions.said import UI_WS_PROTOCOL, ui_socket_url
+
+    server, target, asked = _socket_upstream()
+    relay = Relay(target=target, token="the-token").start()
+
+    async def talk() -> tuple[str, str, Any, Any]:
+        async with connect(
+            f"{ui_socket_url(relay.url)}?x=1", subprotocols=[UI_WS_PROTOCOL]
+        ) as socket:
+            await socket.send(
+                json.dumps({"t": "hello", "token": "somebody-else", "scope": "S1"})
+            )
+            welcome = await socket.recv()
+            # Only the hello is signed: what follows is passed on as it is.
+            await socket.send(json.dumps({"t": "hello", "token": "kept"}))
+            heard = await socket.recv()
+            await socket.send("slow")
+            with pytest.raises(ConnectionClosed) as closed:
+                await socket.recv()
+            return welcome, heard, socket.subprotocol, closed.value.rcvd
+
+    async def refused() -> Any:
+        async with connect(
+            ui_socket_url(relay.url), subprotocols=[UI_WS_PROTOCOL]
+        ) as socket:
+            await socket.send(
+                json.dumps({"t": "hello", "token": "", "scope": "another"})
+            )
+            with pytest.raises(ConnectionClosed) as closed:
+                await socket.recv()
+            return closed.value.rcvd
+
+    try:
+        welcome, heard, subprotocol, slow = asyncio.run(talk())
+        assert json.loads(welcome) == {"t": "welcome", "seq": 0}
+        assert subprotocol == UI_WS_PROTOCOL
+        assert asked[0] == {
+            "path": "/agent-runtimes/pool/runtime/api/v1/agents/ui",
+            "query": "x=1",
+            "auth": "Bearer the-token",
+            # The person's token, never what the caller sent.
+            "hello": {"t": "hello", "token": "the-token", "scope": "S1"},
+        }
+        assert asked[1] == {"then": json.dumps({"t": "hello", "token": "kept"})}
+        assert heard == "heard " + json.dumps({"t": "hello", "token": "kept"})
+        assert (slow.code, slow.reason) == (4429, "Too slow.")
+        gone = asyncio.run(refused())
+        assert (gone.code, gone.reason) == (4403, "No session another is held here.")
+        assert asked[-1]["hello"]["token"] == "the-token"
+    finally:
+        relay.stop()
+        server.should_exit = True
+
+
+def test_a_socket_the_runtime_does_not_open_is_closed_with_why() -> None:
+    import asyncio
+
+    from websockets.asyncio.client import connect
+    from websockets.exceptions import ConnectionClosed
+
+    relay = Relay(target=f"http://127.0.0.1:{launch._free_port()}", token="t").start()
+
+    async def talk() -> Any:
+        async with connect(f"ws://127.0.0.1:{relay.port}/api/v1/agents/ui") as socket:
+            with pytest.raises(ConnectionClosed) as closed:
+                await socket.recv()
+            return closed.value.rcvd
+
+    try:
+        gone = asyncio.run(talk())
+        assert gone.code == 1011
+        assert gone.reason.startswith(launch.RUNTIME_SILENT)
+    finally:
+        relay.stop()
+
+
+def test_only_a_hello_is_signed() -> None:
+    assert json.loads(launch.signed_hello('{"t": "hello", "scope": "S"}', "tok")) == {
+        "t": "hello",
+        "scope": "S",
+        "token": "tok",
+    }
+    assert launch.signed_hello('{"t": "pong"}', "tok") == '{"t": "pong"}'
+    assert launch.signed_hello("not json", "tok") == "not json"
+    assert launch.socket_url("https://h/x") == "wss://h/x"
+    assert launch.socket_url("http://127.0.0.1:1/x") == "ws://127.0.0.1:1/x"
+
+
 #: What `agent` says once it paused the cloud agent runtime-1 it leaves.
 PAUSED_RUNTIME_1 = (
     "Paused cloud agent runtime-1: its conversations are kept. "

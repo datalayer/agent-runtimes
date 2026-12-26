@@ -7,10 +7,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Optional
 
-import httpx
 from rich.text import Text
 
-from ..runtime_auth import runtime_headers
+from .sessions_shared import AgentWideRefused, ask_agent, session_usage_said
 
 if TYPE_CHECKING:
     from ..tux import CliTux
@@ -22,15 +21,22 @@ SHORTCUT = "escape x"
 
 
 async def execute(tux: "CliTux") -> Optional[str]:
-    """Display context usage visualization."""
+    """Display context usage visualization.
+
+    The grid is the agent's as a whole. An agent that serves a deployment
+    holds every visitor's context at once and hands it to nobody: its
+    runtime's sentence is said, then what this conversation's own session
+    used (`session_usage_said`).
+    """
+    from ..tux import STYLE_MUTED, STYLE_WARNING
+
     try:
-        async with httpx.AsyncClient(headers=runtime_headers()) as client:
-            url = f"{tux.server_url}/api/v1/configure/agents/{tux.agent_id}/context-table?show_context=false"
-            response = await client.get(url, timeout=10.0)
-            response.raise_for_status()
-            data = response.json()
-    except Exception as e:
-        tux.console.print(f"[red]Error fetching context: {e}[/red]")
+        data = await ask_agent(tux, "GET", "context-table?show_context=false")
+    except AgentWideRefused as refused:
+        tux.console.print(f"● {refused}", style=STYLE_WARNING, markup=False)
+        used = session_usage_said(tux)
+        if used:
+            tux.console.print(f"  {used}", style=STYLE_MUTED, markup=False)
         return None
 
     if data.get("error"):
