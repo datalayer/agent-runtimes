@@ -22,6 +22,8 @@ import {
   isAddress,
   parseAddress,
   RuntimeRefusal,
+  sessionIsWritable,
+  sessionSharedLevelOf,
   sessionsPathOf,
 } from '../sessions';
 import { messagesOfExport } from '../thread';
@@ -502,6 +504,64 @@ describe('everyone’s sessions, for the agent’s owner', () => {
       shared: true,
       shared_by_uid: 'carol',
     });
+  });
+
+  it('says the level a session is shared at, and that only one shared to be written in is', async () => {
+    const shared = {
+      ...ROW,
+      owner_uid: 'bob',
+      yours: false,
+      joinable: true,
+      shared: true,
+      shared_by_uid: 'carol',
+    };
+    expect(
+      agentSessionInfoOf({ ...shared, shared_level: 'view' }).sharedLevel,
+    ).toBe('view');
+    expect(
+      agentSessionInfoOf({ ...shared, shared_level: 'execute' }).sharedLevel,
+    ).toBe('execute');
+    // A level that is none is not said, and such a session is read, not written in.
+    for (const level of [undefined, '', 'update', 'EXECUTE', true]) {
+      const info = agentSessionInfoOf({ ...shared, shared_level: level });
+      expect(info).not.toHaveProperty('sharedLevel');
+      expect(sessionIsWritable(info)).toBe(false);
+    }
+    expect(sessionSharedLevelOf('view')).toBe('view');
+    expect(sessionSharedLevelOf('update')).toBeUndefined();
+    expect(sessionIsWritable({ shared: true, sharedLevel: 'view' })).toBe(
+      false,
+    );
+    expect(sessionIsWritable({ shared: true, sharedLevel: 'execute' })).toBe(
+      true,
+    );
+    // The caller's own, and one the agent's owner joins, are written in.
+    expect(sessionIsWritable(agentSessionInfoOf(ROW))).toBe(true);
+    expect(sessionIsWritable({})).toBe(true);
+    const { fetcher } = fakeFetch({
+      [`/sessions/${FORKED}/messages`]: {
+        uid: FORKED,
+        address: `${AGENT}:${FORKED}`,
+        messages: [],
+        owner_uid: 'bob',
+        joinable: true,
+        shared: true,
+        shared_by_uid: 'carol',
+        shared_level: 'view',
+      },
+      [`/sessions/${FORKED}/conversation`]: {
+        ...EXPORT,
+        session_uid: FORKED,
+        shared: true,
+        shared_by_uid: 'carol',
+        shared_level: 'view',
+      },
+    });
+    const sessions = client(fetcher);
+    expect((await sessions.thread(FORKED)).sharedLevel).toBe('view');
+    expect((await sessions.exportConversation(FORKED)).shared_level).toBe(
+      'view',
+    );
   });
 
   it('says a session of the agent’s owner’s, and refuses a list that does not say whose', async () => {

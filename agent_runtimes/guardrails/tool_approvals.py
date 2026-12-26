@@ -1177,6 +1177,22 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                 return requests.build_results(approvals=refused)
             return DeferredToolResults(approvals=refused)
 
+        # Nor has a turn written from a session's channel: its author is no
+        # person signed in, and no approval is addressed to anybody.
+        from agent_runtimes.sessions.channels import channel_refusal
+
+        if channel_refusal("", ASK_FIRST):
+            unasked: dict[str, bool | ToolDenied] = {
+                call.tool_call_id: ToolDenied(
+                    channel_refusal(call.tool_name, ASK_FIRST)
+                )
+                for call in requests.approvals
+                if getattr(call, "tool_call_id", None)
+            }
+            if hasattr(requests, "build_results"):
+                return requests.build_results(approvals=unasked)
+            return DeferredToolResults(approvals=unasked)
+
         manager = self._get_manager()
         approvals: dict[str, bool | ToolDenied] = {}
         now = datetime.now(timezone.utc)

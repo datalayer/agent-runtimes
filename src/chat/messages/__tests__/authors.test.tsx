@@ -20,6 +20,7 @@ import { createRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
 import { ChatMessageList } from '../ChatMessageList';
 import { initialsOfName } from '../MessageAuthorFace';
+import { channelSaidBy, messageAuthorOf } from '../../../portable/authors';
 import type { DisplayItem } from '../../../types/chat';
 import type { ChatMessage } from '../../../types/messages';
 
@@ -163,6 +164,43 @@ describe('a message’s author', () => {
     // The configured user avatar, as before.
     expect(container.textContent).toContain('me');
     await act(async () => root.unmount());
+  });
+
+  it('says a message from a session’s channel by its author and where they wrote', async () => {
+    const author = messageAuthorOf({
+      kind: 'channel',
+      uid: 'channel:5f2c',
+      name: 'Ann',
+      handle: null,
+      emoji: '',
+      channel: {
+        kind: 'slack',
+        label: 'Slack',
+        place: 'channel',
+        name: 'general',
+        sigil: '#',
+      },
+    });
+    expect(channelSaidBy(author)).toBe('Ann in Slack channel #general');
+    const { container, root } = await render([
+      message({ id: 'm1', content: 'What shipped today?', author: author! }),
+    ]);
+    const name = container.querySelector('[data-message-author]');
+    expect(name?.getAttribute('data-message-author')).toBe('channel:5f2c');
+    expect(name?.getAttribute('data-message-author-channel')).toBe('slack');
+    expect(name?.textContent).toBe('Ann in Slack channel #general');
+    await act(async () => root.unmount());
+  });
+
+  it('reads a channel author with no place as no author, and a person is no channel', () => {
+    expect(
+      messageAuthorOf({ kind: 'channel', uid: 'channel:5f2c', name: 'Ann' }),
+    ).toBeNull();
+    expect(
+      channelSaidBy(
+        messageAuthorOf({ kind: 'person', uid: 'bob', name: 'Bob' }),
+      ),
+    ).toBe('');
   });
 
   it('takes up to two letters of a name', () => {

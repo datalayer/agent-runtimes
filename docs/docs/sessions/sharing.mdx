@@ -1,0 +1,158 @@
+---
+sidebar_position: 3
+title: Sharing a session
+---
+
+# Sharing a session
+
+On Datalayer a session belongs to the person who opened it and to the
+agent's owner. Either of them can share it with other people, so that they
+read it, or read it and write in it. This page says who a session can be
+shared with, what each level gives, and every command that does it from a
+terminal.
+
+## The agent's collaborators come first
+
+**The agent's owner decides who the agent's collaborators are**, by sharing
+the agent with people, teams and organizations (`agent share`, or the
+agent's Studio page under **Deploy**, **Channels**, **Hosted**). A session
+inherits that choice:
+
+- A session is shared **only with collaborators of its agent**. Naming
+  anybody else is refused, with a sentence saying the agent's owner must
+  first add them to the agent's collaborators.
+- A session never gives more than the agent does. Somebody who can only
+  open the agent (`view` on the agent) can only read its sessions; somebody
+  who can use it (`execute` or `update` on the agent) can be given either
+  level.
+- It is checked **every time** the session is reached, not only when it is
+  shared. A collaborator the owner removes from the agent loses its sessions
+  at once; one lowered to `view` on the agent only reads from then on.
+- An agent open to everyone has everybody with an account as a collaborator:
+  its sessions can be shared with anybody who has one.
+
+A team must itself be named in the agent's sharing: being a team of an
+organization the agent is shared with does not make the team a collaborator.
+
+## Two levels
+
+| Level | In the app | What it gives |
+| --- | --- | --- |
+| `view` | **Read** | List the session, read its conversation, follow it live, export it. |
+| `execute` | **Read and write** | All of `view`, and, while the session is open: write in it, attach a file to a message, interrupt an answer to a message of their own, answer a question or an approval the agent asks about a message of their own. |
+
+Each person, team or organization is at one level in a session. Named again
+at another level, they move to it. Somebody reached through several entries
+(their own name and a team, say) gets the highest of them, still within what
+the agent gives them.
+
+## What a shared person can never do
+
+Whatever the level, these stay with the session's person and the agent's
+owner:
+
+- rename, fork, delete or share the session;
+- pause or resume it — a paused session is read only for them until its
+  person or the agent's owner resumes it;
+- change its settings, rules, connections, skills or approvals, or swap its
+  agent;
+- answer a question or an approval raised by somebody else's message, or
+  interrupt somebody else's turn;
+- import a conversation over it;
+- see the agent's configuration, or open sessions of their own through the
+  share: a shared session opens the agent for that session only.
+
+The agent remembers nothing from a message written by a shared person, and
+recalls none of the session's person's memories while answering it. The
+rules that apply are those of the account the agent runs for, whoever
+writes. A session is never public and has no view-only link.
+
+## From a terminal
+
+Sign in first (`datalayer sign in`). A session is named by its address,
+`<agent_uid>:<session_uid>`, as `agent sessions ls` prints it.
+
+### The agent's owner names the collaborators
+
+```bash
+agent share books-finance --user ana --level execute   # ana may use the agent
+agent share books-finance --user ben --level view      # ben may open it
+agent share books-finance --team finance               # a team, execute by default
+agent share books-finance                              # who the agent is shared with
+```
+
+See [`agent share`](../cli/index.mdx#share-an-agent).
+
+### Share a session
+
+The session's person, or the agent's owner:
+
+```bash
+A=01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TD0Z8QW5R2N7K4P1V9B3HM
+
+agent sessions share $A                               # who it is shared with, and who it may be shared with
+agent sessions share $A --user ana --level view       # ana reads it
+agent sessions share $A --user ana --level execute    # ana now also writes in it
+agent sessions share $A --team finance                # a team, execute by default
+agent sessions share $A --user ana --remove           # ana no more
+agent sessions share $A --show --json                 # the same as the first, as JSON
+```
+
+| Option | What it says |
+| --- | --- |
+| `--user`, `-u` | A person among the agent's collaborators, by uid or handle. Repeatable. |
+| `--team`, `-t` | A team among the agent's collaborators, by uid or handle. Repeatable. |
+| `--organization`, `-o` | An organization among the agent's collaborators, by uid or handle. Repeatable. |
+| `--level`, `-l` | `execute` by default: read and write. `view`: read. |
+| `--remove` | Share it with them no more, at any level. |
+| `--show` | Say who it is shared with and who it may be shared with, and change nothing — as naming nobody does. |
+| `--json` | The answer as JSON: `sharing`, `collaborators` (each with the most a session gives them) and `everyone`. |
+
+Somebody who is not a collaborator of the agent, or a level above what the
+agent gives them, is refused in a sentence and the command exits 1; nothing
+is changed.
+
+### The shared person lists, reads and writes
+
+```bash
+agent sessions ls --shared                 # the sessions shared with you, each with what you do in it
+agent sessions ls --shared --ended         # the ended ones, kept to be read
+agent sessions show $A                     # what the session is, and your level in it
+agent sessions messages $A                 # its conversation, each message with who wrote it
+agent sessions export $A --to orders.json  # the conversation, to a file
+agent sessions join $A --say "Add the March orders."   # read it, then write in it
+agent sessions join $A                     # follow it, and write line by line
+```
+
+`ls --shared` has a **You** column: *read*, or *read and write*. At `view`,
+`join` prints the conversation and then says, in a sentence, that the session
+is shared with you to read; with `--say` it posts nothing and exits 1. A
+paused or ended session is read, not joined, at any level.
+
+### Stop sharing
+
+```bash
+agent sessions share $A --user ana --remove      # this session only
+agent share books-finance --user ana --remove    # the agent, and with it every session of it
+```
+
+## In the app
+
+- **One session**: on the agent's page, open the session's menu in the pane
+  beside the chat and choose **Share**. The dialog lists the agent's
+  collaborators; choose *Not shared*, *Read* or *Read and write* for each.
+- **Every session of an agent** (its owner): the agent's Studio page,
+  **Govern**, then **Sharing**.
+- **Shared with you**: at the top of your sessions page, each with *Read* or
+  *Read and write*. A session shared with you to read opens with its prompt
+  switched off and one line saying why.
+
+## For developers
+
+The platform keeps who each session is shared with and answers it at
+`GET|PUT /api/ai-agents/v1/agents/sessions/{address}/sharing` (one session)
+and `GET|PUT /api/ai-agents/v1/agents/{agentspec_uid}/sessions/sharing`
+(every session of an agent): `{ sharing: { access: { view, execute } },
+owners, collaborators, everyone }`. The runtime asks the platform for the
+caller's level at each request and enforces it on its own routes; see
+[a session shared with other people](./index.mdx#a-session-shared-with-other-people).

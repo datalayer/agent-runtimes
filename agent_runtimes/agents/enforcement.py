@@ -1381,6 +1381,26 @@ class AgentRulesCapability(AbstractCapability[Any]):
                 ),
                 AGENT_RUNTIMES,
             )
+        # Nor is anybody asked for a turn written from a session's channel: its
+        # author is no person signed in, so a call that waits for one is not
+        # made, and no approval is addressed to anybody.
+        from agent_runtimes.sessions.channels import FROM_A_CHANNEL, channel_refusal
+
+        unasked = channel_refusal(call.tool_name, decision.behaviour)
+        for part in enforced.parts:
+            unasked = unasked or channel_refusal(part.tool, part.behaviour)
+        if unasked:
+            raise self._refused(
+                ctx,
+                call,
+                tool_def,
+                args,
+                AgentRuleBlockedError(
+                    replace(decision, behaviour=LEAVE_TO_ME, because=FROM_A_CHANNEL),
+                    unasked,
+                ),
+                AGENT_RUNTIMES,
+            )
         # Nobody present: what acts on the world is done, or asked
         # of its maker, only when a rule of its own says so; its own computer
         # is its own.

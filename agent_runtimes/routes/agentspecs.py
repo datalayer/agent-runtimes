@@ -296,6 +296,15 @@ async def _authorize(
             status_code=403,
             detail="Only a person configures the agent a runtime runs.",
         )
+    if caller.kind == "channel":
+        # A channel's token posts messages in the session that declared its
+        # place, and reaches no other route (`sessions.channels`).
+        from agent_runtimes.sessions.channels import NOT_ITS_SESSION, reaches
+
+        if not reaches(
+            caller, str(getattr(request, "method", "") or ""), request.url.path
+        ):
+            raise HTTPException(status_code=403, detail=NOT_ITS_SESSION)
     if caller.kind == "embed":
         # The page an embed's visitor is on, said to ai-agents when it is
         # asked whether to open the session and for its principal.
@@ -1480,10 +1489,11 @@ async def _acts_as(
             "uid": principal_uid_of(deployment),
             "deployment_uid": deployment,
         }
-    if caller.kind == "host":
+    if caller.kind in ("host", "channel"):
         # A host's person: the one deployment its host
         # token was issued for, opened to them as to anybody, its principal
-        # acting — never a Preview, never another deployment.
+        # acting — never a Preview, never another deployment. A channel's
+        # token the same: the deployment of the session that declared it.
         if not deployment or deployment != caller.deployment_uid:
             raise HTTPException(
                 status_code=403,
@@ -1772,6 +1782,34 @@ def _bearer(request: Any) -> str:
 #: its agent, or somebody it is shared with.
 OPENER, OWNER, SHARED = "opener", "owner", "shared"
 
+#: How a place the session declared stands to it (`sessions.channels`): it posts in it.
+CHANNEL_POSTS = "channel"
+
+
+def _channel_posts_in(caller: Caller, live: Any) -> bool:
+    """Whether a caller posts in a held session from a place it declared.
+
+    Parameters
+    ----------
+    caller : Caller
+        Who called.
+    live : LiveSession
+        The session.
+
+    Returns
+    -------
+    bool
+        True for a channel's caller whose token names this very session,
+        on the deployment it was issued for.
+    """
+    from agent_runtimes.agents.principal import deployment_of
+    from agent_runtimes.sessions.channels import posts_in
+
+    if not posts_in(caller, live.address):
+        return False
+    deployment = deployment_of(live.instance)
+    return bool(deployment) and deployment == caller.deployment_uid
+
 
 async def _standing(live: Any, authorized: Authorized, bearer: str) -> str:
     """How a caller stands to a held session: `OPENER` (who it answers to,
@@ -1798,6 +1836,8 @@ async def _standing(live: Any, authorized: Authorized, bearer: str) -> str:
         # Its opener's token, kept: a turn the owner posts remembers with it.
         live.keep_opener_token(authorized.caller, bearer)
         return OPENER
+    if _channel_posts_in(authorized.caller, live):
+        return CHANNEL_POSTS
     if authorized.caller.kind != "person":
         return ""
     if await _owns_the_agent(authorized, live.instance, bearer):
@@ -1808,7 +1848,12 @@ async def _standing(live: Any, authorized: Authorized, bearer: str) -> str:
 
 
 async def _may_drive(
-    live: Any, authorized: Authorized, bearer: str, *, shared: bool = False
+    live: Any,
+    authorized: Authorized,
+    bearer: str,
+    *,
+    shared: bool = False,
+    follows: bool = False,
 ) -> bool:
     """Whether a caller may drive a held session on the route that asks.
 
@@ -1817,6 +1862,9 @@ async def _may_drive(
     said only by the routes such a person uses — posting a turn (the
     messages route, AG-UI, a Vercel AI chat), the file that goes with it,
     interrupting a turn of their own, and the ui socket they read it on.
+    Those post, so they ask for a session shared to be written in
+    (`sessions.shared.WRITE`); the ui socket alone says ``follows``, and
+    lets somebody it is shared with to read follow it too.
     Every other route leaves ``shared`` unsaid, and refuses them. A joined
     session stays its opener's in the store (its scope is never the
     joiner's); the joiner's messages in it are stamped with the joiner
@@ -1832,6 +1880,9 @@ async def _may_drive(
         The caller's own token, ``""`` for none.
     shared : bool
         True on a route somebody the session is shared with uses.
+    follows : bool
+        True on a route that posts nothing: somebody the session is shared
+        with to read is let in too.
 
     Returns
     -------
@@ -1845,13 +1896,77 @@ async def _may_drive(
     if standing == OWNER:
         live.joined_by(authorized.caller)
         return True
+    if standing == CHANNEL_POSTS:
+        # A place the session declared: as somebody it is shared with to
+        # write, on the route that posts and only while it is open.
+        live.joined_by(authorized.caller, shared=True)
+        return shared and live.state == "open"
     if standing == SHARED:
         live.joined_by(authorized.caller, shared=True)
         # Only while it runs: a paused session is resumed by its person or
         # the agent's owner, never by somebody it is shared with.
-        return shared and live.state == "open"
+        if not shared or live.state != "open":
+            return False
+        return follows or _shared_writes(live.address, authorized.caller)
     live.left_by(authorized.caller)
     return False
+
+
+#: Said to somebody a session is shared with to read, who posts in it.
+SHARED_TO_READ = (
+    "This session is shared with you to read: you post nothing in it. "
+    "Ask its person or the agent's owner to share it with you to write in."
+)
+
+
+def _shared_writes(address: str, caller: Caller) -> bool:
+    """Whether a session shared with a caller is shared to be written in, as
+    the platform's last answer still trusted says it (`_standing` just
+    asked): not shared, or not known, writes nothing.
+
+    Parameters
+    ----------
+    address : str
+        The session's address.
+    caller : Caller
+        Who would post.
+
+    Returns
+    -------
+    bool
+        True for a session shared with them at `sessions.shared.WRITE`.
+    """
+    from agent_runtimes.sessions.shared import remembered_share
+
+    if caller.kind != "person" or not caller.uid:
+        return False
+    share = remembered_share(address, caller.uid)
+    return share is not None and share.writes
+
+
+def _reads_only(live: Any, caller: Caller) -> bool:
+    """Whether a caller a held session did not let drive it is somebody it
+    is shared with to read: they are told why they post nothing in it
+    (`SHARED_TO_READ`), where anybody else is told no session is there.
+
+    Parameters
+    ----------
+    live : LiveSession
+        The session.
+    caller : Caller
+        Who was refused.
+
+    Returns
+    -------
+    bool
+        True for somebody it is shared with at `sessions.shared.READ`,
+        while it is open.
+    """
+    return (
+        live.state == "open"
+        and live.shared_with(caller)
+        and not _shared_writes(live.address, caller)
+    )
 
 
 #: What a run of somebody a session is shared with carries besides its
@@ -1888,12 +2003,12 @@ async def _shared_with(authorized: Authorized, address: str, bearer: str) -> boo
     bool
         True for somebody the session is shared with.
     """
-    from agent_runtimes.sessions.shared import shared_by
+    from agent_runtimes.sessions.shared import share_of
 
     caller = authorized.caller
     if caller.kind != "person" or not caller.uid or not bearer:
         return False
-    return await shared_by(address, caller.uid, bearer) is not None
+    return await share_of(address, caller.uid, bearer) is not None
 
 
 async def _joins(
@@ -1926,8 +2041,9 @@ async def _joins(
 
 def _shared_marks(address: str, caller: Caller) -> Dict[str, Any]:
     """What a session read by somebody it is shared with says of it:
-    ``shared`` and who shared it (``shared_by_uid``); nothing for the
-    agent's owner, whom nobody shared it with.
+    ``shared``, who shared it (``shared_by_uid``) and what it gives them
+    (``shared_level``: ``view`` to read it, ``execute`` to post in it too);
+    nothing for the agent's owner, whom nobody shared it with.
 
     Parameters
     ----------
@@ -1939,14 +2055,16 @@ def _shared_marks(address: str, caller: Caller) -> Dict[str, Any]:
     Returns
     -------
     dict
-        ``{shared: True, shared_by_uid}``, or ``{}``.
+        ``{shared: True, shared_by_uid, shared_level}``, or ``{}``.
     """
-    from agent_runtimes.sessions.shared import remembered_sharer
+    from agent_runtimes.sessions.shared import remembered_share
 
     if caller.kind != "person" or not caller.uid:
         return {}
-    sharer = remembered_sharer(address, caller.uid)
-    return {} if sharer is None else {"shared": True, "shared_by_uid": sharer}
+    share = remembered_share(address, caller.uid)
+    if share is None:
+        return {}
+    return {"shared": True, "shared_by_uid": share.by, "shared_level": share.level}
 
 
 async def _held_by(
@@ -1964,8 +2082,10 @@ async def _held_by(
     ``joins`` false keeps a route to the session's own driver
     (`LiveSession.answers_to`): what the agent's owner does not do to
     another person's session they joined — rename, fork or delete it.
-    ``shared`` true opens a route to somebody the session is shared with:
-    unsaid, they are refused as anybody else is (404).
+    ``shared`` true opens a route to somebody the session is shared with
+    to write in: unsaid, they are refused as anybody else is (404).
+    Somebody it is shared with to read is told so on such a route (403,
+    `SHARED_TO_READ`).
     """
     from agent_runtimes.agents.sessions import session_of
 
@@ -1982,6 +2102,8 @@ async def _held_by(
         else live.answers_to(authorized.caller)
     )
     if not drives:
+        if shared and _reads_only(live, authorized.caller):
+            raise HTTPException(status_code=403, detail=SHARED_TO_READ)
         # Somebody else's is not said to exist.
         raise _not_kept(agent_uid, uid)
     return await _driven_by(live, authorized, request)
@@ -2632,7 +2754,7 @@ async def _shared_sessions(
     -------
     list of dict
         Each as `list_sessions` says a joinable one, with ``yours: False``,
-        ``shared: True`` and ``shared_by_uid``.
+        ``shared: True``, ``shared_by_uid`` and ``shared_level``.
     """
     from agent_runtimes.agents.sessions import scope_of, session_of
     from agent_runtimes.sessions import SessionsRefused
@@ -2663,6 +2785,7 @@ async def _shared_sessions(
                 "yours": False,
                 "shared": True,
                 "shared_by_uid": str(row.get("shared_by_uid") or ""),
+                "shared_level": str(row.get("shared_level") or ""),
             }
         )
     return shared
@@ -3728,7 +3851,8 @@ async def session_ui(websocket: WebSocket) -> None:
                 CLOSE_UNAUTHORIZED if refused.status_code == 401 else CLOSE_FORBIDDEN,
                 str(refused.detail),
             ) from None
-        if not await _may_drive(live, authorized, token, shared=True):
+        # Read on the socket: somebody it is shared with to read follows it too.
+        if not await _may_drive(live, authorized, token, shared=True, follows=True):
             # Somebody else's is not said to exist.
             raise UiSocketRefused(CLOSE_FORBIDDEN, f"No session {scope} is held here.")
         if not live.answers_to(authorized.caller):
@@ -4004,6 +4128,8 @@ async def _agui_session_run(
         elif live.agent_id != agent or not await _may_drive(
             live, authorized, bearer, shared=True
         ):
+            if live.agent_id == agent and _reads_only(live, authorized.caller):
+                raise SessionRefused(403, SHARED_TO_READ)
             raise SessionRefused(404, f"No session {thread} of {agent} is held here.")
         else:
             # Its tools act for whoever posts the turn: its opener, the
@@ -4140,6 +4266,8 @@ async def chat_session(
         elif live.agent_id != agent or not await _may_drive(
             live, authorized, token, shared=True
         ):
+            if live.agent_id == agent and _reads_only(live, authorized.caller):
+                raise SessionRefused(403, SHARED_TO_READ)
             raise SessionRefused(404, f"No session {uid} of {agent} is held here.")
         else:
             live.acts_as = await _acts_as(

@@ -62,9 +62,15 @@ export const SESSIONS_PANE_WORDS = {
   exportHint: 'The whole conversation as a JSON file',
   share: 'Share',
   shareHint:
-    'Choose the people, teams and organizations who read and write in it',
+    'Choose who among the agent’s collaborators reads it, and who writes in it',
+  channels: 'Channels',
+  channelsHint:
+    'Make a Slack channel part of it: what is asked of the agent there is a turn of this session',
   sharedBy: (who: string): string =>
     who ? `Shared by ${who}` : 'Shared with you',
+  /** What a session shared with the reader lets them do, after who shared it. */
+  sharedTo: (level: string | undefined): string =>
+    level === 'execute' ? 'to read and write' : 'to read',
   delete: 'Delete',
   deleteAsk:
     'Delete this conversation for good? Its export is handed to you first.',
@@ -100,6 +106,12 @@ export type SessionsPaneProps = {
    * shared with the reader. Left out, nothing is shared from here.
    */
   onShare?: (uid: string) => void;
+  /**
+   * A session's channels (a Slack channel that is part of it): *Channels*
+   * is offered on every session the reader writes in. Left out, no channel
+   * is declared from here.
+   */
+  onChannels?: (uid: string) => void;
   onOpenEnded?: (address: string) => void;
   onForkEnded?: (address: string) => void;
   /** Something is being asked of the runtime. */
@@ -166,6 +178,7 @@ function LiveRow({
   onDelete,
   onExport,
   onShare,
+  onChannels,
 }: {
   session: AgentSessionInfo;
   current: boolean;
@@ -177,6 +190,7 @@ function LiveRow({
   onDelete: (uid: string) => void;
   onExport: (uid: string) => void;
   onShare?: (uid: string) => void;
+  onChannels?: (uid: string) => void;
 }): JSX.Element {
   // Another person's, shared with the reader: read and written in, nothing else.
   const shared = session.shared === true;
@@ -295,7 +309,10 @@ function LiveRow({
               <PeopleIcon size={12} />
               {words.sharedBy(
                 session.sharedByName || session.sharedByUid || '',
-              )}
+              )}{' '}
+              <span data-session-shared-level={session.sharedLevel ?? 'view'}>
+                {words.sharedTo(session.sharedLevel)}
+              </span>
             </Text>
           ) : null}
           <Address address={session.address} />
@@ -343,6 +360,17 @@ function LiveRow({
                   {words.share}
                   <ActionList.Description variant="block">
                     {words.shareHint}
+                  </ActionList.Description>
+                </ActionList.Item>
+              ) : null}
+              {onChannels && (!shared || session.sharedLevel === 'execute') ? (
+                <ActionList.Item
+                  onSelect={() => onChannels(session.sessionUid)}
+                  data-session-action="channels"
+                >
+                  {words.channels}
+                  <ActionList.Description variant="block">
+                    {words.channelsHint}
                   </ActionList.Description>
                 </ActionList.Item>
               ) : null}
@@ -516,6 +544,7 @@ export function SessionsPane({
   onDelete,
   onExport,
   onShare,
+  onChannels,
   onOpenEnded,
   onForkEnded,
   busy = false,
@@ -597,6 +626,7 @@ export function SessionsPane({
               onDelete={onDelete}
               onExport={onExport}
               onShare={onShare}
+              onChannels={onChannels}
             />
           ))}
         </Box>

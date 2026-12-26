@@ -45,6 +45,8 @@ class AgentItem:
     model: dict[str, Any]
     #: The last version cut, 0 when none is.
     cut: int = 0
+    #: The hash the platform answers its draft with: what a save names as the one it read.
+    said: str = ""
 
 
 class AgentStore(Deployments):
@@ -64,13 +66,21 @@ class AgentStore(Deployments):
             version=app.version,
             model=model if isinstance(model, dict) else {},
             cut=app.cut,
+            said=str(body.get("hash") or ""),
         )
 
-    def save(self, uid: str, model: dict[str, Any]) -> None:
-        """Replace the agent's draft definition."""
+    def save(self, uid: str, model: dict[str, Any], expected: str = "") -> None:
+        """Replace the agent's draft definition.
+
+        ``expected`` is the hash of the draft that was read (`AgentItem.said`):
+        with it, a draft somebody else saved since is not written over, and the
+        platform's sentence is raised (`DeployRefused`).
+        """
         self._answer(
             self.http.put(
-                f"{self.objects}/{quote(uid, safe='')}/definition", json=model
+                f"{self.objects}/{quote(uid, safe='')}/definition",
+                json=model,
+                **({"params": {"expected_hash": expected}} if expected else {}),
             ),
             "The agent could not be saved",
         )
@@ -105,7 +115,11 @@ def pull(store: AgentStore, uid: str) -> tuple[str, int, Optional[dict[str, str]
     """The agent's agent spec as its file, the version it is, and its
     ``app.py`` when it is written in Python (``{file, text}``).
     """
-    app = store.item(uid)
+    return drafted(store.item(uid))
+
+
+def drafted(app: AgentItem) -> tuple[str, int, Optional[dict[str, str]]]:
+    """What `pull` answers, from an agent already read: its file, its version, its ``app.py``."""
     if not isinstance(app.model.get("spec"), dict):
         raise DeployRefused(f"{app.name} holds no agent spec.")
     code = code_of(app.model)
@@ -125,10 +139,14 @@ def push(
     text: str,
     spec: Optional[dict[str, Any]] = None,
     code: Optional[dict[str, str]] = None,
+    expected: Optional[str] = None,
 ) -> tuple[int, str]:
     """Save a file as the agent's draft. Returns the version it is and what was
     done: ``saved`` (the next version, the last one cut being kept),
     ``rewritten`` (the same version, not cut yet) or ``unchanged``.
+
+    ``expected`` is the hash of the draft the text was made from
+    (`AgentItem.said`), when it was read before: the draft read here unsaid.
 
     ``code`` is the ``app.py`` the text was built from, ``{file, text}``:
     kept beside it. An agent kept with its code is refused a spec without
@@ -153,7 +171,11 @@ def push(
     ):
         return app.version, "unchanged"
     version = app.cut + 1
-    store.save(uid, definition_of(text, spec, code, version, app.model.get("state")))
+    store.save(
+        uid,
+        definition_of(text, spec, code, version, app.model.get("state")),
+        expected=app.said if expected is None else expected,
+    )
     return version, "saved" if version != app.version else "rewritten"
 
 
@@ -180,6 +202,7 @@ __all__ = [
     "AgentStore",
     "code_of",
     "definition_of",
+    "drafted",
     "pull",
     "push",
 ]

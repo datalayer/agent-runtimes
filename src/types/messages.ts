@@ -93,7 +93,24 @@ export interface MessageSpeaker {
 }
 
 /** Who wrote a person's message: a signed-in person, or the local user of a runtime with no accounts. */
-export type MessageAuthorKind = 'person' | 'local';
+export type MessageAuthorKind = 'person' | 'local' | 'channel';
+
+/**
+ * Where a channel's author wrote: a place of another service that a session
+ * declared as part of itself (a Slack channel).
+ */
+export interface MessageAuthorChannel {
+  /** The channel's kind: `slack`. */
+  kind: string;
+  /** What the kind is called: `Slack`. */
+  label: string;
+  /** What one of its places is called: `channel`. */
+  place: string;
+  /** The place's name: `general`. */
+  name: string;
+  /** What leads the name where it is shown: `#`. */
+  sigil: string;
+}
 
 /**
  * Who wrote a user message, stamped by the runtime on every message a person
@@ -115,9 +132,15 @@ export interface MessageAuthor {
    * their messages, in place of their face.
    */
   emoji: string;
+  /**
+   * For a `channel` author: where they wrote. The message reads
+   * "<name> in Slack channel #<place>"; its `uid` is a pseudonym, no
+   * person's.
+   */
+  channel?: MessageAuthorChannel;
 }
 
-export { messageAuthorOf } from '../portable/authors';
+export { channelSaidBy, messageAuthorOf } from '../portable/authors';
 
 /**
  * Core message interface

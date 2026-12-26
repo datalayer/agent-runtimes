@@ -126,15 +126,44 @@ export type AgentSessionInfo = {
   /** The caller's own session of another account's agent: that agent's owner reads it. */
   ownerCanRead?: boolean;
   /**
-   * Another person's, shared with the caller: they read it and write in it
-   * as themselves (`joinable`), and never rename, fork, delete or share it.
+   * Another person's, shared with the caller: they read it and, when it is
+   * shared to be written in (`sharedLevel`), write in it as themselves, and
+   * never rename, fork, delete or share it.
    */
   shared?: boolean;
   /** Who shared it with the caller (`shared_by_uid`); `''` when unsaid. */
   sharedByUid?: string;
   /** Their name, when the caller knows it: the runtime says uids alone. */
   sharedByName?: string;
+  /** What it gives the caller (`shared_level`): `view` reads, `execute` writes too. */
+  sharedLevel?: SessionSharedLevel;
 };
+
+/**
+ * The level a session is shared at, in the words an agent's sharing uses:
+ * `view` — list it, read it, follow it live, export it; `execute` — that,
+ * and write in it.
+ */
+export type SessionSharedLevel = 'view' | 'execute';
+
+/** A level as the runtime or ai-agents said it; `undefined` for what is none. */
+export function sessionSharedLevelOf(
+  raw: unknown,
+): SessionSharedLevel | undefined {
+  return raw === 'view' || raw === 'execute' ? raw : undefined;
+}
+
+/**
+ * Whether the caller writes in a session: their own and one they join as
+ * the agent's owner, always; one shared with them, only when it is shared
+ * to be written in. A shared one whose level is unsaid is read (fail closed).
+ */
+export function sessionIsWritable(session: {
+  shared?: boolean;
+  sharedLevel?: SessionSharedLevel;
+}): boolean {
+  return session.shared !== true || session.sharedLevel === 'execute';
+}
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -194,14 +223,20 @@ function ownershipOf(raw: Record<string, unknown>): {
   ownerCanRead?: boolean;
   shared?: boolean;
   sharedByUid?: string;
+  sharedLevel?: SessionSharedLevel;
 } {
+  const level = sessionSharedLevelOf(raw.shared_level);
   return {
     ...(raw.owner_uid === undefined ? {} : { ownerUid: said(raw.owner_uid) }),
     ...(typeof raw.yours === 'boolean' ? { yours: raw.yours } : {}),
     ...(typeof raw.joinable === 'boolean' ? { joinable: raw.joinable } : {}),
     ...(raw.owner_can_read === true ? { ownerCanRead: true } : {}),
     ...(raw.shared === true
-      ? { shared: true, sharedByUid: said(raw.shared_by_uid) }
+      ? {
+          shared: true,
+          sharedByUid: said(raw.shared_by_uid),
+          ...(level ? { sharedLevel: level } : {}),
+        }
       : {}),
   };
 }
@@ -226,9 +261,10 @@ export type ConversationExport = {
   joinable?: boolean;
   /** The caller's own session of another account's agent: its owner reads it. */
   owner_can_read?: boolean;
-  /** Another person's, shared with the caller, and who shared it. */
+  /** Another person's, shared with the caller, who shared it and at which level. */
   shared?: boolean;
   shared_by_uid?: string;
+  shared_level?: SessionSharedLevel;
 };
 
 /**
@@ -246,9 +282,10 @@ export type SessionThread = {
   ownerName?: string;
   joinable?: boolean;
   ownerCanRead?: boolean;
-  /** Another person's, shared with the caller, and who shared it. */
+  /** Another person's, shared with the caller, who shared it and at which level. */
   shared?: boolean;
   sharedByUid?: string;
+  sharedLevel?: SessionSharedLevel;
 };
 
 /** An export as the runtime or ai-agents answers it; a sentence when it is not one. */
@@ -270,7 +307,13 @@ export function conversationExportOf(raw: unknown): ConversationExport {
     ...(typeof raw.joinable === 'boolean' ? { joinable: raw.joinable } : {}),
     ...(raw.owner_can_read === true ? { owner_can_read: true } : {}),
     ...(raw.shared === true
-      ? { shared: true, shared_by_uid: said(raw.shared_by_uid) }
+      ? {
+          shared: true,
+          shared_by_uid: said(raw.shared_by_uid),
+          ...(sessionSharedLevelOf(raw.shared_level)
+            ? { shared_level: sessionSharedLevelOf(raw.shared_level) }
+            : {}),
+        }
       : {}),
   };
 }
@@ -591,7 +634,13 @@ export function agentSessionsClient(options: AgentSessionsClientOptions) {
           : { joinable: ownership.joinable }),
         ...(ownership.ownerCanRead ? { ownerCanRead: true } : {}),
         ...(ownership.shared
-          ? { shared: true, sharedByUid: ownership.sharedByUid ?? '' }
+          ? {
+              shared: true,
+              sharedByUid: ownership.sharedByUid ?? '',
+              ...(ownership.sharedLevel
+                ? { sharedLevel: ownership.sharedLevel }
+                : {}),
+            }
           : {}),
       };
     },

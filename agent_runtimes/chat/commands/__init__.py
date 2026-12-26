@@ -69,7 +69,16 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     # List, pause, resume: the three verbs of a session, together.
     (
         "Sessions",
-        ("sessions", "pause", "resume", "transfer", "swap"),
+        (
+            "sessions",
+            "pause",
+            "resume",
+            "transfer",
+            "swap",
+            # Who a session is with, and where else it is part of.
+            "collaborators",
+            "channels",
+        ),
     ),
     # What waits on an approval in this conversation, and its decision.
     ("Approvals", ("approvals", "approve", "reject")),
@@ -84,6 +93,7 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "tools",
             "tools_last",
             "codemode",
+            "policy",
         ),
     ),
     ("Capabilities", ("mcp_servers", "skills", "code_sandbox")),
@@ -161,10 +171,12 @@ def build_registry(
         browser,
         browser_document,
         browser_notebook,
+        channels,
         clear,
         cls,
         code_sandbox,
         codemode,
+        collaborators,
         context,
         datalayer,
         decisions,
@@ -174,6 +186,7 @@ def build_registry(
         mcp_servers,
         models,
         pause,
+        policy,
         reject,
         resume,
         sessions,
@@ -228,6 +241,10 @@ def build_registry(
         approvals,
         approve,
         reject,
+        # Who works with the agent, where else its session is, what governs it.
+        collaborators,
+        channels,
+        policy,
     ]
 
     # Conditionally add egg commands

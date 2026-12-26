@@ -115,6 +115,8 @@ const sidebars = {
       items: [
         'sessions/python',
         'sessions/cli',
+        'sessions/sharing',
+        'sessions/channels',
         'sessions/plugins',
         'sessions/harnesses',
       ],

@@ -68,6 +68,10 @@ RUNS_WITHOUT_RUNTIME = frozenset(
         "approvals",
         "approve",
         "reject",
+        # Read at ai-agents and IAM, not on the runtime.
+        "collaborators",
+        "channels",
+        "policy",
     }
 )
 

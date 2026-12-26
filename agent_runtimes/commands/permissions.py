@@ -26,6 +26,22 @@ narrows what its entity says, is read and written on IAM's layer route
 (``/api/iam/v1/mcp-policies/agent/{uid}``). The gateway's receipts and their
 verification are ``agent conformance aarm receipts|verify --cloud``. Each
 refusal is said in its own sentence.
+
+``policy <agent>`` draws everything that governs one agent, as ``/policy``
+does in a chat (:mod:`agent_runtimes.commands.policy_view`): who it runs
+for, the layers that decide, its skills, guards, own rules and limits, and
+the gateway's tools decided for it, a table a server; ``tools --agent <uid>``
+is its tools alone. ``skill`` withholds or allows a skill at a level and
+``guard`` requires, disables or leaves a guard, each written on IAM's layer
+route by whoever may change that level: the agent's owner for
+``--level agent``. The other rules of a layer (the only tools offered, the
+caps, the Odoo company) are ``agent shield policies set|unset|company``.
+
+``rules`` lists, sets and unsets an agent's own rules (its spec's, saved as
+its draft the way the Studio saves them) or, with ``--session``, the rules of
+one running session (:mod:`agent_runtimes.commands.policy_rules`); ``grants``
+lists, adds and withdraws what you approved in advance for an agent
+(:mod:`agent_runtimes.commands.policy_grants`).
 """
 
 from __future__ import annotations
@@ -345,12 +361,30 @@ def tools(
     ),
     org: str = typer.Option("", "--org", help="With --level organization: its uid."),
     team: str = typer.Option("", "--team", help="With --level team: its uid."),
-    agent: str = typer.Option("", "--agent", help="With --level agent: its uid."),
+    agent: str = typer.Option(
+        "",
+        "--agent",
+        help="An agent's uid: alone, the tools as decided for it; with --level agent, its own words.",
+    ),
+    server: str = typer.Option(
+        "",
+        "--server",
+        help="With --agent alone: only this server's tools, or those whose name holds the word.",
+    ),
     as_json: bool = typer.Option(False, "--json", help="The tools as JSON."),
 ) -> None:
     """List the gateway's tools: server, class, today's decision and the level that decided."""
     from agent_runtimes.commands.aarm import server_call
 
+    if server and (level or not agent):
+        typer.echo(
+            "--server narrows the tools decided for an agent: say it with --agent <uid>, without --level.",
+            err=True,
+        )
+        raise typer.Exit(2)
+    if agent and not level:
+        _agent_tools(agent, server, as_json)
+        return
     if level == "agent":
         _agent_level_tools(_level_subject(level, org, team, agent), as_json)
         return
@@ -555,5 +589,290 @@ def approve(
         f"for {approved.get('approvalSubject')} by {approved.get('approvedBy')}."
     )
 
+
+# --- everything that governs one agent ------------------------------------------------
+
+
+def _policy_view(agent: str, session: str = "") -> dict[str, Any]:
+    """The policy in force for an agent, or its refusal said and the command ended."""
+    from agent_runtimes.commands.policy_view import PolicyRefused, policy_of
+
+    try:
+        return policy_of(agent.strip().upper(), session=session)
+    except PolicyRefused as refused:
+        typer.echo(str(refused), err=True)
+        raise typer.Exit(1) from None
+
+
+def _out() -> Any:
+    """Where a policy is drawn: tables in a terminal, markdown tables piped, nothing cut."""
+    import sys
+
+    from rich.console import Console
+
+    return Console(soft_wrap=not sys.stdout.isatty())
+
+
+def _agent_tools(agent: str, server: str, as_json: bool) -> None:
+    """The gateway's tools as decided for one agent, a table a server, the allowed first."""
+    from agent_runtimes.commands.policy_view import counts_of, draw_tools, narrowed
+
+    view = _policy_view(agent)
+    if as_json:
+        kept = narrowed(view["tools"], server)
+        typer.echo(
+            json.dumps(
+                {
+                    "agent": view["agent"],
+                    "runsFor": view["runsFor"],
+                    "tools": kept,
+                    "counts": counts_of(kept),
+                    "decided": view["decided"],
+                },
+                indent=2,
+            )
+        )
+        return
+    out = _out()
+    out.print(
+        f"The agent {view['agent']['name'] or view['agent']['uid']} runs for "
+        f"{view['runsFor']['says']}.",
+        markup=False,
+        highlight=False,
+    )
+    draw_tools(out, view["tools"], server)
+
+
+@app.command("policy")
+def policy(
+    agent: str = typer.Argument(..., help="The agent's uid."),
+    only: str = typer.Option(
+        "",
+        "--only",
+        help="One part: layers, skills, guards, rules, limits or tools.",
+    ),
+    server: str = typer.Option(
+        "",
+        "--server",
+        help="Only this server's tools, or those whose name holds the word.",
+    ),
+    session: str = typer.Option(
+        "", "--session", help="The session's address it is read in, said with it."
+    ),
+    as_json: bool = typer.Option(False, "--json", help="The policy as JSON."),
+) -> None:
+    """Show what governs an agent: who it runs for, its layers, skills, guards, rules, tools."""
+    from agent_runtimes.commands.policy_view import (
+        SECTIONS,
+        counts_of,
+        draw_policy,
+        narrowed,
+        without_rules,
+    )
+
+    if only and only not in SECTIONS:
+        typer.echo(
+            f"A policy's parts are {', '.join(SECTIONS)}, not {only!r}.", err=True
+        )
+        raise typer.Exit(2)
+    view = _policy_view(agent, session)
+    if as_json:
+        found = without_rules(view)
+        found["tools"] = narrowed(view["tools"], server)
+        found["counts"] = counts_of(found["tools"])
+        typer.echo(json.dumps(found[only] if only else found, indent=2))
+        return
+    draw_policy(_out(), view, section=only, only=server)
+
+
+# --- skills and guards, at a level ---------------------------------------------------
+
+#: What a level says of a skill.
+SKILL_WORDS = ("withhold", "allow")
+#: What a level says of a guard; ``inherit`` leaves it to the agent's choice.
+GUARD_WORDS = ("require", "disable", "inherit")
+
+
+def skills_with(rule: Any, skill: str, word: str) -> dict[str, Any]:
+    """
+    Change one skill's word in a level's ``skills`` rule.
+
+    Withheld, it is on the level's deny list and off its allow list; allowed,
+    off the deny list and, when the level has an allow list, on it.
+
+    Parameters
+    ----------
+    rule : Mapping or None
+        The level's ``skills`` rule (``deny`` and, when it has one, ``allow``).
+    skill : str
+        The skill's id.
+    word : str
+        ``withhold`` or ``allow``.
+
+    Returns
+    -------
+    dict
+        The rule after the change; empty when it says nothing any more.
+    """
+    rule = rule if isinstance(rule, dict) else {}
+    deny = {str(entry) for entry in rule.get("deny") or []} - {skill}
+    allow = rule.get("allow")
+    if word == "withhold":
+        deny.add(skill)
+    said: dict[str, Any] = {"deny": sorted(deny)} if deny else {}
+    if allow is not None:
+        kept = {str(entry) for entry in allow} - {skill}
+        said["allow"] = sorted(kept | {skill} if word == "allow" else kept)
+    return said
+
+
+def guards_with(rule: Any, guard: str, word: str) -> dict[str, Any]:
+    """
+    Change one guard's word in a level's ``guards`` rule.
+
+    Parameters
+    ----------
+    rule : Mapping or None
+        The level's ``guards`` rule (``required`` and ``disabled``).
+    guard : str
+        The guard's id.
+    word : str
+        ``require``, ``disable`` or ``inherit``.
+
+    Returns
+    -------
+    dict
+        The rule after the change; empty when it says nothing any more.
+    """
+    rule = rule if isinstance(rule, dict) else {}
+    lists = {
+        name: {str(entry) for entry in rule.get(name) or []} - {guard}
+        for name in ("required", "disabled")
+    }
+    if word == "require":
+        lists["required"].add(guard)
+    elif word == "disable":
+        lists["disabled"].add(guard)
+    return {name: sorted(ids) for name, ids in lists.items() if ids}
+
+
+def _write_rule(
+    level: str, org: str, team: str, agent: str, rule: str, edit: Any
+) -> tuple[str, int]:
+    """Change one rule of a level's layer on IAM's layer route, replacing the version read.
+
+    Returns the level's subject and the new version. IAM decides who may
+    change a level (a person their own, an organization's or a team's owners
+    theirs, the agent's owner the agent's): its refusal is said as it says it.
+    """
+    from agent_shield.saas.layers import (
+        LayerRefused,
+        LayersUnavailable,
+        Subject,
+    )
+
+    subject = _level_subject(level, org, team, agent) or _your_uid()
+    layers = _agent_layers()
+    whose = Subject(level, subject)
+    try:
+        layer = layers.read(whose)
+        rules = dict(layer.rules)
+        said = edit(rules.get(rule))
+        if said:
+            rules[rule] = said
+        else:
+            rules.pop(rule, None)
+        version = layers.write(whose, rules, replaces=layer.version)
+    except LayerRefused as refused:
+        typer.echo(f"The {level} layer is not sent: {refused}.", err=True)
+        raise typer.Exit(2) from None
+    except LayersUnavailable as refused:
+        typer.echo(f"IAM refused: {refused}.", err=True)
+        raise typer.Exit(1) from None
+    return subject, int(version)
+
+
+_NARROWS = "a level only narrows what the levels above it say, never widens it."
+
+
+@app.command("skill")
+def skill(
+    skill: str = typer.Argument(..., help="The skill's id, as the catalogue names it."),
+    word: str = typer.Argument(..., help="withhold or allow."),
+    level: str = typer.Option(
+        "personal", "--level", help="personal, team, organization or agent."
+    ),
+    org: str = typer.Option("", "--org", help="With --level organization: its uid."),
+    team: str = typer.Option("", "--team", help="With --level team: its uid."),
+    agent: str = typer.Option(
+        "", "--agent", help="With --level agent: its uid (you own it)."
+    ),
+) -> None:
+    """Withhold a skill from a level's agents, or allow it again."""
+    if word not in SKILL_WORDS:
+        typer.echo(
+            f"A skill is said {' or '.join(SKILL_WORDS)}, not {word!r}.", err=True
+        )
+        raise typer.Exit(2)
+    subject, version = _write_rule(
+        level, org, team, agent, "skills", lambda rule: skills_with(rule, skill, word)
+    )
+    typer.echo(
+        f"{skill}: {'withheld' if word == 'withhold' else 'allowed'} at the {level} level {subject}"
+        + (f" (version {version})" if version else "")
+        + f"; {_NARROWS}"
+    )
+
+
+@app.command("guard")
+def guard(
+    guard: str = typer.Argument(..., help="The guard's id, as the catalogue names it."),
+    word: str = typer.Argument(..., help="require, disable or inherit."),
+    level: str = typer.Option(
+        "personal", "--level", help="personal, team, organization or agent."
+    ),
+    org: str = typer.Option("", "--org", help="With --level organization: its uid."),
+    team: str = typer.Option("", "--team", help="With --level team: its uid."),
+    agent: str = typer.Option(
+        "", "--agent", help="With --level agent: its uid (you own it)."
+    ),
+) -> None:
+    """Require a guard at a level, disable it, or leave it to each agent's choice."""
+    from agent_runtimes.agents.guards import EXECUTORS
+    from agent_runtimes.specs.guards import get_guard
+
+    if word not in GUARD_WORDS:
+        typer.echo(f"A guard is said {', '.join(GUARD_WORDS)}, not {word!r}.", err=True)
+        raise typer.Exit(2)
+    if get_guard(guard) is None:
+        typer.echo(f"There is no guard named {guard!r} in the catalogue.", err=True)
+        raise typer.Exit(2)
+    if word == "require" and guard not in EXECUTORS:
+        typer.echo(
+            f"agent-runtimes does not run the guard {guard} yet: required, no session "
+            f"would start. The guards it runs: {', '.join(sorted(EXECUTORS))}.",
+            err=True,
+        )
+        raise typer.Exit(2)
+    subject, version = _write_rule(
+        level, org, team, agent, "guards", lambda rule: guards_with(rule, guard, word)
+    )
+    said = {
+        "require": "required",
+        "disable": "disabled",
+        "inherit": "left to each agent's choice",
+    }[word]
+    typer.echo(
+        f"{guard}: {said} at the {level} level {subject}"
+        + (f" (version {version})" if version else "")
+        + f"; {_NARROWS}"
+    )
+
+
+from agent_runtimes.commands.policy_grants import app as _grants_app  # noqa: E402
+from agent_runtimes.commands.policy_rules import app as _rules_app  # noqa: E402
+
+app.add_typer(_rules_app)
+app.add_typer(_grants_app)
 
 __all__ = ["app"]

@@ -744,6 +744,24 @@ _REQUEST_POSTER: "contextvars.ContextVar[Optional[Caller]]" = contextvars.Contex
 )
 
 
+def _may_join(caller: Caller) -> bool:
+    """Whether a caller is somebody who joins a session they did not open: a
+    person, or a place the session declared (`sessions.channels`, a guest
+    only, named by who wrote there).
+
+    Parameters
+    ----------
+    caller : Caller
+        Who called.
+
+    Returns
+    -------
+    bool
+        True for a person or a channel's caller that names somebody.
+    """
+    return caller.kind in ("person", "channel") and bool(caller.uid)
+
+
 def set_request_poster(caller: Optional[Caller]) -> None:
     """Say who posts the turns the current request drives.
 
@@ -1477,7 +1495,7 @@ class LiveSession:
         shared : bool
             True for somebody it is shared with; false for the agent's owner.
         """
-        if caller.kind != "person" or not caller.uid:
+        if not _may_join(caller) or (caller.kind == "channel" and not shared):
             return
         if shared:
             self._joiners.discard(caller.uid)
@@ -1495,7 +1513,7 @@ class LiveSession:
         caller : Caller
             Who it was.
         """
-        if caller.kind == "person" and caller.uid:
+        if _may_join(caller):
             self._joiners.discard(caller.uid)
             self._guests.discard(caller.uid)
 
@@ -1514,8 +1532,7 @@ class LiveSession:
             True for a guest of the session.
         """
         return (
-            caller.kind == "person"
-            and bool(caller.uid)
+            _may_join(caller)
             and caller.uid in self._guests
             and not self.answers_to(caller)
         )
@@ -1533,11 +1550,7 @@ class LiveSession:
         bool
             True when the turn is theirs.
         """
-        return (
-            caller.kind == "person"
-            and bool(caller.uid)
-            and caller.uid == self._turn_poster_uid
-        )
+        return _may_join(caller) and caller.uid == self._turn_poster_uid
 
     def may_answer(self, caller: Optional[Caller]) -> bool:
         """Whether a caller answers what the turn under way waits on — a
@@ -1558,7 +1571,7 @@ class LiveSession:
         """
         if caller is None or self.answers_to(caller):
             return True
-        if caller.kind != "person" or not caller.uid:
+        if not _may_join(caller):
             return False
         return caller.uid in self._joiners or self.turn_posted_by(caller)
 
@@ -1617,9 +1630,10 @@ class LiveSession:
         if self.answers_to(poster):
             self.keep_opener_token(poster, bearer)
             return bearer
-        if self.shared_with(poster):
-            # Somebody it is shared with: nothing of the opener's memory is
-            # read or written for their turn, with the opener's token or uid.
+        if self.shared_with(poster) or poster.kind == "channel":
+            # Somebody it is shared with, or a place it declared: nothing of
+            # the opener's memory is read or written for their turn, with
+            # the opener's token or uid.
             return Withheld(SHARED_TURN)
         return self._opener_token
 
@@ -1640,7 +1654,7 @@ class LiveSession:
         """
         if self.answers_to(caller):
             return True
-        if caller.kind != "person" or not caller.uid:
+        if not _may_join(caller):
             return False
         if caller.uid in self._joiners:
             return True

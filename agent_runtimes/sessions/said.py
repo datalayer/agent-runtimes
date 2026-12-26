@@ -109,6 +109,12 @@ def lead_of(author: Any) -> str:
     """
     if not isinstance(author, dict):
         return "someone"
+    from agent_runtimes.sessions.channels import said_by
+
+    # Written in a place the session declared: who, and where.
+    channel = said_by(author)
+    if channel:
+        return channel
     emoji = str(author.get("emoji") or "").strip()
     handle = str(author.get("handle") or "").strip()
     name = str(author.get("name") or "").strip()

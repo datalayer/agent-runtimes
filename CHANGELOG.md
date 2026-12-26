@@ -7,6 +7,14 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.4
+
+- Session sharing has levels and stays inside the agent's own sharing. A session is shared at `view` (list it, read it, follow it live, export it) or `execute` (also post, upload with a post, interrupt or answer their own turn); only the agent's collaborators can be named, never above their level on the agent, and that is checked again at every read and post; a public agent's sessions can be shared with anybody. A write at `view` is refused with 403 `SHARED_TO_READ`. Shares made before levels are read as shared with nobody. Rows carry `shared_level`.
+- Session channels. A session declares a Slack channel (`sessions/channels.py`): an @Datalayer mention in that channel is a message of the session, authored `{kind: "channel", name, channel}` and shown as *Ann in Slack channel C0123ABCD*, and the answer goes to the mention's thread. Only the agent's owner declares or removes a channel. The Slack host posts with a 15-minute token good for the messages route of that one session, under guest limits.
+- CLI: `agent sessions share ADDRESS [-u -t -o] [-l view|execute] [--remove] [--show]`; `agent sessions channels ADDRESS`, `channels add ADDRESS --slack <workspace> --channel <id>`, `channels rm ADDRESS slack`; `agent permissions policy AGENT [--only PART] [--server S] [--session ADDR]` shows what governs an agent (layers, skills, guards, rules, limits, tools per MCP server), and the owner manages it from the terminal: `permissions skill`, `permissions guard`, `permissions rules … set|unset`, `permissions grants … add|rm`. In a chat: `/collaborators`, `/channels`, `/policy`.
+- `SessionsPane` shows the level a session is shared at; `MessageAuthorFace` shows a channel author.
+- Docs: Sessions → Sharing, Sessions → Channels, CLI → Policy. `agentspecs>=0.5.47`.
+
 ## 1.14.3
 
 - 1.14.2 as released: its tag did not publish (a test of the start screen expected the sessions listing without `shared`; docstring style). Nothing else changed.

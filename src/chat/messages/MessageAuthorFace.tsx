@@ -14,7 +14,8 @@
  * hydrated from their uid (their chosen avatar or picture, a name that
  * opens their details); anywhere else (an embedded chat, a visitor, a
  * runtime with no accounts) the runtime's `name` and its initials, with no
- * network asked.
+ * network asked. A message that came through a session's channel reads
+ * "<name> in Slack channel #<channel>": its author is no Datalayer person.
  *
  * @module chat/messages/MessageAuthorFace
  */
@@ -32,6 +33,7 @@ import {
   usePrincipalCacheStore,
 } from '@datalayer/core/lib/hooks/usePrincipalCacheStore';
 import { useIAMStore } from '@datalayer/core/lib/state';
+import { channelSaidBy } from '../../portable/authors';
 import type { MessageAuthor } from '../../types/messages';
 
 /** Up to two letters of a name: the first of its first and last words. */
@@ -155,9 +157,11 @@ export function MessageAuthorName({
   return (
     <Text
       data-message-author={author.uid}
+      data-message-author-channel={author.channel?.kind}
       sx={{ fontWeight: 'semibold', fontSize: 1, color: 'fg.default' }}
     >
-      {author.name}
+      {/* A channel's author is known by where they wrote, never hydrated. */}
+      {channelSaidBy(author) || author.name}
     </Text>
   );
 }

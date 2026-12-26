@@ -10,6 +10,12 @@ reads its messages and posts in it, each of their messages stamped as
 theirs; and never renames, forks or deletes it. Whether they are let in is
 asked of ai-agents with the session's address. Anybody it is not shared
 with drives nothing of it, as before. The session stays its opener's.
+
+A session is shared at a level, which the platform says: to be written in
+(``execute``, what the tests above share at), or to be read (``view``) —
+somebody it is shared with to read lists it, reads it, follows it on the ui
+socket and exports it, and posts nothing: no message, no file, no interrupt,
+no press.
 """
 
 from __future__ import annotations
@@ -55,10 +61,15 @@ class Platform:
     def __init__(self) -> None:
         #: session uid -> (who shared it, the people it is shared with).
         self.shares: Dict[str, Tuple[str, List[str]]] = {}
+        #: session uid -> the level it is shared at (`shared.WRITE` unsaid).
+        self.levels: Dict[str, str] = {}
         self.asked: List[Tuple[str, str]] = []
 
-    def share(self, name: str, by: str, *people: str) -> None:
+    def share(
+        self, name: str, by: str, *people: str, level: str = shared.WRITE
+    ) -> None:
         self.shares[uid(name)] = (by, list(people))
+        self.levels[uid(name)] = level
         shared.forget_shared()
 
     async def ask(
@@ -71,7 +82,12 @@ class Platform:
             by, people = self.shares.get(session_uid, ("", []))
             if bearer not in people:
                 return None
-            return {"success": True, "standing": "shared", "shared_by_uid": by}
+            return {
+                "success": True,
+                "standing": "shared",
+                "shared_by_uid": by,
+                "level": self.levels[session_uid],
+            }
         agent = (params or {}).get("agent_uid", "")
         return {
             "success": True,
@@ -81,6 +97,7 @@ class Platform:
                     "address": f"{agent}:{session_uid}",
                     "shared_by_uid": by,
                     "shared": True,
+                    "shared_level": self.levels[session_uid],
                 }
                 for session_uid, (by, people) in self.shares.items()
                 if bearer in people
@@ -133,6 +150,7 @@ def test_a_shared_session_is_listed_after_their_own_said_shared_and_by_whom(
     assert "shared" not in own and "joinable" not in own
     assert (held["owner_uid"], held["yours"], held["joinable"]) == ("bob", False, True)
     assert (held["shared"], held["shared_by_uid"], held["held"]) == (True, "bob", True)
+    assert (held["shared_level"], kept["shared_level"]) == ("execute", "execute")
     assert (kept["shared_by_uid"], kept["held"], kept["state"]) == (
         "ada",
         False,
@@ -177,6 +195,7 @@ def test_somebody_it_is_shared_with_reads_it_and_posts_in_it_as_themselves(
     thread = seen.json()
     assert (thread["owner_uid"], thread["joinable"]) == ("bob", True)
     assert (thread["shared"], thread["shared_by_uid"]) == (True, "bob")
+    assert thread["shared_level"] == "execute"
     described = remote.get(at, headers=as_("carol")).json()
     assert (described["owner_uid"], described["joinable"], described["shared"]) == (
         "bob",
@@ -677,6 +696,222 @@ def test_unshared_an_open_ui_socket_is_closed_and_they_are_dropped(
     assert at
 
 
+# --- shared to be read --------------------------------------------------------
+
+
+def _read_by_carol(remote: TestClient, platform: Platform, name: str) -> str:  # noqa: F811
+    """A session of Bob's, shared with Carol by Bob to read: where it is."""
+    _open(remote, name, "bob")
+    platform.share(name, "bob", "carol", level=shared.READ)
+    return f"{S()}/{uid(name)}"
+
+
+def test_shared_to_read_they_list_it_read_it_and_export_it(
+    platform: Platform,
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    at = _read_by_carol(remote, platform, "own-bob")
+    carol = as_("carol")
+    row = _rows(remote, "carol")[uid("own-bob")]
+    assert (row["shared"], row["shared_by_uid"], row["shared_level"]) == (
+        True,
+        "bob",
+        "view",
+    )
+    assert (row["owner_uid"], row["yours"], row["joinable"]) == ("bob", False, True)
+    seen = remote.get(f"{at}/messages", headers=carol)
+    assert seen.status_code == 200, seen.text
+    thread = seen.json()
+    assert (thread["shared"], thread["shared_level"]) == (True, "view")
+    assert [m["content"].split("\n")[0] for m in _users(thread)] == ["Hello from bob"]
+    described = remote.get(at, headers=carol).json()
+    assert (described["shared"], described["shared_level"]) == (True, "view")
+    assert remote.get(f"{at}/conversation", headers=carol).status_code == 200
+
+
+def test_shared_to_read_they_post_nothing(
+    platform: Platform,
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    """No message, no interrupt, no file, over no protocol: refused in the
+    sentence that says the session is shared with them to read."""
+    at = _read_by_carol(remote, platform, "own-bob")
+    carol = as_("carol")
+    live = held_sessions.session_of(uid("own-bob"))
+    assert live is not None
+    posted = remote.post(f"{at}/messages", headers=carol, json={"text": "Carol"})
+    assert (posted.status_code, posted.json()["detail"]) == (
+        403,
+        agentspecs.SHARED_TO_READ,
+    )
+    interrupted = remote.post(f"{at}/interrupt", headers=carol)
+    assert (interrupted.status_code, interrupted.json()["detail"]) == (
+        403,
+        agentspecs.SHARED_TO_READ,
+    )
+    over_agui = remote.post(
+        "/api/v1/agents/agents/notes-assistant/ag-ui/",
+        headers=carol,
+        json={
+            "threadId": live.uid,
+            "runId": "r1",
+            "state": None,
+            "messages": [{"id": "m1", "role": "user", "content": "Carol"}],
+            "tools": [],
+            "context": [],
+            "forwardedProps": {},
+        },
+    )
+    assert over_agui.status_code == 403, over_agui.text
+    assert agentspecs.SHARED_TO_READ in over_agui.text
+
+    def upload(who: str) -> Any:
+        return remote.post(
+            "/api/v1/agents/agents/notes-assistant/files",
+            headers={
+                **as_(who),
+                "X-Reactor-Scope": live.uid,
+                "X-Reactor-File-Name": "note.txt",
+                "Content-Type": "text/plain",
+            },
+            content=b"hello",
+        )
+
+    assert upload("bob").status_code == 200, upload("bob").text
+    assert upload("carol").status_code == 404, upload("carol").text
+    # Nothing of hers is in it; she is no poster of any turn, and presses nothing.
+    users = _users(remote.get(f"{at}/messages", headers=as_("bob")).json())
+    assert [m["content"].split("\n")[0] for m in users] == ["Hello from bob"]
+    reader = Caller(kind="person", uid="carol")
+    assert live.shared_with(reader)
+    assert not live.turn_posted_by(reader) and not live.pressed_by(reader)
+    assert not live.may_answer(reader)
+    # Every other route stays closed to her, as to anybody a session is shared with.
+    assert remote.put(at, headers=carol, json={"title": "Mine"}).status_code == 404
+    assert remote.delete(at, headers=carol).status_code == 404
+    assert remote.post(f"{at}/stop", headers=carol).status_code == 404
+    # Somebody it is not shared with is told nothing of it.
+    assert (
+        remote.post(
+            f"{at}/messages", headers=as_("dave"), json={"text": "Hi"}
+        ).status_code
+        == 404
+    )
+    # Raised to writing by the platform, she posts; lowered again, she reads.
+    platform.share("own-bob", "bob", "carol")
+    events_of(remote.post(f"{at}/messages", headers=carol, json={"text": "Carol"}))
+    platform.share("own-bob", "bob", "carol", level=shared.READ)
+    again = remote.post(f"{at}/messages", headers=carol, json={"text": "More"})
+    assert again.status_code == 403
+    assert remote.get(f"{at}/messages", headers=carol).status_code == 200
+
+
+def test_shared_to_read_they_follow_it_on_the_ui_socket_and_press_nothing(
+    platform: Platform,
+    remote: TestClient,  # noqa: F811 - the fixture
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import json
+
+    from starlette.websockets import WebSocketDisconnect
+
+    _read_by_carol(remote, platform, "own-bob")
+    live = held_sessions.session_of(uid("own-bob"))
+    assert live is not None
+    reader = Caller(kind="person", uid="carol")
+    monkeypatch.setattr(agentspecs, "JOINER_RECHECK_SECONDS", 0.0)
+    with remote.websocket_connect("/api/v1/agents/ui") as ws:
+        ws.send_text(
+            json.dumps(
+                {"t": "hello", "token": "carol", "scope": live.uid, "since": None}
+            )
+        )
+        assert ws.receive_json()["t"] == "welcome"
+        assert live.shared_with(reader) and not live.pressed_by(reader)
+        ws.send_text(json.dumps({"t": "ping"}))
+        frames = [ws.receive_json()]
+        while frames[-1]["t"] != "pong":
+            frames.append(ws.receive_json())
+        # Unshared: the socket closes 4403, as for anybody it is shared with.
+        platform.share("own-bob", "bob")
+        ws.send_text(json.dumps({"t": "ping"}))
+        with pytest.raises(WebSocketDisconnect) as closed:
+            while True:
+                assert ws.receive_json()["t"] != "pong"
+        assert closed.value.code == 4403
+    assert not live.shared_with(reader)
+
+
+def test_shared_to_read_a_paused_session_is_read_and_never_resumed(
+    platform: Platform,
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    at = _read_by_carol(remote, platform, "own-bob")
+    carol = as_("carol")
+    assert remote.post(f"{at}/stop", headers=as_("bob")).status_code == 200
+    assert remote.get(f"{at}/messages", headers=carol).status_code == 200
+    assert remote.post(f"{at}/resume", headers=carol, json={}).status_code == 404
+    # Paused, she is told no more than anybody it is shared with: nothing is posted.
+    posted = remote.post(f"{at}/messages", headers=carol, json={"text": "Carol"})
+    assert posted.status_code == 404
+
+
+def test_the_level_is_what_the_platform_says_and_nothing_else() -> None:
+    asked: List[str] = []
+    answers: List[Any] = []
+
+    async def ask(path: str, bearer: str, params: Any = None) -> Any:
+        asked.append(path)
+        return answers[-1]
+
+    shared.use_shared_asker(ask)
+    try:
+        for level in (shared.READ, shared.WRITE):
+            answers.append(
+                {"standing": "shared", "shared_by_uid": "bob", "level": level}
+            )
+            shared.forget_shared()
+            share = asyncio.run(shared.share_of(ADDRESS, "carol", "t"))
+            assert share == shared.Share("bob", level)
+            assert share is not None and share.writes is (level == shared.WRITE)
+            assert shared.remembered_share(ADDRESS, "carol") == share
+        # A listing's rows are remembered at their level; one with none is left out.
+        answers.append(
+            {
+                "sessions": [
+                    {
+                        "uid": "S1",
+                        "address": "A:S1",
+                        "shared_by_uid": "bob",
+                        "shared_level": "view",
+                    },
+                    {
+                        "uid": "S2",
+                        "address": "A:S2",
+                        "shared_by_uid": "bob",
+                        "shared_level": "execute",
+                    },
+                    {"uid": "S3", "address": "A:S3", "shared_by_uid": "bob"},
+                    {
+                        "uid": "S4",
+                        "address": "A:S4",
+                        "shared_by_uid": "bob",
+                        "shared_level": "update",
+                    },
+                ]
+            }
+        )
+        shared.forget_shared()
+        rows = asyncio.run(shared.shared_rows("A", "carol", "t"))
+        assert [row["uid"] for row in rows] == ["S1", "S2"]
+        assert shared.remembered_share("A:S1", "carol") == shared.Share("bob", "view")
+        assert shared.remembered_share("A:S2", "carol") == BOBS
+        assert shared.remembered_share("A:S3", "carol") is None
+        assert shared.remembered_share("A:S4", "carol") is None
+    finally:
+        shared.use_shared_asker(None)
+
+
 # --- what the platform's answers are remembered as -----------------------------
 
 
@@ -728,6 +963,9 @@ def _ai_agents(monkeypatch: pytest.MonkeyPatch, answer: Any) -> List[str]:
 
 ADDRESS = "01JAGENT0000000000000000AA:01JSESS00000000000000000AA"
 
+#: What a session Bob shared to be written in gives.
+BOBS = shared.Share("bob", shared.WRITE)
+
 
 def test_ai_agents_not_answering_shares_nothing(
     monkeypatch: pytest.MonkeyPatch,
@@ -744,27 +982,36 @@ def test_ai_agents_not_answering_shares_nothing(
         asked = _ai_agents(monkeypatch, answer)
         assert asyncio.run(shared._ask("/x/sharing/mine", "carol-token")) is None
         assert asked == [f"https://ai-agents.test{shared.SESSIONS_PATH}/x/sharing/mine"]
-        assert asyncio.run(shared.shared_by(ADDRESS, "carol", "carol-token")) is None
+        assert asyncio.run(shared.share_of(ADDRESS, "carol", "carol-token")) is None
     # A standing that is not `shared`, or an answer that is no object: nothing.
     for body in (
         {"standing": "opener", "shared_by_uid": "bob"},
         {"standing": "owner"},
         {"standing": "SHARED"},
         {"standing": True, "shared_by_uid": "bob"},
+        # Shared, at a level that is none: nothing (fail closed).
+        {"standing": "shared", "shared_by_uid": "bob"},
+        {"standing": "shared", "shared_by_uid": "bob", "level": ""},
+        {"standing": "shared", "shared_by_uid": "bob", "level": "update"},
+        {"standing": "shared", "shared_by_uid": "bob", "level": "EXECUTE"},
+        {"standing": "shared", "shared_by_uid": "bob", "level": True},
         {},
         ["shared"],
         "shared",
     ):
         _ai_agents(monkeypatch, _Answer(200, body))
-        assert asyncio.run(shared.shared_by(ADDRESS, "carol", "carol-token")) is None
+        assert asyncio.run(shared.share_of(ADDRESS, "carol", "carol-token")) is None
     _ai_agents(
-        monkeypatch, _Answer(200, {"standing": "shared", "shared_by_uid": "bob"})
+        monkeypatch,
+        _Answer(
+            200, {"standing": "shared", "shared_by_uid": "bob", "level": "execute"}
+        ),
     )
-    assert asyncio.run(shared.shared_by(ADDRESS, "carol", "carol-token")) == "bob"
+    assert asyncio.run(shared.share_of(ADDRESS, "carol", "carol-token")) == BOBS
     # Nobody, no token, a machine of one's own: not asked.
     asked = _ai_agents(monkeypatch, _Answer(200, {"standing": "shared"}))
-    assert asyncio.run(shared.shared_by(ADDRESS, "", "carol-token")) is None
-    assert asyncio.run(shared.shared_by(ADDRESS, "dave", "")) is None
+    assert asyncio.run(shared.share_of(ADDRESS, "", "carol-token")) is None
+    assert asyncio.run(shared.share_of(ADDRESS, "dave", "")) is None
     assert asyncio.run(shared._ask("/x/sharing/mine", "")) is None
     from agent_runtimes.sessions import agents as session_agents
 
@@ -778,7 +1025,9 @@ def test_an_answer_is_remembered_a_minute_and_no_longer(
 ) -> None:
     now = [1000.0]
     monkeypatch.setattr(shared.time, "monotonic", lambda: now[0])
-    answers: List[Any] = [{"standing": "shared", "shared_by_uid": "bob"}]
+    answers: List[Any] = [
+        {"standing": "shared", "shared_by_uid": "bob", "level": "execute"}
+    ]
     asked: List[str] = []
 
     async def ask(path: str, bearer: str, params: Any = None) -> Any:
@@ -787,22 +1036,24 @@ def test_an_answer_is_remembered_a_minute_and_no_longer(
 
     shared.use_shared_asker(ask)
     try:
-        assert asyncio.run(shared.shared_by(ADDRESS, "carol", "t")) == "bob"
+        assert asyncio.run(shared.share_of(ADDRESS, "carol", "t")) == BOBS
         # Unshared at once, remembered still: one call a minute.
         answers.append(None)
         now[0] += shared.REMEMBERED_SECONDS - 1
-        assert asyncio.run(shared.shared_by(ADDRESS.lower(), "carol", "t")) == "bob"
-        assert shared.remembered_sharer(ADDRESS, "carol") == "bob"
+        assert asyncio.run(shared.share_of(ADDRESS.lower(), "carol", "t")) == BOBS
+        assert shared.remembered_share(ADDRESS, "carol") == BOBS
         assert len(asked) == 1
         now[0] += 1
-        assert shared.remembered_sharer(ADDRESS, "carol") is None
-        assert asyncio.run(shared.shared_by(ADDRESS, "carol", "t")) is None
+        assert shared.remembered_share(ADDRESS, "carol") is None
+        assert asyncio.run(shared.share_of(ADDRESS, "carol", "t")) is None
         assert len(asked) == 2
         # A refusal is remembered as long.
-        answers.append({"standing": "shared", "shared_by_uid": "bob"})
-        assert asyncio.run(shared.shared_by(ADDRESS, "carol", "t")) is None
+        answers.append(
+            {"standing": "shared", "shared_by_uid": "bob", "level": "execute"}
+        )
+        assert asyncio.run(shared.share_of(ADDRESS, "carol", "t")) is None
         now[0] += shared.REMEMBERED_SECONDS
-        assert asyncio.run(shared.shared_by(ADDRESS, "carol", "t")) == "bob"
+        assert asyncio.run(shared.share_of(ADDRESS, "carol", "t")) == BOBS
     finally:
         shared.use_shared_asker(None)
 
@@ -820,14 +1071,14 @@ def test_what_is_remembered_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
         # Addresses nobody holds, from one caller: never more than the cap.
         for index in range(20):
             now[0] += 1
-            asyncio.run(shared.shared_by(f"A:{index:026d}", "mallory", "t"))
+            asyncio.run(shared.share_of(f"A:{index:026d}", "mallory", "t"))
             assert len(shared._STANDINGS) <= 5
         assert [address for address, _ in shared._STANDINGS] == [
             f"A:{index:026d}" for index in range(15, 20)
         ]
         # The expired ones go at the next answer kept.
         now[0] += shared.REMEMBERED_SECONDS
-        asyncio.run(shared.shared_by("A:LAST", "mallory", "t"))
+        asyncio.run(shared.share_of("A:LAST", "mallory", "t"))
         assert list(shared._STANDINGS) == [("A:LAST", "mallory")]
     finally:
         shared.use_shared_asker(None)

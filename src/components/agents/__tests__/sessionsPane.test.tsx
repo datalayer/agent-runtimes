@@ -186,6 +186,27 @@ describe('the sessions pane', () => {
     expect(onShare).toHaveBeenCalledWith(S2);
   });
 
+  it('offers Channels on a row’s menu when the host declares channels, and never without', () => {
+    const without = draw();
+    fireEvent.click(
+      without.container.querySelector(`[data-session-menu="${S1}"]`)!,
+    );
+    expect(
+      document.querySelector('[data-session-action="channels"]'),
+    ).toBeNull();
+    cleanup();
+
+    const onChannels = vi.fn();
+    const { container } = draw({ onChannels });
+    fireEvent.click(container.querySelector(`[data-session-menu="${S2}"]`)!);
+    const channels = document.querySelector<HTMLElement>(
+      '[data-session-action="channels"]',
+    )!;
+    expect(channels.textContent).toContain(SESSIONS_PANE_WORDS.channels);
+    fireEvent.click(channels);
+    expect(onChannels).toHaveBeenCalledWith(S2);
+  });
+
   it('says who shared a session with the reader, and offers Export alone on it', () => {
     const onShare = vi.fn();
     const { container } = draw({
@@ -206,9 +227,18 @@ describe('the sessions pane', () => {
       `[data-session-row="${S2}"]`,
     )!;
     expect(row.hasAttribute('data-session-shared')).toBe(true);
+    // Who shared it, and what it lets the reader do: to read, its level unsaid.
     expect(row.querySelector('[data-session-shared-by]')?.textContent).toBe(
-      SESSIONS_PANE_WORDS.sharedBy('Bob Smith'),
+      `${SESSIONS_PANE_WORDS.sharedBy('Bob Smith')} to read`,
     );
+    expect(
+      row
+        .querySelector('[data-session-shared-level]')
+        ?.getAttribute('data-session-shared-level'),
+    ).toBe('view');
+    expect(SESSIONS_PANE_WORDS.sharedTo('execute')).toBe('to read and write');
+    expect(SESSIONS_PANE_WORDS.sharedTo('view')).toBe('to read');
+    expect(SESSIONS_PANE_WORDS.sharedTo(undefined)).toBe('to read');
     expect(
       container
         .querySelector(`[data-session-row="${S1}"]`)!

@@ -691,6 +691,358 @@ teams in it, then the asker's own and the agent's. So:
 
 Sharing with a person by name is never refused for this.
 
+### Policy: what governs an agent
+
+An agent's **policy** is everything that decides what it may do. It follows
+the one account the agent **runs for** (a person, an organization or a team,
+chosen when the agent was made), then the agent's own layer. Whoever asks in a
+session is narrowed by their own layer too, and by their teams of the
+organization the agent runs for. The people, teams and organizations an agent
+or a session is *shared with* add no layer: they are its
+[collaborators](#collaborators-and-channels-of-a-session), not its policy.
+Each layer only narrows what the ones above it say.
+
+| What | Where it is decided | Read | Changed |
+| --- | --- | --- | --- |
+| Who it runs for | Chosen once, at launch | `agent get`, `agent permissions policy` | Never: another agent is made |
+| Gateway (MCP) tools: allow, ask, deny | A layer's `toolDenylist`, `toolAllowlist`, `approvalPolicy`, at each level | `agent permissions tools`, `tools --agent`, `policy` | `agent permissions set` |
+| A tool whose definition changed | Asked about until approved | `Changed` column | `agent permissions approve` |
+| Skills withheld | A layer's `skills` rule | `agent permissions show`, `policy` | `agent permissions skill` |
+| Guards required or disabled | A layer's `guards` rule | `agent permissions show`, `policy` | `agent permissions guard` |
+| Limits (calls a minute, credits a day, sandboxes, GPU hours) and the only tools offered | A layer's caps and `toolAllowlist` | `agent permissions policy` | `agent shield policies set\|unset` |
+| The agent's own rules (does it alone, only if asked, asks first, never) | Its spec's `rules` | `agent permissions rules <agent>`, `policy` | `agent permissions rules set\|unset … <agent>` (its owner), then `agent specs deploy` |
+| What you approved in advance | Your grants at IAM, one agent each | `agent permissions grants <agent>` | `agent permissions grants add\|rm` (yours alone) |
+| The rules of one running session | Its runtime, kept with the session | `agent permissions rules --session <address>`, `/policy rules` | `agent permissions rules set\|unset … --session <address>` |
+| Calls waiting on a person | ai-agents | `agent approvals ls`, `/approvals` | `agent approvals approve\|reject` |
+| Collaborators | The agent's sharing | `agent share`, `/collaborators` | `agent share` (its owner) |
+| Spend limit of an always-on agent | Its deployment | `agent get` | `agent specs deploy --spend-limit` |
+
+#### The whole policy of an agent
+
+```bash
+agent permissions policy 01M8TC4K0Q6V0Z3S7F6YQ4W1AH                   # everything
+agent permissions policy 01M8TC4K0Q6V0Z3S7F6YQ4W1AH --only tools      # one part
+agent permissions policy 01M8TC4K0Q6V0Z3S7F6YQ4W1AH --server odoo     # its tools narrowed
+agent permissions policy 01M8TC4K0Q6V0Z3S7F6YQ4W1AH --json
+agent permissions tools --agent 01M8TC4K0Q6V0Z3S7F6YQ4W1AH --server odoo
+```
+
+| Option | What it does |
+| --- | --- |
+| `--only` | One part: `layers`, `skills`, `guards`, `rules`, `limits` or `tools`. |
+| `--server` | Only that server's tools; when no server has that name, the tools whose server or name holds the word. |
+| `--session` | A session's address, said in the heading. |
+| `--json` | The policy as JSON: `agent`, `runsFor`, `layers`, `skills`, `guards`, `rules`, `limits`, `tools`, `counts`, `decided`, `notes`. With `--only`, that part alone. |
+
+In a terminal the tables are drawn, the decisions in colour (allow green, ask
+yellow, deny red). Piped, they are markdown tables with nothing cut:
+
+```text
+$ agent permissions policy 01M8TC4K0Q6V0Z3S7F6YQ4W1AH | cat
+Policy of Accountant (01M8TC4K0Q6V0Z3S7F6YQ4W1AH)
+Runs for: @acme (organization)
+You: its owner
+Layers (4), outermost first; each only narrows
+| Level        | Whose              | Why                     | Version      | Says                                       |
+| ------------ | ------------------ | ----------------------- | ------------ | ------------------------------------------ |
+| organization | organization @acme | the account it runs for | 7            | 1 tool, 1 skill, 1 guard, 1 limit          |
+| team         | team @finance      | you, asking it          | none written | nothing of tools, skills, guards or limits |
+| personal     | you                | you, asking it          | 2            | 1 limit                                    |
+| agent        | the agent          | the agent's own         | 3            | 1 tool                                     |
+Skills withheld:
+  github: denied by the organization 01HZX5V3E8ACME0000000000AA
+Guards required:
+  sensitive-data-guard: required by the organization 01HZX5V3E8ACME0000000000AA
+Guards disabled:
+  none
+Its own rules (1)
+| Action         | Behaviour  | Covers |
+| -------------- | ---------- | ------ |
+| Send a message | asks first | send   |
+  With no rule of its own: read does it alone, write asks first, send asks first, buy asks first, delete asks first, publish asks first.
+Limits:
+  maxCallsPerMinute: 30 (tool calls a minute, at most), said by organization @acme
+Gateway tools: 5 (1 allow, 3 ask, 1 deny)
+google-workspace: 3 tools (1 allow, 2 ask, 0 deny)
+| Tool         | Decision | Class  | Decided by                                          | Changed |
+| ------------ | -------- | ------ | --------------------------------------------------- | ------- |
+| search_gmail | allow    | read   | platform (default)                                  | -       |
+| delete_gmail | ask      | delete | organization @acme (approvalPolicy.destructiveHint) | -       |
+| send_gmail   | ask      | send   | the agent (approvalPolicy)                          | -       |
+odoo: 2 tools (0 allow, 1 ask, 1 deny)
+| Tool                | Decision | Class  | Decided by                        | Changed                |
+| ------------------- | -------- | ------ | --------------------------------- | ---------------------- |
+| odoo_search_records | ask      | read   | platform (definitionChanged)      | changed since approved |
+| odoo_delete_records | deny     | delete | organization @acme (toolDenylist) | -                      |
+  A changed tool is asked about until its owner approves it: `agent permissions approve <tool>`.
+  Decided here from the layers; the gateway decides at call time.
+Policy follows the account an agent runs for, then the agent's own layer; whoever it is shared with adds no layer.
+```
+
+How to read it:
+
+- **Layers** lists what decides, outermost first, and why each is there: the
+  account the agent runs for, you (asking it), the agent's own. A layer you
+  may not read (another person's own) is said so, and what it narrows is not
+  counted.
+- **Gateway tools** are the tools you reach at the Datalayer MCP gateway, a
+  table a server, the allowed first, with the counts in each heading. Each is
+  decided with the layers above by the function the gateway decides a call
+  with: the strictest word wins, and `Decided by` names the layer and its
+  rule. A tool no layer names is `platform (default)`. The table is decided
+  **here**, from the layers read with your sign-in (`Decided here from the
+  layers; the gateway decides at call time.`): the gateway reads the same
+  layers again at each call, so a change made since shows at the next call.
+- **Changed** marks a tool whose definition changed since it was approved: it
+  is asked about (`platform (definitionChanged)`) until it is approved again.
+- **Its own rules** are the agent spec's, with what it does where it has no
+  rule: reading alone, anything else after asking.
+
+Somebody who may not read the agent is told so in Datalayer's sentence, and
+the command exits 1.
+
+#### Change a tool, a skill, a guard
+
+Every change is written at one **level**: `personal` (the default: your own
+layer), `team --team <uid>`, `organization --org <uid>`, or
+`agent --agent <uid>`. Who may change a level is decided by Datalayer: you
+your own, an organization's owners theirs, a team's owners or its
+organization's owners the team's, and **the agent's owner the agent's**.
+Anybody else is told so in its sentence (`IAM refused: …`, exit 1), and
+nothing is written.
+
+```bash
+# A gateway tool: allow, ask, deny, or inherit (the level's word is taken back)
+agent permissions set send_gmail ask --level agent --agent 01M8TC4K0Q6V0Z3S7F6YQ4W1AH
+agent permissions set odoo_delete_records deny                       # your own layer
+agent permissions set send_gmail inherit --level agent --agent 01M8TC4K0Q6V0Z3S7F6YQ4W1AH
+
+# A tool whose definition changed: approve it as it is now
+agent permissions approve odoo_search_records
+
+# A skill: withhold it from a level's agents, or allow it again
+agent permissions skill github withhold --level agent --agent 01M8TC4K0Q6V0Z3S7F6YQ4W1AH
+agent permissions skill github allow --level agent --agent 01M8TC4K0Q6V0Z3S7F6YQ4W1AH
+
+# A guard: require it, disable it, or leave it to each agent's choice
+agent permissions guard sensitive-data-guard require --level organization --org 01HZX5V3E8ACME0000000000AA
+agent permissions guard sensitive-data-guard inherit --level organization --org 01HZX5V3E8ACME0000000000AA
+```
+
+```text
+$ agent permissions set send_gmail ask --level agent --agent 01M8TC4K0Q6V0Z3S7F6YQ4W1AH
+send_gmail: ask at the agent level 01M8TC4K0Q6V0Z3S7F6YQ4W1AH (version 4); it narrows what the agent's organization, team or person says, never widens it.
+
+$ agent permissions skill github withhold --level agent --agent 01M8TC4K0Q6V0Z3S7F6YQ4W1AH
+github: withheld at the agent level 01M8TC4K0Q6V0Z3S7F6YQ4W1AH (version 5); a level only narrows what the levels above it say, never widens it.
+
+$ agent permissions guard sensitive-data-guard require --level organization --org 01HZX5V3E8ACME0000000000AA
+sensitive-data-guard: required at the organization level 01HZX5V3E8ACME0000000000AA (version 8); a level only narrows what the levels above it say, never widens it.
+```
+
+| Verb | What it does |
+| --- | --- |
+| `agent permissions show [--agent <uid>] [--harness <id>] [--json]` | The skills withheld and the guards required or disabled, each with the level that said it; with `--agent`, for that agent, with the Shield's documents in force for it. |
+| `agent permissions policy <agent> [--only <part>] [--server <name>] [--session <address>] [--json]` | Everything that governs one agent, as above. |
+| `agent permissions tools [--json]` | Every gateway tool you reach, with today's decision for you and the level that decided. |
+| `agent permissions tools --agent <uid> [--server <name>] [--json]` | The gateway's tools as decided for that agent, a table a server. |
+| `agent permissions tools --level <level> [--org\|--team\|--agent <uid>] [--json]` | One level's own words, not the decision in force. |
+| `agent permissions set <tool> allow\|ask\|deny\|inherit [--level …]` | A tool's word at a level. Every gateway decides with it within the time Datalayer answers. |
+| `agent permissions approve <tool>` | Approve a tool's current definition, so a changed tool stops being asked about. |
+| `agent permissions skill <skill> withhold\|allow [--level …]` | Withheld, the skill is not given to that level's agents, whatever an agent asks for. Allowed, the level's word is taken back (and the skill joins the level's allow list when it has one). A skill a level above withholds stays withheld. |
+| `agent permissions rules <agent>` · `rules set <action> allow\|if-asked\|ask\|deny <agent>` · `rules unset <action> <agent>` | The agent's own rules, [below](#rules-the-agents-own-and-one-sessions). |
+| `agent permissions rules --session <address>` · `rules set <class> allow\|ask\|deny --session <address>` · `rules unset <name or class> --session <address>` | The rules of one running session, below. |
+| `agent permissions grants <agent>` · `grants add <action> <agent> --until <day> --words … [--to …]` · `grants rm <uid>` | What you approved in advance, [below](#approved-in-advance). |
+| `agent permissions guard <guard> require\|disable\|inherit [--level …]` | Required, the guard runs on every agent of the level, whatever its spec says; disabled, it does not; `inherit` leaves it to each agent's spec. A guard the catalogue does not name, or one agent-runtimes does not run yet (required, no session would start), is refused before anything is written. |
+
+The other rules of a layer are written with `agent shield policies`, on your
+own layer (`--me`), a team's (`--team`), an organization's (`--org`) or an
+agent's (`--agent <uid>`), each change shown before it is kept:
+
+```bash
+agent shield policies rules                                         # every rule a layer may hold
+agent shield policies show --agent 01M8TC4K0Q6V0Z3S7F6YQ4W1AH       # one layer, as it is kept
+agent shield policies set toolAllowlist search_gmail,send_gmail --agent 01M8TC4K0Q6V0Z3S7F6YQ4W1AH
+agent shield policies set maxCallsPerMinute 30 --agent 01M8TC4K0Q6V0Z3S7F6YQ4W1AH
+agent shield policies unset maxCallsPerMinute --agent 01M8TC4K0Q6V0Z3S7F6YQ4W1AH
+agent shield policies rm --agent 01M8TC4K0Q6V0Z3S7F6YQ4W1AH         # the whole layer: it narrows nothing
+```
+
+#### Rules: the agent's own, and one session's
+
+Two places hold rules, and the same three verbs act on either: name the
+**agent** for its own rules, or `--session <address>` for one running
+session's.
+
+**The agent's own rules** say, action by action, what it does alone and when
+it asks. An action is `send`, `buy`, `delete`, `publish`, `write` or `read`,
+or one tool (`server.tool`); what is typed for each behaviour:
+
+| Typed | On its page | What the agent does |
+| --- | --- | --- |
+| `allow` | Do it | It does it without asking. |
+| `if-asked` | Do it if I asked | Only what a person [approved in advance](#approved-in-advance). |
+| `ask` | Ask me first | It waits for a yes. |
+| `deny` | Leave it to me | It never does it, and hands it over. |
+
+```bash
+agent permissions rules 01M8TC4K0Q6V0Z3S7F6YQ4W1AH                       # list them
+agent permissions rules set send ask 01M8TC4K0Q6V0Z3S7F6YQ4W1AH          # an action
+agent permissions rules set delete deny 01M8TC4K0Q6V0Z3S7F6YQ4W1AH --words "Never delete a record"
+agent permissions rules set gmail.send_message if-asked 01M8TC4K0Q6V0Z3S7F6YQ4W1AH   # one tool
+agent permissions rules unset send 01M8TC4K0Q6V0Z3S7F6YQ4W1AH            # back to its default
+```
+
+```text
+$ agent permissions rules 01M8TC4K0Q6V0Z3S7F6YQ4W1AH | cat
+Accountant, version 3 (its draft).
+Its own rules (1)
+| Action         | Behaviour  | Covers |
+| -------------- | ---------- | ------ |
+| Send a message | asks first | send   |
+  With no rule of its own: read does it alone, write asks first, send asks first, buy asks first, delete asks first, publish asks first.
+
+$ agent permissions rules set delete deny 01M8TC4K0Q6V0Z3S7F6YQ4W1AH
+✓ delete: Leave it to me. Saved as version 4 of Accountant (the version before is kept). What is deployed keeps its version until you deploy this one: `agent specs deploy 01M8TC4K0Q6V0Z3S7F6YQ4W1AH`.
+```
+
+- **It is saved as the Studio saves it.** The agent's draft is read, the rule
+  is changed in the text the agent was written as (comments and everything
+  else stay), the text is checked the way `agent specs push` checks a file,
+  and spec and text are saved together. The save names the draft it read: if
+  somebody saved another one meanwhile, nothing is written and you are told
+  (`The agent's definition changed since it was read: read it again, then
+  make the change.`).
+- **It needs a deployment to take effect.** A saved rule is the agent's next
+  version. What is deployed, an always-on agent included, keeps the version it
+  has until `agent specs deploy <agent>`; the command says so each time.
+- **Its owner changes them.** Anybody else is told so in Datalayer's sentence
+  (exit 1).
+- **What always stays with a person.** A purchase is never `allow` or
+  `if-asked`, and a tool that changes a password, a key or a sign-in is only
+  `deny`: the rule is refused in a sentence, as on the page.
+- **One rule, one action.** A rule that covers several actions or tools
+  together is not changed for one of them: `agent specs pull`, edit, `agent
+  specs push`. An agent written in Python keeps its rules in its `app.py`:
+  change them there and push it.
+
+**The rules of one running session** are added by a person while it runs: in
+force at once, kept with the session, gone with it. A rule names a class
+(`read`, `write`, `send`, `buy`, `delete`, `execute`) and says `allow`, `ask`
+or `deny`; on a coding agent it may also name where (`--where inside|outside`
+the workspace), paths (`--path`) and commands (`--command`). It may only
+**tighten** what the policies above it say: one that would permit more is
+refused in the runtime's sentence.
+
+```bash
+agent permissions rules --session 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TC9E1W5J8R2N4B7D0G3K6P
+agent permissions rules set delete deny --session 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TC9E1W5J8R2N4B7D0G3K6P
+agent permissions rules set execute ask --session <address> --words "Ask before git push" --command "git push"
+agent permissions rules unset delete --session <address>        # by its class, or by its name
+```
+
+```text
+$ agent permissions rules set delete deny --session 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TC9E1W5J8R2N4B7D0G3K6P | cat
+✓ In force on this session now: delete deny.
+This session's rules (1)
+| Rule        | Decision | On     | Why |
+| ----------- | -------- | ------ | --- |
+| deny delete | deny     | delete | -   |
+In force for it, strictest first (1)
+| Rule         | Decision | On  | From         |
+| ------------ | -------- | --- | ------------ |
+| No purchases | deny     | buy | organization |
+  A session's rule may only tighten what these say.
+```
+
+The session has to be running (`agent sessions resume` brings a paused one
+back), and who may is decided by its runtime: whoever it refuses reads its
+sentence. In a chat and at the `agent sessions join` prompt, `/policy rules`
+shows the agent's own rules and, under them, this session's.
+
+#### Approved in advance
+
+A rule that says *Do it if I asked* (`if-asked`) acts without asking only
+within what a person approved in advance: one action, whom it reaches, until
+when, in their own words. These are **yours**, kept by Datalayer for one
+agent: you give, read and withdraw them with your own sign-in, and nobody
+approves for somebody else.
+
+```bash
+agent permissions rules set send if-asked 01M8TC4K0Q6V0Z3S7F6YQ4W1AH      # first, the rule
+agent permissions grants add send 01M8TC4K0Q6V0Z3S7F6YQ4W1AH \
+    --to @example.com --to "#support" --until 2026-10-09 --words "replies to my team"
+agent permissions grants 01M8TC4K0Q6V0Z3S7F6YQ4W1AH                      # what stands, what ended
+agent permissions grants rm 01M8TD2F5H7K9M1P3R5T7V9X1Z                   # withdraw: it asks again
+```
+
+```text
+$ agent permissions grants 01M8TC4K0Q6V0Z3S7F6YQ4W1AH | cat
+Approved in advance for 01M8TC4K0Q6V0Z3S7F6YQ4W1AH (1)
+| Uid                        | State    | What | To                     | Until      | In your words      | Its limits |
+| -------------------------- | -------- | ---- | ---------------------- | ---------- | ------------------ | ---------- |
+| 01M8TD2F5H7K9M1P3R5T7V9X1Z | Standing | send | @example.com, #support | 2026-10-09 | replies to my team | -          |
+  A rule that says Do it if I asked acts without asking only within these; they are yours alone.
+```
+
+| Option of `grants add` | What it is |
+| --- | --- |
+| `<action>` | `send`, `buy`, `delete`, `publish` or `write`: one the agent's rules leave to `if-asked`. With no such rule nothing would use it, and it is refused with the command that sets the rule. |
+| `--to` | An address, everyone at a domain (`@example.com`) or a channel (`#support`); repeat it. Unsaid: anyone. |
+| `--until` | The last day it holds (`YYYY-MM-DD`), 90 days ahead at most. |
+| `--words` | It in your words, 200 characters at most, so you recognise it later. |
+
+#### Collaborators and channels of a session
+
+In a chat (`agent`, `agent --resume <address>`) and at the prompt of
+`agent sessions join <address>`, three commands say who and what the session
+is with. They are read on Datalayer with your sign-in, not on the agent's
+runtime, so they answer when the runtime does not.
+
+| In the prompt | What it shows |
+| --- | --- |
+| `/collaborators` | The agent's collaborators, each with the most the agent gives them (`view`, `execute`, `update`) and what this session gives them (`view` reads it, `execute` also writes in it, or *not shared*). Read by the session's person and the agent's owner. Outside a session: `agent sessions share <address> --show`, `agent get <agent>`. |
+| `/channels` | The channels this session is part of (a Slack channel), who declared each, and how its messages are known (`<name> in Slack channel #general`). Outside a session: `agent sessions channels <address>`. |
+| `/policy` | The policy in force for this agent and session, as `agent permissions policy` draws it. `/policy <part>` shows one part (`layers`, `skills`, `guards`, `rules`, `limits`, `tools`); `/policy tools <server>` narrows the tools to a server, or to the names that hold the word. In a session, `/policy` and `/policy rules` add the rules of this session: those added to it, and the policies in force above them. |
+
+```text
+> /collaborators
+Collaborators of the agent (3)
+| Who      | This session | Kind | On the agent, up to |
+| -------- | ------------ | ---- | ------------------- |
+| @finance | execute      | team | execute             |
+| @ana     | view         | user | view                |
+| @bob     | not shared   | user | execute             |
+Session 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ is shared with team @finance (execute), user @ana (view): view reads it, execute also writes in it (`agent sessions share <address> --user <who> --level view|execute`).
+A collaborator works inside the agent's policy and adds no layer to it: /policy.
+
+> /channels
+Channels of session 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ (1)
+| Channel                            | Kind  | Declared by                | Messages are known as            |
+| ---------------------------------- | ----- | -------------------------- | -------------------------------- |
+| Slack channel #general (C0123ABCD) | slack | 01HZX5V3E8ERIC000000000000 | <name> in Slack channel #general |
+You may declare and remove its channels: `agent sessions channels add|rm 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ`.
+
+> /policy tools odoo
+Policy of Accountant (01M8TC4K0Q6V0Z3S7F6YQ4W1AH)
+Runs for: @acme (organization)
+You: its owner
+Session: 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ
+Gateway tools matching “odoo”: 2 (0 allow, 1 ask, 1 deny)
+odoo: 2 tools (0 allow, 1 ask, 1 deny)
+| Tool                | Decision | Class  | Decided by                        | Changed                |
+| ------------------- | -------- | ------ | --------------------------------- | ---------------------- |
+| odoo_search_records | ask      | read   | platform (definitionChanged)      | changed since approved |
+| odoo_delete_records | deny     | delete | organization @acme (toolDenylist) | -                      |
+```
+
+Before its first message a conversation is not a session yet: `/policy` then
+shows the agent's policy, and `/collaborators` and `/channels` say so. For an
+agent that runs on this machine alone, Datalayer keeps no policy of its own:
+`/policy` says so, and `agent permissions show` and `agent permissions tools`
+say what applies to your agents. See [Sharing a session](../sessions/sharing.mdx)
+and [Session channels](../sessions/channels.mdx).
+
 ### Ask an agent at its address
 
 `agent ask` asks an agent one question as yourself: one of yours, or one shared
@@ -1253,6 +1605,9 @@ Signed out, only the sessions of this machine are listed, and only this machine 
 | `/pause` | | Pause this session and leave: the conversation is kept, what it holds is given to the agent's memory first; on Datalayer the agent runs on with its other sessions (`agent runtimes pause <uid>` pauses it) |
 | `/resume <n or address>` | | Go on with a session, by its number in the last `/sessions` or by its address |
 | `/swap <agent>` | | Swap this session's agent in place; the new agent is told in a sentence |
+| `/collaborators` | | The agent's collaborators with their level, and who this session is shared with. See [Collaborators and channels of a session](#collaborators-and-channels-of-a-session) |
+| `/channels` | | The channels this session is part of (a Slack channel), and who declared each |
+| `/policy` | | The policy in force for this agent and session: who it runs for, its layers, skills, guards, rules and gateway tools; `/policy tools <server>` narrows. See [Policy](#policy-what-governs-an-agent) |
 | `/status` | `Esc S` | Model, tokens, and connectivity |
 | `/context` | `Esc X` | Visualize context usage grid |
 | `/clear` | `Esc C` | Clear conversation history |

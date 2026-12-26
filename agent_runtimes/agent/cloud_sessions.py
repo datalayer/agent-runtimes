@@ -189,11 +189,69 @@ async def everyones_sessions(
     return [dict(one) for one in (response.json() or {}).get("sessions") or []]
 
 
+async def session_sharing(
+    token: str, address: str, said: Optional[Mapping[str, Any]] = None
+) -> Dict[str, Any]:
+    """Who a session is shared with, as ai-agents keeps it
+    (``GET|PUT …/sessions/{address}/sharing``): read, or with ``said`` — a
+    sharing document, whole — said anew. Its person and the agent's owner
+    alone read and say it.
+
+    Parameters
+    ----------
+    token : str
+        The person's token.
+    address : str
+        The session's address (``<AGENT_ULID>:<SESSION_ULID>``).
+    said : Mapping or None
+        The sharing to keep (``{access: {view, execute}}``); ``None`` reads.
+
+    Returns
+    -------
+    dict
+        ``sharing`` (who reads it at ``view``, who posts in it too at
+        ``execute``), ``audience``, ``shared_by_uid``, and who it may name:
+        ``collaborators`` (the agent's own, each ``{kind, uid, level}`` with
+        the most a session gives them) and ``everyone`` (the agent is public).
+
+    Raises
+    ------
+    CloudSessionsRefused
+        The sentence of ai-agents when it refuses (not yours to share, no
+        such session, somebody who is no collaborator of the agent), or no
+        answer.
+    """
+    import httpx
+
+    if not token:
+        raise CloudSessionsRefused(
+            "A session on Datalayer is shared with your token: sign in with `datalayer sign in`."
+        )
+    url = f"{_ai_agents_url()}{KEPT_PATH}/{address.upper()}/sharing"
+    headers = {"Authorization": f"Bearer {token}"}
+    try:
+        async with httpx.AsyncClient(timeout=20.0, transport=_TRANSPORT) as client:
+            response = (
+                await client.get(url, headers=headers)
+                if said is None
+                else await client.put(url, headers=headers, json=dict(said))
+            )
+    except httpx.HTTPError as error:
+        raise CloudSessionsRefused(
+            f"The sharing of {address} could not be reached at {url}: {error}"
+        ) from None
+    if response.status_code >= 300:
+        raise CloudSessionsRefused(_detail_of(response))
+    return dict(response.json() or {})
+
+
 async def shared_sessions(token: str, agent_uid: str = "") -> List[Dict[str, Any]]:
     """The sessions other people shared with the caller, as ai-agents lists
     them (``?shared=only``): the open and paused ones, then the ended ones
     kept, each with whose it is (``owner_uid``), who shared it
-    (``shared_by_uid``) and ``joinable``; one agent ULID's with ``agent_uid``.
+    (``shared_by_uid``), what it gives them (``shared_level``: ``view`` to
+    read it, ``execute`` to post in it too) and ``joinable``; one agent
+    ULID's with ``agent_uid``.
 
     Raises
     ------

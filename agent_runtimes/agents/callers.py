@@ -86,7 +86,7 @@ class Caller:
     ``at:<slug>`` for an agent at its address.
     """
 
-    kind: str  # "person" | "principal" | "embed" | "visitor" | "host" | "local"
+    kind: str  # "person" | "principal" | "embed" | "visitor" | "host" | "channel" | "local"
     uid: str = ""
     agentspec_uid: str = ""
     #: For an embed: the visit its token was issued for — the host's, kept
@@ -118,6 +118,13 @@ class Caller:
     #: and the deployment set, and said back by ``/anonymous/whoami``; the
     #: runtime, which sees only Traefik, never sees that address.
     turns_unlimited: bool = False
+    #: For a channel (`sessions.channels`): the address of the one session
+    #: its token posts in; ``""`` for anybody else.
+    session: str = ""
+    #: For a channel: the place the session declared, as ``(kind, label,
+    #: place, name, sigil)`` — ``("slack", "Slack", "channel", "general",
+    #: "#")``; empty for anybody else. Its ``name`` is who wrote there.
+    channel: Tuple[str, ...] = ()
 
 
 LOCAL = Caller(kind="local")
@@ -512,14 +519,30 @@ class CallerVerifier:
                 f"ai-agents could not verify the host token ({response.status_code}).",
             )
         said = response.json()
+        from agent_runtimes.sessions.channels import channel_caller
+
+        # A place a session declared: it names no person, only the session
+        # it posts in and who wrote there.
+        channel = channel_caller(said) if "channel" in said else None
+        if "channel" in said and channel is None:
+            raise CallerRefused(401, "The channel token names no session.")
         caller = Caller(
             # A person who never linked, answered as a visitor.
-            kind="visitor" if said.get("visitor") is True else "host",
+            kind=(
+                str(channel["kind"])
+                if channel
+                else "visitor"
+                if said.get("visitor") is True
+                else "host"
+            ),
             uid=str(said.get("sub") or ""),
             agentspec_uid=str(said.get("agentspec_uid") or ""),
             visit=str(said.get("azp") or ""),
             scopes=tuple(str(said.get("scope") or "").split()),
             deployment_uid=str(said.get("deployment_uid") or ""),
+            name=str((channel or {}).get("name") or ""),
+            session=str((channel or {}).get("session") or ""),
+            channel=tuple((channel or {}).get("channel") or ()),
         )
         if not caller.uid or not caller.deployment_uid:
             raise CallerRefused(401, "The host token names nobody.")

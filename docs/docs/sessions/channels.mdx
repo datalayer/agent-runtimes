@@ -1,0 +1,251 @@
+---
+sidebar_position: 4
+title: Session channels
+---
+
+# Session channels
+
+A session on Datalayer can be reached from more than Datalayer. A **channel**
+is a place of another service that a session declares as part of itself.
+Slack is the first kind: when a session declares a Slack channel, what
+somebody asks the agent in that channel is a turn of the session, and the
+agent answers in the channel.
+
+This page says what a channel is, how an agent is installed in a Slack
+workspace, how a Slack channel is linked to a session, how each message is
+attributed, what somebody writing from the channel can and cannot do, and
+every command that does it from a terminal.
+
+## What a channel is
+
+- A channel belongs to **one session**. A Slack channel is part of one
+  session at a time, and a session has one Slack channel. Declaring another
+  one for the same session replaces the first.
+- A channel is declared by a session of a **deployed agent**: an agent
+  running on Datalayer. A session on your own machine declares none.
+- Only messages that **mention @Datalayer** in the Slack channel enter the
+  session. Other messages of the channel are not read.
+- The agent's answer to a message from the channel is posted in the thread
+  of that message. A turn written in the session from Datalayer is not
+  copied to Slack.
+- Only **the agent's owner** links a channel to a session, or removes it.
+- At the first mention served through a new link, @Datalayer says once in
+  the thread: *This channel is linked to a Datalayer session of &lt;agent&gt;:
+  mentions of @Datalayer here are part of it. Linked by &lt;name&gt;.*
+
+## Install the agent in a Slack workspace
+
+A channel is chosen in a Slack workspace where the agent is installed.
+
+1. In Datalayer, open **Settings**, then **Slack**, and install @Datalayer
+   in your Slack workspace. Slack asks you to approve it.
+2. Choose the agents @Datalayer answers as in that workspace. The session's
+   agent must be one of them.
+3. In Slack, invite @Datalayer to the channel: `/invite @Datalayer`.
+
+The installation is recorded on Datalayer with the workspace, the account
+that installed it and the agents it answers as. Its owner sees it in
+**Settings**, **Slack**, and on the agent's **Deploy** tab.
+
+To list the workspaces a session's agent is installed in:
+
+```bash
+agent sessions channels 01M8P53TTBQCWPW690WYN6S5HM:01M8P53TTBQCWPW690WYN6S5HN --installations
+```
+
+```text
+Its agent is installed in:
+  slack Acme (01M8Q2K6Z3X9V7B5N1D4F8G0HJ)
+```
+
+## Link a Slack channel to a session
+
+The agent's owner names the session by its address, the workspace by its
+name (or its Slack team id, or the installation's uid), and the channel by
+its **ID**. In Slack, open the channel's details: the ID is at the bottom
+and starts with `C` (or `G` for some private channels). `--name` is a label
+of your own for the session's list of channels; it is not how messages are
+attributed.
+
+```bash
+agent sessions channels add 01M8P53TTBQCWPW690WYN6S5HM:01M8P53TTBQCWPW690WYN6S5HN \
+  --slack Acme --channel C0123ABCD --name general
+```
+
+```text
+Session 01M8P53TTBQCWPW690WYN6S5HM:01M8P53TTBQCWPW690WYN6S5HN is now part of Slack channel #general (C0123ABCD), of slack Acme (01M8Q2K6Z3X9V7B5N1D4F8G0HJ).
+```
+
+In Datalayer's pages the same is done from the session's menu on the agent's
+page: **Channels**, next to **Share**.
+
+It is refused, in a sentence, when:
+
+- you are not the agent's owner (see [Who can add or remove a channel](#who-can-add-or-remove-a-channel));
+- the agent is not installed in that workspace, or the installation does
+  not answer as the session's agent;
+- the Slack channel is already part of another session: remove it there
+  first;
+- the session ended, or runs on your own machine.
+
+## Attribution
+
+Every message that comes from a channel carries who wrote it and where. It
+is shown, and exported, as:
+
+```text
+Ann in Slack channel C0123ABCD
+```
+
+The name is the one Slack shows for that person. The channel is named by
+its ID, as Slack gives it with the message. The label typed when the
+channel was linked is never used here, so nobody can make a message look
+like it came from another channel. On the message, the author is recorded
+as:
+
+```json
+{
+  "kind": "channel",
+  "uid": "channel:5f2c…",
+  "name": "Ann",
+  "handle": null,
+  "emoji": "",
+  "channel": {
+    "kind": "slack",
+    "label": "Slack",
+    "place": "channel",
+    "name": "C0123ABCD",
+    "sigil": ""
+  }
+}
+```
+
+The `uid` is a pseudonym of the Slack member, the same for all their
+messages in that workspace. It is no Datalayer account.
+`agent sessions messages <address>` prints the same line before each of
+their messages.
+
+## What a channel author can and cannot do
+
+Somebody who writes from the Slack channel needs no Datalayer account. In
+the session they are a guest who writes:
+
+| They can | They cannot |
+| --- | --- |
+| Ask the agent, by mentioning @Datalayer in the channel | Resume the session when it is paused: they are told it is paused |
+| Read the agent's answers in the channel | Answer what the agent asked about somebody else's message (an approval waiting for its person) |
+| | Make the agent do something that needs an approval: the call is not made, nobody is asked, and the agent says the session's person or the agent's owner can ask for it in Datalayer |
+| | Have anything remembered: no memory is read or written for them |
+| | Read, rename, fork, export, share or delete the session |
+| | Reach any other session of the agent, or any other route of its runtime |
+
+Guests of the Slack workspace, people from another organization,
+deactivated members, and anybody writing in a Slack Connect or shared
+channel are not let in.
+
+The rules that hold the agent's calls are those of **the account the agent
+runs for**: its tools, its limits, its approvals. The Slack workspace
+changes none of them. The agent is reached only while it runs and within
+its spend limit.
+
+## Who can add or remove a channel
+
+Only **the agent's owner**, on any session of the agent: the account the
+agent runs for, which is also the account that installed @Datalayer in the
+workspace. For an agent that runs for an organization, an administrator of
+that organization.
+
+The person who opened the session and the people it is
+[shared with](./sharing.mdx), at any level, list its channels and change
+nothing: the command answers *Only the agent's owner says which channels
+its sessions are part of.*
+
+A channel stands only while the person who linked it owns the agent. When
+they no longer do, the channel is removed at the next message.
+
+## List a session's channels
+
+```bash
+agent sessions channels 01M8P53TTBQCWPW690WYN6S5HM:01M8P53TTBQCWPW690WYN6S5HN
+```
+
+```text
+Session 01M8P53TTBQCWPW690WYN6S5HM:01M8P53TTBQCWPW690WYN6S5HN is part of:
+  Slack channel #general (C0123ABCD)
+```
+
+## Remove a channel, and uninstalling
+
+```bash
+agent sessions channels rm 01M8P53TTBQCWPW690WYN6S5HM:01M8P53TTBQCWPW690WYN6S5HN slack
+```
+
+```text
+Session 01M8P53TTBQCWPW690WYN6S5HM:01M8P53TTBQCWPW690WYN6S5HN is no longer part of Slack channel #general (C0123ABCD).
+```
+
+From that moment nothing asked in the Slack channel reaches the session. A
+mention of @Datalayer there is then answered the usual way, by the agent the
+workspace chose, for people who connected their own account.
+
+A channel is also removed, at once, when:
+
+- @Datalayer is uninstalled from the Slack workspace, or the installation is
+  removed in **Settings**, **Slack**;
+- the installation no longer answers as the session's agent;
+- the session is deleted, or its deployment is reset;
+- the person who linked it no longer owns the agent.
+
+A message is also refused, without removing the channel, while the owner
+has turned the installation off in that Slack channel, or keeps the agent
+to direct messages there.
+
+## Every command
+
+| Command | What it does |
+| --- | --- |
+| `agent sessions channels <address> [--json]` | The channels the session is part of. Same as `agent sessions channels ls <address>`. |
+| `agent sessions channels <address> --installations [--json]` | The Slack workspaces the session's agent is installed in: what `add` chooses from. Shown to the agent's owner. |
+| `agent sessions channels add <address> --slack <workspace> --channel <channel id> [--name <label>] [--json]` | Make a Slack channel part of the session. By the agent's owner. `<workspace>` is the installation's name, its Slack team id or its uid; `<channel id>` is the channel's ID in Slack (`C…` or `G…`); `<label>` names it in the session's list. |
+| `agent sessions channels rm <address> <channel> [--json]` | Remove a channel from the session. By the agent's owner. `<channel>` is its kind (`slack`), its ID or its label. |
+
+With `--json` each prints what it read or changed:
+
+```bash
+agent sessions channels 01M8P53TTBQCWPW690WYN6S5HM:01M8P53TTBQCWPW690WYN6S5HN --json
+```
+
+```json
+{
+ "address": "01M8P53TTBQCWPW690WYN6S5HM:01M8P53TTBQCWPW690WYN6S5HN",
+ "channels": [
+  {
+   "kind": "slack",
+   "label": "Slack",
+   "place": "channel",
+   "sigil": "#",
+   "host_uid": "01M8Q2K6Z3X9V7B5N1D4F8G0HJ",
+   "place_id": "C0123ABCD",
+   "place_name": "general",
+   "address": "01M8P53TTBQCWPW690WYN6S5HM:01M8P53TTBQCWPW690WYN6S5HN",
+   "declared_by_uid": "…"
+  }
+ ],
+ "may_change": true
+}
+```
+
+Every refusal is a sentence, and the command exits 1 on it. The commands
+need you signed in (`datalayer sign in`).
+
+## The routes
+
+ai-agents keeps which place is part of which session, under
+`/api/ai-agents/v1/agents`:
+
+| Route | What |
+| --- | --- |
+| `GET /sessions/{address}/channels` | The session's `channels`, `may_change` (true for the agent's owner alone), the `kinds` of channel, and the `installations` of its agent (for its owner) |
+| `PUT /sessions/{address}/channels/{kind}` | Declare one: `{ "host_uid": …, "place_id": …, "name": … }` |
+| `DELETE /sessions/{address}/channels/{kind}` | Remove it |
+| `GET /channels` | The channels of the sessions of your agents |

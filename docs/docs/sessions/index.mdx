@@ -305,11 +305,22 @@ scope, and what is remembered in it.
 On Datalayer a session can be shared with people, teams and organizations:
 by the person who opened it, or by the agent's owner — one session at a
 time, or every session of the agent at once. Sharing is done on the agent's
-page; the platform keeps who each session is shared with.
+page or with `agent sessions share`; the platform keeps who each session is
+shared with. [Sharing a session](./sharing.mdx) is the page for whoever
+shares one or is shared one.
+
+- **Within the agent's collaborators, at two levels.** A session is shared
+  only with the people, teams and organizations the agent's owner shares the
+  agent with, at `view` (read) or `execute` (read and write), and never
+  above what the agent gives them: somebody who only sees the agent reads
+  its sessions. The platform computes the level at every check, so a
+  collaborator removed from the agent, or lowered on it, loses what they had
+  at once.
 
 - **Somebody it is shared with sees it in their sessions**: after their own
   in `GET …/agents/{agent_uid}/sessions`, with `shared: true`, who shared it
-  (`shared_by_uid`), whose it is (`owner_uid`) and `joinable: true`; in a
+  (`shared_by_uid`), what they do in it (`shared_level`: `view` or
+  `execute`), whose it is (`owner_uid`) and `joinable: true`; in a
   terminal, `agent sessions ls --shared`.
 - **What they may do**, and nothing else — every other route of the session
   answers them `404`, as for a session that is not theirs:
@@ -318,10 +329,13 @@ page; the platform keeps who each session is shared with.
   | --- | --- |
   | list it, describe it, read its messages | `GET …/sessions`, `GET …/sessions/{s}`, `GET …/sessions/{s}/messages` |
   | export it | `GET …/sessions/{s}/conversation` |
-  | post a turn, **while it is open** | `POST …/sessions/{s}/messages`, AG-UI, a Vercel AI chat |
-  | upload the file that goes with their post | `POST …/agents/{agent}/files` |
-  | interrupt a turn **they posted** | `POST …/sessions/{s}/interrupt` |
   | follow it on the ui socket | `/api/v1/agents/ui` |
+  | **at `execute` only**: post a turn, while it is open | `POST …/sessions/{s}/messages`, AG-UI, a Vercel AI chat |
+  | **at `execute` only**: upload the file that goes with their post | `POST …/agents/{agent}/files` |
+  | **at `execute` only**: interrupt a turn they posted | `POST …/sessions/{s}/interrupt` |
+
+  At `view`, a post, a file or an interrupt is refused `403` with a sentence
+  saying the session is shared with them to read.
 
 - **What they may not do**: rename, fork or delete it; stop it or resume it
   (a paused session is resumed by its person or the agent's owner, never by

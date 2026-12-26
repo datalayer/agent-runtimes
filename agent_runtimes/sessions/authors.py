@@ -51,10 +51,17 @@ def author_of(caller: Any) -> Optional[Dict[str, Any]]:
     -------
     dict or None
         ``{kind, uid, name, handle, emoji}`` for a person signed in, or the machine
-        itself (``local``); ``None`` for anybody else (a visitor, an embed's
-        visitor, a host, a principal): their messages carry no author.
+        itself (``local``); the same with ``channel`` for a place the session
+        declared (`sessions.channels.channel_author`); ``None`` for anybody
+        else (a visitor, an embed's visitor, a host, a principal): their
+        messages carry no author.
     """
     kind = str(getattr(caller, "kind", "") or "")
+    if kind == "channel":
+        # Who wrote in a place the session declared, and where.
+        from agent_runtimes.sessions.channels import channel_author
+
+        return channel_author(caller)
     if kind not in ("person", "local"):
         return None
     return {

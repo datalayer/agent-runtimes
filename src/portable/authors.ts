@@ -10,7 +10,7 @@
  * @module portable/authors
  */
 
-import type { MessageAuthor } from '../types/messages';
+import type { MessageAuthor, MessageAuthorChannel } from '../types/messages';
 
 /**
  * An author as the runtime says it (`{kind, uid, name, handle, emoji}`), or
@@ -23,12 +23,26 @@ export function messageAuthorOf(raw: unknown): MessageAuthor | null {
   }
   const { kind, uid, name, handle, emoji } = raw as Record<string, unknown>;
   if (
-    (kind !== 'person' && kind !== 'local') ||
+    (kind !== 'person' && kind !== 'local' && kind !== 'channel') ||
     typeof uid !== 'string' ||
     !uid ||
     typeof name !== 'string'
   ) {
     return null;
+  }
+  if (kind === 'channel') {
+    // A channel's author is known by where they wrote: without it, nobody.
+    const channel = channelOf((raw as Record<string, unknown>).channel);
+    return channel
+      ? {
+          kind,
+          uid,
+          name: name || 'Somebody',
+          handle: null,
+          emoji: '',
+          channel,
+        }
+      : null;
   }
   return {
     kind,
@@ -37,4 +51,35 @@ export function messageAuthorOf(raw: unknown): MessageAuthor | null {
     handle: typeof handle === 'string' && handle ? handle : null,
     emoji: typeof emoji === 'string' ? emoji.trim() : '',
   };
+}
+
+function channelOf(raw: unknown): MessageAuthorChannel | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return null;
+  }
+  const { kind, label, place, name, sigil } = raw as Record<string, unknown>;
+  if (typeof kind !== 'string' || !kind || typeof name !== 'string' || !name) {
+    return null;
+  }
+  return {
+    kind,
+    label: typeof label === 'string' && label ? label : kind,
+    place: typeof place === 'string' && place ? place : 'channel',
+    name,
+    sigil: typeof sigil === 'string' ? sigil : '',
+  };
+}
+
+/**
+ * How a message from a channel is known: "Ann in Slack channel #general";
+ * `''` for an author that is no channel's.
+ */
+export function channelSaidBy(
+  author: MessageAuthor | null | undefined,
+): string {
+  const channel = author?.kind === 'channel' ? author.channel : undefined;
+  if (!author || !channel) {
+    return '';
+  }
+  return `${author.name} in ${channel.label} ${channel.place} ${channel.sigil}${channel.name}`;
 }
