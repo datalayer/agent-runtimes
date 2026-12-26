@@ -10,7 +10,7 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 ## 1.14.8
 
 - `agent --debug` dumps each model call of an agent run on this machine, in a light gray: before the request, its context (instructions, tools, settings, the earlier messages) and the message being sent; after it, the response received. Two pydantic-ai capabilities do it, `ModelRequestDumpCapability` and `ModelResponseDumpCapability` (`agent_runtimes.capabilities.debug`), built when `AGENT_RUNTIMES_ENABLE_CAPABILITY_DEBUG_DUMP` is set, credentials withheld.
-- The docs workflow keeps the built site as an artifact (`docs-site`).
+- The docs site is published from a laptop (`make deploy` in `docs/`), no longer from CI: the workflow, now *Build docs*, checks that the site builds and keeps what it built as an artifact (`docs-site`).
 
 ## 1.14.7
 
