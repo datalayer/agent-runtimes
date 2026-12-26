@@ -52,7 +52,11 @@ SETTINGS = (draft.OFFLINE_ACCESS_ENV, draft.OPERATOR_SIGNS_OAUTH_ENV)
 
 @pytest.fixture(autouse=True)
 def unset(monkeypatch: pytest.MonkeyPatch) -> None:
-    for setting in (*SETTINGS, draft.COMPANY_TERMS_ENV):
+    for setting in (
+        *SETTINGS,
+        draft.COMPANY_TERMS_ENV,
+        draft.COMPANY_IMPLEMENTATION_FEEDBACK_ENV,
+    ):
         monkeypatch.delenv(setting, raising=False)
 
 
@@ -329,3 +333,53 @@ def test_a_company_at_an_agents_address_links_its_terms_on_each_entry(
     assert {api.terms_of_service() for api in document.apis} == {
         "https://datalayer.ai/terms"
     }
+
+
+# -- implementation feedback at a company served at an agent's address (§3.5) --------------
+
+
+def test_a_company_serves_its_published_version_alone_until_its_host_says(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    published = poppy_protocol_version()
+    assert draft.company_implementation_feedback() is False
+    assert draft.company_protocol_versions(published) == (published,)
+    monkeypatch.setenv(draft.COMPANY_IMPLEMENTATION_FEEDBACK_ENV, "perhaps")
+    with pytest.raises(ValueError, match="true or false"):
+        draft.company_protocol_versions(published)
+    monkeypatch.setenv(draft.COMPANY_IMPLEMENTATION_FEEDBACK_ENV, "true")
+    monkeypatch.setitem(
+        draft._SDK_HAS, draft.COMPANY_IMPLEMENTATION_FEEDBACK_ENV, lambda: False
+    )
+    with pytest.raises(
+        draft.PoppyDraftUnavailable, match="personal-agent-protocol==1.1.0a6"
+    ):
+        draft.company_protocol_versions(published)
+    monkeypatch.setitem(
+        draft._SDK_HAS, draft.COMPANY_IMPLEMENTATION_FEEDBACK_ENV, lambda: True
+    )
+    assert draft.company_protocol_versions(published) == (published, "1.1")
+    assert draft.company_protocol_versions("1.1") == ("1.1",)
+    # The host's own choice wins over its environment.
+    assert draft.company_protocol_versions(published, False) == (published,)
+
+
+@pytest.mark.skipif(
+    not draft.sdk_has_implementation_feedback(),
+    reason="the PAP SDK has no implementation feedback before 1.1.0a6",
+)
+def test_a_company_at_an_agents_address_lists_where_implementation_reports_go_at_1_1(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from agent_runtimes.addresses.poppy import poppy_document
+    from agent_runtimes.tests.test_addresses import COMPANY, Answers, addressed
+
+    plain = poppy_document(addressed(Answers(), COMPANY))
+    assert "implementation_feedback_uri" not in str(plain)
+    assert not plain.get("supported_versions")
+    monkeypatch.setenv(draft.COMPANY_IMPLEMENTATION_FEEDBACK_ENV, "true")
+    document = poppy_document(addressed(Answers(), COMPANY))
+    # `poppy.json` stays the published version's document, and links the 1.1 one.
+    assert document["protocol_version"] == poppy_protocol_version()
+    assert "implementation_feedback_uri" not in document["organization"]
+    assert set(document["supported_versions"]) == {"1.1"}

@@ -592,6 +592,7 @@ def company_config(
     mcp_clients: bool = False,
     consent_page: str | None = None,
     terms: str | None = None,
+    implementation_feedback: bool | None = None,
 ) -> CompanyConfig:
     """What a company publishes at ``domain``, from its agent spec's ``pap.company``:
     what :class:`PoppyCompanyCapability` serves and the ``poppy.json`` of an agent
@@ -618,6 +619,12 @@ def company_config(
     its APIs (PAP draft 1.1 §3.1), linked as ``tos_uri`` on each entry; the host's
     ``AGENT_RUNTIMES_PAP_COMPANY_TERMS`` when not given (:func:`draft.company_terms`), none by
     default.
+
+    ``implementation_feedback``: it also serves PAP draft 1.1, whose document lists
+    ``organization.implementation_feedback_uri``, and takes implementation reports there,
+    outside any Session (§3.5); the host's
+    ``AGENT_RUNTIMES_PAP_COMPANY_IMPLEMENTATION_FEEDBACK`` when not given
+    (:func:`draft.company_protocol_versions`), off by default.
     """
     if mcp_clients and not (consent_page and resource_servers):
         raise ValueError(
@@ -637,7 +644,10 @@ def company_config(
         agent_description=agent_description(name, description),
         # The one PAP version a runtime speaks (the newest its SDK implements): poppy.json
         # is its document and nothing else is served; a request in another is refused.
-        protocol_versions=(poppy_protocol_version(),),
+        # A company that takes implementation reports serves draft 1.1 beside it.
+        protocol_versions=draft.company_protocol_versions(
+            poppy_protocol_version(), implementation_feedback
+        ),
         scopes=scopes,
         # What each allows, published as auth.scopes, and the Maker's hints (§4.4).
         scope_descriptions={
