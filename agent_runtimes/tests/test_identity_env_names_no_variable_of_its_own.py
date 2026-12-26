@@ -11,6 +11,8 @@ sandbox's environment, so a caller picked the variable it wrote
 
 from __future__ import annotations
 
+from typing import Any
+
 from agent_runtimes.context.identities import (
     IDENTITY_ENV,
     IdentityContextManager,
@@ -34,7 +36,7 @@ def test_a_provider_not_listed_names_no_variable_of_its_own() -> None:
 
 
 def test_an_identity_that_is_not_one_is_left_out() -> None:
-    said = [
+    said: list[dict[str, Any]] = [
         {"provider": "github", "accessToken": {"not": "a string"}},
         {"provider": "gitlab"},
         {"accessToken": "nobody's"},

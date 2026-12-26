@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Tuple, cast
 
 import jwt
 import pytest
@@ -133,7 +133,7 @@ def _acts_as(uid: str, session: str = "") -> Dict[str, str]:
             {"agentspec_uid": "agent:notes"},
             Caller(kind="person", uid=uid),
             token(sub=uid),
-            None,
+            cast(Any, None),
             session=session,
         )
     )

@@ -836,6 +836,7 @@ def test_a_woken_session_running_code_keeps_its_run_turn_and_output(
         # A run's end is always recorded, with its status and when it ended (8f5a2f9e).
         end = entries[3]["payload"]
         assert end.pop("ended_at")
+        end.pop("trace_id", None)
         assert end == {"length": 16, "schedule": "tick", "status": "answered"}
         # Every entry says what woke it, as an agent's turn would.
         assert all(entry["woken_by"]["position"] == 1 for entry in entries)
