@@ -132,7 +132,7 @@ class TestWordmark:
         # What it is and where it runs come under the mark.
         assert (
             lines[6].strip()
-            == "Collaborative AI agents for teams · https://datalayer.ai"
+            == "AI agents for teams · https://datalayer.ai"
         )
         assert lines[7].strip() == "~/here"
 
@@ -171,7 +171,7 @@ class TestWordmark:
         at = lines.index("Work with your team in the same agent session")
         assert lines[at + 1] == ""
         assert lines[at + 2] == f"🤖 Agent Runtimes {AGENT_VERSION}"
-        assert lines[0] == "Collaborative AI agents for teams"
+        assert lines[0] == "AI agents for teams"
         assert not any(set(line) & set("╭╮╰╯│") for line in lines)
 
     def test_the_wordmark_is_written_in_one_place(self) -> None:

@@ -111,7 +111,7 @@ def test_the_banner_is_drawn_from_what_is_remembered(
     assert "/context context usage" in drawn and "/ all commands" in drawn
     # No box around it.
     assert not set(drawn) & set("╭╮╰╯│")
-    assert "Collaborative AI agents for teams" in drawn
+    assert "AI agents for teams" in drawn
     # Looked up again behind the start, for the next one.
     assert refreshed == ["key-1"]
 

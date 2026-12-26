@@ -29,7 +29,7 @@ def about_tagline() -> str:
     """The about page's text: what Agent Runtimes is, a blank line, its name and version, then its address."""
     title = escape(agent_heading())
     return (
-        "[bold white]Collaborative AI agents for teams[/bold white]\n"
+        "[bold white]AI agents for teams[/bold white]\n"
         "[dim]Work with your team in the same agent session[/dim]\n"
         "\n"
         f"[bold rgb(26,188,156)]{title}[/bold rgb(26,188,156)]\n"
