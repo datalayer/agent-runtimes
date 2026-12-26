@@ -287,7 +287,7 @@ def draw(
     console: Any, lines: list[str], cwd: str, note: str = "", resuming: str = ""
 ) -> None:
     """Draw the welcome, with no box around it: the mark with, beside it, the
-    title on its second row and the greeting on its last; under the mark what Datalayer is
+    greeting on its second row and the title on its last; under the mark what Datalayer is
     and the folder; then the slash commands on one line; then ``note`` (how to
     sign in, to a reader signed out).
 
@@ -320,21 +320,21 @@ def draw(
         "https://datalayer.ai",
         style=primary + Style(underline=True, link="https://datalayer.ai"),
     )
-    # Beside the mark two rows only, a row apart: the title, then the greeting on
+    # Beside the mark two rows only, a row apart: the greeting, then the title on
     # the mark's last row. What it is and where it runs come under the mark.
     blank = Text("")
     rows = [
         blank,
         Text(
-            agent_heading(by=True),
-            style=primary + Style(bold=True),
+            " ".join(lines),
+            style=white + Style(bold=True),
             no_wrap=True,
             overflow="ellipsis",
         ),
         blank,
         Text(
-            " ".join(lines),
-            style=white + Style(bold=True),
+            agent_heading(by=True),
+            style=primary + Style(bold=True),
             no_wrap=True,
             overflow="ellipsis",
         ),

@@ -121,14 +121,14 @@ class TestWordmark:
         console = Console(file=out, width=120, color_system=None)
         draw(console, ["Welcome!"], "~/here")
         lines = out.getvalue().splitlines()
-        # No box: the title is the first line said, beside the mark's second row,
-        # written as the library's name; the greeting a row below it, beside the
-        # mark's last row.
+        # No box: the greeting beside the mark's second row, the title (written as
+        # the library's name) a row below it, beside the mark's last row.
         assert lines[0].strip() == ""
         assert lines[1].strip() == "▄▄▄▄▄▄"
-        assert f"Agent Runtimes {AGENT_VERSION} by Datalayer" in lines[2]
+        assert "Welcome!" in lines[2]
         assert lines[3].strip() == "▄▄▄▄▄▄"
-        assert lines[4].startswith("  ▀    ▀") and "Welcome!" in lines[4]
+        assert lines[4].startswith("  ▀    ▀")
+        assert f"Agent Runtimes {AGENT_VERSION} by Datalayer" in lines[4]
         # What it is and where it runs come under the mark.
         assert (
             lines[6].strip()
