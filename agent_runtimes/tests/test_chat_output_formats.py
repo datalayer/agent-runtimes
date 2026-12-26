@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 from datetime import date, timedelta
 from typing import Any
 
@@ -346,9 +347,13 @@ def test_agent_output_refuses_an_unknown_format_and_a_query_before_anything_star
 
     from agent_runtimes.chat.cli import app
 
+    def said(output: str) -> str:
+        # As read: without the colours CI forces, nor the error panel's borders.
+        return " ".join(re.sub(r"\x1b\[[0-9;]*m", "", output).replace("│", " ").split())
+
     refused = CliRunner().invoke(app, ["-o", "xml"])
     assert refused.exit_code == 2
-    assert "There is no output format 'xml'" in " ".join(refused.output.split())
+    assert "There is no output format 'xml'" in said(refused.output)
     query = CliRunner().invoke(app, ["--output", "json", "hello"])
     assert query.exit_code == 2
-    assert "give the line with --prompt" in " ".join(query.output.split())
+    assert "give the line with --prompt" in said(query.output)

@@ -13,6 +13,7 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 - `agent --output` (`-o`) and `/output <format>` say how the answers are written: `markdown` (drawn; the default on a terminal), `plain` (the text as it comes; the default when standard output is not a terminal), `json` (each turn as one JSON object per line: the message, the text, each tool call with its arguments and result, the displays, the usage, the error) or `yaml` (the same object, one YAML document per turn). With `json` and `yaml`, progress goes to standard error and standard output carries the turns alone. An unknown format is refused in a sentence; with a query given as arguments `--output` is refused (`--prompt` takes it). `agent_runtimes.chat.output`.
 - `agent about` says the package's name and version after its tagline, a blank line before it; the commands an agent left running are listed with their legends in teal italic.
 - The tagline reads *AI agents for teams* (`agent about`, the welcome screen, the Jupyter server, the disclaimer banner).
+- `agent sessions resume`, `messages`, `show` and `join` reach a paused session whose runtime is gone (its agent redeployed or relaunched onto another) at the owner's running runtime of the same agent and deployment, as the web's Resume does; they said the session was on a runtime not theirs.
 
 ## 1.14.8
 

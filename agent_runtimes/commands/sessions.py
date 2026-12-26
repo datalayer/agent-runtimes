@@ -262,7 +262,13 @@ def _session_runtime_base(
     except RuntimeNotRunning:
         raise
     except SessionsRefused:
-        base = _shared_address_of(token, str(found.get("deployment_uid") or ""))
+        # Its runtime is gone (the agent relaunched or redeployed onto another):
+        # a runtime of yours that runs the same agent holds it now, as the web's
+        # Resume finds it; else the address of an agent shared with you.
+        deployment_uid = str(found.get("deployment_uid") or "")
+        base = _running_runtime_of_agent(
+            token, address.partition(":")[0], deployment_uid
+        ) or _shared_address_of(token, deployment_uid)
         if not base:
             raise SessionsRefused(
                 f"Session {address} is {found.get('state') or 'kept'} on Datalayer, on a runtime "
@@ -322,6 +328,46 @@ def place_of_address(
             f"and act on it there, or on its page at {WEB_SESSIONS}."
         ) from None
     return runtime_place(base, parsed.agent_uid, token)
+
+
+def _running_runtime_of_agent(token: str, agent_uid: str, deployment_uid: str) -> str:
+    """Where a running runtime of yours that runs the agent ``agent_uid`` for
+    the deployment ``deployment_uid`` (``""``: a runtime of no deployment)
+    serves its routes, or ``""`` when none of yours does (or they cannot be
+    listed): ``GET /api/runtimes/v1/runtimes``, the first with an address.
+    """
+    import logging
+
+    from agent_runtimes.client.agent_client import (
+        AgentClient,
+        build_agent_runtimes_base_url,
+    )
+
+    wanted = agent_uid.strip().upper()
+    if not wanted:
+        return ""
+    said_by_client = logging.getLogger("agent_runtimes.runtimes.client")
+    level = said_by_client.level
+    said_by_client.setLevel(logging.CRITICAL)
+    try:
+        answer = AgentClient(api_key=token).runtimes.list()
+    except Exception:  # noqa: BLE001 - none found is what is said
+        return ""
+    finally:
+        said_by_client.setLevel(level)
+    if not isinstance(answer, dict) or not answer.get("success", True):
+        return ""
+    for record in answer.get("runtimes") or []:
+        if not isinstance(record, dict):
+            continue
+        ingress = str(record.get("ingress") or "").strip()
+        if (
+            ingress
+            and str(record.get("agent_uid") or "").upper() == wanted
+            and str(record.get("deployment_uid") or "") == deployment_uid
+        ):
+            return build_agent_runtimes_base_url(ingress).rstrip("/")
+    return ""
 
 
 def _shared_address_of(token: str, deployment_uid: str) -> str:

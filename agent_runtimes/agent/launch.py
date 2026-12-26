@@ -2221,7 +2221,8 @@ def _styled() -> bool:
 def command_line(command: str, what: str = "") -> str:
     """A command to type, on its own indented line: bold on a terminal, and
     what it does after it, as its legend, in the house teal and italic at the
-    normal weight, so the eye goes to the command first."""
+    normal weight, so the eye goes to the command first.
+    """
     legend = f"   {what}" if what else ""
     if _styled():
         if what:
