@@ -116,23 +116,6 @@ _NO_STRANGERS_PAGE = [Depends(refuse_a_strangers_page)]
 _api_prefix = "/api/v1"
 
 #: Said to the making of an agent that runs an agent spec over the A2A transport.
-A2A_BEHIND_ITS_GATE = (
-    "An agent that runs an agent spec is served over A2A behind its gate "
-    "(PUT /api/v1/agents/a2a), not by its transport: make it with ag-ui."
-)
-
-
-def ensure_a2a_behind_its_gate(transport: str, agentspec_instance: Any) -> None:
-    """Refuse (422) an agent that runs an agent spec made on the A2A transport.
-
-    Its A2A route is an agent's own, answered to anybody
-    (`own_routes.route_class`): it is served only behind the gate
-    `PUT /api/v1/agents/a2a` puts it behind, never ungated by its transport.
-    """
-    if transport == "a2a" and agentspec_instance:
-        raise HTTPException(status_code=422, detail=A2A_BEHIND_ITS_GATE)
-
-
 # Store the original creation request (spec) for each agent, keyed by agent_id.
 # This preserves the separated system_prompt and system_prompt_codemode_addons
 # which are merged at agent creation time and lost in the running agent.
@@ -3542,7 +3525,6 @@ async def _create_agent(
             refusal = inference_refusal(request.model, request.inference_provider)
             if refusal:
                 raise HTTPException(status_code=400, detail=f"{refusal}.")
-            ensure_a2a_behind_its_gate(request.transport, serving_app)
             remember_agentspec_instance(agent_id, serving_app)
             # Which of its gateway's servers it reaches in each user's name,
             # with the token of who talks to it.

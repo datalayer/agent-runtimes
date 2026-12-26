@@ -11,12 +11,14 @@ everybody else (and ``builtinTools``, ``identities`` likewise).
 
 from __future__ import annotations
 
+from typing import Any, Dict
+
 import pytest
 
 from agent_runtimes.agents.callers import Caller
 from agent_runtimes.agents.sessions import VISITORS_RUN_KEYS, run_body_of
 
-BODY = {
+BODY: Dict[str, Any] = {
     "threadId": "T",
     "runId": "R",
     "state": None,

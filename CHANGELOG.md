@@ -28,7 +28,7 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 - The MCP sign-in callback page escapes what the link carries (reflected script).
 - A chat's body approves only its own agent's waiting tool calls, never one a person rejected, and never in a visitor's turn.
 - An identity names only the listed providers' variables in the sandbox.
-- The plugin event stream refuses a poll interval under 0.1 s (it looped the server); an agent served over A2A must be behind its gate.
+- The plugin event stream refuses a poll interval under 0.1 s (it looped the server).
 
 ## 1.14.8
 

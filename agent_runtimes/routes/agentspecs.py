@@ -1465,21 +1465,27 @@ NOT_THE_AGENTS_RUNTIME = (
 )
 
 
-async def _owns_this_runtime(caller: Caller, bearer: str) -> bool:
-    """Whether a verified person is the account this runtime is assigned to.
+async def _another_owns_this_runtime(caller: Caller, bearer: str) -> bool:
+    """Whether this runtime is assigned to an account other than the caller's.
 
     As the lock reads it (`callers.runtime_owner_uid`; on an Agent Substrate
     actor nobody named an owner to, IAM's reservation, asked with the
-    person's own token). A runtime that is nobody's yet is nobody's here.
+    person's own token, refused when IAM is not reached). A runtime on
+    Datalayer is told whose it is when it is assigned; one no account was
+    named to and that is no actor (a runtime on the person's own machine) is
+    nobody else's.
     """
     from agent_runtimes.agents.callers import owner_by_reservation, runtime_owner_uid
 
-    if not caller.uid:
-        return False
     owner = runtime_owner_uid()
-    if not owner and bearer:
-        owner, _ = await owner_by_reservation(caller.uid, bearer)
-    return bool(owner) and owner == caller.uid
+    if owner:
+        return owner != caller.uid
+    if not caller.uid:
+        return True
+    owner, why = await owner_by_reservation(caller.uid, bearer)
+    # An actor IAM says is another account's, or that IAM could not tell of,
+    # is refused; only a runtime no account is named for is nobody else's.
+    return not owner and why != "owner-unknown"
 
 
 async def _acts_as(
@@ -1599,7 +1605,7 @@ async def _acts_as(
             # their own on it is its runtime's owner's alone: it runs in the
             # owner's sandbox, with the owner's connections. Somebody a
             # session of it is shared with joins that session (``session``).
-            if not session and not await _owns_this_runtime(caller, bearer):
+            if not session and await _another_owns_this_runtime(caller, bearer):
                 raise HTTPException(status_code=403, detail=NOT_THE_AGENTS_RUNTIME)
             return {"kind": "person", "uid": caller.uid}
         if caller.kind == "person":

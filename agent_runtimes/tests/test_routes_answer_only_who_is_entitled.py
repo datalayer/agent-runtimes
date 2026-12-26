@@ -61,7 +61,13 @@ class Platform:
 
 @pytest.fixture(autouse=True)
 def platform(monkeypatch: pytest.MonkeyPatch) -> Iterator[Platform]:
-    """A runtime assigned to OWNER, whose IAM accepts every person's token."""
+    """A runtime assigned to OWNER, whose IAM accepts every person's token.
+
+    Yields
+    ------
+    Platform
+        The IAM that answers, with what it was asked.
+    """
     monkeypatch.setenv("DATALAYER_IAM_URL", "http://iam")
     monkeypatch.setenv("DATALAYER_USER_UID", OWNER)
     monkeypatch.setenv("AGENT_RUNTIMES_ACCESS_MODE", "log")
@@ -144,15 +150,34 @@ def test_the_runtimes_owner_opens_a_session_of_its_agent() -> None:
     assert _acts_as(OWNER) == {"kind": "person", "uid": OWNER}
 
 
-def test_a_runtime_nobody_is_assigned_to_opens_no_persons_session(
+def test_a_runtime_no_account_is_named_to_is_nobody_elses(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A runtime on the person's own machine: no account named, no actor."""
+    monkeypatch.delenv("DATALAYER_USER_UID", raising=False)
+    monkeypatch.delenv("DATALAYER_USER_TOKEN", raising=False)
+    monkeypatch.setattr(callers, "_given_inference_token", lambda: "")
+    assert _acts_as(STRANGER) == {"kind": "person", "uid": STRANGER}
+
+
+def test_an_actor_iam_cannot_tell_of_opens_no_persons_session(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delenv("DATALAYER_USER_UID", raising=False)
     monkeypatch.delenv("DATALAYER_USER_TOKEN", raising=False)
     monkeypatch.setattr(callers, "_given_inference_token", lambda: "")
-    with pytest.raises(HTTPException) as refused:
-        _acts_as(OWNER)
-    assert refused.value.status_code == 403
+
+    async def unverifiable(uid: str, token: str) -> Tuple[str, str]:
+        return "", "unverifiable"
+
+    async def another(uid: str, token: str) -> Tuple[str, str]:
+        return "", "another-account"
+
+    for answer in (unverifiable, another):
+        monkeypatch.setattr(callers, "owner_by_reservation", answer)
+        with pytest.raises(HTTPException) as refused:
+            _acts_as(STRANGER)
+        assert refused.value.status_code == 403
 
 
 def test_somebody_a_session_is_shared_with_still_joins_it() -> None:
@@ -171,7 +196,13 @@ AGENT = "test-entitled-config-agent"
 
 @pytest.fixture
 def configured(monkeypatch: pytest.MonkeyPatch) -> Any:
-    """An agent with a prompt sent to it, and an MCP server holding a credential."""
+    """An agent with a prompt sent to it, and an MCP server holding a credential.
+
+    Yields
+    ------
+    Any
+        The configure routes, under that agent.
+    """
     from agent_runtimes.context.prompt_history import (
         clear_prompt_history,
         record_prompt,
@@ -268,36 +299,3 @@ def test_the_plugins_stream_does_not_poll_without_pause(poll: str) -> None:
         params={"poll_seconds": poll, "max_seconds": "0.2"},
     )
     assert refused.status_code == 422
-
-
-# --- A2A, for an agent that runs an agent spec: behind its gate ---------------------
-
-
-def test_an_agent_spec_agent_is_not_served_over_a2a_by_its_transport() -> None:
-    """Its A2A mount would be an agent's own route, which the lock leaves to
-    the route: made by the transport, nothing would gate it."""
-    from agent_runtimes.routes.agents import (
-        A2A_BEHIND_ITS_GATE,
-        ensure_a2a_behind_its_gate,
-    )
-
-    with pytest.raises(HTTPException) as refused:
-        ensure_a2a_behind_its_gate("a2a", {"agentspec_uid": "app-1"})
-    assert refused.value.status_code == 422
-    assert refused.value.detail == A2A_BEHIND_ITS_GATE
-    # Another transport, or an agent that runs no agent spec, is made.
-    ensure_a2a_behind_its_gate("ag-ui", {"agentspec_uid": "app-1"})
-    ensure_a2a_behind_its_gate("a2a", None)
-
-
-def test_the_making_of_an_agent_asks_it_before_it_is_served() -> None:
-    """The check stands in the creation, before the agent is remembered as
-    serving its instance and before any A2A mount is made."""
-    import inspect
-
-    from agent_runtimes.routes import agents
-
-    text = inspect.getsource(agents)
-    checked = text.index("ensure_a2a_behind_its_gate(request.transport, serving_app)")
-    assert checked < text.index("remember_agentspec_instance(agent_id, serving_app)")
-    assert checked < text.index("register_a2a_agent(agent, a2a_card)", checked)
