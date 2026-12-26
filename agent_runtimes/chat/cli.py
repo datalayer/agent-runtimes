@@ -1946,7 +1946,15 @@ def main_callback(
         )
     joined = ""
     if paused is not None:
+        # Under the welcome, which named the session by its address: what it is.
+        from rich.console import Console as _Console
+
         from agent_runtimes.agent.paused import resume_plan
+
+        from .welcome import say_session, stop_waiting
+
+        stop_waiting()
+        say_session(_Console(), paused)
 
         plan = resume_plan(paused)
         # Open on a runtime that still runs it: joined there, nothing launched.

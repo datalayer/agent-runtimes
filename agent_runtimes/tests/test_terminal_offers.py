@@ -121,9 +121,42 @@ class TestWordmark:
         console = Console(file=out, width=120, color_system=None)
         draw(console, ["Welcome!"], "~/here")
         lines = out.getvalue().splitlines()
-        # No box: the title is the first line said, beside the mark, written as the library's name.
+        # No box: the title is the first line said, beside the mark's middle (two
+        # lines beside it, the title and the greeting), written as the library's name.
         assert lines[0].strip() == ""
-        assert f"Agent Runtimes {AGENT_VERSION} by Datalayer" in lines[1]
+        assert lines[1].strip() == "▄▄▄▄▄▄"
+        assert f"Agent Runtimes {AGENT_VERSION} by Datalayer" in lines[2]
+        assert "Welcome!" in lines[3]
+        assert lines[4].strip() == "▀    ▀"
+        # What it is and where it runs come under the mark.
+        assert (
+            lines[6].strip()
+            == "Collaborative AI agents for teams · https://datalayer.ai"
+        )
+        assert lines[7].strip() == "~/here"
+
+        # Going on with a session: the line under the mark says which, in place of what Datalayer is.
+        out = StringIO()
+        draw(
+            Console(file=out, width=120, color_system=None),
+            ["Welcome!"],
+            "~/here",
+            "",
+            "01MAEJFMZ6YVEHK2002G189BVZ:01MAEJVXP47T85SPFMJAQX1EM3",
+        )
+        resumed = out.getvalue().splitlines()
+        assert resumed[6].strip() == "↻ Resuming session …QX1EM3 of agent …189BVZ"
+        assert "Collaborative AI agents" not in out.getvalue()
+        out = StringIO()
+        draw(
+            Console(file=out, width=120, color_system=None),
+            ["Welcome!"],
+            "~/here",
+            "",
+            "01MAEJFMZ6YVEHK2002G189BVZ",
+        )
+        assert "↻ Opening a new session on agent …189BVZ" in out.getvalue()
+        lines = out.getvalue().splitlines()
         assert "AGENT RUNTIMES" not in out.getvalue()
         assert not any(set(line) & set("╭╮╰╯│─") for line in lines)
 
@@ -291,3 +324,49 @@ def test_the_easter_eggs_say_they_are_eggs() -> None:
     assert {"egg-matrix", "egg-gif"} <= RUNS_WITHOUT_RUNTIME
     assert not {"matrix", "gif"} & RUNS_WITHOUT_RUNTIME
     assert not (CHAT_DIR / "commands" / "rain.py").exists()
+
+
+class TestResumedSession:
+    def test_the_word_after_resume_is_what_is_gone_on_with(self) -> None:
+        from agent_runtimes.chat.welcome import resuming_of
+
+        assert resuming_of(["--cloud", "--resume", "A:B"]) == "A:B"
+        assert resuming_of(["--resume=A:B"]) == "A:B"
+        # The picker (`--resume` with nothing after it) and a plain start resume nothing.
+        assert resuming_of(["--resume", ""]) == ""
+        assert resuming_of(["--local"]) == ""
+
+    def test_the_session_is_said_on_one_line_once_read(self) -> None:
+        from datetime import datetime, timedelta, timezone
+        from io import StringIO
+
+        from rich.console import Console
+
+        from agent_runtimes.agent.paused import Paused
+        from agent_runtimes.chat.welcome import say_session, session_card
+
+        now = datetime.now(timezone.utc)
+        row = Paused(
+            uid="01S",
+            kind="agent",
+            agent="bills-reviewer",
+            title="les sociétés\nsont disponibles ?",
+            where="cloud",
+            started_at=(now - timedelta(hours=4)).isoformat(),
+            turns=1,
+            agentspec_name="Bills Reviewer",
+            state="open",
+        )
+        assert [said for said, _ in session_card(row, now)] == [
+            "les sociétés sont disponibles ?",
+            "open",
+            "4h",
+            "1 turn",
+            "Bills Reviewer",
+            "on Datalayer",
+        ]
+        out = StringIO()
+        say_session(Console(file=out, width=120, color_system=None), row)
+        assert out.getvalue().splitlines()[0].strip() == (
+            "● les sociétés sont disponibles ? · open · 4h · 1 turn · Bills Reviewer · on Datalayer"
+        )
