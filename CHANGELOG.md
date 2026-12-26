@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.5
+
+- 1.14.4 as released: its tag did not publish (the new policy and channels commands loaded the agent and its model library when the command groups register). `agent_runtimes.agents` loads each of its names when first asked for, and `commands/session_channels.py` imports the cloud sessions where it reads them. Nothing else changed.
+
 ## 1.14.4
 
 - Session sharing has levels and stays inside the agent's own sharing. A session is shared at `view` (list it, read it, follow it live, export it) or `execute` (also post, upload with a post, interrupt or answer their own turn); only the agent's collaborators can be named, never above their level on the agent, and that is checked again at every read and post; a public agent's sessions can be shared with anybody. A write at `view` is refused with 403 `SHARED_TO_READ`. Shares made before levels are read as shared with nobody. Rows carry `shared_level`.

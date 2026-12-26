@@ -29,8 +29,6 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 import typer
 from typer.core import TyperGroup
 
-from agent_runtimes.agent import cloud_sessions
-
 #: What a Slack channel's id looks like: what Slack's channel details show.
 SLACK_CHANNEL_ID = re.compile(r"^[CG][A-Z0-9]{2,32}$")
 
@@ -94,6 +92,8 @@ async def session_channels(
         The sentence of ai-agents when it refuses, or no answer.
     """
     import httpx
+
+    from agent_runtimes.agent import cloud_sessions
 
     if not token:
         raise cloud_sessions.CloudSessionsRefused(
