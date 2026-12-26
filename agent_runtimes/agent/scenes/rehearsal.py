@@ -173,6 +173,22 @@ def line_fits(
     return True
 
 
+#: How many lines of the transcript a shape that does not fit quotes, and how much of each.
+WENT_ON_LINES = 12
+WENT_ON_CHARACTERS = 160
+
+
+def _line_shown(line: TranscriptLine) -> str:
+    """A line as a difference quotes it: cut to its start, an answer with what it came with."""
+    text = " ".join(line_text(line).split())
+    cut = text[:WENT_ON_CHARACTERS].rstrip()
+    shown = cut + ("…" if len(text) > len(cut) else "")
+    surfaces = [kind for kind in line.shows if kind != "words"]
+    if line.kind == SAID and surfaces:
+        shown += f" (with {', '.join(surfaces)})"
+    return shown
+
+
 def shape_differences(
     expected: Sequence[Expected],
     lines: Sequence[TranscriptLine],
@@ -190,11 +206,11 @@ def shape_differences(
                 break
         if found is None:
             after = f" after “{previous.text}”" if previous else ""
-            rest = [line_text(line) for line in lines[cursor:]]
+            rest = [_line_shown(line) for line in lines[cursor:]]
             went_on = (
                 "; the transcript went on: "
-                + "; ".join(f"“{text}”" for text in rest[:3])
-                + ("…" if len(rest) > 3 else "")
+                + "; ".join(f"“{text}”" for text in rest[:WENT_ON_LINES])
+                + ("…" if len(rest) > WENT_ON_LINES else "")
                 if rest
                 else "; the transcript ended there"
             )
@@ -237,6 +253,10 @@ def answer_differences(
         differences.append(
             "It did not say " + ", ".join(f"“{word}”" for word in missing) + "."
         )
+        # What it said instead: the verdict is read where the transcript is not kept.
+        from agent_runtimes.agent.stages.benchmark import answer_quoted
+
+        differences.append(answer_quoted(answer))
     present = [word for word in must_not_say if claims(said, word)]
     if present:
         differences.append(

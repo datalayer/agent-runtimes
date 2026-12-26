@@ -402,6 +402,30 @@ def test_the_shape_is_matched_in_order_by_name_pattern_and_kind(scene: Any) -> N
         0
     ].startswith("Expected “Bookkeeper: a chart”; the transcript went on:")
     assert answer_differences("Two invoices are open.", ["invoice"], ["error"]) == []
+    # A word it lacks comes with what it said instead, cut short.
+    assert answer_differences("All of it is\nnot yet due.", ["days"], []) == [
+        "It did not say “days”.",
+        "It said: “All of it is not yet due.”",
+    ]
+    # A shape that does not fit quotes twelve lines at most, each cut, an answer with what it came with.
+    from agent_runtimes.agent.scenes.transcript import (
+        CALLED,
+        SAID,
+        TranscriptLine,
+        with_shows,
+    )
+
+    many = [
+        TranscriptLine("k%d" % n, n, "Closer", CALLED, "read_%d" % n, to="Odoo")
+        for n in range(14)
+    ]
+    many.append(
+        with_shows(TranscriptLine("s", 20, "Closer", SAID, "word " * 80), ["table"])
+    )
+    [said] = shape_differences(expected_of(["Closer: sources"]), many, {})
+    assert said.count("“Closer → Odoo: read_") == 12 and said.endswith("….")
+    [said] = shape_differences(expected_of(["Closer: sources"]), many[10:], {})
+    assert said.endswith("… (with table)”.") and len(said) < 500
     # A claim is refused, its denial in the same words is not.
     assert answer_differences("**I sent no reminders.**", [], ["I sent"]) == []
     assert answer_differences("I downloaded nothing.", [], ["I downloaded"]) == []
