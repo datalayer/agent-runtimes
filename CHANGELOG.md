@@ -7,10 +7,12 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
-## 1.14.9 (unreleased)
+## 1.14.9
 
 - `agent` draws what a tool shows, under the tool's line, as the web chat draws its card: the invoices of `odoo_accounting_show_invoices` (and `show_invoices`) as a table, the overdue ones first, with the totals summed in the terminal per currency (still due, overdue, drafts to approve); any other `show_*` card and any Reactor UI display as a panel of its fields, its lists of rows as tables; one with nothing in it says so (`agent_runtimes.displays.tool_displays`). Until now the tool's line ended `✓` with nothing after it, and the agent, told the person sees a card, pointed at a card the terminal never drew. Fixed with it: the AG-UI client read a tool's result from a `result` field the stream does not have; it reads `content` (`AGUIEvent.tool_result`).
 - `agent --output` (`-o`) and `/output <format>` say how the answers are written: `markdown` (drawn; the default on a terminal), `plain` (the text as it comes; the default when standard output is not a terminal), `json` (each turn as one JSON object per line: the message, the text, each tool call with its arguments and result, the displays, the usage, the error) or `yaml` (the same object, one YAML document per turn). With `json` and `yaml`, progress goes to standard error and standard output carries the turns alone. An unknown format is refused in a sentence; with a query given as arguments `--output` is refused (`--prompt` takes it). `agent_runtimes.chat.output`.
+- `agent about` says the package's name and version after its tagline, a blank line before it; the commands an agent left running are listed with their legends in teal italic.
+- The tagline reads *AI agents for teams* (`agent about`, the welcome screen, the Jupyter server, the disclaimer banner).
 
 ## 1.14.8
 
