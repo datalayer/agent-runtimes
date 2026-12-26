@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.7
+
+- 1.14.6 as released: its tag did not publish. fasta2a 2.1.2 logs an exception a task did not handle with its traceback, and an A2A task's failure could quote a credential there (a gateway's refusal naming the bearer it was sent): what fasta2a's worker logs has its credentials withheld (`transports/a2a.py`), as this runtime's own line already had.
+
 ## 1.14.6
 
 - CLI: somebody a session is shared with reads it and writes in it (`agent sessions messages`, `agent sessions join`) through the agent's own address. The command looked for the session's runtime, which only its owner reads, and answered *Runtime … could not be read*.
