@@ -166,10 +166,11 @@ class TestWordmark:
             _about_panel(Text.from_markup(about_tagline()))
         )
         lines = out.getvalue().splitlines()
-        # The about page has no box: its name and version come right after
-        # "Work with your team in the same agent session", at the left.
+        # The about page has no box: its name and version come after
+        # "Work with your team in the same agent session" and a blank line.
         at = lines.index("Work with your team in the same agent session")
-        assert lines[at + 1] == f"🤖 Agent Runtimes {AGENT_VERSION}"
+        assert lines[at + 1] == ""
+        assert lines[at + 2] == f"🤖 Agent Runtimes {AGENT_VERSION}"
         assert lines[0] == "Collaborative AI agents for teams"
         assert not any(set(line) & set("╭╮╰╯│") for line in lines)
 
