@@ -5,11 +5,19 @@
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Any, List
 
 import pytest
 from pydantic_ai import Agent
-from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
+from pydantic_ai.capabilities import AbstractCapability
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelResponse,
+    TextPart,
+    ToolCallPart,
+    UserPromptPart,
+)
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from agent_runtimes.capabilities.debug import (
@@ -19,8 +27,10 @@ from agent_runtimes.capabilities.debug import (
     ModelResponseDumpCapability,
     build_debug_dump_capabilities,
     subtle,
+    with_debug_dump,
 )
 from agent_runtimes.capabilities.factory import build_capabilities_from_agent_spec
+from agent_runtimes.guardrails.credentials import hold, release
 
 
 def _model(messages: List[ModelMessage], info: AgentInfo) -> ModelResponse:
@@ -116,3 +126,124 @@ def test_a_dump_is_light_gray_on_a_terminal_and_plain_elsewhere(
     assert lines == [f"{SUBTLE}one\033[0m", f"{SUBTLE}two\033[0m"]
     monkeypatch.setenv("NO_COLOR", "1")
     assert subtle("one", True) == "one"
+
+
+def test_a_credential_json_would_escape_or_indentation_would_break_is_withheld() -> (
+    None
+):
+    quoted = 'pa"ss\\word-9f3k2m7x1q8z'
+    lines = "-----BEGIN KEY-----\nabc123def456ghi789\n-----END KEY-----"
+    hold(quoted)
+    hold(lines)
+    try:
+
+        def model(messages: List[ModelMessage], info: AgentInfo) -> ModelResponse:
+            if len(messages) == 1:
+                return ModelResponse(
+                    parts=[ToolCallPart("sign_in", {"secret": quoted, "to": ["x"]})]
+                )
+            return ModelResponse(parts=[TextPart(f"The key is\n{lines}")])
+
+        said: List[str] = []
+        agent = Agent(
+            FunctionModel(model),
+            capabilities=[
+                ModelRequestDumpCapability(sink=said.append),
+                ModelResponseDumpCapability(sink=said.append),
+            ],
+        )
+
+        @agent.tool_plain
+        def sign_in(secret: str, to: List[str]) -> str:
+            return "done"
+
+        agent.run_sync(f"Sign in with\n{lines}")
+        told = "\n".join(said)
+        assert "tool-call sign_in" in told
+        for piece in ("9f3k2m7x1q8z", "abc123def456ghi789", "BEGIN KEY"):
+            assert piece not in told
+    finally:
+        release(quoted)
+        release(lines)
+
+
+@dataclasses.dataclass
+class _Steered(AbstractCapability[Any]):
+    """Adds a part to the request, as what is steered into a run is added."""
+
+    async def before_model_request(self, ctx: Any, request_context: Any) -> Any:
+        messages = list(request_context.messages)
+        messages[-1] = dataclasses.replace(
+            messages[-1],
+            parts=[
+                *messages[-1].parts,
+                UserPromptPart(content="Steered: count pencils"),
+            ],
+        )
+        return dataclasses.replace(request_context, messages=messages)
+
+
+def test_a_runs_own_dumps_say_the_request_as_sent_and_the_agents_stay_silent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(DEBUG_DUMP_ENV, "1")
+    agents: List[str] = []
+    runs: List[str] = []
+    agent = Agent(
+        FunctionModel(lambda messages, info: ModelResponse(parts=[TextPart("ok")])),
+        capabilities=[
+            ModelRequestDumpCapability(sink=agents.append),
+            ModelResponseDumpCapability(sink=agents.append),
+        ],
+    )
+    own = with_debug_dump([_Steered()])
+    assert [type(capability) for capability in own[1:]] == [
+        ModelRequestDumpCapability,
+        ModelResponseDumpCapability,
+    ]
+    for capability in own[1:]:
+        capability.sink = runs.append
+    agent.run_sync("How many pens?", capabilities=own)
+    # Once each, by the run's own, after what was steered was added.
+    assert agents == []
+    assert len(runs) == 2
+    assert "Steered: count pencils" in runs[0].split("message being sent")[1]
+    # A run without capabilities of its own: the agent's write.
+    agent.run_sync("How many pens?")
+    assert len(agents) == 2 and len(runs) == 2
+
+
+def test_the_inner_agents_dump_their_model_calls_too(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from agent_runtimes.subagents.capability import _build_subagent_capabilities
+
+    kinds = (ModelRequestDumpCapability, ModelResponseDumpCapability)
+    monkeypatch.delenv(DEBUG_DUMP_ENV, raising=False)
+    assert not any(isinstance(c, kinds) for c in _build_subagent_capabilities("test"))
+    monkeypatch.setenv(DEBUG_DUMP_ENV, "1")
+    built = _build_subagent_capabilities("test")
+    assert [type(c) for c in built[-2:]] == list(kinds)
+    # The compaction's summary agent is made with them, and named.
+    import inspect
+
+    from agent_runtimes.compaction import capability as compaction
+
+    source = inspect.getsource(compaction)
+    assert "capabilities=build_debug_dump_capabilities()" in source
+    assert 'name="compaction"' in source
+
+
+def test_an_inner_agents_dump_says_its_name() -> None:
+    said: List[str] = []
+    agent = Agent(
+        FunctionModel(lambda messages, info: ModelResponse(parts=[TextPart("ok")])),
+        name="compaction",
+        capabilities=[
+            ModelRequestDumpCapability(sink=said.append),
+            ModelResponseDumpCapability(sink=said.append),
+        ],
+    )
+    agent.run_sync("Summarize")
+    assert "compaction · step 1 · request to" in said[0]
+    assert "compaction · step 1 · response of" in said[1]

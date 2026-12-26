@@ -14,7 +14,10 @@ Two capabilities, one per side of a model call:
 Both write to the runtime's standard error, credentials withheld
 (`redact`), and are built only when `DEBUG_DUMP_ENV` is set: `agent --debug`
 sets it for the runtime it starts on this machine. They are placed last, so
-the request dumped is the one sent, after every other capability changed it.
+the request dumped is the one sent, after every other capability changed it:
+last among an agent's capabilities, and last again among a run's own when it
+has some (`with_debug_dump`), where only the last of each kind writes. The
+inner agents (the specialists, the compaction's summary) carry them too.
 """
 
 from __future__ import annotations
@@ -30,7 +33,7 @@ from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse
 from pydantic_ai.models import ModelRequestContext
 from pydantic_ai.tools import RunContext
 
-from ..guardrails.credentials import redact
+from ..guardrails.credentials import redact, redacted
 
 #: The environment variable that turns both dumps on in a runtime.
 DEBUG_DUMP_ENV = "AGENT_RUNTIMES_ENABLE_CAPABILITY_DEBUG_DUMP"
@@ -94,7 +97,13 @@ def subtle(text: str, colored: bool) -> str:
 
 
 def _said(value: Any) -> str:
-    """A part's content in words: a string as it is, anything else as JSON."""
+    """A part's content in words: a string as it is, anything else as JSON.
+
+    Credentials are withheld in the value itself, before it is written: one
+    with a quote or a backslash would be escaped by JSON, and one of several
+    lines broken by the indentation, and neither then recognised in the text.
+    """
+    value = redacted(value)
     if isinstance(value, str):
         return value
     try:
@@ -148,7 +157,36 @@ def message_lines(message: ModelMessage) -> str:
     return f"  {whose}\n{parts}" if parts else f"  {whose} (no part)"
 
 
-def request_dump(step: int, request_context: ModelRequestContext) -> str:
+def _of(agent: str) -> str:
+    return f" {agent} ·" if agent else ""
+
+
+def _agent_name(ctx: RunContext[Any]) -> str:
+    return str(getattr(getattr(ctx, "agent", None), "name", None) or "")
+
+
+def _last_of_its_kind(
+    capability: AbstractCapability[Any], ctx: RunContext[Any]
+) -> bool:
+    """Whether a dump is the last of its kind among the run's capabilities.
+
+    Only the last writes. A run's own capabilities come after the agent's
+    and change the request after them (what is steered into a run is added
+    there): a run that has some ends its list with the dumps
+    (`with_debug_dump`), which then see the request as sent, and the agent's
+    stay silent rather than dump the same call twice.
+    """
+    same = [
+        other
+        for other in (getattr(ctx, "capabilities", None) or {}).values()
+        if type(other) is type(capability)
+    ]
+    return not same or same[-1] is capability
+
+
+def request_dump(
+    step: int, request_context: ModelRequestContext, agent: str = ""
+) -> str:
     """What a model is about to be sent.
 
     Parameters
@@ -157,6 +195,9 @@ def request_dump(step: int, request_context: ModelRequestContext) -> str:
         The run's step: its model calls, counted from 1.
     request_context : ModelRequestContext
         The request, as the model will receive it.
+    agent : str
+        The agent's name, said when it has one: an inner agent's calls (a
+        specialist's, the compaction's) are told from the outer agent's.
 
     Returns
     -------
@@ -178,7 +219,7 @@ def request_dump(step: int, request_context: ModelRequestContext) -> str:
     tools = [tool.name for tool in parameters.function_tools]
     model = request_context.model_id or getattr(request_context.model, "model_name", "")
     lines = [
-        f"{_RULE} step {step} · request to {model}"
+        f"{_RULE}{_of(agent)} step {step} · request to {model}"
         f" (attempt {request_context.attempt}) {_RULE}",
         "context",
         "  instructions:",
@@ -192,7 +233,7 @@ def request_dump(step: int, request_context: ModelRequestContext) -> str:
     return redact("\n".join(lines))
 
 
-def response_dump(step: int, response: ModelResponse) -> str:
+def response_dump(step: int, response: ModelResponse, agent: str = "") -> str:
     """What a model answered.
 
     Parameters
@@ -201,6 +242,8 @@ def response_dump(step: int, response: ModelResponse) -> str:
         The run's step the response answers.
     response : ModelResponse
         The response, as received.
+    agent : str
+        The agent's name, said when it has one.
 
     Returns
     -------
@@ -210,7 +253,7 @@ def response_dump(step: int, response: ModelResponse) -> str:
     """
     usage = response.usage
     lines = [
-        f"{_RULE} step {step} · response of {response.model_name or '?'} {_RULE}",
+        f"{_RULE}{_of(agent)} step {step} · response of {response.model_name or '?'} {_RULE}",
         f"  finish reason: {response.finish_reason or '?'}"
         f" · tokens in {usage.input_tokens}, out {usage.output_tokens}",
         message_lines(response),
@@ -241,7 +284,8 @@ class ModelRequestDumpCapability(AbstractCapability[Any]):
         ModelRequestContext
             The same request.
         """
-        self.sink(request_dump(ctx.run_step, request_context))
+        if _last_of_its_kind(self, ctx):
+            self.sink(request_dump(ctx.run_step, request_context, _agent_name(ctx)))
         return request_context
 
 
@@ -274,7 +318,8 @@ class ModelResponseDumpCapability(AbstractCapability[Any]):
         ModelResponse
             The same response.
         """
-        self.sink(response_dump(ctx.run_step, response))
+        if _last_of_its_kind(self, ctx):
+            self.sink(response_dump(ctx.run_step, response, _agent_name(ctx)))
         return response
 
 
@@ -290,3 +335,22 @@ def build_debug_dump_capabilities() -> List[AbstractCapability[Any]]:
     if not debug_dump_enabled():
         return []
     return [ModelRequestDumpCapability(), ModelResponseDumpCapability()]
+
+
+def with_debug_dump(capabilities: List[Any]) -> List[Any]:
+    """Capabilities with the two dumps after them, when this runtime dumps.
+
+    For every list of capabilities built apart from an agentspec's: an inner
+    agent's (a specialist's, the compaction's) and a run's own.
+
+    Parameters
+    ----------
+    capabilities : list
+        The capabilities, in their order.
+
+    Returns
+    -------
+    list
+        The same, the dumps last when `DEBUG_DUMP_ENV` is set.
+    """
+    return [*capabilities, *build_debug_dump_capabilities()]
