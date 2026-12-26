@@ -114,7 +114,7 @@ class TestWordmark:
 
         from rich.console import Console
 
-        from agent_runtimes.chat.animations.about import _about_panel
+        from agent_runtimes.chat.animations.about import _about_panel, about_tagline
         from agent_runtimes.chat.welcome import draw
 
         out = StringIO()
@@ -163,11 +163,14 @@ class TestWordmark:
 
         out = StringIO()
         Console(file=out, width=80, color_system=None).print(
-            _about_panel(Text("tagline"))
+            _about_panel(Text.from_markup(about_tagline()))
         )
         lines = out.getvalue().splitlines()
-        # The about page has no box: its title is its first line, at the left.
-        assert lines[0] == f"🤖 Agent Runtimes {AGENT_VERSION}"
+        # The about page has no box: its name and version come right after
+        # "Work with your team in the same agent session", at the left.
+        at = lines.index("Work with your team in the same agent session")
+        assert lines[at + 1] == f"🤖 Agent Runtimes {AGENT_VERSION}"
+        assert lines[0] == "Collaborative AI agents for teams"
         assert not any(set(line) & set("╭╮╰╯│") for line in lines)
 
     def test_the_wordmark_is_written_in_one_place(self) -> None:
