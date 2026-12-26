@@ -498,7 +498,8 @@ def _fetch_startup_info(host: str, port: int) -> dict | None:
 
     url = f"http://{host}:{port}/health/startup"
     try:
-        response = httpx.get(url, timeout=3.0)
+        # What it runs is said to the runtime's owner: its token goes with it.
+        response = httpx.get(url, timeout=3.0, headers=runtime_headers())
         if response.status_code == 200:
             return response.json()
     except Exception:
@@ -1245,6 +1246,27 @@ def _choose_where_at_start(*, local: bool, cloud: bool) -> str:
         raise typer.Exit(2)
 
 
+def _preamble_file(output: Optional[str]) -> Any:
+    """
+    Where the start's lines go before the chat: standard output, but standard
+    error with the ``json`` and ``yaml`` outputs, whose standard output
+    carries the turns alone.
+
+    Parameters
+    ----------
+    output : str or None
+        The output format (``--output``), None for the terminal's default.
+
+    Returns
+    -------
+    file
+        ``sys.stdout`` or ``sys.stderr``, read now.
+    """
+    from .output import MACHINE_OUTPUTS
+
+    return sys.stderr if output in MACHINE_OUTPUTS else sys.stdout
+
+
 def _launch_on_datalayer(
     agent_id: Optional[str],
     *,
@@ -1252,6 +1274,7 @@ def _launch_on_datalayer(
     minutes: Optional[int],
     runtime: Optional[str] = None,
     pick_agent: Optional[Callable[[], str]] = None,
+    output: Optional[str] = None,
 ) -> Any:
     """A cloud runtime for the agent, or None to run it on this machine instead.
 
@@ -1280,7 +1303,8 @@ def _launch_on_datalayer(
     from agent_runtimes.chat.activity import Activity
     from agent_runtimes.chat.welcome import stop_waiting
 
-    console = Console()
+    # Standard error with json and yaml (`_preamble_file`).
+    console = Console(file=_preamble_file(output))
     activity = Activity(console)
     # The start's own pulse, drawn under the welcome while the command line
     # was imported (`chat.welcome`), hands over to this one.
@@ -1435,6 +1459,7 @@ def run_prompts(
     eggs: bool = False,
     agent_setup: Optional[dict] = None,
     resume: Optional[str] = None,
+    output: Optional[str] = None,
 ) -> int:
     """``agent --prompt``: launch the agent, run each line in one session, pause it.
 
@@ -1480,6 +1505,9 @@ def run_prompts(
         A session to go on with (``--resume <uid>``, ``--continue``): resumed
         first, as ``/resume <uid>`` would be, so the lines continue its
         conversation; a refused resume stops before any line runs.
+    output : str or None
+        How the answers are written (``--output``, `chat.output`): markdown,
+        plain, json or yaml; markdown on a terminal, plain elsewhere.
 
     Returns
     -------
@@ -1589,6 +1617,7 @@ def run_prompts(
             jupyter_url=cloud_launch.jupyter_url if cloud_launch else None,
             where=cloud_launch.label if cloud_launch else None,
             cloud_runtime=cloud_launch.runtime_name if cloud_launch else None,
+            output=output,
         )
         lines = ([f"/resume {resume}"] if resume else []) + list(prompts)
         return asyncio.run(_run_lines(tux, lines))
@@ -1774,6 +1803,18 @@ def main_callback(
         "--speak",
         help="Say the answers through this machine's speaker, by Datalayer's speech service (VO-15).",
     ),
+    output: Optional[str] = typer.Option(
+        None,
+        "--output",
+        "-o",
+        help=(
+            "How the answers are written, in the chat and with --prompt: markdown "
+            "(drawn: tables, lists, code, the tools' displays; the default on a "
+            "terminal), plain (the text as it comes; the default when not a "
+            "terminal), json (each turn as one JSON object per line) or yaml "
+            "(each turn as one YAML document). /output switches in a chat."
+        ),
+    ),
 ) -> None:
     """Agent Runtimes Chat assistant.
 
@@ -1804,6 +1845,8 @@ def main_callback(
 
         agent -a assistant --prompt "/models" --prompt "Hello"
 
+        agent -a assistant -o json --prompt "List the open invoices"  # One JSON object per turn
+
     The agent runs on Datalayer unless --local says this machine; nothing is
     asked. `agents` lists your sessions to go on with one.
     """
@@ -1812,6 +1855,20 @@ def main_callback(
         return
 
     _quiet_the_logs(debug)
+
+    if output is not None:
+        from .output import output_format
+
+        try:
+            output = output_format(output)
+        except ValueError as refused:
+            raise typer.BadParameter(str(refused), param_hint="--output")
+        if query:
+            raise typer.BadParameter(
+                "--output writes the chat's answers and those of --prompt: "
+                "give the line with --prompt.",
+                param_hint="--output",
+            )
 
     if show_version:
         _show_version()
@@ -1882,6 +1939,7 @@ def main_callback(
                 eggs=eggs,
                 agent_setup=_agent_setup(without_mcp_servers, without_skills),
                 resume=resumed,
+                output=output,
             )
         )
     if without_mcp_servers or without_skills:
@@ -1921,6 +1979,8 @@ def main_callback(
             agent_id=DEFAULT_RUNTIME_AGENT_NAME,
             eggs=eggs,
             extra_suggestions=extra_suggestions,
+            # With json and yaml, the welcome goes to standard error.
+            output=output,
         )
         preview_tux.show_welcome()
 
@@ -1954,7 +2014,7 @@ def main_callback(
         from .welcome import say_session, stop_waiting
 
         stop_waiting()
-        say_session(_Console(), paused)
+        say_session(_Console(file=_preamble_file(output)), paused)
 
         plan = resume_plan(paused)
         # Open on a runtime that still runs it: joined there, nothing launched.
@@ -1990,6 +2050,7 @@ def main_callback(
                     minutes=minutes,
                     keep=keep,
                     runtime=joined,
+                    output=output,
                 )
             except ResumeRefused as refused:
                 print(f"{GREEN_DARK}[ERROR]{RESET} {refused}", file=sys.stderr)
@@ -2025,6 +2086,7 @@ def main_callback(
             minutes=minutes,
             runtime=runtime,
             pick_agent=pick_agent,
+            output=output,
         )
         if cloud_launch is None:
             where = "local"
@@ -2117,6 +2179,7 @@ def main_callback(
                     agent_id=DEFAULT_RUNTIME_AGENT_NAME,
                     eggs=eggs,
                     extra_suggestions=extra_suggestions,
+                    output=output,
                 )
                 preview_tux.show_welcome()
 
@@ -2125,7 +2188,7 @@ def main_callback(
                     actual_port = cloud_launch.port
                 else:
                     # Show starting message with spinner
-                    console = Console()
+                    console = Console(file=_preamble_file(output))
                     with spinning("Starting agent…", console) as live:
                         process, actual_port = _start_agent_runtime_server(
                             agent_id,
@@ -2174,9 +2237,10 @@ def main_callback(
                         actual_port,
                         startup_info,
                         where=cloud_launch.label if cloud_launch else None,
-                    )
+                    ),
+                    file=_preamble_file(output),
                 )
-                print()
+                print(file=_preamble_file(output))
 
                 # Confirmation message based on the selected agent spec.
                 try:
@@ -2303,6 +2367,7 @@ def main_callback(
                             voice=voice,
                             speak=speak,
                             resume=resume_uid,
+                            output=output,
                         )
                     )
                 finally:

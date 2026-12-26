@@ -101,11 +101,9 @@ def get_identity_env() -> dict[str, str]:
     """
     Get environment variables for identities in the current request context.
 
-    Maps OAuth identities to their corresponding environment variable names:
-    - github -> GITHUB_TOKEN
-    - gitlab -> GITLAB_TOKEN
-    - google -> GOOGLE_ACCESS_TOKEN
-    - microsoft -> AZURE_ACCESS_TOKEN
+    Maps OAuth identities of the providers in `IDENTITY_ENV` to their
+    environment variable names (github -> GITHUB_TOKEN, ...); an identity of
+    any other provider is not mapped at all.
 
     While the turn runs code, the handle of its code run too
     (``AGENT_RUNTIMES_CODE_RUN``): what a skill's script sends back to the
@@ -125,36 +123,44 @@ def get_identity_env() -> dict[str, str]:
     if not identities:
         return env
 
-    # Map provider names to environment variable names
-    provider_env_map = {
-        "github": "GITHUB_TOKEN",
-        "gitlab": "GITLAB_TOKEN",
-        "google": "GOOGLE_ACCESS_TOKEN",
-        "microsoft": "AZURE_ACCESS_TOKEN",
-        "bitbucket": "BITBUCKET_TOKEN",
-        "linkedin": "LINKEDIN_ACCESS_TOKEN",
-        "kaggle": "KAGGLE_API_TOKEN",
-        "huggingface": "HUGGINGFACE_TOKEN",
-        "slack": "SLACK_TOKEN",
-        "notion": "NOTION_TOKEN",
-    }
-
+    # The identities come from the request's body: whoever calls names the
+    # provider. Only the providers listed here reach the code's environment,
+    # under the one variable each is listed with: a provider named otherwise
+    # never picks a variable of its own (`DATALAYER_USER_TOKEN`,
+    # `JUPYTER_TOKEN`, ...) in the sandbox the code runs in.
     for identity in identities:
-        provider = identity.get("provider", "").lower()
+        if not isinstance(identity, dict):
+            continue
+        provider = str(identity.get("provider") or "").lower()
         access_token = identity.get("accessToken")
-
-        if provider and access_token:
-            env_var = provider_env_map.get(provider)
-            if env_var:
-                env[env_var] = access_token
-                logger.debug(f"Mapped identity {provider} -> {env_var}")
-            else:
-                # Use generic pattern for unknown providers
-                env_var = f"{provider.upper()}_TOKEN"
-                env[env_var] = access_token
-                logger.debug(f"Mapped identity {provider} -> {env_var} (generic)")
+        if not provider or not isinstance(access_token, str) or not access_token:
+            continue
+        env_var = IDENTITY_ENV.get(provider)
+        if env_var is None:
+            logger.warning(
+                "An identity of an unknown provider is not put in the code's environment."
+            )
+            continue
+        env[env_var] = access_token
+        logger.debug("Mapped identity %s -> %s", provider, env_var)
 
     return env
+
+
+#: The providers whose identity reaches the code a turn runs, and the one
+#: variable each is put in: no other provider, and no other variable.
+IDENTITY_ENV: dict[str, str] = {
+    "github": "GITHUB_TOKEN",
+    "gitlab": "GITLAB_TOKEN",
+    "google": "GOOGLE_ACCESS_TOKEN",
+    "microsoft": "AZURE_ACCESS_TOKEN",
+    "bitbucket": "BITBUCKET_TOKEN",
+    "linkedin": "LINKEDIN_ACCESS_TOKEN",
+    "kaggle": "KAGGLE_API_TOKEN",
+    "huggingface": "HUGGINGFACE_TOKEN",
+    "slack": "SLACK_TOKEN",
+    "notion": "NOTION_TOKEN",
+}
 
 
 class IdentityContextManager:

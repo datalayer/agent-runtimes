@@ -236,7 +236,7 @@ def _app(monkeypatch: pytest.MonkeyPatch, mode: str | None) -> Any:
 def apps() -> dict[str, Any]:
     """The agent in each mode, made once: the mode is read when it starts."""
     patch = pytest.MonkeyPatch()
-    made = {"log": _app(patch, None), "enforce": _app(patch, "enforce")}
+    made = {"log": _app(patch, "log"), "enforce": _app(patch, "enforce")}
     patch.undo()
     return made
 
@@ -376,11 +376,23 @@ def test_an_agent_served_over_a2a_is_an_applications_and_any_other_the_owners(
 # --- the mode ---------------------------------------------------------------------------
 
 
-def test_the_mode_is_log_unless_it_says_enforce() -> None:
-    assert own_routes.access_mode({}) == "log"
-    assert own_routes.access_mode({own_routes.ACCESS_MODE_ENV: ""}) == "log"
+def test_the_mode_is_enforce_unless_it_says_log() -> None:
+    """A runtime does not serve whoever proves nothing because a variable is
+    missing: unsaid, it refuses."""
+    assert own_routes.access_mode({}) == "enforce"
+    assert own_routes.access_mode({own_routes.ACCESS_MODE_ENV: ""}) == "enforce"
+    assert own_routes.access_mode({own_routes.ACCESS_MODE_ENV: " "}) == "enforce"
     assert own_routes.access_mode({own_routes.ACCESS_MODE_ENV: " Log "}) == "log"
     assert own_routes.access_mode({own_routes.ACCESS_MODE_ENV: "enforce"}) == "enforce"
+
+
+def test_a_runtime_told_no_mode_refuses_a_call_that_proved_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = _client(_app(monkeypatch, None))
+    answered = client.get("/api/v1/configure/tool-approvals")
+    assert answered.status_code == 401
+    assert answered.json()["detail"] == own_routes.NOT_PROVEN
 
 
 @pytest.mark.parametrize("said", ["open", "off", "true", "enforced", "0", "none"])
@@ -460,8 +472,6 @@ def test_enforce_lets_the_public_and_the_applications_routes_answer_for_themselv
 @pytest.mark.parametrize(
     ("headers", "let_through"),
     [
-        (_bearer(SANDBOX_TOKEN), True),
-        ({"Authorization": f"token {SANDBOX_TOKEN}"}, True),
         (_bearer("owner-token"), True),
         (_bearer("another-token"), False),
         (_bearer("principal-token"), False),
@@ -491,6 +501,33 @@ def test_each_kind_of_token_is_taken_where_it_should_be_and_nowhere_else(
         assert (answer.json() != {"detail": own_routes.NOT_PROVEN}) is let_through
 
 
+@pytest.mark.parametrize(
+    "headers", [_bearer(SANDBOX_TOKEN), {"Authorization": f"token {SANDBOX_TOKEN}"}]
+)
+def test_the_sandboxs_token_reaches_the_routes_it_is_for_and_no_other(
+    headers: dict[str, str], apps: dict[str, Any]
+) -> None:
+    """Code the agent runs reads the sandbox's token: it reaches what the
+    sandbox's skills and the Operator call with it, never the owner's whole
+    surface (configuring the runtime, its MCP servers, its tool approvals)."""
+    client = _client(apps["enforce"])
+    assert client.get("/api/v1/runtime-agents", headers=headers).status_code == 200
+    for method, path in (
+        ("GET", "/api/v1/mcp/servers"),
+        ("GET", "/api/v1/runtime/status"),
+        ("PUT", "/api/v1/configure/tool-approvals"),
+        ("GET", "/api/v1/runtime-agents/default/history"),
+    ):
+        answer = client.request(method, path, headers=headers)
+        assert answer.status_code == 401, (path, answer.status_code)
+        assert answer.json() == {"detail": own_routes.NOT_PROVEN}
+    with pytest.raises(WebSocketDenialResponse):
+        with client.websocket_connect(
+            f"/api/v1/configure/sandbox/ws?token={SANDBOX_TOKEN}"
+        ):
+            pass
+
+
 def test_the_machine_itself_sends_a_token_as_anybody_does(
     apps: dict[str, Any],
 ) -> None:
@@ -506,7 +543,7 @@ def test_the_machine_itself_sends_a_token_as_anybody_does(
             ).status_code
             == 401
         ), header
-    for token in ("owner-token", SANDBOX_TOKEN, callers.runtime_token()):
+    for token in ("owner-token", callers.runtime_token()):
         assert (
             local.get("/api/v1/runtime/status", headers=_bearer(token)).status_code
             == 200
@@ -803,7 +840,7 @@ def test_a_runtime_assigned_with_no_agent_takes_its_owners_token(
 
 def test_a_websocket_takes_its_token_from_the_query(apps: dict[str, Any]) -> None:
     client = _client(apps["enforce"])
-    for token in (SANDBOX_TOKEN, "owner-token"):
+    for token in ("owner-token",):
         with client.websocket_connect(
             f"/api/v1/configure/sandbox/ws?token={token}"
         ) as socket:
@@ -949,7 +986,7 @@ def test_log_mode_is_quiet_for_a_call_that_proved_itself(
     assert client.get("/health").status_code == 200
     client.get(SESSIONS)
     with client.websocket_connect(
-        f"/api/v1/configure/sandbox/ws?token={SANDBOX_TOKEN}"
+        "/api/v1/configure/sandbox/ws?token=owner-token"
     ) as socket:
         socket.receive_json()
     assert _lines(caplog) == [] and counter.added == []
@@ -1032,16 +1069,28 @@ def test_a_caller_that_proved_nothing_is_told_no_token_of_the_sandbox(
         assert answer.status_code == 200, path
         assert "jupyter_token" not in _keys(answer.json()), path
         assert SANDBOX_TOKEN not in answer.text, path
-    # Everything else of the health answer is there.
+    # The health answer says it is up, and nothing of what it runs or where
+    # its sandbox is.
     startup = client.get("/health/startup").json()
+    assert set(startup) == {"status", "timestamp"} and startup["status"] == "ok"
+
+
+@pytest.mark.parametrize("mode", ["log", "enforce"])
+def test_the_owner_is_told_what_the_runtime_runs_at_startup(
+    mode: str, apps: dict[str, Any]
+) -> None:
+    startup = (
+        _client(apps[mode])
+        .get("/health/startup", headers=_bearer("owner-token"))
+        .json()
+    )
     assert startup["status"] == "ok" and startup["sandbox"]["variant"] == "eval"
     assert (
         startup["sandbox"]["kernel_id"] == "kernel-1"
         and startup["sandbox"]["sandbox_running"] is True
     )
-    assert (
-        startup["sandbox"]["jupyter_url"]
-        == "http://127.0.0.1:2300/jupyter/server/pool/x"
+    assert startup["sandbox"]["jupyter_url"].startswith(
+        "http://127.0.0.1:2300/jupyter/server/pool/x"
     )
 
 
@@ -1061,7 +1110,7 @@ def test_somebody_elses_token_is_told_none_either(
 
 
 @pytest.mark.parametrize("mode", ["log", "enforce"])
-@pytest.mark.parametrize("proof", ["owner-token", SANDBOX_TOKEN])
+@pytest.mark.parametrize("proof", ["owner-token"])
 def test_the_owner_still_reads_the_sandboxs_token(
     mode: str, proof: str, apps: dict[str, Any]
 ) -> None:

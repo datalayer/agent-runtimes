@@ -1667,6 +1667,7 @@ Signed out, only the sessions of this machine are listed, and only this machine 
 | `/status` | `Esc S` | Model, tokens, and connectivity |
 | `/context` | `Esc X` | Visualize this session's context usage grid (the agent's instructions and tools, this conversation alone); `/context agent` for the agent's as a whole |
 | `/clear` | `Esc C` | Clear conversation history |
+| `/output [format]` | | How the answers are written: `markdown`, `plain`, `json` or `yaml`; alone, the one in use. See [Output formats](#output-formats) |
 | `/tools` | `Esc T` | List available tools |
 | `/mcp` | `Esc M` | List MCP servers |
 | `/skills` | `Esc K` | List available skills |
@@ -1682,6 +1683,34 @@ Signed out, only the sessions of this machine are listed, and only this machine 
 | `/exit` | `Esc Q` | Exit the interactive session: the farewell first; with a session open, it then says the session pauses as its runtime stops, right above the question whether to stop a cloud agent |
 
 **Ctrl-C** while the agent thinks or answers stops that answer, and the prompt comes back. At the prompt, Ctrl-C leaves, as `/exit` does.
+
+### Output formats
+
+`--output` (short `-o`) says how the answers are written, in the chat and with `--prompt`; `/output <format>` switches inside a chat, and `/output` alone says the one in use.
+
+| Format | Default | What is written |
+|--------|---------|-----------------|
+| `markdown` | on a terminal | The answer drawn as Markdown: tables, lists, code, headings, bold. While it streams its last lines are redrawn as they arrive; once the text ends (a tool call starts, the turn ends) it is printed whole, rendered. What a tool shows is drawn under its line. |
+| `plain` | when standard output is not a terminal | The answer's text as it comes, unchanged: whoever reads it reads Markdown. What a tool shows is drawn too, without colour. |
+| `json` | | Each turn as one JSON object on one line (JSON Lines): `message`, `text`, `tool_calls` (each with its `id`, `name`, `args`, `result` and `status`), `displays`, `usage` (`model`, `input_tokens`, `output_tokens`, `total_tokens`, `seconds`) and `error`. |
+| `yaml` | | The same object as one YAML document per turn, each starting with `---`. |
+
+With `json` and `yaml`, standard output carries the turns alone: the welcome, the start's lines (the runtime's address, the agent ready), each tool's line, the tokens a turn used and the errors go to standard error, so `agent -o json --prompt "…" | jq .text` reads the answer. A turn that fails (an HTTP error, a connection that failed, a timeout) is still one object: its `text` holds what came before the failure and its `error` says why. A session gone on with (`--resume`, `--continue`) keeps the format. What slash commands print is not a turn: it stays as they print it. An unknown format is refused in a sentence (`There is no output format 'xml': choose one of markdown, plain, json, yaml.`): `agent -o xml` does not start, and `/output xml` changes nothing and, on a `--prompt` line, stops the run with exit code `1`. `--output` is for the chat and `--prompt`: with a query given as arguments it is refused. `--debug` writes what it writes in every format.
+
+```bash
+agent -a assistant -o json --prompt "List the open invoices" | jq '.displays[0].data'
+agent -a assistant -o yaml --prompt "Hello" --prompt "And in French?"
+```
+
+#### What a tool shows
+
+Some tools answer with something to *show* the person, which the web chat draws as a card: the `show_*` tools (`odoo_accounting_show_invoices`, `show_trial_balance`, `show_basket`, …), whose answer names its kind in `shown`, and the tools that answer with a Reactor UI display. In the terminal it is drawn under the tool's line (`✓ shown: invoices`):
+
+- **Invoices** are a table: id, number (a draft Odoo has not numbered is `(draft)`), partner, kind (supplier bill, customer invoice, credit note), date, due date, total, what is still due, state and how many days late, the overdue ones first and in yellow. Under it, the totals, summed in the terminal as the card sums them, per currency: how many, what is still due, how many overdue and how much, and the drafts that wait for an approval. When there are more than the card holds, it says so.
+- **Any other kind** is a panel titled with its kind: its single values one per line, each list of rows as a table (a column for each field, nothing cut), each object as its fields. A Reactor display's text comes first, as Markdown.
+- A display with nothing in it says `Nothing to show.`; a list of invoices that is empty says `No invoices to show.`.
+
+The agent's instructions say the person sees the invoices in a card, and that it need not list them again: in the terminal the card is the table above its answer.
 
 ### Banner and Animations
 
@@ -1711,6 +1740,7 @@ agent --eggs
 | `--minutes` | `-m` | `30` | How long to reserve a new cloud runtime for |
 | `--keep` | | off | Leave the cloud agent running when the session ends |
 | `--prompt` | `-q` | | Run this line (a slash command or a message) without interaction, then stop; repeatable, see [Run without interaction](#run-without-interaction) |
+| `--output` | `-o` | `markdown` on a terminal, `plain` elsewhere | How the answers are written, in the chat and with `--prompt`: `markdown`, `plain`, `json` or `yaml`. See [Output formats](#output-formats) |
 | `--version` | `-v` | | Show version info |
 
 ### Programmatic Usage

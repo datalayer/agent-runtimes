@@ -12,6 +12,7 @@ from pydantic_ai import UsageLimits
 from pydantic_ai.capabilities import NativeTool
 from pydantic_ai.native_tools import NATIVE_TOOL_TYPES
 from starlette.requests import Request
+from tornado.web import authenticated
 
 if TYPE_CHECKING:
     from pydantic_ai.ui.vercel_ai import VercelAIAdapter
@@ -87,8 +88,11 @@ class VercelAIChatHandler(APIHandler):
     - Source citations
     """
 
+    @authenticated
     async def post(self) -> None:
-        """Handle chat POST request with streaming."""
+        """Handle chat POST request with streaming: for a signed-in user of this
+        Jupyter server only (403 otherwise), as every route of the extension.
+        """
         try:
             # Check if VercelAIAdapter is available
             if VercelAIAdapter is None:

@@ -314,7 +314,7 @@ def draw(
     beside = max(10, console.width - indent - mark_width - gap)
 
     about = Text(no_wrap=True, overflow="ellipsis")
-    about.append("Collaborative AI agents for teams", style=muted)
+    about.append("AI agents for teams", style=muted)
     about.append(" · ", style=muted)
     about.append(
         "https://datalayer.ai",

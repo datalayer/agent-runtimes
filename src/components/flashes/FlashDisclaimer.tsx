@@ -18,7 +18,7 @@ export const FlashDisclaimer = () => {
       {configuration?.whiteLabel === false && showDisclaimer && (
         <Banner
           variant="info"
-          title="Collaborative AI agents for teams"
+          title="AI agents for teams"
           description={
             <Box>
               <Label style={{ marginRight: 10 }}>PRIVATE BETA</Label>

@@ -11,6 +11,7 @@ duplicated — the PKCE verifier, the client registration, the tokens.
 
 from __future__ import annotations
 
+import html
 import logging
 import os
 import secrets
@@ -291,10 +292,15 @@ async def logout(server_id: str) -> dict[str, Any]:
 
 
 def _page(title: str, message: str) -> str:
-    """A minimal page for the browser the user was sent to."""
+    """A minimal page for the browser the user was sent to.
+
+    Both are text, escaped: the callback is answered to anybody, and its
+    ``error`` (or an authorization server's refusal) is whatever the link said.
+    Unescaped, a link to the callback ran its script on the runtime's origin.
+    """
     return (
         "<!doctype html><meta charset='utf-8'>"
         "<style>body{font:16px system-ui;margin:4rem auto;max-width:32rem;color:#1b1f23}"
         "h1{font-size:1.25rem}p{color:#57606a}</style>"
-        f"<h1>{title}</h1><p>{message}</p>"
+        f"<h1>{html.escape(title)}</h1><p>{html.escape(message)}</p>"
     )

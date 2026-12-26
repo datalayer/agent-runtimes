@@ -31,7 +31,7 @@ import asyncio
 import json
 from typing import Any, AsyncIterator, Dict, List
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from reactor import EXTENSION_CONTENT_TYPES
 
@@ -42,6 +42,10 @@ from agent_runtimes.agents.packaging import (
 from agent_runtimes.agents.plugins import app_plugins_state, revision_of
 
 router = APIRouter(prefix="/agents", tags=["specs"])
+
+#: The quickest and the slowest a stream looks at the revision, in seconds.
+MIN_POLL_SECONDS = 0.1
+MAX_POLL_SECONDS = 30.0
 
 
 @router.get("/{app_id}/plugins/state")
@@ -81,13 +85,16 @@ async def extension_file(app_id: str, extension: str, asset_path: str) -> FileRe
 async def plugins_stream(
     app_id: str,
     request: Request,
-    poll_seconds: float = 0.5,
-    max_seconds: float = 0.0,
+    poll_seconds: float = Query(0.5, ge=MIN_POLL_SECONDS, le=MAX_POLL_SECONDS),
+    max_seconds: float = Query(0.0, ge=0.0),
 ) -> StreamingResponse:
     """The snapshot, sent first and again whenever the revision moves.
 
     ``max_seconds`` closes the stream after that long (``EventSource``
     reconnects by itself); zero keeps it until the browser goes.
+    ``poll_seconds`` is held between `MIN_POLL_SECONDS` and
+    `MAX_POLL_SECONDS` (422 outside): the route answers anybody, and a
+    stream that polls without pause would spin the runtime's event loop.
     """
 
     async def events() -> AsyncIterator[str]:

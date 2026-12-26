@@ -813,6 +813,48 @@ def request_poster(live: "LiveSession") -> Caller:
     return _REQUEST_POSTER.get() or live.opened_by
 
 
+#: What a run of anybody who is not signed in carries into the agent: AG-UI's
+#: own input (`RunAgentInput`) and the model it names, which is checked against
+#: what the agent offers. Nothing else of the body: what turns the agent's
+#: skills, tools or identities on or off is the agent's, shared by every
+#: conversation with it, and no visitor's to set.
+VISITORS_RUN_KEYS = frozenset(
+    {
+        "threadId",
+        "runId",
+        "parentRunId",
+        "state",
+        "messages",
+        "tools",
+        "context",
+        "forwardedProps",
+        "model",
+    }
+)
+
+
+def run_body_of(body: Mapping[str, Any], poster: Any) -> Dict[str, Any]:
+    """The run a poster's body carries: whole for a person signed in or the
+    machine itself; for anybody else (a visitor, an embed's or a host's, a
+    channel, a principal) only :data:`VISITORS_RUN_KEYS`.
+
+    Parameters
+    ----------
+    body : Mapping
+        The AG-UI run as the chat sent it.
+    poster : Caller
+        Who posts the turn (`request_poster`).
+
+    Returns
+    -------
+    dict
+        The run's body, as the agent is given it.
+    """
+    if getattr(poster, "kind", "") in ("person", "local"):
+        return dict(body)
+    return {key: value for key, value in body.items() if key in VISITORS_RUN_KEYS}
+
+
 # --- the session ----------------------------------------------------------------
 
 
@@ -3705,6 +3747,8 @@ class LiveSession:
         # it again.
         from agent_runtimes.models.offered import run_model_refusal
 
+        # A visitor's run carries AG-UI's input, never the agent's switches.
+        body = run_body_of(body, request_poster(self))
         not_offered = run_model_refusal(self.agent_id, body.get("model"))
         if not_offered:
             raise SessionRefused(400, not_offered)

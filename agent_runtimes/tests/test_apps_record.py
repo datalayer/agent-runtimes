@@ -185,7 +185,8 @@ async def test_a_runs_end_is_kept_without_its_words_when_outputs_are_not():
     end = sent[0]["entries"][-1]
     assert end["kind"] == "output"
     assert end["summary"] == ""
-    assert sorted(end["payload"]) == ["ended_at", "status"]
+    # Its trace ID too when a tracer runs (one set by an earlier test stays set).
+    assert sorted(set(end["payload"]) - {"trace_id"}) == ["ended_at", "status"]
     assert end["payload"]["status"] == "answered"
     assert "news" not in str(end)
 
@@ -196,7 +197,8 @@ async def test_a_stopped_runs_end_is_kept_without_its_error_when_outputs_are_not
         await agent.run("search my key")
     end = sent[0]["entries"][-1]
     assert (end["kind"], end["summary"]) == ("output", "")
-    assert sorted(end["payload"]) == ["ended_at", "status"]
+    # Its trace ID too when a tracer runs (one set by an earlier test stays set).
+    assert sorted(set(end["payload"]) - {"trace_id"}) == ["ended_at", "status"]
     assert end["payload"]["status"] == "stopped"
 
 

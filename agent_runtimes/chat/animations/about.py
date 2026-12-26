@@ -9,6 +9,7 @@ import time
 
 from rich.console import Console, Group
 from rich.live import Live
+from rich.markup import escape
 from rich.style import Style
 from rich.text import Text
 
@@ -20,9 +21,21 @@ STYLE_PRIMARY = Style(color="rgb(26,188,156)")
 
 
 def _about_panel(content: Text) -> Group:
-    """Compose the about page: its title on the first line, the mark and the text under it, no box around."""
-    heading = Text(agent_heading(), style=STYLE_PRIMARY + Style(bold=True))
-    return Group(heading, content)
+    """Compose the about page: the mark and its text, no box around; the title is in the text."""
+    return Group(content)
+
+
+def about_tagline() -> str:
+    """The about page's text: what Agent Runtimes is, a blank line, its name and version, then its address."""
+    title = escape(agent_heading())
+    return (
+        "[bold white]AI agents for teams[/bold white]\n"
+        "[dim]Work with your team in the same agent session[/dim]\n"
+        "\n"
+        f"[bold rgb(26,188,156)]{title}[/bold rgb(26,188,156)]\n"
+        "[dim]─────────────────────────────────────────────[/dim]\n"
+        "[link=https://datalayer.ai][cyan]https://datalayer.ai[/cyan][/link]"
+    )
 
 
 async def about_animation(console: Console) -> None:
@@ -32,12 +45,7 @@ async def about_animation(console: Console) -> None:
         console: Rich Console instance for output.
     """
     # Simple Datalayer logo animation frames with tagline
-    tagline = (
-        "[bold white]Collaborative AI agents for teams[/bold white]\n"
-        "[dim]Work with your team in the same agent session[/dim]\n"
-        "[dim]─────────────────────────────────────────────[/dim]\n"
-        "[link=https://datalayer.ai][cyan]https://datalayer.ai[/cyan][/link]"
-    )
+    tagline = about_tagline()
     frames = [
         # Frame 1
         Text.from_markup(f"""

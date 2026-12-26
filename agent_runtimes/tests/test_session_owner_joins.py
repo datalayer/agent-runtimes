@@ -259,7 +259,9 @@ def test_a_vercel_chat_is_stamped_with_its_poster_whatever_it_says(
     web: TestClient,  # noqa: F811 - the fixture
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("DATALAYER_USER_UID", "ada")
+    # Bob opens it while the runtime is assigned to nobody (a runtime of
+    # Bob's own machine); once it is Ada's, only she opens one of her own.
+    monkeypatch.delenv("DATALAYER_USER_UID", raising=False)
     chat = uid("vercel-joined")
     forged = {"kind": "person", "uid": "mallory", "name": "Mallory", "handle": None}
 
@@ -296,10 +298,13 @@ def test_a_vercel_chat_is_stamped_with_its_poster_whatever_it_says(
         )
 
     first = post("bob", ["Bob asks"], [])
+    monkeypatch.setenv("DATALAYER_USER_UID", "ada")
     # Not held any more: the owner holds it again as Bob's, and posts in it.
     held_sessions._SESSIONS.pop(chat, None)
     post("ada", ["Bob asks", "Ada asks"], [first])
+    monkeypatch.delenv("DATALAYER_USER_UID", raising=False)
     thread = web.get(f"{S(AGENT)}/{chat}/messages", headers=as_("bob")).json()
+    monkeypatch.setenv("DATALAYER_USER_UID", "ada")
     assert [m["author"] for m in _users(thread)] == [_author("bob"), _author("ada")]
     # Ada's turn over Vercel AI is told to whoever else is connected too.
     adas = [op for op in _said(chat) if op.body["by"] == "ada"]
@@ -322,7 +327,7 @@ def test_a_vercel_chat_is_stamped_with_its_poster_whatever_it_says(
             ],
         },
     )
-    assert refused.status_code in (404, 409)
+    assert refused.status_code in (403, 404, 409)
 
 
 def test_authors_are_stamped_inside_a_turn_alone() -> None:

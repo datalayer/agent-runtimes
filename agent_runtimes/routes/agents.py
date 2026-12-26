@@ -115,6 +115,7 @@ _NO_STRANGERS_PAGE = [Depends(refuse_a_strangers_page)]
 # Store the API prefix for dynamic mount paths
 _api_prefix = "/api/v1"
 
+#: Said to the making of an agent that runs an agent spec over the A2A transport.
 # Store the original creation request (spec) for each agent, keyed by agent_id.
 # This preserves the separated system_prompt and system_prompt_codemode_addons
 # which are merged at agent creation time and lost in the running agent.

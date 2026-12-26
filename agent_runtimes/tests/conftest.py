@@ -33,6 +33,13 @@ os.environ["AGENT_RUNTIMES_SESSIONS_PATH"] = os.path.join(
     tempfile.mkdtemp(prefix="agent-runtimes-tests-"), "sessions"
 )
 
+# A runtime's lock refuses whoever proves nothing unless it is told `log`
+# (`agents.own_routes.access_mode`). The tests of other routes call them
+# without proving the runtime theirs, as a log-mode runtime serves them; the
+# tests of the lock set its mode themselves, and the default's own test
+# unsets it.
+os.environ["AGENT_RUNTIMES_ACCESS_MODE"] = "log"
+
 # A machine with the platform's magic key launches unmetered: no credits asked,
 # a reservation that never ends. The tests of launching expect a metered one;
 # the test of the key sets it itself.
@@ -63,6 +70,28 @@ def _records_changed(before: Dict[str, int], after: Dict[str, int]) -> List[str]
     return sorted(
         path for path in set(before) | set(after) if before.get(path) != after.get(path)
     )
+
+
+@pytest.fixture(autouse=True)
+def _no_test_leaves_the_runtime_assigned() -> Iterator[None]:
+    """No test leaves this runtime assigned to an account for the next one.
+
+    A runtime is told whose it is once (`routes.agents._take_owner` writes
+    ``DATALAYER_USER_UID`` into the process environment): a test that made
+    one assigned left every later test on a runtime of that account, whose
+    sessions another person is refused (found in a full run).
+
+    Yields
+    ------
+    None
+        While the test runs.
+    """
+    held = os.environ.get("DATALAYER_USER_UID")
+    yield
+    if held is None:
+        os.environ.pop("DATALAYER_USER_UID", None)
+    else:
+        os.environ["DATALAYER_USER_UID"] = held
 
 
 @pytest.fixture(autouse=True)

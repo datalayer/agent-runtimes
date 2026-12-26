@@ -2802,6 +2802,7 @@ def resume_agent_session(
     minutes: Optional[int] = None,
     keep: bool = False,
     runtime: str = "",
+    output: Optional[str] = None,
 ) -> None:
     """Go on with a paused session of an agent from the terminal: the
     agent started as `agent specs run` starts it — on this machine, or on
@@ -2812,6 +2813,10 @@ def resume_agent_session(
     joined (`join_runtime`), nothing launched, no environment asked, the
     agent's agent there used as it is, and it is left running when
     the prompt ends.
+
+    ``output`` is how the answers are written (``agent --output``,
+    `chat.output`): markdown, plain, json or yaml; the terminal's default
+    when not given.
 
     Raises
     ------
@@ -2831,7 +2836,11 @@ def resume_agent_session(
     )
     from agent_runtimes.agent.session import session_agui_url
     from agent_runtimes.agents.application import Agent
+    from agent_runtimes.chat.output import MACHINE_OUTPUTS
 
+    # With json and yaml, standard output carries the turns alone: what the
+    # start says goes to standard error.
+    say = Console(stderr=True, soft_wrap=True) if output in MACHINE_OUTPUTS else console
     instance: Dict[str, Any] = {}
     if deployment_uid:
         # A deployment's session lives on Datalayer: resumed there, on a
@@ -2849,7 +2858,7 @@ def resume_agent_session(
             if runtime:
                 cloud_launch = join_runtime(
                     runtime,
-                    status=lambda message: console.print(f"[cyan]{message}[/cyan]"),
+                    status=lambda message: say.print(f"[cyan]{message}[/cyan]"),
                 )
             else:
                 cloud_launch = launch_cloud(
@@ -2857,7 +2866,7 @@ def resume_agent_session(
                     label=f"{application.emoji} {application.name}",
                     environment=environment,
                     minutes=minutes,
-                    status=lambda message: console.print(f"[cyan]{message}[/cyan]"),
+                    status=lambda message: say.print(f"[cyan]{message}[/cyan]"),
                     agentspec=dict(document),
                 )
         except NotSignedIn:
@@ -2918,6 +2927,7 @@ def resume_agent_session(
                 where=cloud_launch.label if cloud_launch else None,
                 cloud_runtime=cloud_launch.runtime_name if cloud_launch else None,
                 resume=session_uid,
+                output=output,
             )
         )
     finally:
@@ -2930,7 +2940,7 @@ def resume_agent_session(
             process.join(timeout=5.0)
             from agent_runtimes.agent.launch import stopped_said
 
-            console.print(stopped_said(cloud=False, app=True), style="dim")
+            say.print(stopped_said(cloud=False, app=True), style="dim")
 
 
 def _store() -> Any:

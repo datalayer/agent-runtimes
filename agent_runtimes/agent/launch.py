@@ -2213,11 +2213,22 @@ def leave_session(runtime_name: str, uid: str) -> None:
     _LEFT_SESSIONS[runtime_name] = uid
 
 
-def command_line(command: str) -> str:
-    """A command to type, on its own indented line: bold on a terminal."""
-    if sys.stdout.isatty() and not os.environ.get("NO_COLOR"):
-        return f"    \033[1m{command}\033[0m"
-    return f"    {command}"
+def _styled() -> bool:
+    """Whether the lines said are drawn with a terminal's styles."""
+    return sys.stdout.isatty() and not os.environ.get("NO_COLOR")
+
+
+def command_line(command: str, what: str = "") -> str:
+    """A command to type, on its own indented line: bold on a terminal, and
+    what it does after it, as its legend, in the house teal and italic at the
+    normal weight, so the eye goes to the command first.
+    """
+    legend = f"   {what}" if what else ""
+    if _styled():
+        if what:
+            legend = f"   \033[3;38;2;26;188;156m{what}\033[0m"
+        return f"    \033[1m{command}\033[0m{legend}"
+    return f"    {command}{legend}"
 
 
 def _agent_of_session(token: str, uid: str) -> str:
@@ -2283,7 +2294,7 @@ def left_running_said(
     return "\n".join(
         [
             lead,
-            *(command_line(f"{command:<{width}}   {what}") for command, what in said),
+            *(command_line(f"{command:<{width}}", what) for command, what in said),
         ]
     )
 

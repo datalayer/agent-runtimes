@@ -78,6 +78,8 @@ class World:
     """The address of the agent shared with the reader, '' for none."""
     others: Optional[Dict[str, Any]] = None
     """Another person's session in the owner's everyone listing."""
+    running: Dict[Tuple[str, str], str] = field(default_factory=dict)
+    """The reader's running runtimes by (agent, deployment): their address."""
     places: List[Tuple[str, str]] = field(default_factory=list)
     held: Dict[str, Held] = field(default_factory=dict)
 
@@ -118,6 +120,11 @@ def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[World]:
     monkeypatch.setattr(command, "_runtime_of_cloud_session", of_cloud_session)
     monkeypatch.setattr(command, "_runtime_base_of", base_of)
     monkeypatch.setattr(command, "_shared_address_of", lambda token, uid: said.shared)
+    monkeypatch.setattr(
+        command,
+        "_running_runtime_of_agent",
+        lambda token, agent, deployment: said.running.get((agent, deployment), ""),
+    )
     monkeypatch.setattr(command, "runtime_place", place)
     monkeypatch.setattr(
         command, "others_session", lambda token, address, agent="": said.others
@@ -251,3 +258,26 @@ def test_the_owners_runtime_not_running_leaves_the_paused_session_unread(
     with pytest.raises(command.SessionsRefused):
         command.reached_session(ADDRESS, token="the-token")
     assert world.places == []
+
+
+def test_a_paused_session_whose_runtime_is_gone_is_resumed_on_the_runtime_that_runs_its_agent_now(
+    world: World,
+) -> None:
+    # The agent redeployed or relaunched onto another runtime of the owner's:
+    # the session still names the one that is gone.
+    world.mine = _paused_of_mine(new_ulid())
+    world.running[(AGENT, "dep-1")] = OWN
+    world.shared = SHARED
+    place = command.place_of_address(ADDRESS, token="the-token")
+    assert world.places == [(OWN, AGENT)]
+    assert place.base == OWN
+
+
+def test_a_runtime_of_the_same_agent_for_another_deployment_does_not_hold_it(
+    world: World,
+) -> None:
+    world.mine = _paused_of_mine(new_ulid())
+    world.running[(AGENT, "")] = OWN
+    world.shared = SHARED
+    command.place_of_address(ADDRESS, token="the-token")
+    assert world.places == [(SHARED, AGENT)]

@@ -498,6 +498,7 @@ async def _jupyter(
     )
     raw = json.dumps(body).encode()
     handler: Any = SimpleNamespace(
+        current_user="someone",
         settings={"chat_agent": object()},
         request=SimpleNamespace(
             method="POST",

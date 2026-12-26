@@ -19,7 +19,6 @@ from agent_runtimes.jupyter.handlers.chat_handler import VercelAIChatHandler
 from agent_runtimes.jupyter.handlers.config_handler import ConfigHandler
 from agent_runtimes.jupyter.handlers.configure_handler import ConfigureHandler
 from agent_runtimes.jupyter.handlers.index_handler import IndexHandler
-from agent_runtimes.jupyter.handlers.login_handler import LoginHandler
 from agent_runtimes.jupyter.handlers.mcp_handler import (
     MCPServerHandler,
     MCPServersHandler,
@@ -198,7 +197,7 @@ class AgentRuntimesExtensionApp(ExtensionAppJinjaMixin, ExtensionApp):
         )
 
         about = Unicode(
-            "Collaborative AI agents for teams",
+            "AI agents for teams",
             config=True,
             help=("About brand."),
         )
@@ -409,7 +408,6 @@ class AgentRuntimesExtensionApp(ExtensionAppJinjaMixin, ExtensionApp):
             (url_path_join(self.name, "config"), ConfigHandler),
             (url_path_join(self.name, "benchmarks"), IndexHandler),
             (url_path_join(self.name, "kernels"), IndexHandler),
-            (url_path_join(self.name, "login"), LoginHandler),
             (url_path_join(self.name, "configure"), ConfigureHandler),
             (url_path_join(self.name, "chat"), VercelAIChatHandler),
             (url_path_join(self.name, "mcp", "servers"), MCPServersHandler),

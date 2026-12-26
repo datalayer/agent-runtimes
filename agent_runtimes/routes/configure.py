@@ -25,7 +25,6 @@ from agent_runtimes.config import get_frontend_config
 from agent_runtimes.context.costs import get_cost_store
 from agent_runtimes.context.usage import get_usage_tracker
 from agent_runtimes.mcp import (
-    get_available_tools,
     get_config_mcp_toolsets_info,
     get_mcp_manager,
 )
@@ -831,16 +830,37 @@ async def list_catalog_skills(agent_id: str | None = None) -> dict[str, Any]:
     return {"skills": skills, "active": active, "sandbox": sandbox}
 
 
+def _servers_as_said(servers: list[Any], owners: bool) -> list[Any]:
+    """The MCP servers, as this caller reads them.
+
+    Whole for a caller that proved the runtime is theirs; for anybody else —
+    the people an agent's page is served to — without what could carry a
+    credential or an address inside the cluster: its environment, headers,
+    auth, command line and URL.
+    """
+    if owners:
+        return servers
+    said: list[Any] = []
+    for server in servers:
+        if hasattr(server, "model_copy"):
+            said.append(
+                server.model_copy(
+                    update={
+                        "env": None,
+                        "headers": None,
+                        "auth": None,
+                        "args": [],
+                        "command": None,
+                        "url": "",
+                    }
+                )
+            )
+    return said
+
+
 @router.get("", response_model=FrontendConfig)
 async def get_configuration(
-    mcp_url: str | None = Query(
-        None,
-        description="MCP server URL to fetch tools from",
-    ),
-    mcp_token: str | None = Query(
-        None,
-        description="Authentication token for MCP server",
-    ),
+    request: Request,
     agent_id: str | None = Query(
         None,
         description="Agent ID to resolve agent-specific default model",
@@ -851,19 +871,20 @@ async def get_configuration(
 
     Returns configuration information for the frontend:
     - Available models
-    - Builtin tools (fetched from MCP server if URL provided)
     - MCP servers
+    - The agent's prompt history
+
+    Answered to an agent's page on a runtime that serves it to others
+    (`own_routes.path_answered`): what was sent to the agent and what its
+    MCP servers are configured with are said only to a caller that proved
+    the runtime is theirs (`callers.reads_the_sandbox_token`). Nothing here
+    fetches an address a caller names.
     """
+    from agent_runtimes.agents.callers import reads_the_sandbox_token
+
+    owners = await reads_the_sandbox_token(request.scope)
     try:
-        # Fetch tools from MCP server if URL provided
         available_tools: list[dict[str, Any]] = []
-        if mcp_url:
-            logger.info(f"Fetching tools from MCP server: {mcp_url}")
-            available_tools = await get_available_tools(
-                base_url=mcp_url,
-                token=mcp_token,
-            )
-            logger.info(f"Fetched {len(available_tools)} tools from MCP server")
 
         # Get MCP servers - try lifecycle manager first, then fallback to mcp_manager
         mcp_servers = []
@@ -900,7 +921,7 @@ async def get_configuration(
         # Build frontend config
         config = await get_frontend_config(
             tools=available_tools,
-            mcp_servers=mcp_servers,
+            mcp_servers=_servers_as_said(list(mcp_servers), owners),
             disable_tool_approvals=get_tool_approvals_disabled(),
             model_ids=offered_model_ids(agent_id),
             inference_provider=agent_inference_provider(agent_id),
@@ -937,7 +958,9 @@ async def get_configuration(
             # through the same prompts as the one before it.
             from agent_runtimes.context.prompt_history import get_prompt_history
 
-            config.prompt_history = get_prompt_history(agent_id)
+            # Everybody's prompts to it, on an agent served to others: its
+            # owner's alone to read.
+            config.prompt_history = get_prompt_history(agent_id) if owners else []
 
         return config
 

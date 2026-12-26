@@ -1140,6 +1140,29 @@ SKILL_ROUTES: Tuple[Tuple[frozenset, "re.Pattern[str]"], ...] = (
 HANDLE_ROUTES = re.compile(r"^/api/v1/(mcp/lent|inference/relay)/")
 
 
+#: Beside :data:`SKILL_ROUTES`, what the sandbox's token reaches of the owner's
+#: routes: the Operator's making of the runtime's agents as it resumes a
+#: paused runtime (`GET`, `POST /api/v1/runtime-agents`).
+SANDBOX_TOKEN_ROUTES: Tuple[Tuple[frozenset, "re.Pattern[str]"], ...] = (
+    *SKILL_ROUTES,
+    (frozenset({"POST"}), re.compile(r"^/api/v1/runtime-agents/?$")),
+)
+
+
+def sandbox_token_reaches(method: str, path: str) -> bool:
+    """Whether the sandbox's Jupyter token proves the runtime is its caller's on a route.
+
+    Code the agent runs reads that token, so it is never the owner's proof on
+    the runtime's whole surface (configuring it, its MCP servers, its tool
+    approvals, its history): only on :data:`SANDBOX_TOKEN_ROUTES`.
+    """
+    asked = "GET" if method == "HEAD" else method
+    return any(
+        asked in methods and pattern.match(path) is not None
+        for methods, pattern in SANDBOX_TOKEN_ROUTES
+    )
+
+
 def is_a_skills_call(
     method: str, path: str, host: Optional[str], headers: Mapping[str, str]
 ) -> bool:
@@ -1170,7 +1193,8 @@ async def proves_the_runtime(scope: Any, verifier: Optional[Any] = None) -> Proo
     as from anywhere else (on a person's own machine a page in their browser
     reaches the loopback too): the runtime's
     own Jupyter token, which the platform gives its owner with the runtime's
-    record; the token of this process (:func:`runtime_token`), which a local
+    record, on the few routes it reaches (:func:`sandbox_token_reaches`:
+    code in the sandbox reads it too); the token of this process (:func:`runtime_token`), which a local
     runtime prints and its own calls to itself send; or a Datalayer token the
     platform accepts for the account the runtime is assigned to. A token of
     another kind (an agent's visitor, embed, host or principal token)
@@ -1219,7 +1243,16 @@ async def proves_the_runtime(scope: Any, verifier: Optional[Any] = None) -> Proo
         )
     held = sandbox_token()
     if held and hmac.compare_digest(token.encode("utf-8"), held.encode("utf-8")):
-        return Proof(True, kind="sandbox-token")
+        # Code the agent runs in the sandbox can read the sandbox's token: it
+        # proves the runtime is the caller's on the routes the sandbox and the
+        # Operator call with it (:func:`sandbox_token_reaches`), never on the
+        # runtime's whole surface.
+        method = (
+            "WS" if scope.get("type") == "websocket" else (scope.get("method") or "GET")
+        )
+        if sandbox_token_reaches(method, path):
+            return Proof(True, kind="sandbox-token")
+        return Proof(False, reason="sandbox-token-elsewhere")
     if hmac.compare_digest(token.encode("utf-8"), runtime_token().encode("utf-8")):
         return Proof(True, kind="runtime-token")
     key = hashlib.sha256(token.encode()).hexdigest()

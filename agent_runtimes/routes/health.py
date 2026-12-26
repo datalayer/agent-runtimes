@@ -114,12 +114,16 @@ async def startup_info(request: Request) -> dict[str, Any]:
             "Could not enrich startup info from sandbox manager", exc_info=True
         )
 
-    # The sandbox's own credentials are said only to a caller that proved the
-    # runtime is theirs; the probe of whatever keeps it reads everything else.
-    from agent_runtimes.agents.callers import sandbox_answer
+    # What the runtime runs (its model, tools, MCP servers, skills) and where
+    # its sandbox is are said only to a caller that proved the runtime is
+    # theirs (`callers.reads_the_sandbox_token`); the probe of whatever keeps
+    # it is told that it is up, and nothing else.
+    from agent_runtimes.agents.callers import reads_the_sandbox_token
 
-    return {
+    answer: dict[str, Any] = {
         "status": "ok",
         "timestamp": datetime.now(timezone.utc).isoformat(),
-        **(await sandbox_answer(request, info)),
     }
+    if not await reads_the_sandbox_token(request.scope):
+        return answer
+    return {**answer, **info}

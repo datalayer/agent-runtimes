@@ -114,7 +114,7 @@ class TestWordmark:
 
         from rich.console import Console
 
-        from agent_runtimes.chat.animations.about import _about_panel
+        from agent_runtimes.chat.animations.about import _about_panel, about_tagline
         from agent_runtimes.chat.welcome import draw
 
         out = StringIO()
@@ -130,10 +130,7 @@ class TestWordmark:
         assert lines[4].startswith("  ▀    ▀")
         assert f"Agent Runtimes {AGENT_VERSION} by Datalayer" in lines[4]
         # What it is and where it runs come under the mark.
-        assert (
-            lines[6].strip()
-            == "Collaborative AI agents for teams · https://datalayer.ai"
-        )
+        assert lines[6].strip() == "AI agents for teams · https://datalayer.ai"
         assert lines[7].strip() == "~/here"
 
         # Going on with a session: the line under the mark says which, in place of what Datalayer is.
@@ -163,11 +160,15 @@ class TestWordmark:
 
         out = StringIO()
         Console(file=out, width=80, color_system=None).print(
-            _about_panel(Text("tagline"))
+            _about_panel(Text.from_markup(about_tagline()))
         )
         lines = out.getvalue().splitlines()
-        # The about page has no box: its title is its first line, at the left.
-        assert lines[0] == f"🤖 Agent Runtimes {AGENT_VERSION}"
+        # The about page has no box: its name and version come after
+        # "Work with your team in the same agent session" and a blank line.
+        at = lines.index("Work with your team in the same agent session")
+        assert lines[at + 1] == ""
+        assert lines[at + 2] == f"🤖 Agent Runtimes {AGENT_VERSION}"
+        assert lines[0] == "AI agents for teams"
         assert not any(set(line) & set("╭╮╰╯│") for line in lines)
 
     def test_the_wordmark_is_written_in_one_place(self) -> None:
@@ -214,6 +215,7 @@ class TestWelcomeAnimations:
         monkeypatch.setattr(CliTux, "welcome_animations", ("matrix", "gif"))
         tux = CliTux.__new__(CliTux)
         tux.console = None
+        tux.output = "markdown"
         drawn: list[str] = []
         monkeypatch.setattr(CliTux, "_draw_welcome", lambda self: drawn.append("panel"))
         tux.show_welcome()

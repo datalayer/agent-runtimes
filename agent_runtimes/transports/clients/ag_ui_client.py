@@ -96,9 +96,9 @@ class AGUIEvent:
 
     @property
     def tool_result(self) -> str | None:
-        """Get tool result from TOOL_CALL_RESULT events."""
+        """Get tool result from TOOL_CALL_RESULT events: AG-UI's ``content``."""
         if self.type == EventType.TOOL_CALL_RESULT:
-            return self.data.get("result")
+            return self.data.get("content")
         return None
 
     @property

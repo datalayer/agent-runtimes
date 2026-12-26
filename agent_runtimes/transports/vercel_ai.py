@@ -341,8 +341,18 @@ async def _presignal_deferred_approvals(
     This function inspects the continuation body for ``approval-responded``
     ``dynamic-tool`` parts and pre-approves the matching local records so the
     capability hook's skip-check succeeds immediately.
+
+    What the body says is the caller's word, so it decides no more than the
+    caller may: only this agent's records (``agent_id``), never a record a
+    person already rejected, and nothing at all in a visitor's turn
+    (`visitors.in_visitor_turn`), where nobody is asked and nothing is approved.
     """
     from datetime import datetime, timezone
+
+    from ..agents.visitors import in_visitor_turn
+
+    if in_visitor_turn():
+        return
 
     from ..routes.tool_approvals import (
         _APPROVALS,
@@ -393,6 +403,9 @@ async def _presignal_deferred_approvals(
     to_signal: list[tuple[str, str]] = []
     async with _APPROVALS_LOCK:
         for record_id, record in list(_APPROVALS.items()):
+            if record.agent_id != agent_id:
+                # Another agent's: a chat with this one decides nothing of it.
+                continue
             approved_by_id = record_id in approved_approval_ids
             rejected_by_id = record_id in rejected_approval_ids
             approved_by_tool_call_id = (
@@ -416,8 +429,9 @@ async def _presignal_deferred_approvals(
             # check in before_tool_execute succeeds even when the record was
             # already approved (e.g. by an earlier WS decision that raced
             # ahead), and signal any waiter bound to this approval_id so the
-            # continuation can resume.
-            if decision == "approved":
+            # continuation can resume. A record already rejected stays so:
+            # the body does not turn a person's refusal into an approval.
+            if decision == "approved" and record.status == "approved":
                 _APPROVALS[record_id] = record.model_copy(
                     update={"status": "approved", "updated_at": now}
                 )
