@@ -73,6 +73,28 @@ def _records_changed(before: Dict[str, int], after: Dict[str, int]) -> List[str]
 
 
 @pytest.fixture(autouse=True)
+def _no_test_leaves_the_runtime_assigned() -> Iterator[None]:
+    """No test leaves this runtime assigned to an account for the next one.
+
+    A runtime is told whose it is once (`routes.agents._take_owner` writes
+    ``DATALAYER_USER_UID`` into the process environment): a test that made
+    one assigned left every later test on a runtime of that account, whose
+    sessions another person is refused (found in a full run).
+
+    Yields
+    ------
+    None
+        While the test runs.
+    """
+    held = os.environ.get("DATALAYER_USER_UID")
+    yield
+    if held is None:
+        os.environ.pop("DATALAYER_USER_UID", None)
+    else:
+        os.environ["DATALAYER_USER_UID"] = held
+
+
+@pytest.fixture(autouse=True)
 def _no_test_leaves_the_worker_transports_patched() -> Iterator[None]:
     """No test leaves httpx instrumented for the next one.
 
