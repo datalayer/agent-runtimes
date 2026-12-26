@@ -12,15 +12,15 @@ from __future__ import annotations
 import pathlib
 from typing import Any, Dict, List, Set
 
+import agentspecs
 from cfnlint.api import lint_file
 from cfnlint.decode import cfn_yaml
 
 from agent_runtimes.tools import aws_security
 
+#: Read from the installed agentspecs package: the catalogue ships the template.
 TEMPLATE = (
-    pathlib.Path(__file__).resolve().parents[2]
-    / "agentspecs"
-    / "agentspecs"
+    pathlib.Path(agentspecs.__file__).resolve().parent
     / "scenes"
     / "security-operations-audit"
     / "security-read-role.yaml"
@@ -75,5 +75,7 @@ def test_it_is_assumed_only_by_the_execution_role_with_the_external_id() -> None
     [trust] = properties["AssumeRolePolicyDocument"]["Statement"]
     assert trust["Principal"] == {"AWS": {"Ref": "ExecutionRoleArn"}}
     assert trust["Action"] == "sts:AssumeRole"
-    assert trust["Condition"] == {"StringEquals": {"sts:ExternalId": {"Ref": "ExternalId"}}}
+    assert trust["Condition"] == {
+        "StringEquals": {"sts:ExternalId": {"Ref": "ExternalId"}}
+    }
     assert set(template["Outputs"]) == {"ReadRoleArn", "ExternalId"}

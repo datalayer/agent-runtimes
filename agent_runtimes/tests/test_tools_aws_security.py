@@ -72,7 +72,8 @@ def stubs(monkeypatch: pytest.MonkeyPatch) -> _Stubs:
                 "AccessKeyId": "ASIAREADONLYEXAMPLE",
                 "SecretAccessKey": "secret-example",
                 "SessionToken": "session-token-example",
-                "Expiration": dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=15),
+                "Expiration": dt.datetime.now(dt.timezone.utc)
+                + dt.timedelta(minutes=15),
             }
         },
         {
@@ -113,7 +114,9 @@ def test_security_hub_reads_the_open_findings_with_the_read_role(stubs: _Stubs) 
         "UpdatedAt": "2026-12-01T00:00:00Z",
         "Title": "IAM policies should not allow full administrative privileges",
         "Description": "A role allows *:*.",
-        "Resources": [{"Type": "AwsIamRole", "Id": "arn:aws:iam::123456789012:role/agent"}],
+        "Resources": [
+            {"Type": "AwsIamRole", "Id": "arn:aws:iam::123456789012:role/agent"}
+        ],
         "Severity": {"Label": "HIGH"},
     }
     filters = {
@@ -155,12 +158,17 @@ def test_security_hub_refuses_an_unknown_severity(stubs: _Stubs) -> None:
 
 def test_iam_summary_and_one_roles_policies(stubs: _Stubs) -> None:
     iam = stubs.client("iam")
-    iam.add_response("get_account_summary", {"SummaryMap": {"AccountMFAEnabled": 0, "Roles": 12}}, {})
+    iam.add_response(
+        "get_account_summary", {"SummaryMap": {"AccountMFAEnabled": 0, "Roles": 12}}, {}
+    )
     iam.add_response(
         "list_attached_role_policies",
         {
             "AttachedPolicies": [
-                {"PolicyName": "AdministratorAccess", "PolicyArn": "arn:aws:iam::aws:policy/AdministratorAccess"}
+                {
+                    "PolicyName": "AdministratorAccess",
+                    "PolicyArn": "arn:aws:iam::aws:policy/AdministratorAccess",
+                }
             ],
             "IsTruncated": False,
         },
@@ -170,7 +178,9 @@ def test_iam_summary_and_one_roles_policies(stubs: _Stubs) -> None:
     assert summary["items"] == [{"AccountMFAEnabled": 0, "Roles": 12}]
     policies = asyncio.run(aws_security.aws_iam("role_policies", role_name="agent"))
     assert policies["items"][0]["PolicyName"] == "AdministratorAccess"
-    assert asyncio.run(aws_security.aws_iam("role_policies")).startswith("The role_policies view reads one role")
+    assert asyncio.run(aws_security.aws_iam("role_policies")).startswith(
+        "The role_policies view reads one role"
+    )
     stubs.done()
 
 
@@ -206,13 +216,18 @@ def test_agentcore_inventory_lists_then_describes_a_runtime(stubs: _Stubs) -> No
             "roleArn": "arn:aws:iam::123456789012:role/support-execution",
             "networkConfiguration": {"networkMode": "PUBLIC"},
             "status": "READY",
-            "lifecycleConfiguration": {"idleRuntimeSessionTimeout": 900, "maxLifetime": 28800},
+            "lifecycleConfiguration": {
+                "idleRuntimeSessionTimeout": 900,
+                "maxLifetime": 28800,
+            },
         },
         {"agentRuntimeId": "support-AbCdEfGhIj"},
     )
     listed = asyncio.run(aws_security.aws_agentcore_inventory())
     assert [item["agentRuntimeName"] for item in listed["items"]] == ["support"]
-    one = asyncio.run(aws_security.aws_agentcore_inventory("runtime", runtime_id="support-AbCdEfGhIj"))
+    one = asyncio.run(
+        aws_security.aws_agentcore_inventory("runtime", runtime_id="support-AbCdEfGhIj")
+    )
     assert one["call"] == "GetAgentRuntime" and len(one["items"]) == 1
     assert one["items"][0]["roleArn"].endswith("role/support-execution")
     assert one["items"][0]["networkConfiguration"] == {"networkMode": "PUBLIC"}
@@ -223,12 +238,23 @@ def test_cloudwatch_reads_the_agentcore_log_groups(stubs: _Stubs) -> None:
     logs = stubs.client("logs")
     logs.add_response(
         "describe_log_groups",
-        {"logGroups": [{"logGroupName": "/aws/bedrock-agentcore/runtimes/support-AbCdEfGhIj-DEFAULT"}]},
+        {
+            "logGroups": [
+                {
+                    "logGroupName": "/aws/bedrock-agentcore/runtimes/support-AbCdEfGhIj-DEFAULT"
+                }
+            ]
+        },
         {"logGroupNamePrefix": "/aws/bedrock-agentcore/", "limit": 50},
     )
     answer = asyncio.run(aws_security.aws_cloudwatch("agentcore_log_groups"))
-    assert answer["source"] == "cloudwatch-logs" and "retentionInDays" not in answer["items"][0]
-    assert "is not a CloudWatch view" in asyncio.run(aws_security.aws_cloudwatch("dashboards"))
+    assert (
+        answer["source"] == "cloudwatch-logs"
+        and "retentionInDays" not in answer["items"][0]
+    )
+    assert "is not a CloudWatch view" in asyncio.run(
+        aws_security.aws_cloudwatch("dashboards")
+    )
     stubs.done()
 
 
@@ -250,7 +276,10 @@ def test_every_endpoint_boto3_calls_is_in_the_egress() -> None:
         ]
     for service, region in calls:
         client = boto3.client(
-            service, region_name=region, aws_access_key_id="fake", aws_secret_access_key="fake"
+            service,
+            region_name=region,
+            aws_access_key_id="fake",
+            aws_secret_access_key="fake",
         )
         host = client.meta.endpoint_url.removeprefix("https://")
         assert host in allowed, (service, region, host)
@@ -263,4 +292,7 @@ def test_the_agentspec_egress_is_what_the_tools_reach() -> None:
     assert spec is not None and spec.policy is not None
     platform = ["run1.datalayer.run:443", "core1.datalayer.run:443"]
     tokenizer = ["openaipublic.blob.core.windows.net:443"]
-    assert list(spec.policy["shield"]["egress"]) == aws_security.egress_hosts() + platform + tokenizer
+    assert (
+        list(spec.policy["shield"]["egress"])
+        == aws_security.egress_hosts() + platform + tokenizer
+    )

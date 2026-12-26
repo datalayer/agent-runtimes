@@ -55,7 +55,9 @@ OPERATOR_SIGNS_OAUTH_ENV = "AGENT_RUNTIMES_PAP_OPERATOR_SIGNS_OAUTH"
 #: The terms of service a company served at an agent's address links on each entry.
 COMPANY_TERMS_ENV = "AGENT_RUNTIMES_PAP_COMPANY_TERMS"
 #: A company served at an agent's address also serves draft 1.1 and takes implementation reports.
-COMPANY_IMPLEMENTATION_FEEDBACK_ENV = "AGENT_RUNTIMES_PAP_COMPANY_IMPLEMENTATION_FEEDBACK"
+COMPANY_IMPLEMENTATION_FEEDBACK_ENV = (
+    "AGENT_RUNTIMES_PAP_COMPANY_IMPLEMENTATION_FEEDBACK"
+)
 #: The scope that asks an issuer for a refresh token (OpenID Connect Core 11).
 OFFLINE_ACCESS_SCOPE = "offline_access"
 #: The SDK release that first has the draft's additions.
@@ -109,7 +111,8 @@ def sdk_has_terms() -> bool:
 
 def sdk_has_implementation_feedback() -> bool:
     """Whether the installed SDK's company takes implementation reports
-    (``CompanyConfig.implementation_feedback``)."""
+    (``CompanyConfig.implementation_feedback``).
+    """
     import dataclasses
 
     from personal_agent_protocol.company import CompanyConfig

@@ -25,13 +25,15 @@ const SEED = [
   'functional-analyst',
   'jupyter',
   'marketer',
+  'security-auditor',
+  'security-coordinator',
   'shopper',
   'terra',
   'traveller',
 ];
 
 describe('the agents the catalogue offers', () => {
-  it('are the Marketer, the Shopper, the Accountant, the Traveller, Terra, Clouder, the Data Analyst, the Analyst, the Belgian Federal Assistant, Jupyter and Blank', () => {
+  it('are the Marketer, the Shopper, the Accountant, the Traveller, Terra, Clouder, the Data Analyst, the Analyst, the Belgian Federal Assistant, the Security Auditor, the Security Coordinator, Jupyter and Blank', () => {
     const offered = listAgentspecs()
       .filter(isAgentspecOffered)
       .map(spec => spec.id)

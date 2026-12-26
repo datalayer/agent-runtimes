@@ -174,7 +174,9 @@ IAM_VIEWS: Dict[str, Tuple[str, str]] = {
 }
 
 
-async def aws_iam(view: str = "summary", role_name: str = "", max_items: int = 100) -> Any:
+async def aws_iam(
+    view: str = "summary", role_name: str = "", max_items: int = 100
+) -> Any:
     """Read the account's IAM: its summary, its roles, or the policies of one role.
 
     Args:
@@ -286,7 +288,9 @@ async def aws_agentcore_inventory(
     return await _answer(work)
 
 
-async def aws_cloudwatch(view: str = "alarms", region: str = "", max_items: int = 100) -> Any:
+async def aws_cloudwatch(
+    view: str = "alarms", region: str = "", max_items: int = 100
+) -> Any:
     """Read the account's CloudWatch: its alarms, or the log groups of its AgentCore runtimes.
 
     Args:

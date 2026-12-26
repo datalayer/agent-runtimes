@@ -338,7 +338,7 @@ def build_debug_dump_capabilities() -> List[AbstractCapability[Any]]:
 
 
 def with_debug_dump(capabilities: List[Any]) -> List[Any]:
-    """Capabilities with the two dumps after them, when this runtime dumps.
+    """Put the two dumps after the capabilities, when this runtime dumps.
 
     For every list of capabilities built apart from an agentspec's: an inner
     agent's (a specialist's, the compaction's) and a run's own.

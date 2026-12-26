@@ -69,6 +69,11 @@ def described(owned: Runtime) -> Iterator[Runtime]:  # noqa: F811 - the fixture
     """The deployment's agent, known to the context snapshots by its
     instructions, served here as the deployment's (`serves_a_deployment`):
     the runtime answers only the agent's own routes.
+
+    Yields
+    ------
+    Runtime
+        The deployment's runtime.
     """
     register_agent(AGENT, SimpleNamespace(_system_prompts=[INSTRUCTIONS], toolsets=[]))
     remember_agentspec_instance(AGENT, DEPLOYED)
@@ -209,7 +214,13 @@ def _conversation(person: str) -> List[Any]:
 
 @pytest.fixture()
 def tracked() -> Iterator[str]:
-    """An agent whose tracker holds another person's conversation in memory."""
+    """An agent whose tracker holds another person's conversation in memory.
+
+    Yields
+    ------
+    str
+        The agent's id.
+    """
     agent = "ctx-snapshot-agent"
     register_agent(agent, SimpleNamespace(_system_prompts=[INSTRUCTIONS], toolsets=[]))
     tracker = get_usage_tracker()
