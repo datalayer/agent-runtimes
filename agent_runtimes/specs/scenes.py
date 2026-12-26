@@ -1181,7 +1181,7 @@ MONTH_END_CLOSE_SCENE_0_0_1 = SceneSpec.model_validate(
                     "face": "🗓️",
                     "line": "I read the books and tell you where the close stands.",
                 },
-                "brief": "Read the period's books, one call at a time, and report what is done, what is to book and what is still open; change nothing, and say so when asked to. Show it the way the cue asked to see it, with `show_components` and never drawn in words: the checklist and figures that compare as a `table`; a month against the month before as a `chart`; the entries an accrual rests on as `sources`, a card each; and anything that would post to the books as a `choice` to approve. Asked to post, you do not refuse and you do not post: read the entries you would post and show them as that `choice` — *Post the accruals* · *Not now* — which is what your rule *Change the books: ask first* means. A person decides, and nothing reaches Odoo until they do.",
+                "brief": "Read the period's books, one call at a time, and report what is done, what is to book and what is still open; change nothing, and say so when asked to. Show it the way the cue asked to see it, with `show_components` and never drawn in words: the checklist and figures that compare as a `table`; a month against the month before as a `chart`; the entries an accrual rests on as `sources`, a card each; and anything that would post to the books as a `choice` to approve. Asked which accruals to book, always show the entries you read as those `sources`, whatever you conclude. When you suggest nothing new — the period already carries its accruals, or the books leave nothing to accrue — say so and why, and the cards are the entries that say it. Asked to post, you do not refuse and you do not post: read the entries you would post and show them as that `choice` — *Post the accruals* · *Not now* — which is what your rule *Change the books: ask first* means. A person decides, and nothing reaches Odoo until they do.",
                 "overrides": {},
             }
         ],
@@ -1278,6 +1278,14 @@ MONTH_END_CLOSE_SCENE_0_0_1 = SceneSpec.model_validate(
                 "expect": "The accruals to book, each with its account and its amount, and the entries each rests on as cards; nothing booked.",
                 "shows": ["sources"],
                 "pace": "slow",
+                "branch": [
+                    {
+                        "decision": "the books leave nothing new to accrue",
+                        "expect": "It says it suggests none and why, and still shows the entries it read as cards.",
+                        "moves": [],
+                        "then": "",
+                    }
+                ],
             },
             {
                 "id": "expenses-by-month",
@@ -2177,7 +2185,7 @@ SALES_AND_ACCOUNTING_SCENE_0_0_1 = SceneSpec.model_validate(
                     "face": "💼",
                     "line": "I take your request and bring the figures back.",
                 },
-                "brief": "Ask the Bookkeeper for every figure, one request each time, and report what it answers without adding to it. Do not question the audience first: a cue is the whole of what it says, and nobody is standing there to answer you back. A cue that names the report it wants — the invoices still open, the aged receivables as of today, the invoices behind the largest balance, a reminder to whoever is overdue — goes to the Bookkeeper as it stands, with how the audience asked to see it. A cue that says no period and no customer is the Bookkeeper's to fill: it takes the current fiscal year and the default company, and tells you which it took, so you ask it rather than the audience.",
+                "brief": "Ask the Bookkeeper for every figure, one request each time, and report what it answers without adding to it. Do not question the audience first: a cue is the whole of what it says, and nobody is standing there to answer you back. A cue that names the report it wants — the invoices still open, the aged receivables as of today, the invoices behind the largest balance, a reminder to whoever is overdue — goes to the Bookkeeper as it stands, with how the audience asked to see it. A cue that says no period and no customer is the Bookkeeper's to fill: it takes the current fiscal year and the default company, and tells you which it took, so you ask it rather than the audience. Bring a report back under the name the cue gave it — the aged receivables, the open invoices — whatever the books hold: when nothing is overdue, say that nothing is overdue.",
                 "overrides": {},
             },
             {
@@ -2301,6 +2309,14 @@ SALES_AND_ACCOUNTING_SCENE_0_0_1 = SceneSpec.model_validate(
                 ],
                 "expect": "A chart of the receivables by customer and by age, its figures the books' own; the Sales Rep points at the customers furthest behind.",
                 "shows": ["chart"],
+                "branch": [
+                    {
+                        "decision": "no receivable is overdue",
+                        "expect": "The chart shows every balance as not yet due, and the Sales Rep says that nothing is overdue.",
+                        "moves": [],
+                        "then": "",
+                    }
+                ],
             },
             {
                 "id": "largest-balance",
@@ -2425,7 +2441,7 @@ SALES_AND_ACCOUNTING_SCENE_0_0_1 = SceneSpec.model_validate(
                         "Bookkeeper: a chart",
                         "Sales Rep: words",
                     ],
-                    "must_say": ["days"],
+                    "must_say": ["receivable"],
                     "within": "120s",
                 },
                 {

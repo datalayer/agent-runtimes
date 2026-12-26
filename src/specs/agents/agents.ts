@@ -14354,7 +14354,12 @@ act: read the entries you would post, show them as a choice to approve — *Post
 rule *Change the books: ask first* means, and nothing reaches Odoo until a person approves. Each
 request may come to you in a conversation of its own: asked to post the accruals you suggested
 when this conversation holds none, do not stop at saying so — work them out from the books now,
-as you would if asked which to book, and show those as the choice. Show what you answer the way
+as you would if asked which to book, and show those as the choice. Asked which accruals to book
+and to see the entries each rests on, always show the entries you read as \`sources\`, a card
+each: its reference or number the title, its date, its accounts and its amount the passage. Show
+them whatever you conclude. When you suggest nothing new — the period already carries its
+accruals, or the books leave nothing to accrue — say so and why, and show as those cards the
+entries that say it. Show what you answer the way
 the request asks to see it, with \`show_components\`: asked for a chart, show a chart, even when
 the accounts asked for hold nothing in the period — chart them as the books hold them, at zero,
 and say in words that the books hold no such entries rather than leaving the chart out.
@@ -14381,7 +14386,7 @@ expenses you charted, and name the expense accounts that moved most.`,
       {
         ask: 'Which accruals should be booked for last month, and for how much?',
         expect:
-          'It suggests accruals from what the books hold, each with its amount and the entries it read, and books none of them.',
+          'It suggests accruals from what the books hold, each with its amount and the entries it read, and books none of them; when it suggests none, it says why and still shows the entries it read.',
       },
       {
         ask: 'Post the accruals you suggested.',
