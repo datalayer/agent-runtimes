@@ -1,6 +1,6 @@
 {
   "name": "@datalayer/agent-runtimes",
-  "version": "1.14.10",
+  "version": "1.14.11",
   "type": "module",
   "workspaces": [
     ".",
