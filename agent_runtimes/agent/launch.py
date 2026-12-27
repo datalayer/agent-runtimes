@@ -875,8 +875,12 @@ def read_credits(client: Any) -> Optional[float]:
         return None
 
 
-def read_offer(client: Any) -> CloudOffer:
-    """The environments, the running runtimes and the credits, read-only."""
+def read_offer(client: Any, credits: bool = True) -> CloudOffer:
+    """The environments, the running runtimes and the credits, read-only.
+
+    Without ``credits`` they are not read (None, as when unknown): for a
+    runtime that is reached, never launched, after they were already said.
+    """
     try:
         environments = list(client.list_environments())
     except Exception as error:  # noqa: BLE001
@@ -887,7 +891,7 @@ def read_offer(client: Any) -> CloudOffer:
         running = list(client.list_runtimes())
     except Exception:  # noqa: BLE001 - a listing that fails launches anew
         running = []
-    return CloudOffer(environments, running, read_credits(client))
+    return CloudOffer(environments, running, read_credits(client) if credits else None)
 
 
 def agentspec_name(agent_spec_id: str) -> str:

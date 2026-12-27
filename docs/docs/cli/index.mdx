@@ -149,7 +149,7 @@ Credits: 12,808.98 left.
 - **An agent shared with you**: your sessions with an agent that is not yours hang under its name, marked *shared with you*.
 - **New agent**: the last lines launch a new agent, from your default agentspec or from one you pick.
 - **Where it runs**: who the agent runs for, and is billed to: *personal* for your own account, *team &lt;handle&gt;* or *organization &lt;handle&gt;* for one of yours; somebody else's agent names its owner (*personal, @datalayer-demo*).
-- **Picked**: an open session is opened where it runs; a paused one is resumed, its runtime first. *New session* under a running agent starts a new session on it, in this terminal: an always-on one at its address, as `agent connect https://<slug>.agent.datalayer.ai` does; a paused one is resumed on a runtime of the pool, then reached there. A session or an agent the terminal does not reach itself (an always-on agent's session, a team run's seat, a runtime gone) goes on as `agent --resume <address>` does. A draft has never run: *Launch it* under it launches it from this terminal, as its own agent (no new agent is made), after the environment and the time are asked; a launch refused leaves it a draft. A failed agent is greyed with the reason Datalayer gives; an always-on agent with no agent address is greyed too, opened on the web.
+- **Picked**: an open session is opened where it runs; a paused one is resumed, its runtime first. *New session* under a running agent starts a new session on it, in this terminal: an always-on one at its address, as `agent connect https://<slug>.agent.datalayer.ai` does; a paused one is resumed on a runtime of the pool, then reached there. A session or an agent the terminal does not reach itself (an always-on agent's session, a team run's seat, a runtime gone) goes on as `agent --resume <address>` does. The command is printed, so you can type it next time, and under it only what is new (`↻ Resuming session …Z21XBB of agent …KW7ENX`): the welcome, your credits and the models are above already and are not printed a second time. A draft has never run: *Launch it* under it launches it from this terminal, as its own agent (no new agent is made), after the environment and the time are asked; a launch refused leaves it a draft. A failed agent is greyed with the reason Datalayer gives; an always-on agent with no agent address is greyed too, opened on the web.
 - **Nothing to list**: with no session, no agent of yours and no default agentspec, the agentspecs are listed at once.
 - **A list that cannot be read**: `agent` says which, in one sentence, and stops: it never offers half of what is yours.
 
@@ -725,6 +725,7 @@ Each layer only narrows what the ones above it say.
 agent permissions policy 01M8TC4K0Q6V0Z3S7F6YQ4W1AH                   # everything
 agent permissions policy 01M8TC4K0Q6V0Z3S7F6YQ4W1AH --only tools      # one part
 agent permissions policy 01M8TC4K0Q6V0Z3S7F6YQ4W1AH --server odoo     # its tools narrowed
+agent permissions policy 01M8TC4K0Q6V0Z3S7F6YQ4W1AH --all             # the denied tools listed too
 agent permissions policy 01M8TC4K0Q6V0Z3S7F6YQ4W1AH --json
 agent permissions tools --agent 01M8TC4K0Q6V0Z3S7F6YQ4W1AH --server odoo
 ```
@@ -734,7 +735,8 @@ agent permissions tools --agent 01M8TC4K0Q6V0Z3S7F6YQ4W1AH --server odoo
 | `--only` | One part: `layers`, `skills`, `guards`, `rules`, `limits` or `tools`. |
 | `--server` | Only that server's tools; when no server has that name, the tools whose server or name holds the word. |
 | `--session` | A session's address, said in the heading. |
-| `--json` | The policy as JSON: `agent`, `runsFor`, `layers`, `skills`, `guards`, `rules`, `limits`, `tools`, `counts`, `decided`, `notes`. With `--only`, that part alone. |
+| `--all` | List the denied tools too. Without it the tables list the tools allowed or asked about; the denied are counted in each heading and in one line under the tables. |
+| `--json` | The policy as JSON: `agent`, `runsFor`, `layers`, `skills`, `guards`, `rules`, `limits`, `tools`, `counts`, `decided`, `notes`. With `--only`, that part alone. Every tool is in it, the denied too. |
 
 In a terminal the tables are drawn, the decisions in colour (allow green, ask
 yellow, deny red). Piped, they are markdown tables with nothing cut:
@@ -772,10 +774,10 @@ google-workspace: 3 tools (1 allow, 2 ask, 0 deny)
 | delete_gmail | ask      | delete | organization @acme (approvalPolicy.destructiveHint) | -       |
 | send_gmail   | ask      | send   | the agent (approvalPolicy)                          | -       |
 odoo: 2 tools (0 allow, 1 ask, 1 deny)
-| Tool                | Decision | Class  | Decided by                        | Changed                |
-| ------------------- | -------- | ------ | --------------------------------- | ---------------------- |
-| odoo_search_records | ask      | read   | platform (definitionChanged)      | changed since approved |
-| odoo_delete_records | deny     | delete | organization @acme (toolDenylist) | -                      |
+| Tool                | Decision | Class | Decided by                   | Changed                |
+| ------------------- | -------- | ----- | ---------------------------- | ---------------------- |
+| odoo_search_records | ask      | read  | platform (definitionChanged) | changed since approved |
+  1 denied tool not shown: --all lists it.
   A changed tool is asked about until its owner approves it: `agent permissions approve <tool>`.
   Decided here from the layers; the gateway decides at call time.
 Policy follows the account an agent runs for, then the agent's own layer; whoever it is shared with adds no layer.
@@ -788,7 +790,10 @@ How to read it:
   may not read (another person's own) is said so, and what it narrows is not
   counted.
 - **Gateway tools** are the tools you reach at the Datalayer MCP gateway, a
-  table a server, the allowed first, with the counts in each heading. Each is
+  table a server, the allowed first, with the counts in each heading. The
+  tools a layer denies are counted and not listed, so the few allowed or asked
+  about are not lost among them: `--all` (in a chat, `/policy-all`) lists them
+  too, and a server whose tools are all denied shows its heading alone. Each is
   decided with the layers above by the function the gateway decides a call
   with: the strictest word wins, and `Decided by` names the layer and its
   rule. A tool no layer names is `platform (default)`. The table is decided
@@ -845,9 +850,9 @@ sensitive-data-guard: required at the organization level 01HZX5V3E8ACME000000000
 | Verb | What it does |
 | --- | --- |
 | `agent permissions show [--agent <uid>] [--harness <id>] [--json]` | The skills withheld and the guards required or disabled, each with the level that said it; with `--agent`, for that agent, with the Shield's documents in force for it. |
-| `agent permissions policy <agent> [--only <part>] [--server <name>] [--session <address>] [--json]` | Everything that governs one agent, as above. |
+| `agent permissions policy <agent> [--only <part>] [--server <name>] [--session <address>] [--all] [--json]` | Everything that governs one agent, as above; `--all` lists the denied tools too. |
 | `agent permissions tools [--json]` | Every gateway tool you reach, with today's decision for you and the level that decided. |
-| `agent permissions tools --agent <uid> [--server <name>] [--json]` | The gateway's tools as decided for that agent, a table a server. |
+| `agent permissions tools --agent <uid> [--server <name>] [--all] [--json]` | The gateway's tools as decided for that agent, a table a server: those allowed or asked about, the denied counted; `--all` lists the denied too. |
 | `agent permissions tools --level <level> [--org\|--team\|--agent <uid>] [--json]` | One level's own words, not the decision in force. |
 | `agent permissions set <tool> allow\|ask\|deny\|inherit [--level …]` | A tool's word at a level. Every gateway decides with it within the time Datalayer answers. |
 | `agent permissions approve <tool>` | Approve a tool's current definition, so a changed tool stops being asked about. |
@@ -998,7 +1003,7 @@ Approved in advance for 01M8TC4K0Q6V0Z3S7F6YQ4W1AH (1)
 
 In a chat (`agent`, `agent --resume <address>`) and at the prompt of
 `agent sessions join <address>`, these commands say who and what the session
-is with. `/collaborators`, `/channels` and `/policy` are read on Datalayer with
+is with. `/collaborators`, `/channels`, `/policy` and `/policy-all` are read on Datalayer with
 your sign-in, not on the agent's runtime, so they answer when the runtime does
 not; who is connected now is the runtime's to say.
 
@@ -1007,7 +1012,8 @@ not; who is connected now is the runtime's to say.
 | `/collaborators` | The agent's members: its owner first (role *Owner*), then its collaborators (role *Collaborator*), each with the most the agent gives them (`view`, `execute`, `update`) and what this session gives them (`view` reads it, `execute` also writes in it, or *not shared*). Each member is led by the emoji of their profile, else by their kind's: 👤 a person, 👥 a team, 🏢 an organization. Under them, **Connected now**: who is in the session at this moment, their role, the channels they are connected from and since when. Read by the session's person and the agent's owner. Outside a session: `agent sessions share <address> --show`, `agent get <agent>`. |
 | `/who` | Who is connected to this session now, and from where: each person once, the owner first, `🦉 @eric · Owner · cli, web · 12m`. Outside a session: `agent sessions who <address>`. |
 | `/channels` | The channels this session is part of (a Slack channel), who declared each, and how its messages are known (`<name> in Slack channel #general`). Outside a session: `agent sessions channels <address>`. |
-| `/policy` | The policy in force for this agent and session, as `agent permissions policy` draws it. `/policy <part>` shows one part (`layers`, `skills`, `guards`, `rules`, `limits`, `tools`); `/policy tools <server>` narrows the tools to a server, or to the names that hold the word. In a session, `/policy` and `/policy rules` add the rules of this session: those added to it, and the policies in force above them. |
+| `/policy` | The policy in force for this agent and session, as `agent permissions policy` draws it. `/policy <part>` shows one part (`layers`, `skills`, `guards`, `rules`, `limits`, `tools`); `/policy tools <server>` narrows the tools to a server, or to the names that hold the word. The tool tables list the tools allowed or asked about; the denied are counted in each heading, and one line says how many are not shown. In a session, `/policy` and `/policy rules` add the rules of this session: those added to it, and the policies in force above them. |
+| `/policy-all` | The same, with the denied tools listed too, as `agent permissions policy --all` draws it. It takes the same parts and the same narrowing: `/policy-all tools <server>`. |
 
 ```text
 > /collaborators
@@ -1045,10 +1051,12 @@ You: its owner
 Session: 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ
 Gateway tools matching “odoo”: 2 (0 allow, 1 ask, 1 deny)
 odoo: 2 tools (0 allow, 1 ask, 1 deny)
-| Tool                | Decision | Class  | Decided by                        | Changed                |
-| ------------------- | -------- | ------ | --------------------------------- | ---------------------- |
-| odoo_search_records | ask      | read   | platform (definitionChanged)      | changed since approved |
-| odoo_delete_records | deny     | delete | organization @acme (toolDenylist) | -                      |
+| Tool                | Decision | Class | Decided by                   | Changed                |
+| ------------------- | -------- | ----- | ---------------------------- | ---------------------- |
+| odoo_search_records | ask      | read  | platform (definitionChanged) | changed since approved |
+  1 denied tool not shown: /policy-all lists it.
+  A changed tool is asked about until its owner approves it: `agent permissions approve <tool>`.
+  Decided here from the layers; the gateway decides at call time.
 ```
 
 While you are in a session, who comes and leaves is said in a quiet line above

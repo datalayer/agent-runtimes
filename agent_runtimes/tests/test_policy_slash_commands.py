@@ -22,6 +22,7 @@ from agent_runtimes.chat.commands import (
     channels,
     collaborators,
     policy,
+    policy_all,
 )
 from agent_runtimes.chat.tux import RUNS_WITHOUT_RUNTIME
 from agent_runtimes.commands import policy_view
@@ -114,9 +115,10 @@ def test_the_three_are_commands_of_the_chat_and_run_without_the_runtime() -> Non
         ("collaborators", "Sessions"),
         ("channels", "Sessions"),
         ("policy", "Agents"),
+        ("policy-all", "Agents"),
     ):
         assert commands[name].handler is not None
-        assert commands[name].group == group == groups[name]
+        assert commands[name].group == group == groups[name.replace("-", "_")]
         # Read at ai-agents and IAM: a runtime that does not answer refuses none.
         assert name in RUNS_WITHOUT_RUNTIME
 
@@ -133,6 +135,35 @@ def test_policy_draws_what_governs_the_agent_of_this_session(
     narrowed = Chat()
     asyncio.run(policy.execute(narrowed, "tools odoo"))
     assert "Gateway tools matching “odoo”: 2" in narrowed.said
+
+
+def test_policy_counts_the_denied_tools_and_policy_all_lists_them(
+    datalayer: List[Any],
+) -> None:
+    registry = build_registry(Chat(), discover=False)
+    names = [spec.name for spec in registry.as_mapping().values()]
+    # Listed right after /policy, with what it takes.
+    assert names[names.index("policy") + 1] == "policy-all"
+    assert policy_all.ARGS == policy.ARGS and policy_all.GROUP == policy.GROUP
+    chat = Chat()
+    asyncio.run(policy.execute(chat, ""))
+    assert "Gateway tools: 5 (1 allow, 3 ask, 1 deny)" in chat.said
+    assert "odoo_delete_records" not in chat.said
+    assert "1 denied tool not shown: /policy-all lists it." in chat.said
+    everything = Chat()
+    asyncio.run(policy_all.execute(everything, ""))
+    assert everything.failed == []
+    assert "Gateway tools: 5 (1 allow, 3 ask, 1 deny)" in everything.said
+    assert "odoo_delete_records" in everything.said
+    assert "not shown" not in everything.said
+    # The same parts and the same narrowing, refused in its own name.
+    narrowed = Chat()
+    asyncio.run(policy_all.execute(narrowed, "tools odoo"))
+    assert "Gateway tools matching “odoo”: 2" in narrowed.said
+    assert "odoo_delete_records" in narrowed.said
+    wrong = Chat()
+    asyncio.run(policy_all.execute(wrong, "everything"))
+    assert "`/policy-all` alone shows it whole" in wrong.failed[0]
     assert "google-workspace" not in narrowed.said and "Layers (" not in narrowed.said
 
 

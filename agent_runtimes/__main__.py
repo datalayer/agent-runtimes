@@ -380,6 +380,19 @@ def main_callback(
             "YAML document per turn). /output switches in a chat."
         ),
     ),
+    welcomed: bool = typer.Option(
+        False,
+        "--welcomed",
+        # Not offered: said by an `agent` that goes on with a pick as this
+        # one, whose welcome is already on the screen.
+        hidden=True,
+    ),
+    offered: bool = typer.Option(
+        False,
+        "--offered",
+        # Not offered either: the credits and the models were said under it.
+        hidden=True,
+    ),
 ) -> None:
     """Main callback to handle global options."""
     # The pulse `agent` drew under its welcome while this was imported
@@ -520,6 +533,10 @@ def main_callback(
             chat_args.append("--speak")
         if output is not None:
             chat_args.extend(["--output", output])
+        if welcomed:
+            chat_args.append("--welcomed")
+        if offered:
+            chat_args.append("--offered")
         # Forward any additional CLI args to the chat, so every option of
         # the chat is an option of `agent`.
         chat_args.extend(ctx.args)

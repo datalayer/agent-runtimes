@@ -267,6 +267,77 @@ def test_a_picked_row_goes_on_as_the_agent_program(
     assert became == [(str(agent_program), [str(agent_program), "--resume", address])]
 
 
+def test_a_pick_under_a_welcome_goes_on_without_a_second_one(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    """The `agent` gone on with is told what is on the screen; the command said is the one to type."""
+    import io
+    import os
+
+    from rich.console import Console
+
+    said = io.StringIO()
+    became: List[Any] = []
+    monkeypatch.setattr(sessions, "console", Console(file=said, width=200))
+    monkeypatch.setattr(sessions, "agent_program", lambda: "agent")
+    monkeypatch.setattr(os, "execvp", lambda file, argv: became.append(argv))
+    address = "01M75JVX5C26R21YXGM1Q0W2CC:01M75JVX5C26R21YXGM1Q0W2BB"
+    sessions._run_loop(["--resume", address], welcomed=True, offered=True)
+    sessions._run_loop(["connect", "https://books.agent.datalayer.ai"], welcomed=True)
+    sessions._run_loop(["--resume"], welcomed=True)
+    assert became == [
+        ["agent", "--resume", address, "--welcomed", "--offered"],
+        ["agent", "connect", "https://books.agent.datalayer.ai", "--welcomed"],
+        ["agent", "--resume", "--welcomed"],
+    ]
+    # The direct form, as it is typed in a shell.
+    assert said.getvalue().splitlines() == [
+        f"agent --resume {address}",
+        "agent connect https://books.agent.datalayer.ai",
+        "agent --resume",
+    ]
+    # `--resume` alone, before an option, still opens the picker.
+    from agent_runtimes.main import draws_banner_first, resume_alone
+
+    assert resume_alone(["--resume", "--welcomed"]) == ["--resume", "", "--welcomed"]
+    monkeypatch.setattr("sys.argv", ["/usr/bin/agent"])
+    assert draws_banner_first(["--resume", "", "--welcomed"])
+
+
+def test_the_sessions_picker_of_resume_alone_goes_on_under_its_welcome(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import typer
+
+    from agent_runtimes.chat import cli
+    from agent_runtimes.commands import agents
+
+    gone: List[Any] = []
+    monkeypatch.setattr(
+        sessions,
+        "_run_loop",
+        lambda arguments, welcomed=False, offered=False: gone.append(
+            (arguments, welcomed, offered)
+        ),
+    )
+    monkeypatch.setattr(agents, "pick_or_start", lambda run: run(["--resume", "A:S"]))
+    for offered in (False, True):
+        with pytest.raises(typer.Exit):
+            cli._session_named(
+                "",
+                False,
+                None,
+                local=False,
+                cloud=False,
+                welcomed=True,
+                offered=offered,
+            )
+    assert gone == [
+        (["--resume", "A:S"], True, False),
+        (["--resume", "A:S"], True, True),
+    ]
+
+
 def _operator_session(uid: str, deployment_uid: str, title: str) -> dict:
     return {
         "uid": uid,

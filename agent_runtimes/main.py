@@ -16,6 +16,12 @@ from agent_runtimes.utils.logs import configure_cli_logging
 # Set as the entry point is imported, as `agent_runtimes.__main__` sets it.
 configure_cli_logging(sys.argv, os.environ)
 
+#: Said by an `agent` that goes on with a pick as another `agent`: its welcome
+#: is on the screen, and is not drawn a second time (`chat.welcome.draw_gone_on`).
+WELCOMED = "--welcomed"
+#: Said with it when the credits and the models were said under that welcome.
+OFFERED = "--offered"
+
 #: What `agent` may be given and still draw its welcome first: the options of
 #: the interactive start that change nothing drawn before the panel. Anything
 #: else (a command, a query, --help, --prompt, a preamble, …) goes the long way.
@@ -32,6 +38,8 @@ BANNER_FIRST_FLAGS = frozenset(
         "--eggs",
         "--voice",
         "--speak",
+        WELCOMED,
+        OFFERED,
     }
 )
 #: The same, for the options that take a value.
@@ -95,7 +103,7 @@ def main() -> None:
         # The welcome first, then the seconds of imports behind it.
         from agent_runtimes.chat.welcome import draw_first
 
-        draw_first()
+        draw_first(welcomed=WELCOMED in sys.argv[1:])
 
     from agent_runtimes.__main__ import app
 

@@ -1366,11 +1366,21 @@ def agent_program() -> str:
     return shutil.which("agent") or "agent"
 
 
-def _run_loop(arguments: List[str]) -> None:
-    """Go on as `agent <arguments>`: this process becomes it."""
+def _run_loop(
+    arguments: List[str], welcomed: bool = False, offered: bool = False
+) -> None:
+    """Go on as `agent <arguments>`: this process becomes it.
+
+    The command is said as it is typed in a shell. What is already on the
+    screen is told to the `agent` gone on with, which says only what is new:
+    ``welcomed``, the welcome (the start of `agent` drew it before its
+    question; ``--welcomed``), and ``offered``, the credits and the models
+    under it (``--offered``), not read again where they are not needed.
+    """
     console.print(" ".join(["agent", *arguments]), markup=False, style="dim")
     program = agent_program()
-    os.execvp(program, [program, *arguments])
+    said = (["--welcomed"] if welcomed else []) + (["--offered"] if offered else [])
+    os.execvp(program, [program, *arguments, *said])
 
 
 def export_to_file(row: Any, token: str, folder: Optional[Path] = None) -> str:
@@ -2192,7 +2202,8 @@ def join(
     messages <address>`. At that prompt, `/collaborators`, `/who`,
     `/channels` and `/policy` show the agent's owner and collaborators and
     who the session is shared with, who is connected to it now and from
-    where, its channels and the policy in force, and post nothing. Who
+    where, its channels and the policy in force (`/policy-all` lists the
+    denied tools too), and post nothing. Who
     comes and leaves is said in a quiet line.
 
     A deployed agent reaches some servers in the name of whoever talks to it
@@ -2276,7 +2287,7 @@ def join(
             text = typer.prompt("you", default="", show_default=False)
             if not text.strip():
                 break
-            # A line of the session's own (/collaborators, /channels, /policy)
+            # A line of the session's own (/collaborators, /channels, /policy, /policy-all)
             # is answered here, never posted.
             if session_command(
                 console, text, address, token, present=lambda: seen.get("people")

@@ -74,6 +74,10 @@ FOLLOWS = (
 #: Said under the tools: where each decision shown was made.
 DECIDED_HERE = "Decided here from the layers; the gateway decides at call time."
 
+#: What lists the denied tools too: in a chat and in a session, on the command line.
+MORE_IN_A_CHAT = "/policy-all"
+MORE_ON_THE_COMMAND_LINE = "--all"
+
 NOT_A_SESSION = (
     "This conversation is not a session yet: it is one from its first message."
 )
@@ -786,8 +790,21 @@ def _counted(rows: Sequence[Mapping[str, Any]]) -> str:
     return ", ".join(f"{counts[decision]} {decision}" for decision in DECISIONS)
 
 
-def draw_tools(out: Any, rows: Sequence[Mapping[str, Any]], only: str = "") -> None:
+def draw_tools(
+    out: Any,
+    rows: Sequence[Mapping[str, Any]],
+    only: str = "",
+    *,
+    denied: bool = False,
+    more: str = MORE_IN_A_CHAT,
+) -> None:
     """Draw the gateway's tools, a table a server, the allowed first, counted in each heading.
+
+    The denied tools are counted in every heading and listed only when asked
+    for: under an allowlist they are hundreds of rows around the few that
+    matter. A server whose tools are all denied keeps its heading, with no
+    table; one line under the tables says how many are not shown, and what
+    lists them.
 
     Parameters
     ----------
@@ -797,6 +814,11 @@ def draw_tools(out: Any, rows: Sequence[Mapping[str, Any]], only: str = "") -> N
         The rows of :func:`tool_rows`.
     only : str
         A server, or a part of a name, to narrow to.
+    denied : bool
+        Whether the denied tools are listed too.
+    more : str
+        What lists the denied tools, where this is drawn (``/policy-all`` in a
+        chat, ``--all`` on the command line).
     """
     kept = narrowed(rows, only)
     of = f" matching “{only.strip()}”" if only.strip() else ""
@@ -810,10 +832,15 @@ def draw_tools(out: Any, rows: Sequence[Mapping[str, Any]], only: str = "") -> N
     servers: Dict[str, List[Mapping[str, Any]]] = {}
     for row in kept:
         servers.setdefault(row["server"], []).append(row)
-    for server, tools in servers.items():
+    for server, every in servers.items():
+        heading = f"{server}: {len(every)} tool{'s' if len(every) > 1 else ''} ({_counted(every)})"
+        tools = [tool for tool in every if denied or tool["decision"] != "deny"]
+        if not tools:
+            _say(out, heading, "bold")
+            continue
         _table(
             out,
-            f"{server}: {len(tools)} tool{'s' if len(tools) > 1 else ''} ({_counted(tools)})",
+            heading,
             ("Tool", "Decision", "Class", "Decided by", "Changed"),
             [
                 (
@@ -826,6 +853,13 @@ def draw_tools(out: Any, rows: Sequence[Mapping[str, Any]], only: str = "") -> N
                 for tool in tools
             ],
             [DECISION_STYLES[tool["decision"]] for tool in tools],
+        )
+    hidden = 0 if denied else counts_of(kept)["deny"]
+    if hidden:
+        _say(
+            out,
+            f"  {hidden} denied tool{'s' if hidden > 1 else ''} not shown: "
+            f"{more} lists {'them' if hidden > 1 else 'it'}.",
         )
     if any(row["changed"] for row in kept):
         _say(
@@ -847,7 +881,13 @@ _DRAWN: Dict[str, Callable[[Any, Mapping[str, Any]], None]] = {
 
 
 def draw_policy(
-    out: Any, view: Mapping[str, Any], *, section: str = "", only: str = ""
+    out: Any,
+    view: Mapping[str, Any],
+    *,
+    section: str = "",
+    only: str = "",
+    denied: bool = False,
+    more: str = MORE_IN_A_CHAT,
 ) -> None:
     """Draw a policy: who the agent runs for, its layers, skills, guards, rules, limits and tools.
 
@@ -861,6 +901,10 @@ def draw_policy(
         One part alone (one of :data:`SECTIONS`); every part when unsaid.
     only : str
         With the tools: a server, or a part of a name, to narrow to.
+    denied : bool
+        Whether the denied tools are listed too (:func:`draw_tools`).
+    more : str
+        What lists the denied tools, where this is drawn.
 
     Raises
     ------
@@ -876,7 +920,7 @@ def draw_policy(
         if section and name != section:
             continue
         if name == "tools":
-            draw_tools(out, view["tools"], only)
+            draw_tools(out, view["tools"], only, denied=denied, more=more)
         else:
             _DRAWN[name](out, view)
     for note in view["notes"]:
@@ -1250,18 +1294,21 @@ SESSION_LINES: Dict[str, str] = {
     "/channels": "the channels this session is part of",
     "/policy": (
         "the policy in force: who the agent runs for, its layers, skills, guards, "
-        "rules and tools (`/policy tools <server>` narrows)"
+        "rules and the tools allowed or asked about (`/policy tools <server>` narrows)"
     ),
+    "/policy-all": "the same, with the denied tools listed too",
 }
 
 
-def policy_words(argv: str) -> Tuple[str, str]:
-    """Read what follows ``/policy``: one part, and what narrows its tools.
+def policy_words(argv: str, name: str = "/policy") -> Tuple[str, str]:
+    """Read what follows ``/policy`` or ``/policy-all``: one part, and what narrows its tools.
 
     Parameters
     ----------
     argv : str
         What was typed after the command's name.
+    name : str
+        The command typed, said in a refusal.
 
     Returns
     -------
@@ -1278,11 +1325,11 @@ def policy_words(argv: str) -> Tuple[str, str]:
         return "", ""
     if words[0] not in SECTIONS:
         raise PolicyRefused(
-            f"`/policy` alone shows it whole; one part is one of {', '.join(SECTIONS)} "
-            f"(`/policy tools <server>` narrows the tools), not {words[0]!r}."
+            f"`{name}` alone shows it whole; one part is one of {', '.join(SECTIONS)} "
+            f"(`{name} tools <server>` narrows the tools), not {words[0]!r}."
         )
     if words[0] != "tools" and len(words) > 1:
-        raise PolicyRefused(f"`/policy {words[0]}` takes nothing else.")
+        raise PolicyRefused(f"`{name} {words[0]}` takes nothing else.")
     return words[0], " ".join(words[1:])
 
 
@@ -1356,13 +1403,14 @@ def session_command(
             draw_present(out, people, not_read)
         elif name == "/channels":
             draw_channels(out, read_channels(token, address), address)
-        elif name == "/policy":
-            section, only = policy_words(argv)
+        elif name in ("/policy", "/policy-all"):
+            section, only = policy_words(argv, name)
             draw_policy(
                 out,
                 policy_of(address.partition(":")[0].upper(), session=address),
                 section=section,
                 only=only,
+                denied=name == "/policy-all",
             )
             if section in ("", "rules"):
                 draw_rules_of_session(out, lambda: _session_rules(token, address))
@@ -1376,6 +1424,8 @@ def session_command(
 
 
 __all__ = [
+    "MORE_IN_A_CHAT",
+    "MORE_ON_THE_COMMAND_LINE",
     "PolicyRefused",
     "Readers",
     "SECTIONS",

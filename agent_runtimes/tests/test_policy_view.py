@@ -312,10 +312,55 @@ def test_a_policy_is_drawn_plain_when_piped() -> None:
 
 def test_a_policy_is_drawn_as_tables_in_a_terminal() -> None:
     out = Console(file=io.StringIO(), force_terminal=True, width=160)
-    draw_policy(out, policy_of(AGENT, read=stubs()))
+    draw_policy(out, policy_of(AGENT, read=stubs()), denied=True)
     said = out.file.getvalue()
     assert "| ---" not in said and "\x1b[" in said
     assert "odoo_delete_records" in said and "Policy of Accountant" in said
+
+
+def test_the_denied_tools_are_counted_and_listed_only_when_asked_for() -> None:
+    view = policy_of(AGENT, read=stubs())
+    said = plain(draw_policy, view)
+    lines = said.splitlines()
+    # Counted, whole, in every heading.
+    assert "Gateway tools: 5 (1 allow, 3 ask, 1 deny)" in lines
+    assert "odoo: 2 tools (0 allow, 1 ask, 1 deny)" in lines
+    # Not listed: the allowed and the asked about are.
+    assert "odoo_delete_records" not in said
+    assert "odoo_search_records" in said and "search_gmail" in said
+    assert "  1 denied tool not shown: /policy-all lists it." in lines
+    # On the command line, its option is named.
+    assert "  1 denied tool not shown: --all lists it." in plain(
+        draw_policy, view, more=policy_view.MORE_ON_THE_COMMAND_LINE
+    )
+    # Asked for: every tool, and no line about what is not shown.
+    everything = plain(draw_policy, view, denied=True)
+    row = next(
+        line
+        for line in everything.splitlines()
+        if line.startswith("| odoo_delete_records")
+    )
+    assert "| deny" in row and "organization @acme (toolDenylist)" in row
+    assert "not shown" not in everything
+
+
+def test_a_server_all_denied_keeps_its_heading_and_nothing_denied_adds_no_line() -> (
+    None
+):
+    view = policy_of(AGENT, read=stubs())
+    tools = [dict(row) for row in view["tools"]]
+    allowed = [row for row in tools if row["decision"] != "deny"]
+    assert "not shown" not in plain(policy_view.draw_tools, allowed)
+    for row in tools:
+        if row["server"] == "odoo":
+            row["decision"] = "deny"
+    lines = plain(policy_view.draw_tools, tools).splitlines()
+    heading = lines.index("odoo: 2 tools (0 allow, 0 ask, 2 deny)")
+    # Its heading alone: no table under it, the line about the denied next.
+    assert lines[heading + 1] == "  2 denied tools not shown: /policy-all lists them."
+    assert not any(line.startswith("| odoo_") for line in lines)
+    listed = plain(policy_view.draw_tools, tools, denied=True)
+    assert "| odoo_search_records" in listed and "| odoo_delete_records" in listed
 
 
 def test_one_part_and_one_server() -> None:
@@ -338,6 +383,8 @@ def test_one_part_and_one_server() -> None:
         policy_words("everything")
     with pytest.raises(PolicyRefused, match="takes nothing else"):
         policy_words("skills github")
+    with pytest.raises(PolicyRefused, match="`/policy-all tools <server>` narrows"):
+        policy_words("everything", "/policy-all")
 
 
 # --- the verbs -----------------------------------------------------------------------
@@ -353,11 +400,20 @@ def test_permissions_policy_draws_it_and_says_it_as_json(datalayer: None) -> Non
     assert drawn.exit_code == 0, drawn.output
     assert f"Policy of Accountant ({AGENT})" in drawn.output
     assert "Gateway tools: 5 (1 allow, 3 ask, 1 deny)" in drawn.output
+    # The denied are counted, and listed with --all.
+    assert "odoo_delete_records" not in drawn.output
+    assert "1 denied tool not shown: --all lists it." in drawn.output
+    everything = CliRunner().invoke(command.app, ["policy", AGENT, "--all"])
+    assert everything.exit_code == 0, everything.output
+    assert "odoo_delete_records" in everything.output
+    assert "not shown" not in everything.output
     found = json.loads(
         CliRunner().invoke(command.app, ["policy", AGENT, "--json"]).output
     )
     assert found["agent"] == {"uid": AGENT, "name": "Accountant", "access": "owner"}
     assert found["counts"] == {"allow": 1, "ask": 3, "deny": 1}
+    # As JSON every tool is said, the denied too.
+    assert "odoo_delete_records" in [row["tool"] for row in found["tools"]]
     assert all("rules" not in layer for layer in found["layers"])
     one = CliRunner().invoke(
         command.app, ["policy", AGENT, "--only", "tools", "--server", "odoo", "--json"]
@@ -378,6 +434,14 @@ def test_permissions_tools_for_an_agent_are_its_tools_alone(datalayer: None) -> 
     assert "The agent Accountant runs for @acme (organization)." in drawn.output
     assert "odoo: 2 tools (0 allow, 1 ask, 1 deny)" in drawn.output
     assert "Layers (" not in drawn.output and "search_gmail" not in drawn.output
+    assert "odoo_search_records" in drawn.output
+    assert "odoo_delete_records" not in drawn.output
+    assert "1 denied tool not shown: --all lists it." in drawn.output
+    everything = CliRunner().invoke(command.app, ["tools", "--agent", AGENT, "--all"])
+    assert "odoo_delete_records" in everything.output
+    assert "not shown" not in everything.output
+    without = CliRunner().invoke(command.app, ["tools", "--all"])
+    assert without.exit_code == 2 and "--agent <uid>" in without.output
     found = json.loads(
         CliRunner().invoke(command.app, ["tools", "--agent", AGENT, "--json"]).output
     )
@@ -774,6 +838,14 @@ def test_policy_rules_at_a_joined_session_adds_the_sessions_rules(
     assert "This session's rules: not read (This session is not running.)" in (
         out.file.getvalue()
     )
+    # The denied tools: counted by /policy, listed by /policy-all.
+    assert "odoo_delete_records" not in out.file.getvalue()
+    assert "1 denied tool not shown: /policy-all lists it." in out.file.getvalue()
+    everything = Console(file=io.StringIO(), force_terminal=False, width=200)
+    assert session_command(everything, "/policy-all", SESSION, "token") is True
+    assert "odoo_delete_records" in everything.file.getvalue()
+    assert "not shown" not in everything.file.getvalue()
+    assert "/policy-all" in policy_view.SESSION_LINES
 
 
 def test_the_tools_say_where_they_were_decided_and_a_rule_on_one_class_reads() -> None:

@@ -26,6 +26,8 @@ from agent_runtimes.main import draws_banner_first
         ["-c", "--keep"],
         ["-a", "crawler"],
         ["--spec=crawler", "--local"],
+        ["--resume", "01AGENT:01SESSION", "--welcomed", "--offered"],
+        ["--welcomed"],
     ],
 )
 def test_the_interactive_start_draws_the_banner_first(
@@ -114,6 +116,81 @@ def test_the_banner_is_drawn_from_what_is_remembered(
     assert "AI agents for teams" in drawn
     # Looked up again behind the start, for the next one.
     assert refreshed == ["key-1"]
+
+
+def test_gone_on_with_from_a_pick_the_banner_is_not_drawn_a_second_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from io import StringIO
+
+    from rich.console import Console
+
+    def never(*args: object) -> str:
+        raise AssertionError("nothing is read for a welcome already on the screen")
+
+    out = StringIO()
+    address = "01MAVTJ536ESQ995ENYBKW7ENX:01MAVV7J2ZE8EYTS0GP0Z21XBB"
+    monkeypatch.setattr(welcome, "key", never)
+    monkeypatch.setattr(welcome, "remembered_name", never)
+    monkeypatch.setattr(welcome, "refresh_name_later", never)
+    monkeypatch.setattr(welcome, "drawn", False)
+    monkeypatch.setattr(
+        "rich.console.Console", lambda: Console(file=out, width=120, color_system=None)
+    )
+    monkeypatch.setattr(sys, "argv", ["agent", "--resume", address, "--welcomed"])
+    assert welcome.draw_first(welcomed=True) is True and welcome.drawn
+    # Only what is new: what is gone on with, then a blank line.
+    assert [line.rstrip() for line in out.getvalue().splitlines()] == [
+        "  ↻ Resuming session …Z21XBB of agent …KW7ENX",
+        "",
+    ]
+    # Once in this process: the chat, told the same, adds nothing.
+    welcome.draw_gone_on(Console(file=out, width=120, color_system=None), address)
+    assert out.getvalue().count("Resuming") == 1
+
+
+def test_gone_on_with_nothing_resumed_nothing_is_drawn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from io import StringIO
+
+    from rich.console import Console
+
+    out = StringIO()
+    console = Console(file=out, width=120, color_system=None)
+    monkeypatch.setattr(welcome, "drawn", False)
+    welcome.draw_gone_on(console)
+    assert out.getvalue() == "" and welcome.drawn
+    # An agent alone: a new session on it.
+    monkeypatch.setattr(welcome, "drawn", False)
+    welcome.draw_gone_on(console, "01MAVTJ536ESQ995ENYBKW7ENX")
+    assert [line.rstrip() for line in out.getvalue().splitlines()] == [
+        "  ↻ Opening a new session on agent …KW7ENX",
+        "",
+    ]
+
+
+def test_the_entry_point_tells_the_banner_it_is_on_the_screen(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import agent_runtimes.main as entry
+
+    drawn: list[bool] = []
+    monkeypatch.setattr(
+        welcome, "draw_first", lambda welcomed=False: drawn.append(welcomed)
+    )
+    monkeypatch.setitem(
+        sys.modules, "agent_runtimes.__main__", type(sys)("agent_runtimes.__main__")
+    )
+    sys.modules["agent_runtimes.__main__"].app = lambda: None  # type: ignore[attr-defined]
+    monkeypatch.setattr(sys, "argv", ["/usr/bin/agent", "--resume", "01A:01S"])
+    entry.main()
+    monkeypatch.setattr(
+        sys, "argv", ["/usr/bin/agent", "--resume", "01A:01S", "--welcomed"]
+    )
+    entry.main()
+    # From the shell the banner is drawn; from a pick it is not drawn again.
+    assert drawn == [False, True]
 
 
 def test_signed_out_the_banner_says_sign_in() -> None:

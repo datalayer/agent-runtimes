@@ -279,6 +279,43 @@ def say_session(console: Any, row: Any) -> None:
     console.print()
 
 
+def resuming_line(resuming: str) -> Any:
+    """The line that says what is gone on with (`resuming_words`): the verb in
+    the accent, which session of which agent muted.
+    """
+    from rich.style import Style
+    from rich.text import Text
+
+    primary = Style(color="rgb(26,188,156)")
+    verb, which = resuming_words(resuming)
+    line = Text(no_wrap=True, overflow="ellipsis")
+    line.append("↻ ", style=primary)
+    line.append(verb, style=primary + Style(bold=True))
+    line.append(f" {which}", style=Style(color="rgb(89,89,92)"))
+    return line
+
+
+def draw_gone_on(console: Any, resuming: str = "") -> None:
+    """Say what is new under a welcome already on the screen, once in this process.
+
+    `agent` drew its welcome, asked its question, and goes on with the pick as
+    `agent <arguments> --welcomed` (`commands.sessions._run_loop`): the mark,
+    the greeting, the folder and the commands are above, and are not drawn
+    again. Only the line saying what is gone on with (``resuming``, the word
+    after ``--resume``) is new; with nothing resumed, nothing is drawn.
+    """
+    global drawn
+    if drawn:
+        return
+    drawn = True
+    if not resuming:
+        return
+    from rich.padding import Padding
+
+    console.print(Padding(resuming_line(resuming), (0, 0, 0, 2)))
+    console.print()
+
+
 #: The mark's rows: Datalayer's three bars on their feet, lit from the left.
 _MARK = (("▄▄", "▄▄▄▄"), ("▄▄▄", "▄▄▄"), ("▄▄▄▄", "▄▄"), ("▀", "    ▀"))
 
@@ -375,11 +412,7 @@ def draw(
     console.print(grid)
     console.print()
     if resuming:
-        verb, which = resuming_words(resuming)
-        about = Text(no_wrap=True, overflow="ellipsis")
-        about.append("↻ ", style=primary)
-        about.append(verb, style=primary + Style(bold=True))
-        about.append(f" {which}", style=muted)
+        about = resuming_line(resuming)
     console.print(Padding(about, (0, 0, 0, indent)))
     console.print(Padding(where, (0, 0, 0, indent)))
     console.print()
@@ -413,11 +446,24 @@ def stop_waiting() -> None:
         waiting.stop()
 
 
-def draw_first() -> bool:
+def draw_first(welcomed: bool = False) -> bool:
     """Draw the panel now, before the heavy imports, when nothing has to be
     asked of the network for it; say whether it was drawn.
+
+    ``welcomed`` says the panel is already on the screen, drawn by the `agent`
+    this one goes on from (``--welcomed``): only what is new is said
+    (`draw_gone_on`), and the name is not looked up again.
     """
     global drawn
+    if welcomed:
+        import sys
+
+        from rich.console import Console
+
+        console = Console()
+        draw_gone_on(console, resuming_of(sys.argv[1:]))
+        wait_under(console)
+        return True
     token = key()
     name: Optional[str] = None
     if token:
