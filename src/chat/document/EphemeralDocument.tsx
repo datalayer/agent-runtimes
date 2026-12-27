@@ -92,7 +92,7 @@ import {
 import {
   createWebsocketProvider,
   LoroCollaborationPlugin,
-} from '@datalayer/lexical-loro';
+} from '@datalayer/loro-sync';
 import { useLexicalTools } from '../../tools/adapters/agent-runtimes/lexicalHooks';
 import { DocumentKernelPlugin } from './DocumentKernelPlugin';
 import { useAgentsRuntimes } from '../../hooks/useAgentRuntimes';

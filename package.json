@@ -169,7 +169,7 @@
     "@datalayer/icons-react": "^1.1.5",
     "@datalayer/jupyter-react": "^2.0.20",
     "@datalayer/jupyter-server-nbmodel": "^0.2.8",
-    "@datalayer/lexical-loro": "^1.0.6",
+    "@datalayer/loro-sync": "^1.0.9",
     "@datalayer/primer-addons": "^1.0.65",
     "@datalayer/primer-rjsf": "^1.0.3",
     "@datalayer/personal-agent-protocol": "1.1.0-alpha.6",
