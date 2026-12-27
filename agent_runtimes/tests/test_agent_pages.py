@@ -143,7 +143,9 @@ def test_agent_connect_to_a_datalayer_runtime_goes_back_as_runtime_does(
     # slash commands and the pages of the attached case above.
     invoked: List[Any] = []
     monkeypatch.setattr(cli, "app", lambda args: invoked.append(args))
-    cli.connect(printed, transport=cli.Transport.ag_ui)
+    cli.connect(
+        printed, transport=cli.Transport.ag_ui, welcomed=False, offered=False
+    )
     assert invoked == [["--runtime", uid]]
 
     with pytest.raises(typer.BadParameter, match="over AG-UI"):
