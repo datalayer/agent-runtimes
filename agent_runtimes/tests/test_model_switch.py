@@ -246,3 +246,25 @@ def test_a_model_is_listed_by_its_id_and_its_list_price() -> None:
     assert price_of(QWEN) == "  $1.60 in · $6.40 out per million tokens"
     assert price_of("no-such:model") == ""
     assert LANGUAGE_NOTE.startswith("Runs the agent's conversation")
+
+
+def test_configure_from_spec_honors_agent_runtimes_model_and_still_switches(
+    runtime: FastAPI,
+    monkeypatch: pytest.MonkeyPatch,
+    creation_spy: dict[str, object],  # noqa: F811
+) -> None:
+    """``AGENT_RUNTIMES_MODEL`` overrides the library spec on configure, and ``/models`` can still switch back."""
+    monkeypatch.setenv("AGENT_RUNTIMES_MODEL", QWEN)
+    set_inference_models(
+        InferenceModels(served=(SONNET, QWEN), url="u", note="serves both")
+    )
+    result = _configure(runtime, agent_id=AGENT, agent_spec=THROUGH_AI_INFERENCE)
+    assert result["model"] == QWEN
+    assert agents_route._agentspecs[AGENT]["model"] == QWEN
+    assert creation_spy["pydantic_model"] == QWEN
+
+    tux = _tux(runtime, monkeypatch)
+    tux.agent_session.model = QWEN
+    assert "Model: Bedrock Claude Sonnet 5.5" in _models(tux, SONNET)
+    assert agents_route._agentspecs[AGENT]["model"] == SONNET
+    assert creation_spy["pydantic_model"] == SONNET
