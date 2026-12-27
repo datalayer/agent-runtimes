@@ -1101,7 +1101,11 @@ An agent with a connection `as: user` — its owner's account among them, when
 the connection is [`lent`](/agents/session-api) — reaches it only for a person
 who let it act in their name. Until then it goes without, and `agent ask` says
 so. `--in-my-name` lets it; `agent connect` asks you. End it in
-*Settings → In your name*. Both speak AG-UI over the
+*Settings → In your name*. It is asked of each person, not of the session:
+when you post in a session somebody else opened (`agent sessions join`), the
+agent goes without those servers in your turns until you let it, tells you
+so, and `agent sessions join <address> --in-my-name` lets it
+([acting in each person's name](../sessions/sharing.mdx#in-your-name)). Both speak AG-UI over the
 [session API](/agents/session-api).
 
 ### Eject: an agent into Python

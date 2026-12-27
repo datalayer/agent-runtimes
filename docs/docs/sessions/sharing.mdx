@@ -288,6 +288,50 @@ agent sessions messages <address>
   agent runs under the policy of the account it runs for, whoever reads or
   writes in its sessions. See [Policy](../cli/index.mdx#policy-what-governs-an-agent).
 
+## Acting in each person's name {#in-your-name}
+
+An agent's connection may act in the name of **each person who uses it**
+(`as: user` — its owner's own account among them, when the connection is
+lent) instead of its owner's: an accounting agent then reads the books each
+person may read, as that person. Such a server is reached for a person only
+once **that person** let the agent act in their name. It is asked of each
+person, for each agent, the agent's owner included, and it lasts 90 days.
+
+In a shared session this means each person who posts needs their own:
+the opener's yes is never used for somebody who joins. Ann opened the session
+and let the agent act in her name; Ben, who joins and writes in it, has not —
+his turns run without those servers, never with Ann's access, the owner's or
+the agent's own.
+
+When it is missing, nothing fails silently:
+
+- **The agent says so.** For that turn it is told which servers it goes
+  without and why, and it answers with how to allow it instead of saying its
+  tools are missing.
+- **The terminal says so.** After the agent's answer, `agent sessions join`
+  prints on standard error, naming the servers:
+
+  ```text
+  The agent may not act in your name yet: it goes without odoo, odoo-accounting. --in-my-name lets it, for 90 days.
+  ```
+
+  `agent ask` says the same before the turn.
+
+To let it act in your name, any of:
+
+```bash
+agent ask <address> --in-my-name "Which bills are due this week?"   # at the agent's address
+agent sessions join <session address> --in-my-name --say "And mine?"   # in a session you join
+```
+
+or **Let it act in my name** on the agent's page, and the question
+`agent connect` asks. `agent sessions join --in-my-name` lets it once, before
+your first post; it is for a session of a deployed agent, signed in on
+Datalayer. Then ask again: your next turn reaches those servers as you.
+
+To end it: **Settings → In your name** lists every agent you let act in your
+name; ended there, the agent goes without those servers in your turns again.
+
 ## Who is connected now {#who-is-connected}
 
 Sharing says who **may** read or write in a session. Its presence says who

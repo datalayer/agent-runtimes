@@ -2170,6 +2170,12 @@ def join(
         "--say",
         help="A message to post in it as yourself; said again for more, each its own turn.",
     ),
+    in_my_name: bool = typer.Option(
+        False,
+        "--in-my-name",
+        help="Let this session's agent act in your name for 90 days, in what it reaches "
+        "for who uses it, before you post (ended in Settings, In your name).",
+    ),
     agent: str = _agent_option(),
     server: Optional[str] = _server_option(),
 ) -> None:
@@ -2188,6 +2194,11 @@ def join(
     who the session is shared with, who is connected to it now and from
     where, its channels and the policy in force, and post nothing. Who
     comes and leaves is said in a quiet line.
+
+    A deployed agent reaches some servers in the name of whoever talks to it
+    (``as: user``), and only for a person who let it act in their name: your
+    turn goes without them until you do, said on standard error after its
+    answer. --in-my-name lets it, once, before your first post.
     """
     from agent_runtimes.agent.launch import interactive
     from agent_runtimes.commands.policy_view import session_command
@@ -2237,12 +2248,23 @@ def join(
                 f"The turn failed: {answered['failure_cause'] or 'unsaid'}."
             )
         console.print(f"agent: {answered['answer']}", markup=False, highlight=False)
+        if answered.get("goes_without"):
+            # The turn's stream said it: the runtime left them out of this turn.
+            from agent_runtimes.commands.ask import _without
+
+            errors.print(
+                _without("The agent", list(answered["goes_without"])),
+                markup=False,
+                highlight=False,
+            )
         if answered["status"] == "waiting":
             console.print(
                 "The agent asks something: answer it with --say.", markup=False
             )
 
     try:
+        if in_my_name:
+            let_act_in_session(place, address.rpartition(":")[2], token)
         for text in say:
             post(text)
         # Who is in the session now, as its socket last told it (`/who`).
@@ -2265,9 +2287,60 @@ def join(
         _exit(refused)
 
 
+def let_act_in_session(place: Any, session_uid: str, token: str) -> None:
+    """Let the agent of a session on a runtime act in the caller's name
+    (`hosted.let_act`, what `agent ask --in-my-name` does): the deployment
+    and its principal are what the runtime says the session acts as.
+
+    Raises
+    ------
+    SessionsRefused
+        Signed out; a session of no deployment (a Preview, an agent run as
+        such: it already acts as the person); or IAM's refusal, in its sentence.
+    """
+    import httpx
+
+    from agent_runtimes.agents.hosted import AtAddress, HostedRefused, let_act
+
+    if not token:
+        raise SessionsRefused(
+            "--in-my-name needs you signed in on Datalayer (`datalayer sign in`): "
+            "nothing was posted."
+        )
+    said = _run(place.get(session_uid))
+    acts_as = said.get("acts_as") or {}
+    deployment_uid = str(acts_as.get("deployment_uid") or "")
+    principal_uid = str(acts_as.get("uid") or "")
+    if acts_as.get("kind") != "principal" or not deployment_uid or not principal_uid:
+        raise SessionsRefused(
+            "--in-my-name is for a session of a deployed agent: this one is not, "
+            "nothing was posted."
+        )
+    http, iam_url = _iam(token)
+    try:
+        let_act(
+            http,
+            iam_url,
+            AtAddress(
+                slug="",
+                name=str((said.get("agentspec") or {}).get("name") or "The agent"),
+                agent_uid=place.agent_uid,
+                deployment_uid=deployment_uid,
+                principal_uid=principal_uid,
+                version=int((said.get("instance") or {}).get("version") or 0),
+                owner=not said.get("joinable"),
+            ),
+        )
+    except (HostedRefused, httpx.HTTPError) as refused:
+        raise SessionsRefused(
+            f"The agent was not let act in your name, nothing was posted: {refused}"
+        ) from None
+
+
 def _iam(token: str) -> Tuple[Any, str]:
     """An HTTP client signed as the person, and IAM's address: what names the
-    people, teams and organizations a session is shared with; a test's to replace.
+    people, teams and organizations a session is shared with, and where they
+    let an agent act in their name; a test's to replace.
     """
     import httpx
     from datalayer_core.utils.urls import DatalayerURLs

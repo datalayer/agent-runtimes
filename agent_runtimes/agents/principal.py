@@ -1415,10 +1415,13 @@ async def gateway_toolsets_of_the_run(
     list[Any]
         The toolsets, the gateway's reached with the agent's token.
     """
+    from agent_runtimes.agents.acting import run_goes_without
     from agent_runtimes.agents.record import current_session
     from agent_runtimes.mcp import held_calls
 
     conversation = conversation or current_session()
+    # Said anew by each run: what a run before it in this context went without is not this one's.
+    run_goes_without("", ())
     reached = await _gateway_toolsets(agent_id, toolsets, bearer, conversation)
     await held_calls.resume(bearer or "", conversation, reached)
     return reached
@@ -1505,7 +1508,12 @@ async def _gateway_toolsets(
             ),
             conversation=conversation,
         )
-    from agent_runtimes.agents.acting import acting_token, covered_over_a2a
+    from agent_runtimes.agents.acting import (
+        acting_token,
+        covered_over_a2a,
+        given_to,
+        run_goes_without,
+    )
 
     in_users_name = servers_in_users_name(agent_id)
     companies = companies_of_agent(agent_id)
@@ -1515,12 +1523,17 @@ async def _gateway_toolsets(
     in_their_name = bool(in_users_name - own_servers) or any(
         acting != "owner" for _, acting in companies
     )
-    return toolsets_for_the_run(
+    users_token = await acting_token(deployment, bearer) if in_their_name else ""
+    # What the run goes without for want of the person's token alone: said to
+    # the run and on its stream when somebody signed in is talking to it and
+    # has not let it act in their name — never asked of IAM again for it.
+    without: list[str] = []
+    reached = toolsets_for_the_run(
         toolsets,
         principal_token(deployment) or "",
         in_users_name=in_users_name,
         tools_in_users_name=tools_in_users_name(agent_id),
-        users_token=(await acting_token(deployment, bearer) if in_their_name else ""),
+        users_token=users_token,
         own_servers=own_servers,
         own_token=(bearer or "") if own_servers else "",
         companies=companies,
@@ -1529,7 +1542,19 @@ async def _gateway_toolsets(
         ),
         conversation=conversation,
         asker=bearer or "",
+        without_users_token=without,
     )
+    if (
+        without
+        and bearer
+        and in_their_name
+        and not users_token
+        # A session woken for a person runs on its owner's key: nobody is
+        # there to let it act in their name.
+        and not given_to(deployment, bearer)
+    ):
+        run_goes_without(deployment, without)
+    return reached
 
 
 # --- a Preview, held to its agent's Space grants ----------

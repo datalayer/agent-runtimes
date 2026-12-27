@@ -109,10 +109,10 @@ def _needs_their_name(client: Any, http: Any, agent: AtAddress) -> list[str]:
     return servers_in_their_name(spec)
 
 
-def _without(agent: AtAddress, servers: list[str]) -> str:
-    """What an agent not let act in the caller's name goes without."""
+def _without(name: str, servers: list[str]) -> str:
+    """What the agent ``name`` names, not let act in the caller's name, goes without."""
     return (
-        f"{agent.name} may not act in your name yet: it goes without {', '.join(servers)}. "
+        f"{name} may not act in your name yet: it goes without {', '.join(servers)}. "
         "--in-my-name lets it, for 90 days."
     )
 
@@ -207,7 +207,7 @@ def ask(
         else:
             missing = _needs_their_name(client, http, agent)
             if missing:
-                _say(_without(agent, missing))
+                _say(_without(agent.name, missing))
         said = _turn(place, question, held, title, timeout)
     except SessionsRefused as refused:
         _refuse(refused.reason)
@@ -259,7 +259,7 @@ def converse(address: str, token: Optional[str] = None) -> None:
             ):
                 let_act(http, client.urls.iam_url, agent)
             else:
-                _say(_without(agent, missing))
+                _say(_without(agent.name, missing))
     except (HostedRefused, httpx.HTTPError, ValueError) as refused:
         _refuse(refused)
         return

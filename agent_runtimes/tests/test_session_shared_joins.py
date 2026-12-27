@@ -1171,3 +1171,108 @@ def test_ai_agents_is_asked_for_the_principals_token_with_the_session(
     asyncio.run(ask(""))
     assert [params for _, params in sent] == [{"session": ADDRESS}, None]
     assert all(url.endswith("/deployments/dep-1/principal-token") for url, _ in sent)
+
+
+# --- acting in the name of who posts, never of who opened it -------------------------
+
+
+def test_somebody_it_is_shared_with_who_has_not_let_it_act_in_their_name_is_told_so(
+    platform: Platform,
+    owned: Runtime,  # noqa: F811 - the fixture
+    remote: TestClient,  # noqa: F811 - the fixture
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Bob let the agent act in his name, Carol did not: her turn in his
+    session goes without the servers in each user's name — never reached
+    with his token — and both the agent and her stream are told why.
+    """
+    from types import SimpleNamespace
+
+    from pydantic_ai.toolsets import FunctionToolset
+
+    from agent_runtimes.agents import acting
+    from agent_runtimes.mcp import datalayer_gateway, displays
+    from agent_runtimes.models.models import remember_agentspec_instance
+    from agent_runtimes.tests.test_app_sessions import Said
+    from agent_runtimes.tests.test_session_owner_reads import DEPLOYED
+
+    sent: List[str] = []
+
+    def client(headers: Optional[Dict[str, str]] = None, **kwargs: Any) -> Any:
+        sent.append(str((headers or {}).get("Authorization")))
+        return SimpleNamespace()
+
+    class Gateway(FunctionToolset[Any]):
+        """The gateway's toolset, reaching nothing."""
+
+        def __init__(self, url: str, *, id: str, **kwargs: Any) -> None:
+            super().__init__(id=id)
+
+    monkeypatch.setattr(datalayer_gateway, "tracing_client", client)
+    monkeypatch.setattr(displays, "DisplayMCPToolset", Gateway)
+    asked: List[Tuple[str, str]] = []
+
+    async def iam(deployment: str, bearer: str) -> Optional[Dict[str, Any]]:
+        asked.append((deployment, bearer))
+        if bearer == "bob":
+            return {"access_token": "bobs-acting-token", "expires_in": 900}
+        return None
+
+    told: List[str] = []
+    said = Said.said
+
+    def heard(self: Said, messages: List[Any]) -> str:
+        told.append(str(getattr(messages[-1], "instructions", None) or ""))
+        return said(self, messages)
+
+    monkeypatch.setattr(Said, "said", heard)
+    acting.forget_acting()
+    acting.use_iam(iam)
+    # What the create route remembers of the agent it makes for a deployment.
+    remember_agentspec_instance("notes-assistant", DEPLOYED)
+    acting.remember_servers_in_users_name(
+        "notes-assistant", [SimpleNamespace(server="odoo", acts_as="user")]
+    )
+    notice = acting.goes_without_instruction(["odoo"])
+    try:
+        _open(remote, "own-bob", "bob")
+        at = f"{S()}/{uid('own-bob')}"
+        # Bob's turn reaches Odoo with the token minted in his name, and is told nothing.
+        assert sent == ["Bearer bobs-acting-token"]
+        assert asked == [(DEPLOYMENT, "bob")]
+        assert told and notice not in told[-1]
+        platform.share("own-bob", "bob", "carol")
+        events = events_of(
+            remote.post(
+                f"{at}/messages", headers=as_("carol"), json={"text": "Carol joins in"}
+            )
+        )
+        # IAM was asked once more, with her own token: his is never used for her.
+        assert asked == [(DEPLOYMENT, "bob"), (DEPLOYMENT, "carol")]
+        assert sent == ["Bearer bobs-acting-token"]
+        # The agent is told why, and so is her stream.
+        assert notice in told[-1]
+        assert [
+            event["value"]
+            for event in events
+            if event.get("type") == "CUSTOM"
+            and event.get("name") == acting.ACTING_REQUIRED_EVENT
+        ] == [{"deployment_uid": DEPLOYMENT, "servers": ["odoo"]}]
+        # Bob's next turn, within his token's lifetime: IAM is not asked
+        # again, and nothing is said of what Carol's went without.
+        events = events_of(
+            remote.post(f"{at}/messages", headers=as_("bob"), json={"text": "Again"})
+        )
+        assert asked == [(DEPLOYMENT, "bob"), (DEPLOYMENT, "carol")]
+        assert sent == ["Bearer bobs-acting-token"] * 2
+        assert notice not in told[-1]
+        assert not [
+            event
+            for event in events
+            if event.get("name") == acting.ACTING_REQUIRED_EVENT
+        ]
+    finally:
+        acting.use_iam(None)
+        acting.forget_acting()
+        acting.remember_servers_in_users_name("notes-assistant", None)
+        remember_agentspec_instance("notes-assistant", None)

@@ -312,3 +312,200 @@ def test_only_a_gateway_server_connected_in_each_users_name_alone_is_kept_out_of
         {"server": "google-workspace", "as": "user"},
     ]
     assert acting.only_in_users_name(connections) == {"odoo"}
+
+
+# --- a turn of a person who has not let the agent act in their name -------------------
+
+DEPLOYED = "agent-deployed"
+
+
+@pytest.fixture
+def deployed(monkeypatch: Any) -> Any:
+    """A deployment's agent that reaches Odoo in each user's name; what the gateway was sent."""
+    from agent_runtimes.agents import principal
+    from agent_runtimes.models.models import remember_agentspec_instance
+
+    seen = _headers_seen(monkeypatch)
+    remember_agentspec_instance(
+        DEPLOYED, {"agentspec_uid": "01APP", "deployment_uid": "dep-1"}
+    )
+    principal.give_principal_token("dep-1", PRINCIPAL, expires_in=3600)
+    acting.remember_servers_in_users_name(
+        DEPLOYED,
+        [_connection("odoo", "user"), _connection("odoo-accounting", "user")],
+    )
+    yield seen
+    acting.remember_servers_in_users_name(DEPLOYED, None)
+    acting.run_goes_without("", ())
+    remember_agentspec_instance(DEPLOYED, None)
+    principal.forget_principal_token("dep-1")
+
+
+@pytest.mark.asyncio
+async def test_a_person_who_has_not_let_it_act_in_their_name_is_said_what_the_turn_goes_without(
+    deployed: list,
+) -> None:
+    from agent_runtimes.agents.principal import gateway_toolsets_of_the_run
+
+    asked: list = []
+
+    async def not_let(deployment: str, bearer: str) -> dict[str, Any] | None:
+        asked.append((deployment, bearer))
+        return None
+
+    acting.use_iam(not_let)
+    other = SimpleNamespace(id="tavily")
+    assert await gateway_toolsets_of_the_run(DEPLOYED, [other], "persons-key") == [
+        other
+    ]
+    # Left out: never an empty Bearer, never the principal's nor their own key.
+    assert deployed == []
+    # IAM was asked once, with their own key, and the run knows what it goes without.
+    assert asked == [("dep-1", "persons-key")]
+    assert acting.run_went_without() == ("dep-1", ("odoo", "odoo-accounting"))
+    told = acting.goes_without_instruction(acting.run_went_without()[1])
+    assert told == (
+        "The person talking to you now has not let you act in their name, so these "
+        "servers are not reachable this turn: odoo, odoo-accounting. When they ask for "
+        "something that needs one of them, do not say its tools are missing or broken: "
+        "say that they can allow it on your page (Let it act in my name) or with "
+        "`agent ask <address> --in-my-name`, then ask again."
+    )
+    event = acting.goes_without_event(*acting.run_went_without())
+    assert (event.name, event.value) == (
+        "acting.grant_required",
+        {"deployment_uid": "dep-1", "servers": ["odoo", "odoo-accounting"]},
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_person_who_let_it_reaches_their_servers_with_their_token_and_is_said_nothing(
+    deployed: list,
+) -> None:
+    from agent_runtimes.agents.principal import gateway_toolsets_of_the_run
+
+    asked: list = []
+
+    async def let(deployment: str, bearer: str) -> dict[str, Any] | None:
+        asked.append((deployment, bearer))
+        return {"access_token": PERSON, "expires_in": 900}
+
+    acting.use_iam(let)
+    toolsets = await gateway_toolsets_of_the_run(DEPLOYED, [], "persons-key")
+    assert sorted(toolset.id for toolset in toolsets) == ["odoo", "odoo-accounting"]
+    assert deployed == [{"Authorization": f"Bearer {PERSON}"}] * 2
+    assert acting.run_went_without() == ("", ())
+    # Their next turn, within the token's lifetime: IAM is not asked again.
+    deployed.clear()
+    await gateway_toolsets_of_the_run(DEPLOYED, [], "persons-key")
+    assert deployed == [{"Authorization": f"Bearer {PERSON}"}] * 2
+    assert asked == [("dep-1", "persons-key")]
+
+
+@pytest.mark.asyncio
+async def test_what_a_turn_went_without_is_not_said_of_the_next_persons_turn(
+    deployed: list,
+) -> None:
+    from agent_runtimes.agents.principal import gateway_toolsets_of_the_run
+
+    async def only_ada(deployment: str, bearer: str) -> dict[str, Any] | None:
+        return {"access_token": PERSON, "expires_in": 900} if bearer == "ada" else None
+
+    acting.use_iam(only_ada)
+    await gateway_toolsets_of_the_run(DEPLOYED, [], "bob")
+    assert acting.run_went_without()[1] == ("odoo", "odoo-accounting")
+    await gateway_toolsets_of_the_run(DEPLOYED, [], "ada")
+    assert acting.run_went_without() == ("", ())
+    # Bob's turn never carried Ada's token.
+    assert deployed == [{"Authorization": f"Bearer {PERSON}"}] * 2
+
+
+@pytest.mark.asyncio
+async def test_nobody_signed_in_and_a_visitor_are_said_nothing(
+    deployed: list, monkeypatch: Any
+) -> None:
+    from agent_runtimes.agents import visitors, visitors_poppy
+    from agent_runtimes.agents.principal import gateway_toolsets_of_the_run
+
+    async def never(deployment: str, bearer: str) -> dict[str, Any] | None:
+        raise AssertionError("IAM is asked for nobody.")
+
+    acting.use_iam(never)
+    # Nobody signed in: nobody to let it act in their name.
+    assert await gateway_toolsets_of_the_run(DEPLOYED, [], None) == []
+    assert acting.run_went_without() == ("", ())
+
+    # A visitor acts in nobody's name.
+    async def no_company(deployment: str) -> bool:
+        return False
+
+    monkeypatch.setattr(visitors, "in_visitor_turn", lambda: True)
+    monkeypatch.setattr(visitors_poppy, "ensure", no_company)
+    assert await gateway_toolsets_of_the_run(DEPLOYED, [], "visitors-token") == []
+    assert acting.run_went_without() == ("", ())
+    assert deployed == []
+
+
+@pytest.mark.asyncio
+async def test_a_session_woken_on_its_owners_key_is_not_said_its_person_must_let_it(
+    deployed: list, monkeypatch: Any
+) -> None:
+    from agent_runtimes.agents.principal import gateway_toolsets_of_the_run
+
+    # The token given with the wake has ended: nothing is reached in their
+    # name, and nobody is there to let the agent act in it.
+    key = (acting.hashlib.sha256(b"owners-key").hexdigest(), "dep-1")
+    monkeypatch.setitem(
+        acting._HELD, key, {"token": PERSON, "expires_at": 0.0, "given": True}
+    )
+    assert await gateway_toolsets_of_the_run(DEPLOYED, [], "owners-key") == []
+    assert acting.run_went_without() == ("", ())
+    assert deployed == []
+
+
+@pytest.mark.asyncio
+async def test_a_person_who_has_not_let_it_is_logged_in_one_line_without_their_token(
+    monkeypatch: Any, caplog: Any
+) -> None:
+    import logging
+
+    from datalayer_core.utils.urls import DatalayerURLs
+
+    asked: list[str] = []
+
+    def iam(request: httpx.Request) -> httpx.Response:
+        asked.append(request.method)
+        return httpx.Response(
+            200,
+            json={
+                "acting": [
+                    {"uid": "g-other", "deployment_uid": "dep-2", "state": "standing"},
+                    {"uid": "g-ended", "deployment_uid": "dep-1", "state": "ended"},
+                ]
+            },
+        )
+
+    client = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kwargs: client(transport=httpx.MockTransport(iam), **kwargs),
+    )
+    monkeypatch.setattr(
+        DatalayerURLs,
+        "from_environment",
+        lambda: SimpleNamespace(iam_url="https://iam.example"),
+    )
+    with caplog.at_level(logging.INFO, logger=acting.logger.name):
+        assert await acting.acting_token("dep-1", "persons-secret-key") == ""
+    # One GET, no token minted from no grant.
+    assert asked == ["GET"]
+    assert [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == acting.logger.name
+    ] == [
+        "The person talking to deployment dep-1 has not let it act in their name: "
+        "its servers in their name are left out of their turn."
+    ]
+    assert "persons-secret-key" not in caplog.text

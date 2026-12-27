@@ -317,8 +317,8 @@ class RuntimePlace(Place):
         return response.text
 
     @staticmethod
-    def _session_said(text: str) -> Optional[Dict[str, Any]]:
-        """What the stream's ``agent.session`` event says the session is, or None."""
+    def _custom_said(text: str, name: str) -> Optional[Dict[str, Any]]:
+        """What the stream's first ``CUSTOM`` event named ``name`` says, or None."""
         import json
 
         for block in text.split("\n\n"):
@@ -329,12 +329,14 @@ class RuntimePlace(Place):
             )
             if data:
                 event = json.loads(data)
-                if (
-                    event.get("type") == "CUSTOM"
-                    and event.get("name") == "agent.session"
-                ):
+                if event.get("type") == "CUSTOM" and event.get("name") == name:
                     return dict(event.get("value") or {})
         return None
+
+    @classmethod
+    def _session_said(cls, text: str) -> Optional[Dict[str, Any]]:
+        """What the stream's ``agent.session`` event says the session is, or None."""
+        return cls._custom_said(text, "agent.session")
 
     async def open(self, *, title: str = "", scope: str = "") -> Dict[str, Any]:
         # The opening streams: its first event says what the session is.
@@ -366,8 +368,12 @@ class RuntimePlace(Place):
         Answers ``{address, session_uid, status, answer, failure_cause}``:
         ``status`` is ``completed``, ``waiting`` (the agent asked something
         and nobody is there to answer) or ``failed``, said in
-        ``failure_cause``; ``answer`` is what the agent said.
+        ``failure_cause``; ``answer`` is what the agent said. And, when the
+        turn went without servers its agent reaches in each person's name
+        because the caller has not let it act in theirs
+        (`acting.ACTING_REQUIRED_EVENT`), ``goes_without``: those servers.
         """
+        from agent_runtimes.agents.acting import ACTING_REQUIRED_EVENT
         from agent_runtimes.agents.deployments import session_result
 
         if session_uid:
@@ -397,6 +403,13 @@ class RuntimePlace(Place):
                 timeout,
             )
         said_uid, result = session_result(streamed.splitlines())
+        without = [
+            str(server)
+            for server in (
+                self._custom_said(streamed, ACTING_REQUIRED_EVENT) or {}
+            ).get("servers")
+            or []
+        ]
         uid = session_uid or said_uid
         if not uid:
             raise SessionsRefused(
@@ -408,6 +421,7 @@ class RuntimePlace(Place):
             "status": str(result.get("status") or ""),
             "answer": str((result.get("output") or {}).get("text") or ""),
             "failure_cause": str(result.get("failure_cause") or ""),
+            **({"goes_without": without} if without else {}),
         }
 
     async def rename(self, session_uid: str, title: str) -> Dict[str, Any]:

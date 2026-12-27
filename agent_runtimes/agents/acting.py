@@ -17,8 +17,10 @@ from it (`POST /oauth/task-grants/acting/{uid}/token`), kept in memory by
 person and deployment until less than :data:`REFRESH_MARGIN_SECONDS` are left.
 The gateway's servers in the person's name are reached with it, the others
 with the principal's. When the person has not let it act in their name, those
-servers are reached with no token of theirs: the gateway refuses, in its
-sentence, and the agent says so.
+servers are left out of their turn, never reached with an empty Bearer nor
+with anybody else's token: the run is told so (:func:`goes_without_instruction`),
+and so is whoever reads its stream (:data:`ACTING_REQUIRED_EVENT`), so that
+the agent says how the person lets it act in their name.
 
 **A session woken for a person**: a session nobody opened,
 woken by an event of one person's own source — a message in their mailbox
@@ -46,6 +48,7 @@ kept here, never given to the model or a child process.
 from __future__ import annotations
 
 import base64
+import contextvars
 import hashlib
 import json
 import logging
@@ -55,6 +58,7 @@ from typing import Any, Awaitable, Callable, Iterable, Mapping, Optional
 logger = logging.getLogger(__name__)
 
 __all__ = [
+    "ACTING_REQUIRED_EVENT",
     "ACTING_TOKEN_HEADER",
     "REFRESH_MARGIN_SECONDS",
     "CONNECTION_DETAIL",
@@ -65,9 +69,14 @@ __all__ = [
     "covered_over_a2a",
     "forget_acting",
     "given",
+    "given_to",
+    "goes_without_event",
+    "goes_without_instruction",
     "only_in_users_name",
     "person_woken_for",
     "remember_servers_in_users_name",
+    "run_goes_without",
+    "run_went_without",
     "servers_in_users_name",
     "tools_in_users_name",
     "use_iam",
@@ -207,6 +216,67 @@ def tools_in_users_name(agent_id: str | None) -> dict[str, tuple[str, ...]]:
 def forget_acting() -> None:
     """Forget every token held: a test, or a runtime told to."""
     _HELD.clear()
+
+
+def given_to(deployment_uid: str, bearer: Optional[str]) -> bool:
+    """Whether the token a session of this deployment acts with was given with
+    its request (`given`): its bearer is then its owner's key, and whoever
+    the session was woken for is not there to let the agent act in their name.
+    """
+    if not deployment_uid or not bearer:
+        return False
+    held = _HELD.get((hashlib.sha256(bearer.encode()).hexdigest(), deployment_uid))
+    return held is not None and bool(held.get("given"))
+
+
+# --- a turn of a person who has not let the agent act in their name -------------------
+
+#: The AG-UI custom event of a turn that goes without the servers its agent
+#: reaches in each person's name, for the person talking has not let it act
+#: in theirs: ``{"deployment_uid": ..., "servers": [...]}``.
+ACTING_REQUIRED_EVENT = "acting.grant_required"
+
+#: The deployment the run in this context is of and the servers it goes
+#: without for that reason, sorted; set as its toolsets are made
+#: (`principal.gateway_toolsets_of_the_run`).
+_GOES_WITHOUT: contextvars.ContextVar[tuple[str, tuple[str, ...]]] = (
+    contextvars.ContextVar("acting_goes_without", default=("", ()))
+)
+
+
+def run_goes_without(deployment_uid: str, servers: Iterable[str]) -> None:
+    """Say which servers this run of a deployment goes without, for the person
+    talking has not let its agent act in their name; none says it goes without none.
+    """
+    _GOES_WITHOUT.set((deployment_uid, tuple(sorted(set(servers)))))
+
+
+def run_went_without() -> tuple[str, tuple[str, ...]]:
+    """The deployment this run is of and the servers it goes without for want
+    of the person's yes, sorted; ``("", ())`` when it goes without none.
+    """
+    return _GOES_WITHOUT.get()
+
+
+def goes_without_instruction(servers: Iterable[str]) -> str:
+    """What a run is told when the person talking has not let its agent act in their name."""
+    return (
+        "The person talking to you now has not let you act in their name, so these "
+        f"servers are not reachable this turn: {', '.join(servers)}. When they ask for "
+        "something that needs one of them, do not say its tools are missing or broken: "
+        "say that they can allow it on your page (Let it act in my name) or with "
+        "`agent ask <address> --in-my-name`, then ask again."
+    )
+
+
+def goes_without_event(deployment_uid: str, servers: Iterable[str]) -> Any:
+    """Build the AG-UI custom event that says which servers a turn goes without."""
+    from ag_ui.core import CustomEvent
+
+    return CustomEvent(
+        name=ACTING_REQUIRED_EVENT,
+        value={"deployment_uid": deployment_uid, "servers": list(servers)},
+    )
 
 
 def person_woken_for(woken_by: Optional[Mapping[str, Any]]) -> tuple[str, str]:
@@ -425,6 +495,11 @@ async def _ask_iam(deployment_uid: str, bearer: str) -> Optional[dict[str, Any]]
             and item.get("state") == "standing"
         ]
         if not standing:
+            logger.info(
+                "The person talking to deployment %s has not let it act in their name: "
+                "its servers in their name are left out of their turn.",
+                deployment_uid,
+            )
             return None
         minted = await client.post(
             f"{acting}/{standing[0]['uid']}/token", headers=headers
@@ -465,8 +540,10 @@ async def acting_token(deployment_uid: str, bearer: Optional[str]) -> str:
     -------
     str
         ``""`` when nobody signed in is talking to it, or they have not let it
-        act in their name, or IAM could not be asked: the gateway then refuses
-        the servers in their name, in its sentence.
+        act in their name, or IAM could not be asked: the servers in their
+        name are then left out of the run (`datalayer_gateway.toolsets_for_the_run`),
+        which is told so when somebody signed in is talking to it
+        (`goes_without_instruction`).
     """
     if not deployment_uid or not bearer:
         return ""
