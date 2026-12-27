@@ -25719,7 +25719,7 @@ SECURITY_AUDITOR_AGENT_0_0_1 = AgentSpec.model_validate(
         "emoji": "🛡️",
         "avatar": "",
         "banner": "",
-        "presentation": "Audits your AWS account from inside it, with a read-only role, when a\ncoordinator on Datalayer asks it: Security Hub's open findings, IAM, the\nagents of your Amazon Bedrock AgentCore and CloudWatch, each finding with\nthe evidence it read. It changes nothing in the account.\n\n- Runs in your own Amazon Bedrock AgentCore, launched from Datalayer\n- Answers its coordinator over A2A\n- Reads Security Hub, IAM, AgentCore and CloudWatch with a read-only role\n- Answers each finding with the evidence it read\n- Changes nothing in the account\n\n[AI Security Operations](/docs/markets/security-operations)",
+        "presentation": "Audits your AWS account from inside it, with a read-only role, when a\ncoordinator on Datalayer asks it: Security Hub's open findings, IAM, the\nagents of your Amazon Bedrock AgentCore and CloudWatch, each finding with\nthe evidence it read. It changes nothing in the account.\n\n- Runs in your own Amazon Bedrock AgentCore, launched from Datalayer\n- Answers its coordinator over A2A\n- Reads Security Hub, IAM, AgentCore and CloudWatch with a read-only role\n- Answers each finding with the evidence it read\n- Changes nothing in the account\n\n[AI Security Operations](/docs/markets/ai-security-operations)",
         "setup": ["The memory 'ephemeral' is not enabled."],
     }
 )
@@ -25879,7 +25879,7 @@ SECURITY_COORDINATOR_AGENT_0_0_1 = AgentSpec.model_validate(
         "emoji": "🧭",
         "avatar": "",
         "banner": "",
-        "presentation": "Coordinates the security agents that run in your own AWS account: asks them\nto audit, reads back their findings with the evidence they read, records\neach remediation for your approval and writes the security report as a\ndocument your team edits.\n\n- Runs on Datalayer; your security agents run in your AWS account\n- Talks to them over A2A, never with AWS credentials of its own\n- Records each remediation for a person to approve or dismiss\n- Writes the security report in the Space you grant it\n\n[AI Security Operations](/docs/markets/security-operations)",
+        "presentation": "Coordinates the security agents that run in your own AWS account: asks them\nto audit, reads back their findings with the evidence they read, records\neach remediation for your approval and writes the security report as a\ndocument your team edits.\n\n- Runs on Datalayer; your security agents run in your AWS account\n- Talks to them over A2A, never with AWS credentials of its own\n- Records each remediation for a person to approve or dismiss\n- Writes the security report in the Space you grant it\n\n[AI Security Operations](/docs/markets/ai-security-operations)",
         "setup": ["The memory 'ephemeral' is not enabled."],
     }
 )
