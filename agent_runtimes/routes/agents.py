@@ -159,6 +159,74 @@ def _agent_node_inference_provider_override() -> str | None:
     return None
 
 
+def _configured_runtime_model() -> str | None:
+    """The model every agent of this runtime defaults to when ``AGENT_RUNTIMES_MODEL`` is set."""
+    configured = (os.environ.get("AGENT_RUNTIMES_MODEL") or "").strip()
+    return configured or None
+
+
+def _resolve_agent_model_selection(
+    *,
+    explicit_request_model: str | None,
+    forwarded_spec: Mapping[str, Any] | None,
+    library_spec_model: str | None,
+) -> tuple[str, bool]:
+    """Return ``(effective_model, is_explicit_switch)``.
+
+    Precedence:
+    1. Explicit route ``model`` field (treated as an explicit switch).
+    2. Forwarded spec ``model`` that counts as a switch — i.e., differs from
+       ``library_spec_model`` or carries ``agent_uid`` / ``agent_spec_id``.
+       NOTE: this switch signal is implicit; a custom forwarded spec without
+       those keys yields to ``AGENT_RUNTIMES_MODEL``, and explicitly picking
+       the library's own model also yields to ``AGENT_RUNTIMES_MODEL``.
+    3. ``AGENT_RUNTIMES_MODEL`` runtime default (NOT a switch).
+    4. Forwarded/library spec model or ``DEFAULT_MODEL``.
+    """
+    if explicit_request_model:
+        return explicit_request_model, True
+
+    spec_dict = forwarded_spec or {}
+    raw_forwarded = spec_dict.get("model")
+    forwarded_model = (
+        raw_forwarded.strip()
+        if isinstance(raw_forwarded, str) and raw_forwarded.strip()
+        else None
+    )
+    base_library_model = (library_spec_model or "").strip() or None
+    forwarded_is_explicit_switch = bool(
+        forwarded_model
+        and (
+            (base_library_model is not None and forwarded_model != base_library_model)
+            or "agent_uid" in spec_dict
+            or "agent_spec_id" in spec_dict
+        )
+    )
+    if forwarded_is_explicit_switch and forwarded_model is not None:
+        return forwarded_model, True
+
+    env_model = _configured_runtime_model()
+    if env_model:
+        return env_model, False
+
+    return forwarded_model or base_library_model or DEFAULT_MODEL.value, False
+
+
+def _resolve_agent_model(
+    *,
+    explicit_request_model: str | None,
+    forwarded_spec: Mapping[str, Any] | None,
+    library_spec_model: str | None,
+) -> str:
+    """Resolve the effective model across route overrides, ``AGENT_RUNTIMES_MODEL``, and agent specs."""
+    model, _ = _resolve_agent_model_selection(
+        explicit_request_model=explicit_request_model,
+        forwarded_spec=forwarded_spec,
+        library_spec_model=library_spec_model,
+    )
+    return model
+
+
 _APPROVAL_CAPABILITY_NAMES = frozenset(
     {
         "ToolsGuardrailCapability",
@@ -1998,6 +2066,15 @@ async def _create_agent(
         )
         if request.agent_spec:
             request.agent_spec = dict(forwarded_spec)
+        explicit_request_model = (
+            request.model.strip()
+            if "model" in request.model_fields_set
+            and isinstance(request.model, str)
+            and request.model.strip()
+            else None
+        )
+        base_library_model: str | None = None
+        launch_spec: Mapping[str, Any] = forwarded_spec
         # What it declares is read before anything is made of it.
         declared_by_it = declared_secrets(
             get_library_agent_spec(request.agent_spec_id)
@@ -2035,6 +2112,7 @@ async def _create_agent(
                     status_code=404,
                     detail=f"Agent spec '{request.agent_spec_id}' not found in library.",
                 )
+            base_library_model = library_spec.model
             # The launch's spec wins: the person's edits (a trigger's prompt among
             # them). A saved agent's version comes as `agentspec` (the Evals
             # engine, a deployment): saved under the library agent's own id,
@@ -2104,21 +2182,6 @@ async def _create_agent(
                 request.enable_skills = True
             if not request.description and library_spec.description:
                 request.description = library_spec.description
-            # Use the model from the spec if the request still has the default,
-            # or none at all: a caller that sends `model: ''` means the spec's
-            # model, not a model named ''. The spec forwarded with the request
-            # names it before the library's: a switch (`agent`'s `/models`, the
-            # chat's menu) is the library spec with another model.
-            forwarded_model = _spec_value("model")
-            spec_model = (
-                forwarded_model
-                if isinstance(forwarded_model, str) and forwarded_model
-                else library_spec.model
-            )
-            if (
-                not request.model or request.model == DEFAULT_MODEL.value
-            ) and spec_model:
-                request.model = spec_model
             if request.inference_provider == "local" and getattr(
                 library_spec, "inference_provider", None
             ):
@@ -2200,8 +2263,6 @@ async def _create_agent(
                 request.description = _spec_value("description") or request.description
             if request.goal is None:
                 request.goal = _spec_value("goal")
-            if not request.model or request.model == DEFAULT_MODEL.value:
-                request.model = _spec_value("model") or request.model
             if request.inference_provider == "local":
                 inferred_provider = _spec_value(
                     "inferenceProvider", "inference_provider"
@@ -2329,6 +2390,12 @@ async def _create_agent(
             forwarded_parameters = _spec_value("parameters")
             if isinstance(forwarded_parameters, dict):
                 parameter_schema = forwarded_parameters
+
+        request.model = _resolve_agent_model(
+            explicit_request_model=explicit_request_model,
+            forwarded_spec=launch_spec,
+            library_spec_model=base_library_model,
+        )
 
         if isinstance(request.pre_hooks, dict):
             resolved_pre_hooks = request.pre_hooks
@@ -7068,9 +7135,19 @@ async def configure_from_spec_endpoint(
             inference_refusal,
         )
 
-        wanted_model = body.model or (body.agent_spec or {}).get("model") or spec.model
+        wanted_model, wanted_is_switch = _resolve_agent_model_selection(
+            explicit_request_model=(
+                body.model.strip()
+                if isinstance(body.model, str) and body.model.strip()
+                else None
+            ),
+            forwarded_spec=body.agent_spec,
+            library_spec_model=spec.model,
+        )
         decision = (
-            decision_refusal(str(wanted_model), switch=True) if wanted_model else None
+            decision_refusal(str(wanted_model), switch=wanted_is_switch)
+            if wanted_model
+            else None
         )
         if decision:
             raise HTTPException(status_code=400, detail=decision)
@@ -7227,6 +7304,7 @@ async def configure_from_spec_endpoint(
     # The model the agent runs on now: a switch's, not the library spec's.
     effective_model = (
         (_agentspecs.get(target_agent_name) or {}).get("model")
+        or _configured_runtime_model()
         or spec.model
         or DEFAULT_MODEL
     )
