@@ -716,11 +716,10 @@ export interface ChatCommonProps {
   ephemeralNotebookCollaborationDocumentId?: string;
 
   /**
-   * Optional real-time collaboration configuration for the ephemeral document
-   * (Lexical). When supplied the document joins a shared Loro room over
-   * WebSocket so its rich-text state transits over RTC (e.g. between an Agent
-   * Node and the SaaS UI). Its `roomId` also becomes the document id so all
-   * peers share the same collaborative room and lexical tool scope.
+   * The room the ephemeral document is edited in with others (e.g. an Agent
+   * Node and the platform's page): its id, and the room once its door
+   * answered (`useDocumentRoom`). The id also becomes the document id, so
+   * the agent's document tools work on the shared document.
    */
   ephemeralDocumentCollaboration?: EphemeralDocumentCollaboration;
 
@@ -1736,11 +1735,10 @@ export interface ChatBaseProps {
   ephemeralNotebookCollaborationDocumentId?: string;
 
   /**
-   * Optional real-time collaboration configuration for the ephemeral document
-   * (Lexical). When supplied the document joins a shared Loro room over
-   * WebSocket so its rich-text state transits over RTC (e.g. between an Agent
-   * Node and the SaaS UI). Its `roomId` also becomes the document id so all
-   * peers share the same collaborative room and lexical tool scope.
+   * The room the ephemeral document is edited in with others (e.g. an Agent
+   * Node and the platform's page): its id, and the room once its door
+   * answered (`useDocumentRoom`). The id also becomes the document id, so
+   * the agent's document tools work on the shared document.
    */
   ephemeralDocumentCollaboration?: EphemeralDocumentCollaboration;
 

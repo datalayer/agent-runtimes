@@ -32,6 +32,8 @@ import '@datalayer/jupyter-react/lib/css/PrismCss';
 
 import type { JSX } from 'react';
 import {
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -88,11 +90,14 @@ import {
   CommentsProvider,
   DocumentSkeleton,
   commentTheme,
+  collaborationKey,
+  EditorCollaborationContext,
+  NO_COLLABORATION,
+  type DocCollaboration,
+  type EditorCollaborationState,
 } from '@datalayer/docs';
-import {
-  createWebsocketProvider,
-  LoroCollaborationPlugin,
-} from '@datalayer/loro-sync';
+import type { EditorCollaborationReport } from '@datalayer/docs/lib/collaboration/EditorCollaboration';
+import { Flash } from '@primer/react';
 import { useLexicalTools } from '../../tools/adapters/agent-runtimes/lexicalHooks';
 import { DocumentKernelPlugin } from './DocumentKernelPlugin';
 import { useAgentsRuntimes } from '../../hooks/useAgentRuntimes';
@@ -103,32 +108,49 @@ import type { EphemeralRuntimeOverride } from '../notebook/EphemeralNotebook';
 
 import '@datalayer/docs/style/index.css';
 
+/*
+ * The room, its Lexical binding and the people in it are the ones of
+ * `@datalayer/docs`: the module its own editor loads. It is the only one
+ * that loads the CRDT, so it is loaded when a document first has a room.
+ */
+const EditorCollaboration = lazy(
+  () => import('@datalayer/docs/lib/collaboration/EditorCollaboration'),
+);
+
+/** A room that has not sent its document yet. */
+const WAITING_FOR_THE_ROOM: EditorCollaborationState = {
+  active: true,
+  initialized: false,
+  readOnly: false,
+};
+
 /**
- * Real-time collaboration configuration for the ephemeral document.
+ * A document shared with others: the `document` room it is edited in.
  *
- * When supplied, the Lexical editor state is backed by a shared Loro CRDT
- * document synchronised over a WebSocket (the spacer lexical endpoint) instead
- * of the in-memory / persisted local state. Every peer that joins the same
- * `roomId` edits the same document — this is how an Agent Node and the SaaS UI
- * share a live document. The caller owns the room/identity lifecycle.
+ * The room is the one `@datalayer/docs` gives its own editor: a room the
+ * host joined, or the options of one this document joins when it mounts and
+ * leaves when it unmounts. A host gets the options from the document's door
+ * (`useDocumentRoom` here, or its own door construct), which is asked once
+ * per open and by the room when a token has to be renewed; nothing is asked
+ * on a render or an edit.
+ *
+ * With a room the document is what the room holds: nothing is restored
+ * from `content`, `onContentChange` is not called and undo is the room's.
+ * A room the door opened to view only is read, not typed in.
  */
 export interface EphemeralDocumentCollaboration {
   /**
-   * WebSocket URL of the Loro collaboration server, e.g.
-   * `wss://…/api/spacer/v1/lexical/ws`.
+   * The shared document's id: the room's id, and the id the agent's document
+   * tools work on.
    */
-  websocketUrl: string;
-  /** Shared collaboration room / document id joined by all peers. */
-  roomId: string;
-  /** Optional identity used for collaborative presence (cursors / awareness). */
-  identity?: {
-    userId?: string;
-    handle?: string;
-    displayName?: string;
-    initials?: string;
-    avatarUrl?: string;
-    color?: string;
-  };
+  id: string;
+  /**
+   * The room, or what to join. Absent while the door is asked: the document
+   * shows its skeleton, not an empty page.
+   */
+  room?: DocCollaboration;
+  /** What the door said when it refused: shown in place of the document. */
+  error?: string;
 }
 
 export interface EphemeralDocumentProps {
@@ -189,10 +211,8 @@ export interface EphemeralDocumentProps {
    */
   onKernelChange?: (kernel: IKernelConnection | null) => void;
   /**
-   * Optional real-time collaboration configuration. When supplied the document
-   * joins a shared Loro room over WebSocket so its state transits over RTC
-   * (e.g. between an Agent Node and the SaaS UI) rather than living purely in
-   * local memory.
+   * The room the document is edited in with others (an Agent Node and the
+   * platform's page share one). Without it the document lives in memory.
    */
   collaboration?: EphemeralDocumentCollaboration;
   /**
@@ -384,40 +404,11 @@ export function EphemeralDocument({
   withoutRuntime = false,
   awaitingKernel = false,
 }: EphemeralDocumentProps) {
-  // Real-time collaboration is active only when both a WebSocket endpoint and a
-  // room id are supplied. In that mode the shared Loro CRDT is the single source
-  // of truth: local content-seeding and undo history are disabled so the local
-  // editor never diverges from (or fights) the collaborative document.
-  const isCollaborative = Boolean(
-    collaboration?.websocketUrl && collaboration?.roomId,
-  );
-  const collaborationName =
-    collaboration?.identity?.displayName ||
-    collaboration?.identity?.handle ||
-    collaboration?.identity?.userId;
-  const collaborationColor = collaboration?.identity?.color;
-  const collaborationAwarenessData = useMemo(
-    () => ({
-      user: {
-        id: collaboration?.identity?.userId,
-        username:
-          collaboration?.identity?.userId ||
-          collaboration?.identity?.handle ||
-          collaboration?.identity?.displayName,
-        name:
-          collaboration?.identity?.handle ||
-          collaboration?.identity?.displayName,
-        display_name:
-          collaboration?.identity?.displayName ||
-          collaboration?.identity?.handle,
-        initials: collaboration?.identity?.initials,
-        color: collaboration?.identity?.color,
-        avatar_url: collaboration?.identity?.avatarUrl,
-        handle: collaboration?.identity?.handle,
-      },
-    }),
-    [collaboration?.identity],
-  );
+  // With a room, the room is what the document holds: nothing is restored
+  // locally and undo is the room's, so the editor never differs from it.
+  // True from the moment a room is asked for, before its door answered.
+  const isCollaborative = collaboration !== undefined;
+  const room = collaboration?.room;
   // Capture the restore seed ONCE per documentId so parent re-renders don't
   // remount the composer (which reads `initialConfig` a single time).
   const initialContentRef = useRef<string | undefined>(content);
@@ -673,18 +664,21 @@ export function EphemeralDocument({
   const [floatingAnchorElem, setFloatingAnchorElem] =
     useState<HTMLDivElement | null>(null);
   const [, setIsLinkEditMode] = useState(false);
-  // A collaborative document is not here until its room has sent the first
-  // snapshot: an editor drawn before that is an empty page for a document
-  // that exists. Remembered per room, so another room waits again; without a
-  // room the content is local and known at mount.
-  const roomId = isCollaborative ? collaboration?.roomId : undefined;
-  const [initializedRoom, setInitializedRoom] = useState<string>();
-  const documentReady = roomId === undefined || initializedRoom === roomId;
-  const onRoomInitialization = useCallback(
-    (isInitialized: boolean) =>
-      setInitializedRoom(isInitialized ? roomId : undefined),
-    [roomId],
-  );
+  // A collaborative document is not here until its room has sent it: an
+  // editor drawn before that is an empty page for a document that exists.
+  // What the room reports is kept with the room it is about, so another
+  // room waits again; without a room the content is local and known at mount.
+  const [reported, setReported] = useState<EditorCollaborationReport>();
+  const [collaborationHeader, setCollaborationHeader] =
+    useState<HTMLDivElement | null>(null);
+  const collaborationState: EditorCollaborationState = !isCollaborative
+    ? NO_COLLABORATION
+    : room && reported && reported.key === collaborationKey(room)
+      ? reported
+      : WAITING_FOR_THE_ROOM;
+  const documentReady = !isCollaborative || collaborationState.initialized;
+  // The door refused, or the room stopped for good: said, not retried.
+  const collaborationError = collaboration?.error ?? collaborationState.error;
   const onAnchorRef = (elem: HTMLDivElement) => {
     if (elem !== null) {
       setFloatingAnchorElem(elem);
@@ -835,80 +829,101 @@ export function EphemeralDocument({
                   extension={extension}
                   contentEditable={null}
                 >
-                  <CommentsProvider>
-                    <ToolbarContext>
-                      <div className="editor-shell">
-                        {showToolbar ? (
-                          <DocumentToolbar
-                            setIsLinkEditMode={setIsLinkEditMode}
-                            extraItems={toolbarExtraItems}
-                          />
-                        ) : null}
-                        <div className="editor-container">
-                          <div className="editor-inner">
-                            {isCollaborative && collaboration ? (
-                              <LoroCollaborationPlugin
-                                id={collaboration.roomId}
-                                providerFactory={createWebsocketProvider}
-                                websocketUrl={collaboration.websocketUrl}
-                                shouldBootstrap
-                                showCollaborators
-                                username={collaborationName}
-                                cursorColor={collaborationColor}
-                                awarenessData={collaborationAwarenessData}
-                                onInitialization={onRoomInitialization}
+                  <EditorCollaborationContext.Provider
+                    value={collaborationState}
+                  >
+                    <CommentsProvider>
+                      <ToolbarContext>
+                        <div className="editor-shell">
+                          {showToolbar ? (
+                            <DocumentToolbar
+                              setIsLinkEditMode={setIsLinkEditMode}
+                              extraItems={toolbarExtraItems}
+                            />
+                          ) : null}
+                          <div className="editor-container">
+                            {isCollaborative ? (
+                              // Who else is in the document, and whether it
+                              // is view only: drawn here by the room.
+                              <div
+                                className="editor-collaboration"
+                                ref={setCollaborationHeader}
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'flex-end',
+                                  minHeight: 28,
+                                  padding: '4px 8px',
+                                }}
                               />
                             ) : null}
-                            <LexicalStatePlugin />
-                            {documentReady ? (
-                              <div className="editor-scroller">
-                                <div className="editor" ref={onAnchorRef}>
-                                  <ContentEditable
-                                    className="editor-input"
-                                    aria-label="Ephemeral document editor"
+                            <div className="editor-inner">
+                              {room ? (
+                                <Suspense fallback={null}>
+                                  <EditorCollaboration
+                                    collaboration={room}
+                                    header={collaborationHeader}
+                                    onState={setReported}
                                   />
+                                </Suspense>
+                              ) : null}
+                              <LexicalStatePlugin />
+                              {collaborationError ? (
+                                <Flash variant="danger">
+                                  {collaborationError}
+                                </Flash>
+                              ) : documentReady ? (
+                                <div className="editor-scroller">
+                                  <div className="editor" ref={onAnchorRef}>
+                                    <ContentEditable
+                                      className="editor-input"
+                                      aria-label="Ephemeral document editor"
+                                    />
+                                  </div>
                                 </div>
-                              </div>
-                            ) : (
-                              <DocumentSkeleton maxWidth="100%" />
-                            )}
-                            {!isCollaborative && (
-                              <OnChangePlugin onChange={handleChange} />
-                            )}
-                            <HistoryTogglePlugin disabled={isCollaborative} />
-                            {!isCollaborative && (
-                              <LoadContentPlugin content={initialContent} />
-                            )}
-                            <TableCellResizerPlugin />
-                            <TableActionMenuPlugin />
-                            <TableHoverActionsV2Plugin />
-                            <ComponentPickerMenuPlugin
-                              kernel={documentKernel}
-                            />
-                            <JupyterInputOutputPlugin kernel={documentKernel} />
-                            <DocumentKernelPlugin
-                              kernel={documentKernel}
-                              awaiting={awaitingKernel || isRuntimeStarting}
-                            />
-                            {floatingAnchorElem && (
-                              <>
-                                <DraggableBlockPlugin
-                                  anchorElem={floatingAnchorElem}
-                                />
-                                <FloatingTextFormatToolbarPlugin
-                                  anchorElem={floatingAnchorElem}
-                                  setIsLinkEditMode={setIsLinkEditMode}
-                                />
-                                <CodeActionMenuPlugin
-                                  anchorElem={floatingAnchorElem}
-                                />
-                              </>
-                            )}
+                              ) : (
+                                <DocumentSkeleton maxWidth="100%" />
+                              )}
+                              {!isCollaborative && (
+                                <OnChangePlugin onChange={handleChange} />
+                              )}
+                              <HistoryTogglePlugin disabled={isCollaborative} />
+                              {!isCollaborative && (
+                                <LoadContentPlugin content={initialContent} />
+                              )}
+                              <TableCellResizerPlugin />
+                              <TableActionMenuPlugin />
+                              <TableHoverActionsV2Plugin />
+                              <ComponentPickerMenuPlugin
+                                kernel={documentKernel}
+                              />
+                              <JupyterInputOutputPlugin
+                                kernel={documentKernel}
+                              />
+                              <DocumentKernelPlugin
+                                kernel={documentKernel}
+                                awaiting={awaitingKernel || isRuntimeStarting}
+                              />
+                              {floatingAnchorElem && (
+                                <>
+                                  <DraggableBlockPlugin
+                                    anchorElem={floatingAnchorElem}
+                                  />
+                                  <FloatingTextFormatToolbarPlugin
+                                    anchorElem={floatingAnchorElem}
+                                    setIsLinkEditMode={setIsLinkEditMode}
+                                  />
+                                  <CodeActionMenuPlugin
+                                    anchorElem={floatingAnchorElem}
+                                  />
+                                </>
+                              )}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    </ToolbarContext>
-                  </CommentsProvider>
+                      </ToolbarContext>
+                    </CommentsProvider>
+                  </EditorCollaborationContext.Provider>
                 </LexicalExtensionComposer>
               </LexicalConfigProvider>
             </Box>

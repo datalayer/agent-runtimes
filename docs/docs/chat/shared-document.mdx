@@ -1,0 +1,116 @@
+---
+sidebar_position: 5
+title: A shared document
+---
+
+# A shared document
+
+The document beside a chat (`EphemeralDocument`, the Document tab of `Chat`)
+lives in the page by default: nobody else sees it, and it is kept in memory
+for as long as the page is open.
+
+Give it a **room** and it is edited with others. Every page that opens the
+same room sees the same document as it is typed, each person's caret and
+selection in their colour under their name, and the people in the room listed
+above the text. This is how an Agent Node's own page and the platform's page
+of that node show one document: the agent writes in it, and both see it.
+
+## The room
+
+A shared document is a `document` room of
+[`@datalayer/loro-sync`](https://github.com/datalayer/loro-sync), opened the
+way [`@datalayer/docs`](https://github.com/datalayer/docs) opens its own
+documents. `EphemeralDocument` uses the docs package's collaboration as it
+is: the same room, the same binding to the editor, the same list of people.
+
+A room is found through a **door**: a route that says where the room is and
+what the caller may do in it.
+
+```
+GET <spacer>/api/spacer/v1/sync/document/<document uid>
+→ { "endpoint": "/api/spacer/v1/sync/ws", "kind": "document", "token": "…", "access": "update" }
+```
+
+`endpoint` is a websocket address, or a path on the door's own host
+(`https` answers `wss`). The room is at `<endpoint>/document/<uid>?token=<token>`.
+`access` is `update` or `view`.
+
+## The `collaboration` prop
+
+```ts
+interface EphemeralDocumentCollaboration {
+  /** The shared document's id: the room's id, and the id the agent's document tools work on. */
+  id: string;
+  /** The room, or what to join. Absent while the door is asked. */
+  room?: DocCollaboration; // from @datalayer/docs
+  /** What the door said when it refused. */
+  error?: string;
+}
+```
+
+- With `id` alone, the document shows its skeleton: the door is being asked.
+- With `room`, the document joins it and shows the text once the room sent it.
+  `room` is either a room the host joined itself, or the options to join one
+  (`{url, id, user, readOnly, token}`); the document then joins when it mounts
+  and leaves when it unmounts. Options made again on each render do not rejoin:
+  the room is the same while its address and its document are.
+- With `error`, the sentence is shown in place of the document.
+
+`Chat` takes the same value as `ephemeralDocumentCollaboration`. Its `id`
+becomes the document id, so the agent's document tools work on the shared
+document.
+
+With a room, the room is what the document holds: `content` is not restored,
+`onContentChange` is not called, and undo takes back the local person's own
+changes only.
+
+## From a door: `useDocumentRoom`
+
+`useDocumentRoom` asks a door and gives what the prop takes.
+
+```tsx
+import { Chat } from '@datalayer/agent-runtimes/lib/chat';
+import { useDocumentRoom } from '@datalayer/agent-runtimes/lib/chat/document/useDocumentRoom';
+
+const collaboration = useDocumentRoom(
+  documentUid
+    ? {
+        doorUrl: `${spacerUrl}/api/spacer/v1/sync/document/${documentUid}`,
+        id: documentUid,
+        user: { id: user.uid, name: user.displayName, color },
+        bearer: () => currentToken(),
+      }
+    : undefined,
+);
+
+<Chat enableEphemeralDocument ephemeralDocumentCollaboration={collaboration} />;
+```
+
+It returns nothing without a request, `{id}` while the door is asked,
+`{id, room}` once it answered and `{id, error}` when it refused. A host with
+its own door construct builds the same value itself.
+
+## What it costs
+
+- The door is asked **once when the document opens**.
+- The room asks it again **only when its token has to be renewed** (a token
+  that ran out or was taken back), not at each reconnection.
+- A render, an edit, a caret move, a new sign-in token or a change of theme
+  ask nothing and rejoin nothing.
+- There is one websocket per open document, shared by the editor and the
+  list of people. The code of the room is loaded the first time a document
+  has one: a document edited alone never loads it.
+
+## View only
+
+A door that answers `access: "view"` opens the room to read. The document
+shows the text as it changes and the reader is listed with the others; the
+editor takes no input and a **View only** label is shown above it. The server
+has the last word: what a view-only connection sends is refused by the room.
+
+## When the room cannot be used
+
+A door that refuses (no access, no such document) and a room that stops for
+good (the access was taken away, the room is of another kind) say why in
+place of the document. Neither is retried. A lost connection is: the room
+reconnects by itself, and **Reconnecting** is shown above the text meanwhile.

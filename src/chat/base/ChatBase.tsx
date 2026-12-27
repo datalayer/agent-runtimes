@@ -965,11 +965,11 @@ function ChatBaseInner({
   // ── Ephemeral document (in-memory Lexical) ──────────────────────────────
   // Scoped to the same stable runtime identity as the notebook so the persisted
   // document survives navigation away from and back to the runtime page. When a
-  // collaboration room is supplied it becomes the document id directly so BOTH
-  // peers join the same Loro room AND the agent's lexical tools (scoped by this
-  // same id) drive the shared document.
+  // shared document is supplied its id is the document id, so the agent's
+  // document tools (scoped by this same id) work on the document every peer
+  // of the room sees.
   const ephemeralDocumentId =
-    ephemeralDocumentCollaboration?.roomId ||
+    ephemeralDocumentCollaboration?.id ||
     (notebookScopeId
       ? `ephemeral-document-${notebookScopeId}`
       : `ephemeral-document-${generatedNotebookIdRef.current}`);

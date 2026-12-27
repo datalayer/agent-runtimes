@@ -18,6 +18,7 @@ import {
   Box,
   DatalayerLogoText,
   DatalayerThemeProvider,
+  collaboratorColor,
   getColorPalette,
   getLogoColors,
   setupPrimerPortals,
@@ -66,6 +67,7 @@ import { Chat } from './chat';
 import type { EphemeralRuntimeOverride } from './chat/notebook/EphemeralNotebook';
 import type { Suggestion } from './types/chat';
 import { DatalayerCollaborationProvider } from './collaboration';
+import { useDocumentRoom } from './chat/document/useDocumentRoom';
 
 import '../style/primer-primitives.css';
 
@@ -533,44 +535,45 @@ export function AgentNode() {
     });
   }, [ephemeralCollaborationDocumentId, token]);
 
-  // ── Ephemeral document RTC (shared Lexical/Loro room with the SaaS UI) ────
-  // The node provisions a spacer *lexical* room (distinct from the notebook
-  // room) on registration and stores its uid as `collaboration_document_uid`.
-  // Both peers join that Loro room over the spacer lexical WebSocket.
-  //
-  // The URL is the bare endpoint: the Loro provider composes
-  // `${websocketUrl}/${roomId}` itself, so a query string here would land
-  // *between* the path and the room (`…/ws?token=…/ROOM`) and match no route —
-  // which is what this used to do. The spacer reads no token on this socket.
+  // ── Ephemeral document, shared with the platform's page ─────────────────
+  // The node provisions a spacer document on registration and stores its uid
+  // as `collaboration_document_uid`. Both peers edit it in its `document`
+  // room, behind the spacer's door: asked once here when the chat opens, and
+  // by the room when its token has to be renewed.
   const collaborationDocumentUser = useIAMStore(state => state.user) as
     Record<string, any> | null | undefined;
-  const ephemeralDocumentCollaboration = useMemo(() => {
-    const documentRoomId = configuration.collaboration_document_uid;
-    if (!token || !documentRoomId) {
+  const collaborationDocumentUserUid: string | undefined =
+    collaborationDocumentUser?.uid ?? collaborationDocumentUser?.id;
+  const documentRoomRequest = useMemo(() => {
+    const documentUid = configuration.collaboration_document_uid;
+    if (!token || !documentUid || !collaborationDocumentUserUid) {
       return undefined;
     }
-    const spacerUrl = resolveSpacerUrl();
-    const wsSpacer = String(spacerUrl).replace(/^http/, 'ws');
-    const websocketUrl = `${wsSpacer}/api/spacer/v1/lexical/ws`;
     const u = collaborationDocumentUser;
     return {
-      websocketUrl,
-      roomId: documentRoomId,
-      identity: u
-        ? {
-            userId: u.uid,
-            handle: u.handle,
-            displayName: u.displayName,
-            initials: u.initials,
-            avatarUrl: u.avatarUrl,
-          }
-        : undefined,
+      doorUrl: `${String(resolveSpacerUrl()).replace(/\/+$/, '')}/api/spacer/v1/sync/document/${encodeURIComponent(documentUid)}`,
+      id: documentUid,
+      user: {
+        id: collaborationDocumentUserUid,
+        name: u?.displayName || u?.handle || 'Someone',
+        color: collaboratorColor(
+          collaborationDocumentUserUid,
+          themeVariant,
+          colorMode,
+        ),
+        ...(u?.avatarUrl ? { avatarUrl: String(u.avatarUrl) } : {}),
+      },
+      bearer: () => tokenRef.current ?? undefined,
     };
   }, [
     configuration.collaboration_document_uid,
     token,
     collaborationDocumentUser,
+    collaborationDocumentUserUid,
+    themeVariant,
+    colorMode,
   ]);
+  const ephemeralDocumentCollaboration = useDocumentRoom(documentRoomRequest);
 
   const [inferenceProvider, setInferenceProvider] =
     useState<InferenceProvider>('datalayer');
