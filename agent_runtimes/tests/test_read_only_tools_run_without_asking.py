@@ -62,7 +62,7 @@ class _Manager:
     ) -> Dict[str, str]:
         del tool_args, tool_call_id
         self.asked.append(tool_name)
-        return {"status": "approved", "id": "a-1", "tool_name": tool_name}
+        return {"status": "approved", "uid": "a-1", "tool_name": tool_name}
 
 
 @pytest.fixture
@@ -411,7 +411,7 @@ async def test_an_asked_tool_reuses_only_the_same_call_s_approval(
 
     now = datetime.now(timezone.utc).isoformat()
     earlier = routes.ToolApprovalRecord(
-        id="earlier",
+        uid="earlier",
         agent_id=AGENT,
         tool_name="overture_search_places",
         tool_args={"q": "x"},
@@ -435,7 +435,7 @@ async def test_an_asked_tool_reuses_only_the_same_call_s_approval(
     reused = await manager.request_and_wait(
         "overture_search_places", {"q": "x"}, tool_call_id="call-2"
     )
-    assert reused["id"] == "earlier"
+    assert reused["uid"] == "earlier"
     # Unticked: another call asks again.
     key = pubsub._stream_key(AGENT)
     pubsub._MCP_ASKED_TOOLS_BY_AGENT.setdefault(key, {}).setdefault(
@@ -449,4 +449,4 @@ async def test_an_asked_tool_reuses_only_the_same_call_s_approval(
     same = await manager.request_and_wait(
         "overture_search_places", {"q": "x"}, tool_call_id="call-1"
     )
-    assert same["id"] == "earlier"
+    assert same["uid"] == "earlier"

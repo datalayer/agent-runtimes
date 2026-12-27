@@ -17,7 +17,7 @@ from agent_runtimes.commands.tool_approvals import ApprovalsClient, ApprovalsErr
 
 PENDING: list[dict[str, Any]] = [
     {
-        "id": "01M6Y0SQ973NCAYB7QWRWDQMAQ",
+        "uid": "01M6Y0SQ973NCAYB7QWRWDQMAQ",
         "status": "pending",
         "tool_name": "tavily_search",
         "agent_id": "default",
@@ -26,7 +26,7 @@ PENDING: list[dict[str, Any]] = [
         "created_at": "2026-11-08T16:45:22Z",
     },
     {
-        "id": "01M6Y1AAAAAAAAAAAAAAAAAAAA",
+        "uid": "01M6Y1AAAAAAAAAAAAAAAAAAAA",
         "status": "pending",
         "tool_name": "write_file",
         "agent_id": "default",
@@ -39,7 +39,7 @@ class FakeAiAgents:
     """The approvals routes of ai-agents, as they answer (one person's approvals)."""
 
     def __init__(self) -> None:
-        self.records = {r["id"]: dict(r) for r in PENDING}
+        self.records = {r["uid"]: dict(r) for r in PENDING}
         self.requests: list[httpx.Request] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -99,7 +99,7 @@ def test_list_shows_the_pending_approvals(ai_agents: FakeAiAgents) -> None:
     result = runner.invoke(command.app, ["ls", "--json"])
 
     assert result.exit_code == 0, result.output
-    assert [r["id"] for r in json.loads(result.output)] == [r["id"] for r in PENDING]
+    assert [r["uid"] for r in json.loads(result.output)] == [r["uid"] for r in PENDING]
     assert ai_agents.requests[0].url.params["status"] == "pending"
 
 
@@ -112,7 +112,7 @@ def test_the_list_reads_in_a_narrow_terminal(
     assert result.exit_code == 0, result.output
     # Every id whole on one line: it is what the person copies to decide.
     for record in PENDING:
-        assert str(record["id"]) in result.output
+        assert str(record["uid"]) in result.output
     # Nothing is pending but what is listed, so no status column; and how to decide.
     assert "Status" not in result.output
     assert "agent approvals approve <id>" in result.output

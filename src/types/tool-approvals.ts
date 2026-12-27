@@ -7,7 +7,7 @@
 
 export interface ToolApproval {
   /** Unique approval request ID */
-  id: string;
+  uid: string;
   /** Agent that requested the tool call */
   agentId: string;
   /** Pod running the agent */

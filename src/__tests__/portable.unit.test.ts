@@ -11,7 +11,7 @@ import { messageOfApproval, normalizeApproval, whyAsked } from '../portable';
 describe('normalizeApproval', () => {
   it('reads either naming and keeps both', () => {
     const approval = normalizeApproval({
-      approval_id: 'a1',
+      uid: 'a1',
       agentId: 'agent',
       tool_name: 'send_email',
       toolArgs: { to: 'ada@example.com' },
@@ -20,7 +20,7 @@ describe('normalizeApproval', () => {
       read: true,
     });
     expect(approval).toMatchObject({
-      id: 'a1',
+      uid: 'a1',
       agent_id: 'agent',
       agentId: 'agent',
       tool_name: 'send_email',
@@ -33,7 +33,7 @@ describe('normalizeApproval', () => {
     expect(approval?.resolvedAt).toBe('2026-10-07T10:00:00Z');
   });
 
-  it('is null without an id', () => {
+  it('is null without a uid', () => {
     expect(normalizeApproval({ tool_name: 'x' })).toBeNull();
     expect(normalizeApproval(null)).toBeNull();
   });

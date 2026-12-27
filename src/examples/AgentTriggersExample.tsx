@@ -198,7 +198,7 @@ const AgentTriggerInner: React.FC<{ onLogout: () => void }> = ({
 
   const toApprovalRequest = useCallback(
     (payload: AgentStreamToolApprovalPayload): ToolApprovalRequest => ({
-      id: payload.id,
+      id: payload.uid,
       tool_name: payload.tool_name,
       tool_args: payload.tool_args,
       tool_call_id: payload.tool_call_id ?? undefined,
@@ -286,7 +286,7 @@ const AgentTriggerInner: React.FC<{ onLogout: () => void }> = ({
       ) {
         const record = data as unknown as AgentStreamToolApprovalPayload;
         if (record?.agent_id && record.agent_id !== approvalAgentId) return;
-        setApprovals(prev => prev.filter(a => a.id !== record?.id));
+        setApprovals(prev => prev.filter(a => a.id !== record?.uid));
 
         // When approved and we have a live deferred-tool stream, send the
         // continuation so the agent can execute the tool and produce output.
@@ -308,7 +308,7 @@ const AgentTriggerInner: React.FC<{ onLogout: () => void }> = ({
                   success: true,
                   result: {
                     approved: true,
-                    approvalId: record?.id,
+                    approvalId: record?.uid,
                     message: 'Approved from external UI',
                   },
                 })
@@ -2286,7 +2286,7 @@ const AgentTriggerInner: React.FC<{ onLogout: () => void }> = ({
                     )
                     .map((evt: AgentEvent) => (
                       <Box
-                        key={evt.id}
+                        key={evt.uid}
                         p={2}
                         bg={evt.read ? 'canvas.default' : 'neutral.muted'}
                         borderRadius={2}
@@ -2327,7 +2327,7 @@ const AgentTriggerInner: React.FC<{ onLogout: () => void }> = ({
                             variant="invisible"
                             onClick={() => {
                               const payload = {
-                                eventId: String(evt.id),
+                                eventId: String(evt.uid),
                                 eventAgentId: String(
                                   evt.agent_id || agentId || '',
                                 ),
@@ -2349,7 +2349,7 @@ const AgentTriggerInner: React.FC<{ onLogout: () => void }> = ({
                           <Button
                             size="small"
                             variant="invisible"
-                            onClick={() => deleteEventMutation.mutate(evt.id)}
+                            onClick={() => deleteEventMutation.mutate(evt.uid)}
                             sx={{ p: 1, color: 'danger.fg' }}
                           >
                             <TrashIcon size={12} />

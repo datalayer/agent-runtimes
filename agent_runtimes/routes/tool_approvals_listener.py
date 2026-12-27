@@ -206,7 +206,7 @@ async def _handle_record(record: dict[str, Any]) -> None:
     note = record.get("note")
     note_value = note if isinstance(note, str) else None
 
-    remote_id = record.get("id") if isinstance(record.get("id"), str) else None
+    remote_id = record.get("uid") if isinstance(record.get("uid"), str) else None
     tool_call_id = record.get("tool_call_id") or record.get("toolCallId")
     if not isinstance(tool_call_id, str):
         tool_call_id = None
@@ -221,7 +221,7 @@ async def _handle_record(record: dict[str, Any]) -> None:
         async with _APPROVALS_LOCK:
             for rec in _APPROVALS.values():
                 if rec.status == "pending" and rec.tool_call_id == tool_call_id:
-                    local_id = rec.id
+                    local_id = rec.uid
                     break
 
     # 3. Remote id may actually equal the local id (single-tier deployments).

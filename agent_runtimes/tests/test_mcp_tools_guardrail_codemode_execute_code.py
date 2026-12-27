@@ -26,7 +26,7 @@ class _ApprovalManager:
     ) -> dict[str, str]:
         del tool_call_id
         self.calls.append((tool_name, tool_args))
-        return {"status": "approved", "id": "approval-1", "tool_name": tool_name}
+        return {"status": "approved", "uid": "approval-1", "tool_name": tool_name}
 
 
 @pytest.mark.asyncio

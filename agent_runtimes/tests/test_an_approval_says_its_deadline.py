@@ -30,12 +30,12 @@ async def test_the_deadline_is_the_runs(monkeypatch: pytest.MonkeyPatch) -> None
     async def post(self: Any, url: str, **kwargs: Any) -> httpx.Response:
         sent.append(json.loads(json.dumps(kwargs["json"])))
         return httpx.Response(
-            200, json={"id": "r-1"}, request=httpx.Request("POST", url)
+            200, json={"uid": "r-1"}, request=httpx.Request("POST", url)
         )
 
     monkeypatch.setattr(httpx.AsyncClient, "post", post)
     asked = ToolApprovalRecord(
-        id="a-1",
+        uid="a-1",
         agent_id="helper",
         tool_name="tavily_search",
         tool_call_id="call-1",

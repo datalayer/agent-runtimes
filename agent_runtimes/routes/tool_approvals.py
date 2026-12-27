@@ -88,7 +88,7 @@ class ToolApprovalDecisionRequest(BaseModel):
 class ToolApprovalRecord(BaseModel):
     """Stored approval record."""
 
-    id: str
+    uid: str
     agent_id: str
     runtime_name: str = ""
     tool_name: str
@@ -553,7 +553,7 @@ async def mirror_approval_to_local(data: dict) -> ToolApprovalRecord:
     """
     now = _now_iso()
     record = ToolApprovalRecord(
-        id=data.get("id", str(uuid4())),
+        uid=data["uid"],
         agent_id=data.get("agent_id", ""),
         runtime_name=data.get("runtime_name", ""),
         tool_name=data.get("tool_name", ""),
@@ -564,7 +564,7 @@ async def mirror_approval_to_local(data: dict) -> ToolApprovalRecord:
         updated_at=data.get("updated_at", now),
     )
     async with _APPROVALS_LOCK:
-        _APPROVALS[record.id] = record
+        _APPROVALS[record.uid] = record
     await _publish_approval_event(
         event_type="tool_approval_created",
         payload=record.model_dump(),
@@ -643,12 +643,12 @@ async def file_approval_once(
     Asked again while the first filing is under way, or after it: the same
     answer. One that failed is tried again.
     """
-    filing = _FILINGS.get(record.id)
+    filing = _FILINGS.get(record.uid)
     if filing is None or (filing.done() and not filing.result()):
         filing = asyncio.create_task(
             forward_approval_to_ai_agents(record, user_jwt_token, waits_for=waits_for)
         )
-        _FILINGS[record.id] = filing
+        _FILINGS[record.uid] = filing
         while len(_FILINGS) > _FILINGS_REMEMBERED:
             _FILINGS.pop(next(iter(_FILINGS)))
     return await asyncio.shield(filing)
@@ -673,7 +673,7 @@ async def file_deferral(
     """
     now = _now_iso()
     record = ToolApprovalRecord(
-        id=str(deferral["id"]),
+        uid=str(deferral["id"]),
         agent_id=agent_id,
         runtime_name=runtime_name,
         tool_name=tool_name,
@@ -693,7 +693,7 @@ async def file_deferral(
     )
     if not remote_id:
         return None
-    _DEFERRALS_FILED[remote_id] = (user_jwt_token, store, record.id)
+    _DEFERRALS_FILED[remote_id] = (user_jwt_token, store, record.uid)
     register_approval_credentials(f"deferral:{remote_id}", user_jwt_token)
     return remote_id
 
@@ -723,7 +723,7 @@ def settle_deferral(record: dict[str, Any]) -> bool:
     """
     from agent_shield.aarm.deferral import DeferralError
 
-    remote_id = str(record.get("id") or "")
+    remote_id = str(record.get("uid") or "")
     filed = _DEFERRALS_FILED.pop(remote_id, None)
     if filed is None:
         return False
@@ -855,19 +855,14 @@ async def forward_approval_to_ai_agents(
                 payload = None
 
             if isinstance(payload, dict):
-                # ai-agents may return either top-level id/uid or nested data object.
-                candidate = (
-                    payload.get("id")
-                    or payload.get("uid")
-                    or (payload.get("data") or {}).get("id")
-                    or (payload.get("data") or {}).get("uid")
-                )
+                # ai-agents answers the record it made, named by its uid.
+                candidate = payload.get("uid")
                 if isinstance(candidate, str) and candidate:
                     remote_approval_id = candidate
         logger.info(
             "[tool-approval:forward] Synced approval %s (tool=%s) to ai-agents backend"
             " (remote_id=%s)",
-            record.id,
+            record.uid,
             record.tool_name,
             remote_approval_id,
         )
@@ -876,7 +871,7 @@ async def forward_approval_to_ai_agents(
         # Said: an approval ai-agents was never told of is one nobody can decide.
         logger.warning(
             "[tool-approval:forward] Could not sync approval %s to ai-agents: %s",
-            getattr(record, "id", "?"),
+            getattr(record, "uid", "?"),
             type(exc).__name__,
         )
         return None
@@ -899,7 +894,7 @@ async def _create_approval(body: ToolApprovalCreateRequest) -> ToolApprovalRecor
 
     now = _now_iso()
     record = ToolApprovalRecord(
-        id=str(uuid4()),
+        uid=str(uuid4()),
         agent_id=body.agent_id,
         runtime_name=body.runtime_name,
         tool_name=body.tool_name,
@@ -910,7 +905,7 @@ async def _create_approval(body: ToolApprovalCreateRequest) -> ToolApprovalRecor
         updated_at=now,
     )
     async with _APPROVALS_LOCK:
-        _APPROVALS[record.id] = record
+        _APPROVALS[record.uid] = record
     await _publish_approval_event(
         event_type="tool_approval_created",
         payload=record.model_dump(),
@@ -1152,7 +1147,7 @@ async def _mark_approval_consumed(
                 "updated_at": now,
             }
         )
-        _APPROVALS[record.id] = updated
+        _APPROVALS[record.uid] = updated
 
     await _publish_approval_event(
         event_type="tool_approval_consumed",
@@ -1179,7 +1174,7 @@ async def _lazy_forward_and_relay(
     except Exception as exc:
         logger.warning(
             "[tool-approval:lazy-relay] forward failed for local_id=%s: %s",
-            record.id,
+            record.uid,
             exc,
             exc_info=True,
         )
@@ -1188,7 +1183,7 @@ async def _lazy_forward_and_relay(
         logger.warning(
             "[tool-approval:lazy-relay] forward returned no remote_id for "
             "local_id=%s — cannot relay decision",
-            record.id,
+            record.uid,
         )
         return
     await _relay_decision_to_ai_agents_ws(

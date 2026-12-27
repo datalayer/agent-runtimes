@@ -137,7 +137,7 @@ export const outboxItemSchema = z
 
 export const decisionSchema = z.object({
   approval: z
-    .object({ id: z.string().nullable().optional(), status: z.string() })
+    .object({ uid: z.string().nullable().optional(), status: z.string() })
     .loose(),
 });
 

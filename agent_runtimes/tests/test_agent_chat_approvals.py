@@ -86,7 +86,7 @@ def _in(minutes: float) -> str:
 
 def _approval(uid: str, **fields: Any) -> Dict[str, Any]:
     return {
-        "id": uid,
+        "uid": uid,
         "status": "pending",
         "kind": "tool",
         "tool_name": "post_invoice",
@@ -181,7 +181,7 @@ class Platform:
         uid, verb = path.rsplit("/", 2)[-2:]
         status = "approved" if verb == "approve" else "rejected"
         for record in self.approvals:
-            if record["id"] == uid:
+            if record["uid"] == uid:
                 record.update(status=status, resolved_by=who, note=note)
                 return httpx.Response(200, json={"approval": record})
         for hold in self.holds:
@@ -203,7 +203,7 @@ class Platform:
                     200,
                     json={
                         "approval": {
-                            "id": uid,
+                            "uid": uid,
                             "status": status,
                             "tool_name": hold["tool"],
                             "agent_id": "",
@@ -251,7 +251,7 @@ class Platform:
                 },
             )
         uid = path.rsplit("/", 1)[-1]
-        found = next((r for r in self.approvals if r["id"] == uid), None)
+        found = next((r for r in self.approvals if r["uid"] == uid), None)
         if found is None:
             return httpx.Response(404, json={"detail": "Tool approval not found"})
         return httpx.Response(200, json=found)
@@ -501,7 +501,7 @@ def test_everything_a_sign_in_reads_is_one_list_and_says_who_settles() -> None:
     found, unread = client.waiting(SARAH)
     client.waiting(SARAH)
 
-    by_id = {entry.id: entry for entry in found}
+    by_id = {entry.uid: entry for entry in found}
     # A step-up of the person's own is its tool approval, once: never its hold too.
     assert sorted(by_id) == [
         "A-FACE",
@@ -536,7 +536,7 @@ def test_a_member_reads_their_own_held_call_and_no_organizations() -> None:
 
     found, unread = _client(platform, LEO).waiting(LEO)
 
-    assert [(entry.id, entry.settles, entry.level) for entry in found] == [
+    assert [(entry.uid, entry.settles, entry.level) for entry in found] == [
         ("H-LEO", False, "asked")
     ]
     assert unread == []
@@ -560,7 +560,7 @@ def test_a_person_made_an_owner_meanwhile_is_asked_again_after_a_while(
     monkeypatch.setattr(approvals_command, "NOT_OWNED_RETRY_SECONDS", 0.0)
     found, _ = client.waiting(SARAH)
 
-    assert [(entry.id, entry.settles) for entry in found] == [("H-2", True)]
+    assert [(entry.uid, entry.settles) for entry in found] == [("H-2", True)]
     assert client.owned_organizations() == ["org-2"]
 
 
@@ -1308,7 +1308,7 @@ def test_agent_approvals_lists_and_settles_an_owned_organizations_held_calls(
     refused = run("approve", "01HOLD")
 
     # The asker reads their held call, told whose it is to settle, and is refused it.
-    assert [(r["id"], r["settles"]) for r in theirs if r.get("source") == "hold"] == [
+    assert [(r["uid"], r["settles"]) for r in theirs if r.get("source") == "hold"] == [
         ("01HOLDOFLEO", False)
     ]
     assert refused.exit_code == 1 and OWN_CALL in refused.output
@@ -1321,7 +1321,7 @@ def test_agent_approvals_lists_and_settles_an_owned_organizations_held_calls(
     assert listed.exit_code == 0, listed.output
     assert "01HOLDOFLEO" in listed.output and "step_up" in listed.output
     assert [
-        (r["id"], r["settles"], r["org_uid"], r["asker_uid"], r["reason"])
+        (r["uid"], r["settles"], r["org_uid"], r["asker_uid"], r["reason"])
         for r in owned
         if r.get("source") == "hold"
     ] == [
@@ -1340,18 +1340,18 @@ def test_agent_approvals_lists_and_settles_an_owned_organizations_held_calls(
     # Decided ones too, with who decided; filtered by session and by agent.
     everything = json.loads(run("ls", "--all", "--json").output)
     assert [
-        (r["id"], r["status"], r["resolved_by"], r["note"])
+        (r["uid"], r["status"], r["resolved_by"], r["note"])
         for r in everything
         if r.get("source") == "hold"
     ] == [("01HOLDOFLEO", "approved", f"organization_owner:{SARAH}", "fine")]
     table = run("ls", "--all")
     assert "By" in table.output and "approved" in table.output
     assert [
-        r["id"] for r in json.loads(run("ls", "--session", SESSION, "--json").output)
+        r["uid"] for r in json.loads(run("ls", "--session", SESSION, "--json").output)
     ] == ["A-TOOL"]
     assert json.loads(run("ls", "--session", "another", "--json").output) == []
     assert [
-        r["id"] for r in json.loads(run("ls", "--agent", "accountant", "--json").output)
+        r["uid"] for r in json.loads(run("ls", "--agent", "accountant", "--json").output)
     ] == ["A-TOOL"]
     assert json.loads(run("ls", "--agent", "another", "--json").output) == []
 
@@ -1457,7 +1457,7 @@ def test_agent_approvals_watch_says_what_comes_to_wait_and_what_it_becomes() -> 
 
     assert line.subscribed() == [f"approvals:organization:{ORG}"]
     # Only the session asked for; each call once, then what it became and by whom.
-    assert [(event, getattr(what, "id", what)) for event, what, _ in events[:2]] == [
+    assert [(event, getattr(what, "uid", what)) for event, what, _ in events[:2]] == [
         ("waiting", "H-1"),
         ("rejected", "H-1"),
     ]

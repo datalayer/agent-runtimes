@@ -70,7 +70,7 @@ export function isSnapshot(message: unknown): boolean {
 
 /**
  * The approvals still pending in a snapshot, for one agent: read strictly,
- * a row without an id or a tool left out.
+ * a row without a uid or a tool left out.
  *
  * @param message - The `agent.snapshot` message, parsed.
  * @param agentId - The agent whose approvals are kept.
@@ -89,7 +89,7 @@ export function approvalsOfSnapshot(
   const listed = Array.isArray(payload.approvals) ? payload.approvals : [];
   const approvals: ApprovalRaised[] = [];
   for (const raw of listed.map(record)) {
-    const id = text(raw.id);
+    const id = text(raw.uid);
     const toolName = text(raw.tool_name);
     const status = text(raw.status) || 'pending';
     const agent = text(raw.agent_id) || agentId;

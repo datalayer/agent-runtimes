@@ -163,7 +163,7 @@ function Approvals({ app }: { app: AgentSpec }): JSX.Element {
             return (
               <Box
                 as="li"
-                key={approval.id}
+                key={approval.uid}
                 py={2}
                 borderTop="1px solid"
                 borderColor="border.muted"
@@ -183,14 +183,14 @@ function Approvals({ app }: { app: AgentSpec }): JSX.Element {
                     size="small"
                     variant="primary"
                     disabled={approve.isPending}
-                    onClick={() => approve.mutate({ id: approval.id })}
+                    onClick={() => approve.mutate({ id: approval.uid })}
                   >
                     {draft ? SAVE_WORDS.approve : AGENT_RULES_WORDS.approve}
                   </Button>
                   <Button
                     size="small"
                     disabled={reject.isPending}
-                    onClick={() => reject.mutate({ id: approval.id })}
+                    onClick={() => reject.mutate({ id: approval.uid })}
                   >
                     {draft ? SAVE_WORDS.decline : AGENT_RULES_WORDS.reject}
                   </Button>

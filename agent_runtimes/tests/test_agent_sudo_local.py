@@ -63,7 +63,7 @@ class _FakeManager:
     ) -> dict[str, Any]:
         """Request approval and wait for response."""
         self.calls.append((tool_name, safe_args, tool_call_id))
-        return {"status": "approved", "id": "test-approval-id", "tool_name": tool_name}
+        return {"status": "approved", "uid": "test-approval-id", "tool_name": tool_name}
 
 
 @pytest.mark.asyncio

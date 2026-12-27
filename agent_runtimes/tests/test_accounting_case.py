@@ -372,7 +372,7 @@ def ai_agents(monkeypatch: pytest.MonkeyPatch) -> List[Dict[str, Any]]:
                 **body,
             }
         )
-        return httpx.Response(200, json={"id": f"remote-{len(posted)}"})
+        return httpx.Response(200, json={"uid": f"remote-{len(posted)}"})
 
     transport = httpx.MockTransport(answer)
     real = httpx.AsyncClient
@@ -778,16 +778,16 @@ async def test_leos_draft_waits_for_sarah_and_runs_once_she_approves(
     assert books.count(DRAFT) == 0
 
     await tool_approvals_listener._handle_record(
-        {"id": remote_id, "status": "approved", "resolved_by": "sarah", "note": "ok"}
+        {"uid": remote_id, "status": "approved", "resolved_by": "sarah", "note": "ok"}
     )
     answer = await asyncio.wait_for(turn, 10)
     assert answer == "Draft entry 42 created."
     # The same decision heard again runs nothing more.
     assert not tool_approvals.settle_deferral(
-        {"id": remote_id, "status": "approved", "resolved_by": "sarah"}
+        {"uid": remote_id, "status": "approved", "resolved_by": "sarah"}
     )
     await tool_approvals_listener._handle_record(
-        {"id": remote_id, "status": "approved", "resolved_by": "sarah"}
+        {"uid": remote_id, "status": "approved", "resolved_by": "sarah"}
     )
     assert books.count(DRAFT) == 1
     assert [r["decision"] for r in receipts] == ["DEFER", "ALLOW"]
@@ -810,7 +810,7 @@ async def test_leo_approving_his_own_held_draft_runs_nothing(
     )
     remote_id = await asyncio.wait_for(filed(), 10)
     await tool_approvals_listener._handle_record(
-        {"id": remote_id, "status": "approved", "resolved_by": "leo"}
+        {"uid": remote_id, "status": "approved", "resolved_by": "leo"}
     )
     with pytest.raises(AgentRuleBlockedError, match="nobody answered in time"):
         await asyncio.wait_for(turn, 10)
@@ -832,7 +832,7 @@ async def test_a_draft_sarah_refuses_never_reaches_the_books(
     )
     remote_id = await asyncio.wait_for(filed(), 10)
     await tool_approvals_listener._handle_record(
-        {"id": remote_id, "status": "rejected", "resolved_by": "sarah"}
+        {"uid": remote_id, "status": "rejected", "resolved_by": "sarah"}
     )
     with pytest.raises(AgentRuleBlockedError, match="refused it"):
         await asyncio.wait_for(turn, 10)
@@ -931,7 +931,7 @@ async def test_leo_cannot_approve_his_own_ask(
     await asyncio.sleep(0.1)
     await tool_approvals_listener._handle_record(
         {
-            "id": "remote-1",
+            "uid": "remote-1",
             "status": "approved",
             "resolved_by": "leo",
             "tool_call_id": ai_agents[0]["tool_call_id"],
@@ -962,7 +962,7 @@ async def test_sarahs_approval_is_not_reused_for_leos_identical_draft(
     while not tool_approvals._APPROVALS:
         await asyncio.sleep(0.01)
     [record] = list(tool_approvals._APPROVALS.values())
-    await tool_approvals.update_local_approval_status(record.id, "approved")
+    await tool_approvals.update_local_approval_status(record.uid, "approved")
     assert (await sarahs)["status"] == "approved"
 
     set_request_user_jwt(LEO)

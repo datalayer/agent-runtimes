@@ -78,7 +78,7 @@ describe('an approval card', () => {
     });
     expect(seatOfApproval({ agent_id: 'example-agent' })).toBeNull();
     const record = normalizeApproval({
-      id: 'apr_1',
+      uid: 'apr_1',
       agent_id: 'team:coding-agents/coder',
       execution_id: 'exec_1',
       tool_name: 'python3 hello.py',
@@ -94,7 +94,7 @@ describe('an approval card', () => {
 describe('a call an organization holds', () => {
   it('keeps who asked, whose rule holds it, who answers and on what evidence', () => {
     const record = normalizeApproval({
-      id: 'h-1',
+      uid: 'h-1',
       kind: 'step_up',
       org_uid: 'o-1',
       requester_uid: 'o-1',
@@ -117,7 +117,7 @@ describe('a call an organization holds', () => {
       server: 'odoo-accounting',
       resolvedWith: { credential: 'pat', ownership: 'iam' },
     });
-    expect(normalizeApproval({ id: 'apr_2' })).toMatchObject({
+    expect(normalizeApproval({ uid: 'apr_2' })).toMatchObject({
       askerUid: '',
       layer: '',
       resolvedWith: {},

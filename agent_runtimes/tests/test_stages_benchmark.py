@@ -831,7 +831,7 @@ class WaitingEdge(Edge):
         self.released = asyncio.Event()
         with self.lock:
             self.approvals["ap-1"] = {
-                "id": "ap-1",
+                "uid": "ap-1",
                 "status": "pending",
                 "tool_name": f"odoo-accounting__{DRAFT}",
                 "filed_by": TOKENS[person.id],

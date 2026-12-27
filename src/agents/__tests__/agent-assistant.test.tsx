@@ -393,7 +393,7 @@ describe('the balloon, as the configuration says', () => {
 
 describe('an approval waits in the balloon', () => {
   const asked = {
-    id: 'ap-1',
+    uid: 'ap-1',
     agent_id: 'web-investigator',
     tool_name: 'send_email',
     tool_args: { _rule: 'Send anything: ask me first' },
@@ -402,7 +402,7 @@ describe('an approval waits in the balloon', () => {
 
   it('is answered there with Approve or Deny, on the approvals path', async () => {
     iamStore.setState({ token: 'jwt' } as never);
-    seen.waiting.push(asked, { ...asked, id: 'ap-2' });
+    seen.waiting.push(asked, { ...asked, uid: 'ap-2' });
     presence.value = 'waiting';
     const el = await mount([
       AssistantCharactersPlugin,

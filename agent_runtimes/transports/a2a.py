@@ -772,7 +772,7 @@ class A2AApprovals:
             raise ToolApprovalRejectedError(
                 tool_name, f"the caller chose {option['name']}"
             )
-        return {"status": "approved", "id": None, "option_id": option_id}
+        return {"status": "approved", "uid": None, "option_id": option_id}
 
     def answered(self, message: Any) -> bool:
         """

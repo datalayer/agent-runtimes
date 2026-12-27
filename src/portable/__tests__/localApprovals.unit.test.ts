@@ -32,7 +32,7 @@ const SNAPSHOT = {
     agentId: 'default',
     approvals: [
       {
-        id: 'a1',
+        uid: 'a1',
         agent_id: 'default',
         tool_name: 'Run git push',
         tool_args: { command: 'git push', _class: 'execute' },
@@ -40,15 +40,15 @@ const SNAPSHOT = {
         created_at: '2026-10-21T10:00:00Z',
       },
       {
-        id: 'a2',
+        uid: 'a2',
         agent_id: 'default',
         tool_name: 'Write file',
         tool_args: {},
         status: 'approved',
       },
-      { id: 'a3', agent_id: 'other', tool_name: 'Send', status: 'pending' },
-      { id: '', tool_name: 'Nameless', status: 'pending' },
-      { id: 'a5', status: 'pending' },
+      { uid: 'a3', agent_id: 'other', tool_name: 'Send', status: 'pending' },
+      { uid: '', tool_name: 'Nameless', status: 'pending' },
+      { uid: 'a5', status: 'pending' },
     ],
     pendingApprovalCount: 1,
   },

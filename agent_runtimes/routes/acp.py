@@ -394,7 +394,7 @@ class RelayApprovals:
             raise ToolApprovalRejectedError(
                 tool_name, f"the client chose {option['name']}"
             )
-        return {"status": "approved", "id": None, "option_id": chosen}
+        return {"status": "approved", "uid": None, "option_id": chosen}
 
 
 def register_agent(agent: BaseAgent, info: AgentInfo) -> None:

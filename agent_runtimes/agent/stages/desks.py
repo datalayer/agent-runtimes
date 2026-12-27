@@ -1037,7 +1037,7 @@ class CloudDesk:
             holds = client.holds(level=HOLDS_ASKED_LEVEL, status="pending", limit=200)
             return [
                 {
-                    "id": f"{APPROVAL_SOURCE}:{item.get('id')}",
+                    "id": f"{APPROVAL_SOURCE}:{item['uid']}",
                     "tool": str(item.get("tool_name") or ""),
                     "reason": str(item.get("reason") or ""),
                 }

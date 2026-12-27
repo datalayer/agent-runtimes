@@ -28,7 +28,7 @@ NOW = "2026-12-26T00:00:00Z"
 
 def _record(record_id: str, agent_id: str, status: str = "pending") -> Any:
     return ToolApprovalRecord(
-        id=record_id,
+        uid=record_id,
         agent_id=agent_id,
         tool_name="send_mail",
         tool_call_id=f"call-{record_id}",

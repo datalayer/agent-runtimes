@@ -97,7 +97,7 @@ class Waiting:
     the call is made again at the asker's next turn of its session.
     """
 
-    id: str
+    uid: str
     source: str
     kind: str
     tool: str
@@ -171,7 +171,7 @@ def waiting_of_approval(
     resolvers = tuple(str(entry) for entry in record.get("resolvers") or [])
     hold = holds_by_task.get(str(record.get("task_id") or "")) or {}
     return Waiting(
-        id=str(record.get("id") or ""),
+        uid=str(record.get("uid") or ""),
         source=APPROVAL_SOURCE,
         kind=kind,
         tool=str(record.get("tool_name") or ""),
@@ -228,7 +228,7 @@ def waiting_of_hold(
             and str(hold.get("userUid") or "") == me
         )
     return Waiting(
-        id=str(hold.get("id") or ""),
+        uid=str(hold.get("id") or ""),
         source=HOLD_SOURCE,
         kind="step_up" if step_up else "deferral",
         tool=str(hold.get("tool") or hold.get("title") or ""),
@@ -577,7 +577,7 @@ class ApprovalsClient:
         ref = ref.strip()
         if not ref:
             raise ApprovalsError("Name an approval by its id.")
-        ids = [entry.id for entry in self.waiting(self.me)[0]]
+        ids = [entry.uid for entry in self.waiting(self.me)[0]]
         if ref in ids:
             return ref
         matches = [i for i in ids if i.startswith(ref)]
@@ -750,9 +750,9 @@ class ApprovalsClient:
                 0, f"The approvals that wait on you could not be read: {refused}"
             )
         found = [waiting_of_approval(record, me, by_task) for record in approvals]
-        seen = {entry.id for entry in found}
-        found += [entry for entry in held if entry.id not in seen]
-        return [entry for entry in found if entry.id], unread
+        seen = {entry.uid for entry in found}
+        found += [entry for entry in held if entry.uid not in seen]
+        return [entry for entry in found if entry.uid], unread
 
     def settle(self, entry: Waiting, *, approve: bool, note: Optional[str]) -> str:
         """Settle what waits; what it became (``approved``, ``rejected``).
@@ -760,16 +760,16 @@ class ApprovalsClient:
         One door for both (``/tool-approvals/{id}/approve|reject``): ai-agents
         settles an approval or a held call by its id, and says who may.
         """
-        decided = self.decide(entry.id, approve=approve, note=note)
+        decided = self.decide(entry.uid, approve=approve, note=note)
         return str(decided.get("status") or ("approved" if approve else "rejected"))
 
     def became(self, entry: Waiting) -> Became:
         """What a call that waited became, the note left with it and who decided; ``decided`` when it cannot be read."""
         try:
             if entry.source == HOLD_SOURCE:
-                found = self.hold(entry.id, level=entry.level, org=entry.org)
+                found = self.hold(entry.uid, level=entry.level, org=entry.org)
                 return status_of_hold(found) if found else Became("decided")
-            record = self.get(entry.id)
+            record = self.get(entry.uid)
         except ApprovalsError:
             return Became("decided")
         return Became(
@@ -830,7 +830,7 @@ def _render(approvals: list[dict[str, Any]], *, out: Console) -> None:
     table.add_column("What", overflow="fold")
     for a in approvals:
         table.add_row(
-            str(a.get("id", "")),
+            str(a.get("uid", "")),
             *([str(a.get("status", ""))] if decided else []),
             *([str(a.get("resolved_by") or "")] if by else []),
             *([str(a.get("kind") or "tool")] if kinds else []),
@@ -858,7 +858,7 @@ def _record_of_held(entry: Waiting) -> Dict[str, Any]:
     else:
         what = entry.reason or "held for you"
     return {
-        "id": entry.id,
+        "uid": entry.uid,
         "status": entry.status,
         "kind": entry.kind,
         "source": HOLD_SOURCE,
@@ -1014,8 +1014,8 @@ def find(client: ApprovalsClient, ref: str) -> Waiting:
         raise ApprovalsError("Name a call by its id.")
     for status in ("pending", None):
         entries, unread = client.waiting(client.me, status)
-        named = [e for e in entries if e.id == ref] or [
-            e for e in entries if e.id.startswith(ref)
+        named = [e for e in entries if e.uid == ref] or [
+            e for e in entries if e.uid.startswith(ref)
         ]
         if len(named) == 1:
             return named[0]
@@ -1045,7 +1045,7 @@ def tool_approvals_show(
         typer.echo(json.dumps(record_of(entry, me=client.me), indent=2, default=str))
         return
     say = console.print
-    say(f"{entry.tool or 'A call'} ({entry.id})", style="bold", markup=False)
+    say(f"{entry.tool or 'A call'} ({entry.uid})", style="bold", markup=False)
     say(f"  {state_line(entry, me=client.me)}", markup=False, highlight=False)
     say(f"  Kind: {entry.kind}", markup=False, highlight=False)
     for line in card_lines(entry, me=client.me):
@@ -1110,7 +1110,7 @@ async def watch(
                 emit("note", sentence, None)
         unread_said = set(unread)
         pending = {
-            entry.id: entry
+            entry.uid: entry
             for entry in entries
             if matches(entry, session=session, agent=agent)
         }
@@ -1182,7 +1182,7 @@ def tool_approvals_watch(
             return
         if event == "waiting":
             console.print(
-                f"🔒 {what.tool or 'A call'} ({what.id})", style="bold", markup=False
+                f"🔒 {what.tool or 'A call'} ({what.uid})", style="bold", markup=False
             )
             console.print(f"  {state_line(what, me=me)}", markup=False, highlight=False)
             for line in card_lines(what, me=me):
@@ -1191,7 +1191,7 @@ def tool_approvals_watch(
         by = became.by_words(me) if became else ""
         note = f": {became.note}" if became and became.note else ""
         console.print(
-            f"{'✓' if event == 'approved' else '✗'} {what.tool or 'A call'} ({what.id}) "
+            f"{'✓' if event == 'approved' else '✗'} {what.tool or 'A call'} ({what.uid}) "
             f"{event}{f' by {by}' if by else ''}{note}",
             markup=False,
             highlight=False,

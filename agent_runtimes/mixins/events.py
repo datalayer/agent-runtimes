@@ -22,7 +22,7 @@ class EventsMixin:
         data = response.json()
         events = data.get("events", []) if isinstance(data, dict) else []
         for event in events:
-            if str(event.get("id", "")) == event_id:
+            if str(event.get("uid", "")) == event_id:
                 agent_id = str(event.get("agent_id", ""))
                 if agent_id:
                     return agent_id

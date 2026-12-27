@@ -105,12 +105,12 @@ async def test_on_an_actor_an_approval_given_at_ai_agents_reaches_the_waiting_to
             request.method == "POST"
             and request.url.path == "/api/ai-agents/v1/tool-approvals"
         ):
-            return httpx.Response(200, json={"id": "remote-1", "status": "pending"})
+            return httpx.Response(200, json={"uid": "remote-1", "status": "pending"})
         state["reads"] += 1
         return httpx.Response(
             200,
             json={
-                "id": "remote-1",
+                "uid": "remote-1",
                 "status": "approved" if state["reads"] >= 2 else "pending",
             },
         )
