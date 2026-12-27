@@ -34,6 +34,7 @@ export const asSpace = (raw_space: any): ISpace => {
     ? asUser(raw_space.owner)
     : ({
         id: '',
+        uid: '',
         handle: '',
         email: '',
         firstName: '',
