@@ -119,8 +119,8 @@ async def ensure_collaboration_room(node_id: str | None = None) -> str | None:
     """Ensure this node has its spacer collaboration rooms, provisioning if needed.
 
     Provisions two shared rooms in the user's library space: a *notebook* room
-    (for the ephemeral notebook, pycrdt) and a *lexical* room (for the ephemeral
-    document, Loro). Returns the collaboration notebook uid, or ``None`` when it
+    (for the ephemeral notebook) and a *lexical* room (for the ephemeral
+    document), both Loro rooms of the spacer. Returns the collaboration notebook uid, or ``None`` when it
     could not be provisioned (missing credentials/spacer URL, or a spacer error).
 
     Idempotent: each room is only created when its uid is absent, so once both
