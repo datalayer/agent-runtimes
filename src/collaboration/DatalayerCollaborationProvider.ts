@@ -3,6 +3,7 @@
  * Distributed under the terms of the Modified BSD License.
  */
 
+import { YNotebook } from '@jupyter/ydoc';
 import { URLExt } from '@jupyterlab/coreutils';
 import { Signal } from '@lumino/signaling';
 import type {
@@ -57,6 +58,7 @@ export class DatalayerCollaborationProvider implements ICollaborationProvider {
   >(this);
   private _errorOccurred = new Signal<ICollaborationProvider, Error>(this);
   private _syncStateChanged = new Signal<ICollaborationProvider, boolean>(this);
+  private _readOnlyChanged = new Signal<ICollaborationProvider, boolean>(this);
   private _isDisposed = false;
 
   private _config: IDatalayerCollaborationConfig;
@@ -85,7 +87,17 @@ export class DatalayerCollaborationProvider implements ICollaborationProvider {
       statusChanged: this._statusChanged,
       errorOccurred: this._errorOccurred,
       syncStateChanged: this._syncStateChanged,
+      readOnlyChanged: this._readOnlyChanged,
     };
+  }
+
+  /** A Yjs room here is always writable. */
+  get readOnly(): boolean {
+    return false;
+  }
+
+  createSharedModel(): YNotebook {
+    return new YNotebook();
   }
 
   private setStatus(status: CollaborationStatus): void {
@@ -122,7 +134,7 @@ export class DatalayerCollaborationProvider implements ICollaborationProvider {
         );
       }
 
-      const { ydoc, awareness } = sharedModel;
+      const { ydoc, awareness } = sharedModel as YNotebook;
 
       const documentURL = URLExt.join(spacerUrl, '/api/spacer/v1/documents');
       const wsUrl = URLExt.join(
