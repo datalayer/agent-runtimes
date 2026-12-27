@@ -22,14 +22,8 @@ export const records = (value: unknown): RawRecord[] =>
     (entry): entry is RawRecord => Boolean(entry) && typeof entry === 'object',
   );
 
-/**
- * The space a record is in, when the record says: Spacer names it in
- * `space_id`, or in the first folder of the record's storage path.
- */
-export const spaceIdOf = (raw: RawRecord): string =>
-  text(raw.space_id) ??
-  text(raw.s3_path_s)?.match(/^[^/]+\/([^/]+)\//)?.[1] ??
-  '';
+/** The space a record is in: an item names it in `space_uid`. */
+export const spaceIdOf = (raw: RawRecord): string => text(raw.space_uid) ?? '';
 
 /** A space as Spacer answers it. */
 export const toSpace = (raw: RawRecord): Space | undefined => {

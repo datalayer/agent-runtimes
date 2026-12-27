@@ -321,7 +321,7 @@ function AgentNodeProfileView({
         .map((part: string) => part[0]?.toUpperCase() || '')
         .join('');
     return {
-      id: String(u.id || u.uid || ''),
+      id: String(u.uid || ''),
       username,
       displayName,
       headingDisplayName,
@@ -525,7 +525,7 @@ export function AgentNode() {
   const collaborationDocumentUser = useIAMStore(state => state.user) as
     Record<string, any> | null | undefined;
   const collaborationDocumentUserUid: string | undefined =
-    collaborationDocumentUser?.uid ?? collaborationDocumentUser?.id;
+    collaborationDocumentUser?.uid;
   // Who this person is in a room: known by their uid, the same everywhere.
   const collaborationUser = useMemo(() => {
     if (!collaborationDocumentUserUid) {

@@ -22,8 +22,8 @@ describe('Spacer Users', () => {
   });
 
   const mockSpaces = [
-    { id: 'space-1', name: 'Workspace 1' },
-    { id: 'space-2', name: 'Workspace 2' },
+    { uid: 'space-1', name_t: 'Workspace 1' },
+    { uid: 'space-2', name_t: 'Workspace 2' },
   ];
 
   it('should get user spaces', async () => {

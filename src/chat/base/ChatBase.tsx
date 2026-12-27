@@ -901,7 +901,7 @@ function ChatBaseInner({
   // drawn with who wrote it at once, as the runtime stamps it.
   const viewer = useIAMStore(state => state.user);
   const viewerAuthor = useMemo<MessageAuthor | undefined>(() => {
-    const uid = viewer ? viewer.uid || viewer.id : '';
+    const uid = viewer ? viewer.uid : '';
     if (!viewer || !uid) {
       return undefined;
     }

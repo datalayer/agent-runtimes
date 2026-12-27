@@ -129,7 +129,7 @@ def _owner_uid(args: argparse.Namespace) -> str:
     response.raise_for_status()
     said = response.json()
     profile = said.get("profile") or said.get("user") or said
-    uid = str(profile.get("uid") or profile.get("id") or "")
+    uid = str(profile.get("uid") or "")
     if not uid:
         sys.exit("IAM's whoami named no uid: pass --user-uid.")
     return uid

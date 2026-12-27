@@ -22,8 +22,18 @@ describe('Spacer Items', () => {
   });
 
   const mockItems = [
-    { id: 'item-1', type: 'notebook', name: 'My Notebook' },
-    { id: 'item-2', type: 'lexical', name: 'My Document' },
+    {
+      uid: 'item-1',
+      type_s: 'notebook',
+      name_t: 'My Notebook',
+      space_uid: 'space-123',
+    },
+    {
+      uid: 'item-2',
+      type_s: 'lexical',
+      name_t: 'My Document',
+      space_uid: 'space-123',
+    },
   ];
 
   describe('getSpaceItems', () => {

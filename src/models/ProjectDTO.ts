@@ -71,10 +71,10 @@ export class ProjectDTO {
     return this._data.uid;
   }
 
-  /** Internal numeric/string ID from the backend. Falls back to UID when not present. SDK client methods accept `uid` directly. */
+  /** The project's uid, as `uid`: all the platform names it by. */
   get id(): string {
     this._checkDeleted();
-    return this._data.id ?? this._data.uid;
+    return this._data.uid;
   }
 
   /** URL-friendly handle. */

@@ -276,7 +276,7 @@ export function readOrganizationList(
         (member: unknown) =>
           member !== null &&
           typeof member === 'object' &&
-          words((member as Record<string, unknown>).uid) === me,
+          words((member as Record<string, unknown>).user_uid) === me,
       ) as Record<string, unknown> | undefined;
       const roles: unknown[] = Array.isArray(mine?.roles_ss)
         ? (mine?.roles_ss as unknown[])
@@ -301,10 +301,10 @@ export function iamConnection(): { base: string; token: string; me: string } {
     .replace(/\/+$/, '');
   const state = iamStore.getState() as {
     token?: string;
-    user?: { uid?: string; id?: string; handle?: string };
+    user?: { uid?: string; handle?: string };
   };
   const token = String(state.token ?? '').trim();
-  const me = String(state.user?.uid ?? state.user?.id ?? '').trim();
+  const me = String(state.user?.uid ?? '').trim();
   return { base, token, me };
 }
 

@@ -20,12 +20,12 @@ import { validateJSON } from '@datalayer/core/lib/api/utils/validation';
  * @interface Lexical
  */
 export interface LexicalData {
-  id: string;
   uid: string;
+  /** The uid of the space the document is in. */
+  space_uid?: string;
   name?: string; // May not be present in API response
   name_t?: string; // Text field for name
   content?: any;
-  space_id?: string; // May not be present, extracted from s3_path_s
   owner_id?: string; // May not be present
   creator_uid?: string; // Creator UID from API
   creator_handle_s?: string; // Creator handle from API

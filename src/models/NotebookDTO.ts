@@ -21,8 +21,9 @@ import { validateJSON } from '@datalayer/core/lib/api/utils/validation';
  * @interface NotebookData
  */
 export interface NotebookData {
-  id: string;
   uid: string;
+  /** The uid of the space the notebook is in. */
+  space_uid?: string;
   name_t: string;
   description_t: string;
   type_s: string;
@@ -38,7 +39,7 @@ export interface NotebookData {
  * The raw API may change, but this interface remains stable.
  */
 export interface NotebookJSON {
-  /** uuid of the notebook */
+  /** The notebook's uid, as `uid` */
   id: string;
   /** ulid for of the notebook */
   uid: string;

@@ -665,36 +665,9 @@ export function SpacerMixin<TBase extends Constructor>(Base: TBase) {
       // /spaces/types/project endpoint returns empty results.
       const allSpaces = await this.getMySpaces();
 
-      const isProjectSpace = (space: SpaceDTO): boolean => {
-        const raw = space.rawData() as any;
-        const variant = raw?.variant_s ?? space.variant;
-        if (variant !== 'project') {
-          return false;
-        }
-
-        const items = Array.isArray(raw?.items)
-          ? raw.items
-          : raw?.items && typeof raw.items === 'object'
-            ? [raw.items]
-            : [];
-
-        if (items.length === 0) {
-          return true;
-        }
-
-        const hasNotebook = items.some(
-          (item: any) => (item?.type_s ?? item?.type) === 'notebook',
-        );
-        const hasDocument = items.some((item: any) => {
-          const type = item?.type_s ?? item?.type;
-          return type === 'document' || type === 'lexical';
-        });
-
-        return hasNotebook && hasDocument;
-      };
-
+      // The listing carries no items: a project is a space of that variant.
       return allSpaces
-        .filter(s => isProjectSpace(s))
+        .filter(s => s.variant === 'project')
         .map(s => new ProjectDTO(s.rawData()));
     }
 
@@ -760,18 +733,18 @@ export function SpacerMixin<TBase extends Constructor>(Base: TBase) {
       let resolvedUserId: string | undefined;
       const iamUser = (this as any).currentUserCache;
       if (iamUser) {
-        resolvedUserId = iamUser.uid ?? iamUser.id;
+        resolvedUserId = iamUser.uid;
       }
       if (!resolvedUserId) {
         const authUser = (this as any).auth?.getCurrentUser?.();
         if (authUser) {
-          resolvedUserId = authUser.uid ?? authUser.id;
+          resolvedUserId = authUser.uid;
         }
       }
       if (!resolvedUserId) {
         try {
           const user = await (this as any).whoami();
-          resolvedUserId = user?.uid ?? user?.id;
+          resolvedUserId = user?.uid;
         } catch (_e: any) {
           // whoami() not available — no user context
         }

@@ -22,7 +22,6 @@ describe('Spacer Lexicals', () => {
   });
 
   const mockLexical = {
-    id: 'lexical-123',
     uid: 'uid-lexical-123',
     name: 'Test Document',
   };
@@ -135,7 +134,7 @@ describe('Spacer Lexicals', () => {
     it('should clone lexical document', async () => {
       const mockResponse = {
         success: true,
-        document: { ...mockLexical, id: 'lexical-clone' },
+        document: { ...mockLexical, uid: 'lexical-clone' },
       };
       vi.mocked(DatalayerApi.requestDatalayerAPI).mockResolvedValue(
         mockResponse,

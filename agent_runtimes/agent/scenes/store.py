@@ -128,7 +128,7 @@ class SceneStore(Deployments):
             "The scene could not be created",
         )
         document = body.get("document") or {}
-        uid = str(document.get("uid") or document.get("id") or "")
+        uid = str(document.get("uid") or "")
         if not uid:
             raise DeployRefused(
                 "The scene was created, and the Spacer did not say its uid."

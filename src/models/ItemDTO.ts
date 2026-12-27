@@ -50,7 +50,7 @@ export abstract class ItemDTO<TData> {
   protected _checkDeleted(): void {
     if (this._deleted) {
       throw new Error(
-        `${this.constructor.name} ${(this._data as any).id} has been deleted and no longer exists`,
+        `${this.constructor.name} ${(this._data as any).uid} has been deleted and no longer exists`,
       );
     }
   }
@@ -59,10 +59,10 @@ export abstract class ItemDTO<TData> {
   // Static Properties (set at creation, never change)
   // ========================================================================
 
-  /** Item ID. */
+  /** Item ID: the item's uid, which is all the platform names it by. */
   get id(): string {
     this._checkDeleted();
-    return (this._data as any).id;
+    return (this._data as any).uid;
   }
 
   /** Unique identifier for the item. */
@@ -75,22 +75,8 @@ export abstract class ItemDTO<TData> {
   get spaceId(): string {
     this._checkDeleted();
 
-    // Try the direct field first (if API provides it)
-    if ((this._data as any).space_id) {
-      return (this._data as any).space_id;
-    }
-
-    // Extract from s3_path_s if available: "datalayer.ai/SPACE_ID/..."
-    const s3Path = (this._data as any).s3_path_s;
-    if (s3Path && typeof s3Path === 'string') {
-      const match = s3Path.match(/^datalayer\.app\/([^/]+)\//);
-      if (match) {
-        return match[1];
-      }
-    }
-
-    // Fallback to empty string if no space ID can be determined
-    return '';
+    // An item names its space in `space_uid`.
+    return (this._data as any).space_uid ?? '';
   }
 
   /** Owner user ID. */

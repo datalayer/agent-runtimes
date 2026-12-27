@@ -350,15 +350,8 @@ describe('Spacer records', () => {
     expect(toArtifact({ uid: 'a3' }, 's1')).toBeUndefined();
     // The space a record is in, when the caller does not know it.
     expect(
-      toArtifact({ uid: 'a4', type_s: 'deck', space_id: 's9' })?.spaceId,
+      toArtifact({ uid: 'a4', type_s: 'deck', space_uid: 's9' })?.spaceId,
     ).toBe('s9');
-    expect(
-      toArtifact({
-        uid: 'a5',
-        type_s: 'deck',
-        s3_path_s: 'datalayer.app/s8/decks/a5.yaml',
-      })?.spaceId,
-    ).toBe('s8');
     expect(toArtifact({ uid: 'a6', type_s: 'deck' })?.spaceId).toBe('');
   });
 });
