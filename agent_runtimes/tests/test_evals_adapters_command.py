@@ -36,7 +36,7 @@ runner = CliRunner(
 GOLDEN = Path(__file__).parent / "golden" / "external-definition.golden.json"
 
 INSPECTION = {
-    "id": "i1",
+    "uid": "i1",
     "status": "ready",
     "digest": "a" * 64,
     "inspection": {
@@ -81,7 +81,7 @@ class Client:
 
     def evals_inspect_source(self, **kwargs):
         self.calls.append(("inspect", kwargs))
-        return {"inspection": {"id": "i1", "status": "pending"}}
+        return {"inspection": {"uid": "i1", "status": "pending"}}
 
     def evals_get_inspection(self, inspection_id):
         return {"inspection": INSPECTION}
@@ -89,12 +89,12 @@ class Client:
     def evals_import_external(self, **kwargs):
         self.calls.append(("import", kwargs))
         return {
-            "evalset": {"id": "e1", "name": "n", "cases": [{}]},
-            "experiments": [{"id": "x1", "name": "m"}],
+            "evalset": {"uid": "e1", "name": "n", "cases": [{}]},
+            "experiments": [{"uid": "x1", "name": "m"}],
         }
 
     def evals_list_experiments(self, **kwargs):
-        return {"experiments": [{"id": "x1"}]}
+        return {"experiments": [{"uid": "x1"}]}
 
     def evals_validate_launch(self, evalset_id, **kwargs):
         self.calls.append(("validate", kwargs))
@@ -102,7 +102,7 @@ class Client:
 
     def evals_create_launch(self, evalset_id, **kwargs):
         self.calls.append(("launch", kwargs))
-        return {"launch": {"id": "l1"}}
+        return {"launch": {"uid": "l1"}}
 
 
 @pytest.fixture

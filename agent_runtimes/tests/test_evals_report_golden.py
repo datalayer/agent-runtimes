@@ -46,7 +46,7 @@ CASES = [
 ]
 
 EVALSET: dict[str, Any] = {
-    "id": EVALSET_ID,
+    "uid": EVALSET_ID,
     "owner_uid": "user-1",
     "name": "Data Analysis Agent Benchmark",
     "description": "The reference benchmark.",
@@ -79,7 +79,7 @@ EVALSET: dict[str, Any] = {
 
 def _experiment(index: int, agent_spec_id: str) -> dict[str, Any]:
     return {
-        "id": f"experiment-{index}",
+        "uid": f"experiment-{index}",
         "owner_uid": "user-1",
         "evalset_id": EVALSET_ID,
         "name": agent_spec_id,
@@ -118,7 +118,7 @@ def _run(
     total = len(outcomes)
     rate = passed_count / total
     return {
-        "id": f"run-{experiment_index}-{run_index}",
+        "uid": f"run-{experiment_index}-{run_index}",
         "experiment_id": f"experiment-{experiment_index}",
         # Every run belongs to a launch, and its link goes through it.
         "launch_id": f"launch-12{run_index}",
@@ -203,7 +203,7 @@ class FakeStoreClient:
         return {"runs": rows[offset : offset + limit], "total": len(rows)}
 
     def evals_compare_runs(self, run_ids, **_):
-        by_id = {run["id"]: run for rows in RUNS.values() for run in rows}
+        by_id = {run["uid"]: run for rows in RUNS.values() for run in rows}
         return {"runs": [by_id[run_id] for run_id in run_ids if run_id in by_id]}
 
 
@@ -332,7 +332,7 @@ def test_the_report_reads_the_fixture(frozen_report):
 
 
 LAUNCH = {
-    "id": "launch-128",
+    "uid": "launch-128",
     "number": 128,
     "status": "completed",
     "evalset_version": 3,
@@ -426,7 +426,7 @@ def test_a_run_document_narrows_to_its_experiment_and_reads_its_tasks(frozen_rep
 
     report, _, _ = frozen_report
     run = {
-        "id": "run-1-3",
+        "uid": "run-1-3",
         "experiment_id": "experiment-1",
         "launch_id": "launch-128",
         "status": "completed",

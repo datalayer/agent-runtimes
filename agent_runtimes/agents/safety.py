@@ -824,7 +824,7 @@ def kept_evalset(
             and metadata.get("kind") == kind
             and metadata.get(kind) == digest
         ):
-            return _as_dict(client.evals_get_eval(item["id"]).get("evalset"))
+            return _as_dict(client.evals_get_eval(item["uid"]).get("evalset"))
     made = client.evals_create_eval(
         name=title,
         description=description,
@@ -834,7 +834,7 @@ def kept_evalset(
         cases=list(cases),
     )
     evalset = _as_dict(made.get("evalset"))
-    if not evalset.get("id"):
+    if not evalset.get("uid"):
         raise SafetyCloudRefused(
             f"{title} could not be kept: {made.get('message') or made}"
         )
@@ -882,18 +882,18 @@ def _experiment(
             and int(held.get("version") or 0) == subject["version"]
             and not item.get("archived")
         ):
-            return str(item["id"])
+            return str(item["uid"])
     made = client.evals_create_experiment(
         evalset_id=evalset_id,
         name=f"{name} · version {subject['version']}",
         config={"run_mode": "batch", "execution_target": "cloud", "subject": subject},
     )
     experiment = _as_dict(made.get("experiment"))
-    if not experiment.get("id"):
+    if not experiment.get("uid"):
         raise SafetyCloudRefused(
             f"The engine did not take the agent: {made.get('message') or made}"
         )
-    return str(experiment["id"])
+    return str(experiment["uid"])
 
 
 @dataclass(frozen=True)
@@ -932,10 +932,10 @@ def run_evalset(
     )
 
     subject = agent_subject(agentspec_uid, version)
-    experiment_id = _experiment(client, str(evalset["id"]), subject, name)
+    experiment_id = _experiment(client, str(evalset["uid"]), subject, name)
     config = {**launch_config(), "agent": {"uid": agentspec_uid, "version": version}}
     plan = client.evals_validate_launch(
-        evalset["id"], experiment_ids=[experiment_id], config=config
+        evalset["uid"], experiment_ids=[experiment_id], config=config
     )
     if not plan.get("ok"):
         stops = [
@@ -951,21 +951,21 @@ def run_evalset(
     try:
         payload = submit_launch(
             client,
-            evalset_id=str(evalset["id"]),
+            evalset_id=str(evalset["uid"]),
             experiment_ids=[experiment_id],
             config=config,
         )
     except RuntimeError as refused:
         raise SafetyCloudRefused(str(refused)) from None
-    launch_id = str(_as_dict(payload.get("launch")).get("id"))
+    launch_id = str(_as_dict(payload.get("launch")).get("uid"))
     settled = watch_launch(client, launch_id, log=log)
     tasks: Dict[str, Dict[str, Any]] = {}
     for run in settled.get("runs") or []:
-        listed = client.evals_list_case_results(str(_as_dict(run).get("id")))
+        listed = client.evals_list_case_results(str(_as_dict(run).get("uid")))
         for task in listed.get("cases") or []:
             tasks[str(_as_dict(task).get("case_id"))] = task
     return EngineRun(
-        launch={"id": launch_id, **_as_dict(settled.get("launch"))}, tasks=tasks
+        launch={"uid": launch_id, **_as_dict(settled.get("launch"))}, tasks=tasks
     )
 
 

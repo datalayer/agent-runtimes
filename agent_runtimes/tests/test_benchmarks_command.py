@@ -41,7 +41,7 @@ class Client:
         self.calls.append(("inspect", kwargs))
         return {
             "inspection": {
-                "id": "i1",
+                "uid": "i1",
                 "status": self.status,
                 "digest": "a" * 64,
                 "error": "no task",
@@ -50,7 +50,7 @@ class Client:
 
     def evals_import_external(self, **kwargs):
         self.calls.append(("import", kwargs))
-        return {"evalset": {"id": "e1", "name": "Drill", "cases": [{}, {}]}}
+        return {"evalset": {"uid": "e1", "name": "Drill", "cases": [{}, {}]}}
 
     def evals_set_public(self, evalset_id, *, public):
         self.calls.append(("public", (evalset_id, public)))
@@ -70,12 +70,12 @@ class Client:
 
     def evals_create_eval(self, **kwargs):
         self.calls.append(("create", kwargs))
-        return {"evalset": {"id": "e2", "name": kwargs["name"], "cases": []}}
+        return {"evalset": {"uid": "e2", "name": kwargs["name"], "cases": []}}
 
     def evals_import_eval(self, **kwargs):
         self.calls.append(("import-spec", kwargs))
         return {
-            "evalset": {"id": "e3", "name": kwargs["spec"]["name"], "cases": [{}]},
+            "evalset": {"uid": "e3", "name": kwargs["spec"]["name"], "cases": [{}]},
         }
 
     def evals_update_eval(self, evalset_id, **kwargs):
@@ -90,7 +90,7 @@ class Client:
 
 
 BENCHMARK = {
-    "id": "e1",
+    "uid": "e1",
     "name": "Drill",
     "description": "Reads a table.",
     "kind": "batch",
@@ -508,7 +508,7 @@ def test_another_failure_is_not_hidden(recording):
 
 def test_clone_compare_leaderboard_and_versions(recording):
     recording.answers.update(
-        evals_clone_eval={"evalset": {"id": "e9", "name": "Copy", "cases": [{}]}},
+        evals_clone_eval={"evalset": {"uid": "e9", "name": "Copy", "cases": [{}]}},
         evals_compare_launches={
             "comparison": {
                 "launches": [
@@ -599,7 +599,7 @@ def test_cases_are_added_changed_and_removed(recording):
 
 def test_a_package_is_published_and_withdrawn(recording):
     recording.answers["evals_publish_package"] = {
-        "publication": {"id": "p1", "evalset_version": 2, "launch_ids": ["l1"]}
+        "publication": {"uid": "p1", "evalset_version": 2, "launch_ids": ["l1"]}
     }
     published = runner.invoke(
         app,
@@ -627,7 +627,7 @@ def test_a_package_is_published_and_withdrawn(recording):
 
 def test_experiments_and_runs_are_removed_and_cancelled(recording):
     recording.answers["evals_cancel_run"] = {
-        "run": {"id": "r1"},
+        "run": {"uid": "r1"},
         "execution_stopped": True,
     }
     assert (
@@ -648,7 +648,7 @@ def test_experiments_and_runs_are_removed_and_cancelled(recording):
 
 def test_a_live_event_is_emitted_and_read(recording):
     recording.answers["evals_create_live_event"] = {
-        "event": {"id": "v1", "passed": False},
+        "event": {"uid": "v1", "passed": False},
         "alerts": [{"kind": "failure_spike", "message": "3 of the last 5 failed"}],
     }
     emitted = runner.invoke(
@@ -675,9 +675,9 @@ def test_a_live_event_is_emitted_and_read(recording):
     assert sent["experiment_id"] == "x1" and sent["evaluator_name"] == "contains"
     recording.answers["evals_list_live_alerts"] = {"alerts": []}
     assert "No alert" in runner.invoke(app, ["benchmarks", "live", "alerts"]).output
-    recording.answers["evals_list_live_events"] = {"events": [{"id": "v1"}]}
+    recording.answers["evals_list_live_events"] = {"events": [{"uid": "v1"}]}
     events = runner.invoke(app, ["benchmarks", "live", "events", "agent-1", "--json"])
-    assert json.loads(events.output) == [{"id": "v1"}]
+    assert json.loads(events.output) == [{"uid": "v1"}]
 
 
 def test_the_eval_catalogue_is_listed_and_shown():

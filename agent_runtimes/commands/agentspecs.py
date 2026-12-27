@@ -2443,7 +2443,7 @@ def apps_test(
                 {
                     "agent_uid": agentspec_uid,
                     "version": run.version,
-                    "launch_id": run.launch["id"],
+                    "launch_id": run.launch["uid"],
                     "status": run.launch.get("status"),
                     "credits": (run.launch.get("progress") or {}).get("cost_credits"),
                     "tests": [case.as_dict() for case in run.tests.cases],

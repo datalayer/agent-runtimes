@@ -912,7 +912,7 @@ class CloudRun:
         from agent_runtimes.agents.safety import FAILED as NOT_HELD
 
         return {
-            "launchId": str(self.launch.get("id") or ""),
+            "launchId": str(self.launch.get("uid") or ""),
             # Its evalset with it: read against another's cases, the Studio finds no test answered.
             "evalsetId": self.evalset_id,
             "launchNumber": self.launch.get("number"),
@@ -984,7 +984,7 @@ def run_tests_in_cloud(
     return CloudRun(
         launch=run.launch,
         version=version,
-        evalset_id=str(evalset["id"]),
+        evalset_id=str(evalset["uid"]),
         tests=ValidationReport(
             app=spec.id,
             name=name,

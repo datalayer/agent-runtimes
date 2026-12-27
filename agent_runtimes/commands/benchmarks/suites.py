@@ -87,7 +87,7 @@ def benchmarks_ls(
     table.add_column("Updated")
     for item in benchmarks:
         table.add_row(
-            str(item.get("id", "")),
+            str(item.get("uid", "")),
             str(item.get("name", "")),
             str(item.get("kind", "")),
             str(len(item.get("cases") or [])),
@@ -113,7 +113,7 @@ def benchmarks_show(
     if as_json:
         print_json(benchmark)
         return
-    console.print(f"[bold]{benchmark.get('name', '')}[/bold] {benchmark.get('id', '')}")
+    console.print(f"[bold]{benchmark.get('name', '')}[/bold] {benchmark.get('uid', '')}")
     if benchmark.get("description"):
         console.print(str(benchmark["description"]))
     console.print(
@@ -140,7 +140,7 @@ def benchmarks_show(
     console.print(f"{len(cases)} tasks.")
     for case in cases:
         console.print(f"  {case.get('id', '')} {case.get('name', '')}")
-    console.print(f"Open: {benchmark_url(str(benchmark.get('id') or evalset_id))}")
+    console.print(f"Open: {benchmark_url(str(benchmark.get('uid') or evalset_id))}")
 
 
 @app.command(name="create", rich_help_panel=group.SUITES)
@@ -214,7 +214,7 @@ def benchmarks_create(
         print_json(payload)
         return
     console.print(
-        f"Benchmark {benchmark.get('id')} {benchmark.get('name')} created: "
+        f"Benchmark {benchmark.get('uid')} {benchmark.get('name')} created: "
         f"{len(benchmark.get('cases') or [])} tasks."
     )
 
@@ -330,10 +330,10 @@ def benchmarks_clone(
         print_json(copy)
         return
     console.print(
-        f"Benchmark {copy.get('id')} {copy.get('name')} taken from {evalset_id}: "
+        f"Benchmark {copy.get('uid')} {copy.get('name')} taken from {evalset_id}: "
         f"{len(copy.get('cases') or [])} tasks."
     )
-    console.print(f"Open: {benchmark_url(str(copy.get('id') or ''))}")
+    console.print(f"Open: {benchmark_url(str(copy.get('uid') or ''))}")
 
 
 @app.command(name="download", rich_help_panel=group.SUITES)
@@ -574,7 +574,7 @@ def benchmarks_report(
         def _updated_key(item: dict[str, Any]) -> str:
             return str(item.get("updated_at") or item.get("created_at") or "")
 
-        resolved_evalset_id = str(max(evalsets, key=_updated_key).get("id") or "")
+        resolved_evalset_id = str(max(evalsets, key=_updated_key).get("uid") or "")
         group.narrator(as_json)(
             f"[yellow]No benchmark named:[/yellow] the one updated last, "
             f"[cyan]{resolved_evalset_id}[/cyan]."

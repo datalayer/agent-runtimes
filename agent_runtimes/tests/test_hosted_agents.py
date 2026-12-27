@@ -539,7 +539,7 @@ def test_nothing_is_launched_without_a_yes_nor_kept_of_a_run_that_was_blocked(
     monkeypatch.setattr(
         platform,
         "evals_get_launch",
-        lambda *_, **__: {"launch": {"id": "l-1", "status": "blocked"}, "runs": []},
+        lambda *_, **__: {"launch": {"uid": "l-1", "status": "blocked"}, "runs": []},
     )
     blocked = _cli("specs", "test", uid, "--yes")
     assert blocked.exit_code == 3, blocked.output

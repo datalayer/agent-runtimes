@@ -246,7 +246,7 @@ def _build_experiment_report_analyses(
     line_x: list[str] = []
     line_y: list[float] = []
     for idx, run in enumerate(runs):
-        run_id = str(run.get("id") or "")
+        run_id = str(run.get("uid") or "")
         run_status = str(run.get("status") or "")
         run_pass_rate = _run_pass_rate(run)
         run_rows.append([idx, run_id, run_status, run_pass_rate])
@@ -566,7 +566,7 @@ def _run_detail_record(run: dict[str, Any]) -> dict[str, Any]:
     report = run.get("report") if isinstance(run.get("report"), dict) else {}
     usage = _extract_run_usage(run)
     return {
-        "id": str(run.get("id", "")),
+        "id": str(run.get("uid", "")),
         # The launch a run belongs to is where its page is.
         "launch_id": str(run.get("launch_id", "") or ""),
         "status": str(run.get("status", "")),
@@ -895,7 +895,7 @@ def _report_data(
         account_uid=account_uid,
     )
     for item in evalsets_payload.get("evalsets") or []:
-        if isinstance(item, dict) and str(item.get("id") or "") == evalset_id:
+        if isinstance(item, dict) and str(item.get("uid") or "") == evalset_id:
             evalset_record = item
             break
 
@@ -936,7 +936,7 @@ def _report_data(
     evaluator_result_samples: list[dict[str, Any]] = []
 
     for experiment in experiments:
-        experiment_id = str(experiment.get("id", ""))
+        experiment_id = str(experiment.get("uid", ""))
         experiment_name = str(experiment.get("name", experiment_id))
 
         runs_payload = client.evals_list_runs(
@@ -997,8 +997,8 @@ def _report_data(
         latest_two_compare: dict[str, Any] | None = None
         if len(runs) >= 2:
             latest_two_run_ids = [
-                str(runs[0].get("id", "")),
-                str(runs[1].get("id", "")),
+                str(runs[0].get("uid", "")),
+                str(runs[1].get("uid", "")),
             ]
             compare_payload = client.evals_compare_runs(
                 latest_two_run_ids,
@@ -1007,7 +1007,7 @@ def _report_data(
             )
             compared_runs = compare_payload.get("runs") or []
             compared_by_id = {
-                str(run.get("id", "")): run
+                str(run.get("uid", "")): run
                 for run in compared_runs
                 if isinstance(run, dict)
             }
@@ -1035,8 +1035,8 @@ def _report_data(
                 delta = pass_a - pass_b
             consecutive_comparisons.append(
                 {
-                    "run_a_id": str(run_a.get("id", "")),
-                    "run_b_id": str(run_b.get("id", "")),
+                    "run_a_id": str(run_a.get("uid", "")),
+                    "run_b_id": str(run_b.get("uid", "")),
                     "run_a_status": str(run_a.get("status", "")),
                     "run_b_status": str(run_b.get("status", "")),
                     "run_a_pass_rate": pass_a,
