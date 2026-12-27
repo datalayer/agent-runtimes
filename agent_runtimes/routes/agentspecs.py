@@ -1521,7 +1521,6 @@ async def _acts_as(
         ensure_preview_token,
         ensure_principal_token,
         preview_grants,
-        principal_uid_of,
     )
     from agent_runtimes.agents.record import session_kind
     from agent_runtimes.agents.sessions import SessionRefused
@@ -1547,11 +1546,7 @@ async def _acts_as(
             await ensure_principal_token(deployment, bearer or None)
         except PrincipalTokenMissing as missing:
             raise _refused(SessionRefused(403, str(missing))) from None
-        return {
-            "kind": "principal",
-            "uid": principal_uid_of(deployment),
-            "deployment_uid": deployment,
-        }
+        return _in_the_name_of(instance, caller)
     if caller.kind in ("host", "channel"):
         # A host's person: the one deployment its host
         # token was issued for, opened to them as to anybody, its principal
@@ -1589,11 +1584,7 @@ async def _acts_as(
                 raise HTTPException(
                     status_code=refused.status, detail=refused.reason
                 ) from None
-        return {
-            "kind": "visitor",
-            "uid": caller.uid,
-            **({"deployment_uid": deployment} if deployment else {}),
-        }
+        return _in_the_name_of(instance, caller)
     if not deployment:
         if (
             caller.kind == "person"
@@ -1607,7 +1598,7 @@ async def _acts_as(
             # session of it is shared with joins that session (``session``).
             if not session and await _another_owns_this_runtime(caller, bearer):
                 raise HTTPException(status_code=403, detail=NOT_THE_AGENTS_RUNTIME)
-            return {"kind": "person", "uid": caller.uid}
+            return _in_the_name_of(instance, caller)
         if caller.kind == "person":
             try:
                 await ensure_preview_token(
@@ -1618,7 +1609,7 @@ async def _acts_as(
                 )
             except PrincipalTokenMissing as missing:
                 raise _refused(SessionRefused(403, str(missing))) from None
-        return {"kind": "person", "uid": caller.uid}
+        return _in_the_name_of(instance, caller)
     # Who may open it, before its principal acts for them: the token
     # held for the deployment is no reason to let anybody else talk to it.
     try:
@@ -1636,11 +1627,33 @@ async def _acts_as(
         )
     except PrincipalTokenMissing as missing:
         raise _refused(SessionRefused(403, str(missing))) from None
-    return {
-        "kind": "principal",
-        "uid": principal_uid_of(deployment),
-        "deployment_uid": deployment,
-    }
+    return _in_the_name_of(instance, caller)
+
+
+def _in_the_name_of(instance: Mapping[str, Any], caller: Caller) -> Dict[str, str]:
+    """In whose name a session of ``instance`` its ``caller`` opened runs,
+    as a session says it (``acts_as``): a deployment's principal — a host's
+    visitor's too —, a visitor nobody knows as themselves, else the person.
+    What `_acts_as` answers once it let the caller in, and what a session
+    held again with nobody there says until its next request says it again.
+    """
+    from agent_runtimes.agents.callers import is_host_visitor
+    from agent_runtimes.agents.principal import deployment_of, principal_uid_of
+
+    deployment = deployment_of(instance)
+    if caller.kind == "visitor" and not is_host_visitor(caller):
+        return {
+            "kind": "visitor",
+            "uid": caller.uid,
+            **({"deployment_uid": deployment} if deployment else {}),
+        }
+    if deployment:
+        return {
+            "kind": "principal",
+            "uid": principal_uid_of(deployment),
+            "deployment_uid": deployment,
+        }
+    return {"kind": "person", "uid": caller.uid}
 
 
 def _signed_user(
@@ -2416,11 +2429,7 @@ async def _opener_of_kept(
         A store refusing; 409 for a kept session whose opener its details
         do not say as its scope does.
     """
-    from agent_runtimes.agents.sessions import (
-        SessionRefused,
-        scope_for,
-        scope_of,
-    )
+    from agent_runtimes.agents.sessions import SessionRefused, scope_for
     from agent_runtimes.sessions import SessionsRefused, sessions_of
 
     caller = authorized.caller
@@ -2439,16 +2448,43 @@ async def _opener_of_kept(
     # with reads and posts in it only while this runtime holds it.
     if other is None or not await _owns_the_agent(authorized, instance, bearer):
         return None
-    said = dict((other.metadata or {}).get("opened_by") or {})
+    return _opener_said(other)
+
+
+def _opener_said(kept: Any) -> Caller:
+    """Who opened a session the store keeps, said again from what it kept of
+    them (``opened_by``): whose it is held again as, by anybody but them —
+    the agent's owner joining it, the platform giving a resumed runtime its
+    sessions back.
+
+    Parameters
+    ----------
+    kept : SessionInfo
+        The session, as its store keeps it.
+
+    Returns
+    -------
+    Caller
+        The session's opener.
+
+    Raises
+    ------
+    SessionRefused
+        409 for a kept session whose opener its details do not say as its
+        scope does.
+    """
+    from agent_runtimes.agents.sessions import SessionRefused, scope_of
+
+    said = dict((kept.metadata or {}).get("opened_by") or {})
     opener = Caller(
         kind=str(said.get("kind") or ""),
         uid=str(said.get("uid") or ""),
         name=str(said.get("name") or ""),
     )
-    if not opener.kind or scope_of(opener) != other.scope:
+    if not opener.kind or scope_of(opener) != kept.scope:
         raise SessionRefused(
             409,
-            f"Session {uid} is kept without saying who opened it: it is joined "
+            f"Session {kept.session_uid} is kept without saying who opened it: it is joined "
             "only while this runtime holds it.",
         )
     return opener
@@ -3298,18 +3334,119 @@ async def import_conversations(
     agent_uid: str, request: Request, replace: bool = False
 ) -> Dict[str, Any]:
     """Every session of an export imported (the Operator resuming the
-    runtime): ``{imported: [<session>]}``. The platform's route, never a person's.
+    runtime), each one that was open held again by this runtime, where it
+    runs said again (`_held_again`): ``{imported: [<session>]}``, each with
+    ``held`` and, not held, why (``not_held``) — a session its person had
+    paused comes back paused, held by nobody, and says no reason. The
+    platform's route, never a person's.
     """
     from agent_runtimes.sessions import SessionsRefused
 
     await _platform_only(request)
-    _, sessions = _agent_of(agent_uid)
+    agent_id, sessions = _agent_of(agent_uid)
     exported = await _import_body(request)
     try:
         imported = await sessions.import_all(exported, replace=replace)
     except SessionsRefused as refused:
         raise _sessions_refused(refused) from None
-    return {"imported": [one.as_dict() for one in imported]}
+    held = await _held_again(agent_id, sessions, imported)
+    return {
+        "imported": [{**one.as_dict(), **held[one.session_uid]} for one in imported]
+    }
+
+
+#: Why a visitor's session an import gave back is held by nobody.
+VISITORS_RESUME_THEIR_OWN = (
+    "A visitor's session is resumed by its visitor, while this runtime keeps it."
+)
+
+
+async def _held_again(
+    agent_id: str, sessions: Any, imported: List[Any]
+) -> Dict[str, Dict[str, Any]]:
+    """The sessions an import gave back, held again by this runtime with
+    nobody there, all at once: each one that was open as its opener's, as a
+    person's resume holds it (`held_from_store`), open, where it runs said
+    again (`LiveSession.resume_with_nobody_there`). One its person had
+    paused stays kept, paused, held by nobody.
+
+    One that cannot be held again — its opener not said, a signed user
+    only its page hands over, a hook's refusal — is said paused in its
+    store, with why: its person resumes it themselves, and nothing says it
+    runs where nothing holds it.
+
+    Parameters
+    ----------
+    agent_id : str
+        The agent the sessions are of.
+    sessions : SessionsCapability
+        The agent's store.
+    imported : list of SessionInfo
+        The sessions, as the import kept them.
+
+    Returns
+    -------
+    dict
+        By session uid: ``{held: True, state: open, runs_on}``, or
+        ``{held: False}`` with ``state: paused`` and ``not_held``, why, for
+        one that was open.
+    """
+    from agent_runtimes.agents.sessions import (
+        SessionRefused,
+        held_from_store,
+        session_app,
+    )
+    from agent_runtimes.guardrails.credentials import redact
+    from agent_runtimes.sessions import SessionsRefused
+
+    async def hold(kept: Any) -> Dict[str, Any]:
+        """One session held again, or why not."""
+        try:
+            app, instance = session_app(agent_id)
+            opener = _opener_said(kept)
+            if opener.kind in ("visitor", "embed"):
+                raise SessionRefused(404, VISITORS_RESUME_THEIR_OWN)
+            live = await held_from_store(
+                agent_id=agent_id,
+                app=app,
+                instance=instance,
+                opened_by=opener,
+                acts_as=_in_the_name_of(instance, opener),
+                uid=kept.session_uid,
+                # Nobody is there to hand a signed user over: an agent that
+                # takes one is resumed from its page.
+                user=_signed_user(app, instance, None),
+            )
+            await live.resume_with_nobody_there()
+        except (SessionRefused, HTTPException) as refused:
+            why = str(getattr(refused, "reason", "") or getattr(refused, "detail", ""))
+        except Exception as error:  # noqa: BLE001 - said of this session, the others held
+            logger.exception(
+                "Session %s was not held again after its import.", kept.session_uid
+            )
+            why = f"It could not be opened again: {redact(str(error))}"
+        else:
+            return {"held": True, "state": live.state, "runs_on": dict(live.runs_on)}
+        try:
+            await sessions.set_details(kept.session_uid, state="paused")
+        except SessionsRefused as refused:
+            logger.warning(
+                "Session %s was not said paused in its store: %s",
+                kept.session_uid,
+                refused.reason,
+            )
+        return {"held": False, "state": "paused", "not_held": why}
+
+    said: Dict[str, Dict[str, Any]] = {
+        one.session_uid: {"held": False} for one in imported
+    }
+    opened = [one for one in imported if one.state == "open"]
+    if not opened:
+        return said
+    _prune()
+    for one, answer in zip(opened, await asyncio.gather(*(hold(k) for k in opened))):
+        said[one.session_uid] = answer
+    return said
 
 
 class SwapRequest(BaseModel):

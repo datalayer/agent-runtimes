@@ -3337,28 +3337,64 @@ class LiveSession:
                     self.show_op(ShowOp(scope=self.uid, id=display["id"], body=display))
             for shown in self._elements.values():
                 self.show_op(self._element_op(shown))
-            # Opened again on this runtime: a `session` entry with `state: open`
-            # and `runs_on` rewritten, whether or not this runtime
-            # wrote its first.
-            await run_hooks(
-                "resume", self, {"held": not self.resumed, "runs_on": self.runs_on}
-            )
-            self.recorder.forget_started(self.uid)
-            self.recorder.start(self.uid, resumed=True, facts=self.facts())
-            await self.recorder.flush(self.uid)
-            # Open in the store again.
-            await self._sync()
-            if self.host is not None:
-                state = dict(self.session.state) if self.session is not None else {}
-                self.session = await self.host.resume(
-                    self.uid,
-                    state,
-                    opened_by=self.user_id,
-                    settings=self.settings,
-                    elements=list(self._elements.values()),
-                )
+            await self._opened_again()
 
         return self._start_turn(work, wraps_run=True, head=head)
+
+    async def _opened_again(self) -> None:
+        """What opens a paused session again on this runtime, whoever asks:
+        the ``resume`` hooks, a ``session`` entry with ``state: open`` and
+        ``runs_on`` rewritten (whether or not this runtime wrote its first),
+        the store told it is open here, then the code's ``resume``.
+        """
+        await run_hooks(
+            "resume", self, {"held": not self.resumed, "runs_on": self.runs_on}
+        )
+        self.recorder.forget_started(self.uid)
+        self.recorder.start(self.uid, resumed=True, facts=self.facts())
+        await self.recorder.flush(self.uid)
+        # Open in the store again.
+        await self._sync()
+        if self.host is not None:
+            state = dict(self.session.state) if self.session is not None else {}
+            self.session = await self.host.resume(
+                self.uid,
+                state,
+                opened_by=self.user_id,
+                settings=self.settings,
+                elements=list(self._elements.values()),
+            )
+
+    async def resume_with_nobody_there(self) -> None:
+        """Resume with nobody there to read it: the Operator gave the
+        runtime its conversations back (a runtime's resume), and each session
+        that was open is open again, held by this runtime, where it runs said
+        again (``runs_on``).
+
+        What `resume` does but its stream: no conversation is replayed to a
+        client, no turn is taken, nobody is said to be in the session. A
+        resume that fails lets the session go: kept in its store, held by
+        nobody, for its person to resume themselves.
+
+        Raises
+        ------
+        SessionRefused
+            409 for a session that is open; a hook's refusal; what the store
+            refused.
+        """
+        if self.state != "paused":
+            raise SessionRefused(409, f"Session {self.uid} is open, not paused.")
+        self.state = "open"
+        self.turn = "idle"
+        try:
+            await self._opened_again()
+            await self.recorder.settled(self.uid)
+        except BaseException:
+            self.state = "paused"
+            _SESSIONS.pop(self.uid, None)
+            _forget_rules(self.uid)
+            self.recorder.forget(self.uid)
+            raise
 
     # --- an agent's run -----------------------------------------------------------
 

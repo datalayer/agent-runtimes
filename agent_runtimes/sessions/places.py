@@ -361,9 +361,9 @@ class RuntimePlace(Place):
         ``session_uid`` (``POST …/sessions/{session_uid}/messages``), or, with
         no session named, as the opener of a new one (``POST …/sessions``, a
         session of the deployment its agent serves when it serves one). A
-        named session the runtime does not hold but its store keeps — a
-        runtime resumed by the Operator holds none until asked — is resumed
-        first (``POST …/sessions/{session_uid}/resume``).
+        named session the runtime does not hold but its store keeps — one a
+        resumed runtime could not open again by itself, one paused, one
+        transferred — is resumed first (``POST …/sessions/{session_uid}/resume``).
 
         Answers ``{address, session_uid, status, answer, failure_cause}``:
         ``status`` is ``completed``, ``waiting`` (the agent asked something
@@ -384,9 +384,10 @@ class RuntimePlace(Place):
             except SessionsRefused as refused:
                 if refused.status != 404:
                     raise
-                # Not held by this runtime: one its store keeps (imported on the
-                # runtime's resume, paused here, transferred) is held again by its
-                # resume, then takes the line; one it does not keep is refused there.
+                # Not held by this runtime: one its store keeps (paused here,
+                # transferred, one a resumed runtime could not open again) is held
+                # again by its resume, then takes the line; one it does not keep is
+                # refused there.
                 await self._stream(f"/{session_uid}/resume", {}, timeout)
                 streamed = await self._stream(
                     f"/{session_uid}/messages", {"text": text}, timeout
@@ -432,9 +433,8 @@ class RuntimePlace(Place):
         given to its agent's memory when it has one (``remembered``), and it
         is ``paused`` on the runtime and at the Operator. The runtime, and
         every other session on it, run on. An open session the runtime does
-        not hold but its store keeps — a runtime resumed by the Operator holds
-        none until asked — is held again first (``…/{s}/resume``), as `say`
-        does. One its store keeps paused is refused as a held one is (409):
+        not hold but its store keeps — let go of while idle, imported by
+        itself — is held again first (``…/{s}/resume``), as `say` does. One its store keeps paused is refused as a held one is (409):
         never resumed to be paused again.
         """
         try:

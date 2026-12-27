@@ -287,9 +287,16 @@ def test_the_agents_conversations_are_the_platforms_with_the_runtimes_token(
     assert [
         s["session_uid"] for s in remote.get(S(), headers=as_("bob")).json()["sessions"]
     ] == [uid("route-0031")]
-    # Bob resumes his, and Ada does not see it.
-    events_of(
-        remote.post(f"{S()}/{uid('route-0031')}/resume", headers=as_("bob"), json={})
+    # Each was open: the runtime holds it again by itself, as its opener's.
+    assert {s["held"] for s in imported.json()["imported"]} == {True}
+    his = remote.get(f"{S()}/{uid('route-0031')}", headers=as_("bob")).json()
+    assert (his["held"], his["state"]) == (True, "open")
+    # Bob has nothing to resume, and Ada does not see his.
+    assert (
+        remote.post(
+            f"{S()}/{uid('route-0031')}/resume", headers=as_("bob"), json={}
+        ).status_code
+        == 409
     )
     assert (
         remote.get(f"{S()}/{uid('route-0031')}", headers=as_("ada")).status_code == 404
