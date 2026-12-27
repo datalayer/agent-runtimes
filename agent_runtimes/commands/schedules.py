@@ -81,7 +81,7 @@ def _render_schedules(schedules: list[dict[str, Any]]) -> None:
     for schedule in schedules:
         table.add_row(
             str(schedule.get("uid", "")),
-            str(schedule.get("notebook_uid_s", "")),
+            str(schedule.get("notebook_uid", "")),
             str(schedule.get("cron_expression_s", "")),
             str(schedule.get("preset_s", "")),
             "yes" if bool(schedule.get("enabled_b", True)) else "no",
@@ -103,8 +103,8 @@ def _render_runs(runs: list[dict[str, Any]]) -> None:
     for run in runs:
         table.add_row(
             str(run.get("uid", "")),
-            str(run.get("schedule_uid_s", "")),
-            str(run.get("notebook_uid_s", "")),
+            str(run.get("schedule_uid", "")),
+            str(run.get("notebook_uid", "")),
             str(run.get("state_s", "")),
             str(run.get("success_b", "")),
             str(run.get("planned_ts_dt", "")),
