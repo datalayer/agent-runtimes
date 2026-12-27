@@ -99,7 +99,7 @@ dependencies = [
     # is; jupyter_server (and jsonschema) imported only where used, so the CLI
     # starts without them (test_cli_start_imports); its default URLs on core1
     # and run1.
-    "datalayer-core>=1.2.34",
+    "datalayer-core>=1.3.9",
     "fastapi",
     "filelock>=3.20.3",
     "httpx",
