@@ -43,6 +43,8 @@ describe('Spacer Lexicals', () => {
       const callArgs = vi.mocked(DatalayerApi.requestDatalayerAPI).mock
         .calls[0][0];
       expect(callArgs.body).toBeInstanceOf(FormData);
+      // Every document is stored as `document`.
+      expect((callArgs.body as FormData).get('documentType')).toBe('document');
     });
 
     it('should handle errors', async () => {

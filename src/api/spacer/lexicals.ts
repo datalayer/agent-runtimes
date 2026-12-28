@@ -40,7 +40,7 @@ export const createLexical = async (
   const formData = new FormData();
   formData.append('spaceId', data.spaceId);
   formData.append('name', data.name);
-  formData.append('documentType', data.documentType || 'lexical'); // Required field
+  formData.append('documentType', data.documentType || 'document'); // Required field
   formData.append('description', data.description || ''); // Required field - can be empty
 
   // Add file if provided

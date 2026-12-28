@@ -342,7 +342,7 @@ export function SpacerMixin<TBase extends Constructor>(Base: TBase) {
       if (item.type_s === 'notebook' || item.notebook_name_s !== undefined) {
         return new NotebookDTO(item, this as any);
       } else if (
-        item.type_s === 'lexical' ||
+        item.type_s === 'document' ||
         item.document_name_s !== undefined
       ) {
         return new LexicalDTO(item, this as any);
@@ -416,7 +416,7 @@ export function SpacerMixin<TBase extends Constructor>(Base: TBase) {
       if (type === 'notebook') {
         model = ((await notebooks.getNotebook(token, itemId, spacerUrl)) as any)
           .notebook?.model_s;
-      } else if (type === 'document' || type === 'lexical') {
+      } else if (type === 'document') {
         model = ((await lexicals.getLexical(token, itemId, spacerUrl)) as any)
           .document?.model_s;
       } else {

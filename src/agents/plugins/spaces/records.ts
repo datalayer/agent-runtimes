@@ -41,13 +41,19 @@ export const toSpace = (raw: RawRecord): Space | undefined => {
   };
 };
 
+/** Spacer's own names of types, under the name a person and the editors use. */
+const SPACER_TYPES: Record<string, string> = {
+  lexical: 'document',
+};
+
 /** An artifact of a space as Spacer answers it; none for a record that says not what it is. */
 export const toArtifact = (
   raw: RawRecord,
   spaceId = spaceIdOf(raw),
 ): SpaceArtifact | undefined => {
   const id = text(raw.uid);
-  const type = text(raw.type_s);
+  const stored = text(raw.type_s);
+  const type = stored ? (SPACER_TYPES[stored] ?? stored) : undefined;
   if (!id || !type) {
     return undefined;
   }

@@ -353,5 +353,12 @@ describe('Spacer records', () => {
       toArtifact({ uid: 'a4', type_s: 'deck', space_uid: 's9' })?.spaceId,
     ).toBe('s9');
     expect(toArtifact({ uid: 'a6', type_s: 'deck' })?.spaceId).toBe('');
+    // Spacer stores a document as a lexical: the tree groups it as Documents.
+    expect(toArtifact({ uid: 'a7', type_s: 'lexical' }, 's1')?.type).toBe(
+      'document',
+    );
+    expect(
+      typeLabel(toArtifact({ uid: 'a7', type_s: 'lexical' }, 's1')!.type, true),
+    ).toBe('Documents');
   });
 });

@@ -103,7 +103,7 @@ async def _create_lexical(
             "name": name,
             "description": "Agent Node collaborative document.",
             "spaceId": space_uid,
-            "documentType": "lexical",
+            "documentType": "document",
         },
     )
     response.raise_for_status()
