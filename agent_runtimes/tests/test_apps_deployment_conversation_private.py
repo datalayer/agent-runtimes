@@ -187,13 +187,13 @@ async def test_nobody_decides_a_deployments_approval_on_its_runtimes_stream(
         shipped = await _pending(SHIPPED)
         with pytest.raises(HTTPException) as refused:
             await _decide_approval_via_ws(
-                shipped.id, approved=True, note="a second visitor"
+                shipped.uid, approved=True, note="a second visitor"
             )
         assert refused.value.status_code == 403
-        assert _APPROVALS[shipped.id].status == "pending"
+        assert _APPROVALS[shipped.uid].status == "pending"
         preview = await _pending(PREVIEW)
         assert (
-            await _decide_approval_via_ws(preview.id, approved=True)
+            await _decide_approval_via_ws(preview.uid, approved=True)
         ).status == "approved"
     finally:
         await _forget_approvals()
