@@ -168,7 +168,7 @@
     "@datalayer/docs": "^1.0.13",
     "@datalayer/icons-react": "^1.1.5",
     "@datalayer/jupyter-react": "^2.0.33",
-    "@datalayer/jupyter-server-nbmodel": "^0.2.8",
+    "@datalayer/jupyter-server-nbmodel": "^1.0.0",
     "@datalayer/primer-addons": "^1.0.68",
     "@datalayer/primer-rjsf": "^1.0.3",
     "@datalayer/personal-agent-protocol": "1.1.0-alpha.6",
