@@ -14,7 +14,7 @@
  * @module components/teams/live/StageMessages
  */
 
-import type { JSX, UIEvent } from 'react';
+import type { ChangeEvent, JSX, UIEvent } from 'react';
 import { memo, useMemo, useState } from 'react';
 import { Box } from '@datalayer/primer-addons';
 import {
@@ -246,12 +246,13 @@ const Row = memo(function Row({
           ) : null}
         </Box>
         <Box
-          as="span"
-          sx={{
+          style={{
             display: '-webkit-box',
             WebkitLineClamp: 2,
             WebkitBoxOrient: 'vertical',
             overflow: 'hidden',
+          }}
+          sx={{
             fontSize: 0,
             lineHeight: '16px',
             color: 'fg.muted',
@@ -339,8 +340,8 @@ export function StageMessages({
             as="select"
             value={actor}
             data-stage-messages-filter=""
-            onChange={(event: { target: { value: string } }) => {
-              setActor(event.target.value);
+            onChange={(event: ChangeEvent<HTMLElement>) => {
+              setActor((event.target as HTMLSelectElement).value);
               setScrollTop(0);
             }}
             sx={{

@@ -29,7 +29,7 @@ import type {
   StageCastMember,
   StageProp,
 } from './stageLiveTypes';
-import { traceKey, type StageLiveState } from './stageLiveReducer';
+import type { StageLiveState } from './stageLiveReducer';
 import { layoutStage, type StagePoint } from './stageLayout';
 import { StageIcon } from './stageIcons';
 import { StagePulses, type StagePulse } from './StagePulses';
