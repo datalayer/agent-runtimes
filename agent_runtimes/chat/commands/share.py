@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Slash command: /sharing - whom this session is shared with; add or remove one of the agent's
+"""Slash command: /share - whom this session is shared with; add or remove one of the agent's
 collaborators (`chat.session_commands`).
 """
 
@@ -14,7 +14,7 @@ from reactor.slash import CommandArgSpec
 if TYPE_CHECKING:
     from ..tux import CliTux
 
-NAME = "sharing"
+NAME = "share"
 ALIASES: list[str] = []
 DESCRIPTION = (
     "Whom this session is shared with, their role and permission; `add <handle> [read|write]`, "
@@ -32,7 +32,7 @@ ARGS = (
 
 async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
     """List or change whom this session is shared with."""
-    from ..session_commands import sharing
+    from ..session_commands import share
 
-    await sharing(tux, argv)
+    await share(tux, argv)
     return None

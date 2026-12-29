@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What `/info`, `/rename` and `/sharing` do in a chat with an agent on Datalayer.
+"""What `/info`, `/rename` and `/share` do in a chat with an agent on Datalayer.
 
 ``/info`` draws this session's information in one panel, read in one request
 at ai-agents (``GET …/agents/sessions/{address}/info``): its address and title,
@@ -16,9 +16,9 @@ agents included (the runtime's presence, which the chat already reads).
 the title back), on the runtime that holds it: its person's alone. The
 terminal's title says the new one at once.
 
-``/sharing`` lists whom it is shared with — each by handle or name, their
-role and their permission (read or write); ``/sharing add <handle> [read|write]``
-and ``/sharing remove <handle>`` change it, for its person and the agent's
+``/share`` lists whom it is shared with — each by handle or name, their
+role and their permission (read or write); ``/share add <handle> [read|write]``
+and ``/share remove <handle>`` change it, for its person and the agent's
 owner, within whom the agent's owner made its collaborators and at no more
 than the agent gives them: ai-agents decides, and its refusal is said in its
 sentence. One read lists it; a change is that read and one write.
@@ -64,7 +64,7 @@ STANDING_WORDS = {
 NOT_YOURS_TO_SHARE = "Only the person who opened this session and the agent's owner say whom it is shared with."
 NOT_YOURS_TO_RENAME = "Only the person who opened this session renames it."
 SHARING_USAGE = (
-    "  /sharing · /sharing add <handle> [read|write] · /sharing remove <handle>"
+    "  /share · /share add <handle> [read|write] · /share remove <handle>"
 )
 
 
@@ -404,11 +404,11 @@ async def rename(tux: "CliTux", argv: str = "") -> None:
     )
 
 
-# --- /sharing ------------------------------------------------------------------------------
+# --- /share ------------------------------------------------------------------------------
 
 
 def sharing_words(argv: str) -> Tuple[str, str, str]:
-    """``(verb, who, permission)`` of what follows `/sharing`: ``("", "", "")`` lists."""
+    """``(verb, who, permission)`` of what follows `/share`: ``("", "", "")`` lists."""
     words = (argv or "").split()
     if not words:
         return "", "", ""
@@ -493,7 +493,7 @@ def sharing_table(info: Mapping[str, Any]) -> Table:
     return table
 
 
-async def sharing(tux: "CliTux", argv: str = "") -> None:
+async def share(tux: "CliTux", argv: str = "") -> None:
     """List whom this session is shared with, or add or remove one of the agent's collaborators."""
     from agent_runtimes.agent.cloud_sessions import (
         CloudSessionsRefused,

@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""`/info`, `/rename` and `/sharing` in a chat: one read of ai-agents draws a session's
+"""`/info`, `/rename` and `/share` in a chat: one read of ai-agents draws a session's
 information; a rename goes to the runtime that holds it; whom a session is shared with is listed
 from that read, and changed, by who may share it, with one write naming only the agent's
 collaborators.
@@ -218,7 +218,7 @@ def test_rename_goes_to_the_runtime_and_the_terminal_says_the_new_title(monkeypa
 
 def test_sharing_lists_who_with_role_and_permission_from_one_read(ai_agents):
     tux = Tux()
-    asyncio.run(said.sharing(tux, ""))
+    asyncio.run(said.share(tux, ""))
     drawn = tux.out.getvalue()
     assert ai_agents["reads"] == 1 and ai_agents["writes"] == []
     assert (
@@ -234,24 +234,24 @@ def test_sharing_adds_and_removes_a_collaborator_in_one_write_of_the_whole_shari
     ai_agents,
 ):
     tux = Tux()
-    asyncio.run(said.sharing(tux, "add @erin read"))
+    asyncio.run(said.share(tux, "add @erin read"))
     (document,) = ai_agents["writes"]
     assert document["access"]["view"]["userUids"] == ["viv", "erin"]
     assert document["access"]["execute"]["userUids"] == ["carol"]
-    asyncio.run(said.sharing(tux, "add viv write"))
+    asyncio.run(said.share(tux, "add viv write"))
     assert ai_agents["writes"][-1]["access"]["execute"]["userUids"] == ["carol", "viv"]
     assert ai_agents["writes"][-1]["access"]["view"]["userUids"] == []
-    asyncio.run(said.sharing(tux, "remove carol"))
+    asyncio.run(said.share(tux, "remove carol"))
     assert ai_agents["writes"][-1]["access"]["execute"]["userUids"] == []
     assert not tux.failed
 
 
 def test_sharing_refuses_in_a_sentence_and_writes_nothing(ai_agents):
     tux = Tux()
-    asyncio.run(said.sharing(tux, "add zed"))
-    asyncio.run(said.sharing(tux, "remove erin"))
-    asyncio.run(said.sharing(tux, "add carol admin"))
-    asyncio.run(said.sharing(tux, "share carol"))
+    asyncio.run(said.share(tux, "add zed"))
+    asyncio.run(said.share(tux, "remove erin"))
+    asyncio.run(said.share(tux, "add carol admin"))
+    asyncio.run(said.share(tux, "share carol"))
     ai_agents["info"] = _info(
         you={
             "standing": "shared",
@@ -261,7 +261,7 @@ def test_sharing_refuses_in_a_sentence_and_writes_nothing(ai_agents):
         },
         collaborators=[],
     )
-    asyncio.run(said.sharing(tux, "add erin"))
+    asyncio.run(said.share(tux, "add erin"))
     assert ai_agents["writes"] == []
     assert tux.failed == [
         "zed is no collaborator of this agent: a session is shared within whom its owner made its collaborators (`agent share`).",

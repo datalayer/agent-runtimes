@@ -79,7 +79,7 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             # This session's information, its title, whom it is shared with.
             "info",
             "rename",
-            "sharing",
+            "share",
             # Every message of it, in order.
             "history",
             # Who a session is with, who is in it now, and where else it is part of.
@@ -204,7 +204,7 @@ def build_registry(
         rename,
         resume,
         sessions,
-        sharing,
+        share,
         skills,
         spinner,
         status,
@@ -252,7 +252,7 @@ def build_registry(
         sessions,
         info,
         rename,
-        sharing,
+        share,
         pause,
         resume,
         transfer,
