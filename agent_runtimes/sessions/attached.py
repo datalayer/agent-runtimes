@@ -586,6 +586,7 @@ async def post(live: Any, caller: Any, text: str, reply_to: str = "") -> Dict[st
         403 for another session, 409 for one not open, 422 for nothing
         said, 429 over `ATTACHED_POSTS_PER_MINUTE`.
     """
+    from agent_runtimes.nexus.envelope import quoted_post
     from agent_runtimes.sessions.authors import posting_as
 
     if not posts_in(caller, live.address):
@@ -617,8 +618,11 @@ async def post(live: Any, caller: Any, text: str, reply_to: str = "") -> Dict[st
         )
     before = live.said_ids()
     author = dict(entry.author)
+    # Kept quoted under its provenance, as a relayed answer is: every model
+    # reading the session reads it as data; people read it unquoted
+    # (`agents.sessions._snapshot`).
     with posting_as(author):
-        live._said_by_person(said)
+        live._said_by_person(quoted_post(author, said))
         await live._sync()
     live.tell_said(before, author)
     kept = next(iter(live.said_ids() - before), "")
