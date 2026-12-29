@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
 from prompt_toolkit import PromptSession
+from prompt_toolkit.completion import merge_completers
 from prompt_toolkit.cursor_shapes import CursorShape
 from prompt_toolkit.formatted_text import HTML
 from prompt_toolkit.styles import Style as PTStyle
@@ -32,6 +33,7 @@ from .banner import (
 from .commands import SlashCommandSpec, build_registry
 from .execution import TuxExecutionGateway
 from .markdown_stream import MarkdownStream
+from .mentions import MentionCompleter
 from .output import (
     MACHINE_OUTPUTS,
     default_output,
@@ -39,6 +41,7 @@ from .output import (
     output_format,
     turn_record,
 )
+from .welcome import SessionRoster
 
 # Rich styles matching Datalayer brand
 # Brand color reference (from BRAND_MANUAL.md):
@@ -335,6 +338,10 @@ class CliTux:
         # Who is in its session now, as its ui socket last told it
         # (`sessions.presence`): what `/who` and `/collaborators` show.
         self.session_presence: List[Dict[str, Any]] = []
+        # The agents ``@`` mentions in its session, read once as it is
+        # followed (`chat.mentions`); and who is in it, for the chat's head.
+        self.mentions = MentionCompleter()
+        self.roster = SessionRoster()
 
         # Initialize prompt session with slash command completer
         # Style for the completion menu matching Datalayer brand colors
@@ -695,10 +702,15 @@ class CliTux:
         """On a session (`is_session_agui_url`), print what the others in it
         say as they say it: the agent's owner who joined it, or its opener
         when this is the owner — each person's message led by their emoji
-        (else their handle), and the agent's answers to them
+        (else their handle), the agent's answers to them, and what an agent
+        mentioned in it posts, as ``🔬 Researcher (agent) › …``
         (`sessions.said`). One reader per session, started once its uid is
         known (after its first turn, or a resume); a new session's replaces
         the last's. Printed above the prompt, never into a half-typed line.
+
+        As it starts, the agents ``@`` mentions there are read, once
+        (`chat.mentions`), and who is in the session is said at the chat's
+        head as the socket first tells it (`welcome.SessionRoster`).
         """
         if not is_session_agui_url(self.agent_url):
             return
@@ -709,37 +721,107 @@ class CliTux:
             return
         if self._said_follower is not None:
             self._said_follower.cancel()
-        bearer = signing_headers(self).get("Authorization", "")
-        token = bearer.removeprefix("Bearer ")
+        headers = signing_headers(self)
+        token = headers.get("Authorization", "").removeprefix("Bearer ")
         base = self.agent_url.split(SESSION_AGUI_PATH, 1)[0]
         self._said_follower_of = uid
-        self._said_follower = asyncio.create_task(self._follow_said(base, token, uid))
+        self._said_follower = asyncio.create_task(
+            self._follow_said(base, token, uid, headers)
+        )
 
-    async def _follow_said(self, base: str, token: str, session_uid: str) -> None:
+    async def _read_mentionable(self, session_uid: str, headers: Dict[str, str]) -> str:
+        """Feed ``@`` with the agents one may mention in the session, in one
+        call; why it could not, in a sentence, else ``""``.
+        """
+        from .commands.sessions_shared import sessions_base
+        from .mentions import MentionsRefused, mentionable_url, read_mentionable
+
+        try:
+            url = mentionable_url(sessions_base(self), session_uid)
+            agents = await asyncio.to_thread(read_mentionable, url, headers)
+        except (MentionsRefused, RuntimeError) as refused:
+            return str(refused)
+        self.mentions.feed(agents)
+        self.roster.mentionable = list(agents)
+        return ""
+
+    async def _follow_said(
+        self,
+        base: str,
+        token: str,
+        session_uid: str,
+        headers: Optional[Dict[str, str]] = None,
+    ) -> None:
         """Read a session's said ops (`sessions.said.listen`) and print each
         line `said_line` writes, above the prompt; why it stopped is said once.
+        With the ``json`` and ``yaml`` outputs, each message is printed as a
+        record, its author as the runtime stamped it (`said_record`).
         """
         from prompt_toolkit.application import run_in_terminal
 
+        from agent_runtimes.nexus.contract import WORKING_OP
         from agent_runtimes.sessions.presence import PRESENCE_KEY, presence_changes
         from agent_runtimes.sessions.said import (
             SaidRefused,
             listen,
             said_line,
+            said_record,
             uid_of_token,
+            working_line,
         )
 
         me = uid_of_token(token)
         self.session_presence = []
+        self.roster = SessionRoster(me)
+        plain = self.output == "plain"
+        # Read while the socket connects: the head names whom ``@`` mentions.
+        mentionable = asyncio.create_task(
+            self._read_mentionable(session_uid, headers or {})
+        )
+        headed = False
 
         def show(line: str) -> None:
-            self.console.print(line, style=STYLE_MUTED, markup=False, highlight=False)
+            self.status_console.print(
+                line,
+                style=None if plain else STYLE_MUTED,
+                markup=False,
+                highlight=False,
+            )
+
+        def show_said(body: Dict[str, Any], line: str) -> None:
+            if self.output in MACHINE_OUTPUTS:
+                self.console.print(
+                    dump_turn(said_record(body), self.output),
+                    markup=False,
+                    highlight=False,
+                    soft_wrap=True,
+                )
+                return
+            self.console.print(
+                line,
+                style=None if plain else STYLE_MUTED,
+                markup=False,
+                highlight=False,
+            )
+
+        async def head() -> None:
+            # Who is in the session, once, as the socket first tells it.
+            try:
+                why = await asyncio.wait_for(asyncio.shield(mentionable), 3.0)
+            except asyncio.TimeoutError:
+                why = ""
+            await run_in_terminal(
+                lambda: self.roster.say(self.status_console, plain=plain)
+            )
+            if why:
+                await run_in_terminal(lambda: show(why))
 
         try:
             async for body in listen(base, token, session_uid, channel="cli"):
+                self.roster.heard(body)
                 if PRESENCE_KEY in body:
                     # Who came or left, in a quiet line; who was there as it
-                    # connected is not said again (`/who` says it).
+                    # connected is said once, at the chat's head.
                     people = list(body[PRESENCE_KEY])
                     changes = (
                         []
@@ -747,15 +829,28 @@ class CliTux:
                         else presence_changes(self.session_presence, people, me)
                     )
                     self.session_presence = people
+                    if not headed:
+                        headed = True
+                        await head()
+                        continue
                     for change in changes:
                         await run_in_terminal(lambda change=change: show(change))
                     continue
+                if WORKING_OP in body:
+                    working = None if body.get("replayed") else working_line(body)
+                    if working:
+                        await run_in_terminal(lambda working=working: show(working))
+                    continue
                 line = said_line(body, me)
                 if line:
-                    await run_in_terminal(lambda line=line: show(line))
+                    await run_in_terminal(
+                        lambda body=body, line=line: show_said(body, line)
+                    )
         except SaidRefused as refused:
             stopped = str(refused)
             await run_in_terminal(lambda: show(stopped))
+        finally:
+            mentionable.cancel()
 
     def voice_session(self) -> Any:
         """Voice for this session, made on first use."""
@@ -780,7 +875,10 @@ class CliTux:
         if self.prompt_session is None:
             # The reactor's REPL machinery, over the same registry: the slash
             # menu, per-argument completion, and one binding per shortcut.
-            completer = build_completer(self.command_registry)
+            # And ``@``: the agents one may mention in the session.
+            completer = merge_completers(
+                [build_completer(self.command_registry), self.mentions]
+            )
             key_bindings = build_key_bindings(self.command_registry)
 
             # In the prompt's raw mode Ctrl-Z is a key, not SIGTSTP: it leaves

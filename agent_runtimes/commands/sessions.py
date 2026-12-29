@@ -920,6 +920,8 @@ def said_turns(messages: Sequence[Any], *, tools: bool = False) -> List[Dict[str
     tool answered (``None`` while it has not) and ``failed`` whether that
     was an error. Only an export says them: AG-UI messages are the words.
     """
+    from agent_runtimes.nexus.contract import agent_said_by
+
     turns: List[Dict[str, Any]] = []
     calls: Dict[str, Dict[str, Any]] = {}
 
@@ -952,7 +954,11 @@ def said_turns(messages: Sequence[Any], *, tools: bool = False) -> List[Dict[str
         parts = [part for part in message.get("parts") or [] if isinstance(part, dict)]
         if role in ("user", "assistant"):
             text = said_text(message.get("content"))
-            author = message.get("author") if role == "user" else None
+            author = message.get("author")
+            # The agent's own words have no author; another agent's, posted
+            # into the session, have theirs (`nexus.contract.AgentAuthor`).
+            if role != "user" and not agent_said_by(author):
+                author = None
         elif kind == "request":
             if tools:
                 for part in parts:
@@ -1005,6 +1011,7 @@ def follow_said(
     token: str,
     session_uid: str,
     seen: Optional[Dict[str, Any]] = None,
+    roster: Optional[Any] = None,
 ) -> threading.Thread:
     """Print what the others in a session say, as they say it, until the
     command ends: a thread of its own reading the session's ui socket
@@ -1023,28 +1030,46 @@ def follow_said(
         Where who is in the session now is kept, under ``people``
         (`sessions.presence`), as the socket tells it: who came or left is
         printed in a quiet line.
+    roster : SessionRoster, optional
+        Who is in the session, people and agents (`chat.welcome`): printed
+        once, as the socket first says who is connected; an agent at work
+        on a mention is said in a quiet line.
 
     Returns
     -------
     threading.Thread
         The thread, a daemon, started.
     """
+    from agent_runtimes.nexus.contract import WORKING_OP
     from agent_runtimes.sessions.presence import PRESENCE_KEY, presence_changes
     from agent_runtimes.sessions.said import (
         SaidRefused,
         listen,
         said_line,
         uid_of_token,
+        working_line,
     )
 
     me = uid_of_token(token)
     kept: Dict[str, Any] = seen if seen is not None else {}
 
     async def follow() -> None:
+        headed = roster is None
         async for body in listen(base, token, session_uid, channel="cli"):
+            if roster is not None:
+                roster.heard(body)
+            if WORKING_OP in body:
+                working = None if body.get("replayed") else working_line(body)
+                if working:
+                    console.print(working, style="dim", markup=False, highlight=False)
+                continue
             if PRESENCE_KEY in body:
                 people = list(body[PRESENCE_KEY])
-                if not body.get("replayed"):
+                if not headed and roster is not None:
+                    # Who is in the session, once, at the head of the chat.
+                    headed = True
+                    roster.say(console)
+                elif not body.get("replayed"):
                     for change in presence_changes(
                         kept.get("people") or [], people, me
                     ):
@@ -1069,12 +1094,20 @@ def follow_said(
 
 
 def turn_lines(turns: Sequence[Dict[str, Any]]) -> List[str]:
-    """Each turn as its writer and its words, the lines after its first indented."""
+    """Each turn as its writer and its words, the lines after its first
+    indented; another agent's as ``🔬 Researcher (agent) › …``.
+    """
+    from agent_runtimes.sessions.said import AGENT_MARK, agent_lead
+
     lines: List[str] = []
     for turn in turns:
-        who = author_said(turn["author"]) if turn["role"] == "user" else "agent"
         first, *rest = str(turn["text"]).splitlines() or [""]
-        lines.append(f"{who}: {first}")
+        agent = agent_lead(turn["author"]) if turn.get("author") else ""
+        if agent:
+            lines.append(f"{agent} {AGENT_MARK} {first}")
+        else:
+            who = author_said(turn["author"]) if turn["role"] == "user" else "agent"
+            lines.append(f"{who}: {first}")
         lines += [f"    {line}" for line in rest]
     return lines
 
@@ -2257,6 +2290,12 @@ def join(
         place, kept = reached_session(
             address, server=server, token=token, agent=agent, live=True
         )
+        # Whom `@` mentions there, read beside its conversation (`chat.mentions`).
+        mentionable = (
+            _mentionable_later(place, address.rpartition(":")[2])
+            if not say and kept is None and isinstance(place, RuntimePlace)
+            else None
+        )
         thread = thread_of(address, place, kept)
     except SessionsRefused as refused:
         _exit(refused)
@@ -2316,11 +2355,23 @@ def join(
             post(text)
         # Who is in the session now, as its socket last told it (`/who`).
         seen: Dict[str, Any] = {}
+        ask = None
         if not say and interactive():
+            from agent_runtimes.chat.mentions import MentionCompleter, mention_prompt
+            from agent_runtimes.chat.welcome import SessionRoster
+            from agent_runtimes.sessions.said import uid_of_token
+
+            # Who is in it: who wrote so far, then who the socket says.
+            roster = SessionRoster(uid_of_token(token))
+            for turn in said_turns(thread["messages"]):
+                roster.saw(turn.get("author"))
+            agents = _mentionable_of(mentionable)
+            roster.mentionable = agents
+            ask = mention_prompt(MentionCompleter(agents))
             # What the others say, printed as they say it.
-            follow_said(place.base, token, address.rpartition(":")[2], seen)
-        while not say and interactive():
-            text = typer.prompt("you", default="", show_default=False)
+            follow_said(place.base, token, address.rpartition(":")[2], seen, roster)
+        while ask is not None:
+            text = ask("you: ")
             if not text.strip():
                 break
             # A line of the session's own (/collaborators, /channels, /policy, /policy-all)
@@ -2332,6 +2383,47 @@ def join(
             post(text)
     except SessionsRefused as refused:
         _exit(refused)
+
+
+def _mentionable_later(place: Any, session_uid: str) -> Any:
+    """Read whom ``@`` mentions in a session on a runtime, in a thread of
+    its own, while the rest of the join is read (`chat.mentions`).
+
+    Parameters
+    ----------
+    place : RuntimePlace
+        The runtime that holds the session.
+    session_uid : str
+        The session's ULID.
+
+    Returns
+    -------
+    concurrent.futures.Future
+        The agents, or `MentionsRefused`.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    from agent_runtimes.chat.mentions import mentionable_url, read_mentionable
+
+    pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="mentionable")
+    future = pool.submit(
+        read_mentionable, mentionable_url(place.url, session_uid), place.headers
+    )
+    pool.shutdown(wait=False)
+    return future
+
+
+def _mentionable_of(future: Any) -> List[Dict[str, Any]]:
+    """The agents a `_mentionable_later` read, else none, why said on standard error."""
+    from agent_runtimes.chat.mentions import MentionsRefused
+
+    if future is None:
+        return []
+    try:
+        return list(future.result())
+    except MentionsRefused as refused:
+        errors.print(str(refused), markup=False, highlight=False)
+        return []
 
 
 def let_act_in_session(place: Any, session_uid: str, token: str) -> None:

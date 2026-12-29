@@ -251,6 +251,8 @@ def test_the_prompt_on_a_session_reads_what_the_others_say(
     from agent_runtimes.sessions import said as said_module
 
     told = [
+        # Who is there as it connects: said once, at the chat's head.
+        {"presence": [{"uid": "ada", "handle": "ada"}], "replayed": True},
         _said("u2", "user", "Ada joins in", "ada", author=ADA),
         _said("a2", "assistant", "Hello Ada", "ada"),
     ]
@@ -271,11 +273,21 @@ def test_the_prompt_on_a_session_reads_what_the_others_say(
         agent_url="http://rt/api/v1/agents/agents/my-agent/ag-ui/",
         session=SimpleNamespace(session_uid=None, token="tok"),
         console=SimpleNamespace(print=lambda line, **_: printed.append(line)),
+        status_console=SimpleNamespace(print=lambda *_, **__: None),
+        output="markdown",
         _said_follower=None,
         _said_follower_of="",
     )
     tux.agent_session = tux.session
     tux._follow_said = lambda *args: CliTux._follow_said(tux, *args)
+    mentionable: List[str] = []
+
+    async def read_mentionable(session_uid: str, headers: Any) -> str:
+        # The agents `@` mentions are read once, beside the socket.
+        mentionable.append(session_uid)
+        return ""
+
+    tux._read_mentionable = read_mentionable
 
     async def run() -> None:
         # No session yet: nothing is read.
@@ -292,3 +304,4 @@ def test_the_prompt_on_a_session_reads_what_the_others_say(
     asyncio.run(run())
     assert heard == [("http://rt", "tok", "S1")]
     assert printed == ["🦊 ada: Ada joins in", "agent: Hello Ada"]
+    assert mentionable == ["S1"]

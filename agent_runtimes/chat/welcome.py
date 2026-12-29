@@ -279,6 +279,204 @@ def say_session(console: Any, row: Any) -> None:
     console.print()
 
 
+class SessionRoster:
+    """Who is in a session, people and agents, for the head of its chat.
+
+    Fed by what the session's ui socket says (`sessions.said.listen`): who
+    is connected (its presence), each message's author, the agents at work
+    on a mention; and by the agents one may mention, read once. Nothing is
+    asked of the network here.
+
+    Parameters
+    ----------
+    me : str
+        The reader's uid: said as ``(you)``.
+    """
+
+    def __init__(self, me: str = "") -> None:
+        self.me = me
+        #: Who is connected now, as the socket last said (`SessionPresence.people`).
+        self.people: list[dict[str, Any]] = []
+        #: Who wrote in the session while it was read, by uid.
+        self.authors: dict[str, dict[str, Any]] = {}
+        #: The agents at work on a mention now, by uid (`AgentWorking`).
+        self.working: dict[str, dict[str, Any]] = {}
+        #: The agents one may mention (`Mentionable`).
+        self.mentionable: list[dict[str, Any]] = []
+
+    def heard(self, body: Any) -> None:
+        """Keep what one of `listen`'s bodies says of who is in the session.
+
+        Parameters
+        ----------
+        body : dict
+            ``{presence}``, ``{agent_working, uid}``, or ``{said, by}``.
+        """
+        from agent_runtimes.nexus.contract import WORKING_OP
+        from agent_runtimes.sessions.said import PRESENCE_KEY, SAID_KEY
+
+        if not isinstance(body, dict):
+            return
+        if isinstance(body.get(PRESENCE_KEY), list):
+            self.people = [one for one in body[PRESENCE_KEY] if isinstance(one, dict)]
+        elif WORKING_OP in body:
+            working = body[WORKING_OP]
+            if isinstance(working, dict) and working.get("uid"):
+                self.working[str(working["uid"])] = working
+            else:
+                self.working.pop(str(body.get("uid") or ""), None)
+        elif isinstance(body.get(SAID_KEY), dict):
+            self.saw(body[SAID_KEY].get("author"))
+
+    def saw(self, author: Any) -> None:
+        """Keep a message's author among who is in the session.
+
+        Parameters
+        ----------
+        author : dict or None
+            The message's author (`sessions.authors`, `AgentAuthor`).
+        """
+        if isinstance(author, dict) and author.get("uid"):
+            self.authors[str(author["uid"])] = author
+
+    def members(self) -> list[dict[str, Any]]:
+        """Who is in the session: the people, then the agents, each once.
+
+        Returns
+        -------
+        list of dict
+            ``{uid, said, agent, present, working, you}``: those connected
+            or at work are present; who wrote in it and has gone is not.
+        """
+        from agent_runtimes.nexus.contract import AGENT
+        from agent_runtimes.sessions.presence import who_of
+        from agent_runtimes.sessions.said import agent_lead, lead_of
+
+        people: dict[str, dict[str, Any]] = {}
+        agents: dict[str, dict[str, Any]] = {}
+
+        def add(uid: str, said: str, agent: bool, present: bool) -> None:
+            into = agents if agent else people
+            known = into.get(uid)
+            if known is None:
+                into[uid] = {
+                    "uid": uid,
+                    "said": said,
+                    "agent": agent,
+                    "present": present,
+                    "working": uid in self.working,
+                    "you": bool(self.me) and uid == self.me,
+                }
+            elif present:
+                known["present"] = True
+
+        for one in self.people:
+            uid = str(one.get("uid") or "")
+            if one.get("kind") == AGENT:
+                add(uid, agent_lead({**one, "kind": AGENT}), True, True)
+            elif uid:
+                add(uid, who_of(one), False, True)
+        for uid, working in self.working.items():
+            add(uid, agent_lead({**working, "kind": AGENT}), True, True)
+        for uid, author in self.authors.items():
+            if author.get("kind") == AGENT:
+                add(uid, agent_lead(author), True, False)
+            else:
+                add(uid, lead_of(author), False, False)
+        return [*people.values(), *agents.values()]
+
+    def header(self, plain: bool = False) -> Any:
+        """The line at the head of the chat: who is in the session, present ones bright.
+
+        Parameters
+        ----------
+        plain : bool
+            No styling (the ``plain`` output); ``●`` and ``○`` still say who is present.
+
+        Returns
+        -------
+        rich.text.Text
+            ``In this session  ● 🦊 @ada (you) · ○ @carol · ● 🔬 Researcher (agent) working``.
+        """
+        from rich.style import Style
+        from rich.text import Text
+
+        def styled(style: Style) -> Optional[Style]:
+            return None if plain else style
+
+        bright = styled(Style(color="white", bold=True))
+        accent = styled(Style(color="rgb(46,204,113)"))
+        muted = styled(Style(color="rgb(89,89,92)"))
+        line = Text(no_wrap=True, overflow="ellipsis")
+        line.append("In this session  ", style=muted)
+        members = self.members()
+        if not members:
+            line.append("nobody else yet", style=muted)
+        for index, member in enumerate(members):
+            if index:
+                line.append(" · ", style=muted)
+            present = bool(member["present"])
+            line.append("● " if present else "○ ", style=accent if present else muted)
+            line.append(member["said"], style=bright if present else muted)
+            if member["you"]:
+                line.append(" (you)", style=muted)
+            if member["working"]:
+                line.append(" working", style=accent)
+        return line
+
+    def mention_hint(self, plain: bool = False, shown: int = 6) -> Any:
+        """The agents one may mention, after ``@``; ``None`` for none.
+
+        Parameters
+        ----------
+        plain : bool
+            No styling.
+        shown : int
+            How many are named; the rest are counted.
+
+        Returns
+        -------
+        rich.text.Text or None
+            ``@ to mention  @researcher @writer +3``.
+        """
+        if not self.mentionable:
+            return None
+        from rich.style import Style
+        from rich.text import Text
+
+        from .mentions import mention_of
+
+        primary = None if plain else Style(color="rgb(26,188,156)")
+        muted = None if plain else Style(color="rgb(89,89,92)")
+        line = Text(no_wrap=True, overflow="ellipsis")
+        line.append("@ to mention  ", style=muted)
+        line.append(
+            " ".join(mention_of(agent) for agent in self.mentionable[:shown]),
+            style=primary,
+        )
+        more = len(self.mentionable) - shown
+        if more > 0:
+            line.append(f" +{more}", style=muted)
+        return line
+
+    def say(self, console: Any, plain: bool = False) -> None:
+        """Print the head of the chat: who is in the session, and whom ``@`` mentions.
+
+        Parameters
+        ----------
+        console : rich.console.Console
+            Where it is printed.
+        plain : bool
+            No styling.
+        """
+        from rich.padding import Padding
+
+        console.print(Padding(self.header(plain), (0, 0, 0, 2)))
+        hint = self.mention_hint(plain)
+        if hint is not None:
+            console.print(Padding(hint, (0, 0, 0, 2)))
+
+
 def resuming_line(resuming: str) -> Any:
     """The line that says what is gone on with (`resuming_words`): the verb in
     the accent, which session of which agent muted.
