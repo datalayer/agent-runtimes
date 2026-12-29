@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.22
+
+- What 1.14.21 carried (`agent channels slack`, fasta2a 2.1.4 or later): 1.14.21 never published, its release tests finding the CLI's Slack variables (`SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET`, `SLACK_USER_TOKEN`) neither reserved nor listed as read only in the person's own terminal.
+
 ## 1.14.21
 
 - `agent channels slack`: your agents in Slack from the terminal. `ls` (the installations: workspace, app, where each agent answers, agents taken down or not running), `install` (through Datalayer's app, or your own app with its secrets from the environment or a prompt; one channel or any channel), `channel` (an agent for a channel, or the channel off), `pause`, `resume`, `uninstall`, and `post`, which sends a real message as you and reads the agent's answer back.

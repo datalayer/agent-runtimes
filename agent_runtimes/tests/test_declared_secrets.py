@@ -847,6 +847,10 @@ NOT_THE_RUNTIMES = {
     "KAGGLE_API_TOKEN",
     "KAGGLE_KEY",
     "KAGGLE_USERNAME",
+    # What `agent channels slack` reads in the person's own terminal, never a runtime.
+    "SLACK_BOT_TOKEN",
+    "SLACK_SIGNING_SECRET",
+    "SLACK_USER_TOKEN",
     # What a test of datalayer_core reads, in a pod's image with no test.
     "TEST_DATALAYER_API_KEY",
 }
