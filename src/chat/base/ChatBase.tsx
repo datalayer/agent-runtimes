@@ -267,7 +267,7 @@ import {
 import { usePromptAttachments } from '../prompt/PromptAttachments';
 import {
   mentionableAgentsOf,
-  mentionablesUrlOf,
+  mentionablesUrlFor,
   useMentionables,
 } from '../prompt/useMentionables';
 import {
@@ -2418,13 +2418,32 @@ function ChatBaseInner({
   // A thread is its session: named by a session uid, never a message id.
   const threadIdRef = useRef<string>(thread?.id || generateSessionUid());
   /*
-   * The agents a person may mention in the session (NEXUS): read once, the
-   * first time `@` is typed in it, and shared by every chat on the session;
-   * the menu filters them as the name is typed.
+   * The session the runtime holds now: a thread reopened has it, a new one
+   * once its first run answers. Until then nothing is read of it (its routes
+   * answer 404).
    */
-  const mentionablesUrl = protocol?.agentSessions
-    ? mentionablesUrlOf(protocol.agentSessions, threadIdRef.current)
-    : null;
+  const [sessionThere, setSessionThere] = useState<string | null>(
+    thread?.messages.length ? thread.id : null,
+  );
+  const sessionThereRef = useRef(sessionThere);
+  const noteSessionThere = useCallback(() => {
+    const id = threadIdRef.current;
+    if (sessionThereRef.current !== id) {
+      sessionThereRef.current = id;
+      setSessionThere(id);
+    }
+  }, []);
+  /*
+   * The agents a person may mention in the session (NEXUS): read once per
+   * caller, the first time `@` is typed in it once the session is there, and
+   * shared by every chat on the session; the menu filters them as the name
+   * is typed.
+   */
+  const mentionablesUrl = mentionablesUrlFor(
+    protocol?.agentSessions,
+    threadIdRef.current,
+    sessionThere,
+  );
   const { mentionables, request: requestMentionables } = useMentionables(
     mentionablesUrl,
     protocol?.authToken,
@@ -3843,6 +3862,7 @@ function ChatBaseInner({
       // it is made, before any run, and the runtime then refused the socket
       // ("No session … is held here").
       if (event.type !== 'connected' && event.type !== 'disconnected') {
+        noteSessionThere();
         ensureUiSocketRef.current();
       }
       /*

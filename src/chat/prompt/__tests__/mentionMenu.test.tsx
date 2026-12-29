@@ -36,6 +36,7 @@ import { MentionNode } from '../plugins/MentionNode';
 import {
   forgetMentionables,
   mentionableAgentsOf,
+  mentionablesUrlFor,
   mentionablesOf,
   mentionablesUrlOf,
   useMentionables,
@@ -82,6 +83,19 @@ describe('the mentionable route', () => {
     expect(url).toBe(`${SESSIONS}/${SESSION}/mentionable`);
   });
 
+  it('is read only once the runtime holds the session: a new thread’s after its first run answers', () => {
+    // A new thread: no session yet, its route would answer 404.
+    expect(mentionablesUrlFor(SESSIONS, SESSION, null)).toBeNull();
+    // Another session answered (the chat started a new thread since).
+    expect(mentionablesUrlFor(SESSIONS, SESSION, 'OTHER')).toBeNull();
+    // Its first run answered, or a thread reopened.
+    expect(mentionablesUrlFor(SESSIONS, SESSION, SESSION)).toBe(
+      mentionablesUrlOf(SESSIONS, SESSION),
+    );
+    // A runtime with no sessions reads nothing.
+    expect(mentionablesUrlFor(undefined, SESSION, SESSION)).toBeNull();
+  });
+
   it('answers its agents, and throws for anything else', () => {
     expect(mentionablesOf({ agents: [researcher, claude] })).toEqual([
       researcher,
@@ -115,7 +129,7 @@ describe('the mentionable route', () => {
         label: 'Claude Code',
         emoji: '',
         description:
-          'runs as @ann · a coding agent attached to this session · reads the mention only',
+          'runs as @ann · a coding agent attached to this session · reads the whole session',
       },
     ]);
   });
@@ -128,12 +142,14 @@ type Probe = {
 
 function Reader({
   url,
+  token = 'token',
   onRender,
 }: {
   url: string | null;
+  token?: string;
   onRender: (probe: Probe) => void;
 }) {
-  onRender(useMentionables(url, 'token'));
+  onRender(useMentionables(url, token));
   return null;
 }
 
@@ -219,6 +235,67 @@ describe('useMentionables', () => {
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(probes[0].mentionables).toEqual([]);
+    await act(async () => root.unmount());
+  });
+
+  it('is the caller’s: another token reads again, and is never shown what the last one was offered', async () => {
+    const url = mentionablesUrlOf(SESSIONS, SESSION);
+    fetchMock.mockImplementation(async (_url: string, init: RequestInit) => {
+      const auth = (init.headers as Record<string, string>).Authorization;
+      const agents = auth === 'Bearer ann' ? [researcher, reviewer] : [claude];
+      return new Response(JSON.stringify({ agents }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+    let probe: Probe = { mentionables: [], request: () => {} };
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const draw = (token: string) =>
+      root.render(
+        <Reader
+          url={url}
+          token={token}
+          onRender={one => {
+            probe = one;
+          }}
+        />,
+      );
+    await act(async () => draw('ann'));
+    await act(async () => probe.request());
+    expect(probe.mentionables).toHaveLength(2);
+    // Another account on the same page: nothing of Ann's is left.
+    await act(async () => draw('bob'));
+    expect(probe.mentionables).toEqual([]);
+    await act(async () => probe.request());
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(probe.mentionables.map(one => one.mention)).toEqual([
+      '@claude-code',
+    ]);
+    // Back to Ann: her read is kept, nothing asked again.
+    await act(async () => draw('ann'));
+    await act(async () => probe.request());
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(probe.mentionables).toHaveLength(2);
+    await act(async () => root.unmount());
+  });
+
+  it('asks again after a failed read (a session not there yet)', async () => {
+    fetchMock.mockImplementationOnce(
+      async () => new Response('{"detail":"no session"}', { status: 404 }),
+    );
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { probes, root } = await mount(mentionablesUrlOf(SESSIONS, SESSION));
+    await act(async () => {
+      probes[0].request();
+    });
+    expect(probes[0].mentionables).toEqual([]);
+    await act(async () => {
+      probes[0].request();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(probes[0].mentionables).toHaveLength(2);
+    error.mockRestore();
     await act(async () => root.unmount());
   });
 
