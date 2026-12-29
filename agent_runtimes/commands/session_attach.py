@@ -246,7 +246,7 @@ def attach(
     drive: str = typer.Option(
         "",
         "--drive",
-        help="Answer the mentions by running a coding agent here, without MCP: codex.",
+        help="Answer the mentions by running a coding agent here, without MCP: codex or claude-code.",
     ),
     cwd: Optional[Path] = typer.Option(
         None,
@@ -256,7 +256,10 @@ def attach(
     codex_sandbox: str = typer.Option(
         "read-only",
         "--codex-sandbox",
-        help="With --drive codex, Codex's sandbox: read-only or workspace-write.",
+        help=(
+            "With --drive, the coding agent's sandbox: read-only or workspace-write "
+            "(Claude Code: its default permission mode, or acceptEdits)."
+        ),
     ),
 ) -> None:
     """The MCP server a coding agent starts to join a session it was invited into (stdio).
@@ -273,6 +276,8 @@ def attach(
     in one Codex conversation per session (`codex exec resume`, kept across
     restarts), and posts Codex's last message as the answer; a run still going at the
     mention's deadline is stopped and says so. Codex gets no Datalayer token.
+    --drive claude-code does the same with `claude -p` (`--resume` its
+    session), asking nothing: read-only refuses what needs approval.
     """
     from agent_runtimes.commands.sessions import (
         SessionsRefused,
@@ -299,12 +304,8 @@ def attach(
                     f"--codex-sandbox is {' or '.join(driving.SANDBOXES)}, not {codex_sandbox}."
                 )
             )
-        if not shutil.which("codex"):
-            _refused(
-                ValueError(
-                    "Codex is not installed here: install it, `codex login`, then attach again."
-                )
-            )
+        if not shutil.which(driving.PROGRAMS[drive]):
+            _refused(ValueError(driving.not_installed(drive)))
         if not where.is_dir():
             _refused(ValueError(f"{where} is no directory."))
     token = _token()
@@ -349,6 +350,7 @@ def attach(
                 where,
                 sandbox=codex_sandbox,
                 tell=lambda said: errors.print(said, markup=False, highlight=False),
+                driver=drive,
             )
         finally:
             held.cancel()
@@ -358,7 +360,8 @@ def attach(
         asyncio.run(serve())
         return
     errors.print(
-        f"Codex answers each mention in {where} ({codex_sandbox}), one at a time. Ctrl-C detaches.",
+        f"{driving.NAMES[drive]} answers each mention in {where} ({codex_sandbox}), "
+        "one at a time. Ctrl-C detaches.",
         markup=False,
         highlight=False,
     )

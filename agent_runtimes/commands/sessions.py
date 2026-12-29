@@ -1857,10 +1857,14 @@ def new(
     """Open a new session of an agent.
 
     In this machine's files for a local agent (nothing runs until
-    `agent --resume <address>`), or on the runtime ``--server`` names.
+    `agent --resume <address>`), on the runtime ``--server`` names, or,
+    signed in, on the running runtime of yours that runs the agent of
+    that ULID on Datalayer.
     """
     _quiet()
     try:
+        if not _on_a_runtime(server):
+            server = _cloud_runtime_of(agent) or None
         if _on_a_runtime(server):
             agent_uid = runtime_agent_uid(server, agent, _token())
             opened = _run(
@@ -1875,6 +1879,50 @@ def new(
         f"Opened {opened.get('address')} ({opened.get('locality')}). "
         f"Go on with it: agent --resume {opened.get('address')}",
         markup=False,
+    )
+
+
+def _cloud_runtime_of(agent: str) -> str:
+    """Where a running runtime of yours runs the agent of the ULID ``agent``
+    on Datalayer, of any deployment; ``""`` for an agentspec id, an agent of
+    this machine, signed out, or none running it.
+
+    Raises
+    ------
+    SessionsRefused
+        A ULID of neither this machine nor a running runtime of yours.
+    """
+    from agent_runtimes.sessions.agents import local_agent_uids
+    from agent_runtimes.utils.ulid import is_ulid
+
+    uid = agent.strip().upper()
+    if not is_ulid(uid) or uid in set(local_agent_uids().values()):
+        return ""
+    token = _token()
+    if not token:
+        return ""
+    from agent_runtimes.client.agent_client import (
+        AgentClient,
+        build_agent_runtimes_base_url,
+    )
+
+    try:
+        answer = AgentClient(api_key=token).runtimes.list()
+    except Exception:  # noqa: BLE001 - said as none running it
+        answer = {}
+    records = answer.get("runtimes") if isinstance(answer, dict) else None
+    # Its deployment's runtime first: only a session there has collaborators to share with.
+    ordered = sorted(
+        (r for r in records or [] if isinstance(r, dict)),
+        key=lambda r: not r.get("deployment_uid"),
+    )
+    for record in ordered:
+        ingress = str(record.get("ingress") or "").strip()
+        if ingress and str(record.get("agent_uid") or "").upper() == uid:
+            return build_agent_runtimes_base_url(ingress).rstrip("/")
+    raise SessionsRefused(
+        f"Agent {uid} is neither on this machine nor run by a running runtime of yours: "
+        "`agent runtimes ls` lists them, `agent runtimes resume <uid> --wait` runs a paused one."
     )
 
 

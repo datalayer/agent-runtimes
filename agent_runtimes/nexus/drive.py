@@ -1,7 +1,16 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""``agent sessions attach <code> --drive codex``: Codex answers the mentions itself.
+"""``agent sessions attach <code> --drive codex|claude-code``: the coding agent answers the mentions itself.
+
+``--drive claude-code`` runs Claude Code the same way: ``claude -p`` per
+mention, ``--output-format json`` saying its ``session_id`` and answer, the
+next mention ``--resume <session_id>`` (kept in ``<SESSION>.claude-code.json``),
+the prompt on stdin, no MCP server of the sponsor's (``--strict-mcp-config``),
+``--permission-mode default`` (nothing asked, so a tool that needs approval is
+refused: it reads only) unless ``workspace-write`` says ``acceptEdits``, and
+the same environment without Datalayer variables. Below, what is said of
+Codex holds for it.
 
 Without a coding agent open, the bridge (`nexus.attach.Bridge`) runs Codex
 non-interactively for each mention of its attached agent, in the sponsor's
@@ -78,18 +87,27 @@ __all__ = [
     "DRIVERS",
     "Run",
     "SANDBOXES",
+    "claude_command",
     "codex_command",
     "codex_env",
     "codex_state_path",
     "drive",
     "drive_prompt",
+    "run_claude",
     "run_codex",
 ]
 
 logger = logging.getLogger(__name__)
 
 #: The coding agents the bridge can drive.
-DRIVERS = ("codex",)
+DRIVERS = ("codex", "claude-code")
+
+#: Each driven coding agent's executable and name, as the sponsor's terminal says it.
+PROGRAMS = {"codex": "codex", "claude-code": "claude"}
+NAMES = {"codex": "Codex", "claude-code": "Claude Code"}
+
+#: Claude Code's permission mode for each sandbox: nothing is asked under ``-p``.
+CLAUDE_MODES = {"read-only": "default", "workspace-write": "acceptEdits"}
 
 #: The sandboxes a driven Codex may run in (``codex exec --sandbox``).
 SANDBOXES = ("read-only", "workspace-write")
@@ -101,7 +119,8 @@ DEADLINE_MARGIN_S = 5.0
 STOP_GRACE_S = 3.0
 
 #: What is posted when the run outlived the mention's deadline.
-OUT_OF_TIME = "Codex ran out of time on this mention and stopped without an answer."
+OUT_OF_TIME_OF = "{name} ran out of time on this mention and stopped without an answer."
+OUT_OF_TIME = OUT_OF_TIME_OF.format(name="Codex")
 
 #: What a Codex thread id may look like (a UUID, or a session name): never an option.
 _THREAD = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
@@ -164,7 +183,9 @@ def codex_command(
     ]
 
 
-def codex_state_path(address: str, where: Optional[Path] = None) -> Path:
+def codex_state_path(
+    address: str, where: Optional[Path] = None, driver: str = "codex"
+) -> Path:
     """
     Where the Codex conversation of a session is remembered.
 
@@ -174,16 +195,20 @@ def codex_state_path(address: str, where: Optional[Path] = None) -> Path:
         The session's address, ``<AGENT>:<SESSION>``.
     where : Path, optional
         The folder; `attach.waits_dir` unsaid.
+    driver : str
+        One of `DRIVERS`.
 
     Returns
     -------
     Path
-        ``<where>/<SESSION_ULID>.codex.json``.
+        ``<where>/<SESSION_ULID>.<driver>.json``.
     """
     session = address.rpartition(":")[2].upper()
     if not _THREAD.match(session):
         raise ValueError(f"{address!r} is no session address.")
-    return (where or waits_dir()) / f"{session}.codex.json"
+    if driver not in DRIVERS:
+        raise ValueError(f"No coding agent {driver!r} is driven.")
+    return (where or waits_dir()) / f"{session}.{driver}.json"
 
 
 def _recalled(path: Path, address: str, cwd: Path) -> Dict[str, str]:
@@ -484,6 +509,121 @@ async def run_codex(
     return run
 
 
+def not_installed(driver: str) -> str:
+    """Why a coding agent is not driven here, in a sentence."""
+    if driver == "claude-code":
+        return "Claude Code is not installed here: install it, sign it in, then attach again."
+    return "Codex is not installed here: install it, `codex login`, then attach again."
+
+
+def claude_command(program: str, sandbox: str, session: str = "") -> List[str]:
+    """
+    The ``claude -p`` command line of one run, the prompt read on stdin.
+
+    Parameters
+    ----------
+    program : str
+        The ``claude`` executable.
+    sandbox : str
+        One of `SANDBOXES`: ``read-only`` runs in the ``default`` permission
+        mode, where under ``-p`` nothing is asked and a tool that needs approval
+        is refused; ``workspace-write`` accepts its edits.
+    session : str
+        The Claude Code session to resume (``--resume``), ``""`` for a new one.
+
+    Returns
+    -------
+    list of str
+        The arguments.
+    """
+    if sandbox not in SANDBOXES:
+        raise ValueError(
+            f"A driven Claude Code runs {' or '.join(SANDBOXES)}, not {sandbox}."
+        )
+    if session and not _THREAD.match(session):
+        raise ValueError(f"{session!r} is no Claude Code session id.")
+    return [
+        program,
+        "-p",
+        "--output-format",
+        "json",
+        "--permission-mode",
+        CLAUDE_MODES[sandbox],
+        "--strict-mcp-config",
+        *(["--resume", session] if session else []),
+    ]
+
+
+async def run_claude(
+    command: List[str],
+    prompt: str,
+    env: Mapping[str, str],
+    left: float,
+    cwd: Path,
+) -> Run:
+    """
+    Run Claude Code once: its result, and the session it ran in.
+
+    Parameters
+    ----------
+    command : list of str
+        `claude_command`.
+    prompt : str
+        Written on its stdin.
+    env : Mapping
+        `codex_env`.
+    left : float
+        Seconds it may run.
+    cwd : Path
+        Where it runs.
+
+    Returns
+    -------
+    Run
+        Its answer (``None`` when it ran out of time and was stopped), its
+        ``session_id`` as the thread, whether a turn began (a result that is
+        no error), and its exit status. Its one JSON result is read at its end.
+    """
+    if left <= 0:
+        return Run(None)
+    process = await asyncio.create_subprocess_exec(
+        *command,
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+        env=dict(env),
+        cwd=str(cwd),
+        start_new_session=True,
+    )
+    try:
+        out, err = await asyncio.wait_for(
+            process.communicate(prompt.encode("utf-8")), left
+        )
+    except asyncio.TimeoutError:
+        await _stop(process)
+        return Run(None)
+    finally:
+        await _stop(process)
+    run = Run("", code=process.returncode or 0)
+    try:
+        said = json.loads(out.decode("utf-8", "replace").strip() or "{}")
+    except ValueError:
+        said = {}
+    if isinstance(said, dict):
+        session = str(said.get("session_id") or "")
+        run.thread = session if _THREAD.match(session) else ""
+        run.began = said.get("type") == "result" and not said.get("is_error")
+        if run.began:
+            run.answer = str(said.get("result") or "").strip()
+    if run.code != 0 or not run.began:
+        logger.warning(
+            "Claude Code ended with %s: %s",
+            run.code,
+            err.decode("utf-8", "replace").strip().splitlines()[-1:] or "",
+        )
+    return run
+
+
 async def _answer(
     bridge: Bridge,
     mention: AttachedMention,
@@ -495,31 +635,43 @@ async def _answer(
     now: Callable[[], float],
     state: Path,
     tell: Callable[[str], None],
+    driver: str = "codex",
 ) -> None:
     """
-    One mention: what Codex has not seen read, Codex run in the session's
-    conversation (a new one when it cannot be resumed), the conversation
-    kept, its answer (or why none) posted.
+    One mention: what the coding agent has not seen read, it run in the
+    session's conversation (a new one when it cannot be resumed), the
+    conversation kept, its answer (or why none) posted.
     """
     uid = mention["uid"]
     address = bridge.address
+    name = NAMES[driver]
     kept = _recalled(state, address, cwd)
     thread = kept.get("thread", "")
     said = await bridge.read(kept.get("seen", "") if thread else "")
     last = scratch / f"{uid}.txt"
-    try:
-        run = await run_codex(
+
+    async def once(thread: str, said: Mapping[str, Any]) -> Run:
+        prompt = drive_prompt(mention, said.get("messages") or [], resumed=bool(thread))
+        left = _seconds_left(mention, now())
+        if driver == "claude-code":
+            return await run_claude(
+                claude_command(program, sandbox, thread), prompt, env, left, cwd
+            )
+        return await run_codex(
             codex_command(program, cwd, sandbox, last, thread),
-            drive_prompt(mention, said.get("messages") or [], resumed=bool(thread)),
+            prompt,
             env,
             last,
-            _seconds_left(mention, now()),
+            left,
             cwd,
         )
+
+    try:
+        run = await once(thread, said)
         if thread and run.answer is not None and run.code != 0 and not run.began:
-            # Codex refused the resume before any turn: its rollout is gone.
+            # It refused the resume before any turn: its conversation is gone.
             tell(
-                f"Codex could not resume its conversation {thread} of session "
+                f"{name} could not resume its conversation {thread} of session "
                 f"{address}: a new one starts."
             )
             thread = ""
@@ -527,14 +679,7 @@ async def _answer(
             with contextlib.suppress(FileNotFoundError):
                 state.unlink()
             said = await bridge.read("")
-            run = await run_codex(
-                codex_command(program, cwd, sandbox, last),
-                drive_prompt(mention, said.get("messages") or []),
-                env,
-                last,
-                _seconds_left(mention, now()),
-                cwd,
-            )
+            run = await once("", said)
     finally:
         with contextlib.suppress(FileNotFoundError):
             last.unlink()
@@ -548,9 +693,9 @@ async def _answer(
             str(said.get("last") or kept.get("seen") or ""),
         )
     if run.answer is None:
-        text = OUT_OF_TIME
+        text = OUT_OF_TIME_OF.format(name=name)
     elif not run.answer:
-        text = "Codex stopped without an answer to this mention."
+        text = f"{name} stopped without an answer to this mention."
     else:
         text = run.answer[:MAX_POST_CHARS]
     await bridge.post(text, reply_to=uid)
@@ -565,9 +710,10 @@ async def drive(
     tell: Callable[[str], None] = lambda said: None,
     clock: Optional[Callable[[], float]] = None,
     state: Optional[Path] = None,
+    driver: str = "codex",
 ) -> None:
     """
-    Answer the bridge's mentions with Codex, one at a time, until it stops.
+    Answer the bridge's mentions with Codex (or Claude Code), one at a time, until it stops.
 
     Parameters
     ----------
@@ -585,29 +731,32 @@ async def drive(
         The wall clock, epoch seconds; the bridge's unsaid.
     state : Path, optional
         The folder the session's Codex conversation is kept in; `attach.waits_dir` unsaid.
+    driver : str
+        One of `DRIVERS`.
 
     Raises
     ------
     AttachRefused
-        Codex is not installed, or the bridge stopped.
+        The coding agent is not installed, or the bridge stopped.
     """
-    found = program or shutil.which("codex") or ""
+    if driver not in DRIVERS:
+        raise AttachRefused(f"--drive runs {', '.join(DRIVERS)}, not {driver}.")
+    name = NAMES[driver]
+    found = program or shutil.which(PROGRAMS[driver]) or ""
     if not found:
-        raise AttachRefused(
-            "Codex is not installed here: install it, `codex login`, then attach again."
-        )
+        raise AttachRefused(not_installed(driver))
     if not cwd.is_dir():
         raise AttachRefused(f"{cwd} is no directory.")
     now = clock or bridge._clock
     env = codex_env(os.environ)
-    kept = codex_state_path(bridge.address, state)
+    kept = codex_state_path(bridge.address, state, driver)
     with tempfile.TemporaryDirectory(prefix="datalayer-codex-") as scratch:
         os.chmod(scratch, 0o700)
         while True:
             mention = await bridge.next_mention(None)
             assert mention is not None  # nosec B101 - None only on a timeout
             uid = mention["uid"]
-            tell(f"Mention {uid} by {mention.get('by') or 'someone'}: Codex runs.")
+            tell(f"Mention {uid} by {mention.get('by') or 'someone'}: {name} runs.")
             try:
                 await _answer(
                     bridge,
@@ -620,6 +769,7 @@ async def drive(
                     now,
                     kept,
                     tell,
+                    driver,
                 )
             except AttachRefused as refused:
                 if bridge.stopped:
