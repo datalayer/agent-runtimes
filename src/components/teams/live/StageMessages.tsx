@@ -16,6 +16,7 @@
 
 import type { ChangeEvent, JSX, UIEvent } from 'react';
 import { memo, useMemo, useState } from 'react';
+import { Select } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import {
   STAGE_AUDIENCE,
@@ -330,39 +331,28 @@ export function StageMessages({
           </Box>
         </Box>
         <Box
-          as="label"
           display="flex"
           alignItems="center"
           sx={{ gap: 1, fontSize: 0, color: 'fg.muted' }}
         >
-          Actor
-          <Box
-            as="select"
+          <span aria-hidden="true">Actor</span>
+          <Select
+            size="small"
+            aria-label="Actor"
             value={actor}
             data-stage-messages-filter=""
-            onChange={(event: ChangeEvent<HTMLElement>) => {
-              setActor((event.target as HTMLSelectElement).value);
+            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+              setActor(event.target.value);
               setScrollTop(0);
             }}
-            sx={{
-              font: 'inherit',
-              fontSize: 0,
-              color: 'fg.default',
-              bg: 'canvas.default',
-              border: '1px solid',
-              borderColor: 'border.default',
-              borderRadius: 1,
-              px: 1,
-              py: '2px',
-            }}
           >
-            <option value="">Everyone</option>
+            <Select.Option value="">Everyone</Select.Option>
             {state.cast.map(member => (
-              <option key={member.id} value={member.id}>
+              <Select.Option key={member.id} value={member.id}>
                 {member.name}
-              </option>
+              </Select.Option>
             ))}
-          </Box>
+          </Select>
         </Box>
       </Box>
       <Box

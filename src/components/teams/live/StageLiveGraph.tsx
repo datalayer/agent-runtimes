@@ -479,7 +479,7 @@ export function StageLiveGraph({
           from,
           to,
           color: tones[newest.from] ?? STAGE_GROUND.fg,
-          duration: 1100,
+          duration: 1800,
           radius: 3,
         }
       : {
@@ -487,7 +487,7 @@ export function StageLiveGraph({
           from,
           to,
           color: OUTCOME_COLORS[newest.outcome],
-          duration: 650,
+          duration: 1100,
           radius: 2.4,
         };
   }, [state.lastMessage, state.lastAction, tones, placeOf]);

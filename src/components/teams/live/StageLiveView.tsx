@@ -167,7 +167,7 @@ export function StageLiveView({
         <Box
           position="relative"
           sx={{
-            borderRadius: 3,
+            borderRadius: 2,
             overflow: 'hidden',
             bg: STAGE_GROUND.bg,
             boxShadow: `0 24px 60px -28px ${mix(accent, 55)}, 0 0 0 1px ${STAGE_GROUND.line}`,

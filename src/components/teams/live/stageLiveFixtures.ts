@@ -32,13 +32,13 @@ import { STAGE_AUDIENCE } from './stageLiveTypes';
 
 /** How long each kind of event waits before it, in milliseconds. */
 export const FIXTURE_PACE: StageFixture['pace'] = {
-  episode: 1800,
-  beat: 900,
-  message: 1500,
-  action: 1000,
-  prop: 500,
-  working: 250,
-  memory: 700,
+  episode: 3600,
+  beat: 1800,
+  message: 3000,
+  action: 2000,
+  prop: 1000,
+  working: 500,
+  memory: 1400,
   waiting: 0,
 };
 
