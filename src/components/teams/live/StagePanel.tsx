@@ -37,7 +37,7 @@ import {
   MEMORY_KINDS,
   MEMORY_KIND_ORDER,
   StageMemoryTab,
-  type StageMemoryCache,
+  useStageMemoryCache,
 } from './StageMemory';
 
 /** A tab of the panel. */
@@ -125,8 +125,8 @@ export function StagePanel({
   height,
 }: StagePanelProps): JSX.Element {
   const [tab, setTab] = useState<StagePanelTab>('messages');
-  // Shared by the document tabs, kept as long as the panel is.
-  const [cache] = useState<StageMemoryCache>(() => new Map());
+  // Shared by the document tabs, for this episode of this stage.
+  const cache = useStageMemoryCache(state.episode, source);
   // Each kind's items, again only when the memory changes.
   const byKind = useMemo(() => {
     const kinds: Record<StageMemoryKind, StageMemoryEntry[]> = {

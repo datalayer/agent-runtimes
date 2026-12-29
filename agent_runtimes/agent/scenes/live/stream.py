@@ -116,6 +116,8 @@ class LiveStream:
         }
         self._messages: Deque[Dict[str, Any]] = deque(maxlen=SNAPSHOT_MESSAGES)
         self._memory: Dict[str, Dict[str, Any]] = {}
+        #: Why the stage does not play now (``{reason, seq}``), ``None`` while it plays.
+        self._waiting: Optional[Dict[str, Any]] = None
         self._changed = asyncio.Event()
         self._snapshot: Optional[bytes] = None
         self._snapshot_seq = -1
@@ -153,6 +155,13 @@ class LiveStream:
 
     def _keep(self, event: Dict[str, Any]) -> None:
         kind = event["type"]
+        # A late visitor reads why the stage waits from the snapshot: the
+        # event that said it may be long gone. Anything else says it plays.
+        self._waiting = (
+            {"reason": event["reason"], "seq": event["seq"]}
+            if kind == "waiting"
+            else None
+        )
         if kind in ("message", "action"):
             self._messages.append(event)
         elif kind == "prop":
@@ -202,6 +211,7 @@ class LiveStream:
                 "props": list(self._props.values()),
                 "messages": list(self._messages),
                 "memory": list(self._memory.values()),
+                "waiting": self._waiting,
             }
             if self._positions:
                 snapshot["positions"] = self._positions

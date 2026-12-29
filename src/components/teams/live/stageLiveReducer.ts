@@ -119,6 +119,10 @@ const appendFeed = (
     ? [...feed.slice(feed.length - STAGE_FEED_LIMIT + 1), entry]
     : [...feed, entry];
 
+/** Idle or warming up, it starts: the watcher's own connection wakes it. */
+const waitingStatus = (reason: StageWaitingReason): StageLiveStatus =>
+  reason === 'spend limit' ? 'waiting' : 'starting';
+
 function fromSnapshot(snapshot: StageSnapshot): StageLiveState {
   const traces: Record<string, StageActionEvent> = {};
   const feed = snapshot.messages.slice(-STAGE_FEED_LIMIT);
@@ -131,9 +135,17 @@ function fromSnapshot(snapshot: StageSnapshot): StageLiveState {
       traces[traceKey(entry.from, entry.to)] = entry;
     }
   }
+  const waiting = snapshot.waiting ?? null;
+  if (waiting && !WAITING_REASONS.includes(waiting.reason)) {
+    throw new Error(
+      `The stage waits for a reason this page does not read: ${JSON.stringify(waiting.reason)}.`,
+    );
+  }
   return {
     ...INITIAL_STAGE_LIVE_STATE,
-    status: 'live',
+    // Waiting as the snapshot says: its event may be past the ring.
+    status: waiting ? waitingStatus(waiting.reason) : 'live',
+    waiting,
     episode: snapshot.episode,
     seq: snapshot.seq,
     title: snapshot.title,
@@ -252,8 +264,7 @@ function applyEvent(state: StageLiveState, event: StageEvent): StageLiveState {
       }
       return {
         ...next,
-        // Idle or warming up, it starts: the watcher's own connection wakes it.
-        status: event.reason === 'spend limit' ? 'waiting' : 'starting',
+        status: waitingStatus(event.reason),
         waiting: { reason: event.reason, seq: event.seq },
       };
     }

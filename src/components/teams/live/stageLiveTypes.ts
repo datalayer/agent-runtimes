@@ -289,6 +289,11 @@ export interface StageSnapshot {
   /** The last 200 messages and actions, oldest first, each with its `at`. */
   messages: StageFeedEntry[];
   memory: StageMemoryEntry[];
+  /**
+   * Why the stage does not play now, as its last `waiting` event said, or
+   * `null` while it plays: a visitor arriving after that event reads it here.
+   */
+  waiting: { reason: StageWaitingReason; seq: number } | null;
 }
 
 /** `GET <stage>/live/memory/<id>`: a document is markdown. */

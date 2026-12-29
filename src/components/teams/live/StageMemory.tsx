@@ -18,7 +18,7 @@
  */
 
 import type { JSX } from 'react';
-import { Suspense, lazy, memo, useEffect, useState } from 'react';
+import { Suspense, lazy, memo, useEffect, useMemo, useState } from 'react';
 import { IconButton } from '@primer/react';
 import { ChevronLeftIcon, ChevronRightIcon } from '@primer/octicons-react';
 import { Box } from '@datalayer/primer-addons';
@@ -55,6 +55,19 @@ export const MEMORY_KIND_ORDER: readonly StageMemoryKind[] = [
 
 /** What the tabs fetched, by `<id>@<updated_seq>`: an item read again is not fetched again. */
 export type StageMemoryCache = Map<string, StageMemoryContent>;
+
+/**
+ * The cache the tabs share, for one episode of one stage: a new episode or
+ * another stage starts an empty one, so the revisions the runtime cleared
+ * are not kept for as long as the panel is open.
+ */
+export function useStageMemoryCache(
+  episode: number,
+  source: StageLiveSource,
+): StageMemoryCache {
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo<StageMemoryCache>(() => new Map(), [episode, source]);
+}
 
 const keyOf = (entry: StageMemoryEntry): string =>
   `${entry.id}@${entry.updated_seq}`;

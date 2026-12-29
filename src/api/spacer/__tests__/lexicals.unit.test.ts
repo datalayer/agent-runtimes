@@ -47,6 +47,22 @@ describe('Spacer Lexicals', () => {
       expect((callArgs.body as FormData).get('documentType')).toBe('document');
     });
 
+    it('sends document whatever type a caller names', async () => {
+      vi.mocked(DatalayerApi.requestDatalayerAPI).mockResolvedValue({
+        success: true,
+      });
+
+      await lexicals.createLexical(MOCK_JWT_TOKEN, {
+        spaceId: 'space-456',
+        name: 'Test',
+        documentType: 'lexical',
+      } as any);
+
+      const callArgs = vi.mocked(DatalayerApi.requestDatalayerAPI).mock
+        .calls[0][0];
+      expect((callArgs.body as FormData).get('documentType')).toBe('document');
+    });
+
     it('should handle errors', async () => {
       vi.mocked(DatalayerApi.requestDatalayerAPI).mockRejectedValue(
         new Error('API Error'),

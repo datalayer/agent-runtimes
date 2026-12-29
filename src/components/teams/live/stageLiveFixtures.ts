@@ -222,6 +222,7 @@ const snapshotOf = (
   positions,
   messages: [],
   memory: [],
+  waiting: null,
 });
 
 const docs = (

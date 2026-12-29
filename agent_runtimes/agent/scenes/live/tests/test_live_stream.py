@@ -240,6 +240,7 @@ def test_the_snapshot_carries_the_title_full_props_positions_and_the_feed_of_mes
         "positions",
         "messages",
         "memory",
+        "waiting",
     }
     assert snapshot["title"] == "AI Security Operations"
     assert snapshot["cast"] == [member]
@@ -290,3 +291,17 @@ async def test_an_open_events_client_watches_the_stage_until_it_leaves() -> None
     assert stream.clients == 1 and stream.watched.is_set()
     await second.aclose()
     assert stream.clients == 0 and not stream.watched.is_set()
+
+
+def test_the_snapshot_says_why_the_stage_waits_until_it_plays_again() -> None:
+    stream = _stream()
+    stream.begin_episode("Stage", 1)
+    assert json.loads(stream.snapshot())["waiting"] is None
+    seq = stream.append("waiting", reason="spend limit")
+    # A visitor arriving now reads it, whatever the ring still holds.
+    assert json.loads(stream.snapshot())["waiting"] == {
+        "reason": "spend limit",
+        "seq": seq,
+    }
+    stream.begin_episode("Stage", 1)
+    assert json.loads(stream.snapshot())["waiting"] is None

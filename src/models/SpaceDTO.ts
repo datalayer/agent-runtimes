@@ -202,7 +202,6 @@ export class SpaceDTO {
         spaceId: this.uid,
         name: data.name,
         description: data.description,
-        documentType: data.type,
         file: data.file,
       };
       const response = await lexicals.createLexical(

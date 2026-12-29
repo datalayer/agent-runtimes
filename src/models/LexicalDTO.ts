@@ -55,7 +55,6 @@ export interface LexicalData {
  */
 export interface CreateLexicalRequest {
   spaceId: string;
-  documentType: string;
   name: string;
   description: string;
   file?: File | Blob;

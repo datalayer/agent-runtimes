@@ -139,6 +139,24 @@ describe('stageLiveReducer', () => {
     );
   });
 
+  it('reads why the stage waits from its snapshot, for a visitor who came after the event', () => {
+    const late = stageLiveReducer(INITIAL_STAGE_LIVE_STATE, {
+      type: 'snapshot',
+      snapshot: {
+        ...fixture.snapshot,
+        waiting: { reason: 'spend limit', seq: 99 },
+      },
+    });
+    expect(late.status).toBe('waiting');
+    expect(late.waiting).toEqual({ reason: 'spend limit', seq: 99 });
+    const idle = stageLiveReducer(INITIAL_STAGE_LIVE_STATE, {
+      type: 'snapshot',
+      snapshot: { ...fixture.snapshot, waiting: { reason: 'idle', seq: 99 } },
+    });
+    expect(idle.status).toBe('starting');
+    expect(snapshot().waiting).toBeNull();
+  });
+
   it('waits past its budget, the last episode kept, and plays again on the next event', () => {
     const played_ = apply(snapshot(), played(fixture.episode.length - 1));
     const waiting = apply(played_, [
