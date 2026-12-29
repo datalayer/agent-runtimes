@@ -50,7 +50,7 @@ import { isWorkingAgent } from '../presence/agentWorking';
 import type { MessageAuthor } from '../../types/messages';
 import type { SessionInfo } from '../../portable/sessionInfo';
 import { SessionInfoButton } from './SessionInfo';
-import { SessionTitleEditor } from './SessionTitleEditor';
+import { SessionNameEditor } from './SessionNameEditor';
 import {
   channelSaid,
   presentNameOf,
@@ -85,13 +85,13 @@ export type ChatSessionHeader = {
   openAgentSession?: (address: string) => void;
   /** Its address (`<AGENT>:<SESSION>`): with `loadInfo`, the (i) of its information. */
   address?: string;
-  /** Its title, drawn first on the bar; unsaid, no title is drawn. */
-  title?: string;
+  /** Its name, drawn first on the bar; unsaid, no name is drawn. */
+  name?: string;
   /**
-   * Renames it, said only to its person (`you.may_rename`): its title is
+   * Renames it, said only to its person (`you.may_rename`): its name is
    * then edited in place. Throws the refusal's sentence.
    */
-  rename?: (title: string) => Promise<void>;
+  rename?: (name: string) => Promise<void>;
   /** Reads its information in one call (ai-agents' `…/sessions/{address}/info`). */
   loadInfo?: () => Promise<SessionInfo>;
 };
@@ -262,7 +262,7 @@ export function SessionCollaborators({
 }
 
 /**
- * The session's part of the chat's title bar: its title (renamed in place by
+ * The session's part of the chat's title bar: its name (renamed in place by
  * its person), who it is for, and the (i) of its information — each drawn
  * only when the host says it.
  */
@@ -285,8 +285,8 @@ export function SessionHeaderBar({
       }}
       data-session-header-bar=""
     >
-      {header.title !== undefined ? (
-        <SessionTitleEditor title={header.title} rename={header.rename} />
+      {header.name !== undefined ? (
+        <SessionNameEditor name={header.name} rename={header.rename} />
       ) : null}
       <SessionCollaborators
         members={header.members}

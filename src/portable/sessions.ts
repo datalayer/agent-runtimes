@@ -29,7 +29,7 @@ import { readRunStream, type AgUiEvent } from './agui';
 import { agUiRefusal, refusalBody } from './agUiRefusal';
 import { messagesOfExport, messagesOfThread } from './thread';
 import { sessionRowOf, type SessionRow } from './activity';
-import { checkedTitle, sessionInfoOf, type SessionInfo } from './sessionInfo';
+import { checkedName, sessionInfoOf, type SessionInfo } from './sessionInfo';
 import { invitesPath, sessionInviteOf, type SessionInvite } from './nexus';
 import {
   agentPresenceOf,
@@ -105,8 +105,8 @@ export type AgentSessionInfo = {
   locality: SessionLocality;
   /** Whose it is: the person who opened it. */
   scope: string;
-  /** The person's title, else the first turn's first line; `''` until one is. */
-  title: string;
+  /** The name its person gave it, else the first turn's first line; `''` until one is. */
+  name: string;
   state: AgentSessionState;
   /** The person's turns so far. */
   turns: number;
@@ -213,7 +213,7 @@ export function agentSessionInfoOf(raw: unknown): AgentSessionInfo {
     sessionUid,
     locality: locality as SessionLocality,
     scope: said(raw.scope),
-    title: said(raw.title),
+    name: said(raw.name),
     state: state as AgentSessionState,
     turns: Number(raw.turns) || 0,
     usage: isRecord(raw.usage) ? raw.usage : {},
@@ -336,8 +336,8 @@ export type SessionStart = {
   opener: string;
   /** The session's ULID, when the client chose it. */
   sessionUid?: string;
-  /** Its title, when the caller gives one. */
-  title?: string;
+  /** Its name, when the caller gives one. */
+  name?: string;
   /** The instance it runs as, checked against the agent's. */
   deploymentUid?: string;
   agentspecUid?: string;
@@ -495,7 +495,7 @@ export function agentSessionsClient(options: AgentSessionsClientOptions) {
         {
           opener: start.opener,
           ...(start.sessionUid ? { session_uid: start.sessionUid } : {}),
-          ...(start.title ? { title: start.title } : {}),
+          ...(start.name ? { name: start.name } : {}),
           ...(start.deploymentUid
             ? { deployment_uid: start.deploymentUid }
             : {}),
@@ -567,9 +567,9 @@ export function agentSessionsClient(options: AgentSessionsClientOptions) {
       }
       return listed;
     },
-    /** Rename the session (at most 200 characters; `''` takes the title back). */
-    rename: async (uid: string, title: string): Promise<AgentSessionInfo> =>
-      agentSessionInfoOf(await json(at(uid), 'PUT', { title })),
+    /** Rename the session (at most 200 characters; `''` takes the name back). */
+    rename: async (uid: string, name: string): Promise<AgentSessionInfo> =>
+      agentSessionInfoOf(await json(at(uid), 'PUT', { name })),
     /**
      * Take an attached agent out of the session now (`DELETE …/sessions/{uid}/attached/{agent}`),
      * once its invite was revoked at ai-agents: its connection closes at once.
@@ -592,12 +592,12 @@ export function agentSessionsClient(options: AgentSessionsClientOptions) {
     /** Fork: a new session of the same agent sharing the history so far (its first `at` messages), open. */
     fork: async (
       uid: string,
-      options: { at?: number; title?: string } = {},
+      options: { at?: number; name?: string } = {},
     ): Promise<AgentSessionInfo> =>
       agentSessionInfoOf(
         await json(`${at(uid)}/fork`, 'POST', {
           ...(options.at === undefined ? {} : { at: options.at }),
-          title: options.title ?? '',
+          name: options.name ?? '',
         }),
       ),
     /** The conversation exported whole. */
@@ -715,7 +715,7 @@ export type EndedSession = {
   /** The agentspec it ran. */
   agentSpecId: string;
   agentspecUid: string;
-  title: string;
+  name: string;
   turns: number;
   endedAt: string;
   /** Why it ended, in a sentence. */
@@ -745,7 +745,7 @@ export function endedSessionOf(raw: unknown): EndedSession {
     sessionUid: parsed.sessionUid,
     agentSpecId: said(raw.agent_spec_id) || said(raw.agent),
     agentspecUid: said(raw.agentspec_uid),
-    title: said(raw.title),
+    name: said(raw.name),
     turns: Number(raw.turns) || 0,
     endedAt: said(raw.ended_at),
     why: said(raw.why),
@@ -824,14 +824,14 @@ export function endedSessionsClient(options: EndedSessionsClientOptions) {
      * Rename an ended session (`PATCH …/sessions/{address}`), its person's
      * alone: one a runtime holds is renamed there (`AgentSessionsClient.rename`).
      */
-    rename: async (address: string, title: string): Promise<string> => {
+    rename: async (address: string, name: string): Promise<string> => {
       const parsed = parseAddress(address);
       const body = await json(
         `${AI_AGENTS_SESSIONS_PATH}/${encodeURIComponent(`${parsed.agentUid}:${parsed.sessionUid}`)}`,
         'PATCH',
-        { title: checkedTitle(title) },
+        { name: checkedName(name) },
       );
-      return said(body.title);
+      return said(body.name);
     },
     /** A kept conversation as a person reads it. */
     transcript: async (address: string): Promise<ChatMessage[]> =>

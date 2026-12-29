@@ -42,7 +42,7 @@ const info = (
   sessionUid: uid,
   locality: 'cloud',
   scope: 'ada',
-  title: '',
+  name: '',
   state: 'open',
   turns: 1,
   usage: {},
@@ -59,7 +59,7 @@ const exportOf = (uid: string): ConversationExport => ({
   address: `${AGENT}:${uid}`,
   agent_uid: AGENT,
   session_uid: uid,
-  details: { title: 'Tea' },
+  details: { name: 'Tea' },
   revision: 'r1',
   messages: [
     { kind: 'request', parts: [{ part_kind: 'user-prompt', content: 'Tea?' }] },
@@ -74,7 +74,7 @@ const endedRow: EndedSession = {
   sessionUid: ENDED,
   agentSpecId: 'assistant',
   agentspecUid: '',
-  title: 'Tea',
+  name: 'Tea',
   turns: 1,
   endedAt: '2026-12-01T10:00:00Z',
   why: 'Ended by you.',
@@ -88,13 +88,13 @@ function world(initial: AgentSessionInfo[]) {
     list: vi.fn(async () => [...sessions]),
     start: vi.fn(async (start: { sessionUid?: string; title?: string }) => {
       sessions = [
-        info(start.sessionUid ?? 'NEW', { title: start.title ?? '' }),
+        info(start.sessionUid ?? 'NEW', { name: start.name ?? '' }),
         ...sessions,
       ];
     }),
-    rename: vi.fn(async (uid: string, title: string) => {
+    rename: vi.fn(async (uid: string, name: string) => {
       sessions = sessions.map(each =>
-        each.sessionUid === uid ? { ...each, title } : each,
+        each.sessionUid === uid ? { ...each, name } : each,
       );
       return sessions.find(each => each.sessionUid === uid)!;
     }),
@@ -111,7 +111,7 @@ function world(initial: AgentSessionInfo[]) {
     importConversation: vi.fn(
       async (uid: string, exported: ConversationExport) => {
         const imported = info(uid, {
-          title: String(exported.details.title || ''),
+          name: String(exported.details.name || ''),
         });
         sessions = [imported, ...sessions];
         return imported;
@@ -242,7 +242,7 @@ describe('useAgentSessions', () => {
     });
     expect(opened).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
     expect(w.client.start).toHaveBeenCalledWith(
-      { opener: '', sessionUid: opened, title: 'Coffee' },
+      { opener: '', sessionUid: opened, name: 'Coffee' },
       expect.objectContaining({ onEvent: expect.any(Function) }),
     );
     await waitFor(() => expect(result.current.sessions).toHaveLength(2));
@@ -259,7 +259,7 @@ describe('useAgentSessions', () => {
     expect(w.client.rename).toHaveBeenCalledWith(S1, 'Tea');
     await waitFor(() =>
       expect(
-        result.current.sessions.find(each => each.sessionUid === S1)?.title,
+        result.current.sessions.find(each => each.sessionUid === S1)?.name,
       ).toBe('Tea'),
     );
 
@@ -295,12 +295,12 @@ describe('useAgentSessions', () => {
     expect(result.current.current).toBe(S1);
 
     w.client.rename.mockRejectedValueOnce(
-      new Error('A title is at most 200 characters.'),
+      new Error('A name is at most 200 characters.'),
     );
     await act(async () => {
       await result.current.rename(S1, 'x'.repeat(201));
     });
-    expect(result.current.error).toBe('A title is at most 200 characters.');
+    expect(result.current.error).toBe('A name is at most 200 characters.');
   });
 
   it('reads an ended conversation as a transcript, and forks it into a live session by an import under a new ULID', async () => {
@@ -336,7 +336,7 @@ describe('useAgentSessions', () => {
     expect(uid).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
     expect(uid).not.toBe(ENDED);
     expect(body.details).toMatchObject({
-      title: AGENT_SESSIONS_WORDS.forkTitle('Tea'),
+      name: AGENT_SESSIONS_WORDS.forkName('Tea'),
       forked_from: endedRow.address,
     });
     await waitFor(() => expect(result.current.current).toBe(uid));

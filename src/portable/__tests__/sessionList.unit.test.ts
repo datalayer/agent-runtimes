@@ -63,7 +63,7 @@ const RECORDED = {
     {
       uid: 'e67a52b2',
       agentspec_uid: 'app-1',
-      title: 'The refactor',
+      name: 'The refactor',
       agent: 'shield-mvp-codex',
       harness: 'codex',
       state: 'open',
@@ -78,7 +78,7 @@ const RECORDED = {
     {
       uid: 'c1a9f0e3',
       agentspec_uid: 'app-1',
-      title: 'Before the refactor',
+      name: 'Before the refactor',
       agent: 'shield-mvp-claude-code',
       harness: 'claude-code',
       state: 'paused',
@@ -96,7 +96,7 @@ const RECORDED = {
     {
       uid: '0ld0ne00',
       agentspec_uid: 'app-2',
-      title: 'Archived',
+      name: 'Archived',
       agent: 'notes',
       state: 'ended',
       turns: 1,
@@ -123,7 +123,7 @@ const HELD = {
       turn: 'running',
       held: true,
       turns: 1,
-      title: '',
+      name: '',
       workspace: '/home/ada/project',
       runs_on: { kind: 'runtime', uid: 'local' },
       lineage: {
@@ -147,7 +147,7 @@ const HELD = {
       turn: '',
       held: false,
       turns: 3,
-      title: 'In the editor',
+      name: 'In the editor',
       harness_session: { workspace: '/home/ada/other' },
       lineage: { forked_from: null, imported_from: null },
       archived: false,
@@ -304,7 +304,7 @@ describe('the two places merged', () => {
     expect(resumeRefusal(held!)).toBeNull();
     expect(
       resumeRefusal({
-        row: { ...held!.row, state: 'ended', title: 'Done' },
+        row: { ...held!.row, state: 'ended', name: 'Done' },
         elsewhere: false,
       }),
     ).toBe('Done has ended: clone it from a turn to go on from there.');
@@ -337,7 +337,7 @@ describe('the two places merged', () => {
         { place: DATALAYER, sessions: listedSessionsOf(RECORDED) },
         { place: LOCAL, sessions: listedSessionsOf(HELD) },
       ],
-      { app: '', state: 'open', title: '', place: 'local' },
+      { app: '', state: 'open', name: '', place: 'local' },
     );
     expect(local).toHaveLength(1);
     expect(local[0]?.place.kind).toBe('local');
@@ -349,40 +349,40 @@ describe('the filters', () => {
 
   it('hides the archived and keeps the rest', () => {
     expect(
-      filterSessions(listed, { app: '', state: '', title: '' }).map(
+      filterSessions(listed, { app: '', state: '', name: '' }).map(
         item => item.row.uid,
       ),
     ).toEqual(['e67a52b2', 'c1a9f0e3', '7d2c4b10', 'e15ewh3r']);
   });
 
-  it('narrows by application, state and title', () => {
+  it('narrows by application, state and name', () => {
     expect(
-      filterSessions(listed, { app: 'claude code', state: '', title: '' }).map(
+      filterSessions(listed, { app: 'claude code', state: '', name: '' }).map(
         item => item.row.uid,
       ),
     ).toEqual(['7d2c4b10']);
     expect(
-      filterSessions(listed, { app: 'app-1', state: 'paused', title: '' }).map(
+      filterSessions(listed, { app: 'app-1', state: 'paused', name: '' }).map(
         item => item.row.uid,
       ),
     ).toEqual(['c1a9f0e3']);
     expect(
-      filterSessions(listed, { app: '', state: '', title: 'REFACTOR' }).map(
+      filterSessions(listed, { app: '', state: '', name: 'REFACTOR' }).map(
         item => item.row.uid,
       ),
     ).toEqual(['e67a52b2', 'c1a9f0e3']);
-    expect(filterSaid({ app: 'app-1', state: 'paused', title: '' })).toBe(
+    expect(filterSaid({ app: 'app-1', state: 'paused', name: '' })).toBe(
       'application: app-1 · state: paused',
     );
-    expect(filterSaid({ app: '', state: '', title: '', place: 'local' })).toBe(
+    expect(filterSaid({ app: '', state: '', name: '', place: 'local' })).toBe(
       'place: local',
     );
-    expect(filterSaid({ app: '', state: '', title: '' })).toBe('');
+    expect(filterSaid({ app: '', state: '', name: '' })).toBe('');
   });
 
   it('groups by application in order of first appearance', () => {
     const groups = groupByApplication(
-      filterSessions(listed, { app: '', state: '', title: '' }),
+      filterSessions(listed, { app: '', state: '', name: '' }),
     );
     expect(groups.map(group => group.application.name)).toEqual([
       'app-1',
@@ -529,7 +529,7 @@ describe('the sessions as a host watches them', () => {
           held: true,
           agent: 'shield-mvp-claude-code',
           harness: 'claude-code',
-          title: 'Fix the tests',
+          name: 'Fix the tests',
           turns: 2,
           archived: false,
           app: { id: 'coder', name: 'Coder' },
@@ -540,7 +540,7 @@ describe('the sessions as a host watches them', () => {
           turn: '',
           held: null,
           agent: 'desk',
-          title: '',
+          name: '',
           turns: 0,
           archived: false,
         },
@@ -550,7 +550,7 @@ describe('the sessions as a host watches them', () => {
     expect(attentionRowsOf(listed)).toEqual([
       {
         key: 's-1',
-        title: 'Fix the tests',
+        name: 'Fix the tests',
         agent: 'shield-mvp-claude-code',
         state: 'open',
         turn: 'waiting',
@@ -559,7 +559,7 @@ describe('the sessions as a host watches them', () => {
       },
       {
         key: 's-2',
-        title: 's-2',
+        name: 's-2',
         agent: 'desk',
         state: 'paused',
         turn: '',

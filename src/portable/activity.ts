@@ -7,7 +7,7 @@
  * What an application is doing, as ai-agents answers
  * `/api/ai-agents/v1/agents/activity`, its record's entries (`/agents/records`)
  * and its sessions as the record lists them (`/agents/sessions`: state,
- * agent, title, lineage, where each runs — the row a runtime describes a
+ * agent, name, lineage, where each runs — the row a runtime describes a
  * held session with too): read and said the same by the Studio, the chat
  * and Datalayer Mobile. Pure: each client fetches with its own
  * authentication and hands the body here.
@@ -189,7 +189,7 @@ export type SessionRow = {
   agent: string;
   /** The harness that agent runs on; empty for a model agent. */
   harness: string;
-  title: string;
+  name: string;
   archived: boolean;
   runsOn: SessionRunsOn;
   lineage: SessionLineage;
@@ -294,7 +294,7 @@ export function sessionRowOf(raw: Record<string, unknown>): SessionRow {
     held: typeof raw.held === 'boolean' ? raw.held : null,
     agent: said(raw.agent) || said(raw.agent_spec_id),
     harness: said(raw.harness),
-    title: said(raw.title),
+    name: said(raw.name),
     archived: raw.archived === true,
     runsOn: runsOnOf(raw.runs_on),
     lineage: lineageOf(raw.lineage, raw.forked_from),

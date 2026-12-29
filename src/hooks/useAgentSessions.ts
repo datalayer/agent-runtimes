@@ -105,8 +105,8 @@ const said = (error: unknown): string =>
 export const AGENT_SESSIONS_WORDS = {
   notListed: (uid: string): string =>
     `Session ${uid} is not one of yours on this agent: the most recent one is shown.`,
-  forkTitle: (title: string): string =>
-    title ? `Fork of ${title}` : 'Fork of an earlier conversation',
+  forkName: (name: string): string =>
+    name ? `Fork of ${name}` : 'Fork of an earlier conversation',
 } as const;
 
 /**
@@ -289,11 +289,11 @@ export function useAgentSessions({
 
   /** A new session, opened silent under a new ULID, made current. */
   const open = useCallback(
-    (title = ''): Promise<string | undefined> =>
+    (name = ''): Promise<string | undefined> =>
       run(async () => {
         const uid = generateSessionUid();
         await client.start(
-          { opener: '', sessionUid: uid, ...(title ? { title } : {}) },
+          { opener: '', sessionUid: uid, ...(name ? { name } : {}) },
           { onEvent: () => undefined },
         );
         setCurrent(uid);
@@ -303,17 +303,17 @@ export function useAgentSessions({
   );
 
   const rename = useCallback(
-    (uid: string, title: string) => run(() => client.rename(uid, title)),
+    (uid: string, name: string) => run(() => client.rename(uid, name)),
     [client, run],
   );
 
   /** A fork of a live session, made current. */
   const fork = useCallback(
-    (uid: string, title?: string) =>
+    (uid: string, name?: string) =>
       run(async () => {
         const forked = await client.fork(
           uid,
-          title === undefined ? {} : { title },
+          name === undefined ? {} : { name },
         );
         setCurrent(forked.sessionUid);
         return forked;
@@ -395,8 +395,8 @@ export function useAgentSessions({
           ...exported,
           details: {
             ...exported.details,
-            title: AGENT_SESSIONS_WORDS.forkTitle(
-              source?.title || String(exported.details.title || ''),
+            name: AGENT_SESSIONS_WORDS.forkName(
+              source?.name || String(exported.details.name || ''),
             ),
             forked_from: address,
           },

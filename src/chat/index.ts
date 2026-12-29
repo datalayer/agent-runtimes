@@ -85,7 +85,7 @@ export {
   type SessionInviteWays,
   type SessionWriter,
 } from './base/SessionInvites';
-// A session's information from the title bar's (i), and its title renamed in place.
+// A session's information from the title bar's (i), and its name renamed in place.
 export {
   SESSION_INFO_WORDS,
   SessionInfoButton,
@@ -93,10 +93,10 @@ export {
   TokenMeter,
 } from './base/SessionInfo';
 export {
-  SessionTitleEditor,
-  TITLE_EDITOR_WORDS,
-  titleKeyAction,
-} from './base/SessionTitleEditor';
+  SessionNameEditor,
+  NAME_EDITOR_WORDS,
+  nameKeyAction,
+} from './base/SessionNameEditor';
 // A conversation run as an anonymous visitor (`runAsAnonymous`, `maxTurns`).
 export { ANONYMOUS_WORDS, type ChatAnonymous } from './anonymous/anonymousMode';
 export {

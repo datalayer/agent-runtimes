@@ -37,12 +37,12 @@ describe('activity', () => {
       'Every weekday morning (0 8 * * 1-5) · version 3',
     );
     // A completed session is listed as the record lists sessions: its
-    // state, agent, title and turns, never an entry of it.
+    // state, agent, name and turns, never an entry of it.
     expect(activity.completed[0]).toMatchObject({
       uid: 's-1',
       state: 'ended',
       agent: 'inbox-triage',
-      title: 'The inbox, Thursday',
+      name: 'The inbox, Thursday',
       turns: 2,
       runsOn: null,
     });
@@ -59,7 +59,7 @@ describe('activity', () => {
       held: true,
       agent: 'shield-mvp-codex',
       harness: 'codex',
-      title: 'The refactor',
+      name: 'The refactor',
       runs_on: { kind: 'runtime', uid: '01m5d3e8' },
       lineage: {
         forked_from: { uid: 'c1a9f0e3', at_turn: 2 },
@@ -129,7 +129,7 @@ describe('activity', () => {
       session_uid: '01M8TD0Z8QW5R2N7K4P1V9B3HM',
       locality: 'cloud',
       scope: 'user-1',
-      title: 'The close',
+      name: 'The close',
       state: 'open',
       turns: 3,
       usage: {},

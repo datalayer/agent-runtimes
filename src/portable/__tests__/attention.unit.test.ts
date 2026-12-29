@@ -133,7 +133,7 @@ const session = (
   rest: Partial<SessionAttention> = {},
 ): SessionAttention => ({
   key,
-  title: `Session ${key}`,
+  name: `Session ${key}`,
   agent: 'shield-mvp-claude-code',
   state: 'open',
   turn,

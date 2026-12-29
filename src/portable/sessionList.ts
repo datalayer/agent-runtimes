@@ -8,9 +8,9 @@
  * on Datalayer (the platform's, through ai-agents) and on this machine
  * (a local runtime's `GET /api/v1/agents/{agent_uid}/sessions`, one agent's
  * sessions under its ULID) — grouped by place then application,
- * each row as `agent sessions ls` prints it (title, state with the turn
+ * each row as `agent sessions ls` prints it (name, state with the turn
  * phase, agent and harness, turns, lineage, *not held*), filtered by
- * application, state and title, the archived hidden; the person's team runs
+ * application, state and name, the archived hidden; the person's team runs
  * with their seats.
  *
  * The rule of two holders: a session `open` on this machine
@@ -199,8 +199,8 @@ export interface SessionFilter {
   app: string;
   /** One state, or any. */
   state: SessionState | '';
-  /** A piece of the title, matched case-insensitively. */
-  title: string;
+  /** A piece of the name, matched case-insensitively. */
+  name: string;
   /** One place's kind, or any. */
   place?: SessionPlace['kind'] | '';
 }
@@ -209,13 +209,13 @@ export interface SessionFilter {
 export const NO_FILTER: SessionFilter = {
   app: '',
   state: '',
-  title: '',
+  name: '',
   place: '',
 };
 
 /**
  * The sessions the filter keeps: the archived never, then by application,
- * state and title.
+ * state and name.
  *
  * @param sessions - The sessions listed.
  * @param filter - What to keep.
@@ -227,7 +227,7 @@ export function filterSessions<T extends ListedSession>(
   filter: SessionFilter,
 ): T[] {
   const app = filter.app.trim().toLowerCase();
-  const title = filter.title.trim().toLowerCase();
+  const name = filter.name.trim().toLowerCase();
   return sessions.filter(({ row, application }) => {
     if (row.archived) {
       return false;
@@ -242,7 +242,7 @@ export function filterSessions<T extends ListedSession>(
     ) {
       return false;
     }
-    if (title && !row.title.toLowerCase().includes(title)) {
+    if (name && !row.name.toLowerCase().includes(name)) {
       return false;
     }
     return true;
@@ -254,14 +254,14 @@ export function filterSessions<T extends ListedSession>(
  *
  * @param filter - The filter.
  *
- * @returns *application: x · state: open · title: y*, or empty when nothing is narrowed.
+ * @returns *application: x · state: open · name: y*, or empty when nothing is narrowed.
  */
 export function filterSaid(filter: SessionFilter): string {
   return [
     filter.place ? `place: ${filter.place}` : '',
     filter.app.trim() ? `application: ${filter.app.trim()}` : '',
     filter.state ? `state: ${filter.state}` : '',
-    filter.title.trim() ? `title: ${filter.title.trim()}` : '',
+    filter.name.trim() ? `name: ${filter.name.trim()}` : '',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -297,14 +297,14 @@ export function groupByApplication<T extends ListedSession>(
 }
 
 /**
- * A row's label: its title, else its uid.
+ * A row's label: its name, else its uid.
  *
  * @param row - The session.
  *
  * @returns The label.
  */
 export function rowLabel(row: SessionRow): string {
-  return row.title || row.uid;
+  return row.name || row.uid;
 }
 
 /**
@@ -809,7 +809,7 @@ export function teamsProblemSentence(message: string): string {
 export interface SessionAttention {
   /** What tells sessions apart: the session's uid, or the chat's choice. */
   key: string;
-  title: string;
+  name: string;
   /** The agent bound to it. */
   agent: string;
   state: 'open' | 'paused' | 'ended';
@@ -836,7 +836,7 @@ export function attentionRowsOf(
 ): SessionAttention[] {
   return listed.map(({ row }) => ({
     key: row.uid,
-    title: row.title || row.uid,
+    name: row.name || row.uid,
     agent: row.agent,
     state: row.state,
     turn: row.turn,

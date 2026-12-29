@@ -5,14 +5,14 @@
 
 /**
  * A session's information, as ai-agents answers it in one read
- * (`GET /api/ai-agents/v1/agents/sessions/{address}/info`): its title and
+ * (`GET /api/ai-agents/v1/agents/sessions/{address}/info`): its name and
  * state, its agent and the account it runs as, its person, when it was
  * opened and last active, its turns and tokens, the runtime it runs on, who
  * it is shared with and the agent's collaborators — for anybody who may read
  * the session. Who is in it now is not part of it: a chat knows that from its
  * own socket and merges it here (`sessionPeopleOf`).
  *
- * And how a title is changed: a session a runtime holds (open or paused) is
+ * And how a name is changed: a session a runtime holds (open or paused) is
  * renamed on that runtime, which tells the platform; an ended one, which no
  * runtime holds, at ai-agents (`renameWayOf`). Only the session's person
  * renames it (`you.may_rename`).
@@ -20,8 +20,8 @@
  * @module portable/sessionInfo
  */
 
-/** The most characters a session's title has. */
-export const SESSION_TITLE_LIMIT = 200;
+/** The most characters a session's name has. */
+export const SESSION_NAME_LIMIT = 200;
 
 /** Somebody, as their public profile draws them; `handle` and `name` are `''` when IAM names nobody (an organization). */
 export type SessionFace = {
@@ -71,7 +71,7 @@ export type SessionInfo = {
   address: string;
   agentUid: string;
   sessionUid: string;
-  title: string;
+  name: string;
   state: 'open' | 'paused' | 'ended';
   agent: {
     agentspecUid: string;
@@ -189,7 +189,7 @@ export function sessionInfoOf(raw: unknown): SessionInfo {
     address: address.toUpperCase(),
     agentUid: text(raw.agent_uid),
     sessionUid: text(raw.session_uid),
-    title: text(raw.title),
+    name: text(raw.name),
     state: state as SessionInfo['state'],
     agent: {
       agentspecUid: text(agent.agentspec_uid),
@@ -413,19 +413,19 @@ export function sessionPeopleOf(
 // ─── Renaming ──────────────────────────────────────────────────────────────
 
 /**
- * Where a session's title is changed: on the runtime that holds it (open
+ * Where a session's name is changed: on the runtime that holds it (open
  * or paused), else at ai-agents (ended).
  */
 export const renameWayOf = (
   state: SessionInfo['state'] | string,
 ): 'runtime' | 'platform' => (state === 'ended' ? 'platform' : 'runtime');
 
-/** A title as it is sent: trimmed; a sentence over `SESSION_TITLE_LIMIT`. */
-export function checkedTitle(title: string): string {
-  const said = title.trim();
-  if (said.length > SESSION_TITLE_LIMIT) {
+/** A name as it is sent: trimmed; a sentence over `SESSION_NAME_LIMIT`. */
+export function checkedName(name: string): string {
+  const said = name.trim();
+  if (said.length > SESSION_NAME_LIMIT) {
     throw new Error(
-      `A session's title has at most ${SESSION_TITLE_LIMIT} characters, not ${said.length}.`,
+      `A session's name has at most ${SESSION_NAME_LIMIT} characters, not ${said.length}.`,
     );
   }
   return said;

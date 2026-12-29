@@ -4,7 +4,7 @@
  */
 
 /**
- * A session's information, from the (i) in the chat's title bar: its title
+ * A session's information, from the (i) in the chat's title bar: its name
  * and address, its agent and the account it runs as, its state and timing,
  * its turns and tokens (and credits when known), the runtime it runs on, and
  * its people — its person, whoever it is shared with and at what level, the
@@ -95,7 +95,7 @@ export const SESSION_INFO_WORDS = {
   sharedBy: (name: string): string => `Shared by ${name}`,
   hereNow: 'here now',
   alwaysOn: 'always on',
-  untitled: 'Untitled session',
+  unnamed: 'Unnamed session',
   unread: 'The session’s information could not be read.',
 } as const;
 
@@ -436,7 +436,7 @@ export function SessionInfoPanel({
       data-session-info={info.address}
       sx={{ maxHeight: '70vh', overflowY: 'auto' }}
     >
-      {/* Title, state and address: what the session is. */}
+      {/* Name, state and address: what the session is. */}
       <Box display="flex" flexDirection="column" gap={1}>
         <Box display="flex" alignItems="center" gap={2}>
           <Text
@@ -448,10 +448,10 @@ export function SessionInfoPanel({
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
-              color: info.title ? 'fg.default' : 'fg.muted',
+              color: info.name ? 'fg.default' : 'fg.muted',
             }}
           >
-            {info.title || SESSION_INFO_WORDS.untitled}
+            {info.name || SESSION_INFO_WORDS.unnamed}
           </Text>
           <Label variant={STATE_VARIANT[info.state]}>{info.state}</Label>
         </Box>

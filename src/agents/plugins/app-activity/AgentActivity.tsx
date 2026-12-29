@@ -113,7 +113,7 @@ function Session({
         ) : (
           'A session'
         )}
-        {session.title ? ` · ${session.title}` : ''}
+        {session.name ? ` · ${session.name}` : ''}
         {session.version ? ` · version ${session.version}` : ''}
         {facts.length ? ` · ${facts.join(' · ')}` : ''}
         {entries.value ? ` · ${sessionSentence(entries.value)}` : ''}

@@ -4,7 +4,7 @@
  */
 
 /**
- * A session's title renamed in place in the title bar (Enter saves, Esc
+ * A session's name renamed in place in the title bar (Enter saves, Esc
  * cancels, a refusal takes it back), and its information panel.
  */
 
@@ -19,10 +19,10 @@ import {
 import React from 'react';
 import { ThemeProvider } from '@primer/react';
 import {
-  SessionTitleEditor,
-  TITLE_EDITOR_WORDS,
-  titleKeyAction,
-} from '../SessionTitleEditor';
+  SessionNameEditor,
+  NAME_EDITOR_WORDS,
+  nameKeyAction,
+} from '../SessionNameEditor';
 import { iamStore } from '@datalayer/core/lib/state/substates/IAMState';
 import {
   SessionInfoButton,
@@ -38,28 +38,28 @@ afterEach(cleanup);
 const themed = (node: React.ReactElement) =>
   render(<ThemeProvider>{node}</ThemeProvider>);
 
-describe('titleKeyAction', () => {
+describe('nameKeyAction', () => {
   it('saves on Enter, cancels on Escape, ignores the rest', () => {
-    expect(titleKeyAction('Enter')).toBe('save');
-    expect(titleKeyAction('Escape')).toBe('cancel');
-    expect(titleKeyAction('a')).toBeNull();
+    expect(nameKeyAction('Enter')).toBe('save');
+    expect(nameKeyAction('Escape')).toBe('cancel');
+    expect(nameKeyAction('a')).toBeNull();
   });
 });
 
-describe('SessionTitleEditor', () => {
+describe('SessionNameEditor', () => {
   it('is read only without a rename', () => {
-    themed(<SessionTitleEditor title="Q4" />);
-    expect(screen.queryByLabelText(TITLE_EDITOR_WORDS.rename)).toBeNull();
+    themed(<SessionNameEditor name="Q4" />);
+    expect(screen.queryByLabelText(NAME_EDITOR_WORDS.rename)).toBeNull();
     expect(
-      document.querySelector('[data-session-title-editor="read-only"]'),
+      document.querySelector('[data-session-name-editor="read-only"]'),
     ).not.toBeNull();
   });
 
-  it('renames on Enter, the new title shown at once', async () => {
+  it('renames on Enter, the new name shown at once', async () => {
     const rename = vi.fn(async () => undefined);
-    themed(<SessionTitleEditor title="Q4" rename={rename} />);
-    fireEvent.click(screen.getByLabelText(TITLE_EDITOR_WORDS.rename));
-    const input = screen.getByLabelText(TITLE_EDITOR_WORDS.label);
+    themed(<SessionNameEditor name="Q4" rename={rename} />);
+    fireEvent.click(screen.getByLabelText(NAME_EDITOR_WORDS.rename));
+    const input = screen.getByLabelText(NAME_EDITOR_WORDS.label);
     fireEvent.change(input, { target: { value: ' Q4 closing ' } });
     await act(async () => {
       fireEvent.keyDown(input, { key: 'Enter' });
@@ -68,24 +68,24 @@ describe('SessionTitleEditor', () => {
     expect(screen.getByText('Q4 closing')).toBeTruthy();
   });
 
-  it('keeps the title on Escape', () => {
+  it('keeps the name on Escape', () => {
     const rename = vi.fn(async () => undefined);
-    themed(<SessionTitleEditor title="Q4" rename={rename} />);
+    themed(<SessionNameEditor name="Q4" rename={rename} />);
     fireEvent.click(screen.getByText('Q4'));
-    const input = screen.getByLabelText(TITLE_EDITOR_WORDS.label);
+    const input = screen.getByLabelText(NAME_EDITOR_WORDS.label);
     fireEvent.change(input, { target: { value: 'Other' } });
     fireEvent.keyDown(input, { key: 'Escape' });
     expect(rename).not.toHaveBeenCalled();
     expect(screen.getByText('Q4')).toBeTruthy();
   });
 
-  it('takes the title back when refused, saying why', async () => {
+  it('takes the name back when refused, saying why', async () => {
     const rename = vi.fn(async () => {
       throw new Error('Only the person who opened a session renames it.');
     });
-    themed(<SessionTitleEditor title="Q4" rename={rename} />);
+    themed(<SessionNameEditor name="Q4" rename={rename} />);
     fireEvent.click(screen.getByText('Q4'));
-    const input = screen.getByLabelText(TITLE_EDITOR_WORDS.label);
+    const input = screen.getByLabelText(NAME_EDITOR_WORDS.label);
     fireEvent.change(input, { target: { value: 'Mine' } });
     await act(async () => {
       fireEvent.keyDown(input, { key: 'Enter' });
@@ -102,22 +102,22 @@ describe('SessionTitleEditor', () => {
           answer = resolve;
         }),
     );
-    themed(<SessionTitleEditor title="Q4" rename={rename} />);
+    themed(<SessionNameEditor name="Q4" rename={rename} />);
     fireEvent.click(screen.getByText('Q4'));
-    const input = screen.getByLabelText(TITLE_EDITOR_WORDS.label);
+    const input = screen.getByLabelText(NAME_EDITOR_WORDS.label);
     fireEvent.change(input, { target: { value: 'Q4 closing' } });
     await act(async () => {
       fireEvent.keyDown(input, { key: 'Enter' });
     });
-    // Pending: neither the title nor the pencil opens the editor.
+    // Pending: neither the name nor the pencil opens the editor.
     fireEvent.click(screen.getByText('Q4 closing'));
-    fireEvent.click(screen.getByLabelText(TITLE_EDITOR_WORDS.rename));
-    expect(screen.queryByLabelText(TITLE_EDITOR_WORDS.label)).toBeNull();
+    fireEvent.click(screen.getByLabelText(NAME_EDITOR_WORDS.rename));
+    expect(screen.queryByLabelText(NAME_EDITOR_WORDS.label)).toBeNull();
     await act(async () => {
       answer();
     });
     fireEvent.click(screen.getByText('Q4 closing'));
-    expect(screen.getByLabelText(TITLE_EDITOR_WORDS.label)).toBeTruthy();
+    expect(screen.getByLabelText(NAME_EDITOR_WORDS.label)).toBeTruthy();
     expect(rename).toHaveBeenCalledTimes(1);
   });
 
@@ -129,9 +129,9 @@ describe('SessionTitleEditor', () => {
           answers.push({ resolve, reject });
         }),
     );
-    themed(<SessionTitleEditor title="Q4" rename={rename} />);
+    themed(<SessionNameEditor name="Q4" rename={rename} />);
     fireEvent.click(screen.getByText('Q4'));
-    const input = screen.getByLabelText(TITLE_EDITOR_WORDS.label);
+    const input = screen.getByLabelText(NAME_EDITOR_WORDS.label);
     fireEvent.change(input, { target: { value: 'First' } });
     // Enter, then the field's blur as it goes, before it is drawn again:
     // two renames asked; the first is refused after the second succeeded.
@@ -150,17 +150,17 @@ describe('SessionTitleEditor', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('lets Tab reach its own buttons: Keep the title cancels, nothing saved', () => {
+  it('lets Tab reach its own buttons: Keep the name cancels, nothing saved', () => {
     const rename = vi.fn(async () => undefined);
-    themed(<SessionTitleEditor title="Q4" rename={rename} />);
+    themed(<SessionNameEditor name="Q4" rename={rename} />);
     fireEvent.click(screen.getByText('Q4'));
-    const input = screen.getByLabelText(TITLE_EDITOR_WORDS.label);
+    const input = screen.getByLabelText(NAME_EDITOR_WORDS.label);
     fireEvent.change(input, { target: { value: 'Other' } });
-    const keep = screen.getByLabelText(TITLE_EDITOR_WORDS.cancel);
-    // Tab from the field to "Keep the title": focus stays in the editor.
+    const keep = screen.getByLabelText(NAME_EDITOR_WORDS.cancel);
+    // Tab from the field to "Keep the name": focus stays in the editor.
     fireEvent.blur(input, { relatedTarget: keep });
     expect(rename).not.toHaveBeenCalled();
-    expect(screen.getByLabelText(TITLE_EDITOR_WORDS.cancel)).toBe(keep);
+    expect(screen.getByLabelText(NAME_EDITOR_WORDS.cancel)).toBe(keep);
     fireEvent.click(keep);
     expect(rename).not.toHaveBeenCalled();
     expect(screen.getByText('Q4')).toBeTruthy();
@@ -170,12 +170,12 @@ describe('SessionTitleEditor', () => {
     const rename = vi.fn(async () => undefined);
     themed(
       <>
-        <SessionTitleEditor title="Q4" rename={rename} />
+        <SessionNameEditor name="Q4" rename={rename} />
         <button type="button">elsewhere</button>
       </>,
     );
     fireEvent.click(screen.getByText('Q4'));
-    const input = screen.getByLabelText(TITLE_EDITOR_WORDS.label);
+    const input = screen.getByLabelText(NAME_EDITOR_WORDS.label);
     fireEvent.change(input, { target: { value: 'Other' } });
     await act(async () => {
       fireEvent.blur(input, { relatedTarget: screen.getByText('elsewhere') });
@@ -190,7 +190,7 @@ describe('SessionInfoPanel', () => {
       address: 'A:B',
       agent_uid: 'A',
       session_uid: 'B',
-      title: 'Invoices',
+      name: 'Invoices',
       state: 'open',
       agent: { name: 'Accountant' },
       runs_as: { uid: 'org-1', handle: 'pharmacie', name: '' },
@@ -252,12 +252,12 @@ describe('SessionInfoPanel', () => {
 });
 
 describe('SessionInfoButton', () => {
-  const infoFor = (title: string) =>
+  const infoFor = (name: string) =>
     sessionInfoOf({
       address: 'A:B',
       agent_uid: 'A',
       session_uid: 'B',
-      title,
+      name,
       state: 'open',
       agent: { name: 'Accountant' },
       runs_as: { uid: 'org-1', handle: 'pharmacie', name: '' },

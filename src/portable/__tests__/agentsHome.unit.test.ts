@@ -143,7 +143,7 @@ const raw = (over: Record<string, unknown>) => ({
   agent_uid: '01KAGENT00000000000000000A',
   agentspec_uid: 'spec-1',
   agentspec: { id: 'writer', name: 'Writer' },
-  title: 'A talk',
+  name: 'A talk',
   state: 'open',
   turn: '',
   held: null,

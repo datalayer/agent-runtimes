@@ -367,15 +367,15 @@ export {
   type StreamOptions,
 } from './sessions';
 
-// A session's information in one read, and how its title is changed.
+// A session's information in one read, and how its name is changed.
 export {
-  checkedTitle,
+  checkedName,
   creditsSaid,
   durationSaid,
   faceSaid,
   levelSaid,
   renameWayOf,
-  SESSION_TITLE_LIMIT,
+  SESSION_NAME_LIMIT,
   sessionInfoOf,
   sessionPeopleOf,
   standingSaid,

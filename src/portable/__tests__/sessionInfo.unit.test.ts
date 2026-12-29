@@ -5,16 +5,16 @@
 
 /**
  * A session's information as ai-agents answers it, said in words, its people
- * with who is in it now, and where its title is changed.
+ * with who is in it now, and where its name is changed.
  */
 
 import { describe, expect, it, vi } from 'vitest';
 import {
-  checkedTitle,
+  checkedName,
   durationSaid,
   faceSaid,
   renameWayOf,
-  SESSION_TITLE_LIMIT,
+  SESSION_NAME_LIMIT,
   sessionInfoOf,
   sessionPeopleOf,
   tokensSaid,
@@ -28,7 +28,7 @@ const answered = {
   address: ADDRESS,
   agent_uid: '01MAVTJ536ESQ995ENYBKW7ENX',
   session_uid: '01MAX83WY06HMY05DK5HVNFQJS',
-  title: 'Invoices of December',
+  name: 'Invoices of December',
   state: 'open',
   agent: {
     agentspec_uid: 'spec',
@@ -237,10 +237,10 @@ describe('renaming', () => {
     expect(renameWayOf('paused')).toBe('runtime');
   });
 
-  it('trims a title and refuses one too long', () => {
-    expect(checkedTitle('  Q4  ')).toBe('Q4');
-    expect(checkedTitle('')).toBe('');
-    expect(() => checkedTitle('x'.repeat(SESSION_TITLE_LIMIT + 1))).toThrow(
+  it('trims a name and refuses one too long', () => {
+    expect(checkedName('  Q4  ')).toBe('Q4');
+    expect(checkedName('')).toBe('');
+    expect(() => checkedName('x'.repeat(SESSION_NAME_LIMIT + 1))).toThrow(
       /at most 200/,
     );
   });
@@ -254,7 +254,7 @@ describe('renaming', () => {
         JSON.stringify({
           success: true,
           address: ADDRESS,
-          title: JSON.parse(String(init?.body)).title,
+          name: JSON.parse(String(init?.body)).name,
         }),
         { status: 200 },
       );
@@ -264,7 +264,7 @@ describe('renaming', () => {
       getAccessToken: () => 't',
       fetch,
     });
-    expect((await client.info(ADDRESS)).title).toBe('Invoices of December');
+    expect((await client.info(ADDRESS)).name).toBe('Invoices of December');
     expect(await client.rename(ADDRESS, ' Closed ')).toBe('Closed');
     const [url, init] = fetch.mock.calls[1];
     expect(String(url)).toBe(

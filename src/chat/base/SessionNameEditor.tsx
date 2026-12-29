@@ -4,16 +4,16 @@
  */
 
 /**
- * A session's title in the chat's title bar, renamed in place: its person
+ * A session's name in the chat's title bar, renamed in place: its person
  * clicks it (or the pencil beside it), types, Enter saves and Esc cancels.
- * The new title is shown at once and taken back if the rename is refused,
+ * The new name is shown at once and taken back if the rename is refused,
  * with the refusal's sentence under it; it is not edited again until the
  * rename is answered, and only the latest rename's answer is drawn. Leaving
  * the field saves, but not for its own buttons: Tab reaches "Keep the
- * title". Anybody else sees it read only: the agent's owner and the people
+ * name". Anybody else sees it read only: the agent's owner and the people
  * it is shared with join a session, and never rename it.
  *
- * @module chat/base/SessionTitleEditor
+ * @module chat/base/SessionNameEditor
  */
 
 import {
@@ -27,36 +27,36 @@ import {
 import { IconButton, Text, TextInput } from '@primer/react';
 import { CheckIcon, PencilIcon, XIcon } from '@primer/octicons-react';
 import { Box } from '@datalayer/primer-addons';
-import { SESSION_TITLE_LIMIT, checkedTitle } from '../../portable/sessionInfo';
+import { SESSION_NAME_LIMIT, checkedName } from '../../portable/sessionInfo';
 
-/** What a key does while the title is edited. */
-export function titleKeyAction(key: string): 'save' | 'cancel' | null {
+/** What a key does while the name is edited. */
+export function nameKeyAction(key: string): 'save' | 'cancel' | null {
   if (key === 'Enter') return 'save';
   if (key === 'Escape') return 'cancel';
   return null;
 }
 
 /** The words the editor says. */
-export const TITLE_EDITOR_WORDS = {
-  untitled: 'Untitled session',
+export const NAME_EDITOR_WORDS = {
+  unnamed: 'Unnamed session',
   rename: 'Rename this session',
-  save: 'Save the title',
-  cancel: 'Keep the title',
-  label: 'Session title',
+  save: 'Save the name',
+  cancel: 'Keep the name',
+  label: 'Session name',
   readOnly: 'Only the person who opened this session renames it',
 } as const;
 
-export function SessionTitleEditor({
-  title,
+export function SessionNameEditor({
+  name,
   rename,
 }: {
-  /** The session's title; `''` for none yet. */
-  title: string;
-  /** Renames it; unsaid, the title is read only. Throws the refusal's sentence. */
-  rename?: (title: string) => Promise<void>;
+  /** The session's name; `''` for none yet. */
+  name: string;
+  /** Renames it; unsaid, the name is read only. Throws the refusal's sentence. */
+  rename?: (name: string) => Promise<void>;
 }): JSX.Element {
-  const [shown, setShown] = useState(title);
-  const [draft, setDraft] = useState(title);
+  const [shown, setShown] = useState(name);
+  const [draft, setDraft] = useState(name);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [refused, setRefused] = useState('');
@@ -64,10 +64,10 @@ export function SessionTitleEditor({
   // The latest rename: an older one answered late draws nothing.
   const latest = useRef(0);
 
-  // A new title said by the host (another session, a rename elsewhere) is shown.
+  // A new name said by the host (another session, a rename elsewhere) is shown.
   useEffect(() => {
-    setShown(title);
-  }, [title]);
+    setShown(name);
+  }, [name]);
 
   useEffect(() => {
     if (editing) input.current?.select();
@@ -89,7 +89,7 @@ export function SessionTitleEditor({
     if (!rename) return;
     let next: string;
     try {
-      next = checkedTitle(draft);
+      next = checkedName(draft);
     } catch (wrong) {
       setRefused((wrong as Error).message);
       return;
@@ -118,14 +118,14 @@ export function SessionTitleEditor({
   const onBlur = (event: FocusEvent<HTMLInputElement>): void => {
     const to = event.relatedTarget as Node | null;
     const editor = event.currentTarget.closest(
-      '[data-session-title-editor="editing"]',
+      '[data-session-name-editor="editing"]',
     );
     if (to && editor?.contains(to)) return;
     void save();
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
-    const action = titleKeyAction(event.key);
+    const action = nameKeyAction(event.key);
     if (!action) return;
     event.preventDefault();
     event.stopPropagation();
@@ -139,15 +139,15 @@ export function SessionTitleEditor({
         display="inline-flex"
         alignItems="center"
         gap={1}
-        data-session-title-editor="editing"
+        data-session-name-editor="editing"
       >
         <TextInput
           ref={input}
           size="small"
           value={draft}
-          maxLength={SESSION_TITLE_LIMIT}
-          aria-label={TITLE_EDITOR_WORDS.label}
-          placeholder={TITLE_EDITOR_WORDS.untitled}
+          maxLength={SESSION_NAME_LIMIT}
+          aria-label={NAME_EDITOR_WORDS.label}
+          placeholder={NAME_EDITOR_WORDS.unnamed}
           onChange={event => setDraft(event.target.value)}
           onKeyDown={onKeyDown}
           onBlur={onBlur}
@@ -157,7 +157,7 @@ export function SessionTitleEditor({
           size="small"
           variant="invisible"
           icon={CheckIcon}
-          aria-label={TITLE_EDITOR_WORDS.save}
+          aria-label={NAME_EDITOR_WORDS.save}
           onMouseDown={event => event.preventDefault()}
           onClick={() => void save()}
         />
@@ -165,7 +165,7 @@ export function SessionTitleEditor({
           size="small"
           variant="invisible"
           icon={XIcon}
-          aria-label={TITLE_EDITOR_WORDS.cancel}
+          aria-label={NAME_EDITOR_WORDS.cancel}
           onMouseDown={event => event.preventDefault()}
           onClick={cancel}
         />
@@ -179,7 +179,7 @@ export function SessionTitleEditor({
       flexDirection="column"
       minWidth={0}
       maxWidth={260}
-      data-session-title-editor={rename ? 'renamable' : 'read-only'}
+      data-session-name-editor={rename ? 'renamable' : 'read-only'}
     >
       <Box display="inline-flex" alignItems="center" gap={1} minWidth={0}>
         <Text
@@ -188,8 +188,8 @@ export function SessionTitleEditor({
           disabled={rename ? saving : undefined}
           title={
             rename
-              ? TITLE_EDITOR_WORDS.rename
-              : shown || TITLE_EDITOR_WORDS.untitled
+              ? NAME_EDITOR_WORDS.rename
+              : shown || NAME_EDITOR_WORDS.unnamed
           }
           aria-busy={saving || undefined}
           sx={{
@@ -212,14 +212,14 @@ export function SessionTitleEditor({
               : undefined,
           }}
         >
-          {shown || TITLE_EDITOR_WORDS.untitled}
+          {shown || NAME_EDITOR_WORDS.unnamed}
         </Text>
         {rename ? (
           <IconButton
             size="small"
             variant="invisible"
             icon={PencilIcon}
-            aria-label={TITLE_EDITOR_WORDS.rename}
+            aria-label={NAME_EDITOR_WORDS.rename}
             onClick={start}
             disabled={saving}
             sx={{ color: 'fg.muted' }}
