@@ -28,7 +28,7 @@ import json
 import logging
 from typing import Any, AsyncIterator, Callable, Dict, Mapping, Optional
 
-from agent_runtimes.nexus.contract import AGENT, WORKING_OP, agent_said_by
+from agent_runtimes.nexus.contract import AGENT, MENTION_OP, WORKING_OP, agent_said_by
 
 logger = logging.getLogger(__name__)
 
@@ -251,11 +251,14 @@ async def listen(
     """Each said op's body of a session, from now on, as the runtime tells
     everybody connected to it; who is in it (`sessions.presence`), as
     ``{presence: [...], replayed: bool}``; and an agent at work on a
-    mention, as ``{agent_working: AgentWorking | None, uid, replayed}``.
+    mention, as ``{agent_working: AgentWorking | None, uid, replayed}``;
+    and a mention handed to an attached agent (`nexus.contract.MENTION_OP`),
+    as ``{nexus_mention: AttachedMention, replayed}``: whom it is for is
+    the reader's to check.
 
     The socket's hello replays what it keeps: those, numbered up to its
     welcome's ``seq``, are what was said before and are passed over — but
-    the presence and the working ops among them are yielded, ``replayed``,
+    the presence, the working ops and the mentions among them are yielded, ``replayed``,
     so the reader knows who is there, and which agent works, when it comes
     (the last one replayed is the truth). A
     reader too slow is closed (4429) and goes on from its last op.
@@ -276,8 +279,8 @@ async def listen(
     Yields
     ------
     dict
-        ``{said, by}``, ``{presence, replayed}``, or
-        ``{agent_working, uid, replayed}``.
+        ``{said, by}``, ``{presence, replayed}``,
+        ``{agent_working, uid, replayed}``, or ``{nexus_mention, replayed}``.
 
     Raises
     ------
@@ -329,6 +332,13 @@ async def listen(
                         since = max(since, seq)
                         yield {
                             PRESENCE_KEY: body[PRESENCE_KEY],
+                            "replayed": seq <= welcomed,
+                        }
+                        continue
+                    if isinstance(body.get(MENTION_OP), dict):
+                        since = max(since, seq)
+                        yield {
+                            MENTION_OP: body[MENTION_OP],
                             "replayed": seq <= welcomed,
                         }
                         continue

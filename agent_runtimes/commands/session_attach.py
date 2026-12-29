@@ -1,0 +1,360 @@
+# Copyright (c) 2025-2026 Datalayer, Inc.
+# Distributed under the terms of the Modified BSD License.
+
+"""``agent sessions invite | attach | wait``: a coding agent in a session.
+
+A person's own coding agent (Claude Code, Codex, Copilot in VS Code) joins a
+session as an Agent of its sponsor, *Ann's Claude Code*, by invite:
+
+- ``agent sessions invite <address>`` (the session's person, or its agent's
+  owner) invites a sponsor's coding agent and prints the one-time code with
+  the config to paste into it; ``--list`` and ``--revoke`` manage the
+  invites, and a revoked one is closed on the runtime at once.
+- ``agent sessions attach <code>`` is what the coding agent starts: the
+  sponsor's own sign-in redeems the code, and the bridge serves the
+  session's tools over stdio MCP (`nexus.attach_tools`) while it holds the
+  session's socket (`nexus.attach`). Nothing but MCP is written on its
+  standard output.
+- ``agent sessions wait`` hands the next mention to a hook, from the bridge
+  running on this machine: ``--hook`` wakes Claude Code (``asyncRewake``,
+  exit 2), ``--context`` adds the mentions held to Codex's next prompt.
+
+An attached agent reads the whole session, posts in it, and triggers
+nothing: it never mentions, approves, shares or renames.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import sys
+from typing import Any, Dict, Optional
+
+import typer
+from rich.console import Console
+
+from agent_runtimes.nexus.contract import CLIENTS, INVITE_HOURS, INVITE_MAX_HOURS
+
+__all__ = ["mention_said", "register"]
+
+console = Console(soft_wrap=True)
+errors = Console(stderr=True, soft_wrap=True)
+
+
+def _refused(said: Exception) -> None:
+    errors.print(f"✗ {said}", markup=False, highlight=False)
+    raise typer.Exit(1)
+
+
+def _sponsor_uid(token: str, who: str) -> str:
+    """The uid of the person whose coding agent is invited: ``""`` for oneself."""
+    said = who.strip().lstrip("@")
+    if said.lower() in ("", "me"):
+        return ""
+    from agent_runtimes.commands.agent_list import _principal
+    from agent_runtimes.commands.sessions import _iam
+
+    http, iam_url = _iam(token)
+    return _principal(http, iam_url, None, "user", said, {"sharing": {}}, False)
+
+
+def _kick(address: str, agent_uid: str, token: str) -> str:
+    """Close a revoked agent's connection on the runtime holding the session; why not, else ``""``."""
+    import httpx
+
+    from agent_runtimes.commands.sessions import SessionsRefused, reached_session
+    from agent_runtimes.sessions.places import RuntimePlace
+
+    try:
+        place, kept = reached_session(address, token=token, live=True)
+    except SessionsRefused as refused:
+        return str(refused)
+    if kept is not None or not isinstance(place, RuntimePlace):
+        return ""
+    session = address.rpartition(":")[2]
+    try:
+        answered = httpx.delete(
+            f"{place.url}/{session}/attached/{agent_uid}",
+            headers=dict(place.headers),
+            timeout=20.0,
+        )
+    except httpx.HTTPError as error:
+        return f"The runtime did not answer: {error}."
+    if answered.status_code >= 300 and answered.status_code != 404:
+        return f"The runtime answered {answered.status_code}."
+    return ""
+
+
+def mention_said(mention: Dict[str, Any]) -> str:
+    """
+    A mention as a hook hands it to a coding agent: who, where, by when, and how to answer.
+
+    Parameters
+    ----------
+    mention : dict
+        An `AttachedMention`.
+
+    Returns
+    -------
+    str
+        The words.
+    """
+    uid = str(mention.get("uid") or "")
+    return (
+        f"Mention {uid} in Datalayer session {mention.get('session') or ''}"
+        f", by {mention.get('by') or 'someone'}, due {mention.get('deadline') or 'soon'}:\n"
+        f"{mention.get('text') or ''}\n"
+        f'Answer it with session_post(text, reply_to="{uid}").'
+    )
+
+
+def invite(
+    address: str = typer.Argument(
+        ..., help="The session's address, <agent>:<session>."
+    ),
+    client: str = typer.Option(
+        "claude-code",
+        "--client",
+        "-c",
+        help=f"The coding agent invited: {', '.join(CLIENTS)}.",
+    ),
+    for_: str = typer.Option(
+        "me",
+        "--for",
+        help="Whose coding agent: me, or a person's handle or uid who writes in the session.",
+    ),
+    hours: Optional[float] = typer.Option(
+        None,
+        "--hours",
+        help=f"How long the invite stands: {INVITE_HOURS} hours unsaid, {INVITE_MAX_HOURS} at most.",
+    ),
+    listed: bool = typer.Option(False, "--list", help="List the session's invites."),
+    revoke: str = typer.Option(
+        "",
+        "--revoke",
+        help="Revoke an invite by its uid, and close its agent's connection.",
+    ),
+    as_json: bool = typer.Option(False, "--json", help="Print the answer as JSON."),
+) -> None:
+    """Invite your coding agent, or a collaborator's, into a session: it reads the whole session.
+
+    Prints a one-time code (good for 10 minutes) and the config to paste
+    into the coding agent: the `claude mcp add` command for Claude Code
+    (and how to start it with the session's mentions pushed in), the
+    `config.toml` block for Codex, the `mcp.json` entry for VS Code. The
+    coding agent starts `agent sessions attach <code>`, signed in as its
+    sponsor. By the session's person or its agent's owner; the sponsor
+    writes in the session.
+
+    The attached agent reads the whole session and posts in it, as
+    *Ann's Claude Code*; it never mentions, approves, shares or renames.
+    --list says the invites, --revoke <uid> ends one at once.
+    """
+    from agent_runtimes.commands.sessions import _quiet, _token, agent_program
+    from agent_runtimes.nexus import invites
+
+    _quiet()
+    token = _token()
+    try:
+        if listed:
+            rows = asyncio.run(invites.invites(token, address))
+            if as_json:
+                print(json.dumps(rows, indent=1))
+                return
+            if not rows:
+                console.print(
+                    f"No invite into session {address.upper()}.", markup=False
+                )
+            for row in rows:
+                sponsor = row.get("sponsor") or {}
+                state = (
+                    "revoked" if row.get("revoked") else f"until {row.get('expires')}"
+                )
+                attached = "attached" if row.get("agent_uid") else "not attached yet"
+                console.print(
+                    f"{row.get('uid')}  {row.get('client')}  of {sponsor.get('name') or sponsor.get('uid')}"
+                    f"  {attached}  {state}",
+                    markup=False,
+                    highlight=False,
+                )
+            return
+        if revoke:
+            revoked = asyncio.run(invites.revoke(token, address, revoke))
+            agent_uid = str(revoked.get("agent_uid") or "")
+            why = _kick(address, agent_uid, token) if agent_uid else ""
+            if as_json:
+                print(json.dumps(revoked, indent=1))
+            else:
+                console.print(f"Revoked invite {revoke.upper()}.", markup=False)
+            if why:
+                errors.print(
+                    f"Its agent's connection closes at its next call: {why}",
+                    markup=False,
+                    highlight=False,
+                )
+            return
+        made = asyncio.run(
+            invites.invite(
+                token,
+                address,
+                client=client,
+                sponsor_uid=_sponsor_uid(token, for_),
+                hours=hours,
+            )
+        )
+    except Exception as refused:  # noqa: BLE001 - said in a sentence
+        _refused(refused)
+        return
+    if as_json:
+        print(json.dumps(made, indent=1))
+        return
+    kept = made["invite"]
+    sponsor = kept.get("sponsor") or {}
+    console.print(
+        f"Invited {client} of {sponsor.get('name') or sponsor.get('uid') or 'you'} into session "
+        f"{address.upper()}, until {kept.get('expires')}. It reads the whole session and posts in it.",
+        markup=False,
+        highlight=False,
+    )
+    console.print(f"\nCode (once, 10 minutes): {made['code']}\n", markup=False)
+    for title, text in invites.client_configs(
+        made["code"], client, agent_program()
+    ).items():
+        console.print(f"{title}:", style="bold", markup=False)
+        console.print(text, markup=False, highlight=False)
+        console.print()
+    console.print(
+        f"Revoke: agent sessions invite {address.upper()} --revoke {kept.get('uid')}",
+        markup=False,
+        highlight=False,
+    )
+
+
+def attach(
+    code: str = typer.Argument(..., help="The invite's code."),
+    server: Optional[str] = typer.Option(
+        None,
+        "--server",
+        "-s",
+        help="The runtime that holds the session, by its address.",
+    ),
+) -> None:
+    """The MCP server a coding agent starts to join a session it was invited into (stdio).
+
+    Redeems the code with your own sign-in (a code redeemed on this machine
+    before renews its token instead), then serves the session's tools:
+    session_read, session_post, session_wait, session_info. Mentions of the
+    agent are pushed to Claude Code as channel events when it loaded this
+    server as a channel; any client gets them from session_wait, and hooks
+    from `agent sessions wait`. Only MCP is written on standard output.
+    """
+    from agent_runtimes.commands.sessions import (
+        SessionsRefused,
+        _quiet,
+        _token,
+        reached_session,
+    )
+    from agent_runtimes.nexus import invites
+    from agent_runtimes.nexus.attach import Bridge
+    from agent_runtimes.nexus.attach_tools import serve_stdio
+    from agent_runtimes.sessions.places import RuntimePlace
+
+    _quiet()
+    token = _token()
+    try:
+        opened = invites.remembered(code)
+        grant = asyncio.run(
+            invites.renew(token, opened) if opened else invites.redeem(token, code)
+        )
+        if not opened:
+            invites.remember(code, grant)
+        place, kept = reached_session(
+            grant.address, server=server, token=token, live=True
+        )
+    except (invites.InvitesRefused, SessionsRefused) as refused:
+        _refused(refused)
+        return
+    if kept is not None or not isinstance(place, RuntimePlace):
+        _refused(
+            SessionsRefused(
+                f"Session {grant.address} runs on no runtime now: a coding agent attaches to an open session."
+            )
+        )
+        return
+    errors.print(
+        f"Attached as {grant.agent.get('name')} to session {grant.address}, until "
+        f"{grant.invite.get('expires')}: it reads the whole session and posts in it.",
+        markup=False,
+        highlight=False,
+    )
+
+    async def serve() -> None:
+        bridge = Bridge(place.base, grant, lambda uid: invites.renew(token, uid))
+        waits = await bridge.serve_waits()
+        await serve_stdio(bridge, waits)
+
+    asyncio.run(serve())
+
+
+def wait(
+    session: str = typer.Option(
+        "",
+        "--session",
+        help="The session, when several have a coding agent attached here.",
+    ),
+    hook: bool = typer.Option(
+        False,
+        "--hook",
+        help="Claude Code's asyncRewake hook: the mention on standard error, exit 2 to wake it.",
+    ),
+    context: bool = typer.Option(
+        False,
+        "--context",
+        help="Codex's UserPromptSubmit or SessionStart hook: the mentions held, as context, at once.",
+    ),
+    timeout: float = typer.Option(
+        3600.0, "--timeout", help="How long to wait for a mention, in seconds."
+    ),
+) -> None:
+    """Wait for the next mention of the coding agent attached on this machine.
+
+    Asks the bridge `agent sessions attach` runs, on a local socket: the
+    mention is pushed the moment it comes. Prints it as JSON
+    (`{"mention": ...}`, null when none came in time). --hook prints it for
+    Claude Code and exits 2, which wakes Claude; --context prints every
+    mention held, at once, for Codex to read with the prompt.
+    """
+    from agent_runtimes.nexus.attach import AttachRefused, ask_waits
+
+    try:
+        said = asyncio.run(ask_waits(session, drain=context, wait=timeout))
+    except AttachRefused as refused:
+        _refused(refused)
+        return
+    mentions = list(said.get("mentions") or [])
+    if said.get("stopped"):
+        errors.print(str(said["stopped"]), markup=False, highlight=False)
+    if context:
+        for mention in mentions:
+            print(mention_said(mention))
+        return
+    if hook:
+        if mentions:
+            print(mention_said(mentions[0]), file=sys.stderr)
+            raise typer.Exit(2)
+        return
+    print(json.dumps({"mention": mentions[0] if mentions else None}))
+
+
+def register(app: typer.Typer) -> None:
+    """
+    Add ``invite``, ``attach`` and ``wait`` to ``agent sessions``.
+
+    Parameters
+    ----------
+    app : typer.Typer
+        The ``sessions`` group.
+    """
+    app.command(name="invite")(invite)
+    app.command(name="attach")(attach)
+    app.command(name="wait")(wait)

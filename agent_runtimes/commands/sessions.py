@@ -2718,6 +2718,11 @@ from agent_runtimes.commands.session_channels import (  # noqa: E402
 
 app.add_typer(_channels_app)
 
+# A coding agent in a session: `agent sessions invite | attach | wait`.
+from agent_runtimes.commands.session_attach import register as _attach  # noqa: E402
+
+_attach(app)
+
 
 __all__ = [
     "SessionsRefused",
