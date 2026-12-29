@@ -4,7 +4,8 @@
 """`/info`, `/rename` and `/sharing` in a chat: one read of ai-agents draws a session's
 information; a rename goes to the runtime that holds it; whom a session is shared with is listed
 from that read, and changed, by who may share it, with one write naming only the agent's
-collaborators."""
+collaborators.
+"""
 
 from __future__ import annotations
 
@@ -35,20 +36,51 @@ def _info(**more: Any) -> Dict[str, Any]:
         "agent": {"spec_id": "desk", "name": "Desk", "slug": "desk", "always_on": True},
         "runs_as": _face("acme"),
         "person": _face("bob"),
-        "you": {"standing": "person", "level": "execute", "may_share": True, "may_rename": True},
+        "you": {
+            "standing": "person",
+            "level": "execute",
+            "may_share": True,
+            "may_rename": True,
+        },
         "opened_at": "2026-12-01T10:00:00Z",
         "last_activity_at": "2026-12-01T12:05:00Z",
         "ended_at": "",
         "duration_seconds": 7500,
         "turns": 4,
-        "usage": {"input_tokens": 12000, "output_tokens": 340, "reasoning_tokens": 70, "total_tokens": 12340,
-                  "requests": 4, "tool_calls": 2},
+        "usage": {
+            "input_tokens": 12000,
+            "output_tokens": 340,
+            "reasoning_tokens": 70,
+            "total_tokens": 12340,
+            "requests": 4,
+            "tool_calls": 2,
+        },
         "credits": 1.25,
-        "runtime": {"uid": "01JRUN", "engine": "datalayer", "environment": "ai-agents-env", "image": "registry/ai:1"},
-        "sharing": {"audience": "shared", "shared_by": _face("bob"),
-                    "with": [_face("carol", kind="user", level="execute"), _face("viv", kind="user", level="view")]},
-        "collaborators": [_face("carol", kind="user", level="execute"), _face("erin", kind="user", level="execute"),
-                          {"uid": "team-1", "kind": "team", "level": "execute", "handle": "", "name": ""}],
+        "runtime": {
+            "uid": "01JRUN",
+            "engine": "datalayer",
+            "environment": "ai-agents-env",
+            "image": "registry/ai:1",
+        },
+        "sharing": {
+            "audience": "shared",
+            "shared_by": _face("bob"),
+            "with": [
+                _face("carol", kind="user", level="execute"),
+                _face("viv", kind="user", level="view"),
+            ],
+        },
+        "collaborators": [
+            _face("carol", kind="user", level="execute"),
+            _face("erin", kind="user", level="execute"),
+            {
+                "uid": "team-1",
+                "kind": "team",
+                "level": "execute",
+                "handle": "",
+                "name": "",
+            },
+        ],
         **more,
     }
 
@@ -65,7 +97,7 @@ class Tux:
 
 @pytest.fixture
 def ai_agents(monkeypatch):
-    """ai-agents as the chat reads it: every read and write counted."""
+    """Stand in for ai-agents as the chat reads it: every read and write counted."""
     state = {"info": _info(), "reads": 0, "writes": []}
 
     async def session_info(token, address):
@@ -77,7 +109,10 @@ def ai_agents(monkeypatch):
         return {"success": True}
 
     async def present_now(tux):
-        return [{"uid": "carol", "role": "collaborator"}, {"uid": "helper", "kind": "agent", "name": "Helper"}], ""
+        return [
+            {"uid": "carol", "role": "collaborator"},
+            {"uid": "helper", "kind": "agent", "name": "Helper"},
+        ], ""
 
     monkeypatch.setattr(cloud_sessions, "session_info", session_info)
     monkeypatch.setattr(cloud_sessions, "session_sharing", session_sharing)
@@ -88,10 +123,23 @@ def ai_agents(monkeypatch):
 
 
 def test_the_words_of_durations_tokens_and_people():
-    assert [said.duration_said(s) for s in (None, 45, 720, 7500, 90000)] == ["—", "45s", "12m", "2h 05m", "1d 1h"]
-    assert [said.tokens_said(n) for n in (980, 12340, 4_210_000)] == ["980", "12.3k", "4.21M"]
+    assert [said.duration_said(s) for s in (None, 45, 720, 7500, 90000)] == [
+        "—",
+        "45s",
+        "12m",
+        "2h 05m",
+        "1d 1h",
+    ]
+    assert [said.tokens_said(n) for n in (980, 12340, 4_210_000)] == [
+        "980",
+        "12.3k",
+        "4.21M",
+    ]
     assert said.face_said(_face("ada")) == "Ada (@ada)"
-    assert said.face_said({"uid": "team-1", "handle": "", "name": ""}, "team") == "team team-1"
+    assert (
+        said.face_said({"uid": "team-1", "handle": "", "name": ""}, "team")
+        == "team team-1"
+    )
     assert said.when_said("2026-12-01T10:00:00Z") == "2026-12-01 10:00 UTC"
 
 
@@ -100,14 +148,40 @@ def test_info_draws_one_panel_from_one_read_the_connected_ones_lit(ai_agents):
     asyncio.run(said.info(tux))
     drawn = tux.out.getvalue()
     assert ai_agents["reads"] == 1 and not tux.failed
-    for words in (ADDRESS, "Orders", "Desk", "@desk", "always on", "Acme (@acme)", "2h 05m", "12.3k",
-                  "in 12.0k", "reasoning 70", "1.25", "01JRUN", "ai-agents-env", "registry/ai:1",
-                  "Carol (@carol)", "Shared with", "Collaborator, not shared", "Helper"):
+    for words in (
+        ADDRESS,
+        "Orders",
+        "Desk",
+        "@desk",
+        "always on",
+        "Acme (@acme)",
+        "2h 05m",
+        "12.3k",
+        "in 12.0k",
+        "reasoning 70",
+        "1.25",
+        "01JRUN",
+        "ai-agents-env",
+        "registry/ai:1",
+        "Carol (@carol)",
+        "Shared with",
+        "Collaborator, not shared",
+        "Helper",
+    ):
         assert words in drawn, words
-    people = said.people_of(ai_agents["info"], [{"uid": "carol"}, {"uid": "helper", "kind": "agent", "name": "Helper"}])
-    assert [(one["uid"], one["role"], one["permission"], one["present"]) for one in people] == [
-        ("bob", "person", "write", False), ("carol", "shared", "write", True), ("viv", "shared", "read", False),
-        ("erin", "collaborator", "—", False), ("team-1", "collaborator", "—", False), ("helper", "connected", "—", True),
+    people = said.people_of(
+        ai_agents["info"],
+        [{"uid": "carol"}, {"uid": "helper", "kind": "agent", "name": "Helper"}],
+    )
+    assert [
+        (one["uid"], one["role"], one["permission"], one["present"]) for one in people
+    ] == [
+        ("bob", "person", "write", False),
+        ("carol", "shared", "write", True),
+        ("viv", "shared", "read", False),
+        ("erin", "collaborator", "—", False),
+        ("team-1", "collaborator", "—", False),
+        ("helper", "connected", "—", True),
     ]
 
 
@@ -123,13 +197,23 @@ def test_rename_goes_to_the_runtime_and_the_terminal_says_the_new_title(monkeypa
         return Answer()
 
     monkeypatch.setattr(sessions_shared, "ask", ask)
-    monkeypatch.setattr(sessions_shared, "current_uid", lambda tux: "01M8NTK3FQCP9VVBF92A2ZXVAH")
+    monkeypatch.setattr(
+        sessions_shared, "current_uid", lambda tux: "01M8NTK3FQCP9VVBF92A2ZXVAH"
+    )
     tux = Tux()
     asyncio.run(said.rename(tux, "  Orders,   answered "))
-    assert asked == [("PUT", "/01M8NTK3FQCP9VVBF92A2ZXVAH", {"title": "Orders, answered"})]
-    assert tux.session_title == "Orders, answered" and f"Renamed {ADDRESS}: Orders, answered" in tux.out.getvalue()
+    assert asked == [
+        ("PUT", "/01M8NTK3FQCP9VVBF92A2ZXVAH", {"title": "Orders, answered"})
+    ]
+    assert (
+        tux.session_title == "Orders, answered"
+        and f"Renamed {ADDRESS}: Orders, answered" in tux.out.getvalue()
+    )
     asyncio.run(said.rename(tux, "x" * 201))
-    assert tux.failed == ["A session's title is at most 200 characters, not 201."] and len(asked) == 1
+    assert (
+        tux.failed == ["A session's title is at most 200 characters, not 201."]
+        and len(asked) == 1
+    )
 
 
 def test_sharing_lists_who_with_role_and_permission_from_one_read(ai_agents):
@@ -137,11 +221,18 @@ def test_sharing_lists_who_with_role_and_permission_from_one_read(ai_agents):
     asyncio.run(said.sharing(tux, ""))
     drawn = tux.out.getvalue()
     assert ai_agents["reads"] == 1 and ai_agents["writes"] == []
-    assert "Bob (@bob)" in drawn and "Opened it" in drawn and "Viv (@viv)" in drawn and "read" in drawn
+    assert (
+        "Bob (@bob)" in drawn
+        and "Opened it" in drawn
+        and "Viv (@viv)" in drawn
+        and "read" in drawn
+    )
     assert "May be shared with: Erin (@erin), team team-1." in drawn
 
 
-def test_sharing_adds_and_removes_a_collaborator_in_one_write_of_the_whole_sharing(ai_agents):
+def test_sharing_adds_and_removes_a_collaborator_in_one_write_of_the_whole_sharing(
+    ai_agents,
+):
     tux = Tux()
     asyncio.run(said.sharing(tux, "add @erin read"))
     (document,) = ai_agents["writes"]
@@ -161,8 +252,15 @@ def test_sharing_refuses_in_a_sentence_and_writes_nothing(ai_agents):
     asyncio.run(said.sharing(tux, "remove erin"))
     asyncio.run(said.sharing(tux, "add carol admin"))
     asyncio.run(said.sharing(tux, "share carol"))
-    ai_agents["info"] = _info(you={"standing": "shared", "level": "view", "may_share": False, "may_rename": False},
-                              collaborators=[])
+    ai_agents["info"] = _info(
+        you={
+            "standing": "shared",
+            "level": "view",
+            "may_share": False,
+            "may_rename": False,
+        },
+        collaborators=[],
+    )
     asyncio.run(said.sharing(tux, "add erin"))
     assert ai_agents["writes"] == []
     assert tux.failed == [

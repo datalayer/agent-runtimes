@@ -14,7 +14,7 @@ from __future__ import annotations
 import asyncio
 import io
 import json
-from typing import Any, Dict, List
+from typing import Any, Dict, List, cast
 
 import yaml
 from rich.console import Console
@@ -22,7 +22,7 @@ from rich.console import Console
 from agent_runtimes.chat.output import dump_turn
 from agent_runtimes.chat.welcome import SessionRoster
 from agent_runtimes.commands.sessions import said_turns, turn_lines
-from agent_runtimes.nexus.contract import agent_author
+from agent_runtimes.nexus.contract import Mentionable, agent_author
 from agent_runtimes.sessions.said import (
     lead_of,
     listen,
@@ -192,8 +192,12 @@ def test_the_head_lists_people_and_agents_present_ones_bright() -> None:
     roster.heard(
         {"agent_working": {"uid": "01JWRITER", "name": "Writer", "emoji": "✍️"}}
     )
+    # Only what the roster reads of a mentionable agent.
     roster.mentionable = [
-        {"agent_uid": AGENT_UID, "name": "Researcher", "mention": "researcher"}
+        cast(
+            Mentionable,
+            {"agent_uid": AGENT_UID, "name": "Researcher", "mention": "researcher"},
+        )
     ]
     said = [(m["said"], m["present"], m["you"], m["working"]) for m in roster.members()]
     assert said == [

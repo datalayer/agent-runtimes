@@ -74,7 +74,7 @@ def _line(event: str, agent_uid: str, **said: Any) -> bytes:
 
 
 class FakeAiAgents:
-    """ai-agents' NEXUS routes: who Bob may mention, and the mentions run."""
+    """The NEXUS routes of ai-agents: who Bob may mention, and the mentions run."""
 
     def __init__(self) -> None:
         self.listed: List[Tuple[str, str]] = []

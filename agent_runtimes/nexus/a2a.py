@@ -173,7 +173,8 @@ async def _turn(
     context_id: str,
 ) -> Any:
     """The turn's AG-UI stream: the session ``context_id`` names continued,
-    else a new one opened under S. `HTTPException` when it is refused."""
+    else a new one opened under S. `HTTPException` when it is refused.
+    """
     from agent_runtimes.agents.sessions import SessionRefused, session_app
     from agent_runtimes.nexus.relay import RELAYED
     from agent_runtimes.routes.agentspecs import (
@@ -365,8 +366,16 @@ def _sse(request_id: Any, result: Dict[str, Any]) -> str:
 
 
 async def _streamed(request_id: Any, streamed: Any) -> AsyncIterator[str]:
-    """``message/stream``: the task ``working`` once its session is open,
-    then its answer and its final status."""
+    """
+    Stream ``message/stream``: the task ``working`` once its session is open.
+
+    Then its answer and its final status.
+
+    Yields
+    ------
+    str
+        Each event, as a server-sent event's data.
+    """
     read = _Read()
     told = False
     async for event in _events(streamed):

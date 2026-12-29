@@ -2,7 +2,8 @@
 # Distributed under the terms of the Modified BSD License.
 
 """Slash command: /sharing - whom this session is shared with; add or remove one of the agent's
-collaborators (`chat.session_commands`)."""
+collaborators (`chat.session_commands`).
+"""
 
 from __future__ import annotations
 

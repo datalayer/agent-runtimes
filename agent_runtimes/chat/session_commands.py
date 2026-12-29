@@ -27,7 +27,17 @@ sentence. One read lists it; a change is that read and one write.
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Dict,
+    Iterable,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Tuple,
+)
 
 from rich.console import Group
 from rich.panel import Panel
@@ -51,11 +61,11 @@ STANDING_WORDS = {
     "shared": "shared with you",
 }
 
-NOT_YOURS_TO_SHARE = (
-    "Only the person who opened this session and the agent's owner say whom it is shared with."
-)
+NOT_YOURS_TO_SHARE = "Only the person who opened this session and the agent's owner say whom it is shared with."
 NOT_YOURS_TO_RENAME = "Only the person who opened this session renames it."
-SHARING_USAGE = "  /sharing · /sharing add <handle> [read|write] · /sharing remove <handle>"
+SHARING_USAGE = (
+    "  /sharing · /sharing add <handle> [read|write] · /sharing remove <handle>"
+)
 
 
 class SessionCommandRefused(Exception):
@@ -135,12 +145,15 @@ def people_of(
     """Everybody a session names, once each, with their role, permission and whether they are
     connected now: its person, then whom it is shared with, then the agent's other collaborators
     (for whoever says its sharing), then whoever is connected and named nowhere else (an agent
-    taking part)."""
+    taking part).
+    """
     here = {str(one.get("uid") or "") for one in present or []}
     rows: List[Dict[str, Any]] = []
     seen: set = set()
 
-    def add(face: Optional[Mapping[str, Any]], kind: str, role: str, level: str) -> None:
+    def add(
+        face: Optional[Mapping[str, Any]], kind: str, role: str, level: str
+    ) -> None:
         uid = str((face or {}).get("uid") or "")
         if not uid or (kind, uid) in seen:
             return
@@ -165,8 +178,17 @@ def people_of(
     from agent_runtimes.sessions.presence import who_of
 
     for one in present or []:
-        kind = "agent" if str(one.get("kind") or one.get("role") or "") == "agent" else "user"
-        add({"uid": one.get("uid"), "handle": "", "name": who_of(one)}, kind, "connected", "")
+        kind = (
+            "agent"
+            if str(one.get("kind") or one.get("role") or "") == "agent"
+            else "user"
+        )
+        add(
+            {"uid": one.get("uid"), "handle": "", "name": who_of(one)},
+            kind,
+            "connected",
+            "",
+        )
     return rows
 
 
@@ -195,13 +217,20 @@ def info_panel(
     runtime = info.get("runtime") or {}
     title = str(info.get("title") or "").strip()
     facts.add_row("Address", Text(str(info.get("address") or ""), style="bold"))
-    facts.add_row("Title", Text(title or "Untitled session", style="" if title else "dim italic"))
+    facts.add_row(
+        "Title", Text(title or "Untitled session", style="" if title else "dim italic")
+    )
     facts.add_row(
         "Agent",
         " · ".join(
             part
             for part in (
-                str(agent.get("name") or agent.get("spec_id") or info.get("agent_uid") or ""),
+                str(
+                    agent.get("name")
+                    or agent.get("spec_id")
+                    or info.get("agent_uid")
+                    or ""
+                ),
                 f"@{agent['slug']}" if agent.get("slug") else "",
                 "always on" if agent.get("always_on") else "",
             )
@@ -303,7 +332,7 @@ def _address(tux: "CliTux") -> str:
 
 
 async def read_info(tux: "CliTux") -> Dict[str, Any]:
-    """This session's information, at ai-agents."""
+    """Read this session's information, at ai-agents."""
     from agent_runtimes.agent.cloud_sessions import CloudSessionsRefused, session_info
 
     address = _address(tux)
@@ -341,7 +370,12 @@ def checked_title(said: str) -> str:
 
 async def rename(tux: "CliTux", argv: str = "") -> None:
     """Rename this session on the runtime that holds it; the terminal's title says it at once."""
-    from .commands.sessions_shared import NOT_A_SESSION, ask, current_address, current_uid
+    from .commands.sessions_shared import (
+        NOT_A_SESSION,
+        ask,
+        current_address,
+        current_uid,
+    )
 
     try:
         title = checked_title(argv)
@@ -350,7 +384,9 @@ async def rename(tux: "CliTux", argv: str = "") -> None:
             raise SessionCommandRefused(NOT_A_SESSION)
         try:
             renamed = (
-                await asyncio.to_thread(ask, tux, "PUT", f"/{uid}", json={"title": title})
+                await asyncio.to_thread(
+                    ask, tux, "PUT", f"/{uid}", json={"title": title}
+                )
             ).json()
         except (RuntimeError, OSError) as refused:
             raise SessionCommandRefused(str(refused)) from None
@@ -391,13 +427,17 @@ def sharing_words(argv: str) -> Tuple[str, str, str]:
 
 def principal_named(info: Mapping[str, Any], who: str) -> Dict[str, Any]:
     """Whom ``who`` names among the agent's collaborators and those it is shared with — by handle
-    (with or without ``@``) or uid: nobody else may be named, so nobody else is looked up."""
+    (with or without ``@``) or uid: nobody else may be named, so nobody else is looked up.
+    """
     wanted = who.lstrip("@").lower()
     candidates = list((info.get("sharing") or {}).get("with") or []) + list(
         info.get("collaborators") or []
     )
     for one in candidates:
-        if wanted in (str(one.get("handle") or "").lower(), str(one.get("uid") or "").lower()):
+        if wanted in (
+            str(one.get("handle") or "").lower(),
+            str(one.get("uid") or "").lower(),
+        ):
             return dict(one)
     raise SessionCommandRefused(
         f"{who} is no collaborator of this agent: a session is shared within whom its owner "
@@ -411,7 +451,8 @@ def sharing_with(
     permission: str = "",
 ) -> Dict[str, Any]:
     """The whole sharing to say: whom it is shared with now, ``principal`` at ``permission`` (one
-    level each: named again, they move), or without them when ``permission`` is ``""``."""
+    level each: named again, they move), or without them when ``permission`` is ``""``.
+    """
     kinds = {"user": "userUids", "team": "teamUids", "organization": "organizationUids"}
     access: Dict[str, Dict[str, List[str]]] = {
         level: {kind: [] for kind in kinds.values()} for level in PERMISSIONS.values()
@@ -454,7 +495,10 @@ def sharing_table(info: Mapping[str, Any]) -> Table:
 
 async def sharing(tux: "CliTux", argv: str = "") -> None:
     """List whom this session is shared with, or add or remove one of the agent's collaborators."""
-    from agent_runtimes.agent.cloud_sessions import CloudSessionsRefused, session_sharing
+    from agent_runtimes.agent.cloud_sessions import (
+        CloudSessionsRefused,
+        session_sharing,
+    )
 
     try:
         verb, who, permission = sharing_words(argv)
@@ -464,7 +508,9 @@ async def sharing(tux: "CliTux", argv: str = "") -> None:
                 raise SessionCommandRefused(NOT_YOURS_TO_SHARE)
             principal = principal_named(said, who)
             shared = (said.get("sharing") or {}).get("with") or []
-            document = sharing_with(shared, principal, permission if verb == "add" else "")
+            document = sharing_with(
+                shared, principal, permission if verb == "add" else ""
+            )
             try:
                 await session_sharing(
                     await asyncio.to_thread(_token), str(said["address"]), document

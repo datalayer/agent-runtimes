@@ -1115,7 +1115,8 @@ def _join_shared(token: str, address: str, *, joins: bool) -> None:
 def _join_own_on_shared(address: str, *, joins: bool) -> None:
     """Go on as `agent sessions join <address>` for one's own session of
     another person's deployment shared with one: the deployment's runtime
-    holds it; with ``joins`` off, say that command and exit."""
+    holds it; with ``joins`` off, say that command and exit.
+    """
     from agent_runtimes.commands.sessions import agent_program
 
     said = address.upper()

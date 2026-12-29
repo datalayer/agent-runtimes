@@ -42,10 +42,13 @@ import os
 import sys
 import threading
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import typer
 from rich.console import Console
+
+if TYPE_CHECKING:
+    from agent_runtimes.nexus.contract import Mentionable
 
 app = typer.Typer(
     name="sessions",
@@ -2418,7 +2421,7 @@ def _mentionable_later(place: Any, session_uid: str) -> Any:
     return future
 
 
-def _mentionable_of(future: Any) -> List[Dict[str, Any]]:
+def _mentionable_of(future: Any) -> List["Mentionable"]:
     """The agents a `_mentionable_later` read, else none, why said on standard error."""
     from agent_runtimes.chat.mentions import MentionsRefused
 

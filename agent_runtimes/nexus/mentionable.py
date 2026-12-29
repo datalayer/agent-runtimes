@@ -28,7 +28,7 @@ from __future__ import annotations
 import os
 import re
 import time
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Set, Tuple, cast
 
 from agent_runtimes.nexus.contract import MENTIONABLE_ROWS, Mentionable
 
@@ -182,9 +182,11 @@ async def _listed(live: Any, caller: Any) -> List[Mentionable]:
     if held is not None and now - held[0] < LISTED_SECONDS:
         return list(held[1])
     lister = _LISTER.get("lister") or _ask_ai_agents
-    rows = [dict(row) for row in await lister(str(live.address), bearer)]
-    for row in rows:
-        row.setdefault("reach", "runtime")
+    # Absent, a row's reach is the runtime's.
+    rows = [
+        cast(Mentionable, {"reach": "runtime", **row})
+        for row in await lister(str(live.address), bearer)
+    ]
     if len(_LISTED) >= _HELD:
         _LISTED.pop(next(iter(_LISTED)))
     _LISTED[keyed] = (now, rows)

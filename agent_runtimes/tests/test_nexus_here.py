@@ -71,7 +71,14 @@ class Live:
 
 @pytest.fixture()
 def machine(monkeypatch: pytest.MonkeyPatch) -> Iterator[Dict[str, Any]]:
-    """A runtime of Ada's machine holding S's agent and a Scout never deployed."""
+    """
+    A runtime of Ada's machine holding S's agent and a Scout never deployed.
+
+    Yields
+    ------
+    dict
+        What the machine holds.
+    """
     held: Dict[str, Any] = {"hosted": False}
     stored = {
         OWN: ("notes-assistant", {"name": "Notes Assistant"}),
@@ -83,7 +90,7 @@ def machine(monkeypatch: pytest.MonkeyPatch) -> Iterator[Dict[str, Any]]:
         "agent_runtimes.agents.callers.runtime_owner_uid", lambda: "ada"
     )
 
-    async def ai_agents(address: str, bearer: str) -> List[Dict[str, Any]]:
+    async def ai_agents(address: str, bearer: str) -> List[Mentionable]:
         return [
             {
                 "agent_uid": CRITIC,

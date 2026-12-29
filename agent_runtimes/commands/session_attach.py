@@ -56,11 +56,11 @@ def _sponsor_uid(token: str, who: str) -> str:
     said = who.strip().lstrip("@")
     if said.lower() in ("", "me"):
         return ""
-    from agent_runtimes.commands.agent_list import _principal
+    from agent_runtimes.commands.agent_list import _user_uid
     from agent_runtimes.commands.sessions import _iam
 
     http, iam_url = _iam(token)
-    return _principal(http, iam_url, None, "user", said, {"sharing": {}}, False)
+    return _user_uid(http, iam_url, said)
 
 
 def _kick(address: str, agent_uid: str, token: str) -> str:

@@ -21,7 +21,7 @@ session, never per keystroke, and filtered here as the person types.
 from __future__ import annotations
 
 import re
-from typing import Any, Callable, Iterable, List, Mapping, Optional, Sequence
+from typing import Any, Callable, Iterable, List, Mapping, Optional, Sequence, cast
 
 from prompt_toolkit.completion import CompleteEvent, Completer, Completion
 from prompt_toolkit.document import Document
@@ -115,7 +115,9 @@ def read_mentionable(
     agents = response.json().get("agents")
     if not isinstance(agents, list):
         raise MentionsRefused("Who may be mentioned was not read: no agents said.")
-    return [row for row in agents if isinstance(row, dict)][:MENTIONABLE_ROWS]
+    return [cast(Mentionable, row) for row in agents if isinstance(row, dict)][
+        :MENTIONABLE_ROWS
+    ]
 
 
 def mention_of(agent: Mapping[str, Any]) -> str:

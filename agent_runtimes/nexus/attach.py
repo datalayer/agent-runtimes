@@ -33,7 +33,7 @@ import time
 from collections import deque
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Awaitable, Callable, Deque, Dict, List, Optional, Set
+from typing import Any, Awaitable, Callable, Deque, Dict, List, Optional, Set, cast
 
 from agent_runtimes.nexus.contract import MENTION_OP, AttachedMention
 from agent_runtimes.nexus.invites import Grant
@@ -166,19 +166,20 @@ class Bridge:
         """
         if not isinstance(mention, dict):
             return False
-        uid = str(mention.get("uid") or "")
+        kept = cast(AttachedMention, mention)
+        uid = str(kept.get("uid") or "")
         if (
             not uid
-            or str(mention.get("to") or "").upper() != self.agent_uid
+            or str(kept.get("to") or "").upper() != self.agent_uid
             or uid in self.known
-            or _deadline_of(mention) <= self._clock()
+            or _deadline_of(kept) <= self._clock()
         ):
             return False
         self.known.add(uid)
-        self.waiting.append(mention)
+        self.waiting.append(kept)
         self._arrived.set()
         for push in self.pushers:
-            asyncio.ensure_future(push(mention))
+            asyncio.ensure_future(push(kept))
         return True
 
     def _drop_late(self) -> None:

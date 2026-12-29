@@ -52,7 +52,14 @@ S = f"{new_ulid()}:{new_ulid()}"
 
 @pytest.fixture()
 def handed() -> Iterator[List[Any]]:
-    """What the relay would hand ai-agents from the sessions mentions open: nothing."""
+    """
+    What the relay would hand ai-agents from the sessions mentions open: nothing.
+
+    Yields
+    ------
+    list
+        What was handed.
+    """
     seen: List[Any] = []
 
     async def hand_off(address: str, body: Dict[str, Any], bearer: str) -> Any:

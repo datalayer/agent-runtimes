@@ -309,7 +309,7 @@ def drive_prompt(
 
 
 def _seconds_left(mention: AttachedMention, now: float) -> float:
-    """Seconds until the run must stop: the deadline, less `DEADLINE_MARGIN_S`."""
+    """Count the seconds until the run must stop: the deadline, less `DEADLINE_MARGIN_S`."""
     try:
         due = datetime.fromisoformat(str(mention.get("deadline") or "")).timestamp()
     except ValueError:

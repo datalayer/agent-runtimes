@@ -15,7 +15,7 @@ import json
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, Iterator, List
 
 import httpx
 import pytest
@@ -72,7 +72,7 @@ def _mention(uid: str = "m1", to: str = ATTACHED, late: bool = False) -> Dict[st
 
 
 @pytest.fixture
-def ai_agents(monkeypatch: pytest.MonkeyPatch) -> List[httpx.Request]:
+def ai_agents(monkeypatch: pytest.MonkeyPatch) -> Iterator[List[httpx.Request]]:
     """
     The invites' routes, as ai-agents answers them.
 

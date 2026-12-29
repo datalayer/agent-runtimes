@@ -121,10 +121,9 @@ def _owner_handle(caller: Any, account: str) -> str:
     """The handle of the runtime's person: the caller's own, else their token's."""
     from ..agents.callers import _unverified_claims, person_handle
 
-    if str(getattr(caller, "uid", "") or "") == account and getattr(
-        caller, "handle", ""
-    ):
-        return str(caller.handle)
+    handle = str(getattr(caller, "handle", "") or "")
+    if handle and str(getattr(caller, "uid", "") or "") == account:
+        return handle
     token = (os.environ.get("DATALAYER_USER_TOKEN") or "").strip()
     return (person_handle(_unverified_claims(token)) if token else "") or account
 

@@ -70,7 +70,7 @@ def _row(agent_uid: str, name: str, handle: str, same: bool) -> Mentionable:
 
 
 class AiAgents:
-    """ai-agents, as the relay meets it: who may be named, and the mentions handed to it."""
+    """The ai-agents service, as the relay meets it: who may be named, and the mentions handed to it."""
 
     def __init__(self) -> None:
         self.usable: Dict[str, bool] = {}
@@ -124,7 +124,7 @@ class AiAgents:
 
 @pytest.fixture()
 def relayed(owned: Runtime) -> Iterator[AiAgents]:  # noqa: F811 - the fixture
-    """S's agent made; ai-agents is the test's.
+    """Make S's agent; ai-agents is the test's.
 
     Yields
     ------

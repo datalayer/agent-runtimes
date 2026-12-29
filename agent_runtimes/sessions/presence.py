@@ -137,7 +137,8 @@ _ATTACHED_IDENTITY = ("kind", "client", "sponsor")
 
 def _identity_of(author: Mapping[str, Any]) -> Dict[str, Any]:
     """Who a connection is, as a presence says it: an attached agent (an
-    agent author with its client) with its kind, client and sponsor too."""
+    agent author with its client) with its kind, client and sponsor too.
+    """
     identity = {key: author.get(key) for key in _IDENTITY}
     if author.get("kind") == "agent" and author.get("client"):
         identity.update({key: author.get(key) for key in _ATTACHED_IDENTITY})

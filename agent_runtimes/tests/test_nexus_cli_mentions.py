@@ -10,7 +10,7 @@ on the client, never calling the route again.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, List, cast
 
 import httpx
 import pytest
@@ -24,11 +24,15 @@ from agent_runtimes.chat.mentions import (
     mentionable_url,
     read_mentionable,
 )
-from agent_runtimes.nexus.contract import MENTIONABLE_PATH, MENTIONABLE_ROWS
+from agent_runtimes.nexus.contract import (
+    MENTIONABLE_PATH,
+    MENTIONABLE_ROWS,
+    Mentionable,
+)
 
 SESSIONS = "http://rt/api/v1/agents/01JLEAD/sessions"
 
-RESEARCHER: Dict[str, Any] = {
+RESEARCHER: Mentionable = {
     "agent_uid": "01JRESEARCHER",
     "name": "Researcher",
     "mention": "researcher",
@@ -36,7 +40,7 @@ RESEARCHER: Dict[str, Any] = {
     "runs_as": {"kind": "user", "handle": "ada"},
     "same_account": True,
 }
-REVIEWER: Dict[str, Any] = {
+REVIEWER: Mentionable = {
     "agent_uid": "01JREVIEWER",
     "name": "Reviewer",
     "mention": "@reviewer",
@@ -104,7 +108,14 @@ def test_at_completes_the_agents_filtered_as_typed() -> None:
     # Another account's agent gets the mention's text only, and says so.
     assert "gets the mention only" in both[1].display_meta_text
     # A coding agent attached to the session reads all of it, and says so.
-    completer.feed([dict(REVIEWER, mention="@claude-code", reach="attached")])
+    completer.feed(
+        [
+            cast(
+                Mentionable,
+                {**REVIEWER, "mention": "@claude-code", "reach": "attached"},
+            )
+        ]
+    )
     [coding] = _completions(completer, "@cl")
     assert "reads the whole session (coding agent attached)" in (
         coding.display_meta_text

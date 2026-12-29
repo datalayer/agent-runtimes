@@ -4414,6 +4414,7 @@ async def session_ui(websocket: WebSocket) -> None:
         if not live.answers_to(authorized.caller):
             # A joiner's standing is asked again while the socket is open.
             guarded.watch(live, authorized, token)
+        author: Optional[Mapping[str, Any]]
         if authorized.caller.kind == "attached":
             # Held in the session's ledger: mentioned, kicked when revoked.
             from agent_runtimes.sessions import attached

@@ -12,7 +12,7 @@ session is shared with to read gets a 403, anybody else a 404.
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Dict, Iterator, List, Tuple
+from typing import Any, Dict, Iterator, List, Tuple, cast
 
 import pytest
 from fastapi.testclient import TestClient
@@ -21,7 +21,7 @@ from agent_runtimes.agents.callers import LOCAL, Caller
 from agent_runtimes.agents.opening import NotLetIn
 from agent_runtimes.context.identities import set_request_user_jwt
 from agent_runtimes.nexus import mentionable as module
-from agent_runtimes.nexus.contract import MENTIONABLE_PATH
+from agent_runtimes.nexus.contract import MENTIONABLE_PATH, Mentionable
 from agent_runtimes.nexus.mentionable import mention_of, mentionable_for
 from agent_runtimes.sessions import agent_uid_of
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
@@ -49,7 +49,7 @@ from agent_runtimes.tests.test_session_shared_joins import (  # noqa: F401 - fix
 OWN = "01JS0AGENT0000000000000000"
 
 
-def _row(agent_uid: str, name: str, handle: str, same: bool) -> Dict[str, Any]:
+def _row(agent_uid: str, name: str, handle: str, same: bool) -> Mentionable:
     """Say an agent as ai-agents offers it."""
     return {
         "agent_uid": agent_uid,
@@ -62,7 +62,7 @@ def _row(agent_uid: str, name: str, handle: str, same: bool) -> Dict[str, Any]:
 
 
 class AiAgents:
-    """ai-agents, as asked who may be mentioned."""
+    """The ai-agents service, as asked who may be mentioned."""
 
     def __init__(self) -> None:
         """Offer four agents, refuse nothing, ask nothing yet."""
@@ -75,12 +75,12 @@ class AiAgents:
             _row("01JWR1TER00000000000000000", "Writer", "bob", False),
         ]
 
-    async def __call__(self, address: str, bearer: str) -> List[Dict[str, Any]]:
+    async def __call__(self, address: str, bearer: str) -> List[Mentionable]:
         """Answer the list, and count it."""
         self.asked.append((address, bearer))
         if self.down:
             raise NotLetIn(503, "ai-agents could not be asked who may be mentioned.")
-        return [dict(row) for row in self.rows]
+        return [cast(Mentionable, dict(row)) for row in self.rows]
 
 
 @pytest.fixture()

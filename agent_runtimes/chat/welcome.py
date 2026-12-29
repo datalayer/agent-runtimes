@@ -23,7 +23,10 @@ import json
 import os
 import threading
 from pathlib import Path
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
+
+if TYPE_CHECKING:
+    from agent_runtimes.nexus.contract import Mentionable
 
 #: Whether the panel was drawn in this process, here or by ``CliTux``.
 drawn = False
@@ -302,7 +305,7 @@ class SessionRoster:
         #: The agents at work on a mention now, by uid (`AgentWorking`).
         self.working: dict[str, dict[str, Any]] = {}
         #: The agents one may mention (`Mentionable`).
-        self.mentionable: list[dict[str, Any]] = []
+        self.mentionable: list[Mentionable] = []
 
     def heard(self, body: Any) -> None:
         """Keep what one of `listen`'s bodies says of who is in the session.

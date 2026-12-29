@@ -747,8 +747,6 @@ def _principal(
     remove: bool,
 ) -> str:
     """The uid of who an agent is shared with, or no more with."""
-    from urllib.parse import quote
-
     said = who.strip().lstrip("@")
     if remove and any(
         uid == said for _, held, uid in principals_of(kept["sharing"]) if held == kind
@@ -757,6 +755,13 @@ def _principal(
         return said
     if kind != "user":
         return str(people.member(kind, said)["uid"])
+    return _user_uid(http, iam_url, said)
+
+
+def _user_uid(http: Any, iam_url: str, said: str) -> str:
+    """The uid of a person on Datalayer, by their uid or handle."""
+    from urllib.parse import quote
+
     for path in (f"by-uid/{quote(said, safe='')}", quote(said, safe="")):
         answered = http.get(f"{iam_url.rstrip('/')}/api/iam/v1/users/public/{path}")
         if answered.status_code in (404, 422):

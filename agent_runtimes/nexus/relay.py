@@ -378,7 +378,7 @@ def _context_of(live: Any) -> List[Dict[str, Any]]:
 async def _hand_off(
     address: str, body: Dict[str, Any], bearer: str
 ) -> AsyncIterator[Dict[str, Any]]:
-    """ai-agents' relay of one message's mentions: its events, one per line, as they come."""
+    """Relay one message's mentions through ai-agents: its events, one per line, as they come."""
     import httpx
     from datalayer_core.utils.urls import DatalayerURLs
 

@@ -75,11 +75,12 @@ from typing import (
     Mapping,
     Optional,
     Protocol,
-    TypedDict,
 )
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from typing_extensions import NotRequired
+
+# Pydantic reads these TypedDicts on Python < 3.12 from typing_extensions only.
+from typing_extensions import NotRequired, TypedDict
 
 __all__ = [
     "A2A_PATH",

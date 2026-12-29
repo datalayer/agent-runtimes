@@ -529,7 +529,8 @@ def test_the_bridge_waits_without_a_timer_until_a_mention_comes() -> None:
         await asyncio.sleep(0.05)
         assert not waiting.done()
         bridge.heard(_mention("f" * 32))
-        assert (await asyncio.wait_for(waiting, 1.0))["uid"] == "f" * 32
+        told = await asyncio.wait_for(waiting, 1.0)
+        assert told is not None and told["uid"] == "f" * 32
 
     asyncio.run(asyncio.wait_for(run(), LIMIT_S))
 
@@ -543,9 +544,13 @@ def test_the_cli_refuses_a_drive_before_the_code_is_spent(
     from agent_runtimes.commands.sessions import app
 
     spent: List[str] = []
-    monkeypatch.setattr(
-        "agent_runtimes.commands.sessions._token", lambda: spent.append("token") or ""
-    )
+
+    def token() -> str:
+        """Count a redemption's token read."""
+        spent.append("token")
+        return ""
+
+    monkeypatch.setattr("agent_runtimes.commands.sessions._token", token)
     monkeypatch.setenv("PATH", str(tmp_path))
     runner = CliRunner()
     for args, said in (
