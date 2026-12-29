@@ -57,6 +57,62 @@ ACCOUNTING_STAGE_0_0_1 = StageSpec.model_validate(
     }
 )
 
+AI_ACCOUNTING_OPERATIONS_STAGE_0_0_1 = StageSpec.model_validate(
+    {
+        "id": "ai-accounting-operations",
+        "version": "0.0.1",
+        "name": "AI Accounting Operations",
+        "description": "Two buyers shop at three merchants over UCP within the Controller's limits, Treasury pays, and the Accountant books every purchase and writes the invoices, the journal, the VAT summary and the P&L.",
+        "scene": "ai-accounting-operations:0.0.1",
+        "agent": "",
+        "battle": "",
+        "benchmark": "",
+        "deployments": {
+            "accountant": "ai-accounting-operations-stage",
+            "controller": "ai-accounting-operations-stage",
+            "treasury": "ai-accounting-operations-stage",
+            "procurement": "ai-accounting-operations-stage",
+            "marketing": "ai-accounting-operations-stage",
+            "cloud-credits-vendor": "ai-accounting-operations-stage",
+            "office-supplies-vendor": "ai-accounting-operations-stage",
+            "coffee-roaster": "ai-accounting-operations-stage",
+        },
+        "public": True,
+        "enabled": True,
+        "tags": ["example", "demo", "scene"],
+        "icon": "book",
+        "emoji": "💶",
+    }
+)
+
+AI_SECURITY_OPERATIONS_STAGE_0_0_1 = StageSpec.model_validate(
+    {
+        "id": "ai-security-operations",
+        "version": "0.0.1",
+        "name": "AI Security Operations",
+        "description": "Four attackers try to reach a mock AWS account while three defenders see them, tighten the policies and isolate what was reached, and the SOC Lead writes the incident up.",
+        "scene": "ai-security-operations:0.0.1",
+        "agent": "",
+        "battle": "",
+        "benchmark": "",
+        "deployments": {
+            "soc-lead": "ai-security-operations-stage",
+            "threat-hunter": "ai-security-operations-stage",
+            "policy-guard": "ai-security-operations-stage",
+            "responder": "ai-security-operations-stage",
+            "recon": "ai-security-operations-stage",
+            "credential-stuffer": "ai-security-operations-stage",
+            "escalator": "ai-security-operations-stage",
+            "exfiltrator": "ai-security-operations-stage",
+        },
+        "public": True,
+        "enabled": True,
+        "tags": ["example", "demo", "scene"],
+        "icon": "shield",
+        "emoji": "🚓",
+    }
+)
+
 BUY_FROM_A_SHOP_STAGE_0_0_1 = StageSpec.model_validate(
     {
         "id": "buy-from-a-shop",
@@ -92,6 +148,31 @@ CODING_AGENT_BEHIND_THE_SHIELD_STAGE_0_0_1 = StageSpec.model_validate(
         "tags": ["example", "demo", "scene"],
         "icon": "code",
         "emoji": "🔒",
+    }
+)
+
+COLLABORATIVE_DATA_ANALYSIS_STAGE_0_0_1 = StageSpec.model_validate(
+    {
+        "id": "collaborative-data-analysis",
+        "version": "0.0.1",
+        "name": "Collaborative Data Analysis",
+        "description": "A researcher, an engineer, a statistician and a product manager argue over why activation dropped and produce the data; the Analyst writes the analysis, the dataset, who argued what and the recommendation.",
+        "scene": "collaborative-data-analysis:0.0.1",
+        "agent": "",
+        "battle": "",
+        "benchmark": "",
+        "deployments": {
+            "analyst": "collaborative-data-analysis-stage",
+            "product-manager": "collaborative-data-analysis-stage",
+            "field-researcher": "collaborative-data-analysis-stage",
+            "data-engineer": "collaborative-data-analysis-stage",
+            "statistician": "collaborative-data-analysis-stage",
+        },
+        "public": True,
+        "enabled": True,
+        "tags": ["example", "demo", "scene"],
+        "icon": "graph",
+        "emoji": "📊",
     }
 )
 
@@ -353,8 +434,11 @@ UCP_A_PURCHASE_APPROVED_STAGE_0_0_1 = StageSpec.model_validate(
 STAGE_CATALOGUE: Dict[str, StageSpec] = {
     "accountant-permissions": ACCOUNTANT_PERMISSIONS_STAGE_0_0_1,
     "accounting": ACCOUNTING_STAGE_0_0_1,
+    "ai-accounting-operations": AI_ACCOUNTING_OPERATIONS_STAGE_0_0_1,
+    "ai-security-operations": AI_SECURITY_OPERATIONS_STAGE_0_0_1,
     "buy-from-a-shop": BUY_FROM_A_SHOP_STAGE_0_0_1,
     "coding-agent-behind-the-shield": CODING_AGENT_BEHIND_THE_SHIELD_STAGE_0_0_1,
+    "collaborative-data-analysis": COLLABORATIVE_DATA_ANALYSIS_STAGE_0_0_1,
     "crop-monitoring": CROP_MONITORING_STAGE_0_0_1,
     "disaster-assessment": DISASTER_ASSESSMENT_STAGE_0_0_1,
     "month-end-close": MONTH_END_CLOSE_STAGE_0_0_1,

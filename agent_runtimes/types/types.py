@@ -172,6 +172,29 @@ class SkillSpec(BaseModel):
         default=None,
         description="Unicode emoji for UI display",
     )
+    emits: List["SkillEmitSpec"] = Field(
+        default_factory=list,
+        description=(
+            "The requests its tools may make (agentspecs `emits`): a call none "
+            "allows is refused and recorded as an `error` action"
+        ),
+    )
+
+
+class SkillEmitSpec(BaseModel):
+    """A request a skill's tools may make: over what, with which method, to which targets."""
+
+    model_config = ConfigDict(populate_by_name=True, by_alias=True)
+
+    over: Literal["http", "ucp"] = Field(..., description="`http` or `ucp`")
+    method: Optional[Literal["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]] = Field(
+        default=None, description="The method; any when unsaid"
+    )
+    target_pattern: str = Field(
+        ...,
+        alias="targetPattern",
+        description="The targets, as a glob: a URL or `service:Action[:resource]`",
+    )
 
 
 class BackendToolRuntimeSpec(BaseModel):
@@ -4770,6 +4793,24 @@ class ScenePersonaSpec(BaseModel):
     name: str = Field(default="", description="The name the audience sees")
     face: str = Field(default="", description="One emoji, its face on stage")
     line: str = Field(default="", description="One line of *who I am here*")
+    icon: str = Field(
+        default="",
+        description="Its `@datalayer/icons-react` icon (`ShieldIcon`); its agent's avatar when unsaid",
+    )
+    group: str = Field(
+        default="",
+        description="The role it plays with others, as the stage labels its column",
+    )
+    color: str = Field(
+        default="",
+        description="Its colour: its agent's `color`, a palette name or a hex; filled by the catalogue",
+    )
+
+
+class SceneMemorySpec(BaseModel):
+    """The main actor's memory on stage, in memory only: what it writes."""
+
+    kinds: List[Literal["document", "spreadsheet", "notebook", "deck"]] = Field(...)
 
 
 class SceneCastMemberSpec(BaseModel):
@@ -4800,6 +4841,9 @@ class SceneCastMemberSpec(BaseModel):
         default_factory=dict,
         description="What it plays differently of its agent here: model, instructions, skills, context",
     )
+    memory: Optional[SceneMemorySpec] = Field(
+        default=None, description="The main actor's memory; one member at most"
+    )
 
 
 class SceneSystemSpec(BaseModel):
@@ -4812,6 +4856,25 @@ class SceneSystemSpec(BaseModel):
         default="", alias="as", description="The name the audience reads"
     )
     holds: str = Field(default="", description="What it holds in this scene")
+
+
+class ScenePropSpec(BaseModel):
+    """A thing on stage the cast acts on: a resource, an endpoint, a dataset, a ledger, a document."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str = Field(..., description="Its id, unique in the scene")
+    kind: Literal["resource", "endpoint", "dataset", "ledger", "document"] = Field(...)
+    icon: str = Field(..., description="Its `@datalayer/icons-react` icon")
+    label: str = Field(..., description="What the audience reads")
+    attached_to: str = Field(
+        ..., alias="attachedTo", description="The cast member that guards or owns it"
+    )
+    details: Dict[str, str] = Field(default_factory=dict, description="Shown on hover")
+    matches: List[str] = Field(..., description="The targets that reach it, as globs")
+    state: Literal["ok", "probed", "breached", "protected", "isolated"] = Field(
+        default="ok", description="How it stands when an episode starts"
+    )
 
 
 class SceneSettingSpec(BaseModel):
@@ -4827,6 +4890,9 @@ class SceneSettingSpec(BaseModel):
     assumes: str = Field(
         default="", description="What the audience is told before it starts"
     )
+    props: List[ScenePropSpec] = Field(
+        default_factory=list, description="The things on stage the cast acts on"
+    )
 
 
 class SceneCueSpec(BaseModel):
@@ -4837,14 +4903,24 @@ class SceneCueSpec(BaseModel):
     event: str = Field(default="")
 
 
+class SceneRequestSpec(BaseModel):
+    """A request a move makes: its method and its target (a URL or `service:Action[:resource]`)."""
+
+    method: Literal["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"] = Field(...)
+    target: str = Field(...)
+
+
 class SceneMoveSpec(BaseModel):
     """One member asking another over a protocol, or answering the audience."""
 
+    model_config = ConfigDict(populate_by_name=True)
+
     who: str = Field(..., description="The member moving")
     asks: str = Field(
-        default="", description="Whom; empty when it answers the audience"
+        default="",
+        description="Whom: a member, a system or a prop; empty when it answers the audience",
     )
-    over: Optional[Literal["a2a", "mcp"]] = Field(default=None)
+    over: Optional[Literal["a2a", "mcp", "acp", "http", "ucp"]] = Field(default=None)
     what: str = Field(default="", description="What it asks for, or answers, in words")
     tool: str = Field(default="", description="Over mcp: the tool, by name or pattern")
     does: Optional[str] = Field(
@@ -4864,6 +4940,17 @@ class SceneMoveSpec(BaseModel):
             "approval",
         ]
     ] = Field(default=None, description="What kind of answer comes back")
+    request: Optional[SceneRequestSpec] = Field(
+        default=None, description="Over http or ucp: the request it makes"
+    )
+    skill: str = Field(default="", description="The skill whose tool makes the request")
+    expect_outcome: Optional[
+        Literal["ok", "refused", "breached", "protected", "isolated", "error"]
+    ] = Field(
+        default=None,
+        alias="expectOutcome",
+        description="What should come of the request",
+    )
 
 
 class SceneBranchSpec(BaseModel):
@@ -4920,12 +5007,30 @@ class SceneStageSpec(BaseModel):
         description="How long the scene plays before it rests",
     )
     pace: Literal["quick", "steady", "slow"] = Field(default="steady")
-    backdrop: Literal["studio", "hero", "plain"] = Field(
+    panels: List[Literal["messages", "memory"]] = Field(
+        default_factory=list, description="The panels beside the stage"
+    )
+    backdrop: Literal["studio", "hero", "plain", "space", "minimal", "orb"] = Field(
         default="studio",
         description=(
-            "How the stage is drawn wherever the scene plays: `studio`, `hero` "
-            "or `plain`; `studio` when the scene says none"
+            "How the stage is drawn wherever the scene plays: `studio`, `hero`, "
+            "`plain`, `space`, `minimal` or `orb`; `studio` when the scene says none"
         ),
+    )
+
+
+class SceneEpisodeSpec(BaseModel):
+    """Continuous play: episodes back to back, for everyone watching."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    length_s: int = Field(
+        ...,
+        alias="lengthS",
+        description="How long an episode plays at most, in seconds",
+    )
+    pause_s: int = Field(
+        ..., alias="pauseS", description="The pause between two episodes, in seconds"
     )
 
 
@@ -5088,6 +5193,9 @@ class SceneSpec(BaseModel):
     audience: SceneAudienceSpec = Field(default_factory=SceneAudienceSpec)
     rehearsal: SceneRehearsalSpec = Field(default_factory=SceneRehearsalSpec)
     deployment: SceneDeploymentSpec = Field(default_factory=SceneDeploymentSpec)
+    episode: Optional[SceneEpisodeSpec] = Field(
+        default=None, description="Continuous play; played on request when absent"
+    )
     setup: List[str] = Field(
         default_factory=list,
         description="What it names that is not enabled, in sentences",

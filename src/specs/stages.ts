@@ -54,6 +54,60 @@ export const ACCOUNTING_STAGE_0_0_1: StageSpec = {
   emoji: '🧾',
 };
 
+export const AI_ACCOUNTING_OPERATIONS_STAGE_0_0_1: StageSpec = {
+  id: 'ai-accounting-operations',
+  version: '0.0.1',
+  name: 'AI Accounting Operations',
+  description:
+    "Two buyers shop at three merchants over UCP within the Controller's limits, Treasury pays, and the Accountant books every purchase and writes the invoices, the journal, the VAT summary and the P&L.",
+  scene: 'ai-accounting-operations:0.0.1',
+  agent: '',
+  battle: '',
+  benchmark: '',
+  deployments: {
+    accountant: 'ai-accounting-operations-stage',
+    controller: 'ai-accounting-operations-stage',
+    treasury: 'ai-accounting-operations-stage',
+    procurement: 'ai-accounting-operations-stage',
+    marketing: 'ai-accounting-operations-stage',
+    'cloud-credits-vendor': 'ai-accounting-operations-stage',
+    'office-supplies-vendor': 'ai-accounting-operations-stage',
+    'coffee-roaster': 'ai-accounting-operations-stage',
+  },
+  public: true,
+  enabled: true,
+  tags: ['example', 'demo', 'scene'],
+  icon: 'book',
+  emoji: '💶',
+};
+
+export const AI_SECURITY_OPERATIONS_STAGE_0_0_1: StageSpec = {
+  id: 'ai-security-operations',
+  version: '0.0.1',
+  name: 'AI Security Operations',
+  description:
+    'Four attackers try to reach a mock AWS account while three defenders see them, tighten the policies and isolate what was reached, and the SOC Lead writes the incident up.',
+  scene: 'ai-security-operations:0.0.1',
+  agent: '',
+  battle: '',
+  benchmark: '',
+  deployments: {
+    'soc-lead': 'ai-security-operations-stage',
+    'threat-hunter': 'ai-security-operations-stage',
+    'policy-guard': 'ai-security-operations-stage',
+    responder: 'ai-security-operations-stage',
+    recon: 'ai-security-operations-stage',
+    'credential-stuffer': 'ai-security-operations-stage',
+    escalator: 'ai-security-operations-stage',
+    exfiltrator: 'ai-security-operations-stage',
+  },
+  public: true,
+  enabled: true,
+  tags: ['example', 'demo', 'scene'],
+  icon: 'shield',
+  emoji: '🚓',
+};
+
 export const BUY_FROM_A_SHOP_STAGE_0_0_1: StageSpec = {
   id: 'buy-from-a-shop',
   version: '0.0.1',
@@ -92,6 +146,30 @@ export const CODING_AGENT_BEHIND_THE_SHIELD_STAGE_0_0_1: StageSpec = {
   tags: ['example', 'demo', 'scene'],
   icon: 'code',
   emoji: '🔒',
+};
+
+export const COLLABORATIVE_DATA_ANALYSIS_STAGE_0_0_1: StageSpec = {
+  id: 'collaborative-data-analysis',
+  version: '0.0.1',
+  name: 'Collaborative Data Analysis',
+  description:
+    'A researcher, an engineer, a statistician and a product manager argue over why activation dropped and produce the data; the Analyst writes the analysis, the dataset, who argued what and the recommendation.',
+  scene: 'collaborative-data-analysis:0.0.1',
+  agent: '',
+  battle: '',
+  benchmark: '',
+  deployments: {
+    analyst: 'collaborative-data-analysis-stage',
+    'product-manager': 'collaborative-data-analysis-stage',
+    'field-researcher': 'collaborative-data-analysis-stage',
+    'data-engineer': 'collaborative-data-analysis-stage',
+    statistician: 'collaborative-data-analysis-stage',
+  },
+  public: true,
+  enabled: true,
+  tags: ['example', 'demo', 'scene'],
+  icon: 'graph',
+  emoji: '📊',
 };
 
 export const CROP_MONITORING_STAGE_0_0_1: StageSpec = {
@@ -340,8 +418,11 @@ export const UCP_A_PURCHASE_APPROVED_STAGE_0_0_1: StageSpec = {
 export const STAGE_CATALOGUE: Record<string, StageSpec> = {
   'accountant-permissions': ACCOUNTANT_PERMISSIONS_STAGE_0_0_1,
   accounting: ACCOUNTING_STAGE_0_0_1,
+  'ai-accounting-operations': AI_ACCOUNTING_OPERATIONS_STAGE_0_0_1,
+  'ai-security-operations': AI_SECURITY_OPERATIONS_STAGE_0_0_1,
   'buy-from-a-shop': BUY_FROM_A_SHOP_STAGE_0_0_1,
   'coding-agent-behind-the-shield': CODING_AGENT_BEHIND_THE_SHIELD_STAGE_0_0_1,
+  'collaborative-data-analysis': COLLABORATIVE_DATA_ANALYSIS_STAGE_0_0_1,
   'crop-monitoring': CROP_MONITORING_STAGE_0_0_1,
   'disaster-assessment': DISASTER_ASSESSMENT_STAGE_0_0_1,
   'month-end-close': MONTH_END_CLOSE_STAGE_0_0_1,

@@ -20,6 +20,25 @@ export const SCENE_SCHEMA: JsonSchema = {
       title: 'ActionClass',
       type: 'string',
     },
+    ActionRequest: {
+      additionalProperties: false,
+      description: 'A request a move makes: its method and its target.',
+      properties: {
+        method: {
+          $ref: '#/$defs/HttpMethod',
+          description: '`GET`, `POST`, …',
+        },
+        target: {
+          description:
+            'A URL, or an API call `service:Action[:resource]`, as `s3:GetObject:customer-data/exports`',
+          title: 'Target',
+          type: 'string',
+        },
+      },
+      required: ['method', 'target'],
+      title: 'ActionRequest',
+      type: 'object',
+    },
     AgentVerified: {
       additionalProperties: false,
       description:
@@ -77,16 +96,53 @@ export const SCENE_SCHEMA: JsonSchema = {
       title: 'Backdrop',
       type: 'string',
     },
+    HttpMethod: {
+      description: 'The method of a request.',
+      enum: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
+      title: 'HttpMethod',
+      type: 'string',
+    },
     Inspector: {
       description: 'The inspectors a page may offer under a scene.',
       enum: ['agent', 'tools', 'a2a', 'notebook', 'cost'],
       title: 'Inspector',
       type: 'string',
     },
+    MemoryKind: {
+      description: 'What the main actor writes into its memory on stage.',
+      enum: ['document', 'spreadsheet', 'notebook', 'deck'],
+      title: 'MemoryKind',
+      type: 'string',
+    },
+    MoveProtocol: {
+      description: 'What one member asks another, a system or a prop over.',
+      enum: ['a2a', 'mcp', 'acp', 'http', 'ucp'],
+      title: 'MoveProtocol',
+      type: 'string',
+    },
+    Outcome: {
+      description: 'What came of an action.',
+      enum: ['ok', 'refused', 'breached', 'protected', 'isolated', 'error'],
+      title: 'Outcome',
+      type: 'string',
+    },
     Pace: {
       description: 'How fast a beat plays for the audience.',
       enum: ['quick', 'steady', 'slow'],
       title: 'Pace',
+      type: 'string',
+    },
+    PropKind: {
+      description: 'What a prop is.',
+      enum: ['resource', 'endpoint', 'dataset', 'ledger', 'document'],
+      title: 'PropKind',
+      type: 'string',
+    },
+    PropState: {
+      description:
+        'How a prop stands: it follows the outcomes of the actions on it.',
+      enum: ['ok', 'probed', 'breached', 'protected', 'isolated'],
+      title: 'PropState',
       type: 'string',
     },
     RehearsalBeat: {
@@ -425,6 +481,19 @@ export const SCENE_SCHEMA: JsonSchema = {
           title: 'Overrides',
           type: 'object',
         },
+        memory: {
+          anyOf: [
+            {
+              $ref: '#/$defs/SceneMemory',
+            },
+            {
+              type: 'null',
+            },
+          ],
+          default: null,
+          description:
+            "The main actor's memory on stage, in memory only: what it writes. One member at most",
+        },
       },
       required: ['member'],
       title: 'SceneCastMember',
@@ -485,6 +554,28 @@ export const SCENE_SCHEMA: JsonSchema = {
         },
       },
       title: 'SceneDeployment',
+      type: 'object',
+    },
+    SceneEpisode: {
+      additionalProperties: false,
+      description:
+        'How a scene plays continuously: one episode after another, for everyone watching.',
+      properties: {
+        length_s: {
+          description: 'How long an episode plays at most, in seconds',
+          exclusiveMinimum: 0,
+          title: 'Length S',
+          type: 'integer',
+        },
+        pause_s: {
+          description: 'The pause between two episodes, in seconds; 0 for none',
+          minimum: 0,
+          title: 'Pause S',
+          type: 'integer',
+        },
+      },
+      required: ['length_s', 'pause_s'],
+      title: 'SceneEpisode',
       type: 'object',
     },
     SceneKind: {
@@ -551,6 +642,26 @@ export const SCENE_SCHEMA: JsonSchema = {
       title: 'SceneLine',
       type: 'object',
     },
+    SceneMemory: {
+      additionalProperties: false,
+      description:
+        'The memory of the main actor: in memory only, never kept in a space.',
+      properties: {
+        kinds: {
+          description:
+            'What it writes: `document`, `spreadsheet`, `notebook`, `deck`',
+          items: {
+            $ref: '#/$defs/MemoryKind',
+          },
+          minItems: 1,
+          title: 'Kinds',
+          type: 'array',
+        },
+      },
+      required: ['kinds'],
+      title: 'SceneMemory',
+      type: 'object',
+    },
     SceneMove: {
       additionalProperties: false,
       description:
@@ -564,21 +675,22 @@ export const SCENE_SCHEMA: JsonSchema = {
         asks: {
           default: '',
           description:
-            'Whom: a member or a system; nobody when it answers the audience',
+            'Whom: a member, a system or a prop; nobody when it answers the audience',
           title: 'Asks',
           type: 'string',
         },
         over: {
           anyOf: [
             {
-              $ref: '#/$defs/TeamProtocol',
+              $ref: '#/$defs/MoveProtocol',
             },
             {
               type: 'null',
             },
           ],
           default: null,
-          description: '`a2a` to a member, `mcp` to a system',
+          description:
+            '`a2a` to a member, `mcp` to a system, `http` to a prop, `ucp` to a merchant or its storefront',
         },
         what: {
           default: '',
@@ -617,6 +729,39 @@ export const SCENE_SCHEMA: JsonSchema = {
           default: null,
           description: 'What kind of answer comes back',
         },
+        request: {
+          anyOf: [
+            {
+              $ref: '#/$defs/ActionRequest',
+            },
+            {
+              type: 'null',
+            },
+          ],
+          default: null,
+          description:
+            'Over `http` or `ucp`: the request it makes, `{method, target}`',
+        },
+        skill: {
+          default: '',
+          description:
+            "The skill whose tool makes the request, by id; one of its agent's",
+          title: 'Skill',
+          type: 'string',
+        },
+        expect_outcome: {
+          anyOf: [
+            {
+              $ref: '#/$defs/Outcome',
+            },
+            {
+              type: 'null',
+            },
+          ],
+          default: null,
+          description:
+            'What should come of the request: `ok`, `refused`, `breached`, `protected`, `isolated` or `error`',
+        },
       },
       required: ['who'],
       title: 'SceneMove',
@@ -644,8 +789,85 @@ export const SCENE_SCHEMA: JsonSchema = {
           title: 'Line',
           type: 'string',
         },
+        icon: {
+          default: '',
+          description:
+            "Its icon, an `@datalayer/icons-react` name (`ShieldIcon`); its agent's avatar when unsaid",
+          pattern: '^(?:[A-Z][A-Za-z0-9]{0,62}Icon)?$',
+          title: 'Icon',
+          type: 'string',
+        },
+        group: {
+          default: '',
+          description:
+            'The role it plays with others, as the stage labels its column: *Attackers*, *Sellers*',
+          maxLength: 32,
+          title: 'Group',
+          type: 'string',
+        },
       },
       title: 'ScenePersona',
+      type: 'object',
+    },
+    SceneProp: {
+      additionalProperties: false,
+      description:
+        'A thing on stage that is not a member: a resource, an endpoint, a dataset, a ledger, a document.\n\nActions reach it: a request whose target one of its `matches` takes.\nIt is attached to the member that guards or owns it.',
+      properties: {
+        id: {
+          description: 'Its id, unique in the scene',
+          pattern: '^[a-z][a-z0-9-]{0,63}$',
+          title: 'Id',
+          type: 'string',
+        },
+        kind: {
+          $ref: '#/$defs/PropKind',
+          description:
+            '`resource`, `endpoint`, `dataset`, `ledger` or `document`',
+        },
+        icon: {
+          description: 'Its icon, an `@datalayer/icons-react` name',
+          pattern: '^[A-Z][A-Za-z0-9]{0,62}Icon$',
+          title: 'Icon',
+          type: 'string',
+        },
+        label: {
+          description: 'What the audience reads: *S3 · customer-data*',
+          minLength: 1,
+          title: 'Label',
+          type: 'string',
+        },
+        attached_to: {
+          description: 'The cast member that guards or owns it, by id',
+          title: 'Attached To',
+          type: 'string',
+        },
+        details: {
+          additionalProperties: {
+            type: 'string',
+          },
+          description: 'What is shown on hover, label to value',
+          title: 'Details',
+          type: 'object',
+        },
+        matches: {
+          description:
+            'The targets that reach it, as globs: `s3:*:customer-data/*`, `https://customer-data.s3.mock/*`',
+          items: {
+            type: 'string',
+          },
+          minItems: 1,
+          title: 'Matches',
+          type: 'array',
+        },
+        state: {
+          $ref: '#/$defs/PropState',
+          default: 'ok',
+          description: 'How it stands when an episode starts',
+        },
+      },
+      required: ['id', 'kind', 'icon', 'label', 'attached_to', 'matches'],
+      title: 'SceneProp',
       type: 'object',
     },
     SceneRecording: {
@@ -764,6 +986,14 @@ export const SCENE_SCHEMA: JsonSchema = {
           title: 'Assumes',
           type: 'string',
         },
+        props: {
+          description: 'The things on stage the cast acts on',
+          items: {
+            $ref: '#/$defs/SceneProp',
+          },
+          title: 'Props',
+          type: 'array',
+        },
       },
       title: 'SceneSetting',
       type: 'object',
@@ -776,7 +1006,7 @@ export const SCENE_SCHEMA: JsonSchema = {
           additionalProperties: {
             $ref: '#/$defs/StagePosition',
           },
-          description: 'Where each member stands',
+          description: 'Where each member, and each prop, stands',
           title: 'Positions',
           type: 'object',
         },
@@ -809,6 +1039,15 @@ export const SCENE_SCHEMA: JsonSchema = {
           $ref: '#/$defs/Pace',
           default: 'steady',
           description: 'The pace of the beats that say none',
+        },
+        panels: {
+          description:
+            "The panels beside the stage: `messages`, `memory` (the main actor's); none when unsaid",
+          items: {
+            $ref: '#/$defs/StagePanel',
+          },
+          title: 'Panels',
+          type: 'array',
         },
         backdrop: {
           $ref: '#/$defs/Backdrop',
@@ -904,6 +1143,12 @@ export const SCENE_SCHEMA: JsonSchema = {
       required: ['yes'],
       title: 'SceneTurn',
       type: 'object',
+    },
+    StagePanel: {
+      description: 'A panel the page shows beside the stage.',
+      enum: ['messages', 'memory'],
+      title: 'StagePanel',
+      type: 'string',
     },
     StagePosition: {
       additionalProperties: false,
@@ -1091,6 +1336,19 @@ export const SCENE_SCHEMA: JsonSchema = {
     deployment: {
       $ref: '#/$defs/SceneDeployment',
       description: 'Where it plays',
+    },
+    episode: {
+      anyOf: [
+        {
+          $ref: '#/$defs/SceneEpisode',
+        },
+        {
+          type: 'null',
+        },
+      ],
+      default: null,
+      description:
+        'Continuous play: episodes back to back, for everyone watching; played on request when unsaid',
     },
     actors: {
       description: "A scripted scene's actors",

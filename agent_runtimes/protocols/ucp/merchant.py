@@ -61,8 +61,8 @@ def _meta(**extra: Any) -> dict[str, Any]:
     }
 
 
-def profile(base: str) -> dict[str, Any]:
-    """The store's business profile."""
+def profile(base: str, path: str = "/ucp/v1") -> dict[str, Any]:
+    """The store's business profile; its shopping service at ``base`` + ``path``."""
     spec = f"https://ucp.dev/{UCP_VERSION}"
     return {
         "ucp": {
@@ -74,7 +74,7 @@ def profile(base: str) -> dict[str, Any]:
                         "spec": f"{spec}/specification/overview",
                         "transport": "rest",
                         "schema": f"{spec}/services/shopping/rest.openapi.json",
-                        "endpoint": f"{base}/ucp/v1",
+                        "endpoint": f"{base}{path}",
                     }
                 ]
             },
@@ -113,9 +113,21 @@ def _refuse(status: int, code: str, content: str) -> JSONResponse:
 class ExampleStore:
     """The store's state and its routes."""
 
-    def __init__(self, base: str = "https://store.example") -> None:
-        """Start the example store with no checkouts or orders."""
+    def __init__(
+        self,
+        base: str = "https://store.example",
+        catalog: dict[str, dict[str, Any]] | None = None,
+        path: str = "/ucp/v1",
+    ) -> None:
+        """Start the example store with no checkouts or orders.
+
+        ``catalog`` is what it sells, by product id (``{title, price}``, the
+        price in cents); `CATALOG` when unsaid. ``path`` is where its
+        shopping service answers under ``base`` (``""``: at its root).
+        """
         self.base = base
+        self.path = path
+        self.catalog = CATALOG if catalog is None else catalog
         self.checkouts: dict[str, dict[str, Any]] = {}
         self.orders: list[dict[str, Any]] = []
         #: Each order placed, by id: what was bought, as the order answers it.
@@ -172,7 +184,7 @@ class ExampleStore:
         lines = []
         subtotal = 0
         for index, line in enumerate(checkout["lines"]):
-            product = CATALOG[line["id"]]
+            product = self.catalog[line["id"]]
             amount = product["price"] * line["quantity"]
             subtotal += amount
             lines.append(
@@ -238,7 +250,7 @@ class ExampleStore:
         lines = []
         for line in body.get("line_items", []):
             item = line.get("item", {}).get("id")
-            if item not in CATALOG:
+            if item not in self.catalog:
                 return 200, {
                     "ucp": {"version": UCP_VERSION, "status": "error"},
                     "messages": [
@@ -358,7 +370,7 @@ class ExampleStore:
 
         async def well_known(request: Request) -> JSONResponse:
             """Serve the store's UCP profile."""
-            return JSONResponse(profile(self.base))
+            return JSONResponse(profile(self.base, self.path))
 
         async def search(request: Request) -> JSONResponse:
             """Search the catalog."""
@@ -386,7 +398,7 @@ class ExampleStore:
                         }
                     ],
                 }
-                for product_id, product in CATALOG.items()
+                for product_id, product in self.catalog.items()
                 if all(word in product["title"].lower() for word in query.split())
             ]
             reply = {
@@ -431,7 +443,7 @@ class ExampleStore:
             """Cancel a checkout."""
             return await self._idempotent(request, self._cancel)
 
-        prefix = "/ucp/v1"
+        prefix = self.path
         return Starlette(
             routes=[
                 Route("/.well-known/ucp", well_known),

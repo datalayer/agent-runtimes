@@ -14,6 +14,7 @@ Usage:
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -500,73 +501,51 @@ def generate_typescript_code(specs: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+#: What `agent_runtimes.mcp` re-exports of the catalogue: the catalogue and its
+#: readers. Entries are read by id, never by a version-named constant, so the
+#: *_MCP_SERVER_<version> constants stay in catalog_mcp_servers alone and a
+#: version bump touches no caller (test_catalogue_by_id.py holds it).
+CATALOGUE_REEXPORTS = (
+    "MCP_SERVER_CATALOG",
+    "check_env_vars_available",
+    "get_catalog_server",
+    "list_catalog_servers",
+)
+
+#: The run of `from .catalog_mcp_servers import (...)` statements of the package's
+#: `__init__.py`, under `if TYPE_CHECKING:`, at their indentation.
+_CATALOGUE_IMPORTS = re.compile(
+    r"(?P<indent>[ ]*)from \.catalog_mcp_servers import \([^)]*\)\n"
+    r"(?:(?P=indent)from \.catalog_mcp_servers import \([^)]*\)\n)*"
+)
+
+
 def update_init_file(specs: list[dict[str, Any]], init_file: Path) -> None:
-    """Update the __init__.py file with correct imports based on generated specs."""
-    # Read the current __init__.py
+    """Write the package's re-exports of the catalogue, as ruff writes them.
+
+    Each a redundant alias (`NAME as NAME`), one statement each: the form that
+    says a re-export to the type checkers and to ruff (no F401), and that
+    ruff's import sorting leaves as it is. The names are loaded at runtime by
+    the package's `__getattr__`.
+    """
     init_content = init_file.read_text()
-
-    # Find the catalog_mcp_servers import section
-    import_start = init_content.find("from .catalog_mcp_servers import (")
-    if import_start == -1:
-        print(f"Warning: Could not find catalog_mcp_servers import in {init_file}")
-        return
-
-    # Find the end of the import statement
-    import_end = init_content.find(")", import_start)
-    if import_end == -1:
-        print(
-            f"Warning: Could not find end of catalog_mcp_servers import in {init_file}"
+    found = _CATALOGUE_IMPORTS.search(init_content)
+    if found is None:
+        raise SystemExit(
+            f"Error: {init_file} has no `from .catalog_mcp_servers import (...)` to write the re-exports in"
         )
-        return
-
-    # Generate new import lines - all names sorted alphabetically (ruff/isort order)
-    # Only the catalogue and its readers are re-exported: entries are read by
-    # id, never by a version-named constant, so the
-    # *_MCP_SERVER_<version> constants stay in catalog_mcp_servers alone and a
-    # version bump touches no caller (test_catalogue_by_id.py holds it).
-    all_names = sorted(
-        [
-            "MCP_SERVER_CATALOG",
-            "check_env_vars_available",
-            "get_catalog_server",
-            "list_catalog_servers",
-        ],
-        key=str.casefold,
+    indent = found.group("indent")
+    imports = "".join(
+        f"{indent}from .catalog_mcp_servers import (\n"
+        f"{indent}    {name} as {name},\n"
+        f"{indent})\n"
+        # In the order ruff sorts them by type: the constant, then the functions.
+        for name in CATALOGUE_REEXPORTS
     )
-    new_imports = ["from .catalog_mcp_servers import ("]
-    for name in all_names:
-        new_imports.append(f"    {name},")
-    new_imports.append(")")
-
-    # Replace the import section
-    new_content = (
-        init_content[:import_start]
-        + "\n".join(new_imports)
-        + init_content[import_end + 1 :]
-    )
-
-    # Update the __all__ list - find the catalog_mcp_servers.py exports section
-    all_start = new_content.find("# catalog_mcp_servers.py exports")
-    if all_start != -1:
-        # Find the end of this section (next closing bracket or end of __all__)
-        all_section_start = all_start
-
-        # Generate new __all__ entries for MCP servers
-        all_entries = [
-            "    # catalog_mcp_servers.py exports",
-            '    "MCP_SERVER_CATALOG",',
-            '    "check_env_vars_available",',
-            '    "get_catalog_server",',
-            '    "list_catalog_servers",',
-        ]
-        all_entries.append("]")
-
-        # Replace the section
-        new_content = new_content[:all_section_start] + "\n".join(all_entries)
-
-    # Write updated content
-    init_file.write_text(new_content)
-    print(f"✓ Updated {init_file}")
+    new_content = init_content[: found.start()] + imports + init_content[found.end() :]
+    if new_content != init_content:
+        init_file.write_text(new_content)
+        print(f"✓ Updated {init_file}")
 
 
 def main():

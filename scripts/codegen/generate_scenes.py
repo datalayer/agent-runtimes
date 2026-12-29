@@ -41,6 +41,7 @@ from pathlib import Path
 from typing import Any
 
 from agentspecs_clone import import_from_clone
+from icons_react import PENDING_ICONS, icon_path, icon_problem, stale_pending
 from versioning import ensure_spec_version, version_suffix
 
 #: The keys of a scene spec, as TypeScript spells them.
@@ -54,6 +55,10 @@ CAMEL = {
     "must_say": "mustSay",
     "must_not_say": "mustNotSay",
     "must_not_do": "mustNotDo",
+    "attached_to": "attachedTo",
+    "expect_outcome": "expectOutcome",
+    "length_s": "lengthS",
+    "pause_s": "pauseS",
 }
 
 #: The lists written only when they hold something: TypeScript reads them as optional.
@@ -66,7 +71,12 @@ OPTIONAL_LISTS = (
     "must_say",
     "must_not_say",
     "must_not_do",
+    "props",
+    "panels",
 )
+
+#: The strings written only when they say something: TypeScript reads them as optional.
+OPTIONAL_STRINGS = ("icon", "skill", "group", "color")
 
 
 def _flat(text: Any) -> str:
@@ -79,7 +89,11 @@ def _trim(value: Any, key: str = "") -> Any:
     if isinstance(value, dict):
         trimmed = {}
         for name, item in value.items():
-            if item is None or (name in OPTIONAL_LISTS and item == []):
+            if (
+                item is None
+                or (name in OPTIONAL_LISTS and item == [])
+                or (name in OPTIONAL_STRINGS and item == "")
+            ):
                 continue
             trimmed[name] = _trim(item, name)
         return trimmed
@@ -88,11 +102,29 @@ def _trim(value: Any, key: str = "") -> Any:
     return value
 
 
+def icon_problems(identity: str, spec: dict[str, Any]) -> list[str]:
+    """The icons a scene names that `@datalayer/icons-react` does not export: its cast's (resolved) and its props'."""
+    problems = [
+        icon_problem(
+            member["persona"]["icon"],
+            f"{identity}: the cast member {member['member']!r}",
+        )
+        for member in spec["cast"]
+        if member["persona"].get("icon")
+    ]
+    problems += [
+        icon_problem(prop["icon"], f"{identity}: the prop {prop['id']!r}")
+        for prop in spec["setting"].get("props") or []
+    ]
+    return [problem for problem in problems if problem]
+
+
 def load_specs(specs_dir: Path) -> list[dict[str, Any]]:
-    """Every scene, validated, as plain data: its cast resolved, its entry said."""
+    """Every scene, validated, as plain data: its cast resolved, its entry said, its icons exported."""
     scenes_module = import_from_clone(specs_dir, "scenes")
     scenes = scenes_module.load_scenes(specs_dir)
     specs: list[dict[str, Any]] = []
+    problems: list[str] = []
     for identity in sorted(scenes):
         scene = scenes[identity]
         spec = scene.model_dump(mode="json", by_alias=True)
@@ -107,6 +139,11 @@ def load_specs(specs_dir: Path) -> list[dict[str, Any]]:
                 for member in scene.cast_of()
             ]
         )
+        # Each member wears its agent's colour: the scene says none of its own.
+        colors = {} if scripted else scene.colors_of()
+        for member in spec["cast"]:
+            member["persona"]["color"] = colors.get(member["member"], "")
+        problems += icon_problems(identity, spec)
         for beat, data in zip(scene.script, spec["script"]):
             data["shows"] = [kind.value for kind in beat.shown]
         spec["setup"] = scenes_module.scene_setup(scene)
@@ -126,6 +163,13 @@ def load_specs(specs_dir: Path) -> list[dict[str, Any]]:
                 branch["expect"] = _flat(branch.get("expect"))
         ensure_spec_version(spec)
         specs.append(_trim(spec))
+    stale = stale_pending()
+    if stale:
+        problems.append(
+            f"@datalayer/icons-react now exports {', '.join(stale)}: remove them from PENDING_ICONS (icons_react.py)."
+        )
+    if problems:
+        raise SystemExit("Error: " + "\n".join(problems))
     return specs
 
 
@@ -401,6 +445,64 @@ def generate_schema_typescript_code(specs_dir: Path) -> str:
     )
 
 
+#: Where the stage's icon loaders are written, from `src/`: beside the live stage's components.
+ICON_LOADERS_PATH = Path("components/teams/live/stageIconLoaders.generated.ts")
+
+
+def stage_icon_names(specs: list[dict[str, Any]]) -> list[str]:
+    """Every icon the scenes draw (their cast's and their props'), once, sorted; the pending ones left out."""
+    names = {
+        member["persona"]["icon"]
+        for spec in specs
+        for member in spec.get("cast") or []
+        if member["persona"].get("icon")
+    } | {prop["icon"] for spec in specs for prop in spec["setting"].get("props") or []}
+    return sorted(name for name in names if name not in PENDING_ICONS)
+
+
+def generate_icon_loaders_typescript_code(specs: list[dict[str, Any]]) -> str:
+    """The icons the scenes draw, each its own dynamic import: a stage loads the ones it shows."""
+    lines = [
+        "/*",
+        " * Copyright (c) 2025-2026 Datalayer, Inc.",
+        " * Distributed under the terms of the Modified BSD License.",
+        " */",
+        "",
+        "/**",
+        " * The icons the scenes draw, by their `@datalayer/icons-react` export name:",
+        " * every cast member's `persona.icon` and every prop's `icon`, each its own",
+        " * module, imported the first time it is drawn. The icons not exported yet",
+        " * (`PENDING_ICONS` of `scripts/codegen/icons_react.py`) are left out.",
+        " *",
+        *[f" * {line}" for line in HEADER],
+        " *",
+        " * @module components/teams/live/stageIconLoaders.generated",
+        " */",
+        "",
+        "import type { ComponentType, SVGProps } from 'react';",
+        "",
+        "/** What an icons-react icon takes. */",
+        "export type StageIconComponent = ComponentType<",
+        "  SVGProps<SVGSVGElement> & {",
+        "    size?: number;",
+        "    colored?: boolean;",
+        "    title?: string;",
+        "  }",
+        ">;",
+        "",
+        "/** Every icon a scene draws, each its own module. */",
+        "export const STAGE_ICON_LOADERS: Readonly<",
+        "  Record<string, () => Promise<{ default: StageIconComponent }>>",
+        "> = {",
+    ]
+    for name in stage_icon_names(specs):
+        lines.append(
+            f"  {name}: () => import('@datalayer/icons-react/{icon_path(name)}'),"
+        )
+    lines.extend(["};", ""])
+    return "\n".join(lines)
+
+
 def main() -> None:
     """Generate the scene catalogue, and the scene spec's JSON Schema."""
     parser = argparse.ArgumentParser(
@@ -421,6 +523,10 @@ def main() -> None:
         (
             args.typescript_output.with_name("sceneSchema.ts"),
             generate_schema_typescript_code(args.specs_dir),
+        ),
+        (
+            args.typescript_output.parent.parent / ICON_LOADERS_PATH,
+            generate_icon_loaders_typescript_code(specs),
         ),
         (
             args.typescript_output.with_name("sceneRecordings.ts"),

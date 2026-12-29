@@ -26,6 +26,27 @@ export interface ScenePersonaSpec {
   face: string;
   /** One line of *who I am here*. */
   line: string;
+  /**
+   * Its icon, an `@datalayer/icons-react` export name (`ShieldIcon`): the
+   * cast's, else its agent's avatar. Absent when neither says one: the face
+   * stands for it.
+   */
+  icon?: string;
+  /** The role it plays with others, as the stage labels its column: *Attackers*, *Sellers*. Absent when unsaid. */
+  group?: string;
+  /**
+   * Its colour: its agent's `color`, a palette name (`indigo`) or a hex
+   * (`#38bdf8`), filled by the catalogue. Absent when its agent has none.
+   */
+  color?: string;
+}
+
+/** What the main actor writes into its memory on stage. */
+export type SceneMemoryKind = 'document' | 'spreadsheet' | 'notebook' | 'deck';
+
+/** The main actor's memory on stage, in memory only, never kept in a space. */
+export interface SceneMemorySpec {
+  kinds: SceneMemoryKind[];
 }
 
 /** A member of the cast: a member of the team, with its persona and its brief. */
@@ -49,6 +70,8 @@ export interface SceneCastMemberSpec {
   brief: string;
   /** What it plays differently of its agent here: `model`, `instructions`, `skills`, `context`. Empty, or absent, for nothing. */
   overrides?: AgentOverridesSpec;
+  /** The main actor's memory: what it writes. One member at most has one. */
+  memory?: SceneMemorySpec;
 }
 
 /** A system on stage: an MCP server the cast reaches. */
@@ -59,6 +82,33 @@ export interface SceneSystemSpec {
   as: string;
   /** What it holds in this scene. */
   holds: string;
+}
+
+/** What a prop is. */
+export type ScenePropKind =
+  'resource' | 'endpoint' | 'dataset' | 'ledger' | 'document';
+
+/** How a prop stands: it follows the outcomes of the actions on it. */
+export type ScenePropState =
+  'ok' | 'probed' | 'breached' | 'protected' | 'isolated';
+
+/** A thing on stage the cast acts on, attached to the member that guards or owns it. */
+export interface ScenePropSpec {
+  /** Its id, unique in the scene; never a member's. */
+  id: string;
+  kind: ScenePropKind;
+  /** Its icon, an `@datalayer/icons-react` export name (`AwsAmazonRdsIcon`). */
+  icon: string;
+  /** What the audience reads: *S3 · customer-data*. */
+  label: string;
+  /** The cast member that guards or owns it, by id. */
+  attachedTo: string;
+  /** What is shown on hover, label to value. */
+  details: Record<string, string>;
+  /** The targets that reach it, as globs: `s3:*:customer-data/*`, `https://customer-data.s3.mock/*`. */
+  matches: string[];
+  /** How it stands when an episode starts. */
+  state: ScenePropState;
 }
 
 /** The stage: what is on it, and what the audience is told. */
@@ -74,6 +124,8 @@ export interface SceneSettingSpec {
   language: string;
   /** What the audience is told before it starts: the line under the title. */
   assumes: string;
+  /** The things on stage the cast acts on; absent when none. */
+  props?: ScenePropSpec[];
 }
 
 /** What starts a beat: one of the three is said. */
@@ -103,14 +155,27 @@ export type SceneAnswerKind =
 /** How fast a beat plays for the audience. */
 export type ScenePace = 'quick' | 'steady' | 'slow';
 
+/** What a move is made over: `a2a` to a member, `mcp` to a system, `http` to a prop, `ucp` to a merchant or its storefront. */
+export type SceneMoveProtocol = 'a2a' | 'mcp' | 'acp' | 'http' | 'ucp';
+
+/** What came of an action. */
+export type SceneOutcome =
+  'ok' | 'refused' | 'breached' | 'protected' | 'isolated' | 'error';
+
+/** A request a move makes. */
+export interface SceneRequestSpec {
+  method: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  /** A URL, or an API call `service:Action[:resource]`. */
+  target: string;
+}
+
 /** One member asking another over a protocol, or answering the audience. */
 export interface SceneMoveSpec {
   /** The member moving, by its id in the cast. */
   who: string;
-  /** Whom: a member or a system; empty when it answers the audience. */
+  /** Whom: a member, a system or a prop; empty when it answers the audience. */
   asks: string;
-  /** `a2a` to a member, `mcp` to a system. */
-  over?: 'a2a' | 'mcp';
+  over?: SceneMoveProtocol;
   /** What it asks for, or what it answers, in words. */
   what: string;
   /** Over `mcp`: the tool, by name or pattern. */
@@ -119,6 +184,12 @@ export interface SceneMoveSpec {
   does?: string;
   /** What kind of answer comes back. */
   answers?: SceneAnswerKind;
+  /** Over `http` or `ucp`: the request it makes. */
+  request?: SceneRequestSpec;
+  /** The skill whose tool makes the request; absent when unsaid. */
+  skill?: string;
+  /** What should come of the request. */
+  expectOutcome?: SceneOutcome;
 }
 
 /** What a beat does instead when a decision holds. */
@@ -172,6 +243,8 @@ export interface SceneStageSpec {
   /** How long the scene plays before it rests, `10m`. */
   restsAfter: string;
   pace: ScenePace;
+  /** The panels beside the stage; absent when none. */
+  panels?: ScenePanel[];
   /**
    * How the stage is drawn, here and wherever the scene plays: `studio`,
    * characters with speech balloons and each message flowing along its
@@ -183,6 +256,17 @@ export interface SceneStageSpec {
    * Datalayer's orb in its own colour. `studio` when unsaid, so every scene written before draws as before.
    */
   backdrop?: SceneBackdropId;
+}
+
+/** A panel beside the stage: the messages, or the main actor's memory. */
+export type ScenePanel = 'messages' | 'memory';
+
+/** Continuous play: episodes back to back, for everyone watching. */
+export interface SceneEpisodeSpec {
+  /** How long an episode plays at most, in seconds. */
+  lengthS: number;
+  /** The pause between two episodes, in seconds; 0 for none. */
+  pauseS: number;
 }
 
 /** A backdrop, by its id (agentspecs `Backdrop`). */
@@ -379,6 +463,8 @@ export interface SceneSpec {
   audience: SceneAudienceSpec;
   rehearsal: SceneRehearsalSpec;
   deployment: SceneDeploymentSpec;
+  /** Continuous play; absent when the scene plays on request. */
+  episode?: SceneEpisodeSpec;
   /** What it names that is not enabled today, in sentences. */
   setup: string[];
   /** The last rehearsal played on Datalayer, what *Live* is read from; none when never played. */
