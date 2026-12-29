@@ -46,6 +46,9 @@ from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
 #: The harness agent, as the runtime started with ``--harness`` names it.
 CODER = "claude-code"
 
+#: The longest the fake harness's turn, relayed, may take.
+TURN_SECONDS = 60.0
+
 
 @pytest.fixture()
 def hosted(
@@ -122,9 +125,14 @@ def test_a_mention_runs_an_acp_turn_and_its_answer_lands_in_the_session(
     assert isinstance(agent, ACPAgent)
     approvals = agent.approvals
 
-    async def mentioned() -> None:
+    async def posted() -> None:
+        """Post the mention as a turn does, in a task of its own."""
         relay.relay_mentions(live, f"@{CODER} hello", LOCAL, "m-harness-1")
-        await asyncio.gather(*list(relay._TASKS))
+
+    async def mentioned() -> None:
+        """Post it, then wait for its relay: bounded, a hang fails."""
+        await asyncio.create_task(posted())
+        await asyncio.wait_for(asyncio.gather(*list(relay._TASKS)), TURN_SECONDS)
 
     hosted.portal.call(mentioned)
     last = live.messages[-1]
