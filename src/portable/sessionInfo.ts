@@ -331,15 +331,20 @@ export type SessionPerson = {
  * The session's people, once each: its person, then whoever it is shared
  * with, then the agent's collaborators (when the caller may share it), then
  * whoever is in it now and none of those by name, then the agents taking
- * part. `present` holds the uids of the people in it now; `agents` the
- * agents taking part (`working` while at work on a mention).
+ * part. `present` holds who is in it now; `agents` the agents taking part
+ * (`working` while at work on a mention). An agent in it now (presence
+ * `kind: 'agent'`, or one of `agents`) is drawn once, as an agent, never
+ * as a person.
  */
 export function sessionPeopleOf(
   info: Pick<SessionInfo, 'person' | 'sharing' | 'collaborators'>,
-  present: readonly { uid: string; name?: string }[],
+  present: readonly { uid: string; name?: string; kind?: string }[],
   agents: readonly { uid: string; name: string; working: boolean }[] = [],
 ): SessionPerson[] {
   const here = new Set(present.map(person => person.uid));
+  const agentUids = new Set(agents.map(agent => agent.uid));
+  const isAgent = (one: { uid: string; kind?: string }): boolean =>
+    one.kind === 'agent' || agentUids.has(one.uid);
   const seen = new Set<string>();
   const people: SessionPerson[] = [];
   const add = (one: SessionPerson): void => {
@@ -370,6 +375,7 @@ export function sessionPeopleOf(
     });
   }
   for (const person of present) {
+    if (isAgent(person)) continue;
     add({
       id: `user:${person.uid}`,
       kind: 'user',
@@ -387,6 +393,18 @@ export function sessionPeopleOf(
       avatarUrl: '',
       role: agent.working ? 'Working' : 'Answered here',
       present: agent.working,
+    });
+  }
+  // An attached agent in it now that has not answered here yet: an agent too.
+  for (const one of present) {
+    if (one.kind !== 'agent' || agentUids.has(one.uid)) continue;
+    add({
+      id: `agent:${one.uid}`,
+      kind: 'agent',
+      name: one.name || `${one.uid.slice(0, 8)}…`,
+      avatarUrl: '',
+      role: 'Here now',
+      present: true,
     });
   }
   return people;

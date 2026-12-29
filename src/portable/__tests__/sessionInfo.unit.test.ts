@@ -200,6 +200,34 @@ describe('sessionPeopleOf', () => {
       ['agent:agent-1', true, 'Working'],
     ]);
   });
+
+  it('draws an agent in it now once, as an agent, never as a person', () => {
+    const people = sessionPeopleOf(
+      sessionInfoOf(answered),
+      [
+        { uid: 'eve', name: 'Eve' },
+        // At work: in the presence and among the agents.
+        { uid: 'agent-1', name: 'Researcher', kind: 'agent' },
+        // Listed by the presence without its kind, but one of the agents.
+        { uid: 'agent-2', name: 'Writer' },
+        // Attached, not answered yet: in the presence alone.
+        { uid: 'claude-1', name: 'Claude Code', kind: 'agent' },
+      ],
+      [
+        { uid: 'agent-1', name: 'Researcher (agent)', working: true },
+        { uid: 'agent-2', name: 'Writer (agent)', working: false },
+      ],
+    );
+    expect(people.map(one => [one.id, one.kind, one.role])).toEqual([
+      ['user:ada', 'user', 'Opened it'],
+      ['user:bob', 'user', 'Read'],
+      ['team:team-1', 'team', 'Collaborator · Read'],
+      ['user:eve', 'user', 'Here now'],
+      ['agent:agent-1', 'agent', 'Working'],
+      ['agent:agent-2', 'agent', 'Answered here'],
+      ['agent:claude-1', 'agent', 'Here now'],
+    ]);
+  });
 });
 
 describe('renaming', () => {
