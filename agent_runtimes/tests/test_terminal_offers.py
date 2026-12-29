@@ -171,7 +171,7 @@ class TestWordmark:
         # "Work with your team in the same agent session" and a blank line.
         at = lines.index("Work with your team in the same agent session")
         assert lines[at + 1] == ""
-        assert lines[at + 2] == f"🤖 Agent Runtimes {AGENT_VERSION}"
+        assert lines[at + 2] == f"Agent Runtimes {AGENT_VERSION}"
         assert lines[0] == "AI agents for teams"
         assert not any(set(line) & set("╭╮╰╯│") for line in lines)
 
