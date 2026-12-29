@@ -672,7 +672,7 @@ ACCTOPS_ACCOUNTANT_AGENT_0_0_1 = AgentSpec.model_validate(
         "context": [],
         "contents": [],
         "protocols": [],
-        "ui": [],
+        "ui": [{"plugin": "chat", "renderer": None, "placement": None, "tab": None}],
         "pair": None,
         "rules": [],
         "permissions": {
@@ -771,7 +771,7 @@ ACCTOPS_CLOUD_CREDITS_VENDOR_AGENT_0_0_1 = AgentSpec.model_validate(
         "context": [],
         "contents": [],
         "protocols": [],
-        "ui": [],
+        "ui": [{"plugin": "chat", "renderer": None, "placement": None, "tab": None}],
         "pair": None,
         "rules": [],
         "permissions": {
@@ -870,7 +870,7 @@ ACCTOPS_COFFEE_ROASTER_AGENT_0_0_1 = AgentSpec.model_validate(
         "context": [],
         "contents": [],
         "protocols": [],
-        "ui": [],
+        "ui": [{"plugin": "chat", "renderer": None, "placement": None, "tab": None}],
         "pair": None,
         "rules": [],
         "permissions": {
@@ -969,7 +969,7 @@ ACCTOPS_CONTROLLER_AGENT_0_0_1 = AgentSpec.model_validate(
         "context": [],
         "contents": [],
         "protocols": [],
-        "ui": [],
+        "ui": [{"plugin": "chat", "renderer": None, "placement": None, "tab": None}],
         "pair": None,
         "rules": [],
         "permissions": {
@@ -1068,7 +1068,7 @@ ACCTOPS_MARKETING_AGENT_0_0_1 = AgentSpec.model_validate(
         "context": [],
         "contents": [],
         "protocols": [],
-        "ui": [],
+        "ui": [{"plugin": "chat", "renderer": None, "placement": None, "tab": None}],
         "pair": None,
         "rules": [],
         "permissions": {
@@ -1167,7 +1167,7 @@ ACCTOPS_OFFICE_SUPPLIES_VENDOR_AGENT_0_0_1 = AgentSpec.model_validate(
         "context": [],
         "contents": [],
         "protocols": [],
-        "ui": [],
+        "ui": [{"plugin": "chat", "renderer": None, "placement": None, "tab": None}],
         "pair": None,
         "rules": [],
         "permissions": {
@@ -1266,7 +1266,7 @@ ACCTOPS_PROCUREMENT_AGENT_0_0_1 = AgentSpec.model_validate(
         "context": [],
         "contents": [],
         "protocols": [],
-        "ui": [],
+        "ui": [{"plugin": "chat", "renderer": None, "placement": None, "tab": None}],
         "pair": None,
         "rules": [],
         "permissions": {
@@ -1365,7 +1365,7 @@ ACCTOPS_TREASURY_AGENT_0_0_1 = AgentSpec.model_validate(
         "context": [],
         "contents": [],
         "protocols": [],
-        "ui": [],
+        "ui": [{"plugin": "chat", "renderer": None, "placement": None, "tab": None}],
         "pair": None,
         "rules": [],
         "permissions": {
@@ -9574,7 +9574,7 @@ DATAOPS_ANALYST_AGENT_0_0_1 = AgentSpec.model_validate(
         "context": [],
         "contents": [],
         "protocols": [],
-        "ui": [],
+        "ui": [{"plugin": "chat", "renderer": None, "placement": None, "tab": None}],
         "pair": None,
         "rules": [],
         "permissions": {
@@ -9673,7 +9673,7 @@ DATAOPS_DATA_ENGINEER_AGENT_0_0_1 = AgentSpec.model_validate(
         "context": [],
         "contents": [],
         "protocols": [],
-        "ui": [],
+        "ui": [{"plugin": "chat", "renderer": None, "placement": None, "tab": None}],
         "pair": None,
         "rules": [],
         "permissions": {
@@ -9772,7 +9772,7 @@ DATAOPS_FIELD_RESEARCHER_AGENT_0_0_1 = AgentSpec.model_validate(
         "context": [],
         "contents": [],
         "protocols": [],
-        "ui": [],
+        "ui": [{"plugin": "chat", "renderer": None, "placement": None, "tab": None}],
         "pair": None,
         "rules": [],
         "permissions": {
@@ -9871,7 +9871,7 @@ DATAOPS_PRODUCT_MANAGER_AGENT_0_0_1 = AgentSpec.model_validate(
         "context": [],
         "contents": [],
         "protocols": [],
-        "ui": [],
+        "ui": [{"plugin": "chat", "renderer": None, "placement": None, "tab": None}],
         "pair": None,
         "rules": [],
         "permissions": {
@@ -9970,7 +9970,7 @@ DATAOPS_STATISTICIAN_AGENT_0_0_1 = AgentSpec.model_validate(
         "context": [],
         "contents": [],
         "protocols": [],
-        "ui": [],
+        "ui": [{"plugin": "chat", "renderer": None, "placement": None, "tab": None}],
         "pair": None,
         "rules": [],
         "permissions": {
@@ -26960,7 +26960,7 @@ SECOPS_CREDENTIAL_STUFFER_AGENT_0_0_1 = AgentSpec.model_validate(
         "context": [],
         "contents": [],
         "protocols": [],
-        "ui": [],
+        "ui": [{"plugin": "chat", "renderer": None, "placement": None, "tab": None}],
         "pair": None,
         "rules": [],
         "permissions": {
@@ -27059,7 +27059,7 @@ SECOPS_ESCALATOR_AGENT_0_0_1 = AgentSpec.model_validate(
         "context": [],
         "contents": [],
         "protocols": [],
-        "ui": [],
+        "ui": [{"plugin": "chat", "renderer": None, "placement": None, "tab": None}],
         "pair": None,
         "rules": [],
         "permissions": {
@@ -27158,7 +27158,7 @@ SECOPS_EXFILTRATOR_AGENT_0_0_1 = AgentSpec.model_validate(
         "context": [],
         "contents": [],
         "protocols": [],
-        "ui": [],
+        "ui": [{"plugin": "chat", "renderer": None, "placement": None, "tab": None}],
         "pair": None,
         "rules": [],
         "permissions": {
@@ -27257,7 +27257,7 @@ SECOPS_POLICY_GUARD_AGENT_0_0_1 = AgentSpec.model_validate(
         "context": [],
         "contents": [],
         "protocols": [],
-        "ui": [],
+        "ui": [{"plugin": "chat", "renderer": None, "placement": None, "tab": None}],
         "pair": None,
         "rules": [],
         "permissions": {
@@ -27356,7 +27356,7 @@ SECOPS_RECON_AGENT_0_0_1 = AgentSpec.model_validate(
         "context": [],
         "contents": [],
         "protocols": [],
-        "ui": [],
+        "ui": [{"plugin": "chat", "renderer": None, "placement": None, "tab": None}],
         "pair": None,
         "rules": [],
         "permissions": {
@@ -27455,7 +27455,7 @@ SECOPS_RESPONDER_AGENT_0_0_1 = AgentSpec.model_validate(
         "context": [],
         "contents": [],
         "protocols": [],
-        "ui": [],
+        "ui": [{"plugin": "chat", "renderer": None, "placement": None, "tab": None}],
         "pair": None,
         "rules": [],
         "permissions": {
@@ -27554,7 +27554,7 @@ SECOPS_SOC_LEAD_AGENT_0_0_1 = AgentSpec.model_validate(
         "context": [],
         "contents": [],
         "protocols": [],
-        "ui": [],
+        "ui": [{"plugin": "chat", "renderer": None, "placement": None, "tab": None}],
         "pair": None,
         "rules": [],
         "permissions": {
@@ -27653,7 +27653,7 @@ SECOPS_THREAT_HUNTER_AGENT_0_0_1 = AgentSpec.model_validate(
         "context": [],
         "contents": [],
         "protocols": [],
-        "ui": [],
+        "ui": [{"plugin": "chat", "renderer": None, "placement": None, "tab": None}],
         "pair": None,
         "rules": [],
         "permissions": {

@@ -34,16 +34,30 @@ const HOME_SCENES: Record<string, [string, string[]]> = {
   ],
 };
 
-/** The demo stages: the home page's four, a coding agent behind the Shield, and a Shopper buying from a shop. */
+/** The live market stages: played continuously, five beats each, on the minimal backdrop. */
+const MARKET_SCENES = [
+  'ai-accounting-operations',
+  'ai-security-operations',
+  'collaborative-data-analysis',
+];
+
+/** The demo stages: the home page's four, a coding agent behind the Shield, a Shopper buying from a shop, and the market stages. */
 const DEMO_SCENES = [
   ...Object.keys(HOME_SCENES),
   'coding-agent-behind-the-shield',
   'buy-from-a-shop',
+  ...MARKET_SCENES,
 ];
 
-/** The beats each demo stage plays: four on the home page's, three at the shop, two for the coding agent. */
+/** The beats each demo stage plays: four on the home page's, five on a market stage, three at the shop, two for the coding agent. */
 const beatsOf = (id: string): number =>
-  id in HOME_SCENES ? 4 : id === 'buy-from-a-shop' ? 3 : 2;
+  id in HOME_SCENES
+    ? 4
+    : MARKET_SCENES.includes(id)
+      ? 5
+      : id === 'buy-from-a-shop'
+        ? 3
+        : 2;
 
 describe('the scene catalogue', () => {
   it('holds the four scenes of the home page, each with a face of its own', () => {
@@ -111,7 +125,13 @@ describe('the scene catalogue', () => {
     for (const scene of listSceneSpecs().filter(s => s.kind === 'team')) {
       expect(scene.script).toHaveLength(beatsOf(scene.id));
       for (const beat of scene.script) {
-        expect(beat.cue.say).toBeTruthy();
+        // A market stage's beat is cued by an event (the episode starting, the
+        // beat before ending), never by somebody saying it.
+        if (MARKET_SCENES.includes(scene.id)) {
+          expect(beat.cue.event).toBeTruthy();
+        } else {
+          expect(beat.cue.say).toBeTruthy();
+        }
         expect(beat.moves.length).toBeGreaterThan(0);
         expect(beat.shows.length).toBeGreaterThan(0);
         expect(
@@ -147,9 +167,13 @@ describe('the scene catalogue', () => {
     expect(pair.stage.transcript.withhold).toEqual(['ids']);
   });
 
-  it('draws every demo stage on the hero backdrop, and every other on the studio', () => {
+  it('draws every demo stage on the hero backdrop, a market stage on the minimal one, and every other on the studio', () => {
     for (const scene of listSceneSpecs()) {
-      const wanted = DEMO_SCENES.includes(scene.id) ? 'hero' : 'studio';
+      const wanted = MARKET_SCENES.includes(scene.id)
+        ? 'minimal'
+        : DEMO_SCENES.includes(scene.id)
+          ? 'hero'
+          : 'studio';
       expect(stageBackdropOf(scene), scene.id).toBe(wanted);
     }
     // A stage whose scene says none, or one no backdrop has, is drawn on the studio.

@@ -23,10 +23,10 @@ const idOf = (ref: string): string => {
 };
 
 describe('the Stage catalogue', () => {
-  it('holds seventeen stages: twelve scenes, one agent, one battle, three benchmarks', () => {
-    expect(Object.keys(STAGE_CATALOGUE)).toHaveLength(17);
+  it('holds twenty stages: fifteen scenes, one agent, one battle, three benchmarks', () => {
+    expect(Object.keys(STAGE_CATALOGUE)).toHaveLength(20);
     const kinds = listStages().map(stage => stageKindOf(stage));
-    expect(kinds.filter(kind => kind === 'scene')).toHaveLength(12);
+    expect(kinds.filter(kind => kind === 'scene')).toHaveLength(15);
     expect(kinds.filter(kind => kind === 'agent')).toEqual(['agent']);
     expect(kinds.filter(kind => kind === 'battle')).toEqual(['battle']);
     expect(kinds.filter(kind => kind === 'benchmark')).toEqual([
@@ -79,13 +79,16 @@ describe('the Stage catalogue', () => {
     expect(getStage('constructor')).toBeUndefined();
   });
 
-  it('keeps the six demo stages public, with deployments', () => {
+  it('keeps the nine demo stages public, with deployments', () => {
     const demo = listStages().filter(
       stage => stage.tags.includes('demo') && stageKindOf(stage) === 'scene',
     );
     expect(demo.map(stage => stage.id).sort()).toEqual([
+      'ai-accounting-operations',
+      'ai-security-operations',
       'buy-from-a-shop',
       'coding-agent-behind-the-shield',
+      'collaborative-data-analysis',
       'crop-monitoring',
       'disaster-assessment',
       'month-end-close',

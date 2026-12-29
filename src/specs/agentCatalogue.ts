@@ -690,7 +690,11 @@ export const ACCTOPS_ACCOUNTANT_AGENT_0_0_1: AgentSpec = {
   context: [],
   contents: [],
   protocols: [],
-  ui: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+  ],
   rules: [],
   permissions: {
     spaces: [],
@@ -788,7 +792,11 @@ export const ACCTOPS_CLOUD_CREDITS_VENDOR_AGENT_0_0_1: AgentSpec = {
   context: [],
   contents: [],
   protocols: [],
-  ui: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+  ],
   rules: [],
   permissions: {
     spaces: [],
@@ -886,7 +894,11 @@ export const ACCTOPS_COFFEE_ROASTER_AGENT_0_0_1: AgentSpec = {
   context: [],
   contents: [],
   protocols: [],
-  ui: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+  ],
   rules: [],
   permissions: {
     spaces: [],
@@ -984,7 +996,11 @@ export const ACCTOPS_CONTROLLER_AGENT_0_0_1: AgentSpec = {
   context: [],
   contents: [],
   protocols: [],
-  ui: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+  ],
   rules: [],
   permissions: {
     spaces: [],
@@ -1082,7 +1098,11 @@ export const ACCTOPS_MARKETING_AGENT_0_0_1: AgentSpec = {
   context: [],
   contents: [],
   protocols: [],
-  ui: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+  ],
   rules: [],
   permissions: {
     spaces: [],
@@ -1180,7 +1200,11 @@ export const ACCTOPS_OFFICE_SUPPLIES_VENDOR_AGENT_0_0_1: AgentSpec = {
   context: [],
   contents: [],
   protocols: [],
-  ui: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+  ],
   rules: [],
   permissions: {
     spaces: [],
@@ -1278,7 +1302,11 @@ export const ACCTOPS_PROCUREMENT_AGENT_0_0_1: AgentSpec = {
   context: [],
   contents: [],
   protocols: [],
-  ui: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+  ],
   rules: [],
   permissions: {
     spaces: [],
@@ -1376,7 +1404,11 @@ export const ACCTOPS_TREASURY_AGENT_0_0_1: AgentSpec = {
   context: [],
   contents: [],
   protocols: [],
-  ui: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+  ],
   rules: [],
   permissions: {
     spaces: [],
@@ -9794,7 +9826,11 @@ export const DATAOPS_ANALYST_AGENT_0_0_1: AgentSpec = {
   context: [],
   contents: [],
   protocols: [],
-  ui: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+  ],
   rules: [],
   permissions: {
     spaces: [],
@@ -9892,7 +9928,11 @@ export const DATAOPS_DATA_ENGINEER_AGENT_0_0_1: AgentSpec = {
   context: [],
   contents: [],
   protocols: [],
-  ui: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+  ],
   rules: [],
   permissions: {
     spaces: [],
@@ -9990,7 +10030,11 @@ export const DATAOPS_FIELD_RESEARCHER_AGENT_0_0_1: AgentSpec = {
   context: [],
   contents: [],
   protocols: [],
-  ui: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+  ],
   rules: [],
   permissions: {
     spaces: [],
@@ -10088,7 +10132,11 @@ export const DATAOPS_PRODUCT_MANAGER_AGENT_0_0_1: AgentSpec = {
   context: [],
   contents: [],
   protocols: [],
-  ui: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+  ],
   rules: [],
   permissions: {
     spaces: [],
@@ -10186,7 +10234,11 @@ export const DATAOPS_STATISTICIAN_AGENT_0_0_1: AgentSpec = {
   context: [],
   contents: [],
   protocols: [],
-  ui: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+  ],
   rules: [],
   permissions: {
     spaces: [],
@@ -27739,7 +27791,11 @@ export const SECOPS_CREDENTIAL_STUFFER_AGENT_0_0_1: AgentSpec = {
   context: [],
   contents: [],
   protocols: [],
-  ui: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+  ],
   rules: [],
   permissions: {
     spaces: [],
@@ -27837,7 +27893,11 @@ export const SECOPS_ESCALATOR_AGENT_0_0_1: AgentSpec = {
   context: [],
   contents: [],
   protocols: [],
-  ui: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+  ],
   rules: [],
   permissions: {
     spaces: [],
@@ -27935,7 +27995,11 @@ export const SECOPS_EXFILTRATOR_AGENT_0_0_1: AgentSpec = {
   context: [],
   contents: [],
   protocols: [],
-  ui: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+  ],
   rules: [],
   permissions: {
     spaces: [],
@@ -28033,7 +28097,11 @@ export const SECOPS_POLICY_GUARD_AGENT_0_0_1: AgentSpec = {
   context: [],
   contents: [],
   protocols: [],
-  ui: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+  ],
   rules: [],
   permissions: {
     spaces: [],
@@ -28131,7 +28199,11 @@ export const SECOPS_RECON_AGENT_0_0_1: AgentSpec = {
   context: [],
   contents: [],
   protocols: [],
-  ui: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+  ],
   rules: [],
   permissions: {
     spaces: [],
@@ -28229,7 +28301,11 @@ export const SECOPS_RESPONDER_AGENT_0_0_1: AgentSpec = {
   context: [],
   contents: [],
   protocols: [],
-  ui: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+  ],
   rules: [],
   permissions: {
     spaces: [],
@@ -28327,7 +28403,11 @@ export const SECOPS_SOC_LEAD_AGENT_0_0_1: AgentSpec = {
   context: [],
   contents: [],
   protocols: [],
-  ui: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+  ],
   rules: [],
   permissions: {
     spaces: [],
@@ -28425,7 +28505,11 @@ export const SECOPS_THREAT_HUNTER_AGENT_0_0_1: AgentSpec = {
   context: [],
   contents: [],
   protocols: [],
-  ui: [],
+  ui: [
+    {
+      plugin: 'chat',
+    },
+  ],
   rules: [],
   permissions: {
     spaces: [],
