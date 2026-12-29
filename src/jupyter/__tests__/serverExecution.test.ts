@@ -25,6 +25,24 @@ import {
 // for everybody else; this suite imports the cells, so it takes the real one.
 vi.mock('@jupyter/ydoc', async importOriginal => await importOriginal());
 
+// The executor's `KernelError` comes from `@jupyterlab/notebook`, which
+// subclasses `window.IntersectionObserver` when it loads; jsdom has none.
+// Set before the imports, for this suite only (rendermime draws at once where
+// there is none).
+vi.hoisted(() => {
+  window.IntersectionObserver = class {
+    readonly root = null;
+    readonly rootMargin = '';
+    readonly thresholds = [];
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+    takeRecords() {
+      return [];
+    }
+  } as unknown as typeof IntersectionObserver;
+});
+
 const settings = ServerConnection.makeSettings({ baseUrl: 'http://x/' });
 
 /**
