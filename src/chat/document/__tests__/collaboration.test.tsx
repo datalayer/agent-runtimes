@@ -73,7 +73,10 @@ vi.mock('@datalayer/loro-sync/react', async () => {
     useCollaborators: () => NONE,
   };
 });
-vi.mock('@datalayer/loro-sync/lexical', () => ({
+// The plugin binding the editor to its room is recorded; the rest (the
+// collaboration context the editor reads) is the real one.
+vi.mock('@datalayer/loro-sync/lexical', async importOriginal => ({
+  ...(await importOriginal<typeof import('@datalayer/loro-sync/lexical')>()),
   LoroCollaborationPlugin: (props: any) => {
     sync.plugin.push(props);
     return null;
