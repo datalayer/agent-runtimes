@@ -442,8 +442,8 @@ def test_only_an_attached_agents_name_is_told_not_run(
             "emoji": "",
             "runs_as": {"kind": "user", "handle": "eric"},
             "same_account": False,
-            "reach": "invited",
-        }  # type: ignore[typeddict-item]
+            "reach": "invited",  # type: ignore[typeddict-item]
+        }
     ]
     relay._refuse_unknown(live, "@review-codex @ana hi", known, None, invited)
     assert told == [relay.NOT_CONNECTED.format(name="review-codex")]

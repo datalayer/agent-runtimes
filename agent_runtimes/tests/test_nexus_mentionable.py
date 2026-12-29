@@ -181,8 +181,8 @@ def test_an_invited_coding_agent_is_never_offered_and_is_said_invited_from_the_s
         {
             **_row(renamed, "Nexus Claude", "ada", False),
             "mention": "@nexus-claude",
-            "reach": "invited",
-        }  # type: ignore[typeddict-item]
+            "reach": "invited",  # type: ignore[typeddict-item]
+        }
     )
     assert "@nexus-claude" not in [row["mention"] for row in _for(_person("ada"))]
 
@@ -196,12 +196,15 @@ def test_an_invited_coding_agent_is_never_offered_and_is_said_invited_from_the_s
     assert invited() == ["@nexus-claude"]
     assert len(ai_agents.asked) == 1
     attached.LEDGER[Live.uid] = {
-        renamed: attached._Attached(  # type: ignore[arg-type]
+        renamed: attached._Attached(
             author={
+                "kind": "agent",
                 "uid": renamed,
                 "name": "Nexus Claude",
+                "handle": None,
                 "emoji": "",
-                "runs_as": {"handle": "ada"},
+                "session": Live.uid,
+                "runs_as": {"kind": "user", "handle": "ada"},
             },
             expires_at=clock.time() + 600,
         )
