@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.19
+
+- What 1.14.18 carried: that tag never published, its release tests still expecting the scenes served before the three market stages (`test_serve_scenes.py`).
+
 ## 1.14.18
 
 - Portable hosts: an allowance's scope is one channel or any channel (`scopeOf`, `usableAllowances(allowances)`); a channel bound to an agent wins over the any-channel agent, a channel turned off answers nobody, and an agent not shipped to a channel is refused there (`not-shipped-here`, which replaces `direct-only`). `HostInstallation.anywhere` names the any-channel agent; `directOnly` is gone.
