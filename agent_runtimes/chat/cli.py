@@ -1112,6 +1112,28 @@ def _join_shared(token: str, address: str, *, joins: bool) -> None:
     os.execvp(program, [program, "sessions", "join", said])
 
 
+def _join_own_on_shared(address: str, *, joins: bool) -> None:
+    """Go on as `agent sessions join <address>` for one's own session of
+    another person's deployment shared with one: the deployment's runtime
+    holds it; with ``joins`` off, say that command and exit."""
+    from agent_runtimes.commands.sessions import agent_program
+
+    said = address.upper()
+    if not joins:
+        print(
+            f"{GREEN_DARK}[ERROR]{RESET} Session {said} runs on an agent shared with you: "
+            f"`agent sessions join {said} --say <message>` posts in it.",
+            file=sys.stderr,
+        )
+        raise typer.Exit(2)
+    print(
+        f"Session {said} runs on an agent shared with you: joined, as `agent sessions join {said}`.",
+        file=sys.stderr,
+    )
+    program = agent_program()
+    os.execvp(program, [program, "sessions", "join", said])
+
+
 def _session_named(
     uid: Optional[str],
     continue_last: bool,
@@ -1136,7 +1158,11 @@ def _session_named(
     that the credits and the models are said there too: the `agent` a pick
     goes on as says neither again.
     """
-    from agent_runtimes.agent.paused import ON_DATALAYER, ON_THIS_MACHINE
+    from agent_runtimes.agent.paused import (
+        DEPLOYMENT_WHY_NOT,
+        ON_DATALAYER,
+        ON_THIS_MACHINE,
+    )
     from agent_runtimes.agent.picker import why_not
     from agent_runtimes.commands.agents import pick_or_start
     from agent_runtimes.commands.sessions import (
@@ -1209,6 +1235,10 @@ def _session_named(
             raise typer.Exit(1)
         chosen = candidates[0]
     why = why_not("resume", chosen, signed_in=bool(token))
+    if why and token and chosen.why_not == DEPLOYMENT_WHY_NOT:
+        # One's own session of another person's deployment shared with one:
+        # its runtime is theirs, running, so it is joined, never started here.
+        _join_own_on_shared(chosen.session_address, joins=joins)
     if why:
         print(f"{GREEN_DARK}[ERROR]{RESET} {why}", file=sys.stderr)
         raise typer.Exit(1)
