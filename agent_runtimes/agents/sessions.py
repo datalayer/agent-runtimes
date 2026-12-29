@@ -3628,6 +3628,33 @@ class LiveSession:
             )
         return token
 
+    def _relay_mentions(self, body: Mapping[str, Any]) -> None:
+        """The agents a person's new message names run beside the turn
+        (`nexus.relay.relay_mentions`): their answers are posted here once
+        it is over. Only the run's last message, when it is the person's: a
+        run carrying what the page's tools answered names nobody. Never
+        fails, nor holds up, the turn.
+        """
+        messages = body.get("messages") or []
+        last = messages[-1] if messages else None
+        if not isinstance(last, Mapping) or last.get("role") != "user":
+            return
+        from agent_runtimes.nexus.relay import relay_mentions
+
+        try:
+            relay_mentions(
+                self,
+                _text_of(last.get("content")),
+                request_poster(self),
+                str(last.get("id") or ""),
+            )
+        except Exception as error:  # noqa: BLE001 - a mention never fails the turn
+            logger.warning(
+                "Session %s: its mentions were not relayed: %s",
+                self.uid,
+                redact(str(error)),
+            )
+
     async def forward(
         self, body: Dict[str, Any], *, bearer: str, instructions: str = ""
     ) -> str:
@@ -3656,6 +3683,7 @@ class LiveSession:
             raise SessionRefused(
                 410, f"The agent of {self.app.name} is no longer on this runtime."
             )
+        self._relay_mentions(body)
         persons = bearer
         bearer = self.run_token(bearer)
         raw = json.dumps(body).encode("utf-8")

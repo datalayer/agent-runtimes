@@ -14,6 +14,11 @@ posted it, as ``metadata["author"]`` on the `ModelRequest` that carries it::
 as their token says it), ``""`` when they chose none: the chat and the CLI
 lead each of their messages with it.
 
+An agent that answers a mention in another agent's session is an author
+too, of kind ``agent`` (`nexus.contract.AgentAuthor`): the relay posts its
+answer inside `posting_as` with it (`nexus.relay`). Only a person's message
+runs a mentioned agent (`runs_mentions`): an agent's never does.
+
 It is stamped here, on the server, from the authorized caller of the
 request that posted the turn — never from what a client sent: a client's
 ``author`` is written over. An assistant's message carries none: the agent
@@ -71,6 +76,27 @@ def author_of(caller: Any) -> Optional[Dict[str, Any]]:
         "handle": str(getattr(caller, "handle", "") or "") or None,
         "emoji": str(getattr(caller, "emoji", "") or ""),
     }
+
+
+#: The kinds of author whose messages run the agents they mention.
+MENTIONING_KINDS = frozenset({"person", "local"})
+
+
+def runs_mentions(author: Optional[Dict[str, Any]]) -> bool:
+    """Whether a message by ``author`` runs the agents it mentions.
+
+    Parameters
+    ----------
+    author : dict or None
+        The message's author (`author_of`, `author_said`).
+
+    Returns
+    -------
+    bool
+        True for a person signed in or the machine itself; never for an
+        agent (kind ``agent``), a channel's writer, or a message with no author.
+    """
+    return isinstance(author, dict) and author.get("kind") in MENTIONING_KINDS
 
 
 @dataclass(frozen=True)
@@ -240,6 +266,7 @@ def authors_imported(messages: Sequence[Any], caller: Any) -> list[Any]:
 
 __all__ = [
     "AUTHOR_KEY",
+    "MENTIONING_KINDS",
     "Posting",
     "asks",
     "author_of",
@@ -248,5 +275,6 @@ __all__ = [
     "enter_posting",
     "posting",
     "posting_as",
+    "runs_mentions",
     "stamp_asked",
 ]
