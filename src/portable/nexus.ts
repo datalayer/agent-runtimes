@@ -54,6 +54,14 @@ export const INVITE_MAX_HOURS = 168;
 /** Seconds an invite's one-time code may be redeemed. */
 export const INVITE_CODE_S = 600;
 
+/** What a session's message id is (a uuid4's hex today), never a ULID. */
+export const MESSAGE_ID = /^[0-9A-Za-z_-]{1,64}$/;
+
+/** Whether a string is a session's message id. */
+export function isMessageId(value: string): boolean {
+  return MESSAGE_ID.test(value);
+}
+
 /** How the relay reaches a mentioned agent. */
 export type Reach = 'runtime' | 'a2a' | 'attached';
 
@@ -106,7 +114,7 @@ export interface Mentionable {
 
 /** A mention handed to an attached agent (the `meta` op `nexus_mention`). */
 export interface AttachedMention {
-  /** The message that named it; the answer replies to it. */
+  /** The id of the message that named it (`MESSAGE_ID`); the answer replies to it. */
   uid: string;
   /** The attached agent's ULID. */
   to: string;

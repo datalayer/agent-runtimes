@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from pydantic import ValidationError
 
@@ -19,6 +21,7 @@ from agent_runtimes.nexus.contract import (
     MAX_POST_CHARS,
     MENTION_DEADLINE_S,
     MENTION_OP,
+    MESSAGE_ID,
     QUEUED_MENTIONS,
     REACHES,
     READ_ROWS,
@@ -66,7 +69,7 @@ def test_a_post_holds_its_limits() -> None:
         to_agent_uid=AGENT,
         text="Review this.",
     )
-    assert post.uid == MESSAGE and post.hop == 0 and post.refs == []
+    assert post.uid == MESSAGE.lower() and post.hop == 0 and post.refs == []
     with pytest.raises(ValidationError):
         AgentPost(
             uid=MESSAGE,
@@ -114,3 +117,20 @@ def test_the_attached_kinds_and_deadlines_hold_together() -> None:
     assert INVITE_CODE_S < ATTACHED_TOKEN_S < MENTION_DEADLINE_S * 2
     assert INVITE_HOURS < INVITE_MAX_HOURS
     assert QUEUED_MENTIONS >= 1 and READ_ROWS <= 50
+
+
+def test_a_post_names_its_message_by_the_session_s_own_id() -> None:
+    """A message id is the session's own (a uuid4's hex), not a ULID."""
+    uid = "0123456789abcdef0123456789abcdef"
+    post = AgentPost(
+        uid=f" {uid} ", from_address=f"{AGENT}:{SESSION}", to_agent_uid=AGENT, text="Go"
+    )
+    assert post.uid == uid and re.fullmatch(MESSAGE_ID, uid)
+    for bad in ("", "x" * 65, "a b", "a/b", "a:b"):
+        with pytest.raises(ValidationError):
+            AgentPost(
+                uid=bad,
+                from_address=f"{AGENT}:{SESSION}",
+                to_agent_uid=AGENT,
+                text="Go",
+            )

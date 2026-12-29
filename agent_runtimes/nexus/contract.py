@@ -46,6 +46,7 @@ or shares. Its inference is on its sponsor's own plan.
 
 from __future__ import annotations
 
+import re
 from typing import (
     Any,
     Awaitable,
@@ -71,6 +72,7 @@ __all__ = [
     "INVITE_MAX_HOURS",
     "MENTION_DEADLINE_S",
     "MENTION_OP",
+    "MESSAGE_ID",
     "QUEUED_MENTIONS",
     "READ_ROWS",
     "REACHES",
@@ -162,6 +164,11 @@ ATTACHED_TOKEN_S = 900
 
 _ULID_CHARS = 26
 
+#: What a session's message id is: as the session keeps it (a uuid4's hex
+#: today), never a ULID.
+MESSAGE_ID = r"[0-9A-Za-z_-]{1,64}"
+_MESSAGE_ID = re.compile(MESSAGE_ID)
+
 
 class RunsAs(TypedDict):
     """The account an agent runs as: its policy and its bill."""
@@ -213,7 +220,7 @@ class Mentionable(TypedDict):
 class AttachedMention(TypedDict):
     """A mention handed to an attached agent (the ``meta`` op `MENTION_OP`)."""
 
-    #: The ULID of the message that named it; its answer replies to it.
+    #: The id of the message that named it (`MESSAGE_ID`); its answer replies to it.
     uid: str
     #: The attached agent's ULID.
     to: str
@@ -276,7 +283,7 @@ class AgentPost(BaseModel):
     Attributes
     ----------
     uid : str
-        The ULID of the message that named the agent.
+        The id of the message that named the agent (`MESSAGE_ID`).
     from_address : str
         The session it was named in, ``<AGENT_ULID>:<SESSION_ULID>``.
     to_agent_uid : str
@@ -301,7 +308,16 @@ class AgentPost(BaseModel):
     hop: int = Field(default=0, ge=0, le=MAX_HOPS)
     space_uid: Optional[str] = None
 
-    @field_validator("uid", "to_agent_uid")
+    @field_validator("uid")
+    @classmethod
+    def _message_id(cls, value: str) -> str:
+        """Hold a message's id, as the session keeps it."""
+        value = value.strip()
+        if not _MESSAGE_ID.fullmatch(value):
+            raise ValueError(f"{value!r} is no message id.")
+        return value
+
+    @field_validator("to_agent_uid")
     @classmethod
     def _ulid(cls, value: str) -> str:
         """Hold a ULID, uppercased."""
