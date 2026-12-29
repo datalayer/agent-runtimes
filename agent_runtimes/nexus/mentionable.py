@@ -291,6 +291,42 @@ async def mentionable_for(live: Any, caller: Any) -> List[Mentionable]:
                 "reach": "runtime",
             }
         )
-        if len(said) >= MENTIONABLE_ROWS:
-            break
-    return said
+    said.extend(_attached(live, caller, taken))
+    said.sort(key=lambda row: (row["name"].lower(), row["mention"]))
+    return said[:MENTIONABLE_ROWS]
+
+
+def _attached(live: Any, caller: Any, taken: Set[str]) -> List[Mentionable]:
+    """
+    The coding agents attached to the session, from its ledger in memory.
+
+    Parameters
+    ----------
+    live : LiveSession
+        The session.
+    caller : Caller
+        Who asks: a person, or the machine itself, mentions them.
+    taken : set of str
+        The mentions of the runtime's agents: an attached agent's that
+        collides takes its sponsor's handle, then the end of its uid.
+
+    Returns
+    -------
+    list of Mentionable
+        Each with ``reach: "attached"``.
+    """
+    from agent_runtimes.sessions.attached import mentionables
+
+    if getattr(caller, "kind", "") not in ("person", "local"):
+        return []
+    rows: List[Mentionable] = []
+    for row in mentionables(live):
+        mention = row["mention"]
+        if mention in taken:
+            sponsor = _NOT_MENTIONABLE.sub("-", row["runs_as"]["handle"].lower())
+            mention = f"{mention}-{sponsor.strip('-')}"
+        if mention in taken:
+            mention = f"{mention}-{row['agent_uid'][-4:].lower()}"
+        taken.add(mention)
+        rows.append({**row, "mention": mention})
+    return rows

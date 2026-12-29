@@ -122,6 +122,7 @@ class Live:
     """Hold the session S, of Ada's notes assistant."""
 
     agent_id = "notes-assistant"
+    uid = "01JS0000000000000000000000"
 
 
 def _for(caller: Any) -> List[Dict[str, Any]]:
@@ -257,3 +258,49 @@ def test_the_route_answers_who_may_post_and_refuses_a_reader(
     read = _mentionable(remote, "nexus-bob", "carol")
     assert read.status_code == 403
     assert "read" in read.json()["detail"]
+
+
+def _attached_row(name: str, mention: str, sponsor: str, tail: str) -> Dict[str, Any]:
+    """Say an attached coding agent as the session's ledger offers it."""
+    return {
+        "agent_uid": f"01JATTACHED000000000000{tail}",
+        "name": name,
+        "mention": mention,
+        "emoji": "🤖",
+        "runs_as": {"kind": "user", "handle": sponsor},
+        "same_account": False,
+        "reach": "attached",
+    }
+
+
+def test_attached_agents_are_offered_beside_the_runtimes_never_colliding(
+    several: Opener, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Offer the attached agents, sorted with the rest, renamed when they collide."""
+    from agent_runtimes.sessions import attached
+
+    offered = [
+        _attached_row("Claude Code", "@claude-code", "ann", "ABC"),
+        _attached_row("Researcher", "@researcher", "Ann.B", "DEF"),
+    ]
+    monkeypatch.setattr(attached, "mentionables", lambda live: list(offered))
+    rows = _for(_person("ada"))
+    assert [(row["mention"], row.get("reach")) for row in rows] == [
+        ("@claude-code", "attached"),
+        ("@critic", "runtime"),
+        ("@planner", "runtime"),
+        ("@researcher", "runtime"),
+        ("@researcher-ann-b", "attached"),
+        ("@writer", "runtime"),
+    ]
+    assert len({row["mention"] for row in rows}) == len(rows)
+    # Read from memory: ai-agents is asked of the runtime's deployments alone.
+    assert sorted(deployment for deployment, _ in several.asked) == [BOBS, ORGS]
+    # Capped with the rest; a visitor mentions none of them.
+    monkeypatch.setattr(module, "MENTIONABLE_ROWS", 3)
+    assert [row["mention"] for row in _for(LOCAL)] == [
+        "@claude-code",
+        "@critic",
+        "@planner",
+    ]
+    assert _for(Caller(kind="visitor", uid="v")) == []
