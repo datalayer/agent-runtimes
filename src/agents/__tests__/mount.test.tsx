@@ -35,6 +35,12 @@ import { AgentspecsPlugin } from '../plugins/agentspecs';
 import { ChatPlugin } from '../plugins/chat';
 import { GraphViewPlugin } from '../plugins/graph';
 
+// With the graph the only view, the workspace opens it and its chart loads
+// while the test runs; jsdom has no canvas, so echarts would paint (and
+// dispose) into a null context on a frame after the test. The chart is not
+// what these tests read: it draws nothing here.
+vi.mock('echarts-for-react', () => ({ default: () => null }));
+
 async function mount(
   extensions: Parameters<typeof buildReactorFromPlugins>[0],
 ) {
