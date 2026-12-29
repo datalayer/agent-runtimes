@@ -339,6 +339,8 @@ class TestResumedSession:
 
         assert resuming_of(["--cloud", "--resume", "A:B"]) == "A:B"
         assert resuming_of(["--resume=A:B"]) == "A:B"
+        assert resuming_of(["--connect", "A:B"]) == "A:B"
+        assert resuming_of(["--connect=A"]) == "A"
         # The picker (`--resume` with nothing after it) and a plain start resume nothing.
         assert resuming_of(["--resume", ""]) == ""
         assert resuming_of(["--local"]) == ""

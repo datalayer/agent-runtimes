@@ -147,7 +147,7 @@ def test_new_rename_fork_export_delete_import(
     opened = runner.invoke(command.app, ["new", agent, "--name", "Fresh"])
     assert opened.exit_code == 0, opened.output
     assert f"Opened {agent}:" in opened.output
-    assert "Go on with it: agent --resume " in opened.output
+    assert "Go on with it: agent --connect " in opened.output
     renamed = runner.invoke(command.app, ["rename", address, "Billing"])
     assert renamed.exit_code == 0, renamed.output
     assert f"Renamed {address}: Billing" in renamed.output
@@ -155,7 +155,7 @@ def test_new_rename_fork_export_delete_import(
     assert forked.exit_code == 0, forked.output
     fork_address = forked.output.split("Forked as ")[1].split(" ")[0]
     assert fork_address.startswith(f"{agent}:") and fork_address != address
-    assert f"Go on from it: agent --resume {fork_address}" in forked.output
+    assert f"Go on from it: agent --connect {fork_address}" in forked.output
     out = tmp_path / "billing.session.json"
     exported = runner.invoke(command.app, ["export", address, "--to", str(out)])
     assert exported.exit_code == 0, exported.output
@@ -172,7 +172,7 @@ def test_new_rename_fork_export_delete_import(
     imported = runner.invoke(command.app, ["import", agent, str(out)])
     assert imported.exit_code == 0, imported.output
     assert f"Imported as {address} (" in imported.output
-    assert f"Go on with it: agent --resume {address}" in imported.output
+    assert f"Go on with it: agent --connect {address}" in imported.output
     assert (
         remote.get(f"{S()}/{uid('session-k010')}", headers=as_("ada")).json()["name"]
         == "Billing"

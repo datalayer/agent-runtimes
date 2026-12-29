@@ -657,8 +657,8 @@ def test_left_running_names_the_agent_and_puts_each_command_on_its_line() -> Non
     assert asked == ["Pause the cloud agent Assistant? It is billed until you do."]
     assert said_rows(said[-1]) == [
         "Left running until its reservation ends.",
-        "agent --resume 01AGENT:01SESSION | Reconnect to this session",
-        "agent --resume 01AGENT | Create a new session on this agent",
+        "agent --connect 01AGENT:01SESSION | Reconnect to this session",
+        "agent --connect 01AGENT | Create a new session on this agent",
         "agent sessions pause 01AGENT:01SESSION | Pause this session",
         "agent runtimes pause RUNTIME-1 | Pause this agent",
     ]
@@ -676,8 +676,8 @@ def test_left_running_names_the_agent_and_puts_each_command_on_its_line() -> Non
     leave_session("runtime-1", "01SESSION")
     finish_cloud(launch, keep=True, say=said.append)
     assert said_rows(said[-1])[1:3] == [
-        "agent --resume 01AGENT:01SESSION | Reconnect to this session",
-        "agent --resume 01AGENT | Create a new session on this agent",
+        "agent --connect 01AGENT:01SESSION | Reconnect to this session",
+        "agent --connect 01AGENT | Create a new session on this agent",
     ]
 
 
@@ -818,7 +818,7 @@ def test_the_start_lists_the_sessions_and_goes_on_with_the_one_picked(
     """The start lists sessions, not agents (the user, 6 December 2026): each
     open or paused session of a running agent, with its address; picked, its
     runtime is reached and the session gone on with, so the exit's hint names
-    `agent --resume <agent-ulid>:<session-ulid>`."""
+    `agent --connect <agent-ulid>:<session-ulid>`."""
     from agent_runtimes.agent import cloud_sessions
 
     runtimes = [
@@ -887,7 +887,7 @@ def test_the_start_lists_the_sessions_and_goes_on_with_the_one_picked(
         assert back.runtime_name == "runtime-9"
         assert (back.session, back.agent_uid) == ("S1", "A9")
         hint = launch.left_running_said(back, "Left running.", "S1")
-        assert "agent --resume A9:S1" in hint and "agent --resume A9 " in hint
+        assert "agent --connect A9:S1" in hint and "agent --connect A9 " in hint
     finally:
         back.relay.stop()
         launch._OPEN_SESSIONS.pop("runtime-9", None)
@@ -1539,7 +1539,7 @@ def test_the_runtime_s_agent_ulid_is_asked_of_the_runtime_through_the_relay(
 def test_a_launch_s_resume_address_names_the_runtime_s_agent_not_the_agent_object(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """It said ``agent --resume 01M956NFHK…:01M956NX1S…``, the Agent object's
+    """It said ``agent --connect 01M956NFHK…:01M956NX1S…``, the Agent object's
     ULID (`make_agent`), and that address answered "There is no session": the
     session is the runtime's agent's, which the runtime mints itself."""
     client = FakeClient()
@@ -1556,7 +1556,7 @@ def test_a_launch_s_resume_address_names_the_runtime_s_agent_not_the_agent_objec
         assert client.created["agent_uid"] == "01AGENT"
         assert started.agent_uid == "01RUNTIMEAGENT"
         hint = launch.left_running_said(started, "Left running.", "01SESSION")
-        assert "agent --resume 01RUNTIMEAGENT:01SESSION" in hint
+        assert "agent --connect 01RUNTIMEAGENT:01SESSION" in hint
         assert "01AGENT" not in hint.replace("01RUNTIMEAGENT", "")
     finally:
         started.relay.stop()
@@ -1579,7 +1579,7 @@ def test_a_runtime_reconnected_to_and_left_at_once_says_its_agent_s_address(
         assert back.runtime_name == "01aa" and back.agent_uid == "01RUNTIMEAGENT"
         lines = launch.left_running_said(back, "Left running.").splitlines()
         assert said_rows("\n".join(lines))[1] == (
-            "agent --resume 01RUNTIMEAGENT | Create a new session on this agent"
+            "agent --connect 01RUNTIMEAGENT | Create a new session on this agent"
         )
         assert "    agent --resume" not in lines
     finally:
@@ -1760,7 +1760,7 @@ def test_the_runtimes_are_listed_strictly(monkeypatch: pytest.MonkeyPatch) -> No
 def test_an_agent_with_no_session_is_found_on_its_runtime(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`agent --resume <agent-ulid>` said at the exit of a runtime left before
+    """`agent --connect <agent-ulid>` said at the exit of a runtime left before
     its first message: the agent is found where the Operator records it."""
     held = HeldRuntime(
         "01aa", "ai-agents-env", [{"agentSpecId": "assistant", "agentUid": "01AGENT"}]
@@ -1774,7 +1774,7 @@ def test_exit_leaving_a_cloud_agent_running_says_this_session_by_the_runtime_s_a
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """`/exit`, the agent left running: the commands name the session in use,
-    `agent --resume <agent-ulid>:<session-ulid>`, under the ULID of the agent
+    `agent --connect <agent-ulid>:<session-ulid>`, under the ULID of the agent
     the runtime serves, beside the new session's and the pause's."""
     import asyncio
     from types import SimpleNamespace
@@ -1804,8 +1804,8 @@ def test_exit_leaving_a_cloud_agent_running_says_this_session_by_the_runtime_s_a
     said: List[str] = []
     finish_cloud(started, can_ask=True, ask=lambda q, d: False, say=said.append)
     assert said_rows(said[-1])[1:] == [
-        "agent --resume 01RUNTIMEAGENT:01SESSION | Reconnect to this session",
-        "agent --resume 01RUNTIMEAGENT | Create a new session on this agent",
+        "agent --connect 01RUNTIMEAGENT:01SESSION | Reconnect to this session",
+        "agent --connect 01RUNTIMEAGENT | Create a new session on this agent",
         "agent sessions pause 01RUNTIMEAGENT:01SESSION | Pause this session",
         "agent runtimes pause RUNTIME-1 | Pause this agent",
     ]
@@ -1822,7 +1822,7 @@ def test_leaving_a_session_joined_says_how_to_go_back_to_it(
     launch._OPEN_SESSIONS.pop("runtime-9", None)
     said: List[str] = []
     finish_cloud(back, can_ask=True, ask=lambda q, d: True, say=said.append)
-    assert "agent --resume A9:S1 | Reconnect to this session" in said_rows(said[-1])
+    assert "agent --connect A9:S1 | Reconnect to this session" in said_rows(said[-1])
     assert back.client.paused == []
 
 

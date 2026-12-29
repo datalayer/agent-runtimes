@@ -136,7 +136,7 @@ def test_a_session_paused_leaves_its_agent_and_its_other_sessions_running(
     assert resumed.exit_code == 0, resumed.output
     assert resumed.output.strip() == (
         f"Resumed {address} (open): 1 turn given back. "
-        f"Go on with it: agent --resume {address}"
+        f"Go on with it: agent --connect {address}"
     )
     assert _state(remote, first) == "open"
     # Its conversation is back, and goes on.

@@ -201,14 +201,14 @@ TIPS = (
 
 
 def resuming_of(arguments: list[str]) -> str:
-    """What `agent` was asked to go on with: the word after ``--resume`` (a
-    session's address, or an agent's ULID), or ``""`` when it starts anew or
-    opens the picker.
+    """What `agent` was asked to go on with: the word after ``--connect``
+    or ``--resume`` (a session's address, or an agent's ULID), or ``""``
+    when it starts anew or opens the picker.
     """
     for index, word in enumerate(arguments):
-        if word == "--resume" and index + 1 < len(arguments):
+        if word in ("--connect", "--resume") and index + 1 < len(arguments):
             return arguments[index + 1].strip()
-        if word.startswith("--resume="):
+        if word.startswith(("--connect=", "--resume=")):
             return word.split("=", 1)[1].strip()
     return ""
 
@@ -503,7 +503,8 @@ def draw_gone_on(console: Any, resuming: str = "") -> None:
     `agent <arguments> --welcomed` (`commands.sessions._run_loop`): the mark,
     the greeting, the folder and the commands are above, and are not drawn
     again. Only the line saying what is gone on with (``resuming``, the word
-    after ``--resume``) is new; with nothing resumed, nothing is drawn.
+    after ``--connect`` or ``--resume``) is new; with nothing resumed,
+    nothing is drawn.
     """
     global drawn
     if drawn:
@@ -529,8 +530,8 @@ def draw(
     a thin rule, and the folder; then the slash commands on one line; then ``note`` (how to
     sign in, to a reader signed out).
 
-    Going on with a session (``resuming``, the word after ``--resume``), the
-    line under the mark says so in place of what Datalayer is, which somebody
+    Going on with a session (``resuming``, the word after ``--connect`` or
+    ``--resume``), the line under the mark says so in place of what Datalayer is, which somebody
     coming back knows: which session, of which agent. Its title, its state and
     its age follow once it is read (`say_session`).
     """

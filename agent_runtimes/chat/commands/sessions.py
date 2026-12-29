@@ -137,7 +137,7 @@ async def _fork(tux: "CliTux", uid: str) -> None:
     _said(
         tux,
         f"Forked as {forked.get('address')} ({turns} turn{'s' if turns != 1 else ''}): "
-        f"`/sessions {forked.get('address')}` goes on from it here, `agent --resume {forked.get('address')}` in a new prompt.",
+        f"`/sessions {forked.get('address')}` goes on from it here, `agent --connect {forked.get('address')}` in a new prompt.",
     )
 
 

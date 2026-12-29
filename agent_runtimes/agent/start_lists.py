@@ -197,8 +197,9 @@ class GoOnWith(Exception):
     """
     A pick `agent` goes on with as ``agent <arguments>``.
 
-    The arguments are ``--resume <address>`` (a session, or an agent whose
-    runtime the start does not reach itself), ``connect <agent address>`` (a
+    The arguments are ``--connect <address>`` (an open session, or an agent
+    whose runtime the start does not reach itself), ``--resume <address>`` (a
+    paused session), ``connect <agent address>`` (a
     new session on an always-on agent, at its address) or ``--resume`` alone
     (the sessions picker, for the sessions the start does not show).
     """
@@ -871,9 +872,10 @@ def choose_at_start(
     Raises
     ------
     GoOnWith
-        A session or an agent the terminal goes on with as ``agent --resume``
-        does: its runtime is not one the start reaches itself (a deployment's,
-        AgentCore, a team run, a runtime gone); a running always-on agent,
+        A session or an agent the terminal goes on with as ``agent
+        --connect`` (open) or ``agent --resume`` (paused) does: its runtime
+        is not one the start reaches itself (a deployment's, AgentCore, a
+        team run, a runtime gone); a running always-on agent,
         as ``agent connect <its address>`` (a new session there); the row
         for the sessions not shown, as ``agent --resume`` alone (the
         sessions picker).
@@ -899,7 +901,9 @@ def choose_at_start(
     if kind == "session":
         runtime = reachable.get(row.runtime) if row.runs_on == "runtime" else None
         if runtime is None:
-            raise GoOnWith(["--resume", row.address])
+            from agent_runtimes.agent.paused import go_on_flag
+
+            raise GoOnWith([go_on_flag(row.state), row.address])
         return launch.SessionPick(
             runtime_name=str(runtime.runtime_name),
             session_uid=row.uid,
@@ -913,8 +917,8 @@ def choose_at_start(
         # Always-on: a new session at its address, as `agent connect` holds it.
         raise GoOnWith(["connect", row.address])
     if runtime is None:
-        # A new session on it where it lives: `agent --resume <agent-ulid>`.
-        raise GoOnWith(["--resume", row.uid])
+        # A new session on it where it runs: `agent --connect <agent-ulid>`.
+        raise GoOnWith(["--connect", row.uid])
     return runtime
 
 

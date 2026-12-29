@@ -21,7 +21,8 @@ As it starts, `agent` draws the screen `agent sessions` draws (its picker,
 session*, on this machine or on Datalayer when where it runs is still to be
 asked, highlighted — and under them the same sessions in the same two
 groups, *On this machine* first. One picked is resumed where it lives, its
-conversation loaded, as `agent --resume <address>` resumes it. With no
+conversation loaded, as `agent --connect <address>` (open) or `agent
+--resume <address>` (paused) goes on with it. With no
 session listed nothing is drawn and the usual questions follow.
 
 What `agent` resumes from a terminal:
@@ -689,6 +690,21 @@ def paused_runtime(row: Paused, listed: Callable[[], Sequence[str]]) -> str:
     return row.runs_on_id if row.runs_on_id in set(listed()) else ""
 
 
+def go_on_flag(state: str) -> str:
+    """The flag of `agent` that goes on with a session in this state:
+    ``--connect`` for one that runs now (``open``), ``--resume`` for a
+    paused one. Read from the state already in hand, never asked again.
+    """
+    return "--connect" if state == "open" else "--resume"
+
+
+def go_on_command(state: str, address: str) -> str:
+    """`agent --connect <address>` for an open session, `agent --resume
+    <address>` for a paused one (`go_on_flag`).
+    """
+    return f"agent {go_on_flag(state)} {address}"
+
+
 def fork_command(row: Paused) -> str:
     """The command that forks a session to go on from it: a team run's
     seat is forked with its run, any other session by its address.
@@ -744,6 +760,8 @@ def paused_line(row: Paused, now: Optional[datetime] = None) -> str:
 
 
 __all__ = [
+    "go_on_command",
+    "go_on_flag",
     "ON_DATALAYER",
     "ON_THIS_MACHINE",
     "Paused",

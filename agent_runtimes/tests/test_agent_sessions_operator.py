@@ -231,7 +231,9 @@ def test_agent_resume_says_the_operator_away_in_a_sentence(
     datalayer.operator_status = 503
     monkeypatch.setattr(command, "_token", lambda: "the-token")
     monkeypatch.setattr("agent_runtimes.agent.paused.catalogue_names", lambda: {})
-    result = CliRunner().invoke(cli.app, ["--resume", PAUSED_UID, "--prompt", "Hi"])
+    result = CliRunner().invoke(
+        cli.app, ["--resume", f"{AGENT_UID}:{PAUSED_UID}", "--prompt", "Hi"]
+    )
     assert result.exit_code == 1
     assert "Datalayer refused to list your sessions (503)" in result.output
     assert "Traceback" not in result.output

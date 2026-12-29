@@ -55,7 +55,8 @@ app = typer.Typer(
     help=(
         "Your agent sessions, on this machine and on Datalayer, by address.\n\n"
         "With nothing else: `ls`, your sessions newest first, each by its address "
-        "(`agent --resume` alone opens the picker). "
+        "(`agent --resume` alone opens the picker; `agent --connect <agent>:<session>` "
+        "goes on with an open one, `agent --resume <agent>:<session>` with a paused one). "
         "Else: ls, show, messages, join, share, new, rename, pause, resume, rm, fork, export, import, each by a session's "
         "address <agent>:<session>."
     ),
@@ -439,7 +440,7 @@ def kept_cloud_session(
         return {
             **found,
             "opened_at": found.get("started_at"),
-            "resume": f"agent --resume {address}",
+            "resume": _go_on(str(found.get("state") or ""), address),
         }
     try:
         # A runtime holds it, open or paused: it is read there.
@@ -1340,7 +1341,8 @@ def every_session(token: str, **stubs: Any) -> List[Any]:
 
 def sessions_named(token: str, named: str) -> List[Any]:
     """The sessions one address (or uid) names, on this machine and, signed
-    in, on Datalayer: what `agent --resume <address>` goes on with.
+    in, on Datalayer: what `agent --connect <address>` and `agent --resume
+    <address>` go on with.
 
     Raises
     ------
@@ -1359,10 +1361,11 @@ def sessions_named(token: str, named: str) -> List[Any]:
 def shared_session_named(token: str, address: str) -> Optional[Dict[str, Any]]:
     """Another person's session an address names that was shared with the
     caller, as ai-agents lists those of its agent (one bounded GET,
-    ``?shared=only&agent_uid=…``), or ``None``: what `agent --resume` joins
+    ``?shared=only&agent_uid=…``), or ``None``: what `agent --connect` joins
     when the address is not the caller's own (the web app offers the
     command to whoever is signed in there, not to the account signed in
-    here). A bare session uid names no agent and is never looked for.
+    here; `agent --connect` and `agent --resume` join it alike). A bare
+    session uid names no agent and is never looked for.
 
     Raises
     ------
@@ -1408,9 +1411,22 @@ def listed_sessions(token: str, **stubs: Any) -> List[Any]:
     )
 
 
+def _go_on(state: str, address: str) -> str:
+    """`agent --connect <address>` for an open session, `agent --resume
+    <address>` for a paused one (`agent.paused.go_on_command`).
+    """
+    from agent_runtimes.agent.paused import go_on_command
+
+    return go_on_command(state, address)
+
+
 def resume_command(row: Any) -> List[str]:
-    """What goes on with a session where it lives."""
-    return ["--resume", row.session_address]
+    """What goes on with a session where it lives: ``--connect`` for an open
+    one, ``--resume`` for a paused one, read from the row (`go_on_flag`).
+    """
+    from agent_runtimes.agent.paused import go_on_flag
+
+    return [go_on_flag(row.state), row.session_address]
 
 
 def start_over_command(row: Any) -> List[str]:
@@ -1535,7 +1551,10 @@ def perform(action: str, row: Any, token: str) -> str:
         return delete_session(row.session_address, token)
     if action == "fork":
         forked = _run(_place_of_row(row, token).fork(row.uid))
-        return f"Forked as {forked.get('address')}: `agent --resume {forked.get('address')}` goes on from it."
+        return (
+            f"Forked as {forked.get('address')}: "
+            f"`{_go_on(str(forked.get('state') or 'open'), str(forked.get('address')))}` goes on from it."
+        )
     raise SessionsRefused(f"There is no action {action!r}.")
 
 
@@ -1561,11 +1580,12 @@ def run_picker(
     ``launch``, from the start of `agent`: its launch rows ``(id, label)``,
     drawn above the sessions, ``highlighted`` (an id) the one Enter picks.
     Then what was chosen is answered, nothing run: ``(id, None)`` for a
-    launch row, ``("resume", session)`` for a session, which `agent` resumes
-    as `agent --resume <address>` does, with its own flags; ``None`` when the
-    person left. With no session listed, the highlighted launch row is
-    answered at once, unasked. Without ``launch``, Enter goes on as
-    `agent --resume <address>` and this process becomes it.
+    launch row, ``("resume", session)`` for a session, which `agent` goes
+    on with as `agent --connect <address>` (open) or `agent --resume
+    <address>` (paused) does, with its own flags; ``None`` when the person
+    left. With no session listed, the highlighted launch row is answered at
+    once, unasked. Without ``launch``, Enter goes on as that command and
+    this process becomes it.
     """
     from agent_runtimes.agent.launch import interactive
     from agent_runtimes.agent.picker import (
@@ -1893,7 +1913,7 @@ def new(
     """Open a new session of an agent.
 
     In this machine's files for a local agent (nothing runs until
-    `agent --resume <address>`), on the runtime ``--server`` names, or,
+    `agent --connect <address>`), on the runtime ``--server`` names, or,
     signed in, on the running runtime of yours that runs the agent of
     that ULID on Datalayer.
     """
@@ -1913,7 +1933,7 @@ def new(
         return
     console.print(
         f"Opened {opened.get('address')} ({opened.get('locality')}). "
-        f"Go on with it: agent --resume {opened.get('address')}",
+        f"Go on with it: {_go_on(str(opened.get('state') or 'open'), str(opened.get('address')))}",
         markup=False,
     )
 
@@ -2129,7 +2149,7 @@ def resume(
     console.print(
         f"Resumed {resumed.get('address') or address} ({resumed.get('state') or 'open'}): "
         f"{replayed} turn{'s' if replayed != 1 else ''} given back. "
-        f"Go on with it: agent --resume {resumed.get('address') or address}",
+        f"Go on with it: agent --connect {resumed.get('address') or address}",
         markup=False,
     )
 
@@ -2240,7 +2260,7 @@ def fork(
         return
     console.print(
         f"Forked as {forked.get('address')} ({forked.get('turns')} turn{'s' if forked.get('turns') != 1 else ''}). "
-        f"Go on from it: agent --resume {forked.get('address')}",
+        f"Go on from it: {_go_on(str(forked.get('state') or 'open'), str(forked.get('address')))}",
         markup=False,
     )
 
@@ -2457,7 +2477,8 @@ def join(
                     f"Session {address} is {thread.get('state') or 'not running'} with no runtime "
                     "running it: it is read, not joined."
                     if kept is not None
-                    else f"Session {address} is on this machine: go on with it with `agent --resume {address}`."
+                    else f"Session {address} is on this machine: go on with it with "
+                    f"`{_go_on(str(thread.get('state') or ''), address)}`."
                 )
             )
         return
@@ -2854,7 +2875,8 @@ def import_(
         return
     console.print(
         f"Imported as {imported.get('address')} ({imported.get('turns')} turn{'s' if imported.get('turns') != 1 else ''}, "
-        f"{imported.get('locality')}). Go on with it: agent --resume {imported.get('address')}",
+        f"{imported.get('locality')}). "
+        f"Go on with it: {_go_on(str(imported.get('state') or 'open'), str(imported.get('address')))}",
         markup=False,
     )
 

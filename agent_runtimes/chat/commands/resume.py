@@ -71,7 +71,8 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
         if mine and address.agent_uid != mine.upper():
             said = (
                 f"Session {given} is another agent's ({address.agent_uid}); this prompt's agent is {mine}. "
-                f"Start `agent --resume {given}`: its agent is started and it is resumed there."
+                f"Start `agent --connect {given}` if it is open, `agent --resume {given}` if paused: "
+                "its agent is reached there."
             )
             tux.console.print(said, markup=False)
             tux.last_error = said
@@ -115,7 +116,7 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
             session.agent_id = str(described["agent"])
     cloud_runtime = getattr(tux, "cloud_runtime", None)
     if cloud_runtime:
-        # Said with `agent --resume <agent-ulid>:<session-ulid>` if the
+        # Said with `agent --connect <agent-ulid>:<session-ulid>` if the
         # runtime is left running, even with no message sent after it.
         from agent_runtimes.agent.launch import session_open
 

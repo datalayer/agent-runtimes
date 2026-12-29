@@ -691,11 +691,11 @@ class CloudLaunch:
     #: The name of the agent it runs (``Assistant``), when known: what every
     #: line about it says, the runtime's uid said once, where needed.
     agent_name: str = ""
-    #: The ULID of the agent it runs, when known: what `agent --resume
+    #: The ULID of the agent it runs, when known: what `agent --connect
     #: <agent-ulid>` opens a new session on.
     agent_uid: str = ""
     #: The session picked at the start to go on with (`SessionPick`): the chat
-    #: resumes it, as `agent --resume <agent-ulid>:<session-ulid>` does.
+    #: goes on with it, as `agent --connect <agent-ulid>:<session-ulid>` does.
     session: str = ""
 
     @property
@@ -1287,7 +1287,7 @@ class SessionPick:
 
     @property
     def address(self) -> str:
-        """Name the session as `agent --resume` does: ``<agent-ulid>:<session-ulid>``."""
+        """Name the session as `agent --connect` does: ``<agent-ulid>:<session-ulid>``."""
         return f"{self.agent_uid}:{self.session_uid}"
 
 
@@ -1682,7 +1682,7 @@ def label_agent(client: Any, token: str, runtime: Any, agent_spec_id: str) -> bo
 def runtime_agent_uid(relay_url: str) -> str:
     """The ULID of the agent the runtime serves (`CLOUD_AGENT_NAME`), as the
     runtime says it: what its sessions' addresses name,
-    ``<agent-ulid>:<session-ulid>``, and what `agent --resume <agent-ulid>`
+    ``<agent-ulid>:<session-ulid>``, and what `agent --connect <agent-ulid>`
     finds. Not the ULID of the Agent object a launch makes (`make_agent`):
     the runtime mints its agent's own. ``""`` when the runtime does not say
     (a session's address is then asked of the Operator, `session_address`).
@@ -1987,7 +1987,7 @@ def launch_cloud(
             # A bare `agent`: your sessions and your agents, as the web lists
             # them (`start_lists`), then a launch. A list that cannot be read
             # refuses; a pick the start does not reach itself is gone on with
-            # as `agent --resume` (`GoOnWith`).
+            # as `agent --connect` or `agent --resume` (`GoOnWith`).
             from agent_runtimes.agent.start_lists import (
                 choose_at_start,
                 read_start_lists,
@@ -2239,7 +2239,7 @@ def session_paused_said(uid: str) -> str:
 
 
 #: The session each runtime's prompt is in, from its first message: the one
-#: `agent --resume <uid>` goes on with when the runtime is left running,
+#: `agent --connect <uid>` goes on with when the runtime is left running,
 #: however the prompt ended (/exit, Ctrl-C, Ctrl-D).
 _OPEN_SESSIONS: dict[str, str] = {}
 
@@ -2287,7 +2287,7 @@ def _agent_of_session(token: str, uid: str) -> str:
 
 
 def session_address(launch: CloudLaunch, session: Optional[str]) -> str:
-    """The session as `agent --resume` names it, ``<agent-ulid>:<session-ulid>``,
+    """The session as `agent --connect` names it, ``<agent-ulid>:<session-ulid>``,
     or ``""``: a session the prompt knows by its ULID alone is given the agent
     the launch runs, else the one the Operator says it runs.
     """
@@ -2305,21 +2305,21 @@ def left_running_said(
 ) -> str:
     """The ``lead`` sentence, then the commands for a cloud agent left running,
     each on its own line with what it does: this session reconnected to (`agent
-    --resume <AGENT>:<SESSION>`), a new session created on the agent (`agent
-    --resume <AGENT>`; the picker when neither is known), this session paused
-    (`agent sessions pause <AGENT>:<SESSION>`), the agent paused (`agent
-    runtimes pause <RUNTIME>`). ULIDs are written uppercase.
+    --connect <AGENT>:<SESSION>`), a new session created on the agent (`agent
+    --connect <AGENT>`; the picker, `agent --resume`, when neither is known),
+    this session paused (`agent sessions pause <AGENT>:<SESSION>`), the agent
+    paused (`agent runtimes pause <RUNTIME>`). ULIDs are written uppercase.
     """
     address = session_address(launch, session).upper()
     agent = (address.partition(":")[0] or launch.agent_uid).upper()
     said = [
         *(
-            [(f"agent --resume {address}", "Reconnect to this session")]
+            [(f"agent --connect {address}", "Reconnect to this session")]
             if address
             else []
         ),
         *(
-            [(f"agent --resume {agent}", "Create a new session on this agent")]
+            [(f"agent --connect {agent}", "Create a new session on this agent")]
             if agent
             else []
         ),

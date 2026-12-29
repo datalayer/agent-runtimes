@@ -320,7 +320,8 @@ def test_a_session_of_another_agent_is_refused_in_a_sentence(
     elsewhere = f"{new_ulid()}:{new_ulid()}"
     [said] = _run(resume, tux, elsewhere)
     assert said.startswith(f"Session {elsewhere} is another agent's")
-    assert f"Start `agent --resume {elsewhere}`" in said
+    assert f"Start `agent --connect {elsewhere}` if it is open" in said
+    assert f"`agent --resume {elsewhere}` if paused" in said
     assert tux._agui_client is None and tux.last_error == said
 
 

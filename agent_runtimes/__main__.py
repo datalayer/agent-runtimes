@@ -298,12 +298,22 @@ def main_callback(
         "-c",
         help="Go on with your most recent session that is not ended, without asking (chat mode).",
     ),
+    connect: str | None = typer.Option(
+        None,
+        "--connect",
+        help=(
+            "Connect to the session <agent-ulid>:<session-ulid>, open now, where it "
+            "runs — on this machine or on Datalayer; <agent-ulid> alone opens a new "
+            "session on that running agent."
+        ),
+    ),
     resume: str | None = typer.Option(
         None,
         "--resume",
         help=(
-            "Go on with the session of this uid, where it lives — on this machine "
-            "or on Datalayer; with no uid, pick one, as `agent sessions` does."
+            "Bring back the paused session <agent-ulid>:<session-ulid>, where it "
+            "lives — on this machine or on Datalayer; with nothing, pick one, as "
+            "`agent sessions` does."
         ),
     ),
     environment: str | None = typer.Option(
@@ -518,6 +528,8 @@ def main_callback(
             chat_args.extend(["--runtime", runtime])
         if continue_last:
             chat_args.append("--continue")
+        if connect is not None:
+            chat_args.extend(["--connect", connect])
         if resume is not None:
             chat_args.extend(["--resume", resume])
         if environment:

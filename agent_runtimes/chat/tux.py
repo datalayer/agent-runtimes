@@ -1772,7 +1772,7 @@ class CliTux:
                 self.session.session_uid = client.thread_id
                 self.session.conversation_id = client.thread_id
                 if self.cloud_runtime:
-                    # Said with `agent --resume <uid>` if the runtime is
+                    # Said with `agent --connect <uid>` if the runtime is
                     # left running when the prompt ends.
                     from agent_runtimes.agent.launch import session_open
 

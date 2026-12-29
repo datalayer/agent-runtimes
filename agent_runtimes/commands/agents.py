@@ -8,7 +8,8 @@ folders of ``~/.datalayer/sessions``) and those on Datalayer (your account's
 record), and asks whether to join one or start a new one: *Start a new
 session on Datalayer* with your default agentspec, highlighted, or *on this
 machine*. Enter on a session goes on with it where it lives, as
-`agent --resume <uid>` does; on a launch row, `agent` (or `agent --local`)
+`agent --connect <address>` (open) or `agent --resume <address>` (paused)
+does; on a launch row, `agent` (or `agent --local`)
 starts. The picker's other keys (pause, end, transfer, export, delete,
 start over) are `agent sessions`' own.
 
@@ -45,9 +46,10 @@ def pick_or_start(
     In a terminal, the launch rows come first (`start_choices`): on
     Datalayer with the default agentspec, highlighted, then on this machine;
     signed out, this machine's only. What is chosen goes on as `agent`
-    (``run``, by default this process becoming it): ``--resume <uid>`` for a
-    session, nothing for a new one on Datalayer, ``--local`` for one here.
-    With no session listed, the highlighted launch row starts at once.
+    (``run``, by default this process becoming it): ``--connect <address>``
+    for an open session, ``--resume <address>`` for a paused one, nothing
+    for a new one on Datalayer, ``--local`` for one here. With no session
+    listed, the highlighted launch row starts at once.
     Without a terminal, or ``as_json``, the sessions are printed, nothing
     started.
     """
@@ -91,7 +93,8 @@ def agents(
     agent or agent, turns, age and title. Above them, the launch rows:
     a new session on Datalayer with your default agentspec (`agent specs
     default`), highlighted, and a new session on this machine. Enter on a
-    session goes on with it where it lives (`agent --resume <uid>`); on a
+    session goes on with it where it lives (`agent --connect <address>` when
+    open, `agent --resume <address>` when paused); on a
     launch row, `agent` starts there. Signed out, only this machine's
     sessions are listed and only this machine is offered. Piped, the tables
     are printed and nothing starts.

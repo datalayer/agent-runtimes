@@ -375,6 +375,16 @@ def test_a_session_on_a_runtime_not_reached_goes_on_as_resume_does() -> None:
     assert going.value.arguments == ["--resume", "01FFF:S4"]
 
 
+def test_an_open_session_goes_on_with_connect_and_a_paused_one_with_resume() -> None:
+    """The flag is read from the row's state: no request decides it."""
+    from agent_runtimes.agent.paused import go_on_command, go_on_flag
+
+    assert go_on_flag("open") == "--connect"
+    assert go_on_flag("paused") == "--resume"
+    assert go_on_command("open", "01FFF:S4") == "agent --connect 01FFF:S4"
+    assert go_on_command("paused", "01FFF:S4") == "agent --resume 01FFF:S4"
+
+
 def test_a_running_agent_opens_a_new_session_and_a_paused_one_is_resumed() -> None:
     picked = choose_at_start(
         _lists(), RUNNING, can_ask=True, ask=_ask("agent:01AAA", [])
@@ -390,7 +400,7 @@ def test_a_running_agent_opens_a_new_session_and_a_paused_one_is_resumed() -> No
         choose_at_start(
             _lists(), RUNNING[1:], can_ask=True, ask=_ask("agent:01AAA", [])
         )
-    assert going.value.arguments == ["--resume", "01AAA"]
+    assert going.value.arguments == ["--connect", "01AAA"]
 
 
 SUPPORT_ADDRESS = "https://support-desk.agent.datalayer.ai"

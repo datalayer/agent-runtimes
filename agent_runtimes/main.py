@@ -55,6 +55,7 @@ BANNER_FIRST_OPTIONS = frozenset(
         "-p",
         "--suggestions",
         "-s",
+        "--connect",
         "--resume",
         "--spec",
         "-a",
