@@ -376,5 +376,6 @@ async def serve_stdio(bridge: Bridge, waits: Optional[Any] = None) -> None:
         await server.serve(lines())
     finally:
         held.cancel()
+        await bridge.aclose()
         if waits is not None:
             waits.close()

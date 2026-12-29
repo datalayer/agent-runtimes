@@ -247,15 +247,14 @@ class Bridge:
         import httpx
 
         headers = {"Authorization": f"Bearer {self.grant.token}"}
+        if self._http is None:
+            # One client for the bridge's life: its connection is kept, no
+            # handshake per read or post.
+            self._http = httpx.AsyncClient(timeout=30.0)
         try:
-            if self._http is not None:
-                return await self._http.request(
-                    method, f"{self.url}{path}", headers=headers, **kwargs
-                )
-            async with httpx.AsyncClient(timeout=30.0) as http:
-                return await http.request(
-                    method, f"{self.url}{path}", headers=headers, **kwargs
-                )
+            return await self._http.request(
+                method, f"{self.url}{path}", headers=headers, **kwargs
+            )
         except httpx.HTTPError as error:
             raise AttachRefused(
                 f"The session's runtime did not answer: {error}"
@@ -334,6 +333,12 @@ class Bridge:
             self.answered.add(reply_to)
             self.waiting = deque(m for m in self.waiting if m["uid"] != reply_to)
         return dict(response.json() or {})
+
+    async def aclose(self) -> None:
+        """Close the client the runtime is called with."""
+        if self._http is not None:
+            with contextlib.suppress(Exception):
+                await self._http.aclose()
 
     # --- the socket -----------------------------------------------------------------------
 

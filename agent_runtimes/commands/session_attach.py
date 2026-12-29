@@ -352,6 +352,7 @@ def attach(
             )
         finally:
             held.cancel()
+            await bridge.aclose()
 
     if not drive:
         asyncio.run(serve())
