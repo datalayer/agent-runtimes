@@ -216,8 +216,8 @@ function A2APayload({ payload }: { payload: StageA2APayload }): JSX.Element {
     <Box
       as="details"
       data-stage-entry-a2a=""
-      onToggle={(event: SyntheticEvent<HTMLDetailsElement>) =>
-        setOpen(event.currentTarget.open)
+      onToggle={(event: SyntheticEvent<HTMLElement>) =>
+        setOpen(event.currentTarget.hasAttribute('open'))
       }
     >
       <Box

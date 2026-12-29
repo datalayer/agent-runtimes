@@ -7,6 +7,10 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.20
+
+- What 1.14.18 and 1.14.19 carried: 1.14.19 never published either, its build refusing the A2A payload's toggle handler typed for `HTMLDetailsElement` (`StageEntryDialog.tsx`).
+
 ## 1.14.19
 
 - What 1.14.18 carried: that tag never published, its release tests still expecting the scenes served before the three market stages (`test_serve_scenes.py`).
