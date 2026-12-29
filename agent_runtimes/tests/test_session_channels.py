@@ -229,7 +229,7 @@ def test_a_channel_does_nothing_but_post_messages(
         "open": remote.post(
             S(), headers=ann, json={"deployment_uid": DEPLOYMENT, "opener": "Hi"}
         ),
-        "rename": remote.put(at, headers=ann, json={"title": "Mine"}),
+        "rename": remote.put(at, headers=ann, json={"name": "Mine"}),
         "fork": remote.post(f"{at}/fork", headers=ann, json={}),
         "delete": remote.delete(at, headers=ann),
         "stop": remote.post(f"{at}/stop", headers=ann),

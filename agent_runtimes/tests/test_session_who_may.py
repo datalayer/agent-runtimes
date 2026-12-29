@@ -92,7 +92,7 @@ OPERATIONS: Dict[str, Any] = {
     "fork": ("POST", "/fork", {}),
     "export": ("GET", "/conversation", None),
     "swap": ("POST", "/agent", {"agent": "coding-agent-codex"}),
-    "rename": ("PUT", "", {"title": "Mine"}),
+    "rename": ("PUT", "", {"name": "Mine"}),
     "end": ("DELETE", "", None),
     "resume": ("POST", "/resume", {}),
 }
