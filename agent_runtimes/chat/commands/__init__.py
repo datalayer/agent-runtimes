@@ -72,14 +72,14 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
         "Sessions",
         (
             "sessions",
-            # This session's information, its title, whom it is shared with.
-            "info",
-            "rename",
-            "sharing",
             "pause",
             "resume",
             "transfer",
             "swap",
+            # This session's information, its title, whom it is shared with.
+            "info",
+            "rename",
+            "sharing",
             # Every message of it, in order.
             "history",
             # Who a session is with, who is in it now, and where else it is part of.
