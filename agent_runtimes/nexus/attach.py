@@ -191,15 +191,15 @@ class Bridge:
         )
 
     async def next_mention(
-        self, timeout: float = WAIT_MAX_S
+        self, timeout: Optional[float] = WAIT_MAX_S
     ) -> Optional[AttachedMention]:
         """
         The next mention not yet taken, as soon as there is one.
 
         Parameters
         ----------
-        timeout : float
-            How long to wait, in seconds.
+        timeout : float or None
+            How long to wait, in seconds; ``None`` for as long as the bridge runs.
 
         Returns
         -------
@@ -207,17 +207,20 @@ class Bridge:
             The mention, taken; ``None`` when none came in time.
         """
         loop = asyncio.get_running_loop()
-        end = loop.time() + max(0.0, timeout)
+        end = None if timeout is None else loop.time() + max(0.0, timeout)
         while True:
             if self.stopped:
                 raise AttachRefused(self.stopped)
             self._drop_late()
             if self.waiting:
                 return self.waiting.popleft()
+            self._arrived.clear()
+            if end is None:
+                await self._arrived.wait()
+                continue
             left = end - loop.time()
             if left <= 0:
                 return None
-            self._arrived.clear()
             try:
                 await asyncio.wait_for(self._arrived.wait(), left)
             except asyncio.TimeoutError:

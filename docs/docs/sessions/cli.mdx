@@ -307,6 +307,52 @@ agent, reused across sessions; `agent attached set <client> --name <name>
 --emoji <emoji>` names one; `agent attached rm <uid>` removes one, and every
 invite it joined with.
 
+### Codex answers on its own: `--drive codex`
+
+Without a coding agent open, the bridge can run Codex itself for each
+mention. In a terminal, in the folder Codex works in, signed in to
+Datalayer and to Codex (`codex login`):
+
+```text
+$ agent sessions attach dlai_… --drive codex
+Attached as Codex to session …, until 2027-01-02T18:00:00+00:00: it reads the whole session and posts in it.
+Codex answers each mention in /home/ann/project (read-only), one at a time. Ctrl-C detaches.
+Mention 3f2c… by Ada: Codex runs.
+Mention 3f2c…: answered.
+```
+
+- For each mention it runs `codex exec --cd <folder> --sandbox read-only
+  --ephemeral --color never --output-last-message <file> -`, the prompt on
+  its standard input: the session's latest messages and the mention, both
+  quoted as what other people wrote, never your instructions. Codex's last
+  message is posted as the answer to the mention.
+- One run at a time: the next mention waits until the one before is
+  answered. Nothing runs while no mention comes.
+- A run still going 5 seconds before the mention's deadline (10 minutes) is
+  stopped, with everything it started, and the session reads that Codex ran
+  out of time.
+- `--cwd <folder>` names another folder; `--codex-sandbox workspace-write`
+  lets Codex change files in it. `codex exec` asks no approval: a command
+  its sandbox refuses fails. Anybody who may mention your Codex in the
+  session can ask it for something, so keep `read-only` unless you trust
+  them.
+- Codex gets your environment without any variable naming Datalayer: no
+  Datalayer token reaches it. Its inference is on your own OpenAI plan.
+
+The invite is the same as for Codex in a terminal (`--client codex`). In
+drive mode the bridge serves no MCP and no `agent sessions wait`.
+
+### Copilot in VS Code
+
+The Datalayer extension for VS Code attaches Copilot: invite it with
+`--client copilot`, then **Datalayer: Attach Copilot to a Session** takes
+the code and starts `agent sessions attach` itself. A mention shows a
+notification with **Open in Copilot Chat**, which fills the chat's input
+with the mention, quoted, without sending it (the setting
+`datalayer.nexus.autoSubmit` sends it). **Datalayer: Answer in Session**
+posts the reply you select or copy as the answer to the mention. See the
+extension's guide, *Copilot in a Datalayer session*.
+
 ## From a script: a cloud agent's sessions across a pause
 
 `agent runtimes` ([Agent CLI](../cli/index.mdx#agent-runtimes-on-datalayer-agent-runtimes))

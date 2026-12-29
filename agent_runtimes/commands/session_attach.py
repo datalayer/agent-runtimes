@@ -15,6 +15,8 @@ session as an Agent of its sponsor, *Ann's Claude Code*, by invite:
   session's tools over stdio MCP (`nexus.attach_tools`) while it holds the
   session's socket (`nexus.attach`). Nothing but MCP is written on its
   standard output.
+  With ``--drive codex`` it serves no MCP: it runs ``codex exec`` for each
+  mention in the sponsor's folder and posts Codex's answer (`nexus.drive`).
 - ``agent sessions wait`` hands the next mention to a hook, from the bridge
   running on this machine: ``--hook`` wakes Claude Code (``asyncRewake``,
   exit 2), ``--context`` adds the mentions held to Codex's next prompt.
@@ -27,7 +29,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import shutil
 import sys
+from pathlib import Path
 from typing import Any, Dict, Optional
 
 import typer
@@ -238,6 +242,21 @@ def attach(
         "-s",
         help="The runtime that holds the session, by its address.",
     ),
+    drive: str = typer.Option(
+        "",
+        "--drive",
+        help="Answer the mentions by running a coding agent here, without MCP: codex.",
+    ),
+    cwd: Optional[Path] = typer.Option(
+        None,
+        "--cwd",
+        help="With --drive, where the coding agent runs: the current directory unsaid.",
+    ),
+    codex_sandbox: str = typer.Option(
+        "read-only",
+        "--codex-sandbox",
+        help="With --drive codex, Codex's sandbox: read-only or workspace-write.",
+    ),
 ) -> None:
     """The MCP server a coding agent starts to join a session it was invited into (stdio).
 
@@ -247,6 +266,11 @@ def attach(
     agent are pushed to Claude Code as channel events when it loaded this
     server as a channel; any client gets them from session_wait, and hooks
     from `agent sessions wait`. Only MCP is written on standard output.
+
+    --drive codex serves no MCP: for each mention it runs `codex exec` in
+    --cwd (read-only unless --codex-sandbox workspace-write), one at a time,
+    and posts Codex's last message as the answer; a run still going at the
+    mention's deadline is stopped and says so. Codex gets no Datalayer token.
     """
     from agent_runtimes.commands.sessions import (
         SessionsRefused,
@@ -254,12 +278,33 @@ def attach(
         _token,
         reached_session,
     )
+    from agent_runtimes.nexus import drive as driving
     from agent_runtimes.nexus import invites
-    from agent_runtimes.nexus.attach import Bridge
+    from agent_runtimes.nexus.attach import AttachRefused, Bridge
     from agent_runtimes.nexus.attach_tools import serve_stdio
     from agent_runtimes.sessions.places import RuntimePlace
 
     _quiet()
+    where = (cwd or Path.cwd()).resolve()
+    if drive:
+        if drive not in driving.DRIVERS:
+            _refused(
+                ValueError(f"--drive runs {', '.join(driving.DRIVERS)}, not {drive}.")
+            )
+        if codex_sandbox not in driving.SANDBOXES:
+            _refused(
+                ValueError(
+                    f"--codex-sandbox is {' or '.join(driving.SANDBOXES)}, not {codex_sandbox}."
+                )
+            )
+        if not shutil.which("codex"):
+            _refused(
+                ValueError(
+                    "Codex is not installed here: install it, `codex login`, then attach again."
+                )
+            )
+        if not where.is_dir():
+            _refused(ValueError(f"{where} is no directory."))
     token = _token()
     try:
         opened = invites.remembered(code)
@@ -293,7 +338,33 @@ def attach(
         waits = await bridge.serve_waits()
         await serve_stdio(bridge, waits)
 
-    asyncio.run(serve())
+    async def driven() -> None:
+        bridge = Bridge(place.base, grant, lambda uid: invites.renew(token, uid))
+        held = asyncio.ensure_future(bridge.run())
+        try:
+            await driving.drive(
+                bridge,
+                where,
+                sandbox=codex_sandbox,
+                tell=lambda said: errors.print(said, markup=False, highlight=False),
+            )
+        finally:
+            held.cancel()
+
+    if not drive:
+        asyncio.run(serve())
+        return
+    errors.print(
+        f"Codex answers each mention in {where} ({codex_sandbox}), one at a time. Ctrl-C detaches.",
+        markup=False,
+        highlight=False,
+    )
+    try:
+        asyncio.run(driven())
+    except AttachRefused as refused:
+        _refused(refused)
+    except KeyboardInterrupt:
+        errors.print("Detached.", markup=False)
 
 
 def wait(
