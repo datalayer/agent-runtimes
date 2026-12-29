@@ -2784,7 +2784,11 @@ def share(
         highlight=False,
     )
     console.print(
-        f"It may be shared with: {collaborators_say(kept, people)}.",
+        (
+            "Its person and the agent's owner say whom it is shared with, not you."
+            if kept.get("may_share") is False
+            else f"It may be shared with: {collaborators_say(kept, people)}."
+        ),
         markup=False,
         highlight=False,
     )
