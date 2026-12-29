@@ -307,10 +307,14 @@ describe('the box header', () => {
     expect(button?.tagName).toBe('BUTTON');
     expect(container.querySelector('a[href$="agent-card.json"]')).toBeNull();
     act(() => button?.click());
-    const dialog = document.body.querySelector(
-      '[data-a2a-agent-dialog="researcher"]',
-    );
-    expect(dialog).not.toBeNull();
+    // The dialog loads when "card" is first opened.
+    const dialog = await waitFor(() => {
+      const opened = document.body.querySelector(
+        '[data-a2a-agent-dialog="researcher"]',
+      );
+      expect(opened).not.toBeNull();
+      return opened;
+    });
     await waitFor(() =>
       expect(dialog?.getAttribute('data-a2a-card-status')).toBe('loaded'),
     );

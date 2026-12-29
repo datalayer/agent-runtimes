@@ -30,7 +30,7 @@
  */
 
 import type { JSX } from 'react';
-import { useContext, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useContext, useSyncExternalStore } from 'react';
 import type { ToolCallRenderContext } from '../../../types/chat';
 import type { FrontendToolDefinition } from '../../../types/tools';
 import { AgentSlots } from '../../core';
@@ -42,15 +42,26 @@ import {
   useToolCardSend,
 } from '../../toolCards/kit';
 import { ToolResultsContext } from '../../toolCards/toolResults';
-import {
-  BELGIAN_WORDS,
-  CompanyChip,
-  OrganizationsCard,
-  ServicesCard,
-} from './BelgianCards';
 import { CHOSEN_COMPANY, type ChosenCompanyStore } from './chosenCompany';
 import { readOrganizations, readOrganizationsAnswer } from './organizations';
 import { SERVICE_GROUP_IDS, servicesMessage, servicesShown } from './services';
+import { BELGIAN_WORDS } from './words';
+
+/*
+ * The cards and the title bar's chip, loaded when a call or a chosen company
+ * is first drawn: a conversation of another agent does not carry them.
+ */
+const OrganizationsCard = lazy(() =>
+  import('./BelgianCards').then(module => ({
+    default: module.OrganizationsCard,
+  })),
+);
+const ServicesCard = lazy(() =>
+  import('./BelgianCards').then(module => ({ default: module.ServicesCard })),
+);
+const CompanyChip = lazy(() =>
+  import('./BelgianCards').then(module => ({ default: module.CompanyChip })),
+);
 
 export const BELGIAN_FEDERAL_PLUGIN_NAME =
   '@datalayer/agent-plugin-belgian-federal';
@@ -149,7 +160,11 @@ export function BelgianFederalCard({
   }
   if (tool === SHOW_BELGIAN_SERVICES) {
     const focus = record(context.args)?.focus;
-    return <ServicesCard groups={servicesShown(focus)} send={send} />;
+    return (
+      <Suspense fallback={<CardSkeleton label={BELGIAN_WORDS.loading} />}>
+        <ServicesCard groups={servicesShown(focus)} send={send} />
+      </Suspense>
+    );
   }
   if (context.status !== 'complete') {
     return <CardSkeleton label={BELGIAN_WORDS.loading} />;
@@ -159,7 +174,11 @@ export function BelgianFederalCard({
     // A sentence: the tool could not read IAM; the chat's row says it.
     return <>{context.defaultUI}</>;
   }
-  return <OrganizationsCard answer={answer} send={send} />;
+  return (
+    <Suspense fallback={<CardSkeleton label={BELGIAN_WORDS.loading} />}>
+      <OrganizationsCard answer={answer} send={send} />
+    </Suspense>
+  );
 }
 
 /** The company chosen, in the title bar, cleared when the conversation starts over. */
@@ -170,7 +189,19 @@ export function BelgianCompanyHeader(): JSX.Element | null {
     results.getGeneration,
     results.getGeneration,
   );
-  return <CompanyChip generation={generation} />;
+  const company = useSyncExternalStore(
+    CHOSEN_COMPANY.subscribe,
+    CHOSEN_COMPANY.get,
+    CHOSEN_COMPANY.get,
+  );
+  if (!company) {
+    return null;
+  }
+  return (
+    <Suspense fallback={null}>
+      <CompanyChip generation={generation} />
+    </Suspense>
+  );
 }
 
 export const BelgianFederalPlugin = defineToolCardPlugin({
@@ -192,9 +223,9 @@ export const BelgianFederalPlugin = defineToolCardPlugin({
   ],
 });
 
+export { BELGIAN_WORDS } from './words';
 export {
   BELGIAN_FLAG,
-  BELGIAN_WORDS,
   CompanyChip,
   EnterpriseNumber,
   FlagMark,

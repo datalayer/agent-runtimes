@@ -17,7 +17,7 @@
  * @module agents/plugins/a2a-sidebar/A2ASidebar
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { lazy, Suspense, useMemo, useState } from 'react';
 import { Heading, Label, Link, Text, Timeline } from '@primer/react';
 import {
   AlertIcon,
@@ -32,7 +32,6 @@ import { useContributions } from '@datalayer/reactor/react';
 import { AgentBlueprint, type AgentWorkspaceContext } from '../../core';
 import { getAgentspecs } from '../../../specs/agents';
 import { SubagentChatPanel } from '../../../chat/messages/ChatMessageList';
-import { A2AAgentDialog } from '../../../chat/tools/A2AAgentDialog';
 import {
   useAgentRuntimeActiveSubagentToolCallId,
   useAgentRuntimeStore,
@@ -42,6 +41,9 @@ import {
   type AgentStreamSubagentPayload,
 } from '../../../types/stream';
 import type { SubAgentspecConfig } from '../../../types/agentspecs';
+
+/** The agent's card, loaded when a row's card is first opened. */
+const A2AAgentDialog = lazy(() => import('../../../chat/tools/A2AAgentDialog'));
 
 /** Fixed height (px) of the live run box. */
 export const A2A_ACTIVE_PANEL_HEIGHT = 280;
@@ -369,20 +371,22 @@ export function A2ASidebar(_props: A2ASidebarProps): React.ReactElement {
       </Box>
 
       {shown ? (
-        <A2AAgentDialog
-          details={{
-            name: shown.name,
-            url: shown.url,
-            launch: shown.launch,
-            state: shown.status,
-            taskId: shown.taskId,
-            runtimeUid: shown.runtimeUid,
-            card: shown.card,
-            ref: shown.ref,
-            description: shown.description,
-          }}
-          onClose={() => setShown(null)}
-        />
+        <Suspense fallback={null}>
+          <A2AAgentDialog
+            details={{
+              name: shown.name,
+              url: shown.url,
+              launch: shown.launch,
+              state: shown.status,
+              taskId: shown.taskId,
+              runtimeUid: shown.runtimeUid,
+              card: shown.card,
+              ref: shown.ref,
+              description: shown.description,
+            }}
+            onClose={() => setShown(null)}
+          />
+        </Suspense>
       ) : null}
 
       <Box>

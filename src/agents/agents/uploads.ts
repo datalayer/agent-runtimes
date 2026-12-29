@@ -23,7 +23,7 @@
  */
 
 import type { AgentSpec, AgentUploadsSpec } from '../../types/agentspecs';
-import type { GivenFile } from '../../components/a2ui/datalayer/FileUpload';
+import type { GivenFile } from '../../components/a2ui/datalayer/givenFile';
 
 /** The largest file a person may send an agent, in megabytes. */
 export const MAX_UPLOAD_MB = 25;

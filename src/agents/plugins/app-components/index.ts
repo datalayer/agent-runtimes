@@ -23,7 +23,6 @@ import {
   type ReactorPlugin,
 } from '@datalayer/reactor';
 import type { AgentSpec } from '../../../types/agentspecs';
-import { customImplementation } from '../../../components/a2ui/custom';
 import { customComponentEntry } from '../../agents/customComponents';
 import { AgentA2uiComponent } from '../../core/a2uiComponents';
 import { AgentCanvasBlock } from '../../core/canvasBlocks';
@@ -72,12 +71,9 @@ export function defineAgentComponentsPlugin(
         {
           id: component.name,
           app: app.id,
-          implementation: customImplementation(
-            component,
-            app.version,
-            fetcher,
-            app.id,
-          ),
+          component,
+          version: app.version,
+          fetcher,
         },
         { id: component.name },
       ),

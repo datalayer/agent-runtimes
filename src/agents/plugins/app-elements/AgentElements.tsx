@@ -27,7 +27,7 @@ import {
   type AgentElement,
 } from '../../../chat/base/agentElement';
 import type { AgentWorkspaceContext } from '../../core';
-import { AnswerShowsView } from '../a2ui-surface/AnswerShows';
+import { AnswerShowsView } from '../a2ui-surface/lazy';
 
 /** How wide the side panel is, at most. */
 export const AGENT_PANEL_WIDTH = 380;

@@ -29,10 +29,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Box } from '@datalayer/primer-addons';
 import type { A2uiClientAction } from '@a2ui/web_core/v0_9';
 import type { ToolCallRenderContext } from '../../../types/chat';
-import {
-  InlineSurface,
-  SURFACE_CATALOG_ID,
-} from '../a2ui-surface/InlineSurface';
+import { InlineSurface, SURFACE_CATALOG_ID } from '../a2ui-surface/lazy';
 import { defineToolCardPlugin, useToolCardSend } from '../../toolCards/kit';
 import {
   STRIPE_CHECK_ACTION,

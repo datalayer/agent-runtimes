@@ -13,15 +13,24 @@
  */
 
 import { defineContributionPoint } from '@datalayer/reactor';
-import type { ReactComponentImplementation } from '@a2ui/react/v0_9';
+import type { AgentCustomComponentSpec } from '../../types/agentspecs';
 
+/**
+ * A component as its developer declared it: its renderer is built
+ * (`customImplementation`) when a surface is first drawn, with A2UI's
+ * renderer, which a conversation that draws none never loads.
+ */
 export type A2uiComponentContribution = {
   /** The name a surface gives it (e.g. 'Gauge'). */
   id: string;
   /** The agent whose developer wrote it, by id. */
   app: string;
-  /** Its renderer, as A2UI's catalog registers one. */
-  implementation: ReactComponentImplementation;
+  /** What its developer declared. */
+  component: AgentCustomComponentSpec;
+  /** The agent's version, which its module's address carries. */
+  version: string;
+  /** How its module is fetched; the page's `fetch` unless given (tests). */
+  fetcher?: typeof fetch;
 };
 
 export const AgentA2uiComponent =

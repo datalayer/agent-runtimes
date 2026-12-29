@@ -18,11 +18,10 @@
  */
 
 import type { JSX } from 'react';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Button, Flash, Heading, Text } from '@primer/react';
 import { CopyIcon, LinkExternalIcon } from '@primer/octicons-react';
 import { Box, Card } from '@datalayer/primer-addons';
-import QRCode from 'react-qr-code';
 import { organizationMonogram } from '@datalayer/personal-agent-protocol';
 import type { ToolCallRenderContext } from '../../../types/chat';
 import {
@@ -32,6 +31,12 @@ import {
   signInReturnOf,
   type PapSignInReturn,
 } from './signIn';
+
+/**
+ * The code's QR, loaded when a card first draws one: a conversation that
+ * never signs in at a company does not carry the QR encoder in its first load.
+ */
+const QRCode = lazy(() => import('react-qr-code'));
 
 export type PoppySignInCardProps = {
   context: ToolCallRenderContext;
@@ -189,11 +194,13 @@ export function PoppySignInCard({
             </Button>
           </Box>
           <Box bg="#ffffff" p={2} borderRadius={2} lineHeight={0}>
-            <QRCode
-              value={read.open}
-              size={112}
-              title={PAP_SIGN_IN_WORDS.qr(read.host)}
-            />
+            <Suspense fallback={<Box width={112} height={112} />}>
+              <QRCode
+                value={read.open}
+                size={112}
+                title={PAP_SIGN_IN_WORDS.qr(read.host)}
+              />
+            </Suspense>
           </Box>
         </Box>
       ) : null}

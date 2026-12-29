@@ -19,51 +19,9 @@ import { Heading, Label, Link, Spinner, Text } from '@primer/react';
 import { Dialog } from '@primer/react/experimental';
 import { LinkExternalIcon } from '@primer/octicons-react';
 import { Box, Card } from '@datalayer/primer-addons';
-import type { AgentStreamSubagentPayload } from '../../types/stream';
+import type { A2AAgentDetails } from './a2aAgentDetails';
 
-/** What is known about an agent reached over A2A, from the run's events. */
-export interface A2AAgentDetails {
-  /** The subagent name the parent delegates to. */
-  name: string;
-  /** The agent's JSON-RPC endpoint. */
-  url?: string;
-  /** `local`, `cloud`, `remote`, or `auto` while undecided. */
-  launch?: string;
-  /** Where the run stands: `launching`, `ready`, then the A2A task states. */
-  state?: string;
-  taskId?: string | null;
-  runtimeUid?: string;
-  /** The card summary the server sent when it resolved the agent. */
-  card?: AgentStreamSubagentPayload['agentCard'];
-  /** The agentspec it was launched from, as `<id>:<version>`. */
-  ref?: string;
-  description?: string;
-}
-
-/**
- * The agent behind a delegated run, or `null` when the run is not over A2A.
- * Later events win, except the name, which is the first one's.
- */
-export function a2aAgentDetails(
-  events: readonly AgentStreamSubagentPayload[],
-  fallbackName?: string,
-): A2AAgentDetails | null {
-  if (!events.some(event => event.transport === 'a2a')) {
-    return null;
-  }
-  const details: A2AAgentDetails = {
-    name: events[0]?.subagentName ?? fallbackName ?? 'agent',
-  };
-  for (const event of events) {
-    if (event.url) details.url = event.url;
-    if (event.launch && event.launch !== 'auto') details.launch = event.launch;
-    if (event.phase === 'status' && event.state) details.state = event.state;
-    if (event.taskId) details.taskId = event.taskId;
-    if (event.runtimeUid) details.runtimeUid = event.runtimeUid;
-    if (event.agentCard) details.card = event.agentCard;
-  }
-  return details;
-}
+export { a2aAgentDetails, type A2AAgentDetails } from './a2aAgentDetails';
 
 /** Where an A2A agent publishes its card. */
 export function agentCardUrl(url: string): string {

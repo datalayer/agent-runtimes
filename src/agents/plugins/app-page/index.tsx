@@ -24,6 +24,7 @@
  */
 
 import type { ComponentType, JSX } from 'react';
+import { lazy, Suspense } from 'react';
 import { BrowserIcon } from '@primer/octicons-react';
 import {
   contribution,
@@ -37,11 +38,17 @@ import {
   type ChatSurfaceProps,
   type AgentWorkspaceContext,
 } from '../../core';
-import { AgentInterfacePage } from './AgentInterfacePage';
+import type { AgentInterfacePageProps } from './AgentInterfacePage';
 import { AGENT_PAGE_SURFACE } from './agentPageModel';
 import { uiManifestOf } from '../../uiManifest';
 
 export const AGENT_PAGE_PLUGIN_NAME = '@datalayer/agent-plugin-app-page';
+
+/**
+ * The page and A2UI's renderer it draws with, loaded when the page is first
+ * shown: an agent's conversation does not carry them in its first load.
+ */
+const InterfacePage = lazy(() => import('./AgentInterfacePage'));
 
 /** The plugin that draws an agent's page beside its conversation. */
 export function defineAgentPagePlugin(
@@ -49,7 +56,12 @@ export function defineAgentPagePlugin(
 ): ReactorPlugin<Record<string, never>, unknown, unknown> {
   // One component per plugin: the editor keeps it, and the agent with it.
   function Page({ workspace }: ChatSurfaceProps): JSX.Element {
-    return <AgentInterfacePage app={app} workspace={workspace} />;
+    const props: AgentInterfacePageProps = { app, workspace };
+    return (
+      <Suspense fallback={null}>
+        <InterfacePage {...props} />
+      </Suspense>
+    );
   }
   const plugin = definePlugin({
     name: `${AGENT_PAGE_PLUGIN_NAME}-${app.id}`,

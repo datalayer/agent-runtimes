@@ -22,7 +22,7 @@ import { Box } from '@datalayer/primer-addons';
 import {
   InlineSurface,
   SURFACE_CATALOG_ID,
-} from '../plugins/a2ui-surface/InlineSurface';
+} from '../plugins/a2ui-surface/lazy';
 
 export type CardAction = {
   /** The event's name, as `onAction` receives it. */

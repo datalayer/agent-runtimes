@@ -63,7 +63,7 @@ import { FileChip } from '../prompt/PromptAttachments';
 import { MessageAuthorAvatar, MessageAuthorName } from './MessageAuthorFace';
 
 import { isToolCallMessage, getMessageText } from '../../utils';
-import { A2AAgentDialog, a2aAgentDetails } from '../tools/A2AAgentDialog';
+import { a2aAgentDetails } from '../tools/a2aAgentDetails';
 import { SUBAGENT_STOPPED } from '../../types/stream';
 import {
   useAgentRuntimeStore,
@@ -90,6 +90,9 @@ const NO_SUBSCRIPTION = () => () => {};
  * bring the Jupyter output area, which a transcript without one never needs.
  */
 const NotebookToolSurfaces = lazy(() => import('./NotebookToolSurfaces'));
+
+/** The A2A agent's card, loaded when "card" is first opened on a delegated run. */
+const A2AAgentDialog = lazy(() => import('../tools/A2AAgentDialog'));
 
 // ---------------------------------------------------------------------------
 // Props
@@ -545,7 +548,9 @@ export function SubagentChatPanel({
       </Box>
 
       {cardOpen && remote ? (
-        <A2AAgentDialog details={remote} onClose={() => setCardOpen(false)} />
+        <Suspense fallback={null}>
+          <A2AAgentDialog details={remote} onClose={() => setCardOpen(false)} />
+        </Suspense>
       ) : null}
 
       <Box flex={1} minHeight={0} overflowY="auto">

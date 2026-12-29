@@ -8,7 +8,6 @@
  */
 import { URLExt } from '@jupyterlab/coreutils';
 import { PromiseDelegate } from '@lumino/coreutils';
-import { Upload } from 'tus-js-client';
 import { requestDatalayerAPI } from '@datalayer/core/lib/api';
 import type { IRuntimeOptions } from './apis';
 import {
@@ -420,6 +419,9 @@ export async function uploadCodeSandboxSnapshot(options: {
     return Promise.reject('Empty Code Sandbox Snapshot.');
   }
   const tracker = new PromiseDelegate<void>();
+  // The tus client loads with the first upload: an embedded conversation never
+  // uploads a snapshot, and its first load does not carry the client.
+  const { Upload } = await import('tus-js-client');
   // Create a new tus upload.
   const upload = new Upload(options.file, {
     // Endpoint is the upload creation URL from your tus server.
