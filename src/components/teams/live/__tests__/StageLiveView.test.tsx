@@ -152,6 +152,38 @@ describe('StageLiveView', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('shows a message’s A2A payload folded, printed once opened', async () => {
+    const { container } = render(<Stage />);
+    await playEpisode();
+    const line = [
+      ...container.querySelectorAll<HTMLButtonElement>(
+        '[data-stage-message-type="message"]',
+      ),
+    ].find(one => !one.querySelector('[data-stage-audience]'))!;
+    fireEvent.click(line);
+    const dialog = screen.getByRole('dialog');
+    const text = dialog.querySelector('[data-stage-entry-text]')!.textContent;
+    const details = dialog.querySelector<HTMLDetailsElement>(
+      '[data-stage-entry-a2a]',
+    )!;
+    expect(details.textContent).toContain('SendStreamingMessage request');
+    // Its ids are facts of the line; its JSON is printed only once opened.
+    expect(dialog.textContent).toContain('Context');
+    expect(dialog.textContent).toContain('Message');
+    expect(dialog.querySelector('[data-stage-entry-a2a-json]')).toBeNull();
+    details.open = true;
+    fireEvent(details, new Event('toggle'));
+    const json = JSON.parse(
+      dialog.querySelector('[data-stage-entry-a2a-json]')!.textContent!,
+    );
+    expect(json.method).toBe('SendStreamingMessage');
+    expect(json.params.message.role).toBe('ROLE_USER');
+    expect(json.params.message.parts).toEqual([{ text }]);
+    expect(
+      screen.getByRole('button', { name: 'Copy the A2A payload' }),
+    ).toBeTruthy();
+  });
+
   it('says when each line was made, in the reader’s locale', async () => {
     const { container } = render(<Stage />);
     await playEpisode();

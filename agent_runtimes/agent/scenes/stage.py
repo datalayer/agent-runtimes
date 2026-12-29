@@ -308,6 +308,10 @@ class A2AAnswer:
     ended: str = ""
     """The task's last state, as the stream said it (``input-required``
     when it waits on a person)."""
+    response: Mapping[str, Any] = field(default_factory=dict)
+    """What the A2A stream ended with: ``task`` (its id, context, last
+    status and artifacts, put together from its updates), ``message`` (an
+    answer given as a message), or ``error`` (the request refused)."""
 
 
 @dataclass
@@ -488,18 +492,9 @@ def visitor_token(address: str, agent: str, *, client: Any = None) -> str:
     return token
 
 
-async def ask_over_a2a(member: StageMember, request: str) -> A2AAnswer:
-    """Ask a member served over A2A, streaming (``SendStreamingMessage``), as the page does.
-
-    The answer is its artifacts' text, else the final status message; the
-    tool calls it tells as working statuses are its steps. A task that does
-    not complete is ``failed`` with how it ended.
-    """
-    import httpx
-
-    body = {
-        "jsonrpc": "2.0",
-        "id": 1,
+def a2a_request(member: StageMember, request: str) -> Dict[str, Any]:
+    """The A2A request that asks ``member`` ``request``, streaming: its ``method`` and ``params``."""
+    return {
         "method": "SendStreamingMessage",
         "params": {
             "message": {
@@ -516,6 +511,23 @@ async def ask_over_a2a(member: StageMember, request: str) -> A2AAnswer:
             },
         },
     }
+
+
+async def ask_over_a2a(
+    member: StageMember, request: str, *, sent: Optional[Mapping[str, Any]] = None
+) -> A2AAnswer:
+    """Ask a member served over A2A, streaming (``SendStreamingMessage``), as the page does.
+
+    The answer is its artifacts' text, else the final status message; the
+    tool calls it tells as working statuses are its steps. A task that does
+    not complete is ``failed`` with how it ended. ``sent``: the request
+    (`a2a_request`), when the caller made it to tell it; the task the stream
+    put together comes with the answer (`A2AAnswer.response`).
+    """
+    import httpx
+
+    sent = sent or a2a_request(member, request)
+    body = {"jsonrpc": "2.0", "id": 1, **sent}
     headers = {"Accept": "text/event-stream"}
     if member.key:
         # Sent by the stage, never shown to a model or a span.
@@ -526,16 +538,32 @@ async def ask_over_a2a(member: StageMember, request: str) -> A2AAnswer:
     steps: List[A2AStep] = []
     final = ""
     ended = ""
+    # The task as its updates build it: its id, context, last status, artifacts.
+    task: Dict[str, Any] = {}
+    artifacts: Dict[str, Dict[str, Any]] = {}
+    answered: Optional[Mapping[str, Any]] = None
+
+    def task_of(event: Mapping[str, Any]) -> None:
+        for key in ("taskId", "contextId"):
+            if event.get(key):
+                task["id" if key == "taskId" else key] = event[key]
+
+    def response() -> Dict[str, Any]:
+        if answered is not None:
+            return {"message": answered}
+        return {"task": {**task, "artifacts": list(artifacts.values())}}
+
     url = member.address.rstrip("/") + "/"
     async with httpx.AsyncClient(timeout=httpx.Timeout(600.0, connect=30.0)) as client:
-        async with client.stream("POST", url, json=body, headers=headers) as response:
-            if response.status_code >= 300:
-                detail = (await response.aread()).decode(errors="replace")[:300]
+        async with client.stream("POST", url, json=body, headers=headers) as http:
+            if http.status_code >= 300:
+                detail = (await http.aread()).decode(errors="replace")[:300]
                 return A2AAnswer(
                     "",
-                    failed=f"{member.name} refused the request ({response.status_code}): {detail}",
+                    failed=f"{member.name} refused the request ({http.status_code}): {detail}",
+                    response={"error": {"status": http.status_code, "detail": detail}},
                 )
-            async for raw in response.aiter_lines():
+            async for raw in http.aiter_lines():
                 if not raw.startswith("data:"):
                     continue
                 try:
@@ -549,7 +577,10 @@ async def ask_over_a2a(member: StageMember, request: str) -> A2AAnswer:
                     )
                     if error:
                         return A2AAnswer(
-                            "", tuple(steps), failed=f"{member.name} refused: {error}"
+                            "",
+                            tuple(steps),
+                            failed=f"{member.name} refused: {error}",
+                            response={"error": error},
                         )
                     continue
                 update = result.get("statusUpdate") or (
@@ -558,8 +589,17 @@ async def ask_over_a2a(member: StageMember, request: str) -> A2AAnswer:
                 artifact_update = result.get("artifactUpdate") or (
                     result if result.get("kind") == "artifact-update" else None
                 )
-                if update:
+                if isinstance(result.get("task"), dict):
+                    started = result["task"]
+                    task.update({k: v for k, v in started.items() if k != "artifacts"})
+                    for artifact in started.get("artifacts") or ():
+                        artifacts[str(artifact.get("artifactId") or "")] = dict(
+                            artifact
+                        )
+                elif update:
+                    task_of(update)
                     status = update.get("status") or {}
+                    task["status"] = status
                     state = str(status.get("state") or "")
                     message = status.get("message") or {}
                     if state in ("TASK_STATE_WORKING", "working"):
@@ -570,6 +610,7 @@ async def ask_over_a2a(member: StageMember, request: str) -> A2AAnswer:
                         ended = state
                         final = _parts_text(message.get("parts")) or final
                 elif artifact_update:
+                    task_of(artifact_update)
                     artifact = artifact_update.get("artifact") or {}
                     text = _parts_text(artifact.get("parts"))
                     key = str(artifact.get("artifactId") or "")
@@ -577,14 +618,25 @@ async def ask_over_a2a(member: StageMember, request: str) -> A2AAnswer:
                     if components:
                         shown[key] = components
                     before = texts.get(key, "")
-                    texts[key] = (
-                        before + text
-                        if artifact_update.get("append")
-                        and not artifact_update.get("lastChunk")
-                        else text
+                    appended = artifact_update.get(
+                        "append"
+                    ) and not artifact_update.get("lastChunk")
+                    texts[key] = before + text if appended else text
+                    held = artifacts.get(key)
+                    artifacts[key] = (
+                        {
+                            **artifact,
+                            "parts": [
+                                *held.get("parts", ()),
+                                *(artifact.get("parts") or ()),
+                            ],
+                        }
+                        if appended and held
+                        else dict(artifact)
                     )
                 elif result.get("kind") == "message" or "message" in result:
                     message = result.get("message") if "message" in result else result
+                    answered = message or {}
                     final = _parts_text((message or {}).get("parts"))
                     ended = "TASK_STATE_COMPLETED"
     if ended not in _COMPLETED:
@@ -594,10 +646,17 @@ async def ask_over_a2a(member: StageMember, request: str) -> A2AAnswer:
             tuple(steps),
             failed=f"{member.name} {how}{': ' + final if final else '.'}",
             ended=ended,
+            response=response(),
         )
     answer = "\n".join(text for text in texts.values() if text) or final
     drawn = tuple(node for nodes in shown.values() for node in nodes)
-    return A2AAnswer(answer, tuple(steps), components=drawn, ended=ended)
+    return A2AAnswer(
+        answer,
+        tuple(steps),
+        components=drawn,
+        ended=ended,
+        response=response(),
+    )
 
 
 class Stage:

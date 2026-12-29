@@ -83,6 +83,14 @@ async def test_an_episode_plays_its_beat_through_actors_asking_each_other_over_a
     asked, answered = events[4], events[9]
     assert (asked["to"], asked["over"], asked["text"]) == ("guard", "a2a", "Lock the customer bucket.")
     assert (answered["to"], answered["in_reply_to"], answered["text"]) == ("lead", asked["id"], "Blocked public access on customer-data.")
+    # Each carries what went over A2A: the request sent, then the task it made.
+    message = asked["a2a"]["params"]["message"]
+    assert asked["a2a"]["method"] == "SendStreamingMessage"
+    assert (message["role"], message["parts"]) == ("ROLE_USER", [{"text": "Lock the customer bucket."}])
+    task = answered["a2a"]["task"]
+    assert task["id"] and task["contextId"] == message["contextId"]
+    assert task["status"]["state"] in ("TASK_STATE_COMPLETED", "completed")
+    assert "Blocked public access on customer-data." in json.dumps(task["artifacts"])
     assert events[12]["to"] == "audience" and "locked" in events[12]["text"]
     assert (events[6]["outcome"], events[7]["state"]) == ("protected", "protected")
     assert events[13]["beat_count"] == 1 and all(e["episode"] == 1 for e in events)

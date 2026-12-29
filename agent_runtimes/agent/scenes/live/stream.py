@@ -16,8 +16,9 @@
   so the stage plays only for an audience.
 - **Read-only, nothing secret.** Events are built by the stage from what
   happened on stage — mock targets, members' words cut to 600 characters
-  with the runtime's held secrets withheld — never a header, a key or an
-  internal address.
+  with the runtime's held secrets withheld, and a message's A2A payload
+  (the request sent, the task it made) bounded the same way — never a
+  header, a key or an internal address.
 """
 
 from __future__ import annotations
@@ -43,6 +44,10 @@ SNAPSHOT_MESSAGES = 200
 #: The longest text a message event carries.
 MESSAGE_TEXT_LIMIT = 600
 
+#: The items a list of a message's A2A payload keeps, and how deep it is read.
+A2A_ITEMS = 20
+A2A_DEPTH = 8
+
 #: How often a quiet stream says it is still there, in seconds.
 HEARTBEAT_S = 15.0
 
@@ -60,6 +65,20 @@ def cut(text: str, limit: int = MESSAGE_TEXT_LIMIT) -> str:
     """A text with held secrets withheld, cut to ``limit`` characters with ``…``."""
     text = redact(str(text or "")).strip()
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def bounded(value: Any, depth: int = 0) -> Any:
+    """A message's A2A payload, bounded as its text is: every string cut (`cut`),
+    every list to its first `A2A_ITEMS`, nothing deeper than `A2A_DEPTH`."""
+    if isinstance(value, str):
+        return cut(value)
+    if depth >= A2A_DEPTH:
+        return "…"
+    if isinstance(value, Mapping):
+        return {str(key): bounded(item, depth + 1) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [bounded(item, depth + 1) for item in value[:A2A_ITEMS]]
+    return value
 
 
 class LiveStream:
@@ -102,6 +121,9 @@ class LiveStream:
             raise ValueError(f"{event_type} is not an event of the live stream.")
         if event_type == "message":
             fields["text"] = cut(fields["text"])
+            if "a2a" in fields:
+                # What went over A2A, bounded and with held secrets withheld as the text.
+                fields["a2a"] = bounded(fields["a2a"])
         self.seq += 1
         # ``at``: when the stage made it, in epoch milliseconds, for the time beside each message.
         event = {"type": event_type, "seq": self.seq, "episode": self.episode, "at": int(time.time() * 1000), **fields}

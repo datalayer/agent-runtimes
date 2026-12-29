@@ -83,6 +83,64 @@ export interface StageMemoryEntry {
   updated_seq: number;
 }
 
+/** A part of an A2A message or artifact: words, or data with its media type. */
+export interface StageA2APart {
+  text?: string;
+  data?: unknown;
+  mediaType?: string;
+  metadata?: Record<string, unknown>;
+}
+
+/** An A2A message, as it went over the wire. */
+export interface StageA2AMessage {
+  messageId: string;
+  role: 'ROLE_USER' | 'ROLE_AGENT';
+  parts: StageA2APart[];
+  contextId?: string;
+  taskId?: string;
+  metadata?: Record<string, unknown>;
+}
+
+/** An A2A task, as the stream that answered a request put it together. */
+export interface StageA2ATask {
+  id: string;
+  contextId: string;
+  status: {
+    state: string;
+    message?: StageA2AMessage;
+    timestamp?: string;
+  };
+  history?: StageA2AMessage[];
+  artifacts: {
+    artifactId: string;
+    name?: string;
+    parts: StageA2APart[];
+    metadata?: Record<string, unknown>;
+  }[];
+  metadata?: Record<string, unknown>;
+}
+
+/**
+ * What went over A2A for a message, bounded as its text is (each string cut
+ * at 600 characters, each list at 20 items): the request sent, then what
+ * answered it — the task its stream put together, a message, or the error
+ * the request was refused with.
+ */
+export type StageA2APayload =
+  | {
+      method: 'SendStreamingMessage';
+      params: {
+        message: StageA2AMessage;
+        configuration: {
+          returnImmediately: boolean;
+          acceptedOutputModes: string[];
+        };
+      };
+    }
+  | { task: StageA2ATask }
+  | { message: StageA2AMessage }
+  | { error: unknown };
+
 /** A message between two actors. */
 export interface StageMessageEvent {
   type: 'message';
@@ -98,6 +156,8 @@ export interface StageMessageEvent {
   /** At most 600 characters, cut with `…`. */
   text: string;
   in_reply_to?: string;
+  /** What went over A2A: every message `over` A2A carries it. */
+  a2a?: StageA2APayload;
 }
 
 /** A call a skill's tool made: from a member to a prop or another member. */

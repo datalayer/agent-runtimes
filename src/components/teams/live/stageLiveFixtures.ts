@@ -18,6 +18,7 @@
 
 import type { StageFixture } from './stageLiveSource';
 import type {
+  StageA2APayload,
   StageActionEvent,
   StageCastMember,
   StageMemoryContent,
@@ -104,6 +105,29 @@ const beat = (beat_id: string, cue: string): StageUnstampedEvent => ({
   beat_id,
   cue,
 });
+/**
+ * The A2A request a message is, as the stage sends it: its asker's
+ * conversation with its peer is one context per episode.
+ */
+const a2aRequest = (
+  from: string,
+  to: string,
+  text: string,
+): StageA2APayload => ({
+  method: 'SendStreamingMessage',
+  params: {
+    message: {
+      messageId: counter.toString(16).padStart(32, '0'),
+      role: 'ROLE_USER',
+      parts: [{ text }],
+      contextId: `ep1-f1x7ur-${from}-${to}`,
+    },
+    configuration: {
+      returnImmediately: false,
+      acceptedOutputModes: ['text/plain'],
+    },
+  },
+});
 const say = (
   from: string,
   to: string,
@@ -117,6 +141,7 @@ const say = (
   to,
   over,
   text,
+  ...(over === 'a2a' ? { a2a: a2aRequest(from, to, text) } : {}),
 });
 const act = (
   from: string,

@@ -47,6 +47,21 @@ def test_a_message_is_cut_to_600_characters_and_withholds_held_secrets() -> None
     assert "sk-live-never-shown-123456" not in event["text"]
 
 
+def test_a_message_s_a2a_payload_is_bounded_as_its_text() -> None:
+    stream = _stream()
+    sent = {"method": "SendStreamingMessage", "params": {"message": {"parts": [{"text": "sk-live-never-shown-123456 " + "x" * 900}] * 30}}}
+    hold("sk-live-never-shown-123456")
+    try:
+        stream.append("message", id="m1", to="b", over="a2a", text="Go", a2a=sent, **{"from": "a"})
+    finally:
+        release("sk-live-never-shown-123456")
+    parts = _frames(stream.after(0))[0]["a2a"]["params"]["message"]["parts"]
+    assert len(parts) == 20 and all(len(part["text"]) == 600 for part in parts)
+    assert "sk-live-never-shown-123456" not in json.dumps(parts)
+    # What the caller sent is left as it was.
+    assert len(sent["params"]["message"]["parts"]) == 30
+
+
 def test_the_snapshot_keeps_the_last_200_messages_props_and_memory_and_is_encoded_once_per_seq() -> None:
     stream = _stream(ring_size=1024)
     stream.begin_episode("Stage", 1)

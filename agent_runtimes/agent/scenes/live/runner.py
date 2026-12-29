@@ -19,7 +19,8 @@ by `serve`, and say nothing of it.
 (``use_<skill>``) whose calls go through the `ActionGate`, its worlds those of
 the skills' ``module``; and, for the main
 actor, the memory space's tools. Each ask is two ``message`` events, the
-request and its answer, with the peer ``working`` between.
+request and its answer, each with what went over A2A (``a2a``: the request
+sent, then the task it made), with the peer ``working`` between.
 
 **An episode.** The worlds, the props and the memory space start afresh;
 each beat's cue is said to each of its openers in turn — a mover no earlier
@@ -70,7 +71,7 @@ from agent_runtimes.agent.scenes.live.spend import SpendMeter, catalogue_credits
 from agent_runtimes.agent.scenes.live.stream import LiveStream
 from agent_runtimes.agent.scenes.live.worlds import LoopbackTransport, World, WorldRouter
 from agent_runtimes.agent.scenes.live.worlds.aws import ADMIN_KEY, DEPLOY_KEY, AwsAccount
-from agent_runtimes.agent.scenes.stage import StageMember, ask_over_a2a
+from agent_runtimes.agent.scenes.stage import StageMember, a2a_request, ask_over_a2a
 
 logger = logging.getLogger(__name__)
 
@@ -273,14 +274,19 @@ class StageRunner:
     async def ask(self, asker: str, peer: str, request: str) -> str:
         """``asker`` asks ``peer`` over A2A on loopback, told as two messages, the peer working between."""
         asked = uuid.uuid4().hex[:12]
-        self.stream.append("message", id=asked, **{"from": asker}, to=peer, over="a2a", text=request)
+        member = self._member(peer, asker)
+        sent = a2a_request(member, request)
+        # Told before it is sent, with the A2A request `ask_over_a2a` sends.
+        self.stream.append("message", id=asked, **{"from": asker}, to=peer, over="a2a", text=request, a2a=sent)
         self.stream.append("working", member=peer, on=True)
         try:
-            answer = await ask_over_a2a(self._member(peer, asker), request)
+            answer = await ask_over_a2a(member, request, sent=sent)
         finally:
             self.stream.append("working", member=peer, on=False)
         text = answer.text if not answer.failed else f"(could not answer: {answer.failed})"
-        self.stream.append("message", id=uuid.uuid4().hex[:12], **{"from": peer}, to=asker, over="a2a", text=text, in_reply_to=asked)
+        self.stream.append(
+            "message", id=uuid.uuid4().hex[:12], **{"from": peer}, to=asker, over="a2a", text=text, in_reply_to=asked, a2a=answer.response
+        )
         return text
 
     def _tools_of(self, actor: StageActor) -> List[Callable[..., Any]]:

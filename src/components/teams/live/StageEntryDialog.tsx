@@ -8,17 +8,20 @@
  * a message, who wrote to whom, over what, when, in which episode and beat,
  * and its full text (the stage cuts it at 600 characters); for an action,
  * its caller, its target, the call, its status and outcome, how long it
- * took and the skill that made it. Escape and the close button close it,
- * and the focus goes back where it was.
+ * took and the skill that made it. A message over A2A shows its payload
+ * too — the request sent, or the task that answered it — folded until it
+ * is opened, then printed once and copied whole. Escape and the close
+ * button close it, and the focus goes back where it was.
  *
  * @module components/teams/live/StageEntryDialog
  */
 
-import type { JSX, ReactNode } from 'react';
-import { memo } from 'react';
-import { Dialog } from '@primer/react';
+import type { JSX, ReactNode, SyntheticEvent } from 'react';
+import { memo, useMemo, useState } from 'react';
+import { Dialog, IconButton } from '@primer/react';
+import { CheckIcon, CopyIcon } from '@primer/octicons-react';
 import { Box } from '@datalayer/primer-addons';
-import type { StageFeedEntry } from './stageLiveTypes';
+import type { StageA2APayload, StageFeedEntry } from './stageLiveTypes';
 import { OUTCOME_COLORS, PROTOCOL_WORDS } from './stageColors';
 import {
   StageAvatar,
@@ -114,6 +117,124 @@ function End({ id, names }: { id: string; names: StageNames }): JSX.Element {
       >
         {endName(id, names)}
       </Box>
+    </Box>
+  );
+}
+
+/** How long *Copied* stays, in milliseconds. */
+const COPIED_MS = 1500;
+
+/** What an A2A payload is, in a few words: the request, the task's state, a message, a refusal. */
+export function a2aPayloadLabel(payload: StageA2APayload): string {
+  if ('method' in payload) {
+    return `${payload.method} request`;
+  }
+  if ('task' in payload) {
+    return `Task · ${payload.task.status?.state ?? 'no status'}`;
+  }
+  if ('message' in payload) {
+    return 'Message';
+  }
+  return 'Error';
+}
+
+/** The ids an A2A payload names: its context, its task, its message. */
+function a2aIds(payload: StageA2APayload): [string, string][] {
+  const message =
+    'method' in payload
+      ? payload.params.message
+      : 'message' in payload
+        ? payload.message
+        : null;
+  const ids: [string, string | undefined][] =
+    'task' in payload
+      ? [
+          ['Context', payload.task.contextId],
+          ['Task', payload.task.id],
+        ]
+      : message
+        ? [
+            ['Context', message.contextId],
+            ['Task', message.taskId],
+            ['Message', message.messageId],
+          ]
+        : [];
+  return ids.filter((one): one is [string, string] => Boolean(one[1]));
+}
+
+/** The JSON, printed once it is opened, and copied whole. */
+function A2AJson({ payload }: { payload: StageA2APayload }): JSX.Element {
+  const json = useMemo(() => JSON.stringify(payload, null, 2), [payload]);
+  const [copied, setCopied] = useState(false);
+  const onCopy = async () => {
+    try {
+      await globalThis.navigator?.clipboard?.writeText(json);
+      setCopied(true);
+      setTimeout(() => setCopied(false), COPIED_MS);
+    } catch {
+      // The clipboard refused: the JSON is still on screen.
+    }
+  };
+  return (
+    <Box position="relative">
+      <Box position="absolute" sx={{ top: 1, right: 1 }}>
+        <IconButton
+          aria-label={copied ? 'Copied' : 'Copy the A2A payload'}
+          icon={copied ? CheckIcon : CopyIcon}
+          size="small"
+          variant="invisible"
+          onClick={onCopy}
+        />
+      </Box>
+      <Box
+        as="pre"
+        data-stage-entry-a2a-json=""
+        m={0}
+        p={3}
+        sx={{
+          borderRadius: 'medium',
+          border: '1px solid',
+          borderColor: 'border.default',
+          bg: 'canvas.subtle',
+          fontFamily: 'mono',
+          fontSize: 0,
+          lineHeight: 1.5,
+          maxHeight: 320,
+          overflow: 'auto',
+        }}
+      >
+        {json}
+      </Box>
+    </Box>
+  );
+}
+
+/** A message's A2A payload: folded, printed only once opened. */
+function A2APayload({ payload }: { payload: StageA2APayload }): JSX.Element {
+  const [open, setOpen] = useState(false);
+  return (
+    <Box
+      as="details"
+      data-stage-entry-a2a=""
+      onToggle={(event: SyntheticEvent<HTMLDetailsElement>) =>
+        setOpen(event.currentTarget.open)
+      }
+    >
+      <Box
+        as="summary"
+        sx={{
+          cursor: 'pointer',
+          fontSize: 1,
+          fontWeight: 'semibold',
+          mb: open ? 2 : 0,
+        }}
+      >
+        A2A payload{' '}
+        <Box as="span" sx={{ color: 'fg.muted', fontWeight: 'normal' }}>
+          · {a2aPayloadLabel(payload)}
+        </Box>
+      </Box>
+      {open ? <A2AJson payload={payload} /> : null}
     </Box>
   );
 }
@@ -240,14 +361,37 @@ export const StageEntryDialog = memo(function StageEntryDialog({
                 </Fact>
               ) : null}
             </>
-          ) : entry.text.length >= TEXT_LIMIT && entry.text.endsWith('…') ? (
-            <Fact name="Length">
-              <Box as="span" sx={{ color: 'fg.muted', fontSize: 0 }}>
-                Cut at {TEXT_LIMIT} characters by the stage.
-              </Box>
-            </Fact>
-          ) : null}
+          ) : (
+            <>
+              {entry.a2a
+                ? a2aIds(entry.a2a).map(([name, id]) => (
+                    <Fact key={name} name={name}>
+                      <Box
+                        as="span"
+                        sx={{
+                          fontFamily: 'mono',
+                          fontSize: 0,
+                          overflowWrap: 'anywhere',
+                        }}
+                      >
+                        {id}
+                      </Box>
+                    </Fact>
+                  ))
+                : null}
+              {entry.text.length >= TEXT_LIMIT && entry.text.endsWith('…') ? (
+                <Fact name="Length">
+                  <Box as="span" sx={{ color: 'fg.muted', fontSize: 0 }}>
+                    Cut at {TEXT_LIMIT} characters by the stage.
+                  </Box>
+                </Fact>
+              ) : null}
+            </>
+          )}
         </Box>
+        {entry.type === 'message' && entry.a2a ? (
+          <A2APayload payload={entry.a2a} />
+        ) : null}
       </Box>
     </Dialog>
   );
