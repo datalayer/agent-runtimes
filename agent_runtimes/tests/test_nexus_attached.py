@@ -1,0 +1,425 @@
+# Copyright (c) 2025-2026 Datalayer, Inc.
+# Distributed under the terms of the Modified BSD License.
+
+"""An attached agent reads and posts in the session it was invited to, and
+does nothing else; a mention reaches it one at a time, and its answer
+triggers nothing.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, Iterator, List, Set
+
+import pytest
+from fastapi.testclient import TestClient
+
+from agent_runtimes.agents.callers import Caller, CallerRefused, CallerVerifier
+from agent_runtimes.nexus.contract import (
+    ATTACHED_POSTS_PER_MINUTE,
+    MENTION_OP,
+    QUEUED_MENTIONS,
+    WORKING_OP,
+    AttachedMention,
+    agent_said_by,
+)
+from agent_runtimes.routes import agentspecs
+from agent_runtimes.sessions import agent_uid_of, attached
+from agent_runtimes.tests.test_app_host_sessions import (  # noqa: F401 - helpers
+    HOST_TOKEN,
+    _ai_agents,
+)
+from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
+    Runtime,
+    S,
+    as_,
+    remote,
+    runtime,
+    uid,
+)
+from agent_runtimes.tests.test_session_owner_joins import (  # noqa: F401 - fixtures
+    NAMES,
+    _users,
+)
+from agent_runtimes.tests.test_session_owner_reads import (  # noqa: F401 - fixtures
+    DEPLOYMENT,
+    _open,
+    owned,
+)
+
+CLAUDE = "01JCLAUDE00000000000000000"
+CODEX = "01JCODEX000000000000000000"
+
+
+def _attached(
+    session: str,
+    agent: str = CLAUDE,
+    *,
+    name: str = "Claude Code",
+    sponsor: str = "bob",
+) -> Caller:
+    return Caller(
+        kind="attached",
+        uid=agent,
+        name=name,
+        handle=sponsor,
+        visit="01JINVITE00000000000000000",
+        session=session,
+        client="claude-code",
+        sponsor=(sponsor, sponsor.title()),
+        expires_at=time.time() + 600,
+    )
+
+
+class AttachedVerifier:
+    """A token ``attached`` is Bob's Claude Code in the session `invited`.
+
+    Any other token is the person it names.
+    """
+
+    def __init__(self) -> None:
+        self.invited = ""
+
+    async def verify(self, token: str, agentspec_uid: str = "") -> Caller:
+        if token == "attached":
+            return _attached(self.invited)
+        return Caller(kind="person", uid=token, name=NAMES.get(token, ""), handle=token)
+
+
+@pytest.fixture()
+def invited(
+    owned: Runtime,  # noqa: F811 - the fixture
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[AttachedVerifier]:
+    verifier = AttachedVerifier()
+    monkeypatch.setattr(agentspecs, "VERIFIER", verifier)
+    yield verifier
+    attached.forget()
+
+
+def _session(client: TestClient, verifier: AttachedVerifier, name: str) -> str:
+    _open(client, name, "bob")
+    verifier.invited = f"{agent_uid_of('notes-assistant')}:{uid(name)}"
+    return f"{S()}/{uid(name)}"
+
+
+# --- through the routes --------------------------------------------------------------------
+
+
+def test_an_attached_agent_posts_stamped_and_its_post_runs_no_turn(
+    invited: AttachedVerifier,
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    at = _session(remote, invited, "own-bob")
+    before = remote.get(f"{at}/messages", headers=as_("bob")).json()["messages"]
+    posted = remote.post(
+        f"{at}/messages",
+        headers=as_("attached"),
+        json={
+            "text": "The test fails on line 12. token=sk-abcdefghijklmnopqrstuvwxyz0123"
+        },
+    )
+    assert posted.status_code == 200, posted.text
+    assert posted.json()["replayed"] is False and posted.json()["id"]
+    after = remote.get(f"{at}/messages", headers=as_("bob")).json()["messages"]
+    # One message more, and no answer of the session's agent: nothing ran.
+    assert len(after) == len(before) + 1
+    author = _users({"messages": after})[-1]["author"]
+    assert (author["kind"], author["uid"], author["client"]) == (
+        "agent",
+        CLAUDE,
+        "claude-code",
+    )
+    assert author["sponsor"] == {"uid": "bob", "name": "Bob"}
+    assert agent_said_by(author) == "Claude Code (agent), with Bob"
+    assert "sk-abcdefghijklmnopqrstuvwxyz0123" not in after[-1]["content"]
+
+
+def test_an_attached_agent_reads_what_follows_and_is_told_to_read_again(
+    invited: AttachedVerifier,
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    at = _session(remote, invited, "own-bob")
+    read = remote.get(f"{at}/messages", headers=as_("attached"))
+    assert read.status_code == 200, read.text
+    body = read.json()
+    assert body["messages"] and body["last"] == body["messages"][-1]["id"]
+    assert (
+        remote.get(
+            f"{at}/messages", headers=as_("attached"), params={"since": body["last"]}
+        ).json()["messages"]
+        == []
+    )
+    gone = remote.get(
+        f"{at}/messages", headers=as_("attached"), params={"since": "nothing"}
+    )
+    assert gone.status_code == 410
+
+
+def test_an_attached_agent_reaches_its_one_session_and_nothing_else(
+    invited: AttachedVerifier,
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    at = _session(remote, invited, "own-bob")
+    _open(remote, "other-bob", "bob")
+    other = f"{S()}/{uid('other-bob')}"
+    agent = as_("attached")
+    assert (
+        remote.post(f"{other}/messages", headers=agent, json={"text": "Hi"}).status_code
+        == 403
+    )
+    assert remote.get(f"{other}/messages", headers=agent).status_code == 403
+    refused = {
+        "describe": remote.get(at, headers=agent),
+        "export": remote.get(f"{at}/conversation", headers=agent),
+        "list": remote.get(S(), headers=agent),
+        "rename": remote.put(at, headers=agent, json={"title": "Mine"}),
+        "fork": remote.post(f"{at}/fork", headers=agent, json={}),
+        "delete": remote.delete(at, headers=agent),
+        "stop": remote.post(f"{at}/stop", headers=agent),
+        "resume": remote.post(f"{at}/resume", headers=agent, json={}),
+        "press": remote.post(f"{at}/press", headers=agent, json={}),
+        "rules": remote.get(f"{at}/rules", headers=agent),
+        "kick": remote.delete(f"{at}/attached/{CODEX}", headers=agent),
+    }
+    assert {name: answer.status_code for name, answer in refused.items()} == {
+        name: 403 for name in refused
+    }
+    # Expired, it is in the session no more.
+    expired = _attached(invited.invited)
+    assert attached.posts_in(expired, invited.invited)
+    assert not attached.posts_in(
+        Caller(**{**expired.__dict__, "expires_at": time.time() - 1}), invited.invited
+    )
+
+
+def test_an_answer_is_kept_once_and_the_person_takes_the_agent_out(
+    invited: AttachedVerifier,
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    at = _session(remote, invited, "own-bob")
+    first = remote.post(
+        f"{at}/messages",
+        headers=as_("attached"),
+        json={"text": "Done.", "external_event_id": "m1"},
+    )
+    again = remote.post(
+        f"{at}/messages",
+        headers=as_("attached"),
+        json={"text": "Done.", "external_event_id": "m1"},
+    )
+    assert again.json() == {"id": first.json()["id"], "replayed": True}
+    assert remote.delete(f"{at}/attached/{CLAUDE}", headers=as_("bob")).json() == {
+        "success": True,
+        "removed": True,
+    }
+    assert (
+        remote.delete(f"{at}/attached/{CLAUDE}", headers=as_("bob")).json()["removed"]
+        is False
+    )
+
+
+def test_an_attached_token_is_what_ai_agents_says_it_stands_for(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    session = "01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH"
+    whoami: Dict[str, Any] = {
+        "sub": CLAUDE,
+        "scope": "session",
+        "expires_in": 600,
+        "attached": {
+            "agent_uid": CLAUDE.lower(),
+            "name": "Claude  Code",
+            "emoji": "",
+            "client": "claude-code",
+            "sponsor": {"uid": "bob", "name": "Bob"},
+            "runs_as": {"kind": "user", "handle": "bob"},
+            "session": session.lower(),
+            "invite_uid": "01JINVITE00000000000000000",
+            "expires": "2027-01-01T00:00:00Z",
+        },
+    }
+    _ai_agents(monkeypatch, (200, whoami))
+    caller = asyncio.run(CallerVerifier().verify(HOST_TOKEN, "app-1"))
+    assert (caller.kind, caller.uid, caller.session, caller.name) == (
+        "attached",
+        CLAUDE,
+        session,
+        "Claude Code",
+    )
+    assert (caller.client, caller.sponsor, caller.handle) == (
+        "claude-code",
+        ("bob", "Bob"),
+        "bob",
+    )
+    assert caller.expires_at > time.time() + 500
+    _ai_agents(
+        monkeypatch,
+        (200, {**whoami, "attached": {**whoami["attached"], "client": "a2a"}}),
+    )
+    with pytest.raises(CallerRefused) as refused:
+        asyncio.run(CallerVerifier().verify(HOST_TOKEN + "x", "app-1"))
+    assert refused.value.status == 401
+
+
+def test_the_routes_an_attached_token_reaches() -> None:
+    caller = _attached("A:S1")
+    assert attached.reaches(caller, "POST", "/api/v1/agents/a/sessions/S1/messages")
+    assert attached.reaches(caller, "GET", "/api/v1/agents/a/sessions/s1/messages")
+    assert attached.reaches(caller, "", "/api/v1/agents/sessions/ui")
+    assert not attached.reaches(caller, "POST", "/api/v1/agents/a/sessions/S2/messages")
+    assert not attached.reaches(
+        caller, "DELETE", "/api/v1/agents/a/sessions/S1/messages"
+    )
+    assert not attached.reaches(caller, "GET", "/api/v1/agents/a/sessions/S1")
+
+
+# --- mentions, in memory -------------------------------------------------------------------
+
+
+class Live:
+    """What `sessions.attached` asks of a held session."""
+
+    def __init__(self) -> None:
+        self.uid = "01M8NTK3FQCP9VVBF92A2ZXVAH"
+        self.address = f"01M8P53TTBQCWPW690WYN6S5HM:{self.uid}"
+        self.state = "open"
+        self.ops: List[Any] = []
+        self.said: List[Dict[str, Any]] = []
+        self.turns = 0
+        self._task = None
+
+    def show_op(self, op: Any) -> None:
+        self.ops.append(op)
+
+    def said_ids(self) -> Set[str]:
+        return {m["id"] for m in self.said}
+
+    def _said_by_person(self, text: str) -> None:
+        from agent_runtimes.sessions.authors import posting
+
+        said = posting()
+        self.said.append(
+            {
+                "id": f"m{len(self.said) + 1}",
+                "content": text,
+                "author": said.author if said else None,
+            }
+        )
+
+    async def _sync(self) -> None:
+        return None
+
+    def tell_said(self, before: Set[str], author: Any) -> None:
+        return None
+
+    def thread(self) -> List[Dict[str, Any]]:
+        return list(self.said)
+
+    async def message(
+        self, *args: Any, **kwargs: Any
+    ) -> None:  # pragma: no cover - never
+        self.turns += 1
+
+
+def _mention(
+    live: Live, uid: str, to: str = CLAUDE, *, in_s: float = 600
+) -> AttachedMention:
+    return {
+        "uid": uid,
+        "to": to,
+        "text": "Look at the failing test.",
+        "by": "Ann",
+        "session": live.address,
+        "deadline": (datetime.now(timezone.utc) + timedelta(seconds=in_s)).isoformat(),
+    }
+
+
+def _mentions(live: Live) -> List[str]:
+    return [op.body[MENTION_OP]["uid"] for op in live.ops if MENTION_OP in op.body]
+
+
+@pytest.fixture()
+def live() -> Iterator[Live]:
+    held = Live()
+    yield held
+    attached.forget()
+
+
+def test_a_mention_reaches_only_an_agent_in_the_session_one_at_a_time(
+    live: Live,
+) -> None:
+    async def run() -> None:
+        assert attached.deliver_attached(live, _mention(live, "a1")) is False
+        attached.connected(live, _attached(live.address), object())
+        assert attached.deliver_attached(live, _mention(live, "a1"))
+        assert attached.deliver_attached(live, _mention(live, "a1"))
+        for n in range(QUEUED_MENTIONS):
+            assert attached.deliver_attached(live, _mention(live, f"q{n}"))
+        assert attached.deliver_attached(live, _mention(live, "over")) is False
+        assert _mentions(live) == ["a1"]
+        working = [op.body[WORKING_OP] for op in live.ops if WORKING_OP in op.body]
+        assert working[-1]["uid"] == CLAUDE
+        # Its answer ends it, and the next is handed over; a retry is the same message.
+        caller = _attached(live.address)
+        first = await attached.post(live, caller, "Fixed.", "a1")
+        assert first["replayed"] is False and _mentions(live) == ["a1", "q0"]
+        assert await attached.post(live, caller, "Fixed.", "a1") == {
+            "id": first["id"],
+            "replayed": True,
+        }
+        assert live.said[-1]["author"]["client"] == "claude-code" and live.turns == 0
+
+    asyncio.run(run())
+
+
+def test_a_mention_not_answered_in_time_ends_and_the_next_follows(live: Live) -> None:
+    async def run() -> None:
+        attached.connected(live, _attached(live.address), object())
+        assert attached.deliver_attached(live, _mention(live, "late", in_s=0))
+        assert attached.deliver_attached(live, _mention(live, "next"))
+        await asyncio.sleep(0.01)
+        assert _mentions(live) == ["late", "next"]
+        done = [op.body for op in live.ops if op.body.get(WORKING_OP, "") is None]
+        assert done and done[0]["uid"] == CLAUDE
+
+    asyncio.run(run())
+
+
+def test_who_may_be_mentioned_is_read_from_memory(live: Live) -> None:
+    attached.connected(live, _attached(live.address), object())
+    attached.connected(live, _attached(live.address, CODEX, sponsor="ann"), object())
+    found = attached.mentionables(live)
+    assert [(m["mention"], m["reach"]) for m in found] == [
+        ("@claude-code-bob", "attached"),
+        ("@claude-code-ann", "attached"),
+    ]
+
+
+def test_an_attached_agent_posts_within_its_rate(live: Live) -> None:
+    async def run() -> None:
+        caller = _attached(live.address)
+        for n in range(ATTACHED_POSTS_PER_MINUTE):
+            await attached.post(live, caller, f"Line {n}")
+        with pytest.raises(attached.AttachedRefused) as refused:
+            await attached.post(live, caller, "One more")
+        assert refused.value.status == 429
+        live.state = "paused"
+        other = _attached(live.address, CODEX)
+        with pytest.raises(attached.AttachedRefused) as paused:
+            await attached.post(live, other, "Hi")
+        assert paused.value.status == 409
+
+    asyncio.run(run())
+
+
+def test_reading_is_bounded(live: Live) -> None:
+    from agent_runtimes.nexus.contract import CONTEXT_CHARS, READ_ROWS
+
+    live.said = [{"id": f"m{n}", "content": "x" * 1000} for n in range(READ_ROWS + 10)]
+    read = attached.read_since(live)
+    assert len(read["messages"]) <= READ_ROWS
+    assert sum(len(m["content"]) for m in read["messages"]) <= CONTEXT_CHARS
+    assert read["more"] is True and read["last"] == f"m{READ_ROWS + 9}"
