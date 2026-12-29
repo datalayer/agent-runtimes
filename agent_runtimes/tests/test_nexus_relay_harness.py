@@ -7,8 +7,9 @@ Claude Code, Codex and OpenCode run in a runtime as harness agents
 (`adapters.acp_agent.ACPAgent`, over ACP): made by the same create route,
 with sessions of their own. Named in another agent's session S, such an
 agent is run by ai-agents (`nexus.relay`) in a session of its own for the
-poster, opened on its runtime with ``mentioned_in: S`` (``runs_on`` S): its
-turn's answer is what ai-agents reads in the stream and posts in S, and no
+poster, sent the mention over A2A with the NEXUS extension (`nexus.a2a`,
+``runs_on`` S): its turn's answer is the task's artifact ai-agents posts in
+S, and no
 mention is relayed from that session. Its tool approvals stay its own: the
 manager it was made with, never the poster's.
 
@@ -26,9 +27,10 @@ from fastapi.testclient import TestClient
 
 from agent_runtimes.adapters.acp_agent import WORKSPACE_VARIABLE, ACPAgent
 from agent_runtimes.agents import sessions as held_sessions
-from agent_runtimes.agents.callers import LOCAL
 from agent_runtimes.nexus import relay
+from agent_runtimes.nexus.contract import EXTENSION_URI, EXTENSIONS_HEADER
 from agent_runtimes.routes import agents as agents_route
+from agent_runtimes.sessions import agent_uid_of
 from agent_runtimes.tests.test_acp_agent import catalogued_fake
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     Runtime,
@@ -108,26 +110,52 @@ def test_a_mention_opens_a_session_of_a_hosted_coding_agent_that_relays_nothing(
         yield {}  # pragma: no cover - never handed
 
     relay.use(hand_off=hand_off)
-    events = events_of(
-        hosted.post(
-            S(CODER),
+    # ai-agents sends it as Ada, from another machine: not the machine itself.
+    machine = hosted._transport.client
+    hosted._transport.client = ("10.0.0.4", 50000)
+    try:
+        sent = hosted.post(
+            f"/api/v1/agents/{agent_uid_of(CODER)}/a2a/",
+            headers={
+                "Authorization": "Bearer ada",
+                EXTENSIONS_HEADER: EXTENSION_URI,
+            },
             json={
-                "opener": f"From Ada in session {live.address}: @{CODER} hello",
-                "session_uid": uid("nexus-harness-own"),
-                "mentioned_in": live.address,
-                "external_event_id": "nexus-m-harness-1",
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "message/send",
+                "params": {
+                    "message": {
+                        "role": "user",
+                        "messageId": "nexus-m-harness-1",
+                        "parts": [
+                            {
+                                "text": f"From Ada in session {live.address}: @{CODER} hello"
+                            }
+                        ],
+                        "metadata": {
+                            EXTENSION_URI: {
+                                "mentioned_in": live.address,
+                                "poster": "ada",
+                                "message_id": "m-harness-1",
+                                "runs_as": {"kind": "user", "handle": "ada"},
+                            }
+                        },
+                    }
+                },
             },
         )
-    )
-    own = held_sessions.session_of(uid("nexus-harness-own"))
+    finally:
+        hosted._transport.client = machine
+    assert sent.status_code == 200, sent.text
+    task = sent.json()["result"]["task"]
+    own = held_sessions.session_of(task["contextId"])
     assert own is not None
     assert own.runs_on == {"kind": relay.RELAYED, "address": live.address}
-    assert own.opened_by == LOCAL
-    assert events[0]["value"]["address"] == own.address
+    assert own.opened_by.uid == "ada"
+    assert task["status"]["state"] == "completed", task["status"]
     said = "".join(
-        str(event.get("delta") or "")
-        for event in events
-        if event.get("type") == "TEXT_MESSAGE_CONTENT"
+        part["text"] for artifact in task["artifacts"] for part in artifact["parts"]
     )
     assert "done" in said
     # Its opener names an agent: nothing is relayed from a session a mention opened.

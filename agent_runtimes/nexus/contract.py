@@ -23,6 +23,20 @@ imports it, and it changes only as a whole.
   `RelayMentions`, `TellWorking`);
 - the route (`MENTIONABLE_PATH`) and the ui socket's op (`WORKING_OP`).
 
+**Over A2A.** ai-agents hands a mention to the agent it names over A2A, as
+its poster (`agent_runtimes.nexus.a2a`): ``message/send`` or
+``message/stream`` at `A2A_PATH` on the agent's runtime, with the poster's
+own bearer token, the extension activated in the `EXTENSIONS_HEADER`
+header (and the message's ``extensions``), and the mention said in the
+message's ``metadata`` under `EXTENSION_URI` (`MentionMetadata`). The
+message's ``contextId``, when given, is the session the agent last answered
+that poster in, from the same session S: the turn continues it. The answer
+is the task's artifact; the task's ``contextId`` is the agent's session.
+Its card at `CARD_PATH` declares the extension (`nexus_extension`).
+
+- the route and the header (`A2A_PATH`, `CARD_PATH`, `EXTENSIONS_HEADER`);
+- the shape (`MentionMetadata`) and the card's extension (`nexus_extension`).
+
 **Attached agents.** A person's own coding agent (Claude Code, Codex,
 Copilot) is an Agent of its sponsor (*Ann's Claude Code*), listed with their
 agents and reused across sessions. It runs on the sponsor's machine and joins
@@ -68,6 +82,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing_extensions import NotRequired
 
 __all__ = [
+    "A2A_PATH",
+    "CARD_PATH",
+    "EXTENSIONS_HEADER",
+    "MentionMetadata",
+    "nexus_extension",
     "AGENT",
     "ATTACHED",
     "ATTACHED_POSTS_PER_MINUTE",
@@ -135,6 +154,14 @@ MENTIONABLE_ROWS = 50
 MENTIONABLE_PATH = "/agents/{agent_uid}/sessions/{session_uid}/mentionable"
 #: The key of the ui socket's ``meta`` op telling an agent at work in a session.
 WORKING_OP = "agent_working"
+
+#: Where an agent is sent a mention over A2A, under the API prefix: JSON-RPC
+#: ``message/send`` and ``message/stream``.
+A2A_PATH = "/agents/{agent_uid}/a2a/"
+#: Where its A2A card is read, under the API prefix.
+CARD_PATH = "/agents/{agent_uid}/a2a/.well-known/agent-card.json"
+#: The header an A2A client activates extensions in, and the agent answers which in.
+EXTENSIONS_HEADER = "A2A-Extensions"
 
 #: The kind of a caller that is an attached agent: a person's own coding agent,
 #: run on their machine, in one session it was invited to.
@@ -341,6 +368,64 @@ class AgentPost(BaseModel):
         if len(agent) != _ULID_CHARS or len(session) != _ULID_CHARS:
             raise ValueError(f"{value!r} is no session address.")
         return value
+
+
+class MentionMetadata(BaseModel):
+    """
+    A mention, as an A2A message says it: its ``metadata[EXTENSION_URI]``.
+
+    Attributes
+    ----------
+    mentioned_in : str
+        The session S it was posted in, ``<AGENT_ULID>:<SESSION_ULID>``.
+    poster : str
+        The uid of the person who posted it: the bearer of the request.
+    message_id : str
+        The id of their message in S (`MESSAGE_ID`).
+    runs_as : RunsAs
+        The account the agent named runs as, as the poster was shown it.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    mentioned_in: str
+    poster: str = Field(min_length=1, max_length=128)
+    message_id: str
+    runs_as: RunsAs
+
+    @field_validator("mentioned_in")
+    @classmethod
+    def _address(cls, value: str) -> str:
+        """Hold a session's address, uppercased."""
+        return AgentPost._address(value)
+
+    @field_validator("message_id")
+    @classmethod
+    def _message_id(cls, value: str) -> str:
+        """Hold a message's id, as the session keeps it."""
+        return AgentPost._message_id(value)
+
+
+def nexus_extension() -> dict[str, Any]:
+    """
+    Declare the extension, as an A2A card's ``capabilities.extensions`` lists it.
+
+    Returns
+    -------
+    dict
+        ``{uri, description, required, params}``: required, since the route
+        answers mentions only; ``params`` names the metadata keys.
+    """
+    return {
+        "uri": EXTENSION_URI,
+        "description": (
+            "NEXUS: a person's mention of this agent in another agent's session, "
+            "run as that person in a session of its own; the answer is posted "
+            "back in the session it was named in."
+        ),
+        "required": True,
+        "params": {"metadata": sorted(MentionMetadata.model_fields)},
+    }
 
 
 def agent_author(

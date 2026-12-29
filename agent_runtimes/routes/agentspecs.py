@@ -55,7 +55,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional, Tuple, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from agent_runtimes.agents.callers import (
     LOCAL,
@@ -1374,16 +1374,19 @@ class StartSessionRequest(BaseModel):
     provenance: Optional[TurnProvenance] = Field(
         None, description="Where a host's turn comes from"
     )
-    mentioned_in: str = Field(
-        "",
-        pattern=r"^([0-9A-Za-z]{26}:[0-9A-Za-z]{26})?$",
-        description=(
-            "The session whose mention opens it (NEXUS, relayed by ai-agents): "
-            "no mention relays from it"
-        ),
-    )
 
     _provenance = field_validator("provenance")(_provenance_within_limit)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _no_mention(cls, data: Any) -> Any:
+        """A mention is sent over A2A (`nexus.a2a`), never as a session opening."""
+        if isinstance(data, dict) and "mentioned_in" in data:
+            raise ValueError(
+                "A session is not opened for a mention: a mention is sent over A2A "
+                "to /agents/{agent_uid}/a2a/ with the NEXUS extension."
+            )
+        return data
 
 
 class SessionMessageRequest(BaseModel):
@@ -2710,13 +2713,6 @@ async def _external_turn(
     return _stream(tracked(key, turn, chunks))
 
 
-def _mentioned_in(address: str) -> Optional[Dict[str, Any]]:
-    """Where a session a mention opens runs: under the session it was named in."""
-    from agent_runtimes.nexus.relay import RELAYED
-
-    return {"kind": RELAYED, "address": address.upper()} if address else None
-
-
 @router.post("/{agent_uid}/sessions")
 async def start_session(
     agent_uid: str, body: StartSessionRequest, request: Request
@@ -2724,6 +2720,30 @@ async def start_session(
     """Start a session of the agent the address names: opened in the agent's
     store as the caller's, its opening streamed (the ``agent.session`` event
     first, then the opener's turn when there is one).
+    """
+    return await open_session(agent_uid, body, request)
+
+
+#: Said to a caller who is not the person a NEXUS mention names as its poster.
+NOT_THE_POSTER = (
+    "A mention runs as the person who posted it, and this token is not theirs."
+)
+
+
+async def open_session(
+    agent_uid: str,
+    body: StartSessionRequest,
+    request: Request,
+    *,
+    runs_on: Optional[Dict[str, Any]] = None,
+    poster: str = "",
+) -> Any:
+    """Open a session as `start_session` does, its opening streamed.
+
+    ``runs_on`` says where it runs when it is not a person's own: a NEXUS
+    mention's (`nexus.a2a`) runs under the session it was named in.
+    ``poster``, when given, is the person it is opened for: any other caller
+    is refused (403).
     """
     from agent_runtimes.agents.sessions import SessionRefused, new_session, session_app
     from agent_runtimes.context.identities import set_request_user_jwt
@@ -2737,6 +2757,10 @@ async def start_session(
     authorized = await _authorize(
         request, False, app, str(instance.get("agentspec_uid") or "")
     )
+    if poster and (
+        authorized.caller.kind != "person" or authorized.caller.uid != poster
+    ):
+        raise HTTPException(status_code=403, detail=NOT_THE_POSTER)
     _reaches(authorized.caller, agent_id)
     _check_instance(body, agent_id, app, instance)
     bearer = bearer_of(request.headers.get("authorization"))
@@ -2769,7 +2793,7 @@ async def start_session(
             profile=body.profile,
             user=user,
             title=body.title,
-            runs_on=_mentioned_in(body.mentioned_in),
+            runs_on=runs_on,
         )
         # Its opener's token, kept for its memory (`LiveSession.memory_token`).
         live.keep_opener_token(authorized.caller, bearer or "")
@@ -3813,8 +3837,6 @@ async def session_message(
     agent_uid: str, session_uid: str, body: SessionMessageRequest, request: Request
 ) -> Any:
     """A message: the next turn, or the answer to what the agent asked."""
-    from agent_runtimes.agents.sessions import SessionRefused
-
     live, bearer, caller = await _held_by(agent_uid, session_uid, request, shared=True)
     if caller.kind == "attached":
         # Kept and told, never a turn: an attached agent's post triggers
@@ -3829,10 +3851,27 @@ async def session_message(
             ) from None
     # Whoever drives it — who opened it, the agent's owner who joined it, or
     # somebody it is shared with (`_held_by`): their turns, named.
+    return await message_turn(live, bearer, caller, body, request)
+
+
+async def message_turn(
+    live: Any,
+    bearer: str,
+    caller: Caller,
+    body: SessionMessageRequest,
+    request: Request,
+) -> Any:
+    """The next turn of a held session its caller drives, streamed; a host's
+    retry (``external_event_id``) answered its original turn. What
+    `session_message` runs, and a NEXUS mention that continues the session
+    it opened (`nexus.a2a`).
+    """
+    from agent_runtimes.agents.sessions import SessionRefused
+
     turn_key = _turn_key(caller, request, body.external_event_id)
     try:
         if turn_key:
-            asked = {"session": session_uid, **body.model_dump()}
+            asked = {"session": live.uid, **body.model_dump()}
             known = await _peek_turn(turn_key, asked)
             if known is not None:
                 return _replay(known)

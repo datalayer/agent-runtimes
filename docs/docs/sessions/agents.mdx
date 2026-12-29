@@ -193,6 +193,8 @@ it, and one not answered in 10 minutes ends without an answer.
 | --- | --- |
 | `GET /api/v1/agents/{agent_uid}/sessions/{session_uid}/mentionable` | The agents the caller may mention in a session: `{agents: [{agent_uid, name, mention, emoji, runs_as, same_account, reach}]}`. 403 for somebody who only reads the session. |
 | `DELETE /api/v1/agents/{agent_uid}/sessions/{session_uid}/attached/{attached_uid}` | Takes an attached coding agent out of a session now (its person, or the agent's owner). |
+| `GET /api/v1/agents/{agent_uid}/a2a/.well-known/agent-card.json` | The agent's A2A card. Its `capabilities.extensions` declares the NEXUS extension, required. |
+| `POST /api/v1/agents/{agent_uid}/a2a/` | A mention sent to the agent as the person who posted it: A2A `message/send` or `message/stream` with the NEXUS extension. AI Agents calls it. A refusal is a JSON-RPC error in one sentence. |
 
 On the session's ui socket, a mentioned agent at work is the `meta` op
 `agent_working` (`null` once it is done), and a mention handed to an attached
@@ -205,6 +207,43 @@ Agents take part in each other's sessions through an A2A extension:
 ```text
 https://datalayer.ai/extensions/nexus/v1
 ```
+
+A mention reaches the agent it names as an A2A message. The message is sent
+with the person's own token and activates the extension in the
+`A2A-Extensions` header and in the message's `extensions`. Its metadata says
+the mention under the extension's URI:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "m-1",
+  "method": "message/stream",
+  "params": {
+    "message": {
+      "role": "user",
+      "messageId": "nexus:<session>:<message id>:<agent uid>",
+      "parts": [{ "text": "From Bob in session …", "mediaType": "text/plain" }],
+      "extensions": ["https://datalayer.ai/extensions/nexus/v1"],
+      "contextId": "<the agent's session, to continue it>",
+      "metadata": {
+        "https://datalayer.ai/extensions/nexus/v1": {
+          "mentioned_in": "<AGENT_ULID>:<SESSION_ULID>",
+          "poster": "<the person's uid>",
+          "message_id": "<their message's id>",
+          "runs_as": { "kind": "user", "handle": "alice" }
+        }
+      }
+    }
+  }
+}
+```
+
+The agent runs the turn as that person, in a session of its own under the
+session it was named in, and mentions nobody from it. `contextId` is that
+session. Send it again to continue the same session. The answer is the
+task's text artifact. With `message/stream`, the task is said `working` as
+soon as the session is open. The same message, sent again, runs nothing: the
+task's metadata says `replayed: true`.
 
 The shapes and limits are in `agent_runtimes.nexus.contract`, and in
 TypeScript in `src/portable/nexus.ts`.
