@@ -70,7 +70,7 @@ routes, said `kind: runtime-agent` wherever a session is described.
 ## What a session is, as the API says it
 
 `GET /api/v1/agents/{agent_uid}/sessions/{session_uid}` answers the session's
-details (`address`, `agent_uid`, `session_uid`, `locality`, `scope`, `title`,
+details (`address`, `agent_uid`, `session_uid`, `locality`, `scope`, `name`,
 `state`, `turns`, `usage`, `opened_at`, `last_activity_at`, `agent_spec_id`,
 `forked_from`) and, for one this runtime holds, what the runtime adds:
 `uid`, `kind`, `agent` (the agentspec bound now), `agentspec`, `instance`,
@@ -120,7 +120,7 @@ Depth has no option 'deep'.*).
 ## The turns
 
 `POST …/sessions` opens a session (`session_uid` names its ULID, a new one
-unsaid; `title`; `opener`, the first message, answered at once; `settings`;
+unsaid; `name`; `opener`, the first message, answered at once; `settings`;
 `profile`; `woken_by`, what woke it when nobody opened it; `user_token`;
 `external_event_id` and `provenance` for a host's turn) and streams its
 opening. `POST …/messages` is the next turn, or the answer to what the agent
@@ -162,7 +162,7 @@ when the agent has one (`remembered`), and the store says `paused`.
 `MESSAGES_SNAPSHOT`, runs a Python agent's `resume`, and opens it again.
 A session the runtime no longer holds — it restarted, the Operator resumed
 it, a transfer landed — is held again from its store: its conversation,
-settings, files, rules and title are what the store kept.
+settings, files, rules and name are what the store kept.
 
 **Delete** (`DELETE …/sessions/{session_uid}`) ends the session — the turn
 is cancelled, a Python agent's `end` runs — and deletes it for good, the
@@ -177,13 +177,13 @@ first.
 messages, the way a `MESSAGES_SNAPSHOT` says them — what a page that
 reloaded draws again ([Embedding](./embedding.mdx#after-a-reload)).
 
-`POST …/fork` (`{at?, title?}`) is a new session of the same agent sharing
+`POST …/fork` (`{at?, name?}`) is a new session of the same agent sharing
 the history so far: the entries are shared in the store, not copied; the
 fork is open and goes its own way, the source stays where it was (201).
 
 `GET …/conversation` exports the conversation whole: `{address, agent_uid,
 session_uid, details, revision, messages, usage}` — `details` the session's
-scope, title, locality, state, turns, settings, files and the rest of what
+scope, name, locality, state, turns, settings, files and the rest of what
 the store keeps, `messages` as Pydantic AI's `ModelMessagesTypeAdapter`
 writes them. `PUT …/conversation` imports the same JSON under the address's
 session uid, as the caller's session (201); one kept already is 409 unless
@@ -220,14 +220,14 @@ A runtime that holds no proof of its deployment says so in one warning and
 tells nothing: no other credential stands in for it. A runtime on your
 machine tells the platform nothing.
 
-## A session's information and its title
+## A session's information and its name
 
-In the chat, the session's part of the title bar is its **title**, who it is
+In the chat, the session's part of the title bar is its **name**, who it is
 for (its people, lit while they are in it) and an **(i)**. The (i) opens the
 session's information, read in one call each time it opens
 (`GET /api/ai-agents/v1/agents/sessions/{address}/info`):
 
-- its title, state and address (copied with one click), and what you are to
+- its name, state and address (copied with one click), and what you are to
   it — you opened it, you own its agent, or it is shared with you to read or
   to read and write;
 - its agent, and the account the agent runs as;
@@ -245,19 +245,19 @@ Anybody who may read the session reads its information; anybody else is
 answered as if no session were there.
 
 **Renaming.** Only the person who opened a session renames it: they click
-its title (or the pencil beside it), type, and **Enter** saves — **Esc**
-keeps the title. At most 200 characters; an empty title takes it back. The
-new title shows at once and is taken back, with the reason, if the rename
+its name (or the pencil beside it), type, and **Enter** saves — **Esc**
+keeps the name. At most 200 characters; an empty name takes it back. The
+new name shows at once and is taken back, with the reason, if the rename
 is refused. The agent's owner and the people a session is shared with join
 it and write in it, and never rename it. A session a runtime holds (open or
 paused) is renamed there (`PUT …/sessions/{session_uid}`), which tells the
 platform; an ended one at ai-agents
 (`PATCH /api/ai-agents/v1/agents/sessions/{address}`). In a terminal,
-`/info` and `/rename <title>` do the same in a chat, and
-`agent sessions rename <address> <title>` outside one.
+`/info` and `/rename <name>` do the same in a chat, and
+`agent sessions rename <address> <name>` outside one.
 
 A host says these on the `ChatSessionHeaderProvider` it hands its chats:
-`address`, `title`, `rename` (to the session's person only) and `loadInfo`
+`address`, `name`, `rename` (to the session's person only) and `loadInfo`
 (`endedSessionsClient(…).info(address)`); the chat draws `SessionHeaderBar`.
 
 ## From a native app

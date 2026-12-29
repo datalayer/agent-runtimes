@@ -1406,12 +1406,12 @@ one that is not is a 422.
 
 | Route | Does |
 | --- | --- |
-| `GET /api/v1/agents/{agent_uid}/sessions?state=&locality=&q=&limit=` | The caller's sessions of the agent, most recently active first: `{sessions: [{address, agent_uid, session_uid, locality, scope, title, state, turns, usage, opened_at, last_activity_at, agent_spec_id, forked_from, …}]}`; one the runtime holds says its `turn`, `asking`, `actions`, `files`, `settings` too. |
-| `POST /api/v1/agents/{agent_uid}/sessions` | Open one: `{session_uid?, title?, opener?, settings?, profile?, agentspec_uid?, version?, deployment_uid?, woken_by?, user_token?, external_event_id?, provenance?}`; streams AG-UI events, the first a `CUSTOM` `agent.session` saying what the session is, then the opener's turn when there is one. |
+| `GET /api/v1/agents/{agent_uid}/sessions?state=&locality=&q=&limit=` | The caller's sessions of the agent, most recently active first: `{sessions: [{address, agent_uid, session_uid, locality, scope, name, state, turns, usage, opened_at, last_activity_at, agent_spec_id, forked_from, …}]}`; one the runtime holds says its `turn`, `asking`, `actions`, `files`, `settings` too. |
+| `POST /api/v1/agents/{agent_uid}/sessions` | Open one: `{session_uid?, name?, opener?, settings?, profile?, agentspec_uid?, version?, deployment_uid?, woken_by?, user_token?, external_event_id?, provenance?}`; streams AG-UI events, the first a `CUSTOM` `agent.session` saying what the session is, then the opener's turn when there is one. |
 | `GET /api/v1/agents/{agent_uid}/sessions/{session_uid}` | One session's details (as the runtime holds it, or as its store keeps it). |
-| `PUT /api/v1/agents/{agent_uid}/sessions/{session_uid}` | Rename: `{title}` (at most 200 characters; `""` takes it back). |
+| `PUT /api/v1/agents/{agent_uid}/sessions/{session_uid}` | Rename: `{name}` (at most 200 characters; `""` takes it back). |
 | `DELETE /api/v1/agents/{agent_uid}/sessions/{session_uid}` | End and delete it for good; the answer is its export (the same JSON as `GET …/conversation`). On a cloud runtime a person's `DELETE` goes through the platform instead (below): the answer is the platform's, and the platform's own call deletes here. |
-| `POST /api/v1/agents/{agent_uid}/sessions/{session_uid}/fork` | `{at?, title?}` → 201, the new session: the same agent, sharing the history so far (its first `at` messages). |
+| `POST /api/v1/agents/{agent_uid}/sessions/{session_uid}/fork` | `{at?, name?}` → 201, the new session: the same agent, sharing the history so far (its first `at` messages). |
 | `GET /api/v1/agents/{agent_uid}/sessions/{session_uid}/conversation` | Export: `{address, agent_uid, session_uid, details, revision, messages, usage}`, `messages` as `ModelMessagesTypeAdapter` writes them. |
 | `PUT /api/v1/agents/{agent_uid}/sessions/{session_uid}/conversation?replace=` | Import the same body under the address's session uid, as the caller's session → 201; kept already, 409 unless `replace=true`; a body of another session, 422. |
 | `GET /api/v1/agents/{agent_uid}/conversations` | Every session of the agent exported, `{agent_uid, agent_spec_id, conversations: [<export>]}` — the platform's route (below). |

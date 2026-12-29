@@ -21,7 +21,7 @@ every surface — the terminal, the web, the routes, the Operator.
 | `session_uid` | The session's ULID: its AG-UI thread id, its Vercel AI chat id ([a chat is a session](#a-chat-is-a-session)). |
 | `locality` | `local` (kept in files on this machine) or `cloud` (kept by its runtime on Datalayer, exported whole when the runtime pauses). A local agent may hold a cloud session, transferred from Datalayer; a cloud agent holds cloud ones. |
 | `scope` | Whose it is: the person who opened it. On a runtime shared with other people, each sees and drives **their own sessions only**; another person's is not said to exist (404). |
-| `title` | The person's title, else the first turn's first line; `""` until one is. |
+| `name` | The name its person gave it, else the first turn's first line; `""` until one is. |
 | `state` | `open` (a turn may run) or `paused` (nothing runs until it is resumed). There is no `ended` state: an ended session is deleted, and nothing of it stays. |
 | `turn` | While held by a runtime: `idle`, `running` or `waiting` (a question asked). |
 | `turns` | The person's turns so far. |
@@ -47,7 +47,7 @@ and the Operator exports a paused runtime's conversations whole.
 | **turn** | the session's `messages`, `press`, `audio` routes, the agent's AG-UI and Vercel AI endpoints | The conversation grows by what was asked and answered; the store saves it as the turn ends. |
 | **pause** | `POST …/stop`, `agent sessions pause <address>`, `/pause` | What runs is cancelled; the conversation is given to the agent's memory when it has one; the session is `paused` until resumed. The agent runs on, with its other sessions: pausing the agent is the runtime's pause (`agent runtimes pause <uid>`), every session with it. On Datalayer, a person's pause is reported to the platform. A CRIU checkpoint is of a whole runtime, never of one session. |
 | **resume** | `POST …/resume`, `agent sessions resume <address>`, `/resume <address>`, `agent --resume <address>` (`agent --connect <address>` once it is open) | The conversation so far replayed as a `MESSAGES_SNAPSHOT`, a Python agent's `resume` run, the session open again — on this runtime, or on a new one that holds it again from its store. |
-| **rename** | `PUT …/sessions/{session_uid}`, `agent sessions rename`, `/sessions rename <title>` | Its title, at most 200 characters. On Datalayer, the platform's record of the session takes it at once. |
+| **rename** | `PUT …/sessions/{session_uid}`, `agent sessions rename`, `/sessions rename <name>` | Its name, at most 200 characters. On Datalayer, the platform's record of the session takes it at once. |
 | **fork** | `POST …/fork`, `agent sessions fork`, `/sessions fork` | A new session of the same agent sharing the history so far (or its first `at` messages) — the entries are shared, not copied — open, going its own way. On Datalayer the fork is the platform's like any session, opened with its source's agent and opener: listed, renamed, ended, and its conversation kept on a pause or a delete. |
 | **export** | `GET …/conversation`, `agent sessions export`, `/sessions export` | The conversation whole as JSON: `{address, agent_uid, session_uid, details, revision, messages, usage}`. |
 | **import** | `PUT …/conversation`, `agent sessions import` | The same JSON, read under the address's session uid as the caller's session; a transfer landing, the Operator resuming one session. |
@@ -105,7 +105,7 @@ POST /api/v1/ag-ui/default/    {"threadId": "01M8V7D5…", "messages": […]} �
 
 The first message of a chat **opens** its session — the caller's, in the
 agent's store, told to the platform as any session is — and every message
-after it **goes on** with it: its title is the first turn's first line, its
+after it **goes on** with it: its name is the first turn's first line, its
 turns, usage and last activity are kept as the session API keeps them, and
 it is listed, renamed, forked, exported, paused, resumed and ended like any
 other. The adapter holds the history in the session's conversation: it
@@ -180,7 +180,7 @@ Pydantic AI agent's session:
   beside the conversation. While its process lives, a paused session
   resumed goes on in it, with everything the harness remembers. After its
   runtime was paused and resumed (a new process), the session is resumed
-  all the same — its address, title, turns and conversation given back —
+  all the same — its address, name, turns and conversation given back —
   and the harness loads its own session when it can (`resume: load` in its
   [capabilities](./harnesses.mdx), and its files still there). When it
   cannot — OpenCode's `resume` is `none`; a new pod has none of its files

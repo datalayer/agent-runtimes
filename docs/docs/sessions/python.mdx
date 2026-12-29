@@ -36,7 +36,7 @@ async def main() -> None:
     )
     agent = Agent(TestModel(custom_output_text="Tea it is."), capabilities=[sessions])
 
-    opened = await sessions.open(scope="ada", title="Tea")
+    opened = await sessions.open(scope="ada", name="Tea")
     print(opened.address)  # 01M8…:01M9…
 
     # One call for a turn: the conversation loaded, the run, the save.
@@ -50,12 +50,12 @@ async def main() -> None:
     info = await sessions.get(opened.address)
     print(info.turns, info.usage["requests"], info.state)  # 2 2 open
 
-    fork = await sessions.fork(opened.address, title="A branch")
+    fork = await sessions.fork(opened.address, name="A branch")
     exported = await sessions.export(opened.address)
     print(sorted(exported))  # address, agent_uid, details, messages, revision, session_uid, usage
 
     for one in await sessions.list(scope="ada"):
-        print(one.address, one.locality, one.state, one.turns, one.title)
+        print(one.address, one.locality, one.state, one.turns, one.name)
 
 
 asyncio.run(main())
@@ -66,14 +66,14 @@ asyncio.run(main())
 | | |
 | --- | --- |
 | `SessionsCapability(agent_uid, *, store, locality="local", agent_spec_id="")` | One per agent. `store` is a Pydantic AI `ConversationStore`: `FileConversationStore(folder)` for a local agent (one folder per agent ULID), `MemoryConversationStore()` for a cloud agent. `locality` is what a session opened here is unless said otherwise. |
-| `await sessions.open(*, scope, title="", session_uid="", locality=None)` | A new session, `scope`'s (whose it is), with a new ULID unless one is given; 409 for a uid kept already. |
+| `await sessions.open(*, scope, name="", session_uid="", locality=None)` | A new session, `scope`'s (whose it is), with a new ULID unless one is given; 409 for a uid kept already. |
 | `await sessions.conversation(address_or_uid, *, scope=None)` | The session's `Conversation`, loaded to be run: `agent.run(prompt, conversation=…)`. |
 | `await sessions.run(address_or_uid, prompt, *, scope=None, agent=None, **kwargs)` | The conversation loaded, `agent.run(prompt, conversation=…, **kwargs)`, the result saved; the agent the capability is on unless one is given. |
 | `await sessions.save(conversation_or_result, *, scope=None)` | The messages the store lacks appended, the details' activity and turns brought up to date. A save that lost a race is a `SessionsRefused` (409): load the session again before saving. |
 | `after_run(ctx, result)` | The capability's hook: a run whose conversation was loaded from the store is saved as it ends, unless the caller saves it itself (`saving_elsewhere()`, which `run` and the AG-UI transport use). |
-| `await sessions.get(address_or_uid)`, `find`, `list(scope=, locality=, limit=)` | A `SessionInfo` (`address`, `agent_uid`, `session_uid`, `locality`, `scope`, `title`, `state`, `turns`, `usage`, `opened_at`, `last_activity_at`, `agent_spec_id`, `forked_from`; `as_dict()`), or the sessions kept, most recently active first. |
-| `await sessions.rename(address_or_uid, title)` | At most 200 characters; `""` takes it back. |
-| `await sessions.fork(address_or_uid, *, at=None, title="")` | A new session sharing the history (its first `at` messages, all unsaid). |
+| `await sessions.get(address_or_uid)`, `find`, `list(scope=, locality=, limit=)` | A `SessionInfo` (`address`, `agent_uid`, `session_uid`, `locality`, `scope`, `name`, `state`, `turns`, `usage`, `opened_at`, `last_activity_at`, `agent_spec_id`, `forked_from`; `as_dict()`), or the sessions kept, most recently active first. |
+| `await sessions.rename(address_or_uid, name)` | At most 200 characters; `""` takes it back. |
+| `await sessions.fork(address_or_uid, *, at=None, name="")` | A new session sharing the history (its first `at` messages, all unsaid). |
 | `await sessions.export(address_or_uid)` | `{address, agent_uid, session_uid, details, revision, messages, usage}` — `messages` as `ModelMessagesTypeAdapter` writes them. |
 | `await sessions.import_(exported, *, scope=None, locality=None, replace=False)` | The same JSON, under its own `session_uid`, as this agent's session; `replace` writes over one kept already. |
 | `await sessions.export_all()`, `import_all(exported, replace=False)` | Every session of the agent, `{agent_uid, agent_spec_id, conversations: [...]}`: what the Operator takes when it pauses a runtime and gives back when it resumes it. |
@@ -82,7 +82,7 @@ asyncio.run(main())
 | `sessions.address_of(session_uid)`, `session_uid_of(address_or_uid)` | The address arithmetic; another agent's address is a 404 `SessionsRefused`. |
 
 `SessionsRefused` carries the HTTP status its sentence is answered with
-(404 not kept or not yours, 409 a conflict, 422 not a ULID or a title too
+(404 not kept or not yours, 409 a conflict, 422 not a ULID or a name too
 long).
 
 ## The stores

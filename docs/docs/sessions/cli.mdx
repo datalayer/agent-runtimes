@@ -52,11 +52,11 @@ Each group is a table — its number, the agent's ULID and the session's
 (each whole in a column of its own: together they are the address
 `<agent>:<session>`; the agent's is empty when it is not known), its state
 and locality, its agent, its turns, its age (`5m`, `2h`, `14d`) and its
-title. In a terminal a row is one line, as wide as the terminal: neither uid
+name. In a terminal a row is one line, as wide as the terminal: neither uid
 is ever cut (a uid longer than 32 characters, such as a scheduled run's, is
 cut in its middle, its start and its end kept); the agent's name takes up to
-28 characters; the title takes all that is left, cut with an ellipsis. In a
-narrower terminal the agent's name is cut first, then the title; two whole
+28 characters; the name takes all that is left, cut with an ellipsis. In a
+narrower terminal the agent's name is cut first, then the name; two whole
 ULIDs make a row about 120 columns at least, so in a terminal narrower than
 that a row is longer than the width and wraps, rather than a uid being cut.
 Under 80 columns Turns is left out when a row does not fit with it.
@@ -64,7 +64,7 @@ Under 80 columns Turns is left out when a row does not fit with it.
 Piped or redirected, it is a markdown table with nothing cut.
 
 - **Arrow keys**, or a row's **number**, choose a session; **typing**
-  filters the list (a word of the title, the agent, the address, the state).
+  filters the list (a word of the name, the agent, the address, the state).
 - **Page Down** and **Page Up** move by a page, **Home** and **End** go to
   the first and the last row.
 - **Enter** resumes it where it lives: a session on this machine on a
@@ -115,7 +115,7 @@ agent is listed `cloud` in this machine's group.
 
 ```text
 > /transfer
-? Transfer this session (01M8TC…:01M74V…) to Datalayer? Its conversation, title, settings and rules are sent; the files it was given are named, their contents are not. It is paused first, keeps its session uid, and is deleted here. (y/N)
+? Transfer this session (01M8TC…:01M74V…) to Datalayer? Its conversation, name, settings and rules are sent; the files it was given are named, their contents are not. It is paused first, keeps its session uid, and is deleted here. (y/N)
 Transferred 01M8TC…:01M74V… to Datalayer as 01M8TD…:01M74V…: 2 turns, 4 messages. It lives on Datalayer now, under the same session uid, and is gone from this machine.
 Going on with it on Datalayer: `agent --resume 01M8TD…:01M74V…`.
 ```
@@ -161,7 +161,7 @@ command exits 1.
 | Verb | What it does |
 | --- | --- |
 | `agent sessions ls [--local\|--cloud] [--agent <ulid\|agentspec>] [--json]` | Your sessions, newest first, each by its address: this machine's from its files, Datalayer's as the Operator says them (signed in). `--cloud --agent <ULID>` is one cloud agent's alone. With `--server`, a runtime's own, of the agent named. |
-| `agent sessions ls --everyone --agent <uid\|name> [--ended] [--json]` | Every person's sessions of an agent you own, each with whose it is (`owner_uid`, `you` for yours), its state, turns and title, and whether you join it (another person's open session). On Datalayer, the agent is one of yours by its uid or its name (`agent ls`); with `--server`, the runtime's own (`GET …/sessions?everyone=true`). Anybody but the agent's owner is told the server's refusal in its sentence. |
+| `agent sessions ls --everyone --agent <uid\|name> [--ended] [--json]` | Every person's sessions of an agent you own, each with whose it is (`owner_uid`, `you` for yours), its state, turns and name, and whether you join it (another person's open session). On Datalayer, the agent is one of yours by its uid or its name (`agent ls`); with `--server`, the runtime's own (`GET …/sessions?everyone=true`). Anybody but the agent's owner is told the server's refusal in its sentence. |
 | `agent sessions ls --shared [--agent <ULID>] [--ended] [--json]` | The sessions other people shared with you on Datalayer, each with whose it is, who shared it (`shared_by_uid`), what you do in it (**You**: *read* or *read and write*; `shared_level` in JSON), its state, turns and title. You read them (`agent sessions messages <address>`) and, in the open ones shared with you to write in, post as yourself (`agent sessions join <address>`); renaming, forking, deleting and sharing stay with the session's person and the agent's owner. |
 | `agent sessions share <address> [-u <user>]… [-t <team>]… [-o <organization>]… [-l view\|execute] [--remove] [--show] [--json]` | Share a session you opened, or any session of an agent you own, with collaborators of its agent: `view` reads it, `execute` (the default) also writes in it. Naming nobody (or `--show`) says who it is shared with and who it may be shared with; `--remove` shares it with them no more. Somebody who is no collaborator of the agent, or a level above what the agent gives them, is refused in a sentence. See [Sharing a session](./sharing.mdx). |
 | `agent sessions channels <address> [--installations] [--json]`, `channels add <address> --slack <workspace> --channel <channel id> [--name <label>]`, `channels rm <address> <channel>` | The channels a session is part of: list them (and, with `--installations`, the Slack workspaces its agent is installed in), make a Slack channel part of it, remove one. What is asked of @Datalayer in that channel is then a turn of the session, said by `<name> in Slack channel <channel id>`. By the agent's owner alone. See [Session channels](./channels.mdx). |
@@ -172,15 +172,15 @@ command exits 1.
 | `agent sessions attach <code> [--server <url>]` | What the coding agent starts (stdio MCP): your own sign-in redeems the code, then the session's tools are served: `session_read`, `session_post`, `session_wait`, `session_info`. A code redeemed on this machine before renews the token instead, so a coding agent restarted with the same config goes on. |
 | `agent sessions wait [--session <address>] [--hook\|--context] [--timeout <s>]` | The next mention of the coding agent attached on this machine, from its bridge, the moment it comes: as JSON; `--hook` prints it for Claude Code and exits 2, which wakes Claude; `--context` prints every mention held, at once, for Codex's next prompt. |
 | `agent sessions who <address> [--agent <uid\|name>] [--json]` | Who is connected to a session now, and from where: each person once, the agent's owner first, their role (*Owner* or *Collaborator*), the channels they are connected from (`web`, `cli`, `vscode`, `slack`, `discord`, `whatsapp`, `api`…) and since when — `🦉 @eric · Owner · cli, web · 12m` (led by their profile's emoji, else 👤). Read on the runtime that runs it (`GET …/sessions/{s}/presence`) by whoever reads the session; a session no runtime runs has nobody connected. `--json`: `{address, held, connected, people}`, each person `{uid, name, handle, emoji, role, channels, places, since, last_seen, connections}`. |
-| `agent sessions info <address> [--json]` | The chat's `/info` out of a chat, in one request at ai-agents, open, paused or ended: title, agent and the account it runs as, state and what you are to it, opened, last active and duration, turns, tokens and credits, its runtime and image, and its people (its person, whom it is shared with and at what level, and the agent's collaborators for whoever says its sharing). |
-| `agent sessions show <address> [--cloud] [--json]` | What a session is: its address, locality, title, state, agent, scope, turns, usage, where it runs, when it opened and was last active; its harness row when it has one. `--cloud` says the address is Datalayer's, whatever this machine holds under the same agent ULID. A session paused on a runtime that runs is read there. One paused on Datalayer with no runtime running it is shown as Datalayer keeps it, with a `resume` line naming the command that resumes its runtime when that runtime is yours; reading it starts nothing. |
-| `agent sessions new <agent> [--title <t>]` | A new session of an agent — an agentspec id or an agent's ULID — in this machine's files (nothing runs until `agent --connect <address>`), or on the runtime `--server` names. |
-| `agent sessions rename <address> <title>` | Its title, at most 200 characters; `''` takes it back. |
+| `agent sessions info <address> [--json]` | The chat's `/info` out of a chat, in one request at ai-agents, open, paused or ended: name, agent and the account it runs as, state and what you are to it, opened, last active and duration, turns, tokens and credits, its runtime and image, and its people (its person, whom it is shared with and at what level, and the agent's collaborators for whoever says its sharing). |
+| `agent sessions show <address> [--cloud] [--json]` | What a session is: its address, locality, name, state, agent, scope, turns, usage, where it runs, when it opened and was last active; its harness row when it has one. `--cloud` says the address is Datalayer's, whatever this machine holds under the same agent ULID. A session paused on a runtime that runs is read there. One paused on Datalayer with no runtime running it is shown as Datalayer keeps it, with a `resume` line naming the command that resumes its runtime when that runtime is yours; reading it starts nothing. |
+| `agent sessions new <agent> [--name <n>]` | A new session of an agent — an agentspec id or an agent's ULID — in this machine's files (nothing runs until `agent --connect <address>`), or on the runtime `--server` names. |
+| `agent sessions rename <address> <name>` | Its name, at most 200 characters; `''` takes it back. |
 | `agent sessions pause <address> [--json]` | Pause this one session on the runtime that runs it: what runs in it is cancelled and its conversation is given to the agent's memory first, when its agentspec has one. **The agent runs on, with its other sessions**: to pause the agent itself, with every session on it, `agent runtimes pause <uid>`. A session its runtime does not hold live (after the runtime's resume) is held again first. `--criu` is refused: a CRIU checkpoint is of a whole runtime (`agent runtimes pause <uid> --criu`). A session in this machine's files has nothing running it: `--server <url>` names the local runtime that does. |
 | `agent sessions resume <address> [--json]` | Resume a paused session on the runtime that holds it, its conversation given back (`--json`: the session as its runtime answers it, with `replayed`, the turns given back; for a pause, with `remembered`, what its memory was given); a session paused already, or open already, is refused in a sentence (exit 1), nothing done to it; then `agent --connect <address>` or `agent runtimes say <uid> --session <address>` goes on with it. A session paused with its runtime comes back with the runtime: `agent runtimes resume <uid> --wait`. |
 | `agent sessions rm <address> [--export <file>] [--yes]` | Remove it for good, where it is kept; nothing of it stays. `--export <file>` writes its conversation first. Without an address, every session is gone through, each asked of in turn. |
 | `agent sessions end <address> [--yes]` | End one session on Datalayer, open or paused, for good: by its person or the agent's owner (`POST …/sessions/{address}/end` at ai-agents). The Operator ends it, its conversation is kept read only (`agent sessions show`, `export`), nobody posts in it again, and every invite still standing into it is revoked, so an attached coding agent leaves it. Somebody it is shared with is refused in a sentence. `rm` deletes a session instead. |
-| `agent sessions fork <address> [--at <n>] [--title <t>]` | A new session of the same agent sharing the history so far (its first `n` messages with `--at`). |
+| `agent sessions fork <address> [--at <n>] [--name <n>]` | A new session of the same agent sharing the history so far (its first `n` messages with `--at`). |
 | `agent sessions export <address> [--to <file>]` | Its conversation as JSON: `{address, agent_uid, session_uid, details, revision, messages, usage}`; `<agent>-<session>.session.json` beside you unsaid. A paused or ended one on Datalayer as it is kept, with `kind`, `title`, `turns`, `at`, `why`, `owner_uid` and `readonly`; each request says who wrote it (`metadata.author`). |
 | `agent sessions import <agent> <file> [--replace]` | The conversation of an export, onto an agent (an agentspec id or a ULID), under its own session uid: into this machine's files, or onto the runtime `--server` names. `--replace` writes over one kept already. Another person's session under that uid is not said to exist (404, as every route answers), but to the agent's owner. |
 
@@ -189,7 +189,7 @@ $ agent sessions ls --local --agent assistant
 |   # | Agent      | Agent UID                  | Session UID                | State         | Turns | Age | Title                          |
 | --: | ---------- | -------------------------- | -------------------------- | ------------- | ----: | --- | ------------------------------ |
 |   1 | assistant  | 01M8TC4K0Q6V0Z3S7F6YQ4W1AH | 01M74VPWT51K7HF7VMJW0N8APT | paused, local |     2 | 2h  | My name is Ada and I sell tea. |
-$ agent sessions fork 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT --title "Another way"
+$ agent sessions fork 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT --name "Another way"
 Forked as 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TD0Z8QW5R2N7K4P1V9B3HM (2 turns). Go on from it: agent --connect 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TD0Z8QW5R2N7K4P1V9B3HM
 $ agent sessions export 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT --to ~/tea.session.json
 Exported 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT: 4 messages → /home/ada/tea.session.json.
@@ -444,7 +444,7 @@ session's address.
 | `/sessions <n or address>` | Switch the prompt to that session, as `/resume` does. The session the prompt was on is left as it is (open), and the prompt says which one it is on now; `/sessions <address>` of the one left comes back to it. |
 | `/sessions new` | A new session of this agent; the prompt switches to it. |
 | `/sessions fork` | A new session sharing this one's history; its address said, with how to go on from it. |
-| `/sessions rename <title>` | This session's title. |
+| `/sessions rename <name>` | This session's name. |
 | `/sessions rm` | Remove this session for good; its conversation is written beside you first (`<agent>-<session>.session.json`); the next message opens a new session. |
 | `/sessions export [file]` | This session's conversation as JSON. |
 | `/pause` | Pause this session and leave. What the conversation holds is given to the agent's memory first, when its agentspec has one. On Datalayer (`agent --cloud`) the runtime runs on with its other sessions, without asking, and the commands to go back to it or pause it are said; on your machine the server stops with the prompt. It says how to resume. |
@@ -452,9 +452,9 @@ session's address.
 | `/transfer [cloud\|local] [--yes]` | Move this session to the other place, under the same session uid, and go on with it there. See [Transfer](#transfer-between-this-machine-and-datalayer). |
 | `/swap <agent>` | Swap this session's agent in place; the new agent is told in a sentence. |
 | `/history [all\|<n>]` | This session's messages in order, who said each, each tool call on one line: the last 20, every one with `all`, entry `n` whole with its number. See [The history of a session](../cli/index.mdx#the-history-of-a-session). |
-| `/info` | This session in one panel: address, title, agent and who it runs as, state, times and duration, turns, tokens and credits, runtime and image, and its people, the connected ones lit. See [Information, title and sharing of a session](../cli/index.mdx#information-title-and-sharing-of-a-session). |
-| `/rename <title>` | Rename this session (at most 200 characters; alone, takes its title back): its person's alone. |
-| `/share` | Whom this session is shared with, their role and permission; `/share add <handle> [read\|write]` and `/share remove <handle>` for its person and the agent's owner, within the agent's collaborators. |
+| `/info` | This session in one panel: address, name, agent and who it runs as, state, times and duration, turns, tokens and credits, runtime and image, and its people, the connected ones lit. See [Information, name and sharing of a session](../cli/index.mdx#information-name-and-sharing-of-a-session). |
+| `/rename <name>` | Rename this session (at most 200 characters; alone, takes its name back): its person's alone. |
+| `/share` | Whom this session is shared with, their role and permission; `/share add <handle\|uid> [read\|write]` and `/share remove <handle\|uid>` (a uid is a ULID: Google and GitHub accounts have no well-defined handle) for its person and the agent's owner, within the agent's collaborators. |
 | `/collaborators` | The agent's collaborators, each with their level, and who this session is shared with. |
 | `/channels` | The channels this session is part of, and who declared each. |
 | `/policy`, `/policy-all` | The policy in force for this agent and session; `/policy tools <server>` narrows its tools; `/policy rules` shows the agent's own rules and this session's. `/policy` lists the tools allowed or asked about and counts the denied; `/policy-all` lists the denied too. See [Policy: what governs an agent](../cli/index.mdx#policy-what-governs-an-agent). |
@@ -491,7 +491,7 @@ runs it.
 
 `agents` is a program of its own, installed with `agent`. It opens the
 screen `agent --resume` opens — the same groups, the same sentences under
-their titles, the same table, filter and keys — with its **launch rows**
+their names, the same table, filter and keys — with its **launch rows**
 first, above the sessions: *Start a new session on Datalayer* with your
 default agentspec (`agent specs get-default`), highlighted, and *Start a new
 session on this machine*. Signed out, Datalayer is not offered.

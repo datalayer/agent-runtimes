@@ -1048,15 +1048,15 @@ Approved in advance for 01M8TC4K0Q6V0Z3S7F6YQ4W1AH (1)
 | `--until` | The last day it holds (`YYYY-MM-DD`), 90 days ahead at most. |
 | `--words` | It in your words, 200 characters at most, so you recognise it later. |
 
-#### Information, title and sharing of a session
+#### Information, name and sharing of a session
 
 In a chat, three commands act on the session itself. They read Datalayer with
 your sign-in in one request each, people named at once.
 
 | In the prompt | What it does |
 | --- | --- |
-| `/info` | Draws the session in one panel: its address and title; its agent (name, `@slug`, always on) and the account it runs as; its state and what you are to it (its person, the agent's owner, or shared with you, to read or to write); when it was opened, last active or ended, and for how long; its turns; the tokens its runs used — input, output and reasoning, with the total, the requests and the tool calls — and the credits when its runtime said them; the runtime it runs on, its environment and its image. Under them, its people: who opened it, whom it is shared with and at what permission, the agent's other collaborators when you may share it, and whoever is connected now (people and agents), lit with `●`. Read by its person, the agent's owner and anybody it is shared with. |
-| `/rename <title>` | Renames the session, at most 200 characters; `/rename` alone takes the title back. The terminal's title says the new one at once, and every chat of the session shows it. Only the person who opened the session renames it: the agent's owner and the people it is shared with join it and never rename it. Outside a chat: `agent sessions rename <address> <title>`. |
+| `/info` | Draws the session in one panel: its address and name; its agent (name, `@slug`, always on) and the account it runs as; its state and what you are to it (its person, the agent's owner, or shared with you, to read or to write); when it was opened, last active or ended, and for how long; its turns; the tokens its runs used — input, output and reasoning, with the total, the requests and the tool calls — and the credits when its runtime said them; the runtime it runs on, its environment and its image. Under them, its people: who opened it, whom it is shared with and at what permission, the agent's other collaborators when you may share it, and whoever is connected now (people and agents), lit with `●`. Read by its person, the agent's owner and anybody it is shared with. |
+| `/rename <name>` | Renames the session, at most 200 characters; `/rename` alone takes the name back. The terminal's title says the new one at once, and every chat of the session shows it. Only the person who opened the session renames it: the agent's owner and the people it is shared with join it and never rename it. Outside a chat: `agent sessions rename <address> <name>`. |
 | `/sharing` | Lists whom the session is shared with: who (name and `@handle`), their role (who opened it, or a collaborator — a person, a team or an organization) and their permission, `read` or `write`. |
 | `/sharing add <handle> [read\|write]` | Shares it with one of the agent's collaborators, at `write` unless `read` is said; named again, they move to the new permission. The person who opened the session and the agent's owner share it, within whom the agent's owner made its collaborators (`agent share`) and at no more than the agent gives them: anything else is refused in one sentence. |
 | `/sharing remove <handle>` | Shares it with them no more. |
@@ -1281,7 +1281,7 @@ agent connect https://books-finance.agent.datalayer.ai                # a conver
 | Option | What it does |
 | --- | --- |
 | `--session` | The session it is the next turn of; a new one by default. |
-| `--title` | The new session's title. |
+| `--name` | The new session's name. |
 | `--in-my-name` | Let the agent act in your name, for 90 days. |
 | `--timeout` | How many seconds to wait for the answer (600). |
 | `--json` | Print the turn: `answer`, `status`, `session_uid`, `transport` and the rest. |
@@ -1689,7 +1689,7 @@ machine and on Datalayer (`--cloud`) alike. The whole of it is on the
 [`agent sessions`](../sessions/cli.mdx) page; in short:
 
 - **`agents`** opens the screen `agent sessions` opens, with its launch rows first: *Start a new session on Datalayer* with your default agentspec, highlighted, and *on this machine* (this machine's only, signed out), and under them your sessions in the same two groups and table. Enter on a launch row starts a new session (`agent`, or `agent --local`); on a session, goes on with it where it lives, as `agent --connect <address>` (open) or `agent --resume <address>` (paused) does; Esc leaves. See [`agents`](#agents-join-a-session-or-start-one).
-- **`/sessions`** lists this agent's sessions, numbered, local and cloud told apart, the current one marked; `/sessions new`, `fork`, `rename <title>`, `rm` and `export [file]` act on the current one.
+- **`/sessions`** lists this agent's sessions, numbered, local and cloud told apart, the current one marked; `/sessions new`, `fork`, `rename <name>`, `rm` and `export [file]` act on the current one.
 - **`/pause`** pauses this session and leaves. What the conversation holds is given to the agent's memory first, when its agentspec has one. Under `--cloud` the agent runs on with its other sessions, without asking, billed until its reservation ends — a session's pause is never its agent's — and the commands to go back to it or pause it (`agent runtimes pause <uid>`) are printed; on this machine the server stops with the prompt. It prints the way back.
 - **`/resume <n or address>`** goes on with a session, by its number in the last `/sessions` or by its address: its conversation is loaded and your next message is its next turn.
 - **`/sessions <n or address>`** switches the prompt to that session, as `/resume` does; the one it was on is left as it is.
@@ -1732,7 +1732,7 @@ It reads the session where its conversation is kept, on its runtime, on this mac
 | `agent runtimes create [-a <agentspec>] [--name <n>] [-e <environment>] [-m <minutes>] [--wait] [--timeout <s>] [--json]` | A runtime for an agent — your default agentspec unsaid (`agent specs get-default`), `ai-agents-env`, 30 minutes — its uid and phase answered. `--wait` reads it until it is `running`, then asks the runtime for its agent's ULID and answers it too. |
 | `agent runtimes ls [--json]` | Your runtimes: uid, name, phase (`pending`, `starting`, `running`, `pausing`, `paused`, `resuming`, `stopping`), kind (`agent`, `sandbox`), Always on (`yes` for the runtime of an always-on agent, set on its Deploy tab with a budget: an attribute with a column of its own, never a kind), agentspec, how many sessions are on it, environment, when it expires. A markdown table, nothing cut. |
 | `agent runtimes get <uid> [--json]` | One runtime: the above; the agents on it with their ULIDs as the Operator recorded them; how many sessions are on it; your own sessions on it, each by address with its state, turns and title; and the record of its pause (mode, by, at, why, failed) when it is in one. |
-| `agent runtimes say <uid> "<line>" [--session <ULID\|address>] [--agent <ULID\|id>] [--title <t>] [--timeout <s>] [--json]` | One turn with the agent of a running runtime. Without `--session`, a new session opens on the line and its address is said; with it, the line is the next turn of that session. The answer goes to standard output; `--json` gives `{runtime, agent_uid, address, session_uid, status, answer, failure_cause}`, `status` being `completed`, `waiting` (the agent asked something and nobody is there to answer) or `failed`. The agent is the runtime's one agent with sessions, or the one made from the runtime's agentspec; several left, `--agent` names one. A paused runtime is refused with the resume to run first. On the runtime of an always-on agent (yours), the new session is the deployment's: the runtime says which deployment its agent serves, and the session is opened as one of it. |
+| `agent runtimes say <uid> "<line>" [--session <ULID\|address>] [--agent <ULID\|id>] [--name <n>] [--timeout <s>] [--json]` | One turn with the agent of a running runtime. Without `--session`, a new session opens on the line and its address is said; with it, the line is the next turn of that session. The answer goes to standard output; `--json` gives `{runtime, agent_uid, address, session_uid, status, answer, failure_cause}`, `status` being `completed`, `waiting` (the agent asked something and nobody is there to answer) or `failed`. The agent is the runtime's one agent with sessions, or the one made from the runtime's agentspec; several left, `--agent` names one. A paused runtime is refused with the resume to run first. On the runtime of an always-on agent (yours), the new session is the deployment's: the runtime says which deployment its agent serves, and the session is opened as one of it. |
 | `agent runtimes pause <uid> [--criu] [--why <w>] [--wait] [--timeout <s>] [--json]` | Pause it: mode `light` (`--criu` a checkpoint of the pod, when the platform allows it). Accepted at once, the phase `pausing`; `--wait` says each phase change until `paused`. |
 | `agent runtimes resume <uid> [--wait] [--timeout <s>] [--json]` | Resume it: accepted at once, `resuming`; `--wait` says each phase change (`resuming`, `starting`, `running`) until it runs. Its agents are made again under their ULIDs and their conversations given back: every session address is what it was. The new pod runs under a uid of its own, said once it runs (`resumed_from` in `--json`); the uid it was paused under still names it to `get`, `pause` and `delete`. |
 | `agent runtimes rm <uid> [--json]` | The only real end, running or paused: each open session ends first, its conversation kept as ended history (readable 30 days, never resumed), then the runtime is removed. Every other stop is a pause (`agent runtimes pause`). |
@@ -1748,7 +1748,7 @@ What each command calls:
 | `create` | `POST /api/runtimes/v1/runtimes` with `{environment: {name}, given_name, credits_limit, agent_spec_id}`; `--wait`: `GET /api/runtimes/v1/runtimes/{uid}` until `running`, then the runtime's `GET /api/v1/runtime-agents` |
 | `ls` | `GET /api/runtimes/v1/runtimes` |
 | `get` | `GET /api/runtimes/v1/runtimes/{uid}` and `GET /api/runtimes/v1/sessions` (yours on it) |
-| `say` | the runtime's `GET /api/v1/runtime-agents`, then `POST /api/v1/agents/{agent_uid}/sessions` `{opener, title?}` or `POST /api/v1/agents/{agent_uid}/sessions/{session_uid}/messages` `{text}`, the AG-UI stream read whole |
+| `say` | the runtime's `GET /api/v1/runtime-agents`, then `POST /api/v1/agents/{agent_uid}/sessions` `{opener, name?}` or `POST /api/v1/agents/{agent_uid}/sessions/{session_uid}/messages` `{text}`, the AG-UI stream read whole |
 | `pause` | `POST /api/runtimes/v1/runtimes/{uid}/pause` `{mode, why?}` → 202; `--wait`: `GET /api/runtimes/v1/runtimes/{uid}` |
 | `resume` | `POST /api/runtimes/v1/runtimes/{uid}/resume` → 202; `--wait`: the same read |
 | `rm` | `DELETE /api/runtimes/v1/runtimes/{uid}` |
@@ -1776,7 +1776,7 @@ Runtime 01M8TQXC4MGN9QDBV5NWE6WCPS is pausing.
 Runtime 01M8TQXC4MGN9QDBV5NWE6WCPS is paused.
 
 $ agent sessions ls --cloud --agent 01M8TC4K0Q6V0Z3S7F6YQ4W1AH
-|   # | Agent      | Agent UID                  | Session UID                | State         | Turns | Age | Title                          |
+|   # | Agent      | Agent UID                  | Session UID                | State         | Turns | Age | Name                           |
 | --: | ---------- | -------------------------- | -------------------------- | ------------- | ----: | --- | ------------------------------ |
 |   1 | assistant  | 01M8TC4K0Q6V0Z3S7F6YQ4W1AH | 01M8TQY2V7N3K9P1R5S8T0W4XZ | paused, cloud |     1 | 2m  | My name is Ada and I sell tea. |
 
@@ -1847,14 +1847,14 @@ Signed out, only the sessions of this machine are listed, and only this machine 
 | Command | Shortcut | Description |
 |---------|----------|-------------|
 | `/help` | `Esc H` | Show available commands, the session's under **Sessions** |
-| `/sessions` | | This agent's sessions, numbered, local and cloud told apart, the current one marked; `/sessions <n or address>` switches the prompt to that one; `/sessions new\|fork\|rename <title>\|rm\|export [file]` act on the current one. See [Sessions](#sessions-list-pause-resume) |
+| `/sessions` | | This agent's sessions, numbered, local and cloud told apart, the current one marked; `/sessions <n or address>` switches the prompt to that one; `/sessions new\|fork\|rename <name>\|rm\|export [file]` act on the current one. See [Sessions](#sessions-list-pause-resume) |
 | `/transfer` | | Move this session to Datalayer, or from Datalayer to this machine, under the same session uid, and go on with it there |
 | `/pause` | | Pause this session and leave: the conversation is kept, what it holds is given to the agent's memory first; on Datalayer the agent runs on with its other sessions (`agent runtimes pause <uid>` pauses it) |
 | `/resume <n or address>` | | Go on with a session, by its number in the last `/sessions` or by its address |
 | `/swap <agent>` | | Swap this session's agent in place; the new agent is told in a sentence |
 | `/history [all\|<n>]` | | This session's messages in order, who said each, each tool call on one line: the last 20; `/history all` lists every one, `/history <n>` says entry `n` whole. See [The history of a session](#the-history-of-a-session) |
-| `/info` | | This session in one panel: address, title, agent and the account it runs as, state, opened, last active (or ended) and duration, turns, tokens (input, output, reasoning, total, requests, tool calls), credits when its runtime said them, the runtime and its image, and its people — its person, whom it is shared with and at what level, the agent's other collaborators for whoever may share it — those connected now lit with `●`, agents included. One read on Datalayer. See [Information, title and sharing of a session](#information-title-and-sharing-of-a-session) |
-| `/rename <title>` | | Rename this session, at most 200 characters (`/rename` alone takes the title back); the terminal's title says it at once. Its person's alone |
+| `/info` | | This session in one panel: address, name, agent and the account it runs as, state, opened, last active (or ended) and duration, turns, tokens (input, output, reasoning, total, requests, tool calls), credits when its runtime said them, the runtime and its image, and its people — its person, whom it is shared with and at what level, the agent's other collaborators for whoever may share it — those connected now lit with `●`, agents included. One read on Datalayer. See [Information, name and sharing of a session](#information-name-and-sharing-of-a-session) |
+| `/rename <name>` | | Rename this session, at most 200 characters (`/rename` alone takes the name back); the terminal's title says it at once. Its person's alone |
 | `/sharing` | | Whom this session is shared with: who, role and permission (read or write); `/sharing add <handle> [read\|write]` and `/sharing remove <handle>` change it, for its person and the agent's owner, within the agent's collaborators |
 | `/collaborators` | | The agent's owner and collaborators with their role and level, who this session is shared with, and who is connected now. See [Collaborators and channels of a session](#collaborators-and-channels-of-a-session) |
 | `/who` | | Who is connected to this session now, their role and the channels they are connected from (web, cli, slack…) |
