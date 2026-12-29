@@ -1084,6 +1084,56 @@ agent that runs on this machine alone, Datalayer keeps no policy of its own:
 say what applies to your agents. See [Sharing a session](../sessions/sharing.mdx)
 and [Session channels](../sessions/channels.mdx).
 
+### Your agents in Slack: `agent channels slack`
+
+The same installations the Studio's Slack card shows (Deploy → Channels →
+Slack), from a terminal, signed in with `datalayer sign in`. An agent is named
+by its deployment uid (on the card, and in `agent channels slack ls`).
+
+```bash
+# Every installation: workspace and team id, app (Datalayer's or yours, its id),
+# state, paused, deliveries, when it was connected, where each agent answers,
+# and ✗ for an agent it still names that was taken down
+agent channels slack ls
+agent channels slack ls --agent 01KLIVE0000000000000000000 --json
+
+# Ship an agent through Datalayer's app: to one channel, or to any channel
+# (a channel bound to an agent wins over the any-channel agent).
+# With Datalayer's app in no workspace of yours yet, a one-use install link is printed.
+agent channels slack install 01KLIVE0000000000000000000 --channel C0123456789
+agent channels slack install 01KLIVE0000000000000000000 --anywhere --workspace Acme
+
+# Or through a Slack app of your own: its secrets from the environment (or asked
+# without echo), never flags; the Request URL to set in the app is printed
+export SLACK_SIGNING_SECRET=… SLACK_BOT_TOKEN=xoxb-…
+agent channels slack install 01KLIVE0000000000000000000 --own-app A0123456789
+
+# One channel's rule, pause and resume
+agent channels slack channel Acme C0123456789 --agent 01KLIVE0000000000000000000
+agent channels slack channel Acme C0123456789 --off
+agent channels slack channel Acme C0123456789 --clear
+agent channels slack pause Acme
+agent channels slack resume Acme
+
+# Prove it: post as you (your Slack user token, xoxp-…) the very message a person
+# types, and print the agent's answer from its thread
+export SLACK_USER_TOKEN=xoxp-…
+agent channels slack post "What can you do?" --channel C0123456789
+agent channels slack post "What can you do?" --direct
+
+# Take one agent out, or disconnect the installation
+agent channels slack uninstall Acme --agent 01KLIVE0000000000000000000
+agent channels slack uninstall Acme --yes
+```
+
+`post` reads the installation before posting anything: a channel turned off,
+no agent shipped there, an agent taken down or not running is said in the
+terminal, and nothing is posted. Once posted, a refusal of Datalayer (your
+Slack account not linked yet, say) is said to you privately in Slack, where
+only you see it: `post` then says it had no answer in time. Your user token
+needs `chat:write` and the history scope of where you ask (`channels:history`,
+`groups:history`, or `im:history` with `im:write` for `--direct`), and `users:read` to find the bot.
+
 ### Ask an agent at its address
 
 `agent ask` asks an agent one question as yourself: one of yours, or one shared

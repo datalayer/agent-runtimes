@@ -52,6 +52,7 @@ COMMAND_GROUPS: tuple[str, ...] = (
     "agent_runtimes.commands.agent_nodes",
     "agent_runtimes.commands.agentcore",
     "agent_runtimes.commands.benchmarks",
+    "agent_runtimes.commands.channels",
     "agent_runtimes.commands.conformance",
     "agent_runtimes.commands.console",
     "agent_runtimes.commands.envs",
