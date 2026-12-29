@@ -554,6 +554,10 @@ def test_create_asks_nothing_and_answers_the_uid_and_phase(
     # agent by the name given, not as its spec ("Blank").
     assert fakes["datalayer"].agents_made[1]["name"] == "Shop"
     assert fakes["datalayer"].agents_made[0]["name"] != "Shop"
+    # --name names the agent too, before its spec's name: the UI shows the
+    # agent by the name given, not as its spec ("Blank").
+    assert fakes["datalayer"].agents_made[1]["name"] == "Shop"
+    assert fakes["datalayer"].agents_made[0]["name"] != "Shop"
 
 
 def test_create_wait_polls_until_running_and_names_the_agent(

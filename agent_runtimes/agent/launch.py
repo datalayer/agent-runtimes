@@ -1848,8 +1848,12 @@ def make_agent(
     agentspec: Optional[dict[str, Any]] = None,
     label: Optional[str] = None,
     run_as: Optional[str] = None,
+    given_name: Optional[str] = None,
 ) -> str:
     """Make the Agent a launch runs, with its launch choices; its uid.
+
+    ``given_name`` (`agent runtimes create --name`) names the Agent outright,
+    before its spec's name: the agent and its runtime then carry one name.
 
     It runs as (and is billed to) the account ``run_as`` names
     (`agent_runtimes.agents.hosted.run_as`), else the account the CLI bills
@@ -1862,7 +1866,7 @@ def make_agent(
     from agent_runtimes.client.agent_client import AgentRefusedError
 
     made_by, spec = agent_definition(agent_id, agentspec)
-    name = agent_name_of(spec, agent_id, label)
+    name = str(given_name or "").strip() or agent_name_of(spec, agent_id, label)
     tags = [str(t) for t in spec.get("tags") or [] if isinstance(t, str)]
     try:
         entity = run_as_entity(client, run_as) if run_as else None
