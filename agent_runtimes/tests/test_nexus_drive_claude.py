@@ -93,7 +93,9 @@ async def _drive(bridge: Any, cwd: Path, claude: Path, check: Any) -> None:
             await asyncio.wait_for(task, 5.0)
 
 
-def test_claude_code_answers_then_resumes_its_session(claude: Path, tmp_path: Path) -> None:
+def test_claude_code_answers_then_resumes_its_session(
+    claude: Path, tmp_path: Path
+) -> None:
     """The first mention starts a Claude Code session, the next resumes it; no Datalayer variable reaches it."""
     runtime = Session()
 
@@ -158,6 +160,9 @@ def test_a_session_claude_code_cannot_resume_starts_anew(
 def test_workspace_write_accepts_edits() -> None:
     """workspace-write runs Claude Code in acceptEdits; a sandbox not offered is refused."""
     assert "acceptEdits" in driving.claude_command("claude", "workspace-write")
-    assert driving.claude_command("claude", "read-only", "abc")[-2:] == ["--resume", "abc"]
+    assert driving.claude_command("claude", "read-only", "abc")[-2:] == [
+        "--resume",
+        "abc",
+    ]
     with pytest.raises(ValueError):
         driving.claude_command("claude", "danger-full-access")
