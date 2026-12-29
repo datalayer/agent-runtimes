@@ -165,6 +165,10 @@ import { EphemeralSurfaceControl } from '../EphemeralSurfaceControl';
 import { ChatMessageList } from '../messages/ChatMessageList';
 import { SessionPresenceStrip } from './SessionPresenceStrip';
 import {
+  SessionCollaborators,
+  useChatSessionHeader,
+} from './SessionCollaborators';
+import {
   uiSocketWithChannel,
   WEB_CHANNEL,
   type PresentPerson,
@@ -2458,6 +2462,8 @@ function ChatBaseInner({
    * (`portable/sessionPresence`); this page connected from `presenceChannel`.
    */
   const [presentPeople, setPresentPeople] = useState<PresentPerson[]>([]);
+  // Who the session shown is for, as its host says it (`ChatSessionHeaderProvider`): drawn in the title bar.
+  const sessionHeader = useChatSessionHeader(thread?.id);
   const onPresenceChangeRef = useRef(onPresenceChange);
   onPresenceChangeRef.current = onPresenceChange;
   const parkedUiOpsRef = useRef<UiOp[]>([]);
@@ -5585,6 +5591,36 @@ function ChatBaseInner({
     />
   ) : null;
 
+  /*
+    Who the session is for, then what its host offers on it (its Share):
+    first on the bar, pinned, so a narrow chat keeps them in sight.
+  */
+  const sessionHeaderItems: ToolbarItem[] = sessionHeader
+    ? [
+        {
+          key: 'session-collaborators',
+          type: 'custom' as const,
+          pinned: true,
+          render: () => (
+            <SessionCollaborators
+              members={sessionHeader.members}
+              present={presentPeople}
+              loading={sessionHeader.loading}
+            />
+          ),
+        },
+        ...(sessionHeader.actions
+          ? [
+              {
+                key: 'session-header-actions',
+                type: 'custom' as const,
+                pinned: true,
+                render: () => sessionHeader.actions,
+              },
+            ]
+          : []),
+      ]
+    : [];
   // Shared header element. It is rendered either at the top of the chat (when
   // no ephemeral notebook is shown) or INSIDE the chat body column (when the
   // notebook is visible) so the header always follows the chat body across all
@@ -5603,7 +5639,10 @@ function ChatBaseInner({
     headerContent,
     headerLeading,
     headerActions,
-    headerItems,
+    headerItems:
+      sessionHeaderItems.length > 0
+        ? [...sessionHeaderItems, ...(headerItems ?? [])]
+        : headerItems,
     showInformation,
     /*
       A default, so the button does something.

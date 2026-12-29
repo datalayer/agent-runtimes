@@ -68,6 +68,15 @@ export { NotebookToolSurfaces } from './messages/NotebookToolSurfaces';
 export { ChatSidebar, type ChatSidebarProps } from './ChatSidebar';
 export { ChatStandalone } from './ChatStandalone';
 export { ChatBase } from './base/ChatBase';
+// Who the session a chat shows is for, and what its host offers on it: in the title bar.
+export {
+  ChatSessionHeaderProvider,
+  SessionCollaborators,
+  sessionCollaboratorsOf,
+  useChatSessionHeader,
+  type ChatSessionHeader,
+  type SessionMember,
+} from './base/SessionCollaborators';
 // A conversation run as an anonymous visitor (`runAsAnonymous`, `maxTurns`).
 export { ANONYMOUS_WORDS, type ChatAnonymous } from './anonymous/anonymousMode';
 export {
