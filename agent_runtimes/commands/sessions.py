@@ -577,6 +577,31 @@ def agentspec_uid_of(agent: str, token: str) -> str:
     return agentspec_uid_of_runtime_agent(said)
 
 
+def _said_of(face: Any, uid: Any) -> str:
+    """Somebody ai-agents named (`face`), as a chat says them; their uid when nobody knows them."""
+    from agent_runtimes.chat.session_commands import face_said
+
+    return face_said(face) if isinstance(face, dict) else str(uid or "")
+
+
+class NamedPrincipals:
+    """Who a sharing answer names, as its ``names`` (ai-agents: one IAM request and one read of
+    Solr) says them: `name_of` as `People.name_of` is asked, the people the caller knows else.
+    """
+
+    def __init__(self, names: Mapping[str, Any], people: Any = None) -> None:
+        self.names = dict(names or {})
+        self.people = people
+
+    def name_of(self, kind: str, uid: str) -> str:
+        face = self.names.get(uid)
+        if isinstance(face, dict) and (face.get("name") or face.get("handle")):
+            from agent_runtimes.chat.session_commands import face_said
+
+            return face_said(face, kind)
+        return self.people.name_of(kind, uid) if self.people is not None else uid
+
+
 def whose_row(row: Dict[str, Any], agent_uid: str = "") -> Dict[str, Any]:
     """A row of everyone's sessions as `ls --everyone` says it: its address,
     whose it is (``owner_uid``, ``yours``), whether you join it (another
@@ -602,6 +627,8 @@ def whose_row(row: Dict[str, Any], agent_uid: str = "") -> Dict[str, Any]:
             {
                 "shared": True,
                 "shared_by_uid": str(row.get("shared_by_uid") or ""),
+                "shared_by": _said_of(row.get("shared_by"), row.get("shared_by_uid")),
+                "owner": _said_of(row.get("owner"), row.get("owner_uid")),
                 "shared_level": str(row.get("shared_level") or ""),
             }
             if row.get("shared")
@@ -704,10 +731,10 @@ def print_whose_table(rows: List[Dict[str, Any]]) -> None:
     cells = [
         (
             row["address"],
-            "you" if row["yours"] else row["owner_uid"] or "(unsaid)",
+            "you" if row["yours"] else row.get("owner") or row["owner_uid"] or "(unsaid)",
             *(
                 (
-                    row.get("shared_by_uid") or "(unsaid)",
+                    row.get("shared_by") or row.get("shared_by_uid") or "(unsaid)",
                     level_said(row.get("shared_level")),
                 )
                 if shared
@@ -2812,6 +2839,7 @@ def share(
             )
         )
         return
+    people = NamedPrincipals(kept.get("names") or {}, people)
     console.print(
         f"Session {address.upper()} is shared with: {sharing_says(sharing, people)}.",
         markup=False,

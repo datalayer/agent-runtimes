@@ -298,8 +298,8 @@ async def rename_ended_session(token: str, address: str, name: str) -> Dict[str,
 async def shared_sessions(token: str, agent_uid: str = "") -> List[Dict[str, Any]]:
     """The sessions other people shared with the caller, as ai-agents lists
     them (``?shared=only``): the open and paused ones, then the ended ones
-    kept, each with whose it is (``owner_uid``), who shared it
-    (``shared_by_uid``), what it gives them (``shared_level``: ``view`` to
+    kept, each with whose it is (``owner_uid``, named in ``owner``), who shared it
+    (``shared_by_uid``, named in ``shared_by``), what it gives them (``shared_level``: ``view`` to
     read it, ``execute`` to post in it too) and ``joinable``; one agent
     ULID's with ``agent_uid``.
 
@@ -316,7 +316,17 @@ async def shared_sessions(token: str, agent_uid: str = "") -> List[Dict[str, Any
         raise CloudSessionsRefused(
             f"The sessions shared with you could not be read ({response.status_code}): {_detail_of(response)}"
         )
-    return [dict(one) for one in (response.json() or {}).get("sessions") or []]
+    answered = response.json() or {}
+    # Whose each is and who shared it, as ai-agents named them for the whole page.
+    names = answered.get("names") or {}
+    return [
+        {
+            **dict(one),
+            "owner": names.get(str(one.get("owner_uid") or "")),
+            "shared_by": names.get(str(one.get("shared_by_uid") or "")),
+        }
+        for one in answered.get("sessions") or []
+    ]
 
 
 async def ended_sessions(token: str, agent_uid: str = "") -> List[Dict[str, Any]]:
