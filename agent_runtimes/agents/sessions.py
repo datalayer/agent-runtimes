@@ -2182,7 +2182,7 @@ class LiveSession:
     def presence_role(self, caller: Caller) -> str:
         """The role a caller is present with in the session
         (`sessions.presence`): ``owner`` for the agent's owner — the machine
-        itself, an owner who joined it, the account the agent runs for —
+        itself, an owner who joined it, the account the agent runs as —
         ``collaborator`` for anybody else (somebody it is shared with, a
         person's own session of another account's agent, a channel's
         writer). The ui socket says an opener's role from the platform's own

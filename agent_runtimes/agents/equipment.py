@@ -12,7 +12,7 @@ off, why:
   secrets it needs are not set up on this runtime;
 - a **skill** is ``active``, or ``not_activated``: optional or under an
   any-of rule, and what it needs is not set up. An active skill that acts
-  with the runtime's identity (who it runs for, its mailer, its owner's
+  with the runtime's identity (who it runs as, its mailer, its owner's
   publications: ``routes.owner``) is ``ready`` only while the runtime holds
   that identity, and says why when it does not.
 

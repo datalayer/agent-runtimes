@@ -1115,7 +1115,7 @@ SKILL_ROUTES: Tuple[Tuple[frozenset, "re.Pattern[str]"], ...] = (
         frozenset({"GET", "POST", "DELETE"}),
         re.compile(r"^/api/v1/runtime-agents/[^/]+/memory(/search|/[^/]+)?/?$"),
     ),
-    # Who the runtime runs for, and its agent's events (`whoami`, `events`).
+    # Who the runtime runs as, and its agent's events (`whoami`, `events`).
     (frozenset({"GET"}), re.compile(r"^/api/v1/owner/?$")),
     (
         frozenset({"GET", "POST", "PATCH"}),

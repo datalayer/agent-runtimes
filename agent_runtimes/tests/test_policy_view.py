@@ -24,7 +24,7 @@ from agent_runtimes.commands import policy_view
 from agent_runtimes.commands.policy_view import (
     ASKS,
     OWN,
-    RUNS_FOR,
+    RUNS_AS,
     PolicyRefused,
     Readers,
     chain_of,
@@ -149,12 +149,10 @@ def plain(draw: Any, *args: Any, **kwargs: Any) -> str:
 # --- the layers ----------------------------------------------------------------------
 
 
-def test_the_chain_follows_the_account_it_runs_for_never_who_it_is_shared_with() -> (
-    None
-):
+def test_the_chain_follows_the_account_it_runs_as_never_who_it_is_shared_with() -> None:
     chain = chain_of(ORG_AGENT, PEOPLE)
     assert [(one["scope"], one["subject"], one["why"]) for one in chain] == [
-        ("organization", ORG, RUNS_FOR),
+        ("organization", ORG, RUNS_AS),
         # Whoever asks: their teams of that organization, then their own layer.
         ("team", TEAM, ASKS),
         ("personal", ME, ASKS),
@@ -178,8 +176,8 @@ def test_a_teams_agent_follows_its_organization_then_the_team() -> None:
         },
     }
     assert [(one["scope"], one["why"]) for one in chain_of(agent, PEOPLE)] == [
-        ("organization", RUNS_FOR),
-        ("team", RUNS_FOR),
+        ("organization", RUNS_AS),
+        ("team", RUNS_AS),
         ("personal", ASKS),
         ("agent", OWN),
     ]
@@ -194,10 +192,10 @@ def test_a_teams_agent_follows_its_organization_then_the_team() -> None:
 def test_a_persons_agent_follows_their_own_layer_once() -> None:
     agent = {"uid": AGENT, "launch": {"billing_entity": {"type": "user", "uid": ME}}}
     assert [(one["scope"], one["why"]) for one in chain_of(agent, PEOPLE)] == [
-        ("personal", RUNS_FOR),
+        ("personal", RUNS_AS),
         ("agent", OWN),
     ]
-    with pytest.raises(PolicyRefused, match="names nobody it runs for"):
+    with pytest.raises(PolicyRefused, match="names nobody it runs as"):
         chain_of({"uid": AGENT}, PEOPLE)
 
 
@@ -235,7 +233,7 @@ def test_each_tool_is_decided_by_the_layers_the_allowed_first() -> None:
     ]
     assert view["counts"] == {"allow": 1, "ask": 3, "deny": 1}
     assert view["session"] == SESSION
-    assert view["runsFor"]["says"] == "@acme (organization)"
+    assert view["runsAs"]["says"] == "@acme (organization)"
 
 
 def test_skills_guards_rules_and_limits_are_said_with_their_level() -> None:
@@ -293,7 +291,7 @@ def test_a_policy_is_drawn_plain_when_piped() -> None:
     said = plain(draw_policy, policy_of(AGENT, session=SESSION, read=stubs()))
     lines = said.splitlines()
     assert lines[0] == f"Policy of Accountant ({AGENT})"
-    assert "Runs for: @acme (organization)" in lines
+    assert "Runs as: @acme (organization)" in lines
     assert "You: its owner" in lines
     assert f"Session: {SESSION}" in lines
     assert "Layers (4), outermost first; each only narrows" in lines
@@ -431,7 +429,7 @@ def test_permissions_tools_for_an_agent_are_its_tools_alone(datalayer: None) -> 
         command.app, ["tools", "--agent", AGENT, "--server", "odoo"]
     )
     assert drawn.exit_code == 0, drawn.output
-    assert "The agent Accountant runs for @acme (organization)." in drawn.output
+    assert "The agent Accountant runs as @acme (organization)." in drawn.output
     assert "odoo: 2 tools (0 allow, 1 ask, 1 deny)" in drawn.output
     assert "Layers (" not in drawn.output and "search_gmail" not in drawn.output
     assert "odoo_search_records" in drawn.output

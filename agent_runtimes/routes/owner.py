@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Who this runtime runs for, asked by a skill on the pod's loopback.
+"""Who this runtime runs as, asked by a skill on the pod's loopback.
 
 A Datalayer skill that needs the platform identity — who the person is, the
 agent's events — reads no ``DATALAYER_API_KEY`` from the sandbox's
@@ -10,7 +10,7 @@ it, and a pool runtime handed to a hosted page or kept by the keeper is given
 no key at all. So the skill asks the runtime beside it, as the memory, mail
 and Library skills do, and the runtime answers with the identity it holds:
 
-- ``GET /api/v1/owner`` — the account the runtime runs for: handle, name,
+- ``GET /api/v1/owner`` — the account the runtime runs as: handle, name,
   email, roles and avatar (what the ``datalayer-whoami`` skill prints);
 - ``POST|GET /api/v1/owner/events`` and ``GET|PATCH
   /api/v1/owner/events/{event_id}`` — the agent's events on Datalayer (the
@@ -67,7 +67,7 @@ router = APIRouter(prefix="/owner", tags=["owner"])
 
 #: Said when the runtime holds no identity to answer with.
 NOBODY = (
-    "This runtime runs for nobody: it holds no identity of a Datalayer account. "
+    "This runtime runs as nobody: it holds no identity of a Datalayer account. "
     "Sign in and start it from your account."
 )
 
@@ -78,7 +78,7 @@ EXPIRED = (
 )
 
 #: The skills that need the runtime's identity, and which one each needs:
-#: ``identity`` (who it runs for — :func:`runs_for`), ``mail`` (the social
+#: ``identity`` (who it runs as — :func:`runs_as`), ``mail`` (the social
 #: token the mailer is asked with) or ``owner`` (the owner's own token, which a
 #: publication is made with). No person sets a variable for any of them.
 IDENTITY_SKILLS = {
@@ -159,7 +159,7 @@ def _agents_whose_code_runs() -> set[str]:
     return {agent for agent in code_runs() if agent}
 
 
-def runs_for(agent_id: str = "", *, acting: bool = False) -> Identity:
+def runs_as(agent_id: str = "", *, acting: bool = False) -> Identity:
     """The identity this runtime acts with for the caller, or :class:`IdentityRefused`.
 
     A person's runtime holds one identity, its person's: nothing the caller
@@ -167,7 +167,7 @@ def runs_for(agent_id: str = "", *, acting: bool = False) -> Identity:
     of the one agent whose code is running: never one the caller names
     (``agent_id`` naming another of the runtime's agents is refused), never a
     guess among several running at once. With no code running it says, of the
-    only deployment it serves, who it runs for; it acts (``acting``: the
+    only deployment it serves, who it runs as; it acts (``acting``: the
     events) for nobody then.
     """
     from agent_runtimes.agents.principal import (
@@ -213,7 +213,7 @@ def runs_for(agent_id: str = "", *, acting: bool = False) -> Identity:
         deployments = deployments_served()
         if len(deployments) > 1:
             raise IdentityRefused(
-                "Several agents run on this runtime: who it runs for is "
+                "Several agents run on this runtime: who it runs as is "
                 "said to the code of one of them, while it runs.",
                 409,
             )
@@ -230,7 +230,7 @@ def runs_for(agent_id: str = "", *, acting: bool = False) -> Identity:
 #: Said of the mail on a runtime that serves an agent.
 NO_MAIL_HERE = (
     "This runtime serves an agent: it mails nobody. A mail to the person "
-    "an agent runs for is sent from a runtime they started from their account."
+    "an agent runs as is sent from a runtime they started from their account."
 )
 
 #: Said of a publication where the person asking is not the owner.
@@ -327,7 +327,7 @@ def _held_identity(agent_id: str = "") -> None:
     from agent_runtimes.models.models import agentspec_instance_of
 
     if not _serves_deployments():
-        runs_for()
+        runs_as()
         return
     if agent_id:
         # A named agent's own deployment, never another's: one that serves
@@ -343,7 +343,7 @@ def _held_identity(agent_id: str = "") -> None:
 
 
 def sandbox_may_ask(method: str, path: str) -> bool:
-    """Whether a loopback call is a skill asking who the runtime runs for, or for its events.
+    """Whether a loopback call is a skill asking who the runtime runs as, or for its events.
 
     On a runtime held to its agent's own routes
     (`agents.own_routes.OwnRoutesOnly`): the identity at any time — it is the
@@ -380,14 +380,14 @@ def _local(request: Request) -> None:
     from agent_runtimes.agents.callers import refuse_unless_a_skill
 
     refuse_unless_a_skill(
-        request, "Only a skill in this runtime's pod asks who it runs for."
+        request, "Only a skill in this runtime's pod asks who it runs as."
     )
 
 
 def _identity(agent_id: str = "", *, acting: bool = False) -> Identity:
     """The runtime's identity, or its refusal as an HTTP answer."""
     try:
-        return runs_for(agent_id, acting=acting)
+        return runs_as(agent_id, acting=acting)
     except IdentityRefused as refused:
         raise HTTPException(
             status_code=refused.status_code, detail=str(refused)
@@ -488,11 +488,11 @@ def _public_face(face: dict[str, Any], uid: str) -> dict[str, Any]:
 
 
 @router.get("")
-async def who_it_runs_for(
+async def who_it_runs_as(
     request: Request,
     agent: str = Query("", description="Which of the runtime's agents asks."),
 ) -> dict[str, Any]:
-    """The Datalayer account this runtime runs for, as the whoami skill prints it."""
+    """The Datalayer account this runtime runs as, as the whoami skill prints it."""
     _local(request)
     identity = _identity(agent.strip())
     iam = _service("iam_url", "IAM")
@@ -592,7 +592,7 @@ async def _events(
     """One call to the agent's events at ai-agents, with the runtime's identity.
 
     The address is checked before any identity is read, and the identity is
-    never the caller's choice (:func:`runs_for`): the agent the events are
+    never the caller's choice (:func:`runs_as`): the agent the events are
     filed under is a name in the address, nothing more.
     """
     agent = _runtime_agent(agent_id)

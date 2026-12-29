@@ -1826,6 +1826,19 @@ def agent_name_of(spec: dict[str, Any], agent_id: str, label: Optional[str]) -> 
     return str(spec.get("name") or label or agent_id).strip()
 
 
+def run_as_entity(client: Any, said: str) -> dict[str, Any]:
+    """The billing entity ``--run-as`` names (`agent_runtimes.agents.hosted.run_as`),
+    the caller's memberships read from IAM once. `HostedRefused` in a sentence."""
+    import httpx
+
+    from agent_runtimes.agents.hosted import read_people, run_as
+
+    with httpx.Client(
+        timeout=20.0, headers={"Authorization": f"Bearer {client._get_api_key()}"}
+    ) as http:
+        return run_as(said, read_people(http, client.urls.iam_url))
+
+
 def make_agent(
     client: Any,
     agent_id: str,
@@ -1833,17 +1846,27 @@ def make_agent(
     max_credits: float,
     agentspec: Optional[dict[str, Any]] = None,
     label: Optional[str] = None,
+    run_as: Optional[str] = None,
 ) -> str:
-    """Make the Agent a launch runs, with its launch choices (billed to the
-    account the CLI bills, `AgentClient.billing_entity`, at most ``max_credits`` a launch, on Datalayer, no
-    mounts); its uid. Refused in the server's sentence (`CloudRefused`): a
-    limit reached, a choice refused. Nothing is launched without one.
+    """Make the Agent a launch runs, with its launch choices; its uid.
+
+    It runs as (and is billed to) the account ``run_as`` names
+    (`agent_runtimes.agents.hosted.run_as`), else the account the CLI bills
+    (`AgentClient.billing_entity`); at most ``max_credits`` a launch, on
+    Datalayer, no mounts. Refused in a sentence (`CloudRefused`): a limit
+    reached, a choice refused, an account the caller is no member of. Nothing
+    is launched without one.
     """
+    from agent_runtimes.agents.hosted import HostedRefused
     from agent_runtimes.client.agent_client import AgentRefusedError
 
     made_by, spec = agent_definition(agent_id, agentspec)
     name = agent_name_of(spec, agent_id, label)
     tags = [str(t) for t in spec.get("tags") or [] if isinstance(t, str)]
+    try:
+        entity = run_as_entity(client, run_as) if run_as else None
+    except HostedRefused as refused:
+        raise CloudRefused(str(refused)) from None
     try:
         agent = client.create_agent(
             made_by=made_by,
@@ -1852,6 +1875,7 @@ def make_agent(
             tags=tags,
             spec=spec,
             max_credits=max_credits,
+            **({"billing_entity": entity} if entity else {}),
         )
     except AgentRefusedError as refused:
         raise CloudRefused(
@@ -1889,6 +1913,7 @@ def launch_cloud(
     agentspec: Optional[dict[str, Any]] = None,
     agent_setup: Optional[dict[str, Any]] = None,
     pick_agent: Optional[Callable[[], str]] = None,
+    run_as: Optional[str] = None,
 ) -> CloudLaunch:
     """Launch a cloud runtime for an agent, or go back to one, and the relay that reaches it.
 
@@ -1918,6 +1943,11 @@ def launch_cloud(
     asking = interactive() if can_ask is None else can_ask
     client, token = make_client()
     offer = offer or read_offer(client)
+    if runtime and run_as:
+        raise CloudRefused(
+            f"--run-as is whom a new agent runs as: {runtime} runs already "
+            "(`agent run-as <agent> <account>` moves an agent of yours)."
+        )
     if runtime:
         named = find_running(offer, runtime)
         if runtime_phases(client).get(str(named.runtime_name).lower()) == "paused":
@@ -1943,7 +1973,8 @@ def launch_cloud(
     )
     started = None
     draft: Optional[DraftPick] = None
-    if reconnect and not agentspec:
+    # `--run-as` asks for a new agent of that account: no running one is offered.
+    if reconnect and not agentspec and not run_as:
         phases: dict[str, str] = {}
         sessions: list[dict[str, Any]] = []
         bare = asking and pick_agent is not None and not agent_id
@@ -2089,6 +2120,7 @@ def launch_cloud(
             max_credits=credits_for(chosen, reserved),
             agentspec=agentspec,
             label=label,
+            run_as=run_as,
         )
         status(f"Agent {name} created; starting it…")
     try:

@@ -836,7 +836,7 @@ export function Chat({
   );
   const menuDrawn = Boolean(sessionActions && reactor);
   // The agent's own UI and its components' (`agentUiIdsOf`), by id.
-  // The servers the runtime runs for it (starting, started or failed to
+  // The servers the runtime starts for it (starting, started or failed to
   // start: in use); one removed takes its UI with it.
   const runningKey = mcpStatusData?.initialized
     ? (mcpStatusData.servers ?? [])

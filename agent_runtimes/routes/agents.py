@@ -290,7 +290,7 @@ def _left_out(declared: DeclaredSecrets) -> Any:
 def _kernel_refused(
     declared: DeclaredSecrets, available: Callable[[str], bool], who: str
 ) -> list[str]:
-    """Why what needs an owner's secret in the sandbox does not run for a visitor."""
+    """Why what needs an owner's secret in the sandbox is not run on behalf of a visitor."""
     from agent_runtimes.agents.principal import kernel_holds_owner_secrets
 
     if kernel_holds_owner_secrets():

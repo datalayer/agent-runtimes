@@ -240,7 +240,7 @@ def test_a_shared_session_the_agent_refuses_them_is_not_posted_in(
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
     """Shared with her, but ai-agents does not let her in (the agent is not
-    running for her, or has spent its limit): its sentence, nothing posted."""
+    running on her behalf, or has spent its limit): its sentence, nothing posted."""
     refusal = "Notes has spent its limit for today: try again tomorrow."
 
     async def refuses(

@@ -174,7 +174,7 @@ async def oauth_token(
     """Return a third party's access token for the person the run acts for."""
     if _a_visitor_s():
         raise IdentityRefused(
-            f"A visitor grants no access to {provider}: this tool runs for a signed-in person."
+            f"A visitor grants no access to {provider}: this tool works for a signed-in person only."
         )
     chosen = identity if identity is not None else active_provider()
     told = _CONTEXT.get() if context is None else context

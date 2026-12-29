@@ -3,8 +3,8 @@
 
 """Slash command: /policy - The policy in force for this agent and session.
 
-``/policy`` says who the agent runs for, the layers that decide (the account
-it runs for, whoever asks, the agent's own), the skills withheld, the guards
+``/policy`` says who the agent runs as, the layers that decide (the account
+it runs as, whoever asks, the agent's own), the skills withheld, the guards
 required or disabled, the agent's own rules, the limits, and the gateway's
 tools, a table a server: each tool with its class, its decision (allow, ask
 or deny), the layer that decided and whether its definition changed since it
@@ -22,7 +22,7 @@ names that hold the word.
 Read on Datalayer with the person's sign-in
 (:mod:`agent_runtimes.commands.policy_view`), never on the runtime: the same
 view as ``agent permissions policy <agent>``. Policy follows the account an
-agent runs for; whoever it is shared with is said by ``/collaborators``.
+agent runs as; whoever it is shared with is said by ``/collaborators``.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ if TYPE_CHECKING:
 NAME = "policy"
 ALIASES: list[str] = []
 DESCRIPTION = (
-    "The policy in force: who the agent runs for, its layers, skills, guards, rules "
+    "The policy in force: who the agent runs as, its layers, skills, guards, rules "
     "and the gateway tools allowed or asked about; `/policy tools <server>` narrows"
 )
 SHORTCUT = None

@@ -11,7 +11,7 @@ with your credentials and says each, with the level that said it; with
 ``--harness``, what applies to an agent on a coding-agent harness through
 the Shield's proxy, and what of that harness's steps the Shield does not see;
 with ``--agent``, what applies to one agent: the layers of the one entity it
-runs for, then its own, and the Shield's documents in force for it.
+runs as, then its own, and the Shield's documents in force for it.
 
 They also say, tool by tool, what the Datalayer MCP gateway does with a call:
 ``tools`` lists every tool you reach there with its server, its class and
@@ -643,7 +643,7 @@ def _agent_tools(agent: str, server: str, as_json: bool, denied: bool = False) -
             json.dumps(
                 {
                     "agent": view["agent"],
-                    "runsFor": view["runsFor"],
+                    "runsAs": view["runsAs"],
                     "tools": kept,
                     "counts": counts_of(kept),
                     "decided": view["decided"],
@@ -654,8 +654,8 @@ def _agent_tools(agent: str, server: str, as_json: bool, denied: bool = False) -
         return
     out = _out()
     out.print(
-        f"The agent {view['agent']['name'] or view['agent']['uid']} runs for "
-        f"{view['runsFor']['says']}.",
+        f"The agent {view['agent']['name'] or view['agent']['uid']} runs as "
+        f"{view['runsAs']['says']}.",
         markup=False,
         highlight=False,
     )
@@ -687,7 +687,7 @@ def policy(
         False, "--json", help="The policy as JSON, every tool in it."
     ),
 ) -> None:
-    """Show what governs an agent: who it runs for, its layers, skills, guards, rules, tools."""
+    """Show what governs an agent: who it runs as, its layers, skills, guards, rules, tools."""
     from agent_runtimes.commands.policy_view import (
         MORE_ON_THE_COMMAND_LINE,
         SECTIONS,

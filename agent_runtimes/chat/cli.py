@@ -1337,6 +1337,7 @@ def _launch_on_datalayer(
     pick_agent: Optional[Callable[[], str]] = None,
     output: Optional[str] = None,
     offered: bool = False,
+    run_as: Optional[str] = None,
 ) -> Any:
     """A cloud runtime for the agent, or None to run it on this machine instead.
 
@@ -1408,6 +1409,7 @@ def _launch_on_datalayer(
                 runtime=runtime,
                 offer=offer,
                 pick_agent=pick_agent,
+                run_as=run_as,
                 # Each step pulses while it is under way, as the wait for an
                 # answer does, and is checked once done (`chat.activity`).
                 status=activity.step,
@@ -1536,6 +1538,7 @@ def run_prompts(
     agent_setup: Optional[dict] = None,
     resume: Optional[str] = None,
     output: Optional[str] = None,
+    run_as: Optional[str] = None,
 ) -> int:
     """``agent --prompt``: launch the agent, run each line in one session, pause it.
 
@@ -1619,6 +1622,13 @@ def run_prompts(
         except ValueError as error:
             _say(str(error))
             return 2
+        if run_as and (where != CLOUD or runtime or resume):
+            _say(
+                "--run-as is whom a new agent on Datalayer runs as: not for a local "
+                "agent, a runtime or a session gone back to (`agent run-as <agent> "
+                "<account>` moves an agent of yours)."
+            )
+            return 2
         if where == CLOUD:
             try:
                 cloud_launch = launch_cloud(
@@ -1627,6 +1637,7 @@ def run_prompts(
                     minutes=minutes,
                     runtime=runtime,
                     can_ask=False,
+                    run_as=run_as,
                     status=_say,
                     note=_say,
                     agent_setup=agent_setup,
@@ -1794,6 +1805,15 @@ def main_callback(
         help=(
             "The Datalayer environment of a new cloud runtime, without asking "
             "(with --cloud; default: the first that can launch an agent)."
+        ),
+    ),
+    run_as: Optional[str] = typer.Option(
+        None,
+        "--run-as",
+        metavar="ACCOUNT",
+        help=(
+            "The account a new agent on Datalayer runs as and is billed to: @me (the default), "
+            "or an organization's or a team's handle you are a member of, whose policies then apply."
         ),
     ),
     minutes: Optional[int] = typer.Option(
@@ -2029,6 +2049,7 @@ def main_callback(
                 agent_setup=_agent_setup(without_mcp_servers, without_skills),
                 resume=resumed,
                 output=output,
+                run_as=run_as,
             )
         )
     if without_mcp_servers or without_skills:
@@ -2172,6 +2193,13 @@ def main_callback(
             runtime, agent_id = reached, None
 
     where = _choose_where_at_start(local=local, cloud=cloud)
+    if run_as and (where != CLOUD or resume_uid or runtime):
+        raise typer.BadParameter(
+            "--run-as is whom a new agent on Datalayer runs as: not for a local "
+            "agent, a runtime or a session gone back to (`agent run-as <agent> "
+            "<account>` moves an agent of yours).",
+            param_hint="--run-as",
+        )
     pick_agent: Optional[Callable[[], str]] = None
     if agent_id is None and not runtime and paused is None:
         if where == CLOUD:
@@ -2194,6 +2222,7 @@ def main_callback(
             pick_agent=pick_agent,
             output=output,
             offered=offered,
+            run_as=run_as,
         )
         if cloud_launch is None:
             where = "local"

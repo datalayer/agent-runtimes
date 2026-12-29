@@ -228,7 +228,7 @@ async def send_event(
     """Send one event, now: whether ai-agents took it. A failure is one
     warning, never an exception. Nothing is sent, and ``False`` answered,
     on a runtime with no platform URL. ``deployment_uid`` names the
-    deployment the session runs for, when it runs for one: without a
+    deployment the session is of, when it is of one: without a
     bearer, the event is sent as its principal (`_destination`).
 
     Raises

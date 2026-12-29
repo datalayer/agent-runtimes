@@ -228,7 +228,7 @@ def _cells(printed: str) -> list[list[str]]:
     ]
 
 
-def test_agent_list_prints_uid_name_phase_engine_and_who_it_runs_for(
+def test_agent_list_prints_uid_name_phase_engine_and_who_it_runs_as(
     lister: Any,
 ) -> None:
     fake = lister(_Lister([AGENT]))
@@ -242,7 +242,7 @@ def test_agent_list_prints_uid_name_phase_engine_and_who_it_runs_for(
         "Phase",
         "Access",
         "Engine",
-        "Runs for",
+        "Runs as",
         "Address",
         "Shared with",
     ]

@@ -315,6 +315,15 @@ def main_callback(
             "(default: the first that can launch an agent, ai-agents-env)."
         ),
     ),
+    run_as: str | None = typer.Option(
+        None,
+        "--run-as",
+        metavar="ACCOUNT",
+        help=(
+            "The account a new agent on Datalayer runs as and is billed to: @me (the default), "
+            "or an organization's or a team's handle you are a member of."
+        ),
+    ),
     minutes: int | None = typer.Option(
         None,
         "--minutes",
@@ -513,6 +522,8 @@ def main_callback(
             chat_args.extend(["--resume", resume])
         if environment:
             chat_args.extend(["--env", environment])
+        if run_as:
+            chat_args.extend(["--run-as", run_as])
         if minutes is not None:
             chat_args.extend(["--minutes", str(minutes)])
         if keep:
@@ -584,6 +595,7 @@ _agent_list = import_module("agent_runtimes.commands.agent_list")
 app.command("ls")(_agent_list.list_agents_command)
 app.command("get")(_agent_list.get_agent_command)
 app.command("share")(_agent_list.share_command)
+app.command("run-as")(_agent_list.run_as_command)
 app.command("rm")(_agent_list.remove_agents_command)
 app.command("limits")(_agent_list.limits_command)
 

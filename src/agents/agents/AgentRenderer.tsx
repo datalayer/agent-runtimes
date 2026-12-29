@@ -466,7 +466,7 @@ export function agentPreset(
      */
     kept?: { visitor: boolean };
     /**
-     * Run for an anonymous visitor (`datalayerVisitors`), deployed or not:
+     * Run on behalf of an anonymous visitor (`datalayerVisitors`), deployed or not:
      * its UI that needs no connection, and what needs one locked in the
      * title bar. Unsaid, `kept.visitor`.
      */

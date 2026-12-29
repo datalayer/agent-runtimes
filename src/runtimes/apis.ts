@@ -74,12 +74,12 @@ export interface IRuntimeOptions {
    */
   agentspec?: Record<string, unknown>;
   /**
-   * The agent the runtime runs for: written on its
+   * The agent the runtime serves: written on its
    * reservation, so its running time is counted per agent.
    */
   agentspecUid?: string;
   /**
-   * The deployment of that agent it runs for. A deployment is always
+   * The deployment of that agent it serves. A deployment is always
    * of an agent: one named without `agentspecUid` is refused.
    */
   deploymentUid?: string;

@@ -346,7 +346,7 @@ export function hostPlugin(
 }
 
 /**
- * What goes with every run for the host's user: the token the
+ * What goes with every run on behalf of the host's user: the token the
  * host's server signed, as `forwardedProps.agent.user_token`, for an
  * agent that says `user: signed` — read at each run, so that the
  * newest is sent; nothing when the page gives none, and the runtime refuses

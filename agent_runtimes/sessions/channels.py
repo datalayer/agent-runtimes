@@ -23,7 +23,7 @@ What such a caller does, and all it does:
   of its own asks, with nothing of the opener's memory read or written
   (`agents.sessions.LiveSession.joined_by`, shared);
 - in the name of the deployment's principal, inside the rules of the
-  account the agent runs for: where the message was written changes none.
+  account the agent runs as: where the message was written changes none.
 
 Each message it posts says who wrote it and where, as ``metadata["author"]``
 (`channel_author`)::

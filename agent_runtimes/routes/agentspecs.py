@@ -120,7 +120,7 @@ class ConfigureAppRequest(BaseModel):
     organization_uid: Optional[str] = Field(
         None,
         description=(
-            "The organization it runs for: the plugins it has turned off are read "
+            "The organization it runs as: the plugins it has turned off are read "
             "from IAM (C-12), and its contexts, which the agent keeps to (U-31)"
         ),
     )

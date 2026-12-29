@@ -21,7 +21,7 @@ Read from IAM for the account the runtime runs under
 (``GET /api/iam/v1/mcp-policies/agent-permissions/accounts/{account_uid}``),
 or, on a runtime launched for an Agent (``DATALAYER_AGENT_UID``), for that
 agent (``GET /api/iam/v1/mcp-policies/agent-permissions/agents/{agent_uid}``:
-the layers of the one entity it runs for, then its own, the innermost, which
+the layers of the one entity it runs as, then its own, the innermost, which
 only narrows; a refusal there is never a reason to read the account's),
 with the runtime's credential, at each agent's creation and again at each
 session's start, so a running (always-on) agent takes a changed rule at its

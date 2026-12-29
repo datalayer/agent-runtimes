@@ -877,7 +877,7 @@ async def test_posting_is_off_it_never_reaches_the_books_and_names_nobody_else()
     ),
 )
 @pytest.mark.asyncio
-async def test_the_same_draft_runs_for_sarah_and_waits_for_leo() -> None:
+async def test_the_same_draft_runs_as_sarah_and_waits_for_leo() -> None:
     """An authorizer that lets Sarah write and not Leo tells them apart, given who asks."""
     asked_about: List[str] = []
 

@@ -771,19 +771,19 @@ each skill its `optional_env_vars`, its `any_of_env_vars`, which are set
 (`set_env_vars`, by name) and whether it is `ready`.
 
 **A skill that acts as the account asks the runtime, not the sandbox.** Four
-skills act as the Datalayer account their agent runs for: `datalayer-whoami`
+skills act as the Datalayer account their agent runs as: `datalayer-whoami`
 (who the person is), `events` (the agent's events), `datalayer-email` (a mail
 to the person) and `datalayer-library-publish` (a publication in the Library).
 None reads a key from the sandbox, which holds none: each script calls the
 runtime on the pod's loopback, and the runtime acts with the identity it
-holds. `GET /api/v1/owner` answers the account the runtime runs for (handle,
+holds. `GET /api/v1/owner` answers the account the runtime runs as (handle,
 name, email, roles, avatar), and `/api/v1/owner/events` creates, lists, reads
 and changes the agent's events at ai-agents; the mail and the publication
 have their own routes. A runtime a person started from their account answers
 with their profile. A runtime that serves an agent acts as the
 agent's principal, never as whoever launched it, and says its owner's
 public face alone: handle, name and avatar, no email, no roles. A
-runtime started with no account runs for nobody and says so in
+runtime started with no account runs as nobody and says so in
 a sentence. Only the pod's loopback is answered, no redirect is followed with
 the identity, and on a runtime that serves an agent the events are
 reached only while code the agent was let run is running.

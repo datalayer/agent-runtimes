@@ -8,7 +8,7 @@ A tree, read from what the web lists:
 - **Agents**: your own agents (`agent ls`: the Operator's Agent objects you
   own, never a demo), running, paused, draft or failed: what the Studio's
   agents page lists. An agent's line says its state and where it runs:
-  personal, a team or an organization, who the agent runs for and is billed
+  personal, a team or an organization, who the agent runs as and is billed
   to (its ``launch.billing_entity``). It is a heading, never picked.
 - **Sessions**, under their agent: the open and paused sessions the Operator
   holds for you (`cloud_sessions.live_sessions`, what the home's Sessions
@@ -154,7 +154,7 @@ class StartSession:
     yours: bool
     held_by: str
     """The uid of the person whose session it is."""
-    runs_for: str
+    runs_as: str
     """Where its agent runs, in words: ``personal``, ``team <handle>``, ``organization <handle>``."""
     runtime: str = ""
     """The runtime it runs on (lowercase uid), ``""`` when it names none."""
@@ -172,7 +172,7 @@ class StartAgent:
     """``running``, ``paused``, ``draft`` or ``failed`` (`STATE_OF_PHASE`)."""
     phase: str
     """The Operator's phase: ``starting``, ``pausing``… are said as they are."""
-    runs_for: str
+    runs_as: str
     runtime: str = ""
     """Its runtime (lowercase uid), ``""`` when it has none."""
     reason: str = ""
@@ -211,7 +211,7 @@ class GoOnWith(Exception):
 # --- words ------------------------------------------------------------------------
 
 
-def runs_for_said(entity: Mapping[str, Any], me: str = "") -> str:
+def runs_as_said(entity: Mapping[str, Any], me: str = "") -> str:
     """Where an agent runs, in a few words: ``personal``, ``team <handle>``,
     ``organization <handle>``; a person's other than yours names its handle.
     """
@@ -347,7 +347,7 @@ def start_lists_of(
             or _moment(session.get("started_at")),
             yours=yours,
             held_by=held_by,
-            runs_for=runs_for_said(entity, me) if entity else "—",
+            runs_as=runs_as_said(entity, me) if entity else "—",
             runtime=runtime,
             runs_on=str(runs_on.get("kind") or ""),
         )
@@ -384,7 +384,7 @@ def start_lists_of(
                 name=str(agent.get("name") or "") or "An agent",
                 state=STATE_OF_PHASE.get(phase, phase),
                 phase=phase,
-                runs_for=runs_for_said(entity, me) if entity else "—",
+                runs_as=runs_as_said(entity, me) if entity else "—",
                 runtime=_runtime_of(agent),
                 reason=" ".join(str(agent.get("reason") or "").split()),
                 address=(addresses or {}).get(str(agent.get("uid") or "").upper(), ""),
@@ -740,7 +740,7 @@ def start_choices_of(
                     ),
                     ("bold", name),
                 ],
-                f"{word} · {agent_row.runs_for}",
+                f"{word} · {agent_row.runs_as}",
             )
         )
         sessions_under(by_agent.get(agent_row.uid, []), closes=False)
@@ -765,7 +765,7 @@ def start_choices_of(
                 "agent",
                 "",
                 [(DIM, "· "), ("bold", sessions[0].agent or "An agent")],
-                f"{NOT_YOURS} · {sessions[0].runs_for}",
+                f"{NOT_YOURS} · {sessions[0].runs_as}",
             )
         )
         sessions_under(sessions, closes=True)
@@ -939,7 +939,7 @@ __all__ = [
     "collaborators_sessions",
     "phases_of",
     "read_start_lists",
-    "runs_for_said",
+    "runs_as_said",
     "session_action",
     "start_choices_of",
     "more_sessions_said",

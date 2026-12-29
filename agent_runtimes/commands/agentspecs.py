@@ -1944,12 +1944,12 @@ def apps_deploy(
     slug: str = typer.Option(
         None, "--slug", help="Its address, /agents/<slug>, on a first deploy."
     ),
-    run_for: str = typer.Option(
+    run_as: str = typer.Option(
         None,
-        "--run-for",
-        metavar="me|team:NAME|organization:NAME",
-        help="Who a new agent runs for and is billed to, by uid or handle: that team's or "
-        "organization's policies then apply. Chosen when it is made, never changed.",
+        "--run-as",
+        metavar="ACCOUNT",
+        help="The account a new agent runs as and is billed to: @me, or an organization's or a "
+        "team's handle you are a member of, whose policies then apply. `agent run-as` moves it later.",
     ),
     name: str = typer.Option(
         None, "--name", help="A new agent's name; its spec's unsaid."
@@ -2010,7 +2010,7 @@ def apps_deploy(
 
     The deployment the Studio's Deploy tab shows: deploying another version
     moves it, and deploying a paused one resumes it. Given a file, or a
-    catalogue agentspec, a new agent is made first, running for who --run-for
+    catalogue agentspec, a new agent is made first, run as the account --run-as
     names. With --visibility, --always-on, --spend-limit, --addresses, --a2a
     or --visitors, the deployment is then changed as the Deploy tab would change
     it. It is private until it is shared (agent share). Prints where it is.
@@ -2055,7 +2055,7 @@ def apps_deploy(
             deployments,
             agent,
             slug=slug,
-            run_for=run_for,
+            run_as=run_as,
             name=name,
             max_credits=max_credits or spend_limit,
         )
@@ -2111,7 +2111,7 @@ def apps_deploy(
                     "version": deployment.version,
                     "slug": deployment.slug,
                     "url": f"{origin}{deployment_path(deployment.slug)}",
-                    "runs_for": entity,
+                    "runs_as": entity,
                     "sharing": view.get("sharing") or {},
                     "always_on": bool(now_on.get("always_on")),
                     "state": str(record.get("state") or "off"),
@@ -2131,7 +2131,7 @@ def apps_deploy(
     }[done]
     console.print(f"[green]✓[/green] {said} version {deployment.version}.")
     console.print(
-        f"  Agent {uid}, runs for {entity_says(entity)}.",
+        f"  Agent {uid}, runs as {entity_says(entity)}.",
         markup=False,
         highlight=False,
     )
@@ -2176,14 +2176,14 @@ def _agent_to_deploy(
     agent: str,
     *,
     slug: Optional[str],
-    run_for: Optional[str],
+    run_as: Optional[str],
     name: Optional[str],
     max_credits: Optional[float],
 ) -> Tuple[str, str]:
     """The agent a deploy is of, and its uid again when it was made now.
 
-    One named by its uid is used as it is: --run-for then only checks who it
-    runs for. A file, or a catalogue agentspec, makes one, its address asked
+    One named by its uid is used as it is: --run-as then only checks the account
+    it runs as. A file, or a catalogue agentspec, makes one, its address asked
     first so that nothing is made for one that is taken.
     """
     from agent_runtimes.agents import hosted
@@ -2191,10 +2191,8 @@ def _agent_to_deploy(
     from agent_runtimes.utils.ulid import is_ulid
 
     entity = (
-        hosted.run_for(
-            run_for, hosted.read_people(deployments.http, client.urls.iam_url)
-        )
-        if run_for
+        hosted.run_as(run_as, hosted.read_people(deployments.http, client.urls.iam_url))
+        if run_as
         else None
     )
     if is_ulid(agent.upper()):
@@ -2202,8 +2200,8 @@ def _agent_to_deploy(
             raise DeployRefused("An agent's name is chosen when it is made.")
         if entity:
             kept = deployments.app(agent)
-            hosted.refuse_another_run_for(
-                kept.name, kept.view.get("launch") or {}, entity
+            hosted.refuse_another_run_as(
+                kept.name, kept.view.get("launch") or {}, entity, agent.upper()
             )
         return agent, ""
     made_by, spec, beside = _definition_to_make(agent)
@@ -2297,12 +2295,12 @@ def apps_create(
         metavar="AGENT|FILE",
         help="A spec file, an app.py or a catalogue agentspec's id, listed or not.",
     ),
-    run_for: str = typer.Option(
+    run_as: str = typer.Option(
         None,
-        "--run-for",
-        metavar="me|team:NAME|organization:NAME",
-        help="Who it runs for and is billed to, by uid or handle: that team's or "
-        "organization's policies then apply. Chosen now, never changed.",
+        "--run-as",
+        metavar="ACCOUNT",
+        help="The account it runs as and is billed to: @me, or an organization's or a team's "
+        "handle you are a member of, whose policies then apply. `agent run-as` moves it later.",
     ),
     name: str = typer.Option(None, "--name", help="Its name; its spec's unsaid."),
     max_credits: float = typer.Option(
@@ -2326,7 +2324,7 @@ def apps_create(
     try:
         client, _ = make_client()
         people = hosted.read_people(deployments.http, client.urls.iam_url)
-        entity = hosted.run_for(run_for or "me", people)
+        entity = hosted.run_as(run_as or "@me", people)
         made_by, spec, beside = _definition_to_make(agent)
         called = (name or str(spec.get("name") or "")).strip()
         uid = _make_agent(
@@ -2351,14 +2349,14 @@ def apps_create(
     if as_json:
         print(
             json.dumps(
-                {"agent_uid": uid, "name": called, "version": 1, "runs_for": entity},
+                {"agent_uid": uid, "name": called, "version": 1, "runs_as": entity},
                 ensure_ascii=False,
                 indent=1,
             )
         )
         return
     console.print(
-        f"✓ Made {called}, version 1, runs for {hosted.entity_says(entity)}.\n"
+        f"✓ Made {called}, version 1, runs as {hosted.entity_says(entity)}.\n"
         f"  Agent {uid}\n"
         f"  Test it: agent specs test {uid}\n"
         f"  Deploy it: agent specs deploy {uid} --slug <slug>",

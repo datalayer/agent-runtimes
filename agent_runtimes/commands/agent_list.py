@@ -7,12 +7,12 @@ Reads ``GET /api/runtimes/v1/agents`` (`AgentClient.list_agents`), the
 Operator's `Agent` objects, and keeps, in one table, yours (the Operator says
 `access: owner`) and those shared with you (`update`, `execute` or `view`:
 you, a team or an organization of yours named in its sharing, or the team it
-runs for): never another account's public one, such as the Operator's
+runs as): never another account's public one, such as the Operator's
 always-on demos (`execute` on a public agent; one also shared with you at
 `execute` is not told apart from it, and is left out too). Each with its uid,
 name, phase (draft, starting, running, pausing, paused, resuming, failed), your
 access (owner, or shared by its owner's handle and at which level, read from
-the list itself: no request more), where it runs, who it runs for (and is
+the list itself: no request more), where it runs, who it runs as (and is
 billed to), its address when it is deployed and who it is shared with, those
 its owner lets you see, and, under its row, the
 Operator's reason when it gives one: why an agent is paused with no runtime
@@ -22,7 +22,7 @@ standard error and the command exits 1.
 
 `agent get AGENT` says one agent, yours or shared with you (by its uid), and
 `agent share AGENT` who may reach it, read or changed by its owner alone. ``AGENT`` is its uid, the slug it is deployed
-at, or its address (``https://<slug>.agent.datalayer.ai``). Who it runs for and
+at, or its address (``https://<slug>.agent.datalayer.ai``). Who it runs as and
 who it is shared with are the Operator's object's; its address, always on and
 its spend limit are its deployment's, kept by ai-agents
 (`agent_runtimes.agents.hosted`).
@@ -80,7 +80,7 @@ SHARED_ACCESSES = ("update", "execute", "view")
 
 
 def billed_to(agent: Mapping[str, Any]) -> str:
-    """Who an agent runs for and is billed to, in words: its handle (or uid) and the kind of account."""
+    """Who an agent runs as and is billed to, in words: its handle (or uid) and the kind of account."""
     entity = (agent.get("launch") or {}).get("billing_entity") or {}
     who = str(entity.get("handle") or entity.get("uid") or "")
     kind = str(entity.get("type") or "")
@@ -105,7 +105,7 @@ def row_of(
         "phase": str(agent.get("phase") or ""),
         "engine": str((launch.get("engine") or {}).get("name") or ""),
         "billed_to": billed_to(agent),
-        "runs_for": dict(launch.get("billing_entity") or {}),
+        "runs_as": dict(launch.get("billing_entity") or {}),
         "always_on": bool(agent.get("always_on")),
         "access": access,
         "owner_handle": str(agent.get("owner_handle") or ""),
@@ -155,7 +155,7 @@ def is_shared_with_you(agent: Mapping[str, Any]) -> bool:
     """Whether the caller reaches an agent they do not own because it is shared with them.
 
     `update` and `view` are given by a sharing alone; `execute` by a sharing,
-    the team it runs for, or its being public: an `execute` on a public agent
+    the team it runs as, or its being public: an `execute` on a public agent
     is another account's public one (a demo), never listed.
     """
     access = agent.get("access")
@@ -213,7 +213,7 @@ def print_rows(rows: list[Dict[str, Any]]) -> None:
     table.add_column("Phase", no_wrap=True)
     table.add_column("Access")
     table.add_column("Engine", no_wrap=True)
-    table.add_column("Runs for")
+    table.add_column("Runs as")
     table.add_column("Address", no_wrap=True)
     table.add_column("Shared with")
     for row in rows:
@@ -253,11 +253,11 @@ def list_agents_command(
     iam_url: Optional[str] = _IAM_URL,
     runtimes_url: Optional[str] = _RUNTIMES_URL,
 ) -> None:
-    """Your agents and those shared with you: uid, name, phase, your access, engine, who each runs for, its address, who it is shared with.
+    """Your agents and those shared with you: uid, name, phase, your access, engine, who each runs as, its address, who it is shared with.
 
     One table, yours first: the access is owner, or shared by its owner and at
     which level (update, execute or view). Other accounts' public agents, the
-    demos among them, are not listed. Who one runs for is
+    demos among them, are not listed. Who one runs as is
     billed for it, and its policies apply. The phase is the
     Operator's: draft (never launched), starting, running, pausing, paused,
     resuming or failed. Every stop is a pause: a paused agent resumes its
@@ -500,7 +500,7 @@ def get_agent_command(
     iam_url: Optional[str] = _IAM_URL,
     runtimes_url: Optional[str] = _RUNTIMES_URL,
 ) -> None:
-    """Show one agent, yours or shared with you: your access, who it runs for, its addresses, who it is shared with.
+    """Show one agent, yours or shared with you: your access, who it runs as, its addresses, who it is shared with.
 
     One shared with you is named by its uid, and shows what its owner lets you see.
     """
@@ -534,7 +534,7 @@ def get_agent_command(
         ("Agent", f"{row['name']} ({row['uid']})"),
         ("Phase", row["phase"] + (f": {row['reason']}" if row["reason"] else "")),
         ("Access", access_says(row)),
-        ("Runs for", entity_says(row["runs_for"])),
+        ("Runs as", entity_says(row["runs_as"])),
         ("Shared with", row["shared_with"]),
     ]
     if row["access"] not in ("", "owner"):
@@ -665,6 +665,76 @@ def share_command(
         console.print(
             "It is not running now: they reach it while it runs.", markup=False
         )
+
+
+def run_as_command(
+    agent: str = typer.Argument(
+        ..., help="The agent: its uid, its slug, or its address."
+    ),
+    who: str = typer.Argument(
+        ...,
+        metavar="ACCOUNT",
+        help="@me, or an organization's or a team's handle you are a member of "
+        "(organization:<handle> or team:<handle> when both are named so).",
+    ),
+    as_json: bool = _json_option("the account it is moved to"),
+    token: Optional[str] = _API_KEY,
+    iam_url: Optional[str] = _IAM_URL,
+    runtimes_url: Optional[str] = _RUNTIMES_URL,
+) -> None:
+    """Run an agent of yours as another account: yours, an organization or a team.
+
+    It is billed to that account and held to its policies. What runs now goes
+    on as it is: the change applies at its next launch or resume (`agent
+    runtimes pause`, then `agent runtimes resume`, on its runtime). Its
+    sessions and conversations stay. Who it is shared with has to hold within
+    that account: change its sharing first (`agent share`) when it names a
+    team or an organization of another. `agent specs create` and `agent specs
+    deploy` take --run-as for a new agent, and `agent --run-as` for a launch.
+    """
+    import httpx
+
+    from agent_runtimes.agents.deployments import DeployRefused
+    from agent_runtimes.agents.hosted import run_as
+
+    try:
+        client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
+        hosted = _hosted_by(client)
+        view, _ = _found(hosted, agent)
+        if str(view.get("access") or "") not in ("", "owner"):
+            raise HostedRefused(
+                f"{view.get('name')} is shared with you: only its owner says whom it runs as."
+            )
+        entity = run_as(who, read_people(hosted.http, client.urls.iam_url))
+        uid = str(view.get("uid") or "")
+        kept = client.set_billing_entity(uid, entity)
+    except (
+        DeployRefused,
+        HostedRefused,
+        AgentRefusedError,
+        httpx.HTTPError,
+        ValueError,
+    ) as refused:
+        _refuse(getattr(refused, "reason", None) or refused)
+        return
+    if as_json:
+        _print_json({"agent_uid": uid, "runs_as": kept})
+        return
+    running = [
+        str(r.get("runtime_uid") or "")
+        for r in view.get("runtimes") or []
+        if r.get("phase") == "running" and r.get("runtime_uid")
+    ]
+    now = (
+        f": `agent runtimes pause {running[0]}`, then `agent runtimes resume {running[0]}`, applies it now."
+        if running
+        else "."
+    )
+    console.print(
+        f"{view.get('name')} runs as {entity_says(kept)} from its next launch or resume{now}",
+        markup=False,
+        highlight=False,
+    )
 
 
 def _principal(
