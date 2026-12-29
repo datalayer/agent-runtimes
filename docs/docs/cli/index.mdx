@@ -1134,6 +1134,64 @@ only you see it: `post` then says it had no answer in time. Your user token
 needs `chat:write` and the history scope of where you ask (`channels:history`,
 `groups:history`, or `im:history` with `im:write` for `--direct`), and `users:read` to find the bot.
 
+### Your agents in Discord and on WhatsApp: `agent channels discord|whatsapp`
+
+The same verbs as Slack, for the Studio's Discord and WhatsApp cards: `ls`,
+`install`, `channel` (on WhatsApp `group`), `pause`, `resume`, `uninstall`
+and `post`. A Discord channel is named by its id (Copy Channel ID, with
+Developer Mode on); on WhatsApp a *channel* is a group of the business
+number (its id, from `ls` or the card's Groups), and the number's 1:1 chats
+are its direct messages. A channel or group bound to an agent wins over the
+any-channel agent; one turned off answers nobody.
+
+```bash
+# Discord: ship through Datalayer's app, to one channel or to any channel of the server.
+# With Datalayer's app in no server of yours yet, a one-use link adding it is printed.
+agent channels discord ls
+agent channels discord install 01KLIVE0000000000000000000 --channel 123456789012345678
+agent channels discord install 01KLIVE0000000000000000000 --anywhere --server Acme
+
+# Or through a Discord application of your own: its bot token from the environment
+# (or asked without echo), never a flag; the link adding its bot to your server and
+# the Interactions Endpoint URL to set in the application are printed
+export DISCORD_BOT_TOKEN=…
+agent channels discord install 01KLIVE0000000000000000000 --anywhere \
+  --own-app 123456789012345678 --public-key <64 hex, General Information> [--server <server id>]
+
+agent channels discord channel Acme 123456789012345678 --off
+agent channels discord pause Acme
+agent channels discord uninstall Acme --yes
+
+# WhatsApp: always through your own Meta app (Datalayer has none). The webhook address
+# and verify token to set in the app are printed first; once Meta verified it, run again
+# with the key printed (or press Enter in a terminal)
+agent channels whatsapp install 01KLIVE0000000000000000000 --app-id 1234567890 \
+  --support support@example.com --privacy https://example.com/privacy
+export META_APP_SECRET=… WHATSAPP_TOKEN=…   # WHATSAPP_PIN=123456 when the number has one
+agent channels whatsapp install 01KLIVE0000000000000000000 --app-id 1234567890 \
+  --support support@example.com --privacy https://example.com/privacy --webhook-key <key> [--group <group id>]
+
+agent channels whatsapp ls
+agent channels whatsapp group "Acme Pharmacy" <group id> --agent 01KLIVE0000000000000000000
+agent channels whatsapp uninstall "Acme Pharmacy" --yes
+```
+
+`post` proves where an agent answers without posting anything: Discord lets
+no program write as a person (driving your account with its token is
+against Discord's terms), and WhatsApp's Cloud API sends only as the
+business number. So it reads the installation — a channel or group turned
+off, no agent shipped there, an agent taken down or not running is said in
+the terminal — and prints who answers there and the exact message to send
+yourself; the session that message opens is then listed by
+`agent sessions ls --cloud`.
+
+```bash
+agent channels discord post "What can you do?" --channel 123456789012345678
+agent channels discord post "What can you do?" --direct
+agent channels whatsapp post "What can you do?" --group <group id>
+agent channels whatsapp post "What can you do?" --direct
+```
+
 ### Ask an agent at its address
 
 `agent ask` asks an agent one question as yourself: one of yours, or one shared
