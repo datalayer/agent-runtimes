@@ -374,6 +374,54 @@ def _running_runtime_of_agent(token: str, agent_uid: str, deployment_uid: str) -
     return ""
 
 
+def _shared_runtime_base(token: str, slug: str, address: str) -> str:
+    """Where somebody a session is shared with reaches its agent for it: the
+    runtime ai-agents names for that session (``GET …/deployments/at/{slug}
+    ?session=<address>``, as the agent's page asks), so an agent deployed
+    without its four addresses is reached all the same. The address
+    (https://<slug>.agent.datalayer.ai) when ai-agents names no runtime (a
+    collaborator who only reads it).
+
+    Raises
+    ------
+    SessionsRefused
+        ai-agents refused them, in its sentence.
+    """
+    import httpx
+
+    from agent_runtimes.agent.cloud_sessions import (
+        _TRANSPORT,
+        CloudSessionsRefused,
+        _ai_agents_url,
+    )
+    from agent_runtimes.agents.hosted import addresses_of
+
+    try:
+        with httpx.Client(
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=20.0,
+            transport=_TRANSPORT,
+        ) as http:
+            answered = http.get(
+                f"{_ai_agents_url()}/api/ai-agents/v1/agents/deployments/at/{slug}",
+                params={"session": address},
+            )
+    except (CloudSessionsRefused, httpx.HTTPError):
+        return addresses_of(slug)["agent"]
+    try:
+        body = answered.json() if answered.content else {}
+    except ValueError:
+        body = {}
+    body = body if isinstance(body, dict) else {}
+    if answered.status_code >= 300:
+        raise SessionsRefused(
+            str(body.get("detail") or "")
+            or f"Session {address} cannot be reached ({answered.status_code})."
+        )
+    url = str((body.get("runtime") or {}).get("url") or "")
+    return url.rstrip("/") if url else addresses_of(slug)["agent"]
+
+
 def _shared_address_of(token: str, deployment_uid: str) -> str:
     """The address of an agent shared with you that serves the deployment
     ``deployment_uid`` (https://<slug>.agent.datalayer.ai), or ``""`` when
@@ -903,11 +951,9 @@ def reached_session(
         ):
             slug = str(row.get("agent_slug") or "")
             if row.get("shared") and slug:
-                # Somebody it is shared with does not read its owner's runtime:
-                # the agent's own address answers for the session.
-                from agent_runtimes.agents.hosted import addresses_of
-
-                base = addresses_of(slug)["agent"]
+                # Somebody it is shared with is told where its agent runs for
+                # that session, whether or not it answers at its addresses.
+                base = _shared_runtime_base(token, slug, str(parsed))
             else:
                 try:
                     base = _runtime_base_of(token, str(runs_on.get("uid") or ""))
@@ -2268,6 +2314,89 @@ def _delete_each() -> None:
         rows, token, ask, lambda line: console.print(line, markup=False)
     )
     console.print(f"Deleted {deleted}, kept {kept}.", markup=False)
+
+
+def end_session(address: str, token: str) -> str:
+    """End one session on Datalayer, as its person or the agent's owner
+    (``POST …/sessions/{address}/end``): its conversation kept as ended,
+    the invites still standing into it revoked. What is said of it.
+
+    Raises
+    ------
+    SessionsRefused
+        Signed out, no such session of yours, ended already, or refused, in
+        ai-agents' sentence.
+    """
+    import httpx
+
+    from agent_runtimes.agent.cloud_sessions import (
+        _TRANSPORT,
+        CloudSessionsRefused,
+        _ai_agents_url,
+    )
+    from agent_runtimes.sessions.addresses import NotAnAddress, parse_address
+
+    try:
+        said = str(parse_address(address)).upper()
+    except NotAnAddress as wrong:
+        raise SessionsRefused(str(wrong)) from None
+    if not token:
+        raise SessionsRefused(
+            "Sign in to end a session on Datalayer: `datalayer login`."
+        )
+    try:
+        with httpx.Client(
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=30.0,
+            transport=_TRANSPORT,
+        ) as http:
+            answered = http.post(
+                f"{_ai_agents_url()}/api/ai-agents/v1/agents/sessions/{said}/end"
+            )
+    except CloudSessionsRefused as refused:
+        raise SessionsRefused(str(refused)) from None
+    except httpx.HTTPError as error:
+        raise SessionsRefused(
+            f"Session {said} was not ended: Datalayer could not be reached ({type(error).__name__})."
+        ) from None
+    try:
+        body = answered.json() if answered.content else {}
+    except ValueError:
+        body = {}
+    body = body if isinstance(body, dict) else {}
+    if answered.status_code >= 300:
+        raise SessionsRefused(
+            str(body.get("detail") or "")
+            or f"Session {said} was not ended ({answered.status_code})."
+        )
+    by = " as the agent's owner" if body.get("by") == "agent_owner" else ""
+    return (
+        f"Ended {said}{by}: its conversation is kept, read only "
+        f"(`agent sessions show {said}`), and its invites are revoked."
+    )
+
+
+@app.command(name="end")
+def end(
+    address: str = typer.Argument(..., help="The session's address."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask."),
+) -> None:
+    """End one session on Datalayer, open or paused, for good.
+
+    Its person or the agent's owner ends it: nobody posts in it again, its
+    conversation is kept read only, and the invites into it are revoked.
+    `agent sessions rm` deletes it instead.
+    """
+    _quiet()
+    try:
+        if not yes and not _confirm(
+            f"End session {address}? Nobody posts in it again; its conversation is kept."
+        ):
+            console.print("Not ended.")
+            return
+        console.print(end_session(address, _token()), markup=False)
+    except SessionsRefused as refused:
+        _exit(refused)
 
 
 @app.command(name="fork")
