@@ -60,6 +60,9 @@ WAIT_MAX_S = 50.0
 #: How many times in a row a closed socket is connected again.
 RECONNECTS = 3
 
+#: The close codes of a token the runtime refuses: once more after a renewal, then stop.
+REFUSED_CODES = (4401, 4403)
+
 
 class AttachRefused(RuntimeError):
     """The runtime refused the attached agent, or the bridge stopped: in a sentence.
@@ -378,7 +381,10 @@ class Bridge:
                 if listening in done:
                     why = listening.exception()
                     failures = 1 if self._clock() - started > 60.0 else failures + 1
-                    if failures > RECONNECTS:
+                    refused = getattr(why, "code", None) in REFUSED_CODES
+                    # A token renewed a moment ago and refused still: the
+                    # runtime will not let it in, however often asked.
+                    if failures > RECONNECTS or (refused and failures > 1):
                         raise AttachRefused(str(why or "The session's socket closed."))
                     # Stands it still? ai-agents says it, then the socket again.
                     self.grant = await self._renew(str(self.grant.invite["uid"]))

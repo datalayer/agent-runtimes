@@ -56,7 +56,19 @@ CLOSE_SLOW = 4429
 
 
 class SaidRefused(RuntimeError):
-    """The socket refused or closed, in a sentence."""
+    """The socket refused or closed, in a sentence.
+
+    Parameters
+    ----------
+    said : str
+        The sentence.
+    code : int or None
+        The close code the runtime sent (4401, 4403 for a refused token).
+    """
+
+    def __init__(self, said: str, code: Optional[int] = None) -> None:
+        super().__init__(said)
+        self.code = code
 
 
 def ui_socket_url(base: str, channel: str = "") -> str:
@@ -372,7 +384,7 @@ async def listen(
             code = getattr(getattr(error, "rcvd", None), "code", None)
             if code != CLOSE_SLOW:
                 raise SaidRefused(
-                    f"The session's live messages stopped: {error}"
+                    f"The session's live messages stopped: {error}", code
                 ) from None
         if code != CLOSE_SLOW:
             return

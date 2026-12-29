@@ -523,3 +523,28 @@ def test_the_configs_are_the_pages_word_for_word() -> None:
     for client, expected in fixture["configs"].items():
         said = invites.client_configs(fixture["code"], client, fixture["program"])
         assert [[title, text] for title, text in said.items()] == expected
+
+
+def test_a_token_the_runtime_refuses_after_a_renewal_stops_the_bridge() -> None:
+    """A token refused (4401) again after a renewal stops the bridge, no more retries."""
+    runtime = Runtime()
+
+    class Closed(Exception):
+        """The socket closed with a code."""
+
+        def __init__(self, code: int) -> None:
+            super().__init__(f"received {code} The host token names nobody.")
+            self.rcvd = type("Close", (), {"code": code})()
+
+    sockets = [Socket(0, [], Closed(4401)) for _ in range(5)]
+
+    async def run() -> None:
+        bridge = _bridge(sockets, runtime)
+        await asyncio.wait_for(bridge.run(), 10.0)
+        assert "4401" in bridge.stopped
+        with pytest.raises(AttachRefused, match="4401"):
+            await bridge.next_mention(1.0)
+
+    asyncio.run(run())
+    # The first refusal, the renewal, one more refusal: two sockets, not five.
+    assert [bool(s.sent) for s in sockets] == [True, True, False, False, False]
