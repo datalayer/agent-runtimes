@@ -340,10 +340,9 @@ def test_only_your_own_are_removed_and_a_demo_is_never_shared_with_you() -> None
 
 
 def test_agent_ls_is_ls_not_list() -> None:
-    from agent_runtimes.__main__ import app
+    from agent_runtimes.cli_groups import LAZY
 
-    names = {command.name for command in app.registered_commands}
-    assert "ls" in names and "list" not in names
+    assert LAZY["ls"][1] == "list_agents_command" and "list" not in LAZY
 
 
 def test_agent_list_refusals_are_sentences(lister: Any) -> None:

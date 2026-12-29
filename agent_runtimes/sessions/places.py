@@ -41,10 +41,10 @@ class Place:
     async def get(self, session_uid: str) -> Dict[str, Any]:
         raise NotImplementedError
 
-    async def open(self, *, title: str = "", scope: str = "") -> Dict[str, Any]:
+    async def open(self, *, name: str = "", scope: str = "") -> Dict[str, Any]:
         raise NotImplementedError
 
-    async def rename(self, session_uid: str, title: str) -> Dict[str, Any]:
+    async def rename(self, session_uid: str, name: str) -> Dict[str, Any]:
         raise NotImplementedError
 
     async def delete(self, session_uid: str) -> Dict[str, Any]:
@@ -52,7 +52,7 @@ class Place:
         raise NotImplementedError
 
     async def fork(
-        self, session_uid: str, *, at: Optional[int] = None, title: str = ""
+        self, session_uid: str, *, at: Optional[int] = None, name: str = ""
     ) -> Dict[str, Any]:
         raise NotImplementedError
 
@@ -108,21 +108,21 @@ class LocalPlace(Place):
     async def get(self, session_uid: str) -> Dict[str, Any]:
         return (await self.sessions.get(session_uid)).as_dict()
 
-    async def open(self, *, title: str = "", scope: str = "") -> Dict[str, Any]:
+    async def open(self, *, name: str = "", scope: str = "") -> Dict[str, Any]:
         return (
-            await self.sessions.open(scope=scope or self.scope, title=title)
+            await self.sessions.open(scope=scope or self.scope, name=name)
         ).as_dict()
 
-    async def rename(self, session_uid: str, title: str) -> Dict[str, Any]:
-        return (await self.sessions.rename(session_uid, title)).as_dict()
+    async def rename(self, session_uid: str, name: str) -> Dict[str, Any]:
+        return (await self.sessions.rename(session_uid, name)).as_dict()
 
     async def delete(self, session_uid: str) -> Dict[str, Any]:
         return await self.sessions.delete(session_uid)
 
     async def fork(
-        self, session_uid: str, *, at: Optional[int] = None, title: str = ""
+        self, session_uid: str, *, at: Optional[int] = None, name: str = ""
     ) -> Dict[str, Any]:
-        return (await self.sessions.fork(session_uid, at=at, title=title)).as_dict()
+        return (await self.sessions.fork(session_uid, at=at, name=name)).as_dict()
 
     async def export(self, session_uid: str) -> Dict[str, Any]:
         return await self.sessions.export(session_uid)
@@ -338,10 +338,10 @@ class RuntimePlace(Place):
         """What the stream's ``agent.session`` event says the session is, or None."""
         return cls._custom_said(text, "agent.session")
 
-    async def open(self, *, title: str = "", scope: str = "") -> Dict[str, Any]:
+    async def open(self, *, name: str = "", scope: str = "") -> Dict[str, Any]:
         # The opening streams: its first event says what the session is.
         said = self._session_said(
-            await self._stream("", {"title": title, **await self.serves()}, 120.0)
+            await self._stream("", {"name": name, **await self.serves()}, 120.0)
         )
         if said is None:
             raise SessionsRefused(
@@ -354,7 +354,7 @@ class RuntimePlace(Place):
         text: str,
         *,
         session_uid: str = "",
-        title: str = "",
+        name: str = "",
         timeout: float = 600.0,
     ) -> Dict[str, Any]:
         """One turn of the agent: ``text`` as the next message of the session
@@ -398,7 +398,7 @@ class RuntimePlace(Place):
                 "",
                 {
                     "opener": text,
-                    **({"title": title} if title else {}),
+                    **({"name": name} if name else {}),
                     **await self.serves(),
                 },
                 timeout,
@@ -425,8 +425,8 @@ class RuntimePlace(Place):
             **({"goes_without": without} if without else {}),
         }
 
-    async def rename(self, session_uid: str, title: str) -> Dict[str, Any]:
-        return dict(await self._ask("PUT", f"/{session_uid}", json={"title": title}))
+    async def rename(self, session_uid: str, name: str) -> Dict[str, Any]:
+        return dict(await self._ask("PUT", f"/{session_uid}", json={"name": name}))
 
     async def pause(self, session_uid: str) -> Dict[str, Any]:
         """``POST …/{s}/stop``: what runs in it is cancelled, its conversation
@@ -478,11 +478,11 @@ class RuntimePlace(Place):
         return dict(await self._ask("DELETE", f"/{session_uid}"))
 
     async def fork(
-        self, session_uid: str, *, at: Optional[int] = None, title: str = ""
+        self, session_uid: str, *, at: Optional[int] = None, name: str = ""
     ) -> Dict[str, Any]:
         return dict(
             await self._ask(
-                "POST", f"/{session_uid}/fork", json={"at": at, "title": title}
+                "POST", f"/{session_uid}/fork", json={"at": at, "name": name}
             )
         )
 

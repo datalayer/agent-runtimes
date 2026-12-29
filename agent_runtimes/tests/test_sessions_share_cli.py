@@ -160,6 +160,7 @@ def platform(
                 "shared_by_uid": "bob-uid" if named else "",
                 "collaborators": COLLABORATORS,
                 "everyone": False,
+                **({"names": state["names"]} if state.get("names") else {}),
             },
         )
 
@@ -190,6 +191,28 @@ def test_naming_nobody_shows_who_it_is_shared_with_and_who_it_may_be(
     said = json.loads(_share("--json").stdout)
     assert said["address"] == ADDRESS and said["audience"] == "private"
     assert said["collaborators"] == COLLABORATORS and said["everyone"] is False
+
+
+def test_show_says_people_and_teams_by_the_names_ai_agents_gives(
+    platform: Dict[str, Any],
+) -> None:
+    """ai-agents names every principal of the answer (`names`): a person by name and handle, a
+    team by its name; one it does not know by uid."""
+    platform["names"] = {
+        "carol-uid": {"uid": "carol-uid", "handle": "carol", "name": "Carol Ann"},
+        "team-support": {
+            "uid": "team-support",
+            "kind": "team",
+            "handle": "support",
+            "name": "Support desk",
+        },
+    }
+    shown = _share("--show")
+    assert shown.exit_code == 0, shown.output
+    assert (
+        "It may be shared with: user Carol Ann (@carol) (up to execute), "
+        "team Support desk (up to execute), user viv-uid (up to view)."
+    ) in shown.stdout
 
 
 def test_a_collaborator_is_named_at_a_level_moved_and_removed(
@@ -313,7 +336,9 @@ def joined(monkeypatch: pytest.MonkeyPatch) -> Iterator[Dict[str, Any]]:
     """
     place = object.__new__(RuntimePlace)
     posting = Posting()
-    place.__dict__.update(base=posting.base, say=posting.say)
+    place.__dict__.update(
+        base=posting.base, say=posting.say, agent_uid=AGENT_UID, headers={}
+    )
     state: Dict[str, Any] = {"level": "view", "place": posting}
     monkeypatch.setattr(command, "_token", lambda: "carol-token")
     monkeypatch.setattr(command, "reached_session", lambda *a, **kw: (place, None))
@@ -393,7 +418,8 @@ def test_a_shared_session_is_reached_at_its_agents_address_not_its_owners_runtim
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Somebody a session is shared with may not read its owner's runtime:
-    the agent's own address answers for the session."""
+    ai-agents names where its agent runs for the session (its address when
+    it names none)."""
 
     def nowhere(*args: Any, **kwargs: Any) -> Any:
         raise command.SessionsRefused("No session of yours.")
@@ -420,10 +446,46 @@ def test_a_shared_session_is_reached_at_its_agents_address_not_its_owners_runtim
     monkeypatch.setattr(command, "others_session", lambda token, address, agent: row)
     monkeypatch.setattr(command, "_runtime_base_of", unreadable)
     monkeypatch.setattr(command, "runtime_place", place)
-    found = command.reached_session(ADDRESS, token="their-token", live=True)
-    assert found == ("the place", None)
-    assert reached == {
-        "base": "https://tea-shop.agent.datalayer.ai",
-        "agent_uid": AGENT_UID,
-        "token": "their-token",
-    }
+    monkeypatch.setattr(cloud_sessions, "_ai_agents_url", lambda: "https://ai")
+    asked: List[str] = []
+    answers: Dict[str, Any] = {"runtime": {}}
+
+    def at(request: httpx.Request) -> httpx.Response:
+        asked.append(str(request.url))
+        if answers.get("refused"):
+            return httpx.Response(404, json={"detail": answers["refused"]})
+        return httpx.Response(
+            200,
+            json={"success": True, "visitor": True, "shared_session": True}
+            | ({"runtime": answers["runtime"]} if answers["runtime"] else {}),
+        )
+
+    cloud_sessions.use_operator_transport(httpx.MockTransport(at))
+    try:
+        # ai-agents names no runtime (a collaborator who only reads it): its address.
+        found = command.reached_session(ADDRESS, token="their-token", live=True)
+        assert found == ("the place", None)
+        assert reached == {
+            "base": "https://tea-shop.agent.datalayer.ai",
+            "agent_uid": AGENT_UID,
+            "token": "their-token",
+        }
+        assert asked == [
+            f"https://ai/api/ai-agents/v1/agents/deployments/at/tea-shop?session={ADDRESS.replace(':', '%3A')}"
+        ]
+        # The runtime ai-agents names for the session: reached whether or not
+        # the agent answers at its four addresses (deployed without --addresses).
+        answers["runtime"] = {
+            "url": "https://r1/agent-runtimes/pool/rt-1/",
+            "agent_id": "x",
+        }
+        command.reached_session(ADDRESS, token="their-token", live=True)
+        assert reached["base"] == "https://r1/agent-runtimes/pool/rt-1"
+        # Refused: ai-agents' sentence, never a bare 404 page.
+        answers["refused"] = "No session is at that address."
+        with pytest.raises(
+            command.SessionsRefused, match="No session is at that address."
+        ):
+            command.reached_session(ADDRESS, token="their-token", live=True)
+    finally:
+        cloud_sessions.use_operator_transport(None)

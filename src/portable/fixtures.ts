@@ -173,7 +173,7 @@ export function activityFixture(): Record<string, unknown> {
         state: 'ended',
         agent: 'inbox-triage',
         harness: '',
-        title: 'The inbox, Thursday',
+        name: 'The inbox, Thursday',
         archived: false,
         runs_on: null,
         lineage: { forked_from: null, imported_from: null },

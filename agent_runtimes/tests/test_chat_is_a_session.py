@@ -197,7 +197,7 @@ def test_a_vercel_ai_chat_opens_a_session_and_goes_on_with_it(
     assert one["session_uid"] == chat
     assert one["address"] == f"{agent_uid_of(AGENT)}:{chat}"
     assert (one["turns"], one["state"], one["turn"]) == (1, "open", "idle")
-    assert one["title"] == "Tell me about the fleet"
+    assert one["name"] == "Tell me about the fleet"
     assert one["kind"] == "runtime-agent"
     active = one["last_activity_at"]
     # The same chat again: the same session, its conversation the store's.
@@ -207,7 +207,7 @@ def test_a_vercel_ai_chat_opens_a_session_and_goes_on_with_it(
     assert second == "Heard 2: And now?"
     [one] = _listed(web)
     assert (one["session_uid"], one["turns"]) == (chat, 2)
-    assert one["title"] == "Tell me about the fleet"
+    assert one["name"] == "Tell me about the fleet"
     assert one["last_activity_at"] >= active
     # What the session API reads of it is what the chat said.
     thread = web.get(f"{S(AGENT)}/{chat}/messages", headers=as_("ada"))
@@ -243,7 +243,7 @@ def test_a_chat_that_comes_with_a_past_opens_its_session_with_it(
     )
     assert answered == "Heard 2: And its size?"
     [one] = _listed(web)
-    assert (one["session_uid"], one["turns"], one["title"]) == (
+    assert (one["session_uid"], one["turns"], one["name"]) == (
         chat,
         2,
         "Name the fleet",
@@ -334,7 +334,7 @@ def test_an_ag_ui_run_at_the_agents_own_address_is_a_session(
     first = answer_of(run([{"id": "u0", "role": "user", "content": "Hello"}]))
     assert first == "Heard 1: Hello"
     [one] = _listed(web)
-    assert (one["session_uid"], one["turns"], one["title"]) == (thread, 1, "Hello")
+    assert (one["session_uid"], one["turns"], one["name"]) == (thread, 1, "Hello")
     # A thread named otherwise is the session derived from its name.
     run([{"id": "u0", "role": "user", "content": "Hi"}], "thread-9c")
     assert {s["session_uid"] for s in _listed(web)} == {

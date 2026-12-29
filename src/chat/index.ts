@@ -75,8 +75,28 @@ export {
   sessionCollaboratorsOf,
   useChatSessionHeader,
   type ChatSessionHeader,
+  SessionHeaderBar,
   type SessionMember,
 } from './base/SessionCollaborators';
+// A session's Share: invite a coding agent (Claude Code, Codex, Copilot) by a one-time code.
+export {
+  SESSION_INVITE_WORDS,
+  SessionInvites,
+  type SessionInviteWays,
+  type SessionWriter,
+} from './base/SessionInvites';
+// A session's information from the title bar's (i), and its name renamed in place.
+export {
+  SESSION_INFO_WORDS,
+  SessionInfoButton,
+  SessionInfoPanel,
+  TokenMeter,
+} from './base/SessionInfo';
+export {
+  SessionNameEditor,
+  NAME_EDITOR_WORDS,
+  nameKeyAction,
+} from './base/SessionNameEditor';
 // A conversation run as an anonymous visitor (`runAsAnonymous`, `maxTurns`).
 export { ANONYMOUS_WORDS, type ChatAnonymous } from './anonymous/anonymousMode';
 export {

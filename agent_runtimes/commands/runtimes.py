@@ -594,7 +594,7 @@ def create(
         help="The agentspec the runtime's agent is made from; your default agentspec unsaid (`agent specs get-default`).",
     ),
     name: Optional[str] = typer.Option(
-        None, "--name", help="The runtime's given name."
+        None, "--name", help="The name of the runtime and of its agent."
     ),
     environment: str = typer.Option(
         DEFAULT_ENVIRONMENT, "--env", "-e", help="The environment it runs in."
@@ -641,7 +641,9 @@ def create(
         client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
         try:
             max_credits = client.launch_credits(environment, minutes)
-            made = make_agent(client, agent_id, max_credits=max_credits)
+            made = make_agent(
+                client, agent_id, max_credits=max_credits, given_name=name
+            )
         except ValueError as refused:
             raise RuntimesRefused(f"Datalayer refused the runtime: {refused}") from None
         except CloudRefused as refused:
@@ -781,7 +783,7 @@ def get(
         lines.append(
             f"             {session.get('address')}  {session.get('state')}  "
             f"{turns} turn{'s' if turns != 1 else ''}"
-            + (f"  — {session['title']}" if session.get("title") else "")
+            + (f"  — {session['name']}" if session.get("name") else "")
         )
         if session.get("why"):
             # Why it is paused: a session its runtime's resume could not open
@@ -974,7 +976,7 @@ def say(
         "--agent",
         help="The agent, by its ULID or the id the runtime serves it under; the runtime's one agent unsaid.",
     ),
-    title: str = typer.Option("", "--title", help="The new session's title."),
+    name: str = typer.Option("", "--name", help="The new session's name."),
     timeout: float = typer.Option(
         600.0, "--timeout", help="How many seconds to wait for the answer."
     ),
@@ -1041,7 +1043,7 @@ def say(
         try:
             said = asyncio.run(
                 place.say(
-                    line or "", session_uid=session_uid, title=title, timeout=timeout
+                    line or "", session_uid=session_uid, name=name, timeout=timeout
                 )
             )
         except SessionsRefused as refused:

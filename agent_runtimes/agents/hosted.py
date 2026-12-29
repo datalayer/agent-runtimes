@@ -25,7 +25,7 @@ from __future__ import annotations
 import copy
 import re
 from dataclasses import dataclass
-from typing import Any, Iterable, Mapping, Optional
+from typing import Any, Iterable, Mapping, Optional, Protocol
 from urllib.parse import quote, urlparse
 
 import httpx
@@ -305,7 +305,17 @@ def principals_of(sharing: Mapping[str, Any]) -> list[tuple[str, str, str]]:
     ]
 
 
-def sharing_says(sharing: Mapping[str, Any], people: Optional[People] = None) -> str:
+class NamesPrincipals(Protocol):
+    """Says how a principal is written (`People`, or names an answer gave)."""
+
+    def name_of(self, kind: str, uid: str) -> str:
+        """How a principal of ``kind`` and ``uid`` is written."""
+        ...
+
+
+def sharing_says(
+    sharing: Mapping[str, Any], people: Optional[NamesPrincipals] = None
+) -> str:
     """Who an agent is shared with, on one line: ``team @finance (execute)``; ``private`` for nobody."""
     named = [
         f"{kind} {people.name_of(kind, uid) if people else uid} ({level})"

@@ -696,7 +696,7 @@ class Edge:
                 self.sessions[uid] = {"owner": who}
                 self.opened.append(dict(json))
                 # Whoever plays a case sets its policy first: here, the case the session's title names.
-                self.rules.begin(self.play.case(json["title"].split(":")[0]))
+                self.rules.begin(self.play.case(json["name"].split(":")[0]))
                 text = json["opener"]
             else:
                 uid, _, act = path.lstrip("/").partition("/")
@@ -922,7 +922,7 @@ def test_on_datalayer_every_case_is_played_in_sessions_with_each_persons_own_tok
         (case.case, case.says) for case in verdict.cases
     ]
     # Each person's conversation of a case is a session of their own, opened on the deployment.
-    assert [opened["title"] for opened in edge.opened] == [
+    assert [opened["name"] for opened in edge.opened] == [
         "leo-reads-an-invoice: Leo",
         "leo-drafts-before-the-grant: Leo",
         "leo-drafts-after-the-grant: Leo",

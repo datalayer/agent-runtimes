@@ -42,17 +42,21 @@ import os
 import sys
 import threading
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import typer
 from rich.console import Console
+
+if TYPE_CHECKING:
+    from agent_runtimes.nexus.contract import Mentionable
 
 app = typer.Typer(
     name="sessions",
     help=(
         "Your agent sessions, on this machine and on Datalayer, by address.\n\n"
         "With nothing else: `ls`, your sessions newest first, each by its address "
-        "(`agent --resume` alone opens the picker). "
+        "(`agent --resume` alone opens the picker; `agent --connect <agent>:<session>` "
+        "goes on with an open one, `agent --resume <agent>:<session>` with a paused one). "
         "Else: ls, show, messages, join, share, new, rename, pause, resume, rm, fork, export, import, each by a session's "
         "address <agent>:<session>."
     ),
@@ -69,6 +73,10 @@ class SessionsRefused(RuntimeError):
 
 class RuntimeNotRunning(SessionsRefused):
     """A runtime of yours that is not running: it has no address to reach."""
+
+
+class SessionNotLive(SessionsRefused):
+    """A session the Operator holds no more (ended, or never yours): no runtime answers for it."""
 
 
 def _server_option() -> Any:
@@ -190,7 +198,7 @@ def _runtime_of_cloud_session(
     except CloudSessionsRefused as refused:
         raise SessionsRefused(str(refused)) from None
     if found is None:
-        raise SessionsRefused(
+        raise SessionNotLive(
             f"No session {session_uid} of yours is on Datalayer: `agent sessions ls --cloud` lists them."
         )
     runs_on = found.get("runs_on") or {}
@@ -370,6 +378,54 @@ def _running_runtime_of_agent(token: str, agent_uid: str, deployment_uid: str) -
     return ""
 
 
+def _shared_runtime_base(token: str, slug: str, address: str) -> str:
+    """Where somebody a session is shared with reaches its agent for it: the
+    runtime ai-agents names for that session (``GET …/deployments/at/{slug}
+    ?session=<address>``, as the agent's page asks), so an agent deployed
+    without its four addresses is reached all the same. The address
+    (https://<slug>.agent.datalayer.ai) when ai-agents names no runtime (a
+    collaborator who only reads it).
+
+    Raises
+    ------
+    SessionsRefused
+        ai-agents refused them, in its sentence.
+    """
+    import httpx
+
+    from agent_runtimes.agent.cloud_sessions import (
+        _TRANSPORT,
+        CloudSessionsRefused,
+        _ai_agents_url,
+    )
+    from agent_runtimes.agents.hosted import addresses_of
+
+    try:
+        with httpx.Client(
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=20.0,
+            transport=_TRANSPORT,
+        ) as http:
+            answered = http.get(
+                f"{_ai_agents_url()}/api/ai-agents/v1/agents/deployments/at/{slug}",
+                params={"session": address},
+            )
+    except (CloudSessionsRefused, httpx.HTTPError):
+        return addresses_of(slug)["agent"]
+    try:
+        body = answered.json() if answered.content else {}
+    except ValueError:
+        body = {}
+    body = body if isinstance(body, dict) else {}
+    if answered.status_code >= 300:
+        raise SessionsRefused(
+            str(body.get("detail") or "")
+            or f"Session {address} cannot be reached ({answered.status_code})."
+        )
+    url = str((body.get("runtime") or {}).get("url") or "")
+    return url.rstrip("/") if url else addresses_of(slug)["agent"]
+
+
 def _shared_address_of(token: str, deployment_uid: str) -> str:
     """The address of an agent shared with you that serves the deployment
     ``deployment_uid`` (https://<slug>.agent.datalayer.ai), or ``""`` when
@@ -406,7 +462,7 @@ def kept_cloud_session(
     address: str, *, server: Optional[str] = None, token: str = "", cloud: bool = False
 ) -> Optional[Dict[str, Any]]:
     """A session on Datalayer that no runtime runs now (paused with its
-    runtime), as the Operator keeps it: its address, state, title, turns,
+    runtime), as the Operator keeps it: its address, state, name, turns,
     the runtime it is paused under, and how to resume it (``resume``). What
     `agent sessions show` reads of it: nothing is acted on, so nothing has
     to run. ``None`` when the address is read at a place instead (a runtime
@@ -436,7 +492,7 @@ def kept_cloud_session(
         return {
             **found,
             "opened_at": found.get("started_at"),
-            "resume": f"agent --resume {address}",
+            "resume": _go_on(str(found.get("state") or ""), address),
         }
     try:
         # A runtime holds it, open or paused: it is read there.
@@ -573,11 +629,36 @@ def agentspec_uid_of(agent: str, token: str) -> str:
     return agentspec_uid_of_runtime_agent(said)
 
 
+def _said_of(face: Any, uid: Any) -> str:
+    """Somebody ai-agents named (`face`), as a chat says them; their uid when nobody knows them."""
+    from agent_runtimes.chat.session_commands import face_said
+
+    return face_said(face) if isinstance(face, dict) else str(uid or "")
+
+
+class NamedPrincipals:
+    """Who a sharing answer names, as its ``names`` (ai-agents: one IAM request and one read of
+    Solr) says them: `name_of` as `People.name_of` is asked, the people the caller knows else.
+    """
+
+    def __init__(self, names: Mapping[str, Any], people: Any = None) -> None:
+        self.names = dict(names or {})
+        self.people = people
+
+    def name_of(self, kind: str, uid: str) -> str:
+        face = self.names.get(uid)
+        if isinstance(face, dict) and (face.get("name") or face.get("handle")):
+            from agent_runtimes.chat.session_commands import face_said
+
+            return face_said(face, kind)
+        return self.people.name_of(kind, uid) if self.people is not None else uid
+
+
 def whose_row(row: Dict[str, Any], agent_uid: str = "") -> Dict[str, Any]:
     """A row of everyone's sessions as `ls --everyone` says it: its address,
     whose it is (``owner_uid``, ``yours``), whether you join it (another
     person's open one; the runtime says it of those it holds), its state,
-    turns and title.
+    turns and name.
     """
     yours = bool(row.get("yours"))
     state = str(row.get("state") or "")
@@ -592,12 +673,14 @@ def whose_row(row: Dict[str, Any], agent_uid: str = "") -> Dict[str, Any]:
         ),
         "state": state,
         "turns": int(row.get("turns") or 0),
-        "title": str(row.get("title") or ""),
+        "name": str(row.get("name") or ""),
         "runs_on": dict(row.get("runs_on") or {}),
         **(
             {
                 "shared": True,
                 "shared_by_uid": str(row.get("shared_by_uid") or ""),
+                "shared_by": _said_of(row.get("shared_by"), row.get("shared_by_uid")),
+                "owner": _said_of(row.get("owner"), row.get("owner_uid")),
                 "shared_level": str(row.get("shared_level") or ""),
             }
             if row.get("shared")
@@ -691,7 +774,7 @@ def everyones_rows(agent: str, server: Optional[str]) -> List[Dict[str, Any]]:
 
 
 def print_whose_table(rows: List[Dict[str, Any]]) -> None:
-    """Print everyone's sessions as a markdown table: address, whose, state, joinable, turns, title;
+    """Print everyone's sessions as a markdown table: address, whose, state, joinable, turns, name;
     of those shared with you, who shared each and what you do in it.
     """
     from agent_runtimes.commands.runtimes import _markdown_table
@@ -700,10 +783,12 @@ def print_whose_table(rows: List[Dict[str, Any]]) -> None:
     cells = [
         (
             row["address"],
-            "you" if row["yours"] else row["owner_uid"] or "(unsaid)",
+            "you"
+            if row["yours"]
+            else row.get("owner") or row["owner_uid"] or "(unsaid)",
             *(
                 (
-                    row.get("shared_by_uid") or "(unsaid)",
+                    row.get("shared_by") or row.get("shared_by_uid") or "(unsaid)",
                     level_said(row.get("shared_level")),
                 )
                 if shared
@@ -712,7 +797,7 @@ def print_whose_table(rows: List[Dict[str, Any]]) -> None:
             row["state"],
             "yes" if row["joinable"] else "",
             str(row["turns"]),
-            row["title"],
+            row["name"],
         )
         for row in rows
     ]
@@ -723,7 +808,7 @@ def print_whose_table(rows: List[Dict[str, Any]]) -> None:
         "State",
         "Joinable",
         "Turns",
-        "Title",
+        "Name",
     )
     for line in _markdown_table(names, cells):
         console.print(line, markup=False, highlight=False)
@@ -758,7 +843,7 @@ def ended_rows(agent: str) -> List[Dict[str, Any]]:
             "state": "ended",
             "agent": str(row.get("agent_spec_id") or row.get("agent") or ""),
             "turns": int(row.get("turns") or 0),
-            "title": str(row.get("title") or ""),
+            "name": str(row.get("name") or ""),
             "started_at": str(row.get("ended_at") or ""),
             "ended_at": str(row.get("ended_at") or ""),
             "why": str(row.get("why") or ""),
@@ -870,11 +955,9 @@ def reached_session(
         ):
             slug = str(row.get("agent_slug") or "")
             if row.get("shared") and slug:
-                # Somebody it is shared with does not read its owner's runtime:
-                # the agent's own address answers for the session.
-                from agent_runtimes.agents.hosted import addresses_of
-
-                base = addresses_of(slug)["agent"]
+                # Somebody it is shared with is told where its agent runs for
+                # that session, whether or not it answers at its addresses.
+                base = _shared_runtime_base(token, slug, str(parsed))
             else:
                 try:
                     base = _runtime_base_of(token, str(runs_on.get("uid") or ""))
@@ -920,6 +1003,8 @@ def said_turns(messages: Sequence[Any], *, tools: bool = False) -> List[Dict[str
     tool answered (``None`` while it has not) and ``failed`` whether that
     was an error. Only an export says them: AG-UI messages are the words.
     """
+    from agent_runtimes.nexus.contract import agent_said_by
+
     turns: List[Dict[str, Any]] = []
     calls: Dict[str, Dict[str, Any]] = {}
 
@@ -952,7 +1037,11 @@ def said_turns(messages: Sequence[Any], *, tools: bool = False) -> List[Dict[str
         parts = [part for part in message.get("parts") or [] if isinstance(part, dict)]
         if role in ("user", "assistant"):
             text = said_text(message.get("content"))
-            author = message.get("author") if role == "user" else None
+            author = message.get("author")
+            # The agent's own words have no author; another agent's, posted
+            # into the session, have theirs (`nexus.contract.AgentAuthor`).
+            if role != "user" and not agent_said_by(author):
+                author = None
         elif kind == "request":
             if tools:
                 for part in parts:
@@ -1005,6 +1094,7 @@ def follow_said(
     token: str,
     session_uid: str,
     seen: Optional[Dict[str, Any]] = None,
+    roster: Optional[Any] = None,
 ) -> threading.Thread:
     """Print what the others in a session say, as they say it, until the
     command ends: a thread of its own reading the session's ui socket
@@ -1023,28 +1113,46 @@ def follow_said(
         Where who is in the session now is kept, under ``people``
         (`sessions.presence`), as the socket tells it: who came or left is
         printed in a quiet line.
+    roster : SessionRoster, optional
+        Who is in the session, people and agents (`chat.welcome`): printed
+        once, as the socket first says who is connected; an agent at work
+        on a mention is said in a quiet line.
 
     Returns
     -------
     threading.Thread
         The thread, a daemon, started.
     """
+    from agent_runtimes.nexus.contract import WORKING_OP
     from agent_runtimes.sessions.presence import PRESENCE_KEY, presence_changes
     from agent_runtimes.sessions.said import (
         SaidRefused,
         listen,
         said_line,
         uid_of_token,
+        working_line,
     )
 
     me = uid_of_token(token)
     kept: Dict[str, Any] = seen if seen is not None else {}
 
     async def follow() -> None:
+        headed = roster is None
         async for body in listen(base, token, session_uid, channel="cli"):
+            if roster is not None:
+                roster.heard(body)
+            if WORKING_OP in body:
+                working = None if body.get("replayed") else working_line(body)
+                if working:
+                    console.print(working, style="dim", markup=False, highlight=False)
+                continue
             if PRESENCE_KEY in body:
                 people = list(body[PRESENCE_KEY])
-                if not body.get("replayed"):
+                if not headed and roster is not None:
+                    # Who is in the session, once, at the head of the chat.
+                    headed = True
+                    roster.say(console)
+                elif not body.get("replayed"):
                     for change in presence_changes(
                         kept.get("people") or [], people, me
                     ):
@@ -1069,12 +1177,20 @@ def follow_said(
 
 
 def turn_lines(turns: Sequence[Dict[str, Any]]) -> List[str]:
-    """Each turn as its writer and its words, the lines after its first indented."""
+    """Each turn as its writer and its words, the lines after its first
+    indented; another agent's as ``🔬 Researcher (agent) › …``.
+    """
+    from agent_runtimes.sessions.said import AGENT_MARK, agent_lead
+
     lines: List[str] = []
     for turn in turns:
-        who = author_said(turn["author"]) if turn["role"] == "user" else "agent"
         first, *rest = str(turn["text"]).splitlines() or [""]
-        lines.append(f"{who}: {first}")
+        agent = agent_lead(turn["author"]) if turn.get("author") else ""
+        if agent:
+            lines.append(f"{agent} {AGENT_MARK} {first}")
+        else:
+            who = author_said(turn["author"]) if turn["role"] == "user" else "agent"
+            lines.append(f"{who}: {first}")
         lines += [f"    {line}" for line in rest]
     return lines
 
@@ -1167,7 +1283,7 @@ def session_of_kept(kept: Dict[str, Any]) -> Dict[str, Any]:
         "address": kept.get("address"),
         "uid": kept.get("session_uid"),
         "locality": "cloud",
-        "title": kept.get("title") or details.get("title") or "",
+        "name": kept.get("name") or details.get("name") or "",
         "state": kept.get("kind") or kept.get("state"),
         "turn": "idle",
         "held": False,
@@ -1207,7 +1323,7 @@ def session_line(session: Dict[str, Any]) -> str:
         if runs_on and runs_on.get("kind") == "team_run"
         else "not running"
     )
-    title = str(session.get("title") or "")
+    name = str(session.get("name") or "")
     forked = session.get("forked_from")
     return "  ".join(
         part
@@ -1219,7 +1335,7 @@ def session_line(session: Dict[str, Any]) -> str:
             f"{turns} turn{'s' if turns != 1 else ''}",
             where,
             f"forked from {forked}" if forked else "",
-            f"— {title}" if title else "",
+            f"— {name}" if name else "",
         )
         if part
     )
@@ -1227,7 +1343,7 @@ def session_line(session: Dict[str, Any]) -> str:
 
 def print_sessions_table(sessions: List[Dict[str, Any]], out: Any = None) -> None:
     """Print sessions as a markdown table on standard output, those of one
-    agent together: in a terminal, cut to its width — the title with an
+    agent together: in a terminal, cut to its width — the name with an
     ellipsis, a row one line, an agent said on its first row; piped, with
     nothing cut and every cell said.
     """
@@ -1262,7 +1378,7 @@ def show_lines(session: Dict[str, Any]) -> List[str]:
     lines = [
         f"address    {session.get('address') or session.get('uid')}",
         f"locality   {session.get('locality')}",
-        f"title      {session.get('title') or '(none)'}",
+        f"name       {session.get('name') or '(none)'}",
         f"state      {session.get('state')}  turn {session.get('turn', 'idle')}  held {'yes' if session.get('held') else 'no'}",
         f"agent      {session.get('agent') or session.get('agent_spec_id')}"
         + (f"  harness {session['harness']}" if session.get("harness") else ""),
@@ -1304,7 +1420,8 @@ def every_session(token: str, **stubs: Any) -> List[Any]:
 
 def sessions_named(token: str, named: str) -> List[Any]:
     """The sessions one address (or uid) names, on this machine and, signed
-    in, on Datalayer: what `agent --resume <address>` goes on with.
+    in, on Datalayer: what `agent --connect <address>` and `agent --resume
+    <address>` go on with.
 
     Raises
     ------
@@ -1323,10 +1440,11 @@ def sessions_named(token: str, named: str) -> List[Any]:
 def shared_session_named(token: str, address: str) -> Optional[Dict[str, Any]]:
     """Another person's session an address names that was shared with the
     caller, as ai-agents lists those of its agent (one bounded GET,
-    ``?shared=only&agent_uid=…``), or ``None``: what `agent --resume` joins
+    ``?shared=only&agent_uid=…``), or ``None``: what `agent --connect` joins
     when the address is not the caller's own (the web app offers the
     command to whoever is signed in there, not to the account signed in
-    here). A bare session uid names no agent and is never looked for.
+    here; `agent --connect` and `agent --resume` join it alike). A bare
+    session uid names no agent and is never looked for.
 
     Raises
     ------
@@ -1372,9 +1490,22 @@ def listed_sessions(token: str, **stubs: Any) -> List[Any]:
     )
 
 
+def _go_on(state: str, address: str) -> str:
+    """`agent --connect <address>` for an open session, `agent --resume
+    <address>` for a paused one (`agent.paused.go_on_command`).
+    """
+    from agent_runtimes.agent.paused import go_on_command
+
+    return go_on_command(state, address)
+
+
 def resume_command(row: Any) -> List[str]:
-    """What goes on with a session where it lives."""
-    return ["--resume", row.session_address]
+    """What goes on with a session where it lives: ``--connect`` for an open
+    one, ``--resume`` for a paused one, read from the row (`go_on_flag`).
+    """
+    from agent_runtimes.agent.paused import go_on_flag
+
+    return [go_on_flag(row.state), row.session_address]
 
 
 def start_over_command(row: Any) -> List[str]:
@@ -1499,7 +1630,10 @@ def perform(action: str, row: Any, token: str) -> str:
         return delete_session(row.session_address, token)
     if action == "fork":
         forked = _run(_place_of_row(row, token).fork(row.uid))
-        return f"Forked as {forked.get('address')}: `agent --resume {forked.get('address')}` goes on from it."
+        return (
+            f"Forked as {forked.get('address')}: "
+            f"`{_go_on(str(forked.get('state') or 'open'), str(forked.get('address')))}` goes on from it."
+        )
     raise SessionsRefused(f"There is no action {action!r}.")
 
 
@@ -1525,11 +1659,12 @@ def run_picker(
     ``launch``, from the start of `agent`: its launch rows ``(id, label)``,
     drawn above the sessions, ``highlighted`` (an id) the one Enter picks.
     Then what was chosen is answered, nothing run: ``(id, None)`` for a
-    launch row, ``("resume", session)`` for a session, which `agent` resumes
-    as `agent --resume <address>` does, with its own flags; ``None`` when the
-    person left. With no session listed, the highlighted launch row is
-    answered at once, unasked. Without ``launch``, Enter goes on as
-    `agent --resume <address>` and this process becomes it.
+    launch row, ``("resume", session)`` for a session, which `agent` goes
+    on with as `agent --connect <address>` (open) or `agent --resume
+    <address>` (paused) does, with its own flags; ``None`` when the person
+    left. With no session listed, the highlighted launch row is answered at
+    once, unasked. Without ``launch``, Enter goes on as that command and
+    this process becomes it.
     """
     from agent_runtimes.agent.launch import interactive
     from agent_runtimes.agent.picker import (
@@ -1642,7 +1777,7 @@ def _listed_rows(
             "kind": row.kind,
             "agent": row.agent,
             "turns": row.turns,
-            "title": row.title,
+            "name": row.name,
             "started_at": row.started_at,
             "opened_at": row.started_at,
             "runs_on": {"kind": row.runs_on, "uid": row.runs_on_id}
@@ -1738,6 +1873,42 @@ def ls(
     print_sessions_table(listed)
 
 
+@app.command(name="info")
+def info(
+    address: str = typer.Argument(
+        ..., help="The session's address, <agent>:<session>."
+    ),
+    as_json: bool = typer.Option(
+        False, "--json", help="Print the session's information as JSON."
+    ),
+) -> None:
+    """A session's information on Datalayer, as the chat's /info draws it.
+
+    One request at ai-agents, open, paused or ended: its name, agent and
+    the account it runs as, state and what you are to it, when it was opened
+    and last active and for how long, turns, tokens and credits, its runtime,
+    and its people — its person, whom it is shared with and at what level,
+    and the agent's collaborators for whoever says its sharing.
+    """
+    from agent_runtimes.agent.cloud_sessions import CloudSessionsRefused, session_info
+    from agent_runtimes.chat.session_commands import info_panel
+
+    _quiet()
+    token = _token()
+    if not token:
+        _exit(SessionsRefused("Sign in first: `datalayer sign in`."))
+        return
+    try:
+        said = _run(session_info(token, address))
+    except CloudSessionsRefused as refused:
+        _exit(SessionsRefused(str(refused)))
+        return
+    if as_json:
+        console.print_json(json.dumps(said, default=str))
+        return
+    console.print(info_panel(said))
+
+
 @app.command(name="show")
 def show(
     address: str = typer.Argument("", help="The session's address, <agent>:<session>."),
@@ -1753,7 +1924,7 @@ def show(
     as_json: bool = typer.Option(False, "--json", help="Print the session as JSON."),
     server: Optional[str] = _server_option(),
 ) -> None:
-    """Show a session: its address, where it is, title, state, agent, turns and usage.
+    """Show a session: its address, where it is, name, state, agent, turns and usage.
 
     A session paused on Datalayer is shown as it is kept, with the command
     that resumes its runtime: reading it starts nothing. An ended one, and
@@ -1815,49 +1986,112 @@ def new(
     agent: str = typer.Argument(
         ..., help="The agent: an agentspec id, or an agent's ULID."
     ),
-    title: str = typer.Option("", "--title", help="Its title."),
+    name: str = typer.Option("", "--name", help="Its name."),
     server: Optional[str] = _server_option(),
 ) -> None:
     """Open a new session of an agent.
 
     In this machine's files for a local agent (nothing runs until
-    `agent --resume <address>`), or on the runtime ``--server`` names.
+    `agent --connect <address>`), on the runtime ``--server`` names, or,
+    signed in, on the running runtime of yours that runs the agent of
+    that ULID on Datalayer.
     """
     _quiet()
     try:
+        if not _on_a_runtime(server):
+            server = _cloud_runtime_of(agent) or None
         if _on_a_runtime(server):
             agent_uid = runtime_agent_uid(server, agent, _token())
             opened = _run(
-                runtime_place(server or "", agent_uid, _token()).open(title=title)
+                runtime_place(server or "", agent_uid, _token()).open(name=name)
             )
         else:
-            opened = _run(local_place(agent).open(title=title))
+            opened = _run(local_place(agent).open(name=name))
     except SessionsRefused as refused:
         _exit(refused)
         return
     console.print(
         f"Opened {opened.get('address')} ({opened.get('locality')}). "
-        f"Go on with it: agent --resume {opened.get('address')}",
+        f"Go on with it: {_go_on(str(opened.get('state') or 'open'), str(opened.get('address')))}",
         markup=False,
+    )
+
+
+def _cloud_runtime_of(agent: str) -> str:
+    """Where a running runtime of yours runs the agent of the ULID ``agent``
+    on Datalayer, of any deployment; ``""`` for an agentspec id, an agent of
+    this machine, signed out, or none running it.
+
+    Raises
+    ------
+    SessionsRefused
+        A ULID of neither this machine nor a running runtime of yours.
+    """
+    from agent_runtimes.sessions.agents import local_agent_uids
+    from agent_runtimes.utils.ulid import is_ulid
+
+    uid = agent.strip().upper()
+    if not is_ulid(uid) or uid in set(local_agent_uids().values()):
+        return ""
+    token = _token()
+    if not token:
+        return ""
+    from agent_runtimes.client.agent_client import (
+        AgentClient,
+        build_agent_runtimes_base_url,
+    )
+
+    try:
+        answer = AgentClient(api_key=token).runtimes.list()
+    except Exception:  # noqa: BLE001 - said as none running it
+        answer = {}
+    records = answer.get("runtimes") if isinstance(answer, dict) else None
+    # Its deployment's runtime first: only a session there has collaborators to share with.
+    ordered = sorted(
+        (r for r in records or [] if isinstance(r, dict)),
+        key=lambda r: not r.get("deployment_uid"),
+    )
+    for record in ordered:
+        ingress = str(record.get("ingress") or "").strip()
+        if ingress and str(record.get("agent_uid") or "").upper() == uid:
+            return build_agent_runtimes_base_url(ingress).rstrip("/")
+    raise SessionsRefused(
+        f"Agent {uid} is neither on this machine nor run by a running runtime of yours: "
+        "`agent runtimes ls` lists them, `agent runtimes resume <uid> --wait` runs a paused one."
     )
 
 
 @app.command(name="rename")
 def rename(
     address: str = typer.Argument(..., help="The session's address."),
-    title: str = typer.Argument(..., help="Its title; '' takes it back."),
+    name: str = typer.Argument(..., help="Its name; '' takes it back."),
     server: Optional[str] = _server_option(),
 ) -> None:
-    """Rename a session: at most 200 characters."""
+    """Rename a session: at most 200 characters.
+
+    On the runtime that holds it; one no runtime holds (ended) where
+    Datalayer keeps it, as its person.
+    """
     _quiet()
     try:
-        place = place_of_address(address, server=server, token=_token())
-        renamed = _run(place.rename(address.rpartition(":")[2], title))
+        token = _token()
+        try:
+            place = place_of_address(address, server=server, token=token)
+        except SessionNotLive:
+            # No runtime holds it (ended): renamed where Datalayer keeps it. A
+            # live one another runtime refuses keeps that runtime's sentence.
+            if _on_a_runtime(server) or not token:
+                raise
+            from agent_runtimes.agent.cloud_sessions import rename_ended_session
+
+            renamed = _cloud(rename_ended_session(token, address.upper(), name))
+        else:
+            renamed = _run(place.rename(address.rpartition(":")[2], name))
     except SessionsRefused as refused:
         _exit(refused)
         return
     console.print(
-        f"Renamed {renamed.get('address')}: {renamed.get('title') or '(no title)'}",
+        f"Renamed {renamed.get('address')}: {renamed.get('name') or '(unnamed)'}",
         markup=False,
     )
 
@@ -1921,6 +2155,45 @@ def pause(
         console.print(said, markup=False)
 
 
+async def _resumed_where_kept(
+    place: Any, session_uid: str, address: str, token: str, server: Optional[str]
+) -> Dict[str, Any]:
+    """Resume a session at ``place``; on Datalayer, one the runtime does not
+    keep (its runtime relaunched or redeployed, the agent running on
+    another) is imported there first from the conversation ai-agents keeps
+    of it, then resumed: one read and one write more, only then.
+    """
+    from agent_runtimes.agent.cloud_sessions import (
+        CloudSessionsRefused,
+        kept_conversation,
+    )
+    from agent_runtimes.sessions.capability import SessionsRefused as Refused
+    from agent_runtimes.sessions.places import RuntimePlace
+
+    try:
+        return dict(await place.resume(session_uid))
+    except Refused as refused:
+        if (
+            refused.status != 404
+            or not token
+            or _on_a_runtime(server)
+            or not isinstance(place, RuntimePlace)
+        ):
+            raise
+        try:
+            kept = await kept_conversation(token, address.upper())
+        except CloudSessionsRefused as unread:
+            raise Refused(502, str(unread)) from None
+        if kept is None:
+            raise
+        if kept.get("kind") == "ended":
+            raise Refused(
+                409, f"Session {address} has ended: it is read, never resumed."
+            ) from None
+    await place.import_(session_uid, kept)
+    return dict(await place.resume(session_uid))
+
+
 @app.command(name="resume")
 def resume(
     address: str = typer.Argument(..., help="The paused session's address."),
@@ -1938,8 +2211,13 @@ def resume(
     from agent_runtimes.sessions.addresses import parse_address
 
     try:
-        place = place_of_address(address, server=server, token=_token())
-        resumed = _run(place.resume(parse_address(address).session_uid))
+        token = _token()
+        place = place_of_address(address, server=server, token=token)
+        resumed = _run(
+            _resumed_where_kept(
+                place, parse_address(address).session_uid, address, token, server
+            )
+        )
     except SessionsRefused as refused:
         _exit(refused)
         return
@@ -1952,7 +2230,7 @@ def resume(
     console.print(
         f"Resumed {resumed.get('address') or address} ({resumed.get('state') or 'open'}): "
         f"{replayed} turn{'s' if replayed != 1 else ''} given back. "
-        f"Go on with it: agent --resume {resumed.get('address') or address}",
+        f"Go on with it: agent --connect {resumed.get('address') or address}",
         markup=False,
     )
 
@@ -2044,26 +2322,109 @@ def _delete_each() -> None:
     console.print(f"Deleted {deleted}, kept {kept}.", markup=False)
 
 
+def end_session(address: str, token: str) -> str:
+    """End one session on Datalayer, as its person or the agent's owner
+    (``POST …/sessions/{address}/end``): its conversation kept as ended,
+    the invites still standing into it revoked. What is said of it.
+
+    Raises
+    ------
+    SessionsRefused
+        Signed out, no such session of yours, ended already, or refused, in
+        ai-agents' sentence.
+    """
+    import httpx
+
+    from agent_runtimes.agent.cloud_sessions import (
+        _TRANSPORT,
+        CloudSessionsRefused,
+        _ai_agents_url,
+    )
+    from agent_runtimes.sessions.addresses import NotAnAddress, parse_address
+
+    try:
+        said = str(parse_address(address)).upper()
+    except NotAnAddress as wrong:
+        raise SessionsRefused(str(wrong)) from None
+    if not token:
+        raise SessionsRefused(
+            "Sign in to end a session on Datalayer: `datalayer login`."
+        )
+    try:
+        with httpx.Client(
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=30.0,
+            transport=_TRANSPORT,
+        ) as http:
+            answered = http.post(
+                f"{_ai_agents_url()}/api/ai-agents/v1/agents/sessions/{said}/end"
+            )
+    except CloudSessionsRefused as refused:
+        raise SessionsRefused(str(refused)) from None
+    except httpx.HTTPError as error:
+        raise SessionsRefused(
+            f"Session {said} was not ended: Datalayer could not be reached ({type(error).__name__})."
+        ) from None
+    try:
+        body = answered.json() if answered.content else {}
+    except ValueError:
+        body = {}
+    body = body if isinstance(body, dict) else {}
+    if answered.status_code >= 300:
+        raise SessionsRefused(
+            str(body.get("detail") or "")
+            or f"Session {said} was not ended ({answered.status_code})."
+        )
+    by = " as the agent's owner" if body.get("by") == "agent_owner" else ""
+    return (
+        f"Ended {said}{by}: its conversation is kept, read only "
+        f"(`agent sessions show {said}`), and its invites are revoked."
+    )
+
+
+@app.command(name="end")
+def end(
+    address: str = typer.Argument(..., help="The session's address."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask."),
+) -> None:
+    """End one session on Datalayer, open or paused, for good.
+
+    Its person or the agent's owner ends it: nobody posts in it again, its
+    conversation is kept read only, and the invites into it are revoked.
+    `agent sessions rm` deletes it instead.
+    """
+    _quiet()
+    try:
+        if not yes and not _confirm(
+            f"End session {address}? Nobody posts in it again; its conversation is kept."
+        ):
+            console.print("Not ended.")
+            return
+        console.print(end_session(address, _token()), markup=False)
+    except SessionsRefused as refused:
+        _exit(refused)
+
+
 @app.command(name="fork")
 def fork(
     address: str = typer.Argument(..., help="The session's address."),
     at: Optional[int] = typer.Option(
         None, "--at", help="How many of its messages the fork keeps; all unsaid."
     ),
-    title: str = typer.Option("", "--title", help="The fork's title."),
+    name: str = typer.Option("", "--name", help="The fork's name."),
     server: Optional[str] = _server_option(),
 ) -> None:
     """Fork a session: a new session of the same agent sharing its history up to a message."""
     _quiet()
     try:
         place = place_of_address(address, server=server, token=_token())
-        forked = _run(place.fork(address.rpartition(":")[2], at=at, title=title))
+        forked = _run(place.fork(address.rpartition(":")[2], at=at, name=name))
     except SessionsRefused as refused:
         _exit(refused)
         return
     console.print(
         f"Forked as {forked.get('address')} ({forked.get('turns')} turn{'s' if forked.get('turns') != 1 else ''}). "
-        f"Go on from it: agent --resume {forked.get('address')}",
+        f"Go on from it: {_go_on(str(forked.get('state') or 'open'), str(forked.get('address')))}",
         markup=False,
     )
 
@@ -2242,6 +2603,11 @@ def join(
     denied tools too), and post nothing. Who
     comes and leaves is said in a quiet line.
 
+    Under the conversation, who is in the session (people and agents, ●
+    there now, ○ gone) and the agents `@` completes, read once. Another
+    agent's message prints as `🔬 Researcher (agent) › …`, and a quiet line
+    says it is at work while it answers.
+
     A deployed agent reaches some servers in the name of whoever talks to it
     (``as: user``), and only for a person who let it act in their name: your
     turn goes without them until you do, said on standard error after its
@@ -2257,6 +2623,12 @@ def join(
         place, kept = reached_session(
             address, server=server, token=token, agent=agent, live=True
         )
+        # Whom `@` mentions there, read beside its conversation (`chat.mentions`).
+        mentionable = (
+            _mentionable_later(place, address.rpartition(":")[2])
+            if not say and kept is None and isinstance(place, RuntimePlace)
+            else None
+        )
         thread = thread_of(address, place, kept)
     except SessionsRefused as refused:
         _exit(refused)
@@ -2269,7 +2641,8 @@ def join(
                     f"Session {address} is {thread.get('state') or 'not running'} with no runtime "
                     "running it: it is read, not joined."
                     if kept is not None
-                    else f"Session {address} is on this machine: go on with it with `agent --resume {address}`."
+                    else f"Session {address} is on this machine: go on with it with "
+                    f"`{_go_on(str(thread.get('state') or ''), address)}`."
                 )
             )
         return
@@ -2316,11 +2689,23 @@ def join(
             post(text)
         # Who is in the session now, as its socket last told it (`/who`).
         seen: Dict[str, Any] = {}
+        ask = None
         if not say and interactive():
+            from agent_runtimes.chat.mentions import MentionCompleter, mention_prompt
+            from agent_runtimes.chat.welcome import SessionRoster
+            from agent_runtimes.sessions.said import uid_of_token
+
+            # Who is in it: who wrote so far, then who the socket says.
+            roster = SessionRoster(uid_of_token(token))
+            for turn in said_turns(thread["messages"]):
+                roster.saw(turn.get("author"))
+            agents = _mentionable_of(mentionable)
+            roster.mentionable = agents
+            ask = mention_prompt(MentionCompleter(agents))
             # What the others say, printed as they say it.
-            follow_said(place.base, token, address.rpartition(":")[2], seen)
-        while not say and interactive():
-            text = typer.prompt("you", default="", show_default=False)
+            follow_said(place.base, token, address.rpartition(":")[2], seen, roster)
+        while ask is not None:
+            text = ask("you: ")
             if not text.strip():
                 break
             # A line of the session's own (/collaborators, /channels, /policy, /policy-all)
@@ -2332,6 +2717,47 @@ def join(
             post(text)
     except SessionsRefused as refused:
         _exit(refused)
+
+
+def _mentionable_later(place: Any, session_uid: str) -> Any:
+    """Read whom ``@`` mentions in a session on a runtime, in a thread of
+    its own, while the rest of the join is read (`chat.mentions`).
+
+    Parameters
+    ----------
+    place : RuntimePlace
+        The runtime that holds the session.
+    session_uid : str
+        The session's ULID.
+
+    Returns
+    -------
+    concurrent.futures.Future
+        The agents, or `MentionsRefused`.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    from agent_runtimes.chat.mentions import mentionable_url, read_mentionable
+
+    pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="mentionable")
+    future = pool.submit(
+        read_mentionable, mentionable_url(place.url, session_uid), place.headers
+    )
+    pool.shutdown(wait=False)
+    return future
+
+
+def _mentionable_of(future: Any) -> List["Mentionable"]:
+    """The agents a `_mentionable_later` read, else none, why said on standard error."""
+    from agent_runtimes.chat.mentions import MentionsRefused
+
+    if future is None:
+        return []
+    try:
+        return list(future.result())
+    except MentionsRefused as refused:
+        errors.print(str(refused), markup=False, highlight=False)
+        return []
 
 
 def let_act_in_session(place: Any, session_uid: str, token: str) -> None:
@@ -2550,13 +2976,18 @@ def share(
             )
         )
         return
+    principals_named = NamedPrincipals(kept.get("names") or {}, people)
     console.print(
-        f"Session {address.upper()} is shared with: {sharing_says(sharing, people)}.",
+        f"Session {address.upper()} is shared with: {sharing_says(sharing, principals_named)}.",
         markup=False,
         highlight=False,
     )
     console.print(
-        f"It may be shared with: {collaborators_say(kept, people)}.",
+        (
+            "Its person and the agent's owner say whom it is shared with, not you."
+            if kept.get("may_share") is False
+            else f"It may be shared with: {collaborators_say(kept, principals_named)}."
+        ),
         markup=False,
         highlight=False,
     )
@@ -2609,7 +3040,8 @@ def import_(
         return
     console.print(
         f"Imported as {imported.get('address')} ({imported.get('turns')} turn{'s' if imported.get('turns') != 1 else ''}, "
-        f"{imported.get('locality')}). Go on with it: agent --resume {imported.get('address')}",
+        f"{imported.get('locality')}). "
+        f"Go on with it: {_go_on(str(imported.get('state') or 'open'), str(imported.get('address')))}",
         markup=False,
     )
 
@@ -2620,6 +3052,11 @@ from agent_runtimes.commands.session_channels import (  # noqa: E402
 )
 
 app.add_typer(_channels_app)
+
+# A coding agent in a session: `agent sessions invite | attach | wait`.
+from agent_runtimes.commands.session_attach import register as _attach  # noqa: E402
+
+_attach(app)
 
 
 __all__ = [

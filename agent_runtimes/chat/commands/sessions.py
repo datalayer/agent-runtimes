@@ -7,7 +7,7 @@ verbs on the current one.
 ``/sessions`` lists them, numbered, local and cloud told apart, the current
 one marked; ``/sessions <n|address>`` switches the prompt to one;
 ``/sessions new`` opens a new one and switches to it; ``/sessions fork``
-forks the current one; ``/sessions rename <title>`` renames it;
+forks the current one; ``/sessions rename <name>`` renames it;
 ``/sessions rm`` removes it for good (its conversation written beside
 you first); ``/sessions export [file]`` writes its conversation as JSON.
 """
@@ -37,7 +37,7 @@ NAME = "sessions"
 ALIASES: list[str] = []
 DESCRIPTION = (
     "This agent's sessions, numbered, local and cloud told apart, the current one marked; "
-    "`/sessions <n or address>` switches; `new`, `fork`, `rename <title>`, `rm`, `export [file]` act"
+    "`/sessions <n or address>` switches; `new`, `fork`, `rename <name>`, `rm`, `export [file]` act"
 )
 SHORTCUT = None
 GROUP = "Sessions"
@@ -137,18 +137,18 @@ async def _fork(tux: "CliTux", uid: str) -> None:
     _said(
         tux,
         f"Forked as {forked.get('address')} ({turns} turn{'s' if turns != 1 else ''}): "
-        f"`/sessions {forked.get('address')}` goes on from it here, `agent --resume {forked.get('address')}` in a new prompt.",
+        f"`/sessions {forked.get('address')}` goes on from it here, `agent --connect {forked.get('address')}` in a new prompt.",
     )
 
 
-async def _rename(tux: "CliTux", uid: str, title: str) -> None:
+async def _rename(tux: "CliTux", uid: str, name: str) -> None:
     try:
-        renamed = ask(tux, "PUT", f"/{uid}", json={"title": title}).json()
+        renamed = ask(tux, "PUT", f"/{uid}", json={"name": name}).json()
     except (RuntimeError, OSError) as refused:
         tux.console.print(f"[red]{refused}[/red]")
         return
     _said(
-        tux, f"Renamed {renamed.get('address')}: {renamed.get('title') or '(no title)'}"
+        tux, f"Renamed {renamed.get('address')}: {renamed.get('name') or '(unnamed)'}"
     )
 
 
@@ -214,7 +214,7 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
         await _fork(tux, uid)
     elif verb == "rename":
         if not rest.strip():
-            _said(tux, "  /sessions rename <title>")
+            _said(tux, "  /sessions rename <name>")
             return None
         await _rename(tux, uid, rest.strip())
     elif verb == "rm":

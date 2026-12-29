@@ -7,7 +7,7 @@ A cloud session is an ``AgentSession`` object the Operator alone writes, read
 by its owner through Runtimes (``GET /api/runtimes/v1/sessions[?state=open|paused]``,
 ``GET /api/runtimes/v1/sessions/{uid}``) with their Datalayer token: which
 sessions exist, each with its agent's ULID (its address), its state, its
-title and turns as its runtime reported them, where it runs (``placement``,
+name and turns as its runtime reported them, where it runs (``placement``,
 ``runtime_uid``) and its last activity. A session's conversation is its
 runtime's while it runs, and the platform's while it is paused.
 
@@ -245,11 +245,61 @@ async def session_sharing(
     return dict(response.json() or {})
 
 
+async def session_info(token: str, address: str) -> Dict[str, Any]:
+    """A session's information, in one answer of ai-agents
+    (``GET …/sessions/{address}/info``): its name, state, agent and who it
+    runs as, its person, what the caller is to it (``you``), its times,
+    turns, tokens (``usage``) and credits, the runtime it runs on, who it is
+    shared with and, for whoever says its sharing, the agent's collaborators,
+    each person named.
+
+    Raises
+    ------
+    CloudSessionsRefused
+        The sentence of ai-agents (no such session for the caller), or no answer.
+    """
+    response = await _ask_kept(token, f"/{address.upper()}/info")
+    if response.status_code >= 300:
+        raise CloudSessionsRefused(_detail_of(response))
+    return dict(response.json() or {})
+
+
+async def rename_ended_session(token: str, address: str, name: str) -> Dict[str, Any]:
+    """Rename a session no runtime holds (ended), as its person
+    (``PATCH …/sessions/{address}``): ``{address, name, state}``. A live one
+    is renamed on the runtime that holds it.
+
+    Raises
+    ------
+    CloudSessionsRefused
+        The sentence of ai-agents (not its person, a live one, too long), or no answer.
+    """
+    import httpx
+
+    if not token:
+        raise CloudSessionsRefused(
+            "A session on Datalayer is renamed with your token: sign in with `datalayer sign in`."
+        )
+    url = f"{_ai_agents_url()}{KEPT_PATH}/{address.upper()}"
+    try:
+        async with httpx.AsyncClient(timeout=20.0, transport=_TRANSPORT) as client:
+            response = await client.patch(
+                url, headers={"Authorization": f"Bearer {token}"}, json={"name": name}
+            )
+    except httpx.HTTPError as error:
+        raise CloudSessionsRefused(
+            f"Session {address} could not be renamed at {url}: {error}"
+        ) from None
+    if response.status_code >= 300:
+        raise CloudSessionsRefused(_detail_of(response))
+    return dict(response.json() or {})
+
+
 async def shared_sessions(token: str, agent_uid: str = "") -> List[Dict[str, Any]]:
     """The sessions other people shared with the caller, as ai-agents lists
     them (``?shared=only``): the open and paused ones, then the ended ones
-    kept, each with whose it is (``owner_uid``), who shared it
-    (``shared_by_uid``), what it gives them (``shared_level``: ``view`` to
+    kept, each with whose it is (``owner_uid``, named in ``owner``), who shared it
+    (``shared_by_uid``, named in ``shared_by``), what it gives them (``shared_level``: ``view`` to
     read it, ``execute`` to post in it too) and ``joinable``; one agent
     ULID's with ``agent_uid``.
 
@@ -266,7 +316,17 @@ async def shared_sessions(token: str, agent_uid: str = "") -> List[Dict[str, Any
         raise CloudSessionsRefused(
             f"The sessions shared with you could not be read ({response.status_code}): {_detail_of(response)}"
         )
-    return [dict(one) for one in (response.json() or {}).get("sessions") or []]
+    answered = response.json() or {}
+    # Whose each is and who shared it, as ai-agents named them for the whole page.
+    names = answered.get("names") or {}
+    return [
+        {
+            **dict(one),
+            "owner": names.get(str(one.get("owner_uid") or "")),
+            "shared_by": names.get(str(one.get("shared_by_uid") or "")),
+        }
+        for one in answered.get("sessions") or []
+    ]
 
 
 async def ended_sessions(token: str, agent_uid: str = "") -> List[Dict[str, Any]]:
@@ -293,7 +353,7 @@ async def kept_conversation(token: str, address: str) -> Optional[Dict[str, Any]
     """The conversation ai-agents keeps of a session no runtime holds (paused
     with its runtime, or ended), by its address: the runtime's export
     (``messages`` with each request's ``metadata.author``, ``usage``…) plus
-    ``kind`` (paused or ended), ``title``, ``turns``, ``at``, ``why``,
+    ``kind`` (paused or ended), ``name``, ``turns``, ``at``, ``why``,
     ``owner_uid`` and ``joinable`` (another person's, read by the agent's
     owner). ``None`` when none of the caller's is kept there.
 
@@ -352,7 +412,7 @@ def _scope_of(opened_by: str, owner_uid: str) -> str:
 
 def as_listed(answer: Mapping[str, Any]) -> Dict[str, Any]:
     """An Operator's session in the shape the listings read (`describe`'s):
-    its existence, address, state, place, title, turns and last activity,
+    its existence, address, state, place, name, turns and last activity,
     all the Operator's.
     """
     runs = answer.get("runs") or {}
@@ -382,7 +442,7 @@ def as_listed(answer: Mapping[str, Any]) -> Dict[str, Any]:
         "runs_on": runs_on_of(answer),
         "last_activity_at": last_activity,
         "paused_at": _moment(answer.get("paused_at")),
-        "title": str(answer.get("title") or ""),
+        "name": str(answer.get("name") or ""),
         "turns": int(answer.get("turns") or 0),
         # What the runtime counted of it, as it reported it to the Operator.
         "usage": dict(answer.get("usage") or {}),

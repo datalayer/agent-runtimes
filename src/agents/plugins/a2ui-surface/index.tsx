@@ -41,13 +41,9 @@ import {
 import type { ToolCallRenderContext } from '../../../types/chat';
 import { AGENTSPECS } from '../../../specs/agents';
 import { AgentSlots, type AgentWorkspaceContext } from '../../core';
-import { AnswerShowsView } from './AnswerShows';
 import { ANSWER_DISPLAY_TYPE } from './toolResult';
-import {
-  SurfaceToolResult,
-  type SurfaceRendered,
-  type SurfaceSubmitted,
-} from './SurfaceToolResult';
+import type { SurfaceRendered, SurfaceSubmitted } from './SurfaceToolResult';
+import { AnswerShowsView, SurfaceToolResult } from './lazy';
 import { uiManifestOf } from '../../uiManifest';
 
 export const A2UI_SURFACE_PLUGIN_NAME = '@datalayer/agent-plugin-a2ui-surface';

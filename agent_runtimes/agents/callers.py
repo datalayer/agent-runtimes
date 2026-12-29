@@ -49,7 +49,7 @@ import re
 import secrets
 import time
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable, Dict, Mapping, Optional, Tuple
+from typing import Any, Awaitable, Callable, Dict, Mapping, Optional, Set, Tuple
 
 import httpx
 import jwt
@@ -86,7 +86,7 @@ class Caller:
     ``at:<slug>`` for an agent at its address.
     """
 
-    kind: str  # "person" | "principal" | "embed" | "visitor" | "host" | "channel" | "local"
+    kind: str  # "person" | "principal" | "embed" | "visitor" | "host" | "channel" | "attached" | "local"
     uid: str = ""
     agentspec_uid: str = ""
     #: For an embed: the visit its token was issued for — the host's, kept
@@ -125,6 +125,14 @@ class Caller:
     #: place, name, sigil)`` — ``("slack", "Slack", "channel", "general",
     #: "#")``; empty for anybody else. Its ``name`` is who wrote there.
     channel: Tuple[str, ...] = ()
+    #: For an attached agent (`sessions.attached`): the coding agent it is
+    #: (``claude-code``, ``codex``, ``copilot``, ``other``); ``""`` else.
+    client: str = ""
+    #: For an attached agent: its sponsor, as ``(uid, name)``; empty else.
+    sponsor: Tuple[str, ...] = ()
+    #: For an attached agent: when its token ends (epoch seconds), past
+    #: which it is in its session no more; 0 for anybody else.
+    expires_at: float = 0.0
 
 
 LOCAL = Caller(kind="local")
@@ -350,6 +358,34 @@ class CallerVerifier:
     def forget(self) -> None:
         self._verified.clear()
 
+    def forget_attached(self, session: str, agent_uid: str) -> Set[str]:
+        """
+        Forget what is remembered of an attached agent's tokens in a session,
+        as its invite is revoked (`sessions.attached.revoke`): the next
+        request with one asks ai-agents again.
+
+        Parameters
+        ----------
+        session : str
+            The session's address.
+        agent_uid : str
+            The attached agent.
+
+        Returns
+        -------
+        set of str
+            The invites the forgotten tokens stood on.
+        """
+        address, agent = str(session).upper(), str(agent_uid).upper()
+        gone = [
+            key
+            for key, (caller, _) in self._verified.items()
+            if caller.kind == "attached"
+            and caller.uid == agent
+            and str(caller.session).upper() == address
+        ]
+        return {self._verified.pop(key)[0].visit for key in gone}
+
     async def verify(self, token: str, agentspec_uid: str = "") -> Caller:
         """The caller a token is, or `CallerRefused`."""
         from agent_runtimes.agents.principal import a_deployment_is_served
@@ -519,6 +555,20 @@ class CallerVerifier:
                 f"ai-agents could not verify the host token ({response.status_code}).",
             )
         said = response.json()
+        if "attached" in said:
+            # A person's own coding agent, invited into one session: no
+            # host, no deployment, no person (`sessions.attached`).
+            from agent_runtimes.sessions.attached import attached_caller
+
+            fields = attached_caller(said)
+            if fields is None:
+                raise CallerRefused(401, "The attached token names no session.")
+            attached = Caller(**fields)
+            lifetime = min(
+                HOST_CACHE_SECONDS, max(0.0, float(said.get("expires_in") or 0))
+            )
+            self._remember(key, attached, self._clock() + lifetime)
+            return attached
         from agent_runtimes.sessions.channels import channel_caller
 
         # A place a session declared: it names no person, only the session

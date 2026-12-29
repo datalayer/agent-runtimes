@@ -5,7 +5,7 @@
 
 /**
  * The sessions pane beside a chat (`SessionsPane`): New at the top, each
- * live session with its title, turns, last activity and address, the
+ * live session with its name, turns, last activity and address, the
  * current one marked, a row's menu with Rename, Fork, Export and Delete
  * (asked in the row first), the ended ones under their heading opened read
  * only with Fork, and a refusal shown as said.
@@ -25,7 +25,7 @@ import {
   SESSIONS_PANE_WORDS,
   SessionsPane,
   sessionStateWords,
-  sessionTitleOf,
+  sessionNameOf,
   type SessionsPaneProps,
 } from '../SessionsPane';
 import type {
@@ -49,7 +49,7 @@ const info = (
   sessionUid: uid,
   locality: 'cloud',
   scope: 'ada',
-  title: '',
+  name: '',
   state: 'open',
   turns: 3,
   usage: {},
@@ -68,7 +68,7 @@ const ended: EndedSession = {
   sessionUid: ENDED,
   agentSpecId: 'assistant',
   agentspecUid: '',
-  title: 'Last week',
+  name: 'Last week',
   turns: 7,
   endedAt: '2026-11-25T10:00:00Z',
   why: 'Ended by you.',
@@ -90,7 +90,7 @@ function draw(over: Partial<SessionsPaneProps> = {}) {
     <ThemeProvider>
       <SessionsPane
         sessions={[
-          info(S1, { title: 'Tea' }),
+          info(S1, { name: 'Tea' }),
           info(S2, { state: 'paused', turns: 1 }),
         ]}
         ended={[ended]}
@@ -104,7 +104,7 @@ function draw(over: Partial<SessionsPaneProps> = {}) {
 }
 
 describe('the sessions pane', () => {
-  it('lists the live sessions with their title, turns and address, the current one marked, New at the top', () => {
+  it('lists the live sessions with their name, turns and address, the current one marked, New at the top', () => {
     const { container, on } = draw();
     const rows = Array.from(
       container.querySelectorAll<HTMLElement>('[data-session-row]'),
@@ -117,8 +117,8 @@ describe('the sessions pane', () => {
     expect(rows[0].querySelector('[data-session-address]')?.textContent).toBe(
       `${AGENT}:${S1}`,
     );
-    // An untitled, paused one: the plain word, and its state.
-    expect(rows[1].textContent).toContain(SESSIONS_PANE_WORDS.untitled);
+    // An unnamed, paused one: the plain word, and its state.
+    expect(rows[1].textContent).toContain(SESSIONS_PANE_WORDS.unnamed);
     expect(rows[1].textContent).toContain('1 turn');
     expect(rows[1].textContent).toContain(SESSIONS_PANE_WORDS.paused);
     fireEvent.click(container.querySelector('[data-sessions-new]')!);
@@ -212,9 +212,9 @@ describe('the sessions pane', () => {
     const { container } = draw({
       onShare,
       sessions: [
-        info(S1, { title: 'Tea' }),
+        info(S1, { name: 'Tea' }),
         info(S2, {
-          title: 'Stock',
+          name: 'Stock',
           ownerUid: 'bob',
           joinable: true,
           shared: true,
@@ -298,10 +298,10 @@ describe('the sessions pane', () => {
       sessions: [],
       ended: [],
       currentUid: '',
-      error: 'A title is at most 200 characters.',
+      error: 'A name is at most 200 characters.',
     });
     expect(screen.getByRole('alert').textContent).toBe(
-      'A title is at most 200 characters.',
+      'A name is at most 200 characters.',
     );
     expect(container.querySelector('[data-sessions-none]')?.textContent).toBe(
       SESSIONS_PANE_WORDS.none,
@@ -309,7 +309,7 @@ describe('the sessions pane', () => {
     expect(container.querySelector('[data-sessions-ended]')).toBeNull();
   });
 
-  it('says a session’s state and title in words', () => {
+  it('says a session’s state and name in words', () => {
     expect(sessionStateWords({ state: 'open', turn: 'idle' })).toBe('');
     expect(sessionStateWords({ state: 'open', turn: 'waiting' })).toBe(
       SESSIONS_PANE_WORDS.waiting,
@@ -320,7 +320,7 @@ describe('the sessions pane', () => {
     expect(sessionStateWords({ state: 'paused', turn: '' })).toBe(
       SESSIONS_PANE_WORDS.paused,
     );
-    expect(sessionTitleOf({ title: '  ' })).toBe(SESSIONS_PANE_WORDS.untitled);
-    expect(sessionTitleOf({ title: 'Tea' })).toBe('Tea');
+    expect(sessionNameOf({ name: '  ' })).toBe(SESSIONS_PANE_WORDS.unnamed);
+    expect(sessionNameOf({ name: 'Tea' })).toBe('Tea');
   });
 });

@@ -5,7 +5,7 @@
 
 /**
  * The sessions of one agent, beside its chat: *New* at the top, the live
- * sessions (title, turns, last activity, the address small), the current
+ * sessions (name, turns, last activity, the address small), the current
  * one marked, each row with a menu — Rename, Fork, Export, Delete, and
  * Share when the host shares sessions — and, under their own heading, the
  * **ended** ones, which open as a read-only transcript with *Fork*. A
@@ -47,13 +47,13 @@ export const SESSIONS_PANE_WORDS = {
   new: 'New',
   newHint: 'Start a new conversation with this agent; the others stay',
   none: 'No conversation yet: the first message starts one, or New does.',
-  untitled: 'A conversation',
+  unnamed: 'A conversation',
   current: 'Current',
   turns: (count: number): string => `${count} turn${count === 1 ? '' : 's'}`,
   paused: 'Paused',
   waiting: 'Waiting for you',
   running: 'Answering',
-  menu: (title: string): string => `Actions on ${title}`,
+  menu: (name: string): string => `Actions on ${name}`,
   rename: 'Rename',
   fork: 'Fork',
   forkHint:
@@ -76,7 +76,7 @@ export const SESSIONS_PANE_WORDS = {
     'Delete this conversation for good? Its export is handed to you first.',
   deleteConfirm: 'Delete',
   keep: 'Keep',
-  renamePlaceholder: 'A title',
+  renamePlaceholder: 'A name',
   ended: 'Ended',
   endedNone: 'No ended conversation kept.',
   endedHint: 'Over for good: read it, or fork it into a new conversation',
@@ -97,7 +97,7 @@ export type SessionsPaneProps = {
   viewingEnded?: string;
   onNew: () => void;
   onSwitch: (uid: string) => void;
-  onRename: (uid: string, title: string) => void;
+  onRename: (uid: string, name: string) => void;
   onFork: (uid: string) => void;
   onDelete: (uid: string) => void;
   onExport: (uid: string) => void;
@@ -140,11 +140,11 @@ export function sessionStateWords(
   return '';
 }
 
-/** The title a row shows: the session's, else *A conversation*. */
-export const sessionTitleOf = (
-  session: Pick<AgentSessionInfo | EndedSession, 'title'>,
+/** The name a row shows: the session's, else *A conversation*. */
+export const sessionNameOf = (
+  session: Pick<AgentSessionInfo | EndedSession, 'name'>,
   words: SessionsPaneWords = SESSIONS_PANE_WORDS,
-): string => session.title.trim() || words.untitled;
+): string => session.name.trim() || words.unnamed;
 
 function Address({ address }: { address: string }): JSX.Element {
   return (
@@ -185,7 +185,7 @@ function LiveRow({
   busy: boolean;
   words: SessionsPaneWords;
   onSwitch: (uid: string) => void;
-  onRename: (uid: string, title: string) => void;
+  onRename: (uid: string, name: string) => void;
   onFork: (uid: string) => void;
   onDelete: (uid: string) => void;
   onExport: (uid: string) => void;
@@ -195,10 +195,10 @@ function LiveRow({
   // Another person's, shared with the reader: read and written in, nothing else.
   const shared = session.shared === true;
   const [renaming, setRenaming] = useState(false);
-  const [title, setTitle] = useState(session.title);
+  const [name, setName] = useState(session.name);
   const [deleting, setDeleting] = useState(false);
-  useEffect(() => setTitle(session.title), [session.title]);
-  const shown = sessionTitleOf(session, words);
+  useEffect(() => setName(session.name), [session.name]);
+  const shown = sessionNameOf(session, words);
   const state = sessionStateWords(session, words);
   return (
     <Box
@@ -238,28 +238,28 @@ function LiveRow({
               size="small"
               block
               autoFocus
-              value={title}
+              value={name}
               placeholder={words.renamePlaceholder}
               aria-label={words.rename}
               maxLength={200}
               data-session-rename-input=""
-              onChange={event => setTitle(event.target.value)}
+              onChange={event => setName(event.target.value)}
               onKeyDown={event => {
                 if (event.key === 'Enter') {
                   event.preventDefault();
                   setRenaming(false);
-                  if (title.trim() !== session.title) {
-                    onRename(session.sessionUid, title.trim());
+                  if (name.trim() !== session.name) {
+                    onRename(session.sessionUid, name.trim());
                   }
                 } else if (event.key === 'Escape') {
                   setRenaming(false);
-                  setTitle(session.title);
+                  setName(session.name);
                 }
               }}
               onBlur={() => {
                 setRenaming(false);
-                if (title.trim() !== session.title) {
-                  onRename(session.sessionUid, title.trim());
+                if (name.trim() !== session.name) {
+                  onRename(session.sessionUid, name.trim());
                 }
               }}
             />
@@ -447,7 +447,7 @@ function EndedRow({
   onOpen?: (address: string) => void;
   onFork?: (address: string) => void;
 }): JSX.Element {
-  const shown = sessionTitleOf(session, words);
+  const shown = sessionNameOf(session, words);
   return (
     <Box
       as="li"

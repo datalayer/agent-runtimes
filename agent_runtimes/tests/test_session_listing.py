@@ -31,13 +31,13 @@ from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
 from agent_runtimes.utils.ulid import new_ulid
 
 
-def _seed(name: str, owner: str = "ada", title: str = "", state: str = "open") -> None:
+def _seed(uid_of: str, owner: str = "ada", name: str = "", state: str = "open") -> None:
     """A session the agent's store keeps, which this runtime does not hold."""
     kept = sessions_of("notes-assistant")
     assert kept is not None
-    asyncio.run(kept.open(scope=owner, session_uid=uid(name), title=title))
+    asyncio.run(kept.open(scope=owner, session_uid=uid(uid_of), name=name))
     if state != "open":
-        asyncio.run(kept.set_details(uid(name), state=state))
+        asyncio.run(kept.set_details(uid(uid_of), state=state))
 
 
 def _open(
@@ -72,7 +72,7 @@ def test_the_list_holds_the_held_and_the_kept_and_filtered(
     _open(remote, "session-l001")
     _open(remote, "session-l002")
     _seed("session-l010", state="paused")
-    _seed("session-l012", title="The refactor")
+    _seed("session-l012", name="The refactor")
     _seed("session-l014", owner="bob")
     listed = remote.get(S(), headers=as_("ada")).json()
     rows = {s.get("uid") or s["session_uid"]: s for s in listed["sessions"]}
@@ -91,7 +91,7 @@ def test_the_list_holds_the_held_and_the_kept_and_filtered(
         not rows[uid("session-l010")]["held"]
         and rows[uid("session-l010")]["state"] == "paused"
     )
-    assert rows[uid("session-l012")]["title"] == "The refactor"
+    assert rows[uid("session-l012")]["name"] == "The refactor"
     # Filters.
     assert _uids(remote, "?state=paused") == [uid("session-l010")]
     assert _uids(remote, "?q=refactor") == [uid("session-l012")]
@@ -140,28 +140,28 @@ def test_a_title_from_the_first_turn_and_renamed(
     )
     said = remote.get(f"{S()}/{uid('session-l030')}", headers=as_("ada")).json()
     assert (
-        said["title"]
+        said["name"]
         == "Refactor the billing module so that it handles the new tax rules"[:60]
     )
-    assert len(said["title"]) == 60
+    assert len(said["name"]) == 60
     [titled] = [
         e for e in runtime.entries("titled") if e["session_uid"] == uid("session-l030")
     ]
-    assert titled["payload"] == {"title": said["title"]}
+    assert titled["payload"] == {"title": said["name"]}
     renamed = remote.put(
         f"{S()}/{uid('session-l030')}",
         headers=as_("ada"),
-        json={"title": "The refactor"},
+        json={"name": "The refactor"},
     ).json()
-    assert renamed["title"] == "The refactor"
+    assert renamed["name"] == "The refactor"
     too_long = remote.put(
         f"{S()}/{uid('session-l030')}",
         headers=as_("ada"),
-        json={"title": "x" * 201},
+        json={"name": "x" * 201},
     )
     assert (too_long.status_code, too_long.json()["detail"]) == (
         422,
-        "A session's title is at most 200 characters; this one has 201.",
+        "A session's name is at most 200 characters; this one has 201.",
     )
     assert [
         e["payload"]["title"]
@@ -173,17 +173,17 @@ def test_a_title_from_the_first_turn_and_renamed(
     renamed = remote.put(
         f"{S()}/{uid('session-l031')}",
         headers=as_("ada"),
-        json={"title": "Kept"},
+        json={"name": "Kept"},
     ).json()
-    assert renamed["title"] == "Kept"
+    assert renamed["name"] == "Kept"
     kept = sessions_of("notes-assistant")
     assert kept is not None
-    assert asyncio.run(kept.get(uid("session-l031"))).title == "Kept"
+    assert asyncio.run(kept.get(uid("session-l031"))).name == "Kept"
     assert (
         remote.put(
             f"{S()}/{uid('session-l031')}",
             headers=as_("bob"),
-            json={"title": "Mine"},
+            json={"name": "Mine"},
         ).status_code
         == 404
     )

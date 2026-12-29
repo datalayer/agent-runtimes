@@ -103,6 +103,11 @@ describe('the side panel and the pages', () => {
       });
       await new Promise(resolve => setTimeout(resolve, 0));
     });
+    // What each shows loads when it is first drawn (`a2ui-surface/lazy`).
+    await act(async () => {
+      await import('../plugins/a2ui-surface/AnswerShows');
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
     const aside = container.querySelector('aside[aria-label="Side panel"]');
     expect(aside?.textContent).toContain('Runs');
     expect(aside?.textContent).toContain('Two runs');

@@ -182,6 +182,7 @@ from agent_runtimes.sessions import (
 from agent_runtimes.sessions import events as session_events
 from agent_runtimes.sessions.authors import (
     AUTHOR_KEY,
+    asks,
     author_of,
     author_said,
     enter_posting,
@@ -206,19 +207,19 @@ MAX_TEXT_CHARACTERS = 120_000
 #: Where a session's files are put in its sandbox: ``files/<session>/<name>``.
 FILES_DIR = "files"
 
-#: A title is at most this long.
-TITLE_LIMIT = 200
+#: A session's name is at most this long.
+NAME_LIMIT = 200
 
-#: A title taken from the first turn's first line is cut here.
-FIRST_LINE_TITLE = 60
+#: A name taken from the first turn's first line is cut here.
+FIRST_LINE_NAME = 60
 
 
-def first_line_title(text: str) -> str:
-    """The first turn's first line, cut at 60 characters: a session's title until it is given one."""
+def first_line_name(text: str) -> str:
+    """The first turn's first line, cut at 60 characters: a session's name until it is given one."""
     line = next(
         (part.strip() for part in str(text or "").splitlines() if part.strip()), ""
     )
-    return line[:FIRST_LINE_TITLE]
+    return line[:FIRST_LINE_NAME]
 
 
 #: A session's states: `open` (held by a runtime, a turn may run) or
@@ -876,7 +877,7 @@ class LiveSession:
     history: Conversation
     """Its conversation, as loaded from the store: what a turn continues."""
     info: SessionInfo
-    """What the store says of it: its address, locality, scope, title, state, turns, usage."""
+    """What the store says of it: its address, locality, scope, name, state, turns, usage."""
     settings: Dict[str, Any] = field(default_factory=dict)
     modes: Dict[str, str] = field(default_factory=dict)
     """The option of each of its modes the person is in, as the last run said."""
@@ -888,8 +889,8 @@ class LiveSession:
     """One of `STATES`: open or paused."""
     turn: str = "idle"
     """One of `TURNS`: what the runtime does in an open session — idle, running, waiting for an answer."""
-    title: str = ""
-    """The person's title, else the first turn's first line; ``""`` until one is."""
+    name: str = ""
+    """The person's name for it, else the first turn's first line; ``""`` until one is."""
     runs_on: Dict[str, Any] = field(default_factory=dict)
     """Where it runs: `{kind: runtime, uid}` here; a team seat's says `{kind: team_run, execution_id, seat}`."""
     bound_agent: str = ""
@@ -1149,7 +1150,8 @@ class LiveSession:
             "agent": self.agent_spec,
             "harness": self.harness,
             "runs_on": dict(self.runs_on),
-            "title": self.title,
+            # The record's contract with ai-agents' threads keeps its `title` key.
+            "title": self.name,
         }
 
     # --- the rules while running --------------------------------
@@ -1252,28 +1254,28 @@ class LiveSession:
         await self._sync()
         return self.rules_in_force()
 
-    def _title_from_turn(self, text: str) -> None:
-        """The first turn's first line as the title, until the person gives
+    def _name_from_turn(self, text: str) -> None:
+        """The first turn's first line as the name, until the person gives
         one; in the store as the turn ends (`_sync`).
         """
-        if self.title or self.turns:
+        if self.name or self.turns:
             return
-        title = first_line_title(text)
-        if not title:
+        name = first_line_name(text)
+        if not name:
             return
-        self.title = title
+        self.name = name
         self.recorder.start(self.uid, facts=self.facts())
-        self.recorder.titled(self.uid, title=self.title)
+        self.recorder.titled(self.uid, title=self.name)
 
-    async def retitle(self, title: str) -> Dict[str, Any]:
-        """The person's title: at most 200 characters, in the store."""
+    async def rename(self, name: str) -> Dict[str, Any]:
+        """The person's name for it: at most 200 characters, in the store."""
         try:
-            self.info = await self.sessions.rename(self.uid, title)
+            self.info = await self.sessions.rename(self.uid, name)
         except SessionsRefused as refused:
             raise SessionRefused(refused.status, refused.reason) from None
-        self.title = self.info.title
+        self.name = self.info.name
         self.recorder.start(self.uid, facts=self.facts())
-        self.recorder.titled(self.uid, title=self.title)
+        self.recorder.titled(self.uid, title=self.name)
         return self.describe()
 
     def _kept_details(self) -> Dict[str, Any]:
@@ -1385,7 +1387,7 @@ class LiveSession:
     async def _sync(self) -> None:
         """The store brought up to date with the session: the conversation
         loaded again after an agent's run saved it, saved when its code said
-        something, the title and the details written when they changed.
+        something, the name and the details written when they changed.
         """
         try:
             if self._forwarded:
@@ -1401,8 +1403,8 @@ class LiveSession:
                 self.info = await self.sessions.save(saved)
                 self.history.revision = saved.revision
                 self.history.new_message_index = saved.new_message_index
-            if self.title != self.info.title:
-                self.info = await self.sessions.rename(self.uid, self.title)
+            if self.name != self.info.name:
+                self.info = await self.sessions.rename(self.uid, self.name)
             details = self._kept_details()
             kept = self.info.metadata
             if any(kept.get(key) != value for key, value in details.items()):
@@ -1419,7 +1421,7 @@ class LiveSession:
         """
         return {
             **self.info.as_dict(),
-            "title": self.title,
+            "name": self.name,
             "state": self.state,
             "turns": self.turns,
             "uid": self.uid,
@@ -1964,7 +1966,7 @@ class LiveSession:
     def _turn_events(self, failed: str, turns_before: int, bearer: str) -> None:
         """The events of a turn that ended: ``run.failed`` with the sentence,
         else ``run.finished`` and, when the person had a turn, ``turn.completed``
-        with its number, the usage so far and the title; both say which way
+        with its number, the usage so far and the name; both say which way
         the turn came (``via``, `sessions.events.VIAS`).
 
         A session nobody's account holds (a visitor's, an embed's visitor's)
@@ -2017,7 +2019,7 @@ class LiveSession:
                 turn=self.turns,
                 usage=dict(self.info.usage),
                 via=via,
-                **({"title": self.title} if self.title else {}),
+                **({"name": self.name} if self.name else {}),
             )
 
     # --- the code's channel --------------------------------------------------------
@@ -2588,7 +2590,7 @@ class LiveSession:
                 return
             if not opener:
                 return
-            self._title_from_turn(opener)
+            self._name_from_turn(opener)
             if said_first:
                 await self._code_message(opener)
                 return
@@ -2699,6 +2701,9 @@ class LiveSession:
         """What its code does with a message the person said (`_said_by_person`)."""
         assert self.session is not None
         session = self.session
+        said = self.history.messages[-1] if self.history.messages else None
+        if said is not None and asks(said):
+            self._relay_mentions(text, _id_of(said))
         spoken = heard_input()
         if spoken is not None and self.host.app.handler("audio") is not None:
             # Said on the page and heard there — in the browser or by
@@ -2846,7 +2851,7 @@ class LiveSession:
             raise SessionRefused(422, "Nothing to send: write a message first.")
         if self.turn == "waiting":
             return self._answer_waiting(text=text, head=head)
-        self._title_from_turn(text)
+        self._name_from_turn(text)
         if self.host is not None:
             return self._start_turn(
                 lambda: self._message_code(text), wraps_run=True, head=head
@@ -3463,7 +3468,7 @@ class LiveSession:
             asked,
             list(files or []),
         )
-        self._title_from_turn(asked)
+        self._name_from_turn(asked)
         self.recorder.start(self.uid, facts=self.facts())
         answered = ""
         run = {
@@ -3497,7 +3502,7 @@ class LiveSession:
         over Vercel AI, whose stream is not AG-UI's: the adapter is given the
         session's conversation (`ChatTurn.conversation`) and saves the run to
         it, and the session keeps the turn as it keeps any other — its
-        title from the first one, its turns, usage and last activity, the
+        name from the first one, its turns, usage and last activity, the
         record of an agent run as such, the events the platform is told.
 
         Raises
@@ -3524,7 +3529,7 @@ class LiveSession:
             remembering=self.memory_token(bearer),
             before=self.said_ids(),
         )
-        self._title_from_turn(asked)
+        self._name_from_turn(asked)
         self._chat_runs[turn.run_id] = turn
         self.turn = "running"
         self._run_id = turn.run_id
@@ -3534,13 +3539,13 @@ class LiveSession:
         """A chat that comes with a past — its page reloaded under a new id,
         its runtime a new one — opens its session with it: the messages its
         client holds before the new turn are the session's conversation from
-        the start, its title the first of them. Only a session with nothing
+        the start, its name the first of them. Only a session with nothing
         said yet takes one: after that the store's conversation is the truth,
         and a client's copy of it is not read.
         """
         if self.turns or self.messages or not earlier:
             return
-        self._title_from_turn(first_asked)
+        self._name_from_turn(first_asked)
         try:
             conversation = await self.sessions.conversation(self.uid)
             conversation.messages.extend(earlier)
@@ -3553,7 +3558,7 @@ class LiveSession:
 
     async def _chat_turn_ended(self, turn: "ChatTurn", failed: str) -> None:
         """What `_start_turn` does as a turn ends, for one a protocol's
-        adapter ran: the conversation loaded again from the store, the title
+        adapter ran: the conversation loaded again from the store, the name
         and the details written, the turn kept in the record of an agent run
         as such, the platform told. A turn the session's stop, interrupt or
         end cancelled (`ChatTurn.stop`) is only let go of, as a cancelled turn
@@ -3628,6 +3633,31 @@ class LiveSession:
             )
         return token
 
+    def _relay_mentions(
+        self,
+        text: str,
+        message_id: str,
+        turn: Optional["asyncio.Task[Any]"] = None,
+    ) -> None:
+        """The agents a person's new message names run beside the turn
+        (`nexus.relay.relay_mentions`): their answers are posted here once
+        it is over. The one way a mention is relayed, called by each way a
+        turn runs: an AG-UI run (`forward`, in the request's task: its
+        ``turn``), a chat over a protocol's adapter (`ChatTurn.stream`), an
+        agent written in Python (`_code_message`). Never fails, nor holds
+        up, the turn.
+        """
+        from agent_runtimes.nexus.relay import relay_mentions
+
+        try:
+            relay_mentions(self, text, request_poster(self), message_id, turn=turn)
+        except Exception as error:  # noqa: BLE001 - a mention never fails the turn
+            logger.warning(
+                "Session %s: its mentions were not relayed: %s",
+                self.uid,
+                redact(str(error)),
+            )
+
     async def forward(
         self, body: Dict[str, Any], *, bearer: str, instructions: str = ""
     ) -> str:
@@ -3655,6 +3685,16 @@ class LiveSession:
         if app is None:
             raise SessionRefused(
                 410, f"The agent of {self.app.name} is no longer on this runtime."
+            )
+        # The person's new message, when the run's last is theirs: a run
+        # carrying what the page's tools answered names nobody.
+        messages = body.get("messages") or []
+        last = messages[-1] if messages else None
+        if isinstance(last, Mapping) and last.get("role") == "user":
+            self._relay_mentions(
+                _text_of(last.get("content")),
+                str(last.get("id") or ""),
+                asyncio.current_task(),
             )
         persons = bearer
         bearer = self.run_token(bearer)
@@ -4094,6 +4134,8 @@ class ChatTurn:
             _SAVING_ELSEWHERE.set(True)
             # What the person asked is its poster's, whatever the client said.
             enter_posting(self.author)
+            # The agents its message names run beside it (`_relay_mentions`).
+            self.live._relay_mentions(self.asked, self.run_id)
             # The run is in its session, as any turn's is (`_start_turn`):
             # what reads the run's session — its memory above all — has it,
             # on the chat's second request as on its first.
@@ -4280,10 +4322,17 @@ def _snapshot(messages: Sequence[Any]) -> List[Any]:
             # Who said it (`sessions.authors`): AG-UI's own ``name``, and the
             # whole author beside it; none for a message kept before.
             author = author_said(message)
+            words = _words_of(message)
+            if (author or {}).get("kind") == "agent":
+                # Kept quoted, for every model that reads it (`nexus.relay`):
+                # people read what the agent said.
+                from agent_runtimes.nexus.envelope import unquoted_post
+
+                words = unquoted_post(words)
             shown.append(
                 UserMessage(
                     id=message_id,
-                    content=_words_of(message),
+                    content=words,
                     name=(author or {}).get("name") or None,
                     **{AUTHOR_KEY: author},
                 )
@@ -4616,7 +4665,7 @@ async def new_session(
     uid: str = "",
     profile: str = "",
     user: Optional[HostUser] = None,
-    title: str = "",
+    name: str = "",
     runs_on: Optional[Mapping[str, Any]] = None,
     locality: str = "",
 ) -> LiveSession:
@@ -4676,7 +4725,7 @@ async def new_session(
     try:
         info = await sessions.open(
             scope=scope_of(opened_by),
-            title=title,
+            name=name,
             session_uid=uid,
             locality=locality or None,
         )
@@ -4697,7 +4746,7 @@ async def new_session(
         settings=values,
         profile=profile,
         user=user,
-        title=info.title,
+        name=info.name,
         runs_on=dict(runs_on) if runs_on else runtime_runs_on(),
     )
     _with_code(live, agent_id, app, recorder)
@@ -4726,7 +4775,7 @@ async def held_from_store(
     """A session the store keeps and this runtime does not hold — paused
     here earlier, imported on a resume, transferred — held again, paused,
     until its ``resume`` runs: its conversation loaded, its settings, files,
-    rules, title and what else the store kept of it given back.
+    rules, name and what else the store kept of it given back.
 
     Raises
     ------
@@ -4778,7 +4827,7 @@ async def held_from_store(
         modes=dict(kept.get("modes") or {}),
         profile=str(kept.get("profile") or ""),
         user=user,
-        title=info.title,
+        name=info.name,
         files=[dict(item) for item in (kept.get("files") or [])],
         resumed=True,
         remembered_turns=int(kept.get("remembered_turns") or 0),
@@ -4873,9 +4922,9 @@ __all__ = [
     "check_state",
     "code_of",
     "serve_agent_code",
-    "TITLE_LIMIT",
+    "NAME_LIMIT",
     "apply_rules",
-    "first_line_title",
+    "first_line_name",
     "forget_sessions",
     "given_files",
     "held_from_store",

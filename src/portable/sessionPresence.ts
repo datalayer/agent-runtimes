@@ -22,6 +22,8 @@
  * @module portable/sessionPresence
  */
 
+import type { AttachedClient, Sponsor } from './nexus';
+
 /** The key of a `meta` op's body that carries a session's presence, and the op's id. */
 export const PRESENCE_KEY = 'presence';
 
@@ -48,6 +50,12 @@ export type PresentPerson = {
   lastSeen: string;
   /** How many connections they hold. */
   connections: number;
+  /** For an attached agent (a person's own coding agent): `agent`. */
+  kind?: 'agent';
+  /** For an attached agent: the coding agent it is. */
+  client?: AttachedClient;
+  /** For an attached agent: the person it is the agent of. */
+  sponsor?: Sponsor;
 };
 
 /** A session's presence, as its runtime answers it. */
@@ -83,6 +91,35 @@ export function presentPersonOf(raw: unknown): PresentPerson | null {
     since: text(said.since),
     lastSeen: text(said.last_seen),
     connections: typeof said.connections === 'number' ? said.connections : 1,
+    ...attachedOf(said),
+  };
+}
+
+const ATTACHED_CLIENTS: readonly AttachedClient[] = [
+  'claude-code',
+  'codex',
+  'copilot',
+  'other',
+];
+
+/** What a presence says more of an attached agent: its kind, client and sponsor; nothing for anybody else. */
+function attachedOf(
+  said: Record<string, unknown>,
+): Pick<PresentPerson, 'kind' | 'client' | 'sponsor'> {
+  const client = said.client as AttachedClient;
+  if (said.kind !== 'agent' || !ATTACHED_CLIENTS.includes(client)) {
+    return {};
+  }
+  const sponsor =
+    said.sponsor && typeof said.sponsor === 'object'
+      ? (said.sponsor as Record<string, unknown>)
+      : {};
+  return {
+    kind: 'agent',
+    client,
+    ...(text(sponsor.uid) && text(sponsor.name)
+      ? { sponsor: { uid: text(sponsor.uid), name: text(sponsor.name) } }
+      : {}),
   };
 }
 

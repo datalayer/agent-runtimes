@@ -43,7 +43,7 @@ def _kept(root: Path, name: str, agentspec_uid: str, state: str) -> None:
         agent_spec_id=spec,
     )
     asyncio.run(
-        sessions.open(scope="local", title=f"Title of {name}", session_uid=uid(name))
+        sessions.open(scope="local", name=f"Title of {name}", session_uid=uid(name))
     )
     asyncio.run(
         sessions.set_details(
@@ -93,7 +93,7 @@ def _cloud_sessions() -> List[Dict[str, Any]]:
             "agentspec_uid": "agent:marketer",
             "state": "paused",
             "agent": "marketer",
-            "title": "The autumn campaign",
+            "name": "The autumn campaign",
             "runs_on": {"kind": "runtime", "uid": "01m6gfaf"},
             "started_at": "2026-11-11T11:00:00+00:00",
             "turns": 4,
@@ -105,7 +105,7 @@ def _cloud_sessions() -> List[Dict[str, Any]]:
             "deployment_uid": "dep-1",
             "state": "paused",
             "agent": "crawler",
-            "title": "Hi",
+            "name": "Hi",
             "runs_on": {"kind": "runtime", "uid": "01m6gfag"},
             "started_at": "2026-11-11T09:00:00+00:00",
         },
@@ -116,7 +116,7 @@ def _cloud_sessions() -> List[Dict[str, Any]]:
             "deployment_uid": "dep-of-somebody-else",
             "state": "paused",
             "agent": "crawler",
-            "title": "Shared with me",
+            "name": "Shared with me",
             "started_at": "2026-11-11T06:00:00+00:00",
         },
         {
@@ -125,7 +125,7 @@ def _cloud_sessions() -> List[Dict[str, Any]]:
             "agentspec_uid": "decide",
             "state": "paused",
             "agent": "decide",
-            "title": "Reply with one word.",
+            "name": "Reply with one word.",
             "started_at": "2026-11-11T08:00:00+00:00",
         },
         {
@@ -134,7 +134,7 @@ def _cloud_sessions() -> List[Dict[str, Any]]:
             "agentspec_uid": "team-coding-agents",
             "state": "paused",
             "agent": "coder",
-            "title": "Fix it",
+            "name": "Fix it",
             "runs_on": {"kind": "team_run", "execution_id": "exec_400b", "seat": "c"},
             "started_at": "2026-11-11T07:00:00+00:00",
         },
@@ -144,7 +144,7 @@ def _cloud_sessions() -> List[Dict[str, Any]]:
             "agentspec_uid": "agent:assistant",
             "state": "paused",
             "agent": "assistant",
-            "title": "Kept on Datalayer, ran here",
+            "name": "Kept on Datalayer, ran here",
             "runs_on": {"kind": "runtime", "uid": "local"},
             "started_at": "2026-11-11T10:00:00+00:00",
         },
@@ -187,7 +187,7 @@ def test_the_rows_from_this_machine_and_from_datalayer(files: Path) -> None:
         uid=uid("local-paused-1"),
         kind="runtime-agent",
         agent="assistant",
-        title="Title of local-paused-1",
+        name="Title of local-paused-1",
         where="local",
         started_at=by_uid["local-paused-1"].started_at,
         agent_uid=kept_agent_uid("assistant", files),
@@ -260,7 +260,7 @@ def test_a_line_says_kind_agent_title_where_and_when() -> None:
         uid="u",
         kind="runtime-agent",
         agent="marketer",
-        title="The autumn campaign",
+        name="The autumn campaign",
         where="cloud",
         started_at="2026-11-11T09:00:00+00:00",
     )
@@ -278,9 +278,7 @@ def test_a_line_says_kind_agent_title_where_and_when() -> None:
         agentspec_name="Exchange Desk",
     )
     # An agent's session is named by its agent's name, not its agentspec.
-    assert paused_line(here, NOW) == (
-        "Agent session · Exchange Desk · “(no title)” · u"
-    )
+    assert paused_line(here, NOW) == ("Agent session · Exchange Desk · “(unnamed)” · u")
 
 
 def test_not_signed_in_lists_this_machines_only(files: Path) -> None:

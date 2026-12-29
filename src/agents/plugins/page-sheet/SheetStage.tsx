@@ -63,9 +63,12 @@ function download(name: string, text: string): void {
 export default function SheetStage({
   model,
   zoom,
+  gridHeight = PAGE_SHEET_GRID_HEIGHT,
 }: {
   model: CellsModel;
   zoom?: number;
+  /** The grid's height, in pixels: a conversation's when absent. */
+  gridHeight?: number;
 }): JSX.Element {
   const subscribe = useCallback(
     (listener: () => void) => {
@@ -163,7 +166,7 @@ export default function SheetStage({
       <CellsProvider model={model}>
         <FormulaBar />
         {/* The grid fills the box it is given: it has no size of its own. */}
-        <Box height={PAGE_SHEET_GRID_HEIGHT} position="relative">
+        <Box height={gridHeight} position="relative">
           <Spreadsheet
             model={model}
             zoom={zoom}

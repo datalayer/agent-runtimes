@@ -177,7 +177,7 @@ def serve_cloud(
     )
     say(f"Its address: {build_url(launch)}")
     say(
-        f"Chat with it: `agent --resume {launch.agent_uid}`."
+        f"Chat with it: `agent --connect {launch.agent_uid}`."
         if launch.agent_uid
         else f"Chat with it: `agent connect {build_url(launch)}`."
     )

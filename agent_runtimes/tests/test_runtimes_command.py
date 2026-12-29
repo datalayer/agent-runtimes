@@ -402,7 +402,7 @@ def test_get_shows_the_agents_the_sessions_count_and_your_sessions(
                         "session_uid": session_uid,
                         "agent_uid": OTHER_AGENT,
                         "state": "paused",
-                        "title": "The night's books",
+                        "name": "The night's books",
                         "turns": 4,
                         "runtime_uid": PAUSED,
                         "runs": {"kind": "agent", "agentSpecId": "data-analyst"},
@@ -550,6 +550,14 @@ def test_create_asks_nothing_and_answers_the_uid_and_phase(
         "shopper",
     )
     assert "runs shopper on my-env, reserved 5 min." in named.stdout
+    # --name names the agent too, before its spec's name: the UI shows the
+    # agent by the name given, not as its spec ("Blank").
+    assert fakes["datalayer"].agents_made[1]["name"] == "Shop"
+    assert fakes["datalayer"].agents_made[0]["name"] != "Shop"
+    # --name names the agent too, before its spec's name: the UI shows the
+    # agent by the name given, not as its spec ("Blank").
+    assert fakes["datalayer"].agents_made[1]["name"] == "Shop"
+    assert fakes["datalayer"].agents_made[0]["name"] != "Shop"
 
 
 def test_create_wait_polls_until_running_and_names_the_agent(
@@ -808,9 +816,9 @@ def test_say_opens_a_session_then_goes_on_with_it(fakes: Dict[str, Any]) -> None
     assert by_address.exit_code == 0, by_address.output
     assert by_address.stdout.strip() == "Heard: And again?"
 
-    titled = runner.invoke(command.app, ["say", RUNTIME, "Hello", "--title", "Tea"])
+    titled = runner.invoke(command.app, ["say", RUNTIME, "Hello", "--name", "Tea"])
     assert titled.exit_code == 0, titled.output
-    assert runtime.asked[-1] == ("open", AGENT, {"opener": "Hello", "title": "Tea"})
+    assert runtime.asked[-1] == ("open", AGENT, {"opener": "Hello", "name": "Tea"})
 
 
 def test_say_on_a_deployments_runtime_opens_a_session_of_the_deployment(

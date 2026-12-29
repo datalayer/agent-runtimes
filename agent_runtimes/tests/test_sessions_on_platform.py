@@ -543,7 +543,7 @@ def test_a_fork_is_opened_on_the_platform_like_any_session(
         # Kept in the store, held by no process: its details say what it runs.
         sessions._SESSIONS.pop(source)
     forked = remote.post(
-        f"{S()}/{source}/fork", headers=as_("ada"), json={"at": 1, "title": "A fork"}
+        f"{S()}/{source}/fork", headers=as_("ada"), json={"at": 1, "name": "A fork"}
     )
     assert forked.status_code == 201, forked.text
     fork = forked.json()["session_uid"]
@@ -561,7 +561,7 @@ def test_a_fork_is_opened_on_the_platform_like_any_session(
         "placement": {"engine": "datalayer", "runtimeUid": RUNTIME},
         "opened_by": "ada",
         "purpose": "test" if held else "",
-        "title": "A fork",
+        "name": "A fork",
     }
 
 
@@ -594,14 +594,14 @@ def test_a_rename_is_reported_to_the_platform_at_once(
         sessions._SESSIONS.pop(session)
     cloud.calls.clear()
     renamed = remote.put(
-        f"{S()}/{session}", headers=as_("ada"), json={"title": "Renamed"}
+        f"{S()}/{session}", headers=as_("ada"), json={"name": "Renamed"}
     )
     assert renamed.status_code == 200, renamed.text
     _soon(lambda: cloud.of("PATCH"))
     [said] = cloud.of("PATCH")
     assert said["path"] == f"{platform.SESSIONS_PATH}/{session}"
     assert said["authorization"] == "Bearer ada"
-    assert said["body"] == {"title": "Renamed"}
+    assert said["body"] == {"name": "Renamed"}
 
 
 def test_a_codes_question_counts_the_persons_messages_on_the_platform_at_once(

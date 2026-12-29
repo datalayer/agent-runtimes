@@ -14,13 +14,16 @@ from __future__ import annotations
 import json
 import re
 from http import HTTPStatus
-from typing import Any, Callable, Optional
+from typing import TYPE_CHECKING, Any, Callable, Optional
 
-import click
 import requests
 import typer
 from reactor.cli import AlphabeticalGroup
 from rich.console import Console
+
+if TYPE_CHECKING:
+    # For the annotations only: Typer drives its own copy of Click from 0.29.
+    import click
 
 from agent_runtimes.evals.remote.evals import make_client as _remote_client
 from agent_runtimes.evals.remote.evaluators import UnexecutableEvaluatorError

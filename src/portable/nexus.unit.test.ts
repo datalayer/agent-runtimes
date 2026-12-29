@@ -1,0 +1,94 @@
+/*
+ * Copyright (c) 2025-2026 Datalayer, Inc.
+ * Distributed under the terms of the Modified BSD License.
+ */
+
+/**
+ * The NEXUS contract's TypeScript twin: a message id is the session's own.
+ */
+
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  attachedClientAvatarUrl,
+  inviteConfigs,
+  inviteStateOf,
+  invitesPath,
+  isMessageId,
+  mentionablePath,
+  sessionInviteOf,
+} from './nexus';
+
+/** The configs `agent_runtimes.nexus.invites.client_configs` says, word for word. */
+const FIXTURE = JSON.parse(
+  readFileSync(join(__dirname, 'nexus-invite-configs.json'), 'utf8'),
+) as { code: string; program: string; configs: Record<string, string[][]> };
+
+describe('nexus contract', () => {
+  it('takes the session’s message ids, not ULIDs only', () => {
+    expect(isMessageId('0123456789abcdef0123456789abcdef')).toBe(true);
+    expect(isMessageId('01JMESSAGE0000000000000000')).toBe(true);
+    for (const bad of ['', 'x'.repeat(65), 'a b', 'a/b', 'a:b']) {
+      expect(isMessageId(bad)).toBe(false);
+    }
+  });
+
+  it('builds the mentionable path', () => {
+    expect(mentionablePath('A', 'S')).toBe('/agents/A/sessions/S/mentionable');
+  });
+
+  it('builds the configs the CLI prints, word for word', () => {
+    for (const [client, expected] of Object.entries(FIXTURE.configs)) {
+      expect(
+        inviteConfigs(FIXTURE.code, client, FIXTURE.program).map(one => [
+          one.title,
+          one.text,
+        ]),
+      ).toEqual(expected);
+    }
+  });
+
+  it('builds the invites path, uppercased', () => {
+    expect(invitesPath('a:b')).toBe('/sessions/A%3AB/invites');
+    expect(invitesPath('a:b', 'x1')).toBe('/sessions/A%3AB/invites/X1');
+  });
+
+  it('reads an invite and where it stands', () => {
+    const invite = sessionInviteOf({
+      uid: 'I1',
+      session: 'A:S',
+      sponsor: { uid: 'u', name: 'Ann' },
+      client: 'codex',
+      agent_uid: '',
+      invited_by_uid: 'u',
+      expires: '2030-01-01T00:00:00Z',
+      revoked: false,
+    });
+    expect(invite).toMatchObject({
+      uid: 'I1',
+      client: 'codex',
+      sponsor: { name: 'Ann' },
+    });
+    const now = Date.parse('2029-01-01T00:00:00Z');
+    expect(inviteStateOf(invite!, now)).toBe('waiting');
+    expect(inviteStateOf({ ...invite!, agent_uid: 'G' }, now)).toBe('attached');
+    expect(inviteStateOf(invite!, Date.parse('2031-01-01T00:00:00Z'))).toBe(
+      'expired',
+    );
+    expect(inviteStateOf({ ...invite!, revoked: true }, now)).toBe('revoked');
+    expect(inviteStateOf({ ...invite!, ended: true }, now)).toBe('ended');
+    expect(sessionInviteOf({ uid: 'I3', ended: true })?.ended).toBe(true);
+    expect(sessionInviteOf({})).toBeNull();
+    expect(sessionInviteOf({ uid: 'I2', client: 'cursor' })?.client).toBe(
+      'other',
+    );
+  });
+
+  it('draws each coding agent’s mark, none for another', () => {
+    for (const client of ['claude-code', 'codex', 'copilot']) {
+      expect(attachedClientAvatarUrl(client)).toMatch(/^data:image\/svg\+xml,/);
+    }
+    expect(attachedClientAvatarUrl('other')).toBe('');
+  });
+});

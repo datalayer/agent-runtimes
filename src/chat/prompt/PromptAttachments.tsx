@@ -51,7 +51,7 @@ import type { AgentUploadsSpec } from '../../types/agentspecs';
 import {
   readFile,
   type GivenFile,
-} from '../../components/a2ui/datalayer/FileUpload';
+} from '../../components/a2ui/datalayer/givenFile';
 import { holdFiles, uploadsInWords } from '../../agents/agents/uploads';
 import {
   limitsAccept,

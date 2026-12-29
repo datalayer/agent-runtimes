@@ -33,6 +33,15 @@ presence``) and told on the session's ui socket as it changes: a ``meta`` op
 of id `PRESENCE_KEY`, its body ``{presence: [<person>, …]}``, the whole list
 each time (the last one told is the truth; one replayed is harmless).
 
+**Agents at work.** An agent named in a session (NEXUS) is present while it
+works on the mention, in the same list as the people: ``kind: "agent"``, the
+channel `AGENT_CHANNEL`, its own session in ``session``. `tell_working` says
+it on the session's ui socket twice: the ``meta`` op of key
+``agent_working`` as it starts (``{agent_working: AgentWorking}``), and
+``{agent_working: null, uid}`` as it ends, while presence is told again each
+time. An agent whose end is never told leaves after `WORKING_SECONDS`, and
+its ``{agent_working: null, uid}`` is told then (`working_ended`).
+
 A runtime holds an agent's sessions in one process (one pod per agent, one
 event loop): the registry is that process's, in memory, and is lost with it
 — as its sockets are.
@@ -51,6 +60,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 logger = logging.getLogger(__name__)
 
 __all__ = [
+    "AGENT_CHANNEL",
     "CHANNEL_HEADER",
     "CHANNEL_PARAM",
     "CLIENT_CHANNELS",
@@ -63,6 +73,7 @@ __all__ = [
     "DEFAULT_EMOJI",
     "ROLE_WORDS",
     "SessionPresence",
+    "WORKING_SECONDS",
     "channel_asked",
     "channel_of_author",
     "connected_line",
@@ -70,7 +81,9 @@ __all__ = [
     "principal_kind",
     "presence_changes",
     "since_said",
+    "tell_working",
     "who_of",
+    "working_ended",
 ]
 
 #: The key of a ``meta`` op's body that carries a session's presence, and the op's id.
@@ -106,11 +119,30 @@ POSTED_SECONDS = 300.0
 #: How often expired presence is swept while anybody is present.
 SWEEP_SECONDS = 30.0
 
-#: A connection's kind: a socket held open, or a turn posted.
-_SOCKET, _POST = "socket", "post"
+#: The channel an agent at work on a mention is present from.
+AGENT_CHANNEL = "agent"
+
+#: How long an agent at work stays present when its end is never told.
+WORKING_SECONDS = 900.0
+
+#: A connection's kind: a socket held open, a turn posted, an agent at work.
+_SOCKET, _POST, _WORKING = "socket", "post", "working"
 
 #: The fields of an author a presence says.
 _IDENTITY = ("uid", "name", "handle", "emoji")
+
+#: What a presence says more of an attached agent: that it is one, its client and its sponsor.
+_ATTACHED_IDENTITY = ("kind", "client", "sponsor")
+
+
+def _identity_of(author: Mapping[str, Any]) -> Dict[str, Any]:
+    """Who a connection is, as a presence says it: an attached agent (an
+    agent author with its client) with its kind, client and sponsor too.
+    """
+    identity = {key: author.get(key) for key in _IDENTITY}
+    if author.get("kind") == "agent" and author.get("client"):
+        identity.update({key: author.get(key) for key in _ATTACHED_IDENTITY})
+    return identity
 
 
 def channel_asked(said: Optional[str]) -> str:
@@ -192,12 +224,42 @@ class _Connection:
     last_seen: float
 
     def expired(self, now: float) -> bool:
-        lasts = CONNECTED_SECONDS if self.kind == _SOCKET else POSTED_SECONDS
+        lasts = {_SOCKET: CONNECTED_SECONDS, _WORKING: WORKING_SECONDS}.get(
+            self.kind, POSTED_SECONDS
+        )
         return now - self.last_seen > lasts
 
 
 #: What is told of a session's presence when it changes: its uid and its people.
 Tell = Callable[[str, List[Dict[str, Any]]], None]
+
+#: Told ``(session_uid, agent_uid)`` when an agent at work leaves unannounced.
+Ended = Callable[[str, str], None]
+
+
+def working_ended(session_uid: str, agent_uid: str) -> None:
+    """An agent at work left at `WORKING_SECONDS`, its end never told: its
+    ``agent_working: null`` op is told on the session's ui socket, so that no
+    reader keeps it working.
+
+    Parameters
+    ----------
+    session_uid : str
+        The session.
+    agent_uid : str
+        The agent.
+    """
+    from agent_runtimes.agents import sessions as held
+
+    live = held.session_of(session_uid)
+    if live is None:
+        return
+    try:
+        tell_working(live, None, uid=agent_uid)
+    except Exception as error:  # noqa: BLE001 - telling never fails a sweep
+        logger.warning(
+            "Session %s: an agent's end at work was not told: %s", session_uid, error
+        )
 
 
 class SessionPresence:
@@ -210,13 +272,20 @@ class SessionPresence:
         changes: who, their role, their channels (never a mere refresh).
     clock : callable, optional
         The wall clock, in seconds (a test's own).
+    ended : callable, optional
+        Told ``(session_uid, agent_uid)`` when an agent at work leaves at
+        `WORKING_SECONDS`; `working_ended` by default.
     """
 
     def __init__(
-        self, tell: Optional[Tell] = None, clock: Callable[[], float] = time.time
+        self,
+        tell: Optional[Tell] = None,
+        clock: Callable[[], float] = time.time,
+        ended: Optional[Ended] = None,
     ) -> None:
         self._tell = tell
         self._clock = clock
+        self._ended: Ended = ended or working_ended
         self._sessions: Dict[str, Dict[str, _Connection]] = {}
         self._told: Dict[str, Tuple[Any, ...]] = {}
         self._ids = itertools.count(1)
@@ -250,7 +319,7 @@ class SessionPresence:
         now = self._clock()
         self._sessions.setdefault(session_uid, {})[connection] = _Connection(
             kind=_SOCKET,
-            identity={key: author.get(key) for key in _IDENTITY},
+            identity=_identity_of(author),
             role=role if role in ROLES else COLLABORATOR,
             channel=channel,
             place=_place_of(author),
@@ -314,7 +383,7 @@ class SessionPresence:
             return
         held[key] = _Connection(
             kind=_POST,
-            identity={key_: author.get(key_) for key_ in _IDENTITY},
+            identity=_identity_of(author),
             role=live[0].role if live else (role if role in ROLES else COLLABORATOR),
             channel=channel,
             place=_place_of(author),
@@ -323,6 +392,44 @@ class SessionPresence:
         )
         self._changed(session_uid)
         self._sweep_soon()
+
+    def agent_working(self, session_uid: str, working: Mapping[str, Any]) -> None:
+        """An agent named in a session works on the mention: present, as an
+        agent, until `agent_done` (or `WORKING_SECONDS`).
+
+        Parameters
+        ----------
+        session_uid : str
+            The session it was named in.
+        working : Mapping
+            The agent at work (`nexus.contract.AgentWorking`).
+        """
+        uid = str(working.get("uid") or "")
+        if not uid:
+            raise ValueError("An agent at work is named by its uid.")
+        now = self._clock()
+        self._sessions.setdefault(session_uid, {})[f"agent:{uid}"] = _Connection(
+            kind=_WORKING,
+            identity={
+                "uid": uid,
+                "name": str(working.get("name") or ""),
+                "handle": None,
+                "emoji": str(working.get("emoji") or ""),
+                "kind": "agent",
+                "session": str(working.get("session") or ""),
+            },
+            role=COLLABORATOR,
+            channel=AGENT_CHANNEL,
+            place="",
+            connected_at=now,
+            last_seen=now,
+        )
+        self._changed(session_uid)
+        self._sweep_soon()
+
+    def agent_done(self, session_uid: str, uid: str) -> None:
+        """An agent named in a session is done with the mention: it leaves."""
+        self.disconnect(session_uid, f"agent:{uid}")
 
     def role_of(self, session_uid: str, uid: str) -> str:
         """The role a person is present with in a session, ``""`` when absent."""
@@ -409,12 +516,19 @@ class SessionPresence:
             return
         now = self._clock()
         gone = [key for key, one in held.items() if one.expired(now)]
+        ended = [
+            str(held[key].identity.get("uid") or "")
+            for key in gone
+            if held[key].kind == _WORKING
+        ]
         for key in gone:
             held.pop(key, None)
         if not held:
             self._sessions.pop(session_uid, None)
         if gone:
             self._changed(session_uid)
+        for agent in ended:
+            self._ended(session_uid, agent)
 
     def _changed(self, session_uid: str) -> None:
         """Tell a session's presence when who is there, as what or from where, changed."""
@@ -457,6 +571,48 @@ class SessionPresence:
         while self._sessions:
             await asyncio.sleep(SWEEP_SECONDS)
             self.sweep()
+
+
+# --- an agent at work in a session ----------------------------------------------
+
+
+def tell_working(
+    live: Any, working: Optional[Mapping[str, Any]], *, uid: str = ""
+) -> None:
+    """Tell a session an agent named in it is at work on the mention, or done
+    (`nexus.contract.TellWorking`): present or gone from the runtime's
+    presence (told as it changes), and the ``meta`` op ``agent_working`` on
+    the session's ui socket, its id ``agent_working:<agent uid>``.
+
+    Parameters
+    ----------
+    live : LiveSession
+        The session the agent was named in.
+    working : AgentWorking or None
+        The agent at work; ``None`` when it is done.
+    uid : str
+        The agent's uid, said when ``working`` is ``None``.
+
+    Raises
+    ------
+    ValueError
+        When the agent is not named.
+    """
+    from reactor.ui import MetaOp
+
+    from agent_runtimes.agents import sessions as held
+    from agent_runtimes.nexus.contract import WORKING_OP
+
+    agent = str((working or {}).get("uid") or uid or "")
+    if not agent:
+        raise ValueError("Which agent is at work, or done, is not said.")
+    if working is not None:
+        held.PRESENCE.agent_working(live.uid, working)
+        body: Dict[str, Any] = {WORKING_OP: dict(working)}
+    else:
+        held.PRESENCE.agent_done(live.uid, agent)
+        body = {WORKING_OP: None, "uid": agent}
+    live.show_op(MetaOp(scope=live.uid, id=f"{WORKING_OP}:{agent}", body=body))
 
 
 # --- as a terminal says it -------------------------------------------------------

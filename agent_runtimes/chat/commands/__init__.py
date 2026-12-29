@@ -76,6 +76,10 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "resume",
             "transfer",
             "swap",
+            # This session's information, its title, whom it is shared with.
+            "info",
+            "rename",
+            "share",
             # Every message of it, in order.
             "history",
             # Who a session is with, who is in it now, and where else it is part of.
@@ -189,6 +193,7 @@ def build_registry(
         export,
         help,
         history,
+        info,
         mcp_servers,
         models,
         output,
@@ -196,8 +201,10 @@ def build_registry(
         policy,
         policy_all,
         reject,
+        rename,
         resume,
         sessions,
+        share,
         skills,
         spinner,
         status,
@@ -243,6 +250,9 @@ def build_registry(
         voice,
         # The session's verbs: this conversation as a session.
         sessions,
+        info,
+        rename,
+        share,
         pause,
         resume,
         transfer,

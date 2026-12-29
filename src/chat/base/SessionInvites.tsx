@@ -1,0 +1,681 @@
+/*
+ * Copyright (c) 2025-2026 Datalayer, Inc.
+ * Distributed under the terms of the Modified BSD License.
+ */
+
+/**
+ * *Invite a coding agent*, in a session's Share: a person's own Claude Code,
+ * Codex or Copilot joins the session by a one-time code, reads the whole
+ * session and posts in it as "Ann's Claude Code". The page twin of
+ * `agent sessions invite`.
+ *
+ * Whoever may share the session picks the coding agent, for whom (themselves
+ * or one of the session's writers) and for how long, and is shown the code
+ * once, with the setup to paste into that coding agent (`inviteConfigs`, the
+ * CLI's own texts). Below, the session's open invites, each revoked at once:
+ * ai-agents refuses its code and tokens from then on, and the runtime holding
+ * the session closes its agent's connection (`ways.detach`), as the CLI does.
+ *
+ * Fast: the invites are read in one request, when Share opens (the host may
+ * start it before this draws, `listed`); nothing is polled. An invite made or
+ * revoked here changes the list in place, read again by nobody.
+ *
+ * @module chat/base/SessionInvites
+ */
+
+import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import {
+  Button,
+  FormControl,
+  Heading,
+  Label,
+  RelativeTime,
+  SegmentedControl,
+  Select,
+  Text,
+  TextInput,
+} from '@primer/react';
+import {
+  CopilotIcon,
+  KeyIcon,
+  PlugIcon,
+  StopIcon,
+} from '@primer/octicons-react';
+import { ClaudeCodeIcon, CodexIcon } from '@datalayer/icons-react';
+import {
+  Box,
+  Card,
+  CopyToClipboardButton,
+  Notice,
+} from '@datalayer/primer-addons';
+import {
+  INVITE_CLIENTS,
+  INVITE_CODE_S,
+  INVITE_HOURS,
+  INVITE_MAX_HOURS,
+  VSCODE_ATTACH_COMMAND,
+  attachedClientSaid,
+  inviteConfigs,
+  inviteStateOf,
+  type InviteState,
+  type SessionInvite,
+} from '../../portable/nexus';
+
+/** How a host makes, lists and revokes a session's invites. */
+export type SessionInviteWays = {
+  /** The session's invites (`GET …/invites`), one request. */
+  list: () => Promise<SessionInvite[]>;
+  /** Invite a sponsor's coding agent (`POST …/invites`): the code is said this once. */
+  invite: (made: {
+    client: string;
+    sponsorUid: string;
+    hours: number;
+  }) => Promise<{ invite: SessionInvite; code: string }>;
+  /** Revoke one (`DELETE …/invites/{uid}`). */
+  revoke: (uid: string) => Promise<SessionInvite>;
+  /**
+   * Close a revoked invite's agent's connection now, on the runtime holding
+   * the session (`DELETE …/sessions/{uid}/attached/{agent}`); unsaid, it
+   * closes at its next call.
+   */
+  detach?: (agentUid: string) => Promise<void>;
+};
+
+/** Somebody who writes in the session, whose coding agent may be invited. */
+export type SessionWriter = { uid: string; name: string };
+
+/** What the section says. */
+export const SESSION_INVITE_WORDS = {
+  title: 'Invite a coding agent',
+  lead: 'Claude Code, Codex or Copilot, on your machine or a writer’s, joins this session by a one-time code. It reads the whole session and posts in it under its own name, with its person’s; it never mentions agents, approves, shares or renames.',
+  client: 'Coding agent',
+  forWhom: 'For',
+  me: 'Me',
+  hours: 'Stands for',
+  hoursHint: `Hours, ${INVITE_MAX_HOURS} at most.`,
+  make: 'Create the invite',
+  making: 'Creating…',
+  code: 'One-time code',
+  codeOnce: `Shown this once: it works once, within ${Math.round(INVITE_CODE_S / 60)} minutes. Copy it now.`,
+  readsAll:
+    'The agent reads the whole session, from its first message, and every message written while it is attached.',
+  setup: 'Paste into the coding agent',
+  setupHint:
+    'It starts `agent sessions attach` with the code, signed in with the Datalayer CLI as the person it is for.',
+  vscode: `Or, in VS Code with the Datalayer extension: run “${VSCODE_ATTACH_COMMAND}” and paste the code.`,
+  done: 'Done',
+  open: 'Open invites',
+  none: 'No open invite into this session.',
+  reading: 'Reading the invites…',
+  revoke: 'Revoke',
+  revoking: 'Revoking…',
+  late: (why: string): string =>
+    `Revoked. Its agent’s connection closes at its next call: ${why}`,
+  states: {
+    waiting: 'Waiting for its code',
+    attached: 'Attached',
+    expired: 'Expired',
+    ended: 'Session ended',
+    revoked: 'Revoked',
+  } satisfies Record<InviteState, string>,
+} as const;
+
+/** A coding agent's mark. */
+function ClientMark({
+  client,
+  size = 20,
+}: {
+  client: string;
+  size?: number;
+}): JSX.Element {
+  if (client === 'claude-code') return <ClaudeCodeIcon size={size} colored />;
+  if (client === 'codex') return <CodexIcon size={size} />;
+  if (client === 'copilot') return <CopilotIcon size={size} />;
+  return <PlugIcon size={size} />;
+}
+
+/** Where each coding agent takes the bridge, in a word. */
+const CLIENT_WHERE: Record<string, string> = {
+  'claude-code': 'claude mcp add',
+  codex: '~/.codex/config.toml',
+  copilot: 'VS Code mcp.json',
+};
+
+const LABEL_VARIANT: Record<
+  InviteState,
+  'accent' | 'success' | 'secondary' | 'danger'
+> = {
+  waiting: 'accent',
+  attached: 'success',
+  expired: 'secondary',
+  ended: 'secondary',
+  revoked: 'danger',
+};
+
+const MONO =
+  'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
+
+const said = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+/**
+ * The session's *Invite a coding agent*: the form, the code shown once with
+ * its setup, and the open invites with Revoke. Drawn for whoever may share
+ * the session.
+ */
+export function SessionInvites({
+  ways,
+  writers = [],
+  listed,
+  program = 'agent',
+}: {
+  ways: SessionInviteWays;
+  /** The session's other writers, whose coding agent may be invited too. */
+  writers?: readonly SessionWriter[];
+  /** The invites' read, when the host started it already (as Share opened). */
+  listed?: Promise<SessionInvite[]>;
+  /** The `agent` program, as the setup names it. */
+  program?: string;
+}): JSX.Element {
+  const [invites, setInvites] = useState<SessionInvite[]>();
+  const [refusal, setRefusal] = useState('');
+  const [client, setClient] = useState<string>(INVITE_CLIENTS[0].client);
+  const [sponsor, setSponsor] = useState('');
+  const [hours, setHours] = useState(String(INVITE_HOURS));
+  const [busy, setBusy] = useState('');
+  const [made, setMade] = useState<{
+    code: string;
+    invite: SessionInvite;
+  } | null>(null);
+  const [shownConfig, setShownConfig] = useState(0);
+  const [note, setNote] = useState('');
+  // Read once: the host's read when it started one, else ours.
+  const read = useRef(listed);
+  useEffect(() => {
+    let gone = false;
+    (read.current ?? ways.list())
+      .then(found => {
+        if (!gone) setInvites(found);
+      })
+      .catch(error => {
+        if (!gone) {
+          setInvites([]);
+          setRefusal(said(error));
+        }
+      });
+    return () => {
+      gone = true;
+    };
+    // One read per section drawn: Share opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const asked = Number(hours);
+  const hoursWrong =
+    !Number.isFinite(asked) || asked <= 0 || asked > INVITE_MAX_HOURS;
+  const nameOf = useMemo(() => {
+    const names = new Map(writers.map(one => [one.uid, one.name]));
+    return (invite: SessionInvite): string =>
+      invite.sponsor.name ||
+      names.get(invite.sponsor.uid) ||
+      `@${invite.sponsor.uid.slice(0, 8).toLowerCase()}`;
+  }, [writers]);
+  const now = Date.now();
+  const open = (invites ?? []).filter(one => {
+    const state = inviteStateOf(one, now);
+    return state === 'waiting' || state === 'attached';
+  });
+  const configs = made
+    ? inviteConfigs(made.code, made.invite.client, program)
+    : [];
+  const shown = configs[Math.min(shownConfig, configs.length - 1)];
+
+  const make = async (): Promise<void> => {
+    setBusy('make');
+    setRefusal('');
+    setNote('');
+    try {
+      const answer = await ways.invite({
+        client,
+        sponsorUid: sponsor,
+        hours: asked,
+      });
+      setMade(answer);
+      setShownConfig(0);
+      setInvites(were => [answer.invite, ...(were ?? [])]);
+    } catch (error) {
+      setRefusal(said(error));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const revoke = async (invite: SessionInvite): Promise<void> => {
+    setBusy(invite.uid);
+    setRefusal('');
+    setNote('');
+    try {
+      const revoked = await ways.revoke(invite.uid);
+      setInvites(were =>
+        (were ?? []).map(one => (one.uid === revoked.uid ? revoked : one)),
+      );
+      if (made?.invite.uid === revoked.uid) setMade(null);
+      const agentUid = revoked.agent_uid || invite.agent_uid;
+      if (agentUid) {
+        if (!ways.detach) {
+          setNote(
+            SESSION_INVITE_WORDS.late('this page does not reach its runtime.'),
+          );
+        } else {
+          try {
+            await ways.detach(agentUid);
+          } catch (error) {
+            setNote(SESSION_INVITE_WORDS.late(said(error)));
+          }
+        }
+      }
+    } catch (error) {
+      setRefusal(said(error));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  return (
+    <Box
+      as="section"
+      display="flex"
+      flexDirection="column"
+      gap={3}
+      pt={3}
+      borderTop="1px solid"
+      borderColor="border.muted"
+      data-session-invites=""
+    >
+      <Box display="flex" flexDirection="column" gap={1}>
+        <Heading as="h3" sx={{ fontSize: 2, m: 0 }}>
+          {SESSION_INVITE_WORDS.title}
+        </Heading>
+        <Text as="p" sx={{ m: 0, fontSize: 1, color: 'fg.muted' }}>
+          {SESSION_INVITE_WORDS.lead}
+        </Text>
+      </Box>
+      {refusal ? (
+        <Notice tone="danger" icon={StopIcon} data-session-invites-refused="">
+          {refusal}
+        </Notice>
+      ) : null}
+      {note ? (
+        <Notice tone="attention" data-session-invites-note="">
+          {note}
+        </Notice>
+      ) : null}
+
+      {made ? (
+        <Card
+          variant="accent"
+          dashed
+          p={3}
+          data-session-invite-code=""
+          sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}
+        >
+          <Box display="flex" alignItems="center" gap={2}>
+            <Box sx={{ color: 'accent.fg', display: 'flex' }}>
+              <KeyIcon size={16} />
+            </Box>
+            <Text
+              sx={{
+                fontSize: 0,
+                fontWeight: 'bold',
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                color: 'accent.fg',
+              }}
+            >
+              {SESSION_INVITE_WORDS.code}
+            </Text>
+            <Box flex={1} />
+            <Box
+              display="flex"
+              alignItems="center"
+              gap={1}
+              sx={{ color: 'fg.muted', fontSize: 0 }}
+            >
+              <ClientMark client={made.invite.client} size={14} />
+              {attachedClientSaid(made.invite.client)} · {nameOf(made.invite)}
+            </Box>
+          </Box>
+          <Box display="flex" alignItems="center" gap={2}>
+            <Text
+              as="code"
+              data-session-invite-code-value=""
+              sx={{
+                flex: 1,
+                minWidth: 0,
+                fontFamily: MONO,
+                fontSize: 3,
+                fontWeight: 'bold',
+                letterSpacing: '0.06em',
+                color: 'fg.default',
+                bg: 'canvas.default',
+                border: '1px solid',
+                borderColor: 'border.default',
+                borderRadius: 2,
+                px: 3,
+                py: 2,
+                overflowWrap: 'anywhere',
+                userSelect: 'all',
+              }}
+            >
+              {made.code}
+            </Text>
+            <CopyToClipboardButton
+              value={made.code}
+              ariaLabel="Copy the code"
+            />
+          </Box>
+          <Box display="flex" flexDirection="column" gap={1}>
+            <Text sx={{ fontSize: 1, fontWeight: 'bold' }}>
+              {SESSION_INVITE_WORDS.codeOnce}
+            </Text>
+            <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
+              {SESSION_INVITE_WORDS.readsAll}
+            </Text>
+          </Box>
+          <Box display="flex" flexDirection="column" gap={2}>
+            <Box display="flex" alignItems="center" gap={2} flexWrap="wrap">
+              <Text sx={{ fontSize: 1, fontWeight: 'bold' }}>
+                {SESSION_INVITE_WORDS.setup}
+              </Text>
+              <Box flex={1} />
+              <SegmentedControl
+                size="small"
+                aria-label={SESSION_INVITE_WORDS.setup}
+                onChange={setShownConfig}
+              >
+                {configs.map((one, index) => (
+                  <SegmentedControl.Button
+                    key={one.title}
+                    selected={index === shownConfig}
+                  >
+                    {one.title}
+                  </SegmentedControl.Button>
+                ))}
+              </SegmentedControl>
+            </Box>
+            {shown ? (
+              <Box sx={{ position: 'relative' }}>
+                <Box
+                  as="pre"
+                  data-session-invite-config={shown.title}
+                  sx={{
+                    m: 0,
+                    p: 3,
+                    pr: 6,
+                    fontFamily: MONO,
+                    fontSize: 0,
+                    lineHeight: 1.6,
+                    bg: 'canvas.inset',
+                    color: 'fg.default',
+                    border: '1px solid',
+                    borderColor: 'border.default',
+                    borderRadius: 2,
+                    whiteSpace: 'pre-wrap',
+                    overflowWrap: 'anywhere',
+                  }}
+                >
+                  {shown.text}
+                </Box>
+                <Box sx={{ position: 'absolute', top: 2, right: 2 }}>
+                  <CopyToClipboardButton
+                    value={shown.text}
+                    size="small"
+                    variant="invisible"
+                    ariaLabel={`Copy the ${shown.title} setup`}
+                  />
+                </Box>
+              </Box>
+            ) : null}
+            <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
+              {SESSION_INVITE_WORDS.setupHint}
+              {made.invite.client === 'copilot'
+                ? ` ${SESSION_INVITE_WORDS.vscode}`
+                : ''}
+            </Text>
+          </Box>
+          <Box display="flex" justifyContent="flex-end">
+            <Button size="small" onClick={() => setMade(null)}>
+              {SESSION_INVITE_WORDS.done}
+            </Button>
+          </Box>
+        </Card>
+      ) : (
+        <Box
+          display="flex"
+          flexDirection="column"
+          gap={3}
+          data-session-invite-form=""
+        >
+          <Box
+            role="radiogroup"
+            aria-label={SESSION_INVITE_WORDS.client}
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+              gap: 2,
+            }}
+          >
+            {INVITE_CLIENTS.map(one => {
+              const chosen = one.client === client;
+              return (
+                <Card
+                  key={one.client}
+                  as="button"
+                  role="radio"
+                  aria-checked={chosen}
+                  interactive
+                  selected={chosen}
+                  p={2}
+                  onClick={() => setClient(one.client)}
+                  data-session-invite-client={one.client}
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 2,
+                    textAlign: 'left',
+                  }}
+                >
+                  <Box
+                    sx={{
+                      width: 32,
+                      height: 32,
+                      flexShrink: 0,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: 2,
+                      bg: chosen ? 'canvas.default' : 'canvas.subtle',
+                      color: 'fg.default',
+                    }}
+                  >
+                    <ClientMark client={one.client} />
+                  </Box>
+                  <Box display="flex" flexDirection="column" minWidth={0}>
+                    <Text sx={{ fontSize: 1, fontWeight: 'bold' }}>
+                      {one.label}
+                    </Text>
+                    <Text
+                      sx={{
+                        fontSize: 0,
+                        color: 'fg.muted',
+                        fontFamily: MONO,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {CLIENT_WHERE[one.client]}
+                    </Text>
+                  </Box>
+                </Card>
+              );
+            })}
+          </Box>
+          <Box display="flex" gap={3} alignItems="flex-end" flexWrap="wrap">
+            <FormControl>
+              <FormControl.Label>
+                {SESSION_INVITE_WORDS.forWhom}
+              </FormControl.Label>
+              <Select
+                size="small"
+                value={sponsor}
+                onChange={event => setSponsor(event.target.value)}
+                data-session-invite-sponsor=""
+              >
+                <Select.Option value="">
+                  {SESSION_INVITE_WORDS.me}
+                </Select.Option>
+                {writers.map(one => (
+                  <Select.Option key={one.uid} value={one.uid}>
+                    {one.name}
+                  </Select.Option>
+                ))}
+              </Select>
+            </FormControl>
+            <FormControl>
+              <FormControl.Label>
+                {SESSION_INVITE_WORDS.hours}
+              </FormControl.Label>
+              <TextInput
+                size="small"
+                type="number"
+                min={1}
+                max={INVITE_MAX_HOURS}
+                value={hours}
+                onChange={event => setHours(event.target.value)}
+                trailingVisual="h"
+                validationStatus={hoursWrong ? 'error' : undefined}
+                sx={{ width: 96 }}
+                data-session-invite-hours=""
+              />
+              <FormControl.Caption>
+                {SESSION_INVITE_WORDS.hoursHint}
+              </FormControl.Caption>
+            </FormControl>
+            <Box flex={1} />
+            <Button
+              variant="primary"
+              size="small"
+              leadingVisual={KeyIcon}
+              disabled={hoursWrong || Boolean(busy)}
+              onClick={() => void make()}
+              data-session-invite-make=""
+              sx={{ mb: 4 }}
+            >
+              {busy === 'make'
+                ? SESSION_INVITE_WORDS.making
+                : SESSION_INVITE_WORDS.make}
+            </Button>
+          </Box>
+        </Box>
+      )}
+
+      <Box
+        display="flex"
+        flexDirection="column"
+        gap={2}
+        data-session-invites-open={open.length}
+      >
+        <Text
+          sx={{
+            fontSize: 0,
+            fontWeight: 'bold',
+            letterSpacing: '0.08em',
+            textTransform: 'uppercase',
+            color: 'fg.muted',
+          }}
+        >
+          {SESSION_INVITE_WORDS.open}
+        </Text>
+        {invites === undefined ? (
+          <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
+            {SESSION_INVITE_WORDS.reading}
+          </Text>
+        ) : open.length === 0 ? (
+          <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
+            {SESSION_INVITE_WORDS.none}
+          </Text>
+        ) : (
+          <Box
+            as="ul"
+            sx={{
+              listStyle: 'none',
+              m: 0,
+              p: 0,
+              border: '1px solid',
+              borderColor: 'border.default',
+              borderRadius: 2,
+            }}
+          >
+            {open.map((invite, index) => {
+              const state = inviteStateOf(invite, now);
+              return (
+                <Box
+                  as="li"
+                  key={invite.uid}
+                  display="flex"
+                  alignItems="center"
+                  gap={2}
+                  px={3}
+                  py={2}
+                  borderTop={index ? '1px solid' : undefined}
+                  borderColor="border.muted"
+                  data-session-invite={invite.uid}
+                  data-session-invite-state={state}
+                >
+                  <Box sx={{ display: 'flex', color: 'fg.default' }}>
+                    <ClientMark client={invite.client} size={16} />
+                  </Box>
+                  <Box
+                    flex={1}
+                    minWidth={0}
+                    display="flex"
+                    flexDirection="column"
+                  >
+                    <Text
+                      sx={{
+                        fontSize: 1,
+                        fontWeight: 'bold',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {attachedClientSaid(invite.client)} · {nameOf(invite)}
+                    </Text>
+                    <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
+                      Until <RelativeTime date={new Date(invite.expires)} />
+                    </Text>
+                  </Box>
+                  <Label variant={LABEL_VARIANT[state]}>
+                    {SESSION_INVITE_WORDS.states[state]}
+                  </Label>
+                  <Button
+                    size="small"
+                    variant="danger"
+                    disabled={Boolean(busy)}
+                    onClick={() => void revoke(invite)}
+                    data-session-invite-revoke={invite.uid}
+                  >
+                    {busy === invite.uid
+                      ? SESSION_INVITE_WORDS.revoking
+                      : SESSION_INVITE_WORDS.revoke}
+                  </Button>
+                </Box>
+              );
+            })}
+          </Box>
+        )}
+      </Box>
+    </Box>
+  );
+}

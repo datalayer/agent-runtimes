@@ -47,6 +47,11 @@ def test_every_cli_verb_has_its_row_on_the_page() -> None:
         "share",
         "who",
         "import",
+        "info",
+        "invite",
+        "attach",
+        "wait",
+        "end",
     }
     for verb in verbs:
         assert verb in result.output, verb
@@ -57,7 +62,7 @@ def test_every_cli_verb_has_its_row_on_the_page() -> None:
         "/sessions",
         "/sessions new",
         "/sessions fork",
-        "/sessions rename <title>",
+        "/sessions rename <name>",
         "/sessions rm",
         "/sessions export [file]",
         "/pause",

@@ -236,7 +236,7 @@ def main() -> int:
         fork = client.post(
             f"{base}/{uid}/fork",
             headers=HEADERS,
-            json={"at": 2, "title": "Before the tests"},
+            json={"at": 2, "name": "Before the tests"},
         ).json()
         print(
             f"forked     {fork['address']} ({turns(fork['turns'])}, from {fork['forked_from']})"

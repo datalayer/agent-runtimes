@@ -45,9 +45,9 @@ class Place:
         self.done = done
         self.agent_uid = AGENT_UID
 
-    async def rename(self, session_uid: str, title: str) -> Dict[str, Any]:
-        self.done.append(("rename", self.base, session_uid, title))
-        return {"address": ADDRESS, "title": title}
+    async def rename(self, session_uid: str, name: str) -> Dict[str, Any]:
+        self.done.append(("rename", self.base, session_uid, name))
+        return {"address": ADDRESS, "name": name}
 
     async def fork(self, session_uid: str, **kw: Any) -> Dict[str, Any]:
         self.done.append(("fork", self.base, session_uid))

@@ -145,9 +145,9 @@ export const ATTENTION_WORDS = {
   refused: (status: number): string => `The decision was refused (${status}).`,
   working: 'Datalayer: working…',
   waiting: (count: number): string => `Datalayer: ${count} waiting for you`,
-  finished: (title: string): string => `${title} finished its turn.`,
-  asksYou: (title: string): string => `${title} is waiting for you.`,
-  runtimeGone: (title: string): string => `${title}: its runtime went away.`,
+  finished: (name: string): string => `${name} finished its turn.`,
+  asksYou: (name: string): string => `${name} is waiting for you.`,
+  runtimeGone: (name: string): string => `${name}: its runtime went away.`,
 } as const;
 
 /**
@@ -312,12 +312,12 @@ export function statusBarItem(
   const waiting = open.filter(session => session.turn === 'waiting');
   const running = open.filter(session => session.turn === 'running');
   const front = sessions.find(session => session.inFront);
-  const tooltip = front ? `${front.title}: ${sessionSaid(front)}` : '';
+  const tooltip = front ? `${front.name}: ${sessionSaid(front)}` : '';
   const [firstWaiting] = waiting;
   if (firstWaiting) {
     return {
       text: ATTENTION_WORDS.waiting(waiting.length),
-      tooltip: tooltip || `${firstWaiting.title}: ${sessionSaid(firstWaiting)}`,
+      tooltip: tooltip || `${firstWaiting.name}: ${sessionSaid(firstWaiting)}`,
       first: firstWaiting.key,
     };
   }
@@ -325,7 +325,7 @@ export function statusBarItem(
   if (firstRunning) {
     return {
       text: ATTENTION_WORDS.working,
-      tooltip: tooltip || `${firstRunning.title}: ${sessionSaid(firstRunning)}`,
+      tooltip: tooltip || `${firstRunning.name}: ${sessionSaid(firstRunning)}`,
       first: firstRunning.key,
     };
   }
@@ -356,7 +356,7 @@ export function trayMenuOf(sessions: readonly SessionAttention[]): TrayEntry[] {
     { key: '', label: ATTENTION_WORDS.waiting(waiting.length) },
     ...waiting.map(session => ({
       key: session.key,
-      label: `Open ${session.title || session.key}`,
+      label: `Open ${session.name || session.key}`,
     })),
   ];
 }
@@ -399,7 +399,7 @@ export function finishedTurns(
     if (!earlier) {
       continue;
     }
-    const title = session.title || session.key;
+    const title = session.name || session.key;
     if (earlier.held !== false && session.held === false) {
       notices.push({
         key: session.key,

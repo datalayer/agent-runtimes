@@ -95,14 +95,14 @@ def test_the_file_store_keeps_each_message_once_and_a_fork_shares_them(
         AGENT, store=FileConversationStore(folder), locality=LOCAL
     )
     agent, _ = _agent(sessions)
-    opened = _run(sessions.open(scope="ada", title="Billing"))
+    opened = _run(sessions.open(scope="ada", name="Billing"))
     assert opened.locality == LOCAL and opened.state == "open" and opened.turns == 0
     _run(sessions.run(opened.address, "One"))
     _run(sessions.run(opened.address, "Two"))
     forked = _run(sessions.fork(opened.address))
     assert forked.session_uid != opened.session_uid
     assert forked.forked_from == opened.session_uid
-    assert forked.turns == 2 and forked.title == "Billing"
+    assert forked.turns == 2 and forked.name == "Billing"
     # Four messages (two turns), stored once, read by the fork and the source alike.
     lines = [
         line
@@ -139,9 +139,9 @@ def test_a_local_session_is_written_from_its_first_turn_not_as_it_opens(
     another = SessionsCapability(AGENT, store=FileConversationStore(folder))
     # Opened, renamed, given details, paused: the process that opened it reads it as any
     # other, and nothing of it is on the machine (what `agent sessions ls` reads).
-    opened = _run(sessions.open(scope="ada", title="Session 1"))
+    opened = _run(sessions.open(scope="ada", name="Session 1"))
     left = _run(sessions.open(scope="ada"))
-    assert _run(sessions.rename(opened.address, "Billing")).title == "Billing"
+    assert _run(sessions.rename(opened.address, "Billing")).name == "Billing"
     assert _run(sessions.set_details(opened.address, state="paused")).state == "paused"
     assert _run(sessions.set_details(opened.address, state="open")).state == "open"
     assert len(_run(sessions.conversation(opened.address)).messages) == 0
@@ -159,7 +159,7 @@ def test_a_local_session_is_written_from_its_first_turn_not_as_it_opens(
     # Its first turn writes it, with the title and the details it was given before.
     _run(sessions.run(opened.address, "One"))
     [kept] = _run(another.list())
-    assert (kept.session_uid, kept.title, kept.turns, kept.state) == (
+    assert (kept.session_uid, kept.name, kept.turns, kept.state) == (
         opened.session_uid,
         "Billing",
         1,
@@ -173,7 +173,7 @@ def test_a_local_session_is_written_from_its_first_turn_not_as_it_opens(
     assert list(json.loads((folder / RECORDS_FILE).read_text())) != []
     assert left.session_uid not in (folder / RECORDS_FILE).read_text()
     # The CLI's own store writes what it is asked to open at once (`agent sessions new`).
-    asked = _run(another.open(scope="local", title="Asked for"))
+    asked = _run(another.open(scope="local", name="Asked for"))
     assert asked.session_uid in (folder / RECORDS_FILE).read_text()
 
 
@@ -194,8 +194,8 @@ def test_a_session_two_stores_opened_unsaid_is_whose_wrote_it_first(
     )
     agent_one, _ = _agent(one)
     agent_two, _ = _agent(two)
-    opened = _run(one.open(scope="ada", title="Mine"))
-    _run(two.open(scope="ada", session_uid=opened.session_uid, title="Theirs"))
+    opened = _run(one.open(scope="ada", name="Mine"))
+    _run(two.open(scope="ada", session_uid=opened.session_uid, name="Theirs"))
     unsaid = _run(two.conversation(opened.address))
     _run(one.run(opened.address, "One"))
     # A save from the copy the other still held is a conflict, not the head's overwrite.
@@ -204,7 +204,7 @@ def test_a_session_two_stores_opened_unsaid_is_whose_wrote_it_first(
     assert refused.value.status == 409
     for sessions in (one, two):
         kept = _run(sessions.get(opened.address))
-        assert (kept.turns, kept.title) == (1, "Mine")
+        assert (kept.turns, kept.name) == (1, "Mine")
         said = _run(sessions.conversation(opened.address)).messages
         assert len(said) == 2 and said[0].parts[0].content == "One"
         assert [s.session_uid for s in _run(sessions.list())] == [opened.session_uid]
@@ -224,7 +224,7 @@ def test_a_session_two_stores_opened_unsaid_is_whose_wrote_it_first(
     record = three._unsaid[other]
     for change in (
         three.write_details(
-            other, {"title": "Stale"}, expected_revision=record.revision
+            other, {"name": "Stale"}, expected_revision=record.revision
         ),
         three.delete_record(other, expected_revision=record.revision),
     ):
@@ -253,13 +253,13 @@ def test_a_delete_answers_the_export_and_leaves_nothing_of_the_session(
 ) -> None:
     sessions = SessionsCapability(AGENT, store=FileConversationStore(folder))
     _agent(sessions)
-    opened = _run(sessions.open(scope="ada", title="Gone"))
+    opened = _run(sessions.open(scope="ada", name="Gone"))
     _run(sessions.run(opened.address, "One"))
     other = _run(sessions.open(scope="ada"))
     _run(sessions.run(other.address, "Kept"))
     exported = _run(sessions.delete(opened.address))
     assert exported["address"] == opened.address
-    assert exported["details"]["title"] == "Gone"
+    assert exported["details"]["name"] == "Gone"
     assert len(exported["messages"]) == 2
     assert _run(sessions.find(opened.address)) is None
     with pytest.raises(SessionsRefused) as refused:
@@ -284,8 +284,8 @@ def test_the_memory_store_is_the_cloud_s_and_forks_and_deletes_the_same() -> Non
     opened = _run(sessions.open(scope="ada"))
     assert opened.locality == CLOUD
     _run(sessions.run(opened.address, "One"))
-    forked = _run(sessions.fork(opened.address, at=1, title="Half"))
-    assert forked.title == "Half"
+    forked = _run(sessions.fork(opened.address, at=1, name="Half"))
+    assert forked.name == "Half"
     assert len(_run(sessions.conversation(forked.address)).messages) == 1
     _run(sessions.delete(opened.address))
     # The fork keeps the entry it shares with what was deleted.
@@ -329,8 +329,8 @@ def test_a_run_outside_any_session_saves_nothing(folder: Path) -> None:
 def test_rename_and_what_is_refused(folder: Path) -> None:
     sessions = SessionsCapability(AGENT, store=FileConversationStore(folder))
     opened = _run(sessions.open(scope="ada"))
-    assert _run(sessions.rename(opened.address, "Billing")).title == "Billing"
-    assert _run(sessions.rename(opened.address, "")).title == ""
+    assert _run(sessions.rename(opened.address, "Billing")).name == "Billing"
+    assert _run(sessions.rename(opened.address, "")).name == ""
     with pytest.raises(SessionsRefused) as refused:
         _run(sessions.rename(opened.address, "x" * 201))
     assert refused.value.status == 422 and "at most 200" in refused.value.reason
@@ -371,7 +371,7 @@ def test_export_and_import_round_trip_through_json(
         AGENT, store=FileConversationStore(folder), agent_spec_id="notes"
     )
     _agent(sessions)
-    opened = _run(sessions.open(scope="ada", title="Trip"))
+    opened = _run(sessions.open(scope="ada", name="Trip"))
     _run(sessions.run(opened.address, "One"))
     exported = json.loads(json.dumps(_run(sessions.export(opened.address))))
     assert set(exported) == {
@@ -394,7 +394,7 @@ def test_export_and_import_round_trip_through_json(
     imported = _run(cloud.import_(exported))
     assert imported.session_uid == opened.session_uid
     assert imported.agent_uid == cloud.agent_uid
-    assert imported.title == "Trip" and imported.turns == 1 and imported.scope == "ada"
+    assert imported.name == "Trip" and imported.turns == 1 and imported.scope == "ada"
     assert (
         imported.locality == LOCAL
     )  # it says what it was; the importer may say otherwise
@@ -419,8 +419,8 @@ def test_every_session_of_an_agent_is_exported_and_imported_whole(folder: Path) 
         AGENT, store=MemoryConversationStore(), locality=CLOUD, agent_spec_id="notes"
     )
     _agent(sessions)
-    first = _run(sessions.open(scope="ada", title="A"))
-    second = _run(sessions.open(scope="bob", title="B"))
+    first = _run(sessions.open(scope="ada", name="A"))
+    second = _run(sessions.open(scope="bob", name="B"))
     _run(sessions.run(first.address, "One"))
     everything = _run(sessions.export_all())
     assert everything["agent_uid"] == AGENT and everything["agent_spec_id"] == "notes"
@@ -433,7 +433,7 @@ def test_every_session_of_an_agent_is_exported_and_imported_whole(folder: Path) 
     back = _run(resumed.import_all(everything))
     assert {one.address for one in back} == {first.address, second.address}
     assert _run(resumed.get(first.address, scope="ada")).turns == 1
-    assert _run(resumed.get(second.address, scope="bob")).title == "B"
+    assert _run(resumed.get(second.address, scope="bob")).name == "B"
     assert _run(resumed.list(scope="ada")) == [_run(resumed.get(first.address))]
 
 

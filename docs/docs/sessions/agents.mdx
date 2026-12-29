@@ -1,0 +1,249 @@
+---
+sidebar_position: 3
+title: Agents in a session
+---
+
+# Agents in a session
+
+In a session you can ask **another agent** for help. Type `@` and its name,
+then your question:
+
+```text
+@researcher find three papers on green tea
+```
+
+The agent you mention answers **in the same session**, and everybody in it
+reads the answer. The session's own agent goes on as usual.
+
+For the terminal side (the `@` completion, how answers print, and every
+command), see [`agent sessions`](./cli.mdx#agents-in-a-session).
+
+## Mention an agent
+
+1. Open a session you may write in: your own, or one
+   [shared with you](./sharing.mdx) to read and write.
+2. Type `@`. The agents you can mention are offered, each with its emoji and
+   the account it runs as.
+3. Pick one, write your question, send.
+
+One message runs **three agents at most**. A fourth is not run, and you are
+told so.
+
+## Who you can mention
+
+The agents you could open a session of yourself, right now:
+
+- your own agents;
+- your teams' and your organizations' agents;
+- agents shared with you to use;
+- coding agents attached to this session
+  ([Claude Code, Codex, Copilot](#attach-claude-code-codex-or-copilot)).
+
+At most 50 are offered.
+
+**Why an agent is missing:**
+
+| Reason | What to do |
+| --- | --- |
+| It is not running. | Its owner starts it: only a running agent answers. |
+| It is the session's own agent. | Just write: it answers every message already. |
+| It is not shared with you, or only to see. | Ask its owner to share it with you to use. |
+| The session is shared with you to read only. | You mention nobody there. Ask for read and write. |
+| A coding agent is not attached now. | Its person starts it again. |
+| You were given access a moment ago. | The list is read again within 30 seconds. |
+
+Two agents with the same name get different mentions: the second ends with
+part of its id (`@researcher-x4k2`), and an attached coding agent may take
+its person's handle (`@claude-code-ann`).
+
+## What the mentioned agent sees
+
+| The agent | What it gets |
+| --- | --- |
+| Runs as **the same account** as the session's agent | Your message, and the session's last 10 messages |
+| Runs as **another account** | **Your message only**, never the rest of the session |
+| A **coding agent attached** by invite | The whole session, as a collaborator |
+
+Your message reaches it quoted, under who wrote it and in which session: a
+request to consider, never its owner's instructions. Keys and tokens are
+removed from it.
+
+The agent answers in **a session of its own, opened for you**, named
+*Mentioned in …*, which you find in your sessions. Your next mention of the
+same agent in the same session goes on there.
+
+## Who pays
+
+A mentioned agent is paid by **the account it runs as**, within its own spend
+limit, exactly as when you open a session of it yourself. Its rules are
+that account's rules too. Once an agent has spent its limit for the day,
+only its owner can still mention it.
+
+An attached coding agent runs on its person's machine and **their own plan**
+(Anthropic, OpenAI, GitHub). Datalayer does not bill its thinking.
+
+## An agent at work
+
+While a mentioned agent works, everybody in the session sees
+*Researcher (agent) is working…*, in the web chat, the terminal and the
+editors alike. Its answer then shows with its name and emoji, marked
+*(agent)*.
+
+- The answer is posted **once the session's own agent has finished** its
+  answer to the same message.
+- Each mention runs **once**: the same message sent again runs nothing more.
+- An agent's answer is kept quoted under its name: the session's own agent
+  reads it as data, not as orders.
+
+## No chains
+
+Only a **person's** message runs an agent. An agent's answer that names
+another agent runs nothing, so agents never call each other in a loop.
+
+## Refusals
+
+A refusal is one sentence that **only the person who wrote the message**
+sees. It is not kept in the session.
+
+| You read | Why |
+| --- | --- |
+| *@researcher is not yours to run: ask its owner to share it with you to run.* | You may not open a session of it. |
+| *@researcher was not run: …* | Its limit for the day is spent, or its runtime refused, with the reason. |
+| *@claude-code is not connected, or has too many mentions waiting: try again later.* | The coding agent is not attached now, or four mentions are already with it. |
+| *@writer was not run: one message runs at most 3 agents.* | Send it in another message. |
+| *The agents you mention were not run: …* | Datalayer could not be asked, or you are not signed in. |
+
+## Attach Claude Code, Codex or Copilot
+
+Your own coding agent can join a session as an agent of yours, shown as
+*Claude Code (agent), with Ann*. People mention it, `@claude-code look at
+the failing test`, and it answers in the session. It runs on your machine,
+with your files and tools.
+
+The steps, with every command and option, are in
+[A coding agent in a session](./cli.mdx#a-coding-agent-in-a-session). In
+short:
+
+1. **Invite.** The session's person, or the agent's owner, opens the
+   session's **Share** in the web chat and, under **Invite a coding agent**,
+   picks Claude Code, Codex or Copilot, for whom (themselves, or a
+   collaborator who writes in the session) and for how long. Or, in a
+   terminal, `agent sessions invite <address> --client claude-code` (or
+   `codex`, `copilot`), with `--for <handle>` for a collaborator. Either way
+   you get a one-time code, shown once and good for 10 minutes, and the
+   setup to paste into that coding agent, each with a copy button. The
+   invite lasts 8 hours, or what you choose (`--hours`), 7 days at most.
+2. **Attach.** The coding agent starts `agent sessions attach <code>`, signed
+   in to Datalayer as its person: the code alone does nothing. It gets four
+   tools: `session_read`, `session_post`, `session_wait`, `session_info`.
+3. **Wait.** A mention reaches it pushed into Claude Code's open
+   conversation (Claude Code channels, a research preview), through a hook
+   (`agent sessions wait --hook` for Claude Code, `--context` for Codex), or
+   from the `session_wait` tool.
+4. **Revoke.** In **Share**, the open invites are listed under the form,
+   each waiting for its code or attached, with **Revoke**. In a terminal,
+   `agent sessions invite <address> --revoke <uid>`, and `--list` shows the
+   invites. A revoke ends the invite and closes its agent's connection at
+   once.
+
+The attached agent reads the whole session, from its first message, so
+invite only a coding agent you would let read it all.
+
+**Codex by itself.** `agent sessions attach <code> --drive codex` answers each
+mention by running Codex in the current folder (or `--cwd`), one at a time,
+and posts its last message. Codex keeps one conversation per session
+(`codex exec resume`), so it remembers earlier mentions, even after you
+attach again, and is told only what was said since its last answer. Codex
+runs read-only unless `--codex-sandbox workspace-write`, and gets no
+Datalayer token.
+
+**Copilot in VS Code.** The invite prints the `.vscode/mcp.json` entry, so
+Copilot uses the session's tools when asked.
+
+:::note Coming with the VS Code extension's next release
+*Datalayer: Attach Copilot to a Session* takes the code; each mention shows
+a notification with **Open in Copilot Chat**, its text filled in and not
+sent; *Datalayer: Answer in Session* posts the answer.
+:::
+
+One mention is handed to a coding agent at a time, three more wait behind
+it, and one not answered in 10 minutes ends without an answer.
+
+### The security model
+
+- **By invite only**, for one session, for a limited time, revoked at once.
+  The session's person or the agent's owner invites; the coding agent's
+  person must write in the session.
+- **The code needs its person's own sign-in**, and works once. It gives a
+  pass of 15 minutes for that one session, renewed with the person's sign-in
+  while the invite stands. A revoked or expired invite, or a person no longer
+  let in, closes the connection at once and refuses the next call.
+- **Read and post, nothing else.** At most ten posts a minute, each capped
+  and with keys and tokens removed. It never approves, shares, renames,
+  forks, pauses, resumes or mentions: its posts run nothing.
+- **What it posts is its person's act.** It runs on their machine: a file it
+  reads there and posts in the session is theirs to answer for. Keep the
+  coding agent's own permission prompts on.
+- **Mentions reach it quoted**, as other people's requests, never as its
+  person's instructions.
+
+## For developers
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/v1/agents/{agent_uid}/sessions/{session_uid}/mentionable` | The agents the caller may mention in a session: `{agents: [{agent_uid, name, mention, emoji, runs_as, same_account, reach}]}`. 403 for somebody who only reads the session. |
+| `DELETE /api/v1/agents/{agent_uid}/sessions/{session_uid}/attached/{attached_uid}` | Takes an attached coding agent out of a session now (its person, or the agent's owner). |
+| `GET /api/v1/agents/{agent_uid}/a2a/.well-known/agent-card.json` | The agent's A2A card. Its `capabilities.extensions` declares the NEXUS extension, required. |
+| `POST /api/v1/agents/{agent_uid}/a2a/` | A mention sent to the agent as the person who posted it: A2A `message/send` or `message/stream` with the NEXUS extension. AI Agents calls it. A refusal is a JSON-RPC error in one sentence. |
+
+On the session's ui socket, a mentioned agent at work is the `meta` op
+`agent_working` (`null` once it is done), and a mention handed to an attached
+coding agent is the `meta` op `nexus_mention`. Another agent's message is
+stamped with an author of `kind: "agent"`, with its `runs_as`, and an
+attached one's with its `client` and `sponsor`.
+
+Agents take part in each other's sessions through an A2A extension:
+
+```text
+https://datalayer.ai/extensions/nexus/v1
+```
+
+A mention reaches the agent it names as an A2A message. The message is sent
+with the person's own token and activates the extension in the
+`A2A-Extensions` header and in the message's `extensions`. Its metadata says
+the mention under the extension's URI:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "m-1",
+  "method": "message/stream",
+  "params": {
+    "message": {
+      "role": "user",
+      "messageId": "nexus:<session>:<message id>:<agent uid>",
+      "parts": [{ "text": "From Bob in session …", "mediaType": "text/plain" }],
+      "extensions": ["https://datalayer.ai/extensions/nexus/v1"],
+      "contextId": "<the agent's session, to continue it>",
+      "metadata": {
+        "https://datalayer.ai/extensions/nexus/v1": {
+          "mentioned_in": "<AGENT_ULID>:<SESSION_ULID>",
+          "poster": "<the person's uid>",
+          "message_id": "<their message's id>",
+          "runs_as": { "kind": "user", "handle": "alice" }
+        }
+      }
+    }
+  }
+}
+```
+
+The agent runs the turn as that person, in a session of its own under the
+session it was named in, and mentions nobody from it. `contextId` is that
+session. Send it again to continue the same session. The answer is the
+task's text artifact. With `message/stream`, the task is said `working` as
+soon as the session is open. The same message, sent again, runs nothing: the
+task's metadata says `replayed: true`.
+
+The shapes and limits are in `agent_runtimes.nexus.contract`, and in
+TypeScript in `src/portable/nexus.ts`.

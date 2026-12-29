@@ -102,7 +102,7 @@ def _keep(name: str, person: str, state: str = "paused") -> None:
     """A session of ``person``'s the store keeps, which this runtime does not hold."""
     kept = sessions_of("notes-assistant")
     assert kept is not None
-    asyncio.run(kept.open(scope=person, session_uid=uid(name), title="Kept"))
+    asyncio.run(kept.open(scope=person, session_uid=uid(name), name="Kept"))
     if state != "open":
         asyncio.run(kept.set_details(uid(name), state=state))
 
@@ -236,8 +236,7 @@ def test_the_owner_never_renames_forks_or_deletes_a_collaborators_session(
     for session in (uid("own-bob"), uid("kept-carol")):
         at = f"{S()}/{session}"
         assert (
-            remote.put(at, headers=as_("ada"), json={"title": "Mine"}).status_code
-            == 404
+            remote.put(at, headers=as_("ada"), json={"name": "Mine"}).status_code == 404
         )
         assert remote.post(f"{at}/fork", headers=as_("ada"), json={}).status_code == (
             404
@@ -259,10 +258,10 @@ def test_the_owner_never_renames_forks_or_deletes_a_collaborators_session(
     )
     # Bob's goes on, his alone: its title his, its turns his.
     said = remote.get(bob, headers=as_("bob")).json()
-    assert (said["title"], said["turns"]) == ("Hello from bob", 1)
+    assert (said["name"], said["turns"]) == ("Hello from bob", 1)
     kept = sessions_of("notes-assistant")
     assert kept is not None
-    assert asyncio.run(kept.get(uid("kept-carol"))).title == "Kept"
+    assert asyncio.run(kept.get(uid("kept-carol"))).name == "Kept"
 
 
 def test_a_collaborators_own_session_says_the_owner_reads_it(

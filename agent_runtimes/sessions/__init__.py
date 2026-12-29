@@ -38,8 +38,8 @@ from agent_runtimes.sessions.agents import (
     sessions_of,
 )
 from agent_runtimes.sessions.capability import (
+    NAME_LIMIT,
     STATES,
-    TITLE_LIMIT,
     SessionInfo,
     SessionsCapability,
     SessionsRefused,
@@ -60,9 +60,9 @@ __all__ = [
     "DEFAULT_SESSIONS_PATH",
     "LOCAL",
     "LOCALITIES",
+    "NAME_LIMIT",
     "SESSIONS_PATH_VARIABLE",
     "STATES",
-    "TITLE_LIMIT",
     "Address",
     "FileConversationStore",
     "MemoryConversationStore",

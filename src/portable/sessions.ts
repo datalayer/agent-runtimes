@@ -29,6 +29,8 @@ import { readRunStream, type AgUiEvent } from './agui';
 import { agUiRefusal, refusalBody } from './agUiRefusal';
 import { messagesOfExport, messagesOfThread } from './thread';
 import { sessionRowOf, type SessionRow } from './activity';
+import { checkedName, sessionInfoOf, type SessionInfo } from './sessionInfo';
+import { invitesPath, sessionInviteOf, type SessionInvite } from './nexus';
 import {
   agentPresenceOf,
   sessionPresenceOf,
@@ -61,6 +63,10 @@ export class RuntimeRefusal extends Error {
     this.name = 'RuntimeRefusal';
   }
 }
+
+/** Said when the runtime answers 404 to a detach: it closed nothing. */
+export const DETACH_NONE =
+  'The runtime holding the session holds no connection of this agent: nothing was closed there.';
 
 // ─── Addresses ─────────────────────────────────────────────────────────────
 
@@ -99,8 +105,8 @@ export type AgentSessionInfo = {
   locality: SessionLocality;
   /** Whose it is: the person who opened it. */
   scope: string;
-  /** The person's title, else the first turn's first line; `''` until one is. */
-  title: string;
+  /** The name its person gave it, else the first turn's first line; `''` until one is. */
+  name: string;
   state: AgentSessionState;
   /** The person's turns so far. */
   turns: number;
@@ -207,7 +213,7 @@ export function agentSessionInfoOf(raw: unknown): AgentSessionInfo {
     sessionUid,
     locality: locality as SessionLocality,
     scope: said(raw.scope),
-    title: said(raw.title),
+    name: said(raw.name),
     state: state as AgentSessionState,
     turns: Number(raw.turns) || 0,
     usage: isRecord(raw.usage) ? raw.usage : {},
@@ -330,8 +336,8 @@ export type SessionStart = {
   opener: string;
   /** The session's ULID, when the client chose it. */
   sessionUid?: string;
-  /** Its title, when the caller gives one. */
-  title?: string;
+  /** Its name, when the caller gives one. */
+  name?: string;
   /** The instance it runs as, checked against the agent's. */
   deploymentUid?: string;
   agentspecUid?: string;
@@ -489,7 +495,7 @@ export function agentSessionsClient(options: AgentSessionsClientOptions) {
         {
           opener: start.opener,
           ...(start.sessionUid ? { session_uid: start.sessionUid } : {}),
-          ...(start.title ? { title: start.title } : {}),
+          ...(start.name ? { name: start.name } : {}),
           ...(start.deploymentUid
             ? { deployment_uid: start.deploymentUid }
             : {}),
@@ -561,18 +567,37 @@ export function agentSessionsClient(options: AgentSessionsClientOptions) {
       }
       return listed;
     },
-    /** Rename the session (at most 200 characters; `''` takes the title back). */
-    rename: async (uid: string, title: string): Promise<AgentSessionInfo> =>
-      agentSessionInfoOf(await json(at(uid), 'PUT', { title })),
+    /** Rename the session (at most 200 characters; `''` takes the name back). */
+    rename: async (uid: string, name: string): Promise<AgentSessionInfo> =>
+      agentSessionInfoOf(await json(at(uid), 'PUT', { name })),
+    /**
+     * Take an attached agent out of the session now (`DELETE …/sessions/{uid}/attached/{agent}`),
+     * once its invite was revoked at ai-agents: its connection closes at once.
+     * Only a 2xx closed it: a 404 (a runtime without the attached routes, or
+     * one holding no such connection) is said as `DETACH_NONE`, a refusal.
+     */
+    detach: async (uid: string, attachedUid: string): Promise<void> => {
+      try {
+        await json(
+          `${at(uid)}/attached/${encodeURIComponent(attachedUid.toUpperCase())}`,
+          'DELETE',
+        );
+      } catch (error) {
+        if (error instanceof RuntimeRefusal && error.status === 404) {
+          throw new RuntimeRefusal(404, DETACH_NONE);
+        }
+        throw error;
+      }
+    },
     /** Fork: a new session of the same agent sharing the history so far (its first `at` messages), open. */
     fork: async (
       uid: string,
-      options: { at?: number; title?: string } = {},
+      options: { at?: number; name?: string } = {},
     ): Promise<AgentSessionInfo> =>
       agentSessionInfoOf(
         await json(`${at(uid)}/fork`, 'POST', {
           ...(options.at === undefined ? {} : { at: options.at }),
-          title: options.title ?? '',
+          name: options.name ?? '',
         }),
       ),
     /** The conversation exported whole. */
@@ -674,7 +699,10 @@ export type AgentSessionsClient = ReturnType<typeof agentSessionsClient>;
 // ─── Ended sessions, kept by the platform ──────────────────────────────────
 
 /** Where ai-agents lists sessions and answers a kept conversation. */
-export const AI_AGENTS_SESSIONS_PATH = '/api/ai-agents/v1/agents/sessions';
+/** ai-agents' agents routes. */
+export const AI_AGENTS_AGENTS_PATH = '/api/ai-agents/v1/agents';
+
+export const AI_AGENTS_SESSIONS_PATH = `${AI_AGENTS_AGENTS_PATH}/sessions`;
 
 /**
  * One session that ended, as ai-agents lists it (`?state=ended`): its
@@ -687,7 +715,7 @@ export type EndedSession = {
   /** The agentspec it ran. */
   agentSpecId: string;
   agentspecUid: string;
-  title: string;
+  name: string;
   turns: number;
   endedAt: string;
   /** Why it ended, in a sentence. */
@@ -717,7 +745,7 @@ export function endedSessionOf(raw: unknown): EndedSession {
     sessionUid: parsed.sessionUid,
     agentSpecId: said(raw.agent_spec_id) || said(raw.agent),
     agentspecUid: said(raw.agentspec_uid),
-    title: said(raw.title),
+    name: said(raw.name),
     turns: Number(raw.turns) || 0,
     endedAt: said(raw.ended_at),
     why: said(raw.why),
@@ -779,6 +807,32 @@ export function endedSessionsClient(options: EndedSessionsClientOptions) {
       }
       return { ...conversationExportOf(body), kind };
     },
+    /**
+     * A session's information in one read (`GET …/sessions/{address}/info`),
+     * for anybody who may read it: its person, the agent's owner, somebody it
+     * is shared with.
+     */
+    info: async (address: string): Promise<SessionInfo> => {
+      const parsed = parseAddress(address);
+      return sessionInfoOf(
+        await json(
+          `${AI_AGENTS_SESSIONS_PATH}/${encodeURIComponent(`${parsed.agentUid}:${parsed.sessionUid}`)}/info`,
+        ),
+      );
+    },
+    /**
+     * Rename an ended session (`PATCH …/sessions/{address}`), its person's
+     * alone: one a runtime holds is renamed there (`AgentSessionsClient.rename`).
+     */
+    rename: async (address: string, name: string): Promise<string> => {
+      const parsed = parseAddress(address);
+      const body = await json(
+        `${AI_AGENTS_SESSIONS_PATH}/${encodeURIComponent(`${parsed.agentUid}:${parsed.sessionUid}`)}`,
+        'PATCH',
+        { name: checkedName(name) },
+      );
+      return said(body.name);
+    },
     /** A kept conversation as a person reads it. */
     transcript: async (address: string): Promise<ChatMessage[]> =>
       messagesOfExport(
@@ -788,6 +842,58 @@ export function endedSessionsClient(options: EndedSessionsClientOptions) {
           )
         ).messages,
       ),
+    /**
+     * A session's invites, in one read (`GET …/sessions/{address}/invites`):
+     * all of them for who may share it, their own for a sponsor.
+     */
+    invites: async (address: string): Promise<SessionInvite[]> => {
+      const body = await json(
+        `${AI_AGENTS_AGENTS_PATH}${invitesPath(address)}`,
+      );
+      return (Array.isArray(body.invites) ? body.invites : [])
+        .map(sessionInviteOf)
+        .filter((one): one is SessionInvite => one !== null);
+    },
+    /**
+     * Invite a sponsor's coding agent into a session (`POST …/invites`):
+     * the invite and its one-time code, said this once. `sponsorUid` `''`
+     * is the caller; `hours` unsaid, `INVITE_HOURS`.
+     */
+    invite: async (
+      address: string,
+      made: { client: string; sponsorUid?: string; hours?: number },
+    ): Promise<{ invite: SessionInvite; code: string }> => {
+      const body = await json(
+        `${AI_AGENTS_AGENTS_PATH}${invitesPath(address)}`,
+        'POST',
+        {
+          client: made.client,
+          sponsor_uid: made.sponsorUid ?? '',
+          ...(made.hours === undefined ? {} : { hours: made.hours }),
+        },
+      );
+      const invite = sessionInviteOf(body.invite);
+      const code = said(body.code);
+      if (!invite || !code) {
+        throw new Error('ai-agents answered no invite and code.');
+      }
+      return { invite, code };
+    },
+    /** Revoke an invite (`DELETE …/invites/{uid}`): its code and its tokens are refused from now on. */
+    revokeInvite: async (
+      address: string,
+      uid: string,
+    ): Promise<SessionInvite> => {
+      const body = await json(
+        `${AI_AGENTS_AGENTS_PATH}${invitesPath(address, uid)}`,
+        'DELETE',
+      );
+      const invite = sessionInviteOf(body.invite);
+      if (!invite) {
+        throw new Error('ai-agents answered no revoked invite.');
+      }
+      return invite;
+    },
   };
 }
 

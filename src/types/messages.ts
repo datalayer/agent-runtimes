@@ -12,6 +12,8 @@
 
 import type { Display } from '@datalayer/reactor/ui';
 
+import type { AttachedClient, RunsAs, Sponsor } from '../portable/nexus';
+
 /**
  * Message role enumeration
  */
@@ -92,8 +94,11 @@ export interface MessageSpeaker {
   initials?: string;
 }
 
-/** Who wrote a person's message: a signed-in person, or the local user of a runtime with no accounts. */
-export type MessageAuthorKind = 'person' | 'local' | 'channel';
+/**
+ * Who wrote a message: a signed-in person, the local user of a runtime with no
+ * accounts, a channel's author, or an agent a person mentioned in the session.
+ */
+export type MessageAuthorKind = 'person' | 'local' | 'channel' | 'agent';
 
 /**
  * Where a channel's author wrote: a place of another service that a session
@@ -138,6 +143,17 @@ export interface MessageAuthor {
    * person's.
    */
   channel?: MessageAuthorChannel;
+  /**
+   * For an `agent` author: the address (`<agent>:<session>`) of the session
+   * it answered in, its own.
+   */
+  session?: string;
+  /** For an `agent` author: the account it runs as. */
+  runs_as?: RunsAs;
+  /** For an attached agent: the coding agent it is. */
+  client?: AttachedClient;
+  /** For an attached agent: the person it is the agent of. */
+  sponsor?: Sponsor;
 }
 
 export { channelSaidBy, messageAuthorOf } from '../portable/authors';

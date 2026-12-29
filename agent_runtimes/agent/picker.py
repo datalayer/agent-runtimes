@@ -4,7 +4,7 @@
 """`agent sessions`, with nothing else: the sessions to pick one from.
 
 Two groups, **On this machine** and **On Datalayer**; each row a session
-with its address, its state, its kind, its agent, its title or first
+with its address, its state, its kind, its agent, its name or first
 words, its turns and when it started. Arrow keys or a row's number choose
 (Page Up and Page Down move by a page, Home and End go to the first and the
 last row), typing filters, Enter resumes the session where it lives, and one
@@ -150,7 +150,7 @@ def why_not(action: str, row: Paused, *, signed_in: bool = True) -> str:
 
 def row_line(row: Paused, now: Optional[datetime] = None) -> str:
     """One session as the picker and the text listing draw it."""
-    title = row.title[:48] or "(no title)"
+    name = row.name[:48] or "(unnamed)"
     when = _ago(row.started_at, now)
     return "  ".join(
         part
@@ -162,7 +162,7 @@ def row_line(row: Paused, now: Optional[datetime] = None) -> str:
             else (row.agentspec_name or row.agentspec_uid),
             f"{row.turns} turn{'s' if row.turns != 1 else ''}",
             when,
-            f"— {title}",
+            f"— {name}",
         )
         if part
     )
@@ -465,10 +465,10 @@ def listing_json(rows: List[Paused], *, signed_in: bool) -> Dict[str, Any]:
             "kind": row.kind,
             "agent": row.agent,
             "agentspec_uid": row.agentspec_uid if row.kind == "agent" else "",
-            "name": row.agent
+            "agent_name": row.agent
             if row.kind == "runtime-agent"
             else (row.agentspec_name or row.agentspec_uid),
-            "title": row.title,
+            "name": row.name,
             "turns": row.turns,
             "started_at": row.started_at,
             "where": row.where,

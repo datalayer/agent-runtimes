@@ -17,6 +17,7 @@ import type { ReactComponentImplementation } from '@a2ui/react/v0_9';
 import type { Catalog } from '@a2ui/web_core/v0_9';
 import { useOptionalReactorPlatform } from '@datalayer/reactor/react';
 import { catalogWithOwn } from '../../../components/a2ui';
+import { customImplementation } from '../../../components/a2ui/custom';
 import { AgentA2uiComponent } from '../../core/a2uiComponents';
 
 /** The renderers the workspace's agent contributes, in contribution order. */
@@ -27,7 +28,14 @@ export function useOwnComponents(): ReactComponentImplementation[] {
       reactor
         ? reactor
             .getContributions(AgentA2uiComponent)
-            .map(entry => entry.value.implementation)
+            .map(({ value }) =>
+              customImplementation(
+                value.component,
+                value.version,
+                value.fetcher,
+                value.app,
+              ),
+            )
         : [],
     [reactor],
   );

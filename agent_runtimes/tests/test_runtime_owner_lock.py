@@ -99,6 +99,16 @@ AGENT_ROUTES = {
     ("GET", "/api/v1/agents/memories/{app}"),
     ("GET", "/api/v1/agents/{agent_uid}/conversations"),
     ("GET", "/api/v1/agents/{agent_uid}/presence"),
+    # NEXUS: the agent over A2A, who may be mentioned in a session, and an
+    # attached agent let go of.
+    ("POST", "/api/v1/agents/{agent_uid}/a2a"),
+    ("POST", "/api/v1/agents/{agent_uid}/a2a/"),
+    ("GET", "/api/v1/agents/{agent_uid}/a2a/.well-known/agent-card.json"),
+    ("GET", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/mentionable"),
+    (
+        "DELETE",
+        "/api/v1/agents/{agent_uid}/sessions/{session_uid}/attached/{attached_uid}",
+    ),
     ("GET", "/api/v1/agents/{agent_uid}/sessions"),
     ("GET", "/api/v1/agents/{agent_uid}/sessions/{session_uid}"),
     ("GET", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/context-table"),

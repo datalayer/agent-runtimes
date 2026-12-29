@@ -55,7 +55,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional, Tuple, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from agent_runtimes.agents.callers import (
     LOCAL,
@@ -305,6 +305,15 @@ async def _authorize(
             caller, str(getattr(request, "method", "") or ""), request.url.path
         ):
             raise HTTPException(status_code=403, detail=NOT_ITS_SESSION)
+    if caller.kind == "attached":
+        # An attached agent reads and posts in the session it was invited
+        # to, and reaches no other route (`sessions.attached`).
+        from agent_runtimes.sessions import attached
+
+        if not attached.reaches(
+            caller, str(getattr(request, "method", "") or ""), request.url.path
+        ):
+            raise HTTPException(status_code=403, detail=attached.NOT_ITS_SESSION)
     if caller.kind == "embed":
         # The page an embed's visitor is on, said to ai-agents when it is
         # asked whether to open the session and for its principal.
@@ -1343,7 +1352,7 @@ class StartSessionRequest(BaseModel):
     session_uid: str = Field(
         "", description="Its uid (a ULID), when the caller names it"
     )
-    title: str = Field("", description="Its title, when the caller gives one")
+    name: str = Field("", description="Its name, when the caller gives one")
     woken_by: Dict[str, Any] = Field(
         default_factory=dict, description="What woke it, when nobody opened it (R-14)"
     )
@@ -1367,6 +1376,19 @@ class StartSessionRequest(BaseModel):
     )
 
     _provenance = field_validator("provenance")(_provenance_within_limit)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _no_mention(cls, data: Any) -> Any:
+        """A mention is sent over A2A (`nexus.a2a`), never as a session opening."""
+        if isinstance(data, dict) and "mentioned_in" in data:
+            raise ValueError(
+                "A session is not opened for a mention: a mention is sent over A2A "
+                "to /agents/{agent_uid}/a2a/ with the NEXUS extension."
+            )
+        if isinstance(data, dict) and "title" in data:
+            raise ValueError("A session is named with `name`; `title` is refused.")
+        return data
 
 
 class SessionMessageRequest(BaseModel):
@@ -1879,6 +1901,9 @@ OPENER, OWNER, SHARED = "opener", "owner", "shared"
 #: How a place the session declared stands to it (`sessions.channels`): it posts in it.
 CHANNEL_POSTS = "channel"
 
+#: How an attached agent invited into the session stands to it (`sessions.attached`).
+ATTACHED_IN = "attached"
+
 
 def _channel_posts_in(caller: Caller, live: Any) -> bool:
     """Whether a caller posts in a held session from a place it declared.
@@ -1932,6 +1957,10 @@ async def _standing(live: Any, authorized: Authorized, bearer: str) -> str:
         return OPENER
     if _channel_posts_in(authorized.caller, live):
         return CHANNEL_POSTS
+    if authorized.caller.kind == "attached":
+        from agent_runtimes.sessions.attached import posts_in
+
+        return ATTACHED_IN if posts_in(authorized.caller, live.address) else ""
     if authorized.caller.kind != "person":
         return ""
     if await _owns_the_agent(authorized, live.instance, bearer):
@@ -1994,6 +2023,10 @@ async def _may_drive(
         # A place the session declared: as somebody it is shared with to
         # write, on the route that posts and only while it is open.
         live.joined_by(authorized.caller, shared=True)
+        return shared and live.state == "open"
+    if standing == ATTACHED_IN:
+        # Invited: it reads the session and posts in it while it is open,
+        # on the routes somebody it is shared with uses; it joins nothing.
         return shared and live.state == "open"
     if standing == SHARED:
         live.joined_by(authorized.caller, shared=True)
@@ -2355,6 +2388,12 @@ async def _held_for_reading(
         # A read spends nothing: a deployment at its spend limit still lets it.
         live, _, caller = await _driven_by(live, authorized, request, reading=True)
         return live, caller, False
+    if authorized.caller.kind == "attached":
+        from agent_runtimes.sessions.attached import posts_in
+
+        if not posts_in(authorized.caller, live.address):
+            raise _not_kept(agent_uid, uid)
+        return live, authorized.caller, False
     if not await _joins(authorized, live.instance, _bearer(request), live.address):
         raise _not_kept(agent_uid, uid)
     return live, authorized.caller, True
@@ -2684,6 +2723,30 @@ async def start_session(
     store as the caller's, its opening streamed (the ``agent.session`` event
     first, then the opener's turn when there is one).
     """
+    return await open_session(agent_uid, body, request)
+
+
+#: Said to a caller who is not the person a NEXUS mention names as its poster.
+NOT_THE_POSTER = (
+    "A mention runs as the person who posted it, and this token is not theirs."
+)
+
+
+async def open_session(
+    agent_uid: str,
+    body: StartSessionRequest,
+    request: Request,
+    *,
+    runs_on: Optional[Dict[str, Any]] = None,
+    poster: str = "",
+) -> Any:
+    """Open a session as `start_session` does, its opening streamed.
+
+    ``runs_on`` says where it runs when it is not a person's own: a NEXUS
+    mention's (`nexus.a2a`) runs under the session it was named in.
+    ``poster``, when given, is the person it is opened for: any other caller
+    is refused (403).
+    """
     from agent_runtimes.agents.sessions import SessionRefused, new_session, session_app
     from agent_runtimes.context.identities import set_request_user_jwt
 
@@ -2696,6 +2759,10 @@ async def start_session(
     authorized = await _authorize(
         request, False, app, str(instance.get("agentspec_uid") or "")
     )
+    if poster and (
+        authorized.caller.kind != "person" or authorized.caller.uid != poster
+    ):
+        raise HTTPException(status_code=403, detail=NOT_THE_POSTER)
     _reaches(authorized.caller, agent_id)
     _check_instance(body, agent_id, app, instance)
     bearer = bearer_of(request.headers.get("authorization"))
@@ -2727,7 +2794,8 @@ async def start_session(
             uid=body.session_uid,
             profile=body.profile,
             user=user,
-            title=body.title,
+            name=body.name,
+            runs_on=runs_on,
         )
         # Its opener's token, kept for its memory (`LiveSession.memory_token`).
         live.keep_opener_token(authorized.caller, bearer or "")
@@ -2767,10 +2835,10 @@ async def list_sessions(
     everyone: bool = False,
 ) -> Dict[str, Any]:
     """The caller's sessions of the agent, most recently active first:
-    each with its address, locality, scope, title, state, turns, usage and
+    each with its address, locality, scope, name, state, turns, usage and
     times — and, for one this runtime holds, its turn phase and what it
     asks. ``?state=open|paused``, ``?locality=local|cloud``, ``?q=`` on the
-    title, ``?limit=`` (50, at most 200).
+    name, ``?limit=`` (50, at most 200).
 
     ``?everyone=true``: every person's sessions of the agent, for its owner
     alone (`_owns_the_agent`; 403 for anybody else), each said with whose it
@@ -2830,7 +2898,7 @@ async def list_sessions(
             said["yours"] = yours
         if wanted and said["state"] != wanted:
             continue
-        if q and q.lower() not in str(said.get("title") or "").lower():
+        if q and q.lower() not in str(said.get("name") or "").lower():
             continue
         listed.append(said)
     if not everyone and locality in ("", "cloud"):
@@ -2844,7 +2912,7 @@ async def list_sessions(
                 continue
             if wanted and said["state"] != wanted:
                 continue
-            if q and q.lower() not in str(said.get("title") or "").lower():
+            if q and q.lower() not in str(said.get("name") or "").lower():
                 continue
             listed.append(said)
     return {"sessions": listed[: max(1, min(int(limit or 50), 200))]}
@@ -2957,15 +3025,17 @@ async def get_session(
     return _told_owner_reads(said, instance, authorized.caller)
 
 
-class TitleRequest(BaseModel):
-    """A session's title, the person's."""
+class NameRequest(BaseModel):
+    """A session's name, the person's."""
 
-    title: str = Field("", description="At most 200 characters; empty takes it back")
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field("", description="At most 200 characters; empty takes it back")
 
 
 @router.put("/{agent_uid}/sessions/{session_uid}")
 async def rename_session(
-    agent_uid: str, session_uid: str, body: TitleRequest, request: Request
+    agent_uid: str, session_uid: str, body: NameRequest, request: Request
 ) -> Dict[str, Any]:
     """Rename a session: at most 200 characters, 422 over it."""
     from agent_runtimes.agents.principal import launched_for
@@ -2978,16 +3048,16 @@ async def rename_session(
     if live is not None and live.agent_id == agent_id:
         live, bearer = await _held(agent_uid, session_uid, request, joins=False)
         try:
-            renamed = dict(await live.retitle(body.title))
+            renamed = dict(await live.rename(body.name))
         except SessionRefused as refused:
             raise _refused(refused) from None
-        # On Datalayer, the Operator's session takes the new title at once.
-        report(live, bearer or "", title=live.title)
+        # On Datalayer, the Operator's session takes the new name at once.
+        report(live, bearer or "", name=live.name)
         return renamed
     authorized = await _caller_of(agent_id, request)
     try:
         info = await sessions.rename(
-            session_uid, body.title, scope=scope_for(authorized.caller)
+            session_uid, body.name, scope=scope_for(authorized.caller)
         )
     except SessionsRefused as refused:
         raise _sessions_refused(refused) from None
@@ -2995,7 +3065,7 @@ async def rename_session(
     report_with(
         info.session_uid,
         credentials_of(authorized.caller, bearer, launched_for()),
-        title=info.title,
+        name=info.name,
     )
     return {**info.as_dict(), "held": False, "turn": "idle"}
 
@@ -3065,7 +3135,9 @@ class ForkRequest(BaseModel):
         ge=0,
         description="How many of its messages the fork keeps; all of them unsaid",
     )
-    title: str = Field("", description="The fork's title; the source's unsaid")
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field("", description="The fork's name; the source's unsaid")
 
 
 async def _within_budget(source: Any, operation: str, caller: Caller) -> None:
@@ -3142,7 +3214,7 @@ async def fork_session(
         )
     try:
         forked = await sessions.fork(
-            session_uid, at=body.at, title=body.title, scope=scope
+            session_uid, at=body.at, name=body.name, scope=scope
         )
     except SessionsRefused as refused:
         raise _sessions_refused(refused) from None
@@ -3554,6 +3626,16 @@ async def session_thread(
         live, reader, joinable = await _held_for_reading(
             agent_uid, session_uid, request
         )
+        if reader.kind == "attached":
+            # Bounded: what follows the last message it read.
+            from agent_runtimes.sessions.attached import AttachedRefused, read_since
+
+            try:
+                return read_since(live, str(request.query_params.get("since") or ""))
+            except AttachedRefused as refused:
+                raise HTTPException(
+                    status_code=refused.status, detail=refused.reason
+                ) from None
         said = {
             "uid": live.uid,
             "address": live.address,
@@ -3761,15 +3843,41 @@ async def session_message(
     agent_uid: str, session_uid: str, body: SessionMessageRequest, request: Request
 ) -> Any:
     """A message: the next turn, or the answer to what the agent asked."""
-    from agent_runtimes.agents.sessions import SessionRefused
-
     live, bearer, caller = await _held_by(agent_uid, session_uid, request, shared=True)
+    if caller.kind == "attached":
+        # Kept and told, never a turn: an attached agent's post triggers
+        # nothing (`sessions.attached`).
+        from agent_runtimes.sessions.attached import AttachedRefused, post
+
+        try:
+            return await post(live, caller, body.text, body.external_event_id)
+        except AttachedRefused as refused:
+            raise HTTPException(
+                status_code=refused.status, detail=refused.reason
+            ) from None
     # Whoever drives it — who opened it, the agent's owner who joined it, or
     # somebody it is shared with (`_held_by`): their turns, named.
+    return await message_turn(live, bearer, caller, body, request)
+
+
+async def message_turn(
+    live: Any,
+    bearer: str,
+    caller: Caller,
+    body: SessionMessageRequest,
+    request: Request,
+) -> Any:
+    """The next turn of a held session its caller drives, streamed; a host's
+    retry (``external_event_id``) answered its original turn. What
+    `session_message` runs, and a NEXUS mention that continues the session
+    it opened (`nexus.a2a`).
+    """
+    from agent_runtimes.agents.sessions import SessionRefused
+
     turn_key = _turn_key(caller, request, body.external_event_id)
     try:
         if turn_key:
-            asked = {"session": session_uid, **body.model_dump()}
+            asked = {"session": live.uid, **body.model_dump()}
             known = await _peek_turn(turn_key, asked)
             if known is not None:
                 return _replay(known)
@@ -3785,6 +3893,25 @@ async def session_message(
         )
     except SessionRefused as refused:
         raise _refused(refused) from None
+
+
+@router.delete("/{agent_uid}/sessions/{session_uid}/attached/{attached_uid}")
+async def session_attached_out(
+    agent_uid: str, session_uid: str, attached_uid: str, request: Request
+) -> Dict[str, Any]:
+    """Take an attached agent out of a session now, once its invite was
+    revoked at ai-agents: its ui socket closes and what it was handed ends.
+    By the session's person or the agent's owner (`_held_by`); anybody
+    else is answered as for a session not held here.
+    """
+    from agent_runtimes.sessions.attached import kick
+
+    live, _, caller = await _held_by(agent_uid, session_uid, request)
+    if caller.kind == "attached":
+        raise HTTPException(
+            status_code=403, detail="An attached agent takes nobody out."
+        )
+    return {"success": True, "removed": await kick(live, attached_uid)}
 
 
 @router.post("/{agent_uid}/sessions/{session_uid}/press")
@@ -4159,6 +4286,11 @@ class _JoinerSocket:
         self._until = 0.0
         #: The session and the connection its presence is said under (`present`).
         self._present: Tuple[str, str] = ("", "")
+        #: Who reads on it (`nexus.relay.reader_key`): a frame said only for
+        #: somebody else is never delivered on it.
+        self._reader = ""
+        #: An attached agent's session and caller, let go of when it closes.
+        self._attached: Tuple[Any, Any] = (None, None)
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._websocket, name)
@@ -4181,15 +4313,27 @@ class _JoinerSocket:
         if self._authorized is None or time.monotonic() < self._until:
             return
         standing = await _standing(self._live, self._authorized, self._token)
-        if standing not in (OPENER, OWNER, SHARED):
+        if standing not in (OPENER, OWNER, SHARED, ATTACHED_IN):
             self._live.left_by(self._authorized.caller)
             raise UiSocketRefused(
                 CLOSE_FORBIDDEN, f"No session {self._live.uid} is held here."
             )
         self._until = time.monotonic() + JOINER_RECHECK_SECONDS
 
+    def reads_as(self, caller: Any) -> None:
+        """Say who reads on the socket, as its hello authenticated them."""
+        from agent_runtimes.nexus.relay import reader_key
+
+        self._reader = reader_key(caller)
+
     async def send_text(self, data: str) -> None:
-        """Deliver a frame, to a joiner only while they still join."""
+        """Deliver a frame, to a joiner only while they still join; a frame
+        said only for one reader (`nexus.relay.only_for_of`) to them alone.
+        """
+        from agent_runtimes.nexus.relay import ONLY_FOR, only_for_of
+
+        if ONLY_FOR in data and only_for_of(data) not in ("", self._reader):
+            return
         await self.still_joined()
         await self._websocket.send_text(data)
 
@@ -4207,8 +4351,18 @@ class _JoinerSocket:
             sessions.PRESENCE.heard(session_uid, connection)
         return message
 
+    def attached(self, live: Any, caller: Any) -> None:
+        """Say the subscriber is an attached agent of ``live`` (`sessions.attached`)."""
+        self._attached = (live, caller)
+
     def leave(self) -> None:
         """The socket closed: its presence goes with it."""
+        live, caller = self._attached
+        if live is not None:
+            from agent_runtimes.sessions import attached
+
+            attached.left(live, caller, self._websocket)
+            self._attached = (None, None)
         session_uid, connection = self._present
         if connection:
             from agent_runtimes.agents import sessions
@@ -4266,9 +4420,18 @@ async def session_ui(websocket: WebSocket) -> None:
         if not live.answers_to(authorized.caller):
             # A joiner's standing is asked again while the socket is open.
             guarded.watch(live, authorized, token)
+        author: Optional[Mapping[str, Any]]
+        if authorized.caller.kind == "attached":
+            # Held in the session's ledger: mentioned, kicked when revoked.
+            from agent_runtimes.sessions import attached
+
+            attached.connected(live, authorized.caller, websocket)
+            guarded.attached(live, authorized.caller)
+            author = attached.author_of(authorized.caller)
+        else:
+            author = author_of(authorized.caller)
         # Who is in the session now: this person, from the channel their
         # client says (`sessions.presence`), as long as the socket is open.
-        author = author_of(authorized.caller)
         if author:
             role = await _presence_role(live, authorized, token)
             guarded.present(
@@ -4282,6 +4445,7 @@ async def session_ui(websocket: WebSocket) -> None:
                     ),
                 ),
             )
+        guarded.reads_as(authorized.caller)
         return authorized.caller
 
     async def on_action(caller: Caller, scope: str, press: Any) -> Dict[str, str]:

@@ -6,7 +6,7 @@ in files for a local agent and in memory for a cloud one.
 
 Both keep what the store API wants: each message once, as a
 `ConversationEntry` pointing at the entry before it, and a
-`ConversationRecord` per conversation — its head, usage, scope, title,
+`ConversationRecord` per conversation — its head, usage, scope, name,
 metadata and revision — so a fork shares the history it was cut from rather
 than copying it, and a save that lost a race raises `ConversationConflict`.
 
@@ -19,7 +19,7 @@ deleted; a lock file beside them serializes the writers of two processes.
 In a **runtime's** store (``from_first_message``, what `new_sessions` makes
 for a local agent) a conversation is written from its first message: one
 opened with nothing said yet is held by the runtime process (its record,
-title and details, in memory) and reaches the files with its first turn, so
+name and details, in memory) and reaches the files with its first turn, so
 a session opened and left — a prompt started and closed — leaves nothing
 on the machine and nothing in its listing. What the files hold is the truth:
 a conversation another store over the same folder wrote first, under an id
@@ -42,7 +42,7 @@ import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 
 from pydantic import TypeAdapter
 from pydantic_ai.conversation_store import (
@@ -104,6 +104,28 @@ def locked(path: Path) -> Iterator[None]:
                 fcntl.flock(held.fileno(), fcntl.LOCK_UN)
 
 
+def _file_of_record(record: ConversationRecord) -> Dict[str, Any]:
+    """A record as ``records.json`` keeps it: the session's name under ``name``
+    (Pydantic AI's record calls it ``title``).
+    """
+    kept = _RECORD.dump_python(record, mode="json")
+    kept["name"] = kept.pop("title", None)
+    return kept
+
+
+def _record_of_file(path: Path, kept: Mapping[str, Any]) -> Dict[str, Any]:
+    """A record of ``records.json`` as Pydantic AI reads it; one that still
+    says ``title`` is refused.
+    """
+    if "title" in kept:
+        raise OSError(
+            f"{path} names a session with `title`, which is now `name`: migrate the file."
+        )
+    given = dict(kept)
+    given["title"] = given.pop("name", None)
+    return given
+
+
 def _write_atomically(path: Path, text: str) -> None:
     written = path.with_suffix(path.suffix + ".tmp")
     written.write_text(text, encoding="utf-8")
@@ -152,7 +174,7 @@ class FileConversationStore(ConversationStore):
         except ValueError as wrong:
             raise OSError(f"{path} is not readable: {wrong}") from None
         return {
-            key: _RECORD.validate_python(value)
+            key: _RECORD.validate_python(_record_of_file(path, value))
             for key, value in (raw.get("records") or {}).items()
         }
 
@@ -163,8 +185,7 @@ class FileConversationStore(ConversationStore):
             json.dumps(
                 {
                     "records": {
-                        key: _RECORD.dump_python(record, mode="json")
-                        for key, record in records.items()
+                        key: _file_of_record(record) for key, record in records.items()
                     }
                 },
                 indent=1,
@@ -297,7 +318,7 @@ class FileConversationStore(ConversationStore):
             ):
                 raise ConversationConflict(record.conversation_id)
             if stored is not None:
-                # A save never changes a title or metadata set since it read the record.
+                # A save never changes a name or metadata set since it read the record.
                 record = dataclasses.replace(
                     record, title=stored.title, metadata=stored.metadata
                 )

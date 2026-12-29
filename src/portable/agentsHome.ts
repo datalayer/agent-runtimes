@@ -228,7 +228,7 @@ export interface HomeSession {
   address: string;
   uid: string;
   agentUid: string;
-  title: string;
+  name: string;
   /** Its agent, by its agentspec's name. */
   agent: string;
   state: 'open' | 'paused';
@@ -310,7 +310,7 @@ export function homeSessionsOf(
       address: row.address,
       uid: row.uid,
       agentUid: row.agentUid,
-      title: row.title,
+      name: row.name,
       agent: entry.application.name,
       state: row.state,
       turn: row.turn,
@@ -424,7 +424,7 @@ export function cutSessions<T>(rows: readonly T[], all = false): CutList<T> {
  * @returns The base URL and whether the person's token goes with it (never to loopback), or the sentence why there is none.
  */
 export function sessionBaseOf(
-  session: Pick<HomeSession, 'place' | 'runtimeUid' | 'title' | 'uid'>,
+  session: Pick<HomeSession, 'place' | 'runtimeUid' | 'name' | 'uid'>,
   agents: readonly HomeAgent[],
 ): { baseUrl: string; signed: boolean } | string {
   if (session.place.kind === 'local') {
@@ -435,7 +435,7 @@ export function sessionBaseOf(
       candidate.uid.toLowerCase() === session.runtimeUid.toLowerCase(),
   );
   if (!agent) {
-    return `${session.title || session.uid} runs on no agent of yours listed now: refresh, then try again.`;
+    return `${session.name || session.uid} runs on no agent of yours listed now: refresh, then try again.`;
   }
   try {
     return { baseUrl: agentRuntimesUrlOf(agent.ingress), signed: true };
@@ -624,17 +624,17 @@ export const HOME_WORDS = {
       ? `Its ${agent.sessions === 1 ? 'session is' : `${agent.sessions} sessions are`} ended, each conversation kept as ended history (readable, never resumed), `
       : '') +
     'and its runtime is deleted: this is the only real end, a pause keeps it.',
-  confirmRemoveSession: (session: Pick<HomeSession, 'title' | 'uid'>): string =>
-    `Remove ${session.title || session.uid}? It is deleted for good, with its conversation: nothing of it stays.`,
+  confirmRemoveSession: (session: Pick<HomeSession, 'name' | 'uid'>): string =>
+    `Remove ${session.name || session.uid}? It is deleted for good, with its conversation: nothing of it stays.`,
   paused: (name: string): string =>
     `${name} is pausing: every session on it is paused, its address kept.`,
   resumed: (name: string): string =>
     `${name} is resuming: its sessions come back as they were, one paused on its own still paused.`,
-  sessionResumedWithAgent: (title: string, agent: string): string =>
-    `${title} was paused with ${agent}, which is resuming: it comes back with it. Paused on its own before, it stays paused: resume it once ${agent} runs.`,
+  sessionResumedWithAgent: (name: string, agent: string): string =>
+    `${name} was paused with ${agent}, which is resuming: it comes back with it. Paused on its own before, it stays paused: resume it once ${agent} runs.`,
   removed: (name: string): string => `${name} is removed.`,
-  sessionPaused: (title: string): string =>
-    `${title} is paused: its agent runs on, with its other sessions.`,
-  sessionResumed: (title: string): string => `${title} is resumed.`,
-  sessionRemoved: (title: string): string => `${title} is removed.`,
+  sessionPaused: (name: string): string =>
+    `${name} is paused: its agent runs on, with its other sessions.`,
+  sessionResumed: (name: string): string => `${name} is resumed.`,
+  sessionRemoved: (name: string): string => `${name} is removed.`,
 } as const;

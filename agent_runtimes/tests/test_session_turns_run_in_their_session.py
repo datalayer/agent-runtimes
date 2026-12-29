@@ -103,7 +103,7 @@ def test_every_turn_of_a_session_runs_in_it(
                 "version": 3,
                 "opener": "My cat is called Miso.",
                 "session_uid": session,
-                "title": "Given before the first turn",
+                "name": "Given before the first turn",
             },
         )
     )

@@ -112,6 +112,13 @@ Somebody who is not a collaborator of the agent, or a level above what the
 agent gives them, is refused in a sentence and the command exits 1; nothing
 is changed.
 
+In a chat with the session, `/sharing` does the same: it lists whom the
+session is shared with — who, their role and their permission, `read` (the
+`view` level) or `write` (`execute`) — and `/sharing add <handle> [read|write]`
+and `/sharing remove <handle>` change it, for the session's person and the
+agent's owner, one of the agent's collaborators at a time. `/info` shows the
+same people beside the rest of the session ([in a terminal](../cli/index.mdx#information-name-and-sharing-of-a-session)).
+
 ### The shared person lists, reads and writes
 
 ```bash

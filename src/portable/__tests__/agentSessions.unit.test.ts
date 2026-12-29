@@ -17,6 +17,7 @@ import {
   agentSessionInfoOf,
   agentSessionsClient,
   conversationExportOf,
+  DETACH_NONE,
   endedSessionOf,
   endedSessionsClient,
   isAddress,
@@ -38,7 +39,7 @@ const ROW = {
   session_uid: SESSION,
   locality: 'cloud',
   scope: '01jq',
-  title: 'Tea',
+  name: 'Tea',
   state: 'open',
   turns: 2,
   usage: { requests: 2, input_tokens: 40 },
@@ -54,7 +55,7 @@ const EXPORT = {
   address: `${AGENT}:${SESSION}`,
   agent_uid: AGENT,
   session_uid: SESSION,
-  details: { scope: '01jq', title: 'Tea', state: 'paused' },
+  details: { scope: '01jq', name: 'Tea', state: 'paused' },
   revision: '0193',
   messages: [
     {
@@ -139,7 +140,7 @@ describe('what the runtime answers', () => {
       sessionUid: SESSION,
       locality: 'cloud',
       scope: '01jq',
-      title: 'Tea',
+      name: 'Tea',
       state: 'open',
       turns: 2,
       usage: { requests: 2, input_tokens: 40 },
@@ -156,7 +157,7 @@ describe('what the runtime answers', () => {
     expect(() => agentSessionInfoOf({ ...ROW, state: 'ended' })).toThrow(
       /There is no session state "ended".*one of open, paused/,
     );
-    expect(() => agentSessionInfoOf({ title: 'x' })).toThrow(
+    expect(() => agentSessionInfoOf({ name: 'x' })).toThrow(
       /without its agent_uid and session_uid/,
     );
   });
@@ -228,7 +229,7 @@ describe('an agent’s sessions client', () => {
           JSON.stringify(
             entry.method === 'DELETE'
               ? EXPORT
-              : { ...ROW, title: entry.body?.title ?? ROW.title },
+              : { ...ROW, name: entry.body?.name ?? ROW.name },
           ),
         ),
       [`/sessions/${SESSION}/fork`]: {
@@ -236,7 +237,7 @@ describe('an agent’s sessions client', () => {
         session_uid: FORKED,
         address: `${AGENT}:${FORKED}`,
         forked_from: SESSION,
-        title: 'Tea (2)',
+        name: 'Tea (2)',
       },
       [`/sessions/${SESSION}/conversation`]: EXPORT,
       [`/sessions/${FORKED}/conversation?replace=true`]: {
@@ -251,11 +252,11 @@ describe('an agent’s sessions client', () => {
 
     expect(await sessions.list({ state: 'open', limit: 20 })).toHaveLength(1);
     expect(await sessions.info(SESSION)).toMatchObject({
-      title: 'Tea',
+      name: 'Tea',
       held: true,
     });
-    expect((await sessions.rename(SESSION, 'Coffee')).title).toBe('Coffee');
-    const forked = await sessions.fork(SESSION, { title: 'Tea (2)' });
+    expect((await sessions.rename(SESSION, 'Coffee')).name).toBe('Coffee');
+    const forked = await sessions.fork(SESSION, { name: 'Tea (2)' });
     expect(forked).toMatchObject({ sessionUid: FORKED, forkedFrom: SESSION });
     expect(await sessions.exportConversation(SESSION)).toEqual(EXPORT);
     const imported = await sessions.importConversation(FORKED, EXPORT, {
@@ -274,8 +275,8 @@ describe('an agent’s sessions client', () => {
       ['PUT', `${base}/${FORKED}/conversation?replace=true`],
       ['DELETE', `${base}/${SESSION}`],
     ]);
-    expect(asked[2].body).toEqual({ title: 'Coffee' });
-    expect(asked[3].body).toEqual({ title: 'Tea (2)' });
+    expect(asked[2].body).toEqual({ name: 'Coffee' });
+    expect(asked[3].body).toEqual({ name: 'Tea (2)' });
     // The import is filed under the address's session uid, whatever the file said.
     expect(asked[5].body).toEqual({ ...EXPORT, session_uid: FORKED });
     expect(new Set(asked.map(a => a.auth))).toEqual(new Set(['Bearer tok']));
@@ -294,7 +295,7 @@ describe('an agent’s sessions client', () => {
     const sessions = client(fetcher);
     const seen: string[] = [];
     await sessions.start(
-      { opener: '', sessionUid: SESSION, title: 'Tea' },
+      { opener: '', sessionUid: SESSION, name: 'Tea' },
       { onEvent: event => seen.push(event.type) },
     );
     await sessions.resume(SESSION, { onEvent: () => undefined });
@@ -302,7 +303,7 @@ describe('an agent’s sessions client', () => {
     expect(asked[0]).toMatchObject({
       method: 'POST',
       url: `https://r/agent-runtimes/rt/api/v1/agents/${AGENT}/sessions`,
-      body: { opener: '', session_uid: SESSION, title: 'Tea' },
+      body: { opener: '', session_uid: SESSION, name: 'Tea' },
     });
     expect(asked[1]).toMatchObject({
       method: 'POST',
@@ -340,6 +341,23 @@ describe('an agent’s sessions client', () => {
     await expect(unknown.list()).rejects.toThrow(
       "The agent's uid is not known yet",
     );
+  });
+
+  it('counts a detach closed on a 2xx only, and says a 404 closed nothing', async () => {
+    const path = `/sessions/${SESSION}/attached/G1`;
+    const closed = fakeFetch({ [path]: { success: true } });
+    await expect(
+      client(closed.fetcher).detach(SESSION, 'g1'),
+    ).resolves.toBeUndefined();
+    const none = fakeFetch({
+      [path]: () =>
+        new Response(JSON.stringify({ detail: 'Not Found' }), { status: 404 }),
+    });
+    const refused = await client(none.fetcher)
+      .detach(SESSION, 'g1')
+      .catch(error => error);
+    expect(refused).toBeInstanceOf(RuntimeRefusal);
+    expect(refused).toMatchObject({ status: 404, message: DETACH_NONE });
   });
 });
 
@@ -591,7 +609,7 @@ describe('the platform’s ended sessions', () => {
             agent: 'assistant',
             agent_spec_id: 'assistant',
             agentspec_uid: '',
-            title: 'Tea',
+            name: 'Tea',
             turns: 2,
             ended_at: '2026-12-02T11:00:00Z',
             why: 'Ended by you.',
@@ -618,7 +636,7 @@ describe('the platform’s ended sessions', () => {
         sessionUid: SESSION,
         agentSpecId: 'assistant',
         agentspecUid: '',
-        title: 'Tea',
+        name: 'Tea',
         turns: 2,
         endedAt: '2026-12-02T11:00:00Z',
         why: 'Ended by you.',
@@ -633,7 +651,7 @@ describe('the platform’s ended sessions', () => {
       `https://run1.example/api/ai-agents/v1/agents/sessions/${encodeURIComponent(`${AGENT}:${SESSION}`)}/conversation`,
     ]);
     expect(asked[0].auth).toBe('Bearer tok');
-    expect(() => endedSessionOf({ title: 'no address' })).toThrow(
+    expect(() => endedSessionOf({ name: 'no address' })).toThrow(
       /without its address/,
     );
   });

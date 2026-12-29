@@ -55,17 +55,13 @@ AGENT_VERSION = __import__("agent_runtimes").__version__
 
 def agent_heading(by: bool = False) -> str:
     """The first line inside the welcome and the about box, never in its border:
-    ``🤖 Agent Runtimes 1.13.26``, with ``by Datalayer`` on the welcome.
+    ``Agent Runtimes 1.13.26``, with ``by Datalayer`` on the welcome.
     """
-    return f"{AGENT_MARK} {AGENT_WORDMARK} {AGENT_VERSION}" + (
-        " by Datalayer" if by else ""
-    )
+    return f"{AGENT_WORDMARK} {AGENT_VERSION}" + (" by Datalayer" if by else "")
 
 
 #: Datalayer's mark, before the wordmark in the prompt's header.
 DATALAYER_MARK = "\u2630"
-#: The agent's mark, before the wordmark on the welcome and the about box.
-AGENT_MARK = "\U0001f916"
 
 #: Which way the tokens went: up to the server, back down from it.
 TOKENS_UP = "\u25b2"

@@ -18,7 +18,7 @@
 
 import type { CellsModel } from '@datalayer/cells';
 import type { FrontendToolDefinition } from '../../../types/tools';
-import type { SheetColumnArgs } from '../../pageTools/sheet';
+import type { SheetInitialContent } from './workbook';
 import { ConversationBound } from '../../pageTools/conversation';
 import {
   SHEET_TOOL_NAMES,
@@ -29,28 +29,17 @@ import { PAGE_TOOL_RESULTS } from '../../toolCards/toolResults';
 
 export type PageSheet = { model: CellsModel };
 
-export type PageSheetInitialContent = {
-  name: string;
-  columns: Array<string | SheetColumnArgs>;
-  rows: Array<Array<string | number | boolean | null>>;
-};
+export type PageSheetInitialContent = SheetInitialContent;
 
 /** Create the workbook that the panel and its tools share. */
 export function createPageSheet(initialContent?: PageSheetInitialContent) {
   const initialize = async (): Promise<PageSheet> => {
-    const { applySheetCall, newWorkbook } = await import('./workbook');
-    const model = newWorkbook();
-    if (initialContent) {
-      const { name, columns, rows } = initialContent;
-      await applySheetCall(model, 'sheet_create', { name, columns });
-      if (rows.length) {
-        await applySheetCall(model, 'sheet_write_range', {
-          range: 'A2',
-          values: rows,
-        });
-      }
-    }
-    return { model };
+    const { filledWorkbook, newWorkbook } = await import('./workbook');
+    return {
+      model: initialContent
+        ? await filledWorkbook(initialContent)
+        : newWorkbook(),
+    };
   };
   return new ConversationBound<PageSheet | null>({
     fresh: () => null,

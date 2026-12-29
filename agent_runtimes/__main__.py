@@ -29,13 +29,13 @@ import asyncio
 import logging
 import os
 import sys
-from importlib import import_module
 from typing import Annotated, Optional
 
 import typer
 from reactor.cli import Typer
 
 from agent_runtimes._version import __version__
+from agent_runtimes.cli_groups import LazyGroups
 from agent_runtimes.commands.serve import (
     LogLevel,
     Protocol,
@@ -43,17 +43,17 @@ from agent_runtimes.commands.serve import (
     Target,
     serve_server,
 )
-from agent_runtimes.reactor_extension import (
-    COMMAND_GROUPS,
-    register_agent_cli_plugins,
-)
 from agent_runtimes.utils.logs import configure_cli_logging
 
 configure_cli_logging(sys.argv, os.environ)
 logger = logging.getLogger(__name__)
 
 # The reactor's Typer: its commands and options list alphabetically, at every level.
+# Its command groups, and the root commands of heavy modules, are imported
+# when they run (`cli_groups.LazyGroups`): `agent sessions attach` imports the
+# sessions alone, and `agent --help` lists every name without importing one.
 app = Typer(
+    cls=LazyGroups,
     name="agent-runtimes",
     help="Agent Runtimes CLI - manage and query ai agents",
     add_completion=True,
@@ -298,12 +298,22 @@ def main_callback(
         "-c",
         help="Go on with your most recent session that is not ended, without asking (chat mode).",
     ),
+    connect: str | None = typer.Option(
+        None,
+        "--connect",
+        help=(
+            "Connect to the session <agent-ulid>:<session-ulid>, open now, where it "
+            "runs — on this machine or on Datalayer; <agent-ulid> alone opens a new "
+            "session on that running agent."
+        ),
+    ),
     resume: str | None = typer.Option(
         None,
         "--resume",
         help=(
-            "Go on with the session of this uid, where it lives — on this machine "
-            "or on Datalayer; with no uid, pick one, as `agent sessions` does."
+            "Bring back the paused session <agent-ulid>:<session-ulid>, where it "
+            "lives — on this machine or on Datalayer; with nothing, pick one, as "
+            "`agent sessions` does."
         ),
     ),
     environment: str | None = typer.Option(
@@ -518,6 +528,8 @@ def main_callback(
             chat_args.extend(["--runtime", runtime])
         if continue_last:
             chat_args.append("--continue")
+        if connect is not None:
+            chat_args.extend(["--connect", connect])
         if resume is not None:
             chat_args.extend(["--resume", resume])
         if environment:
@@ -582,25 +594,6 @@ except Exception as exc:  # noqa: BLE001
             err=True,
         )
         raise typer.Exit(1)
-
-
-# Register the command groups: the plugin's list, so the Datalayer CLI
-# carries every one of them (`datalayer sessions` is `agent sessions`).
-for _group in COMMAND_GROUPS:
-    app.add_typer(import_module(_group).app)
-
-# `agent ls`, `agent get`, `agent share`, `agent limits`: your agents on Datalayer (the Operator's
-# `Agent` objects you own), where each is deployed and who may reach it.
-_agent_list = import_module("agent_runtimes.commands.agent_list")
-app.command("ls")(_agent_list.list_agents_command)
-app.command("get")(_agent_list.get_agent_command)
-app.command("share")(_agent_list.share_command)
-app.command("run-as")(_agent_list.run_as_command)
-app.command("rm")(_agent_list.remove_agents_command)
-app.command("limits")(_agent_list.limits_command)
-
-# `agent ask`: one question to an agent at its address, as yourself.
-app.command("ask")(import_module("agent_runtimes.commands.ask").ask)
 
 
 @app.command()
@@ -1078,11 +1071,6 @@ def run(
     except ServeError as e:
         logger.error(str(e))
         raise typer.Exit(1)
-
-
-# Last, once every command of this package is declared: the groups other
-# distributions add under `agent.cli` (`agent ready`, from agent-ready).
-register_agent_cli_plugins(app)
 
 
 if __name__ == "__main__":

@@ -16,12 +16,16 @@
  * runtime with no accounts) the runtime's `name` and its initials, with no
  * network asked. A message that came through a session's channel reads
  * "<name> in Slack channel #<channel>": its author is no Datalayer person.
+ * An agent a person mentioned reads "Researcher (agent)" — a person's
+ * attached coding agent "Claude Code (agent), with Ann" — with the account
+ * it runs as and, where the host can open it, a link to its own session.
  *
  * @module chat/messages/MessageAuthorFace
  */
 
 import { useContext, type JSX } from 'react';
-import { Text } from '@primer/react';
+import { Label, Link, Text } from '@primer/react';
+import { AiAgentIcon } from '@datalayer/icons-react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { Box } from '@datalayer/primer-addons';
 import {
@@ -33,7 +37,9 @@ import {
   usePrincipalCacheStore,
 } from '@datalayer/core/lib/hooks/usePrincipalCacheStore';
 import { useIAMStore } from '@datalayer/core/lib/state';
-import { channelSaidBy } from '../../portable/authors';
+import { agentSaidBy, channelSaidBy, runsAsSaid } from '../../portable/authors';
+import { AGENT_AUTHOR_KIND } from '../../portable/nexus';
+import { useAgentSessionOpener } from '../base/SessionCollaborators';
 import type { MessageAuthor } from '../../types/messages';
 
 /** Up to two letters of a name: the first of its first and last words. */
@@ -91,6 +97,28 @@ export function MessageAuthorAvatar({
       </Box>
     );
   }
+  if (author.kind === AGENT_AUTHOR_KIND) {
+    // An agent that chose no emoji: the agent mark, never a person's initials.
+    return (
+      <Box
+        data-message-author-avatar={author.uid}
+        data-message-author-agent=""
+        aria-label={agentSaidBy(author)}
+        role="img"
+        width={size}
+        height={size}
+        borderRadius="50%"
+        bg="accent.subtle"
+        color="accent.fg"
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+        flexShrink={0}
+      >
+        <AiAgentIcon size={Math.round(size * 0.65)} />
+      </Box>
+    );
+  }
   if (cached?.avatarUrl || cached?.avatarIcon) {
     return (
       <Box data-message-author-avatar={author.uid} flexShrink={0}>
@@ -138,6 +166,9 @@ export function MessageAuthorName({
   author: MessageAuthor;
 }): JSX.Element {
   const hydrates = useHydrates(author);
+  if (author.kind === AGENT_AUTHOR_KIND) {
+    return <AgentAuthorName author={author} />;
+  }
   if (hydrates) {
     return (
       <Box data-message-author={author.uid} display="inline-flex" minWidth={0}>
@@ -163,5 +194,57 @@ export function MessageAuthorName({
       {/* A channel's author is known by where they wrote, never hydrated. */}
       {channelSaidBy(author) || author.name}
     </Text>
+  );
+}
+
+/**
+ * An agent's name: "Researcher", an *agent* badge, "with Ann" for a person's
+ * attached coding agent, the account it runs as, and a link to the session
+ * its answer came from when the host can open one. Never hydrated: an agent
+ * is no person.
+ */
+function AgentAuthorName({ author }: { author: MessageAuthor }): JSX.Element {
+  const openSession = useAgentSessionOpener();
+  const runsAs = runsAsSaid(author.runs_as);
+  const session = author.session;
+  return (
+    <Box
+      data-message-author={author.uid}
+      data-message-author-kind="agent"
+      aria-label={[agentSaidBy(author), runsAs].filter(Boolean).join(', ')}
+      display="inline-flex"
+      alignItems="baseline"
+      flexWrap="wrap"
+      sx={{ gap: 1, minWidth: 0 }}
+    >
+      <Text sx={{ fontWeight: 'semibold', fontSize: 1, color: 'fg.default' }}>
+        {author.name}
+      </Text>
+      <Label variant="accent" size="small" aria-hidden>
+        agent
+      </Label>
+      {author.sponsor ? (
+        <Text
+          data-message-author-sponsor={author.sponsor.uid}
+          sx={{ fontSize: 1, color: 'fg.default' }}
+        >
+          with {author.sponsor.name}
+        </Text>
+      ) : null}
+      {runsAs ? (
+        <Text sx={{ fontSize: 0, color: 'fg.muted' }}>{runsAs}</Text>
+      ) : null}
+      {openSession && session ? (
+        <Link
+          as="button"
+          type="button"
+          data-message-author-session={session}
+          onClick={() => openSession(session)}
+          sx={{ fontSize: 0 }}
+        >
+          its session
+        </Link>
+      ) : null}
+    </Box>
   );
 }

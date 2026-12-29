@@ -1,0 +1,178 @@
+/*
+ * Copyright (c) 2025-2026 Datalayer, Inc.
+ * Distributed under the terms of the Modified BSD License.
+ */
+
+/**
+ * A session's *Invite a coding agent*: the invites read once, an invite made
+ * shows its code once with the client's setup first, a revoke closes the
+ * agent's connection on the runtime.
+ */
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import React from 'react';
+import { ThemeProvider } from '@primer/react';
+import {
+  SESSION_INVITE_WORDS,
+  SessionInvites,
+  type SessionInviteWays,
+} from '../SessionInvites';
+import { INVITE_HOURS, type SessionInvite } from '../../../portable/nexus';
+
+afterEach(cleanup);
+
+const invite = (over: Partial<SessionInvite> = {}): SessionInvite => ({
+  uid: 'I1',
+  session: 'A:S',
+  sponsor: { uid: 'ann', name: 'Ann' },
+  client: 'claude-code',
+  agent_uid: '',
+  invited_by_uid: 'ann',
+  expires: new Date(Date.now() + 3_600_000).toISOString(),
+  revoked: false,
+  ended: false,
+  ...over,
+});
+
+const waysOf = (listed: SessionInvite[]): SessionInviteWays => ({
+  list: vi.fn(async () => listed),
+  invite: vi.fn(async made => ({
+    invite: invite({ uid: 'I9', client: made.client }),
+    code: 'dlai_CODE9',
+  })),
+  revoke: vi.fn(async uid => ({
+    ...(listed.find(one => one.uid === uid) ?? invite()),
+    revoked: true,
+  })),
+  detach: vi.fn(async () => undefined),
+});
+
+const themed = (node: React.ReactElement) =>
+  render(<ThemeProvider>{node}</ThemeProvider>);
+
+describe('SessionInvites', () => {
+  it('reads the invites once and lists the open ones only', async () => {
+    const ways = waysOf([
+      invite(),
+      invite({ uid: 'I2', revoked: true }),
+      invite({ uid: 'I3', expires: '2000-01-01T00:00:00Z' }),
+    ]);
+    themed(<SessionInvites ways={ways} />);
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-session-invite="I1"]'),
+      ).not.toBeNull(),
+    );
+    expect(document.querySelector('[data-session-invite="I2"]')).toBeNull();
+    expect(document.querySelector('[data-session-invite="I3"]')).toBeNull();
+    expect(ways.list).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes the host’s read when it started one', async () => {
+    const ways = waysOf([]);
+    themed(<SessionInvites ways={ways} listed={Promise.resolve([invite()])} />);
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-session-invite="I1"]'),
+      ).not.toBeNull(),
+    );
+    expect(ways.list).not.toHaveBeenCalled();
+  });
+
+  it('makes an invite for a writer and shows its code once, the client’s setup first', async () => {
+    const ways = waysOf([]);
+    themed(
+      <SessionInvites ways={ways} writers={[{ uid: 'bob', name: 'Bob' }]} />,
+    );
+    await waitFor(() => screen.getByText(SESSION_INVITE_WORDS.none));
+    fireEvent.click(
+      document.querySelector('[data-session-invite-client="codex"]')!,
+    );
+    fireEvent.change(document.querySelector('[data-session-invite-sponsor]')!, {
+      target: { value: 'bob' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByText(SESSION_INVITE_WORDS.make));
+    });
+    expect(ways.invite).toHaveBeenCalledWith({
+      client: 'codex',
+      sponsorUid: 'bob',
+      hours: INVITE_HOURS,
+    });
+    expect(
+      document.querySelector('[data-session-invite-code-value]')?.textContent,
+    ).toBe('dlai_CODE9');
+    const config = document.querySelector('[data-session-invite-config]');
+    expect(config?.getAttribute('data-session-invite-config')).toBe(
+      'Codex (config.toml)',
+    );
+    expect(config?.textContent).toContain('"attach", "dlai_CODE9"');
+    expect(document.querySelector('[data-session-invite="I9"]')).not.toBeNull();
+    fireEvent.click(screen.getByText(SESSION_INVITE_WORDS.done));
+    expect(document.querySelector('[data-session-invite-code]')).toBeNull();
+  });
+
+  it('refuses too long an invite before any call', async () => {
+    const ways = waysOf([]);
+    themed(<SessionInvites ways={ways} />);
+    fireEvent.change(document.querySelector('[data-session-invite-hours]')!, {
+      target: { value: '500' },
+    });
+    expect(
+      (
+        screen
+          .getByText(SESSION_INVITE_WORDS.make)
+          .closest('button') as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+
+  it('revokes an attached invite and closes its agent’s connection', async () => {
+    const ways = waysOf([invite({ agent_uid: 'G1' })]);
+    themed(<SessionInvites ways={ways} />);
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-session-invite="I1"]'),
+      ).not.toBeNull(),
+    );
+    await act(async () => {
+      fireEvent.click(
+        document.querySelector('[data-session-invite-revoke="I1"]')!,
+      );
+    });
+    expect(ways.revoke).toHaveBeenCalledWith('I1');
+    expect(ways.detach).toHaveBeenCalledWith('G1');
+    expect(document.querySelector('[data-session-invite="I1"]')).toBeNull();
+  });
+
+  it('says when the connection closes later', async () => {
+    const ways = {
+      ...waysOf([invite({ agent_uid: 'G1' })]),
+      detach: vi.fn(async () => {
+        throw new Error('The runtime did not answer.');
+      }),
+    };
+    themed(<SessionInvites ways={ways} />);
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-session-invite="I1"]'),
+      ).not.toBeNull(),
+    );
+    await act(async () => {
+      fireEvent.click(
+        document.querySelector('[data-session-invite-revoke="I1"]')!,
+      );
+    });
+    expect(
+      document.querySelector('[data-session-invites-note]')?.textContent,
+    ).toContain('The runtime did not answer.');
+  });
+});

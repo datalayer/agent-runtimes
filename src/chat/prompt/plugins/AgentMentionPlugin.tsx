@@ -44,6 +44,11 @@ import { $createMentionNode } from './MentionNode';
 export type MentionableAgent = {
   /** The name typed after `@`, and the name of the tool that reaches it. */
   name: string;
+  /**
+   * What the agent is called, when it is not what is typed: a session's
+   * mentionable agent is typed `@researcher` and called "Researcher".
+   */
+  label?: string;
   /** One line about what it is for. */
   description?: string;
   emoji?: string;
@@ -140,10 +145,13 @@ export function AgentMentionPlugin({
    * opened with its second row lit, which read as the wrong row preselected.
    * A stable sort keeps the team's own order within each group.
    */
+  const typed = query?.text.toLowerCase() ?? '';
   const matches = query
     ? agents
-        .filter(agent =>
-          agent.name.toLowerCase().startsWith(query.text.toLowerCase()),
+        .filter(
+          agent =>
+            agent.name.toLowerCase().startsWith(typed) ||
+            (agent.label ?? '').toLowerCase().startsWith(typed),
         )
         .sort(
           (left, right) => Number(!!left.disabled) - Number(!!right.disabled),
@@ -193,6 +201,12 @@ export function AgentMentionPlugin({
   }, [open, litName]);
 
   useEffect(() => {
+    /*
+     * The `@word` already typed when the menu mounts: a session's agents
+     * are read on the first `@`, and the menu that offers them mounts once
+     * they are here, under the caret that is still in the word.
+     */
+    setQuery(readMentionQuery(editor));
     return editor.registerUpdateListener(() => {
       const next = readMentionQuery(editor);
       if (justInserted.current) {
@@ -504,9 +518,17 @@ export function AgentMentionPlugin({
                     {/* The spec's own icon. An emoji was the same picture
                         for every agent that had not set one, so the column
                         said nothing at all. */}
-                    {agent.icon ? <agent.icon /> : <AiAgentIcon />}
+                    {agent.icon ? (
+                      <agent.icon />
+                    ) : agent.emoji ? (
+                      <span aria-hidden>{agent.emoji}</span>
+                    ) : (
+                      <AiAgentIcon />
+                    )}
                   </ActionList.LeadingVisual>
-                  {agent.name}
+                  {agent.label && agent.label !== agent.name
+                    ? `${agent.label} · @${agent.name}`
+                    : agent.name}
                   {agent.description ? (
                     <ActionList.Description
                       variant="block"

@@ -6,7 +6,7 @@
 ``Agent(capabilities=[SessionsCapability(agent_uid=..., store=...)])`` gives
 an agent its sessions: each is a Pydantic AI `Conversation` kept in the
 capability's `ConversationStore` under the session's ULID, with the
-session's details — its locality, scope (who it belongs to), title, state,
+session's details — its locality, scope (who it belongs to), name, state,
 turns, when it opened and was last active — on the conversation's record.
 
 Running a session is one call::
@@ -69,8 +69,8 @@ _USAGE = TypeAdapter(RunUsage)
 #: until it is resumed). An ended session is deleted: it has no state.
 STATES = ("open", "paused")
 
-#: A title is at most this long.
-TITLE_LIMIT = 200
+#: A session's name is at most this long.
+NAME_LIMIT = 200
 
 #: Set by a caller that saves the run's conversation itself.
 _SAVING_ELSEWHERE: contextvars.ContextVar[bool] = contextvars.ContextVar(
@@ -132,7 +132,7 @@ class SessionInfo:
     session_uid: str
     locality: str
     scope: str
-    title: str
+    name: str
     state: str
     turns: int
     usage: Dict[str, Any]
@@ -156,7 +156,7 @@ class SessionInfo:
             "session_uid": self.session_uid,
             "locality": self.locality,
             "scope": self.scope,
-            "title": self.title,
+            "name": self.name,
             "state": self.state,
             "turns": self.turns,
             "usage": dict(self.usage),
@@ -174,7 +174,7 @@ class SessionInfo:
             session_uid=record.conversation_id,
             locality=str(metadata.get("locality") or LOCAL),
             scope=str(record.scope or ""),
-            title=str(record.title or ""),
+            name=str(record.title or ""),
             state=str(metadata.get("state") or "open"),
             turns=int(metadata.get("turns") or 0),
             usage=usage_of(record.usage),
@@ -323,7 +323,7 @@ class SessionsCapability(AbstractCapability[Any]):
         self,
         *,
         scope: str,
-        title: str = "",
+        name: str = "",
         session_uid: str = "",
         locality: Optional[str] = None,
         details: Optional[Mapping[str, Any]] = None,
@@ -333,11 +333,11 @@ class SessionsCapability(AbstractCapability[Any]):
         Raises
         ------
         SessionsRefused
-            422 for a uid that is not a ULID, a title too long or a locality
+            422 for a uid that is not a ULID, a name too long or a locality
             that is none; 409 for a uid kept already.
         """
         uid = ulid_or_refused(session_uid) if session_uid else new_session_uid()
-        title = check_title(title)
+        name = check_name(name)
         locality = locality or self.locality
         if locality not in LOCALITIES:
             raise SessionsRefused(
@@ -361,7 +361,7 @@ class SessionsCapability(AbstractCapability[Any]):
                 409,
                 f"Session {self.address_of(uid)} is kept already: a new session is a new uid.",
             ) from None
-        record = await self.store.update(uid, title=title or None, metadata=metadata)
+        record = await self.store.update(uid, title=name or None, metadata=metadata)
         return SessionInfo.of(self.agent_uid, record)
 
     async def conversation(
@@ -467,14 +467,14 @@ class SessionsCapability(AbstractCapability[Any]):
         return result
 
     async def rename(
-        self, address_or_uid: str, title: str, *, scope: Optional[str] = None
+        self, address_or_uid: str, name: str, *, scope: Optional[str] = None
     ) -> SessionInfo:
-        """The session's title: at most `TITLE_LIMIT` characters, ``""`` takes it back."""
+        """The session's name: at most `NAME_LIMIT` characters, ``""`` takes it back."""
         uid = self.session_uid_of(address_or_uid)
-        title = check_title(title)
+        name = check_name(name)
         await self._record(uid, scope)
         try:
-            record = await self.store.update(uid, title=title or None, scope=scope)
+            record = await self.store.update(uid, title=name or None, scope=scope)
         except UserError as refused:
             raise SessionsRefused(404, str(refused)) from None
         return SessionInfo.of(self.agent_uid, record)
@@ -495,7 +495,7 @@ class SessionsCapability(AbstractCapability[Any]):
         address_or_uid: str,
         *,
         at: Optional[int] = None,
-        title: str = "",
+        name: str = "",
         scope: Optional[str] = None,
         session_uid: str = "",
     ) -> SessionInfo:
@@ -506,7 +506,7 @@ class SessionsCapability(AbstractCapability[Any]):
         uid = self.session_uid_of(address_or_uid)
         source = await self._record(uid, scope)
         forked_uid = ulid_or_refused(session_uid) if session_uid else new_session_uid()
-        title = check_title(title)
+        name = check_name(name)
         try:
             forked = await self.store.fork(
                 uid, at=at, new_conversation_id=forked_uid, source_scope=scope
@@ -530,7 +530,7 @@ class SessionsCapability(AbstractCapability[Any]):
             "turns": turns_of(forked.messages),
         }
         record = await self.store.update(
-            forked.conversation_id, title=title or source.title, metadata=metadata
+            forked.conversation_id, title=name or source.title, metadata=metadata
         )
         return SessionInfo.of(self.agent_uid, record)
 
@@ -552,7 +552,7 @@ class SessionsCapability(AbstractCapability[Any]):
             "session_uid": uid,
             "details": {
                 "scope": info.scope,
-                "title": info.title,
+                "name": info.name,
                 "forked_from": info.forked_from,
                 **info.metadata,
             },
@@ -596,7 +596,11 @@ class SessionsCapability(AbstractCapability[Any]):
             ) from None
         details = dict(exported.get("details") or {})
         owner = scope if scope is not None else str(details.pop("scope", "") or "")
-        title = check_title(str(details.pop("title", "") or ""))
+        if "title" in details:
+            raise SessionsRefused(
+                422, "An export names its session with `name`; `title` is refused."
+            )
+        name = check_name(str(details.pop("name", "") or ""))
         details.pop("forked_from", None)
         # The export's rules were its exporter's, on their session: an
         # imported session starts from its agent's own; the process that held
@@ -627,7 +631,7 @@ class SessionsCapability(AbstractCapability[Any]):
             "turns": turns_of(messages),
             "agent_spec_id": str(details.get("agent_spec_id") or self.agent_spec_id),
         }
-        record = await self.store.update(uid, title=title or None, metadata=metadata)
+        record = await self.store.update(uid, title=name or None, metadata=metadata)
         return SessionInfo.of(self.agent_uid, record)
 
     async def export_all(self, *, scope: Optional[str] = None) -> Dict[str, Any]:
@@ -651,15 +655,15 @@ class SessionsCapability(AbstractCapability[Any]):
         return imported
 
 
-def check_title(title: str) -> str:
-    """A title, stripped, within `TITLE_LIMIT`; 422 over it."""
-    title = str(title or "").strip()
-    if len(title) > TITLE_LIMIT:
+def check_name(name: str) -> str:
+    """A name, stripped, within `NAME_LIMIT`; 422 over it."""
+    name = str(name or "").strip()
+    if len(name) > NAME_LIMIT:
         raise SessionsRefused(
             422,
-            f"A session's title is at most {TITLE_LIMIT} characters; this one has {len(title)}.",
+            f"A session's name is at most {NAME_LIMIT} characters; this one has {len(name)}.",
         )
-    return title
+    return name
 
 
 def ulid_or_refused(value: str) -> str:
@@ -674,13 +678,13 @@ __all__ = [
     "CLOUD",
     "DETAIL_KEYS",
     "LOCAL",
+    "NAME_LIMIT",
     "STATES",
-    "TITLE_LIMIT",
     "Address",
     "SessionInfo",
     "SessionsCapability",
     "SessionsRefused",
-    "check_title",
+    "check_name",
     "saving_elsewhere",
     "turns_of",
     "ulid_or_refused",

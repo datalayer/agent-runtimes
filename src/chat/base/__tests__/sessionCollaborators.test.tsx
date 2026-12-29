@@ -40,6 +40,47 @@ const person = (uid: string, channels: string[]): PresentPerson => ({
 });
 
 describe('sessionCollaboratorsOf', () => {
+  it('draws an attached agent here as an agent with its client’s mark, once', () => {
+    const claude: PresentPerson = {
+      ...person('01JATT', ['api']),
+      name: 'Claude Code',
+      kind: 'agent',
+      client: 'claude-code',
+      sponsor: { uid: 'bob', name: 'Bob' },
+    };
+    const drawn = sessionCollaboratorsOf(members, [claude]);
+    expect(drawn.filter(each => each.id.endsWith('01JATT'))).toHaveLength(1);
+    expect(drawn.at(-1)).toMatchObject({
+      id: 'agent:01JATT',
+      name: 'Claude Code (agent), with Bob',
+      focused: true,
+    });
+    expect(drawn.at(-1)?.avatarUrl).toMatch(/^data:image\/svg\+xml,/);
+    // Once it answered, the same agent: bright while here.
+    const answered = sessionCollaboratorsOf(
+      members,
+      [claude],
+      [
+        {
+          author: {
+            kind: 'agent',
+            uid: '01JATT',
+            name: 'Claude Code',
+            handle: null,
+            emoji: '',
+            client: 'claude-code',
+            sponsor: { uid: 'bob', name: 'Bob' },
+            runs_as: { kind: 'user', handle: 'bob' },
+          },
+          working: false,
+        },
+      ],
+    );
+    expect(answered.filter(each => each.id.endsWith('01JATT'))).toHaveLength(1);
+    expect(answered.at(-1)).toMatchObject({ focused: true });
+    expect(answered.at(-1)?.detail).toContain('here');
+  });
+
   it('draws every member, dimmed unless present', () => {
     const drawn = sessionCollaboratorsOf(members, [person('carol', ['web'])]);
     expect(drawn.map(each => [each.id, each.focused])).toEqual([

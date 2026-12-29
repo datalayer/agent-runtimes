@@ -172,6 +172,50 @@ def test_a_post_with_no_socket_is_present_a_while_from_where_it_came() -> None:
     assert [p["uid"] for p in presence.people("S1")] == ["bob"]
 
 
+def test_an_agent_at_work_whose_end_is_never_told_is_told_done() -> None:
+    from agent_runtimes.sessions.presence import WORKING_SECONDS
+
+    clock = Clock()
+    ended: List[Tuple[str, str]] = []
+    presence = SessionPresence(
+        clock=clock, ended=lambda session, agent: ended.append((session, agent))
+    )
+    presence.agent_working("s1", {"uid": "01JAGENT", "name": "Researcher"})
+    clock.now += WORKING_SECONDS - 1
+    presence.sweep()
+    assert ended == []
+    presence.posted("s1", ADA, OWNER, "web")
+    clock.now += 2
+    presence.sweep()
+    assert ended == [("s1", "01JAGENT")]
+    # Only the agent at work is told done: whoever else left is not.
+    clock.now += POSTED_SECONDS
+    presence.sweep()
+    assert ended == [("s1", "01JAGENT")]
+
+
+def test_the_end_of_an_agent_at_work_is_told_on_its_session() -> None:
+    from agent_runtimes.nexus.contract import WORKING_OP
+    from agent_runtimes.sessions.presence import working_ended
+
+    class Live:
+        uid = "s1"
+        ops: List[Any] = []
+
+        def show_op(self, op: Any) -> None:
+            self.ops.append(op)
+
+    live = Live()
+    held_sessions._SESSIONS["s1"] = live  # type: ignore[assignment]
+    try:
+        working_ended("s1", "01JAGENT")
+        working_ended("gone", "01JAGENT")
+    finally:
+        held_sessions._SESSIONS.pop("s1", None)
+    [op] = live.ops
+    assert op.body == {WORKING_OP: None, "uid": "01JAGENT"}
+
+
 def test_a_post_by_somebody_connected_only_refreshes_them() -> None:
     presence, clock, told = _presence()
     presence.connect("S1", ADA, OWNER, "cli")

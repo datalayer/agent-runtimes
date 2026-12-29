@@ -154,7 +154,7 @@ async function read(
 
 /**
  * The sessions of an agent, newest first, each as the record lists
- * it (`sessionRowOf`: state, agent, title, lineage, turns). Real use only —
+ * it (`sessionRowOf`: state, agent, name, lineage, turns). Real use only —
  * the sessions its tests ran are read apart — unless `tests` says
  * otherwise: `true` for the tests only, `null` for both. The first page;
  * `hasMore` says whether there is a next.

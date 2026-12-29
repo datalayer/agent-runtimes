@@ -41,7 +41,7 @@ OPEN_ON_RUNTIME = {
     "placement": {"engine": "datalayer", "runtimeUid": "01rt"},
     "state": "open",
     "runtime_uid": "01rt",
-    "title": "Quarterly numbers",
+    "name": "Quarterly numbers",
     "turns": 4,
     "last_activity_at": 1_764_500_000,
 }
@@ -56,7 +56,7 @@ PAUSED_IN_AGENTCORE = {
     },
     "state": "paused",
     "runtime_uid": "",
-    "title": "A plan",
+    "name": "A plan",
     "turns": 2,
     "last_activity_at": 1_764_400_000,
 }
@@ -168,7 +168,7 @@ def test_the_pickers_cloud_group_is_the_operators(
         "agent",
     )
     assert (on_runtime.runs_on, on_runtime.runs_on_id) == ("runtime", "01rt")
-    assert on_runtime.title == "Quarterly numbers" and on_runtime.turns == 4
+    assert on_runtime.name == "Quarterly numbers" and on_runtime.turns == 4
     assert on_runtime.session_address == f"{AGENT_UID}:{OPEN_UID}"
     agentcore = by_uid[PAUSED_UID]
     assert (
@@ -231,7 +231,9 @@ def test_agent_resume_says_the_operator_away_in_a_sentence(
     datalayer.operator_status = 503
     monkeypatch.setattr(command, "_token", lambda: "the-token")
     monkeypatch.setattr("agent_runtimes.agent.paused.catalogue_names", lambda: {})
-    result = CliRunner().invoke(cli.app, ["--resume", PAUSED_UID, "--prompt", "Hi"])
+    result = CliRunner().invoke(
+        cli.app, ["--resume", f"{AGENT_UID}:{PAUSED_UID}", "--prompt", "Hi"]
+    )
     assert result.exit_code == 1
     assert "Datalayer refused to list your sessions (503)" in result.output
     assert "Traceback" not in result.output
@@ -266,7 +268,7 @@ def test_a_listed_session_carries_its_scope_usage_owner_and_opening() -> None:
         "runs": {"kind": "agent", "agentSpecId": "desk"},
         "placement": {"engine": "datalayer", "runtimeUid": "01rt"},
         "state": "open",
-        "title": "Drill",
+        "name": "Drill",
         "turns": 4,
         "usage": {"input_tokens": 25064, "output_tokens": 58, "requests": 14},
         "opened_at": "2026-12-22T00:10:00Z",
@@ -299,7 +301,9 @@ def test_a_listed_session_carries_its_scope_usage_owner_and_opening() -> None:
 
 def test_the_cli_opens_no_session_at_the_operator() -> None:
     source = Path(cloud_sessions.__file__).read_text()
-    assert ".post(" not in source and ".patch(" not in source
+    assert ".post(" not in source
+    # Its one write is an ended session's name (`rename_ended_session`).
+    assert source.count(".patch(") == 1 and 'json={"name": name}' in source
 
 
 def test_signed_out_reads_nothing(tmp_path: Path) -> None:

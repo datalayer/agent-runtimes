@@ -171,7 +171,7 @@ class TestWordmark:
         # "Work with your team in the same agent session" and a blank line.
         at = lines.index("Work with your team in the same agent session")
         assert lines[at + 1] == ""
-        assert lines[at + 2] == f"🤖 Agent Runtimes {AGENT_VERSION}"
+        assert lines[at + 2] == f"Agent Runtimes {AGENT_VERSION}"
         assert lines[0] == "AI agents for teams"
         assert not any(set(line) & set("╭╮╰╯│") for line in lines)
 
@@ -339,6 +339,8 @@ class TestResumedSession:
 
         assert resuming_of(["--cloud", "--resume", "A:B"]) == "A:B"
         assert resuming_of(["--resume=A:B"]) == "A:B"
+        assert resuming_of(["--connect", "A:B"]) == "A:B"
+        assert resuming_of(["--connect=A"]) == "A"
         # The picker (`--resume` with nothing after it) and a plain start resume nothing.
         assert resuming_of(["--resume", ""]) == ""
         assert resuming_of(["--local"]) == ""
@@ -357,7 +359,7 @@ class TestResumedSession:
             uid="01S",
             kind="agent",
             agent="bills-reviewer",
-            title="les sociétés\nsont disponibles ?",
+            name="les sociétés\nsont disponibles ?",
             where="cloud",
             started_at=(now - timedelta(hours=4)).isoformat(),
             turns=1,

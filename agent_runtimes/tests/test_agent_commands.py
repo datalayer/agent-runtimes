@@ -389,7 +389,12 @@ class TestPrograms:
         others.command("placeholder")(lambda: None)
         register_agent_cli_plugins(others)
         brought = set(get_command(others).commands) - {"placeholder"}
+        from agent_runtimes.cli_groups import LAZY
+
+        # The groups `agent` loads as they run, and any it holds at once.
         agent_groups = {
+            name for name, (_, attribute, _) in LAZY.items() if attribute == "app"
+        } | {
             name
             for name, command in get_command(app).commands.items()
             if hasattr(command, "commands") and name != "chat"

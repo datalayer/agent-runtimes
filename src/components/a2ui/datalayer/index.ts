@@ -66,5 +66,5 @@ export { chartOption, chartPoints, chartSeries } from './Chart';
 export { chatItems } from './Chat';
 export { evidenceSources } from './Evidence';
 export { downloadOf, sizeInWords } from './Download';
-export { refusal as fileRefusal, type GivenFile } from './FileUpload';
+export { refusal as fileRefusal, type GivenFile } from './givenFile';
 export { tableRows } from './Table';

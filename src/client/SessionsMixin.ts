@@ -29,6 +29,7 @@ import {
   type SessionStart,
   type StreamOptions,
 } from '../portable/sessions';
+import type { SessionInfo } from '../portable/sessionInfo';
 
 /** Sessions mixin providing an agent's sessions and the platform's ended ones. */
 export function SessionsMixin<TBase extends Constructor>(Base: TBase) {
@@ -92,14 +93,14 @@ export function SessionsMixin<TBase extends Constructor>(Base: TBase) {
       return this.agentSessions(runtimeUrl, agentUid).info(sessionUid);
     }
 
-    /** Rename a session (at most 200 characters; `''` takes the title back). */
+    /** Rename a session (at most 200 characters; `''` takes the name back). */
     async renameAgentSession(
       runtimeUrl: string,
       agentUid: string,
       sessionUid: string,
-      title: string,
+      name: string,
     ): Promise<AgentSessionInfo> {
-      return this.agentSessions(runtimeUrl, agentUid).rename(sessionUid, title);
+      return this.agentSessions(runtimeUrl, agentUid).rename(sessionUid, name);
     }
 
     /** Fork a session: a new one of the same agent sharing the history so far. */
@@ -107,7 +108,7 @@ export function SessionsMixin<TBase extends Constructor>(Base: TBase) {
       runtimeUrl: string,
       agentUid: string,
       sessionUid: string,
-      options: { at?: number; title?: string } = {},
+      options: { at?: number; name?: string } = {},
     ): Promise<AgentSessionInfo> {
       return this.agentSessions(runtimeUrl, agentUid).fork(sessionUid, options);
     }
@@ -168,6 +169,16 @@ export function SessionsMixin<TBase extends Constructor>(Base: TBase) {
       address: string,
     ): Promise<ConversationExport & { kind: 'paused' | 'ended' }> {
       return this.endedAgentSessions().conversation(address);
+    }
+
+    /** A session's information in one read: timing, tokens, runtime, who it is shared with. */
+    async getSessionInfo(address: string): Promise<SessionInfo> {
+      return this.endedAgentSessions().info(address);
+    }
+
+    /** Rename an ended session, its person's alone; a live one is renamed on its runtime. */
+    async renameEndedSession(address: string, name: string): Promise<string> {
+      return this.endedAgentSessions().rename(address, name);
     }
   };
 }
