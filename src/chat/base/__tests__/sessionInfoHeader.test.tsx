@@ -86,6 +86,95 @@ describe('SessionTitleEditor', () => {
     expect(screen.getByText('Q4')).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toMatch(/Only the person/);
   });
+
+  it('is not edited again while a rename is pending', async () => {
+    let answer: () => void = () => undefined;
+    const rename = vi.fn(
+      () =>
+        new Promise<void>(resolve => {
+          answer = resolve;
+        }),
+    );
+    themed(<SessionTitleEditor title="Q4" rename={rename} />);
+    fireEvent.click(screen.getByText('Q4'));
+    const input = screen.getByLabelText(TITLE_EDITOR_WORDS.label);
+    fireEvent.change(input, { target: { value: 'Q4 closing' } });
+    await act(async () => {
+      fireEvent.keyDown(input, { key: 'Enter' });
+    });
+    // Pending: neither the title nor the pencil opens the editor.
+    fireEvent.click(screen.getByText('Q4 closing'));
+    fireEvent.click(screen.getByLabelText(TITLE_EDITOR_WORDS.rename));
+    expect(screen.queryByLabelText(TITLE_EDITOR_WORDS.label)).toBeNull();
+    await act(async () => {
+      answer();
+    });
+    fireEvent.click(screen.getByText('Q4 closing'));
+    expect(screen.getByLabelText(TITLE_EDITOR_WORDS.label)).toBeTruthy();
+    expect(rename).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws only the latest rename: an older refusal answered late takes nothing back', async () => {
+    const answers: { resolve: () => void; reject: (e: Error) => void }[] = [];
+    const rename = vi.fn(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          answers.push({ resolve, reject });
+        }),
+    );
+    themed(<SessionTitleEditor title="Q4" rename={rename} />);
+    fireEvent.click(screen.getByText('Q4'));
+    const input = screen.getByLabelText(TITLE_EDITOR_WORDS.label);
+    fireEvent.change(input, { target: { value: 'First' } });
+    // Enter, then the field's blur as it goes, before it is drawn again:
+    // two renames asked; the first is refused after the second succeeded.
+    act(() => {
+      fireEvent.keyDown(input, { key: 'Enter' });
+      fireEvent.blur(input);
+    });
+    expect(rename).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      answers[1].resolve();
+    });
+    await act(async () => {
+      answers[0].reject(new Error('Too late.'));
+    });
+    expect(screen.getByText('First')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('lets Tab reach its own buttons: Keep the title cancels, nothing saved', () => {
+    const rename = vi.fn(async () => undefined);
+    themed(<SessionTitleEditor title="Q4" rename={rename} />);
+    fireEvent.click(screen.getByText('Q4'));
+    const input = screen.getByLabelText(TITLE_EDITOR_WORDS.label);
+    fireEvent.change(input, { target: { value: 'Other' } });
+    const keep = screen.getByLabelText(TITLE_EDITOR_WORDS.cancel);
+    // Tab from the field to "Keep the title": focus stays in the editor.
+    fireEvent.blur(input, { relatedTarget: keep });
+    expect(rename).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(TITLE_EDITOR_WORDS.cancel)).toBe(keep);
+    fireEvent.click(keep);
+    expect(rename).not.toHaveBeenCalled();
+    expect(screen.getByText('Q4')).toBeTruthy();
+  });
+
+  it('saves when focus leaves the editor', async () => {
+    const rename = vi.fn(async () => undefined);
+    themed(
+      <>
+        <SessionTitleEditor title="Q4" rename={rename} />
+        <button type="button">elsewhere</button>
+      </>,
+    );
+    fireEvent.click(screen.getByText('Q4'));
+    const input = screen.getByLabelText(TITLE_EDITOR_WORDS.label);
+    fireEvent.change(input, { target: { value: 'Other' } });
+    await act(async () => {
+      fireEvent.blur(input, { relatedTarget: screen.getByText('elsewhere') });
+    });
+    expect(rename).toHaveBeenCalledWith('Other');
+  });
 });
 
 describe('SessionInfoPanel', () => {

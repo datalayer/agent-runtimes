@@ -7,9 +7,11 @@
  * A session's title in the chat's title bar, renamed in place: its person
  * clicks it (or the pencil beside it), types, Enter saves and Esc cancels.
  * The new title is shown at once and taken back if the rename is refused,
- * with the refusal's sentence under it. Anybody else sees it read only: the
- * agent's owner and the people it is shared with join a session, and never
- * rename it.
+ * with the refusal's sentence under it; it is not edited again until the
+ * rename is answered, and only the latest rename's answer is drawn. Leaving
+ * the field saves, but not for its own buttons: Tab reaches "Keep the
+ * title". Anybody else sees it read only: the agent's owner and the people
+ * it is shared with join a session, and never rename it.
  *
  * @module chat/base/SessionTitleEditor
  */
@@ -18,6 +20,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type FocusEvent,
   type JSX,
   type KeyboardEvent,
 } from 'react';
@@ -58,6 +61,8 @@ export function SessionTitleEditor({
   const [saving, setSaving] = useState(false);
   const [refused, setRefused] = useState('');
   const input = useRef<HTMLInputElement>(null);
+  // The latest rename: an older one answered late draws nothing.
+  const latest = useRef(0);
 
   // A new title said by the host (another session, a rename elsewhere) is shown.
   useEffect(() => {
@@ -69,7 +74,7 @@ export function SessionTitleEditor({
   }, [editing]);
 
   const start = (): void => {
-    if (!rename) return;
+    if (!rename || saving) return;
     setDraft(shown);
     setRefused('');
     setEditing(true);
@@ -92,18 +97,31 @@ export function SessionTitleEditor({
     setEditing(false);
     if (next === shown) return;
     const before = shown;
+    const asked = ++latest.current;
     // Shown at once; taken back if refused.
     setShown(next);
     setSaving(true);
     try {
       await rename(next);
-      setRefused('');
+      if (asked === latest.current) setRefused('');
     } catch (refusal) {
-      setShown(before);
-      setRefused((refusal as Error)?.message || String(refusal));
+      if (asked === latest.current) {
+        setShown(before);
+        setRefused((refusal as Error)?.message || String(refusal));
+      }
     } finally {
-      setSaving(false);
+      if (asked === latest.current) setSaving(false);
     }
+  };
+
+  // Leaving the field for its own buttons is not leaving the editor.
+  const onBlur = (event: FocusEvent<HTMLInputElement>): void => {
+    const to = event.relatedTarget as Node | null;
+    const editor = event.currentTarget.closest(
+      '[data-session-title-editor="editing"]',
+    );
+    if (to && editor?.contains(to)) return;
+    void save();
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
@@ -132,7 +150,7 @@ export function SessionTitleEditor({
           placeholder={TITLE_EDITOR_WORDS.untitled}
           onChange={event => setDraft(event.target.value)}
           onKeyDown={onKeyDown}
-          onBlur={() => void save()}
+          onBlur={onBlur}
           sx={{ width: 220 }}
         />
         <IconButton
@@ -166,7 +184,8 @@ export function SessionTitleEditor({
       <Box display="inline-flex" alignItems="center" gap={1} minWidth={0}>
         <Text
           as={rename ? 'button' : 'span'}
-          onClick={rename ? start : undefined}
+          onClick={rename && !saving ? start : undefined}
+          disabled={rename ? saving : undefined}
           title={
             rename
               ? TITLE_EDITOR_WORDS.rename
@@ -202,6 +221,7 @@ export function SessionTitleEditor({
             icon={PencilIcon}
             aria-label={TITLE_EDITOR_WORDS.rename}
             onClick={start}
+            disabled={saving}
             sx={{ color: 'fg.muted' }}
           />
         ) : null}
