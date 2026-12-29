@@ -38,6 +38,7 @@ const invite = (over: Partial<SessionInvite> = {}): SessionInvite => ({
   invited_by_uid: 'ann',
   expires: new Date(Date.now() + 3_600_000).toISOString(),
   revoked: false,
+  ended: false,
   ...over,
 });
 

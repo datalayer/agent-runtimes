@@ -548,3 +548,99 @@ def test_a_token_the_runtime_refuses_after_a_renewal_stops_the_bridge() -> None:
     asyncio.run(run())
     # The first refusal, the renewal, one more refusal: two sockets, not five.
     assert [bool(s.sent) for s in sockets] == [True, True, False, False, False]
+
+
+def test_a_grant_carries_the_runtime_ai_agents_names() -> None:
+    """runtime_url: the address said, "" for none holding the session, None when unsaid."""
+    assert Grant.of(_answer()).runtime_url is None
+    said = Grant.of({**_answer(), "runtime_url": "https://r1/agent-runtimes/rt/"})
+    assert said.runtime_url == "https://r1/agent-runtimes/rt"
+    assert Grant.of({**_answer(), "runtime_url": ""}).runtime_url == ""
+
+
+def _attach_cli(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, answered: Dict[str, Any]
+) -> Dict[str, Any]:
+    """`agent sessions attach` with ai-agents answering `answered` to the redeem; what the bridge got."""
+    from agent_runtimes.commands import sessions as sessions_module
+    from agent_runtimes.nexus import attach_tools
+
+    got: Dict[str, Any] = {"looked_up": 0}
+
+    async def redeem(token: str, code: str) -> Grant:
+        """Redeem."""
+        return Grant.of(answered)
+
+    def reached(*args: Any, **kwargs: Any) -> Any:
+        """Count a lookup of the session's runtime."""
+        got["looked_up"] += 1
+        raise sessions_module.SessionsRefused("Looked up.")
+
+    class Bridged:
+        """A bridge that records where it goes."""
+
+        def __init__(self, base: str, grant: Grant, renew: Any) -> None:
+            got["base"] = base
+
+        async def serve_waits(self) -> None:
+            """Serve no waits."""
+
+    async def serve(bridge: Any, waits: Any) -> None:
+        """Serve nothing."""
+
+    monkeypatch.setattr(sessions_module, "_token", lambda: "tok")
+    monkeypatch.setattr(sessions_module, "reached_session", reached)
+    monkeypatch.setattr(invites, "redeem", redeem)
+    # A code never redeemed here: each run redeems.
+    kept = tmp_path / f"{len(list(tmp_path.iterdir()))}" / "i.json"
+    monkeypatch.setattr(invites, "remembered_path", lambda: kept)
+    monkeypatch.setattr(attach_module, "Bridge", Bridged)
+    monkeypatch.setattr(attach_tools, "serve_stdio", serve)
+    got["result"] = CliRunner().invoke(sessions_module.app, ["attach", "dlai_x"])
+    return got
+
+
+def test_attach_goes_to_the_runtime_ai_agents_names_without_a_lookup(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A runtime_url said: the bridge goes there, nothing looked up; "" refuses; unsaid, looked up."""
+    got = _attach_cli(
+        monkeypatch, tmp_path, {**_answer(), "runtime_url": "https://r1/rt"}
+    )
+    assert got["result"].exit_code == 0, got["result"].stderr
+    assert (got["base"], got["looked_up"]) == ("https://r1/rt", 0)
+    got = _attach_cli(monkeypatch, tmp_path, {**_answer(), "runtime_url": ""})
+    assert (
+        got["result"].exit_code == 1
+        and "runs on no runtime now" in got["result"].stderr
+    )
+    assert got["looked_up"] == 0 and "base" not in got
+    got = _attach_cli(monkeypatch, tmp_path, _answer())
+    assert got["result"].exit_code == 1 and got["looked_up"] == 1
+
+
+def test_a_revoke_says_a_404_closed_nothing_and_counts_a_2xx_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """_kick: 2xx closed (nothing said), 404 no such connection, anything else later."""
+    from agent_runtimes.commands import session_attach
+    from agent_runtimes.commands import sessions as sessions_module
+    from agent_runtimes.sessions.places import RuntimePlace
+
+    place = RuntimePlace(base="https://r1/rt", agent_uid=AGENT, headers={})
+    monkeypatch.setattr(
+        sessions_module, "reached_session", lambda *a, **k: (place, None)
+    )
+    for status, said in (
+        (200, ""),
+        (204, ""),
+        (404, session_attach.NO_CONNECTION),
+        (302, f"{session_attach.LATER}: the runtime answered 302."),
+        (500, f"{session_attach.LATER}: the runtime answered 500."),
+    ):
+        monkeypatch.setattr(
+            httpx,
+            "delete",
+            lambda url, status=status, **k: httpx.Response(status),
+        )
+        assert session_attach._kick(ADDRESS, ATTACHED, "tok") == said

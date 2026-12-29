@@ -115,6 +115,7 @@ export const SESSION_INVITE_WORDS = {
     waiting: 'Waiting for its code',
     attached: 'Attached',
     expired: 'Expired',
+    ended: 'Session ended',
     revoked: 'Revoked',
   } satisfies Record<InviteState, string>,
 } as const;
@@ -147,6 +148,7 @@ const LABEL_VARIANT: Record<
   waiting: 'accent',
   attached: 'success',
   expired: 'secondary',
+  ended: 'secondary',
   revoked: 'danger',
 };
 

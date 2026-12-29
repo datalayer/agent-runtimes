@@ -64,6 +64,10 @@ export class RuntimeRefusal extends Error {
   }
 }
 
+/** Said when the runtime answers 404 to a detach: it closed nothing. */
+export const DETACH_NONE =
+  'The runtime holding the session holds no connection of this agent: nothing was closed there.';
+
 // ─── Addresses ─────────────────────────────────────────────────────────────
 
 // The address and its ULIDs live in `./addresses`, which imports nothing: the hosts entry reads them there.
@@ -569,7 +573,8 @@ export function agentSessionsClient(options: AgentSessionsClientOptions) {
     /**
      * Take an attached agent out of the session now (`DELETE …/sessions/{uid}/attached/{agent}`),
      * once its invite was revoked at ai-agents: its connection closes at once.
-     * A session this runtime no longer holds (404) has nobody to take out.
+     * Only a 2xx closed it: a 404 (a runtime without the attached routes, or
+     * one holding no such connection) is said as `DETACH_NONE`, a refusal.
      */
     detach: async (uid: string, attachedUid: string): Promise<void> => {
       try {
@@ -578,9 +583,10 @@ export function agentSessionsClient(options: AgentSessionsClientOptions) {
           'DELETE',
         );
       } catch (error) {
-        if (!(error instanceof RuntimeRefusal && error.status === 404)) {
-          throw error;
+        if (error instanceof RuntimeRefusal && error.status === 404) {
+          throw new RuntimeRefusal(404, DETACH_NONE);
         }
+        throw error;
       }
     },
     /** Fork: a new session of the same agent sharing the history so far (its first `at` messages), open. */

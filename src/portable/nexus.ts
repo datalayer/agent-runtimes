@@ -140,6 +140,8 @@ export interface SessionInvite {
   /** ISO. */
   expires: string;
   revoked: boolean;
+  /** Into a session that ended: it stands no more, whatever else it says. */
+  ended: boolean;
 }
 
 /** An agent at work on a mention in a session, since when (ISO). */
@@ -270,15 +272,18 @@ export function sessionInviteOf(raw: unknown): SessionInvite | null {
     invited_by_uid: textOf(said.invited_by_uid),
     expires: textOf(said.expires),
     revoked: said.revoked === true,
+    ended: said.ended === true,
   };
 }
 
-/** Where an invite stands: revoked, expired, its agent attached, or waiting for its code. */
-export type InviteState = 'revoked' | 'expired' | 'attached' | 'waiting';
+/** Where an invite stands: revoked, its session ended, expired, its agent attached, or waiting for its code. */
+export type InviteState =
+  'revoked' | 'ended' | 'expired' | 'attached' | 'waiting';
 
 /** Where an invite stands at `now` (epoch ms). */
 export function inviteStateOf(invite: SessionInvite, now: number): InviteState {
   if (invite.revoked) return 'revoked';
+  if (invite.ended) return 'ended';
   const ends = Date.parse(invite.expires);
   if (Number.isFinite(ends) && ends <= now) return 'expired';
   return invite.agent_uid ? 'attached' : 'waiting';

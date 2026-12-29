@@ -17,6 +17,7 @@ import {
   agentSessionInfoOf,
   agentSessionsClient,
   conversationExportOf,
+  DETACH_NONE,
   endedSessionOf,
   endedSessionsClient,
   isAddress,
@@ -340,6 +341,23 @@ describe('an agent’s sessions client', () => {
     await expect(unknown.list()).rejects.toThrow(
       "The agent's uid is not known yet",
     );
+  });
+
+  it('counts a detach closed on a 2xx only, and says a 404 closed nothing', async () => {
+    const path = `/sessions/${SESSION}/attached/G1`;
+    const closed = fakeFetch({ [path]: { success: true } });
+    await expect(
+      client(closed.fetcher).detach(SESSION, 'g1'),
+    ).resolves.toBeUndefined();
+    const none = fakeFetch({
+      [path]: () =>
+        new Response(JSON.stringify({ detail: 'Not Found' }), { status: 404 }),
+    });
+    const refused = await client(none.fetcher)
+      .detach(SESSION, 'g1')
+      .catch(error => error);
+    expect(refused).toBeInstanceOf(RuntimeRefusal);
+    expect(refused).toMatchObject({ status: 404, message: DETACH_NONE });
   });
 });
 

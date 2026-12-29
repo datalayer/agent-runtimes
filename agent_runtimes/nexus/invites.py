@@ -226,12 +226,17 @@ class Grant:
         The invite it was made from (`SessionInvite`).
     agent : dict
         The attached agent: ``{uid, name, emoji, client}``.
+    runtime_url : str or None
+        Where the runtime holding the session serves, as ai-agents says it:
+        ``""`` when no runtime holds it now, ``None`` when ai-agents did not
+        say (the bridge then finds it itself).
     """
 
     token: str
     exp: float
     invite: Dict[str, Any]
     agent: Dict[str, Any]
+    runtime_url: Optional[str] = None
 
     @classmethod
     def of(cls, answered: Mapping[str, Any]) -> "Grant":
@@ -241,7 +246,7 @@ class Grant:
         Parameters
         ----------
         answered : Mapping
-            ``{access_token, expires_in, exp, invite, agent}``.
+            ``{access_token, expires_in, exp, invite, agent, runtime_url?}``.
 
         Returns
         -------
@@ -256,7 +261,11 @@ class Grant:
         exp = float(answered.get("exp") or 0) or time.time() + float(
             answered.get("expires_in") or 0
         )
-        return cls(token=token, exp=exp, invite=invite, agent=agent)
+        said = answered.get("runtime_url")
+        runtime_url = None if said is None else str(said).rstrip("/")
+        return cls(
+            token=token, exp=exp, invite=invite, agent=agent, runtime_url=runtime_url
+        )
 
     @property
     def address(self) -> str:

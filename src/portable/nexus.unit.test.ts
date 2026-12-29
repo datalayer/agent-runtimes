@@ -77,6 +77,8 @@ describe('nexus contract', () => {
       'expired',
     );
     expect(inviteStateOf({ ...invite!, revoked: true }, now)).toBe('revoked');
+    expect(inviteStateOf({ ...invite!, ended: true }, now)).toBe('ended');
+    expect(sessionInviteOf({ uid: 'I3', ended: true })?.ended).toBe(true);
     expect(sessionInviteOf({})).toBeNull();
     expect(sessionInviteOf({ uid: 'I2', client: 'cursor' })?.client).toBe(
       'other',

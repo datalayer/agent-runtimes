@@ -282,6 +282,8 @@ class SessionInvite(TypedDict):
     #: ISO 8601, UTC.
     expires: str
     revoked: bool
+    #: Into a session that ended: it stands no more, whatever else it says.
+    ended: bool
 
 
 class AttachedGrant(TypedDict):

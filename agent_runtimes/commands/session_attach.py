@@ -63,8 +63,17 @@ def _sponsor_uid(token: str, who: str) -> str:
     return _user_uid(http, iam_url, said)
 
 
+#: Said when the connection was not closed now: the token is refused at the agent's next call.
+LATER = "Its agent's connection closes at its next call"
+
+#: Said when the runtime answers 404 to the detach: it held no connection of that agent.
+NO_CONNECTION = "The runtime holding the session holds no connection of this agent: nothing was closed there."
+
+
 def _kick(address: str, agent_uid: str, token: str) -> str:
-    """Close a revoked agent's connection on the runtime holding the session; why not, else ``""``."""
+    """Close a revoked agent's connection on the runtime holding the session: ``""`` when it
+    answered 2xx (closed), else what happened, in one sentence. A 404 is no such connection there
+    (`NO_CONNECTION`), never a close."""
     import httpx
 
     from agent_runtimes.commands.sessions import SessionsRefused, reached_session
@@ -73,9 +82,9 @@ def _kick(address: str, agent_uid: str, token: str) -> str:
     try:
         place, kept = reached_session(address, token=token, live=True)
     except SessionsRefused as refused:
-        return str(refused)
+        return f"{LATER}: {refused}"
     if kept is not None or not isinstance(place, RuntimePlace):
-        return ""
+        return f"{LATER}: no runtime holds the session now."
     session = address.rpartition(":")[2]
     try:
         answered = httpx.delete(
@@ -84,9 +93,11 @@ def _kick(address: str, agent_uid: str, token: str) -> str:
             timeout=20.0,
         )
     except httpx.HTTPError as error:
-        return f"The runtime did not answer: {error}."
-    if answered.status_code >= 300 and answered.status_code != 404:
-        return f"The runtime answered {answered.status_code}."
+        return f"{LATER}: the runtime did not answer ({error})."
+    if answered.status_code == 404:
+        return NO_CONNECTION
+    if not 200 <= answered.status_code < 300:
+        return f"{LATER}: the runtime answered {answered.status_code}."
     return ""
 
 
@@ -173,7 +184,11 @@ def invite(
             for row in rows:
                 sponsor = row.get("sponsor") or {}
                 state = (
-                    "revoked" if row.get("revoked") else f"until {row.get('expires')}"
+                    "revoked"
+                    if row.get("revoked")
+                    else "session ended"
+                    if row.get("ended")
+                    else f"until {row.get('expires')}"
                 )
                 attached = "attached" if row.get("agent_uid") else "not attached yet"
                 console.print(
@@ -192,11 +207,7 @@ def invite(
             else:
                 console.print(f"Revoked invite {revoke.upper()}.", markup=False)
             if why:
-                errors.print(
-                    f"Its agent's connection closes at its next call: {why}",
-                    markup=False,
-                    highlight=False,
-                )
+                errors.print(why, markup=False, highlight=False)
             return
         made = asyncio.run(
             invites.invite(
@@ -316,13 +327,20 @@ def attach(
         )
         if not opened:
             invites.remember(code, grant)
-        place, kept = reached_session(
-            grant.address, server=server, token=token, live=True
-        )
+        if server is None and grant.runtime_url is not None:
+            # ai-agents said where the runtime is: no lookup, and no other place tried.
+            base = grant.runtime_url
+        else:
+            place, kept = reached_session(
+                grant.address, server=server, token=token, live=True
+            )
+            base = (
+                place.base if kept is None and isinstance(place, RuntimePlace) else ""
+            )
     except (invites.InvitesRefused, SessionsRefused) as refused:
         _refused(refused)
         return
-    if kept is not None or not isinstance(place, RuntimePlace):
+    if not base:
         _refused(
             SessionsRefused(
                 f"Session {grant.address} runs on no runtime now: a coding agent attaches to an open session."
@@ -337,12 +355,12 @@ def attach(
     )
 
     async def serve() -> None:
-        bridge = Bridge(place.base, grant, lambda uid: invites.renew(token, uid))
+        bridge = Bridge(base, grant, lambda uid: invites.renew(token, uid))
         waits = await bridge.serve_waits()
         await serve_stdio(bridge, waits)
 
     async def driven() -> None:
-        bridge = Bridge(place.base, grant, lambda uid: invites.renew(token, uid))
+        bridge = Bridge(base, grant, lambda uid: invites.renew(token, uid))
         held = asyncio.ensure_future(bridge.run())
         try:
             await driving.drive(
