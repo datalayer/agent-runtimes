@@ -506,3 +506,20 @@ def test_wait_hook_wakes_claude_with_exit_2_and_context_prints_all(
     held["mentions"] = []
     assert runner.invoke(app, ["wait", "--hook"]).exit_code == 0
     assert json.loads(runner.invoke(app, ["wait"]).stdout) == {"mention": None}
+
+
+def test_the_configs_are_the_pages_word_for_word() -> None:
+    """The configs a page shows (`inviteConfigs` in src/portable/nexus.ts) are these, held by one fixture."""
+    import agent_runtimes
+
+    fixture = json.loads(
+        (
+            Path(agent_runtimes.__file__).parent.parent
+            / "src"
+            / "portable"
+            / "nexus-invite-configs.json"
+        ).read_text(encoding="utf-8")
+    )
+    for client, expected in fixture["configs"].items():
+        said = invites.client_configs(fixture["code"], client, fixture["program"])
+        assert [[title, text] for title, text in said.items()] == expected

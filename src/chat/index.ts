@@ -78,6 +78,13 @@ export {
   SessionHeaderBar,
   type SessionMember,
 } from './base/SessionCollaborators';
+// A session's Share: invite a coding agent (Claude Code, Codex, Copilot) by a one-time code.
+export {
+  SESSION_INVITE_WORDS,
+  SessionInvites,
+  type SessionInviteWays,
+  type SessionWriter,
+} from './base/SessionInvites';
 // A session's information from the title bar's (i), and its title renamed in place.
 export {
   SESSION_INFO_WORDS,

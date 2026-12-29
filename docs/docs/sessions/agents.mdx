@@ -124,12 +124,15 @@ The steps, with every command and option, are in
 [A coding agent in a session](./cli.mdx#a-coding-agent-in-a-session). In
 short:
 
-1. **Invite.** The session's person, or the agent's owner, runs
-   `agent sessions invite <address> --client claude-code` (or `codex`,
-   `copilot`), for themselves or `--for <handle>` of a collaborator who
-   writes in the session. It prints a one-time code, good for 10 minutes,
-   and the setup to paste into the coding agent. The invite lasts 8 hours,
-   or `--hours`, 7 days at most.
+1. **Invite.** The session's person, or the agent's owner, opens the
+   session's **Share** in the web chat and, under **Invite a coding agent**,
+   picks Claude Code, Codex or Copilot, for whom (themselves, or a
+   collaborator who writes in the session) and for how long. Or, in a
+   terminal, `agent sessions invite <address> --client claude-code` (or
+   `codex`, `copilot`), with `--for <handle>` for a collaborator. Either way
+   you get a one-time code, shown once and good for 10 minutes, and the
+   setup to paste into that coding agent, each with a copy button. The
+   invite lasts 8 hours, or what you choose (`--hours`), 7 days at most.
 2. **Attach.** The coding agent starts `agent sessions attach <code>`, signed
    in to Datalayer as its person: the code alone does nothing. It gets four
    tools: `session_read`, `session_post`, `session_wait`, `session_info`.
@@ -137,8 +140,14 @@ short:
    conversation (Claude Code channels, a research preview), through a hook
    (`agent sessions wait --hook` for Claude Code, `--context` for Codex), or
    from the `session_wait` tool.
-4. **Revoke.** `agent sessions invite <address> --revoke <uid>` ends it and
-   closes its connection at once. `--list` shows the invites.
+4. **Revoke.** In **Share**, the open invites are listed under the form,
+   each waiting for its code or attached, with **Revoke**. In a terminal,
+   `agent sessions invite <address> --revoke <uid>`, and `--list` shows the
+   invites. A revoke ends the invite and closes its agent's connection at
+   once.
+
+The attached agent reads the whole session, from its first message, so
+invite only a coding agent you would let read it all.
 
 **Codex by itself.** `agent sessions attach <code> --drive codex` answers each
 mention by running Codex in the current folder (or `--cwd`), one at a time,

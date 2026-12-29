@@ -41,6 +41,11 @@ import {
   type Collaborator,
 } from '@datalayer/primer-addons';
 import { agentSaidBy, runsAsSaid } from '../../portable/authors';
+import {
+  AGENT_AUTHOR_KIND,
+  attachedClientAvatarUrl,
+  attachedClientSaid,
+} from '../../portable/nexus';
 import { isWorkingAgent } from '../presence/agentWorking';
 import type { MessageAuthor } from '../../types/messages';
 import type { SessionInfo } from '../../portable/sessionInfo';
@@ -166,9 +171,12 @@ export function sessionCollaboratorsOf(
     };
   });
   const others = present
-    // An agent at work is drawn as one, from `agents`.
+    // An agent at work, or an attached one, is drawn as an agent, below.
     .filter(
-      person => !named.has(`user:${person.uid}`) && !isWorkingAgent(person),
+      person =>
+        !named.has(`user:${person.uid}`) &&
+        !isWorkingAgent(person) &&
+        person.kind !== 'agent',
     )
     .map(person => ({
       id: `user:${person.uid}`,
@@ -177,16 +185,50 @@ export function sessionCollaboratorsOf(
       focused: true,
       detail: ['here', whereSaid(person)].filter(Boolean).join(' · '),
     }));
-  const taking = agents.map(({ author, working }) => ({
-    id: `agent:${author.uid}`,
-    name: agentSaidBy(author),
-    color: collaboratorColor(author.uid),
-    focused: working,
-    detail: [working ? 'working' : 'answered here', runsAsSaid(author.runs_as)]
-      .filter(Boolean)
-      .join(' · '),
-  }));
-  return [...listed, ...others, ...taking];
+  // Attached agents (a person's own coding agent) in the session now, by uid.
+  const attachedHere = new Map(
+    present
+      .filter(person => person.kind === 'agent' && person.client)
+      .map(person => [person.uid, person]),
+  );
+  const taking = agents.map(({ author, working }) => {
+    const here = attachedHere.get(author.uid);
+    attachedHere.delete(author.uid);
+    const avatarUrl = attachedClientAvatarUrl(author.client ?? '');
+    return {
+      id: `agent:${author.uid}`,
+      name: agentSaidBy(author),
+      color: collaboratorColor(author.uid),
+      ...(avatarUrl ? { avatarUrl } : {}),
+      focused: working || Boolean(here),
+      detail: [
+        working ? 'working' : here ? 'here' : 'answered here',
+        runsAsSaid(author.runs_as),
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    };
+  });
+  // Attached and here, with no message yet: drawn from the presence alone.
+  const attached = [...attachedHere.values()].map(person => {
+    const avatarUrl = attachedClientAvatarUrl(person.client ?? '');
+    return {
+      id: `agent:${person.uid}`,
+      name: agentSaidBy({
+        kind: AGENT_AUTHOR_KIND,
+        uid: person.uid,
+        name: person.name || attachedClientSaid(person.client ?? ''),
+        handle: null,
+        emoji: person.emoji,
+        ...(person.sponsor ? { sponsor: person.sponsor } : {}),
+      }),
+      color: collaboratorColor(person.uid),
+      ...(avatarUrl ? { avatarUrl } : {}),
+      focused: true,
+      detail: 'here · attached',
+    };
+  });
+  return [...listed, ...others, ...taking, ...attached];
 }
 
 /** Who a session is for, as an avatar stack: present ones bright, the others dimmed. */

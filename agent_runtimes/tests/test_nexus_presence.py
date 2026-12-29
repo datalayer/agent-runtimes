@@ -181,3 +181,36 @@ def test_tell_working_names_the_agent_it_ends(hub: None) -> None:
     with pytest.raises(ValueError):
         tell_working(Live(), None)
     assert _ops() == []
+
+
+def test_an_attached_agent_is_present_with_its_client_and_sponsor() -> None:
+    """Check that an attached agent's presence says it is one, its client and its sponsor; a person's says none."""
+    presence, _, _ = _told()
+    presence.connect(
+        S,
+        {"uid": "ada", "name": "Ada", "handle": "ada", "kind": "person"},
+        OWNER,
+        "web",
+    )
+    presence.connect(
+        S,
+        {
+            "kind": "agent",
+            "uid": WRITER,
+            "name": "Claude Code",
+            "handle": None,
+            "emoji": "",
+            "client": "claude-code",
+            "sponsor": {"uid": "ada", "name": "Ada"},
+            "session": f"{WRITER}:01JX0000000000000000000000",
+        },
+        COLLABORATOR,
+        "api",
+    )
+    people = {person["uid"]: person for person in presence.people(S)}
+    assert "kind" not in people["ada"] and "client" not in people["ada"]
+    attached = people[WRITER]
+    assert attached["kind"] == "agent"
+    assert attached["client"] == "claude-code"
+    assert attached["sponsor"] == {"uid": "ada", "name": "Ada"}
+    assert "session" not in attached

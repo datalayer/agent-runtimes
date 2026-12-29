@@ -129,6 +129,18 @@ _SOCKET, _POST, _WORKING = "socket", "post", "working"
 #: The fields of an author a presence says.
 _IDENTITY = ("uid", "name", "handle", "emoji")
 
+#: What a presence says more of an attached agent: that it is one, its client and its sponsor.
+_ATTACHED_IDENTITY = ("kind", "client", "sponsor")
+
+
+def _identity_of(author: Mapping[str, Any]) -> Dict[str, Any]:
+    """Who a connection is, as a presence says it: an attached agent (an
+    agent author with its client) with its kind, client and sponsor too."""
+    identity = {key: author.get(key) for key in _IDENTITY}
+    if author.get("kind") == "agent" and author.get("client"):
+        identity.update({key: author.get(key) for key in _ATTACHED_IDENTITY})
+    return identity
+
 
 def channel_asked(said: Optional[str]) -> str:
     """The channel a client says it is, among `CLIENT_CHANNELS`; ``api`` otherwise.
@@ -269,7 +281,7 @@ class SessionPresence:
         now = self._clock()
         self._sessions.setdefault(session_uid, {})[connection] = _Connection(
             kind=_SOCKET,
-            identity={key: author.get(key) for key in _IDENTITY},
+            identity=_identity_of(author),
             role=role if role in ROLES else COLLABORATOR,
             channel=channel,
             place=_place_of(author),
@@ -333,7 +345,7 @@ class SessionPresence:
             return
         held[key] = _Connection(
             kind=_POST,
-            identity={key_: author.get(key_) for key_ in _IDENTITY},
+            identity=_identity_of(author),
             role=live[0].role if live else (role if role in ROLES else COLLABORATOR),
             channel=channel,
             place=_place_of(author),

@@ -30,6 +30,7 @@ import { agUiRefusal, refusalBody } from './agUiRefusal';
 import { messagesOfExport, messagesOfThread } from './thread';
 import { sessionRowOf, type SessionRow } from './activity';
 import { checkedTitle, sessionInfoOf, type SessionInfo } from './sessionInfo';
+import { invitesPath, sessionInviteOf, type SessionInvite } from './nexus';
 import {
   agentPresenceOf,
   sessionPresenceOf,
@@ -565,6 +566,23 @@ export function agentSessionsClient(options: AgentSessionsClientOptions) {
     /** Rename the session (at most 200 characters; `''` takes the title back). */
     rename: async (uid: string, title: string): Promise<AgentSessionInfo> =>
       agentSessionInfoOf(await json(at(uid), 'PUT', { title })),
+    /**
+     * Take an attached agent out of the session now (`DELETE …/sessions/{uid}/attached/{agent}`),
+     * once its invite was revoked at ai-agents: its connection closes at once.
+     * A session this runtime no longer holds (404) has nobody to take out.
+     */
+    detach: async (uid: string, attachedUid: string): Promise<void> => {
+      try {
+        await json(
+          `${at(uid)}/attached/${encodeURIComponent(attachedUid.toUpperCase())}`,
+          'DELETE',
+        );
+      } catch (error) {
+        if (!(error instanceof RuntimeRefusal && error.status === 404)) {
+          throw error;
+        }
+      }
+    },
     /** Fork: a new session of the same agent sharing the history so far (its first `at` messages), open. */
     fork: async (
       uid: string,
@@ -675,7 +693,10 @@ export type AgentSessionsClient = ReturnType<typeof agentSessionsClient>;
 // ─── Ended sessions, kept by the platform ──────────────────────────────────
 
 /** Where ai-agents lists sessions and answers a kept conversation. */
-export const AI_AGENTS_SESSIONS_PATH = '/api/ai-agents/v1/agents/sessions';
+/** ai-agents' agents routes. */
+export const AI_AGENTS_AGENTS_PATH = '/api/ai-agents/v1/agents';
+
+export const AI_AGENTS_SESSIONS_PATH = `${AI_AGENTS_AGENTS_PATH}/sessions`;
 
 /**
  * One session that ended, as ai-agents lists it (`?state=ended`): its
@@ -815,6 +836,58 @@ export function endedSessionsClient(options: EndedSessionsClientOptions) {
           )
         ).messages,
       ),
+    /**
+     * A session's invites, in one read (`GET …/sessions/{address}/invites`):
+     * all of them for who may share it, their own for a sponsor.
+     */
+    invites: async (address: string): Promise<SessionInvite[]> => {
+      const body = await json(
+        `${AI_AGENTS_AGENTS_PATH}${invitesPath(address)}`,
+      );
+      return (Array.isArray(body.invites) ? body.invites : [])
+        .map(sessionInviteOf)
+        .filter((one): one is SessionInvite => one !== null);
+    },
+    /**
+     * Invite a sponsor's coding agent into a session (`POST …/invites`):
+     * the invite and its one-time code, said this once. `sponsorUid` `''`
+     * is the caller; `hours` unsaid, `INVITE_HOURS`.
+     */
+    invite: async (
+      address: string,
+      made: { client: string; sponsorUid?: string; hours?: number },
+    ): Promise<{ invite: SessionInvite; code: string }> => {
+      const body = await json(
+        `${AI_AGENTS_AGENTS_PATH}${invitesPath(address)}`,
+        'POST',
+        {
+          client: made.client,
+          sponsor_uid: made.sponsorUid ?? '',
+          ...(made.hours === undefined ? {} : { hours: made.hours }),
+        },
+      );
+      const invite = sessionInviteOf(body.invite);
+      const code = said(body.code);
+      if (!invite || !code) {
+        throw new Error('ai-agents answered no invite and code.');
+      }
+      return { invite, code };
+    },
+    /** Revoke an invite (`DELETE …/invites/{uid}`): its code and its tokens are refused from now on. */
+    revokeInvite: async (
+      address: string,
+      uid: string,
+    ): Promise<SessionInvite> => {
+      const body = await json(
+        `${AI_AGENTS_AGENTS_PATH}${invitesPath(address, uid)}`,
+        'DELETE',
+      );
+      const invite = sessionInviteOf(body.invite);
+      if (!invite) {
+        throw new Error('ai-agents answered no revoked invite.');
+      }
+      return invite;
+    },
   };
 }
 
