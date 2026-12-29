@@ -313,7 +313,9 @@ def joined(monkeypatch: pytest.MonkeyPatch) -> Iterator[Dict[str, Any]]:
     """
     place = object.__new__(RuntimePlace)
     posting = Posting()
-    place.__dict__.update(base=posting.base, say=posting.say)
+    place.__dict__.update(
+        base=posting.base, say=posting.say, agent_uid=AGENT_UID, headers={}
+    )
     state: Dict[str, Any] = {"level": "view", "place": posting}
     monkeypatch.setattr(command, "_token", lambda: "carol-token")
     monkeypatch.setattr(command, "reached_session", lambda *a, **kw: (place, None))

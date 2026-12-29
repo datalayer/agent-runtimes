@@ -299,7 +299,9 @@ def test_a_listed_session_carries_its_scope_usage_owner_and_opening() -> None:
 
 def test_the_cli_opens_no_session_at_the_operator() -> None:
     source = Path(cloud_sessions.__file__).read_text()
-    assert ".post(" not in source and ".patch(" not in source
+    assert ".post(" not in source
+    # Its one write is an ended session's title (`rename_ended_session`).
+    assert source.count(".patch(") == 1 and 'json={"title": title}' in source
 
 
 def test_signed_out_reads_nothing(tmp_path: Path) -> None:

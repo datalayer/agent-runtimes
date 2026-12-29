@@ -20,10 +20,14 @@ def _nowhere(*args: Any, **kwargs: Any) -> Any:
     raise sessions.SessionsRefused("No session of yours is on Datalayer.")
 
 
-def test_an_ended_session_is_renamed_at_ai_agents(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_an_ended_session_is_renamed_at_ai_agents(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     asked: List[Any] = []
 
-    async def rename_ended_session(token: str, address: str, said: str) -> Dict[str, Any]:
+    async def rename_ended_session(
+        token: str, address: str, said: str
+    ) -> Dict[str, Any]:
         asked.append((token, address, said))
         return {"address": address, "state": "ended", "title": said, "name": said}
 

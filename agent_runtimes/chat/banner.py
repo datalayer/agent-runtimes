@@ -57,9 +57,7 @@ def agent_heading(by: bool = False) -> str:
     """The first line inside the welcome and the about box, never in its border:
     ``Agent Runtimes 1.13.26``, with ``by Datalayer`` on the welcome.
     """
-    return f"{AGENT_WORDMARK} {AGENT_VERSION}" + (
-        " by Datalayer" if by else ""
-    )
+    return f"{AGENT_WORDMARK} {AGENT_VERSION}" + (" by Datalayer" if by else "")
 
 
 #: Datalayer's mark, before the wordmark in the prompt's header.

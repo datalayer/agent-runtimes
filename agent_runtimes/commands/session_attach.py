@@ -73,7 +73,8 @@ NO_CONNECTION = "The runtime holding the session holds no connection of this age
 def _kick(address: str, agent_uid: str, token: str) -> str:
     """Close a revoked agent's connection on the runtime holding the session: ``""`` when it
     answered 2xx (closed), else what happened, in one sentence. A 404 is no such connection there
-    (`NO_CONNECTION`), never a close."""
+    (`NO_CONNECTION`), never a close.
+    """
     import httpx
 
     from agent_runtimes.commands.sessions import SessionsRefused, reached_session

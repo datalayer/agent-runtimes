@@ -63,9 +63,7 @@ STANDING_WORDS = {
 
 NOT_YOURS_TO_SHARE = "Only the person who opened this session and the agent's owner say whom it is shared with."
 NOT_YOURS_TO_RENAME = "Only the person who opened this session renames it."
-SHARING_USAGE = (
-    "  /share · /share add <handle> [read|write] · /share remove <handle>"
-)
+SHARING_USAGE = "  /share · /share add <handle> [read|write] · /share remove <handle>"
 
 
 class SessionCommandRefused(Exception):

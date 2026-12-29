@@ -2,7 +2,8 @@
 # Distributed under the terms of the Modified BSD License.
 
 """`agent sessions resume`: a session its relaunched runtime does not keep is
-imported there from what ai-agents keeps, then resumed."""
+imported there from what ai-agents keeps, then resumed.
+"""
 
 from __future__ import annotations
 
@@ -50,7 +51,9 @@ def _kept(monkeypatch: pytest.MonkeyPatch, kept: Optional[Dict[str, Any]]) -> No
     monkeypatch.delenv("AGENT_RUNTIMES_URL", raising=False)
 
 
-def test_a_session_not_kept_is_imported_then_resumed(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_session_not_kept_is_imported_then_resumed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     _kept(monkeypatch, {"kind": "paused", "messages": []})
     place = Place()
     resumed = asyncio.run(
