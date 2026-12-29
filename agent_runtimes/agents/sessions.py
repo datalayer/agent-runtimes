@@ -182,6 +182,7 @@ from agent_runtimes.sessions import (
 from agent_runtimes.sessions import events as session_events
 from agent_runtimes.sessions.authors import (
     AUTHOR_KEY,
+    asks,
     author_of,
     author_said,
     enter_posting,
@@ -2699,6 +2700,9 @@ class LiveSession:
         """What its code does with a message the person said (`_said_by_person`)."""
         assert self.session is not None
         session = self.session
+        said = self.history.messages[-1] if self.history.messages else None
+        if said is not None and asks(said):
+            self._relay_mentions(text, _id_of(said))
         spoken = heard_input()
         if spoken is not None and self.host.app.handler("audio") is not None:
             # Said on the page and heard there — in the browser or by
@@ -3628,26 +3632,18 @@ class LiveSession:
             )
         return token
 
-    def _relay_mentions(self, body: Mapping[str, Any]) -> None:
+    def _relay_mentions(self, text: str, message_id: str) -> None:
         """The agents a person's new message names run beside the turn
         (`nexus.relay.relay_mentions`): their answers are posted here once
-        it is over. Only the run's last message, when it is the person's: a
-        run carrying what the page's tools answered names nobody. Never
-        fails, nor holds up, the turn.
+        it is over. The one way a mention is relayed, called in the turn's
+        own task by each way a turn runs: an AG-UI run (`forward`), a chat
+        over a protocol's adapter (`ChatTurn.stream`), an agent written in
+        Python (`_code_message`). Never fails, nor holds up, the turn.
         """
-        messages = body.get("messages") or []
-        last = messages[-1] if messages else None
-        if not isinstance(last, Mapping) or last.get("role") != "user":
-            return
         from agent_runtimes.nexus.relay import relay_mentions
 
         try:
-            relay_mentions(
-                self,
-                _text_of(last.get("content")),
-                request_poster(self),
-                str(last.get("id") or ""),
-            )
+            relay_mentions(self, text, request_poster(self), message_id)
         except Exception as error:  # noqa: BLE001 - a mention never fails the turn
             logger.warning(
                 "Session %s: its mentions were not relayed: %s",
@@ -3683,7 +3679,14 @@ class LiveSession:
             raise SessionRefused(
                 410, f"The agent of {self.app.name} is no longer on this runtime."
             )
-        self._relay_mentions(body)
+        # The person's new message, when the run's last is theirs: a run
+        # carrying what the page's tools answered names nobody.
+        messages = body.get("messages") or []
+        last = messages[-1] if messages else None
+        if isinstance(last, Mapping) and last.get("role") == "user":
+            self._relay_mentions(
+                _text_of(last.get("content")), str(last.get("id") or "")
+            )
         persons = bearer
         bearer = self.run_token(bearer)
         raw = json.dumps(body).encode("utf-8")
@@ -4122,6 +4125,8 @@ class ChatTurn:
             _SAVING_ELSEWHERE.set(True)
             # What the person asked is its poster's, whatever the client said.
             enter_posting(self.author)
+            # The agents its message names run beside it (`_relay_mentions`).
+            self.live._relay_mentions(self.asked, self.run_id)
             # The run is in its session, as any turn's is (`_start_turn`):
             # what reads the run's session — its memory above all — has it,
             # on the chat's second request as on its first.
@@ -4308,10 +4313,17 @@ def _snapshot(messages: Sequence[Any]) -> List[Any]:
             # Who said it (`sessions.authors`): AG-UI's own ``name``, and the
             # whole author beside it; none for a message kept before.
             author = author_said(message)
+            words = _words_of(message)
+            if (author or {}).get("kind") == "agent":
+                # Kept quoted, for every model that reads it (`nexus.relay`):
+                # people read what the agent said.
+                from agent_runtimes.nexus.envelope import unquoted_post
+
+                words = unquoted_post(words)
             shown.append(
                 UserMessage(
                     id=message_id,
-                    content=_words_of(message),
+                    content=words,
                     name=(author or {}).get("name") or None,
                     **{AUTHOR_KEY: author},
                 )
