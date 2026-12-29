@@ -1352,7 +1352,7 @@ class StartSessionRequest(BaseModel):
     session_uid: str = Field(
         "", description="Its uid (a ULID), when the caller names it"
     )
-    title: str = Field("", description="Its title, when the caller gives one")
+    name: str = Field("", description="Its name, when the caller gives one")
     woken_by: Dict[str, Any] = Field(
         default_factory=dict, description="What woke it, when nobody opened it (R-14)"
     )
@@ -1386,6 +1386,8 @@ class StartSessionRequest(BaseModel):
                 "A session is not opened for a mention: a mention is sent over A2A "
                 "to /agents/{agent_uid}/a2a/ with the NEXUS extension."
             )
+        if isinstance(data, dict) and "title" in data:
+            raise ValueError("A session is named with `name`; `title` is refused.")
         return data
 
 
@@ -2792,7 +2794,7 @@ async def open_session(
             uid=body.session_uid,
             profile=body.profile,
             user=user,
-            title=body.title,
+            name=body.name,
             runs_on=runs_on,
         )
         # Its opener's token, kept for its memory (`LiveSession.memory_token`).
@@ -2833,10 +2835,10 @@ async def list_sessions(
     everyone: bool = False,
 ) -> Dict[str, Any]:
     """The caller's sessions of the agent, most recently active first:
-    each with its address, locality, scope, title, state, turns, usage and
+    each with its address, locality, scope, name, state, turns, usage and
     times — and, for one this runtime holds, its turn phase and what it
     asks. ``?state=open|paused``, ``?locality=local|cloud``, ``?q=`` on the
-    title, ``?limit=`` (50, at most 200).
+    name, ``?limit=`` (50, at most 200).
 
     ``?everyone=true``: every person's sessions of the agent, for its owner
     alone (`_owns_the_agent`; 403 for anybody else), each said with whose it
@@ -2896,7 +2898,7 @@ async def list_sessions(
             said["yours"] = yours
         if wanted and said["state"] != wanted:
             continue
-        if q and q.lower() not in str(said.get("title") or "").lower():
+        if q and q.lower() not in str(said.get("name") or "").lower():
             continue
         listed.append(said)
     if not everyone and locality in ("", "cloud"):
@@ -2910,7 +2912,7 @@ async def list_sessions(
                 continue
             if wanted and said["state"] != wanted:
                 continue
-            if q and q.lower() not in str(said.get("title") or "").lower():
+            if q and q.lower() not in str(said.get("name") or "").lower():
                 continue
             listed.append(said)
     return {"sessions": listed[: max(1, min(int(limit or 50), 200))]}
@@ -3023,15 +3025,17 @@ async def get_session(
     return _told_owner_reads(said, instance, authorized.caller)
 
 
-class TitleRequest(BaseModel):
-    """A session's title, the person's."""
+class NameRequest(BaseModel):
+    """A session's name, the person's."""
 
-    title: str = Field("", description="At most 200 characters; empty takes it back")
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field("", description="At most 200 characters; empty takes it back")
 
 
 @router.put("/{agent_uid}/sessions/{session_uid}")
 async def rename_session(
-    agent_uid: str, session_uid: str, body: TitleRequest, request: Request
+    agent_uid: str, session_uid: str, body: NameRequest, request: Request
 ) -> Dict[str, Any]:
     """Rename a session: at most 200 characters, 422 over it."""
     from agent_runtimes.agents.principal import launched_for
@@ -3044,16 +3048,16 @@ async def rename_session(
     if live is not None and live.agent_id == agent_id:
         live, bearer = await _held(agent_uid, session_uid, request, joins=False)
         try:
-            renamed = dict(await live.retitle(body.title))
+            renamed = dict(await live.rename(body.name))
         except SessionRefused as refused:
             raise _refused(refused) from None
-        # On Datalayer, the Operator's session takes the new title at once.
-        report(live, bearer or "", title=live.title)
+        # On Datalayer, the Operator's session takes the new name at once.
+        report(live, bearer or "", name=live.name)
         return renamed
     authorized = await _caller_of(agent_id, request)
     try:
         info = await sessions.rename(
-            session_uid, body.title, scope=scope_for(authorized.caller)
+            session_uid, body.name, scope=scope_for(authorized.caller)
         )
     except SessionsRefused as refused:
         raise _sessions_refused(refused) from None
@@ -3061,7 +3065,7 @@ async def rename_session(
     report_with(
         info.session_uid,
         credentials_of(authorized.caller, bearer, launched_for()),
-        title=info.title,
+        name=info.name,
     )
     return {**info.as_dict(), "held": False, "turn": "idle"}
 
@@ -3131,7 +3135,9 @@ class ForkRequest(BaseModel):
         ge=0,
         description="How many of its messages the fork keeps; all of them unsaid",
     )
-    title: str = Field("", description="The fork's title; the source's unsaid")
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field("", description="The fork's name; the source's unsaid")
 
 
 async def _within_budget(source: Any, operation: str, caller: Caller) -> None:
@@ -3208,7 +3214,7 @@ async def fork_session(
         )
     try:
         forked = await sessions.fork(
-            session_uid, at=body.at, title=body.title, scope=scope
+            session_uid, at=body.at, name=body.name, scope=scope
         )
     except SessionsRefused as refused:
         raise _sessions_refused(refused) from None

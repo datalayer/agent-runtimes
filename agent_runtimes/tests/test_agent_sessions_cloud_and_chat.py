@@ -42,7 +42,7 @@ def test_cloud_without_a_server_reads_the_operators_sessions(
                         "session_uid": uid("cloud-1"),
                         "agent_uid": uid("cloud-agent"),
                         "state": "paused",
-                        "title": "The autumn campaign",
+                        "name": "The autumn campaign",
                         "turns": 3,
                         "runs": {"kind": "agent", "agentSpecId": "marketer"},
                         "last_activity_at": 1794470400,
@@ -74,7 +74,7 @@ def test_cloud_without_a_server_reads_the_operators_sessions(
         "cloud",
         "paused",
     )
-    assert (listed["agent"], listed["turns"], listed["title"]) == (
+    assert (listed["agent"], listed["turns"], listed["name"]) == (
         "marketer",
         3,
         "The autumn campaign",

@@ -23,7 +23,7 @@ with no Runtimes URL, does nothing here.
   Operator's opening wants (`opening_of`): ``session_uid``, ``agent_uid``,
   ``runs {kind: agent, agentspecUid, deploymentUid, agentSpecId, harness}``,
   ``placement {engine: datalayer, runtimeUid}``, ``opened_by``, ``purpose``,
-  ``title``. One that came through the deployment says ``opened_by:
+  ``name``. One that came through the deployment says ``opened_by:
   principal:<uid>`` or ``host:<the person's uid>`` and ``owner:
   {principalUid}`` (the principal it runs as); the Operator, which verifies
   the proof, names the deployment's owner as the session's. Awaited before the session's
@@ -32,10 +32,10 @@ with no Runtimes URL, does nothing here.
   of the session.
 - **Forked** (`fork_opening`, `post_opening`): a fork is a session like any
   other, opened with its source's agent, runs, place and opener under its
-  own uid and title, awaited before it is answered: the Operator lists it,
+  own uid and name, awaited before it is answered: the Operator lists it,
   renames and ends it, and keeps its conversation as it keeps the others'.
 - **Paused, resumed, renamed** (`report`, `report_with`): ``PATCH
-  …/sessions/{session_uid}`` with ``{state: paused | open}`` or ``{title}``,
+  …/sessions/{session_uid}`` with ``{state: paused | open}`` or ``{name}``,
   fire-and-forget as the session events are.
 - **Ended** (`end_on_platform`): ``PATCH …/sessions/{session_uid}
   {state: ended, why}``, awaited: the Operator exports the conversation from
@@ -200,7 +200,7 @@ def credentials_of_session(live: Any, bearer: str) -> Dict[str, str]:
 def opening_of(live: Any) -> Dict[str, Any]:
     """What the Operator's opening takes (`agent_sessions.spec_of`), of a
     session this runtime holds: its uids, what it runs, where it runs, who
-    opened it, its purpose and its title.
+    opened it, its purpose and its name.
     """
     instance: Mapping[str, Any] = getattr(live, "instance", None) or {}
     runs: Dict[str, Any] = {"kind": "agent", "agentSpecId": str(live.agent_spec or "")}
@@ -236,13 +236,13 @@ def opening_of(live: Any) -> Dict[str, Any]:
         if not principal and kind == "principal":
             principal = getattr(live.opened_by, "uid", "") or ""
         body["owner"] = {"principalUid": principal}
-    if live.title:
-        body["title"] = live.title
+    if live.name:
+        body["name"] = live.name
     return body
 
 
 def opening_of_kept(
-    agent_uid: str, session_uid: str, details: Mapping[str, Any], title: str = ""
+    agent_uid: str, session_uid: str, details: Mapping[str, Any], name: str = ""
 ) -> Dict[str, Any]:
     """What the Operator's opening takes, of a session this runtime keeps
     in its store and does not hold (a fork of one, say): read from the
@@ -273,19 +273,19 @@ def opening_of_kept(
     }
     if through:
         body["owner"] = {"principalUid": uid if kind == "principal" else ""}
-    if title:
-        body["title"] = title
+    if name:
+        body["name"] = name
     return body
 
 
 def fork_opening(source: Mapping[str, Any], forked: Any) -> Dict[str, Any]:
     """The opening of a fork, from its source's (`opening_of`, `opening_of_kept`):
-    the same agent, runs, place and opener, under the fork's uid and title.
+    the same agent, runs, place and opener, under the fork's uid and name.
     """
     body = {**dict(source), "session_uid": forked.session_uid}
-    body.pop("title", None)
-    if forked.title:
-        body["title"] = forked.title
+    body.pop("name", None)
+    if forked.name:
+        body["name"] = forked.name
     return body
 
 
@@ -348,7 +348,7 @@ async def send_report(
     session_uid: str, credentials: Mapping[str, str], **changes: Any
 ) -> bool:
     """Report a change of a session to the Operator, now: ``PATCH
-    …/sessions/{session_uid}`` with the changes (``state``, ``why``, ``title``,
+    …/sessions/{session_uid}`` with the changes (``state``, ``why``, ``name``,
     ``active``…), with what the call goes with (`credentials_of`). Whether it
     was taken; a failure is one warning.
     """

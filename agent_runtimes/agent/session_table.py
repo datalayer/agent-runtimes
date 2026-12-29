@@ -5,7 +5,7 @@
 groups, and the listing printed where nobody is at the terminal.
 
 One row a session, one line a row: its number, its agent's uid, its uid,
-its state, its agent, its turns, its age and its title. `agent sessions ls`
+its state, its agent, its turns, its age and its name. `agent sessions ls`
 lists the sessions of one agent together (`grouped_by_agent`), the agent
 said on its first row alone in a terminal (`ditto_agents`). It is a markdown
 table (`table_lines`) wherever it is drawn:
@@ -14,8 +14,8 @@ table (`table_lines`) wherever it is drawn:
   highlighted — with the terminal's width: each uid column is as wide as
   its longest uid up to 32 characters (a ULID and a hexadecimal uid whole,
   never cut; a longer one cut in its middle with an ellipsis), the agent's
-  up to 28, and the title takes the rest, cut with an ellipsis at its end;
-  in a narrow terminal the agent's name gives first, then the title. Two
+  up to 28, and the name takes the rest, cut with an ellipsis at its end;
+  in a narrow terminal the agent's name gives first, then the name. Two
   whole ULIDs make a row about 120 columns at least: in a narrower terminal
   a row is longer than the width (it wraps) rather than a uid being cut.
   Under 80 columns Turns is left out when a row would not fit with it;
@@ -30,21 +30,21 @@ from typing import Any, List, Mapping, Optional, Sequence
 
 from agent_runtimes.agent.paused import Paused, _ago
 
-#: The columns, in order: the agent's name first, then its uid. The title is the last, and the one that is cut.
+#: The columns, in order: the agent's name first, then its uid. The name is the last, and the one that is cut.
 #: The agent's ULID and the session's, each whole in a column of its own (their
 #: address is ``<agent uid>:<session uid>``).
-COLUMNS = ("#", "Agent", "Agent UID", "Session UID", "State", "Turns", "Age", "Title")
+COLUMNS = ("#", "Agent", "Agent UID", "Session UID", "State", "Turns", "Age", "Name")
 
 #: The columns whose numbers are set to the right.
 RIGHT_COLUMNS = ("#", "Turns")
 
 ELLIPSIS = "…"
 
-#: The least a title is cut to, however narrow the terminal.
-TITLE_MIN = 8
+#: The least a name is cut to, however narrow the terminal.
+NAME_MIN = 8
 
-#: What a title is left with before another column gives.
-TITLE_WANT = 20
+#: What a name is left with before another column gives.
+NAME_WANT = 20
 
 #: The most a uid's column takes: a ULID (26 characters) and a hexadecimal uid
 #: (32) are whole; a longer uid (a scheduled run's) is cut in its middle.
@@ -63,7 +63,7 @@ AGENT_MIN = 10
 #: Under this many columns Turns is left out when a row does not fit.
 NARROW = 80
 
-NO_TITLE = "(no title)"
+NO_NAME = "(unnamed)"
 
 
 def age(moment: str, now: Optional[datetime] = None) -> str:
@@ -96,7 +96,7 @@ def cells_of_row(row: Paused, number: int, now: Optional[datetime] = None) -> Li
         f"{row.state}, {row.locality}" if row.locality else row.state,
         str(row.turns),
         age(row.started_at, now),
-        _one_line(row.title) or NO_TITLE,
+        _one_line(row.name) or NO_NAME,
     ]
 
 
@@ -104,7 +104,7 @@ def cells_of_session(
     session: Mapping[str, Any], number: int, now: Optional[datetime] = None
 ) -> List[str]:
     """A session as a runtime's API lists it, as the table's cells: its
-    address, its state and locality, its agent, its turns, its age and its title.
+    address, its state and locality, its agent, its turns, its age and its name.
     """
     state = str(session.get("state") or "")
     locality = str(session.get("locality") or "")
@@ -122,7 +122,7 @@ def cells_of_session(
         f"{state}, {locality}" if locality else state,
         str(int(session.get("turns") or 0)),
         age(str(session.get("started_at") or session.get("opened_at") or ""), now),
-        _one_line(str(session.get("title") or "")) or NO_TITLE,
+        _one_line(str(session.get("name") or "")) or NO_NAME,
     ]
 
 
@@ -182,27 +182,27 @@ def _fit(natural: List[int], names: List[str], width: int, floor: int) -> List[i
     """The widths of the columns named, for a terminal ``width`` columns wide.
 
     Each uid takes its length up to :data:`UID_CAP` (a ULID whole, always),
-    the agent's name up to :data:`AGENT_CAP`, and the title what is left —
-    it alone takes up the slack. When that is under :data:`TITLE_WANT`, the
-    agent's name gives first, then the title down to ``floor``.
+    the agent's name up to :data:`AGENT_CAP`, and the name what is left —
+    it alone takes up the slack. When that is under :data:`NAME_WANT`, the
+    agent's name gives first, then the name down to ``floor``.
     """
     widths = dict(zip(names, natural))
     for name in UID_COLUMNS:
         widths[name] = min(widths[name], UID_CAP)
     widths["Agent"] = min(widths["Agent"], AGENT_CAP)
-    title = widths.pop("Title")
+    name_width = widths.pop("Name")
     # "| " + cells joined by " | " + " |".
     borders = 3 * (len(names) - 1) + 4
 
     def left() -> int:
         return width - borders - sum(widths.values())
 
-    want = min(title, TITLE_WANT)
+    want = min(name_width, NAME_WANT)
     if left() < want:
         widths["Agent"] = max(
             min(AGENT_MIN, widths["Agent"]), widths["Agent"] - (want - left())
         )
-    widths["Title"] = max(floor, min(title, left()))
+    widths["Name"] = max(floor, min(name_width, left()))
     return [widths[name] for name in names]
 
 
@@ -228,9 +228,9 @@ def table_lines(
 
     widths = natural()
     if width is not None:
-        # "(no title)" is said whole, as any title that short is.
-        titles = [row[COLUMNS.index("Title")] for row in rows]
-        floor = max(TITLE_MIN, len(NO_TITLE) if NO_TITLE in titles else 0)
+        # "(unnamed)" is said whole, as any name that short is.
+        said_names = [row[COLUMNS.index("Name")] for row in rows]
+        floor = max(NAME_MIN, len(NO_NAME) if NO_NAME in said_names else 0)
         floor = min(floor, widths[-1])
 
         def overflows() -> bool:
@@ -248,7 +248,7 @@ def table_lines(
             cell = cells[COLUMNS.index(name)]
             if name in UID_COLUMNS:
                 cell = cut_middle(cell, widths[index])
-            elif name in ("Agent", "Title"):
+            elif name in ("Agent", "Name"):
                 cell = cut(cell, widths[index])
             drawn.append(
                 cell.rjust(widths[index])

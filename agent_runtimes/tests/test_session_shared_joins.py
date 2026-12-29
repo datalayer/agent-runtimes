@@ -223,7 +223,7 @@ def test_somebody_it_is_shared_with_reads_it_and_posts_in_it_as_themselves(
     assert kept is not None and asyncio.run(kept.get(bob)).scope == "bob"
     # She does not rename, fork or delete it.
     assert (
-        remote.put(at, headers=as_("carol"), json={"title": "Mine"}).status_code == 404
+        remote.put(at, headers=as_("carol"), json={"name": "Mine"}).status_code == 404
     )
     assert remote.post(f"{at}/fork", headers=as_("carol"), json={}).status_code == 404
     assert remote.delete(at, headers=as_("carol")).status_code == 404
@@ -369,7 +369,7 @@ def test_somebody_it_is_shared_with_drives_nothing_but_their_posts(
     carol = as_("carol")
     rule = {"name": "no-buying", "decision": "deny", "classes": ["buy"]}
     refused = {
-        "rename": remote.put(at, headers=carol, json={"title": "Mine"}),
+        "rename": remote.put(at, headers=carol, json={"name": "Mine"}),
         "delete": remote.delete(at, headers=carol),
         "fork": remote.post(f"{at}/fork", headers=carol, json={}),
         "import": remote.put(
@@ -787,7 +787,7 @@ def test_shared_to_read_they_post_nothing(
     assert not live.turn_posted_by(reader) and not live.pressed_by(reader)
     assert not live.may_answer(reader)
     # Every other route stays closed to her, as to anybody a session is shared with.
-    assert remote.put(at, headers=carol, json={"title": "Mine"}).status_code == 404
+    assert remote.put(at, headers=carol, json={"name": "Mine"}).status_code == 404
     assert remote.delete(at, headers=carol).status_code == 404
     assert remote.post(f"{at}/stop", headers=carol).status_code == 404
     # Somebody it is not shared with is told nothing of it.

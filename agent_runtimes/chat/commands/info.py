@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 NAME = "info"
 ALIASES: list[str] = []
 DESCRIPTION = (
-    "This session: address, title, agent and who it runs as, state, times, turns, tokens, "
+    "This session: address, name, agent and who it runs as, state, times, turns, tokens, "
     "credits, runtime and image, and its people (connected ones lit)"
 )
 SHORTCUT = None

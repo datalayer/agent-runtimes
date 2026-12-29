@@ -781,7 +781,7 @@ def get(
         lines.append(
             f"             {session.get('address')}  {session.get('state')}  "
             f"{turns} turn{'s' if turns != 1 else ''}"
-            + (f"  — {session['title']}" if session.get("title") else "")
+            + (f"  — {session['name']}" if session.get("name") else "")
         )
         if session.get("why"):
             # Why it is paused: a session its runtime's resume could not open
@@ -974,7 +974,7 @@ def say(
         "--agent",
         help="The agent, by its ULID or the id the runtime serves it under; the runtime's one agent unsaid.",
     ),
-    title: str = typer.Option("", "--title", help="The new session's title."),
+    name: str = typer.Option("", "--name", help="The new session's name."),
     timeout: float = typer.Option(
         600.0, "--timeout", help="How many seconds to wait for the answer."
     ),
@@ -1041,7 +1041,7 @@ def say(
         try:
             said = asyncio.run(
                 place.say(
-                    line or "", session_uid=session_uid, title=title, timeout=timeout
+                    line or "", session_uid=session_uid, name=name, timeout=timeout
                 )
             )
         except SessionsRefused as refused:

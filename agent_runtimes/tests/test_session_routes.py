@@ -169,12 +169,12 @@ def test_a_fork_shares_the_history_and_goes_its_own_way(
     _opened(remote, uid("route-0010"))
     _turn(remote, uid("route-0010"), "Two")
     forked = remote.post(
-        f"{S()}/{uid('route-0010')}/fork", headers=as_("ada"), json={"title": "Branch"}
+        f"{S()}/{uid('route-0010')}/fork", headers=as_("ada"), json={"name": "Branch"}
     )
     assert forked.status_code == 201, forked.text
     fork = forked.json()
     assert fork["forked_from"] == uid("route-0010")
-    assert (fork["turns"], fork["title"], fork["state"]) == (2, "Branch", "open")
+    assert (fork["turns"], fork["name"], fork["state"]) == (2, "Branch", "open")
     # Somebody else's: not found.
     assert (
         remote.post(
@@ -338,16 +338,16 @@ def test_an_address_names_the_agent_and_a_wrong_one_is_not_found(
     assert refused.status_code == 422
     assert "is a ULID" in refused.json()["detail"]
     renamed = remote.put(
-        f"{S()}/{uid('route-0040')}", headers=as_("ada"), json={"title": "Named"}
+        f"{S()}/{uid('route-0040')}", headers=as_("ada"), json={"name": "Named"}
     ).json()
-    assert renamed["title"] == "Named"
+    assert renamed["name"] == "Named"
     assert (
-        remote.get(f"{S()}/{uid('route-0040')}", headers=as_("ada")).json()["title"]
+        remote.get(f"{S()}/{uid('route-0040')}", headers=as_("ada")).json()["name"]
         == "Named"
     )
     assert (
         remote.put(
-            f"{S()}/{uid('route-0040')}", headers=as_("bob"), json={"title": "Mine"}
+            f"{S()}/{uid('route-0040')}", headers=as_("bob"), json={"name": "Mine"}
         ).status_code
         == 404
     )

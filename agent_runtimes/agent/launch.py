@@ -1330,16 +1330,16 @@ def draft_to_launch(
 
 
 def session_line(session: dict[str, Any], runtime: Any, phase: str = "") -> str:
-    """A session as the start lists it: its agent, its title, its turns, its
+    """A session as the start lists it: its agent, its name, its turns, its
     environment, its phase when known, then its address, once.
     """
     turns = int(session.get("turns") or 0)
     parts = [f"{turns} turn" + ("" if turns == 1 else "s"), str(runtime.environment)]
     if phase:
         parts.append(phase)
-    title = str(session.get("title") or "").strip() or "a session"
+    name = str(session.get("name") or "").strip() or "a session"
     agent = runtime_agent_name(runtime) or "An agent"
-    return f"{agent} — {title}, {', '.join(parts)} · {session['address']}"
+    return f"{agent} — {name}, {', '.join(parts)} · {session['address']}"
 
 
 def sessions_on(sessions: list[dict[str, Any]], runtime: Any) -> list[dict[str, Any]]:
@@ -1382,7 +1382,7 @@ def choose_start(
     """The start's first question: a session to go on with, or a launch.
 
     Each open or paused session of ``sessions`` a running or paused agent
-    runtime runs is listed, by its agent, title, turns and address
+    runtime runs is listed, by its agent, name, turns and address
     (`session_line`); a runtime that runs none of them is listed itself.
 
     Each running or paused agent runtime (of ``agent_id`` when named, or

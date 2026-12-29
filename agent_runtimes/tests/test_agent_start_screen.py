@@ -338,7 +338,7 @@ def test_the_sessions_picker_of_resume_alone_goes_on_under_its_welcome(
     ]
 
 
-def _operator_session(uid: str, deployment_uid: str, title: str) -> dict:
+def _operator_session(uid: str, deployment_uid: str, name: str) -> dict:
     return {
         "uid": uid,
         "agent_uid": "01M4DF584YAF36ACJRTYG341AA",
@@ -346,7 +346,7 @@ def _operator_session(uid: str, deployment_uid: str, title: str) -> dict:
         "deployment_uid": deployment_uid,
         "state": "paused",
         "agent": "accounting",
-        "title": title,
+        "name": name,
         "started_at": f"2026-10-15T13:00:{uid[-2:]}Z",
         "turns": 1,
     }

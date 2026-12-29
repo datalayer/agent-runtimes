@@ -74,7 +74,7 @@ class Paused:
     kind: str
     """``agent`` or ``runtime-agent`` (`session_kind`)."""
     agent: str
-    title: str
+    name: str
     where: str
     """`ON_THIS_MACHINE` or `ON_DATALAYER`: where it is kept, and resumed."""
     started_at: str
@@ -287,7 +287,7 @@ def paused_of(
     in_catalogue: Optional[Callable[[str], bool]] = None,
 ) -> List[Paused]:
     """The sessions among described ones (`describe`'s shape: ``uid``,
-    ``agent_uid``, ``state``, ``title``, ``turns``, ``agent``, ``kind``,
+    ``agent_uid``, ``state``, ``name``, ``turns``, ``agent``, ``kind``,
     ``instance``, ``runs_on``, ``opened_at``…): the paused ones, unless other
     ``states`` are named.
 
@@ -346,7 +346,7 @@ def paused_of(
                 uid=str(session.get("uid") or session.get("session_uid") or ""),
                 kind=kind,
                 agent=str(session.get("agent") or session.get("agent_spec_id") or ""),
-                title=str(session.get("title") or ""),
+                name=str(session.get("name") or ""),
                 where=where,
                 started_at=str(
                     session.get("started_at") or session.get("opened_at") or ""
@@ -448,7 +448,7 @@ async def _local_described(root: Optional[Path]) -> List[Dict[str, Any]]:
                     "uid": info.session_uid,
                     "agent_uid": info.agent_uid,
                     "state": state,
-                    "title": info.title,
+                    "name": info.name,
                     "turns": info.turns,
                     "agent": str(kept.get("agent") or info.agent_spec_id or spec_id),
                     "opened_at": info.opened_at,
@@ -726,7 +726,7 @@ def _ago(moment: str, now: Optional[datetime] = None) -> str:
 
 def paused_line(row: Paused, now: Optional[datetime] = None) -> str:
     """One paused session as the start offers it."""
-    title = row.title[:60] or "(no title)"
+    name = row.name[:60] or "(unnamed)"
     return " · ".join(
         part
         for part in (
@@ -734,7 +734,7 @@ def paused_line(row: Paused, now: Optional[datetime] = None) -> str:
             row.agent
             if row.kind == "runtime-agent"
             else (row.agentspec_name or row.agentspec_uid),
-            f"“{title}”",
+            f"“{name}”",
             # Its address: what `--resume` takes.
             row.session_address,
             f"started {_ago(row.started_at, now)}" if _ago(row.started_at, now) else "",

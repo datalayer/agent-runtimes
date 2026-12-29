@@ -17,15 +17,15 @@ if TYPE_CHECKING:
 NAME = "share"
 ALIASES: list[str] = []
 DESCRIPTION = (
-    "Whom this session is shared with, their role and permission; `add <handle> [read|write]`, "
-    "`remove <handle>`: its person and the agent's owner, within the agent's collaborators"
+    "Whom this session is shared with, their role and permission; `add <handle|uid> [read|write]`, "
+    "`remove <handle|uid>`: its person and the agent's owner, within the agent's collaborators"
 )
 SHORTCUT = None
 GROUP = "Sessions"
 ARGS = (
     CommandArgSpec(
         name="what",
-        description="add <handle> [read|write], or remove <handle>; nothing lists",
+        description="add <handle|uid> [read|write], or remove <handle|uid>; nothing lists",
     ),
 )
 

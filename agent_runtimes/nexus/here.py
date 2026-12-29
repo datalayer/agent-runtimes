@@ -357,7 +357,7 @@ async def _own_session(
             instance=instance,
             opened_by=caller,
             acts_as=acts_as,
-            title=f"Mentioned in {getattr(live, 'title', '') or live.address}"[:120],
+            name=f"Mentioned in {live.name or live.address}"[:120],
             runs_on={"kind": relay.RELAYED, "address": live.address},
         )
     except HTTPException as refused:

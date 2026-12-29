@@ -57,7 +57,7 @@ def _session(
         "session_uid": session_uid,
         "agent_uid": agent_uid,
         "state": state,
-        "title": more.pop("title", ""),
+        "name": more.pop("name", ""),
         "turns": more.pop("turns", 1),
         "runs": {"kind": "agent", "agentSpecId": "notes-assistant"},
         "last_activity_at": 1794470400,
@@ -91,9 +91,9 @@ def test_ls_cloud_lists_one_agents_sessions_by_its_ulid(signed_in: List[str]) ->
             json={
                 "sessions": [
                     _session(
-                        first, agent_a, "open", runtime_uid=RUNTIME_UID, title="Tea"
+                        first, agent_a, "open", runtime_uid=RUNTIME_UID, name="Tea"
                     ),
-                    _session(second, agent_b, "paused", title="Coffee"),
+                    _session(second, agent_b, "paused", name="Coffee"),
                 ]
             },
         )
@@ -109,7 +109,7 @@ def test_ls_cloud_lists_one_agents_sessions_by_its_ulid(signed_in: List[str]) ->
         listed["address"],
         listed["agent_uid"],
         listed["state"],
-        listed["title"],
+        listed["name"],
     ) == (
         f"{agent_a}:{first}",
         agent_a,
@@ -207,7 +207,7 @@ def test_show_of_a_paused_cloud_session_reads_it_as_kept_and_says_how_to_resume(
                     agent_uid,
                     "paused",
                     runtime_uid=RUNTIME_UID,
-                    title="Remember 4711",
+                    name="Remember 4711",
                     turns=2,
                 )
             },

@@ -193,7 +193,7 @@ def test_a_run_opens_a_session_listed_paused_resumed_and_ended(
     )
     assert listed["instance"]["agentspec_uid"] == "agent:marketer"
     assert listed["turns"] == 2
-    assert listed["title"] == "My name is Ada."
+    assert listed["name"] == "My name is Ada."
     # It runs as the person, never as a Preview of an agent.
     assert listed["acts_as"] == {"kind": "person", "uid": "ada"}
     # Somebody else's listing has none of it.

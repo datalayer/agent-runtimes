@@ -31,7 +31,7 @@ def _info(**more: Any) -> Dict[str, Any]:
     return {
         "success": True,
         "address": ADDRESS,
-        "title": "Orders",
+        "name": "Orders",
         "state": "open",
         "agent": {"spec_id": "desk", "name": "Desk", "slug": "desk", "always_on": True},
         "runs_as": _face("acme"),
@@ -190,7 +190,7 @@ def test_rename_goes_to_the_runtime_and_the_terminal_says_the_new_title(monkeypa
 
     class Answer:
         def json(self):
-            return {"address": ADDRESS, "title": "Orders, answered"}
+            return {"address": ADDRESS, "name": "Orders, answered"}
 
     def ask(tux, method, path, **kwargs):
         asked.append((method, path, kwargs.get("json")))
@@ -203,15 +203,15 @@ def test_rename_goes_to_the_runtime_and_the_terminal_says_the_new_title(monkeypa
     tux = Tux()
     asyncio.run(said.rename(tux, "  Orders,   answered "))
     assert asked == [
-        ("PUT", "/01M8NTK3FQCP9VVBF92A2ZXVAH", {"title": "Orders, answered"})
+        ("PUT", "/01M8NTK3FQCP9VVBF92A2ZXVAH", {"name": "Orders, answered"})
     ]
     assert (
-        tux.session_title == "Orders, answered"
+        tux.session_name == "Orders, answered"
         and f"Renamed {ADDRESS}: Orders, answered" in tux.out.getvalue()
     )
     asyncio.run(said.rename(tux, "x" * 201))
     assert (
-        tux.failed == ["A session's title is at most 200 characters, not 201."]
+        tux.failed == ["A session's name is at most 200 characters, not 201."]
         and len(asked) == 1
     )
 
@@ -270,3 +270,30 @@ def test_sharing_refuses_in_a_sentence_and_writes_nothing(ai_agents):
         said.SHARING_USAGE.strip(),
         said.NOT_YOURS_TO_SHARE,
     ]
+
+
+def test_share_names_a_ulid_by_uid_anything_else_by_handle():
+    google = {"uid": "01JV1VE1T5VG22Z05F6EFBMW8E", "handle": "", "kind": "user"}
+    team = {"uid": "01MAA38Z127M2M39DFQC9D0AA1", "handle": "", "kind": "team"}
+    erin = {"uid": "01JV1VE1T5VG22Z05F6EFBMW8F", "handle": "erin", "kind": "user"}
+    info = {"sharing": {"with": [google]}, "collaborators": [team, erin]}
+    assert said.principal_named(info, "01jv1ve1t5vg22z05f6efbmw8e") == google
+    assert said.principal_named(info, "01MAA38Z127M2M39DFQC9D0AA1") == team
+    assert said.principal_named(info, "@erin") == erin
+    # A ULID is never read as a handle, nor a handle as a uid.
+    with pytest.raises(said.SessionCommandRefused):
+        said.principal_named(info, "01JV1VE1T5VG22Z05F6EFBMW8G")
+    with pytest.raises(said.SessionCommandRefused):
+        said.principal_named({"collaborators": [{"uid": "erin", "handle": "x"}]}, "erin")
+
+
+def test_a_person_is_said_by_name_and_handle_a_team_or_organization_by_its_name() -> None:
+    from agent_runtimes.chat.session_commands import face_said
+
+    assert face_said({"uid": "U1", "handle": "ada", "name": "Ada Lovelace"}) == "Ada Lovelace (@ada)"
+    assert face_said({"uid": "U1", "handle": "ada"}) == "@ada"
+    assert face_said({"uid": "O1", "kind": "organization", "handle": "bayart", "name": "Pharmacie Bayart"}) == "Pharmacie Bayart"
+    assert face_said({"uid": "T1", "handle": "", "name": "Elouges"}, "team") == "Elouges"
+    # Nobody knows its name: its kind and uid.
+    assert face_said({"uid": "T1"}, "team") == "team T1"
+    assert face_said({"uid": "U9"}) == "U9"

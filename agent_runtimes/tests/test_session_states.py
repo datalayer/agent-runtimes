@@ -84,7 +84,7 @@ def test_the_shape_in_the_record_and_describe(
             "turn",
             "held",
             "harness",
-            "title",
+            "name",
             "runs_on",
             "turns",
         )
@@ -94,7 +94,7 @@ def test_the_shape_in_the_record_and_describe(
         "held": True,
         "harness": None,
         # The first turn's first line, until the person gives one.
-        "title": "One",
+        "name": "One",
         "runs_on": {"kind": "runtime", "uid": "local"},
         "turns": 1,
     }

@@ -146,7 +146,7 @@ class StartSession:
     agent_uid: str
     state: str
     """``open`` or ``paused``."""
-    title: str
+    name: str
     agent: str
     """Its agent's name."""
     moment: str
@@ -341,7 +341,7 @@ def start_lists_of(
             uid=uid,
             agent_uid=agent_uid,
             state=str(session.get("state") or ""),
-            title=" ".join(str(session.get("title") or "").split()),
+            name=" ".join(str(session.get("name") or "").split()),
             agent=_agent_name(session, agent),
             moment=_moment(session.get("last_activity_at"))
             or _moment(session.get("started_at")),
@@ -687,7 +687,7 @@ def start_choices_of(
             meta = f"{row.state} · {age_said(row.moment, now)}"
             if not row.yours:
                 meta += f" · {whose_said(row)}, {why}"
-            title = row.title or "(no title)"
+            name = row.name or "(unnamed)"
             drafts.append(
                 (
                     "session",
@@ -698,7 +698,7 @@ def start_choices_of(
                             DIM if why else STATE_STYLES.get(row.state, DIM),
                             f"{MARKS.get(row.state, '·')} ",
                         ),
-                        (DIM if why else "", title),
+                        (DIM if why else "", name),
                     ],
                     meta,
                 )

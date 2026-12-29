@@ -4,7 +4,7 @@
 """What `/info`, `/rename` and `/share` do in a chat with an agent on Datalayer.
 
 ``/info`` draws this session's information in one panel, read in one request
-at ai-agents (``GET …/agents/sessions/{address}/info``): its address and title,
+at ai-agents (``GET …/agents/sessions/{address}/info``): its address and name,
 its agent and the account it runs as, its state, when it was opened and last
 active and for how long, its turns, the tokens its runs used (input, output,
 reasoning) and the credits when said, the runtime it runs on and its image,
@@ -12,8 +12,8 @@ and its people — its person, whom it is shared with and at what level, the
 agent's collaborators for whoever says its sharing — those connected now lit,
 agents included (the runtime's presence, which the chat already reads).
 
-``/rename <title>`` renames it, at most 200 characters (``/rename`` alone takes
-the title back), on the runtime that holds it: its person's alone. The
+``/rename <name>`` renames it, at most 200 characters (``/rename`` alone takes
+the name back), on the runtime that holds it: its person's alone. The
 terminal's title says the new one at once.
 
 ``/share`` lists whom it is shared with — each by handle or name, their
@@ -27,6 +27,7 @@ sentence. One read lists it; a change is that read and one write.
 from __future__ import annotations
 
 import asyncio
+import re
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -47,8 +48,8 @@ from rich.text import Text
 if TYPE_CHECKING:
     from .tux import CliTux
 
-#: The most characters a session's title has.
-TITLE_LIMIT = 200
+#: The most characters a session's name has.
+NAME_LIMIT = 200
 
 #: The permissions said in a chat, and the sharing levels they are.
 PERMISSIONS = {"read": "view", "write": "execute"}
@@ -63,7 +64,10 @@ STANDING_WORDS = {
 
 NOT_YOURS_TO_SHARE = "Only the person who opened this session and the agent's owner say whom it is shared with."
 NOT_YOURS_TO_RENAME = "Only the person who opened this session renames it."
-SHARING_USAGE = "  /share · /share add <handle> [read|write] · /share remove <handle>"
+SHARING_USAGE = "  /share · /share add <handle|uid> [read|write] · /share remove <handle|uid>"
+
+#: A uid: a ULID (Crockford base 32, 26 characters). Anything else said to /share is a handle.
+ULID = re.compile(r"^[0-9A-HJKMNP-TV-Z]{26}$", re.IGNORECASE)
 
 
 class SessionCommandRefused(Exception):
@@ -118,12 +122,17 @@ def when_said(iso: str) -> str:
     return moment.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
 
-def face_said(face: Optional[Mapping[str, Any]], kind: str = "user") -> str:
-    """Somebody as a chat names them: ``Ada Lovelace (@ada)``, ``@ada``, else their kind and uid."""
+def face_said(face: Optional[Mapping[str, Any]], kind: str = "") -> str:
+    """Somebody as a chat names them, as ai-agents' answer says them: a person ``Ada Lovelace
+    (@ada)`` or ``@ada``; a team or an organization by its name; else their kind and uid.
+    """
     if not face:
         return "—"
+    kind = kind or str(face.get("kind") or "user")
     name = str(face.get("name") or "").strip()
     handle = str(face.get("handle") or "").strip()
+    if kind != "user":
+        return name or f"{kind} {handle or face.get('uid') or ''}".strip()
     if name and handle:
         return f"{name} (@{handle})"
     if handle:
@@ -213,10 +222,10 @@ def info_panel(
     you = info.get("you") or {}
     usage = info.get("usage") or {}
     runtime = info.get("runtime") or {}
-    title = str(info.get("title") or "").strip()
+    name = str(info.get("name") or "").strip()
     facts.add_row("Address", Text(str(info.get("address") or ""), style="bold"))
     facts.add_row(
-        "Title", Text(title or "Untitled session", style="" if title else "dim italic")
+        "Name", Text(name or "Unnamed session", style="" if name else "dim italic")
     )
     facts.add_row(
         "Agent",
@@ -357,13 +366,13 @@ async def info(tux: "CliTux") -> None:
 # --- /rename -------------------------------------------------------------------------------
 
 
-def checked_title(said: str) -> str:
-    title = " ".join(str(said or "").split())
-    if len(title) > TITLE_LIMIT:
+def checked_name(said: str) -> str:
+    name = " ".join(str(said or "").split())
+    if len(name) > NAME_LIMIT:
         raise SessionCommandRefused(
-            f"A session's title is at most {TITLE_LIMIT} characters, not {len(title)}."
+            f"A session's name is at most {NAME_LIMIT} characters, not {len(name)}."
         )
-    return title
+    return name
 
 
 async def rename(tux: "CliTux", argv: str = "") -> None:
@@ -376,14 +385,14 @@ async def rename(tux: "CliTux", argv: str = "") -> None:
     )
 
     try:
-        title = checked_title(argv)
+        name = checked_name(argv)
         uid = current_uid(tux)
         if not uid:
             raise SessionCommandRefused(NOT_A_SESSION)
         try:
             renamed = (
                 await asyncio.to_thread(
-                    ask, tux, "PUT", f"/{uid}", json={"title": title}
+                    ask, tux, "PUT", f"/{uid}", json={"name": name}
                 )
             ).json()
         except (RuntimeError, OSError) as refused:
@@ -391,12 +400,12 @@ async def rename(tux: "CliTux", argv: str = "") -> None:
     except SessionCommandRefused as refused:
         tux._failed(str(refused))
         return
-    now = str(renamed.get("title") or "")
+    now = str(renamed.get("name") or "")
     address = str(renamed.get("address") or current_address(tux) or uid)
-    tux.session_title = now
-    tux.console.set_window_title(f"{now or 'Untitled session'} · agent")
+    tux.session_name = now
+    tux.console.set_window_title(f"{now or 'Unnamed session'} · agent")
     tux.console.print(
-        f"Renamed {address}: {now}" if now else f"{address} has no title now.",
+        f"Renamed {address}: {now}" if now else f"{address} has no name now.",
         markup=False,
         highlight=False,
     )
@@ -424,18 +433,17 @@ def sharing_words(argv: str) -> Tuple[str, str, str]:
 
 
 def principal_named(info: Mapping[str, Any], who: str) -> Dict[str, Any]:
-    """Whom ``who`` names among the agent's collaborators and those it is shared with — by handle
-    (with or without ``@``) or uid: nobody else may be named, so nobody else is looked up.
+    """Whom ``who`` names among the agent's collaborators and those it is shared with — a ULID by
+    uid, anything else by handle (with or without ``@``): nobody else may be named, so nobody else
+    is looked up. A person signed in with Google or GitHub may have no handle: their uid names them.
     """
-    wanted = who.lstrip("@").lower()
+    wanted = who.strip().lstrip("@").lower()
+    field = "uid" if ULID.match(wanted) else "handle"
     candidates = list((info.get("sharing") or {}).get("with") or []) + list(
         info.get("collaborators") or []
     )
     for one in candidates:
-        if wanted in (
-            str(one.get("handle") or "").lower(),
-            str(one.get("uid") or "").lower(),
-        ):
+        if wanted and str(one.get(field) or "").lower() == wanted:
             return dict(one)
     raise SessionCommandRefused(
         f"{who} is no collaborator of this agent: a session is shared within whom its owner "

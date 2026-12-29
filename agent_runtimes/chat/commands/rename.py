@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Slash command: /rename <title> - rename this session (`chat.session_commands`)."""
+"""Slash command: /rename <name> - rename this session (`chat.session_commands`)."""
 
 from __future__ import annotations
 
@@ -14,10 +14,10 @@ if TYPE_CHECKING:
 
 NAME = "rename"
 ALIASES: list[str] = []
-DESCRIPTION = "Rename this session (at most 200 characters; alone, takes its title back): its person's"
+DESCRIPTION = "Rename this session (at most 200 characters; alone, takes its name back): its person's"
 SHORTCUT = None
 GROUP = "Sessions"
-ARGS = (CommandArgSpec(name="title", description="The session's new title"),)
+ARGS = (CommandArgSpec(name="name", description="The session's new name"),)
 
 
 async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:

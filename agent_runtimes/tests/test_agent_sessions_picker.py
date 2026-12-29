@@ -61,7 +61,7 @@ def _kept(
     )
     Agent(FunctionModel(_answer), capabilities=[sessions])
     opened = asyncio.run(
-        sessions.open(scope="local", title=f"Title of {name}", session_uid=uid(name))
+        sessions.open(scope="local", name=f"Title of {name}", session_uid=uid(name))
     )
     asyncio.run(sessions.run(opened.address, "My name is Ada."))
     asyncio.run(
@@ -138,7 +138,7 @@ def _rows(files: Path) -> List[Paused]:
                     "agentspec_uid": "agent:marketer",
                     "state": "paused",
                     "agent": "default",
-                    "title": "The autumn campaign",
+                    "name": "The autumn campaign",
                     "turns": 4,
                     "started_at": "2026-11-11T09:00:00+00:00",
                 },
@@ -149,7 +149,7 @@ def _rows(files: Path) -> List[Paused]:
                     "deployment_uid": "dep-1",
                     "state": "open",
                     "agent": "desk",
-                    "title": "Hi",
+                    "name": "Hi",
                     "started_at": "2026-11-10T09:00:00+00:00",
                 },
             ],
@@ -253,7 +253,7 @@ def test_without_a_terminal_the_two_groups_are_printed(files: Path) -> None:
     # Each group is a markdown table: a header, its separator, one line a session.
     assert (
         lines[3].split()
-        == "| # | Agent | Agent UID | Session UID | State | Turns | Age | Title |".split()
+        == "| # | Agent | Agent UID | Session UID | State | Turns | Age | Name |".split()
     )
     assert set(lines[4]) <= set("|-: ")
     # Under each title, how the place keeps its sessions, in one line.
@@ -269,7 +269,7 @@ def test_without_a_terminal_the_two_groups_are_printed(files: Path) -> None:
         "state",
         "kind",
         "name",
-        "title",
+        "name",
         "turns",
         "started_at",
         "where",
@@ -502,7 +502,7 @@ def test_a_session_uid_stays_the_same_from_this_machine_to_datalayer_and_back(
     )
     # There under the same session uid, paused, its conversation with it; gone from here.
     kept = asyncio.run(there.get(uid("to-and-fro")))
-    assert (kept["state"], kept["turns"], kept["title"]) == (
+    assert (kept["state"], kept["turns"], kept["name"]) == (
         "paused",
         1,
         "Title of to-and-fro",

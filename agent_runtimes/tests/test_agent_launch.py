@@ -840,7 +840,7 @@ def test_the_start_lists_the_sessions_and_goes_on_with_the_one_picked(
             "uid": "S1",
             "address": "A9:S1",
             "state": "open",
-            "title": "Quarterly numbers",
+            "name": "Quarterly numbers",
             "turns": 3,
             "runs_on": {"kind": "runtime", "uid": "runtime-9"},
         },

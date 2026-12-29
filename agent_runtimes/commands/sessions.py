@@ -409,7 +409,7 @@ def kept_cloud_session(
     address: str, *, server: Optional[str] = None, token: str = "", cloud: bool = False
 ) -> Optional[Dict[str, Any]]:
     """A session on Datalayer that no runtime runs now (paused with its
-    runtime), as the Operator keeps it: its address, state, title, turns,
+    runtime), as the Operator keeps it: its address, state, name, turns,
     the runtime it is paused under, and how to resume it (``resume``). What
     `agent sessions show` reads of it: nothing is acted on, so nothing has
     to run. ``None`` when the address is read at a place instead (a runtime
@@ -580,7 +580,7 @@ def whose_row(row: Dict[str, Any], agent_uid: str = "") -> Dict[str, Any]:
     """A row of everyone's sessions as `ls --everyone` says it: its address,
     whose it is (``owner_uid``, ``yours``), whether you join it (another
     person's open one; the runtime says it of those it holds), its state,
-    turns and title.
+    turns and name.
     """
     yours = bool(row.get("yours"))
     state = str(row.get("state") or "")
@@ -595,7 +595,7 @@ def whose_row(row: Dict[str, Any], agent_uid: str = "") -> Dict[str, Any]:
         ),
         "state": state,
         "turns": int(row.get("turns") or 0),
-        "title": str(row.get("title") or ""),
+        "name": str(row.get("name") or ""),
         "runs_on": dict(row.get("runs_on") or {}),
         **(
             {
@@ -694,7 +694,7 @@ def everyones_rows(agent: str, server: Optional[str]) -> List[Dict[str, Any]]:
 
 
 def print_whose_table(rows: List[Dict[str, Any]]) -> None:
-    """Print everyone's sessions as a markdown table: address, whose, state, joinable, turns, title;
+    """Print everyone's sessions as a markdown table: address, whose, state, joinable, turns, name;
     of those shared with you, who shared each and what you do in it.
     """
     from agent_runtimes.commands.runtimes import _markdown_table
@@ -715,7 +715,7 @@ def print_whose_table(rows: List[Dict[str, Any]]) -> None:
             row["state"],
             "yes" if row["joinable"] else "",
             str(row["turns"]),
-            row["title"],
+            row["name"],
         )
         for row in rows
     ]
@@ -726,7 +726,7 @@ def print_whose_table(rows: List[Dict[str, Any]]) -> None:
         "State",
         "Joinable",
         "Turns",
-        "Title",
+        "Name",
     )
     for line in _markdown_table(names, cells):
         console.print(line, markup=False, highlight=False)
@@ -761,7 +761,7 @@ def ended_rows(agent: str) -> List[Dict[str, Any]]:
             "state": "ended",
             "agent": str(row.get("agent_spec_id") or row.get("agent") or ""),
             "turns": int(row.get("turns") or 0),
-            "title": str(row.get("title") or ""),
+            "name": str(row.get("name") or ""),
             "started_at": str(row.get("ended_at") or ""),
             "ended_at": str(row.get("ended_at") or ""),
             "why": str(row.get("why") or ""),
@@ -1203,7 +1203,7 @@ def session_of_kept(kept: Dict[str, Any]) -> Dict[str, Any]:
         "address": kept.get("address"),
         "uid": kept.get("session_uid"),
         "locality": "cloud",
-        "title": kept.get("title") or details.get("title") or "",
+        "name": kept.get("name") or details.get("name") or "",
         "state": kept.get("kind") or kept.get("state"),
         "turn": "idle",
         "held": False,
@@ -1243,7 +1243,7 @@ def session_line(session: Dict[str, Any]) -> str:
         if runs_on and runs_on.get("kind") == "team_run"
         else "not running"
     )
-    title = str(session.get("title") or "")
+    name = str(session.get("name") or "")
     forked = session.get("forked_from")
     return "  ".join(
         part
@@ -1255,7 +1255,7 @@ def session_line(session: Dict[str, Any]) -> str:
             f"{turns} turn{'s' if turns != 1 else ''}",
             where,
             f"forked from {forked}" if forked else "",
-            f"— {title}" if title else "",
+            f"— {name}" if name else "",
         )
         if part
     )
@@ -1263,7 +1263,7 @@ def session_line(session: Dict[str, Any]) -> str:
 
 def print_sessions_table(sessions: List[Dict[str, Any]], out: Any = None) -> None:
     """Print sessions as a markdown table on standard output, those of one
-    agent together: in a terminal, cut to its width — the title with an
+    agent together: in a terminal, cut to its width — the name with an
     ellipsis, a row one line, an agent said on its first row; piped, with
     nothing cut and every cell said.
     """
@@ -1298,7 +1298,7 @@ def show_lines(session: Dict[str, Any]) -> List[str]:
     lines = [
         f"address    {session.get('address') or session.get('uid')}",
         f"locality   {session.get('locality')}",
-        f"title      {session.get('title') or '(none)'}",
+        f"name       {session.get('name') or '(none)'}",
         f"state      {session.get('state')}  turn {session.get('turn', 'idle')}  held {'yes' if session.get('held') else 'no'}",
         f"agent      {session.get('agent') or session.get('agent_spec_id')}"
         + (f"  harness {session['harness']}" if session.get("harness") else ""),
@@ -1678,7 +1678,7 @@ def _listed_rows(
             "kind": row.kind,
             "agent": row.agent,
             "turns": row.turns,
-            "title": row.title,
+            "name": row.name,
             "started_at": row.started_at,
             "opened_at": row.started_at,
             "runs_on": {"kind": row.runs_on, "uid": row.runs_on_id}
@@ -1785,7 +1785,7 @@ def info(
 ) -> None:
     """A session's information on Datalayer, as the chat's /info draws it.
 
-    One request at ai-agents, open, paused or ended: its title, agent and
+    One request at ai-agents, open, paused or ended: its name, agent and
     the account it runs as, state and what you are to it, when it was opened
     and last active and for how long, turns, tokens and credits, its runtime,
     and its people — its person, whom it is shared with and at what level,
@@ -1825,7 +1825,7 @@ def show(
     as_json: bool = typer.Option(False, "--json", help="Print the session as JSON."),
     server: Optional[str] = _server_option(),
 ) -> None:
-    """Show a session: its address, where it is, title, state, agent, turns and usage.
+    """Show a session: its address, where it is, name, state, agent, turns and usage.
 
     A session paused on Datalayer is shown as it is kept, with the command
     that resumes its runtime: reading it starts nothing. An ended one, and
@@ -1887,7 +1887,7 @@ def new(
     agent: str = typer.Argument(
         ..., help="The agent: an agentspec id, or an agent's ULID."
     ),
-    title: str = typer.Option("", "--title", help="Its title."),
+    name: str = typer.Option("", "--name", help="Its name."),
     server: Optional[str] = _server_option(),
 ) -> None:
     """Open a new session of an agent.
@@ -1904,10 +1904,10 @@ def new(
         if _on_a_runtime(server):
             agent_uid = runtime_agent_uid(server, agent, _token())
             opened = _run(
-                runtime_place(server or "", agent_uid, _token()).open(title=title)
+                runtime_place(server or "", agent_uid, _token()).open(name=name)
             )
         else:
-            opened = _run(local_place(agent).open(title=title))
+            opened = _run(local_place(agent).open(name=name))
     except SessionsRefused as refused:
         _exit(refused)
         return
@@ -1965,7 +1965,7 @@ def _cloud_runtime_of(agent: str) -> str:
 @app.command(name="rename")
 def rename(
     address: str = typer.Argument(..., help="The session's address."),
-    title: str = typer.Argument(..., help="Its title; '' takes it back."),
+    name: str = typer.Argument(..., help="Its name; '' takes it back."),
     server: Optional[str] = _server_option(),
 ) -> None:
     """Rename a session: at most 200 characters.
@@ -1983,14 +1983,14 @@ def rename(
                 raise
             from agent_runtimes.agent.cloud_sessions import rename_ended_session
 
-            renamed = _cloud(rename_ended_session(token, address.upper(), title))
+            renamed = _cloud(rename_ended_session(token, address.upper(), name))
         else:
-            renamed = _run(place.rename(address.rpartition(":")[2], title))
+            renamed = _run(place.rename(address.rpartition(":")[2], name))
     except SessionsRefused as refused:
         _exit(refused)
         return
     console.print(
-        f"Renamed {renamed.get('address')}: {renamed.get('title') or '(no title)'}",
+        f"Renamed {renamed.get('address')}: {renamed.get('name') or '(unnamed)'}",
         markup=False,
     )
 
@@ -2227,14 +2227,14 @@ def fork(
     at: Optional[int] = typer.Option(
         None, "--at", help="How many of its messages the fork keeps; all unsaid."
     ),
-    title: str = typer.Option("", "--title", help="The fork's title."),
+    name: str = typer.Option("", "--name", help="The fork's name."),
     server: Optional[str] = _server_option(),
 ) -> None:
     """Fork a session: a new session of the same agent sharing its history up to a message."""
     _quiet()
     try:
         place = place_of_address(address, server=server, token=_token())
-        forked = _run(place.fork(address.rpartition(":")[2], at=at, title=title))
+        forked = _run(place.fork(address.rpartition(":")[2], at=at, name=name))
     except SessionsRefused as refused:
         _exit(refused)
         return
