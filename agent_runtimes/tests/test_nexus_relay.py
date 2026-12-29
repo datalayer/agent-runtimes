@@ -348,6 +348,33 @@ def test_a_refusal_is_told_to_the_poster_alone(
     assert relayed.ended == [RESEARCHER]
 
 
+def test_a_name_no_mentionable_agent_answers_to_is_told_not_run(
+    relayed: AiAgents,
+    owned: Runtime,  # noqa: F811 - the fixture
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    """29 December 2026: an attached agent whose bridge was refused is not
+    mentionable, and its mention ran silently. Said to the poster now."""
+    relayed.usable["bob"] = True
+    live, at = _held(remote, "s-carol")
+    with remote.websocket_connect("/api/v1/agents/ui?channel=web") as bob:
+        assert _hello(bob, "bob", live.uid)["t"] == "welcome"
+        events_of(
+            remote.post(
+                f"{at}/messages",
+                headers=as_("bob"),
+                json={"text": "@nexus-claude say hello"},
+            )
+        )
+        told = _said_on(bob, lambda said: "nexus-claude" in str(said["content"]))
+        assert told["said"]["content"] == relay.NOT_MENTIONABLE.format(
+            name="nexus-claude"
+        )
+    # Told, never kept; nothing handed to ai-agents.
+    assert all("names no other" not in str(m["content"]) for m in _messages(remote, at))
+    assert relayed.handed == []
+
+
 def test_ai_agents_refusing_the_whole_message_is_told_to_the_poster(
     relayed: AiAgents,
     remote: TestClient,  # noqa: F811 - the fixture

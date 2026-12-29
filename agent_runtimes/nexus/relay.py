@@ -281,6 +281,7 @@ async def _relayed(
 
     found = mentions_of(text, known, own=live.agent_uid)
     _refuse_over_the_cap(live, text, known, found, caller)
+    _refuse_unknown(live, text, known, caller)
     attached = [agent for agent in found if agent.get("reach") == "attached"]
     # A machine's own agent not deployed: ai-agents cannot reach it, it runs here.
     here = [
@@ -324,6 +325,27 @@ def _refuse_over_the_cap(
                 caller,
                 f"@{name} was not run: one message runs at most {MAX_MENTIONS} agents.",
             )
+
+
+#: Said of a name no agent the poster may mention answers to now.
+NOT_MENTIONABLE = (
+    "@{name} names no other agent you may mention here now (an attached agent "
+    "answers only while it is connected): nobody else was run for it."
+)
+
+
+def _refuse_unknown(
+    live: Any, text: str, known: List[Mentionable], caller: Any
+) -> None:
+    """Tell the poster, in a sentence each, of the names no mentionable agent answers to.
+
+    An attached agent that is not connected (its bridge refused, or gone) is
+    not mentionable: its mention is said not run, never left unanswered.
+    """
+    usable = {mention_key(agent["mention"]) for agent in known}
+    for name in named_in(text):
+        if name not in usable:
+            _tell_refused(live, caller, NOT_MENTIONABLE.format(name=name))
 
 
 def _tell_refused(live: Any, caller: Any, sentence: str) -> None:
