@@ -2108,7 +2108,7 @@ def main_callback(
             )
             raise typer.Exit(2)
     agent_resumed = ""
-    if go_on == "connect" and ":" not in resume:
+    if go_on == "connect" and resume is not None and ":" not in resume:
         # An agent's ULID alone: a new session on it, where it runs.
         named_agent = _agent_named(resume)
         resume, agent_resumed = None, named_agent.agent_uid

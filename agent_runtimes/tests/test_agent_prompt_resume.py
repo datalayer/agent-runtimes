@@ -32,7 +32,7 @@ def _row(session_uid: str, **fields: Any) -> Paused:
         "agent_uid": CLOUD_AGENT,
         "kind": "runtime-agent",
         "agent": "default",
-        "title": "A conversation",
+        "name": "A conversation",
         "where": ON_DATALAYER,
         "started_at": "2026-11-11T09:00:00+00:00",
         "agentspec_uid": "agent:assistant",

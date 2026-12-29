@@ -284,16 +284,35 @@ def test_share_names_a_ulid_by_uid_anything_else_by_handle():
     with pytest.raises(said.SessionCommandRefused):
         said.principal_named(info, "01JV1VE1T5VG22Z05F6EFBMW8G")
     with pytest.raises(said.SessionCommandRefused):
-        said.principal_named({"collaborators": [{"uid": "erin", "handle": "x"}]}, "erin")
+        said.principal_named(
+            {"collaborators": [{"uid": "erin", "handle": "x"}]}, "erin"
+        )
 
 
-def test_a_person_is_said_by_name_and_handle_a_team_or_organization_by_its_name() -> None:
+def test_a_person_is_said_by_name_and_handle_a_team_or_organization_by_its_name() -> (
+    None
+):
     from agent_runtimes.chat.session_commands import face_said
 
-    assert face_said({"uid": "U1", "handle": "ada", "name": "Ada Lovelace"}) == "Ada Lovelace (@ada)"
+    assert (
+        face_said({"uid": "U1", "handle": "ada", "name": "Ada Lovelace"})
+        == "Ada Lovelace (@ada)"
+    )
     assert face_said({"uid": "U1", "handle": "ada"}) == "@ada"
-    assert face_said({"uid": "O1", "kind": "organization", "handle": "bayart", "name": "Pharmacie Bayart"}) == "Pharmacie Bayart"
-    assert face_said({"uid": "T1", "handle": "", "name": "Elouges"}, "team") == "Elouges"
+    assert (
+        face_said(
+            {
+                "uid": "O1",
+                "kind": "organization",
+                "handle": "bayart",
+                "name": "Pharmacie Bayart",
+            }
+        )
+        == "Pharmacie Bayart"
+    )
+    assert (
+        face_said({"uid": "T1", "handle": "", "name": "Elouges"}, "team") == "Elouges"
+    )
     # Nobody knows its name: its kind and uid.
     assert face_said({"uid": "T1"}, "team") == "team T1"
     assert face_said({"uid": "U9"}) == "U9"

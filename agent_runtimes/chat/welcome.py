@@ -237,8 +237,8 @@ def session_card(row: Any, now: Any = None) -> list[tuple[str, str]]:
     """
     from agent_runtimes.agent.session_table import age
 
-    title = " ".join(str(getattr(row, "title", "") or "").split()) or "Untitled session"
-    parts: list[tuple[str, str]] = [(title, "title")]
+    name = " ".join(str(getattr(row, "name", "") or "").split()) or "Unnamed session"
+    parts: list[tuple[str, str]] = [(name, "title")]
     state = str(getattr(row, "state", "") or "")
     if state:
         parts.append((state, "state"))

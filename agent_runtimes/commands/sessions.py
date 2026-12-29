@@ -731,7 +731,9 @@ def print_whose_table(rows: List[Dict[str, Any]]) -> None:
     cells = [
         (
             row["address"],
-            "you" if row["yours"] else row.get("owner") or row["owner_uid"] or "(unsaid)",
+            "you"
+            if row["yours"]
+            else row.get("owner") or row["owner_uid"] or "(unsaid)",
             *(
                 (
                     row.get("shared_by") or row.get("shared_by_uid") or "(unsaid)",
@@ -2839,9 +2841,9 @@ def share(
             )
         )
         return
-    people = NamedPrincipals(kept.get("names") or {}, people)
+    principals_named = NamedPrincipals(kept.get("names") or {}, people)
     console.print(
-        f"Session {address.upper()} is shared with: {sharing_says(sharing, people)}.",
+        f"Session {address.upper()} is shared with: {sharing_says(sharing, principals_named)}.",
         markup=False,
         highlight=False,
     )
@@ -2849,7 +2851,7 @@ def share(
         (
             "Its person and the agent's owner say whom it is shared with, not you."
             if kept.get("may_share") is False
-            else f"It may be shared with: {collaborators_say(kept, people)}."
+            else f"It may be shared with: {collaborators_say(kept, principals_named)}."
         ),
         markup=False,
         highlight=False,

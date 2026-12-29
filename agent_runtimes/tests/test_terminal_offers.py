@@ -359,7 +359,7 @@ class TestResumedSession:
             uid="01S",
             kind="agent",
             agent="bills-reviewer",
-            title="les sociétés\nsont disponibles ?",
+            name="les sociétés\nsont disponibles ?",
             where="cloud",
             started_at=(now - timedelta(hours=4)).isoformat(),
             turns=1,

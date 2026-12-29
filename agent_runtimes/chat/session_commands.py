@@ -64,7 +64,9 @@ STANDING_WORDS = {
 
 NOT_YOURS_TO_SHARE = "Only the person who opened this session and the agent's owner say whom it is shared with."
 NOT_YOURS_TO_RENAME = "Only the person who opened this session renames it."
-SHARING_USAGE = "  /share · /share add <handle|uid> [read|write] · /share remove <handle|uid>"
+SHARING_USAGE = (
+    "  /share · /share add <handle|uid> [read|write] · /share remove <handle|uid>"
+)
 
 #: A uid: a ULID (Crockford base 32, 26 characters). Anything else said to /share is a handle.
 ULID = re.compile(r"^[0-9A-HJKMNP-TV-Z]{26}$", re.IGNORECASE)
@@ -391,9 +393,7 @@ async def rename(tux: "CliTux", argv: str = "") -> None:
             raise SessionCommandRefused(NOT_A_SESSION)
         try:
             renamed = (
-                await asyncio.to_thread(
-                    ask, tux, "PUT", f"/{uid}", json={"name": name}
-                )
+                await asyncio.to_thread(ask, tux, "PUT", f"/{uid}", json={"name": name})
             ).json()
         except (RuntimeError, OSError) as refused:
             raise SessionCommandRefused(str(refused)) from None

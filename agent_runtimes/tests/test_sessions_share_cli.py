@@ -200,7 +200,12 @@ def test_show_says_people_and_teams_by_the_names_ai_agents_gives(
     team by its name; one it does not know by uid."""
     platform["names"] = {
         "carol-uid": {"uid": "carol-uid", "handle": "carol", "name": "Carol Ann"},
-        "team-support": {"uid": "team-support", "kind": "team", "handle": "support", "name": "Support desk"},
+        "team-support": {
+            "uid": "team-support",
+            "kind": "team",
+            "handle": "support",
+            "name": "Support desk",
+        },
     }
     shown = _share("--show")
     assert shown.exit_code == 0, shown.output
@@ -470,12 +475,17 @@ def test_a_shared_session_is_reached_at_its_agents_address_not_its_owners_runtim
         ]
         # The runtime ai-agents names for the session: reached whether or not
         # the agent answers at its four addresses (deployed without --addresses).
-        answers["runtime"] = {"url": "https://r1/agent-runtimes/pool/rt-1/", "agent_id": "x"}
+        answers["runtime"] = {
+            "url": "https://r1/agent-runtimes/pool/rt-1/",
+            "agent_id": "x",
+        }
         command.reached_session(ADDRESS, token="their-token", live=True)
         assert reached["base"] == "https://r1/agent-runtimes/pool/rt-1"
         # Refused: ai-agents' sentence, never a bare 404 page.
         answers["refused"] = "No session is at that address."
-        with pytest.raises(command.SessionsRefused, match="No session is at that address."):
+        with pytest.raises(
+            command.SessionsRefused, match="No session is at that address."
+        ):
             command.reached_session(ADDRESS, token="their-token", live=True)
     finally:
         cloud_sessions.use_operator_transport(None)

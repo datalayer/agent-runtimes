@@ -236,8 +236,7 @@ def test_the_owner_never_renames_forks_or_deletes_a_collaborators_session(
     for session in (uid("own-bob"), uid("kept-carol")):
         at = f"{S()}/{session}"
         assert (
-            remote.put(at, headers=as_("ada"), json={"name": "Mine"}).status_code
-            == 404
+            remote.put(at, headers=as_("ada"), json={"name": "Mine"}).status_code == 404
         )
         assert remote.post(f"{at}/fork", headers=as_("ada"), json={}).status_code == (
             404
