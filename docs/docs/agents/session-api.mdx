@@ -253,7 +253,7 @@ it and write in it, and never rename it. A session a runtime holds (open or
 paused) is renamed there (`PUT …/sessions/{session_uid}`), which tells the
 platform; an ended one at ai-agents
 (`PATCH /api/ai-agents/v1/agents/sessions/{address}`). In a terminal,
-`/session-info` and `/session-rename <title>` do the same in a chat, and
+`/info` and `/rename <title>` do the same in a chat, and
 `agent sessions rename <address> <title>` outside one.
 
 A host says these on the `ChatSessionHeaderProvider` it hands its chats:
