@@ -1774,6 +1774,42 @@ def ls(
     print_sessions_table(listed)
 
 
+@app.command(name="info")
+def info(
+    address: str = typer.Argument(
+        ..., help="The session's address, <agent>:<session>."
+    ),
+    as_json: bool = typer.Option(
+        False, "--json", help="Print the session's information as JSON."
+    ),
+) -> None:
+    """A session's information on Datalayer, as the chat's /info draws it.
+
+    One request at ai-agents, open, paused or ended: its title, agent and
+    the account it runs as, state and what you are to it, when it was opened
+    and last active and for how long, turns, tokens and credits, its runtime,
+    and its people — its person, whom it is shared with and at what level,
+    and the agent's collaborators for whoever says its sharing.
+    """
+    from agent_runtimes.agent.cloud_sessions import CloudSessionsRefused, session_info
+    from agent_runtimes.chat.session_commands import info_panel
+
+    _quiet()
+    token = _token()
+    if not token:
+        _exit(SessionsRefused("Sign in first: `datalayer sign in`."))
+        return
+    try:
+        said = _run(session_info(token, address))
+    except CloudSessionsRefused as refused:
+        _exit(SessionsRefused(str(refused)))
+        return
+    if as_json:
+        console.print_json(json.dumps(said, default=str))
+        return
+    console.print(info_panel(said))
+
+
 @app.command(name="show")
 def show(
     address: str = typer.Argument("", help="The session's address, <agent>:<session>."),

@@ -169,6 +169,7 @@ command exits 1.
 | `agent sessions attach <code> [--server <url>]` | What the coding agent starts (stdio MCP): your own sign-in redeems the code, then the session's tools are served: `session_read`, `session_post`, `session_wait`, `session_info`. A code redeemed on this machine before renews the token instead, so a coding agent restarted with the same config goes on. |
 | `agent sessions wait [--session <address>] [--hook\|--context] [--timeout <s>]` | The next mention of the coding agent attached on this machine, from its bridge, the moment it comes: as JSON; `--hook` prints it for Claude Code and exits 2, which wakes Claude; `--context` prints every mention held, at once, for Codex's next prompt. |
 | `agent sessions who <address> [--agent <uid\|name>] [--json]` | Who is connected to a session now, and from where: each person once, the agent's owner first, their role (*Owner* or *Collaborator*), the channels they are connected from (`web`, `cli`, `vscode`, `slack`, `discord`, `whatsapp`, `api`…) and since when — `🦉 @eric · Owner · cli, web · 12m` (led by their profile's emoji, else 👤). Read on the runtime that runs it (`GET …/sessions/{s}/presence`) by whoever reads the session; a session no runtime runs has nobody connected. `--json`: `{address, held, connected, people}`, each person `{uid, name, handle, emoji, role, channels, places, since, last_seen, connections}`. |
+| `agent sessions info <address> [--json]` | The chat's `/info` out of a chat, in one request at ai-agents, open, paused or ended: title, agent and the account it runs as, state and what you are to it, opened, last active and duration, turns, tokens and credits, its runtime and image, and its people (its person, whom it is shared with and at what level, and the agent's collaborators for whoever says its sharing). |
 | `agent sessions show <address> [--cloud] [--json]` | What a session is: its address, locality, title, state, agent, scope, turns, usage, where it runs, when it opened and was last active; its harness row when it has one. `--cloud` says the address is Datalayer's, whatever this machine holds under the same agent ULID. A session paused on a runtime that runs is read there. One paused on Datalayer with no runtime running it is shown as Datalayer keeps it, with a `resume` line naming the command that resumes its runtime when that runtime is yours; reading it starts nothing. |
 | `agent sessions new <agent> [--title <t>]` | A new session of an agent — an agentspec id or an agent's ULID — in this machine's files (nothing runs until `agent --resume <address>`), or on the runtime `--server` names. |
 | `agent sessions rename <address> <title>` | Its title, at most 200 characters; `''` takes it back. |
@@ -355,6 +356,28 @@ Mention 3f2c…: answered.
 
 The invite is the same as for Codex in a terminal (`--client codex`). In
 drive mode the bridge serves no MCP and no `agent sessions wait`.
+
+### Claude Code answers on its own: `--drive claude-code`
+
+The same with Claude Code, invited with `--client claude-code`, in a
+terminal signed in to Datalayer and to Claude Code:
+
+```text
+$ agent sessions attach dlai_… --drive claude-code
+Attached as Claude Code to session …, until 2027-01-02T18:00:00+00:00: it reads the whole session and posts in it.
+Claude Code answers each mention in /home/ann/project (read-only), one at a time. Ctrl-C detaches.
+```
+
+- Each mention runs `claude -p --output-format json --permission-mode
+  default --strict-mcp-config`, the prompt on its standard input; the next
+  ones add `--resume <session id>`, kept in
+  `~/.datalayer/agent-runtimes/attached/<session>.claude-code.json`. Its
+  result is posted as the answer to the mention.
+- `read-only` (unsaid) asks nothing, so a tool that needs your approval is
+  refused: Claude Code reads and answers. `--codex-sandbox workspace-write`
+  runs it with `acceptEdits`. None of your MCP servers is loaded.
+- Deadline, one run at a time and the environment without Datalayer
+  variables are as for Codex; its inference is on your own Anthropic plan.
 
 ### Copilot in VS Code
 
