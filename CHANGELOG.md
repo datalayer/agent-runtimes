@@ -7,6 +7,11 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.18
+
+- Portable hosts: an allowance's scope is one channel or any channel (`scopeOf`, `usableAllowances(allowances)`); a channel bound to an agent wins over the any-channel agent, a channel turned off answers nobody, and an agent not shipped to a channel is refused there (`not-shipped-here`, which replaces `direct-only`). `HostInstallation.anywhere` names the any-channel agent; `directOnly` is gone.
+- Live stages: each message over A2A carries its payload, the request sent and the task or message answered, bounded and redacted; the stage's message dialog shows it folded, printed when opened, with a copy button.
+
 ## 1.14.9
 
 - `agent` draws what a tool shows, under the tool's line, as the web chat draws its card: the invoices of `odoo_accounting_show_invoices` (and `show_invoices`) as a table, the overdue ones first, with the totals summed in the terminal per currency (still due, overdue, drafts to approve); any other `show_*` card and any Reactor UI display as a panel of its fields, its lists of rows as tables; one with nothing in it says so (`agent_runtimes.displays.tool_displays`). Until now the tool's line ended `✓` with nothing after it, and the agent, told the person sees a card, pointed at a card the terminal never drew. Fixed with it: the AG-UI client read a tool's result from a `result` field the stream does not have; it reads `content` (`AGUIEvent.tool_result`).
