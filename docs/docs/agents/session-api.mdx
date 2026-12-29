@@ -220,6 +220,46 @@ A runtime that holds no proof of its deployment says so in one warning and
 tells nothing: no other credential stands in for it. A runtime on your
 machine tells the platform nothing.
 
+## A session's information and its title
+
+In the chat, the session's part of the title bar is its **title**, who it is
+for (its people, lit while they are in it) and an **(i)**. The (i) opens the
+session's information, read in one call each time it opens
+(`GET /api/ai-agents/v1/agents/sessions/{address}/info`):
+
+- its title, state and address (copied with one click), and what you are to
+  it — you opened it, you own its agent, or it is shared with you to read or
+  to read and write;
+- its agent, and the account the agent runs as;
+- who opened it, when, when it was last active (or ended), and how long it
+  has lasted;
+- its turns, the tokens it used — input, output and reasoning, as one bar,
+  with the total, the model requests and the tool calls — and its credits
+  when they are known;
+- the runtime it runs on, its environment and image;
+- its people: its person, whoever it is shared with and at what level, the
+  agent's collaborators (for whoever may share it), and the agents taking
+  part, those in it now lit.
+
+Anybody who may read the session reads its information; anybody else is
+answered as if no session were there.
+
+**Renaming.** Only the person who opened a session renames it: they click
+its title (or the pencil beside it), type, and **Enter** saves — **Esc**
+keeps the title. At most 200 characters; an empty title takes it back. The
+new title shows at once and is taken back, with the reason, if the rename
+is refused. The agent's owner and the people a session is shared with join
+it and write in it, and never rename it. A session a runtime holds (open or
+paused) is renamed there (`PUT …/sessions/{session_uid}`), which tells the
+platform; an ended one at ai-agents
+(`PATCH /api/ai-agents/v1/agents/sessions/{address}`). In a terminal,
+`/session-info` and `/session-rename <title>` do the same in a chat, and
+`agent sessions rename <address> <title>` outside one.
+
+A host says these on the `ChatSessionHeaderProvider` it hands its chats:
+`address`, `title`, `rename` (to the session's person only) and `loadInfo`
+(`endedSessionsClient(…).info(address)`); the chat draws `SessionHeaderBar`.
+
 ## From a native app
 
 `@datalayer/agent-runtimes/lib/portable` is what a client with no DOM —
@@ -228,7 +268,8 @@ agentUid, getAccessToken, fetch })` (start, message, settings change,
 resume, stop, list, `info`, rename, fork, `exportConversation`,
 `importConversation`, `remove` — the delete that answers the export —,
 `describe`, `messages`), `endedSessionsClient` (the ended sessions the
-platform keeps, and a kept conversation by its address), `agentRunClient`,
+platform keeps, a kept conversation by its address, a session's `info` and
+the `rename` of an ended one), `agentRunClient`,
 `readRunStream`, `reduceConversation`, `openThread`, `messagesOfThread` and
 `messagesOfExport` (an export drawn as a transcript); the addresses with
 `addressOf`, `parseAddress` and `sessionsPathOf`. A native client answers
@@ -253,7 +294,8 @@ with the pane beside its chat. The `SessionsMixin` of `lib/client` offers
 the same verbs on a DatalayerClient (`agentSessions(runtimeUrl, agentUid)`,
 `listAgentSessions`, `openAgentSession`, `renameAgentSession`,
 `forkAgentSession`, `deleteAgentSession`, `exportAgentConversation`,
-`importAgentConversation`, `listEndedAgentSessions`, `readKeptConversation`).
+`importAgentConversation`, `listEndedAgentSessions`, `readKeptConversation`,
+`getSessionInfo`, `renameEndedSession`).
 
 ## What is verified
 

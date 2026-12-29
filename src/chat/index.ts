@@ -75,8 +75,21 @@ export {
   sessionCollaboratorsOf,
   useChatSessionHeader,
   type ChatSessionHeader,
+  SessionHeaderBar,
   type SessionMember,
 } from './base/SessionCollaborators';
+// A session's information from the title bar's (i), and its title renamed in place.
+export {
+  SESSION_INFO_WORDS,
+  SessionInfoButton,
+  SessionInfoPanel,
+  TokenMeter,
+} from './base/SessionInfo';
+export {
+  SessionTitleEditor,
+  TITLE_EDITOR_WORDS,
+  titleKeyAction,
+} from './base/SessionTitleEditor';
 // A conversation run as an anonymous visitor (`runAsAnonymous`, `maxTurns`).
 export { ANONYMOUS_WORDS, type ChatAnonymous } from './anonymous/anonymousMode';
 export {

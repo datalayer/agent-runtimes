@@ -164,10 +164,7 @@ import type { ToolbarItem } from '@datalayer/primer-addons';
 import { EphemeralSurfaceControl } from '../EphemeralSurfaceControl';
 import { ChatMessageList } from '../messages/ChatMessageList';
 import { SessionPresenceStrip } from './SessionPresenceStrip';
-import {
-  SessionCollaborators,
-  useChatSessionHeader,
-} from './SessionCollaborators';
+import { SessionHeaderBar, useChatSessionHeader } from './SessionCollaborators';
 import {
   uiSocketWithChannel,
   WEB_CHANNEL,
@@ -5661,11 +5658,10 @@ function ChatBaseInner({
           type: 'custom' as const,
           pinned: true,
           render: () => (
-            <SessionCollaborators
-              members={sessionHeader.members}
+            <SessionHeaderBar
+              header={sessionHeader}
               present={presentPeople}
               agents={sessionAgents}
-              loading={sessionHeader.loading}
             />
           ),
         },

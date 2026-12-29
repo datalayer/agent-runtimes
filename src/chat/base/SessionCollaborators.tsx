@@ -43,6 +43,9 @@ import {
 import { agentSaidBy, runsAsSaid } from '../../portable/authors';
 import { isWorkingAgent } from '../presence/agentWorking';
 import type { MessageAuthor } from '../../types/messages';
+import type { SessionInfo } from '../../portable/sessionInfo';
+import { SessionInfoButton } from './SessionInfo';
+import { SessionTitleEditor } from './SessionTitleEditor';
 import {
   channelSaid,
   presentNameOf,
@@ -75,6 +78,17 @@ export type ChatSessionHeader = {
    * posted here came from; unsaid, an agent's message names no link.
    */
   openAgentSession?: (address: string) => void;
+  /** Its address (`<AGENT>:<SESSION>`): with `loadInfo`, the (i) of its information. */
+  address?: string;
+  /** Its title, drawn first on the bar; unsaid, no title is drawn. */
+  title?: string;
+  /**
+   * Renames it, said only to its person (`you.may_rename`): its title is
+   * then edited in place. Throws the refusal's sentence.
+   */
+  rename?: (title: string) => Promise<void>;
+  /** Reads its information in one call (ai-agents' `…/sessions/{address}/info`). */
+  loadInfo?: () => Promise<SessionInfo>;
 };
 
 /**
@@ -201,6 +215,51 @@ export function SessionCollaborators({
         size={20}
         aria-label="Who this session is for"
       />
+    </span>
+  );
+}
+
+/**
+ * The session's part of the chat's title bar: its title (renamed in place by
+ * its person), who it is for, and the (i) of its information — each drawn
+ * only when the host says it.
+ */
+export function SessionHeaderBar({
+  header,
+  present,
+  agents,
+}: {
+  header: ChatSessionHeader;
+  present: readonly PresentPerson[];
+  agents?: readonly SessionAgent[];
+}): JSX.Element {
+  return (
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 8,
+        minWidth: 0,
+      }}
+      data-session-header-bar=""
+    >
+      {header.title !== undefined ? (
+        <SessionTitleEditor title={header.title} rename={header.rename} />
+      ) : null}
+      <SessionCollaborators
+        members={header.members}
+        present={present}
+        agents={agents}
+        loading={header.loading}
+      />
+      {header.address && header.loadInfo ? (
+        <SessionInfoButton
+          address={header.address}
+          load={header.loadInfo}
+          present={present}
+          agents={agents}
+        />
+      ) : null}
     </span>
   );
 }

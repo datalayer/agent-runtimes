@@ -29,6 +29,7 @@ import {
   type SessionStart,
   type StreamOptions,
 } from '../portable/sessions';
+import type { SessionInfo } from '../portable/sessionInfo';
 
 /** Sessions mixin providing an agent's sessions and the platform's ended ones. */
 export function SessionsMixin<TBase extends Constructor>(Base: TBase) {
@@ -168,6 +169,16 @@ export function SessionsMixin<TBase extends Constructor>(Base: TBase) {
       address: string,
     ): Promise<ConversationExport & { kind: 'paused' | 'ended' }> {
       return this.endedAgentSessions().conversation(address);
+    }
+
+    /** A session's information in one read: timing, tokens, runtime, who it is shared with. */
+    async getSessionInfo(address: string): Promise<SessionInfo> {
+      return this.endedAgentSessions().info(address);
+    }
+
+    /** Rename an ended session, its person's alone; a live one is renamed on its runtime. */
+    async renameEndedSession(address: string, title: string): Promise<string> {
+      return this.endedAgentSessions().rename(address, title);
     }
   };
 }

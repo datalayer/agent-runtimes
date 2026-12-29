@@ -367,4 +367,26 @@ export {
   type StreamOptions,
 } from './sessions';
 
+// A session's information in one read, and how its title is changed.
+export {
+  checkedTitle,
+  creditsSaid,
+  durationSaid,
+  faceSaid,
+  levelSaid,
+  renameWayOf,
+  SESSION_TITLE_LIMIT,
+  sessionInfoOf,
+  sessionPeopleOf,
+  standingSaid,
+  tokensSaid,
+  type SessionFace,
+  type SessionInfo,
+  type SessionPerson,
+  type SessionPrincipal,
+  type SessionRuntime,
+  type SessionStanding,
+  type SessionUsage,
+} from './sessionInfo';
+
 export type { ChatMessage } from '../types/messages';

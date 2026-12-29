@@ -29,6 +29,7 @@ import { readRunStream, type AgUiEvent } from './agui';
 import { agUiRefusal, refusalBody } from './agUiRefusal';
 import { messagesOfExport, messagesOfThread } from './thread';
 import { sessionRowOf, type SessionRow } from './activity';
+import { checkedTitle, sessionInfoOf, type SessionInfo } from './sessionInfo';
 import {
   agentPresenceOf,
   sessionPresenceOf,
@@ -778,6 +779,32 @@ export function endedSessionsClient(options: EndedSessionsClientOptions) {
         );
       }
       return { ...conversationExportOf(body), kind };
+    },
+    /**
+     * A session's information in one read (`GET …/sessions/{address}/info`),
+     * for anybody who may read it: its person, the agent's owner, somebody it
+     * is shared with.
+     */
+    info: async (address: string): Promise<SessionInfo> => {
+      const parsed = parseAddress(address);
+      return sessionInfoOf(
+        await json(
+          `${AI_AGENTS_SESSIONS_PATH}/${encodeURIComponent(`${parsed.agentUid}:${parsed.sessionUid}`)}/info`,
+        ),
+      );
+    },
+    /**
+     * Rename an ended session (`PATCH …/sessions/{address}`), its person's
+     * alone: one a runtime holds is renamed there (`AgentSessionsClient.rename`).
+     */
+    rename: async (address: string, title: string): Promise<string> => {
+      const parsed = parseAddress(address);
+      const body = await json(
+        `${AI_AGENTS_SESSIONS_PATH}/${encodeURIComponent(`${parsed.agentUid}:${parsed.sessionUid}`)}`,
+        'PATCH',
+        { title: checkedTitle(title) },
+      );
+      return said(body.title);
     },
     /** A kept conversation as a person reads it. */
     transcript: async (address: string): Promise<ChatMessage[]> =>
