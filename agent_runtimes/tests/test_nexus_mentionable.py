@@ -165,6 +165,44 @@ def test_ai_agents_is_asked_once_with_the_posters_own_token(
     assert ai_agents.asked[-1] == (Live.address, "bob")
 
 
+def test_an_invited_coding_agent_is_never_offered_and_is_said_invited_from_the_same_answer(
+    ai_agents: AiAgents,
+) -> None:
+    """ai-agents lists a coding agent invited into S (``reach: invited``): never
+    offered to mention, read for the relay from the answer already read, and
+    left out once the session's ledger holds it reached."""
+    import time as clock
+
+    from agent_runtimes.nexus.mentionable import invited_for
+    from agent_runtimes.sessions import attached
+
+    renamed = "01JNEXUSC1AUDE000000000000"
+    ai_agents.rows.append(
+        {**_row(renamed, "Nexus Claude", "ada", False), "mention": "@nexus-claude", "reach": "invited"}  # type: ignore[typeddict-item]
+    )
+    assert "@nexus-claude" not in [row["mention"] for row in _for(_person("ada"))]
+
+    def invited() -> List[str]:
+        async def asked() -> List[str]:
+            set_request_user_jwt("ada")
+            return [row["mention"] for row in await invited_for(Live(), _person("ada"))]
+
+        return asyncio.run(asked())
+
+    assert invited() == ["@nexus-claude"]
+    assert len(ai_agents.asked) == 1
+    attached.LEDGER[Live.uid] = {
+        renamed: attached._Attached(  # type: ignore[arg-type]
+            author={"uid": renamed, "name": "Nexus Claude", "emoji": "", "runs_as": {"handle": "ada"}},
+            expires_at=clock.time() + 600,
+        )
+    }
+    try:
+        assert invited() == []
+    finally:
+        attached.forget(Live.uid)
+
+
 def test_s_own_agent_is_never_offered(ai_agents: AiAgents) -> None:
     """Drop S's own agent, should ai-agents name it."""
     ai_agents.rows.append(_row(OWN, "Notes", "ada", True))

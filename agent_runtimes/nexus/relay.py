@@ -134,7 +134,13 @@ def use(**hooks: Any) -> None:
         ``hand_off`` (``(address, body, bearer) -> AsyncIterator[dict]``:
         ai-agents' events); ``None`` takes one back.
     """
-    known = {"mentionable_for", "tell_working", "deliver_attached", "hand_off"}
+    known = {
+        "mentionable_for",
+        "invited_for",
+        "tell_working",
+        "deliver_attached",
+        "hand_off",
+    }
     for name, hook in hooks.items():
         if name not in known:
             raise TypeError(f"The relay calls no {name!r}.")
@@ -199,6 +205,22 @@ def _mentionable_for() -> Any:
     from .mentionable import mentionable_for
 
     return mentionable_for
+
+
+def _invited_for() -> Any:
+    """Who is invited into S and not connected (`mentionable.invited_for`), or the test's stand-in."""
+    hook = _HOOKS.get("invited_for")
+    if hook is not None:
+        return hook
+    if "mentionable_for" in _HOOKS:
+        # Who may be named stands in: ai-agents' answer was not read, nobody is invited.
+        async def nobody(live: Any, caller: Any) -> List[Mentionable]:
+            return []
+
+        return nobody
+    from .mentionable import invited_for
+
+    return invited_for
 
 
 def _tell_working(live: Any, working: Optional[AgentWorking], *, uid: str = "") -> None:
@@ -281,7 +303,12 @@ async def _relayed(
 
     found = mentions_of(text, known, own=live.agent_uid)
     _refuse_over_the_cap(live, text, known, found, caller)
-    _refuse_unknown(live, text, known, caller)
+    try:
+        # The rows of the same answer, held: nothing more is asked.
+        invited = list(await _invited_for()(live, caller))
+    except Exception:  # noqa: BLE001 - only a sentence rides on it
+        invited = []
+    _refuse_unknown(live, text, known, caller, invited)
     attached = [agent for agent in found if agent.get("reach") == "attached"]
     # A machine's own agent not deployed: ai-agents cannot reach it, it runs here.
     here = [
@@ -349,14 +376,20 @@ def _own_mentions(live: Any) -> Set[str]:
 
 
 def _refuse_unknown(
-    live: Any, text: str, known: List[Mentionable], caller: Any
+    live: Any,
+    text: str,
+    known: List[Mentionable],
+    caller: Any,
+    invited: Optional[List[Mentionable]] = None,
 ) -> None:
     """Tell the poster of the attached agents they name that do not answer now.
 
     Only a name an attached agent is known by (`attached.offline_mentions`:
-    one of S's that left or was refused, or a coding client's name) is said
-    not run; S's own agent and a plain ``@word`` are left alone. Read from
-    memory, after the one read of who may be named.
+    one of S's that left or was refused, or a coding client's name), or that
+    ai-agents lists as invited into S and not connected here (``invited``,
+    renamed by its sponsor, its bridge refused before it ever connected), is
+    said not run; S's own agent and a plain ``@word`` are left alone. Read
+    from memory and from the one read of who may be named.
     """
     from ..sessions.attached import offline_mentions
 
@@ -364,7 +397,10 @@ def _refuse_unknown(
     unknown = [name for name in named_in(text) if name not in usable]
     if not unknown:
         return
-    meant = offline_mentions(live) - _own_mentions(live)
+    meant = (
+        offline_mentions(live)
+        | {mention_key(agent["mention"]) for agent in invited or []}
+    ) - _own_mentions(live)
     for name in unknown:
         if name in meant:
             _tell_refused(live, caller, NOT_CONNECTED.format(name=name))

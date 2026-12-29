@@ -37,6 +37,7 @@ __all__ = [
     "bearer_of",
     "forget",
     "mention_of",
+    "invited_for",
     "mentionable_for",
     "use_lister",
 ]
@@ -193,6 +194,48 @@ async def _listed(live: Any, caller: Any) -> List[Mentionable]:
     return list(rows)
 
 
+#: How ai-agents marks a coding agent invited into the session (``reach``): never
+#: run, only told not connected when it does not answer here (`invited_for`).
+INVITED = "invited"
+
+
+async def invited_for(live: Any, caller: Any) -> List[Mentionable]:
+    """
+    The coding agents invited into a session that are not connected to it now.
+
+    Read from the answer `mentionable_for` read (ai-agents' rows marked
+    ``reach: "invited"``, held `LISTED_SECONDS`): nothing more is asked. One
+    whose agent the session's ledger holds reached is left out: it answers.
+
+    Parameters
+    ----------
+    live : LiveSession
+        The session.
+    caller : Caller
+        Who posted.
+
+    Returns
+    -------
+    list of Mentionable
+        ai-agents' rows, as it said them.
+    """
+    from agent_runtimes.sessions.attached import LEDGER
+
+    if getattr(caller, "kind", "") not in ("person", "local"):
+        return []
+    reached = {
+        uid.upper()
+        for uid, entry in LEDGER.get(str(live.uid), {}).items()
+        if entry.reached()
+    }
+    return [
+        row
+        for row in await _listed(live, caller)
+        if row.get("reach") == INVITED
+        and str(row.get("agent_uid") or "").upper() not in reached
+    ]
+
+
 async def mentionable_for(live: Any, caller: Any) -> List[Mentionable]:
     """
     The agents a caller may mention in a held session (`MentionableFor`).
@@ -221,7 +264,9 @@ async def mentionable_for(live: Any, caller: Any) -> List[Mentionable]:
     from agent_runtimes.nexus.here import agents_here
 
     said = [
-        row for row in await _listed(live, caller) if row["agent_uid"] != live.agent_uid
+        row
+        for row in await _listed(live, caller)
+        if row["agent_uid"] != live.agent_uid and row.get("reach") != INVITED
     ]
     taken: Set[str] = {row["mention"] for row in said}
     listed = {str(row["agent_uid"]).upper() for row in said}
