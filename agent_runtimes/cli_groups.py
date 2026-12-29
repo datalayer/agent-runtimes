@@ -22,17 +22,22 @@ it with, so that:
 lines, every group of `COMMAND_GROUPS`.
 
 This module imports neither the reactor nor any command: it is read at the
-start of every `agent`.
+start of every `agent`. Nor Click: Typer drives Click's classes up to 0.2x and
+its own copy of them (`typer._click`) after, so every class here is Typer's
+(`TyperCommand`, `TyperGroup`) and nothing is tested against Click's.
 """
 
 from __future__ import annotations
 
 import inspect
 from importlib import import_module
-from typing import Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
-import click
-from typer.core import TyperGroup
+from typer.core import TyperCommand, TyperGroup
+
+if TYPE_CHECKING:
+    # For the annotations only: the classes are Typer's copy of them from 0.29.
+    import click
 
 #: Each lazy name of `agent`: the module that holds it, the attribute (`app`,
 #: a group's Typer; else a command's function, registered under the name) and
@@ -225,7 +230,7 @@ def built(name: str, group: Optional[TyperGroup] = None) -> click.Command:
         holder.command(name)(target)
     command = typer.main.get_group(holder).commands.get(name)
     if command is None:
-        raise click.ClickException(f"{module} holds no command {name}.")
+        raise LookupError(f"{module} holds no command {name}.")
     return command
 
 
@@ -286,14 +291,14 @@ class LazyGroups(TyperGroup):
             return command
         if cmd_name in LAZY:
             # Listed, not run: its name and its line, nothing imported.
-            return click.Command(cmd_name, help=LAZY[cmd_name][2])
+            return TyperCommand(cmd_name, help=LAZY[cmd_name][2])
         self._plugins()
         return self.commands.get(cmd_name)
 
     def resolve_command(
         self, ctx: click.Context, args: List[str]
     ) -> Tuple[Optional[str], Optional[click.Command], List[str]]:
-        name = click.utils.make_str(args[0]) if args else ""
+        name = str(args[0]) if args else ""
         if name in LAZY:
             self.load(name)
         elif name and name not in self.commands:
@@ -302,5 +307,5 @@ class LazyGroups(TyperGroup):
                 # Refused as Click refuses it, with Typer's suggestions over
                 # every name: the lazy ones stand in for themselves.
                 for other, (_, _, line) in LAZY.items():
-                    self.commands.setdefault(other, click.Command(other, help=line))
+                    self.commands.setdefault(other, TyperCommand(other, help=line))
         return super().resolve_command(ctx, args)

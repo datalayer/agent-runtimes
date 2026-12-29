@@ -12,8 +12,7 @@ from __future__ import annotations
 import subprocess
 import sys
 
-import click
-import typer.main
+from typer.core import TyperGroup
 from typer.testing import CliRunner
 
 from agent_runtimes.cli_groups import COMMAND_GROUPS, LAZY, built, listed_line
@@ -25,7 +24,9 @@ def test_each_lazy_name_is_its_module_s_command_with_the_line_listed() -> None:
         command = built(name)
         assert command.name == name, (name, module)
         assert listed_line(command) == line, name
-        assert isinstance(command, click.Group) == (attribute == "app"), name
+        # Typer's group, whichever Click it drives: Click's own up to 0.2x, its
+        # copy (`typer._click`) after.
+        assert isinstance(command, TyperGroup) == (attribute == "app"), name
 
 
 def test_the_datalayer_plugin_carries_the_same_groups() -> None:
@@ -78,13 +79,25 @@ def test_a_group_run_imports_no_other_group() -> None:
 
 
 def test_completion_reaches_a_lazy_group() -> None:
-    """Completion lists the lazy names and completes within one."""
-    from click.shell_completion import BashComplete
-
+    """Completion lists the lazy names and completes within one, as bash asks it."""
     from agent_runtimes.__main__ import app
 
-    complete = BashComplete(typer.main.get_command(app), {}, "agent", "_X")
-    assert [one.value for one in complete.get_completions([], "sess")] == ["sessions"]
-    assert "attach" in [
-        one.value for one in complete.get_completions(["sessions"], "att")
-    ]
+    runner = CliRunner()
+
+    def completed(line: str) -> list[str]:
+        words = line.split(" ")
+        ran = runner.invoke(
+            app,
+            [],
+            prog_name="agent",
+            env={
+                "_AGENT_COMPLETE": "complete_bash",
+                "COMP_WORDS": line,
+                "COMP_CWORD": str(len(words) - 1),
+            },
+        )
+        assert ran.exit_code == 0, ran.output
+        return ran.output.split()
+
+    assert completed("agent sess") == ["sessions"]
+    assert "attach" in completed("agent sessions att")

@@ -217,7 +217,7 @@ async def invited_for(live: Any, caller: Any) -> List[Mentionable]:
     Returns
     -------
     list of Mentionable
-        ai-agents' rows, as it said them.
+        The rows of ai-agents, as it said them.
     """
     from agent_runtimes.sessions.attached import LEDGER
 

@@ -435,8 +435,15 @@ def test_only_an_attached_agents_name_is_told_not_run(
     # lists it invited in the answer read already, and it is said not run.
     told.clear()
     invited: List[Mentionable] = [
-        {"agent_uid": "01C", "name": "Review Codex", "mention": "@review-codex", "emoji": "",
-         "runs_as": {"kind": "user", "handle": "eric"}, "same_account": False, "reach": "invited"}  # type: ignore[typeddict-item]
+        {
+            "agent_uid": "01C",
+            "name": "Review Codex",
+            "mention": "@review-codex",
+            "emoji": "",
+            "runs_as": {"kind": "user", "handle": "eric"},
+            "same_account": False,
+            "reach": "invited",
+        }  # type: ignore[typeddict-item]
     ]
     relay._refuse_unknown(live, "@review-codex @ana hi", known, None, invited)
     assert told == [relay.NOT_CONNECTED.format(name="review-codex")]
