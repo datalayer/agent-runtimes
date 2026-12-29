@@ -197,6 +197,13 @@ export function withUiOp<T extends WithDisplays>(items: T[], op: UiOp): T[] {
 export const SAID_KEY = 'said';
 
 /**
+ * The key of a `meta` op's body that names the one reader it is told to
+ * (`<kind>:<uid>`, the runtime's `nexus.relay.ONLY_FOR`): a mention refused,
+ * told to its poster alone.
+ */
+export const ONLY_FOR_KEY = 'only_for';
+
+/**
  * A message a turn of the session added, as the runtime tells everybody
  * connected to it once the turn ended (`meta` op `{said, by}`): the person's
  * message with its author, or the agent's answer. `by` is the uid of who
@@ -210,6 +217,12 @@ export interface SaidMessage {
   /** Who wrote a person's message; `null` for none (and on an answer). */
   author: MessageAuthor | null;
   by: string;
+  /**
+   * The one reader it is told to (`<kind>:<uid>`): a mention refused, told
+   * to its poster alone. Said by the runtime, never part of the poster's
+   * own run, so it is drawn for them.
+   */
+  onlyFor?: string;
 }
 
 /**
@@ -225,6 +238,7 @@ export function saidOf(op: UiOp): SaidMessage | null {
   }
   const said = op.body[SAID_KEY];
   const by = op.body.by;
+  const onlyFor = op.body[ONLY_FOR_KEY];
   const { id, role, content, author } =
     said && typeof said === 'object' && !Array.isArray(said)
       ? (said as Record<string, unknown>)
@@ -235,7 +249,8 @@ export function saidOf(op: UiOp): SaidMessage | null {
     id !== op.id ||
     (role !== 'user' && role !== 'assistant') ||
     typeof content !== 'string' ||
-    typeof by !== 'string'
+    typeof by !== 'string' ||
+    (onlyFor !== undefined && onlyFor !== null && typeof onlyFor !== 'string')
   ) {
     throw new Error(
       `A meta op says ${JSON.stringify(op.body)}: not a message said`,
@@ -247,7 +262,20 @@ export function saidOf(op: UiOp): SaidMessage | null {
     text: content,
     author: role === 'user' ? messageAuthorOf(author) : null,
     by,
+    ...(onlyFor ? { onlyFor } : {}),
   };
+}
+
+/**
+ * Whether a message said on the ui socket came on the viewer's own run
+ * already, and is not drawn again: posted by them (`by`), not an agent's
+ * answer to a mention (nobody's own run), and not told to them alone
+ * (`onlyFor`: a mention refused, said by the runtime, never on their run).
+ */
+export function saidOnOwnRun(said: SaidMessage, viewerUid: string): boolean {
+  return (
+    !said.onlyFor && said.author?.kind !== 'agent' && said.by === viewerUid
+  );
 }
 
 /**

@@ -252,6 +252,7 @@ import {
   displayPressOf,
   placeable,
   routeUiOp,
+  saidOnOwnRun,
   withPress,
   withUiOp,
 } from './uiOps';
@@ -2667,11 +2668,10 @@ function ChatBaseInner({
          * it) is not drawn twice.
          */
         const said = routed.said;
-        // An agent's answer to a mention is nobody's own run: drawn for all.
-        if (
-          said.author?.kind !== 'agent' &&
-          said.by === (viewerAuthorRef.current?.uid ?? '')
-        ) {
+        // An agent's answer to a mention is nobody's own run: drawn for all;
+        // so is a refusal told to the poster alone (`onlyFor`), which says
+        // why their mention ran nobody.
+        if (saidOnOwnRun(said, viewerAuthorRef.current?.uid ?? '')) {
           return;
         }
         if (conversationRef.current.items.some(item => item.id === said.id)) {

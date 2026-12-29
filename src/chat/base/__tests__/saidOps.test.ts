@@ -12,7 +12,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { emptyUiModel, type UiOp } from '@datalayer/reactor/ui';
-import { routeUiOp, saidOf } from '../uiOps';
+import { routeUiOp, saidOf, saidOnOwnRun } from '../uiOps';
 
 const ADA = {
   kind: 'person',
@@ -115,6 +115,70 @@ describe('a message said on the ui socket', () => {
         scope: 'S1',
         id: 'u2',
         body: { said: { id: 'u2', role: 'user', content: 'x' } },
+      } as UiOp),
+    ).toThrow(/not a message said/);
+  });
+});
+
+describe('a mention refused, told to its poster alone', () => {
+  const refusal: UiOp = {
+    v: 1,
+    op: 'meta',
+    scope: 'S1',
+    id: 'r1',
+    body: {
+      said: {
+        id: 'r1',
+        role: 'assistant',
+        content: '@researcher was not run: you may not run it.',
+      },
+      // The poster's uid, with no agent author: what a turn of their own says.
+      by: 'ada',
+      only_for: 'user:ada',
+    },
+  } as UiOp;
+
+  it('keeps who it is told to', () => {
+    expect(saidOf(refusal)).toEqual({
+      id: 'r1',
+      role: 'assistant',
+      text: '@researcher was not run: you may not run it.',
+      author: null,
+      by: 'ada',
+      onlyFor: 'user:ada',
+    });
+  });
+
+  it('is drawn for its poster, never taken for their own run', () => {
+    expect(saidOnOwnRun(saidOf(refusal)!, 'ada')).toBe(false);
+  });
+
+  it('leaves a turn of the viewer’s own undrawn, and draws the others', () => {
+    const own = saidOf(
+      said('u2', { role: 'user', content: 'Hi', author: ADA }),
+    )!;
+    expect(saidOnOwnRun(own, 'ada')).toBe(true);
+    expect(saidOnOwnRun(own, 'bob')).toBe(false);
+    const answer = saidOf(
+      said('a3', {
+        role: 'assistant',
+        content: 'Done',
+      }),
+    )!;
+    expect(saidOnOwnRun(answer, 'ada')).toBe(true);
+    expect(
+      saidOnOwnRun(
+        { ...own, author: { ...ADA, kind: 'agent' } } as never,
+        'ada',
+      ),
+    ).toBe(false);
+  });
+
+  it('throws for a reader that is not a string', () => {
+    expect(() =>
+      saidOf({
+        ...refusal,
+        body: { ...(refusal.body as object), only_for: 7 },
       } as UiOp),
     ).toThrow(/not a message said/);
   });
