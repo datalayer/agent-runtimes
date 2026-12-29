@@ -194,7 +194,7 @@ a2a = [
     # card's output modes and hands the worker the modes a request accepts
     # (`accepted_output_modes`), which output formats rest on. The ceiling stays:
     # a fasta2a minor release may change its API, so move it with the call sites.
-    "fasta2a>=2.1.1,<2.2",
+    "fasta2a>=2.1.4,<2.2",
 ]
 # The ACP client the orchestration adapter speaks, and the route serves. The
 # durable worker runs both adapters, so it is `agent-runtimes[a2a,acp]` that
