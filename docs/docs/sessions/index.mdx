@@ -225,25 +225,27 @@ it as an ended conversation; the person is answered what the Operator
 answered.
 
 What the Operator keeps is in Solr's `sessions` collection, one document per
-session, its id the session's address `<AGENT_ULID>:<SESSION_ULID>`:
+session (`session_conversation`), found by the session's ULID; its address
+`<AGENT_ULID>:<SESSION_ULID>` is said from the agent's and the session's
+ULIDs, and stored nowhere. Its state is one of:
 
-- `paused_conversation`: written as the runtime pauses, read back and deleted
+- `paused`: written as the runtime pauses, read back and deleted
   as it resumes. A runtime paused more than
   `DATALAYER_PAUSED_CONVERSATIONS_KEEP_DAYS` (90 days) is ended by the
   Operator, its conversations kept as ended conversations.
-- `ended_conversation`: written as the session ends; readable, never resumed;
+- `ended`: written as the session ends (a paused one is rewritten in place); readable, never resumed;
   deleted with the session or after `DATALAYER_ENDED_CONVERSATIONS_KEEP_DAYS`
   (30 days).
 
 Every stop of an agent's runtime is a pause: `agent runtimes
 pause`, the reservation running out, idleness and spent credits all export
-its conversations as `paused_conversation`, and its resume gives every session
+its conversations as paused ones, and its resume gives every session
 back as it was — one paused on its own before the runtime's pause stays
 paused. A session's own pause (`agent sessions pause`, `/pause`) stops no
 runtime. The only real end is a delete
 (`agent runtimes rm`, the Operator's `DELETE /runtimes/{uid}`): it ends
 each open session with its export first, so every conversation is kept as an
-`ended_conversation`, then removes the runtime. A runtime lost without warning
+ended conversation, then removes the runtime. A runtime lost without warning
 (its pod gone) could export nothing: the conversations it held in memory are
 gone, and its agent is listed Paused with the reason that its conversation
 could not be kept (`agent ls` shows it under the agent's row); resuming that
@@ -299,6 +301,11 @@ scope, and what is remembered in it.
   asked of the poster's policy, filed with the poster's token: the owner
   who posts a turn that calls `remember` approves that call as for any of
   their own calls, while the memory it writes is the opener's.
+- **Servers in each person's name need the poster's own yes.** A connection
+  `as: user` is reached for whoever posted the turn, and only once they let
+  the agent act in their name — never with the opener's. Until then their
+  turn goes without those servers, and the agent and the terminal say so
+  ([acting in each person's name](./sharing.mdx#in-your-name)).
 
 ### A session shared with other people
 

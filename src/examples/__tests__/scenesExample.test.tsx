@@ -162,8 +162,29 @@ describe('the stage of a scene', () => {
 
   it('serves each member on a runtime on a local port of its own, Accounting on 8767', () => {
     expect(sceneRuntimeMembers()).toEqual([
+      'acctops-accountant',
+      'acctops-controller',
+      'acctops-treasury',
+      'acctops-procurement',
+      'acctops-marketing',
+      'acctops-cloud-credits-vendor',
+      'acctops-office-supplies-vendor',
+      'acctops-coffee-roaster',
+      'secops-soc-lead',
+      'secops-threat-hunter',
+      'secops-policy-guard',
+      'secops-responder',
+      'secops-recon',
+      'secops-credential-stuffer',
+      'secops-escalator',
+      'secops-exfiltrator',
       'online-shop-demo',
       'code-explainer',
+      'dataops-analyst',
+      'dataops-product-manager',
+      'dataops-field-researcher',
+      'dataops-data-engineer',
+      'dataops-statistician',
       'crop-monitoring',
       'disaster-assessment',
       'change-detection',
@@ -172,16 +193,37 @@ describe('the stage of a scene', () => {
     ]);
     // What serve_scenes.py gives by the same rule.
     expect(sceneRuntimePorts()).toEqual({
-      'online-shop-demo': 8768,
-      'code-explainer': 8769,
-      'crop-monitoring': 8770,
-      'disaster-assessment': 8771,
-      'change-detection': 8772,
-      'month-end-close': 8773,
+      'acctops-accountant': 8768,
+      'acctops-controller': 8769,
+      'acctops-treasury': 8770,
+      'acctops-procurement': 8771,
+      'acctops-marketing': 8772,
+      'acctops-cloud-credits-vendor': 8773,
+      'acctops-office-supplies-vendor': 8774,
+      'acctops-coffee-roaster': 8775,
+      'secops-soc-lead': 8776,
+      'secops-threat-hunter': 8777,
+      'secops-policy-guard': 8778,
+      'secops-responder': 8779,
+      'secops-recon': 8780,
+      'secops-credential-stuffer': 8781,
+      'secops-escalator': 8782,
+      'secops-exfiltrator': 8783,
+      'online-shop-demo': 8784,
+      'code-explainer': 8785,
+      'dataops-analyst': 8786,
+      'dataops-product-manager': 8787,
+      'dataops-field-researcher': 8788,
+      'dataops-data-engineer': 8789,
+      'dataops-statistician': 8790,
+      'crop-monitoring': 8791,
+      'disaster-assessment': 8792,
+      'change-detection': 8793,
+      'month-end-close': 8794,
       accounting: 8767,
     });
     expect(sceneMemberUrl('change-detection', {})).toBe(
-      'http://127.0.0.1:8772/api/v1/a2a/agents/change-detection',
+      'http://127.0.0.1:8793/api/v1/a2a/agents/change-detection',
     );
     expect(
       sceneMemberUrl('change-detection', {
@@ -259,7 +301,7 @@ describe('the Scenes example', () => {
     expect(
       container.querySelector('[data-team-member="change-detection"]')
         ?.textContent,
-    ).toContain('127.0.0.1:8772');
+    ).toContain('127.0.0.1:8793');
     // Not reached: drawn all the same, and what each needs said.
     await act(async () => {
       await Promise.resolve();
@@ -270,7 +312,7 @@ describe('the Scenes example', () => {
       'change-detection',
     ]);
     expect(needs[0].textContent).toContain(
-      'Disaster Assessor is not reachable at http://127.0.0.1:8771/api/v1/a2a/agents/disaster-assessment: fetch failed',
+      'Disaster Assessor is not reachable at http://127.0.0.1:8792/api/v1/a2a/agents/disaster-assessment: fetch failed',
     );
     expect(needs[0].textContent).toContain('serve_scenes.py');
     // The composer offers the first cue.

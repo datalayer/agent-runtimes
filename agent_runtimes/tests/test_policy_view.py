@@ -24,7 +24,7 @@ from agent_runtimes.commands import policy_view
 from agent_runtimes.commands.policy_view import (
     ASKS,
     OWN,
-    RUNS_FOR,
+    RUNS_AS,
     PolicyRefused,
     Readers,
     chain_of,
@@ -149,12 +149,10 @@ def plain(draw: Any, *args: Any, **kwargs: Any) -> str:
 # --- the layers ----------------------------------------------------------------------
 
 
-def test_the_chain_follows_the_account_it_runs_for_never_who_it_is_shared_with() -> (
-    None
-):
+def test_the_chain_follows_the_account_it_runs_as_never_who_it_is_shared_with() -> None:
     chain = chain_of(ORG_AGENT, PEOPLE)
     assert [(one["scope"], one["subject"], one["why"]) for one in chain] == [
-        ("organization", ORG, RUNS_FOR),
+        ("organization", ORG, RUNS_AS),
         # Whoever asks: their teams of that organization, then their own layer.
         ("team", TEAM, ASKS),
         ("personal", ME, ASKS),
@@ -178,8 +176,8 @@ def test_a_teams_agent_follows_its_organization_then_the_team() -> None:
         },
     }
     assert [(one["scope"], one["why"]) for one in chain_of(agent, PEOPLE)] == [
-        ("organization", RUNS_FOR),
-        ("team", RUNS_FOR),
+        ("organization", RUNS_AS),
+        ("team", RUNS_AS),
         ("personal", ASKS),
         ("agent", OWN),
     ]
@@ -194,10 +192,10 @@ def test_a_teams_agent_follows_its_organization_then_the_team() -> None:
 def test_a_persons_agent_follows_their_own_layer_once() -> None:
     agent = {"uid": AGENT, "launch": {"billing_entity": {"type": "user", "uid": ME}}}
     assert [(one["scope"], one["why"]) for one in chain_of(agent, PEOPLE)] == [
-        ("personal", RUNS_FOR),
+        ("personal", RUNS_AS),
         ("agent", OWN),
     ]
-    with pytest.raises(PolicyRefused, match="names nobody it runs for"):
+    with pytest.raises(PolicyRefused, match="names nobody it runs as"):
         chain_of({"uid": AGENT}, PEOPLE)
 
 
@@ -235,7 +233,7 @@ def test_each_tool_is_decided_by_the_layers_the_allowed_first() -> None:
     ]
     assert view["counts"] == {"allow": 1, "ask": 3, "deny": 1}
     assert view["session"] == SESSION
-    assert view["runsFor"]["says"] == "@acme (organization)"
+    assert view["runsAs"]["says"] == "@acme (organization)"
 
 
 def test_skills_guards_rules_and_limits_are_said_with_their_level() -> None:
@@ -293,7 +291,7 @@ def test_a_policy_is_drawn_plain_when_piped() -> None:
     said = plain(draw_policy, policy_of(AGENT, session=SESSION, read=stubs()))
     lines = said.splitlines()
     assert lines[0] == f"Policy of Accountant ({AGENT})"
-    assert "Runs for: @acme (organization)" in lines
+    assert "Runs as: @acme (organization)" in lines
     assert "You: its owner" in lines
     assert f"Session: {SESSION}" in lines
     assert "Layers (4), outermost first; each only narrows" in lines
@@ -312,10 +310,55 @@ def test_a_policy_is_drawn_plain_when_piped() -> None:
 
 def test_a_policy_is_drawn_as_tables_in_a_terminal() -> None:
     out = Console(file=io.StringIO(), force_terminal=True, width=160)
-    draw_policy(out, policy_of(AGENT, read=stubs()))
+    draw_policy(out, policy_of(AGENT, read=stubs()), denied=True)
     said = out.file.getvalue()
     assert "| ---" not in said and "\x1b[" in said
     assert "odoo_delete_records" in said and "Policy of Accountant" in said
+
+
+def test_the_denied_tools_are_counted_and_listed_only_when_asked_for() -> None:
+    view = policy_of(AGENT, read=stubs())
+    said = plain(draw_policy, view)
+    lines = said.splitlines()
+    # Counted, whole, in every heading.
+    assert "Gateway tools: 5 (1 allow, 3 ask, 1 deny)" in lines
+    assert "odoo: 2 tools (0 allow, 1 ask, 1 deny)" in lines
+    # Not listed: the allowed and the asked about are.
+    assert "odoo_delete_records" not in said
+    assert "odoo_search_records" in said and "search_gmail" in said
+    assert "  1 denied tool not shown: /policy-all lists it." in lines
+    # On the command line, its option is named.
+    assert "  1 denied tool not shown: --all lists it." in plain(
+        draw_policy, view, more=policy_view.MORE_ON_THE_COMMAND_LINE
+    )
+    # Asked for: every tool, and no line about what is not shown.
+    everything = plain(draw_policy, view, denied=True)
+    row = next(
+        line
+        for line in everything.splitlines()
+        if line.startswith("| odoo_delete_records")
+    )
+    assert "| deny" in row and "organization @acme (toolDenylist)" in row
+    assert "not shown" not in everything
+
+
+def test_a_server_all_denied_keeps_its_heading_and_nothing_denied_adds_no_line() -> (
+    None
+):
+    view = policy_of(AGENT, read=stubs())
+    tools = [dict(row) for row in view["tools"]]
+    allowed = [row for row in tools if row["decision"] != "deny"]
+    assert "not shown" not in plain(policy_view.draw_tools, allowed)
+    for row in tools:
+        if row["server"] == "odoo":
+            row["decision"] = "deny"
+    lines = plain(policy_view.draw_tools, tools).splitlines()
+    heading = lines.index("odoo: 2 tools (0 allow, 0 ask, 2 deny)")
+    # Its heading alone: no table under it, the line about the denied next.
+    assert lines[heading + 1] == "  2 denied tools not shown: /policy-all lists them."
+    assert not any(line.startswith("| odoo_") for line in lines)
+    listed = plain(policy_view.draw_tools, tools, denied=True)
+    assert "| odoo_search_records" in listed and "| odoo_delete_records" in listed
 
 
 def test_one_part_and_one_server() -> None:
@@ -338,6 +381,8 @@ def test_one_part_and_one_server() -> None:
         policy_words("everything")
     with pytest.raises(PolicyRefused, match="takes nothing else"):
         policy_words("skills github")
+    with pytest.raises(PolicyRefused, match="`/policy-all tools <server>` narrows"):
+        policy_words("everything", "/policy-all")
 
 
 # --- the verbs -----------------------------------------------------------------------
@@ -353,11 +398,20 @@ def test_permissions_policy_draws_it_and_says_it_as_json(datalayer: None) -> Non
     assert drawn.exit_code == 0, drawn.output
     assert f"Policy of Accountant ({AGENT})" in drawn.output
     assert "Gateway tools: 5 (1 allow, 3 ask, 1 deny)" in drawn.output
+    # The denied are counted, and listed with --all.
+    assert "odoo_delete_records" not in drawn.output
+    assert "1 denied tool not shown: --all lists it." in drawn.output
+    everything = CliRunner().invoke(command.app, ["policy", AGENT, "--all"])
+    assert everything.exit_code == 0, everything.output
+    assert "odoo_delete_records" in everything.output
+    assert "not shown" not in everything.output
     found = json.loads(
         CliRunner().invoke(command.app, ["policy", AGENT, "--json"]).output
     )
     assert found["agent"] == {"uid": AGENT, "name": "Accountant", "access": "owner"}
     assert found["counts"] == {"allow": 1, "ask": 3, "deny": 1}
+    # As JSON every tool is said, the denied too.
+    assert "odoo_delete_records" in [row["tool"] for row in found["tools"]]
     assert all("rules" not in layer for layer in found["layers"])
     one = CliRunner().invoke(
         command.app, ["policy", AGENT, "--only", "tools", "--server", "odoo", "--json"]
@@ -375,9 +429,17 @@ def test_permissions_tools_for_an_agent_are_its_tools_alone(datalayer: None) -> 
         command.app, ["tools", "--agent", AGENT, "--server", "odoo"]
     )
     assert drawn.exit_code == 0, drawn.output
-    assert "The agent Accountant runs for @acme (organization)." in drawn.output
+    assert "The agent Accountant runs as @acme (organization)." in drawn.output
     assert "odoo: 2 tools (0 allow, 1 ask, 1 deny)" in drawn.output
     assert "Layers (" not in drawn.output and "search_gmail" not in drawn.output
+    assert "odoo_search_records" in drawn.output
+    assert "odoo_delete_records" not in drawn.output
+    assert "1 denied tool not shown: --all lists it." in drawn.output
+    everything = CliRunner().invoke(command.app, ["tools", "--agent", AGENT, "--all"])
+    assert "odoo_delete_records" in everything.output
+    assert "not shown" not in everything.output
+    without = CliRunner().invoke(command.app, ["tools", "--all"])
+    assert without.exit_code == 2 and "--agent <uid>" in without.output
     found = json.loads(
         CliRunner().invoke(command.app, ["tools", "--agent", AGENT, "--json"]).output
     )
@@ -774,6 +836,14 @@ def test_policy_rules_at_a_joined_session_adds_the_sessions_rules(
     assert "This session's rules: not read (This session is not running.)" in (
         out.file.getvalue()
     )
+    # The denied tools: counted by /policy, listed by /policy-all.
+    assert "odoo_delete_records" not in out.file.getvalue()
+    assert "1 denied tool not shown: /policy-all lists it." in out.file.getvalue()
+    everything = Console(file=io.StringIO(), force_terminal=False, width=200)
+    assert session_command(everything, "/policy-all", SESSION, "token") is True
+    assert "odoo_delete_records" in everything.file.getvalue()
+    assert "not shown" not in everything.file.getvalue()
+    assert "/policy-all" in policy_view.SESSION_LINES
 
 
 def test_the_tools_say_where_they_were_decided_and_a_rule_on_one_class_reads() -> None:

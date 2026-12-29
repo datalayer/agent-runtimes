@@ -64,7 +64,7 @@ def adapters_ls(
 def _print_inspection(record: dict[str, Any]) -> None:
     found = record.get("inspection") or {}
     console.print(
-        f"Inspection {record.get('id')} [{record.get('status')}] source sha256:{record.get('digest')}"
+        f"Inspection {record.get('uid')} [{record.get('status')}] source sha256:{record.get('digest')}"
     )
     console.print(
         f"{found.get('framework')} {found.get('framework_version')}, adapter {found.get('adapter_version')}"
@@ -142,12 +142,12 @@ def inspected_source(
     while wait and record.get("status") == "pending":
         if time.monotonic() >= deadline:
             console.print(
-                f"[red]No answer yet: follow inspection {record.get('id')}.[/red]"
+                f"[red]No answer yet: follow inspection {record.get('uid')}.[/red]"
             )
             raise typer.Exit(1)
         time.sleep(INSPECTION_POLL_SECONDS)
         record = (
-            client.evals_get_inspection(str(record.get("id"))).get("inspection") or {}
+            client.evals_get_inspection(str(record.get("uid"))).get("inspection") or {}
         )
     return record
 
@@ -228,7 +228,7 @@ def _external_launch_body(
             or []
         )
     ]
-    return [str(item.get("id")) for item in experiments], {
+    return [str(item.get("uid")) for item in experiments], {
         "concurrency": concurrency,
         "tools": list(tool),
     }
@@ -285,7 +285,7 @@ def adapters_launch(
         print_json(payload)
         return
     launch = payload.get("launch") or {}
-    console.print(f"Launch {launch.get('id')} {launch_url(str(launch.get('id')))}")
+    console.print(f"Launch {launch.get('uid')} {launch_url(str(launch.get('uid')))}")
     console.print(str(plan.get("metering") or ""))
 
 
@@ -362,7 +362,7 @@ def benchmarks_import(
         console.print(f"[red]The source could not be read:[/red] {record.get('error')}")
         raise typer.Exit(1)
     payload = client.evals_import_external(
-        inspection_id=str(record.get("id")),
+        inspection_id=str(record.get("uid")),
         selection=import_selection(entry_point, model, scorer, threshold, limit, name),
     )
     if as_json:
@@ -370,8 +370,8 @@ def benchmarks_import(
         return
     evalset = payload.get("evalset") or {}
     console.print(
-        f"Benchmark {evalset.get('id')} {evalset.get('name')}: "
+        f"Benchmark {evalset.get('uid')} {evalset.get('name')}: "
         f"{len(evalset.get('cases') or [])} tasks, source sha256:{record.get('digest')}"
     )
     for experiment in payload.get("experiments") or []:
-        console.print(f"  experiment {experiment.get('id')} {experiment.get('name')}")
+        console.print(f"  experiment {experiment.get('uid')} {experiment.get('name')}")

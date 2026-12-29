@@ -164,7 +164,7 @@ describe('the rules and approvals card', () => {
     iamStore.setState({ token: 'jwt' } as never);
     seen.waiting.push(
       {
-        id: 'appr-1',
+        uid: 'appr-1',
         agent_id: 'web-investigator',
         tool_name: 'send_message',
         tool_args: { _rule: 'Email a customer: ask me first.' },
@@ -172,7 +172,7 @@ describe('the rules and approvals card', () => {
       },
       // A Gate of its deployment's agent, marked as its own.
       {
-        id: 'appr-2',
+        uid: 'appr-2',
         agent_id: 'web-investigator-dep-1',
         tool_name: 'publish_page',
         tool_args: { _check: 'A review is asked.', _app: 'web-investigator' },
@@ -206,7 +206,7 @@ describe('the rules and approvals card', () => {
   it('shows a result it wants to keep whole, with Approve and save and Decline', async () => {
     iamStore.setState({ token: 'jwt' } as never);
     seen.waiting.push({
-      id: 'appr-9',
+      uid: 'appr-9',
       agent_id: 'web-investigator',
       tool_name: SAVE_TOOL,
       tool_args: {

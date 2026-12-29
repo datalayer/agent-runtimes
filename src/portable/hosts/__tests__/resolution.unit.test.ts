@@ -5,11 +5,12 @@
  * @vitest-environment node
  */
 
-/** Which application a host's turn runs. */
+/** Which application a host's turn runs: in a channel, only the one shipped there. */
 
 import { describe, expect, it, vi } from 'vitest';
 import {
   resolveApplication,
+  scopeOf,
   usableAllowances,
   type AllowanceView,
 } from '../resolution';
@@ -19,7 +20,6 @@ const allowance = (
   more: Partial<AllowanceView> = {},
 ): AllowanceView => ({
   applicationId,
-  channelPolicy: 'channels',
   enabled: true,
   name: applicationId,
   ...more,
@@ -29,45 +29,75 @@ const lookups = (
   more: Partial<Parameters<typeof resolveApplication>[0]> = {},
 ) => ({
   allowances: [] as AllowanceView[],
+  anywhere: vi.fn(async (): Promise<string | undefined> => 'anywhere-app'),
   channel: vi.fn(async () => undefined),
   defaultApplication: vi.fn(async () => 'default-app'),
-  next: vi.fn(async () => undefined),
+  next: vi.fn(async (): Promise<string | undefined> => undefined),
   visibility: 'channel' as const,
   ...more,
 });
 
-describe('resolveApplication', () => {
-  it("keeps the thread's application before any other, reading nothing", async () => {
-    const input = lookups({ threadApplication: 'thread-app', explicit: 'x' });
-    expect(await resolveApplication(input)).toMatchObject({
+describe('resolveApplication in a direct conversation', () => {
+  it("keeps the thread's own, then the choice, the next session, the default; never a channel's rule", async () => {
+    const direct = { visibility: 'direct' as const };
+    const own = lookups({
+      ...direct,
+      threadApplication: 'thread-app',
+      explicit: 'x',
+    });
+    expect(await resolveApplication(own)).toMatchObject({
       ok: true,
       applicationId: 'thread-app',
     });
-    expect(input.next).not.toHaveBeenCalled();
-    expect(input.channel).not.toHaveBeenCalled();
-  });
-
-  it('then the explicit choice, the next session, the channel, the default', async () => {
+    expect(own.next).not.toHaveBeenCalled();
     expect(
-      (await resolveApplication(lookups({ explicit: 'chosen' }))).ok &&
-        'chosen',
-    ).toBe('chosen');
-    expect(
-      await resolveApplication(lookups({ next: async () => 'next-app' })),
-    ).toMatchObject({ applicationId: 'next-app' });
+      await resolveApplication(lookups({ ...direct, explicit: 'chosen' })),
+    ).toMatchObject({ applicationId: 'chosen' });
     expect(
       await resolveApplication(
-        lookups({
-          channel: async () => ({ state: 'allow', applicationId: 'chan-app' }),
-        }),
+        lookups({ ...direct, next: async () => 'next-app' }),
       ),
-    ).toMatchObject({ applicationId: 'chan-app' });
-    expect(await resolveApplication(lookups())).toMatchObject({
+    ).toMatchObject({ applicationId: 'next-app' });
+    const plain = lookups({
+      ...direct,
+      channel: vi.fn(async () => ({ state: 'deny' as const })),
+    });
+    expect(await resolveApplication(plain)).toMatchObject({
       applicationId: 'default-app',
     });
+    expect(plain.channel).not.toHaveBeenCalled();
+    expect(plain.anywhere).not.toHaveBeenCalled();
+    expect(
+      await resolveApplication(
+        lookups({ ...direct, defaultApplication: async () => undefined }),
+      ),
+    ).toEqual({ ok: false, refusal: 'no-application' });
+  });
+});
+
+describe('resolveApplication in a channel', () => {
+  it('runs the application bound to the channel, before the any-channel one', async () => {
+    const bound = lookups({
+      channel: vi.fn(async () => ({
+        state: 'allow' as const,
+        applicationId: 'chan-app',
+      })),
+    });
+    expect(await resolveApplication(bound)).toMatchObject({
+      ok: true,
+      applicationId: 'chan-app',
+    });
+    expect(bound.anywhere).not.toHaveBeenCalled();
+    expect(bound.defaultApplication).not.toHaveBeenCalled();
+    const open = lookups();
+    expect(await resolveApplication(open)).toMatchObject({
+      ok: true,
+      applicationId: 'anywhere-app',
+    });
+    expect(open.defaultApplication).not.toHaveBeenCalled();
   });
 
-  it("refuses a denied channel, but never reads a channel's rule in a direct conversation", async () => {
+  it('answers nobody in a channel turned off, or shipped no application', async () => {
     const denied = lookups({
       channel: vi.fn(async () => ({ state: 'deny' as const })),
     });
@@ -75,63 +105,75 @@ describe('resolveApplication', () => {
       ok: false,
       refusal: 'channel-denied',
     });
-    const direct = lookups({
-      channel: vi.fn(async () => ({ state: 'deny' as const })),
-      visibility: 'direct',
-    });
-    expect(await resolveApplication(direct)).toMatchObject({ ok: true });
-    expect(direct.channel).not.toHaveBeenCalled();
+    expect(denied.anywhere).not.toHaveBeenCalled();
+    expect(
+      await resolveApplication(lookups({ anywhere: async () => undefined })),
+    ).toEqual({ ok: false, refusal: 'not-shipped-here' });
+    // The default answers in direct conversations only: never in a channel.
+    expect(
+      await resolveApplication(
+        lookups({
+          anywhere: async () => '',
+          defaultApplication: async () => 'default-app',
+        }),
+      ),
+    ).toEqual({ ok: false, refusal: 'not-shipped-here' });
   });
 
-  it('refuses no application, one not allowed, and a direct-only one in a channel', async () => {
+  it("refuses a thread's own, a chosen or a next application other than the one shipped there", async () => {
+    const other = allowance('other-app');
+    for (const asked of [
+      { threadApplication: 'other-app' },
+      { explicit: 'other-app' },
+      { next: async () => 'other-app' },
+    ]) {
+      expect(
+        await resolveApplication(
+          lookups({ allowances: [other, allowance('anywhere-app')], ...asked }),
+        ),
+      ).toEqual({ ok: false, refusal: 'not-shipped-here', allowance: other });
+    }
     expect(
-      await resolveApplication(
-        lookups({ defaultApplication: async () => undefined }),
-      ),
-    ).toEqual({ ok: false, refusal: 'no-application' });
+      await resolveApplication(lookups({ threadApplication: 'anywhere-app' })),
+    ).toMatchObject({ ok: true, applicationId: 'anywhere-app' });
+  });
+
+  it('refuses the one shipped there when the installation no longer allows it, or it is off', async () => {
     expect(
-      await resolveApplication(
-        lookups({ allowances: [allowance('other')], explicit: 'app' }),
-      ),
+      await resolveApplication(lookups({ allowances: [allowance('other')] })),
     ).toEqual({ ok: false, refusal: 'not-allowed' });
     expect(
       await resolveApplication(
         lookups({
-          allowances: [allowance('app', { enabled: false })],
-          explicit: 'app',
+          allowances: [allowance('anywhere-app', { enabled: false })],
         }),
       ),
     ).toEqual({ ok: false, refusal: 'not-allowed' });
-    const directOnly = allowance('app', { channelPolicy: 'direct-only' });
-    expect(
-      await resolveApplication(
-        lookups({ allowances: [directOnly], explicit: 'app' }),
-      ),
-    ).toEqual({ ok: false, refusal: 'direct-only', allowance: directOnly });
-    expect(
-      await resolveApplication(
-        lookups({
-          allowances: [directOnly],
-          explicit: 'app',
-          visibility: 'direct',
-        }),
-      ),
-    ).toEqual({ ok: true, applicationId: 'app', allowance: directOnly });
   });
 });
 
-describe('usableAllowances', () => {
-  it('offers the enabled ones answering in this kind of conversation', () => {
-    const all = [
-      allowance('a'),
-      allowance('b', { enabled: false }),
-      allowance('c', { channelPolicy: 'direct-only' }),
-    ];
+describe('usableAllowances and scopeOf', () => {
+  it('offers the enabled ones', () => {
     expect(
-      usableAllowances(all, 'channel').map(one => one.applicationId),
+      usableAllowances([
+        allowance('a'),
+        allowance('b', { enabled: false }),
+      ]).map(one => one.applicationId),
     ).toEqual(['a']);
-    expect(
-      usableAllowances(all, 'direct').map(one => one.applicationId),
-    ).toEqual(['a', 'c']);
+  });
+
+  it('says where each application answers', () => {
+    const installation = {
+      anywhere: 'a',
+      channels: [
+        { state: 'allow' as const, deployment: 'b' },
+        { state: 'deny' as const, deployment: '' },
+      ],
+    };
+    expect(['a', 'b', 'c'].map(uid => scopeOf(installation, uid))).toEqual([
+      'anywhere',
+      'channels',
+      'direct',
+    ]);
   });
 });

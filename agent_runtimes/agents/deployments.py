@@ -5,7 +5,7 @@
 
 The same deployments the Studio's Deploy tab keeps. An agent is an Operator's
 `Agent` object, reached through Runtimes (`/api/runtimes/v1/agents`): its name,
-its launch choices (who it runs for among them, said once when it is made), its
+its launch choices (who it runs as among them, said once when it is made), its
 draft definition, the versions cut from it and its sharing. Where it is
 deployed is kept by ai-agents (`/api/ai-agents/v1/agents/deployments`): the
 version it runs, its address, whether it is always on and its spend limit. A

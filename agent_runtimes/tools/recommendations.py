@@ -360,7 +360,7 @@ async def ask_the_person(
         return {"asked": False, "why": f"Not put among your approvals: {why}"}
     now = _dt.datetime.now(_dt.timezone.utc).isoformat()
     record = ToolApprovalRecord(
-        id=str(uuid.uuid4()),
+        uid=str(uuid.uuid4()),
         agent_id=(recorder.app.id if recorder is not None else "") or "recommendations",
         tool_name=APPROVAL_TOOL,
         tool_args={

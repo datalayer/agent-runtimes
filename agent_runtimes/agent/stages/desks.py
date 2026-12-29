@@ -1037,7 +1037,7 @@ class CloudDesk:
             holds = client.holds(level=HOLDS_ASKED_LEVEL, status="pending", limit=200)
             return [
                 {
-                    "id": f"{APPROVAL_SOURCE}:{item.get('id')}",
+                    "id": f"{APPROVAL_SOURCE}:{item['uid']}",
                     "tool": str(item.get("tool_name") or ""),
                     "reason": str(item.get("reason") or ""),
                 }
@@ -1236,8 +1236,8 @@ class CloudDesk:
 
         The runtime reaches the gateway in the person's name there, as it
         does for anybody who talks to the agent signed in: the calls are
-        theirs, decided by the rules of the one account the agent runs for
-        (an organization's and the person's teams of it, when it runs for an
+        theirs, decided by the rules of the one account the agent runs as
+        (an organization's and the person's teams of it, when it runs as an
         organization), then the person's own and the agent's: never by who
         the agent is shared with.
         """

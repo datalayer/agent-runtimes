@@ -1824,3 +1824,61 @@ def test_leaving_a_session_joined_says_how_to_go_back_to_it(
     finish_cloud(back, can_ask=True, ask=lambda q, d: True, say=said.append)
     assert "agent --resume A9:S1 | Reconnect to this session" in said_rows(said[-1])
     assert back.client.paused == []
+
+
+def test_run_as_makes_the_agent_run_as_that_account(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`agent --run-as` makes the Agent run as the organization or team it names, one of the caller's."""
+    from types import SimpleNamespace
+
+    from agent_runtimes.agents import hosted
+
+    people = hosted.People(
+        uid="ME",
+        handle="ana",
+        memberships=(
+            {"type": "organization", "uid": "ORG", "handle": "acme"},
+            {
+                "type": "team",
+                "uid": "TEAM",
+                "handle": "finance",
+                "organization_uid": "ORG",
+            },
+        ),
+    )
+    monkeypatch.setattr(hosted, "read_people", lambda *_: people)
+    sent: dict[str, Any] = {}
+
+    class Client:
+        urls = SimpleNamespace(iam_url="http://platform")
+
+        def _get_api_key(self) -> str:
+            return "key"
+
+        def create_agent(self, **kwargs: Any) -> dict[str, Any]:
+            sent.clear()
+            sent.update(kwargs)
+            return {"uid": "agent-1"}
+
+    launch.make_agent(Client(), "shared-accounting", max_credits=1.0, run_as="acme")
+    assert sent["billing_entity"] == {
+        "type": "organization",
+        "uid": "ORG",
+        "handle": "acme",
+    }
+    launch.make_agent(
+        Client(), "shared-accounting", max_credits=1.0, run_as="team:finance"
+    )
+    assert sent["billing_entity"]["uid"] == "TEAM"
+    assert sent["billing_entity"]["source_organization_uid"] == "ORG"
+    # Without it, the account the CLI bills (the client's own default).
+    launch.make_agent(Client(), "shared-accounting", max_credits=1.0)
+    assert "billing_entity" not in sent
+    # One the caller is no member of is refused, and nothing is made.
+    sent.clear()
+    with pytest.raises(launch.CloudRefused, match="member of no organization or team"):
+        launch.make_agent(
+            Client(), "shared-accounting", max_credits=1.0, run_as="legal"
+        )
+    assert not sent

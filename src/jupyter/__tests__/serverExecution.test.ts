@@ -25,6 +25,14 @@ import {
 // for everybody else; this suite imports the cells, so it takes the real one.
 vi.mock('@jupyter/ydoc', async importOriginal => await importOriginal());
 
+// The executor takes only `KernelError` from `@jupyterlab/notebook`, whose
+// widgets subclass the page's IntersectionObserver and ResizeObserver when
+// they load (jsdom has neither): this suite, which never draws a notebook,
+// takes the error alone.
+vi.mock('@jupyterlab/notebook', () => ({
+  KernelError: class KernelError extends Error {},
+}));
+
 const settings = ServerConnection.makeSettings({ baseUrl: 'http://x/' });
 
 /**

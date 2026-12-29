@@ -135,7 +135,7 @@ interface OtelCostSample {
 const toApprovalRequest = (
   payload: AgentStreamToolApprovalPayload,
 ): ToolApprovalRequest => ({
-  id: payload.id,
+  id: payload.uid,
   tool_name: payload.tool_name,
   tool_args: payload.tool_args ?? {},
   created_at: payload.created_at ?? new Date().toISOString(),
@@ -471,7 +471,7 @@ const AgentGuardrailsInner: React.FC<{ onLogout: () => void }> = ({
         ) {
           const approval =
             stream.payload as unknown as AgentStreamToolApprovalPayload;
-          setApprovals(prev => prev.filter(item => item.id !== approval.id));
+          setApprovals(prev => prev.filter(item => item.id !== approval.uid));
         }
       } catch {
         // Ignore malformed stream payloads.

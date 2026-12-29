@@ -20,37 +20,9 @@ import { useCache } from '@datalayer/core/lib/hooks/useCache';
 /** The space type value used to identify project spaces in Solr */
 export const PROJECT_SPACE_VARIANT = 'project';
 
-const normalizeProjectItems = (items: unknown): any[] => {
-  if (Array.isArray(items)) {
-    return items;
-  }
-  if (items && typeof items === 'object') {
-    return [items];
-  }
-  return [];
-};
-
-const isProjectSpace = (space: any): boolean => {
-  const variant = space?.variant ?? space?.variant_s;
-  if (variant !== PROJECT_SPACE_VARIANT) {
-    return false;
-  }
-
-  const items = normalizeProjectItems(space?.items);
-  if (items.length === 0) {
-    return true;
-  }
-
-  const hasNotebook = items.some(
-    item => (item?.type_s ?? item?.type) === 'notebook',
-  );
-  const hasDocument = items.some(item => {
-    const type = item?.type_s ?? item?.type;
-    return type === 'document' || type === 'lexical';
-  });
-
-  return hasNotebook && hasDocument;
-};
+// The spaces listing carries no items: a project is a space of that variant.
+const isProjectSpace = (space: any): boolean =>
+  (space?.variant ?? space?.variant_s) === PROJECT_SPACE_VARIANT;
 
 /**
  * Project data type (mapped from spacer service space data).
@@ -58,7 +30,7 @@ const isProjectSpace = (space: any): boolean => {
 export type ProjectData = {
   /** Space UID (unique identifier) */
   uid: string;
-  /** Space ID (internal id used by spacer PUT endpoint) */
+  /** The space uid again, as the update mutation names a space */
   id: string;
   /** Space handle (URL-friendly slug) */
   handle: string;
@@ -104,7 +76,7 @@ export function useProjects() {
       .filter((space: any) => isProjectSpace(space))
       .map((space: any) => ({
         uid: space.uid,
-        id: space.id ?? space.uid,
+        id: space.uid,
         handle: space.handle ?? space.handle_s,
         name: space.name ?? space.name_t,
         description: space.description ?? space.description_t ?? '',
@@ -133,7 +105,7 @@ export function useProject(uid: string | undefined) {
     const s = space as any;
     return {
       uid: s.uid,
-      id: s.id ?? s.uid,
+      id: s.uid,
       handle: s.handle ?? s.handle_s,
       name: s.name ?? s.name_t,
       description: s.description ?? s.description_t ?? '',

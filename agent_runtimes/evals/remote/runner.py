@@ -134,7 +134,7 @@ def resolve_evalset(
         account_uid=account_uid,
     )
     evalset = as_dict(payload.get("evalset"))
-    evalset_id = str(evalset.get("id") or "").strip()
+    evalset_id = str(evalset.get("uid") or "").strip()
     if not evalset_id:
         raise RuntimeError(
             f"Unable to import the evalset: {payload.get('message') or payload}"
@@ -206,7 +206,7 @@ def ensure_experiments(
             None,
         )
         if found is not None:
-            experiment_ids.append(str(found["id"]))
+            experiment_ids.append(str(found["uid"]))
             continue
         config: dict[str, Any] = {
             "run_mode": run_mode,
@@ -228,7 +228,7 @@ def ensure_experiments(
             billing_entity_uid=billing_entity_uid,
             account_uid=account_uid,
         )
-        experiment_id = str((payload.get("experiment") or {}).get("id") or "")
+        experiment_id = str((payload.get("experiment") or {}).get("uid") or "")
         if not experiment_id:
             raise RuntimeError(
                 f"Unable to create the experiment for {wanted['kind']} {wanted['ref']}: {payload.get('message') or payload}"
@@ -300,7 +300,7 @@ def submit_launch(
         account_uid=account_uid,
     )
     launch = as_dict(payload.get("launch"))
-    if not launch.get("id"):
+    if not launch.get("uid"):
         raise RuntimeError(
             f"Unable to create the launch: {payload.get('message') or payload}"
         )
@@ -308,7 +308,7 @@ def submit_launch(
         raise RuntimeError(
             "Nothing is executing this launch: either ai-agents is not configured with the "
             "durable service, or the durable service did not take the runs. "
-            f"The launch {launch['id']} is recorded and will stay queued: {launch_url(launch['id'])}"
+            f"The launch {launch['uid']} is recorded and will stay queued: {launch_url(launch['uid'])}"
         )
     return payload
 
@@ -355,7 +355,7 @@ def launch_outcome_lines(payload: dict[str, Any]) -> list[str]:
         blocked = str(run.get("blocked_reason") or summary.get("blocked_reason") or "")
         if not why and blocked:
             why = f": {blocked}"
-        lines.append(f"  run {run.get('id')}{where} {status}{why}")
+        lines.append(f"  run {run.get('uid')}{where} {status}{why}")
     return lines
 
 
@@ -674,7 +674,7 @@ def execute_evalset_spec(
                 account_uid=account_uid,
             )
             launch = submitted["launch"]
-            launch_id = str(launch["id"])
+            launch_id = str(launch["uid"])
             launch_ids.append(launch_id)
             _emit(
                 f"Launch {launch.get('number') or launch_id} submitted ({run_index + 1}/{run_limit}): {launch_url(launch_id)}"
@@ -692,9 +692,9 @@ def execute_evalset_spec(
             status = str(final.get("status") or "unknown")
             launch_statuses[launch_id] = status
             run_ids.extend(
-                str(run.get("id"))
+                str(run.get("uid"))
                 for run in (watched.get("runs") or [])
-                if isinstance(run, dict) and run.get("id")
+                if isinstance(run, dict) and run.get("uid")
             )
             _emit(f"Launch {launch.get('number') or launch_id} {status}")
             for line in launch_outcome_lines(watched):
@@ -764,7 +764,7 @@ def execute_evalset_spec(
                 account_uid=account_uid,
             )
             experiment_id = str(
-                (experiment_payload.get("experiment") or {}).get("id") or ""
+                (experiment_payload.get("experiment") or {}).get("uid") or ""
             )
             if not experiment_id:
                 raise RuntimeError(f"Unable to create experiment: {experiment_payload}")
@@ -891,7 +891,7 @@ def execute_evalset_spec(
                     billing_entity_uid=billing_entity_uid,
                     account_uid=account_uid,
                 )
-                run_id = str((run_payload.get("run") or {}).get("id") or "")
+                run_id = str((run_payload.get("run") or {}).get("uid") or "")
                 if not run_id:
                     raise RuntimeError(f"Unable to create run: {run_payload}")
                 run_ids.append(run_id)

@@ -450,8 +450,10 @@ def agent_uid_on(
 
 def _own_sessions_on(token: str, uid: str) -> List[Dict[str, Any]]:
     """The caller's sessions on the runtime, as the Operator lists them
-    (``GET /api/runtimes/v1/sessions``), each by its address; none when
-    Datalayer could not be asked, said on standard error.
+    (``GET /api/runtimes/v1/sessions``), each by its address, a paused one
+    with why it is (``why``: its person's pause, its runtime's, or a resume
+    of its runtime that gave its conversation back and could not open it
+    again); none when Datalayer could not be asked, said on standard error.
     """
     from agent_runtimes.agent.cloud_sessions import (
         CloudSessionsRefused,
@@ -469,7 +471,13 @@ def _own_sessions_on(token: str, uid: str) -> List[Dict[str, Any]]:
         placement = answer.get("placement") or {}
         on = str(answer.get("runtime_uid") or placement.get("runtimeUid") or "")
         if on and on.lower() == uid.lower():
-            mine.append(as_listed(answer))
+            listed = as_listed(answer)
+            why = str(answer.get("ended_reason") or "").strip()
+            mine.append(
+                {**listed, "why": why}
+                if listed["state"] == "paused" and why
+                else listed
+            )
     return mine
 
 
@@ -775,6 +783,10 @@ def get(
             f"{turns} turn{'s' if turns != 1 else ''}"
             + (f"  — {session['title']}" if session.get("title") else "")
         )
+        if session.get("why"):
+            # Why it is paused: a session its runtime's resume could not open
+            # again says so here, never left looking as if it ran.
+            lines.append(f"               paused: {session['why']}")
     pause = row["pause"]
     if pause:
         said = ", ".join(

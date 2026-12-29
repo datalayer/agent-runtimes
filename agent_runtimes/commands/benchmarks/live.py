@@ -241,7 +241,7 @@ def live_emit(
     event = payload.get("event") or {}
     graded = event.get("passed")
     console.print(
-        f"Event {event.get('id')} of {target_id} recorded"
+        f"Event {event.get('uid')} of {target_id} recorded"
         + ("" if graded is None else (": passed" if graded else ": failed"))
         + (
             ""

@@ -10,7 +10,7 @@
  */
 
 export interface AgentEvent {
-  id: string;
+  uid: string;
   agent_id: string;
   title: string;
   kind: string;

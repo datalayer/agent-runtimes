@@ -11,7 +11,7 @@ const approval = (
   id: string,
   rest: Partial<AgentStreamToolApprovalPayload> = {},
 ): AgentStreamToolApprovalPayload => ({
-  id,
+  uid: id,
   tool_name: 'tavily_search',
   tool_args: { query: 'x' },
   status: 'pending',
@@ -20,7 +20,7 @@ const approval = (
 const signature = (a: AgentStreamToolApprovalPayload) =>
   `${a.tool_name}:${JSON.stringify(a.tool_args)}`;
 const ids = (approvals: AgentStreamToolApprovalPayload[]) =>
-  oneRowPerCall(approvals, signature).map(a => a.id);
+  oneRowPerCall(approvals, signature).map(a => a.uid);
 
 describe('the approvals a conversation says wait', () => {
   it('counts once a call the runtime and the platform both say, under the platform’s id', () => {

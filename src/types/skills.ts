@@ -132,6 +132,20 @@ export interface SkillSpec {
   emoji?: string;
   /** Whether the skill is enabled */
   enabled: boolean;
+  /**
+   * The requests its tools may make (agentspecs `emits`): a call none allows
+   * is refused and recorded as an `error` action. Absent when it makes none.
+   */
+  emits?: SkillEmitSpec[];
+}
+
+/** A request a skill's tools may make: over what, with which method, to which targets. */
+export interface SkillEmitSpec {
+  over: 'http' | 'ucp';
+  /** The method; any when absent. */
+  method?: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  /** The targets, as a glob: a URL, or `service:Action[:resource]`. */
+  targetPattern: string;
 }
 
 /**

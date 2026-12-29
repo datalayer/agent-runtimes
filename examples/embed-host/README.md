@@ -26,7 +26,7 @@ query, each with a default:
 | `token`  | —                                                | An embed token, for a private agent                      |
 | `server` | —                                                | An agent-runtimes server of the host's own               |
 
-Without a token, a public agent runs for the visitor as it does on
+Without a token, a public agent runs as the visitor as it does on
 Datalayer's pages: the element reads what it is (an example's public demo at its own
 address, or an address its owner opened to visitors), mints a
 visitor's token from ai-inference and talks to a public agent's runtime. A

@@ -99,7 +99,7 @@ dependencies = [
     # is; jupyter_server (and jsonschema) imported only where used, so the CLI
     # starts without them (test_cli_start_imports); its default URLs on core1
     # and run1.
-    "datalayer-core>=1.2.34",
+    "datalayer-core>=1.3.9",
     "fastapi",
     "filelock>=3.20.3",
     "httpx",
@@ -194,7 +194,7 @@ a2a = [
     # card's output modes and hands the worker the modes a request accepts
     # (`accepted_output_modes`), which output formats rest on. The ceiling stays:
     # a fasta2a minor release may change its API, so move it with the call sites.
-    "fasta2a>=2.1.1,<2.2",
+    "fasta2a>=2.1.4,<2.2",
 ]
 # The ACP client the orchestration adapter speaks, and the route serves. The
 # durable worker runs both adapters, so it is `agent-runtimes[a2a,acp]` that
@@ -420,6 +420,10 @@ ignore_errors = true
 # its return: pytest calls it, nothing else does.
 [[tool.mypy.overrides]]
 module = "agent_runtimes.tests.*"
+disallow_untyped_defs = false
+
+[[tool.mypy.overrides]]
+module = "agent_runtimes.agent.scenes.live.tests.*"
 disallow_untyped_defs = false
 
 [[tool.mypy.overrides]]

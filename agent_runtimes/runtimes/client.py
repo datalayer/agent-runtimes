@@ -228,9 +228,9 @@ class RuntimesClient:
             IAM grants its reservation no more than
             the tree has left, and refuses it once the tree has nothing.
         agentspec_uid : Optional[str]
-            The agent the runtime runs for.
+            The agent the runtime serves.
         deployment_uid : Optional[str]
-            The deployment of that agent it runs for — a scheduled
+            The deployment of that agent it serves — a scheduled
             tick's or an event's session. The Operator writes both on the
             runtime's reservation, so its running time is counted per
             agent and per deployment; they never change who pays. A
@@ -260,7 +260,7 @@ class RuntimesClient:
             bridge). With ``agent_uid`` it reaches the runtime's reservation
             as its agent dimensions; neither changes who pays.
         agent_uid : Optional[str]
-            The agent the runtime runs for, in the client's own naming
+            The agent the runtime serves, in the client's own naming
             (``<namespace>/<agent>`` for a Kagent Agent).
         runtime_engine : Optional[str]
             What runs and hosts the agent: ``datalayer``, ``kagent`` or

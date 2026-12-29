@@ -290,7 +290,7 @@ def build_eval_report_lexical(
             for item in experiments
             if str(item.get("id") or "") == str(run.get("experiment_id") or "")
         ] or experiments
-    evalset_id = str(report.get("evalset_id") or evalset.get("id") or "")
+    evalset_id = str(report.get("evalset_id") or evalset.get("uid") or "")
     evalset_name = str(report.get("evalset_name") or evalset.get("name") or evalset_id)
     version = (
         evalset.get("version")
@@ -300,9 +300,9 @@ def build_eval_report_lexical(
     base = {
         "evalset": evalset_id,
         "version": version,
-        "launch": str(launch.get("id") or run.get("launch_id") or "") or None,
+        "launch": str(launch.get("uid") or run.get("launch_id") or "") or None,
         "experiment": None,
-        "run": str(run.get("id") or "") or None,
+        "run": str(run.get("uid") or "") or None,
         "case": None,
         "analysis": None,
     }
@@ -317,7 +317,7 @@ def build_eval_report_lexical(
     number = launch.get("number")
     title = f"{evalset_name} — Run {number}" if number else evalset_name
     if run and not number:
-        title = f"{evalset_name} — run {run.get('id')}"
+        title = f"{evalset_name} — run {run.get('uid')}"
     children.append(_heading(title, "h1", on()))
     status = str(launch.get("status") or run.get("status") or "")
     if status:
@@ -569,7 +569,7 @@ def build_eval_report_lexical(
                 f"Category: {evalset.get('category') or 'unset'}",
                 f"Tasks: {total_cases}",
             ]
-            + ([f"Launch: Run {number} ({launch.get('id')})"] if number else [])
+            + ([f"Launch: Run {number} ({launch.get('uid')})"] if number else [])
             + ([_from_ci(launch)] if _from_ci(launch) else []),
             on(),
         )

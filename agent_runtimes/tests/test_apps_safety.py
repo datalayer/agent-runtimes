@@ -576,7 +576,7 @@ class FakeEvals:
     def evals_create_eval(self, **kwargs: Any) -> Dict[str, Any]:
         self.calls.append("create_eval")
         self.evalset = {
-            "id": "es-1",
+            "uid": "es-1",
             "metadata": kwargs["metadata"],
             "cases": [
                 {"id": f"c{index}", "metadata": case["metadata"]}
@@ -591,7 +591,7 @@ class FakeEvals:
 
     def evals_create_experiment(self, **kwargs: Any) -> Dict[str, Any]:
         self.calls.append("create_experiment")
-        self.experiment = {"id": "ex-1", "config": kwargs["config"]}
+        self.experiment = {"uid": "ex-1", "config": kwargs["config"]}
         return {"experiment": self.experiment}
 
     def evals_validate_launch(self, evalset_id: str, **kwargs: Any) -> Dict[str, Any]:
@@ -608,13 +608,13 @@ class FakeEvals:
 
     def evals_create_launch(self, evalset_id: str, **kwargs: Any) -> Dict[str, Any]:
         self.calls.append("create_launch")
-        return {"launch": {"id": "l-1"}, "runs": [{"id": "r-1"}], "executes": True}
+        return {"launch": {"uid": "l-1"}, "runs": [{"uid": "r-1"}], "executes": True}
 
     def evals_get_launch(self, launch_id: str, **kwargs: Any) -> Dict[str, Any]:
         self.calls.append("get_launch")
         return {
-            "launch": {"id": "l-1", "status": "completed", "progress": {}},
-            "runs": [{"id": "r-1", "status": "completed"}],
+            "launch": {"uid": "l-1", "status": "completed", "progress": {}},
+            "runs": [{"uid": "r-1", "status": "completed"}],
         }
 
     def evals_list_case_results(self, run_id: str, **kwargs: Any) -> Dict[str, Any]:

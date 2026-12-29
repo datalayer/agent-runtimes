@@ -122,7 +122,7 @@ class Approvals:
             raise ToolApprovalRejectedError(tool_name, "not today")
         if self.answer == "hang":
             await asyncio.sleep(3600)
-        return {"status": "approved", "id": "approval-1", "tool_name": tool_name}
+        return {"status": "approved", "uid": "approval-1", "tool_name": tool_name}
 
 
 class Recorder:

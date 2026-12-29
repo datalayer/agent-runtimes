@@ -51,7 +51,7 @@ class FakeSocket {
 }
 
 const one = (id: string, status = 'pending', at = '2026-12-17T10:00:00Z') => ({
-  id,
+  uid: id,
   status,
   created_at: at,
   tool_name: 'send_email',
@@ -62,7 +62,7 @@ const HISTORY = 'tool-approvals-history';
 let socket: ApprovalsSocket;
 const opened = () => FakeSocket.all.at(-1)!;
 const listed = (scope = PERSONAL_APPROVALS) =>
-  socket.list(scope).approvals?.map(a => `${a.id} ${a.status}`);
+  socket.list(scope).approvals?.map(a => `${a.uid} ${a.status}`);
 const read = async (approvals: unknown[]) => {
   opened().answer(HISTORY, { data: { approvals } });
   await Promise.resolve();

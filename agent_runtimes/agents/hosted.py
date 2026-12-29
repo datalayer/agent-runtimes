@@ -1,12 +1,12 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An agent at its address, from the terminal: who it runs for, who it is shared with, talking to it.
+"""An agent at its address, from the terminal: who it runs as, who it is shared with, talking to it.
 
 Two records make a hosted agent, and each thing is kept in one of them:
 
 - the Operator's `Agent` object (``/api/runtimes/v1/agents``) keeps **who it
-  runs for** (``launch.billing_entity``: a person, an organization or a team,
+  runs as** (``launch.billing_entity``: a person, an organization or a team,
   whose policies then apply to it), said once when it is made and never
   changed, and **who may reach it** (``sharing``);
 - its deployment at ai-agents (``/api/ai-agents/v1/agents/deployments``) keeps
@@ -40,8 +40,10 @@ KINDS = {
     "agent": "agentUids",
 }
 
-#: How `--run-for` is written.
-RUN_FOR = "me, team:<uid or handle> or organization:<uid or handle>"
+#: How `--run-as` and `agent run-as` name the account an agent runs as.
+RUN_AS = (
+    "@me, an organization's or a team's handle, organization:<handle> or team:<handle>"
+)
 
 
 class HostedRefused(RuntimeError):
@@ -62,7 +64,7 @@ def _body(response: httpx.Response, failure: str) -> dict[str, Any]:
     return body
 
 
-# --- who it runs for ----------------------------------------------------------------
+# --- who it runs as ----------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -154,22 +156,56 @@ def read_people(http: httpx.Client, iam_url: str) -> People:
     )
 
 
-def run_for(said: str, people: People) -> dict[str, Any]:
-    """The billing entity ``--run-for`` names: who the agent runs for.
+def run_as(said: str, people: People) -> dict[str, Any]:
+    """The billing entity ``--run-as`` names: the account the agent runs as.
 
-    A team's names its organization too, whose policies apply with the team's.
+    ``@me`` (or ``me``) is the caller's own account; an organization's or a
+    team's handle (or uid), with or without ``@``, one the caller is a member
+    of; ``organization:<handle>`` or ``team:<handle>`` when a team and an
+    organization of theirs share it. A team's names its organization too,
+    whose policies apply with the team's.
 
     Raises
     ------
     HostedRefused
-        When it is not written as `RUN_FOR`, or the caller is not a member.
+        When it is not written as `RUN_AS`, the caller is no member, or the
+        handle names both a team and an organization of theirs.
     """
     said = said.strip()
-    if said == "me":
+    if said.lstrip("@") == "me":
         return {"type": "user", "uid": people.uid, "handle": people.handle}
     kind, colon, name = said.partition(":")
-    if not colon or kind not in ("team", "organization"):
-        raise HostedRefused(f"An agent runs for {RUN_FOR}, not {said!r}.")
+    if colon and kind not in ("team", "organization"):
+        raise HostedRefused(f"An agent runs as {RUN_AS}, not {said!r}.")
+    if not colon:
+        name = said
+        wanted = said.lstrip("@").lower()
+        kinds = [
+            each
+            for each in ("organization", "team")
+            if any(
+                wanted
+                in (str(m.get("handle") or "").lower(), str(m.get("uid") or "").lower())
+                for m in people.of_kind(each)
+            )
+        ]
+        if len(kinds) > 1:
+            raise HostedRefused(
+                f"@{wanted} is both an organization and a team of yours: say "
+                f"organization:{wanted} or team:{wanted}."
+            )
+        if not kinds:
+            mine = ", ".join(
+                sorted(
+                    f"@{m.get('handle') or m.get('uid')}"
+                    for m in (*people.of_kind("organization"), *people.of_kind("team"))
+                )
+            )
+            raise HostedRefused(
+                f"You are a member of no organization or team “{wanted}”: an agent runs as @me"
+                + (f" or one of {mine}." if mine else ".")
+            )
+        kind = kinds[0]
     found = people.member(kind, name)
     entity: dict[str, Any] = {
         "type": kind,
@@ -181,7 +217,7 @@ def run_for(said: str, people: People) -> dict[str, Any]:
         if not organization:
             raise HostedRefused(
                 f"The organization of the team “{entity['handle'] or entity['uid']}” is not known: "
-                "an agent run for a team is held to its organization's policies too."
+                "an agent run as a team is held to its organization's policies too."
             )
         entity["source_organization_uid"] = organization
         handle = people.name_of("organization", organization)
@@ -191,7 +227,7 @@ def run_for(said: str, people: People) -> dict[str, Any]:
 
 
 def entity_says(entity: Mapping[str, Any]) -> str:
-    """Who an agent runs for, in words: ``@finance (team of @acme)``."""
+    """Who an agent runs as, in words: ``@finance (team of @acme)``."""
     handle = str(entity.get("handle") or "")
     who = f"@{handle}" if handle else str(entity.get("uid") or "")
     kind = str(entity.get("type") or "")
@@ -202,16 +238,20 @@ def entity_says(entity: Mapping[str, Any]) -> str:
     return f"{who} (team of {parent})" if parent else f"{who} (team)"
 
 
-def refuse_another_run_for(
-    name: str, launch: Mapping[str, Any], entity: Mapping[str, Any]
+def refuse_another_run_as(
+    name: str, launch: Mapping[str, Any], entity: Mapping[str, Any], agent_uid: str = ""
 ) -> None:
-    """Refuse to deploy an agent for somebody it was not made for: that choice is made once."""
+    """Refuse to deploy an agent as another account than the one it runs as: it is moved first, by its owner."""
     kept = launch.get("billing_entity") or {}
     if (kept.get("type"), kept.get("uid")) != (entity.get("type"), entity.get("uid")):
+        who = (
+            f"@{entity.get('handle')}"
+            if entity.get("handle")
+            else str(entity.get("uid") or "")
+        )
         raise HostedRefused(
-            f"{name} runs for {entity_says(kept)}, chosen when it was made and never changed: "
-            f"to run it for {entity_says(entity)}, deploy its spec file with --run-for, "
-            "which makes another agent."
+            f"{name} runs as {entity_says(kept)}: `agent run-as {agent_uid or name} {who}` moves it "
+            "first, then deploy it."
         )
 
 
@@ -454,7 +494,7 @@ __all__ = [
     "KINDS",
     "LEVELS",
     "People",
-    "RUN_FOR",
+    "RUN_AS",
     "addresses_of",
     "at_address",
     "entity_says",
@@ -462,8 +502,8 @@ __all__ = [
     "may_act",
     "principals_of",
     "read_people",
-    "refuse_another_run_for",
-    "run_for",
+    "refuse_another_run_as",
+    "run_as",
     "servers_in_their_name",
     "shared_slug_of",
     "shared_with",

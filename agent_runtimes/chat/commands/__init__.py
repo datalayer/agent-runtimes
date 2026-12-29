@@ -98,6 +98,7 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "tools_last",
             "codemode",
             "policy",
+            "policy_all",
         ),
     ),
     ("Capabilities", ("mcp_servers", "skills", "code_sandbox")),
@@ -193,6 +194,7 @@ def build_registry(
         output,
         pause,
         policy,
+        policy_all,
         reject,
         resume,
         sessions,
@@ -256,6 +258,7 @@ def build_registry(
         who,
         channels,
         policy,
+        policy_all,
     ]
 
     # Conditionally add egg commands

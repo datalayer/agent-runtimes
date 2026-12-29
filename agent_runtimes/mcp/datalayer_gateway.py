@@ -151,6 +151,7 @@ def toolsets_for_the_run(
     renew: Callable[[str], Awaitable[str]] | None = None,
     conversation: str = "",
     asker: str = "",
+    without_users_token: list[str] | None = None,
 ) -> list[Any]:
     """
     A run's toolsets, with the Datalayer gateway reached as the run.
@@ -207,6 +208,11 @@ def toolsets_for_the_run(
         The token of the person asking: a call the gateway holds on a server
         reached in their name is remembered for them in `conversation`
         (`held_calls.remember`), and resumed at their next turn.
+    without_users_token : list[str] | None
+        Given a list, it is added the servers and companies left out of the
+        run for want of `users_token` alone, for who calls to say so
+        (`acting.run_goes_without`); one left out for another reason (no
+        token of the run's own) is not.
 
     Returns
     -------
@@ -268,6 +274,8 @@ def toolsets_for_the_run(
             bearer = books
         if not bearer:
             _left_out(server_id)
+            if without_users_token is not None and server_id not in own_servers:
+                without_users_token.append(server_id)
             continue
         swapped.append(
             gateway_toolset(
@@ -300,6 +308,12 @@ def toolsets_for_the_run(
             # Nobody to reach it in the name of: left out of this run, which goes on
             # without it — an empty Bearer is no header, and broke the whole run.
             _left_out(server_id)
+            if (
+                without_users_token is not None
+                and server_id in in_users_name
+                and server_id not in own_servers
+            ):
+                without_users_token.append(server_id)
             continue
         swapped.append(
             gateway_toolset(
@@ -339,6 +353,8 @@ def toolsets_for_the_run(
             # talking to it — a company's turn for a personal agent, run as the deployment's
             # principal: left out, the turn answered without it.
             _left_out(sid)
+            if without_users_token is not None and acting != "owner":
+                without_users_token.append(sid)
             continue
         company: Any = gateway_toolset(
             f"{gateway_url()}?{query}",

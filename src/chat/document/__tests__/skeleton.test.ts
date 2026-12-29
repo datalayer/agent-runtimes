@@ -6,7 +6,7 @@
 /**
  * What the ephemeral document shows before it is there.
  *
- * It arrives two ways: a room that has not sent its first snapshot, and a
+ * It arrives two ways: a room that has not sent the document yet, and a
  * runtime still starting. Both are the document skeleton — the package's
  * own, so this document and one in the
  * library look like the same agent waiting.
@@ -24,13 +24,14 @@ const source = readFileSync(
 );
 
 describe('the ephemeral document before it is there', () => {
-  it('draws the document skeleton until its room has sent the snapshot', () => {
-    // The room tells the document, and the document remembers which room.
-    expect(source).toContain('onInitialization={onRoomInitialization}');
-    expect(source).toContain('initializedRoom === roomId');
-    const gate = source.indexOf('{documentReady ? (');
+  it('draws the document skeleton until its room has sent the document', () => {
+    // The room tells the document, and the document remembers which room
+    // (collaboration.test.tsx plays it; this reads the order of the branches).
+    expect(source).toContain('onState={setReported}');
+    expect(source).toContain('reported.key === collaborationKey(room)');
+    const gate = source.indexOf(') : documentReady ? (');
     expect(gate).toBeGreaterThan(-1);
-    const otherwise = source.indexOf(') : (', gate);
+    const otherwise = source.indexOf(') : (', gate + 1);
     const editor = source.indexOf('<ContentEditable', gate);
     expect(editor).toBeGreaterThan(gate);
     expect(editor).toBeLessThan(otherwise);

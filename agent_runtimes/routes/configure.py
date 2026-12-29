@@ -415,7 +415,7 @@ async def give_social_token_endpoint(
 
 
 class MailToMeRequest(BaseModel):
-    """A mail to the person this runtime runs for (the email skill)."""
+    """A mail to the person this runtime runs as (the email skill)."""
 
     subject: str
     text: str
@@ -423,7 +423,7 @@ class MailToMeRequest(BaseModel):
 
 @router.post("/mail")
 async def mail_me_endpoint(request: Request, body: MailToMeRequest) -> dict[str, Any]:
-    """Send one mail to the person this runtime runs for, through Datalayer's mailer.
+    """Send one mail to the person this runtime runs as, through Datalayer's mailer.
 
     The datalayer-skills `email` skill calls it from the sandbox: the runtime
     sends it with its social token through IAM's ``/social/mail``, to the

@@ -1113,6 +1113,61 @@ def test_a_refusal_is_one_sentence_and_the_exit(
     assert datalayer.created == {}
 
 
+def test_a_pick_gone_on_with_says_the_credits_once(
+    datalayer: FakeDatalayer,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture,
+) -> None:
+    import typer
+
+    from agent_runtimes.agent.start_lists import GoOnWith
+    from agent_runtimes.chat import cli
+    from agent_runtimes.commands import sessions
+
+    offers: List[Any] = []
+    gone: List[Any] = []
+    read: List[str] = []
+    address = "01AGENT:01SESSION"
+
+    def picked(agent_id: Any, **asked: Any) -> Any:
+        offers.append(asked["offer"])
+        raise GoOnWith(["--resume", address])
+
+    def credits(client: Any) -> float:
+        read.append("credits")
+        return 100.0
+
+    monkeypatch.setattr(launch, "launch_cloud", picked)
+    monkeypatch.setattr(launch, "read_credits", credits)
+    monkeypatch.setattr(
+        sessions,
+        "_run_loop",
+        lambda arguments, welcomed=False, offered=False: gone.append(
+            (arguments, welcomed, offered)
+        ),
+    )
+    # The start: the credits and the models are said, then the pick goes on
+    # as `agent --resume`, told that they and the welcome are on the screen.
+    with pytest.raises(typer.Exit):
+        cli._launch_on_datalayer(None, environment=None, minutes=None)
+    assert "Credits: 100.00 left." in capsys.readouterr().out
+    assert gone == [(["--resume", address], True, True)] and read == ["credits"]
+    # Gone on with, on the runtime that holds the session: nothing said
+    # again, and the credits not read again (nothing is launched).
+    with pytest.raises(typer.Exit):
+        cli._launch_on_datalayer(
+            None, environment=None, minutes=None, runtime="runtime-9", offered=True
+        )
+    out = capsys.readouterr().out
+    assert "Credits" not in out and "Models" not in out
+    assert read == ["credits"] and offers[-1].credits is None
+    # With no runtime named a launch may follow: read for its check, not said.
+    with pytest.raises(typer.Exit):
+        cli._launch_on_datalayer(None, environment=None, minutes=None, offered=True)
+    assert "Credits" not in capsys.readouterr().out
+    assert read == ["credits", "credits"] and offers[-1].credits == 100.0
+
+
 def test_on_datalayer_no_agentspec_list_is_shown(
     datalayer: FakeDatalayer,
     monkeypatch: pytest.MonkeyPatch,

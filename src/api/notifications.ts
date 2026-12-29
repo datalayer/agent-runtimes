@@ -31,7 +31,7 @@ import type {
 
 /** One notification as the service answers it. */
 interface NotificationRecord {
-  id: string;
+  uid: string;
   agent_id?: string;
   level?: string;
   category?: string;
@@ -46,7 +46,7 @@ interface NotificationRecord {
 export const toAgentNotification = (
   record: NotificationRecord,
 ): AgentNotification => ({
-  id: record.id,
+  uid: record.uid,
   agentId: record.agent_id ?? '',
   runtimeName: '',
   level: (record.level ?? 'info') as NotificationLevel,

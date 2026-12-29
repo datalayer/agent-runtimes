@@ -18,6 +18,7 @@ from typing import Any, Dict, List
 import yaml
 from agentspecs_clone import import_from_clone  # noqa: E402
 from generate_decisions import apply_agent_decisions
+from icons_react import icon_problem
 from versioning import (
     ensure_spec_version,
     split_spec_ref,
@@ -375,6 +376,25 @@ def without_inherited_optionals(spec: Dict[str, Any]) -> Dict[str, Any]:
         if group
     ]
     return {**spec, "optional": kept}
+
+
+#: How an avatar that is a drawing of `@datalayer/icons-react` is written.
+ICONS_REACT_AVATAR = "@datalayer/icons-react:"
+
+
+def check_avatar_icons(specs: List[tuple[str, Dict[str, Any]]]) -> None:
+    """Refuse the catalogue when an agent's avatar names an icon `@datalayer/icons-react` does not export."""
+    problems = []
+    for _, spec in specs:
+        avatar = str(spec.get("avatar") or "").strip()
+        if avatar.startswith(ICONS_REACT_AVATAR):
+            why = icon_problem(
+                avatar[len(ICONS_REACT_AVATAR) :], f"{spec.get('id')}: its avatar"
+            )
+            if why:
+                problems.append(why)
+    if problems:
+        raise SystemExit("Error: " + "\n".join(problems))
 
 
 def check_agents(specs_dir: Path) -> None:
@@ -2177,6 +2197,7 @@ def main():
     # Load YAML specifications
     print(f"Loading agent specifications from {args.specs_dir}...")
     specs = load_yaml_specs(args.specs_dir)
+    check_avatar_icons(specs)
     print(f"Loaded {len(specs)} agent specification(s)")
 
     if args.subfolder_structure:

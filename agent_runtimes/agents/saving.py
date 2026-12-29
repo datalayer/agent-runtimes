@@ -250,7 +250,7 @@ async def write_on_spacer(
                 f"{api}/lexicals",
                 data={
                     "spaceId": str(space_doc.get("uid") or space),
-                    "documentType": "lexical",
+                    "documentType": "document",
                     "name": title,
                     "description": "",
                     "metadata": json.dumps(about),

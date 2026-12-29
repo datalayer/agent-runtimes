@@ -3,7 +3,7 @@
 
 """The whole life of a hosted agent from the `agent` CLI, against a fake platform.
 
-An agent made from a file for a team (`agent specs deploy --run-for`), at its
+An agent made from a file for a team (`agent specs deploy --run-as`), at its
 addresses, shared with the team (`agent share`), listed (`agent ls`, `agent
 get`) and asked at its address (`agent ask`, `agent connect`): the Operator's
 agents, ai-agents' deployments, IAM and the agent's own host, each as it
@@ -194,6 +194,10 @@ class Hosted(FakePlatform):
     def delete_agent(self, uid: str) -> None:
         del self.objects[uid]
 
+    def set_billing_entity(self, uid: str, entity: Dict[str, Any]) -> Dict[str, Any]:
+        self.objects[uid]["launch"]["billing_entity"] = dict(entity)
+        return dict(entity)
+
     def list_agents(self, phase: Any = None) -> List[Dict[str, Any]]:
         return [self.view(uid) for uid in self.objects if uid != "app-1"]
 
@@ -248,7 +252,7 @@ def _deployed(tmp_path: Path, *more: str) -> Dict[str, Any]:
         "specs",
         "deploy",
         _file(tmp_path),
-        *("--slug", "books", "--run-for", "team:finance"),
+        *("--slug", "books", "--run-as", "team:finance"),
         *("--always-on", "--spend-limit", "20", "--addresses", "--json"),
         *more,
     )
@@ -257,11 +261,11 @@ def _deployed(tmp_path: Path, *more: str) -> Dict[str, Any]:
     return said
 
 
-# --- who it runs for ----------------------------------------------------------------
+# --- who it runs as ----------------------------------------------------------------
 
 
-def test_an_agent_runs_for_me_an_organization_or_a_team_of_mine() -> None:
-    assert hosted.run_for("me", PEOPLE) == {"type": "user", "uid": ME, "handle": "ana"}
+def test_an_agent_runs_as_me_an_organization_or_a_team_of_mine() -> None:
+    assert hosted.run_as("me", PEOPLE) == {"type": "user", "uid": ME, "handle": "ana"}
     team = {
         "type": "team",
         "uid": TEAM,
@@ -270,9 +274,9 @@ def test_an_agent_runs_for_me_an_organization_or_a_team_of_mine() -> None:
         "source_organization_uid": ORG,
         "source_organization_handle": "acme",
     }
-    assert hosted.run_for("team:finance", PEOPLE) == team
-    assert hosted.run_for(f"team:{TEAM.lower()}", PEOPLE) == team
-    assert hosted.run_for("organization:@acme", PEOPLE)["uid"] == ORG
+    assert hosted.run_as("team:finance", PEOPLE) == team
+    assert hosted.run_as(f"team:{TEAM.lower()}", PEOPLE) == team
+    assert hosted.run_as("organization:@acme", PEOPLE)["uid"] == ORG
     assert hosted.entity_says(team) == "@finance (team of @acme)"
 
 
@@ -282,14 +286,41 @@ def test_an_agent_runs_for_me_an_organization_or_a_team_of_mine() -> None:
         ("team:legal", "not a member of the team “legal”. Your teams: finance, sales."),
         ("team:acme", "not a member of the team “acme”"),
         ("organization:other", "Your organizations: acme."),
-        ("finance", "An agent runs for me, team:"),
+        ("legal", "You are a member of no organization or team “legal”"),
+        ("nobody:x", "An agent runs as @me"),
         ("team:", "not a member of the team “”"),
     ],
 )
 def test_who_i_am_not_a_member_of_is_refused(said: str, why: str) -> None:
     with pytest.raises(HostedRefused) as refused:
-        hosted.run_for(said, PEOPLE)
+        hosted.run_as(said, PEOPLE)
     assert why in str(refused.value)
+
+
+def test_a_bare_handle_names_my_organization_or_my_team() -> None:
+    assert hosted.run_as("finance", PEOPLE)["type"] == "team"
+    assert hosted.run_as("@acme", PEOPLE) == {
+        "type": "organization",
+        "uid": ORG,
+        "handle": "acme",
+    }
+    assert hosted.run_as("@me", PEOPLE)["uid"] == ME
+
+
+def test_a_handle_of_both_an_organization_and_a_team_is_said_with_its_kind() -> None:
+    both = People(
+        ME,
+        "ana",
+        (*MEMBERSHIPS, {"type": "organization", "uid": "O2", "handle": "finance"}),
+    )
+    with pytest.raises(HostedRefused) as refused:
+        hosted.run_as("finance", both)
+    assert str(refused.value) == (
+        "@finance is both an organization and a team of yours: say "
+        "organization:finance or team:finance."
+    )
+    assert hosted.run_as("organization:finance", both)["uid"] == "O2"
+    assert hosted.run_as("team:finance", both)["uid"] == TEAM
 
 
 def test_two_teams_of_one_name_are_told_apart_by_their_uid() -> None:
@@ -297,7 +328,7 @@ def test_two_teams_of_one_name_are_told_apart_by_their_uid() -> None:
         ME, "ana", (*MEMBERSHIPS, {"type": "team", "uid": "T2", "handle": "finance"})
     )
     with pytest.raises(HostedRefused, match="name one by its uid"):
-        hosted.run_for("team:finance", twins)
+        hosted.run_as("team:finance", twins)
 
 
 # --- deploy -------------------------------------------------------------------------
@@ -309,7 +340,7 @@ def test_a_file_is_deployed_for_a_team_private_at_its_addresses(
     said = _deployed(tmp_path)
     uid = said["agent_uid"]
     agent = platform.objects[uid]
-    # The Operator's agent holds who it runs for; its definition keeps what is lent.
+    # The Operator's agent holds who it runs as; its definition keeps what is lent.
     assert agent["launch"]["billing_entity"]["uid"] == TEAM
     assert agent["launch"]["billing_entity"]["source_organization_uid"] == ORG
     assert agent["launch"]["max_credits"] == 20
@@ -335,15 +366,57 @@ def test_a_file_is_deployed_for_a_team_private_at_its_addresses(
         "a2a": "https://books.agent.datalayer.ai/a2a/",
     }
     # Again by its uid: the same agent, for the same team; for another, refused.
-    again = _cli("specs", "deploy", uid, "--run-for", "team:finance")
+    again = _cli("specs", "deploy", uid, "--run-as", "team:finance")
     assert again.exit_code == 0, again.output
     assert "Already at version 1." in again.output
-    assert "runs for @finance (team of @acme)" in again.output
+    assert "runs as @finance (team of @acme)" in again.output
     assert "Shared with: private" in again.output
-    other = _cli("specs", "deploy", uid, "--run-for", "team:sales")
+    other = _cli("specs", "deploy", uid, "--run-as", "team:sales")
     assert other.exit_code == 1
-    assert "chosen when it was made and never changed" in other.output
+    assert f"`agent run-as {uid} @sales` moves it first" in " ".join(
+        other.output.split()
+    )
     assert len(platform.deployments) == 1
+
+
+def test_its_owner_runs_an_agent_as_another_account(
+    platform: Hosted, tmp_path: Path
+) -> None:
+    uid = _deployed(tmp_path)["agent_uid"]
+    moved = _cli("run-as", "books", "acme")
+    assert moved.exit_code == 0, moved.output
+    said = " ".join(moved.output.split())
+    assert "Books runs as @acme (organization) from its next launch or resume" in said
+    assert platform.objects[uid]["launch"]["billing_entity"] == {
+        "type": "organization",
+        "uid": ORG,
+        "handle": "acme",
+    }
+    back = _cli("run-as", uid, "@me", "--json")
+    assert back.exit_code == 0, back.output
+    assert json.loads(back.stdout) == {
+        "agent_uid": uid,
+        "runs_as": {"type": "user", "uid": ME, "handle": "ana"},
+    }
+    # Deployed again as the account it runs as now: the same agent.
+    again = _cli("specs", "deploy", uid, "--run-as", "@me")
+    assert again.exit_code == 0, again.output
+    # One the caller is no member of, refused; nothing changed.
+    refused = _cli("run-as", uid, "team:legal")
+    assert refused.exit_code == 1
+    assert "not a member of the team “legal”" in refused.output
+    assert platform.objects[uid]["launch"]["billing_entity"]["uid"] == ME
+
+
+def test_only_its_owner_runs_an_agent_as_another_account(
+    platform: Hosted, tmp_path: Path
+) -> None:
+    uid = _deployed(tmp_path)["agent_uid"]
+    platform.objects[uid]["access"] = "execute"
+    refused = _cli("run-as", uid, "acme")
+    assert refused.exit_code == 1
+    assert "only its owner says whom it runs as" in refused.output
+    assert platform.objects[uid]["launch"]["billing_entity"]["uid"] == TEAM
 
 
 def test_one_spec_is_deployed_once_per_team(platform: Hosted, tmp_path: Path) -> None:
@@ -352,7 +425,7 @@ def test_one_spec_is_deployed_once_per_team(platform: Hosted, tmp_path: Path) ->
         "specs",
         "deploy",
         _file(tmp_path),
-        *("--slug", "books-sales", "--run-for", "team:sales", "--max-credits", "2"),
+        *("--slug", "books-sales", "--run-as", "team:sales", "--max-credits", "2"),
     )
     assert result.exit_code == 0, result.output
     teams = {
@@ -367,7 +440,7 @@ def test_one_spec_is_deployed_once_per_team(platform: Hosted, tmp_path: Path) ->
 @pytest.mark.parametrize(
     ("more", "why"),
     [
-        (("--run-for", "team:legal", "--spend-limit", "5"), "not a member of the team"),
+        (("--run-as", "team:legal", "--spend-limit", "5"), "not a member of the team"),
         (("--slug", "taken", "--spend-limit", "5"), "is another agent's"),
         (("--slug", "books"), "Say the most a new agent may reserve"),
     ],
@@ -423,16 +496,16 @@ def _made(*args: str) -> str:
 def test_an_agent_is_made_without_being_deployed(
     platform: Hosted, tmp_path: Path
 ) -> None:
-    uid = _made(_file(tmp_path), "--run-for", "team:finance", "--name", "Our books")
+    uid = _made(_file(tmp_path), "--run-as", "team:finance", "--name", "Our books")
     agent = platform.objects[uid]
     assert agent["name"] == "Our books" and not platform.deployments
     assert agent["launch"]["billing_entity"]["uid"] == TEAM
     assert agent["launch"]["max_credits"] == 5
     said = _cli("specs", "create", _file(tmp_path), "--max-credits", "5").stdout
-    assert "Made Books, version 1, runs for @ana (user)." in said
+    assert "Made Books, version 1, runs as @ana (user)." in said
     assert "agent specs test " in said and "agent specs deploy " in said
     refused = _cli(
-        "specs", "create", _file(tmp_path), "--run-for", "team:x", "--max-credits", "5"
+        "specs", "create", _file(tmp_path), "--run-as", "team:x", "--max-credits", "5"
     )
     assert refused.exit_code == 1 and "not a member of the team" in refused.output
     nothing = _cli("specs", "create", "no-such-agent", "--max-credits", "5")
@@ -539,7 +612,7 @@ def test_nothing_is_launched_without_a_yes_nor_kept_of_a_run_that_was_blocked(
     monkeypatch.setattr(
         platform,
         "evals_get_launch",
-        lambda *_, **__: {"launch": {"id": "l-1", "status": "blocked"}, "runs": []},
+        lambda *_, **__: {"launch": {"uid": "l-1", "status": "blocked"}, "runs": []},
     )
     blocked = _cli("specs", "test", uid, "--yes")
     assert blocked.exit_code == 3, blocked.output
@@ -578,9 +651,9 @@ def test_it_is_shared_with_the_team_listed_and_shared_no_more(
     assert "https://books.agent.datalayer.ai" in listed.stdout
     assert "team @finance (execute)" in listed.stdout
     got = json.loads(_cli("get", "https://books.agent.datalayer.ai", "--json").stdout)
-    assert (got["uid"], got["runs_for"]["uid"]) == (uid, TEAM)
+    assert (got["uid"], got["runs_as"]["uid"]) == (uid, TEAM)
     assert got["addresses"]["api"] == "https://books.api.datalayer.ai"
-    assert "Runs for:    @finance (team of @acme)" in _cli("get", uid).stdout
+    assert "Runs as:     @finance (team of @acme)" in _cli("get", uid).stdout
 
     # At one level: named at another, it moves; a person beside it.
     _cli("share", uid, "--team", "finance", "--user", "@ben", "--level", "view")
@@ -610,6 +683,41 @@ def test_a_sharing_is_refused_in_a_sentence(platform: Hosted, tmp_path: Path) ->
         assert result.exit_code == 1, args
         assert why in result.output, result.output
     assert json.dumps(platform.objects[uid]["sharing"]) == before
+
+
+def test_an_agent_shared_with_me_is_listed_and_got_but_not_shared_on(
+    platform: Hosted,
+) -> None:
+    uid = new_ulid()
+    platform.keep(uid, "Pharmacy books", {"spec": {}})
+    # As the Operator answers it to whom it is shared with to talk to: no lists, no billing.
+    platform.objects[uid].update(
+        access="execute",
+        owner_handle="jo",
+        phase="running",
+        launch={"billing_entity": {}, "engine": {"name": "datalayer"}, "mounts": {}},
+        sharing={"public": False},
+    )
+    listed = _cli("ls")
+    assert listed.exit_code == 0, listed.output
+    line = next(line for line in listed.stdout.splitlines() if uid in line)
+    assert [cell.strip() for cell in line.split("│")[1:5]] == [
+        uid,
+        "Pharmacy books",
+        "running",
+        "shared by @jo (execute)",
+    ]
+    got = _cli("get", uid)
+    assert got.exit_code == 0, got.output
+    assert "Access:      shared by @jo (execute)" in got.stdout
+    assert "Shared with" not in got.stdout and "Deployed" not in got.stdout
+    refused = _cli("share", uid, "--team", "finance")
+    assert refused.exit_code == 1
+    assert (
+        "Pharmacy books is shared with you by @jo: only its owner says who it is shared with."
+        in refused.output
+    )
+    assert platform.objects[uid]["sharing"] == {"public": False}
 
 
 # --- asking it at its address ---------------------------------------------------------

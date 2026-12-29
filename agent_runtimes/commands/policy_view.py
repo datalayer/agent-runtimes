@@ -7,17 +7,17 @@ One reading and one drawing for the chat's ``/collaborators``, ``/channels``
 and ``/policy``, for the same lines typed in ``agent sessions join``, and for
 ``agent permissions policy`` and ``agent permissions tools --agent``.
 
-An agent's policy follows the one account it runs for (its launch billing
+An agent's policy follows the one account it runs as (its launch billing
 entity: a person, an organization or a team), then the agent's own layer;
 whoever asks in a session is narrowed by their own layer too, and by their
-teams of the organization the agent runs for. The people, teams and
+teams of the organization the agent runs as. The people, teams and
 organizations an agent or a session is *shared with* add no layer: they are
 said under collaborators, never under policy.
 
 Read with the person's sign-in:
 
 - the agent (``GET /api/runtimes/v1/agents/{uid}``) and its draft spec, for
-  who it runs for and its own rules;
+  who it runs as and its own rules;
 - each layer of its chain on IAM (``/api/iam/v1/mcp-policies/{scope}/{uid}``);
 - the gateway's tools on Agent Server (``/api/ai-agents/v1/server/tools``),
   each decided here with the layers read, by agent-shield's ``tool_verdict``,
@@ -35,13 +35,13 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 #: Why a layer is in an agent's chain.
-RUNS_FOR = "runs for"
+RUNS_AS = "runs as"
 ASKS = "asks"
 OWN = "agent"
 
 #: What each reason reads as, beside a layer.
 WHY_WORDS: Dict[str, str] = {
-    RUNS_FOR: "the account it runs for",
+    RUNS_AS: "the account it runs as",
     ASKS: "you, asking it",
     OWN: "the agent's own",
 }
@@ -67,12 +67,16 @@ BEHAVIOUR_WORDS: Dict[str, str] = {
 }
 
 FOLLOWS = (
-    "Policy follows the account an agent runs for, then the agent's own layer; "
+    "Policy follows the account an agent runs as, then the agent's own layer; "
     "whoever it is shared with adds no layer."
 )
 
 #: Said under the tools: where each decision shown was made.
 DECIDED_HERE = "Decided here from the layers; the gateway decides at call time."
+
+#: What lists the denied tools too: in a chat and in a session, on the command line.
+MORE_IN_A_CHAT = "/policy-all"
+MORE_ON_THE_COMMAND_LINE = "--all"
 
 NOT_A_SESSION = (
     "This conversation is not a session yet: it is one from its first message."
@@ -199,8 +203,8 @@ def readers() -> Readers:
 def chain_of(agent: Mapping[str, Any], me: Any) -> List[Dict[str, Any]]:
     """List the layers a call of an agent is decided with when ``me`` asks it, outermost first.
 
-    Those of the one account the agent runs for; then, of whoever asks, their
-    teams of the organization it runs for and their own layer; then the
+    Those of the one account the agent runs as; then, of whoever asks, their
+    teams of the organization it runs as and their own layer; then the
     agent's own, the innermost. Never a principal the agent is shared with.
 
     Parameters
@@ -218,7 +222,7 @@ def chain_of(agent: Mapping[str, Any], me: Any) -> List[Dict[str, Any]]:
     Raises
     ------
     PolicyRefused
-        The agent names nobody it runs for, or a team without its organization.
+        The agent names nobody it runs as, or a team without its organization.
     """
     uid = str(agent.get("uid") or "")
     entity = (agent.get("launch") or {}).get("billing_entity") or {}
@@ -233,7 +237,7 @@ def chain_of(agent: Mapping[str, Any], me: Any) -> List[Dict[str, Any]]:
         organization = str(entity.get("source_organization_uid") or "")
         if not organization:
             raise PolicyRefused(
-                f"The agent {uid} runs for the team {handle or whose}, said without its "
+                f"The agent {uid} runs as the team {handle or whose}, said without its "
                 "organization: its policy cannot be read."
             )
         chain.append(
@@ -241,12 +245,12 @@ def chain_of(agent: Mapping[str, Any], me: Any) -> List[Dict[str, Any]]:
                 "organization",
                 organization,
                 str(entity.get("source_organization_handle") or ""),
-                RUNS_FOR,
+                RUNS_AS,
             )
         )
-        chain.append(one("team", whose, handle, RUNS_FOR))
+        chain.append(one("team", whose, handle, RUNS_AS))
     elif kind == "organization" and whose:
-        chain.append(one("organization", whose, handle, RUNS_FOR))
+        chain.append(one("organization", whose, handle, RUNS_AS))
         for team in me.of_kind("team"):
             if str(team.get("organization_uid") or "") == whose:
                 chain.append(
@@ -258,10 +262,10 @@ def chain_of(agent: Mapping[str, Any], me: Any) -> List[Dict[str, Any]]:
                     )
                 )
     elif kind == "user" and whose:
-        chain.append(one("personal", whose, handle, RUNS_FOR))
+        chain.append(one("personal", whose, handle, RUNS_AS))
     else:
         raise PolicyRefused(
-            f"The agent {uid} names nobody it runs for: its policy cannot be read."
+            f"The agent {uid} names nobody it runs as: its policy cannot be read."
         )
     if me.uid and not any(
         (layer["scope"], layer["subject"]) == ("personal", me.uid) for layer in chain
@@ -460,7 +464,7 @@ def policy_of(
     Returns
     -------
     dict
-        ``agent``, ``runsFor``, ``session``, ``layers``, ``skills``, ``guards``,
+        ``agent``, ``runsAs``, ``session``, ``layers``, ``skills``, ``guards``,
         ``rules``, ``limits``, ``tools``, ``counts``, ``decided`` (where the
         tools' decisions were made) and ``notes``.
 
@@ -496,7 +500,7 @@ def policy_of(
                 f"The layer of {layer_words(layer)} is not yours to read ({refusal}): "
                 "what it narrows is not counted here."
             )
-    # Skills and guards follow the account the agent runs for and the agent's
+    # Skills and guards follow the account the agent runs as and the agent's
     # own layer: whoever asks narrows the tools of their calls, nothing else.
     enforced = [
         {
@@ -544,7 +548,7 @@ def policy_of(
             "name": str(agent.get("name") or ""),
             "access": str(agent.get("access") or ""),
         },
-        "runsFor": {**entity, "says": entity_says(entity)},
+        "runsAs": {**entity, "says": entity_says(entity)},
         "session": session.upper() or None,
         "layers": [
             {
@@ -671,7 +675,7 @@ def _draw_head(out: Any, view: Mapping[str, Any]) -> None:
     named = f"{agent['name']} ({agent['uid']})" if agent["name"] else agent["uid"]
     lines = [
         f"Policy of {named}",
-        f"Runs for: {view['runsFor']['says'] or 'nobody said'}",
+        f"Runs as: {view['runsAs']['says'] or 'nobody said'}",
     ]
     if agent["access"]:
         lines.append(
@@ -786,8 +790,21 @@ def _counted(rows: Sequence[Mapping[str, Any]]) -> str:
     return ", ".join(f"{counts[decision]} {decision}" for decision in DECISIONS)
 
 
-def draw_tools(out: Any, rows: Sequence[Mapping[str, Any]], only: str = "") -> None:
+def draw_tools(
+    out: Any,
+    rows: Sequence[Mapping[str, Any]],
+    only: str = "",
+    *,
+    denied: bool = False,
+    more: str = MORE_IN_A_CHAT,
+) -> None:
     """Draw the gateway's tools, a table a server, the allowed first, counted in each heading.
+
+    The denied tools are counted in every heading and listed only when asked
+    for: under an allowlist they are hundreds of rows around the few that
+    matter. A server whose tools are all denied keeps its heading, with no
+    table; one line under the tables says how many are not shown, and what
+    lists them.
 
     Parameters
     ----------
@@ -797,6 +814,11 @@ def draw_tools(out: Any, rows: Sequence[Mapping[str, Any]], only: str = "") -> N
         The rows of :func:`tool_rows`.
     only : str
         A server, or a part of a name, to narrow to.
+    denied : bool
+        Whether the denied tools are listed too.
+    more : str
+        What lists the denied tools, where this is drawn (``/policy-all`` in a
+        chat, ``--all`` on the command line).
     """
     kept = narrowed(rows, only)
     of = f" matching “{only.strip()}”" if only.strip() else ""
@@ -810,10 +832,15 @@ def draw_tools(out: Any, rows: Sequence[Mapping[str, Any]], only: str = "") -> N
     servers: Dict[str, List[Mapping[str, Any]]] = {}
     for row in kept:
         servers.setdefault(row["server"], []).append(row)
-    for server, tools in servers.items():
+    for server, every in servers.items():
+        heading = f"{server}: {len(every)} tool{'s' if len(every) > 1 else ''} ({_counted(every)})"
+        tools = [tool for tool in every if denied or tool["decision"] != "deny"]
+        if not tools:
+            _say(out, heading, "bold")
+            continue
         _table(
             out,
-            f"{server}: {len(tools)} tool{'s' if len(tools) > 1 else ''} ({_counted(tools)})",
+            heading,
             ("Tool", "Decision", "Class", "Decided by", "Changed"),
             [
                 (
@@ -826,6 +853,13 @@ def draw_tools(out: Any, rows: Sequence[Mapping[str, Any]], only: str = "") -> N
                 for tool in tools
             ],
             [DECISION_STYLES[tool["decision"]] for tool in tools],
+        )
+    hidden = 0 if denied else counts_of(kept)["deny"]
+    if hidden:
+        _say(
+            out,
+            f"  {hidden} denied tool{'s' if hidden > 1 else ''} not shown: "
+            f"{more} lists {'them' if hidden > 1 else 'it'}.",
         )
     if any(row["changed"] for row in kept):
         _say(
@@ -847,9 +881,15 @@ _DRAWN: Dict[str, Callable[[Any, Mapping[str, Any]], None]] = {
 
 
 def draw_policy(
-    out: Any, view: Mapping[str, Any], *, section: str = "", only: str = ""
+    out: Any,
+    view: Mapping[str, Any],
+    *,
+    section: str = "",
+    only: str = "",
+    denied: bool = False,
+    more: str = MORE_IN_A_CHAT,
 ) -> None:
-    """Draw a policy: who the agent runs for, its layers, skills, guards, rules, limits and tools.
+    """Draw a policy: who the agent runs as, its layers, skills, guards, rules, limits and tools.
 
     Parameters
     ----------
@@ -861,6 +901,10 @@ def draw_policy(
         One part alone (one of :data:`SECTIONS`); every part when unsaid.
     only : str
         With the tools: a server, or a part of a name, to narrow to.
+    denied : bool
+        Whether the denied tools are listed too (:func:`draw_tools`).
+    more : str
+        What lists the denied tools, where this is drawn.
 
     Raises
     ------
@@ -876,7 +920,7 @@ def draw_policy(
         if section and name != section:
             continue
         if name == "tools":
-            draw_tools(out, view["tools"], only)
+            draw_tools(out, view["tools"], only, denied=denied, more=more)
         else:
             _DRAWN[name](out, view)
     for note in view["notes"]:
@@ -1249,19 +1293,22 @@ SESSION_LINES: Dict[str, str] = {
     "/who": "who is connected to this session now, and from where",
     "/channels": "the channels this session is part of",
     "/policy": (
-        "the policy in force: who the agent runs for, its layers, skills, guards, "
-        "rules and tools (`/policy tools <server>` narrows)"
+        "the policy in force: who the agent runs as, its layers, skills, guards, "
+        "rules and the tools allowed or asked about (`/policy tools <server>` narrows)"
     ),
+    "/policy-all": "the same, with the denied tools listed too",
 }
 
 
-def policy_words(argv: str) -> Tuple[str, str]:
-    """Read what follows ``/policy``: one part, and what narrows its tools.
+def policy_words(argv: str, name: str = "/policy") -> Tuple[str, str]:
+    """Read what follows ``/policy`` or ``/policy-all``: one part, and what narrows its tools.
 
     Parameters
     ----------
     argv : str
         What was typed after the command's name.
+    name : str
+        The command typed, said in a refusal.
 
     Returns
     -------
@@ -1278,11 +1325,11 @@ def policy_words(argv: str) -> Tuple[str, str]:
         return "", ""
     if words[0] not in SECTIONS:
         raise PolicyRefused(
-            f"`/policy` alone shows it whole; one part is one of {', '.join(SECTIONS)} "
-            f"(`/policy tools <server>` narrows the tools), not {words[0]!r}."
+            f"`{name}` alone shows it whole; one part is one of {', '.join(SECTIONS)} "
+            f"(`{name} tools <server>` narrows the tools), not {words[0]!r}."
         )
     if words[0] != "tools" and len(words) > 1:
-        raise PolicyRefused(f"`/policy {words[0]}` takes nothing else.")
+        raise PolicyRefused(f"`{name} {words[0]}` takes nothing else.")
     return words[0], " ".join(words[1:])
 
 
@@ -1356,13 +1403,14 @@ def session_command(
             draw_present(out, people, not_read)
         elif name == "/channels":
             draw_channels(out, read_channels(token, address), address)
-        elif name == "/policy":
-            section, only = policy_words(argv)
+        elif name in ("/policy", "/policy-all"):
+            section, only = policy_words(argv, name)
             draw_policy(
                 out,
                 policy_of(address.partition(":")[0].upper(), session=address),
                 section=section,
                 only=only,
+                denied=name == "/policy-all",
             )
             if section in ("", "rules"):
                 draw_rules_of_session(out, lambda: _session_rules(token, address))
@@ -1376,6 +1424,8 @@ def session_command(
 
 
 __all__ = [
+    "MORE_IN_A_CHAT",
+    "MORE_ON_THE_COMMAND_LINE",
     "PolicyRefused",
     "Readers",
     "SECTIONS",

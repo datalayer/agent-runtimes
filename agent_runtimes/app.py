@@ -1868,7 +1868,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     app.include_router(spaces_router, prefix=config.api_prefix)
     # A skill publishes one owned artifact without receiving the owner's token.
     app.include_router(library_router, prefix=config.api_prefix)
-    # Who the runtime runs for, and its agent's events, asked by a skill.
+    # Who the runtime runs as, and its agent's events, asked by a skill.
     app.include_router(owner_router, prefix=config.api_prefix)
     app.include_router(tool_approvals_router, prefix=config.api_prefix)
     app.include_router(tool_approvals_ws_router)

@@ -2540,7 +2540,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
                     return RequestPermissionResponse(
                         outcome=AllowedOutcome(outcome="selected", option_id=chosen)
                     )
-        note = await self._note_of(result.get("id"))
+        note = await self._note_of(result.get("uid"))
         # The page's approval has approve and reject; a person who writes
         # "always" in the note chooses the agent's allow_always, which the
         # proxy turns into a session rule.

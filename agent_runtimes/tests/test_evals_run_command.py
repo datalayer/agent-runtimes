@@ -65,7 +65,7 @@ class FakeClient:
         self._note("import", kwargs)
         return {
             "success": True,
-            "evalset": {"id": "evalset-1", "name": kwargs["spec"]["name"]},
+            "evalset": {"uid": "evalset-1", "name": kwargs["spec"]["name"]},
         }
 
     def evals_export_eval(self, evalset_id, **kwargs):
@@ -79,7 +79,7 @@ class FakeClient:
     def evals_create_experiment(self, **kwargs):
         self._note("create_experiment", kwargs)
         experiment = {
-            "id": f"experiment-{len(self.experiments) + 1}",
+            "uid": f"experiment-{len(self.experiments) + 1}",
             "name": kwargs["name"],
             "config": kwargs["config"],
             "archived": False,
@@ -127,8 +127,8 @@ class FakeClient:
         self._note("create_launch", {"evalset_id": evalset_id, **kwargs})
         return {
             "success": True,
-            "launch": {"id": "launch-1", "number": 128, "status": "queued"},
-            "runs": [{"id": "run-1", "status": "queued"}],
+            "launch": {"uid": "launch-1", "number": 128, "status": "queued"},
+            "runs": [{"uid": "run-1", "status": "queued"}],
             "executes": self.executes,
         }
 
@@ -136,7 +136,7 @@ class FakeClient:
         self._note("get_launch", {"launch_id": launch_id, **kwargs})
         status = self.statuses.pop(0) if len(self.statuses) > 1 else self.statuses[0]
         launch = {
-            "id": launch_id,
+            "uid": launch_id,
             "number": 128,
             "status": status,
             "progress": {
@@ -155,7 +155,7 @@ class FakeClient:
             "launch": launch,
             "runs": [
                 {
-                    "id": "run-1",
+                    "uid": "run-1",
                     "experiment_id": "experiment-1",
                     "status": status,
                     "metrics": {"pass_rate": 1.0},
@@ -186,7 +186,7 @@ class FakeClient:
             "total": 1,
             "launches": [
                 {
-                    "id": "launch-1",
+                    "uid": "launch-1",
                     "number": 128,
                     "evalset_id": "evalset-1",
                     "status": "completed",
@@ -204,7 +204,7 @@ class FakeClient:
         self._note("cancel_launch", {"launch_id": launch_id, **kwargs})
         return {
             "success": True,
-            "launch": {"id": launch_id, "number": 128, "status": "cancelled"},
+            "launch": {"uid": launch_id, "number": 128, "status": "cancelled"},
             "cancelled_runs": 1,
         }
 
@@ -286,7 +286,7 @@ def test_run_imports_the_spec_makes_the_experiments_validates_launches_and_watch
 def test_run_reuses_the_experiment_that_already_runs_the_subject(fake: FakeClient):
     fake.experiments.append(
         {
-            "id": "experiment-9",
+            "uid": "experiment-9",
             "name": "data-analyst",
             "config": {"agent_spec_id": "data-analyst"},
             "archived": False,

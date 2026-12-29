@@ -557,12 +557,7 @@ async def _wrap_streaming_body_with_approvals(
 
             remote_approval_id: str | None = None
             if isinstance(payload, dict):
-                candidate = (
-                    payload.get("id")
-                    or payload.get("uid")
-                    or (payload.get("data") or {}).get("id")
-                    or (payload.get("data") or {}).get("uid")
-                )
+                candidate = payload.get("uid")
                 if isinstance(candidate, str) and candidate:
                     remote_approval_id = candidate
 
@@ -732,7 +727,7 @@ async def _wrap_streaming_body_with_approvals(
                                 "recently (approval_id=%s)",
                                 tool_name,
                                 tool_call_id,
-                                recently_approved.id,
+                                recently_approved.uid,
                             )
                             continue
 
@@ -756,7 +751,7 @@ async def _wrap_streaming_body_with_approvals(
                             logger.info(
                                 "[Vercel AI] Reusing existing local approval %s "
                                 "for deferred tool '%s' (tool_call_id=%s, status=%s)",
-                                existing_record.id,
+                                existing_record.uid,
                                 tool_name,
                                 tool_call_id,
                                 existing_record.status,
@@ -788,7 +783,7 @@ async def _wrap_streaming_body_with_approvals(
                         if used_mirror:
                             record = await mirror_approval_to_local(
                                 {
-                                    "id": approval_id,
+                                    "uid": approval_id,
                                     "agent_id": agent_id,
                                     "tool_name": tool_name,
                                     "tool_args": normalized_tool_args,
@@ -809,7 +804,7 @@ async def _wrap_streaming_body_with_approvals(
                         # approval creation paths so runtime decisions can
                         # always be relayed and mirrored with ai-agents.
                         if user_jwt_token:
-                            register_approval_credentials(record.id, user_jwt_token)
+                            register_approval_credentials(record.uid, user_jwt_token)
                         # Resolve the remote (ai-agents) counterpart id. In the
                         # mirror path the local record id IS the remote id, so a
                         # self-mapping must still be registered; otherwise
@@ -818,11 +813,11 @@ async def _wrap_streaming_body_with_approvals(
                         # remote approval and leaves the original stuck in
                         # "review pending".
                         effective_remote_id = (
-                            record.id if used_mirror else remote_approval_id
+                            record.uid if used_mirror else remote_approval_id
                         )
                         if effective_remote_id and user_jwt_token:
                             register_remote_approval_mapping(
-                                record.id,
+                                record.uid,
                                 effective_remote_id,
                                 user_jwt_token,
                             )
@@ -831,7 +826,7 @@ async def _wrap_streaming_body_with_approvals(
                         logger.info(
                             "[Vercel AI] Created local approval record %s "
                             "for deferred tool '%s'",
-                            record.id,
+                            record.uid,
                             tool_name,
                         )
                 except Exception as parse_err:

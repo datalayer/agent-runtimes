@@ -22,7 +22,7 @@ that fans a change out to every agent and every session's budget.
 **For one Agent.** A runtime the Operator launched for an Agent says its uid
 in ``DATALAYER_AGENT_UID`` (the Operator's Agent, never the runtime nor its
 pod). It reads ``GET /mcp-policies/shield/agents/{agent_uid}`` in place of
-the account's route: the policies of the one entity the agent runs for (a
+the account's route: the policies of the one entity the agent runs as (a
 team: its organization's and the team's; an organization: its own; a person:
 nothing of the owner's memberships) and the agent's own document last, which
 only narrows. A refusal of that route (403, 404, 503) is an outage like any
@@ -103,7 +103,7 @@ TOKEN_VARIABLE = "DATALAYER_USER_TOKEN"  # noqa: S105 - a variable's name, not a
 API_KEY_VARIABLE = "DATALAYER_API_KEY"
 #: Where ai-agents is, whose ``/ws`` pushes a policy change (the approvals' socket).
 AI_AGENTS_URL_VARIABLE = "DATALAYER_AI_AGENTS_URL"
-#: The Operator's Agent this runtime runs for: its policies are read for that agent.
+#: The Operator's Agent this runtime serves: its policies are read for that agent.
 AGENT_UID_VARIABLE = "DATALAYER_AGENT_UID"
 
 #: IAM's route for what applies to one agent, under its API prefix.
@@ -133,7 +133,7 @@ def ai_agents_socket_url(ai_agents_url: str, token: str) -> str:
 
 
 def agent_of_runtime() -> str:
-    """The Agent this runtime runs for (``DATALAYER_AGENT_UID``), or ``""`` when it runs for none."""
+    """The Agent this runtime serves (``DATALAYER_AGENT_UID``), or ``""`` when it serves none."""
     return (os.environ.get(AGENT_UID_VARIABLE) or "").strip()
 
 

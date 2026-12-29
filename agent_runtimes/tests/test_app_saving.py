@@ -303,7 +303,7 @@ async def test_it_writes_through_spacer_under_its_key(monkeypatch) -> None:
     assert post.headers["Authorization"] == "Bearer tok"
     body = post.content.decode()
     assert 'name="idempotencyKey"' in body and "agent:k" in body
-    assert 'name="documentType"' in body and "lexical" in body
+    assert 'name="documentType"\r\n\r\ndocument\r\n' in body
     # Who wrote it, in the document's metadata.
     assert 'name="metadata"' in body and "agent.app" in body
 

@@ -604,8 +604,8 @@ def test_a_step_up_the_person_answered_is_read_off_its_approval(
                 200,
                 json={
                     "approvals": [
-                        {"id": "a1", "task_id": "tsk_1", "status": "approved"},
-                        {"id": "a2", "task_id": "tsk_2", "status": "rejected"},
+                        {"uid": "a1", "task_id": "tsk_1", "status": "approved"},
+                        {"uid": "a2", "task_id": "tsk_2", "status": "rejected"},
                         {"id": "a3", "task_id": "tsk_3", "status": "pending"},
                     ]
                 },

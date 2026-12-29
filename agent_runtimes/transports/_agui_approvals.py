@@ -121,12 +121,7 @@ async def wrap_agui_stream_with_approvals(
 
             remote_approval_id: str | None = None
             if isinstance(payload, dict):
-                candidate = (
-                    payload.get("id")
-                    or payload.get("uid")
-                    or (payload.get("data") or {}).get("id")
-                    or (payload.get("data") or {}).get("uid")
-                )
+                candidate = payload.get("uid")
                 if isinstance(candidate, str) and candidate:
                     remote_approval_id = candidate
 
@@ -210,7 +205,7 @@ async def wrap_agui_stream_with_approvals(
                 "(tool_call_id=%s): already approved recently (approval_id=%s)",
                 tool_name,
                 tool_call_id,
-                recently_approved.id,
+                recently_approved.uid,
             )
             return
 
@@ -232,7 +227,7 @@ async def wrap_agui_stream_with_approvals(
             logger.info(
                 "[AG-UI] Reusing existing local approval %s for deferred tool "
                 "'%s' (tool_call_id=%s, status=%s)",
-                existing_record.id,
+                existing_record.uid,
                 tool_name,
                 tool_call_id,
                 existing_record.status,
@@ -254,7 +249,7 @@ async def wrap_agui_stream_with_approvals(
         if used_mirror:
             record = await mirror_approval_to_local(
                 {
-                    "id": approval_id,
+                    "uid": approval_id,
                     "agent_id": agent_id,
                     "tool_name": tool_name,
                     "tool_args": normalized_tool_args,
@@ -272,11 +267,11 @@ async def wrap_agui_stream_with_approvals(
             record = await _create_approval(req)
 
         if user_jwt_token:
-            register_approval_credentials(record.id, user_jwt_token)
-        effective_remote_id = record.id if used_mirror else remote_approval_id
+            register_approval_credentials(record.uid, user_jwt_token)
+        effective_remote_id = record.uid if used_mirror else remote_approval_id
         if effective_remote_id and user_jwt_token:
             register_remote_approval_mapping(
-                record.id,
+                record.uid,
                 effective_remote_id,
                 user_jwt_token,
             )
@@ -284,7 +279,7 @@ async def wrap_agui_stream_with_approvals(
             created_tool_call_ids.add(tool_call_id)
         logger.info(
             "[AG-UI] Created local approval record %s for deferred tool '%s'",
-            record.id,
+            record.uid,
             tool_name,
         )
 

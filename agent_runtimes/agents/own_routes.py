@@ -258,7 +258,7 @@ class OwnRoutesOnly:
             # A skill publishing its owner's work, from the sandbox
             # (`routes.library`), which holds no pod secret.
             or (is_loopback(host) and sandbox_may_publish(method, scope["path"]))
-            # A skill asking who the runtime runs for, or for its agent's
+            # A skill asking who the runtime runs as, or for its agent's
             # events (`routes.owner`): no credential reaches the sandbox.
             or (is_loopback(host) and sandbox_may_ask(method, scope["path"]))
             # A memory skill reading or keeping what its turn remembers

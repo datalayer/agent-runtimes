@@ -139,7 +139,7 @@ export interface AgentStreamMessage<TPayload = Record<string, unknown>> {
 }
 
 export interface AgentStreamToolApprovalPayload {
-  id: string;
+  uid: string;
   agent_id?: string;
   runtime_name?: string;
   tool_name: string;

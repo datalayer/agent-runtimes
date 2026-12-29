@@ -128,7 +128,7 @@ const withOne = (
   id: string,
   record: ApprovalRecord | null,
 ): ApprovalRecord[] => {
-  const others = list.filter(item => item.id !== id);
+  const others = list.filter(item => item.uid !== id);
   return record ? [...others, record].sort(newestFirst) : others;
 };
 
@@ -423,10 +423,10 @@ export class ApprovalsSocket {
       if (its ? its !== channel : !channel.startsWith('user:')) {
         continue;
       }
-      watched.since.set(record.id, now);
+      watched.since.set(record.uid, now);
       if (watched.list.approvals) {
         this.keep(watched, {
-          approvals: withOne(watched.list.approvals, record.id, now),
+          approvals: withOne(watched.list.approvals, record.uid, now),
           error: '',
         });
       }

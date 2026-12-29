@@ -245,7 +245,7 @@ const AgentEvalsInner: React.FC<{
       const passed = Number(run?.summary?.passed ?? Math.round(score * 100));
       const failed = Number(run?.summary?.failed ?? Math.max(0, 100 - passed));
       return {
-        id: String(run?.id || Math.random()),
+        id: String(run?.uid || Math.random()),
         timestamp: String(
           run?.created_at || run?.updated_at || new Date().toISOString(),
         ),
@@ -335,13 +335,13 @@ const AgentEvalsInner: React.FC<{
           evalRecord = (createdEvalRes as any)?.eval;
         }
 
-        if (!evalRecord?.id) {
+        if (!evalRecord?.uid) {
           throw new Error('Failed to initialize eval.');
         }
-        setEvalId(evalRecord.id);
+        setEvalId(evalRecord.uid);
 
         const experimentsRes = await evalApiFetch(
-          `/evals/experiments?eval_id=${encodeURIComponent(evalRecord.id)}&limit=50`,
+          `/evals/experiments?eval_id=${encodeURIComponent(evalRecord.uid)}&limit=50`,
         );
         const experiments = Array.isArray((experimentsRes as any)?.experiments)
           ? (experimentsRes as any).experiments
@@ -356,7 +356,7 @@ const AgentEvalsInner: React.FC<{
             {
               method: 'POST',
               body: JSON.stringify({
-                eval_id: evalRecord.id,
+                eval_id: evalRecord.uid,
                 name: 'default-suite',
                 description: 'Default evaluation suite for AgentEvalsExample.',
                 status: 'ready',
@@ -373,10 +373,10 @@ const AgentEvalsInner: React.FC<{
           experiment = (createdExperimentRes as any)?.experiment;
         }
 
-        if (!experiment?.id) {
+        if (!experiment?.uid) {
           throw new Error('Failed to initialize eval experiment.');
         }
-        setExperimentId(experiment.id);
+        setExperimentId(experiment.uid);
       } catch (error) {
         const message =
           error instanceof Error ? error.message : 'Eval bootstrap failed.';

@@ -56,7 +56,7 @@ def publications_ls(
         table.add_column(column, style="cyan" if column == "Package" else "white")
     for item in publications:
         table.add_row(
-            str(item.get("id") or ""),
+            str(item.get("uid") or ""),
             str(item.get("status") or ""),
             str(item.get("evalset_version") or ""),
             ", ".join(str(launch) for launch in item.get("launch_ids") or []),
@@ -110,7 +110,7 @@ def publications_create(
         print_json(publication)
         return
     console.print(
-        f"Package {publication.get('id')} of {evalset_id} published: version "
+        f"Package {publication.get('uid')} of {evalset_id} published: version "
         f"{publication.get('evalset_version')}, "
         f"{len(publication.get('launch_ids') or [])} launch(es)."
     )

@@ -1077,6 +1077,41 @@ def _local_start(*, query: bool) -> Optional[str]:
     return default if started == LAUNCH_DEFAULT else None
 
 
+def _join_shared(token: str, address: str, *, joins: bool) -> None:
+    """Go on as `agent sessions join <address>` when the address names
+    another person's session shared with the account signed in here; with
+    ``joins`` off, say that command and exit. Nothing shared by that
+    address: back to the caller, which says there is none.
+    """
+    from agent_runtimes.commands.sessions import (
+        SessionsRefused,
+        agent_program,
+        shared_session_named,
+    )
+
+    try:
+        shared = shared_session_named(token, address)
+    except SessionsRefused as refused:
+        print(f"{GREEN_DARK}[ERROR]{RESET} {refused}", file=sys.stderr)
+        raise typer.Exit(1)
+    if shared is None:
+        return
+    said = address.upper()
+    if not joins:
+        print(
+            f"{GREEN_DARK}[ERROR]{RESET} Session {said} is another person's, shared with you: "
+            f"`agent sessions join {said} --say <message>` posts in it.",
+            file=sys.stderr,
+        )
+        raise typer.Exit(2)
+    print(
+        f"Session {said} is another person's, shared with you: joined, as `agent sessions join {said}`.",
+        file=sys.stderr,
+    )
+    program = agent_program()
+    os.execvp(program, [program, "sessions", "join", said])
+
+
 def _session_named(
     uid: Optional[str],
     continue_last: bool,
@@ -1084,10 +1119,22 @@ def _session_named(
     *,
     local: bool,
     cloud: bool,
+    welcomed: bool = False,
+    offered: bool = False,
+    joins: bool = True,
 ) -> Any:
     """The session `--resume <uid>` names, or the one `--continue` goes on
     with: the most recent that is not ended. `--resume` alone opens the
     picker. Every refusal is one sentence and the exit.
+
+    An address of another person's session shared with the account signed
+    in here (the web app's command, copied while signed in as somebody
+    else) is joined: this process goes on as `agent sessions join
+    <address>`; with ``joins`` off (`--prompt`) the join is said instead.
+
+    ``welcomed`` says the welcome is drawn above the picker, and ``offered``
+    that the credits and the models are said there too: the `agent` a pick
+    goes on as says neither again.
     """
     from agent_runtimes.agent.paused import ON_DATALAYER, ON_THIS_MACHINE
     from agent_runtimes.agent.picker import why_not
@@ -1100,7 +1147,11 @@ def _session_named(
     )
 
     if uid is not None and not uid.strip():
-        pick_or_start()
+        from agent_runtimes.commands.sessions import _run_loop
+
+        pick_or_start(
+            run=functools.partial(_run_loop, welcomed=welcomed, offered=offered)
+        )
         raise typer.Exit(0)
     token = _token()
     if uid is not None:
@@ -1110,6 +1161,8 @@ def _session_named(
         except SessionsRefused as refused:
             print(f"{GREEN_DARK}[ERROR]{RESET} {refused}", file=sys.stderr)
             raise typer.Exit(1)
+        if not named and token:
+            _join_shared(token, uid.strip(), joins=joins)
         if not named:
             print(
                 f"{GREEN_DARK}[ERROR]{RESET} There is no session {uid} on this machine"
@@ -1118,7 +1171,13 @@ def _session_named(
                     if token
                     else "; not signed in, those on Datalayer are not read"
                 )
-                + ": `agent sessions` lists yours.",
+                + ": `agent sessions` lists yours"
+                + (
+                    "; another person's is joined with `agent sessions join <agent-ulid>:<session-ulid>` "
+                    "by the account it is shared with, or the agent's owner."
+                    if token
+                    else "."
+                ),
                 file=sys.stderr,
             )
             raise typer.Exit(1)
@@ -1182,7 +1241,9 @@ def _prompt_session(
             "<agent-ulid>:<session-ulid>, which `agent sessions` lists."
         )
         raise typer.Exit(2)
-    row = _session_named(uid, continue_last, agent_id, local=local, cloud=cloud)
+    row = _session_named(
+        uid, continue_last, agent_id, local=local, cloud=cloud, joins=False
+    )
     plan = resume_plan(row)
     if plan.team_run or plan.agentspec_uid:
         what = "a team run's seat" if plan.team_run else "an agent's session"
@@ -1275,8 +1336,15 @@ def _launch_on_datalayer(
     runtime: Optional[str] = None,
     pick_agent: Optional[Callable[[], str]] = None,
     output: Optional[str] = None,
+    offered: bool = False,
+    run_as: Optional[str] = None,
 ) -> Any:
     """A cloud runtime for the agent, or None to run it on this machine instead.
+
+    ``offered`` says this `agent` goes on from another's pick, which said the
+    credits and the models above (``--offered``): they are not said again, and
+    the credits are not read again either when a runtime is named, which is
+    reached and never launched.
 
     What Datalayer offers is read through the SDK and shown first — the
     credits left and the agents already running — then a running
@@ -1312,14 +1380,22 @@ def _launch_on_datalayer(
     try:
         # Each wait pulses until what it waited for is printed, or a question
         # asked (`asking_quiets`).
-        activity.wait("Reading your credits…")
         client, _ = make_client()
-        offer = read_offer(client)
-        activity.clear()
-        # The welcome above ends with its own blank line: one line between.
-        for line in offer_lines(offer):
-            console.print(f"[dim]{line}[/dim]")
-        console.print()
+        if offered:
+            activity.wait(
+                f"Reaching {runtime}…"
+                if runtime
+                else "Looking for your running agents…"
+            )
+            offer = read_offer(client, credits=not runtime)
+        else:
+            activity.wait("Reading your credits…")
+            offer = read_offer(client)
+            activity.clear()
+            # The welcome above ends with its own blank line: one line between.
+            for line in offer_lines(offer):
+                console.print(f"[dim]{line}[/dim]")
+            console.print()
         activity.wait(
             "Looking for your running agents…"
             if not runtime
@@ -1333,6 +1409,7 @@ def _launch_on_datalayer(
                 runtime=runtime,
                 offer=offer,
                 pick_agent=pick_agent,
+                run_as=run_as,
                 # Each step pulses while it is under way, as the wait for an
                 # answer does, and is checked once done (`chat.activity`).
                 status=activity.step,
@@ -1362,7 +1439,8 @@ def _launch_on_datalayer(
         from agent_runtimes.commands.sessions import _run_loop
 
         activity.stop()
-        _run_loop(going.arguments)
+        # The welcome, the credits and the models are above: not said twice.
+        _run_loop(going.arguments, welcomed=True, offered=True)
         raise typer.Exit(0)
     # The agent's name leads; the runtime's uid is said once, dimmed, for
     # `agent runtimes pause`.
@@ -1460,6 +1538,7 @@ def run_prompts(
     agent_setup: Optional[dict] = None,
     resume: Optional[str] = None,
     output: Optional[str] = None,
+    run_as: Optional[str] = None,
 ) -> int:
     """``agent --prompt``: launch the agent, run each line in one session, pause it.
 
@@ -1543,6 +1622,13 @@ def run_prompts(
         except ValueError as error:
             _say(str(error))
             return 2
+        if run_as and (where != CLOUD or runtime or resume):
+            _say(
+                "--run-as is whom a new agent on Datalayer runs as: not for a local "
+                "agent, a runtime or a session gone back to (`agent run-as <agent> "
+                "<account>` moves an agent of yours)."
+            )
+            return 2
         if where == CLOUD:
             try:
                 cloud_launch = launch_cloud(
@@ -1551,6 +1637,7 @@ def run_prompts(
                     minutes=minutes,
                     runtime=runtime,
                     can_ask=False,
+                    run_as=run_as,
                     status=_say,
                     note=_say,
                     agent_setup=agent_setup,
@@ -1720,6 +1807,15 @@ def main_callback(
             "(with --cloud; default: the first that can launch an agent)."
         ),
     ),
+    run_as: Optional[str] = typer.Option(
+        None,
+        "--run-as",
+        metavar="ACCOUNT",
+        help=(
+            "The account a new agent on Datalayer runs as and is billed to: @me (the default), "
+            "or an organization's or a team's handle you are a member of, whose policies then apply."
+        ),
+    ),
     minutes: Optional[int] = typer.Option(
         None,
         "--minutes",
@@ -1814,6 +1910,19 @@ def main_callback(
             "terminal), json (each turn as one JSON object per line) or yaml "
             "(each turn as one YAML document). /output switches in a chat."
         ),
+    ),
+    welcomed: bool = typer.Option(
+        False,
+        "--welcomed",
+        # Not offered: said by an `agent` that goes on with a pick as this
+        # one, whose welcome is already on the screen.
+        hidden=True,
+    ),
+    offered: bool = typer.Option(
+        False,
+        "--offered",
+        # Not offered either: the credits and the models were said under it.
+        hidden=True,
     ),
 ) -> None:
     """Agent Runtimes Chat assistant.
@@ -1940,6 +2049,7 @@ def main_callback(
                 agent_setup=_agent_setup(without_mcp_servers, without_skills),
                 resume=resumed,
                 output=output,
+                run_as=run_as,
             )
         )
     if without_mcp_servers or without_skills:
@@ -1973,6 +2083,16 @@ def main_callback(
         # --spec X` opens as `agent` does.
         from .tux import CliTux
 
+        if welcomed:
+            # The welcome is above, drawn by the `agent` this one goes on
+            # from: only what is new is said, once.
+            from rich.console import Console as _Welcomed
+
+            from .welcome import draw_gone_on, resuming_of
+
+            draw_gone_on(
+                _Welcomed(file=_preamble_file(output)), resuming_of(sys.argv[1:])
+            )
         preview_tux = CliTux(
             agent_url="http://127.0.0.1:0/api/v1/ag-ui/chat/",
             server_url="http://127.0.0.1:0",
@@ -2002,7 +2122,14 @@ def main_callback(
         # A session named by its uid, or the most recent one: gone on with
         # where it lives, nobody asked.
         paused = _session_named(
-            resume, continue_last, agent_id, local=local, cloud=cloud
+            resume,
+            continue_last,
+            agent_id,
+            local=local,
+            cloud=cloud,
+            # The welcome is drawn by now, above the picker `--resume` alone opens.
+            welcomed=True,
+            offered=offered,
         )
     joined = ""
     if paused is not None:
@@ -2066,6 +2193,13 @@ def main_callback(
             runtime, agent_id = reached, None
 
     where = _choose_where_at_start(local=local, cloud=cloud)
+    if run_as and (where != CLOUD or resume_uid or runtime):
+        raise typer.BadParameter(
+            "--run-as is whom a new agent on Datalayer runs as: not for a local "
+            "agent, a runtime or a session gone back to (`agent run-as <agent> "
+            "<account>` moves an agent of yours).",
+            param_hint="--run-as",
+        )
     pick_agent: Optional[Callable[[], str]] = None
     if agent_id is None and not runtime and paused is None:
         if where == CLOUD:
@@ -2087,6 +2221,8 @@ def main_callback(
             runtime=runtime,
             pick_agent=pick_agent,
             output=output,
+            offered=offered,
+            run_as=run_as,
         )
         if cloud_launch is None:
             where = "local"
@@ -2485,6 +2621,19 @@ def connect(
         "-t",
         help="Transport protocol (ag-ui: HTTP/SSE, acp: WebSocket)",
     ),
+    welcomed: bool = typer.Option(
+        False,
+        "--welcomed",
+        # Not offered: said by an `agent` that goes on with a pick as this
+        # one, whose welcome is already on the screen.
+        hidden=True,
+    ),
+    offered: bool = typer.Option(
+        False,
+        "--offered",
+        # Not offered either: the credits and the models were said under it.
+        hidden=True,
+    ),
 ) -> None:
     """Connect to a remote agent server.
 
@@ -2525,7 +2674,8 @@ def connect(
             raise typer.BadParameter(
                 "A Datalayer runtime is reached over AG-UI: drop --transport."
             )
-        app(args=["--runtime", on_datalayer])
+        said = (["--welcomed"] if welcomed else []) + (["--offered"] if offered else [])
+        app(args=["--runtime", on_datalayer, *said])
         return
     try:
         # Imported only to learn whether the transports' dependencies are installed.

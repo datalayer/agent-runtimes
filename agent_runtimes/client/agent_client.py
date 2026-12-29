@@ -2063,6 +2063,21 @@ class AgentClient(
             self._agents_call("GET", f"/{agent_uid}/definition").get("definition") or {}
         )
 
+    def set_billing_entity(
+        self, agent_uid: str, billing_entity: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Move an Agent to run as another account, as its owner — ``PUT
+        /api/runtimes/v1/agents/{uid}/billing-entity``: the account it runs
+        as now (``{type, uid, handle, ...}``), applied at its next launch or
+        resume.
+        """
+        answered = self._agents_call(
+            "PUT",
+            f"/{agent_uid}/billing-entity",
+            json_body={"billing_entity": billing_entity},
+        )
+        return dict(answered.get("billing_entity") or {})
+
     def delete_agent(self, agent_uid: str) -> None:
         """Delete an Agent with its runtimes — ``DELETE /api/runtimes/v1/agents/{uid}``."""
         self._agents_call("DELETE", f"/{agent_uid}")

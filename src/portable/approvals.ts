@@ -9,7 +9,7 @@
  * consumers keep working regardless of which naming they read.
  */
 export type ApprovalRecord = {
-  id: string;
+  uid: string;
   agent_id: string;
   agentId: string;
   runtime_name: string;
@@ -94,13 +94,12 @@ function evidenceOf(value: unknown): Record<string, string> {
   );
 }
 
-/** An approval as the server or the `/ws` stream sends it; null without an id. */
+/** An approval as the server or the `/ws` stream sends it; null without a uid. */
 export function normalizeApproval(raw: unknown): ApprovalRecord | null {
   if (!raw || typeof raw !== 'object') return null;
   const rec = raw as Record<string, unknown>;
-  const idSource = rec.id ?? rec.approval_id ?? rec.approvalId;
-  const id = typeof idSource === 'string' ? idSource : undefined;
-  if (!id) return null;
+  const uid = typeof rec.uid === 'string' ? rec.uid : undefined;
+  if (!uid) return null;
 
   const agent = str(rec.agent_id ?? rec.agentId);
   const pod = str(rec.runtime_name ?? rec.runtimeName);
@@ -132,7 +131,7 @@ export function normalizeApproval(raw: unknown): ApprovalRecord | null {
     resolvedAtRaw || (status !== 'pending' ? updated || undefined : undefined);
 
   return {
-    id,
+    uid,
     agent_id: agent,
     agentId: agent,
     runtime_name: pod,

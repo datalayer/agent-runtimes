@@ -77,7 +77,7 @@ def ai_agents(monkeypatch: pytest.MonkeyPatch) -> List[Dict[str, Any]]:
     def answer(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content or b"{}")
         posted.append({"path": request.url.path, **body})
-        return httpx.Response(200, json={"id": f"remote-{len(posted)}"})
+        return httpx.Response(200, json={"uid": f"remote-{len(posted)}"})
 
     transport = httpx.MockTransport(answer)
     real = httpx.AsyncClient
@@ -149,7 +149,7 @@ async def test_a_deferred_call_is_filed_at_ai_agents_and_settled_by_the_decision
     assert "from:bank" not in json.dumps(filed)
 
     await tool_approvals_listener._handle_record(
-        {"id": remote_id, "status": "approved", "resolved_by": "u-2", "note": "go"}
+        {"uid": remote_id, "status": "approved", "resolved_by": "u-2", "note": "go"}
     )
     assert await asyncio.wait_for(waiting, 5) == {"query": "from:bank"}
     assert [receipt["decision"] for receipt in receipts] == ["DEFER", "ALLOW"]
@@ -171,7 +171,7 @@ async def test_a_deferral_rejected_at_ai_agents_refuses_the_call(
     waiting = asyncio.create_task(_call(_desk(60, receipts)))
     remote_id = await asyncio.wait_for(_filed(), 5)
     await tool_approvals_listener._handle_record(
-        {"id": remote_id, "status": "rejected", "resolved_by": "u-2"}
+        {"uid": remote_id, "status": "rejected", "resolved_by": "u-2"}
     )
     with pytest.raises(AgentRuleBlockedError, match="refused it"):
         await asyncio.wait_for(waiting, 5)
@@ -187,7 +187,7 @@ async def test_a_decision_by_nobody_the_policy_names_leaves_the_call_to_its_time
     waiting = asyncio.create_task(_call(_desk(1, receipts)))
     remote_id = await asyncio.wait_for(_filed(), 5)
     await tool_approvals_listener._handle_record(
-        {"id": remote_id, "status": "approved", "resolved_by": "u-9"}
+        {"uid": remote_id, "status": "approved", "resolved_by": "u-9"}
     )
     with pytest.raises(AgentRuleBlockedError, match="nobody answered in time"):
         await asyncio.wait_for(waiting, 5)
@@ -206,7 +206,7 @@ async def test_a_narrowed_token_s_deferrals_are_read_one_by_one(
     def answer(request: httpx.Request) -> httpx.Response:
         read.append(request.url.path)
         return httpx.Response(
-            200, json={"id": remote_id, "status": "approved", "resolved_by": "u-2"}
+            200, json={"uid": remote_id, "status": "approved", "resolved_by": "u-2"}
         )
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
@@ -291,7 +291,7 @@ async def test_a_decision_is_sent_with_a_request_id_and_settled_once_answered(
         [
             # A broadcast on the same socket is not the answer.
             {"channel": "user:u-1", "event": "tool_approval_approved", "data": {}},
-            _answered(data={"approval": {"id": "remote-1", "status": "approved"}}),
+            _answered(data={"approval": {"uid": "remote-1", "status": "approved"}}),
         ]
     )
     assert await tool_approvals._relay_decision_to_ai_agents_ws(
@@ -346,6 +346,6 @@ def test_a_policy_that_names_nobody_takes_the_decision_ai_agents_took(
     filed = {"remote-1": ("jwt", Store(), "d-1")}
     monkeypatch.setattr(tool_approvals, "_DEFERRALS_FILED", filed)
     assert tool_approvals.settle_deferral(
-        {"id": "remote-1", "status": "approved", "resolved_by": "u-1"}
+        {"uid": "remote-1", "status": "approved", "resolved_by": "u-1"}
     )
     assert settled == [("d-1", "allow", "user:u-1")]

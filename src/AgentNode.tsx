@@ -18,6 +18,7 @@ import {
   Box,
   DatalayerLogoText,
   DatalayerThemeProvider,
+  collaboratorColor,
   getColorPalette,
   getLogoColors,
   setupPrimerPortals,
@@ -65,7 +66,11 @@ import { useLatestRef } from './hooks/runtimeAuth';
 import { Chat } from './chat';
 import type { EphemeralRuntimeOverride } from './chat/notebook/EphemeralNotebook';
 import type { Suggestion } from './types/chat';
-import { DatalayerCollaborationProvider } from './collaboration';
+import {
+  createCollaborationProvider,
+  datalayerRoom,
+} from '@datalayer/jupyter-react';
+import { useDocumentRoom } from './chat/document/useDocumentRoom';
 
 import '../style/primer-primitives.css';
 
@@ -316,7 +321,7 @@ function AgentNodeProfileView({
         .map((part: string) => part[0]?.toUpperCase() || '')
         .join('');
     return {
-      id: String(u.id || u.uid || ''),
+      id: String(u.uid || ''),
       username,
       displayName,
       headingDisplayName,
@@ -512,64 +517,89 @@ export function AgentNode() {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // ── Ephemeral notebook RTC (shared room with the SaaS UI) ───────────────
-  // The node provisions a spacer notebook room on registration and stores its
-  // uid in the configuration. When present, both the node-local chat and the
-  // SaaS gallery view join that room so the agent's notebook edits transit via
-  // RTC instead of the tunnel. Absent (e.g. before sign-in) the ephemeral
-  // notebook stays in-memory, unchanged.
-  const ephemeralCollaborationDocumentId =
-    token && configuration.collaboration_notebook_uid
-      ? configuration.collaboration_notebook_uid
-      : undefined;
-  const ephemeralNotebookCollaborationProvider = useMemo(() => {
-    if (!ephemeralCollaborationDocumentId || !token) {
-      return undefined;
-    }
-    const spacerUrl = resolveSpacerUrl();
-    return new DatalayerCollaborationProvider({
-      spacerUrl,
-      token,
-    });
-  }, [ephemeralCollaborationDocumentId, token]);
-
-  // ── Ephemeral document RTC (shared Lexical/Loro room with the SaaS UI) ────
-  // The node provisions a spacer *lexical* room (distinct from the notebook
-  // room) on registration and stores its uid as `collaboration_document_uid`.
-  // Both peers join that Loro room over the spacer lexical WebSocket.
-  //
-  // The URL is the bare endpoint: the Loro provider composes
-  // `${websocketUrl}/${roomId}` itself, so a query string here would land
-  // *between* the path and the room (`…/ws?token=…/ROOM`) and match no route —
-  // which is what this used to do. The spacer reads no token on this socket.
+  // ── Ephemeral document, shared with the platform's page ─────────────────
+  // The node provisions a spacer document on registration and stores its uid
+  // as `collaboration_document_uid`. Both peers edit it in its `document`
+  // room, behind the spacer's door: asked once here when the chat opens, and
+  // by the room when its token has to be renewed.
   const collaborationDocumentUser = useIAMStore(state => state.user) as
     Record<string, any> | null | undefined;
-  const ephemeralDocumentCollaboration = useMemo(() => {
-    const documentRoomId = configuration.collaboration_document_uid;
-    if (!token || !documentRoomId) {
+  const collaborationDocumentUserUid: string | undefined =
+    collaborationDocumentUser?.uid;
+  // Who this person is in a room: known by their uid, the same everywhere.
+  const collaborationUser = useMemo(() => {
+    if (!collaborationDocumentUserUid) {
       return undefined;
     }
-    const spacerUrl = resolveSpacerUrl();
-    const wsSpacer = String(spacerUrl).replace(/^http/, 'ws');
-    const websocketUrl = `${wsSpacer}/api/spacer/v1/lexical/ws`;
     const u = collaborationDocumentUser;
     return {
-      websocketUrl,
-      roomId: documentRoomId,
-      identity: u
-        ? {
-            userId: u.uid,
-            handle: u.handle,
-            displayName: u.displayName,
-            initials: u.initials,
-            avatarUrl: u.avatarUrl,
-          }
-        : undefined,
+      id: collaborationDocumentUserUid,
+      name: u?.displayName || u?.handle || 'Someone',
+      color: collaboratorColor(
+        collaborationDocumentUserUid,
+        themeVariant,
+        colorMode,
+      ),
+      ...(u?.avatarUrl ? { avatarUrl: String(u.avatarUrl) } : {}),
     };
   }, [
-    configuration.collaboration_document_uid,
-    token,
     collaborationDocumentUser,
+    collaborationDocumentUserUid,
+    themeVariant,
+    colorMode,
+  ]);
+  const documentRoomRequest = useMemo(() => {
+    const documentUid = configuration.collaboration_document_uid;
+    if (!token || !documentUid || !collaborationUser) {
+      return undefined;
+    }
+    return {
+      doorUrl: `${String(resolveSpacerUrl()).replace(/\/+$/, '')}/api/spacer/v1/sync/document/${encodeURIComponent(documentUid)}`,
+      id: documentUid,
+      user: collaborationUser,
+      bearer: () => tokenRef.current ?? undefined,
+    };
+  }, [configuration.collaboration_document_uid, token, collaborationUser]);
+  const ephemeralDocumentCollaboration = useDocumentRoom(documentRoomRequest);
+
+  // ── Ephemeral notebook, shared with the platform's page ─────────────────
+  // The node provisions a spacer notebook on registration and stores its uid
+  // as `collaboration_notebook_uid`. Both peers edit it in its `notebook`
+  // room (Loro), behind the spacer's door: asked once when the notebook
+  // joins, and by the room when it reconnects. Absent (before sign-in) the
+  // ephemeral notebook stays in memory. The person is read when the room is
+  // joined, not followed: a new theme rejoins nothing.
+  const hasToken = Boolean(token);
+  const ephemeralCollaborationDocumentId =
+    hasToken && collaborationDocumentUserUid
+      ? configuration.collaboration_notebook_uid || undefined
+      : undefined;
+  const collaborationUserRef = useLatestRef(collaborationUser);
+  const ephemeralNotebookCollaborationProvider = useMemo(() => {
+    const user = collaborationUserRef.current;
+    if (!ephemeralCollaborationDocumentId || !user) {
+      return undefined;
+    }
+    return createCollaborationProvider({
+      backend: 'loro',
+      room: datalayerRoom({
+        runUrl: String(resolveSpacerUrl()),
+        token: () => {
+          const current = tokenRef.current;
+          if (!current) {
+            throw new Error('Sign in to open the notebook of this Agent Node.');
+          }
+          return current;
+        },
+      }),
+      user,
+    });
+    // The room is this notebook's and this person's.
+  }, [
+    ephemeralCollaborationDocumentId,
+    collaborationDocumentUserUid,
+    collaborationUserRef,
+    tokenRef,
   ]);
 
   const [inferenceProvider, setInferenceProvider] =

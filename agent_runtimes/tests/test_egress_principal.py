@@ -370,7 +370,7 @@ def test_what_a_deployment_asks_its_owner_to_approve_is_asked_as_its_principal(a
     asyncio.run(ensure_principal_token("dep-1", None))
     actor.left.clear()
     asked = ToolApprovalRecord(
-        id="a-1",
+        uid="a-1",
         agent_id="agent-1",
         tool_name="approve_recommendation",
         tool_call_id="rec-1",

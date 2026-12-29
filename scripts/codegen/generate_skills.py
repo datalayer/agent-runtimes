@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from agentspecs_clone import import_from_clone
 from marks import check_marks
 from versioning import ensure_spec_version, version_suffix
 
@@ -64,13 +65,41 @@ def _fmt_list(items: list[str]) -> str:
     return "[" + ", ".join(f'"{item}"' for item in items) + "]"
 
 
+def emits_of(spec: dict, emits_module: Any) -> list[dict[str, str]]:
+    """A skill's ``emits``, checked by agentspecs (``agentspecs.emits.SkillEmit``), as plain data.
+
+    Raises
+    ------
+    SystemExit
+        When one is not a request a skill may emit, in a sentence naming the skill.
+    """
+    checked = []
+    for index, item in enumerate(spec.get("emits") or []):
+        try:
+            emit = emits_module.SkillEmit.model_validate(item)
+        except ValueError as refused:
+            raise SystemExit(
+                f"Error: {spec.get('id')}: emits[{index}]: {refused}"
+            ) from None
+        checked.append(
+            {
+                "over": emit.over.value,
+                **({"method": emit.method.value} if emit.method is not None else {}),
+                "target_pattern": emit.target_pattern,
+            }
+        )
+    return checked
+
+
 def load_skill_specs(specs_dir: Path) -> list[dict[str, Any]]:
-    """Load all skill YAML specifications from a directory."""
+    """Load all skill YAML specifications from a directory, their ``emits`` checked."""
+    emits_module = import_from_clone(specs_dir, "emits")
     specs = []
     for yaml_file in sorted(specs_dir.glob("*.yaml")):
         with open(yaml_file) as f:
             spec = yaml.safe_load(f)
             ensure_spec_version(spec)
+            spec["emits"] = emits_of(spec, emits_module)
             specs.append(spec)
     return specs
 
@@ -94,6 +123,7 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
         "",
         "from agent_runtimes.types import "
         + ("InstallSpec, " if any(spec.get("install") for spec in specs) else "")
+        + ("SkillEmitSpec, " if any(spec.get("emits") for spec in specs) else "")
         + "SkillSpec",
         "",
         "",
@@ -173,6 +203,19 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
                 *(
                     [f"    ui={json.dumps(list(spec['ui']), ensure_ascii=False)},"]
                     if spec.get("ui")
+                    else []
+                ),
+                # The requests its tools may make.
+                *(
+                    ["    emits=["]
+                    + [
+                        "        SkillEmitSpec("
+                        + ", ".join(f"{key}={value!r}" for key, value in emit.items())
+                        + "),"
+                        for emit in spec["emits"]
+                    ]
+                    + ["    ],"]
+                    if spec["emits"]
                     else []
                 ),
                 ")",
@@ -357,6 +400,27 @@ def generate_typescript_code(specs: list[dict[str, Any]]) -> str:
                 *(
                     [f"  ui: {json.dumps(list(spec['ui']), ensure_ascii=False)},"]
                     if spec.get("ui")
+                    else []
+                ),
+                *(
+                    [
+                        "  emits: "
+                        + json.dumps(
+                            [
+                                {
+                                    (
+                                        "targetPattern"
+                                        if key == "target_pattern"
+                                        else key
+                                    ): value
+                                    for key, value in emit.items()
+                                }
+                                for emit in spec["emits"]
+                            ]
+                        )
+                        + ","
+                    ]
+                    if spec["emits"]
                     else []
                 ),
                 "};",

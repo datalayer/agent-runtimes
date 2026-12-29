@@ -21,15 +21,16 @@ import {
 /**
  * Raw schedule document as returned by the scheduler service.
  *
- * Fields follow the Solr suffix convention (`_s`, `_b`, `_dt`, `_i`).
+ * Fields follow the Solr suffix convention (`_s`, `_b`, `_dt`, `_i`); what
+ * a document relates to is named in `…_uid` fields.
  */
 export interface ScheduleDoc {
   uid?: string;
   type_s?: string;
-  notebook_uid_s?: string;
+  notebook_uid?: string;
   target_kind_s?: string;
-  target_uid_s?: string;
-  owner_uid_s?: string;
+  target_uid?: string;
+  owner_uid?: string;
   cron_expression_s?: string;
   preset_s?: string;
   enabled_b?: boolean;

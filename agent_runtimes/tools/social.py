@@ -1275,7 +1275,7 @@ async def repost_on_x(post: str) -> Any:
 
 # -- A mail through Datalayer's mailer ---------------------------
 
-#: Whom a runtime mails: Datalayer's support, or the person it runs for. Never an address.
+#: Whom a runtime mails: Datalayer's support, or the person it runs as. Never an address.
 MAIL_RECIPIENTS = ("support", "me")
 
 
@@ -1283,7 +1283,7 @@ async def send_mail(to: str, subject: str, text: str) -> Dict[str, Any] | str:
     """Send one mail through Datalayer's mailer (IAM's ``/social/mail``), with the social token.
 
     ``to`` is ``support`` (Datalayer's support address) or ``me`` (the person
-    this runtime runs for); IAM refuses any other, and sends a few a day per
+    this runtime runs as); IAM refuses any other, and sends a few a day per
     person. No mail credential is in the runtime.
 
     Returns:

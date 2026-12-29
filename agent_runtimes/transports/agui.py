@@ -243,6 +243,20 @@ def header_of_run(body: Any) -> str:
     )
 
 
+async def _after_the_first(
+    chunks: AsyncIterator[bytes], said: bytes
+) -> AsyncIterator[bytes]:
+    """A run's chunks, with ``said`` right after its first: an event of the
+    runtime's own, once the run has said it started.
+    """
+    first = True
+    async for chunk in chunks:
+        yield chunk
+        if first:
+            first = False
+            yield said
+
+
 @contextmanager
 def run_instructions(instructions: str | None) -> Iterator[None]:
     """Tell the runs started inside this block ``instructions`` besides their agent's."""
@@ -883,6 +897,16 @@ class AGUITransport(BaseTransport):
                     runtime_toolsets,
                     extract_jwt_token(request.headers.get("authorization"), None),
                 )
+                # The servers the run goes without, for the person talking has
+                # not let the agent act in their name: the run is told, and
+                # so is its stream (`acting.ACTING_REQUIRED_EVENT`).
+                from ..agents.acting import (
+                    goes_without_event,
+                    goes_without_instruction,
+                    run_went_without,
+                )
+
+                without_deployment, without_servers = run_went_without()
 
                 # Never a tool its spec's server config turns off.
                 from ..agents.ceiling import within_spec
@@ -929,7 +953,15 @@ class AGUITransport(BaseTransport):
 
                 try:
                     told = "\n\n".join(
-                        part for part in (_run_instructions.get(), header_told) if part
+                        part
+                        for part in (
+                            _run_instructions.get(),
+                            header_told,
+                            goes_without_instruction(without_servers)
+                            if without_servers
+                            else "",
+                        )
+                        if part
                     )
                     # A session's turn: the store holds the thread's
                     # conversation, and the adapter saves the run to it.
@@ -993,6 +1025,20 @@ class AGUITransport(BaseTransport):
                                 ),
                             },
                         )
+
+                        if without_servers:
+                            from ag_ui.encoder import EventEncoder
+
+                            original_iter = _after_the_first(
+                                original_iter,
+                                EventEncoder()
+                                .encode(
+                                    goes_without_event(
+                                        without_deployment, without_servers
+                                    )
+                                )
+                                .encode("utf-8"),
+                            )
 
                         async def _iter_with_usage_tail() -> AsyncIterator[bytes]:
                             async for chunk in watch_run_stream(

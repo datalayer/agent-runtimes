@@ -435,6 +435,19 @@
     {
       "agui": [
         {
+          "type": "CUSTOM",
+          "name": "acting.grant_required",
+          "value": {
+            "deployment_uid": "D1",
+            "servers": ["odoo", "odoo-accounting"]
+          }
+        }
+      ],
+      "semantic": []
+    },
+    {
+      "agui": [
+        {
           "type": "TEXT_MESSAGE_START",
           "messageId": "m2",
           "role": "assistant"

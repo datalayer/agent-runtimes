@@ -39,7 +39,7 @@ async def _reset_approvals() -> None:
 
 async def _put_record(record: ToolApprovalRecord) -> None:
     async with _APPROVALS_LOCK:
-        _APPROVALS[record.id] = record
+        _APPROVALS[record.uid] = record
 
 
 def _capability() -> ToolsGuardrailCapability:
@@ -57,7 +57,7 @@ async def test_inline_handle_uses_existing_approved_decision() -> None:
     try:
         await _put_record(
             ToolApprovalRecord(
-                id="approval-1",
+                uid="approval-1",
                 agent_id="agent-1",
                 runtime_name="",
                 tool_name="runtime_sensitive_echo",
@@ -101,7 +101,7 @@ async def test_inline_handle_does_not_reuse_same_tool_call_id_with_changed_args(
     try:
         await _put_record(
             ToolApprovalRecord(
-                id="approval-args-old",
+                uid="approval-args-old",
                 agent_id="agent-1",
                 runtime_name="",
                 tool_name="runtime_sensitive_echo",
@@ -141,7 +141,7 @@ async def test_inline_handle_uses_existing_rejected_decision() -> None:
     try:
         await _put_record(
             ToolApprovalRecord(
-                id="approval-2",
+                uid="approval-2",
                 agent_id="agent-1",
                 runtime_name="",
                 tool_name="runtime_sensitive_echo",
@@ -206,7 +206,7 @@ async def test_inline_handle_accepts_json_string_args() -> None:
     try:
         await _put_record(
             ToolApprovalRecord(
-                id="approval-4",
+                uid="approval-4",
                 agent_id="agent-1",
                 runtime_name="",
                 tool_name="runtime_sensitive_echo",
@@ -270,7 +270,7 @@ async def test_create_approval_reuses_existing_record_for_matching_envelope() ->
     try:
         await _put_record(
             ToolApprovalRecord(
-                id="approval-create-existing",
+                uid="approval-create-existing",
                 agent_id="agent-1",
                 runtime_name="",
                 tool_name="runtime_sensitive_echo",
@@ -292,7 +292,7 @@ async def test_create_approval_reuses_existing_record_for_matching_envelope() ->
             )
         )
 
-        assert record.id == "approval-create-existing"
+        assert record.uid == "approval-create-existing"
     finally:
         await _reset_approvals()
 
@@ -304,7 +304,7 @@ async def test_create_approval_mints_new_record_for_changed_args() -> None:
     try:
         await _put_record(
             ToolApprovalRecord(
-                id="approval-create-old",
+                uid="approval-create-old",
                 agent_id="agent-1",
                 runtime_name="",
                 tool_name="runtime_sensitive_echo",
@@ -326,7 +326,7 @@ async def test_create_approval_mints_new_record_for_changed_args() -> None:
             )
         )
 
-        assert record.id != "approval-create-old"
+        assert record.uid != "approval-create-old"
         assert record.status == "pending"
         assert record.tool_args == {"text": "danger"}
     finally:
@@ -340,7 +340,7 @@ async def test_create_approval_does_not_reuse_executing_record() -> None:
     try:
         await _put_record(
             ToolApprovalRecord(
-                id="approval-create-executing",
+                uid="approval-create-executing",
                 agent_id="agent-1",
                 runtime_name="",
                 tool_name="runtime_sensitive_echo",
@@ -364,7 +364,7 @@ async def test_create_approval_does_not_reuse_executing_record() -> None:
             )
         )
 
-        assert record.id != "approval-create-executing"
+        assert record.uid != "approval-create-executing"
         assert record.status == "pending"
     finally:
         await _reset_approvals()

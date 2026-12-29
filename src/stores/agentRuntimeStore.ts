@@ -917,7 +917,9 @@ export const agentRuntimeStore = createStore<AgentRuntimeStore>()(
 
         upsertApproval: approval =>
           set(state => {
-            const filtered = state.approvals.filter(a => a.id !== approval.id);
+            const filtered = state.approvals.filter(
+              a => a.uid !== approval.uid,
+            );
             const approvals = [approval, ...filtered];
             return {
               approvals,
@@ -927,7 +929,7 @@ export const agentRuntimeStore = createStore<AgentRuntimeStore>()(
 
         removeApproval: approvalId =>
           set(state => {
-            const approvals = state.approvals.filter(a => a.id !== approvalId);
+            const approvals = state.approvals.filter(a => a.uid !== approvalId);
             return {
               approvals,
               pendingApprovalCount: countPendingApprovals(approvals),

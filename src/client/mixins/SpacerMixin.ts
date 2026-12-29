@@ -342,7 +342,7 @@ export function SpacerMixin<TBase extends Constructor>(Base: TBase) {
       if (item.type_s === 'notebook' || item.notebook_name_s !== undefined) {
         return new NotebookDTO(item, this as any);
       } else if (
-        item.type_s === 'lexical' ||
+        item.type_s === 'document' ||
         item.document_name_s !== undefined
       ) {
         return new LexicalDTO(item, this as any);
@@ -416,7 +416,7 @@ export function SpacerMixin<TBase extends Constructor>(Base: TBase) {
       if (type === 'notebook') {
         model = ((await notebooks.getNotebook(token, itemId, spacerUrl)) as any)
           .notebook?.model_s;
-      } else if (type === 'document' || type === 'lexical') {
+      } else if (type === 'document') {
         model = ((await lexicals.getLexical(token, itemId, spacerUrl)) as any)
           .document?.model_s;
       } else {
@@ -665,36 +665,9 @@ export function SpacerMixin<TBase extends Constructor>(Base: TBase) {
       // /spaces/types/project endpoint returns empty results.
       const allSpaces = await this.getMySpaces();
 
-      const isProjectSpace = (space: SpaceDTO): boolean => {
-        const raw = space.rawData() as any;
-        const variant = raw?.variant_s ?? space.variant;
-        if (variant !== 'project') {
-          return false;
-        }
-
-        const items = Array.isArray(raw?.items)
-          ? raw.items
-          : raw?.items && typeof raw.items === 'object'
-            ? [raw.items]
-            : [];
-
-        if (items.length === 0) {
-          return true;
-        }
-
-        const hasNotebook = items.some(
-          (item: any) => (item?.type_s ?? item?.type) === 'notebook',
-        );
-        const hasDocument = items.some((item: any) => {
-          const type = item?.type_s ?? item?.type;
-          return type === 'document' || type === 'lexical';
-        });
-
-        return hasNotebook && hasDocument;
-      };
-
+      // The listing carries no items: a project is a space of that variant.
       return allSpaces
-        .filter(s => isProjectSpace(s))
+        .filter(s => s.variant === 'project')
         .map(s => new ProjectDTO(s.rawData()));
     }
 
@@ -760,18 +733,18 @@ export function SpacerMixin<TBase extends Constructor>(Base: TBase) {
       let resolvedUserId: string | undefined;
       const iamUser = (this as any).currentUserCache;
       if (iamUser) {
-        resolvedUserId = iamUser.uid ?? iamUser.id;
+        resolvedUserId = iamUser.uid;
       }
       if (!resolvedUserId) {
         const authUser = (this as any).auth?.getCurrentUser?.();
         if (authUser) {
-          resolvedUserId = authUser.uid ?? authUser.id;
+          resolvedUserId = authUser.uid;
         }
       }
       if (!resolvedUserId) {
         try {
           const user = await (this as any).whoami();
-          resolvedUserId = user?.uid ?? user?.id;
+          resolvedUserId = user?.uid;
         } catch (_e: any) {
           // whoami() not available — no user context
         }

@@ -317,8 +317,8 @@ class RuntimePlace(Place):
         return response.text
 
     @staticmethod
-    def _session_said(text: str) -> Optional[Dict[str, Any]]:
-        """What the stream's ``agent.session`` event says the session is, or None."""
+    def _custom_said(text: str, name: str) -> Optional[Dict[str, Any]]:
+        """What the stream's first ``CUSTOM`` event named ``name`` says, or None."""
         import json
 
         for block in text.split("\n\n"):
@@ -329,12 +329,14 @@ class RuntimePlace(Place):
             )
             if data:
                 event = json.loads(data)
-                if (
-                    event.get("type") == "CUSTOM"
-                    and event.get("name") == "agent.session"
-                ):
+                if event.get("type") == "CUSTOM" and event.get("name") == name:
                     return dict(event.get("value") or {})
         return None
+
+    @classmethod
+    def _session_said(cls, text: str) -> Optional[Dict[str, Any]]:
+        """What the stream's ``agent.session`` event says the session is, or None."""
+        return cls._custom_said(text, "agent.session")
 
     async def open(self, *, title: str = "", scope: str = "") -> Dict[str, Any]:
         # The opening streams: its first event says what the session is.
@@ -359,15 +361,19 @@ class RuntimePlace(Place):
         ``session_uid`` (``POST …/sessions/{session_uid}/messages``), or, with
         no session named, as the opener of a new one (``POST …/sessions``, a
         session of the deployment its agent serves when it serves one). A
-        named session the runtime does not hold but its store keeps — a
-        runtime resumed by the Operator holds none until asked — is resumed
-        first (``POST …/sessions/{session_uid}/resume``).
+        named session the runtime does not hold but its store keeps — one a
+        resumed runtime could not open again by itself, one paused, one
+        transferred — is resumed first (``POST …/sessions/{session_uid}/resume``).
 
         Answers ``{address, session_uid, status, answer, failure_cause}``:
         ``status`` is ``completed``, ``waiting`` (the agent asked something
         and nobody is there to answer) or ``failed``, said in
-        ``failure_cause``; ``answer`` is what the agent said.
+        ``failure_cause``; ``answer`` is what the agent said. And, when the
+        turn went without servers its agent reaches in each person's name
+        because the caller has not let it act in theirs
+        (`acting.ACTING_REQUIRED_EVENT`), ``goes_without``: those servers.
         """
+        from agent_runtimes.agents.acting import ACTING_REQUIRED_EVENT
         from agent_runtimes.agents.deployments import session_result
 
         if session_uid:
@@ -378,9 +384,10 @@ class RuntimePlace(Place):
             except SessionsRefused as refused:
                 if refused.status != 404:
                     raise
-                # Not held by this runtime: one its store keeps (imported on the
-                # runtime's resume, paused here, transferred) is held again by its
-                # resume, then takes the line; one it does not keep is refused there.
+                # Not held by this runtime: one its store keeps (paused here,
+                # transferred, one a resumed runtime could not open again) is held
+                # again by its resume, then takes the line; one it does not keep is
+                # refused there.
                 await self._stream(f"/{session_uid}/resume", {}, timeout)
                 streamed = await self._stream(
                     f"/{session_uid}/messages", {"text": text}, timeout
@@ -397,6 +404,13 @@ class RuntimePlace(Place):
                 timeout,
             )
         said_uid, result = session_result(streamed.splitlines())
+        without = [
+            str(server)
+            for server in (
+                self._custom_said(streamed, ACTING_REQUIRED_EVENT) or {}
+            ).get("servers")
+            or []
+        ]
         uid = session_uid or said_uid
         if not uid:
             raise SessionsRefused(
@@ -408,6 +422,7 @@ class RuntimePlace(Place):
             "status": str(result.get("status") or ""),
             "answer": str((result.get("output") or {}).get("text") or ""),
             "failure_cause": str(result.get("failure_cause") or ""),
+            **({"goes_without": without} if without else {}),
         }
 
     async def rename(self, session_uid: str, title: str) -> Dict[str, Any]:
@@ -418,9 +433,8 @@ class RuntimePlace(Place):
         given to its agent's memory when it has one (``remembered``), and it
         is ``paused`` on the runtime and at the Operator. The runtime, and
         every other session on it, run on. An open session the runtime does
-        not hold but its store keeps — a runtime resumed by the Operator holds
-        none until asked — is held again first (``…/{s}/resume``), as `say`
-        does. One its store keeps paused is refused as a held one is (409):
+        not hold but its store keeps — let go of while idle, imported by
+        itself — is held again first (``…/{s}/resume``), as `say` does. One its store keeps paused is refused as a held one is (409):
         never resumed to be paused again.
         """
         try:

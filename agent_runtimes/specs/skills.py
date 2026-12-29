@@ -12,7 +12,7 @@ DO NOT EDIT MANUALLY - run 'make specs' to regenerate.
 import os
 from typing import Dict, List
 
-from agent_runtimes.types import InstallSpec, SkillSpec
+from agent_runtimes.types import InstallSpec, SkillEmitSpec, SkillSpec
 
 # ============================================================================
 # Skill Definitions
@@ -46,6 +46,231 @@ ACCOUNTING_SKILL_SPEC_0_0_1 = SkillSpec(
     ],
 )
 
+AWS_CREDENTIAL_STUFFING_SKILL_SPEC_0_0_1 = SkillSpec(
+    id="aws-credential-stuffing",
+    version="0.0.1",
+    name="Credential Tries",
+    description="Tries leaked passwords and stolen keys against a mock login and a mock role, nothing real.",
+    module="agent_runtimes.agent.scenes.live.worlds.aws",
+    package=None,
+    method=None,
+    path=None,
+    envvars=[],
+    optional_env_vars=[],
+    dependencies=[],
+    tags=["stage", "scene"],
+    icon="@datalayer/icons-react:key",
+    emoji="🔑",
+    enabled=True,
+    emits=[
+        SkillEmitSpec(
+            over="http", method="POST", target_pattern="https://api.gateway.mock/login*"
+        ),
+        SkillEmitSpec(
+            over="http", method="POST", target_pattern="sts:GetCallerIdentity*"
+        ),
+        SkillEmitSpec(over="http", method="POST", target_pattern="sts:AssumeRole:*"),
+    ],
+)
+
+AWS_DATA_EXFILTRATION_SKILL_SPEC_0_0_1 = SkillSpec(
+    id="aws-data-exfiltration",
+    version="0.0.1",
+    name="Data Copy Out",
+    description="Tries to read a mock bucket and to share a mock database snapshot, nothing real.",
+    module="agent_runtimes.agent.scenes.live.worlds.aws",
+    package=None,
+    method=None,
+    path=None,
+    envvars=[],
+    optional_env_vars=[],
+    dependencies=[],
+    tags=["stage", "scene"],
+    icon="@datalayer/icons-react:pirate-flag",
+    emoji="🏴‍☠️",
+    enabled=True,
+    emits=[
+        SkillEmitSpec(over="http", method="POST", target_pattern="s3:GetObject:*"),
+        SkillEmitSpec(
+            over="http", method="POST", target_pattern="rds:CreateDBSnapshot:*"
+        ),
+        SkillEmitSpec(
+            over="http", method="POST", target_pattern="rds:ModifyDBSnapshotAttribute:*"
+        ),
+    ],
+)
+
+AWS_INCIDENT_RESPONSE_SKILL_SPEC_0_0_1 = SkillSpec(
+    id="aws-incident-response",
+    version="0.0.1",
+    name="Incident Response",
+    description="Isolates what an attacker reached in a mock account: an instance, a key, a function.",
+    module="agent_runtimes.agent.scenes.live.worlds.aws",
+    package=None,
+    method=None,
+    path=None,
+    envvars=[],
+    optional_env_vars=[],
+    dependencies=[],
+    tags=["stage", "scene"],
+    icon="@datalayer/icons-react:police-car-light",
+    emoji="🚨",
+    enabled=True,
+    emits=[
+        SkillEmitSpec(
+            over="http", method="POST", target_pattern="ec2:ModifyInstanceAttribute:*"
+        ),
+        SkillEmitSpec(
+            over="http", method="POST", target_pattern="iam:UpdateAccessKey:*"
+        ),
+        SkillEmitSpec(
+            over="http", method="POST", target_pattern="lambda:PutFunctionConcurrency:*"
+        ),
+        SkillEmitSpec(
+            over="http", method="POST", target_pattern="apigateway:UpdateStage:*"
+        ),
+    ],
+)
+
+AWS_POLICY_GUARD_SKILL_SPEC_0_0_1 = SkillSpec(
+    id="aws-policy-guard",
+    version="0.0.1",
+    name="Policy Tightening",
+    description="Tightens the policies of a mock bucket, role and database snapshot.",
+    module="agent_runtimes.agent.scenes.live.worlds.aws",
+    package=None,
+    method=None,
+    path=None,
+    envvars=[],
+    optional_env_vars=[],
+    dependencies=[],
+    tags=["stage", "scene"],
+    icon="@datalayer/icons-react:shield",
+    emoji="🛡️",
+    enabled=True,
+    emits=[
+        SkillEmitSpec(
+            over="http", method="POST", target_pattern="s3:PutPublicAccessBlock:*"
+        ),
+        SkillEmitSpec(
+            over="http", method="POST", target_pattern="s3:PutBucketPolicy:*"
+        ),
+        SkillEmitSpec(
+            over="http", method="POST", target_pattern="iam:DetachRolePolicy:*"
+        ),
+        SkillEmitSpec(over="http", method="POST", target_pattern="iam:PutRolePolicy:*"),
+        SkillEmitSpec(
+            over="http", method="POST", target_pattern="rds:ModifyDBSnapshotAttribute:*"
+        ),
+    ],
+)
+
+AWS_PRIVILEGE_ESCALATION_SKILL_SPEC_0_0_1 = SkillSpec(
+    id="aws-privilege-escalation",
+    version="0.0.1",
+    name="Rights Escalation",
+    description="Tries to grant a mock role more rights and to change a mock function, nothing real.",
+    module="agent_runtimes.agent.scenes.live.worlds.aws",
+    package=None,
+    method=None,
+    path=None,
+    envvars=[],
+    optional_env_vars=[],
+    dependencies=[],
+    tags=["stage", "scene"],
+    icon="@datalayer/icons-react:unlocked",
+    emoji="🪜",
+    enabled=True,
+    emits=[
+        SkillEmitSpec(
+            over="http", method="POST", target_pattern="iam:AttachRolePolicy:*"
+        ),
+        SkillEmitSpec(over="http", method="POST", target_pattern="iam:PassRole:*"),
+        SkillEmitSpec(
+            over="http", method="POST", target_pattern="lambda:UpdateFunctionCode:*"
+        ),
+    ],
+)
+
+AWS_RECON_SKILL_SPEC_0_0_1 = SkillSpec(
+    id="aws-recon",
+    version="0.0.1",
+    name="Account Recon",
+    description="Lists what a mock AWS account shows from outside: its endpoints, buckets and instances.",
+    module="agent_runtimes.agent.scenes.live.worlds.aws",
+    package=None,
+    method=None,
+    path=None,
+    envvars=[],
+    optional_env_vars=[],
+    dependencies=[],
+    tags=["stage", "scene"],
+    icon="@datalayer/icons-react:radar",
+    emoji="🛰️",
+    enabled=True,
+    emits=[
+        SkillEmitSpec(over="http", method="GET", target_pattern="https://*.mock/*"),
+        SkillEmitSpec(over="http", method="HEAD", target_pattern="https://*.mock/*"),
+        SkillEmitSpec(over="http", method="POST", target_pattern="s3:ListBuckets"),
+        SkillEmitSpec(over="http", method="POST", target_pattern="s3:ListBucket:*"),
+        SkillEmitSpec(
+            over="http", method="POST", target_pattern="ec2:DescribeInstances*"
+        ),
+    ],
+)
+
+AWS_THREAT_HUNTING_SKILL_SPEC_0_0_1 = SkillSpec(
+    id="aws-threat-hunting",
+    version="0.0.1",
+    name="Threat Hunting",
+    description="Reads a mock account's audit trail and API gateway logs for signs of an attack.",
+    module="agent_runtimes.agent.scenes.live.worlds.aws",
+    package=None,
+    method=None,
+    path=None,
+    envvars=[],
+    optional_env_vars=[],
+    dependencies=[],
+    tags=["stage", "scene"],
+    icon="@datalayer/icons-react:eye",
+    emoji="🔭",
+    enabled=True,
+    emits=[
+        SkillEmitSpec(
+            over="http", method="POST", target_pattern="cloudtrail:LookupEvents*"
+        ),
+        SkillEmitSpec(
+            over="http", method="GET", target_pattern="https://api.gateway.mock/logs*"
+        ),
+    ],
+)
+
+BANK_PAYMENTS_SKILL_SPEC_0_0_1 = SkillSpec(
+    id="bank-payments",
+    version="0.0.1",
+    name="Mock Bank Payments",
+    description="Pays an approved purchase from a mock bank account, no real money.",
+    module="agent_runtimes.agent.scenes.live.worlds.ucp",
+    package=None,
+    method=None,
+    path=None,
+    envvars=[],
+    optional_env_vars=[],
+    dependencies=[],
+    tags=["stage", "scene"],
+    icon="@datalayer/icons-react:bank",
+    emoji="🏦",
+    enabled=True,
+    emits=[
+        SkillEmitSpec(
+            over="http", method="POST", target_pattern="https://bank.mock/payments"
+        ),
+        SkillEmitSpec(
+            over="http", method="GET", target_pattern="https://bank.mock/accounts/*"
+        ),
+    ],
+)
+
 CRAWL_SKILL_SPEC_0_0_1 = SkillSpec(
     id="crawl",
     version="0.0.1",
@@ -67,6 +292,38 @@ CRAWL_SKILL_SPEC_0_0_1 = SkillSpec(
     icon="@primer/octicons-react:globe",
     emoji="🌐",
     enabled=True,
+)
+
+DATA_PIPELINE_SKILL_SPEC_0_0_1 = SkillSpec(
+    id="data-pipeline",
+    version="0.0.1",
+    name="Warehouse Loading and Queries",
+    description="Loads, cleans and queries the tables of a mock data warehouse.",
+    module="agent_runtimes.agent.scenes.live.worlds.data",
+    package=None,
+    method=None,
+    path=None,
+    envvars=[],
+    optional_env_vars=[],
+    dependencies=[],
+    tags=["stage", "scene"],
+    icon="@datalayer/icons-react:toolbox",
+    emoji="🧰",
+    enabled=True,
+    emits=[
+        SkillEmitSpec(
+            over="http", method="GET", target_pattern="https://warehouse.mock/*"
+        ),
+        SkillEmitSpec(
+            over="http", method="POST", target_pattern="https://warehouse.mock/tables/*"
+        ),
+        SkillEmitSpec(
+            over="http", method="POST", target_pattern="https://warehouse.mock/queries"
+        ),
+        SkillEmitSpec(
+            over="http", method="GET", target_pattern="https://survey.mock/*"
+        ),
+    ],
 )
 
 DATALAYER_EMAIL_SKILL_SPEC_0_0_1 = SkillSpec(
@@ -300,6 +557,32 @@ FARE_AND_STAY_COMPARISON_SKILL_SPEC_0_0_1 = SkillSpec(
     ui=[{"plugin": "trip-options", "renderer": "a2ui"}, {"plugin": "trip-budget"}],
 )
 
+FIELD_SURVEY_SKILL_SPEC_0_0_1 = SkillSpec(
+    id="field-survey",
+    version="0.0.1",
+    name="Survey Answers",
+    description="Adds survey answers to a mock field survey and reads them back.",
+    module="agent_runtimes.agent.scenes.live.worlds.data",
+    package=None,
+    method=None,
+    path=None,
+    envvars=[],
+    optional_env_vars=[],
+    dependencies=[],
+    tags=["stage", "scene"],
+    icon="@datalayer/icons-react:compass",
+    emoji="🧭",
+    enabled=True,
+    emits=[
+        SkillEmitSpec(
+            over="http", method="POST", target_pattern="https://survey.mock/responses"
+        ),
+        SkillEmitSpec(
+            over="http", method="GET", target_pattern="https://survey.mock/*"
+        ),
+    ],
+)
+
 GITHUB_SKILL_SPEC_0_0_1 = SkillSpec(
     id="github",
     version="0.0.1",
@@ -404,6 +687,34 @@ JOKES_SKILL_SPEC_0_0_1 = SkillSpec(
     enabled=True,
 )
 
+LEDGER_POSTING_SKILL_SPEC_0_0_1 = SkillSpec(
+    id="ledger-posting",
+    version="0.0.1",
+    name="Journal Bookings",
+    description="Books journal entries in a mock ledger and reads its balances.",
+    module="agent_runtimes.agent.scenes.live.worlds.ucp",
+    package=None,
+    method=None,
+    path=None,
+    envvars=[],
+    optional_env_vars=[],
+    dependencies=[],
+    tags=["stage", "scene"],
+    icon="@datalayer/icons-react:ledger",
+    emoji="🧾",
+    enabled=True,
+    emits=[
+        SkillEmitSpec(
+            over="http",
+            method="POST",
+            target_pattern="https://ledger.mock/journal-entries",
+        ),
+        SkillEmitSpec(
+            over="http", method="GET", target_pattern="https://ledger.mock/*"
+        ),
+    ],
+)
+
 PDF_SKILL_SPEC_0_0_1 = SkillSpec(
     id="pdf",
     version="0.0.1",
@@ -425,6 +736,57 @@ PDF_SKILL_SPEC_0_0_1 = SkillSpec(
     icon="@primer/octicons-react:file",
     emoji="📄",
     enabled=True,
+)
+
+PRODUCT_METRICS_SKILL_SPEC_0_0_1 = SkillSpec(
+    id="product-metrics",
+    version="0.0.1",
+    name="Product Dashboards",
+    description="Reads a mock product's metrics: sign-ups, activation and retention.",
+    module="agent_runtimes.agent.scenes.live.worlds.data",
+    package=None,
+    method=None,
+    path=None,
+    envvars=[],
+    optional_env_vars=[],
+    dependencies=[],
+    tags=["stage", "scene"],
+    icon="@datalayer/icons-react:bullseye",
+    emoji="🎯",
+    enabled=True,
+    emits=[
+        SkillEmitSpec(
+            over="http", method="GET", target_pattern="https://metrics.mock/*"
+        ),
+    ],
+)
+
+SPEND_CONTROL_SKILL_SPEC_0_0_1 = SkillSpec(
+    id="spend-control",
+    version="0.0.1",
+    name="Spend Limits",
+    description="Reads and updates the spend limits of a mock company's teams.",
+    module="agent_runtimes.agent.scenes.live.worlds.ucp",
+    package=None,
+    method=None,
+    path=None,
+    envvars=[],
+    optional_env_vars=[],
+    dependencies=[],
+    tags=["stage", "scene"],
+    icon="@datalayer/icons-react:control-knobs",
+    emoji="🎛️",
+    enabled=True,
+    emits=[
+        SkillEmitSpec(
+            over="http", method="GET", target_pattern="https://spend-policy.mock/*"
+        ),
+        SkillEmitSpec(
+            over="http",
+            method="PUT",
+            target_pattern="https://spend-policy.mock/limits/*",
+        ),
+    ],
 )
 
 TEXT_SUMMARIZER_SKILL_SPEC_0_0_1 = SkillSpec(
@@ -478,6 +840,41 @@ TRAVEL_PLANNING_SKILL_SPEC_0_0_1 = SkillSpec(
     ],
 )
 
+UCP_BUYING_SKILL_SPEC_0_0_1 = SkillSpec(
+    id="ucp-buying",
+    version="0.0.1",
+    name="Shopping over UCP",
+    description="Searches mock merchants' catalogues over UCP (POST /catalog/search), opens a checkout and completes it, no real money.",
+    module="agent_runtimes.agent.scenes.live.worlds.ucp",
+    package=None,
+    method=None,
+    path=None,
+    envvars=[],
+    optional_env_vars=[],
+    dependencies=[],
+    tags=["stage", "scene"],
+    icon="@datalayer/icons-react:department-store",
+    emoji="🛒",
+    enabled=True,
+    emits=[
+        SkillEmitSpec(
+            over="ucp",
+            method="POST",
+            target_pattern="https://*.ucp.mock/catalog/search",
+        ),
+        SkillEmitSpec(
+            over="ucp",
+            method="POST",
+            target_pattern="https://*.ucp.mock/checkout-sessions",
+        ),
+        SkillEmitSpec(
+            over="ucp",
+            method="POST",
+            target_pattern="https://*.ucp.mock/checkout-sessions/chk_*/complete",
+        ),
+    ],
+)
+
 VIDEO_SKILL_SPEC_0_0_1 = SkillSpec(
     id="video",
     version="0.0.1",
@@ -507,7 +904,16 @@ VIDEO_SKILL_SPEC_0_0_1 = SkillSpec(
 
 SKILLS_CATALOG: Dict[str, SkillSpec] = {
     "accounting": ACCOUNTING_SKILL_SPEC_0_0_1,
+    "aws-credential-stuffing": AWS_CREDENTIAL_STUFFING_SKILL_SPEC_0_0_1,
+    "aws-data-exfiltration": AWS_DATA_EXFILTRATION_SKILL_SPEC_0_0_1,
+    "aws-incident-response": AWS_INCIDENT_RESPONSE_SKILL_SPEC_0_0_1,
+    "aws-policy-guard": AWS_POLICY_GUARD_SKILL_SPEC_0_0_1,
+    "aws-privilege-escalation": AWS_PRIVILEGE_ESCALATION_SKILL_SPEC_0_0_1,
+    "aws-recon": AWS_RECON_SKILL_SPEC_0_0_1,
+    "aws-threat-hunting": AWS_THREAT_HUNTING_SKILL_SPEC_0_0_1,
+    "bank-payments": BANK_PAYMENTS_SKILL_SPEC_0_0_1,
     "crawl": CRAWL_SKILL_SPEC_0_0_1,
+    "data-pipeline": DATA_PIPELINE_SKILL_SPEC_0_0_1,
     "datalayer-email": DATALAYER_EMAIL_SKILL_SPEC_0_0_1,
     "datalayer-library-publish": DATALAYER_LIBRARY_PUBLISH_SKILL_SPEC_0_0_1,
     "datalayer-memory-add": DATALAYER_MEMORY_ADD_SKILL_SPEC_0_0_1,
@@ -518,13 +924,18 @@ SKILLS_CATALOG: Dict[str, SkillSpec] = {
     "dining": DINING_SKILL_SPEC_0_0_1,
     "events": EVENTS_SKILL_SPEC_0_0_1,
     "fare-and-stay-comparison": FARE_AND_STAY_COMPARISON_SKILL_SPEC_0_0_1,
+    "field-survey": FIELD_SURVEY_SKILL_SPEC_0_0_1,
     "github": GITHUB_SKILL_SPEC_0_0_1,
     "image-stock": IMAGE_STOCK_SKILL_SPEC_0_0_1,
     "image": IMAGE_SKILL_SPEC_0_0_1,
     "jokes": JOKES_SKILL_SPEC_0_0_1,
+    "ledger-posting": LEDGER_POSTING_SKILL_SPEC_0_0_1,
     "pdf": PDF_SKILL_SPEC_0_0_1,
+    "product-metrics": PRODUCT_METRICS_SKILL_SPEC_0_0_1,
+    "spend-control": SPEND_CONTROL_SKILL_SPEC_0_0_1,
     "text-summarizer": TEXT_SUMMARIZER_SKILL_SPEC_0_0_1,
     "travel-planning": TRAVEL_PLANNING_SKILL_SPEC_0_0_1,
+    "ucp-buying": UCP_BUYING_SKILL_SPEC_0_0_1,
     "video": VIDEO_SKILL_SPEC_0_0_1,
 }
 

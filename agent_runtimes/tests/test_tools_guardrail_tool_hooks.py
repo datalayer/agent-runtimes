@@ -62,7 +62,7 @@ class _FakeManager:
         if self._persist_approval:
             await _put_record(
                 ToolApprovalRecord(
-                    id=approval_id,
+                    uid=approval_id,
                     agent_id="agent-1",
                     runtime_name="",
                     tool_name=tool_name,
@@ -74,7 +74,7 @@ class _FakeManager:
                     updated_at=_now_iso(),
                 )
             )
-        return {"status": "approved", "id": approval_id, "tool_name": tool_name}
+        return {"status": "approved", "uid": approval_id, "tool_name": tool_name}
 
 
 def _read_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -99,7 +99,7 @@ async def _reset_approvals() -> None:
 
 async def _put_record(record: ToolApprovalRecord) -> None:
     async with _APPROVALS_LOCK:
-        _APPROVALS[record.id] = record
+        _APPROVALS[record.uid] = record
 
 
 @pytest.fixture(autouse=True)
@@ -270,7 +270,7 @@ async def test_execution_reservation_is_atomic() -> None:
     try:
         await _put_record(
             ToolApprovalRecord(
-                id="approval-race",
+                uid="approval-race",
                 agent_id="agent-1",
                 runtime_name="",
                 tool_name="runtime_sensitive_echo",
@@ -316,7 +316,7 @@ async def test_pre_tool_reuses_recent_approval_for_matching_args(
     try:
         await _put_record(
             ToolApprovalRecord(
-                id="approval-reuse-match",
+                uid="approval-reuse-match",
                 agent_id="agent-1",
                 runtime_name="",
                 tool_name="runtime_sensitive_echo",
@@ -370,7 +370,7 @@ async def test_pre_tool_does_not_reuse_recent_approval_for_changed_args(
     try:
         await _put_record(
             ToolApprovalRecord(
-                id="approval-reuse-changed",
+                uid="approval-reuse-changed",
                 agent_id="agent-1",
                 runtime_name="",
                 tool_name="runtime_sensitive_echo",
@@ -419,7 +419,7 @@ async def test_manager_reuses_recent_approval_for_matching_args() -> None:
     try:
         await _put_record(
             ToolApprovalRecord(
-                id="approval-manager-match",
+                uid="approval-manager-match",
                 agent_id="agent-1",
                 runtime_name="",
                 tool_name="runtime_sensitive_echo",
@@ -443,7 +443,7 @@ async def test_manager_reuses_recent_approval_for_matching_args() -> None:
 
         assert result == {
             "status": "approved",
-            "id": "approval-manager-match",
+            "uid": "approval-manager-match",
             "tool_name": "runtime_sensitive_echo",
         }
     finally:
@@ -457,7 +457,7 @@ async def test_manager_does_not_reuse_recent_approval_for_changed_args() -> None
     try:
         await _put_record(
             ToolApprovalRecord(
-                id="approval-manager-changed",
+                uid="approval-manager-changed",
                 agent_id="agent-1",
                 runtime_name="",
                 tool_name="runtime_sensitive_echo",
@@ -591,7 +591,7 @@ async def test_post_tool_success_consumes_matching_approval(tmp_path: Path) -> N
     try:
         await _put_record(
             ToolApprovalRecord(
-                id="approval-consume-success",
+                uid="approval-consume-success",
                 agent_id="agent-1",
                 runtime_name="",
                 tool_name="runtime_sensitive_echo",
@@ -728,7 +728,7 @@ async def test_post_tool_error_consumes_executing_approval(tmp_path: Path) -> No
     try:
         await _put_record(
             ToolApprovalRecord(
-                id="approval-consume-error",
+                uid="approval-consume-error",
                 agent_id="agent-1",
                 runtime_name="",
                 tool_name="runtime_sensitive_echo",
@@ -785,7 +785,7 @@ async def test_terminal_transition_failure_leaves_approval_non_reusable(
     try:
         await _put_record(
             ToolApprovalRecord(
-                id="approval-stuck-executing",
+                uid="approval-stuck-executing",
                 agent_id="agent-1",
                 runtime_name="",
                 tool_name="runtime_sensitive_echo",

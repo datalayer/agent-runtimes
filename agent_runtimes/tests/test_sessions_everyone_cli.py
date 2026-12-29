@@ -197,6 +197,157 @@ def test_join_is_refused_to_anybody_but_the_owner(
     ]
 
 
+# --- a joiner who has not let the agent act in their name ---------------------------
+
+
+@pytest.fixture()
+def in_each_users_name(
+    at_runtime: Any, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[Dict[str, Any]]:
+    """The agent reaches Odoo in each user's name; IAM mints a token for who
+    is in ``let``, and the gateway, reaching nothing, keeps what it was sent.
+
+    Yields
+    ------
+    Dict[str, Any]
+        ``let`` (who let it act in their name), ``asked`` (IAM, by the
+        runtime) and ``sent`` (each gateway toolset's ``Authorization``).
+    """
+    from types import SimpleNamespace
+
+    from pydantic_ai.toolsets import FunctionToolset
+
+    from agent_runtimes.agents import acting
+    from agent_runtimes.mcp import datalayer_gateway, displays
+    from agent_runtimes.models.models import remember_agentspec_instance
+    from agent_runtimes.tests.test_session_owner_reads import DEPLOYED
+
+    state: Dict[str, Any] = {"let": set(), "asked": [], "sent": []}
+
+    def client(headers: Any = None, **kwargs: Any) -> Any:
+        state["sent"].append(str((headers or {}).get("Authorization")))
+        return SimpleNamespace()
+
+    class Gateway(FunctionToolset[Any]):
+        """The gateway's toolset, reaching nothing."""
+
+        def __init__(self, url: str, *, id: str, **kwargs: Any) -> None:
+            super().__init__(id=id)
+
+    async def iam(deployment: str, bearer: str) -> Any:
+        state["asked"].append((deployment, bearer))
+        if bearer in state["let"]:
+            return {"access_token": f"in-the-name-of-{bearer}", "expires_in": 900}
+        return None
+
+    monkeypatch.setattr(datalayer_gateway, "tracing_client", client)
+    monkeypatch.setattr(displays, "DisplayMCPToolset", Gateway)
+    acting.forget_acting()
+    acting.use_iam(iam)
+    # What the create route remembers of the agent it makes for a deployment.
+    remember_agentspec_instance("notes-assistant", DEPLOYED)
+    acting.remember_servers_in_users_name(
+        "notes-assistant", [SimpleNamespace(server="odoo", acts_as="user")]
+    )
+    try:
+        yield state
+    finally:
+        acting.use_iam(None)
+        acting.forget_acting()
+        acting.remember_servers_in_users_name("notes-assistant", None)
+        remember_agentspec_instance("notes-assistant", None)
+
+
+#: What `join` says, on standard error, of a turn that went without Odoo.
+WITHOUT_ODOO = (
+    "The agent may not act in your name yet: it goes without odoo. "
+    "--in-my-name lets it, for 90 days."
+)
+
+
+def test_join_says_what_the_turn_went_without_and_asks_iam_nothing(
+    in_each_users_name: Dict[str, Any],
+    remote: TestClient,  # noqa: F811 - the fixture
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def never(token: str) -> Any:
+        raise AssertionError("Without --in-my-name, the CLI asks IAM nothing.")
+
+    monkeypatch.setattr(command, "_iam", never)
+    _open(remote, "cli-bob", "bob")
+    address = f"{agent_uid_of('notes-assistant')}:{uid('cli-bob')}"
+    result = runner.invoke(command.app, ["join", address, "--say", "Ada joins in"])
+    assert result.exit_code == 0, result.output
+    assert any(line.startswith("agent: ") for line in result.stdout.splitlines()[2:])
+    # Said on standard error, after the answer: the answer alone is on standard output.
+    assert WITHOUT_ODOO in " ".join(result.stderr.split())
+    assert "may not act in your name" not in result.stdout
+    assert in_each_users_name["sent"] == []
+
+
+def test_join_in_my_name_lets_it_once_before_the_first_turn(
+    in_each_users_name: Dict[str, Any],
+    remote: TestClient,  # noqa: F811 - the fixture
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from agent_runtimes.tests.test_session_owner_reads import DEPLOYMENT
+
+    posted: List[Any] = []
+
+    class Iam:
+        """IAM, as far as a person lets an agent act in their name."""
+
+        def post(self, url: str, json: Dict[str, Any]) -> httpx.Response:
+            posted.append((url, json))
+            # Standing from now on: the runtime's next ask mints her token.
+            in_each_users_name["let"].add("ada")
+            return httpx.Response(200, json={"success": True, "acting": {"uid": "g"}})
+
+    monkeypatch.setattr(command, "_token", lambda: "ada")
+    monkeypatch.setattr(command, "_iam", lambda token: (Iam(), "https://iam.example"))
+    _open(remote, "cli-bob", "bob")
+    assert in_each_users_name["asked"] == [(DEPLOYMENT, "bob")]
+    address = f"{agent_uid_of('notes-assistant')}:{uid('cli-bob')}"
+    result = runner.invoke(
+        command.app,
+        ["join", address, "--in-my-name", "--say", "Ada joins in", "--say", "Again"],
+    )
+    assert result.exit_code == 0, result.output
+    # Once, before her first turn, naming the deployment and its principal.
+    assert posted == [
+        (
+            "https://iam.example/api/iam/v1/oauth/task-grants/acting",
+            {"principal_uid": "principal-7", "deployment_uid": DEPLOYMENT},
+        )
+    ]
+    # Both her turns reach Odoo in her name; the runtime asked IAM for her once.
+    assert in_each_users_name["sent"] == ["Bearer in-the-name-of-ada"] * 2
+    assert in_each_users_name["asked"] == [(DEPLOYMENT, "bob"), (DEPLOYMENT, "ada")]
+    assert "may not act in your name" not in result.stderr
+
+
+def test_join_in_my_name_is_refused_signed_out_and_posts_nothing(
+    in_each_users_name: Dict[str, Any],
+    remote: TestClient,  # noqa: F811 - the fixture
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def never(token: str) -> Any:
+        raise AssertionError("Signed out, IAM is asked nothing.")
+
+    monkeypatch.setattr(command, "_iam", never)
+    _open(remote, "cli-bob", "bob")
+    address = f"{agent_uid_of('notes-assistant')}:{uid('cli-bob')}"
+    result = runner.invoke(
+        command.app, ["join", address, "--in-my-name", "--say", "Ada joins in"]
+    )
+    assert result.exit_code == 1
+    assert "--in-my-name needs you signed in" in " ".join(result.stderr.split())
+    thread = remote.get(f"{S()}/{uid('cli-bob')}/messages", headers=as_("bob")).json()
+    assert [m["author"]["uid"] for m in thread["messages"] if m["role"] == "user"] == [
+        "bob"
+    ]
+
+
 # --- on Datalayer: ai-agents keeps what no runtime holds ---------------------------
 
 

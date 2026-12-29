@@ -30,23 +30,23 @@
     "dir-glob": "^3.0.1",
     "is-path-inside": "^3.0.3",
     "json5": "^2.2.3",
-    "next": "14.2.22",
+    "next": "15.5.31",
     "next-themes": "^0.2.1",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
     "react-router-dom": "^7.8.2",
     "zustand": "^4.4.1"
   },
   "devDependencies": {
-    "@next/eslint-plugin-next": "14.2.22",
+    "@next/eslint-plugin-next": "15.5.31",
     "@rushstack/eslint-patch": "^1.5.1",
     "@types/node": "^20",
-    "@types/react": "^18.3.20",
-    "@types/react-dom": "^18.3.6",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.5",
     "@typescript-eslint/eslint-plugin": "^6.21.0",
     "@typescript-eslint/parser": "^6.21.0",
     "eslint": "^8",
-    "eslint-config-next": "14.2.22",
+    "eslint-config-next": "15.5.31",
     "eslint-import-resolver-typescript": "^3.6.1",
     "eslint-plugin-import": "^2.29.1",
     "eslint-plugin-jsx-a11y": "^6.7.1",
@@ -57,5 +57,11 @@
     "stream-browserify": "^3.0.0",
     "svg-url-loader": "^8.0.0",
     "typescript": "^5.8.3"
+  },
+  "overrides": {
+    "@types/react": "$@types/react",
+    "@types/react-dom": "$@types/react-dom",
+    "react": "$react",
+    "react-dom": "$react-dom"
   }
 }

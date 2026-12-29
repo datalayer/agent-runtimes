@@ -68,8 +68,8 @@ async def test_a_narrowed_tokens_approval_is_read_until_decided(monkeypatch):
     other = await _create_approval(
         ToolApprovalCreateRequest(agent_id="b", tool_name="pap_ask", tool_call_id="c2")
     )
-    register_remote_approval_mapping(mine.id, "remote-mine", PREVIEW)
-    register_remote_approval_mapping(other.id, "remote-other", PERSON)
+    register_remote_approval_mapping(mine.uid, "remote-mine", PREVIEW)
+    register_remote_approval_mapping(other.uid, "remote-other", PERSON)
     asked: list[tuple[str, str]] = []
 
     def answer(request: httpx.Request) -> httpx.Response:
@@ -80,7 +80,7 @@ async def test_a_narrowed_tokens_approval_is_read_until_decided(monkeypatch):
         decided = len(asked) >= 3
         remote = request.url.path.rsplit("/", 1)[-1]
         return httpx.Response(
-            200, json={"id": remote, "status": "approved" if decided else "pending"}
+            200, json={"uid": remote, "status": "approved" if decided else "pending"}
         )
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
@@ -90,12 +90,12 @@ async def test_a_narrowed_tokens_approval_is_read_until_decided(monkeypatch):
     try:
         for _ in range(200):
             async with _APPROVALS_LOCK:
-                if _APPROVALS[mine.id].status != "pending":
+                if _APPROVALS[mine.uid].status != "pending":
                     break
             await asyncio.sleep(0.01)
         async with _APPROVALS_LOCK:
-            assert _APPROVALS[mine.id].status == "approved"
-            assert _APPROVALS[other.id].status == "pending"
+            assert _APPROVALS[mine.uid].status == "approved"
+            assert _APPROVALS[other.uid].status == "pending"
         # Only the approval forwarded with this token, read with it, at the service's route.
         assert {path for path, _ in asked} == {
             "/api/ai-agents/v1/tool-approvals/remote-mine"
@@ -112,8 +112,8 @@ async def test_a_narrowed_tokens_approval_is_read_until_decided(monkeypatch):
         watch.cancel()
         await asyncio.gather(watch, return_exceptions=True)
         await client.aclose()
-        remove_remote_approval_mapping(other.id)
-        remove_remote_approval_mapping(mine.id)
+        remove_remote_approval_mapping(other.uid)
+        remove_remote_approval_mapping(mine.uid)
 
 
 @pytest.mark.asyncio

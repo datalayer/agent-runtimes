@@ -51,7 +51,7 @@ async def execute(tux: "CliTux") -> Optional[str]:
     for entry, place in waiting:
         whom = "you" if entry.settles else entry.waits_on
         say(
-            f"  {entry.id}  {entry.tool or 'a call'} ({entry.kind}) waits on {whom}",
+            f"  {entry.uid}  {entry.tool or 'a call'} ({entry.kind}) waits on {whom}",
             style=STYLE_WARNING,
             markup=False,
             highlight=False,

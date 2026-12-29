@@ -66,7 +66,7 @@ export interface AgentNotificationConfig {
 
 export interface AgentNotification {
   /** Unique notification ID */
-  id: string;
+  uid: string;
   /** Agent that generated the notification */
   agentId: string;
   /** Pod running the agent */

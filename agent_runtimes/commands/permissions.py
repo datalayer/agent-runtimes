@@ -11,7 +11,7 @@ with your credentials and says each, with the level that said it; with
 ``--harness``, what applies to an agent on a coding-agent harness through
 the Shield's proxy, and what of that harness's steps the Shield does not see;
 with ``--agent``, what applies to one agent: the layers of the one entity it
-runs for, then its own, and the Shield's documents in force for it.
+runs as, then its own, and the Shield's documents in force for it.
 
 They also say, tool by tool, what the Datalayer MCP gateway does with a call:
 ``tools`` lists every tool you reach there with its server, its class and
@@ -371,6 +371,11 @@ def tools(
         "--server",
         help="With --agent alone: only this server's tools, or those whose name holds the word.",
     ),
+    everything: bool = typer.Option(
+        False,
+        "--all",
+        help="With --agent alone: list the denied tools too; without it they are counted, not listed.",
+    ),
     as_json: bool = typer.Option(False, "--json", help="The tools as JSON."),
 ) -> None:
     """List the gateway's tools: server, class, today's decision and the level that decided."""
@@ -382,8 +387,14 @@ def tools(
             err=True,
         )
         raise typer.Exit(2)
+    if everything and (level or not agent):
+        typer.echo(
+            "--all lists the denied tools of those decided for an agent: say it with --agent <uid>, without --level.",
+            err=True,
+        )
+        raise typer.Exit(2)
     if agent and not level:
-        _agent_tools(agent, server, as_json)
+        _agent_tools(agent, server, as_json, denied=everything)
         return
     if level == "agent":
         _agent_level_tools(_level_subject(level, org, team, agent), as_json)
@@ -613,9 +624,17 @@ def _out() -> Any:
     return Console(soft_wrap=not sys.stdout.isatty())
 
 
-def _agent_tools(agent: str, server: str, as_json: bool) -> None:
-    """The gateway's tools as decided for one agent, a table a server, the allowed first."""
-    from agent_runtimes.commands.policy_view import counts_of, draw_tools, narrowed
+def _agent_tools(agent: str, server: str, as_json: bool, denied: bool = False) -> None:
+    """The gateway's tools as decided for one agent, a table a server, the allowed first.
+
+    The denied are counted, and listed with ``denied`` (``--all``); as JSON every tool is said.
+    """
+    from agent_runtimes.commands.policy_view import (
+        MORE_ON_THE_COMMAND_LINE,
+        counts_of,
+        draw_tools,
+        narrowed,
+    )
 
     view = _policy_view(agent)
     if as_json:
@@ -624,7 +643,7 @@ def _agent_tools(agent: str, server: str, as_json: bool) -> None:
             json.dumps(
                 {
                     "agent": view["agent"],
-                    "runsFor": view["runsFor"],
+                    "runsAs": view["runsAs"],
                     "tools": kept,
                     "counts": counts_of(kept),
                     "decided": view["decided"],
@@ -635,12 +654,12 @@ def _agent_tools(agent: str, server: str, as_json: bool) -> None:
         return
     out = _out()
     out.print(
-        f"The agent {view['agent']['name'] or view['agent']['uid']} runs for "
-        f"{view['runsFor']['says']}.",
+        f"The agent {view['agent']['name'] or view['agent']['uid']} runs as "
+        f"{view['runsAs']['says']}.",
         markup=False,
         highlight=False,
     )
-    draw_tools(out, view["tools"], server)
+    draw_tools(out, view["tools"], server, denied=denied, more=MORE_ON_THE_COMMAND_LINE)
 
 
 @app.command("policy")
@@ -659,10 +678,18 @@ def policy(
     session: str = typer.Option(
         "", "--session", help="The session's address it is read in, said with it."
     ),
-    as_json: bool = typer.Option(False, "--json", help="The policy as JSON."),
+    everything: bool = typer.Option(
+        False,
+        "--all",
+        help="List the denied tools too: without it they are counted, not listed.",
+    ),
+    as_json: bool = typer.Option(
+        False, "--json", help="The policy as JSON, every tool in it."
+    ),
 ) -> None:
-    """Show what governs an agent: who it runs for, its layers, skills, guards, rules, tools."""
+    """Show what governs an agent: who it runs as, its layers, skills, guards, rules, tools."""
     from agent_runtimes.commands.policy_view import (
+        MORE_ON_THE_COMMAND_LINE,
         SECTIONS,
         counts_of,
         draw_policy,
@@ -682,7 +709,14 @@ def policy(
         found["counts"] = counts_of(found["tools"])
         typer.echo(json.dumps(found[only] if only else found, indent=2))
         return
-    draw_policy(_out(), view, section=only, only=server)
+    draw_policy(
+        _out(),
+        view,
+        section=only,
+        only=server,
+        denied=everything,
+        more=MORE_ON_THE_COMMAND_LINE,
+    )
 
 
 # --- skills and guards, at a level ---------------------------------------------------

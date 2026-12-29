@@ -14,9 +14,9 @@ import * as items from '../api/spacer/items';
 import * as notebooks from '../api/spacer/notebooks';
 import * as lexicals from '../api/spacer/lexicals';
 import type { AgentRuntimesClient as DatalayerClient } from '../client/AgentRuntimesClient';
-import { NotebookDTO, type NotebookJSON } from './NotebookDTO';
+import { NotebookDTO } from './NotebookDTO';
 import { NotebookData } from './NotebookDTO';
-import { LexicalDTO, type LexicalJSON } from './LexicalDTO';
+import { LexicalDTO } from './LexicalDTO';
 import { ItemTypes } from '@datalayer/core/lib/client/constants';
 import { convertSpaceItemsToModels } from '../client/utils/spacerUtils';
 import { validateJSON } from '@datalayer/core/lib/api/utils/validation';
@@ -27,14 +27,12 @@ import { validateJSON } from '@datalayer/core/lib/api/utils/validation';
  */
 export interface SpaceData {
   uid: string;
-  id?: string;
   name_t: string;
   handle_s: string;
   variant_s: string;
   description_t: string;
   tags_ss?: string[];
   members?: any[];
-  items?: any[];
   public_b?: boolean;
   creation_ts_dt?: string;
   attached_agent_runtime_name_s?: string;
@@ -60,8 +58,6 @@ export interface SpaceJSON {
   variant: string;
   /** Description of the space */
   description: string;
-  /** Items contained in the space (as JSON) */
-  items: Array<NotebookJSON | LexicalJSON>;
   /** Owner user UIDs for this space */
   ownerUserUids?: string[];
 }
@@ -206,7 +202,6 @@ export class SpaceDTO {
         spaceId: this.uid,
         name: data.name,
         description: data.description,
-        documentType: data.type,
         file: data.file,
       };
       const response = await lexicals.createLexical(
@@ -319,11 +314,6 @@ export class SpaceDTO {
       variant: this.variant,
       handle: this.handle,
       ownerUserUids,
-      items: this._data.items
-        ? convertSpaceItemsToModels(this._data.items, this._client).map(item =>
-            item.toJSON(),
-          )
-        : [],
     };
     validateJSON(obj, 'Space');
     return obj;
@@ -437,13 +427,13 @@ export interface UpdateNotebookResponse {
  * @interface SpaceItem
  */
 export interface SpaceItem {
-  id: string;
-  type_s: 'notebook' | 'lexical';
-  space_id: string;
-  item_id: string;
-  name: string;
-  created_at: string;
-  updated_at?: string;
+  uid: string;
+  type_s: string;
+  /** The uid of the space the item is in. */
+  space_uid: string;
+  name_t?: string;
+  creation_ts_dt?: string;
+  last_update_ts_dt?: string;
 }
 
 /**

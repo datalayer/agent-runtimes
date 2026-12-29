@@ -80,6 +80,7 @@ RUNS_WITHOUT_RUNTIME = frozenset(
         "collaborators",
         "channels",
         "policy",
+        "policy-all",
         # How this terminal writes the answers.
         "output",
     }
@@ -942,7 +943,7 @@ class CliTux:
     ) -> None:
         """Say which tool call waits on the person, and how to decide it."""
         out = self.status_console
-        approval_id = str(approval.get("id") or "")
+        approval_id = str(approval.get("uid") or "")
         tool_name = approval.get("tool_name") or approval.get("toolName") or "A tool"
         out.print()
         out.print(
@@ -1029,9 +1030,9 @@ class CliTux:
 
         tool = entry.tool or "A tool"
         if entry.settles:
-            head = f"  🔒 {tool} waits on your approval ({entry.id})"
+            head = f"  🔒 {tool} waits on your approval ({entry.uid})"
         else:
-            head = f"  🔒 {tool} waits on an approval that is not yours to give ({entry.id})"
+            head = f"  🔒 {tool} waits on an approval that is not yours to give ({entry.uid})"
         lines: list[tuple[str, Style]] = [("", STYLE_MUTED), (head, STYLE_WARNING)]
         if not entry.settles:
             lines.append((f"    It waits on {entry.waits_on}.", STYLE_MUTED))
@@ -1219,7 +1220,7 @@ class CliTux:
         elsewhere: set[str] = set()
         pending: set[str] = set()
         for entry in entries:
-            pending.add(entry.id)
+            pending.add(entry.uid)
             if (
                 not self.cloud_runtime
                 and entry.source == APPROVAL_SOURCE
@@ -1232,14 +1233,14 @@ class CliTux:
             place = self._approval_place(entry)
             if place == APPROVAL_ELSEWHERE:
                 if entry.settles:
-                    elsewhere.add(entry.id)
+                    elsewhere.add(entry.uid)
                 continue
-            first = entry.id not in self._approvals_said
-            self._approvals_said[entry.id] = (entry, place)
+            first = entry.uid not in self._approvals_said
+            self._approvals_said[entry.uid] = (entry, place)
             if place == APPROVAL_HERE and not entry.held:
                 # A run of this conversation is silent until it is decided.
-                self._approvals_waiting.add(entry.id)
-            asks = ask and entry.settles and entry.id not in self._approvals_asked
+                self._approvals_waiting.add(entry.uid)
+            asks = ask and entry.settles and entry.uid not in self._approvals_asked
             if first or asks:
                 await say(
                     self._approval_lines(
@@ -1248,7 +1249,7 @@ class CliTux:
                 )
             if not asks:
                 continue
-            self._approvals_asked.add(entry.id)
+            self._approvals_asked.add(entry.uid)
             approved = await self._ask_approve()
             try:
                 status = await asyncio.to_thread(
@@ -1258,9 +1259,9 @@ class CliTux:
                 # Decided meanwhile elsewhere, or refused: what it became is said below.
                 await say([(f"    {error}", STYLE_MUTED)])
                 continue
-            self._approvals_said.pop(entry.id, None)
-            self._approvals_waiting.discard(entry.id)
-            pending.discard(entry.id)
+            self._approvals_said.pop(entry.uid, None)
+            self._approvals_waiting.discard(entry.uid)
+            pending.discard(entry.uid)
             became = Became(status, by=self._approvals_me)
             self._decided(entry, place, became)
             await say(self._approval_decided_lines(entry, place, became))
@@ -1294,12 +1295,12 @@ class CliTux:
             return "Answer here, or on datalayer.ai."
         if self._can_ask():
             return (
-                f"Decide here: /approve {entry.id} or /reject {entry.id} "
+                f"Decide here: /approve {entry.uid} or /reject {entry.uid} "
                 "(the start of its id is enough), or on datalayer.ai."
             )
         elsewhere = (
-            f"Approve: agent approvals approve {entry.id}   "
-            f"Reject: agent approvals reject {entry.id}"
+            f"Approve: agent approvals approve {entry.uid}   "
+            f"Reject: agent approvals reject {entry.uid}"
         )
         return elsewhere
 
@@ -1471,14 +1472,14 @@ class CliTux:
         named = [
             (entry, place)
             for entry, place in self._approvals_said.values()
-            if not ref or entry.id == ref or entry.id.startswith(ref)
+            if not ref or entry.uid == ref or entry.uid.startswith(ref)
         ]
         mine = [(entry, place) for entry, place in named if entry.settles]
         say = self.status_console.print
         if not mine:
             for entry, _ in named:
                 say(
-                    f"  {entry.tool or 'The call'} ({entry.id}) is not yours to settle: "
+                    f"  {entry.tool or 'The call'} ({entry.uid}) is not yours to settle: "
                     f"it waits on {entry.waits_on}.",
                     style=STYLE_MUTED,
                     markup=False,
@@ -1499,7 +1500,7 @@ class CliTux:
                 markup=False,
             )
             for entry, _ in mine:
-                say(f"    {entry.id}  {entry.tool}", style=STYLE_MUTED, markup=False)
+                say(f"    {entry.uid}  {entry.tool}", style=STYLE_MUTED, markup=False)
             return
         entry, place = mine[0]
         async with self._approvals_lock:
@@ -1510,8 +1511,8 @@ class CliTux:
             except ApprovalsError as error:
                 say(f"  {error}", style=STYLE_MUTED, markup=False)
                 return
-            self._approvals_said.pop(entry.id, None)
-            self._approvals_waiting.discard(entry.id)
+            self._approvals_said.pop(entry.uid, None)
+            self._approvals_waiting.discard(entry.uid)
             became = Became(status, note or "", by=self._approvals_me)
             self._decided(entry, place, became)
             await self._say_now(self._approval_decided_lines(entry, place, became))
@@ -1567,9 +1568,9 @@ class CliTux:
                     if not isinstance(approvals, list):
                         continue
                     by_id = {
-                        a["id"]: a
+                        a["uid"]: a
                         for a in approvals
-                        if isinstance(a, dict) and isinstance(a.get("id"), str)
+                        if isinstance(a, dict) and isinstance(a.get("uid"), str)
                     }
                     # Decided since: said, and no longer waited on.
                     for waiting_id in list(self._approvals_waiting):
@@ -1584,7 +1585,7 @@ class CliTux:
                     for appr in approvals:
                         if not isinstance(appr, dict):
                             continue
-                        approval_id = appr.get("id")
+                        approval_id = appr.get("uid")
                         status = appr.get("status")
                         if status != "pending" or not isinstance(approval_id, str):
                             continue

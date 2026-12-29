@@ -40,7 +40,7 @@ def read_plugins_off(
     Parameters
     ----------
     organization_uid : str or None
-        The organization the agent runs for; none read without one.
+        The organization the agent runs as; none read without one.
     iam_url : str
         IAM's address.
     token : str or None

@@ -146,7 +146,7 @@ const record = (uid: string, type: string, name: string, model?: unknown) => ({
   type_s: type,
   name_t: name,
   description_t: `${name} described`,
-  space_id: 'space-1',
+  space_uid: 'space-1',
   ...(model === undefined
     ? {}
     : { model_s: typeof model === 'string' ? model : JSON.stringify(model) }),

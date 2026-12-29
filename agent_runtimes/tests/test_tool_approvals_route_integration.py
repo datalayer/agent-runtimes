@@ -89,14 +89,14 @@ async def test_route_level_approve_execute_consume_persists_receipt(
         #    ``_update_approval``). No JWT credentials are registered, so no
         #    relay/inference is attempted.
         approved = await _decide_approval_via_ws(
-            created.id, approved=True, note="approved"
+            created.uid, approved=True, note="approved"
         )
         assert approved.status == "approved"
 
         # 3. Reserve the approved envelope (approved -> executing) atomically,
         #    the write-ahead step that precedes any side effect.
         reserved = await _mark_approval_executing(
-            created.id,
+            created.uid,
             agent_id=_AGENT_ID,
             tool_name=_TOOL,
             tool_args=_ARGS,
@@ -136,7 +136,7 @@ async def test_route_level_approve_execute_consume_persists_receipt(
 
         # 5. Terminal state: consumed, with the execution receipt linked.
         async with _APPROVALS_LOCK:
-            record = _APPROVALS[created.id]
+            record = _APPROVALS[created.uid]
             assert record.status == "consumed"
             assert record.consumed_at is not None
             assert record.execution_status == "success"
@@ -160,7 +160,7 @@ async def test_route_level_approve_execute_consume_persists_receipt(
         # 7. The same envelope cannot authorize a second side effect: a consumed
         #    record can be neither re-reserved for execution nor consumed again.
         second_reserve = await _mark_approval_executing(
-            created.id,
+            created.uid,
             agent_id=_AGENT_ID,
             tool_name=_TOOL,
             tool_args=_ARGS,
@@ -179,7 +179,7 @@ async def test_route_level_approve_execute_consume_persists_receipt(
         assert second_consume is None
 
         async with _APPROVALS_LOCK:
-            final = _APPROVALS[created.id]
+            final = _APPROVALS[created.uid]
             assert final.status == "consumed"
             assert final.execution_ref == consumed_ref
     finally:
@@ -202,10 +202,10 @@ async def test_reserve_execution_is_idempotent_for_same_in_flight_call() -> None
                 tool_call_id=_TOOL_CALL_ID,
             )
         )
-        await _decide_approval_via_ws(created.id, approved=True, note="approved")
+        await _decide_approval_via_ws(created.uid, approved=True, note="approved")
 
         first = await _mark_approval_executing(
-            created.id,
+            created.uid,
             agent_id=_AGENT_ID,
             tool_name=_TOOL,
             tool_args=_ARGS,
@@ -215,7 +215,7 @@ async def test_reserve_execution_is_idempotent_for_same_in_flight_call() -> None
 
         # Second pass for the SAME call — must succeed idempotently.
         second = await _mark_approval_executing(
-            created.id,
+            created.uid,
             agent_id=_AGENT_ID,
             tool_name=_TOOL,
             tool_args=_ARGS,
@@ -223,11 +223,11 @@ async def test_reserve_execution_is_idempotent_for_same_in_flight_call() -> None
         )
         assert second is not None
         assert second.status == "executing"
-        assert second.id == created.id
+        assert second.uid == created.uid
 
         # A different in-flight call must NOT reuse the reserved envelope.
         hijack = await _mark_approval_executing(
-            created.id,
+            created.uid,
             agent_id=_AGENT_ID,
             tool_name=_TOOL,
             tool_args=_ARGS,

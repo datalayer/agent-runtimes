@@ -348,7 +348,7 @@ def benchmarks_run(
         billing_entity_uid=billing_entity_uid,
     )
     launch = submitted["launch"]
-    launch_id = str(launch["id"])
+    launch_id = str(launch["uid"])
     say(
         f"[green]Launch {launch.get('number') or launch_id} submitted:[/green] {launch_id}"
     )
@@ -382,7 +382,7 @@ def benchmarks_run(
         for run in watched.get("runs") or []:
             style = _status_style(str(run.get("status")))
             console.print(
-                f"  run {run.get('id')} [{style}]{run.get('status')}[/{style}] "
+                f"  run {run.get('uid')} [{style}]{run.get('status')}[/{style}] "
                 f"pass_rate={percent((run.get('metrics') or {}).get('pass_rate'))}"
             )
     if status != "completed":
@@ -432,7 +432,7 @@ def launches_list(
         progress = launch.get("progress") or {}
         table.add_row(
             str(launch.get("number") or ""),
-            str(launch.get("id") or ""),
+            str(launch.get("uid") or ""),
             str(launch.get("evalset_id") or ""),
             f"[{_status_style(str(launch.get('status')))}]{launch.get('status')}[/{_status_style(str(launch.get('status')))}]",
             f"{progress.get('completed_cases', 0)}/{progress.get('total_cases', 0)}",
@@ -473,7 +473,7 @@ def launches_show(
         pass_rate = metrics.get("pass_rate")
         cost = run.get("cost_credits")
         table.add_row(
-            str(run.get("id") or ""),
+            str(run.get("uid") or ""),
             str(run.get("experiment_id") or ""),
             f"[{_status_style(str(run.get('status')))}]{run.get('status')}[/{_status_style(str(run.get('status')))}]",
             "n/a"
@@ -539,7 +539,7 @@ def experiments_list(
     for item in experiments:
         status_value = str(item.get("status", ""))
         table.add_row(
-            str(item.get("id", "")),
+            str(item.get("uid", "")),
             str(item.get("name", "")),
             str(item.get("evalset_id", "")),
             f"[{_status_style(status_value)}]{status_value}[/{_status_style(status_value)}]",
@@ -656,7 +656,7 @@ def experiments_create(
     if len(payloads) == 1:
         experiment = payloads[0].get("experiment") or {}
         console.print(
-            f"[green]Experiment created:[/green] {experiment.get('id', '')} ({experiment.get('name', '')})"
+            f"[green]Experiment created:[/green] {experiment.get('uid', '')} ({experiment.get('name', '')})"
         )
         return
 
@@ -672,7 +672,7 @@ def experiments_create(
             else {}
         )
         table.add_row(
-            str(experiment.get("id", "")),
+            str(experiment.get("uid", "")),
             str(experiment.get("name", "")),
             str(config.get("agent_spec_id") or "-"),
         )
@@ -719,7 +719,7 @@ def runs_list(
             summary.get("run_environment") or summary.get("launch_source") or ""
         )
         table.add_row(
-            str(run.get("id", "")),
+            str(run.get("uid", "")),
             f"[{_status_style(status_value)}]{status_value}[/{_status_style(status_value)}]",
             pass_rate_text,
             run_environment,
@@ -850,7 +850,7 @@ def runs_launch(
     if as_json:
         print_json(run)
         return
-    console.print(f"[green]Run recorded:[/green] {run.get('id', '')}")
+    console.print(f"[green]Run recorded:[/green] {run.get('uid', '')}")
     page = (
         launch_url(str(run["launch_id"]))
         if run.get("launch_id")

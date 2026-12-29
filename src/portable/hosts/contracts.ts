@@ -58,8 +58,10 @@ export const LINK_PAGE_PATH = '/hosts/link';
 
 /**
  * `GET /agents/hosts/self`: the installation with its allowed deployments.
- * `channels`, `direct_only` and `paused` are the installation's channel
- * policy and pause.
+ * `anywhere` (the one deployment answering in any channel, `''` for none),
+ * `channels` (each turned off, or bound to one deployment) and `paused` are
+ * where it answers. A deployment neither anywhere nor bound to a channel
+ * answers in direct conversations only.
  */
 export const selfSchema = z.object({
   host: z
@@ -85,7 +87,7 @@ export const selfSchema = z.object({
           }),
         )
         .optional(),
-      direct_only: z.array(z.string()).optional(),
+      anywhere: z.string().optional(),
       paused: z.boolean().optional(),
       /**
        * The registered webhook: `renew` when ai-agents asks it registered
@@ -137,7 +139,7 @@ export const outboxItemSchema = z
 
 export const decisionSchema = z.object({
   approval: z
-    .object({ id: z.string().nullable().optional(), status: z.string() })
+    .object({ uid: z.string().nullable().optional(), status: z.string() })
     .loose(),
 });
 

@@ -46,7 +46,7 @@ async def test_a_decision_made_while_it_is_filed_files_nothing_more(
     answer = asyncio.Event()
 
     async def forward(record: Any, jwt: str, **_: Any) -> str:
-        filed.append(record.id)
+        filed.append(record.uid)
         under_way.set()
         await answer.wait()
         return f"remote-{len(filed)}"
@@ -91,7 +91,7 @@ async def test_a_filing_that_failed_is_tried_again(
 
     monkeypatch.setattr(tool_approvals, "forward_approval_to_ai_agents", forward)
     record = tool_approvals.ToolApprovalRecord(
-        id="failed-once", agent_id="a", tool_name="t", created_at="", updated_at=""
+        uid="failed-once", agent_id="a", tool_name="t", created_at="", updated_at=""
     )
     assert await tool_approvals.file_approval_once(record, "t") is None
     assert await tool_approvals.file_approval_once(record, "t") == "remote-2"

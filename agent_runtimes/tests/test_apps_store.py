@@ -138,7 +138,7 @@ def test_a_cloud_run_is_kept_with_its_evalset():
     from agent_runtimes.agents.validation import CloudRun
 
     run = CloudRun(
-        launch={"id": "l-7", "number": 7, "status": "completed"},
+        launch={"uid": "l-7", "number": 7, "status": "completed"},
         version=7,
         tests=SimpleNamespace(pass_rate=1.0),
         evalset_id="es-7",

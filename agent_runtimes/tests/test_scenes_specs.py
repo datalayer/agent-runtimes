@@ -42,12 +42,18 @@ PAP_STAGES = (
 PROTOCOL_STAGES = ("ucp-a-purchase-approved", "pact-a-personal-agent-at-a-business")
 #: The markets' Stages, scripted.
 MARKET_STAGES = ("security-operations-audit",)
+#: The market stages of the home page: live, shared, played continuously.
+LIVE_STAGES = (
+    "ai-security-operations",
+    "ai-accounting-operations",
+    "collaborative-data-analysis",
+)
 
 
 def test_the_catalogue_holds_the_four_scenes_with_their_faces() -> None:
     assert set(SCENE_CATALOGUE) == set(DEMO_SCENES) | set(PAP_STAGES) | set(
         PROTOCOL_STAGES
-    ) | set(MARKET_STAGES)
+    ) | set(MARKET_STAGES) | set(LIVE_STAGES)
     faces = [scene.emoji for scene in SCENE_CATALOGUE.values()]
     assert len(set(faces)) == len(faces) and "👀" not in faces
     for scene in SCENE_CATALOGUE.values():
@@ -100,7 +106,11 @@ def test_the_pap_stages_arrive_scripted_with_their_actors_and_lines() -> None:
 
 
 def test_each_beat_says_its_cue_its_moves_and_what_it_shows() -> None:
-    for scene in (scene for scene in SCENE_CATALOGUE.values() if scene.kind == "team"):
+    for scene in (
+        scene
+        for scene in SCENE_CATALOGUE.values()
+        if scene.kind == "team" and scene.id not in LIVE_STAGES
+    ):
         # The home page's scenes play four beats; buying from a shop three; the coding agent two.
         beats = (
             4 if scene.id in HOME_SCENES else 3 if scene.id == "buy-from-a-shop" else 2
@@ -122,8 +132,35 @@ def test_each_beat_says_its_cue_its_moves_and_what_it_shows() -> None:
 
 def test_the_demo_stages_say_the_hero_backdrop_and_the_others_the_studio() -> None:
     for scene in SCENE_CATALOGUE.values():
-        wanted = "hero" if scene.id in DEMO_SCENES else "studio"
+        wanted = (
+            "hero"
+            if scene.id in DEMO_SCENES
+            else "minimal"
+            if scene.id in LIVE_STAGES
+            else "studio"
+        )
         assert scene.stage.backdrop == wanted, scene.id
+
+
+def test_the_live_stages_arrive_with_props_icons_memory_and_episodes() -> None:
+    """Each beat is cued by an event and answered by the main actor, who alone remembers."""
+    for scene_id in LIVE_STAGES:
+        scene = SCENE_CATALOGUE[scene_id]
+        assert scene.episode is not None and scene.episode.length_s > 0, scene_id
+        assert scene.stage.panels == ["messages", "memory"], scene_id
+        assert scene.setting.props, scene_id
+        assert all(member.persona.icon for member in scene.cast), scene_id
+        assert all(m.persona.group and m.persona.color for m in scene.cast), scene_id
+        assert [m.member for m in scene.cast if m.memory is not None] == [scene.entry]
+        for beat in scene.script:
+            assert beat.cue.event and beat.moves and beat.expect and beat.shows
+            assert any(move.who == scene.entry and not move.asks for move in beat.moves)
+            for move in beat.moves:
+                if move.over in ("http", "ucp"):
+                    assert (
+                        move.request is not None and move.skill and move.expect_outcome
+                    )
+        assert scene.setup == [], scene_id
 
 
 def test_what_a_scene_needs_arrives_as_setup() -> None:
@@ -134,3 +171,24 @@ def test_what_a_scene_needs_arrives_as_setup() -> None:
         "odoo-accounting" in step
         for step in SCENE_CATALOGUE["sales-and-accounting"].setup
     )
+
+
+def test_every_icon_a_scene_draws_has_a_loader_unless_it_is_pending() -> None:
+    import re
+    from pathlib import Path
+
+    loaders = (
+        Path(__file__).resolve().parents[2]
+        / "src/components/teams/live/stageIconLoaders.generated.ts"
+    ).read_text()
+    loaded = set(re.findall(r"^  (\w+): \(\) =>", loaders, re.MULTILINE))
+    drawn = {
+        m.persona.icon
+        for s in SCENE_CATALOGUE.values()
+        for m in s.cast
+        if m.persona.icon
+    }
+    drawn |= {p.icon for s in SCENE_CATALOGUE.values() for p in s.setting.props}
+    # The ones icons-react does not export yet (`PENDING_ICONS` of the codegen) are left out.
+    pending = {"AwsAmazonApiGatewayIcon", "AwsAwsCloudtrailIcon"}
+    assert loaded <= drawn and drawn - loaded <= pending

@@ -647,7 +647,7 @@ function DefaultToolCallRenderer({
   // Prefer an exact match by approval id (when present in SSE tool result).
   const matchedByResultId = useMemo(() => {
     if (!resultApprovalId) return null;
-    return approvals.find(a => a.id === resultApprovalId) ?? null;
+    return approvals.find(a => a.uid === resultApprovalId) ?? null;
   }, [approvals, resultApprovalId]);
 
   // Match the synthetic ``skill:<id>`` approval for skill tool calls.  This
@@ -678,7 +678,7 @@ function DefaultToolCallRenderer({
   // Prefer the store-matched approval id, fall back to the id from the tool
   // result (SSE path). This ensures the approve/deny buttons work even when
   // the monitoring WS is not connected.
-  const effectiveApprovalId = matchedApproval?.id ?? resultApprovalId ?? null;
+  const effectiveApprovalId = matchedApproval?.uid ?? resultApprovalId ?? null;
 
   // Reflect approval decisions that happened outside this card (e.g. sidebar).
   const externalDecision: 'approved' | 'denied' | undefined =

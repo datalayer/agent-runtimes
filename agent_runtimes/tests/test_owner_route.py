@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A skill asks the runtime who it runs for, and for its agent's events: no key in the sandbox."""
+"""A skill asks the runtime who it runs as, and for its agent's events: no key in the sandbox."""
 
 from __future__ import annotations
 
@@ -95,7 +95,7 @@ def a_persons_runtime(
     principal.forget_runtime_proof()
 
 
-def test_the_person_the_runtime_runs_for_is_said_as_the_skill_prints_it(
+def test_the_person_the_runtime_runs_as_is_said_as_the_skill_prints_it(
     a_persons_runtime: list[dict[str, Any]],
 ) -> None:
     """The profile IAM says, in the skill's seven fields, and no token."""
@@ -126,7 +126,7 @@ def test_only_the_pods_loopback_asks() -> None:
     )
 
 
-def test_a_runtime_that_runs_for_nobody_says_so(
+def test_a_runtime_that_runs_as_nobody_says_so(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """No identity held: a sentence, for the identity and the events alike."""
@@ -134,7 +134,7 @@ def test_a_runtime_that_runs_for_nobody_says_so(
     answer = client().get("/api/v1/owner")
     assert answer.status_code == 409
     assert answer.json()["detail"] == owner.NOBODY
-    assert "runs for nobody" in owner.NOBODY
+    assert "runs as nobody" in owner.NOBODY
     events = client().get("/api/v1/owner/events?agent_id=a")
     assert events.status_code == 409 and events.json()["detail"] == owner.NOBODY
 
@@ -202,7 +202,7 @@ def test_a_deployments_runtime_answers_its_owners_public_face_alone(
     assert a_persons_runtime[0]["token"] == ""
 
 
-def test_a_deployments_runtime_without_its_principal_runs_for_nobody(
+def test_a_deployments_runtime_without_its_principal_runs_as_nobody(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A served deployment with no principal token held acts in nobody's name."""
@@ -347,7 +347,7 @@ def test_a_skill_that_needs_the_identity_is_ready_only_when_the_runtime_holds_it
     """Readiness follows the identity held, per skill."""
     from agent_runtimes.tools import social
 
-    # A person's runtime: who it runs for and its events are ready; the mail
+    # A person's runtime: who it runs as and its events are ready; the mail
     # waits for its social token; a skill that needs no identity says nothing.
     assert owner.identity_refusal("datalayer-whoami") is None
     assert owner.identity_refusal("events:1.0.0") is None
@@ -474,7 +474,7 @@ def test_the_sandbox_reaches_the_identity_and_the_events_only_while_code_runs(
     from agent_runtimes.agents import enforcement
 
     sandbox = TestClient(runtime_app, client=POD)
-    # Who it runs for is its owner's public face there: answered at any time.
+    # Who it runs as is its owner's public face there: answered at any time.
     who = sandbox.get("/api/v1/owner")
     assert who.status_code == 200, who.text
     assert who.json()["handle"] == "grace" and who.json()["email"] is None
@@ -644,7 +644,7 @@ def test_the_sandbox_of_one_agent_never_acts_as_another(
         idle = client().get("/api/v1/owner/events", params={"agent_id": named})
         assert idle.status_code in (409, 422), (named, idle.text)
     assert upstream() == []
-    # And who it runs for is not said among two agents.
+    # And who it runs as is not said among two agents.
     assert client().get("/api/v1/owner").status_code == 409
 
     # A's code runs: A's sandbox asking for B's events is refused, nothing sent.

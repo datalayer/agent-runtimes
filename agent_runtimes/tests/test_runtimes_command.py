@@ -442,6 +442,52 @@ def test_get_shows_the_agents_the_sessions_count_and_your_sessions(
     assert as_json["pause"]["why"] == "the night" and as_json["sessions"] == 1
 
 
+def test_get_says_why_a_session_its_resume_could_not_open_again_is_paused(
+    fakes: Dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    held, left = new_ulid(), new_ulid()
+    why = "It could not be opened again: its store refused it."
+
+    def operator(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "sessions": [
+                    {
+                        "session_uid": uid,
+                        "agent_uid": OTHER_AGENT,
+                        "state": state,
+                        "turns": 5,
+                        "runtime_uid": PAUSED,
+                        "runs": {"kind": "agent", "agentSpecId": "data-analyst"},
+                        "ended_reason": reason,
+                    }
+                    for uid, state, reason in (
+                        (held, "open", ""),
+                        (left, "paused", why),
+                    )
+                ]
+            },
+        )
+
+    monkeypatch.setenv("DATALAYER_RUNTIMES_URL", "http://runtimes.test")
+    cloud_sessions.use_operator_transport(httpx.MockTransport(operator))
+    result = runner.invoke(command.app, ["get", PAUSED])
+    assert result.exit_code == 0, result.output
+    lines = result.stdout.splitlines()
+    at = next(i for i, line in enumerate(lines) if f"{OTHER_AGENT}:{left}" in line)
+    assert "paused  5 turns" in lines[at]
+    assert lines[at + 1].strip() == f"paused: {why}"
+    # An open one says no reason.
+    opened = next(i for i, line in enumerate(lines) if f"{OTHER_AGENT}:{held}" in line)
+    assert "paused:" not in lines[opened + 1]
+    as_json = _json_of(runner.invoke(command.app, ["get", PAUSED, "--json"]))
+    assert {s["uid"]: s.get("why") for s in as_json["your_sessions"]} == {
+        held: None,
+        left: why,
+    }
+
+
 def test_get_without_a_uid_or_of_a_stranger_is_a_sentence(
     fakes: Dict[str, Any],
 ) -> None:

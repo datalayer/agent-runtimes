@@ -165,6 +165,10 @@ import { EphemeralSurfaceControl } from '../EphemeralSurfaceControl';
 import { ChatMessageList } from '../messages/ChatMessageList';
 import { SessionPresenceStrip } from './SessionPresenceStrip';
 import {
+  SessionCollaborators,
+  useChatSessionHeader,
+} from './SessionCollaborators';
+import {
   uiSocketWithChannel,
   WEB_CHANNEL,
   type PresentPerson,
@@ -517,16 +521,12 @@ const toWsUrl = (
 const normalizeApprovalPayload = (
   input: Record<string, unknown>,
 ): AgentStreamToolApprovalPayload | null => {
-  const id =
-    (typeof input.id === 'string' && input.id) ||
-    (typeof input.approval_id === 'string' && input.approval_id) ||
-    (typeof input.approvalId === 'string' && input.approvalId) ||
-    '';
+  const uid = (typeof input.uid === 'string' && input.uid) || '';
   const toolName =
     (typeof input.tool_name === 'string' && input.tool_name) ||
     (typeof input.toolName === 'string' && input.toolName) ||
     '';
-  if (!id || !toolName) {
+  if (!uid || !toolName) {
     return null;
   }
   const toolArgs =
@@ -537,7 +537,7 @@ const normalizeApprovalPayload = (
         : undefined) ?? {};
 
   return {
-    id,
+    uid,
     platform: true,
     tool_name: toolName,
     tool_args: toolArgs,
@@ -905,7 +905,7 @@ function ChatBaseInner({
   // drawn with who wrote it at once, as the runtime stamps it.
   const viewer = useIAMStore(state => state.user);
   const viewerAuthor = useMemo<MessageAuthor | undefined>(() => {
-    const uid = viewer ? viewer.uid || viewer.id : '';
+    const uid = viewer ? viewer.uid : '';
     if (!viewer || !uid) {
       return undefined;
     }
@@ -965,11 +965,11 @@ function ChatBaseInner({
   // ── Ephemeral document (in-memory Lexical) ──────────────────────────────
   // Scoped to the same stable runtime identity as the notebook so the persisted
   // document survives navigation away from and back to the runtime page. When a
-  // collaboration room is supplied it becomes the document id directly so BOTH
-  // peers join the same Loro room AND the agent's lexical tools (scoped by this
-  // same id) drive the shared document.
+  // shared document is supplied its id is the document id, so the agent's
+  // document tools (scoped by this same id) work on the document every peer
+  // of the room sees.
   const ephemeralDocumentId =
-    ephemeralDocumentCollaboration?.roomId ||
+    ephemeralDocumentCollaboration?.id ||
     (notebookScopeId
       ? `ephemeral-document-${notebookScopeId}`
       : `ephemeral-document-${generatedNotebookIdRef.current}`);
@@ -1263,7 +1263,7 @@ function ChatBaseInner({
           .getState()
           .approvals.some(
             approval =>
-              approval.id === approvalId && approval.status === 'pending',
+              approval.uid === approvalId && approval.status === 'pending',
           );
         if (!stillPending) {
           return;
@@ -1289,7 +1289,7 @@ function ChatBaseInner({
       ),
       a => approvalSignature(a.tool_name, a.tool_args ?? {}),
     ).map(a => ({
-      id: a.id,
+      id: a.uid,
       toolName: a.tool_name,
       toolDescription: a.note ?? undefined,
       args: a.tool_args ?? {},
@@ -1309,7 +1309,7 @@ function ChatBaseInner({
     (approvalId: string, approved: boolean): void => {
       const approval = agentRuntimeStore
         .getState()
-        .approvals.find(a => a.id === approvalId);
+        .approvals.find(a => a.uid === approvalId);
       const toolName = approval?.tool_name;
       if (!toolName) return;
 
@@ -1389,7 +1389,7 @@ function ChatBaseInner({
     async (approvalId: string, note?: string, toolCallId?: string) => {
       const approval = agentRuntimeStore
         .getState()
-        .approvals.find(a => a.id === approvalId);
+        .approvals.find(a => a.uid === approvalId);
       const resolvedToolCallId = approval?.tool_call_id ?? toolCallId;
       rememberDecidedCall(resolvedToolCallId, true, note);
       // The host owns the approvals (it passed pendingApprovals): it decides,
@@ -1455,7 +1455,7 @@ function ChatBaseInner({
     async (approvalId: string, note?: string, toolCallId?: string) => {
       const approval = agentRuntimeStore
         .getState()
-        .approvals.find(a => a.id === approvalId);
+        .approvals.find(a => a.uid === approvalId);
       const resolvedToolCallId = approval?.tool_call_id ?? toolCallId;
       rememberDecidedCall(resolvedToolCallId, false, note);
       // The host owns the approvals (it passed pendingApprovals): it decides,
@@ -1527,7 +1527,7 @@ function ChatBaseInner({
   const reconcileResolvedApprovalInStore = useCallback(
     (approval: AgentStreamToolApprovalPayload): void => {
       const state = agentRuntimeStore.getState();
-      const removalIds = new Set<string>([approval.id]);
+      const removalIds = new Set<string>([approval.uid]);
       const hasResolvedToolName = Boolean(approval.tool_name);
       const resolvedSignature = hasResolvedToolName
         ? approvalSignature(approval.tool_name, approval.tool_args ?? {})
@@ -1540,8 +1540,8 @@ function ChatBaseInner({
         if (!isApprovalForAgent(existing, activeAgentId)) {
           continue;
         }
-        if (existing.id === approval.id) {
-          removalIds.add(existing.id);
+        if (existing.uid === approval.uid) {
+          removalIds.add(existing.uid);
           continue;
         }
         if (
@@ -1549,7 +1549,7 @@ function ChatBaseInner({
           existing.tool_call_id &&
           existing.tool_call_id === approval.tool_call_id
         ) {
-          removalIds.add(existing.id);
+          removalIds.add(existing.uid);
           continue;
         }
         if (!resolvedSignature || !existing.tool_name) {
@@ -1560,7 +1560,7 @@ function ChatBaseInner({
           existing.tool_args ?? {},
         );
         if (existingSignature === resolvedSignature) {
-          removalIds.add(existing.id);
+          removalIds.add(existing.uid);
         }
       }
 
@@ -1639,12 +1639,7 @@ function ChatBaseInner({
             const eventStatus = statusFromApprovalEvent(msgEvent);
             logApprovalTrace('recv_tool_approval_event', {
               event: msgEvent,
-              approvalId:
-                typeof data.id === 'string'
-                  ? data.id
-                  : typeof data.approval_id === 'string'
-                    ? data.approval_id
-                    : undefined,
+              approvalId: typeof data.uid === 'string' ? data.uid : undefined,
               status:
                 typeof data.status === 'string' ? data.status : eventStatus,
             });
@@ -1664,19 +1659,15 @@ function ChatBaseInner({
         for (const record of records) {
           let approval = normalizeApprovalPayload(record);
           // SaaS-resolved events (tool_approval_approved/rejected) can arrive
-          // with only {approvalId, status} and no tool_name/tool_args. Recover
+          // with only {uid, status} and no tool_name/tool_args. Recover
           // the full envelope from the store (populated by the earlier pending
           // event) so the card clears AND the deferred run can resume.
           if (!approval) {
-            const rawId =
-              (typeof record.id === 'string' && record.id) ||
-              (typeof record.approval_id === 'string' && record.approval_id) ||
-              (typeof record.approvalId === 'string' && record.approvalId) ||
-              '';
+            const rawId = (typeof record.uid === 'string' && record.uid) || '';
             const rawStatus =
               (typeof record.status === 'string' && record.status) || '';
             if (rawId && rawStatus && rawStatus !== 'pending') {
-              const stored = state.approvals.find(a => a.id === rawId);
+              const stored = state.approvals.find(a => a.uid === rawId);
               if (stored) {
                 approval = { ...stored, status: rawStatus };
               }
@@ -1700,14 +1691,14 @@ function ChatBaseInner({
             // Decided here before the platform had it: the platform is told
             // now, by the person, so that it waits nowhere else.
             sendAiAgentsApprovalDecision(
-              scopedApproval.id,
+              scopedApproval.uid,
               decided.approved,
               decided.note,
             );
             continue;
           }
           logApprovalTrace('apply_tool_approval_update', {
-            approvalId: scopedApproval.id,
+            approvalId: scopedApproval.uid,
             status: scopedApproval.status,
             agentId: scopedApproval.agent_id,
             activeAgentId,
@@ -2471,6 +2462,8 @@ function ChatBaseInner({
    * (`portable/sessionPresence`); this page connected from `presenceChannel`.
    */
   const [presentPeople, setPresentPeople] = useState<PresentPerson[]>([]);
+  // Who the session shown is for, as its host says it (`ChatSessionHeaderProvider`): drawn in the title bar.
+  const sessionHeader = useChatSessionHeader(thread?.id);
   const onPresenceChangeRef = useRef(onPresenceChange);
   onPresenceChangeRef.current = onPresenceChange;
   const parkedUiOpsRef = useRef<UiOp[]>([]);
@@ -2840,10 +2833,10 @@ function ChatBaseInner({
       approved: boolean,
       note?: string,
     ): boolean => {
-      if (!approval?.id) {
+      if (!approval?.uid) {
         return false;
       }
-      if (respondedApprovalIdsRef.current.has(approval.id)) {
+      if (respondedApprovalIdsRef.current.has(approval.uid)) {
         return false;
       }
 
@@ -2877,11 +2870,11 @@ function ChatBaseInner({
         return false;
       }
 
-      respondedApprovalIdsRef.current.add(approval.id);
+      respondedApprovalIdsRef.current.add(approval.uid);
       void handleRespondRef.current?.(targetToolCallId, {
         type: 'tool-approval-decision',
         approved,
-        approvalId: approval.id,
+        approvalId: approval.uid,
         toolName: approval.tool_name || target.toolName,
         _fromServerEcho: true,
         _alreadyDispatched: true,
@@ -5598,6 +5591,36 @@ function ChatBaseInner({
     />
   ) : null;
 
+  /*
+    Who the session is for, then what its host offers on it (its Share):
+    first on the bar, pinned, so a narrow chat keeps them in sight.
+  */
+  const sessionHeaderItems: ToolbarItem[] = sessionHeader
+    ? [
+        {
+          key: 'session-collaborators',
+          type: 'custom' as const,
+          pinned: true,
+          render: () => (
+            <SessionCollaborators
+              members={sessionHeader.members}
+              present={presentPeople}
+              loading={sessionHeader.loading}
+            />
+          ),
+        },
+        ...(sessionHeader.actions
+          ? [
+              {
+                key: 'session-header-actions',
+                type: 'custom' as const,
+                pinned: true,
+                render: () => sessionHeader.actions,
+              },
+            ]
+          : []),
+      ]
+    : [];
   // Shared header element. It is rendered either at the top of the chat (when
   // no ephemeral notebook is shown) or INSIDE the chat body column (when the
   // notebook is visible) so the header always follows the chat body across all
@@ -5616,7 +5639,10 @@ function ChatBaseInner({
     headerContent,
     headerLeading,
     headerActions,
-    headerItems,
+    headerItems:
+      sessionHeaderItems.length > 0
+        ? [...sessionHeaderItems, ...(headerItems ?? [])]
+        : headerItems,
     showInformation,
     /*
       A default, so the button does something.

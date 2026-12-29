@@ -208,19 +208,19 @@ function WaitingApprovals({
     onWaiting(
       first
         ? {
-            id: first.id,
+            id: first.uid,
             asks: first.tool_name,
             why: ruleOfApproval(first) || undefined,
             others: waiting.length - 1,
             deciding,
-            onApprove: () => approve.mutate({ id: first.id }),
-            onDeny: () => reject.mutate({ id: first.id }),
+            onApprove: () => approve.mutate({ id: first.uid }),
+            onDeny: () => reject.mutate({ id: first.uid }),
           }
         : undefined,
     );
     // The mutations are new objects each render; the decision they send is not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [first?.id, waiting.length, deciding, onWaiting]);
+  }, [first?.uid, waiting.length, deciding, onWaiting]);
   useEffect(() => () => onWaiting(undefined), [onWaiting]);
   return null;
 }

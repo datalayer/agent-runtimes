@@ -584,7 +584,7 @@ class ToolApprovalManager:
                     continue
                 # Another person's approval is theirs: on an agent two people
                 # talk to, the same call of the other is asked again.
-                if _ASKED_BY.get(approval.id, "") != asker:
+                if _ASKED_BY.get(approval.uid, "") != asker:
                     continue
                 if not _approval_envelope_matches(
                     approval,
@@ -598,12 +598,12 @@ class ToolApprovalManager:
                         "[tool-approval:request_and_wait] Tool '%s' already approved "
                         "for the same envelope (approval_id=%s, tool_call_id=%s) — skipping",
                         tool_name,
-                        approval.id,
+                        approval.uid,
                         tool_call_id,
                     )
                     return {
                         "status": "approved",
-                        "id": approval.id,
+                        "uid": approval.uid,
                         "tool_name": tool_name,
                     }
                 try:
@@ -616,7 +616,7 @@ class ToolApprovalManager:
                         "[tool-approval:request_and_wait] Could not parse updated_at='%s' "
                         "for approval_id=%s: %s",
                         approval.updated_at,
-                        approval.id,
+                        approval.uid,
                         parse_exc,
                     )
                     continue
@@ -629,12 +629,12 @@ class ToolApprovalManager:
                         "[tool-approval:request_and_wait] Tool '%s' already approved "
                         "recently for the same envelope (approval_id=%s, age=%.2fs) — skipping",
                         tool_name,
-                        approval.id,
+                        approval.uid,
                         age,
                     )
                     return {
                         "status": "approved",
-                        "id": approval.id,
+                        "uid": approval.uid,
                         "tool_name": tool_name,
                     }
 
@@ -646,7 +646,7 @@ class ToolApprovalManager:
             tool_call_id=tool_call_id,
         )
         record = await _create_approval(req)
-        approval_id = record.id
+        approval_id = record.uid
         _ASKED_BY.setdefault(approval_id, asker)
         while len(_ASKED_BY) > _ASKED_BY_REMEMBERED:
             _ASKED_BY.pop(next(iter(_ASKED_BY)))
@@ -659,7 +659,7 @@ class ToolApprovalManager:
                 tool_name,
                 approval_id,
             )
-            return {"status": "approved", "id": approval_id, "tool_name": tool_name}
+            return {"status": "approved", "uid": approval_id, "tool_name": tool_name}
         if record.status == "rejected":
             logger.info(
                 "Tool '%s' already rejected (approval_id=%s) — skipping wait",
@@ -709,7 +709,7 @@ class ToolApprovalManager:
 
         if result.get("approved"):
             logger.info("Tool '%s' approved (approval_id=%s)", tool_name, approval_id)
-            return {"status": "approved", "id": approval_id, "tool_name": tool_name}
+            return {"status": "approved", "uid": approval_id, "tool_name": tool_name}
 
         note = result.get("note")
         logger.info(
@@ -1425,7 +1425,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                 logger.info(
                     "[tool-approval:dedup-scan] candidate id=%s tool_name=%s "
                     "status=%s tool_call_id=%s updated_at=%s",
-                    approval.id,
+                    approval.uid,
                     approval.tool_name,
                     approval.status,
                     approval.tool_call_id,
@@ -1449,7 +1449,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                             "[tool-approval:dedup] matching tool_call_id=%s has "
                             "different tool envelope (approval_id=%s) — not deduping",
                             tool_call_id,
-                            approval.id,
+                            approval.uid,
                         )
                         continue
                     if approval.status in ("approved", "executing"):
@@ -1459,10 +1459,10 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                             "Tool '%s' already approved via deferred continuation "
                             "for the same envelope (approval_id=%s, tool_call_id=%s) — skipping re-approval",
                             call.tool_name,
-                            approval.id,
+                            approval.uid,
                             tool_call_id,
                         )
-                        approval_to_execute = approval.id
+                        approval_to_execute = approval.uid
                         break
                     # tool_call_id matches but still pending — this is the
                     # original outstanding approval for this very call. Bail
@@ -1472,7 +1472,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                         "Tool '%s' has a pending approval already "
                         "(approval_id=%s, tool_call_id=%s) — waiting on existing",
                         call.tool_name,
-                        approval.id,
+                        approval.uid,
                         tool_call_id,
                     )
                     break
@@ -1500,7 +1500,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                         "[tool-approval:dedup] Could not parse updated_at='%s' "
                         "for approval_id=%s: %s",
                         updated_at,
-                        approval.id,
+                        approval.uid,
                         parse_exc,
                     )
                     continue
@@ -1510,16 +1510,16 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
                         "Tool '%s' already approved recently for the same envelope "
                         "(approval_id=%s, age=%.2fs) — skipping re-approval",
                         call.tool_name,
-                        approval.id,
+                        approval.uid,
                         age_seconds,
                     )
-                    approval_to_execute = approval.id
+                    approval_to_execute = approval.uid
                     break
                 else:
                     logger.info(
                         "[tool-approval:dedup] candidate approval_id=%s tool='%s' "
                         "outside window (age=%.2fs > %.2fs) — not deduping",
-                        approval.id,
+                        approval.uid,
                         approval.tool_name,
                         age_seconds,
                         recent_window_seconds,
@@ -1553,7 +1553,7 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
         )
 
         approval_id = (
-            approval_result.get("id") if isinstance(approval_result, dict) else None
+            approval_result.get("uid") if isinstance(approval_result, dict) else None
         )
         if not isinstance(approval_id, str) or not approval_id:
             raise ToolApprovalExecutionReservationError(call.tool_name)

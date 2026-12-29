@@ -371,7 +371,9 @@ The `src/AgentNode.tsx` app exposes these steps:
    is what chat targets; an **Active** badge shows the current selection.
 4. **Chat** — node-local AG-UI chat against the active agent, backed by an
    **ephemeral notebook and document**. Only enabled when
-   `configuration.mode === 'private'`.
+   `configuration.mode === 'private'`. Once signed in, the document
+   is shared with the platform's page of the node: both edit the node's
+   document in its room (see [A shared document](/chat/shared-document)).
 
 In `private` mode the flow is Configuration → Agents → Chat. If mode is
 changed away from `private` while in the Agents or Chat view, the user is

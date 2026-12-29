@@ -72,6 +72,9 @@ def called(monkeypatch: pytest.MonkeyPatch) -> List[tuple]:
             row for row in ROWS if named in (row.uid, row.session_address)
         ],
     )
+    monkeypatch.setattr(
+        sessions_command, "shared_session_named", lambda token, address: None
+    )
     return recorded
 
 
@@ -352,3 +355,69 @@ def test_a_listing_that_fails_launches_no_runtime_for_a_paused_session(
     assert result.exit_code == 1
     assert "could not be listed to resume it" in result.output
     assert called == []
+
+
+#: Another person's session, shared with the account signed in here (a team of its).
+SHARED_AGENT, SHARED = uid("shared-agent"), uid("shared-session")
+
+
+def test_resume_of_a_session_shared_with_the_account_joins_it(
+    called: List[tuple], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The web app offers `agent --resume <address>` to the person signed in
+    there; a terminal signed in as another account the session is shared
+    with (an organization's user) found nothing — the Operator answers its
+    owner's sessions only — and said "There is no session". It joins it.
+    """
+    address = f"{SHARED_AGENT}:{SHARED}"
+    asked: List[str] = []
+
+    def shared(token: str, named: str) -> Any:
+        asked.append(named)
+        return {"address": address, "state": "open", "shared": True}
+
+    monkeypatch.setattr(sessions_command, "shared_session_named", shared)
+    execs: List[List[str]] = []
+
+    def execvp(program: str, arguments: List[str]) -> None:
+        execs.append(arguments)
+        raise SystemExit(0)
+
+    monkeypatch.setattr(cli.os, "execvp", execvp)
+    monkeypatch.setattr(sessions_command, "agent_program", lambda: "agent")
+    with pytest.raises(SystemExit):
+        cli._session_named(address.lower(), False, None, local=False, cloud=False)
+    assert asked == [address.lower()]
+    assert execs == [["agent", "sessions", "join", address]]
+
+    # --prompt goes on with one's own sessions only: the join is said.
+    result = CliRunner().invoke(cli.app, ["--resume", address, "--prompt", "Hi"])
+    assert result.exit_code == 2
+    assert f"`agent sessions join {address} --say <message>`" in result.output
+    assert called == []
+
+
+def test_shared_session_named_reads_the_agents_shared_sessions_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One bounded GET, of the agent the address names; a bare uid names no agent."""
+    from agent_runtimes.agent import cloud_sessions
+
+    asked: List[str] = []
+
+    async def shared_sessions(token: str, agent_uid: str = "") -> List[dict]:
+        asked.append(agent_uid)
+        return [
+            {"address": f"{SHARED_AGENT}:{uid('another')}"},
+            {"agent_uid": SHARED_AGENT.lower(), "uid": SHARED.lower()},
+        ]
+
+    monkeypatch.setattr(cloud_sessions, "shared_sessions", shared_sessions)
+    found = sessions_command.shared_session_named(
+        "the-token", f"{SHARED_AGENT}:{SHARED}".lower()
+    )
+    assert found is not None and found["uid"] == SHARED.lower()
+    assert asked == [SHARED_AGENT]
+    assert sessions_command.shared_session_named("the-token", SHARED) is None
+    assert sessions_command.shared_session_named("", f"{SHARED_AGENT}:{SHARED}") is None
+    assert asked == [SHARED_AGENT]

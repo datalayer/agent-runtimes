@@ -22,7 +22,6 @@ describe('Spacer Notebooks', () => {
   });
 
   const mockNotebook = {
-    id: 'notebook-123',
     uid: 'uid-notebook-123',
     name: 'Test Notebook',
   };
@@ -135,7 +134,7 @@ describe('Spacer Notebooks', () => {
     it('should clone notebook', async () => {
       const mockResponse = {
         success: true,
-        notebook: { ...mockNotebook, id: 'notebook-clone' },
+        notebook: { ...mockNotebook, uid: 'notebook-clone' },
       };
       vi.mocked(DatalayerApi.requestDatalayerAPI).mockResolvedValue(
         mockResponse,

@@ -7,6 +7,7 @@ import { SpaceMember } from './SpaceMember';
 import { ISpaceItem } from './SpaceItem';
 import { ICourse as ICourse } from './Course';
 import { IOrganization } from '@datalayer/core/lib/models/Organization';
+import { asMember } from '@datalayer/core/lib/models/Member';
 import { asUser, IUser } from '@datalayer/core/lib/models/User';
 import { asArray } from '@datalayer/core/lib/utils';
 
@@ -33,6 +34,7 @@ export const asSpace = (raw_space: any): ISpace => {
     ? asUser(raw_space.owner)
     : ({
         id: '',
+        uid: '',
         handle: '',
         email: '',
         firstName: '',
@@ -49,8 +51,10 @@ export const asSpace = (raw_space: any): ISpace => {
       } as IUser);
   let members = new Array<SpaceMember>();
   if (raw_space.members) {
+    // A member record has a uid of its own and names its person in
+    // `user_uid`: the view model is that person.
     members = asArray(raw_space.members).map(m => {
-      const member: SpaceMember = asUser(m);
+      const member: SpaceMember = asMember(m);
       return member;
     });
   }

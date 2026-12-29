@@ -143,13 +143,13 @@ Credits: 12,808.98 left.
      + New agent
 ```
 
-- **An agent's line**: your own agents, running first, then paused, drafts and failed ones — the ones the Studio's agents page lists (`agent ls` lists the same). The line says its state and where it runs; it is a heading, never picked: the arrow keys pass over it.
+- **An agent's line**: your own agents, running first, then paused, drafts and failed ones — the ones the Studio's agents page lists (`agent ls` lists them, and those shared with you). The line says its state and where it runs; it is a heading, never picked: the arrow keys pass over it.
 - **Its sessions**: under each agent, its open and paused sessions, the most recently active first, each with its state and how old it is. A collaborator's session with one of your published agents is listed too, greyed and never picked, with whose it is: read it on the web at [Your sessions](https://datalayer.ai/agent-server/sessions). An agent with more than five lists its four newest, then a line saying how many are not shown (`… 9 more sessions: all of them in the sessions picker`): picked, it opens every session in the sessions picker, as `agent --resume` alone does.
 - **New session**: the last line under an agent starts a new session with it. Under a paused agent it says that it resumes the agent first. Where a terminal cannot start one (a draft, a failed agent, one changing state), the line says why instead, greyed.
 - **An agent shared with you**: your sessions with an agent that is not yours hang under its name, marked *shared with you*.
 - **New agent**: the last lines launch a new agent, from your default agentspec or from one you pick.
-- **Where it runs**: who the agent runs for, and is billed to: *personal* for your own account, *team &lt;handle&gt;* or *organization &lt;handle&gt;* for one of yours; somebody else's agent names its owner (*personal, @datalayer-demo*).
-- **Picked**: an open session is opened where it runs; a paused one is resumed, its runtime first. *New session* under a running agent starts a new session on it, in this terminal: an always-on one at its address, as `agent connect https://<slug>.agent.datalayer.ai` does; a paused one is resumed on a runtime of the pool, then reached there. A session or an agent the terminal does not reach itself (an always-on agent's session, a team run's seat, a runtime gone) goes on as `agent --resume <address>` does. A draft has never run: *Launch it* under it launches it from this terminal, as its own agent (no new agent is made), after the environment and the time are asked; a launch refused leaves it a draft. A failed agent is greyed with the reason Datalayer gives; an always-on agent with no agent address is greyed too, opened on the web.
+- **Where it runs**: who the agent runs as, and is billed to: *personal* for your own account, *team &lt;handle&gt;* or *organization &lt;handle&gt;* for one of yours; somebody else's agent names its owner (*personal, @datalayer-demo*).
+- **Picked**: an open session is opened where it runs; a paused one is resumed, its runtime first. *New session* under a running agent starts a new session on it, in this terminal: an always-on one at its address, as `agent connect https://<slug>.agent.datalayer.ai` does; a paused one is resumed on a runtime of the pool, then reached there. A session or an agent the terminal does not reach itself (an always-on agent's session, a team run's seat, a runtime gone) goes on as `agent --resume <address>` does. The command is printed, so you can type it next time, and under it only what is new (`↻ Resuming session …Z21XBB of agent …KW7ENX`): the welcome, your credits and the models are above already and are not printed a second time. A draft has never run: *Launch it* under it launches it from this terminal, as its own agent (no new agent is made), after the environment and the time are asked; a launch refused leaves it a draft. A failed agent is greyed with the reason Datalayer gives; an always-on agent with no agent address is greyed too, opened on the web.
 - **Nothing to list**: with no session, no agent of yours and no default agentspec, the agentspecs are listed at once.
 - **A list that cannot be read**: `agent` says which, in one sentence, and stops: it never offers half of what is yours.
 
@@ -515,10 +515,11 @@ refused before anything is launched. See
 `agent specs deploy` deploys a version of an agent at its hosted address,
 `/agents/<slug>`, as the Deploy tab does: an agent of yours by its uid, or a
 spec file, an `app.py` or a catalogue agentspec, which makes a new agent first.
-`--run-for` says who that agent runs for and is billed to: you, an
+`--run-as` says who that agent runs as and is billed to: you, an
 organization or a team of yours, whose policies then apply to it (a team's
-organization's too). That is chosen when the agent is made and never changed,
-so one agent per team is one deploy per team, each at its own address. With
+organization's too). Its owner moves it to another account with
+[`agent run-as`](#run-an-agent-as-another-account); one agent per team is one
+deploy per team, each at its own address. With
 `--addresses` it answers at its [four addresses](#an-agent-at-its-address).
 Always on, it also serves it over A2A at a **stable address** that names the
 deployment and no runtime:
@@ -527,7 +528,7 @@ same when its runtime is started again or the deployment moves to another
 version; ai-agents passes each request to its always-on runtime now.
 
 ```bash
-agent specs deploy books.yaml --slug books-finance --run-for team:finance \
+agent specs deploy books.yaml --slug books-finance --run-as team:finance \
   --always-on --spend-limit 20 --addresses                            # a new agent, for a team of yours
 agent specs deploy <id> --slug desk                                   # version: the latest saved; who may open it: private
 agent specs deploy <id> --slug desk --visibility public               # anybody
@@ -540,7 +541,7 @@ agent specs deploy <id> --no-a2a                                      # stop ser
 | --- | --- |
 | `--version`, `-v` | The version to deploy; the latest saved by default. |
 | `--slug` | Its address, `/agents/<slug>`, on a first deploy. |
-| `--run-for` | Who a new agent runs for: `me` (by default), `team:<uid or handle>` or `organization:<uid or handle>`. Refused for one you are not a member of, and for an agent made to run for somebody else. |
+| `--run-as` | Who a new agent runs as: `@me` (by default), the handle of an organization or a team of yours, or `organization:<handle>` / `team:<handle>` when one of each has that handle. Refused for one you are not a member of, and for an agent that runs as another account: `agent run-as` moves it first. |
 | `--name` | A new agent's name; its spec's by default. |
 | `--max-credits` | The most each launch of a new agent reserves; `--spend-limit` by default. One of the two is needed to make an agent. |
 | `--site` | The site its address is on (`DATALAYER_SITE_URL`). |
@@ -550,14 +551,14 @@ agent specs deploy <id> --no-a2a                                      # stop ser
 | `--addresses` / `--no-addresses` | Answer, or not, at its four addresses, for whoever it is shared with (the Deploy tab's *Answer at its addresses*). It keeps the agent always on, so it needs a `--spend-limit`. |
 | `--a2a` / `--no-a2a` | Always on, serve it over A2A at its stable address. |
 | `--visitors` / `--no-visitors` | Served over A2A and open to anyone with the link: visitors without an account may ask it too — their runs only read, a few a day each. |
-| `--json` | Print what was deployed: `agent_uid`, `deployment_uid`, `version`, `slug`, `runs_for`, `sharing`, `always_on`, `spend_limit`, `addresses`. |
+| `--json` | Print what was deployed: `agent_uid`, `deployment_uid`, `version`, `slug`, `runs_as`, `sharing`, `always_on`, `spend_limit`, `addresses`. |
 
 An address that is taken, or a team you are not in, is refused before anything
 is made; an agent made for a deployment that is then refused is deleted. One
 held back for its tests is kept, with the command that runs them: see
 [Make, test, deploy](#make-test-deploy-an-agent-that-writes).
 
-It prints who the agent runs for and is shared with, its addresses, the `A2A:`
+It prints who the agent runs as and is shared with, its addresses, the `A2A:`
 line when it is served, and the embed snippet for the site. Pause, resume, roll
 back and take down stay on the Deploy tab and on `/studio/deployments`. See
 [A team of agents over A2A, At a stable address: an always-on agent](/agents/teams-over-a2a#at-a-stable-address-an-always-on-agent).
@@ -583,7 +584,7 @@ safety case held, as the Evals engine recorded it: a report made on your machine
 and attached does not count. So it is made, tested, then deployed:
 
 ```bash
-agent specs create books.yaml --run-for team:finance --name "Books of finance" --max-credits 5
+agent specs create books.yaml --run-as team:finance --name "Books of finance" --max-credits 5
 agent specs test <uid>                                                # its tests and its safety set; asks before it is billed
 agent specs deploy <uid> --slug books-finance --always-on --spend-limit 20 --addresses
 ```
@@ -594,10 +595,10 @@ id (one the catalogue does not list too), and prints its uid and its version.
 
 | Option | What it does |
 | --- | --- |
-| `--run-for` | Who it runs for: `me` (by default), `team:<uid or handle>` or `organization:<uid or handle>`. Never changed after. |
+| `--run-as` | Who it runs as: `@me` (by default), the handle of an organization or a team of yours, or `organization:<handle>` / `team:<handle>`. Its owner changes it later with `agent run-as`. |
 | `--name` | Its name; its spec's by default. |
 | `--max-credits` | The most each launch of it reserves. Required. |
-| `--json` | Print `agent_uid`, `name`, `version` and `runs_for`. |
+| `--json` | Print `agent_uid`, `name`, `version` and `runs_as`. |
 
 `agent specs test <uid>` is the Studio's *Run its tests*: the Evals engine asks
 the agent itself, at the version a deploy would put live, with its connections
@@ -633,8 +634,14 @@ Each answers who the agent is shared with, and nobody else.
 
 ### List and show agents
 
-`agent ls` lists your agents: who each runs for, its address and who it is
-shared with. `agent get` shows one, by its uid, its slug or its address.
+`agent ls` lists your agents and the agents shared with you, in one table,
+yours first: your access to each (*owner*, or *shared by @owner* and at which
+level: `update`, `execute` or `view`), who it runs as, its address and who it
+is shared with. Of an agent shared with you, it says what its owner lets you
+see: talking to it or viewing it, you see neither who it runs as nor whom else
+it is shared with. Other accounts' public agents, the demos among them, are not
+listed. `agent get` shows one, by its uid, its slug or its address; one shared
+with you, by its uid.
 
 ```bash
 agent ls
@@ -658,7 +665,9 @@ $ agent limits
 ### Share an agent
 
 An agent is private until it is shared. `agent share` shares it with a team, an
-organization or a person, or says who it is shared with.
+organization or a person, or says who it is shared with. Its owner alone does:
+on an agent shared with you, it is refused (`Books is shared with you by @ana:
+only its owner says who it is shared with.`).
 
 ```bash
 agent share books-finance --team finance              # its members may use it
@@ -678,35 +687,74 @@ agent share books-finance --team finance --remove     # no more
 
 It never makes an agent public: that is `agent specs deploy --visibility public`.
 
-An agent is shared with an organization or a team only when it **runs for
-that organization**: the account chosen when the agent was made, which
-`agent get` and `agent ls` print. The rules that hold an agent's calls are
+An agent is shared with an organization or a team only when it **runs as
+that organization**: the account `agent get` and `agent ls` print, chosen
+when the agent was made and moved by its owner with `agent run-as`. The rules that hold an agent's calls are
 that account's, for whoever asks: an organization's rules, then the asker's
 teams in it, then the asker's own and the agent's. So:
 
-- an agent run for an organization is shared with that organization and its
+- an agent run as an organization is shared with that organization and its
   teams (a team of yours, so that its organization is known);
-- an agent run for a team is shared with that team and its organization;
-- an agent run for your own account is shared with people by name. Sharing it
-  with an organization or a team is refused, in a sentence: make the agent
-  anew for the organization, then share it.
+- an agent run as a team is shared with that team and its organization;
+- an agent run as your own account is shared with people by name. Sharing it
+  with an organization or a team is refused, in a sentence: run it as the
+  organization first (`agent run-as <agent> <organization>`), then share it.
 
 Sharing with a person by name is never refused for this.
+
+### Run an agent as another account
+
+`agent run-as` moves an agent of yours to another account: yours, an
+organization or a team you are a member of. From then on it is billed to that
+account and held to its policies (a team's organization's too). Its owner
+alone does it; on an agent shared with you it is refused.
+
+```bash
+agent run-as books-finance acme                 # an organization (or a team) of yours, by its handle
+agent run-as books-finance team:finance         # say team: or organization: when one of each has that handle
+agent run-as 01M8TC4K0Q6V0Z3S7F6YQ4W1AH @me     # back to your own account
+agent run-as books-finance acme --json          # {"agent_uid": …, "runs_as": {type, uid, handle, …}}
+```
+
+The agent is named by its uid, its slug or its address. A handle that is both
+an organization and a team of yours is refused in a sentence naming both:
+say `organization:<handle>` or `team:<handle>`.
+
+What runs now goes on as it is: the move applies at the agent's **next launch
+or resume**. To apply it at once, pause its runtime and resume it (`agent
+runtimes pause <runtime>`, then `agent runtimes resume <runtime>`; `agent
+run-as` names the runtime when one runs). An always-on agent takes it at its
+next relaunch. Its sessions and conversations stay.
+
+Who the agent is shared with has to hold within the new account: a team or an
+organization of another account is refused (`… Change who it is shared with
+first, then move it.`). Change its sharing with `agent share`, then move it.
+
+To start a **new** agent as an organization or a team, say it when it is made:
+`agent --run-as <account>` for a launch on Datalayer, and `agent specs create
+--run-as` / `agent specs deploy --run-as` for one from a file or the
+catalogue. The account is written the same way everywhere. `--run-as` is for a
+new agent only: with `--local`, `--runtime` or `--resume` it is refused.
+
+```bash
+agent --run-as acme                              # a new agent on Datalayer, run as the organization acme
+agent --run-as team:finance --prompt "Close the month"
+```
 
 ### Policy: what governs an agent
 
 An agent's **policy** is everything that decides what it may do. It follows
-the one account the agent **runs for** (a person, an organization or a team,
-chosen when the agent was made), then the agent's own layer. Whoever asks in a
+the one account the agent **runs as** (a person, an organization or a team,
+chosen when the agent was made, moved with `agent run-as`), then the agent's own layer. Whoever asks in a
 session is narrowed by their own layer too, and by their teams of the
-organization the agent runs for. The people, teams and organizations an agent
+organization the agent runs as. The people, teams and organizations an agent
 or a session is *shared with* add no layer: they are its
 [collaborators](#collaborators-and-channels-of-a-session), not its policy.
 Each layer only narrows what the ones above it say.
 
 | What | Where it is decided | Read | Changed |
 | --- | --- | --- | --- |
-| Who it runs for | Chosen once, at launch | `agent get`, `agent permissions policy` | Never: another agent is made |
+| Who it runs as | Chosen when it is made (`--run-as`) | `agent get`, `agent ls`, `agent permissions policy` | `agent run-as` (its owner), from its next launch or resume |
 | Gateway (MCP) tools: allow, ask, deny | A layer's `toolDenylist`, `toolAllowlist`, `approvalPolicy`, at each level | `agent permissions tools`, `tools --agent`, `policy` | `agent permissions set` |
 | A tool whose definition changed | Asked about until approved | `Changed` column | `agent permissions approve` |
 | Skills withheld | A layer's `skills` rule | `agent permissions show`, `policy` | `agent permissions skill` |
@@ -725,6 +773,7 @@ Each layer only narrows what the ones above it say.
 agent permissions policy 01M8TC4K0Q6V0Z3S7F6YQ4W1AH                   # everything
 agent permissions policy 01M8TC4K0Q6V0Z3S7F6YQ4W1AH --only tools      # one part
 agent permissions policy 01M8TC4K0Q6V0Z3S7F6YQ4W1AH --server odoo     # its tools narrowed
+agent permissions policy 01M8TC4K0Q6V0Z3S7F6YQ4W1AH --all             # the denied tools listed too
 agent permissions policy 01M8TC4K0Q6V0Z3S7F6YQ4W1AH --json
 agent permissions tools --agent 01M8TC4K0Q6V0Z3S7F6YQ4W1AH --server odoo
 ```
@@ -734,7 +783,8 @@ agent permissions tools --agent 01M8TC4K0Q6V0Z3S7F6YQ4W1AH --server odoo
 | `--only` | One part: `layers`, `skills`, `guards`, `rules`, `limits` or `tools`. |
 | `--server` | Only that server's tools; when no server has that name, the tools whose server or name holds the word. |
 | `--session` | A session's address, said in the heading. |
-| `--json` | The policy as JSON: `agent`, `runsFor`, `layers`, `skills`, `guards`, `rules`, `limits`, `tools`, `counts`, `decided`, `notes`. With `--only`, that part alone. |
+| `--all` | List the denied tools too. Without it the tables list the tools allowed or asked about; the denied are counted in each heading and in one line under the tables. |
+| `--json` | The policy as JSON: `agent`, `runsAs`, `layers`, `skills`, `guards`, `rules`, `limits`, `tools`, `counts`, `decided`, `notes`. With `--only`, that part alone. Every tool is in it, the denied too. |
 
 In a terminal the tables are drawn, the decisions in colour (allow green, ask
 yellow, deny red). Piped, they are markdown tables with nothing cut:
@@ -742,12 +792,12 @@ yellow, deny red). Piped, they are markdown tables with nothing cut:
 ```text
 $ agent permissions policy 01M8TC4K0Q6V0Z3S7F6YQ4W1AH | cat
 Policy of Accountant (01M8TC4K0Q6V0Z3S7F6YQ4W1AH)
-Runs for: @acme (organization)
+Runs as: @acme (organization)
 You: its owner
 Layers (4), outermost first; each only narrows
 | Level        | Whose              | Why                     | Version      | Says                                       |
 | ------------ | ------------------ | ----------------------- | ------------ | ------------------------------------------ |
-| organization | organization @acme | the account it runs for | 7            | 1 tool, 1 skill, 1 guard, 1 limit          |
+| organization | organization @acme | the account it runs as | 7            | 1 tool, 1 skill, 1 guard, 1 limit          |
 | team         | team @finance      | you, asking it          | none written | nothing of tools, skills, guards or limits |
 | personal     | you                | you, asking it          | 2            | 1 limit                                    |
 | agent        | the agent          | the agent's own         | 3            | 1 tool                                     |
@@ -772,23 +822,26 @@ google-workspace: 3 tools (1 allow, 2 ask, 0 deny)
 | delete_gmail | ask      | delete | organization @acme (approvalPolicy.destructiveHint) | -       |
 | send_gmail   | ask      | send   | the agent (approvalPolicy)                          | -       |
 odoo: 2 tools (0 allow, 1 ask, 1 deny)
-| Tool                | Decision | Class  | Decided by                        | Changed                |
-| ------------------- | -------- | ------ | --------------------------------- | ---------------------- |
-| odoo_search_records | ask      | read   | platform (definitionChanged)      | changed since approved |
-| odoo_delete_records | deny     | delete | organization @acme (toolDenylist) | -                      |
+| Tool                | Decision | Class | Decided by                   | Changed                |
+| ------------------- | -------- | ----- | ---------------------------- | ---------------------- |
+| odoo_search_records | ask      | read  | platform (definitionChanged) | changed since approved |
+  1 denied tool not shown: --all lists it.
   A changed tool is asked about until its owner approves it: `agent permissions approve <tool>`.
   Decided here from the layers; the gateway decides at call time.
-Policy follows the account an agent runs for, then the agent's own layer; whoever it is shared with adds no layer.
+Policy follows the account an agent runs as, then the agent's own layer; whoever it is shared with adds no layer.
 ```
 
 How to read it:
 
 - **Layers** lists what decides, outermost first, and why each is there: the
-  account the agent runs for, you (asking it), the agent's own. A layer you
+  account the agent runs as, you (asking it), the agent's own. A layer you
   may not read (another person's own) is said so, and what it narrows is not
   counted.
 - **Gateway tools** are the tools you reach at the Datalayer MCP gateway, a
-  table a server, the allowed first, with the counts in each heading. Each is
+  table a server, the allowed first, with the counts in each heading. The
+  tools a layer denies are counted and not listed, so the few allowed or asked
+  about are not lost among them: `--all` (in a chat, `/policy-all`) lists them
+  too, and a server whose tools are all denied shows its heading alone. Each is
   decided with the layers above by the function the gateway decides a call
   with: the strictest word wins, and `Decided by` names the layer and its
   rule. A tool no layer names is `platform (default)`. The table is decided
@@ -845,9 +898,9 @@ sensitive-data-guard: required at the organization level 01HZX5V3E8ACME000000000
 | Verb | What it does |
 | --- | --- |
 | `agent permissions show [--agent <uid>] [--harness <id>] [--json]` | The skills withheld and the guards required or disabled, each with the level that said it; with `--agent`, for that agent, with the Shield's documents in force for it. |
-| `agent permissions policy <agent> [--only <part>] [--server <name>] [--session <address>] [--json]` | Everything that governs one agent, as above. |
+| `agent permissions policy <agent> [--only <part>] [--server <name>] [--session <address>] [--all] [--json]` | Everything that governs one agent, as above; `--all` lists the denied tools too. |
 | `agent permissions tools [--json]` | Every gateway tool you reach, with today's decision for you and the level that decided. |
-| `agent permissions tools --agent <uid> [--server <name>] [--json]` | The gateway's tools as decided for that agent, a table a server. |
+| `agent permissions tools --agent <uid> [--server <name>] [--all] [--json]` | The gateway's tools as decided for that agent, a table a server: those allowed or asked about, the denied counted; `--all` lists the denied too. |
 | `agent permissions tools --level <level> [--org\|--team\|--agent <uid>] [--json]` | One level's own words, not the decision in force. |
 | `agent permissions set <tool> allow\|ask\|deny\|inherit [--level …]` | A tool's word at a level. Every gateway decides with it within the time Datalayer answers. |
 | `agent permissions approve <tool>` | Approve a tool's current definition, so a changed tool stops being asked about. |
@@ -998,7 +1051,7 @@ Approved in advance for 01M8TC4K0Q6V0Z3S7F6YQ4W1AH (1)
 
 In a chat (`agent`, `agent --resume <address>`) and at the prompt of
 `agent sessions join <address>`, these commands say who and what the session
-is with. `/collaborators`, `/channels` and `/policy` are read on Datalayer with
+is with. `/collaborators`, `/channels`, `/policy` and `/policy-all` are read on Datalayer with
 your sign-in, not on the agent's runtime, so they answer when the runtime does
 not; who is connected now is the runtime's to say.
 
@@ -1007,7 +1060,8 @@ not; who is connected now is the runtime's to say.
 | `/collaborators` | The agent's members: its owner first (role *Owner*), then its collaborators (role *Collaborator*), each with the most the agent gives them (`view`, `execute`, `update`) and what this session gives them (`view` reads it, `execute` also writes in it, or *not shared*). Each member is led by the emoji of their profile, else by their kind's: 👤 a person, 👥 a team, 🏢 an organization. Under them, **Connected now**: who is in the session at this moment, their role, the channels they are connected from and since when. Read by the session's person and the agent's owner. Outside a session: `agent sessions share <address> --show`, `agent get <agent>`. |
 | `/who` | Who is connected to this session now, and from where: each person once, the owner first, `🦉 @eric · Owner · cli, web · 12m`. Outside a session: `agent sessions who <address>`. |
 | `/channels` | The channels this session is part of (a Slack channel), who declared each, and how its messages are known (`<name> in Slack channel #general`). Outside a session: `agent sessions channels <address>`. |
-| `/policy` | The policy in force for this agent and session, as `agent permissions policy` draws it. `/policy <part>` shows one part (`layers`, `skills`, `guards`, `rules`, `limits`, `tools`); `/policy tools <server>` narrows the tools to a server, or to the names that hold the word. In a session, `/policy` and `/policy rules` add the rules of this session: those added to it, and the policies in force above them. |
+| `/policy` | The policy in force for this agent and session, as `agent permissions policy` draws it. `/policy <part>` shows one part (`layers`, `skills`, `guards`, `rules`, `limits`, `tools`); `/policy tools <server>` narrows the tools to a server, or to the names that hold the word. The tool tables list the tools allowed or asked about; the denied are counted in each heading, and one line says how many are not shown. In a session, `/policy` and `/policy rules` add the rules of this session: those added to it, and the policies in force above them. |
+| `/policy-all` | The same, with the denied tools listed too, as `agent permissions policy --all` draws it. It takes the same parts and the same narrowing: `/policy-all tools <server>`. |
 
 ```text
 > /collaborators
@@ -1040,15 +1094,17 @@ You may declare and remove its channels: `agent sessions channels add|rm 01M8TC4
 
 > /policy tools odoo
 Policy of Accountant (01M8TC4K0Q6V0Z3S7F6YQ4W1AH)
-Runs for: @acme (organization)
+Runs as: @acme (organization)
 You: its owner
 Session: 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ
 Gateway tools matching “odoo”: 2 (0 allow, 1 ask, 1 deny)
 odoo: 2 tools (0 allow, 1 ask, 1 deny)
-| Tool                | Decision | Class  | Decided by                        | Changed                |
-| ------------------- | -------- | ------ | --------------------------------- | ---------------------- |
-| odoo_search_records | ask      | read   | platform (definitionChanged)      | changed since approved |
-| odoo_delete_records | deny     | delete | organization @acme (toolDenylist) | -                      |
+| Tool                | Decision | Class | Decided by                   | Changed                |
+| ------------------- | -------- | ----- | ---------------------------- | ---------------------- |
+| odoo_search_records | ask      | read  | platform (definitionChanged) | changed since approved |
+  1 denied tool not shown: /policy-all lists it.
+  A changed tool is asked about until its owner approves it: `agent permissions approve <tool>`.
+  Decided here from the layers; the gateway decides at call time.
 ```
 
 While you are in a session, who comes and leaves is said in a quiet line above
@@ -1076,6 +1132,114 @@ agent that runs on this machine alone, Datalayer keeps no policy of its own:
 say what applies to your agents. See [Sharing a session](../sessions/sharing.mdx)
 and [Session channels](../sessions/channels.mdx).
 
+### Your agents in Slack: `agent channels slack`
+
+The same installations the Studio's Slack card shows (Deploy → Channels →
+Slack), from a terminal, signed in with `datalayer sign in`. An agent is named
+by its deployment uid (on the card, and in `agent channels slack ls`).
+
+```bash
+# Every installation: workspace and team id, app (Datalayer's or yours, its id),
+# state, paused, deliveries, when it was connected, where each agent answers,
+# and ✗ for an agent it still names that was taken down
+agent channels slack ls
+agent channels slack ls --agent 01KLIVE0000000000000000000 --json
+
+# Ship an agent through Datalayer's app: to one channel, or to any channel
+# (a channel bound to an agent wins over the any-channel agent).
+# With Datalayer's app in no workspace of yours yet, a one-use install link is printed.
+agent channels slack install 01KLIVE0000000000000000000 --channel C0123456789
+agent channels slack install 01KLIVE0000000000000000000 --anywhere --workspace Acme
+
+# Or through a Slack app of your own: its secrets from the environment (or asked
+# without echo), never flags; the Request URL to set in the app is printed
+export SLACK_SIGNING_SECRET=… SLACK_BOT_TOKEN=xoxb-…
+agent channels slack install 01KLIVE0000000000000000000 --own-app A0123456789
+
+# One channel's rule, pause and resume
+agent channels slack channel Acme C0123456789 --agent 01KLIVE0000000000000000000
+agent channels slack channel Acme C0123456789 --off
+agent channels slack channel Acme C0123456789 --clear
+agent channels slack pause Acme
+agent channels slack resume Acme
+
+# Prove it: post as you (your Slack user token, xoxp-…) the very message a person
+# types, and print the agent's answer from its thread
+export SLACK_USER_TOKEN=xoxp-…
+agent channels slack post "What can you do?" --channel C0123456789
+agent channels slack post "What can you do?" --direct
+
+# Take one agent out, or disconnect the installation
+agent channels slack uninstall Acme --agent 01KLIVE0000000000000000000
+agent channels slack uninstall Acme --yes
+```
+
+`post` reads the installation before posting anything: a channel turned off,
+no agent shipped there, an agent taken down or not running is said in the
+terminal, and nothing is posted. Once posted, a refusal of Datalayer (your
+Slack account not linked yet, say) is said to you privately in Slack, where
+only you see it: `post` then says it had no answer in time. Your user token
+needs `chat:write` and the history scope of where you ask (`channels:history`,
+`groups:history`, or `im:history` with `im:write` for `--direct`), and `users:read` to find the bot.
+
+### Your agents in Discord and on WhatsApp: `agent channels discord|whatsapp`
+
+The same verbs as Slack, for the Studio's Discord and WhatsApp cards: `ls`,
+`install`, `channel` (on WhatsApp `group`), `pause`, `resume`, `uninstall`
+and `post`. A Discord channel is named by its id (Copy Channel ID, with
+Developer Mode on); on WhatsApp a *channel* is a group of the business
+number (its id, from `ls` or the card's Groups), and the number's 1:1 chats
+are its direct messages. A channel or group bound to an agent wins over the
+any-channel agent; one turned off answers nobody.
+
+```bash
+# Discord: ship through Datalayer's app, to one channel or to any channel of the server.
+# With Datalayer's app in no server of yours yet, a one-use link adding it is printed.
+agent channels discord ls
+agent channels discord install 01KLIVE0000000000000000000 --channel 123456789012345678
+agent channels discord install 01KLIVE0000000000000000000 --anywhere --server Acme
+
+# Or through a Discord application of your own: its bot token from the environment
+# (or asked without echo), never a flag; the link adding its bot to your server and
+# the Interactions Endpoint URL to set in the application are printed
+export DISCORD_BOT_TOKEN=…
+agent channels discord install 01KLIVE0000000000000000000 --anywhere \
+  --own-app 123456789012345678 --public-key <64 hex, General Information> [--server <server id>]
+
+agent channels discord channel Acme 123456789012345678 --off
+agent channels discord pause Acme
+agent channels discord uninstall Acme --yes
+
+# WhatsApp: always through your own Meta app (Datalayer has none). The webhook address
+# and verify token to set in the app are printed first; once Meta verified it, run again
+# with the key printed (or press Enter in a terminal)
+agent channels whatsapp install 01KLIVE0000000000000000000 --app-id 1234567890 \
+  --support support@example.com --privacy https://example.com/privacy
+export META_APP_SECRET=… WHATSAPP_TOKEN=…   # WHATSAPP_PIN=123456 when the number has one
+agent channels whatsapp install 01KLIVE0000000000000000000 --app-id 1234567890 \
+  --support support@example.com --privacy https://example.com/privacy --webhook-key <key> [--group <group id>]
+
+agent channels whatsapp ls
+agent channels whatsapp group "Acme Pharmacy" <group id> --agent 01KLIVE0000000000000000000
+agent channels whatsapp uninstall "Acme Pharmacy" --yes
+```
+
+`post` proves where an agent answers without posting anything: Discord lets
+no program write as a person (driving your account with its token is
+against Discord's terms), and WhatsApp's Cloud API sends only as the
+business number. So it reads the installation — a channel or group turned
+off, no agent shipped there, an agent taken down or not running is said in
+the terminal — and prints who answers there and the exact message to send
+yourself; the session that message opens is then listed by
+`agent sessions ls --cloud`.
+
+```bash
+agent channels discord post "What can you do?" --channel 123456789012345678
+agent channels discord post "What can you do?" --direct
+agent channels whatsapp post "What can you do?" --group <group id>
+agent channels whatsapp post "What can you do?" --direct
+```
+
 ### Ask an agent at its address
 
 `agent ask` asks an agent one question as yourself: one of yours, or one shared
@@ -1101,7 +1265,11 @@ An agent with a connection `as: user` — its owner's account among them, when
 the connection is [`lent`](/agents/session-api) — reaches it only for a person
 who let it act in their name. Until then it goes without, and `agent ask` says
 so. `--in-my-name` lets it; `agent connect` asks you. End it in
-*Settings → In your name*. Both speak AG-UI over the
+*Settings → In your name*. It is asked of each person, not of the session:
+when you post in a session somebody else opened (`agent sessions join`), the
+agent goes without those servers in your turns until you let it, tells you
+so, and `agent sessions join <address> --in-my-name` lets it
+([acting in each person's name](../sessions/sharing.mdx#in-your-name)). Both speak AG-UI over the
 [session API](/agents/session-api).
 
 ### Eject: an agent into Python
@@ -1663,7 +1831,7 @@ Signed out, only the sessions of this machine are listed, and only this machine 
 | `/collaborators` | | The agent's owner and collaborators with their role and level, who this session is shared with, and who is connected now. See [Collaborators and channels of a session](#collaborators-and-channels-of-a-session) |
 | `/who` | | Who is connected to this session now, their role and the channels they are connected from (web, cli, slack…) |
 | `/channels` | | The channels this session is part of (a Slack channel), and who declared each |
-| `/policy` | | The policy in force for this agent and session: who it runs for, its layers, skills, guards, rules and gateway tools; `/policy tools <server>` narrows. See [Policy](#policy-what-governs-an-agent) |
+| `/policy` | | The policy in force for this agent and session: who it runs as, its layers, skills, guards, rules and gateway tools; `/policy tools <server>` narrows. See [Policy](#policy-what-governs-an-agent) |
 | `/status` | `Esc S` | Model, tokens, and connectivity |
 | `/context` | `Esc X` | Visualize this session's context usage grid (the agent's instructions and tools, this conversation alone); `/context agent` for the agent's as a whole |
 | `/clear` | `Esc C` | Clear conversation history |
@@ -1736,6 +1904,7 @@ agent --eggs
 | `--continue` | `-c` | | Go on with your most recent session that is not ended, without asking |
 | `--resume` | | | Go on with the session of the uid given, where it lives; alone, pick one (`agent sessions`) |
 | `--runtime` | `-r` | | Attach to an agent running on Datalayer, by name (implies `--cloud`) |
+| `--run-as` | | `@me` | The account a new agent on Datalayer runs as and is billed to: an organization or a team of yours, by its handle (`organization:<handle>` or `team:<handle>` when one of each has it). See [Run an agent as another account](#run-an-agent-as-another-account) |
 | `--env` | `-e` | first agent-capable | Environment of a new cloud runtime, without asking |
 | `--minutes` | `-m` | `30` | How long to reserve a new cloud runtime for |
 | `--keep` | | off | Leave the cloud agent running when the session ends |
@@ -1856,9 +2025,10 @@ The CLI includes server/control commands plus runtime-management command groups.
 | `apps` | Agents: `init`, `build`, `eject`, `validate`, `run`, `deploy`, `pull`, `push`, `threads`, `feedback` (see above) |
 | `scenes` | Scenes: `ls` the catalogue, `rehearse` a scene (see above) |
 | `specs` | Agent specs: `create`, `test` and `deploy` an agent (see [Make, test, deploy](#make-test-deploy-an-agent-that-writes)); `ls` the catalogue, the enabled first, `search` it for every word given, or show and set your `default` (see above) |
-| `ls` | Your agents on Datalayer (yours only, never those shared with you nor the demos): uid (a link to its run page), name, phase (`draft`, `starting`, `running`, `pausing`, `paused`, `resuming`, `failed`), engine, who it runs for, its address and who it is shared with. An agent has no Stopped phase: every stop is a pause, and a paused agent resumes its runtime, or is launched again when it has none. Under an agent paused with no runtime, or failed, the Operator's reason (`Its runtime ended (expired) without a pause: its conversation could not be kept.`). `--phase draft\|running\|paused\|failed` lists one: `running` holds starting and resuming, `paused` holds pausing. `--json` gives each with its `reason` |
-| `get` | One agent of yours, by its uid, its slug or its address (see [List and show agents](#list-and-show-agents)) |
+| `ls` | Your agents and those shared with you, in one table (never other accounts' public agents, such as the demos): uid (a link to its run page), name, phase (`draft`, `starting`, `running`, `pausing`, `paused`, `resuming`, `failed`), your access (`owner`, or `shared by @owner (execute)`), engine, who it runs as, its address and who it is shared with. An agent has no Stopped phase: every stop is a pause, and a paused agent resumes its runtime, or is launched again when it has none. Under an agent paused with no runtime, or failed, the Operator's reason (`Its runtime ended (expired) without a pause: its conversation could not be kept.`). `--phase draft\|running\|paused\|failed` lists one: `running` holds starting and resuming, `paused` holds pausing. `--json` gives each with its `reason` |
+| `get` | One agent of yours, by its uid, its slug or its address, or one shared with you, by its uid (see [List and show agents](#list-and-show-agents)) |
 | `share` | Share an agent with a team, an organization or a person, or say who it is shared with (see [Share an agent](#share-an-agent)) |
+| `run-as` | Run an agent of yours as another account: yours, an organization or a team of yours, from its next launch or resume (see [Run an agent as another account](#run-an-agent-as-another-account)) |
 | `ask` | Ask an agent one question at its address, as yourself (see [Ask an agent at its address](#ask-an-agent-at-its-address)) |
 | `runtimes` | Agent runtimes: `ls`, `create`, `get`, `say`, `pause`, `resume`, `rm`, `update`, `inspect`, `health` |
 | `nodes` | Agent Node commands |

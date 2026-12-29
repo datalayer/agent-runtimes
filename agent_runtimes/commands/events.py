@@ -71,7 +71,7 @@ def _resolve_event_agent_id(token: str, base_url: str, event_id: str) -> str:
     data = _list_all_events(token=token, base_url=base_url)
     events = data.get("events", []) if isinstance(data, dict) else []
     for event in events:
-        if str(event.get("id", "")) == event_id:
+        if str(event.get("uid", "")) == event_id:
             agent_id = str(event.get("agent_id", ""))
             if agent_id:
                 return agent_id

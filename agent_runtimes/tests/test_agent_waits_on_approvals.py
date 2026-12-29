@@ -28,7 +28,7 @@ from agent_runtimes.transports.clients.ag_ui_client import AGUIClient, AGUIClien
 
 RUNTIME = "01m6y41j6zyr1bp48q2p2w6ewa"
 APPROVAL = {
-    "id": "01M6Y475W1Q8ATP6WHNN00ZX3D",
+    "uid": "01M6Y475W1Q8ATP6WHNN00ZX3D",
     "status": "pending",
     "tool_name": "skill:datalayer-memory-add",
     "agent_id": "default",
@@ -92,7 +92,7 @@ class FakeApprovals:
             self.pending_polls -= 1
             return [
                 dict(APPROVAL),
-                {**APPROVAL, "id": "OTHER", "runtime_name": "another"},
+                {**APPROVAL, "uid": "OTHER", "runtime_name": "another"},
             ]
         return []
 

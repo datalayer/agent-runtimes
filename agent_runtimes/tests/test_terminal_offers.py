@@ -131,7 +131,9 @@ class TestWordmark:
         assert f"Agent Runtimes {AGENT_VERSION} by Datalayer" in lines[4]
         # What it is and where it runs come under the mark.
         assert lines[6].strip() == "AI agents for teams · https://datalayer.ai"
-        assert lines[7].strip() == "~/here"
+        # A thin rule between what it is (or what is resumed) and the folder.
+        assert set(lines[7].strip()) == {"─"}
+        assert lines[8].strip() == "~/here"
 
         # Going on with a session: the line under the mark says which, in place of what Datalayer is.
         out = StringIO()
@@ -156,7 +158,9 @@ class TestWordmark:
         assert "↻ Opening a new session on agent …189BVZ" in out.getvalue()
         lines = out.getvalue().splitlines()
         assert "AGENT RUNTIMES" not in out.getvalue()
-        assert not any(set(line) & set("╭╮╰╯│─") for line in lines)
+        # No box: the one line of ─ is the thin rule above the folder.
+        assert not any(set(line) & set("╭╮╰╯│") for line in lines)
+        assert sum(1 for line in lines if "─" in line) == 1
 
         out = StringIO()
         Console(file=out, width=80, color_system=None).print(
