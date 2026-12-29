@@ -7,7 +7,7 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
-## Unreleased
+## 1.14.23
 
 - `agent run-as <agent> <account>`: an agent's owner moves it to run as (and be billed to) themself, an organization or a team of theirs, from its next launch or resume; `agent --run-as` starts a new agent on Datalayer as one, and `specs create` / `specs deploy` take `--run-as`. "Runs for" is "runs as" everywhere: the JSON keys `runs_for` and `runsFor` are now `runs_as` and `runsAs`.
 - `agent ls` prints a rich table: your agents and those shared with you, with an Access column, each phase in its colour and the UID linked to the agent's page.
