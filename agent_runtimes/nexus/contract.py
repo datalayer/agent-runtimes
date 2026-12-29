@@ -31,9 +31,10 @@ the sponsor's own credential, gives a short-lived token of kind `ATTACHED`
 that names one agent and one session, renewed with the sponsor's credential
 while the invite stands. It reads the whole session, and a mention reaches it
 as the ui socket's ``meta`` op `MENTION_OP` (`AttachedMention`), told on
-the session's ui socket to everybody connected, as any op of the session:
-the agent reads the whole session anyway, the op's ``to`` names the agent it
-is for, and a bridge that reconnects reads it again from its cursor. It never
+the session's ui socket to that agent's own connections alone (its body's
+``only_for`` names it, as a refusal names its poster): the op's ``to`` names
+the agent it is for, and a bridge that reconnects reads it again from its
+cursor. It never
 carries the session's messages: the agent reads them itself, so the op holds
 the mention quoted under its provenance and nothing more. Its posts are
 stamped with an `AgentAuthor` carrying

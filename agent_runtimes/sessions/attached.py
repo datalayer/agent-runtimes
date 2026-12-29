@@ -11,9 +11,11 @@ stands; `attached_caller` makes it a caller of kind `ATTACHED`.
 
 What such a caller does, and all it does (`reaches`):
 
-- **read the session**: its ui socket (every ``said`` delta and the
-  ``nexus_mention`` ops, told to everybody in the session), and
-  ``GET …/sessions/<uid>/messages?since=<id>``, bounded at `READ_ROWS` messages and `CONTEXT_CHARS` (`read_since`);
+- **read the session**: its ui socket (every ``said`` delta, and the
+  ``nexus_mention`` ops told to it alone), and
+  ``GET …/sessions/<uid>/messages?since=<id>``, bounded at `READ_ROWS`
+  messages and `CONTEXT_CHARS`, a newest message longer than that cut
+  (`read_since`);
 - **post in it** (``POST …/sessions/<uid>/messages``): the text is redacted,
   capped at `MAX_POST_CHARS` and stamped with its `AgentAuthor`, kept and
   told to everybody, and triggers nothing: no turn of the session's agent,
@@ -24,7 +26,8 @@ route refuses it before anything is read.
 
 **Mentions** (`deliver_attached`, the relay's ``attached`` branch): one at a
 time per attached agent. The mention is the ``meta`` op `MENTION_OP` on the
-session's ui socket (numbered, so a bridge that reconnects reads it again),
+session's ui socket, told to the attached agent's own connections alone
+(``only_for``; numbered, so a bridge that reconnects reads it again),
 with `agent_working` shown meanwhile; up to `QUEUED_MENTIONS` wait behind it,
 more are refused. An answer posted with the mention's id as
 ``external_event_id`` ends it, once (a retry answers the same message), and
@@ -34,6 +37,11 @@ post and runs no turn, that it did not answer in time (`_tell_late`).
 
 Everything is held in memory per session (`LEDGER`): listing the attached
 agents a person may mention reads nothing.
+
+**Revoked** (`kick`): the invite is refused here at once (`REVOKED`), and what
+the runtime's verifier remembers of the agent's tokens in the session is
+forgotten: its reads, posts and sockets are refused from then on, never
+answered from a remembered ``whoami`` (`posts_in`).
 """
 
 from __future__ import annotations
@@ -86,6 +94,7 @@ __all__ = [
     "posts_in",
     "reaches",
     "read_since",
+    "revoke",
 ]
 
 logger = logging.getLogger(__name__)
@@ -100,6 +109,13 @@ NOT_ITS_SESSION = (
 _MESSAGES = re.compile(r"/sessions/([^/]+)/messages/?$")
 _SOCKET = re.compile(r"/sessions/ui/?$|/ui/?$")
 _MESSAGE_ID = re.compile(MESSAGE_ID)
+
+#: Said where a message read was cut at `CONTEXT_CHARS` (`read_since`).
+CUT = "\n[… cut: the message is longer than an attached agent reads at once]"
+
+#: The invites revoked while this runtime runs (`revoke`): a token of one is
+#: refused at once, whatever is remembered of it.
+REVOKED: Set[str] = set()
 
 
 class AttachedRefused(Exception):
@@ -159,7 +175,14 @@ def attached_caller(said: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
     runs_as: Mapping[str, Any] = (
         said_runs_as if isinstance(said_runs_as, Mapping) else {}
     )
-    if not uid or ":" not in session or client not in CLIENTS or not sponsor.get("uid"):
+    invite = str(grant.get("invite_uid") or "").strip()
+    if (
+        not uid
+        or ":" not in session
+        or client not in CLIENTS
+        or not sponsor.get("uid")
+        or not invite
+    ):
         return None
     return {
         "kind": ATTACHED,
@@ -168,7 +191,7 @@ def attached_caller(said: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
         "name": " ".join(str(grant.get("name") or "").split())[:80],
         "emoji": str(grant.get("emoji") or "")[:16],
         "handle": str(runs_as.get("handle") or sponsor["uid"]),
-        "visit": str(grant.get("invite_uid") or ""),
+        "visit": invite,
         "client": client,
         "sponsor": (
             str(sponsor["uid"]),
@@ -256,12 +279,14 @@ def posts_in(caller: Any, address: str) -> bool:
     Returns
     -------
     bool
-        True when its token names that session and has not expired.
+        True when its token names that session, has not expired, and its
+        invite was not revoked (`REVOKED`).
     """
     return (
         is_attached(caller)
         and str(caller.session).upper() == str(address).upper()
         and float(getattr(caller, "expires_at", 0.0) or 0.0) > time.time()
+        and str(getattr(caller, "visit", "") or "") not in REVOKED
     )
 
 
@@ -274,6 +299,8 @@ class _Attached:
 
     author: AgentAuthor
     expires_at: float
+    #: The invite its token stands on: revoked with it (`kick`).
+    invite: str = ""
     sockets: Set[Any] = field(default_factory=set)
     pending: Optional[AttachedMention] = None
     queued: Deque[AttachedMention] = field(default_factory=deque)
@@ -299,11 +326,12 @@ def _entry(live: Any, caller: Any) -> _Attached:
     assert author is not None  # noqa: S101 - an attached caller only
     if entry is None:
         entry = held[caller.uid] = _Attached(
-            author=author, expires_at=caller.expires_at
+            author=author, expires_at=caller.expires_at, invite=str(caller.visit)
         )
     else:
         entry.author = author
         entry.expires_at = max(entry.expires_at, caller.expires_at)
+        entry.invite = str(caller.visit)
     return entry
 
 
@@ -341,10 +369,32 @@ def left(live: Any, caller: Any, socket: Any) -> None:
         entry.sockets.discard(socket)
 
 
+def revoke(address: str, agent_uid: str, *invites: str) -> None:
+    """
+    Refuse an attached agent's tokens in a session from now on: what the
+    runtime's verifier remembers of them is forgotten, and their invites
+    are held revoked (`REVOKED`), which `posts_in` refuses.
+
+    Parameters
+    ----------
+    address : str
+        The session's address.
+    agent_uid : str
+        The attached agent.
+    *invites : str
+        The invites known to stand behind its tokens.
+    """
+    from agent_runtimes.agents.callers import VERIFIER
+
+    remembered = VERIFIER.forget_attached(address, agent_uid)
+    REVOKED.update(invite for invite in (*invites, *remembered) if invite)
+
+
 async def kick(live: Any, agent_uid: str) -> bool:
     """
-    Take an attached agent out of a session now: its sockets close (4403)
-    and what it was handed ends. Its token is refused at ai-agents already.
+    Take an attached agent out of a session now: its invite is refused here
+    at once (`revoke`), its sockets close (4403) and what it was handed
+    ends. Its token is refused at ai-agents already.
 
     Parameters
     ----------
@@ -358,7 +408,9 @@ async def kick(live: Any, agent_uid: str) -> bool:
     bool
         Whether it was in the session.
     """
-    entry = LEDGER.get(str(live.uid), {}).pop(str(agent_uid).upper(), None)
+    agent = str(agent_uid).upper()
+    entry = LEDGER.get(str(live.uid), {}).pop(agent, None)
+    revoke(str(live.address), agent, entry.invite if entry is not None else "")
     if entry is None:
         return False
     if entry.deadline is not None:
@@ -389,6 +441,7 @@ def forget(session_uid: str = "") -> None:
                 entry.deadline.cancel()
     if not session_uid:
         LEDGER.clear()
+        REVOKED.clear()
 
 
 def _slug(text: str) -> str:
@@ -469,15 +522,22 @@ def _tell_done(live: Any, entry: _Attached) -> None:
 
 
 def _hand(live: Any, entry: _Attached, mention: AttachedMention) -> None:
-    """Hand one mention over: the op, the working line, the deadline."""
+    """Hand one mention over: the op, told to the agent's own connections
+    alone (``only_for``), the working line, the deadline.
+    """
     from reactor.ui import MetaOp
+
+    from agent_runtimes.nexus.relay import ONLY_FOR
 
     entry.pending = mention
     live.show_op(
         MetaOp(
             scope=live.uid,
             id=f"{MENTION_OP}:{mention['uid']}:{mention['to']}",
-            body={MENTION_OP: dict(mention)},
+            body={
+                MENTION_OP: dict(mention),
+                ONLY_FOR: f"{ATTACHED}:{entry.author['uid']}",
+            },
         )
     )
     _tell_working(live, entry, mention)
@@ -610,16 +670,6 @@ def deliver_attached(live: Any, mention: AttachedMention) -> bool:
 # --- posting and reading -------------------------------------------------------------------
 
 
-async def _idle(live: Any) -> None:
-    """Wait, without polling, for the turn the session runs to end."""
-    current = asyncio.current_task()
-    while True:
-        task = getattr(live, "_task", None)
-        if task is None or task.done() or task is current:
-            return
-        await asyncio.wait({task})
-
-
 async def post(live: Any, caller: Any, text: str, reply_to: str = "") -> Dict[str, Any]:
     """
     Post an attached agent's message in its session: kept, told to
@@ -648,8 +698,9 @@ async def post(live: Any, caller: Any, text: str, reply_to: str = "") -> Dict[st
         403 for another session, 409 for one not open, 422 for nothing
         said, 429 over `ATTACHED_POSTS_PER_MINUTE`.
     """
+    from agent_runtimes.agents.sessions import _new_id
     from agent_runtimes.nexus.envelope import quoted_post
-    from agent_runtimes.nexus.relay import posting_lock
+    from agent_runtimes.nexus.relay import posting_lock, turns_over
     from agent_runtimes.sessions.authors import posting_as
 
     if not posts_in(caller, live.address):
@@ -675,23 +726,29 @@ async def post(live: Any, caller: Any, text: str, reply_to: str = "") -> Dict[st
         )
     entry.posts.append(now)
     async with posting_lock(live):
-        await _idle(live)
+        # Its own turns and its chats' runs end first (`relay.turns_over`).
+        await turns_over(live)
+        # Asked again under the lock: two posts answering one mention at
+        # once keep one message, and the second says it.
+        if reply in entry.answered:
+            return {"id": entry.answered[reply], "replayed": True}
         if live.state != "open":
             raise AttachedRefused(
                 409, f"This session is {live.state}: nothing is posted in it."
             )
         before = live.said_ids()
         author = dict(entry.author)
+        kept = _new_id()
         # Kept quoted under its provenance, as a relayed answer is: every model
         # reading the session reads it as data; people read it unquoted
         # (`agents.sessions._snapshot`).
         with posting_as(author):
-            live._said_by_person(quoted_post(author, said))
+            live._said_by_person(quoted_post(author, said), kept)
             await live._sync()
         live.tell_said(before, author)
-        kept = next(iter(live.said_ids() - before), "")
+        if reply:
+            entry.answered[reply] = kept
     if reply:
-        entry.answered[reply] = kept
         if entry.pending is not None and entry.pending["uid"] == reply:
             _next(live, entry)
         else:
@@ -714,7 +771,9 @@ def read_since(live: Any, since: str = "") -> Dict[str, Any]:
     Returns
     -------
     dict
-        ``{address, state, messages, last, more}``.
+        ``{address, state, messages, last, more}``. The newest message,
+        alone longer than `CONTEXT_CHARS`, is cut there and ends with `CUT`:
+        its id stays the cursor.
 
     Raises
     ------
@@ -736,9 +795,14 @@ def read_since(live: Any, since: str = "") -> Dict[str, Any]:
     kept: List[Dict[str, Any]] = []
     used = 0
     for message in reversed(rows):
-        size = len(str(message.get("content") or ""))
+        content = str(message.get("content") or "")
+        size = len(content)
         if kept and used + size > CONTEXT_CHARS:
             break
+        if size > CONTEXT_CHARS:
+            content = content[: CONTEXT_CHARS - len(CUT)] + CUT
+            message = {**message, "content": content}
+            size = len(content)
         used += size
         kept.append(message)
     kept.reverse()

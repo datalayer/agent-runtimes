@@ -39,7 +39,8 @@ channel `AGENT_CHANNEL`, its own session in ``session``. `tell_working` says
 it on the session's ui socket twice: the ``meta`` op of key
 ``agent_working`` as it starts (``{agent_working: AgentWorking}``), and
 ``{agent_working: null, uid}`` as it ends, while presence is told again each
-time. An agent whose end is never told leaves after `WORKING_SECONDS`.
+time. An agent whose end is never told leaves after `WORKING_SECONDS`, and
+its ``{agent_working: null, uid}`` is told then (`working_ended`).
 
 A runtime holds an agent's sessions in one process (one pod per agent, one
 event loop): the registry is that process's, in memory, and is lost with it
@@ -82,6 +83,7 @@ __all__ = [
     "since_said",
     "tell_working",
     "who_of",
+    "working_ended",
 ]
 
 #: The key of a ``meta`` op's body that carries a session's presence, and the op's id.
@@ -230,6 +232,34 @@ class _Connection:
 #: What is told of a session's presence when it changes: its uid and its people.
 Tell = Callable[[str, List[Dict[str, Any]]], None]
 
+#: Told ``(session_uid, agent_uid)`` when an agent at work leaves unannounced.
+Ended = Callable[[str, str], None]
+
+
+def working_ended(session_uid: str, agent_uid: str) -> None:
+    """An agent at work left at `WORKING_SECONDS`, its end never told: its
+    ``agent_working: null`` op is told on the session's ui socket, so that no
+    reader keeps it working.
+
+    Parameters
+    ----------
+    session_uid : str
+        The session.
+    agent_uid : str
+        The agent.
+    """
+    from agent_runtimes.agents import sessions as held
+
+    live = held.session_of(session_uid)
+    if live is None:
+        return
+    try:
+        tell_working(live, None, uid=agent_uid)
+    except Exception as error:  # noqa: BLE001 - telling never fails a sweep
+        logger.warning(
+            "Session %s: an agent's end at work was not told: %s", session_uid, error
+        )
+
 
 class SessionPresence:
     """Who is in each session of this runtime now (see the module).
@@ -241,13 +271,20 @@ class SessionPresence:
         changes: who, their role, their channels (never a mere refresh).
     clock : callable, optional
         The wall clock, in seconds (a test's own).
+    ended : callable, optional
+        Told ``(session_uid, agent_uid)`` when an agent at work leaves at
+        `WORKING_SECONDS`; `working_ended` by default.
     """
 
     def __init__(
-        self, tell: Optional[Tell] = None, clock: Callable[[], float] = time.time
+        self,
+        tell: Optional[Tell] = None,
+        clock: Callable[[], float] = time.time,
+        ended: Optional[Ended] = None,
     ) -> None:
         self._tell = tell
         self._clock = clock
+        self._ended: Ended = ended or working_ended
         self._sessions: Dict[str, Dict[str, _Connection]] = {}
         self._told: Dict[str, Tuple[Any, ...]] = {}
         self._ids = itertools.count(1)
@@ -478,12 +515,19 @@ class SessionPresence:
             return
         now = self._clock()
         gone = [key for key, one in held.items() if one.expired(now)]
+        ended = [
+            str(held[key].identity.get("uid") or "")
+            for key in gone
+            if held[key].kind == _WORKING
+        ]
         for key in gone:
             held.pop(key, None)
         if not held:
             self._sessions.pop(session_uid, None)
         if gone:
             self._changed(session_uid)
+        for agent in ended:
+            self._ended(session_uid, agent)
 
     def _changed(self, session_uid: str) -> None:
         """Tell a session's presence when who is there, as what or from where, changed."""

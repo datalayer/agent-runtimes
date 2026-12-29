@@ -29,6 +29,7 @@ import logging
 from typing import Any, AsyncIterator, Callable, Dict, Mapping, Optional
 
 from agent_runtimes.nexus.contract import AGENT, MENTION_OP, WORKING_OP, agent_said_by
+from agent_runtimes.nexus.relay import ONLY_FOR
 
 logger = logging.getLogger(__name__)
 
@@ -165,7 +166,8 @@ def agent_lead(author: Mapping[str, Any]) -> str:
 def said_line(body: Any, me: str) -> Optional[str]:
     """A message another person's turn added, as a line; ``None`` for one
     of the reader's own turns (``by`` them: they have it from their run) or
-    for a message that says nothing.
+    for a message that says nothing. A refusal told to the reader alone
+    (its ``only_for``) is always said.
 
     Parameters
     ----------
@@ -180,7 +182,11 @@ def said_line(body: Any, me: str) -> Optional[str]:
         ``<lead>: <words>`` for a person's message, ``agent: <words>`` for
         the agent's answer.
     """
-    if not isinstance(body, dict) or str(body.get("by") or "") == me:
+    if not isinstance(body, dict):
+        return None
+    # A refusal told to the reader alone (`nexus.relay.ONLY_FOR`) is said
+    # ``by`` them, yet is no turn of theirs: why their mention failed.
+    if not body.get(ONLY_FOR) and str(body.get("by") or "") == me:
         return None
     said = body.get(SAID_KEY)
     if not isinstance(said, dict):
@@ -235,9 +241,13 @@ def said_record(body: Mapping[str, Any]) -> Dict[str, Any]:
     Returns
     -------
     dict
-        ``{said, by}``, the message unchanged.
+        ``{said, by}``, the message unchanged; ``only_for`` too for one told
+        to the reader alone (a refusal).
     """
-    return {SAID_KEY: body.get(SAID_KEY), "by": str(body.get("by") or "")}
+    record = {SAID_KEY: body.get(SAID_KEY), "by": str(body.get("by") or "")}
+    if body.get(ONLY_FOR):
+        record[ONLY_FOR] = str(body[ONLY_FOR])
+    return record
 
 
 async def listen(

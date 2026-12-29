@@ -380,8 +380,9 @@ def test_an_attached_agent_is_handed_the_mention_and_answers_as_itself(
         handed = _body_on(claude, lambda body: MENTION_OP in body)[MENTION_OP]
         assert handed["to"] == CLAUDE and handed["session"] == live.address
         assert "@claude-code look at the failing test" in handed["text"]
-        # Bob sees it at work.
-        working = _body_on(bob, _working)
+        # Bob sees it at work, never the mention handed to Claude Code.
+        bobs: List[Any] = []
+        working = _body_on(bob, _working, bobs)
         assert working[WORKING_OP]["uid"] == CLAUDE
         # It answers through its attached caller, replying to the mention.
         answered = remote.post(
@@ -393,11 +394,19 @@ def test_an_attached_agent_is_handed_the_mention_and_answers_as_itself(
             },
         )
         assert answered.status_code == 200, answered.text
-        told = _body_on(bob, _said_by("agent"))
+        told = _body_on(bob, _said_by("agent"), bobs)
         assert told["said"]["author"]["client"] == "claude-code"
         assert told["said"]["author"]["sponsor"] == {"uid": "bob", "name": "Bob"}
-        done = _body_on(bob, lambda body: _working(body) and body[WORKING_OP] is None)
+        done = _body_on(
+            bob, lambda body: _working(body) and body[WORKING_OP] is None, bobs
+        )
         assert done["uid"] == CLAUDE
+        assert not any(MENTION_OP in body for body in bobs)
+    # A bridge connecting again reads the mention again from its cursor.
+    with remote.websocket_connect("/api/v1/agents/ui?channel=cli") as again:
+        assert _hello(again, "attached", live.uid)["t"] == "welcome"
+        replayed = _body_on(again, lambda body: MENTION_OP in body)[MENTION_OP]
+        assert replayed["uid"] == handed["uid"]
     _settled()
     # On this runtime: never handed to ai-agents, and its answer, naming
     # @researcher, ran nothing.

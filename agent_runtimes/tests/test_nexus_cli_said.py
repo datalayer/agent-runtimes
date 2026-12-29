@@ -83,6 +83,22 @@ def test_a_persons_message_and_the_sessions_agent_are_said_as_before() -> None:
     assert said_line(own, "bob") == "agent: Hello"
 
 
+def test_a_refusal_told_to_the_reader_alone_is_said_though_by_them() -> None:
+    """A refusal told to the reader alone is said, though it is ``by`` them."""
+    from agent_runtimes.nexus.relay import ONLY_FOR
+    from agent_runtimes.sessions.said import said_record
+
+    refused = {
+        "said": {"role": "assistant", "content": "@reviewer is not yours."},
+        "by": "bob",
+        ONLY_FOR: "person:bob",
+    }
+    assert said_line(refused, "bob") == "agent: @reviewer is not yours."
+    assert said_record(refused)[ONLY_FOR] == "person:bob"
+    # Their own turn, told to everybody, is still theirs to have from their run.
+    assert said_line({**refused, ONLY_FOR: ""}, "bob") is None
+
+
 def test_the_working_line_says_the_agent_at_work_and_nothing_once_done() -> None:
     """The working line says the agent at work and nothing once done."""
     working = {

@@ -140,6 +140,10 @@ def _runs_as_said(agent: Mapping[str, Any]) -> str:
     runs_as = agent.get("runs_as") or {}
     handle = str(runs_as.get("handle") or "") if isinstance(runs_as, Mapping) else ""
     said = f"runs as {handle}" if handle else ""
+    if agent.get("reach") == "attached":
+        # A coding agent attached to the session reads all of it itself.
+        whole = "reads the whole session (coding agent attached)"
+        return f"{said} · {whole}" if said else whole
     if not agent.get("same_account"):
         # Another account's agent: the mention's text only, not the session.
         said = f"{said} · gets the mention only" if said else "gets the mention only"

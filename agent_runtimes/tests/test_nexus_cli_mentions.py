@@ -103,6 +103,14 @@ def test_at_completes_the_agents_filtered_as_typed() -> None:
     assert "runs as ada" in both[0].display_meta_text
     # Another account's agent gets the mention's text only, and says so.
     assert "gets the mention only" in both[1].display_meta_text
+    # A coding agent attached to the session reads all of it, and says so.
+    completer.feed([dict(REVIEWER, mention="@claude-code", reach="attached")])
+    [coding] = _completions(completer, "@cl")
+    assert "reads the whole session (coding agent attached)" in (
+        coding.display_meta_text
+    )
+    assert "mention only" not in coding.display_meta_text
+    completer.feed([RESEARCHER, REVIEWER])
     assert [c.text for c in _completions(completer, "hi @rev")] == ["@reviewer "]
     assert _completions(completer, "@rev")[0].start_position == -4
     # Not a mention: an address, or no @ under the cursor.

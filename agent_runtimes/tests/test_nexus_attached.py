@@ -25,6 +25,7 @@ from agent_runtimes.nexus.contract import (
     AttachedMention,
     agent_said_by,
 )
+from agent_runtimes.nexus.relay import ONLY_FOR
 from agent_runtimes.routes import agentspecs
 from agent_runtimes.sessions import agent_uid_of, attached
 from agent_runtimes.tests.test_app_host_sessions import (  # noqa: F401 - helpers
@@ -126,6 +127,7 @@ def test_an_attached_agent_posts_stamped_and_its_post_runs_no_turn(
     after = remote.get(f"{at}/messages", headers=as_("bob")).json()["messages"]
     # One message more, and no answer of the session's agent: nothing ran.
     assert len(after) == len(before) + 1
+    assert after[-1]["id"] == posted.json()["id"]
     author = _users({"messages": after})[-1]["author"]
     assert (author["kind"], author["uid"], author["client"]) == (
         "agent",
@@ -253,6 +255,60 @@ def test_an_answer_is_kept_once_and_the_person_takes_the_agent_out(
     )
 
 
+def test_a_revoked_attached_agent_is_refused_at_once_whatever_is_remembered(
+    invited: AttachedVerifier,
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    from starlette.websockets import WebSocketDisconnect
+
+    from agent_runtimes.tests.test_nexus_e2e import _hello
+
+    at = _session(remote, invited, "own-revoked")
+    agent = as_("attached")
+    assert (
+        remote.post(f"{at}/messages", headers=agent, json={"text": "Hi"}).status_code
+        == 200
+    )
+    assert remote.delete(f"{at}/attached/{CLAUDE}", headers=as_("bob")).json() == {
+        "success": True,
+        "removed": True,
+    }
+    # The verifier still says the token stands (as a remembered whoami
+    # would): the revoked invite is refused all the same, its session not
+    # said to be held here.
+    assert remote.get(f"{at}/messages", headers=agent).status_code == 404
+    assert (
+        remote.post(f"{at}/messages", headers=agent, json={"text": "Hi"}).status_code
+        == 404
+    )
+    with remote.websocket_connect("/api/v1/agents/ui?channel=cli") as socket:
+        with pytest.raises(WebSocketDisconnect) as closed:
+            _hello(socket, "attached", uid("own-revoked"))
+    assert closed.value.code == 4403
+    # Another invite of the same agent stands.
+    renewed = _attached(invited.invited)
+    assert not attached.posts_in(renewed, invited.invited)
+    assert attached.posts_in(
+        Caller(**{**renewed.__dict__, "visit": "01JINVITE00000000000000001"}),
+        invited.invited,
+    )
+
+
+def test_a_revoke_forgets_the_remembered_whoami_of_the_agent_in_the_session() -> None:
+    verifier = CallerVerifier()
+    session = "01M8P53TTBQCWPW690WYN6S5HM:01M8NTK3FQCP9VVBF92A2ZXVAH"
+    for key, caller in {
+        ("t1", "host"): _attached(session),
+        ("t2", "host"): _attached("A:OTHER"),
+        ("t3", "host"): _attached(session, CODEX),
+    }.items():
+        verifier._remember(key, caller, verifier._clock() + 60)
+    assert verifier.forget_attached(session.lower(), CLAUDE.lower()) == {
+        "01JINVITE00000000000000000"
+    }
+    assert set(verifier._verified) == {("t2", "host"), ("t3", "host")}
+
+
 def test_an_attached_token_is_what_ai_agents_says_it_stands_for(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -287,13 +343,14 @@ def test_an_attached_token_is_what_ai_agents_says_it_stands_for(
         "bob",
     )
     assert caller.expires_at > time.time() + 500
-    _ai_agents(
-        monkeypatch,
-        (200, {**whoami, "attached": {**whoami["attached"], "client": "a2a"}}),
-    )
-    with pytest.raises(CallerRefused) as refused:
-        asyncio.run(CallerVerifier().verify(HOST_TOKEN + "x", "app-1"))
-    assert refused.value.status == 401
+    for wrong in ({"client": "a2a"}, {"invite_uid": ""}):
+        _ai_agents(
+            monkeypatch,
+            (200, {**whoami, "attached": {**whoami["attached"], **wrong}}),
+        )
+        with pytest.raises(CallerRefused) as refused:
+            asyncio.run(CallerVerifier().verify(HOST_TOKEN + "x", "app-1"))
+        assert refused.value.status == 401
 
 
 def test_the_routes_an_attached_token_reaches() -> None:
@@ -322,6 +379,7 @@ class Live:
         self.said: List[Dict[str, Any]] = []
         self.turns = 0
         self._task = None
+        self._chat_runs: Dict[str, Any] = {}
 
     def show_op(self, op: Any) -> None:
         self.ops.append(op)
@@ -329,13 +387,13 @@ class Live:
     def said_ids(self) -> Set[str]:
         return {m["id"] for m in self.said}
 
-    def _said_by_person(self, text: str) -> None:
+    def _said_by_person(self, text: str, message_id: str = "") -> None:
         from agent_runtimes.sessions.authors import posting
 
         said = posting()
         self.said.append(
             {
-                "id": f"m{len(self.said) + 1}",
+                "id": message_id or f"m{len(self.said) + 1}",
                 "content": text,
                 "author": said.author if said else None,
             }
@@ -392,6 +450,9 @@ def test_a_mention_reaches_only_an_agent_in_the_session_one_at_a_time(
             assert attached.deliver_attached(live, _mention(live, f"q{n}"))
         assert attached.deliver_attached(live, _mention(live, "over")) is False
         assert _mentions(live) == ["a1"]
+        # Told to the attached agent's own connections alone.
+        [handed] = [op for op in live.ops if MENTION_OP in op.body]
+        assert handed.body[ONLY_FOR] == f"attached:{CLAUDE}"
         working = [op.body[WORKING_OP] for op in live.ops if WORKING_OP in op.body]
         assert working[-1]["uid"] == CLAUDE
         # Its answer ends it, and the next is handed over; a retry is the same message.
@@ -446,6 +507,46 @@ def test_a_late_attached_agent_is_told_to_everybody_once_and_runs_no_turn(
     asyncio.run(asyncio.wait_for(run(), 10))
 
 
+def test_two_posts_answering_one_mention_at_once_keep_one_message(
+    live: Live,
+) -> None:
+    async def run() -> None:
+        caller = _attached(live.address)
+        attached.connected(live, caller, object())
+        assert attached.deliver_attached(live, _mention(live, "a1"))
+        # A message said meanwhile by somebody else is never the answer's id.
+        live.said.append({"id": "other", "content": "Meanwhile.", "author": None})
+        first, second = await asyncio.gather(
+            attached.post(live, caller, "Fixed.", "a1"),
+            attached.post(live, caller, "Fixed.", "a1"),
+        )
+        answers = [m for m in live.said if m["id"] != "other"]
+        assert len(answers) == 1
+        assert {first["id"], second["id"]} == {answers[0]["id"]}
+        assert sorted([first["replayed"], second["replayed"]]) == [False, True]
+
+    asyncio.run(asyncio.wait_for(run(), 10))
+
+
+def test_a_post_waits_for_the_runs_of_the_sessions_chats(live: Live) -> None:
+    async def run() -> None:
+        caller = _attached(live.address)
+        ended = asyncio.Event()
+
+        class Chat:
+            _run = asyncio.get_running_loop().create_task(ended.wait())
+
+        live._chat_runs["r1"] = Chat()
+        posting = asyncio.ensure_future(attached.post(live, caller, "Done."))
+        await asyncio.sleep(0.01)
+        assert not posting.done() and live.said == []
+        ended.set()
+        await posting
+        assert [m["content"] for m in live.said] and posting.result()["id"]
+
+    asyncio.run(asyncio.wait_for(run(), 10))
+
+
 def test_who_may_be_mentioned_is_read_from_memory(live: Live) -> None:
     attached.connected(live, _attached(live.address), object())
     attached.connected(live, _attached(live.address, CODEX, sponsor="ann"), object())
@@ -481,3 +582,11 @@ def test_reading_is_bounded(live: Live) -> None:
     assert len(read["messages"]) <= READ_ROWS
     assert sum(len(m["content"]) for m in read["messages"]) <= CONTEXT_CHARS
     assert read["more"] is True and read["last"] == f"m{READ_ROWS + 9}"
+    # The newest, alone longer than the cap, is cut there, its id the cursor.
+    live.said.append({"id": "huge", "content": "y" * (CONTEXT_CHARS * 2)})
+    read = attached.read_since(live)
+    [cut] = read["messages"]
+    assert cut["id"] == "huge" and read["last"] == "huge"
+    assert len(cut["content"]) == CONTEXT_CHARS
+    assert cut["content"].endswith(attached.CUT)
+    assert live.said[-1]["content"] == "y" * (CONTEXT_CHARS * 2)

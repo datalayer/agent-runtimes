@@ -26,7 +26,8 @@ the poster's stream, and costing nothing when the text names nobody:
   the posts of a session go one at a time (`posting_lock`);
 - everybody in S sees it working meanwhile (`TellWorking`);
 - an attached agent (``reach: attached``) stays on this runtime: it is told
-  the mention on S's ui socket (`DeliverAttached`), never with S's messages
+  the mention on S's ui socket, on its own connections alone
+  (`DeliverAttached`, `ONLY_FOR`), never with S's messages
   (it reads the session itself), and posts its answer itself.
 
 Only a person's message relays (`sessions.authors.runs_mentions`), and never
@@ -67,6 +68,7 @@ __all__ = [
     "posting_lock",
     "reader_key",
     "relay_mentions",
+    "turns_over",
     "use",
 ]
 
@@ -561,8 +563,7 @@ async def _one_attached(
             to_agent_uid=agent_uid,
             text=text[:MAX_POST_CHARS],
         )
-        # Never S's messages: the mention op is told to everybody in S, and
-        # the attached agent reads the session itself.
+        # Never S's messages: the attached agent reads the session itself.
         _attached(live, mentioned, post, quoted_for_model(post, [], by=by), by, caller)
         turn.state = "finished"
     except _Refused as refused:
@@ -636,13 +637,14 @@ def _running(live: Any) -> "Set[asyncio.Task[Any]]":
     }
 
 
-async def _idle(live: Any, asked_in: "Optional[asyncio.Task[Any]]" = None) -> None:
+async def turns_over(live: Any, asked_in: "Optional[asyncio.Task[Any]]" = None) -> None:
     """Wait, without polling, for the turn the mention was part of to end, and
     for any other turn of S under way: each at most `_TURN_WAIT_S`.
 
     Only S's turns are waited for (its own, its chats' runs, an AG-UI run
     said by `relay_mentions`), never whatever task posted the message: one
-    that awaits the relay would otherwise wait for itself.
+    that awaits the relay would otherwise wait for itself. A relayed answer
+    and an attached agent's post wait on it (`sessions.attached.post`).
     """
     if (
         asked_in is not None
@@ -675,7 +677,7 @@ async def _posted(
     )
     text = redact(answer)[:MAX_POST_CHARS]
     async with posting_lock(live):
-        await _idle(live, asked_in)
+        await turns_over(live, asked_in)
         if live.state != "open":
             raise _Refused(
                 f"@{mentioned['mention'].lstrip('@')} answered once the session was {live.state}."
