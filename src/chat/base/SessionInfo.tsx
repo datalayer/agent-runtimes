@@ -13,7 +13,10 @@
  *
  * One read for everything (`GET …/agents/sessions/{address}/info`, the
  * host's `load`), made each time the panel opens; what was read last for the
- * address is shown at once meanwhile, for as long as the page lives.
+ * address by the same reader is shown at once meanwhile, for as long as the
+ * page lives. What a reader is told is theirs (what they may do, the
+ * collaborators only a sharer sees): another account reads again, and a
+ * read refused (401, 403, 404) forgets what was shown.
  *
  * @module chat/base/SessionInfo
  */
@@ -45,6 +48,8 @@ import {
   PeopleIcon,
 } from '@primer/octicons-react';
 import { Box, Card, collaboratorColor } from '@datalayer/primer-addons';
+import { useIAMStore } from '@datalayer/core/lib/state';
+import { authKey } from '../../hooks/runtimeAuth';
 import {
   creditsSaid,
   durationSaid,
@@ -94,8 +99,29 @@ export const SESSION_INFO_WORDS = {
   unread: 'The session’s information could not be read.',
 } as const;
 
-/** What was read last of each session, by its address, for as long as the page lives. */
+/**
+ * What was read last of each session, by its reader and address, for as
+ * long as the page lives: the reader is the signed-in user and their
+ * token's fingerprint (`authKey`, never the token).
+ */
 const lastRead = new Map<string, SessionInfo>();
+
+/** The key of what a reader read last of a session. */
+export function sessionInfoKeyOf(
+  address: string,
+  readerUid: string | null | undefined,
+  token: string | null | undefined,
+): string {
+  return `${authKey(token)} ${readerUid || '-'} ${address}`;
+}
+
+/** Forgets what was read: for tests, and a sign-out. */
+export function forgetSessionInfo(): void {
+  lastRead.clear();
+}
+
+/** A read refused for this reader: what was shown of it goes. */
+const REFUSED_STATUSES = new Set([401, 403, 404]);
 
 const STATE_VARIANT = {
   open: 'success',
@@ -565,22 +591,28 @@ export function SessionInfoButton({
   present,
   agents,
 }: {
-  /** The session's address: what was read last of it is shown while it is read again. */
+  /** The session's address: what this reader read last of it is shown while it is read again. */
   address: string;
   /** Reads the session's information (ai-agents' `…/info`). */
   load: () => Promise<SessionInfo>;
   present?: readonly PresentPerson[];
   agents?: readonly SessionAgent[];
 }): JSX.Element {
+  const readerUid = useIAMStore(
+    (state: { user?: { uid?: string } | null }) => state.user?.uid,
+  );
+  const token = useIAMStore((state: { token?: string | null }) => state.token);
+  const key = sessionInfoKeyOf(address, readerUid, token);
   const [open, setOpen] = useState(false);
   const [info, setInfo] = useState<SessionInfo | null>(
-    () => lastRead.get(address) ?? null,
+    () => lastRead.get(key) ?? null,
   );
   const [reading, setReading] = useState(false);
   const [refused, setRefused] = useState('');
+  // Another session or reader: only what this reader read of it is shown.
   useEffect(() => {
-    setInfo(lastRead.get(address) ?? null);
-  }, [address]);
+    setInfo(lastRead.get(key) ?? null);
+  }, [key]);
   useEffect(() => {
     if (!open) return undefined;
     let gone = false;
@@ -588,10 +620,16 @@ export function SessionInfoButton({
     setRefused('');
     load()
       .then(read => {
-        lastRead.set(address, read);
+        lastRead.set(key, read);
         if (!gone) setInfo(read);
       })
       .catch(error => {
+        const status = (error as { status?: unknown })?.status;
+        // Refused to this reader: what they were shown of it goes too.
+        if (typeof status === 'number' && REFUSED_STATUSES.has(status)) {
+          lastRead.delete(key);
+          if (!gone) setInfo(null);
+        }
         if (!gone)
           setRefused((error as Error)?.message || SESSION_INFO_WORDS.unread);
       })
@@ -601,9 +639,10 @@ export function SessionInfoButton({
     return () => {
       gone = true;
     };
-    // Read once per opening: `load` changing while open reads nothing again.
+    // Read once per opening and reader: `load` changing while open reads
+    // nothing again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, address]);
+  }, [open, key]);
   return (
     <AnchoredOverlay
       open={open}

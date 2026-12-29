@@ -23,8 +23,15 @@ import {
   TITLE_EDITOR_WORDS,
   titleKeyAction,
 } from '../SessionTitleEditor';
-import { SessionInfoPanel } from '../SessionInfo';
+import { iamStore } from '@datalayer/core/lib/state/substates/IAMState';
+import {
+  SessionInfoButton,
+  SessionInfoPanel,
+  forgetSessionInfo,
+  sessionInfoKeyOf,
+} from '../SessionInfo';
 import { sessionInfoOf } from '../../../portable/sessionInfo';
+import { RuntimeRefusal } from '../../../portable/sessions';
 
 afterEach(cleanup);
 
@@ -241,5 +248,95 @@ describe('SessionInfoPanel', () => {
         .querySelector('[data-session-info-person="user:ada"]')
         ?.getAttribute('data-present'),
     ).toBeNull();
+  });
+});
+
+describe('SessionInfoButton', () => {
+  const infoFor = (title: string) =>
+    sessionInfoOf({
+      address: 'A:B',
+      agent_uid: 'A',
+      session_uid: 'B',
+      title,
+      state: 'open',
+      agent: { name: 'Accountant' },
+      runs_as: { uid: 'org-1', handle: 'pharmacie', name: '' },
+      person: { uid: 'ada', name: 'Ada' },
+      you: { standing: 'person' },
+      opened_at: '',
+      duration_seconds: 1,
+      turns: 1,
+      usage: null,
+      credits: null,
+      runtime: null,
+      sharing: { audience: 'private', with: [] },
+      collaborators: [],
+    });
+  const signIn = (uid: string, token: string) =>
+    act(() => {
+      iamStore.setState({ user: { uid }, token } as never);
+    });
+  const openPanel = async () => {
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText('Session information'));
+    });
+  };
+
+  afterEach(() => {
+    forgetSessionInfo();
+    iamStore.setState({ user: undefined, token: undefined } as never);
+  });
+
+  it('keys what was read by the reader, never the token itself', () => {
+    const ada = sessionInfoKeyOf('A:B', 'ada', 'secret-token');
+    expect(ada).not.toContain('secret-token');
+    expect(ada).not.toBe(sessionInfoKeyOf('A:B', 'bob', 'secret-token'));
+    expect(ada).not.toBe(sessionInfoKeyOf('A:B', 'ada', 'other-token'));
+    expect(ada).toBe(sessionInfoKeyOf('A:B', 'ada', 'secret-token'));
+  });
+
+  it('never shows one reader what another read', async () => {
+    signIn('ada', 'ada-token');
+    let answer: (info: ReturnType<typeof infoFor>) => void = () => undefined;
+    const load = vi.fn(
+      () =>
+        new Promise<ReturnType<typeof infoFor>>(resolve => {
+          answer = resolve;
+        }),
+    );
+    const first = themed(<SessionInfoButton address="A:B" load={load} />);
+    await openPanel();
+    await act(async () => answer(infoFor('Ada’s view')));
+    expect(screen.getByText('Ada’s view')).toBeTruthy();
+    first.unmount();
+    // Bob signs in on the same page: Ada's panel is not his.
+    signIn('bob', 'bob-token');
+    themed(<SessionInfoButton address="A:B" load={load} />);
+    await openPanel();
+    expect(screen.queryByText('Ada’s view')).toBeNull();
+    await act(async () => answer(infoFor('Bob’s view')));
+    expect(screen.getByText('Bob’s view')).toBeTruthy();
+  });
+
+  it('forgets what was shown when a read is refused', async () => {
+    signIn('ada', 'ada-token');
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce(infoFor('Before'))
+      .mockRejectedValueOnce(new RuntimeRefusal(403, 'Not yours any more.'));
+    const first = themed(<SessionInfoButton address="A:B" load={load} />);
+    await openPanel();
+    expect(screen.getByText('Before')).toBeTruthy();
+    first.unmount();
+    themed(<SessionInfoButton address="A:B" load={load} />);
+    await openPanel();
+    expect(screen.queryByText('Before')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toMatch(/Not yours/);
+    cleanup();
+    // Forgotten for good: the next button shows nothing of it.
+    const again = vi.fn(() => new Promise<never>(() => undefined));
+    themed(<SessionInfoButton address="A:B" load={again} />);
+    await openPanel();
+    expect(screen.queryByText('Before')).toBeNull();
   });
 });
