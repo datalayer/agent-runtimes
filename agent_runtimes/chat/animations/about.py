@@ -103,8 +103,7 @@ async def about_animation(console: Console) -> None:
 """),
     ]
 
-    console.print()
-    console.print()
+    # Each frame opens with one blank line: that is the only space above the mark.
 
     def _initial_static_panel() -> Group:
         initial = Text.from_markup(f"""
