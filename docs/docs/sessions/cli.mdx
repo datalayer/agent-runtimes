@@ -213,7 +213,8 @@ agent: Both, Ada: Bob sells green and black tea.
 
 ## Agents in a session
 
-In a session, `@researcher …` asks another agent: it answers in the same
+What a mentioned agent sees, who pays and the refusals are on
+[Agents in a session](./agents.mdx). In a session, `@researcher …` asks another agent: it answers in the same
 session, and everybody in it reads the answer. At the `agent` prompt on a
 session, and at `agent sessions join`'s, the terminal shows it this way:
 
@@ -301,6 +302,8 @@ of 15 minutes that names the one session; the bridge renews it with your
 sign-in while the invite stands. A revoked or expired invite, or a sponsor
 no longer let in the session, closes its connection at once. Revoke with
 `agent sessions invite <address> --revoke <uid>`.
+
+Why it is safe, in one place: [the security model](./agents.mdx#the-security-model).
 
 **Your attached agents.** `agent attached ls` lists them, one per coding
 agent, reused across sessions; `agent attached set <client> --name <name>
