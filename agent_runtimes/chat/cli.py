@@ -1077,6 +1077,41 @@ def _local_start(*, query: bool) -> Optional[str]:
     return default if started == LAUNCH_DEFAULT else None
 
 
+def _join_shared(token: str, address: str, *, joins: bool) -> None:
+    """Go on as `agent sessions join <address>` when the address names
+    another person's session shared with the account signed in here; with
+    ``joins`` off, say that command and exit. Nothing shared by that
+    address: back to the caller, which says there is none.
+    """
+    from agent_runtimes.commands.sessions import (
+        SessionsRefused,
+        agent_program,
+        shared_session_named,
+    )
+
+    try:
+        shared = shared_session_named(token, address)
+    except SessionsRefused as refused:
+        print(f"{GREEN_DARK}[ERROR]{RESET} {refused}", file=sys.stderr)
+        raise typer.Exit(1)
+    if shared is None:
+        return
+    said = address.upper()
+    if not joins:
+        print(
+            f"{GREEN_DARK}[ERROR]{RESET} Session {said} is another person's, shared with you: "
+            f"`agent sessions join {said} --say <message>` posts in it.",
+            file=sys.stderr,
+        )
+        raise typer.Exit(2)
+    print(
+        f"Session {said} is another person's, shared with you: joined, as `agent sessions join {said}`.",
+        file=sys.stderr,
+    )
+    program = agent_program()
+    os.execvp(program, [program, "sessions", "join", said])
+
+
 def _session_named(
     uid: Optional[str],
     continue_last: bool,
@@ -1086,10 +1121,16 @@ def _session_named(
     cloud: bool,
     welcomed: bool = False,
     offered: bool = False,
+    joins: bool = True,
 ) -> Any:
     """The session `--resume <uid>` names, or the one `--continue` goes on
     with: the most recent that is not ended. `--resume` alone opens the
     picker. Every refusal is one sentence and the exit.
+
+    An address of another person's session shared with the account signed
+    in here (the web app's command, copied while signed in as somebody
+    else) is joined: this process goes on as `agent sessions join
+    <address>`; with ``joins`` off (`--prompt`) the join is said instead.
 
     ``welcomed`` says the welcome is drawn above the picker, and ``offered``
     that the credits and the models are said there too: the `agent` a pick
@@ -1120,6 +1161,8 @@ def _session_named(
         except SessionsRefused as refused:
             print(f"{GREEN_DARK}[ERROR]{RESET} {refused}", file=sys.stderr)
             raise typer.Exit(1)
+        if not named and token:
+            _join_shared(token, uid.strip(), joins=joins)
         if not named:
             print(
                 f"{GREEN_DARK}[ERROR]{RESET} There is no session {uid} on this machine"
@@ -1128,7 +1171,13 @@ def _session_named(
                     if token
                     else "; not signed in, those on Datalayer are not read"
                 )
-                + ": `agent sessions` lists yours.",
+                + ": `agent sessions` lists yours"
+                + (
+                    "; another person's is joined with `agent sessions join <agent-ulid>:<session-ulid>` "
+                    "by the account it is shared with, or the agent's owner."
+                    if token
+                    else "."
+                ),
                 file=sys.stderr,
             )
             raise typer.Exit(1)
@@ -1192,7 +1241,9 @@ def _prompt_session(
             "<agent-ulid>:<session-ulid>, which `agent sessions` lists."
         )
         raise typer.Exit(2)
-    row = _session_named(uid, continue_last, agent_id, local=local, cloud=cloud)
+    row = _session_named(
+        uid, continue_last, agent_id, local=local, cloud=cloud, joins=False
+    )
     plan = resume_plan(row)
     if plan.team_run or plan.agentspec_uid:
         what = "a team run's seat" if plan.team_run else "an agent's session"

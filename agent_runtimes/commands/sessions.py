@@ -1320,6 +1320,42 @@ def sessions_named(token: str, named: str) -> List[Any]:
         raise SessionsRefused(str(refused)) from None
 
 
+def shared_session_named(token: str, address: str) -> Optional[Dict[str, Any]]:
+    """Another person's session an address names that was shared with the
+    caller, as ai-agents lists those of its agent (one bounded GET,
+    ``?shared=only&agent_uid=…``), or ``None``: what `agent --resume` joins
+    when the address is not the caller's own (the web app offers the
+    command to whoever is signed in there, not to the account signed in
+    here). A bare session uid names no agent and is never looked for.
+
+    Raises
+    ------
+    SessionsRefused
+        ai-agents did not answer, in its sentence.
+    """
+    from agent_runtimes.agent.cloud_sessions import (
+        CloudSessionsRefused,
+        shared_sessions,
+    )
+
+    agent_uid, _, session_uid = address.strip().upper().rpartition(":")
+    if not token or not agent_uid or not session_uid:
+        return None
+    try:
+        rows = _run(shared_sessions(token, agent_uid))
+    except CloudSessionsRefused as refused:
+        raise SessionsRefused(str(refused)) from None
+    wanted = f"{agent_uid}:{session_uid}"
+    for row in rows:
+        said = str(row.get("address") or "").upper() or (
+            f"{str(row.get('agent_uid') or '').upper()}:"
+            f"{str(row.get('uid') or row.get('session_uid') or '').upper()}"
+        )
+        if said == wanted:
+            return row
+    return None
+
+
 def listed_sessions(token: str, **stubs: Any) -> List[Any]:
     """The sessions the picker lists: those that run and those that can be
     gone on with (`agent_runtimes.agent.paused.is_listed`), newest first.
