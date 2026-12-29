@@ -12,7 +12,7 @@
 
 import type { Display } from '@datalayer/reactor/ui';
 
-import type { RunsAs } from '../portable/nexus';
+import type { AttachedClient, RunsAs, Sponsor } from '../portable/nexus';
 
 /**
  * Message role enumeration
@@ -150,6 +150,10 @@ export interface MessageAuthor {
   session?: string;
   /** For an `agent` author: the account it runs as. */
   runs_as?: RunsAs;
+  /** For an attached agent: the coding agent it is. */
+  client?: AttachedClient;
+  /** For an attached agent: the person it is the agent of. */
+  sponsor?: Sponsor;
 }
 
 export { channelSaidBy, messageAuthorOf } from '../portable/authors';

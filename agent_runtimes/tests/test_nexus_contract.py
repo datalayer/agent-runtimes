@@ -9,11 +9,24 @@ import pytest
 from pydantic import ValidationError
 
 from agent_runtimes.nexus.contract import (
+    ATTACHED,
+    ATTACHED_TOKEN_S,
+    CLIENTS,
+    INVITE_CODE_S,
+    INVITE_HOURS,
+    INVITE_MAX_HOURS,
     MAX_HOPS,
     MAX_POST_CHARS,
+    MENTION_DEADLINE_S,
+    MENTION_OP,
+    QUEUED_MENTIONS,
+    REACHES,
+    READ_ROWS,
     AgentPost,
+    AttachedGrant,
     agent_author,
     agent_said_by,
+    attached_author,
 )
 
 AGENT = "01JAGENT000000000000000000"
@@ -71,3 +84,33 @@ def test_a_post_holds_its_limits() -> None:
         )
     with pytest.raises(ValidationError):
         AgentPost(uid=MESSAGE, from_address=AGENT, to_agent_uid=AGENT, text="Go")
+
+
+def test_an_attached_agent_is_stamped_with_its_client_and_sponsor() -> None:
+    """An attached agent's author names its client and its sponsor."""
+    grant: AttachedGrant = {
+        "agent_uid": AGENT.lower(),
+        "name": "Claude Code",
+        "emoji": "",
+        "client": "claude-code",
+        "sponsor": {"uid": "01JANN0000000000000000000A", "name": "  Ann   Lee "},
+        "runs_as": {"kind": "user", "handle": "ann"},
+        "session": f"{AGENT}:{SESSION}".lower(),
+        "invite_uid": MESSAGE,
+        "expires": "2027-01-01T00:00:00Z",
+    }
+    author = attached_author(grant)
+    assert author["uid"] == AGENT and author["session"] == f"{AGENT}:{SESSION}"
+    assert author["client"] == "claude-code"
+    assert author["sponsor"] == {"uid": "01JANN0000000000000000000A", "name": "Ann Lee"}
+    assert agent_said_by(author) == "Claude Code (agent), with Ann Lee"
+
+
+def test_the_attached_kinds_and_deadlines_hold_together() -> None:
+    """The attached kinds and deadlines are consistent."""
+    assert ATTACHED == "attached" and MENTION_OP == "nexus_mention"
+    assert REACHES == ("runtime", "a2a", "attached")
+    assert "claude-code" in CLIENTS and "a2a" not in CLIENTS
+    assert INVITE_CODE_S < ATTACHED_TOKEN_S < MENTION_DEADLINE_S * 2
+    assert INVITE_HOURS < INVITE_MAX_HOURS
+    assert QUEUED_MENTIONS >= 1 and READ_ROWS <= 50

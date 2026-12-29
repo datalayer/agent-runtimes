@@ -22,6 +22,26 @@ imports it, and it changes only as a whole.
 - the signatures one part provides another (`MentionableFor`,
   `RelayMentions`, `TellWorking`);
 - the route (`MENTIONABLE_PATH`) and the ui socket's op (`WORKING_OP`).
+
+**Attached agents.** A person's own coding agent (Claude Code, Codex,
+Copilot) is an Agent of its sponsor (*Ann's Claude Code*), listed with their
+agents and reused across sessions. It runs on the sponsor's machine and joins
+a session by invite, as a collaborator does: the invite's code, redeemed with
+the sponsor's own credential, gives a short-lived token of kind `ATTACHED`
+that names one agent and one session, renewed with the sponsor's credential
+while the invite stands. It reads the whole session, and a mention reaches it
+as the ui socket's ``meta`` op `MENTION_OP` (`AttachedMention`), sent to its
+own connection only. Its posts are stamped with an `AgentAuthor` carrying
+its `client` and `sponsor`, and trigger nothing: it never mentions, approves
+or shares. Its inference is on its sponsor's own plan.
+
+- the kinds (`ATTACHED`, `Reach`, `Client`), the limits and deadlines
+  (`MENTION_DEADLINE_S`, `QUEUED_MENTIONS`, `ATTACHED_POSTS_PER_MINUTE`,
+  `READ_ROWS`, `INVITE_HOURS`, `INVITE_MAX_HOURS`, `INVITE_CODE_S`,
+  `ATTACHED_TOKEN_S`);
+- the shapes (`Sponsor`, `AttachedMention`, `SessionInvite`,
+  `AttachedGrant`) and the builder `attached_author`;
+- the signature the relay calls (`DeliverAttached`) and the op (`MENTION_OP`).
 """
 
 from __future__ import annotations
@@ -38,9 +58,30 @@ from typing import (
 )
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from typing_extensions import NotRequired
 
 __all__ = [
     "AGENT",
+    "ATTACHED",
+    "ATTACHED_POSTS_PER_MINUTE",
+    "ATTACHED_TOKEN_S",
+    "CLIENTS",
+    "INVITE_CODE_S",
+    "INVITE_HOURS",
+    "INVITE_MAX_HOURS",
+    "MENTION_DEADLINE_S",
+    "MENTION_OP",
+    "QUEUED_MENTIONS",
+    "READ_ROWS",
+    "REACHES",
+    "AttachedGrant",
+    "AttachedMention",
+    "Client",
+    "DeliverAttached",
+    "Reach",
+    "SessionInvite",
+    "Sponsor",
+    "attached_author",
     "CONTEXT_CHARS",
     "CONTEXT_MESSAGES",
     "EXTENSION_URI",
@@ -87,6 +128,38 @@ MENTIONABLE_PATH = "/agents/{agent_uid}/sessions/{session_uid}/mentionable"
 #: The key of the ui socket's ``meta`` op telling an agent at work in a session.
 WORKING_OP = "agent_working"
 
+#: The kind of a caller that is an attached agent: a person's own coding agent,
+#: run on their machine, in one session it was invited to.
+ATTACHED = "attached"
+
+#: How a mentioned agent is reached: run in this runtime, called over A2A, or
+#: sent the mention on its own connection to the session (attached).
+Reach = Literal["runtime", "a2a", "attached"]
+REACHES: tuple[str, ...] = ("runtime", "a2a", "attached")
+
+#: The coding agent an attached agent is.
+Client = Literal["claude-code", "codex", "copilot", "other"]
+CLIENTS: tuple[str, ...] = ("claude-code", "codex", "copilot", "other")
+
+#: The ui socket's ``meta`` op that hands a mention to an attached agent.
+MENTION_OP = "nexus_mention"
+#: How long a mentioned attached agent has to answer before its working line ends.
+MENTION_DEADLINE_S = 600
+#: The mentions waiting for one attached agent behind the one it works on;
+#: more are refused in a sentence.
+QUEUED_MENTIONS = 3
+#: The posts an attached agent makes in a session per minute at most.
+ATTACHED_POSTS_PER_MINUTE = 10
+#: The messages one read of the session answers an attached agent at most.
+READ_ROWS = 50
+#: How long an invite stands by default, and at most.
+INVITE_HOURS = 8
+INVITE_MAX_HOURS = 168
+#: How long an invite's one-time code may be redeemed.
+INVITE_CODE_S = 600
+#: How long an attached agent's token lasts; its sponsor's credential renews it.
+ATTACHED_TOKEN_S = 900
+
 _ULID_CHARS = 26
 
 
@@ -97,8 +170,19 @@ class RunsAs(TypedDict):
     handle: str
 
 
+class Sponsor(TypedDict):
+    """The person an attached agent is the agent of, on whose plan it runs."""
+
+    uid: str
+    name: str
+
+
 class AgentAuthor(TypedDict):
-    """An agent as the author of a message, stamped as ``metadata["author"]``."""
+    """An agent as the author of a message, stamped as ``metadata["author"]``.
+
+    An attached agent's author also carries its `client` and its `sponsor`,
+    and its `session` is the session it posted in.
+    """
 
     kind: Literal["agent"]
     uid: str
@@ -107,10 +191,15 @@ class AgentAuthor(TypedDict):
     emoji: str
     session: str
     runs_as: RunsAs
+    client: NotRequired[Client]
+    sponsor: NotRequired[Sponsor]
 
 
 class Mentionable(TypedDict):
-    """An agent a poster may mention in a session."""
+    """An agent a poster may mention in a session.
+
+    `reach` says how the relay gets the mention to it; absent, ``"runtime"``.
+    """
 
     agent_uid: str
     name: str
@@ -118,6 +207,56 @@ class Mentionable(TypedDict):
     emoji: str
     runs_as: RunsAs
     same_account: bool
+    reach: NotRequired[Reach]
+
+
+class AttachedMention(TypedDict):
+    """A mention handed to an attached agent (the ``meta`` op `MENTION_OP`)."""
+
+    #: The ULID of the message that named it; its answer replies to it.
+    uid: str
+    #: The attached agent's ULID.
+    to: str
+    #: The mention, quoted under its provenance header (``quoted_for_model``).
+    text: str
+    #: Who posted it, as the session shows them.
+    by: str
+    #: The session it was posted in, ``<AGENT_ULID>:<SESSION_ULID>``.
+    session: str
+    #: When the answer is due (ISO 8601, UTC).
+    deadline: str
+
+
+class SessionInvite(TypedDict):
+    """An invite of a person's attached agent into a session, as ai-agents answers it."""
+
+    uid: str
+    #: The session, ``<AGENT_ULID>:<SESSION_ULID>``.
+    session: str
+    sponsor: Sponsor
+    client: Client
+    #: The attached agent that redeemed it, ``""`` until then.
+    agent_uid: str
+    invited_by_uid: str
+    #: ISO 8601, UTC.
+    expires: str
+    revoked: bool
+
+
+class AttachedGrant(TypedDict):
+    """What ai-agents' ``whoami`` says of an attached agent's token that stands."""
+
+    agent_uid: str
+    name: str
+    emoji: str
+    client: Client
+    sponsor: Sponsor
+    runs_as: RunsAs
+    #: The one session it is in, ``<AGENT_ULID>:<SESSION_ULID>``.
+    session: str
+    invite_uid: str
+    #: ISO 8601, UTC: when the invite ends.
+    expires: str
 
 
 class AgentWorking(TypedDict):
@@ -217,9 +356,40 @@ def agent_author(
     }
 
 
+def attached_author(grant: AttachedGrant) -> AgentAuthor:
+    """
+    Build the author an attached agent's post is stamped with.
+
+    Parameters
+    ----------
+    grant : AttachedGrant
+        What ai-agents said of its token.
+
+    Returns
+    -------
+    AgentAuthor
+        The author, in the session it posts in, with its client and sponsor.
+    """
+    author = agent_author(
+        grant["agent_uid"],
+        grant["name"],
+        grant["emoji"],
+        grant["session"],
+        grant["runs_as"],
+    )
+    author["client"] = grant["client"]
+    author["sponsor"] = {
+        "uid": grant["sponsor"]["uid"],
+        "name": " ".join(grant["sponsor"]["name"].split())[:80],
+    }
+    return author
+
+
 def agent_said_by(author: Any) -> str:
     """
     Say how an agent's message is known: ``"Researcher (agent)"``.
+
+    An attached agent's says its sponsor: ``"Claude Code (agent), with Ann"``.
 
     Parameters
     ----------
@@ -233,7 +403,11 @@ def agent_said_by(author: Any) -> str:
     """
     if not isinstance(author, Mapping) or author.get("kind") != AGENT:
         return ""
-    return f"{author.get('name') or author.get('uid') or 'An agent'} (agent)"
+    said = f"{author.get('name') or author.get('uid') or 'An agent'} (agent)"
+    sponsor = author.get("sponsor")
+    if isinstance(sponsor, Mapping) and sponsor.get("name"):
+        said += f", with {sponsor['name']}"
+    return said
 
 
 class MentionableFor(Protocol):
@@ -259,4 +433,16 @@ class TellWorking(Protocol):
         self, live: Any, working: Optional[AgentWorking], *, uid: str = ""
     ) -> None:
         """Send the ``agent_working`` op; ``None`` with the agent's ``uid`` ends it."""
+        ...
+
+
+class DeliverAttached(Protocol):
+    """Hand a mention to an attached agent in a held session (the relay's ``attached`` branch)."""
+
+    def __call__(self, live: Any, mention: AttachedMention) -> bool:
+        """Send it on the agent's own connection, or queue it behind the one it works on.
+
+        ``False`` when the agent is not connected or `QUEUED_MENTIONS` wait already:
+        the relay then tells the poster in a sentence.
+        """
         ...
