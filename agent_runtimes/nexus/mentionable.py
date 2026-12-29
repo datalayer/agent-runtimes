@@ -3,76 +3,76 @@
 
 """The agents a poster may mention in a session: `mentionable_for`.
 
-Anybody who may post in a session S may name, with ``@``, any other agent of
-this runtime they may use themselves: one of their own, or one shared with
-them to talk to (``execute``). Nothing else is offered: a mention never lends
-an agent to somebody its owner did not let use it.
+Who may be mentioned is decided by ai-agents, the one place that knows every
+deployment, who may open it and the account it runs as
+(``GET /api/ai-agents/v1/agents/sessions/{address}/mentionable``, asked with
+the poster's own token): the agents they may open a session of now, never the
+session's own. The coding agents attached to the session are added from its
+ledger, in memory (`sessions.attached`), renamed when their mention collides
+with one ai-agents gave.
 
-**One bounded read.** Everything but one thing is known in this process: the
-agents of the runtime (`sessions.agents.every_sessions`), what each was made
-with, whose deployment each serves (`principal.owner_of`) and who the
-runtime is assigned to. What is not known is whether a deployment of another
-account lets the caller in; it is asked of ai-agents once per *deployment*
-(never per agent), all at once, and remembered a minute
-(`agents.opening.ensure_may_open`). The agents a caller owns, and every agent
-of a Preview runtime, cost no request. The answer holds at most
-`MENTIONABLE_ROWS` agents.
-
-**The account each runs as.** A deployment's agent runs as the account its
-principal is of: its token says the account's uid and whether it is a team or
-an organization. A Preview's agent runs as the person the runtime is assigned
-to. ``same_account`` says an agent runs as the same account as S's own agent:
-only then is it sent S's recent messages with a mention.
+**One bounded read.** One request per poster and session at most every
+`LISTED_SECONDS`; ai-agents answers it in three bounded reads of its own. The
+answer holds at most `MENTIONABLE_ROWS` agents. ``same_account`` says an agent
+runs as the same account as S's own agent: only then is it sent S's recent
+messages with a mention.
 """
 
 from __future__ import annotations
 
-import asyncio
 import os
 import re
-from dataclasses import dataclass
-from typing import Any, Dict, List, Literal, Mapping, Optional, Set
+import time
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Set, Tuple
 
-from agent_runtimes.nexus.contract import MENTIONABLE_ROWS, Mentionable, RunsAs
+from agent_runtimes.nexus.contract import MENTIONABLE_ROWS, Mentionable
 
 __all__ = [
-    "AgentHere",
-    "agents_here",
+    "LISTED_SECONDS",
+    "bearer_of",
+    "forget",
     "mention_of",
     "mentionable_for",
-    "runs_as_of",
+    "use_lister",
 ]
 
 #: What a mention may hold of a name: lowercase letters, digits and dashes.
 _NOT_MENTIONABLE = re.compile(r"[^a-z0-9]+")
 
+#: How long the list ai-agents answered a poster in a session is used again.
+LISTED_SECONDS = 30.0
 
-@dataclass(frozen=True)
-class AgentHere:
-    """An agent of this runtime, as a mention needs it.
+#: The lists held, at most.
+_HELD = 500
 
-    Attributes
-    ----------
-    agent_id : str
-        Its id on this runtime.
-    agent_uid : str
-        Its ULID.
-    name : str
-        Its name, as people know it.
-    emoji : str
-        Its emoji, ``""`` for none.
-    deployment : str
-        The deployment it serves, ``""`` for a Preview's agent.
-    account : str
-        The uid of the account it runs as, ``""`` when nobody's.
+#: Who answers the list: `_ask_ai_agents`, or a test's (`use_lister`).
+Lister = Callable[[str, str], Awaitable[List[Mentionable]]]
+_LISTER: Dict[str, Lister] = {}
+
+#: (poster, session address) -> (when, the list ai-agents answered).
+_LISTED: Dict[Tuple[str, str], Tuple[float, List[Mentionable]]] = {}
+
+
+def use_lister(lister: Optional[Lister]) -> None:
     """
+    Say who answers the agents a poster may mention, in place of ai-agents.
 
-    agent_id: str
-    agent_uid: str
-    name: str
-    emoji: str
-    deployment: str
-    account: str
+    Parameters
+    ----------
+    lister : callable or None
+        ``(session address, bearer) -> Awaitable[list of Mentionable]``;
+        ``None`` asks ai-agents again.
+    """
+    if lister is None:
+        _LISTER.pop("lister", None)
+    else:
+        _LISTER["lister"] = lister
+    _LISTED.clear()
+
+
+def forget() -> None:
+    """Forget the lists held (a test)."""
+    _LISTED.clear()
 
 
 def mention_of(name: str, taken: Set[str], agent_uid: str) -> str:
@@ -103,145 +103,87 @@ def mention_of(name: str, taken: Set[str], agent_uid: str) -> str:
     return said
 
 
-def _account_of(deployment: str) -> str:
-    """The account an agent runs as: its deployment's, else the runtime's person."""
-    from agent_runtimes.agents.callers import runtime_owner_uid
-    from agent_runtimes.agents.principal import owner_of
-
-    return owner_of(deployment) if deployment else runtime_owner_uid()
-
-
-def agents_here() -> List[AgentHere]:
+def bearer_of(caller: Any) -> str:
     """
-    The agents of this runtime, read in this process: no request.
-
-    Returns
-    -------
-    list of AgentHere
-        Each agent made with sessions, by name.
-    """
-    from agent_runtimes.agents.principal import deployment_of
-    from agent_runtimes.routes.agents import get_stored_agent_spec
-    from agent_runtimes.sessions.agents import every_sessions
-
-    accounts: Dict[str, str] = {}
-    here: List[AgentHere] = []
-    for agent_id, sessions in every_sessions().items():
-        stored = get_stored_agent_spec(agent_id)
-        if not stored:
-            continue
-        spec = stored.get("agentspec")
-        spec = spec if isinstance(spec, Mapping) else {}
-        deployment = deployment_of(stored.get("agentspec_instance") or {})
-        if deployment not in accounts:
-            accounts[deployment] = _account_of(deployment)
-        here.append(
-            AgentHere(
-                agent_id=agent_id,
-                agent_uid=sessions.agent_uid,
-                name=" ".join(
-                    str(stored.get("name") or spec.get("name") or agent_id).split()
-                ),
-                emoji=str(spec.get("emoji") or stored.get("emoji") or "").strip(),
-                deployment=deployment,
-                account=accounts[deployment],
-            )
-        )
-    return sorted(here, key=lambda agent: (agent.name.lower(), agent.agent_uid))
-
-
-def _principal_claims(deployment: str) -> Dict[str, Any]:
-    """What the token of a deployment's principal held here says, ``{}`` for none."""
-    from agent_runtimes.agents import principal
-
-    held = principal._HELD.get(deployment)  # noqa: SLF001 - the process's own record
-    return principal._claims_of_held(held) if held else {}  # noqa: SLF001
-
-
-def _owner_handle() -> str:
-    """The handle of the person a Preview runtime is assigned to, as their token says."""
-    from agent_runtimes.agents.callers import _unverified_claims, person_handle
-
-    token = (os.environ.get("DATALAYER_USER_TOKEN") or "").strip()
-    return person_handle(_unverified_claims(token)) if token else ""
-
-
-def runs_as_of(agent: AgentHere, caller: Any = None) -> RunsAs:
-    """
-    The account an agent runs as: its policy and its bill.
+    Say the token a poster is asked about at ai-agents with.
 
     Parameters
     ----------
-    agent : AgentHere
-        The agent.
-    caller : Caller, optional
-        Who asks: their own handle names their own account.
+    caller : Caller
+        The poster.
 
     Returns
     -------
-    RunsAs
-        ``{kind, handle}``. The handle of a team or an organization this
-        runtime was never told is its uid.
+    str
+        A person's own token of the request; for the machine itself, the
+        token of the person the runtime is theirs (``DATALAYER_USER_TOKEN``);
+        ``""`` for nobody's.
     """
-    kind: Literal["user", "team", "organization"] = "user"
-    handle = ""
-    if agent.deployment:
-        claims = _principal_claims(agent.deployment)
-        if agent.account and claims.get("team_uid") == agent.account:
-            kind = "team"
-        elif agent.account and claims.get("org_uid") == agent.account:
-            kind = "organization"
-    else:
-        handle = _owner_handle()
-    if kind == "user" and caller is not None and caller.uid == agent.account:
-        handle = str(getattr(caller, "handle", "") or "") or handle
-    return {"kind": kind, "handle": handle or agent.account}
+    from agent_runtimes.context.identities import get_request_user_jwt
+
+    if getattr(caller, "kind", "") == "local":
+        return (
+            get_request_user_jwt() or os.environ.get("DATALAYER_USER_TOKEN") or ""
+        ).strip()
+    return (get_request_user_jwt() or "").strip()
 
 
-async def _usable(agents: List[AgentHere], caller: Any, bearer: str) -> Set[str]:
-    """The ids of the agents a caller may talk to: one request per deployment
-    of another account at most, all at once.
-    """
-    from agent_runtimes.agents.callers import runtime_owner_uid
-    from agent_runtimes.agents.opening import NotLetIn, ensure_may_open
+async def _ask_ai_agents(address: str, bearer: str) -> List[Mentionable]:
+    """The list ai-agents answers; `NotLetIn` (503) when it does not answer one."""
+    import httpx
+    from datalayer_core.utils.urls import DatalayerURLs
 
-    kind = getattr(caller, "kind", "")
-    if kind == "local":
-        return {agent.agent_id for agent in agents}
-    uid = str(getattr(caller, "uid", "") or "")
-    if kind != "person" or not uid:
-        # An embed, a visitor, a host or a channel's writer uses no agent of
-        # its own: it mentions nobody.
-        return set()
-    usable = {
-        agent.agent_id
-        for agent in agents
-        if agent.account == uid or (not agent.deployment and runtime_owner_uid() == uid)
-    }
-    asked = sorted(
-        {
-            agent.deployment
-            for agent in agents
-            if agent.deployment and agent.agent_id not in usable
-        }
-    )
+    from agent_runtimes.agents.opening import NotLetIn
 
-    async def lets_in(deployment: str) -> Optional[str]:
-        """Say the deployment when it lets the caller in, ``None`` when it refuses."""
+    url = getattr(DatalayerURLs.from_environment(), "ai_agents_url", "") or ""
+    if not url:
+        raise NotLetIn(
+            503, "Who may be mentioned cannot be asked: no ai-agents is configured."
+        )
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            answered = await client.get(
+                f"{url.rstrip('/')}/api/ai-agents/v1/agents/sessions/{address}/mentionable",
+                headers={"Authorization": f"Bearer {bearer}"},
+            )
+    except httpx.HTTPError as error:
+        raise NotLetIn(
+            503, f"ai-agents could not be asked who may be mentioned: {error}."
+        ) from None
+    if answered.status_code >= 300:
         try:
-            await ensure_may_open(deployment, caller, bearer)
-        except NotLetIn as refused:
-            if refused.status not in (401, 403, 404):
-                raise
-            return None
-        return deployment
+            detail = str((answered.json() or {}).get("detail") or "")
+        except ValueError:
+            detail = ""
+        raise NotLetIn(
+            503,
+            detail
+            or f"ai-agents did not say who may be mentioned ({answered.status_code}).",
+        )
+    agents = (answered.json() or {}).get("agents")
+    if not isinstance(agents, list):
+        raise NotLetIn(503, "ai-agents did not say who may be mentioned.")
+    return agents
 
-    let_in = {
-        deployment
-        for deployment in await asyncio.gather(*(lets_in(one) for one in asked))
-        if deployment
-    }
-    return usable | {agent.agent_id for agent in agents if agent.deployment in let_in}
+
+async def _listed(live: Any, caller: Any) -> List[Mentionable]:
+    """The agents ai-agents lets the poster mention in S, held `LISTED_SECONDS`."""
+    bearer = bearer_of(caller)
+    if not bearer:
+        return []
+    keyed = (str(getattr(caller, "uid", "") or ""), str(live.address))
+    now = time.monotonic()
+    held = _LISTED.get(keyed)
+    if held is not None and now - held[0] < LISTED_SECONDS:
+        return list(held[1])
+    lister = _LISTER.get("lister") or _ask_ai_agents
+    rows = [dict(row) for row in await lister(str(live.address), bearer)]
+    for row in rows:
+        row.setdefault("reach", "runtime")
+    if len(_LISTED) >= _HELD:
+        _LISTED.pop(next(iter(_LISTED)))
+    _LISTED[keyed] = (now, rows)
+    return list(rows)
 
 
 async def mentionable_for(live: Any, caller: Any) -> List[Mentionable]:
@@ -253,7 +195,8 @@ async def mentionable_for(live: Any, caller: Any) -> List[Mentionable]:
     live : LiveSession
         The session S, which the caller may post in (the route checked it).
     caller : Caller
-        Who asks.
+        Who asks: a person, or the machine itself, mentions; anybody else
+        (an embed, a visitor, a host, a channel's writer) mentions nobody.
 
     Returns
     -------
@@ -263,34 +206,15 @@ async def mentionable_for(live: Any, caller: Any) -> List[Mentionable]:
     Raises
     ------
     NotLetIn
-        When ai-agents could not say whether a deployment lets the caller in
-        (503): no list is answered rather than a wrong one.
+        When ai-agents did not answer (503): no list is answered rather than
+        a wrong one.
     """
-    from agent_runtimes.context.identities import get_request_user_jwt
-
-    here = agents_here()
-    own = next((agent for agent in here if agent.agent_id == live.agent_id), None)
-    others = [agent for agent in here if agent.agent_id != live.agent_id]
-    usable = await _usable(others, caller, get_request_user_jwt() or "")
-    taken: Set[str] = set()
-    said: List[Mentionable] = []
-    for agent in others:
-        if agent.agent_id not in usable:
-            continue
-        said.append(
-            {
-                "agent_uid": agent.agent_uid,
-                "name": agent.name,
-                "mention": mention_of(agent.name, taken, agent.agent_uid),
-                "emoji": agent.emoji,
-                "runs_as": runs_as_of(agent, caller),
-                "same_account": bool(
-                    own is not None and agent.account and agent.account == own.account
-                ),
-                # Run in this runtime: the only reach of an agent made here.
-                "reach": "runtime",
-            }
-        )
+    if getattr(caller, "kind", "") not in ("person", "local"):
+        return []
+    said = [
+        row for row in await _listed(live, caller) if row["agent_uid"] != live.agent_uid
+    ]
+    taken: Set[str] = {row["mention"] for row in said}
     said.extend(_attached(live, caller, taken))
     said.sort(key=lambda row: (row["name"].lower(), row["mention"]))
     return said[:MENTIONABLE_ROWS]

@@ -3,10 +3,10 @@
 
 """Who may be mentioned in a session (`nexus.mentionable`, `routes.nexus`).
 
-Anybody who may post in a session gets, in one bounded read, the other agents
-of the runtime they may use: their own, and those of another account that
-lets them in — asked of ai-agents once per deployment, never per agent.
-Somebody the session is shared with to read gets a 403, anybody else a 404.
+Anybody who may post in a session gets, in one bounded read, the agents
+ai-agents says they may open a session of (asked with their own token, held
+a while), and the coding agents attached to the session. Somebody the
+session is shared with to read gets a 403, anybody else a 404.
 """
 
 from __future__ import annotations
@@ -14,11 +14,9 @@ from __future__ import annotations
 import asyncio
 from typing import Any, Dict, Iterator, List, Tuple
 
-import jwt
 import pytest
 from fastapi.testclient import TestClient
 
-from agent_runtimes.agents import opening, principal
 from agent_runtimes.agents.callers import LOCAL, Caller
 from agent_runtimes.agents.opening import NotLetIn
 from agent_runtimes.context.identities import set_request_user_jwt
@@ -32,7 +30,6 @@ from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     S,
     as_,
     events_of,
-    principal_token_of,
     remote,
     runtime,
     uid,
@@ -48,81 +45,66 @@ from agent_runtimes.tests.test_session_shared_joins import (  # noqa: F401 - fix
     platform,
 )
 
-#: Bob's deployment, made of two agents.
-BOBS = "dep-bob"
-#: An organization's deployment.
-ORGS = "dep-org"
+#: S's own agent, as an address names it.
+OWN = "01JS0AGENT0000000000000000"
 
 
-def _spec(agent_id: str, name: str) -> Dict[str, Any]:
-    """Name the notes assistant's spec otherwise."""
-    return {**ASSISTANT, "id": agent_id, "name": name}
+def _row(agent_uid: str, name: str, handle: str, same: bool) -> Dict[str, Any]:
+    """Say an agent as ai-agents offers it."""
+    return {
+        "agent_uid": agent_uid,
+        "name": name,
+        "mention": f"@{name.lower()}",
+        "emoji": "",
+        "runs_as": {"kind": "user", "handle": handle},
+        "same_account": same,
+    }
 
 
-def _held(deployment: str, token: str) -> None:
-    """Hold a deployment's principal token here."""
-    principal.forget_principal_token(deployment)
-    principal.give_principal_token(
-        deployment, token, expires_in=3600, principal_uid=f"principal-{deployment}"
-    )
-
-
-def _org_token(org: str) -> str:
-    """Give the token of a principal of an organization's deployment."""
-    return jwt.encode(
-        {"sub": "p", "agent_uid": "p", "account_uid": org, "org_uid": org},
-        "signed-by-iam-and-verified-by-the-services",
-        algorithm="HS256",
-    )
-
-
-class Opener:
-    """The ai-agents service, as asked whether a deployment lets a caller in."""
+class AiAgents:
+    """ai-agents, as asked who may be mentioned."""
 
     def __init__(self) -> None:
-        """Ask nothing yet, and refuse nobody."""
+        """Offer four agents, refuse nothing, ask nothing yet."""
         self.asked: List[Tuple[str, str]] = []
-        self.refuses: Dict[str, int] = {}
+        self.down = False
+        self.rows = [
+            _row("01JCR1T1C00000000000000000", "Critic", "bob", False),
+            _row("01JP1ANNER0000000000000000", "Planner", "org-1", False),
+            _row("01JRESEARCHER0000000000000", "Researcher", "ada", True),
+            _row("01JWR1TER00000000000000000", "Writer", "bob", False),
+        ]
 
-    async def ask(self, deployment: str, bearer: str) -> Tuple[int, str]:
-        """Answer whether a deployment lets the bearer in, and count it."""
-        self.asked.append((deployment, bearer))
-        status = self.refuses.get(deployment, 200)
-        return status, "" if status == 200 else f"Not {deployment} ({status})."
+    async def __call__(self, address: str, bearer: str) -> List[Dict[str, Any]]:
+        """Answer the list, and count it."""
+        self.asked.append((address, bearer))
+        if self.down:
+            raise NotLetIn(503, "ai-agents could not be asked who may be mentioned.")
+        return [dict(row) for row in self.rows]
 
 
 @pytest.fixture()
-def several(owned: Runtime) -> Iterator[Opener]:  # noqa: F811 - the fixture
-    """Make Ada's notes assistant (S's agent) and researcher, Bob's writer
-    and critic, and an organization's planner. ai-agents lets everybody in
-    unless a test says otherwise, and counts what it is asked.
+def ai_agents() -> Iterator[AiAgents]:
+    """Answer who may be mentioned in place of ai-agents.
 
     Yields
     ------
-    Opener
+    AiAgents
         What ai-agents is asked.
     """
-    owned.make("researcher", _spec("researcher", "Researcher"), DEPLOYED)
-    bobs = {**DEPLOYED, "deployment_uid": BOBS}
-    owned.make("writer", _spec("writer", "Writer"), bobs)
-    owned.make("critic", _spec("critic", "Critic"), bobs)
-    owned.make(
-        "planner", _spec("planner", "Planner"), {**DEPLOYED, "deployment_uid": ORGS}
-    )
-    _held(BOBS, principal_token_of("bob"))
-    _held(ORGS, _org_token("org-1"))
-    said = Opener()
-    opening.use_opener(said.ask)
+    said = AiAgents()
+    module.use_lister(said)
     yield said
-    principal.forget_principal_token(BOBS)
-    principal.forget_principal_token(ORGS)
+    module.use_lister(None)
 
 
 class Live:
     """Hold the session S, of Ada's notes assistant."""
 
     agent_id = "notes-assistant"
+    agent_uid = OWN
     uid = "01JS0000000000000000000000"
+    address = f"{OWN}:01JS0000000000000000000000"
 
 
 def _for(caller: Any) -> List[Dict[str, Any]]:
@@ -131,7 +113,14 @@ def _for(caller: Any) -> List[Dict[str, Any]]:
     async def asked() -> List[Dict[str, Any]]:
         """Ask it inside a request of theirs."""
         # The caller's own token, as the route holds it for the request.
-        set_request_user_jwt(caller.uid or None)
+        # The machine itself, as the runtime's own person's.
+        set_request_user_jwt(
+            caller.uid
+            if caller.kind == "person"
+            else "the-machines-person"
+            if caller.kind == "local"
+            else None
+        )
         return [dict(row) for row in await mentionable_for(Live(), caller)]
 
     return asyncio.run(asked())
@@ -142,10 +131,10 @@ def _person(person: str) -> Caller:
     return Caller(kind="person", uid=person, handle=person)
 
 
-def test_the_callers_own_agents_cost_no_request_and_others_one_per_deployment(
-    several: Opener,
+def test_ai_agents_is_asked_once_with_the_posters_own_token(
+    ai_agents: AiAgents,
 ) -> None:
-    """Ask ai-agents only of another account's deployments, once each."""
+    """Ask ai-agents as the poster, once a while, and offer what it answers."""
     rows = _for(_person("ada"))
     assert [row["mention"] for row in rows] == [
         "@critic",
@@ -153,62 +142,47 @@ def test_the_callers_own_agents_cost_no_request_and_others_one_per_deployment(
         "@researcher",
         "@writer",
     ]
-    # Never S's own agent; her researcher asked of nobody; Bob's two agents
-    # asked about once, the organization's once.
-    assert sorted(deployment for deployment, _ in several.asked) == [BOBS, ORGS]
+    assert ai_agents.asked == [(Live.address, "ada")]
     by = {row["mention"]: row for row in rows}
-    assert by["@researcher"]["agent_uid"] == agent_uid_of("researcher")
-    assert by["@researcher"]["runs_as"] == {"kind": "user", "handle": "ada"}
     assert by["@researcher"]["same_account"] is True
-    assert by["@writer"]["same_account"] is False
-    assert by["@writer"]["runs_as"] == {"kind": "user", "handle": "bob"}
-    assert by["@planner"]["runs_as"] == {"kind": "organization", "handle": "org-1"}
-    assert set(by["@writer"]) == {
-        "agent_uid",
-        "name",
-        "mention",
-        "emoji",
-        "runs_as",
-        "same_account",
-        "reach",
-    }
     assert by["@writer"]["reach"] == "runtime"
+    # Held a while: asked again, nothing is asked of ai-agents.
+    _for(_person("ada"))
+    assert len(ai_agents.asked) == 1
+    # Another poster is asked about with their own token.
+    _for(_person("bob"))
+    assert ai_agents.asked[-1] == (Live.address, "bob")
 
 
-def test_a_deployment_that_refuses_the_caller_offers_none_of_its_agents(
-    several: Opener,
-) -> None:
-    """Offer none of the agents of a deployment that refuses the caller."""
-    several.refuses[BOBS] = 403
-    rows = _for(_person("carol"))
-    assert [row["mention"] for row in rows] == ["@planner", "@researcher"]
-    # Each deployment of another account once.
-    assert sorted(deployment for deployment, _ in several.asked) == sorted(
-        [BOBS, DEPLOYMENT, ORGS]
-    )
-    # Remembered a minute: asked again, nothing is asked of ai-agents.
-    _for(_person("carol"))
-    assert len(several.asked) == 3
+def test_s_own_agent_is_never_offered(ai_agents: AiAgents) -> None:
+    """Drop S's own agent, should ai-agents name it."""
+    ai_agents.rows.append(_row(OWN, "Notes", "ada", True))
+    assert "@notes" not in [row["mention"] for row in _for(_person("ada"))]
 
 
 def test_ai_agents_unanswered_answers_no_list_rather_than_a_wrong_one(
-    several: Opener,
+    ai_agents: AiAgents,
 ) -> None:
-    """Refuse a list ai-agents could not check."""
-    several.refuses[ORGS] = 502
+    """Refuse a list ai-agents did not answer."""
+    ai_agents.down = True
     with pytest.raises(NotLetIn) as refused:
         _for(_person("carol"))
     assert refused.value.status == 503
 
 
-def test_the_machine_mentions_every_agent_and_a_visitor_none(several: Opener) -> None:
-    """Offer the machine every agent, a visitor none."""
+def test_the_machine_is_asked_about_as_its_person_and_a_visitor_mentions_none(
+    ai_agents: AiAgents,
+) -> None:
+    """Ask for the machine with its person's token; offer a visitor none."""
     assert len(_for(LOCAL)) == 4
+    assert ai_agents.asked == [(Live.address, "the-machines-person")]
     assert _for(Caller(kind="visitor", uid="v")) == []
-    assert several.asked == []
+    assert len(ai_agents.asked) == 1
 
 
-def test_the_answer_is_capped(several: Opener, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_answer_is_capped(
+    ai_agents: AiAgents, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Cap the answer at its rows."""
     monkeypatch.setattr(module, "MENTIONABLE_ROWS", 2)
     assert [row["mention"] for row in _for(LOCAL)] == ["@critic", "@planner"]
@@ -235,7 +209,8 @@ def _mentionable(client: TestClient, session: str, person: str) -> Any:
 
 
 def test_the_route_answers_who_may_post_and_refuses_a_reader(
-    several: Opener,
+    ai_agents: AiAgents,
+    owned: Runtime,  # noqa: F811 - the fixture
     platform: Platform,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
@@ -274,7 +249,7 @@ def _attached_row(name: str, mention: str, sponsor: str, tail: str) -> Dict[str,
 
 
 def test_attached_agents_are_offered_beside_the_runtimes_never_colliding(
-    several: Opener, monkeypatch: pytest.MonkeyPatch
+    ai_agents: AiAgents, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Offer the attached agents, sorted with the rest, renamed when they collide."""
     from agent_runtimes.sessions import attached
@@ -294,8 +269,8 @@ def test_attached_agents_are_offered_beside_the_runtimes_never_colliding(
         ("@writer", "runtime"),
     ]
     assert len({row["mention"] for row in rows}) == len(rows)
-    # Read from memory: ai-agents is asked of the runtime's deployments alone.
-    assert sorted(deployment for deployment, _ in several.asked) == [BOBS, ORGS]
+    # Read from memory: ai-agents is asked once, for its own list.
+    assert len(ai_agents.asked) == 1
     # Capped with the rest; a visitor mentions none of them.
     monkeypatch.setattr(module, "MENTIONABLE_ROWS", 3)
     assert [row["mention"] for row in _for(LOCAL)] == [

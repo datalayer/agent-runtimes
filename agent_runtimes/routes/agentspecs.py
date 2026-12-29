@@ -1374,6 +1374,14 @@ class StartSessionRequest(BaseModel):
     provenance: Optional[TurnProvenance] = Field(
         None, description="Where a host's turn comes from"
     )
+    mentioned_in: str = Field(
+        "",
+        pattern=r"^([0-9A-Za-z]{26}:[0-9A-Za-z]{26})?$",
+        description=(
+            "The session whose mention opens it (NEXUS, relayed by ai-agents): "
+            "no mention relays from it"
+        ),
+    )
 
     _provenance = field_validator("provenance")(_provenance_within_limit)
 
@@ -2702,6 +2710,13 @@ async def _external_turn(
     return _stream(tracked(key, turn, chunks))
 
 
+def _mentioned_in(address: str) -> Optional[Dict[str, Any]]:
+    """Where a session a mention opens runs: under the session it was named in."""
+    from agent_runtimes.nexus.relay import RELAYED
+
+    return {"kind": RELAYED, "address": address.upper()} if address else None
+
+
 @router.post("/{agent_uid}/sessions")
 async def start_session(
     agent_uid: str, body: StartSessionRequest, request: Request
@@ -2754,6 +2769,7 @@ async def start_session(
             profile=body.profile,
             user=user,
             title=body.title,
+            runs_on=_mentioned_in(body.mentioned_in),
         )
         # Its opener's token, kept for its memory (`LiveSession.memory_token`).
         live.keep_opener_token(authorized.caller, bearer or "")

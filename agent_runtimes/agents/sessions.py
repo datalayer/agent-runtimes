@@ -3632,18 +3632,24 @@ class LiveSession:
             )
         return token
 
-    def _relay_mentions(self, text: str, message_id: str) -> None:
+    def _relay_mentions(
+        self,
+        text: str,
+        message_id: str,
+        turn: Optional["asyncio.Task[Any]"] = None,
+    ) -> None:
         """The agents a person's new message names run beside the turn
         (`nexus.relay.relay_mentions`): their answers are posted here once
-        it is over. The one way a mention is relayed, called in the turn's
-        own task by each way a turn runs: an AG-UI run (`forward`), a chat
-        over a protocol's adapter (`ChatTurn.stream`), an agent written in
-        Python (`_code_message`). Never fails, nor holds up, the turn.
+        it is over. The one way a mention is relayed, called by each way a
+        turn runs: an AG-UI run (`forward`, in the request's task: its
+        ``turn``), a chat over a protocol's adapter (`ChatTurn.stream`), an
+        agent written in Python (`_code_message`). Never fails, nor holds
+        up, the turn.
         """
         from agent_runtimes.nexus.relay import relay_mentions
 
         try:
-            relay_mentions(self, text, request_poster(self), message_id)
+            relay_mentions(self, text, request_poster(self), message_id, turn=turn)
         except Exception as error:  # noqa: BLE001 - a mention never fails the turn
             logger.warning(
                 "Session %s: its mentions were not relayed: %s",
@@ -3685,7 +3691,9 @@ class LiveSession:
         last = messages[-1] if messages else None
         if isinstance(last, Mapping) and last.get("role") == "user":
             self._relay_mentions(
-                _text_of(last.get("content")), str(last.get("id") or "")
+                _text_of(last.get("content")),
+                str(last.get("id") or ""),
+                asyncio.current_task(),
             )
         persons = bearer
         bearer = self.run_token(bearer)

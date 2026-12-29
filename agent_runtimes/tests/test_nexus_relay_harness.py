@@ -6,10 +6,11 @@
 Claude Code, Codex and OpenCode run in a runtime as harness agents
 (`adapters.acp_agent.ACPAgent`, over ACP): made by the same create route,
 with sessions of their own. Named in another agent's session S, such an
-agent is offered by `nexus.mentionable` (reached in this runtime), runs a
-turn in a session of its own for the poster (``runs_on`` S), is seen at work
-meanwhile, and its answer is posted in S stamped as the agent's. Its tool
-approvals stay its own: the manager it was made with, never the poster's.
+agent is run by ai-agents (`nexus.relay`) in a session of its own for the
+poster, opened on its runtime with ``mentioned_in: S`` (``runs_on`` S): its
+turn's answer is what ai-agents reads in the stream and posts in S, and no
+mention is relayed from that session. Its tool approvals stay its own: the
+manager it was made with, never the poster's.
 
 On the ACP SDK's fake agent (``fixtures/acp_fake_agent.py``), served as the
 catalogue harness ``fake``.
@@ -17,7 +18,6 @@ catalogue harness ``fake``.
 
 from __future__ import annotations
 
-import asyncio
 from pathlib import Path
 from typing import Any, Dict, Iterator, List
 
@@ -28,11 +28,7 @@ from agent_runtimes.adapters.acp_agent import WORKSPACE_VARIABLE, ACPAgent
 from agent_runtimes.agents import sessions as held_sessions
 from agent_runtimes.agents.callers import LOCAL
 from agent_runtimes.nexus import relay
-from agent_runtimes.nexus.contract import WORKING_OP
-from agent_runtimes.nexus.mentionable import mentionable_for
 from agent_runtimes.routes import agents as agents_route
-from agent_runtimes.sessions import agent_uid_of
-from agent_runtimes.sessions.authors import author_said
 from agent_runtimes.tests.test_acp_agent import catalogued_fake
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     Runtime,
@@ -45,9 +41,6 @@ from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
 
 #: The harness agent, as the runtime started with ``--harness`` names it.
 CODER = "claude-code"
-
-#: The longest the fake harness's turn, relayed, may take.
-TURN_SECONDS = 60.0
 
 
 @pytest.fixture()
@@ -99,65 +92,46 @@ def _opened(client: TestClient, name: str) -> Any:
     return live
 
 
-def _ops(scope: str) -> List[Dict[str, Any]]:
-    """Read the ops said on a session's ui socket."""
-    return [frame.op.model_dump() for frame in held_sessions.UI_HUB.ops(scope)]
-
-
-def test_a_hosted_coding_agent_is_offered_as_reached_in_this_runtime(
+def test_a_mention_opens_a_session_of_a_hosted_coding_agent_that_relays_nothing(
     hosted: TestClient,
 ) -> None:
-    """Offer the harness agent among the agents of the runtime."""
-    live = _opened(hosted, "nexus-harness-offered")
-    offered = hosted.portal.call(mentionable_for, live, LOCAL)
-    assert [row["mention"] for row in offered] == [f"@{CODER}"]
-    (coder,) = offered
-    assert coder["agent_uid"] == agent_uid_of(CODER)
-    assert coder.get("reach", "runtime") == "runtime"
-
-
-def test_a_mention_runs_an_acp_turn_and_its_answer_lands_in_the_session(
-    hosted: TestClient,
-) -> None:
-    """Run the harness's turn in its own session, and post its answer in S."""
-    live = _opened(hosted, "nexus-harness-runs")
+    """Run the harness's turn in the session ai-agents opens for a mention,
+    its answer in the stream ai-agents reads, and no mention relayed from it."""
+    live = _opened(hosted, "nexus-harness-in")
     agent = agents_route._agents[CODER][0]
     assert isinstance(agent, ACPAgent)
     approvals = agent.approvals
+    handed: List[Any] = []
 
-    async def posted() -> None:
-        """Post the mention as a turn does, in a task of its own."""
-        relay.relay_mentions(live, f"@{CODER} hello", LOCAL, "m-harness-1")
+    async def hand_off(address: str, body: Dict[str, Any], bearer: str) -> Any:
+        handed.append(body)
+        yield {}  # pragma: no cover - never handed
 
-    async def mentioned() -> None:
-        """Post it, then wait for its relay: bounded, a hang fails."""
-        await asyncio.create_task(posted())
-        await asyncio.wait_for(asyncio.gather(*list(relay._TASKS)), TURN_SECONDS)
-
-    hosted.portal.call(mentioned)
-    last = live.messages[-1]
-    author = author_said(last)
-    assert author is not None and author["kind"] == "agent"
-    assert (author["uid"], author["name"]) == (agent_uid_of(CODER), CODER)
-    # Its own session, opened for the poster, says where it was named.
-    own = held_sessions.session_of(author["session"].split(":")[1])
+    relay.use(hand_off=hand_off)
+    events = events_of(
+        hosted.post(
+            S(CODER),
+            json={
+                "opener": f"From Ada in session {live.address}: @{CODER} hello",
+                "session_uid": uid("nexus-harness-own"),
+                "mentioned_in": live.address,
+                "external_event_id": "nexus-m-harness-1",
+            },
+        )
+    )
+    own = held_sessions.session_of(uid("nexus-harness-own"))
     assert own is not None
     assert own.runs_on == {"kind": relay.RELAYED, "address": live.address}
     assert own.opened_by == LOCAL
-    assert "done" in held_sessions._words_of(last)
-    # Seen at work meanwhile, then gone.
-    working = [
-        op["body"] for op in _ops(live.uid) if str(op["id"]).startswith(WORKING_OP)
-    ]
-    assert [body[WORKING_OP] is None for body in working] == [False, True]
-    assert working[0][WORKING_OP]["session"] == own.address
-    assert all(
-        person.get("kind") != "agent"
-        for person in held_sessions.PRESENCE.people(live.uid)
+    assert events[0]["value"]["address"] == own.address
+    said = "".join(
+        str(event.get("delta") or "")
+        for event in events
+        if event.get("type") == "TEXT_MESSAGE_CONTENT"
     )
+    assert "done" in said
+    # Its opener names an agent: nothing is relayed from a session a mention opened.
+    assert handed == []
+    assert relay._TASKS == set()
     # The harness asks its approvals of the manager it was made with.
     assert agent.approvals is approvals
-    # A mention of the same message runs it once.
-    turns = own.turns
-    hosted.portal.call(mentioned)
-    assert own.turns == turns

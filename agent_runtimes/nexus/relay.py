@@ -1,35 +1,35 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A person's mention of an agent, run, and its answer posted where it was named.
+"""A person's mention of an agent, relayed by ai-agents, its answer posted where it was named.
 
 A person writes ``@researcher …`` in session S (of another agent). As S's turn
-is accepted, `relay_mentions` schedules, beside it, one task per agent named
-— never holding up the poster's stream, and costing nothing when the text
-names nobody:
+is accepted, `relay_mentions` schedules one task beside it — never holding up
+the poster's stream, and costing nothing when the text names nobody:
 
-- the agents the poster may mention are read once (`MentionableFor`), and
-  the names matched against them (`mentions.mentions_of`);
-- an agent of this runtime runs a turn in a session of its own, opened for
-  the poster as if they had opened it themselves (`routes.agentspecs._acts_as`
-  lets them in or refuses, and says who it runs as: it bills the account it
-  runs as), with ``runs_on: {kind: session, address: S}``. One such session
-  per poster, agent and S is reused for the next mention;
-- what it is told is the mention, quoted under its provenance header
-  (`envelope.quoted_for_model`), with S's last messages only when it runs as
-  the same account;
-- its answer, once S's own turn is over, is posted into S as a message
-  stamped with an `AgentAuthor` (`sessions.authors.posting_as`), kept in S's
-  store and told to everybody connected (`LiveSession.tell_said`);
+- the agents the poster may mention are read once (`MentionableFor`: ai-agents'
+  list, and the coding agents attached to S), and the names matched against
+  them (`mentions.mentions_of`);
+- every agent of a runtime named is handed to ai-agents in **one** call for the
+  message, as the poster (``POST /api/ai-agents/v1/agents/sessions/{address}/mentions``):
+  ai-agents is the one place that knows every deployment, who may open it and
+  the account it runs as. It checks the poster may open each, runs each once
+  per (S, message, agent) in a session of its own for the poster (billed to
+  the account the agent runs as), tells it the mention quoted under its
+  provenance header with S's messages only for an agent of the same account,
+  and streams back what happens (`working`, `answered`, `refused`, `known`);
+- each answer, once S's own turn is over, is posted into S as a message
+  stamped with an `AgentAuthor` (`sessions.authors.posting_as`), kept quoted in
+  S's store and told to everybody connected (`LiveSession.tell_said`);
 - everybody in S sees it working meanwhile (`TellWorking`);
-- an attached agent (``reach: attached``) is handed the mention on its own
-  connection (`DeliverAttached`) and posts its answer itself.
+- an attached agent (``reach: attached``) stays on this runtime: it is handed
+  the mention on its own connection (`DeliverAttached`) and posts its answer
+  itself.
 
 Only a person's message relays (`sessions.authors.runs_mentions`), and never
-in a session a mention opened: an agent's answer runs no agent
-(`contract.MAX_HOPS` is 0). Each (S, message, agent) runs once, through the
-external turns' store (`agents.external_turns`). What is refused is told to
-S in one sentence, on its ui socket only.
+in a session a mention opened (its ``runs_on`` is ``{kind: session}``): an
+agent's answer runs no agent (`contract.MAX_HOPS` is 0). What is refused is
+told in one sentence to the poster alone, on S's ui socket (`ONLY_FOR`).
 """
 
 from __future__ import annotations
@@ -37,9 +37,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import time
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
+from typing import Any, AsyncIterator, Dict, List, Optional, Set
 
 from ..guardrails.credentials import redact
 from .contract import (
@@ -76,11 +75,8 @@ RELAYED = "session"
 #: (`reader_key`): the ui socket delivers it to nobody else.
 ONLY_FOR = "only_for"
 
-#: The longest a held session of a mention is reused, idle, in seconds.
-_REUSE_SECONDS = 3600.0
-
-#: The mention sessions held for reuse, at most.
-_HELD = 500
+#: The longest the answers wait for the turn their mention was part of, in seconds.
+_TURN_WAIT_S = 600.0
 
 #: What the relay calls, set by `use` (tests, and the attached backbone).
 _HOOKS: Dict[str, Any] = {}
@@ -88,11 +84,8 @@ _HOOKS: Dict[str, Any] = {}
 #: The relay tasks running: held so none is collected before it ends.
 _TASKS: Set["asyncio.Task[None]"] = set()
 
-#: The session of each (poster, agent, S) a mention opened, and when it last ran.
-_OWN: Dict[Tuple[str, str, str], Tuple[str, float]] = {}
-
-#: One mention at a time per (poster, agent, S): the next waits for the last.
-_LOCKS: Dict[Tuple[str, str, str], asyncio.Lock] = {}
+#: ``(session address, body, bearer) -> AsyncIterator[event]``: ai-agents' relay.
+HandOff = Any
 
 
 def use(**hooks: Any) -> None:
@@ -104,10 +97,10 @@ def use(**hooks: Any) -> None:
     **hooks : Any
         ``mentionable_for`` (`MentionableFor`), ``tell_working``
         (`TellWorking`), ``deliver_attached`` (`DeliverAttached`),
-        ``run_turn`` (``(mentioned, caller, quoted, bearer, live) ->
-        Awaitable[(answer, session_address)]``); ``None`` takes one back.
+        ``hand_off`` (``(address, body, bearer) -> AsyncIterator[dict]``:
+        ai-agents' events); ``None`` takes one back.
     """
-    known = {"mentionable_for", "tell_working", "deliver_attached", "run_turn"}
+    known = {"mentionable_for", "tell_working", "deliver_attached", "hand_off"}
     for name, hook in hooks.items():
         if name not in known:
             raise TypeError(f"The relay calls no {name!r}.")
@@ -118,10 +111,8 @@ def use(**hooks: Any) -> None:
 
 
 def forget() -> None:
-    """Forget the hooks and the mention sessions held (a test)."""
+    """Forget the hooks (a test)."""
     _HOOKS.clear()
-    _OWN.clear()
-    _LOCKS.clear()
 
 
 def reader_key(caller: Any) -> str:
@@ -189,7 +180,14 @@ def _tell_working(live: Any, working: Optional[AgentWorking], *, uid: str = "") 
         logger.warning("Session %s: an agent at work was not told: %s", live.uid, error)
 
 
-def relay_mentions(live: Any, text: str, caller: Any, message_uid: str) -> None:
+def relay_mentions(
+    live: Any,
+    text: str,
+    caller: Any,
+    message_uid: str,
+    *,
+    turn: "Optional[asyncio.Task[Any]]" = None,
+) -> None:
     """
     Relay the mentions of a person's message in a held session; never blocks.
 
@@ -203,20 +201,22 @@ def relay_mentions(live: Any, text: str, caller: Any, message_uid: str) -> None:
         Who posted it: only a person (or the machine itself) runs an agent.
     message_uid : str
         The message's id in S.
+    turn : asyncio.Task, optional
+        The task of a turn S does not hold as its own (an AG-UI run, in its
+        request's task): the answers are posted once it is over too. S's own
+        turns (`LiveSession._task`, its chats' runs) are waited for anyway.
     """
     from ..sessions.authors import author_of, runs_mentions
+    from .mentionable import bearer_of
 
     if (live.runs_on or {}).get("kind") == RELAYED or not message_uid:
         return
     if not named_in(text) or not runs_mentions(author_of(caller)):
         return
-    from ..context.identities import get_request_user_jwt
-
-    bearer = get_request_user_jwt() or ""
-    # The turn the message is part of: its answer is posted once it is over.
-    asked_in = asyncio.current_task()
+    # The poster's token, read in their request: what ai-agents is asked with.
+    bearer = bearer_of(caller)
     task = asyncio.get_running_loop().create_task(
-        _relayed(live, text, caller, message_uid, bearer, asked_in)
+        _relayed(live, text, caller, message_uid, bearer, turn)
     )
     _TASKS.add(task)
     task.add_done_callback(_TASKS.discard)
@@ -230,7 +230,7 @@ async def _relayed(
     bearer: str,
     asked_in: "Optional[asyncio.Task[Any]]" = None,
 ) -> None:
-    """The mentions of one message: read who may be named once, run each."""
+    """The mentions of one message: read who may be named once, hand them off."""
     try:
         known = list(await _mentionable_for()(live, caller))
     except Exception as error:  # noqa: BLE001 - said, never raised in the background
@@ -244,51 +244,35 @@ async def _relayed(
         )
         return
     found = mentions_of(text, known, own=live.agent_uid)
-    _refuse_the_rest(live, text, known, found, caller)
-    if found:
-        await asyncio.gather(
-            *(
-                _one(live, agent, text, caller, message_uid, bearer, asked_in)
-                for agent in found
-            )
-        )
+    _refuse_over_the_cap(live, text, known, found, caller)
+    attached = [agent for agent in found if agent.get("reach") == "attached"]
+    handed = [agent for agent in found if agent.get("reach") != "attached"]
+    await asyncio.gather(
+        *(_one_attached(live, agent, text, caller, message_uid) for agent in attached),
+        *(
+            [_handed(live, handed, text, caller, message_uid, bearer, asked_in)]
+            if handed
+            else []
+        ),
+    )
 
 
-def _refuse_the_rest(
+def _refuse_over_the_cap(
     live: Any,
     text: str,
     known: List[Mentionable],
     found: List[Mentionable],
     caller: Any,
 ) -> None:
-    """Tell S, in a sentence each, of the agents named and not run."""
+    """Tell the poster, in a sentence each, of the agents named past the cap."""
     ran = {mention_key(agent["mention"]) for agent in found}
     usable = {mention_key(agent["mention"]) for agent in known}
-    unmatched = [name for name in named_in(text) if name not in usable]
-    here: Set[str] = set()
-    if unmatched:
-        from .mentionable import agents_here, mention_of
-
-        here = {
-            mention_key(mention_of(agent.name, set(), agent.agent_uid))
-            for agent in agents_here()
-            if agent.agent_id != live.agent_id
-        }
     for name in named_in(text):
-        if name in ran:
-            continue
-        if name in usable:
-            if len(found) >= MAX_MENTIONS:
-                _tell_refused(
-                    live,
-                    caller,
-                    f"@{name} was not run: one message runs at most {MAX_MENTIONS} agents.",
-                )
-        elif name in here:
+        if name in usable and name not in ran and len(found) >= MAX_MENTIONS:
             _tell_refused(
                 live,
                 caller,
-                f"@{name} is not yours to run: ask its owner to share it with you to run.",
+                f"@{name} was not run: one message runs at most {MAX_MENTIONS} agents.",
             )
 
 
@@ -319,16 +303,6 @@ def _tell_refused(live: Any, caller: Any, sentence: str) -> None:
         logger.warning("Session %s: a refusal was not told: %s", live.uid, error)
 
 
-def _account_of(live: Any) -> str:
-    """The account S's agent runs as, as the mention's header says it."""
-    from .mentionable import agents_here, runs_as_of
-
-    own = next(
-        (agent for agent in agents_here() if agent.agent_id == live.agent_id), None
-    )
-    return runs_as_of(own)["handle"] if own is not None else ""
-
-
 def _context_of(live: Any) -> List[Dict[str, Any]]:
     """Say S's messages, ``{role, content, author}``: what an agent of the same account reads."""
     from ..agents.sessions import _words_of
@@ -351,27 +325,143 @@ def _context_of(live: Any) -> List[Dict[str, Any]]:
     return context
 
 
-async def _one(
+async def _hand_off(
+    address: str, body: Dict[str, Any], bearer: str
+) -> AsyncIterator[Dict[str, Any]]:
+    """ai-agents' relay of one message's mentions: its events, one per line, as they come."""
+    import httpx
+    from datalayer_core.utils.urls import DatalayerURLs
+
+    url = getattr(DatalayerURLs.from_environment(), "ai_agents_url", "") or ""
+    if not url:
+        raise _Refused(
+            "The agents you mention were not run: no ai-agents is configured."
+        )
+    if not bearer:
+        raise _Refused(
+            "The agents you mention were not run: sign in to Datalayer to mention them."
+        )
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(30.0, read=float(MENTION_DEADLINE_S))
+    ) as client:
+        async with client.stream(
+            "POST",
+            f"{url.rstrip('/')}/api/ai-agents/v1/agents/sessions/{address}/mentions",
+            json=body,
+            headers={"Authorization": f"Bearer {bearer}"},
+        ) as answered:
+            if answered.status_code >= 300:
+                await answered.aread()
+                try:
+                    detail = str((answered.json() or {}).get("detail") or "")
+                except ValueError:
+                    detail = ""
+                raise _Refused(
+                    "The agents you mention were not run: "
+                    + (detail or f"ai-agents answered {answered.status_code}.")
+                )
+            async for line in answered.aiter_lines():
+                if line.strip():
+                    event = json.loads(line)
+                    if isinstance(event, dict):
+                        yield event
+
+
+async def _handed(
     live: Any,
-    mentioned: Mentionable,
+    mentioned: List[Mentionable],
     text: str,
     caller: Any,
     message_uid: str,
     bearer: str,
     asked_in: "Optional[asyncio.Task[Any]]" = None,
 ) -> None:
-    """One agent named: run once, its answer posted in S, or a sentence why not."""
+    """Hand every agent of a runtime one message names to ai-agents in one call,
+    and render what it streams back: at work, answered (posted in S as the
+    agent), refused (to the poster alone), or relayed already.
+    """
+    rows = {agent["agent_uid"].upper(): agent for agent in mentioned}
+    body: Dict[str, Any] = {
+        "message_id": message_uid,
+        "text": text[:MAX_POST_CHARS],
+        "mentions": [agent["agent_uid"] for agent in mentioned],
+    }
+    if any(agent["same_account"] for agent in mentioned):
+        # Read by ai-agents only for an agent of the same account as S's.
+        body["context"] = _context_of(live)[-CONTEXT_MESSAGES:]
+    pending = set(rows)
+    hand_off = _HOOKS.get("hand_off") or _hand_off
+    try:
+        async for event in hand_off(live.address, body, bearer):
+            uid = str(event.get("agent_uid") or "").upper()
+            agent = rows.get(uid)
+            if agent is None:
+                continue
+            said = event.get("event")
+            if said == "working":
+                _tell_working(
+                    live,
+                    {
+                        "uid": agent["agent_uid"],
+                        "name": agent["name"],
+                        "emoji": agent["emoji"],
+                        "session": str(event.get("session") or ""),
+                        "since": str(
+                            event.get("since") or datetime.now(timezone.utc).isoformat()
+                        ),
+                    },
+                )
+                continue
+            pending.discard(uid)
+            if said == "answered":
+                try:
+                    await _posted(
+                        live,
+                        agent,
+                        str(event.get("session") or ""),
+                        str(event.get("text") or ""),
+                        asked_in,
+                    )
+                except _Refused as refused:
+                    _tell_refused(live, caller, str(refused))
+                finally:
+                    _tell_working(live, None, uid=agent["agent_uid"])
+            elif said == "refused":
+                _tell_working(live, None, uid=agent["agent_uid"])
+                _tell_refused(
+                    live, caller, redact(str(event.get("sentence") or ""))[:300]
+                )
+    except Exception as error:  # noqa: BLE001 - said to the poster, never raised in the background
+        logger.warning(
+            "Session %s: mentions not handed off: %s", live.uid, redact(str(error))
+        )
+        _tell_refused(
+            live,
+            caller,
+            str(error)
+            if isinstance(error, _Refused)
+            else f"The agents you mention were not run: {redact(_reason(error))}",
+        )
+    for uid in pending:
+        _tell_working(live, None, uid=rows[uid]["agent_uid"])
+
+
+async def _one_attached(
+    live: Any, mentioned: Mentionable, text: str, caller: Any, message_uid: str
+) -> None:
+    """An attached agent named: handed the mention once, or a sentence why not."""
     from ..agents.external_turns import claim, keep, key_of, recall, release
 
     agent_uid = mentioned["agent_uid"]
-    reach = mentioned.get("reach", "runtime")
     key = key_of(caller, "", f"nexus:{live.address}:{message_uid}:{agent_uid}")
-    asked = {"nexus": key}
     assert key is not None  # nosec B101 - an event id is always given
     try:
         await recall(key)
         turn, known = claim(
-            key, request=asked, session_uid=live.uid, external_event_id=message_uid
+            key,
+            request={"nexus": key},
+            session_uid=live.uid,
+            external_event_id=message_uid,
         )
     except Exception as error:  # noqa: BLE001 - said, never raised in the background
         logger.warning("Session %s: mention not claimed: %s", live.uid, error)
@@ -387,39 +477,22 @@ async def _one(
             text=text[:MAX_POST_CHARS],
         )
         context = _context_of(live) if mentioned["same_account"] else []
-        quoted = quoted_for_model(post, context, by=by, run_as=_account_of(live))
-        if reach == "attached":
-            _attached(live, mentioned, post, quoted, by, caller)
-            turn.state = "finished"
-            return
-        if reach != "runtime":
-            raise _Refused(
-                f"@{mentioned['mention'].lstrip('@')} is not reached from here yet."
-            )
-        run_turn = _HOOKS.get("run_turn") or _run_turn
-        answer, own = await run_turn(mentioned, caller, quoted, bearer, live)
-        await _posted(live, mentioned, own, answer, asked_in)
+        _attached(
+            live, mentioned, post, quoted_for_model(post, context, by=by), by, caller
+        )
         turn.state = "finished"
     except _Refused as refused:
         turn.state = "failed"
         _tell_refused(live, caller, str(refused))
-    except Exception as error:  # noqa: BLE001 - said in S, never raised in the background
+    except Exception as error:  # noqa: BLE001 - said to the poster, never raised in the background
         turn.state = "failed"
-        logger.warning(
-            "Session %s: @%s failed: %s",
-            live.uid,
-            mentioned["mention"],
-            redact(str(error)),
-        )
         _tell_refused(
             live,
             caller,
-            f"@{mentioned['mention'].lstrip('@')} did not answer: {redact(_reason(error))}",
+            f"@{mentioned['mention'].lstrip('@')} was not handed the mention: "
+            f"{redact(_reason(error))}",
         )
     finally:
-        if reach != "attached":
-            # An attached agent's working line is its ledger's (`sessions.attached`).
-            _tell_working(live, None, uid=agent_uid)
         try:
             await keep(key, turn)
         except Exception as error:  # noqa: BLE001 - the mention ran all the same
@@ -468,123 +541,6 @@ def _attached(
         )
 
 
-async def _run_turn(
-    mentioned: Mentionable, caller: Any, quoted: str, bearer: str, live: Any
-) -> Tuple[str, str]:
-    """
-    Run a turn of an agent of this runtime, in its session for the poster.
-
-    Returns
-    -------
-    tuple of str
-        Its answer, and the address of the session it ran in.
-    """
-    from ..agents.sessions import set_request_poster
-    from ..context.identities import set_request_user_jwt
-
-    agent_uid = mentioned["agent_uid"]
-    keyed = (str(getattr(caller, "uid", "") or ""), agent_uid, live.address)
-    lock = _LOCKS.setdefault(keyed, asyncio.Lock())
-    async with lock:
-        set_request_poster(caller)
-        set_request_user_jwt(bearer or None)
-        own = await _own_session(mentioned, caller, bearer, live, keyed)
-        _tell_working(
-            live,
-            {
-                "uid": agent_uid,
-                "name": mentioned["name"],
-                "emoji": mentioned["emoji"],
-                "session": own.address,
-                "since": datetime.now(timezone.utc).isoformat(),
-            },
-        )
-        stream = (
-            own.message(quoted, bearer=bearer)
-            if own.turns
-            else own.open(opener=quoted, bearer=bearer)
-        )
-        failed = ""
-        async for chunk in stream:
-            if '"type":"RUN_ERROR"' in chunk:
-                failed = chunk
-        _OWN[keyed] = (own.uid, time.monotonic())
-        answer = _last_answer(own)
-        if not answer:
-            raise _Refused(
-                f"@{mentioned['mention'].lstrip('@')} answered nothing"
-                + (": its turn failed." if failed else ".")
-            )
-        return answer, own.address
-
-
-async def _own_session(
-    mentioned: Mentionable,
-    caller: Any,
-    bearer: str,
-    live: Any,
-    keyed: Tuple[str, str, str],
-) -> Any:
-    """The poster's session of the agent for S: the one held, else a new one."""
-    from fastapi import HTTPException
-
-    from ..agents.sessions import SessionRefused, new_session, session_app, session_of
-    from ..routes.agentspecs import _acts_as
-    from ..sessions.agents import agent_id_of
-
-    held = _OWN.get(keyed)
-    if held is not None and time.monotonic() - held[1] < _REUSE_SECONDS:
-        own = session_of(held[0])
-        if own is not None and own.state == "open" and own.turn == "idle":
-            return own
-    agent_id = agent_id_of(mentioned["agent_uid"])
-    if agent_id is None:
-        raise _Refused(f"@{mentioned['mention'].lstrip('@')} is not on this runtime.")
-    try:
-        app, instance = session_app(agent_id)
-        acts_as = await _acts_as(instance, caller, bearer, app)
-        own = await new_session(
-            agent_id=agent_id,
-            app=app,
-            instance=instance,
-            opened_by=caller,
-            acts_as=acts_as,
-            title=f"Mentioned in {live.title or live.address}"[:120],
-            runs_on={"kind": RELAYED, "address": live.address},
-        )
-    except HTTPException as refused:
-        raise _Refused(
-            f"@{mentioned['mention'].lstrip('@')} was not run: {refused.detail}"
-        ) from None
-    except SessionRefused as refused:
-        raise _Refused(
-            f"@{mentioned['mention'].lstrip('@')} was not run: {refused.reason}"
-        ) from None
-    own.keep_opener_token(caller, bearer)
-    if len(_OWN) >= _HELD:
-        _OWN.pop(next(iter(_OWN)))
-    _OWN[keyed] = (own.uid, time.monotonic())
-    return own
-
-
-def _last_answer(own: Any) -> str:
-    """What the agent answered in its last turn, in words."""
-    from pydantic_ai.messages import ModelResponse
-
-    from ..agents.sessions import _last_asked_index, _words_of
-
-    messages = list(own.messages)
-    return "\n\n".join(
-        words
-        for words in (
-            _words_of(message)
-            for message in messages[_last_asked_index(messages) + 1 :]
-            if isinstance(message, ModelResponse)
-        )
-        if words
-    )
-
-
 def _running(live: Any) -> "Set[asyncio.Task[Any]]":
     """The tasks of the turns S runs now: its own, and its chats' runs."""
     current = asyncio.current_task()
@@ -597,19 +553,23 @@ def _running(live: Any) -> "Set[asyncio.Task[Any]]":
 
 
 async def _idle(live: Any, asked_in: "Optional[asyncio.Task[Any]]" = None) -> None:
-    """Wait, without polling, for the turn the mention was part of to end,
-    and for any other turn of S under way.
+    """Wait, without polling, for the turn the mention was part of to end, and
+    for any other turn of S under way: each at most `_TURN_WAIT_S`.
+
+    Only S's turns are waited for (its own, its chats' runs, an AG-UI run
+    said by `relay_mentions`), never whatever task posted the message: one
+    that awaits the relay would otherwise wait for itself.
     """
     if (
         asked_in is not None
         and not asked_in.done()
         and asked_in is not asyncio.current_task()
     ):
-        await asyncio.wait({asked_in})
+        await asyncio.wait({asked_in}, timeout=_TURN_WAIT_S)
     running = _running(live)
     while running:
-        await asyncio.wait(running)
-        running = _running(live)
+        await asyncio.wait(running, timeout=_TURN_WAIT_S)
+        running = {task for task in _running(live) if task not in running}
 
 
 async def _posted(
@@ -644,8 +604,3 @@ async def _posted(
         live._said_by_person(quoted_post(author, text))
         await live._sync()
     live.tell_said(before, dict(author))
-
-
-def _held_mentions() -> Mapping[Tuple[str, str, str], Tuple[str, float]]:
-    """The mention sessions held (a test)."""
-    return dict(_OWN)
