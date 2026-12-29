@@ -325,7 +325,7 @@ def draw(
 ) -> None:
     """Draw the welcome, with no box around it: the mark with, beside it, the
     greeting on its second row and the title on its last; under the mark what Datalayer is
-    and the folder; then the slash commands on one line; then ``note`` (how to
+    a thin rule, and the folder; then the slash commands on one line; then ``note`` (how to
     sign in, to a reader signed out).
 
     Going on with a session (``resuming``, the word after ``--resume``), the
@@ -414,6 +414,8 @@ def draw(
     if resuming:
         about = resuming_line(resuming)
     console.print(Padding(about, (0, 0, 0, indent)))
+    # A thin rule between what it is (or what is resumed) and the folder.
+    console.print(Padding(Text("─" * room, style=muted), (0, 0, 0, indent)))
     console.print(Padding(where, (0, 0, 0, indent)))
     console.print()
     console.print(Padding(tips, (0, 0, 0, indent)))
