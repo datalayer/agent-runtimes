@@ -275,12 +275,28 @@ async def _relayed(
             f"The agents you mention were not run: {redact(_reason(error))}",
         )
         return
+    from .here import is_served_here, one_here
+
     found = mentions_of(text, known, own=live.agent_uid)
     _refuse_over_the_cap(live, text, known, found, caller)
     attached = [agent for agent in found if agent.get("reach") == "attached"]
-    handed = [agent for agent in found if agent.get("reach") != "attached"]
+    # A machine's own agent not deployed: ai-agents cannot reach it, it runs here.
+    here = [
+        agent
+        for agent in found
+        if agent.get("reach") != "attached" and is_served_here(agent["agent_uid"])
+    ]
+    handed = [
+        agent
+        for agent in found
+        if agent.get("reach") != "attached" and agent not in here
+    ]
     await asyncio.gather(
         *(_one_attached(live, agent, text, caller, message_uid) for agent in attached),
+        *(
+            one_here(live, agent, text, caller, message_uid, bearer, asked_in)
+            for agent in here
+        ),
         *(
             [_handed(live, handed, text, caller, message_uid, bearer, asked_in)]
             if handed

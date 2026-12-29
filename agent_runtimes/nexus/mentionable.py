@@ -11,6 +11,11 @@ session's own. The coding agents attached to the session are added from its
 ledger, in memory (`sessions.attached`), renamed when their mention collides
 with one ai-agents gave.
 
+**A machine's own agents.** ai-agents cannot reach a person's own machine:
+on a runtime serving no deployment, the agents it holds that were never
+deployed are added for the machine itself and the runtime's person, read in
+this process (`nexus.here.agents_here`), and a mention of one runs here.
+
 **One bounded read.** One request per poster and session at most every
 `LISTED_SECONDS`; ai-agents answers it in three bounded reads of its own. The
 answer holds at most `MENTIONABLE_ROWS` agents. ``same_account`` says an agent
@@ -211,10 +216,17 @@ async def mentionable_for(live: Any, caller: Any) -> List[Mentionable]:
     """
     if getattr(caller, "kind", "") not in ("person", "local"):
         return []
+    from agent_runtimes.nexus.here import agents_here
+
     said = [
         row for row in await _listed(live, caller) if row["agent_uid"] != live.agent_uid
     ]
     taken: Set[str] = {row["mention"] for row in said}
+    listed = {str(row["agent_uid"]).upper() for row in said}
+    for row in agents_here(live, caller, listed):
+        said.append(
+            {**row, "mention": mention_of(row["name"], taken, row["agent_uid"])}
+        )
     said.extend(_attached(live, caller, taken))
     said.sort(key=lambda row: (row["name"].lower(), row["mention"]))
     return said[:MENTIONABLE_ROWS]
