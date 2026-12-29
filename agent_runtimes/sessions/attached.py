@@ -444,6 +444,41 @@ def forget(session_uid: str = "") -> None:
         REVOKED.clear()
 
 
+#: The names a coding agent attaches under unless its sponsor names it: what a
+#: poster types for one that is not connected (`offline_mentions`).
+CLIENT_MENTIONS = frozenset({"claude-code", "codex", "copilot"})
+
+
+def offline_mentions(live: Any) -> Set[str]:
+    """
+    The mentions of attached agents a poster may mean that do not answer now.
+
+    The session's ledger entries no socket holds and whose token ran out (a
+    bridge gone, or refused once its token was), by name and by name and
+    sponsor; and the client names (`CLIENT_MENTIONS`). Read from memory.
+
+    Parameters
+    ----------
+    live : LiveSession
+        The session.
+
+    Returns
+    -------
+    set of str
+        Compared form (no ``@``, lowercase).
+    """
+    said: Set[str] = set(CLIENT_MENTIONS)
+    for entry in LEDGER.get(str(live.uid), {}).values():
+        if entry.reached():
+            continue
+        base = _slug(entry.author["name"]) or "agent"
+        said.add(base)
+        handle = _slug(str((entry.author.get("runs_as") or {}).get("handle") or ""))
+        if handle:
+            said.add(f"{base}-{handle}")
+    return said
+
+
 def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 

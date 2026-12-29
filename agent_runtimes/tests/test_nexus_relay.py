@@ -348,7 +348,7 @@ def test_a_refusal_is_told_to_the_poster_alone(
     assert relayed.ended == [RESEARCHER]
 
 
-def test_a_name_no_mentionable_agent_answers_to_is_told_not_run(
+def test_a_coding_agent_named_and_not_connected_is_told_not_run(
     relayed: AiAgents,
     owned: Runtime,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
@@ -363,16 +363,57 @@ def test_a_name_no_mentionable_agent_answers_to_is_told_not_run(
             remote.post(
                 f"{at}/messages",
                 headers=as_("bob"),
-                json={"text": "@nexus-claude say hello"},
+                json={"text": "@codex say hello"},
             )
         )
-        told = _said_on(bob, lambda said: "nexus-claude" in str(said["content"]))
-        assert told["said"]["content"] == relay.NOT_MENTIONABLE.format(
-            name="nexus-claude"
-        )
+        told = _said_on(bob, lambda said: "@codex" in str(said["content"]))
+        assert told["said"]["content"] == relay.NOT_CONNECTED.format(name="codex")
     # Told, never kept; nothing handed to ai-agents.
-    assert all("names no other" not in str(m["content"]) for m in _messages(remote, at))
+    assert all("not connected" not in str(m["content"]) for m in _messages(remote, at))
     assert relayed.handed == []
+
+
+class _Live:
+    """S as `relay._refuse_unknown` reads it: its uid and its own agent."""
+
+    def __init__(self, name: str) -> None:
+        self.uid = new_ulid()
+        self.agent_id = "pydantic"
+        self.agent_name = name
+
+
+def test_only_an_attached_agents_name_is_told_not_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """S's own agent and a plain @word are told nothing; an attached agent of S
+    whose bridge left, or a coding client's name, is said not run."""
+    from agent_runtimes.sessions import attached
+
+    told: List[str] = []
+    monkeypatch.setattr(relay, "_tell_refused", lambda live, caller, said: told.append(said))
+    live = _Live("Nexus Pydantic")
+    known: List[Mentionable] = [
+        {"agent_uid": "01A", "name": "Researcher", "mention": "@researcher", "emoji": "",
+         "runs_as": {"kind": "user", "handle": "eric"}, "same_account": False, "reach": "runtime"}  # type: ignore[typeddict-item]
+    ]
+    relay._refuse_unknown(
+        live, "@nexus-pydantic @pydantic @team @ana @researcher look", known, None
+    )
+    assert told == []
+    gone = attached._Attached(  # type: ignore[arg-type]
+        author={"uid": "01B", "name": "Nexus Claude", "emoji": "",
+                "runs_as": {"kind": "user", "handle": "eric"}},
+        expires_at=0.0,
+    )
+    attached.LEDGER[live.uid] = {"01B": gone}
+    try:
+        relay._refuse_unknown(live, "@nexus-claude @ana @copilot hi", known, None)
+    finally:
+        attached.forget(live.uid)
+    assert told == [
+        relay.NOT_CONNECTED.format(name="nexus-claude"),
+        relay.NOT_CONNECTED.format(name="copilot"),
+    ]
 
 
 def test_ai_agents_refusing_the_whole_message_is_told_to_the_poster(

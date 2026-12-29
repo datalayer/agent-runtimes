@@ -327,25 +327,47 @@ def _refuse_over_the_cap(
             )
 
 
-#: Said of a name no agent the poster may mention answers to now.
-NOT_MENTIONABLE = (
-    "@{name} names no other agent you may mention here now (an attached agent "
-    "answers only while it is connected): nobody else was run for it."
+#: Said of an attached agent a poster names that does not answer now.
+NOT_CONNECTED = (
+    "@{name} is not connected to this session now (its bridge is offline or was "
+    "refused): it was not run."
 )
+
+
+def _own_mentions(live: Any) -> Set[str]:
+    """What S's own agent is typed as: it answers every message anyway."""
+    from .mentionable import mention_of
+
+    names = {str(getattr(live, "agent_id", "") or "")}
+    try:
+        names.add(str(live.agent_name or ""))
+    except Exception:  # noqa: BLE001 - a name not read is no name
+        pass
+    return {
+        mention_key(mention_of(name, set(), "")) for name in names if name.strip()
+    } | {mention_key(name) for name in names if name.strip()}
 
 
 def _refuse_unknown(
     live: Any, text: str, known: List[Mentionable], caller: Any
 ) -> None:
-    """Tell the poster, in a sentence each, of the names no mentionable agent answers to.
+    """Tell the poster of the attached agents they name that do not answer now.
 
-    An attached agent that is not connected (its bridge refused, or gone) is
-    not mentionable: its mention is said not run, never left unanswered.
+    Only a name an attached agent is known by (`attached.offline_mentions`:
+    one of S's that left or was refused, or a coding client's name) is said
+    not run; S's own agent and a plain ``@word`` are left alone. Read from
+    memory, after the one read of who may be named.
     """
+    from ..sessions.attached import offline_mentions
+
     usable = {mention_key(agent["mention"]) for agent in known}
-    for name in named_in(text):
-        if name not in usable:
-            _tell_refused(live, caller, NOT_MENTIONABLE.format(name=name))
+    unknown = [name for name in named_in(text) if name not in usable]
+    if not unknown:
+        return
+    meant = offline_mentions(live) - _own_mentions(live)
+    for name in unknown:
+        if name in meant:
+            _tell_refused(live, caller, NOT_CONNECTED.format(name=name))
 
 
 def _tell_refused(live: Any, caller: Any, sentence: str) -> None:
