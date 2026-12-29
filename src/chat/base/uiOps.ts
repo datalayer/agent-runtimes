@@ -21,7 +21,9 @@
  *   message's voice; a `remove` of a message's id the message gone;
  * - a `meta` op that says a message (`said`, `saidOf`) to the conversation:
  *   what another person in the session posted, and the agent's answer to
- *   them, told to everybody connected as their turn ends.
+ *   them, told to everybody connected as their turn ends;
+ * - a `meta` op that says an agent at work on a mention (`agent_working`,
+ *   `agentWorkingOf`) to the page's list of agents at work.
  *
  * An op about a message that has not arrived on the run stream yet — the
  * two are separate connections — waits until it has (`placeable`). A press
@@ -43,6 +45,10 @@ import {
   type UiOp,
 } from '@datalayer/reactor/ui';
 import { messageAuthorOf } from '../../portable/authors';
+import {
+  agentWorkingOf,
+  type AgentWorkingChange,
+} from '../presence/agentWorking';
 import {
   PRESENCE_KEY,
   presentPeopleOf,
@@ -266,6 +272,7 @@ export type RoutedUiOp =
   | { to: 'element'; change: AgentElementChange }
   | { to: 'said'; said: SaidMessage }
   | { to: 'presence'; people: PresentPerson[] }
+  | { to: 'working'; change: AgentWorkingChange }
   | { to: 'messages'; op: UiOp };
 
 /**
@@ -325,6 +332,9 @@ export function routeUiOp(
       // Who is in the session now: for the page's presence, never a message's.
       const people = presenceOf(op);
       if (people) return { routed: { to: 'presence', people }, steps };
+      // An agent at work on a mention, or done: for the page, never a message's.
+      const change = agentWorkingOf(op);
+      if (change) return { routed: { to: 'working', change }, steps };
       const said = saidOf(op);
       return said
         ? { routed: { to: 'said', said }, steps }

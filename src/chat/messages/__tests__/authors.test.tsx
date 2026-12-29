@@ -19,6 +19,7 @@ import React, { act, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
 import { ChatMessageList } from '../ChatMessageList';
+import { ChatSessionHeaderProvider } from '../../base/SessionCollaborators';
 import { initialsOfName } from '../MessageAuthorFace';
 import { channelSaidBy, messageAuthorOf } from '../../../portable/authors';
 import type { DisplayItem } from '../../../types/chat';
@@ -35,31 +36,45 @@ function message(
   } as ChatMessage;
 }
 
-async function render(displayItems: DisplayItem[]) {
+async function render(
+  displayItems: DisplayItem[],
+  openAgentSession?: (address: string) => void,
+) {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
+  const list = (
+    <ChatMessageList
+      displayItems={displayItems}
+      isLoading={false}
+      isStreaming={false}
+      showLoadingIndicator={false}
+      hideMessagesAfterToolUI={false}
+      avatarConfig={{
+        userAvatar: 'me',
+        assistantAvatar: 'ai',
+        showAvatars: true,
+        avatarSize: 24,
+        userAvatarBg: 'accent.subtle',
+        assistantAvatarBg: 'accent.emphasis',
+      }}
+      padding={3}
+      emptyContent={null}
+      messagesEndRef={createRef<HTMLDivElement>() as never}
+      onRespond={async () => {}}
+    />
+  );
   await act(async () => {
     root.render(
-      <ChatMessageList
-        displayItems={displayItems}
-        isLoading={false}
-        isStreaming={false}
-        showLoadingIndicator={false}
-        hideMessagesAfterToolUI={false}
-        avatarConfig={{
-          userAvatar: 'me',
-          assistantAvatar: 'ai',
-          showAvatars: true,
-          avatarSize: 24,
-          userAvatarBg: 'accent.subtle',
-          assistantAvatarBg: 'accent.emphasis',
-        }}
-        padding={3}
-        emptyContent={null}
-        messagesEndRef={createRef<HTMLDivElement>() as never}
-        onRespond={async () => {}}
-      />,
+      openAgentSession ? (
+        <ChatSessionHeaderProvider
+          value={{ sessionUid: 'S', members: [], openAgentSession }}
+        >
+          {list}
+        </ChatSessionHeaderProvider>
+      ) : (
+        list
+      ),
     );
   });
   return { container, root };
@@ -207,5 +222,102 @@ describe('a message’s author', () => {
     expect(initialsOfName('Ada Lovelace Byron')).toBe('AB');
     expect(initialsOfName('  eric ')).toBe('E');
     expect(initialsOfName('')).toBe('?');
+  });
+
+  describe('an agent a person mentioned', () => {
+    const SESSION = '01JRESEARCHER0000000000000:01JSESSION00000000000000000';
+    const researcher = messageAuthorOf({
+      kind: 'agent',
+      uid: '01JRESEARCHER0000000000000',
+      name: 'Researcher',
+      handle: null,
+      emoji: '🔎',
+      session: SESSION,
+      runs_as: { kind: 'organization', handle: 'pharmacie-bayart' },
+    })!;
+
+    it('is drawn with its face, an agent badge and the account it runs as', async () => {
+      const { container, root } = await render([
+        message({
+          id: 'm1',
+          content: 'Three sources agree.',
+          author: researcher,
+        }),
+      ]);
+      const name = container.querySelector('[data-message-author]');
+      expect(name?.getAttribute('data-message-author-kind')).toBe('agent');
+      expect(name?.getAttribute('aria-label')).toBe(
+        'Researcher (agent), runs as @pharmacie-bayart',
+      );
+      expect(name?.textContent).toContain('Researcher');
+      expect(name?.textContent).toContain('agent');
+      expect(name?.textContent).toContain('runs as @pharmacie-bayart');
+      const face = container.querySelector('[data-message-author-avatar]');
+      expect(face?.getAttribute('data-message-author-emoji')).toBe('🔎');
+      // No host opener: no link to its session.
+      expect(
+        container.querySelector('[data-message-author-session]'),
+      ).toBeNull();
+      await act(async () => root.unmount());
+    });
+
+    it('draws the agent mark for an agent with no emoji, never initials', async () => {
+      const { container, root } = await render([
+        message({
+          id: 'm1',
+          content: 'Done.',
+          author: { ...researcher, emoji: '' },
+        }),
+      ]);
+      const face = container.querySelector('[data-message-author-avatar]');
+      expect(face?.hasAttribute('data-message-author-agent')).toBe(true);
+      expect(face?.getAttribute('aria-label')).toBe('Researcher (agent)');
+      expect(face?.querySelector('svg')).not.toBeNull();
+      expect(face?.textContent).not.toContain('R');
+      await act(async () => root.unmount());
+    });
+
+    it('links to its own session where the host can open it', async () => {
+      const opened: string[] = [];
+      const { container, root } = await render(
+        [message({ id: 'm1', content: 'Found it.', author: researcher })],
+        address => opened.push(address),
+      );
+      const link = container.querySelector<HTMLButtonElement>(
+        '[data-message-author-session]',
+      );
+      expect(link?.getAttribute('data-message-author-session')).toBe(SESSION);
+      await act(async () => link?.click());
+      expect(opened).toEqual([SESSION]);
+      await act(async () => root.unmount());
+    });
+
+    it('says a person’s attached coding agent with its sponsor', async () => {
+      const attached = messageAuthorOf({
+        kind: 'agent',
+        uid: '01JCLAUDECODE0000000000000',
+        name: 'Claude Code',
+        handle: null,
+        emoji: '',
+        session: '01JCLAUDECODE0000000000000:01JPLACE000000000000000000',
+        runs_as: { kind: 'user', handle: 'ann' },
+        client: 'claude-code',
+        sponsor: { uid: 'ann-uid', name: 'Ann' },
+      })!;
+      const { container, root } = await render([
+        message({ id: 'm1', content: 'Tests pass.', author: attached }),
+      ]);
+      const name = container.querySelector('[data-message-author]');
+      expect(name?.getAttribute('aria-label')).toBe(
+        'Claude Code (agent), with Ann, runs as @ann',
+      );
+      expect(
+        container
+          .querySelector('[data-message-author-sponsor]')
+          ?.getAttribute('data-message-author-sponsor'),
+      ).toBe('ann-uid');
+      expect(name?.textContent).toContain('with Ann');
+      await act(async () => root.unmount());
+    });
   });
 });

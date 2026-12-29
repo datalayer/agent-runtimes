@@ -19,6 +19,12 @@
  * the header, draws nothing. A session is shared with nobody until its
  * person or the agent's owner shares it: then the stack is its person alone.
  *
+ * Agents take part too: one a person mentioned is in the stack once it is at
+ * work on the mention (bright, "working") or has answered in the session
+ * (dimmed), each known as "Researcher (agent)". The host may say how to open
+ * an agent's own session (`openAgentSession`): each agent's message then
+ * links to the session its answer came from.
+ *
  * @module chat/base/SessionCollaborators
  */
 
@@ -34,6 +40,9 @@ import {
   collaboratorColor,
   type Collaborator,
 } from '@datalayer/primer-addons';
+import { agentSaidBy, runsAsSaid } from '../../portable/authors';
+import { isWorkingAgent } from '../presence/agentWorking';
+import type { MessageAuthor } from '../../types/messages';
 import {
   channelSaid,
   presentNameOf,
@@ -61,6 +70,22 @@ export type ChatSessionHeader = {
   loading?: boolean;
   /** What the host offers on the session, after the stack: its *Share*. */
   actions?: ReactNode;
+  /**
+   * Opens an agent's own session (`<AGENT>:<SESSION>`), the one an answer
+   * posted here came from; unsaid, an agent's message names no link.
+   */
+  openAgentSession?: (address: string) => void;
+};
+
+/**
+ * An agent taking part in the session: at work on a mention now, or an
+ * author of a message in it.
+ */
+export type SessionAgent = {
+  /** As it signs its messages: an `agent` author. */
+  author: MessageAuthor;
+  /** At work on a mention now. */
+  working: boolean;
 };
 
 const ChatSessionHeaderContext = createContext<ChatSessionHeader | null>(null);
@@ -91,14 +116,24 @@ export function useChatSessionHeader(
     : null;
 }
 
+/** How the host opens an agent's session, whatever thread a chat shows; `null` when it says none. */
+export function useAgentSessionOpener(): ((address: string) => void) | null {
+  return useContext(ChatSessionHeaderContext)?.openAgentSession ?? null;
+}
+
 /** Where somebody present is connected from, in words. */
 const whereSaid = (person: PresentPerson): string =>
   person.channels.map(channelSaid).join(', ');
 
-/** The stack's collaborators: the members, each present or not, then whoever is present and no member by name. */
+/**
+ * The stack's collaborators: the members, each present or not, then whoever
+ * is present and no member by name, then the agents taking part (bright
+ * while one works).
+ */
 export function sessionCollaboratorsOf(
   members: readonly SessionMember[],
   present: readonly PresentPerson[],
+  agents: readonly SessionAgent[] = [],
 ): Collaborator[] {
   const here = new Map(present.map(person => [person.uid, person]));
   const named = new Set<string>();
@@ -117,7 +152,10 @@ export function sessionCollaboratorsOf(
     };
   });
   const others = present
-    .filter(person => !named.has(`user:${person.uid}`))
+    // An agent at work is drawn as one, from `agents`.
+    .filter(
+      person => !named.has(`user:${person.uid}`) && !isWorkingAgent(person),
+    )
     .map(person => ({
       id: `user:${person.uid}`,
       name: person.name || presentNameOf(person),
@@ -125,22 +163,34 @@ export function sessionCollaboratorsOf(
       focused: true,
       detail: ['here', whereSaid(person)].filter(Boolean).join(' · '),
     }));
-  return [...listed, ...others];
+  const taking = agents.map(({ author, working }) => ({
+    id: `agent:${author.uid}`,
+    name: agentSaidBy(author),
+    color: collaboratorColor(author.uid),
+    focused: working,
+    detail: [working ? 'working' : 'answered here', runsAsSaid(author.runs_as)]
+      .filter(Boolean)
+      .join(' · '),
+  }));
+  return [...listed, ...others, ...taking];
 }
 
 /** Who a session is for, as an avatar stack: present ones bright, the others dimmed. */
 export function SessionCollaborators({
   members,
   present,
+  agents,
   loading = false,
 }: {
   members: readonly SessionMember[];
   present: readonly PresentPerson[];
+  /** The agents taking part: working, or authors of a message in it. */
+  agents?: readonly SessionAgent[];
   loading?: boolean;
 }): JSX.Element | null {
   const collaborators = useMemo(
-    () => sessionCollaboratorsOf(members, present),
-    [members, present],
+    () => sessionCollaboratorsOf(members, present, agents),
+    [members, present, agents],
   );
   return (
     <span data-session-collaborators={collaborators.length}>
