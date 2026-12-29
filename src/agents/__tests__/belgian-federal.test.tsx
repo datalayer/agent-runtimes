@@ -56,19 +56,19 @@ function stubIam() {
             uid: 'org-empty',
             handle_s: 'atelier',
             name_t: 'Atelier',
-            members: [{ uid: ME, roles_ss: ['organization_owner'] }],
+            members: [{ user_uid: ME, roles_ss: ['organization_owner'] }],
           },
           {
             uid: 'org-valid',
             handle_s: 'acme',
             name_t: 'Acme SA',
-            members: [{ uid: ME, roles_ss: ['organization_member'] }],
+            members: [{ user_uid: ME, roles_ss: ['organization_member'] }],
           },
           {
             uid: 'org-wrong',
             handle_s: 'typo',
             name_t: 'Typo BV',
-            members: [{ uid: ME, roles_ss: ['organization_owner'] }],
+            members: [{ user_uid: ME, roles_ss: ['organization_owner'] }],
           },
           {
             uid: 'org-locked',
@@ -204,7 +204,7 @@ describe('the frontend tools', () => {
                   uid: 'org-empty',
                   handle_s: 'atelier',
                   name_t: 'Atelier',
-                  members: [{ uid: ME, roles_ss: ['organization_owner'] }],
+                  members: [{ user_uid: ME, roles_ss: ['organization_owner'] }],
                 },
               ],
             })
