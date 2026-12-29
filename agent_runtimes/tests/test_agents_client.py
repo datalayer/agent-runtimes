@@ -11,6 +11,7 @@ list` prints uid, name, phase, engine and who each is billed to.
 
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 from typing import Any, Dict, List
 
@@ -230,31 +231,96 @@ def test_agent_list_prints_uid_name_phase_engine_and_who_it_runs_for(
         " UID      ",
         " Name    ",
         " Phase ",
+        " Access ",
         " Engine    ",
         " Runs for    ",
         " Address ",
         " Shared with ",
     ]
-    assert "| 01KAGENT | Crawler | draft | datalayer | eric (user) |" in result.stdout
+    assert (
+        "| 01KAGENT | Crawler | draft | owner  | datalayer | eric (user) |"
+        in result.stdout
+    )
     assert lines[2].rstrip(" |").endswith("private")
     as_json = _invoke("--json")
     assert '"billed_to": "eric (user)"' in as_json.stdout and fake.asked[-1] is None
 
 
-def test_agent_ls_lists_only_your_own(lister: Any) -> None:
-    shared = {**AGENT, "uid": "01KSHARED", "name": "Shared", "access": "view"}
-    demo = {
-        **AGENT,
-        "uid": "01KDEMO",
-        "name": "Accountant demo",
-        "access": "view",
+def _visitor(uid: str, name: str, access: str, public: bool = False) -> Dict[str, Any]:
+    """An agent as somebody it is shared with, or a public agent's visitor, sees it."""
+    return {
+        "uid": uid,
+        "name": name,
+        "phase": "running",
+        "access": access,
+        "owner_handle": "jo",
         "always_on": True,
+        "launch": {"billing_entity": {}, "engine": {"name": "datalayer"}, "mounts": {}},
+        "sharing": {"public": public},
     }
-    lister(_Lister([AGENT, shared, demo]))
+
+
+def test_agent_ls_lists_your_own_and_those_shared_with_you_in_one_table(
+    lister: Any,
+) -> None:
+    executes = _visitor("01KSHARED", "Pharmacy books", "execute")
+    views = _visitor("01KVIEWS", "Reports", "view")
+    updates = {
+        **AGENT,
+        "uid": "01KUPDATES",
+        "name": "Desk",
+        "access": "update",
+        "owner_handle": "jo",
+        "sharing": {"public": False, "access": {"update": {"userUids": ["01KME"]}}},
+    }
+    demo = _visitor("01KDEMO", "Accountant demo", "execute", public=True)
+    fake = lister(_Lister([AGENT, executes, views, updates, demo]))
     result = _invoke()
     assert result.exit_code == 0, result.output
-    assert "01KAGENT" in result.stdout
-    assert "01KSHARED" not in result.stdout and "01KDEMO" not in result.stdout
+    assert fake.asked == [None]
+    lines = result.stdout.splitlines()
+    assert [line.split("|")[1].strip() for line in lines[2:]] == [
+        "01KAGENT",
+        "01KSHARED",
+        "01KVIEWS",
+        "01KUPDATES",
+    ]
+    access = [line.split("|")[4].strip() for line in lines[2:]]
+    assert access == [
+        "owner",
+        "shared by @jo (execute)",
+        "shared by @jo (view)",
+        "shared by @jo (update)",
+    ]
+    # Whom it is shared with to talk to sees no sharing lists: nothing said, not "private".
+    assert lines[3].split("|")[-2].strip() == ""
+    assert lines[5].split("|")[-2].strip() == "user 01KME (update)"
+    assert "01KDEMO" not in result.stdout
+    as_json = json.loads(_invoke("--json").stdout)
+    assert [(r["uid"], r["access"], r["owner_handle"]) for r in as_json["agents"]][
+        1
+    ] == ("01KSHARED", "execute", "jo")
+
+
+def test_agent_ls_keeps_a_phase_for_those_shared_too(lister: Any) -> None:
+    fake = lister(_Lister([_visitor("01KSHARED", "Pharmacy books", "execute")]))
+    result = _invoke("--phase", "running")
+    assert result.exit_code == 0, result.output
+    assert fake.asked == ["running"]
+    assert "| 01KSHARED | Pharmacy books | running | shared by @jo (execute) |" in (
+        result.stdout
+    )
+
+
+def test_only_your_own_are_removed_and_a_demo_is_never_shared_with_you() -> None:
+    from agent_runtimes.commands.agent_list import is_shared_with_you, own_agents
+
+    executes = _visitor("01KSHARED", "Pharmacy books", "execute")
+    demo = _visitor("01KDEMO", "Accountant demo", "execute", public=True)
+    assert own_agents([AGENT, executes, demo]) == [AGENT]
+    assert is_shared_with_you(executes) and not is_shared_with_you(demo)
+    assert is_shared_with_you(_visitor("01KV", "Public, viewed", "view", public=True))
+    assert not is_shared_with_you({**executes, "access": ""})
 
 
 def test_agent_ls_is_ls_not_list() -> None:
@@ -266,7 +332,13 @@ def test_agent_ls_is_ls_not_list() -> None:
 
 def test_agent_list_refusals_are_sentences(lister: Any) -> None:
     lister(_Lister([]))
-    assert _invoke("--phase", "draft").stdout.strip() == "No agent of yours is draft."
+    assert (
+        _invoke("--phase", "draft").stdout.strip()
+        == "No agent of yours or shared with you is draft."
+    )
+    assert (
+        _invoke().stdout.strip() == "No agent of yours or shared with you on Datalayer."
+    )
     wrong = _invoke("--phase", "kept")
     assert wrong.exit_code == 1 and "draft, running, paused, failed" in wrong.output
     assert _invoke("--phase", "stopped").exit_code == 1

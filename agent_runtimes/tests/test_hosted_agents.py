@@ -612,6 +612,37 @@ def test_a_sharing_is_refused_in_a_sentence(platform: Hosted, tmp_path: Path) ->
     assert json.dumps(platform.objects[uid]["sharing"]) == before
 
 
+def test_an_agent_shared_with_me_is_listed_and_got_but_not_shared_on(
+    platform: Hosted,
+) -> None:
+    uid = new_ulid()
+    platform.keep(uid, "Pharmacy books", {"spec": {}})
+    # As the Operator answers it to whom it is shared with to talk to: no lists, no billing.
+    platform.objects[uid].update(
+        access="execute",
+        owner_handle="jo",
+        phase="running",
+        launch={"billing_entity": {}, "engine": {"name": "datalayer"}, "mounts": {}},
+        sharing={"public": False},
+    )
+    listed = _cli("ls")
+    assert listed.exit_code == 0, listed.output
+    assert f"| {uid} | Pharmacy books | running | shared by @jo (execute) |" in (
+        listed.stdout
+    )
+    got = _cli("get", uid)
+    assert got.exit_code == 0, got.output
+    assert "Access:      shared by @jo (execute)" in got.stdout
+    assert "Shared with" not in got.stdout and "Deployed" not in got.stdout
+    refused = _cli("share", uid, "--team", "finance")
+    assert refused.exit_code == 1
+    assert (
+        "Pharmacy books is shared with you by @jo: only its owner says who it is shared with."
+        in refused.output
+    )
+    assert platform.objects[uid]["sharing"] == {"public": False}
+
+
 # --- asking it at its address ---------------------------------------------------------
 
 

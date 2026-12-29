@@ -4,19 +4,24 @@
 """Your agents on Datalayer: `agent ls`, `agent get`, `agent share`, `agent limits`.
 
 Reads ``GET /api/runtimes/v1/agents`` (`AgentClient.list_agents`), the
-Operator's `Agent` objects, and keeps yours (the Operator says `access:
-owner`): never an agent shared with you, nor another account's public one
-such as the Operator's always-on demos (the user, 5 December 2026). Each with its
-uid, name, phase (draft, starting, running, pausing, paused, resuming,
-failed), where it runs, who it runs for (and is billed to), its address when it
-is deployed and who it is shared with, and, under its row, the
+Operator's `Agent` objects, and keeps, in one table, yours (the Operator says
+`access: owner`) and those shared with you (`update`, `execute` or `view`:
+you, a team or an organization of yours named in its sharing, or the team it
+runs for): never another account's public one, such as the Operator's
+always-on demos (`execute` on a public agent; one also shared with you at
+`execute` is not told apart from it, and is left out too). Each with its uid,
+name, phase (draft, starting, running, pausing, paused, resuming, failed), your
+access (owner, or shared by its owner's handle and at which level, read from
+the list itself: no request more), where it runs, who it runs for (and is
+billed to), its address when it is deployed and who it is shared with, those
+its owner lets you see, and, under its row, the
 Operator's reason when it gives one: why an agent is paused with no runtime
 (its runtime ended without a pause, its conversation not kept) or why it
 failed. ``--phase`` lists one phase only (draft, running, paused, failed). A refusal is a sentence on
 standard error and the command exits 1.
 
-`agent get AGENT` says one agent whole, and `agent share AGENT` who may reach
-it, read or changed by its owner. ``AGENT`` is its uid, the slug it is deployed
+`agent get AGENT` says one agent, yours or shared with you (by its uid), and
+`agent share AGENT` who may reach it, read or changed by its owner alone. ``AGENT`` is its uid, the slug it is deployed
 at, or its address (``https://<slug>.agent.datalayer.ai``). Who it runs for and
 who it is shared with are the Operator's object's; its address, always on and
 its spend limit are its deployment's, kept by ai-agents
@@ -70,6 +75,10 @@ def page_of(uid: str) -> str:
     return f"{base}/agents/my/{uid}/run"
 
 
+#: What the Operator says a caller who is not its owner may do with an agent shared with them.
+SHARED_ACCESSES = ("update", "execute", "view")
+
+
 def billed_to(agent: Mapping[str, Any]) -> str:
     """Who an agent runs for and is billed to, in words: its handle (or uid) and the kind of account."""
     entity = (agent.get("launch") or {}).get("billing_entity") or {}
@@ -87,6 +96,9 @@ def row_of(
     launch = agent.get("launch") or {}
     sharing = agent.get("sharing") or {}
     slug = str((deployment or {}).get("slug") or "")
+    access = str(agent.get("access") or "")
+    # Whom it is shared with to talk to or view sees no sharing lists: nothing to say then.
+    seen = "access" in sharing or access in ("", "owner")
     return {
         "uid": str(agent.get("uid") or ""),
         "name": str(agent.get("name") or ""),
@@ -95,10 +107,13 @@ def row_of(
         "billed_to": billed_to(agent),
         "runs_for": dict(launch.get("billing_entity") or {}),
         "always_on": bool(agent.get("always_on")),
-        "access": str(agent.get("access") or ""),
+        "access": access,
+        "owner_handle": str(agent.get("owner_handle") or ""),
         "slug": slug,
         "address": _address(slug, bool((deployment or {}).get("addresses"))),
-        "shared_with": sharing_says(sharing, people),
+        "shared_with": sharing_says(sharing, people)
+        if seen
+        else ("everyone" if sharing.get("public") is True else ""),
         "sharing": dict(sharing),
         "reason": str(agent.get("reason") or ""),
     }
@@ -136,6 +151,39 @@ def own_agents(agents: list[Dict[str, Any]]) -> list[Dict[str, Any]]:
     return [agent for agent in agents if agent.get("access") == "owner"]
 
 
+def is_shared_with_you(agent: Mapping[str, Any]) -> bool:
+    """Whether the caller reaches an agent they do not own because it is shared with them.
+
+    `update` and `view` are given by a sharing alone; `execute` by a sharing,
+    the team it runs for, or its being public: an `execute` on a public agent
+    is another account's public one (a demo), never listed.
+    """
+    access = agent.get("access")
+    if access not in SHARED_ACCESSES:
+        return False
+    return not (
+        access == "execute" and (agent.get("sharing") or {}).get("public") is True
+    )
+
+
+def listed_agents(agents: list[Dict[str, Any]]) -> list[Dict[str, Any]]:
+    """The agents `agent ls` lists: the caller's own, then those shared with them, as the Operator orders them."""
+    return [
+        agent
+        for agent in agents
+        if agent.get("access") == "owner" or is_shared_with_you(agent)
+    ]
+
+
+def access_says(row: Mapping[str, Any]) -> str:
+    """The caller's access, in words: ``owner``, or ``shared by @jo (execute)``."""
+    access = str(row.get("access") or "")
+    if access in ("", "owner"):
+        return access
+    handle = str(row.get("owner_handle") or "")
+    return f"shared by @{handle} ({access})" if handle else f"shared ({access})"
+
+
 def print_rows(rows: list[Dict[str, Any]]) -> None:
     """The agents as a table; each UID opens the agent's page, where a terminal draws links.
 
@@ -144,9 +192,22 @@ def print_rows(rows: list[Dict[str, Any]]) -> None:
     """
     from rich.text import Text
 
-    names = ("UID", "Name", "Phase", "Engine", "Runs for", "Address", "Shared with")
+    names = (
+        "UID",
+        "Name",
+        "Phase",
+        "Access",
+        "Engine",
+        "Runs for",
+        "Address",
+        "Shared with",
+    )
     keys = ("uid", "name", "phase", "engine", "billed_to", "address", "shared_with")
-    cells = [tuple(str(row[key]) for key in keys) for row in rows]
+    cells = [
+        (*(str(row[key]) for key in keys[:3]), access_says(row))
+        + tuple(str(row[key]) for key in keys[3:])
+        for row in rows
+    ]
     header, rule, *lines = _markdown_table(names, cells)
     console.print(header, markup=False, highlight=False)
     console.print(rule, markup=False, highlight=False)
@@ -170,9 +231,11 @@ def list_agents_command(
     iam_url: Optional[str] = _IAM_URL,
     runtimes_url: Optional[str] = _RUNTIMES_URL,
 ) -> None:
-    """Your agents on Datalayer: uid, name, phase, engine, who each runs for, its address, who it is shared with.
+    """Your agents and those shared with you: uid, name, phase, your access, engine, who each runs for, its address, who it is shared with.
 
-    Yours only: not those shared with you, nor the demos. Who one runs for is
+    One table, yours first: the access is owner, or shared by its owner and at
+    which level (update, execute or view). Other accounts' public agents, the
+    demos among them, are not listed. Who one runs for is
     billed for it, and its policies apply. The phase is the
     Operator's: draft (never launched), starting, running, pausing, paused,
     resuming or failed. Every stop is a pause: a paused agent resumes its
@@ -190,20 +253,20 @@ def list_agents_command(
     except AgentRefusedError as refused:
         _refuse(f"Your agents could not be listed: {refused.reason}")
         return
-    mine = own_agents(agents)
-    deployed, people = _where_and_who(client, mine) if mine else ({}, None)
+    listed = listed_agents(agents)
+    deployed, people = _where_and_who(client, listed) if listed else ({}, None)
     rows = [
         row_of(agent, deployed.get(str(agent.get("uid") or "")), people)
-        for agent in mine
+        for agent in listed
     ]
     if as_json:
         _print_json({"agents": rows})
         return
     if not rows:
         console.print(
-            f"No agent of yours is {said}."
+            f"No agent of yours or shared with you is {said}."
             if said
-            else "No agent of yours on Datalayer.",
+            else "No agent of yours or shared with you on Datalayer.",
             markup=False,
         )
         return
@@ -399,7 +462,8 @@ def _found(hosted: Any, agent: str) -> Tuple[Dict[str, Any], Optional[Dict[str, 
         deployment = next((d for d in records if d.get("slug") == slug), None)
         if deployment is None:
             raise HostedRefused(
-                f"None of your agents is deployed at “{said}”: `agent ls` lists them."
+                f"None of your agents is deployed at “{said}”: `agent ls` lists them,"
+                " and names one shared with you by its uid."
             )
         uid = str(deployment.get("agent_uid") or "")
     return dict(hosted.app(uid).view), deployment
@@ -414,7 +478,10 @@ def get_agent_command(
     iam_url: Optional[str] = _IAM_URL,
     runtimes_url: Optional[str] = _RUNTIMES_URL,
 ) -> None:
-    """Show one agent: who it runs for, its addresses, who it is shared with."""
+    """Show one agent, yours or shared with you: your access, who it runs for, its addresses, who it is shared with.
+
+    One shared with you is named by its uid, and shows what its owner lets you see.
+    """
     import httpx
 
     from agent_runtimes.agents.deployments import DeployRefused
@@ -444,10 +511,14 @@ def get_agent_command(
     lines = [
         ("Agent", f"{row['name']} ({row['uid']})"),
         ("Phase", row["phase"] + (f": {row['reason']}" if row["reason"] else "")),
+        ("Access", access_says(row)),
         ("Runs for", entity_says(row["runs_for"])),
         ("Shared with", row["shared_with"]),
     ]
-    if deployment:
+    if row["access"] not in ("", "owner"):
+        # Its deployment is its owner's: what it does not show is left out, not said empty.
+        lines = [(label, value) for label, value in lines if value]
+    elif deployment:
         lines += [
             ("Deployed", f"version {row['version']}, {row['state']}"),
             (
@@ -525,6 +596,13 @@ def share_command(
         client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
         hosted = _hosted_by(client)
         view, deployment = _found(hosted, agent)
+        if str(view.get("access") or "") not in ("", "owner"):
+            owner = str(view.get("owner_handle") or "")
+            raise HostedRefused(
+                f"{view.get('name')} is shared with you"
+                + (f" by @{owner}" if owner else "")
+                + ": only its owner says who it is shared with."
+            )
         if deployment is None:
             raise HostedRefused(
                 f"{view.get('name')} is at no address yet: `agent specs deploy {view.get('uid')} "

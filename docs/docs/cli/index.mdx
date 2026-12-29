@@ -143,7 +143,7 @@ Credits: 12,808.98 left.
      + New agent
 ```
 
-- **An agent's line**: your own agents, running first, then paused, drafts and failed ones — the ones the Studio's agents page lists (`agent ls` lists the same). The line says its state and where it runs; it is a heading, never picked: the arrow keys pass over it.
+- **An agent's line**: your own agents, running first, then paused, drafts and failed ones — the ones the Studio's agents page lists (`agent ls` lists them, and those shared with you). The line says its state and where it runs; it is a heading, never picked: the arrow keys pass over it.
 - **Its sessions**: under each agent, its open and paused sessions, the most recently active first, each with its state and how old it is. A collaborator's session with one of your published agents is listed too, greyed and never picked, with whose it is: read it on the web at [Your sessions](https://datalayer.ai/agent-server/sessions). An agent with more than five lists its four newest, then a line saying how many are not shown (`… 9 more sessions: all of them in the sessions picker`): picked, it opens every session in the sessions picker, as `agent --resume` alone does.
 - **New session**: the last line under an agent starts a new session with it. Under a paused agent it says that it resumes the agent first. Where a terminal cannot start one (a draft, a failed agent, one changing state), the line says why instead, greyed.
 - **An agent shared with you**: your sessions with an agent that is not yours hang under its name, marked *shared with you*.
@@ -633,8 +633,14 @@ Each answers who the agent is shared with, and nobody else.
 
 ### List and show agents
 
-`agent ls` lists your agents: who each runs for, its address and who it is
-shared with. `agent get` shows one, by its uid, its slug or its address.
+`agent ls` lists your agents and the agents shared with you, in one table,
+yours first: your access to each (*owner*, or *shared by @owner* and at which
+level: `update`, `execute` or `view`), who it runs for, its address and who it
+is shared with. Of an agent shared with you, it says what its owner lets you
+see: talking to it or viewing it, you see neither who it runs for nor whom else
+it is shared with. Other accounts' public agents, the demos among them, are not
+listed. `agent get` shows one, by its uid, its slug or its address; one shared
+with you, by its uid.
 
 ```bash
 agent ls
@@ -658,7 +664,9 @@ $ agent limits
 ### Share an agent
 
 An agent is private until it is shared. `agent share` shares it with a team, an
-organization or a person, or says who it is shared with.
+organization or a person, or says who it is shared with. Its owner alone does:
+on an agent shared with you, it is refused (`Books is shared with you by @ana:
+only its owner says who it is shared with.`).
 
 ```bash
 agent share books-finance --team finance              # its members may use it
@@ -1976,8 +1984,8 @@ The CLI includes server/control commands plus runtime-management command groups.
 | `apps` | Agents: `init`, `build`, `eject`, `validate`, `run`, `deploy`, `pull`, `push`, `threads`, `feedback` (see above) |
 | `scenes` | Scenes: `ls` the catalogue, `rehearse` a scene (see above) |
 | `specs` | Agent specs: `create`, `test` and `deploy` an agent (see [Make, test, deploy](#make-test-deploy-an-agent-that-writes)); `ls` the catalogue, the enabled first, `search` it for every word given, or show and set your `default` (see above) |
-| `ls` | Your agents on Datalayer (yours only, never those shared with you nor the demos): uid (a link to its run page), name, phase (`draft`, `starting`, `running`, `pausing`, `paused`, `resuming`, `failed`), engine, who it runs for, its address and who it is shared with. An agent has no Stopped phase: every stop is a pause, and a paused agent resumes its runtime, or is launched again when it has none. Under an agent paused with no runtime, or failed, the Operator's reason (`Its runtime ended (expired) without a pause: its conversation could not be kept.`). `--phase draft\|running\|paused\|failed` lists one: `running` holds starting and resuming, `paused` holds pausing. `--json` gives each with its `reason` |
-| `get` | One agent of yours, by its uid, its slug or its address (see [List and show agents](#list-and-show-agents)) |
+| `ls` | Your agents and those shared with you, in one table (never other accounts' public agents, such as the demos): uid (a link to its run page), name, phase (`draft`, `starting`, `running`, `pausing`, `paused`, `resuming`, `failed`), your access (`owner`, or `shared by @owner (execute)`), engine, who it runs for, its address and who it is shared with. An agent has no Stopped phase: every stop is a pause, and a paused agent resumes its runtime, or is launched again when it has none. Under an agent paused with no runtime, or failed, the Operator's reason (`Its runtime ended (expired) without a pause: its conversation could not be kept.`). `--phase draft\|running\|paused\|failed` lists one: `running` holds starting and resuming, `paused` holds pausing. `--json` gives each with its `reason` |
+| `get` | One agent of yours, by its uid, its slug or its address, or one shared with you, by its uid (see [List and show agents](#list-and-show-agents)) |
 | `share` | Share an agent with a team, an organization or a person, or say who it is shared with (see [Share an agent](#share-an-agent)) |
 | `ask` | Ask an agent one question at its address, as yourself (see [Ask an agent at its address](#ask-an-agent-at-its-address)) |
 | `runtimes` | Agent runtimes: `ls`, `create`, `get`, `say`, `pause`, `resume`, `rm`, `update`, `inspect`, `health` |
