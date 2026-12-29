@@ -15,7 +15,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from typing import Any, AsyncIterator, Dict, Iterator, List, Optional, Tuple
+from typing import Any, AsyncIterator, Dict, Iterator, List, Optional, Tuple, cast
 
 import pytest
 from fastapi.testclient import TestClient
@@ -25,7 +25,7 @@ from reactor.ui import MetaOp
 from agent_runtimes.agents import sessions as held_sessions
 from agent_runtimes.context.identities import set_request_user_jwt
 from agent_runtimes.nexus import relay
-from agent_runtimes.nexus.contract import AgentWorking, Mentionable
+from agent_runtimes.nexus.contract import AgentAuthor, AgentWorking, Mentionable
 from agent_runtimes.sessions import agent_uid_of
 from agent_runtimes.sessions.authors import author_said
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
@@ -390,19 +390,36 @@ def test_only_an_attached_agents_name_is_told_not_run(
     from agent_runtimes.sessions import attached
 
     told: List[str] = []
-    monkeypatch.setattr(relay, "_tell_refused", lambda live, caller, said: told.append(said))
+    monkeypatch.setattr(
+        relay, "_tell_refused", lambda live, caller, said: told.append(said)
+    )
     live = _Live("Nexus Pydantic")
     known: List[Mentionable] = [
-        {"agent_uid": "01A", "name": "Researcher", "mention": "@researcher", "emoji": "",
-         "runs_as": {"kind": "user", "handle": "eric"}, "same_account": False, "reach": "runtime"}  # type: ignore[typeddict-item]
+        {
+            "agent_uid": "01A",
+            "name": "Researcher",
+            "mention": "@researcher",
+            "emoji": "",
+            "runs_as": {"kind": "user", "handle": "eric"},
+            "same_account": False,
+            "reach": "runtime",
+        }
     ]
     relay._refuse_unknown(
         live, "@nexus-pydantic @pydantic @team @ana @researcher look", known, None
     )
     assert told == []
-    gone = attached._Attached(  # type: ignore[arg-type]
-        author={"uid": "01B", "name": "Nexus Claude", "emoji": "",
-                "runs_as": {"kind": "user", "handle": "eric"}},
+    gone = attached._Attached(
+        # Only what the relay reads of an attached agent's author.
+        author=cast(
+            AgentAuthor,
+            {
+                "uid": "01B",
+                "name": "Nexus Claude",
+                "emoji": "",
+                "runs_as": {"kind": "user", "handle": "eric"},
+            },
+        ),
         expires_at=0.0,
     )
     attached.LEDGER[live.uid] = {"01B": gone}
