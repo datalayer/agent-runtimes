@@ -30,6 +30,8 @@
 
 import {
   createContext,
+  lazy,
+  Suspense,
   useContext,
   useMemo,
   type JSX,
@@ -49,13 +51,22 @@ import {
 import { isWorkingAgent } from '../presence/agentWorking';
 import type { MessageAuthor } from '../../types/messages';
 import type { SessionInfo } from '../../portable/sessionInfo';
-import { SessionInfoButton } from './SessionInfo';
 import { SessionNameEditor } from './SessionNameEditor';
 import {
   channelSaid,
   presentNameOf,
   type PresentPerson,
 } from '../../portable/sessionPresence';
+
+/**
+ * The (i) of the title bar and its panel, loaded when the bar first draws it:
+ * apart from what the conversation draws at once (the embed's initial load).
+ */
+const SessionInfoButton = lazy(() =>
+  import('./SessionInfo').then(module => ({
+    default: module.SessionInfoButton,
+  })),
+);
 
 /** Who a session is for: its person, or a principal it is shared with. */
 export type SessionMember = {
@@ -295,12 +306,14 @@ export function SessionHeaderBar({
         loading={header.loading}
       />
       {header.address && header.loadInfo ? (
-        <SessionInfoButton
-          address={header.address}
-          load={header.loadInfo}
-          present={present}
-          agents={agents}
-        />
+        <Suspense fallback={null}>
+          <SessionInfoButton
+            address={header.address}
+            load={header.loadInfo}
+            present={present}
+            agents={agents}
+          />
+        </Suspense>
       ) : null}
     </span>
   );
