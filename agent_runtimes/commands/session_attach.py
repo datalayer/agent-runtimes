@@ -16,7 +16,8 @@ session as an Agent of its sponsor, *Ann's Claude Code*, by invite:
   session's socket (`nexus.attach`). Nothing but MCP is written on its
   standard output.
   With ``--drive codex`` it serves no MCP: it runs ``codex exec`` for each
-  mention in the sponsor's folder and posts Codex's answer (`nexus.drive`).
+  mention in the sponsor's folder, resuming the session's Codex
+  conversation, and posts Codex's answer (`nexus.drive`).
 - ``agent sessions wait`` hands the next mention to a hook, from the bridge
   running on this machine: ``--hook`` wakes Claude Code (``asyncRewake``,
   exit 2), ``--context`` adds the mentions held to Codex's next prompt.
@@ -269,7 +270,8 @@ def attach(
 
     --drive codex serves no MCP: for each mention it runs `codex exec` in
     --cwd (read-only unless --codex-sandbox workspace-write), one at a time,
-    and posts Codex's last message as the answer; a run still going at the
+    in one Codex conversation per session (`codex exec resume`, kept across
+    restarts), and posts Codex's last message as the answer; a run still going at the
     mention's deadline is stopped and says so. Codex gets no Datalayer token.
     """
     from agent_runtimes.commands.sessions import (

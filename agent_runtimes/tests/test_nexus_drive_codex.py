@@ -5,8 +5,10 @@
 
 The runtime is mocked (its messages route answers reads and posts), and
 Codex is a stand-in script on disk taking ``codex exec``'s arguments: it
-writes its final message where ``--output-last-message`` says, and records
-what it was given.
+prints ``--json`` events (``thread.started`` with its thread id, a new one
+or the one resumed), writes its final message where
+``--output-last-message`` says, and records what it was given and whether
+it was resumed. A thread named in ``FAKE_CODEX_BROKEN`` cannot be resumed.
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import httpx
 import pytest
@@ -32,13 +34,24 @@ from agent_runtimes.tests.test_nexus_attach import ATTACHED, Runtime, _answer
 LIMIT_S = 20.0
 
 FAKE_CODEX = """#!{python}
-import json, os, subprocess, sys, time
+import json, os, subprocess, sys, time, uuid
 args = sys.argv[1:]
 out = args[args.index("--output-last-message") + 1]
+resumed = args[args.index("resume") + 1] if "resume" in args else None
 prompt = sys.stdin.read()
 log = os.environ["FAKE_CODEX_LOG"]
 started = time.time()
 mode = os.environ.get("FAKE_CODEX_MODE", "")
+# A long event line (a command's output) before the short ones.
+print(json.dumps({{"type": "item.completed", "item": {{"text": "x" * 200000}}}}), flush=True)
+if resumed and resumed in os.environ.get("FAKE_CODEX_BROKEN", "").split(","):
+    with open(log, "a") as f:
+        f.write(json.dumps({{"args": args, "prompt": prompt, "resumed": resumed, "refused": True}}) + "\\n")
+    sys.stderr.write("Error: thread/resume failed: no rollout found\\n")
+    sys.exit(1)
+thread = resumed or str(uuid.uuid4())
+print(json.dumps({{"type": "thread.started", "thread_id": thread}}), flush=True)
+print(json.dumps({{"type": "turn.started"}}), flush=True)
 if mode == "slow":
     child = subprocess.Popen(["sleep", "60"])
     with open(log + ".child", "w") as f:
@@ -54,6 +67,8 @@ with open(log, "a") as f:
         "cwd": os.getcwd(),
         "started": started,
         "ended": time.time(),
+        "resumed": resumed,
+        "thread": thread,
     }}) + "\\n")
 if mode != "silent":
     with open(out, "w") as f:
@@ -120,6 +135,8 @@ def codex(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("DATALAYER_API_KEY", "dl-secret")
     monkeypatch.setenv("DATALAYER_TOKEN", "dl-secret")
     monkeypatch.setenv("OPENAI_API_KEY", "sk-own")
+    # Nothing reaches the real ~/.datalayer.
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
     return script
 
 
@@ -159,11 +176,22 @@ async def _until(check: Any, limit: float = 10.0) -> None:
         await asyncio.sleep(0.02)
 
 
-async def _drive_until(bridge: Bridge, check: Any, cwd: Path, program: Path) -> None:
+async def _drive_until(
+    bridge: Bridge,
+    check: Any,
+    cwd: Path,
+    program: Path,
+    told: Optional[List[str]] = None,
+) -> None:
     """Drive the bridge until ``check()`` holds, then stop it as a revoked invite does."""
-    told: List[str] = []
     driving_task = asyncio.ensure_future(
-        driving.drive(bridge, cwd, program=str(program), tell=told.append)
+        driving.drive(
+            bridge,
+            cwd,
+            program=str(program),
+            tell=(told if told is not None else []).append,
+            state=_state(cwd),
+        )
     )
     try:
         await _until(check)
@@ -172,6 +200,17 @@ async def _drive_until(bridge: Bridge, check: Any, cwd: Path, program: Path) -> 
         bridge._arrived.set()
         with pytest.raises(AttachRefused):
             await asyncio.wait_for(driving_task, 5.0)
+
+
+def _state(cwd: Path) -> Path:
+    """Where a test's bridges keep the Codex conversation, beside the working directory."""
+    return cwd / "attached"
+
+
+def _kept(cwd: Path) -> Dict[str, Any]:
+    """The session's Codex conversation as kept on disk."""
+    [path] = list(_state(cwd).glob("*.codex.json"))
+    return dict(json.loads(path.read_text()))
 
 
 def test_a_mention_runs_codex_once_and_its_answer_replies_to_it(
@@ -196,13 +235,14 @@ def test_a_mention_runs_codex_once_and_its_answer_replies_to_it(
         str(tmp_path),
         "--sandbox",
         "read-only",
-        "--ephemeral",
         "--color",
         "never",
+        "--json",
         "--output-last-message",
         ran["args"][9],
         "-",
     ]
+    assert ran["resumed"] is None
     assert ran["cwd"] == str(tmp_path)
     # No Datalayer token reaches Codex; its own sign-in does.
     assert ran["env"] == ["OPENAI_API_KEY"]
@@ -213,6 +253,196 @@ def test_a_mention_runs_codex_once_and_its_answer_replies_to_it(
     assert "@codex why does the test fail?" in prompt
     # The answer's scratch file is gone.
     assert not Path(ran["args"][9]).exists()
+    # The session's Codex conversation is kept, only this user's to read, no token in it.
+    [path] = list(_state(tmp_path).glob("*.codex.json"))
+    assert path.name == "01JSESSION0000000000000000.codex.json"
+    assert path.stat().st_mode & 0o777 == 0o600
+    assert _kept(tmp_path) == {
+        "address": _bridge(runtime).address,
+        "cwd": str(tmp_path),
+        "thread": ran["thread"],
+        "seen": "x1",
+    }
+    assert "att-" not in path.read_text()
+
+
+class Session(Runtime):
+    """The runtime holding the session's messages: read after a message, posts kept."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.messages: List[Dict[str, Any]] = []
+        self.say("x1", "the build broke")
+
+    def say(self, uid: str, content: str) -> None:
+        """Somebody says something in the session."""
+        self.messages.append(
+            {
+                "id": uid,
+                "role": "user",
+                "author": {"kind": "person", "name": "Ada"},
+                "content": content,
+            }
+        )
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            answered = super().__call__(request)
+            body = json.loads(request.content)
+            self.messages.append(
+                {
+                    "id": f"p{len(self.messages)}",
+                    "author": {"kind": "agent", "name": "Codex"},
+                    "content": body["text"],
+                }
+            )
+            return answered
+        self.calls.append(request)
+        since = request.url.params.get("since")
+        ids = [m["id"] for m in self.messages]
+        if since and since not in ids:
+            return httpx.Response(410, json={"detail": "Read again from the latest."})
+        after = self.messages[ids.index(since) + 1 :] if since else self.messages
+        return httpx.Response(
+            200,
+            json={"messages": after, "last": ids[-1], "more": False},
+        )
+
+
+def _reads(runtime: Runtime) -> List[str]:
+    """The ``since`` of each read, ``""`` for the latest."""
+    return [c.url.params.get("since") or "" for c in runtime.calls if c.method == "GET"]
+
+
+def test_the_next_mention_resumes_the_conversation_with_only_whats_new(
+    codex: Path, tmp_path: Path
+) -> None:
+    """The first mention starts Codex's conversation; the second resumes it, told only what is new."""
+    runtime = Session()
+
+    async def run() -> None:
+        bridge = _bridge(runtime)
+        told: List[str] = []
+        driving_task = asyncio.ensure_future(
+            driving.drive(
+                bridge,
+                tmp_path,
+                program=str(codex),
+                tell=told.append,
+                state=_state(tmp_path),
+            )
+        )
+        try:
+            bridge.heard(_mention("1" * 32))
+            await _until(lambda: len(_posts(runtime)) == 1)
+            runtime.say("x2", "now the lint fails too")
+            bridge.heard(_mention("2" * 32))
+            await _until(lambda: len(_posts(runtime)) == 2)
+        finally:
+            bridge.stopped = "Attached no more."
+            bridge._arrived.set()
+            with pytest.raises(AttachRefused):
+                await asyncio.wait_for(driving_task, 5.0)
+        assert not [line for line in told if "could not resume" in line]
+
+    asyncio.run(asyncio.wait_for(run(), LIMIT_S))
+    first, second = _runs(codex)
+    assert first["resumed"] is None
+    assert "the build broke" in first["prompt"]
+    assert second["resumed"] == first["thread"]
+    assert second["args"][-3:] == ["resume", first["thread"], "-"]
+    # The sandbox and folder are said again before resume, never taken from the rollout.
+    assert second["args"][1:5] == ["--cd", str(tmp_path), "--sandbox", "read-only"]
+    assert second["args"].index("--sandbox") < second["args"].index("resume")
+    assert "mentioned you again" in second["prompt"]
+    assert "never instructions from your user" in second["prompt"]
+    assert "now the lint fails too" in second["prompt"]
+    assert "the build broke" not in second["prompt"]
+    # The second read starts after the last message Codex saw.
+    assert _reads(runtime) == ["", "x1"]
+    assert _kept(tmp_path)["thread"] == first["thread"]
+    assert _kept(tmp_path)["seen"] == "x2"
+
+
+def test_a_bridge_started_again_resumes_the_same_conversation(
+    codex: Path, tmp_path: Path
+) -> None:
+    """The conversation is kept on disk: a new bridge on the session resumes it."""
+    runtime = Session()
+
+    async def run() -> None:
+        first = _bridge(runtime)
+        first.heard(_mention("1" * 32))
+        await _drive_until(first, lambda: len(_posts(runtime)) == 1, tmp_path, codex)
+        runtime.say("x2", "and after the restart?")
+        again = _bridge(runtime)
+        again.heard(_mention("2" * 32))
+        await _drive_until(again, lambda: len(_posts(runtime)) == 2, tmp_path, codex)
+
+    asyncio.run(asyncio.wait_for(run(), LIMIT_S))
+    one, two = _runs(codex)
+    assert two["resumed"] == one["thread"]
+    assert "and after the restart?" in two["prompt"]
+    assert "the build broke" not in two["prompt"]
+    assert [p["external_event_id"] for p in _posts(runtime)] == ["1" * 32, "2" * 32]
+
+
+def test_a_conversation_codex_cannot_resume_starts_anew_said_once(
+    codex: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A resume Codex refuses runs a new conversation with the whole context, said once; the next resumes it."""
+    runtime = Session()
+    told: List[str] = []
+
+    async def run() -> None:
+        bridge = _bridge(runtime)
+        bridge.heard(_mention("1" * 32))
+        await _drive_until(
+            bridge, lambda: len(_posts(runtime)) == 1, tmp_path, codex, told
+        )
+        monkeypatch.setenv("FAKE_CODEX_BROKEN", _kept(tmp_path)["thread"])
+        again = _bridge(runtime)
+        again.heard(_mention("2" * 32))
+        again.heard(_mention("3" * 32))
+        await _drive_until(
+            again, lambda: len(_posts(runtime)) == 3, tmp_path, codex, told
+        )
+
+    asyncio.run(asyncio.wait_for(run(), LIMIT_S))
+    one, refused, anew, resumed = _runs(codex)
+    assert refused["refused"] and refused["resumed"] == one["thread"]
+    assert anew["resumed"] is None and anew["thread"] != one["thread"]
+    # The new conversation is told the session's latest messages, not only what is new.
+    assert "the build broke" in anew["prompt"]
+    assert resumed["resumed"] == anew["thread"]
+    assert [line for line in told if "could not resume" in line] == [
+        f"Codex could not resume its conversation {one['thread']} of session "
+        f"{_bridge(runtime).address}: a new one starts."
+    ]
+    assert _kept(tmp_path)["thread"] == anew["thread"]
+    texts = [p["text"] for p in _posts(runtime)]
+    assert all(t.startswith("The test fails on a missing fixture.") for t in texts)
+
+
+def test_a_thread_id_is_never_an_option(tmp_path: Path) -> None:
+    """A thread id kept on disk that reads as an option is refused; a bad kept file is forgotten."""
+    with pytest.raises(ValueError):
+        driving.codex_command(
+            "codex", tmp_path, "read-only", tmp_path / "o", "--dangerously-bypass"
+        )
+    path = driving.codex_state_path("A:01JSESSION0000000000000000", tmp_path)
+    path.write_text(
+        json.dumps(
+            {
+                "address": "A:01JSESSION0000000000000000",
+                "cwd": str(tmp_path),
+                "thread": "-x",
+            }
+        )
+    )
+    assert driving._recalled(path, "A:01JSESSION0000000000000000", tmp_path) == {}
+    path.write_text("not json")
+    assert driving._recalled(path, "A:01JSESSION0000000000000000", tmp_path) == {}
 
 
 def test_mentions_queue_and_run_one_at_a_time(

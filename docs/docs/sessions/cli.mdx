@@ -324,11 +324,22 @@ Mention 3f2c… by Ada: Codex runs.
 Mention 3f2c…: answered.
 ```
 
-- For each mention it runs `codex exec --cd <folder> --sandbox read-only
-  --ephemeral --color never --output-last-message <file> -`, the prompt on
-  its standard input: the session's latest messages and the mention, both
-  quoted as what other people wrote, never your instructions. Codex's last
-  message is posted as the answer to the mention.
+- Codex keeps one conversation per session, so it remembers what it was
+  asked and answered before. The first mention runs `codex exec --cd
+  <folder> --sandbox read-only --color never --json --output-last-message
+  <file> -`; the next ones add `resume <thread id>` before the `-`. The
+  prompt is on its standard input: the session's messages and the mention,
+  both quoted as what other people wrote, never your instructions. The
+  first mention gives the session's latest messages; a resumed one only
+  those said since Codex last answered. Codex's last message is posted as
+  the answer to the mention.
+- The thread id and the last message Codex saw are kept in
+  `~/.datalayer/agent-runtimes/attached/<session>.codex.json`, readable
+  by you alone and holding no token: attach again with the same code and
+  Codex continues the same conversation. Its conversation itself is in
+  Codex's own history (`~/.codex`). If Codex cannot resume it (its history
+  removed, another folder), a new one starts with the session's latest
+  messages, and the terminal says so once.
 - One run at a time: the next mention waits until the one before is
   answered. Nothing runs while no mention comes.
 - A run still going 5 seconds before the mention's deadline (10 minutes) is
