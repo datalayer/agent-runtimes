@@ -3,7 +3,8 @@
 
 """`agent sessions end <address>`: one session ended on Datalayer, by its
 person or the agent's owner, through ai-agents (``POST …/sessions/{address}/end``);
-a refusal in ai-agents' sentence."""
+a refusal in ai-agents' sentence.
+"""
 
 from __future__ import annotations
 
@@ -25,10 +26,18 @@ ADDRESS = f"{AGENT}:{SESSION}"
 
 @pytest.fixture
 def ai_agents(monkeypatch: pytest.MonkeyPatch) -> Iterator[Dict[str, Any]]:
-    state: Dict[str, Any] = {"asked": [], "answer": (200, {"success": True, "address": ADDRESS, "state": "ended", "by": "person"})}
+    state: Dict[str, Any] = {
+        "asked": [],
+        "answer": (
+            200,
+            {"success": True, "address": ADDRESS, "state": "ended", "by": "person"},
+        ),
+    }
 
     def answer(request: httpx.Request) -> httpx.Response:
-        state["asked"].append((request.method, str(request.url), request.headers.get("authorization")))
+        state["asked"].append(
+            (request.method, str(request.url), request.headers.get("authorization"))
+        )
         status, body = state["answer"]
         return httpx.Response(status, json=body)
 
@@ -45,11 +54,18 @@ def test_its_person_ends_a_session(ai_agents: Dict[str, Any]) -> None:
     ended = runner.invoke(command.app, ["end", ADDRESS.lower(), "--yes"])
     assert ended.exit_code == 0, ended.output
     assert ai_agents["asked"] == [
-        ("POST", f"https://ai/api/ai-agents/v1/agents/sessions/{ADDRESS}/end", "Bearer the-token")
+        (
+            "POST",
+            f"https://ai/api/ai-agents/v1/agents/sessions/{ADDRESS}/end",
+            "Bearer the-token",
+        )
     ]
     assert f"Ended {ADDRESS}: its conversation is kept" in ended.stdout
     assert "its invites are revoked" in ended.stdout
-    ai_agents["answer"] = (200, {"success": True, "address": ADDRESS, "state": "ended", "by": "agent_owner"})
+    ai_agents["answer"] = (
+        200,
+        {"success": True, "address": ADDRESS, "state": "ended", "by": "agent_owner"},
+    )
     owner = runner.invoke(command.app, ["end", ADDRESS, "-y"])
     assert f"Ended {ADDRESS} as the agent's owner" in owner.stdout
 
@@ -68,9 +84,17 @@ def test_what_is_no_address_asks_nothing(ai_agents: Dict[str, Any]) -> None:
     assert ai_agents["asked"] == []
 
 
-def test_not_confirmed_ends_nothing(ai_agents: Dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+def test_not_confirmed_ends_nothing(
+    ai_agents: Dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
     asked: List[str] = []
-    monkeypatch.setattr(command, "_confirm", lambda question: asked.append(question) or False)
+
+    def confirm(question: str) -> bool:
+        """Note the question, and answer no."""
+        asked.append(question)
+        return False
+
+    monkeypatch.setattr(command, "_confirm", confirm)
     kept = runner.invoke(command.app, ["end", ADDRESS])
     assert kept.exit_code == 0 and "Not ended." in kept.stdout
     assert asked and ai_agents["asked"] == []
