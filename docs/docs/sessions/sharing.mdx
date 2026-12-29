@@ -373,8 +373,10 @@ connected to it; nobody else learns it exists.
 - **One session**: on the agent's page, open the session's menu in the pane
   beside the chat and choose **Share**. The dialog lists the agent's
   collaborators; choose *Not shared*, *Read* or *Read and write* for each.
-- **Every session of an agent** (its owner): the agent's Studio page,
-  **Govern**, then **Sharing**.
+- **Nothing is shared by default.** A session is shared only when its person
+  or the agent's owner shares it, one session at a time: there is no setting
+  that shares every session of an agent, and a session opened later is
+  shared with nobody until one of them shares it.
 - **Shared with you**: at the top of your sessions page, each with *Read* or
   *Read and write*. A session shared with you to read opens with its prompt
   switched off and one line saying why.
@@ -382,9 +384,8 @@ connected to it; nobody else learns it exists.
 ## For developers
 
 The platform keeps who each session is shared with and answers it at
-`GET|PUT /api/ai-agents/v1/agents/sessions/{address}/sharing` (one session)
-and `GET|PUT /api/ai-agents/v1/agents/{agentspec_uid}/sessions/sharing`
-(every session of an agent): `{ sharing: { access: { view, execute } },
+`GET|PUT /api/ai-agents/v1/agents/sessions/{address}/sharing`, one session
+at a time: `{ sharing: { access: { view, execute } },
 owners, collaborators, everyone }`. The runtime asks the platform for the
 caller's level at each request and enforces it on its own routes; see
 [a session shared with other people](./index.mdx#a-session-shared-with-other-people).
