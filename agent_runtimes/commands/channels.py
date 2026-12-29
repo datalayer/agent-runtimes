@@ -184,10 +184,13 @@ KINDS: Dict[str, Kind] = {one.name: one for one in (SLACK, DISCORD, WHATSAPP)}
 
 def agent_at(host: Mapping[str, Any], channel_id: str) -> str:
     """The one agent answering in a channel: the one bound to it, else the
-    installation's any-channel agent; ``""`` for none (turned off, or none shipped)."""
+    installation's any-channel agent; ``""`` for none (turned off, or none shipped).
+    """
     for rule in host.get("channels") or []:
         if rule.get("id") == channel_id:
-            return "" if rule.get("state") == "deny" else str(rule.get("deployment") or "")
+            return (
+                "" if rule.get("state") == "deny" else str(rule.get("deployment") or "")
+            )
     return str(host.get("anywhere") or "")
 
 
@@ -234,10 +237,13 @@ def delivery_said(host: Mapping[str, Any]) -> str:
     return "read from its outbox (no webhook registered)"
 
 
-def shipped(host: Mapping[str, Any], uid: str, *, channel: str = "", anywhere: bool = False) -> Dict[str, Any]:
+def shipped(
+    host: Mapping[str, Any], uid: str, *, channel: str = "", anywhere: bool = False
+) -> Dict[str, Any]:
     """The change that ships an agent to an installation (``PATCH``): added to
     those it answers as — what it names that was taken down left out — then
-    bound to one channel or answering in any channel."""
+    bound to one channel or answering in any channel.
+    """
     gone = set(host.get("missing") or [])
     deployments = [one for one in host.get("deployments") or [] if one not in gone]
     if uid not in deployments:
@@ -261,13 +267,21 @@ def shipped(host: Mapping[str, Any], uid: str, *, channel: str = "", anywhere: b
             {"id": channel, "state": "allow", "deployment": uid}
         ]
     change["channels"] = [
-        {"id": rule["id"], "state": rule["state"], "deployment": rule.get("deployment", "") if rule["state"] == "allow" else ""}
+        {
+            "id": rule["id"],
+            "state": rule["state"],
+            "deployment": rule.get("deployment", "")
+            if rule["state"] == "allow"
+            else "",
+        }
         for rule in rules
     ]
     return change
 
 
-def installation_lines(host: Mapping[str, Any], names: Mapping[str, Mapping[str, Any]], kind: Kind = SLACK) -> List[str]:
+def installation_lines(
+    host: Mapping[str, Any], names: Mapping[str, Mapping[str, Any]], kind: Kind = SLACK
+) -> List[str]:
     """An installation, said in lines: what `ls` prints."""
     home = team_of(host, kind)
     state = str(host.get("state") or "")
@@ -276,20 +290,38 @@ def installation_lines(host: Mapping[str, Any], names: Mapping[str, Mapping[str,
         head += ", paused"
     lines = [head, f"  installation {host.get('uid')}"]
     if state == "active":
-        lines.append(f"  connected {host.get('bound_at') or ''}; deliveries {delivery_said(host)}".rstrip())
+        lines.append(
+            f"  connected {host.get('bound_at') or ''}; deliveries {delivery_said(host)}".rstrip()
+        )
     missing = set(host.get("missing") or [])
     for uid in host.get("deployments") or []:
         if uid in missing:
-            lines.append(f"  ✗ {uid}: taken down — nothing answers as it; ship another agent")
+            lines.append(
+                f"  ✗ {uid}: taken down — nothing answers as it; ship another agent"
+            )
             continue
         named = names.get(uid) or {}
         label = str(named.get("agentspec_name") or named.get("slug") or uid)
-        default = f" (default in {kind.direct_said.replace(' only', '')})" if uid == host.get("default_deployment") else ""
-        running = "" if not named or _running(named) else " — not running: it answers nobody until it runs always on"
-        lines.append(f"  {label} [{uid}]{default}: answers in {scope_said(host, uid, kind)}{running}")
+        default = (
+            f" (default in {kind.direct_said.replace(' only', '')})"
+            if uid == host.get("default_deployment")
+            else ""
+        )
+        running = (
+            ""
+            if not named or _running(named)
+            else " — not running: it answers nobody until it runs always on"
+        )
+        lines.append(
+            f"  {label} [{uid}]{default}: answers in {scope_said(host, uid, kind)}{running}"
+        )
     for uid in sorted(missing - set(host.get("deployments") or [])):
         lines.append(f"  ✗ {uid}: named here but taken down")
-    off = [str(rule.get("id")) for rule in host.get("channels") or [] if rule.get("state") == "deny"]
+    off = [
+        str(rule.get("id"))
+        for rule in host.get("channels") or []
+        if rule.get("state") == "deny"
+    ]
     if off:
         lines.append(f"  turned off in {', '.join(off)}")
     return lines
@@ -297,35 +329,58 @@ def installation_lines(host: Mapping[str, Any], names: Mapping[str, Mapping[str,
 
 def _running(deployment: Mapping[str, Any]) -> bool:
     record = deployment.get("always_on_record") or {}
-    return bool(deployment.get("always_on")) and record.get("state") == "running" and deployment.get("state", "live") == "live"
+    return (
+        bool(deployment.get("always_on"))
+        and record.get("state") == "running"
+        and deployment.get("state", "live") == "live"
+    )
 
 
-def preflight(host: Mapping[str, Any], names: Mapping[str, Mapping[str, Any]], *, channel: str = "", kind: Kind = SLACK) -> str:
+def preflight(
+    host: Mapping[str, Any],
+    names: Mapping[str, Mapping[str, Any]],
+    *,
+    channel: str = "",
+    kind: Kind = SLACK,
+) -> str:
     """The agent a message there reaches, or the sentence why none does: what
-    Datalayer would refuse, said before anything is posted."""
+    Datalayer would refuse, said before anything is posted.
+    """
     if host.get("state") != "active":
-        raise ChannelsRefused(f"Installation {host.get('uid')} is {host.get('state')}: it answers nobody.")
+        raise ChannelsRefused(
+            f"Installation {host.get('uid')} is {host.get('state')}: it answers nobody."
+        )
     if host.get("paused"):
-        raise ChannelsRefused(f"Installation {host.get('uid')} is paused: `{kind.command} resume {host.get('uid')}`.")
+        raise ChannelsRefused(
+            f"Installation {host.get('uid')} is paused: `{kind.command} resume {host.get('uid')}`."
+        )
     if channel:
         uid = agent_at(host, channel)
         if not uid:
-            ruled = any(rule.get("id") == channel for rule in host.get("channels") or [])
+            ruled = any(
+                rule.get("id") == channel for rule in host.get("channels") or []
+            )
             raise ChannelsRefused(
-                f"It is turned off in {channel}." if ruled else f"No agent was shipped to {channel}: "
+                f"It is turned off in {channel}."
+                if ruled
+                else f"No agent was shipped to {channel}: "
                 f"`{kind.command} install AGENT --{kind.place} {channel}` or `--anywhere`."
             )
     else:
         uid = str(host.get("default_deployment") or "")
         if not uid:
-            raise ChannelsRefused(f"No agent answers in {kind.direct_said.replace(' only', '')} there: ship one first.")
+            raise ChannelsRefused(
+                f"No agent answers in {kind.direct_said.replace(' only', '')} there: ship one first."
+            )
     if uid in set(host.get("missing") or []) or (names and uid not in names):
         raise ChannelsRefused(
             f"The agent shipped there ({uid}) was taken down: ship another with `{kind.command} install`."
         )
     named = names.get(uid)
     if named is not None and not _running(named):
-        raise ChannelsRefused(f"The agent shipped there ({uid}) is not running: keep it always on first.")
+        raise ChannelsRefused(
+            f"The agent shipped there ({uid}) is not running: keep it always on first."
+        )
     return uid
 
 
@@ -348,32 +403,47 @@ def _detail(response: Any) -> str:
 
 
 class Datalayer:
-    """ai-agents with your token: the installations and your deployments."""
+    """The ai-agents service with your token: the installations and your deployments."""
 
     def __init__(self, url: str, token: str) -> None:
         if not token:
-            raise ChannelsRefused("Your installations are on Datalayer: `datalayer sign in`.")
+            raise ChannelsRefused(
+                "Your installations are on Datalayer: `datalayer sign in`."
+            )
         self.url = url.rstrip("/")
         self.headers = {"Authorization": f"Bearer {token}"}
 
-    def _ask(self, method: str, path: str, body: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+    def _ask(
+        self, method: str, path: str, body: Optional[Mapping[str, Any]] = None
+    ) -> Dict[str, Any]:
         import httpx
 
         try:
             with _client() as client:
-                response = client.request(method, f"{self.url}{path}", headers=self.headers, json=body)
+                response = client.request(
+                    method, f"{self.url}{path}", headers=self.headers, json=body
+                )
         except httpx.HTTPError as error:
-            raise ChannelsRefused(f"Datalayer could not be reached at {self.url}: {error}") from None
+            raise ChannelsRefused(
+                f"Datalayer could not be reached at {self.url}: {error}"
+            ) from None
         if response.status_code >= 300:
             raise ChannelsRefused(_detail(response))
         return dict(response.json() or {})
 
     def hosts(self, kind: str = "slack") -> List[Dict[str, Any]]:
         """Your installations of one platform: one read of them all."""
-        return [one for one in self._ask("GET", HOSTS_PATH).get("hosts") or [] if one.get("kind") == kind]
+        return [
+            one
+            for one in self._ask("GET", HOSTS_PATH).get("hosts") or []
+            if one.get("kind") == kind
+        ]
 
     def deployments(self) -> Dict[str, Dict[str, Any]]:
-        return {str(one["uid"]): one for one in self._ask("GET", DEPLOYMENTS_PATH).get("deployments") or []}
+        return {
+            str(one["uid"]): one
+            for one in self._ask("GET", DEPLOYMENTS_PATH).get("deployments") or []
+        }
 
     def register(self, body: Mapping[str, Any]) -> Dict[str, Any]:
         return self._ask("POST", HOSTS_PATH, body)
@@ -385,7 +455,9 @@ class Datalayer:
         return self._ask("DELETE", f"{HOSTS_PATH}/{uid}")
 
 
-def _service(kind: Kind, url: str, path: str, body: Mapping[str, Any], *, connected: bool = True) -> Dict[str, Any]:
+def _service(
+    kind: Kind, url: str, path: str, body: Mapping[str, Any], *, connected: bool = True
+) -> Dict[str, Any]:
     """One of Datalayer's channel services answers a request of the install of an app you bring."""
     import httpx
 
@@ -393,17 +465,21 @@ def _service(kind: Kind, url: str, path: str, body: Mapping[str, Any], *, connec
         with _client(60.0) as client:
             response = client.post(f"{url.rstrip('/')}{path}", json=dict(body))
     except httpx.HTTPError as error:
-        raise ChannelsRefused(f"Datalayer's {kind.label} service could not be reached at {url}: {error}") from None
+        raise ChannelsRefused(
+            f"Datalayer's {kind.label} service could not be reached at {url}: {error}"
+        ) from None
     if response.status_code >= 300:
         raise ChannelsRefused(_detail(response))
     answer = dict(response.json() or {})
     if connected and answer.get("connected") is not True:
-        raise ChannelsRefused(f"Datalayer's {kind.label} service did not say the app was connected.")
+        raise ChannelsRefused(
+            f"Datalayer's {kind.label} service did not say the app was connected."
+        )
     return answer
 
 
 def connect_own_app(slack_url: str, body: Mapping[str, str]) -> Dict[str, Any]:
-    """Datalayer's Slack service takes the app you bring (``POST /slack/apps/install``)."""
+    """Hand the app you bring to Datalayer's Slack service (``POST /slack/apps/install``)."""
     return _service(SLACK, slack_url, "/slack/apps/install", body)
 
 
@@ -418,39 +494,67 @@ class Slack:
 
         try:
             with _client() as client:
-                response = client.post(f"{SLACK_API}/{method}", headers=self.headers, data=params)
+                response = client.post(
+                    f"{SLACK_API}/{method}", headers=self.headers, data=params
+                )
         except httpx.HTTPError as error:
             raise ChannelsRefused(f"Slack could not be reached: {error}") from None
         answer = dict(response.json() or {})
         if not answer.get("ok"):
-            raise ChannelsRefused(f"Slack refused {method}: {answer.get('error') or response.status_code}.")
+            raise ChannelsRefused(
+                f"Slack refused {method}: {answer.get('error') or response.status_code}."
+            )
         return answer
 
     def bot_of(self, app_id: str, pages: int = 10) -> str:
         """The bot user of an app in the workspace: bounded pages of users.list."""
         cursor = ""
         for _ in range(pages):
-            answer = self.call("users.list", limit=200, **({"cursor": cursor} if cursor else {}))
+            answer = self.call(
+                "users.list", limit=200, **({"cursor": cursor} if cursor else {})
+            )
             for member in answer.get("members") or []:
-                if member.get("is_bot") and (member.get("profile") or {}).get("api_app_id") == app_id and not member.get("deleted"):
+                if (
+                    member.get("is_bot")
+                    and (member.get("profile") or {}).get("api_app_id") == app_id
+                    and not member.get("deleted")
+                ):
                     return str(member["id"])
-            cursor = str((answer.get("response_metadata") or {}).get("next_cursor") or "")
+            cursor = str(
+                (answer.get("response_metadata") or {}).get("next_cursor") or ""
+            )
             if not cursor:
                 break
-        raise ChannelsRefused(f"The app {app_id} has no bot in this workspace: is it installed there?")
+        raise ChannelsRefused(
+            f"The app {app_id} has no bot in this workspace: is it installed there?"
+        )
 
 
 def answer_in_thread(
-    slack: Slack, channel: str, ts: str, bot: str, *, timeout: float, every: float = 2.0, sleep: Any = time.sleep
+    slack: Slack,
+    channel: str,
+    ts: str,
+    bot: str,
+    *,
+    timeout: float,
+    every: float = 2.0,
+    sleep: Any = time.sleep,
 ) -> str:
     """The bot's answer in the thread of a message: polled, returned once it stops changing."""
     deadline = time.monotonic() + timeout
     last, stable = "", 0
     while time.monotonic() < deadline:
         sleep(every)
-        replies = slack.call("conversations.replies", channel=channel, ts=ts, limit=50).get("messages") or []
+        replies = (
+            slack.call("conversations.replies", channel=channel, ts=ts, limit=50).get(
+                "messages"
+            )
+            or []
+        )
         said = "\n\n".join(
-            str(one.get("text") or "") for one in replies if one.get("ts") != ts and (one.get("user") == bot or one.get("bot_id"))
+            str(one.get("text") or "")
+            for one in replies
+            if one.get("ts") != ts and (one.get("user") == bot or one.get("bot_id"))
         )
         if said and said == last:
             stable += 1
@@ -480,14 +584,24 @@ app = typer.Typer(
 
 
 def _group(kind: Kind, help_text: str) -> typer.Typer:
-    group = typer.Typer(name=kind.name, help=help_text, no_args_is_help=True, pretty_exceptions_show_locals=False)
+    group = typer.Typer(
+        name=kind.name,
+        help=help_text,
+        no_args_is_help=True,
+        pretty_exceptions_show_locals=False,
+    )
     app.add_typer(group)
     return group
 
 
 slack = _group(SLACK, "Install an agent in Slack, list, post a message and uninstall.")
-discord = _group(DISCORD, "Install an agent in Discord, list, prove it answers and uninstall.")
-whatsapp = _group(WHATSAPP, "Install an agent on a WhatsApp number, list, prove it answers and uninstall.")
+discord = _group(
+    DISCORD, "Install an agent in Discord, list, prove it answers and uninstall."
+)
+whatsapp = _group(
+    WHATSAPP,
+    "Install an agent on a WhatsApp number, list, prove it answers and uninstall.",
+)
 
 
 def _datalayer() -> Datalayer:
@@ -519,7 +633,13 @@ def _refused(refused: Exception) -> None:
     raise typer.Exit(1)
 
 
-def _named(hosts: Sequence[Mapping[str, Any]], named: str, *, active: bool = False, kind: Kind = SLACK) -> Dict[str, Any]:
+def _named(
+    hosts: Sequence[Mapping[str, Any]],
+    named: str,
+    *,
+    active: bool = False,
+    kind: Kind = SLACK,
+) -> Dict[str, Any]:
     """The installation somebody names: its uid, its name or its workspace's, server's or number's id."""
     asked = named.strip().lower()
     found = [
@@ -527,22 +647,39 @@ def _named(hosts: Sequence[Mapping[str, Any]], named: str, *, active: bool = Fal
         for one in hosts
         if one.get("state") != "revoked"
         and (not active or one.get("state") == "active")
-        and asked in {str(one.get("uid") or "").lower(), str(one.get("name") or "").lower(), team_of(one, kind).lower()}
+        and asked
+        in {
+            str(one.get("uid") or "").lower(),
+            str(one.get("name") or "").lower(),
+            team_of(one, kind).lower(),
+        }
     ]
     if len(found) == 1:
         return dict(found[0])
-    listed = ", ".join(f"{one.get('name') or '?'} ({one.get('uid')})" for one in hosts if one.get("state") != "revoked")
+    listed = ", ".join(
+        f"{one.get('name') or '?'} ({one.get('uid')})"
+        for one in hosts
+        if one.get("state") != "revoked"
+    )
     if found:
-        raise ChannelsRefused(f"{named!r} names more than one installation: {listed}. Say its uid.")
-    raise ChannelsRefused(f"No {kind.label} installation of yours is named {named!r}. Yours: {listed or 'none'}.")
+        raise ChannelsRefused(
+            f"{named!r} names more than one installation: {listed}. Say its uid."
+        )
+    raise ChannelsRefused(
+        f"No {kind.label} installation of yours is named {named!r}. Yours: {listed or 'none'}."
+    )
 
 
-def _secret(env: str, label: str, pattern: "re.Pattern[str]", platform: str = "Slack") -> str:
+def _secret(
+    env: str, label: str, pattern: "re.Pattern[str]", platform: str = "Slack"
+) -> str:
     """A secret from the environment, else asked without echo; never a flag."""
     value = (os.environ.get(env) or "").strip()
     if not value:
         if not sys.stdin.isatty():
-            raise ChannelsRefused(f"Set {env} in the environment: the {label} is never a flag.")
+            raise ChannelsRefused(
+                f"Set {env} in the environment: the {label} is never a flag."
+            )
         value = typer.prompt(f"The app's {label}", hide_input=True).strip()
     if not pattern.match(value):
         raise ChannelsRefused(f"That is not a {platform} {label}.")
@@ -557,17 +694,24 @@ def _place(kind: Kind, value: str, option: str) -> str:
     return value
 
 
-def _agent(datalayer: Datalayer, kind: Kind, agent: str) -> Tuple[Dict[str, Dict[str, Any]], str]:
+def _agent(
+    datalayer: Datalayer, kind: Kind, agent: str
+) -> Tuple[Dict[str, Dict[str, Any]], str]:
     """Your deployments, and the name of the one shipped: refused when it is not yours."""
     names = datalayer.deployments()
     if agent not in names:
-        raise ChannelsRefused(f"{agent} is not one of your deployments: `{kind.command} ls` names them.")
+        raise ChannelsRefused(
+            f"{agent} is not one of your deployments: `{kind.command} ls` names them."
+        )
     return names, str(names[agent].get("agentspec_name") or agent)
 
 
-def _register_own(datalayer: Datalayer, kind: Kind, app_id: str, label: str, agent: str, channel: str) -> Dict[str, Any]:
+def _register_own(
+    datalayer: Datalayer, kind: Kind, app_id: str, label: str, agent: str, channel: str
+) -> Dict[str, Any]:
     """The pending installation of an app you bring: the agent answering in the one
-    channel (or group) named, else in any; its one-use bind code."""
+    channel (or group) named, else in any; its one-use bind code.
+    """
     made = datalayer.register(
         {
             "kind": kind.name,
@@ -579,21 +723,43 @@ def _register_own(datalayer: Datalayer, kind: Kind, app_id: str, label: str, age
         }
     )
     if channel:
-        datalayer.change(str(made["host"]["uid"]), {"channels": [{"id": channel, "state": "allow", "deployment": agent}]})
+        datalayer.change(
+            str(made["host"]["uid"]),
+            {"channels": [{"id": channel, "state": "allow", "deployment": agent}]},
+        )
     return made
 
 
 def _ship_with_datalayer_app(
-    datalayer: Datalayer, kind: Kind, *, agent: str, label: str, channel: str, anywhere: bool, home: str, install_url: str
+    datalayer: Datalayer,
+    kind: Kind,
+    *,
+    agent: str,
+    label: str,
+    channel: str,
+    anywhere: bool,
+    home: str,
+    install_url: str,
 ) -> None:
     """Ship through Datalayer's app: to the one workspace or server it is in (or the
-    one named), else register a pending installation and print its install link."""
-    installed = [one for one in datalayer.hosts(kind.name) if one.get("provider") == "datalayer" and one.get("state") == "active"]
+    one named), else register a pending installation and print its install link.
+    """
+    installed = [
+        one
+        for one in datalayer.hosts(kind.name)
+        if one.get("provider") == "datalayer" and one.get("state") == "active"
+    ]
     if home or len(installed) == 1:
         host = _named(installed, home, kind=kind) if home else installed[0]
-        changed = datalayer.change(str(host["uid"]), shipped(host, agent, channel=channel, anywhere=anywhere))
+        changed = datalayer.change(
+            str(host["uid"]), shipped(host, agent, channel=channel, anywhere=anywhere)
+        )
         where = kind.anywhere_said if anywhere else channel
-        _say([f"Shipped: {label} answers in {where} of {changed.get('name') or host.get('name')}, from the next mention on."])
+        _say(
+            [
+                f"Shipped: {label} answers in {where} of {changed.get('name') or host.get('name')}, from the next mention on."
+            ]
+        )
         if channel:
             _say([f"Invite @Datalayer to {channel} if it is not there yet."])
         return
@@ -603,10 +769,19 @@ def _ship_with_datalayer_app(
             f"({', '.join(str(one.get('name') or one.get('uid')) for one in installed)})."
         )
     made = datalayer.register(
-        {"kind": kind.name, "provider": "datalayer", "name": label, "deployments": [agent], "anywhere": agent if anywhere else ""}
+        {
+            "kind": kind.name,
+            "provider": "datalayer",
+            "name": label,
+            "deployments": [agent],
+            "anywhere": agent if anywhere else "",
+        }
     )
     if channel:
-        datalayer.change(str(made["host"]["uid"]), {"channels": [{"id": channel, "state": "allow", "deployment": agent}]})
+        datalayer.change(
+            str(made["host"]["uid"]),
+            {"channels": [{"id": channel, "state": "allow", "deployment": agent}]},
+        )
     _say(
         [
             f"Datalayer's app is not in a {kind.home} of yours yet. Open this link within ten minutes to add it:",
@@ -627,9 +802,17 @@ def _where(kind: Kind, channel: str, anywhere: bool) -> None:
 def _host_verbs(kind: Kind, group: typer.Typer) -> None:
     place = kind.place
 
-    @group.command(name="ls", short_help=f"List your {kind.label} installations and where each agent answers.")
+    @group.command(
+        name="ls",
+        short_help=f"List your {kind.label} installations and where each agent answers.",
+    )
     def ls_command(
-        agent: str = typer.Option("", "--agent", "-a", help="Only the installations that name this deployment uid."),
+        agent: str = typer.Option(
+            "",
+            "--agent",
+            "-a",
+            help="Only the installations that name this deployment uid.",
+        ),
         show_all: bool = typer.Option(False, "--all", help="Ended installations too."),
         as_json: bool = typer.Option(False, "--json", help="Print them as JSON."),
     ) -> None:
@@ -644,9 +827,18 @@ def _host_verbs(kind: Kind, group: typer.Typer) -> None:
         """
         try:
             datalayer = _datalayer()
-            hosts = [one for one in datalayer.hosts(kind.name) if show_all or one.get("state") != "revoked"]
+            hosts = [
+                one
+                for one in datalayer.hosts(kind.name)
+                if show_all or one.get("state") != "revoked"
+            ]
             if agent:
-                hosts = [one for one in hosts if agent in (one.get("deployments") or []) or agent in (one.get("missing") or [])]
+                hosts = [
+                    one
+                    for one in hosts
+                    if agent in (one.get("deployments") or [])
+                    or agent in (one.get("missing") or [])
+                ]
             names = datalayer.deployments() if hosts else {}
         except ChannelsRefused as refused:
             _refused(refused)
@@ -655,18 +847,33 @@ def _host_verbs(kind: Kind, group: typer.Typer) -> None:
             print(json.dumps({"installations": hosts}, indent=1))
             return
         if not hosts:
-            _say([f"No {kind.label} installation: `{kind.command} install AGENT --anywhere`."])
+            _say(
+                [
+                    f"No {kind.label} installation: `{kind.command} install AGENT --anywhere`."
+                ]
+            )
             return
         for host in hosts:
             _say(installation_lines(host, names, kind))
 
-    @group.command(name=place, short_help=f"Bind a {place} to one agent, turn it off, or clear its rule.")
+    @group.command(
+        name=place,
+        short_help=f"Bind a {place} to one agent, turn it off, or clear its rule.",
+    )
     def channel_command(
-        installation: str = typer.Argument(..., help="The installation: its uid, its name or its id there."),
+        installation: str = typer.Argument(
+            ..., help="The installation: its uid, its name or its id there."
+        ),
         channel: str = typer.Argument(..., help=f"The {place}'s id."),
-        agent: str = typer.Option("", "--agent", "-a", help="The agent answering there (a deployment uid)."),
+        agent: str = typer.Option(
+            "", "--agent", "-a", help="The agent answering there (a deployment uid)."
+        ),
         off: bool = typer.Option(False, "--off", help="Nobody answers there."),
-        clear: bool = typer.Option(False, "--clear", help=f"Remove the {place}'s rule: the any-{place} agent answers."),
+        clear: bool = typer.Option(
+            False,
+            "--clear",
+            help=f"Remove the {place}'s rule: the any-{place} agent answers.",
+        ),
     ) -> None:
         """Set one channel's (or group's) rule.
 
@@ -682,9 +889,14 @@ def _host_verbs(kind: Kind, group: typer.Typer) -> None:
             datalayer = _datalayer()
             host = _named(datalayer.hosts(kind.name), installation, kind=kind)
             rules = [
-                {"id": rule["id"], "state": rule["state"], "deployment": rule.get("deployment", "")}
+                {
+                    "id": rule["id"],
+                    "state": rule["state"],
+                    "deployment": rule.get("deployment", ""),
+                }
                 for rule in host.get("channels") or []
-                if rule.get("id") != channel and rule.get("deployment", "") not in set(host.get("missing") or [])
+                if rule.get("id") != channel
+                and rule.get("deployment", "") not in set(host.get("missing") or [])
             ]
             body: Dict[str, Any] = {}
             if agent:
@@ -698,7 +910,11 @@ def _host_verbs(kind: Kind, group: typer.Typer) -> None:
         except ChannelsRefused as refused:
             _refused(refused)
             return
-        _say([f"{channel}: {'answered by ' + agent if agent else 'turned off' if off else 'rule removed'}, from the next message on."])
+        _say(
+            [
+                f"{channel}: {'answered by ' + agent if agent else 'turned off' if off else 'rule removed'}, from the next message on."
+            ]
+        )
 
     def _pause(installation: str, paused: bool) -> None:
         try:
@@ -708,23 +924,47 @@ def _host_verbs(kind: Kind, group: typer.Typer) -> None:
         except ChannelsRefused as refused:
             _refused(refused)
             return
-        _say([f"{host.get('name') or host['uid']}: {'paused, it answers nobody' if paused else 'resumed'}."])
+        _say(
+            [
+                f"{host.get('name') or host['uid']}: {'paused, it answers nobody' if paused else 'resumed'}."
+            ]
+        )
 
     @group.command(name="pause", short_help="Pause an installation: it answers nobody.")
-    def pause_command(installation: str = typer.Argument(..., help="The installation: uid, name or id there.")) -> None:
+    def pause_command(
+        installation: str = typer.Argument(
+            ..., help="The installation: uid, name or id there."
+        ),
+    ) -> None:
         """Pause an installation until resumed."""
         _pause(installation, True)
 
     @group.command(name="resume", short_help="Resume a paused installation.")
-    def resume_command(installation: str = typer.Argument(..., help="The installation: uid, name or id there.")) -> None:
+    def resume_command(
+        installation: str = typer.Argument(
+            ..., help="The installation: uid, name or id there."
+        ),
+    ) -> None:
         """Resume a paused installation."""
         _pause(installation, False)
 
-    @group.command(name="uninstall", short_help="Disconnect an installation, or take one agent out of it.")
+    @group.command(
+        name="uninstall",
+        short_help="Disconnect an installation, or take one agent out of it.",
+    )
     def uninstall_command(
-        installation: str = typer.Argument(..., help="The installation: uid, name or id there."),
-        agent: str = typer.Option("", "--agent", "-a", help="Only take this agent out of it; the rest still answer."),
-        yes: bool = typer.Option(False, "--yes", "-y", help="Disconnect without asking."),
+        installation: str = typer.Argument(
+            ..., help="The installation: uid, name or id there."
+        ),
+        agent: str = typer.Option(
+            "",
+            "--agent",
+            "-a",
+            help="Only take this agent out of it; the rest still answer.",
+        ),
+        yes: bool = typer.Option(
+            False, "--yes", "-y", help="Disconnect without asking."
+        ),
     ) -> None:
         """Disconnect an installation, or take one agent out of it.
 
@@ -736,30 +976,49 @@ def _host_verbs(kind: Kind, group: typer.Typer) -> None:
             datalayer = _datalayer()
             host = _named(datalayer.hosts(kind.name), installation, kind=kind)
             if agent:
-                left = [one for one in host.get("deployments") or [] if one != agent and one not in set(host.get("missing") or [])]
+                left = [
+                    one
+                    for one in host.get("deployments") or []
+                    if one != agent and one not in set(host.get("missing") or [])
+                ]
                 if agent not in (host.get("deployments") or []):
-                    raise ChannelsRefused(f"{host.get('name') or host['uid']} does not answer as {agent}.")
+                    raise ChannelsRefused(
+                        f"{host.get('name') or host['uid']} does not answer as {agent}."
+                    )
                 if not left:
-                    raise ChannelsRefused(f"{agent} is the last agent there: disconnect it without --agent.")
+                    raise ChannelsRefused(
+                        f"{agent} is the last agent there: disconnect it without --agent."
+                    )
                 datalayer.change(str(host["uid"]), {"deployments": left})
-                _say([f"{agent} no longer answers in {host.get('name') or host['uid']}."])
+                _say(
+                    [f"{agent} no longer answers in {host.get('name') or host['uid']}."]
+                )
                 return
-            if not yes and not typer.confirm(f"Disconnect {host.get('name') or host['uid']}?"):
+            if not yes and not typer.confirm(
+                f"Disconnect {host.get('name') or host['uid']}?"
+            ):
                 raise typer.Exit(1)
             ended = datalayer.disconnect(str(host["uid"]))
         except ChannelsRefused as refused:
             _refused(refused)
             return
-        _say([f"Disconnected {host.get('name') or host['uid']}: {ended.get('links', 0)} links ended."])
+        _say(
+            [
+                f"Disconnected {host.get('name') or host['uid']}: {ended.get('links', 0)} links ended."
+            ]
+        )
 
 
 for _kind, _typer in ((SLACK, slack), (DISCORD, discord), (WHATSAPP, whatsapp)):
     _host_verbs(_kind, _typer)
 
 
-def _proven_here(kind: Kind, home: str, *, channel: str, direct: bool) -> Tuple[Dict[str, Any], str]:
+def _proven_here(
+    kind: Kind, home: str, *, channel: str, direct: bool
+) -> Tuple[Dict[str, Any], str]:
     """The installation a `post` names and the agent Datalayer would run there,
-    or the sentence why none: one read of the installations, one of the deployments."""
+    or the sentence why none: one read of the installations, one of the deployments.
+    """
     if bool(channel) == direct:
         raise ChannelsRefused(f"Say --{kind.place} ID or --direct.")
     datalayer = _datalayer()
@@ -770,7 +1029,8 @@ def _proven_here(kind: Kind, home: str, *, channel: str, direct: bool) -> Tuple[
         host = hosts[0]
     else:
         raise ChannelsRefused(
-            f"{len(hosts)} active {kind.label} installations: " + (f"say which with --{kind.home}." if hosts else "install one first.")
+            f"{len(hosts)} active {kind.label} installations: "
+            + (f"say which with --{kind.home}." if hosts else "install one first.")
         )
     return host, preflight(host, datalayer.deployments(), channel=channel, kind=kind)
 
@@ -778,13 +1038,29 @@ def _proven_here(kind: Kind, home: str, *, channel: str, direct: bool) -> Tuple[
 # --- Slack ---------------------------------------------------------------------------------
 
 
-@slack.command(name="install", short_help="Ship an agent to Slack, through Datalayer's app or your own.")
+@slack.command(
+    name="install",
+    short_help="Ship an agent to Slack, through Datalayer's app or your own.",
+)
 def install_command(
-    agent: str = typer.Argument(..., help="The agent's deployment uid (Studio → the agent → Deploy)."),
-    channel: str = typer.Option("", "--channel", "-c", help="Answer in this channel alone (its id, C…)."),
-    anywhere: bool = typer.Option(False, "--anywhere", help="Answer in any channel the bot is invited to."),
-    workspace: str = typer.Option("", "--workspace", "-w", help="Which installation of Datalayer's app: name, team id or uid."),
-    own_app: str = typer.Option("", "--own-app", help="Your own Slack app's id (A…), for this agent alone."),
+    agent: str = typer.Argument(
+        ..., help="The agent's deployment uid (Studio → the agent → Deploy)."
+    ),
+    channel: str = typer.Option(
+        "", "--channel", "-c", help="Answer in this channel alone (its id, C…)."
+    ),
+    anywhere: bool = typer.Option(
+        False, "--anywhere", help="Answer in any channel the bot is invited to."
+    ),
+    workspace: str = typer.Option(
+        "",
+        "--workspace",
+        "-w",
+        help="Which installation of Datalayer's app: name, team id or uid.",
+    ),
+    own_app: str = typer.Option(
+        "", "--own-app", help="Your own Slack app's id (A…), for this agent alone."
+    ),
 ) -> None:
     """Ship an agent to Slack.
 
@@ -805,13 +1081,22 @@ def install_command(
         _, label = _agent(datalayer, SLACK, agent)
         if own_app:
             if not SLACK_APP_ID.match(own_app.strip()):
-                raise ChannelsRefused(f"--own-app is your Slack app's id (A…), not {own_app!r}.")
+                raise ChannelsRefused(
+                    f"--own-app is your Slack app's id (A…), not {own_app!r}."
+                )
             signing = _secret(SIGNING_SECRET_ENV, "signing secret", SIGNING_SECRET)
             bot = _secret(BOT_TOKEN_ENV, "bot token", BOT_TOKEN)
-            made = _register_own(datalayer, SLACK, own_app.strip(), label, agent, channel)
+            made = _register_own(
+                datalayer, SLACK, own_app.strip(), label, agent, channel
+            )
             connected = connect_own_app(
                 _slack_url(),
-                {"bind_code": made["bind_code"], "app_id": own_app.strip(), "signing_secret": signing, "bot_token": bot},
+                {
+                    "bind_code": made["bind_code"],
+                    "app_id": own_app.strip(),
+                    "signing_secret": signing,
+                    "bot_token": bot,
+                },
             )
             _say(
                 [
@@ -822,22 +1107,44 @@ def install_command(
             )
             return
         if not channel and not anywhere:
-            raise ChannelsRefused("Say where it answers: --channel C… (one channel) or --anywhere (any channel).")
+            raise ChannelsRefused(
+                "Say where it answers: --channel C… (one channel) or --anywhere (any channel)."
+            )
         _ship_with_datalayer_app(
-            datalayer, SLACK, agent=agent, label=label, channel=channel, anywhere=anywhere, home=workspace,
+            datalayer,
+            SLACK,
+            agent=agent,
+            label=label,
+            channel=channel,
+            anywhere=anywhere,
+            home=workspace,
             install_url=f"{_slack_url()}/slack/install",
         )
     except ChannelsRefused as refused:
         _refused(refused)
 
 
-@slack.command(name="post", short_help="Post a message to an agent in Slack, as you, and print its answer.")
+@slack.command(
+    name="post",
+    short_help="Post a message to an agent in Slack, as you, and print its answer.",
+)
 def post_command(
     text: str = typer.Argument(..., help="What to ask."),
-    channel: str = typer.Option("", "--channel", "-c", help="The channel to ask in (its id, C…)."),
-    direct: bool = typer.Option(False, "--direct", help="Ask in your direct messages with the bot."),
-    workspace: str = typer.Option("", "--workspace", "-w", help="The installation, when your token's workspace has several."),
-    timeout: float = typer.Option(120.0, "--timeout", help="Seconds to wait for the answer."),
+    channel: str = typer.Option(
+        "", "--channel", "-c", help="The channel to ask in (its id, C…)."
+    ),
+    direct: bool = typer.Option(
+        False, "--direct", help="Ask in your direct messages with the bot."
+    ),
+    workspace: str = typer.Option(
+        "",
+        "--workspace",
+        "-w",
+        help="The installation, when your token's workspace has several.",
+    ),
+    timeout: float = typer.Option(
+        120.0, "--timeout", help="Seconds to wait for the answer."
+    ),
 ) -> None:
     """Post a message to an agent in Slack, as you, and print its answer.
 
@@ -854,11 +1161,17 @@ def post_command(
         channel = _place(SLACK, channel, "--channel")
         token = (os.environ.get(USER_TOKEN_ENV) or "").strip()
         if not USER_TOKEN.match(token):
-            raise ChannelsRefused(f"Set {USER_TOKEN_ENV} to your Slack user token (xoxp-…): the message is posted as you.")
+            raise ChannelsRefused(
+                f"Set {USER_TOKEN_ENV} to your Slack user token (xoxp-…): the message is posted as you."
+            )
         you = Slack(token)
         team = str(you.call("auth.test").get("team_id") or "")
         datalayer = _datalayer()
-        hosts = [one for one in datalayer.hosts("slack") if one.get("state") == "active" and (not team or team_of(one) == team)]
+        hosts = [
+            one
+            for one in datalayer.hosts("slack")
+            if one.get("state") == "active" and (not team or team_of(one) == team)
+        ]
         if workspace:
             host = _named(hosts, workspace, active=True)
         elif len(hosts) == 1:
@@ -869,9 +1182,15 @@ def post_command(
                 + ("say which with --workspace." if hosts else "install one first.")
             )
         uid = preflight(host, datalayer.deployments(), channel=channel)
-        app_id = str(host.get("custom_app_id") or "") if host.get("provider") == "custom" else str(host.get("external_id") or "").split(":")[0]
+        app_id = (
+            str(host.get("custom_app_id") or "")
+            if host.get("provider") == "custom"
+            else str(host.get("external_id") or "").split(":")[0]
+        )
         bot = you.bot_of(app_id)
-        where = channel or str(you.call("conversations.open", users=bot).get("channel", {}).get("id") or "")
+        where = channel or str(
+            you.call("conversations.open", users=bot).get("channel", {}).get("id") or ""
+        )
         posted = you.call("chat.postMessage", channel=where, text=f"<@{bot}> {text}")
         typer.echo(f"Asked {uid} in {where}; waiting for the answer…", err=True)
         said = answer_in_thread(you, where, str(posted["ts"]), bot, timeout=timeout)
@@ -888,16 +1207,34 @@ def _discord_url() -> str:
     return _url(DISCORD_URL_ENV, DISCORD_URL)
 
 
-@discord.command(name="install", short_help="Ship an agent to Discord, through Datalayer's app or your own.")
+@discord.command(
+    name="install",
+    short_help="Ship an agent to Discord, through Datalayer's app or your own.",
+)
 def discord_install_command(
-    agent: str = typer.Argument(..., help="The agent's deployment uid (Studio → the agent → Deploy)."),
-    channel: str = typer.Option("", "--channel", "-c", help="Answer in this channel alone (its id)."),
-    anywhere: bool = typer.Option(False, "--anywhere", help="Answer in any channel of the server."),
-    server: str = typer.Option(
-        "", "--server", "-s", help="Which server: an installation's name, server id or uid; with --own-app, the server's id."
+    agent: str = typer.Argument(
+        ..., help="The agent's deployment uid (Studio → the agent → Deploy)."
     ),
-    own_app: str = typer.Option("", "--own-app", help="Your own Discord application's id, for this agent alone."),
-    public_key: str = typer.Option("", "--public-key", help="With --own-app: its Public Key (General Information; public)."),
+    channel: str = typer.Option(
+        "", "--channel", "-c", help="Answer in this channel alone (its id)."
+    ),
+    anywhere: bool = typer.Option(
+        False, "--anywhere", help="Answer in any channel of the server."
+    ),
+    server: str = typer.Option(
+        "",
+        "--server",
+        "-s",
+        help="Which server: an installation's name, server id or uid; with --own-app, the server's id.",
+    ),
+    own_app: str = typer.Option(
+        "", "--own-app", help="Your own Discord application's id, for this agent alone."
+    ),
+    public_key: str = typer.Option(
+        "",
+        "--public-key",
+        help="With --own-app: its Public Key (General Information; public).",
+    ),
 ) -> None:
     """Ship an agent to Discord.
 
@@ -918,15 +1255,23 @@ def discord_install_command(
         if own_app:
             own_app = own_app.strip()
             if not SNOWFLAKE.match(own_app):
-                raise ChannelsRefused(f"--own-app is your Discord application's id (digits), not {own_app!r}.")
+                raise ChannelsRefused(
+                    f"--own-app is your Discord application's id (digits), not {own_app!r}."
+                )
             if not DISCORD_PUBLIC_KEY.match(public_key.strip()):
-                raise ChannelsRefused("--public-key is your application's Public Key (64 hex characters, General Information).")
+                raise ChannelsRefused(
+                    "--public-key is your application's Public Key (64 hex characters, General Information)."
+                )
             if server and not SNOWFLAKE.match(server.strip()):
-                raise ChannelsRefused(f"With --own-app, --server is the server's id (digits), not {server!r}.")
+                raise ChannelsRefused(
+                    f"With --own-app, --server is the server's id (digits), not {server!r}."
+                )
         datalayer = _datalayer()
         _, label = _agent(datalayer, DISCORD, agent)
         if own_app:
-            token = _secret(DISCORD_BOT_TOKEN_ENV, "bot token", DISCORD_BOT_TOKEN, "Discord")
+            token = _secret(
+                DISCORD_BOT_TOKEN_ENV, "bot token", DISCORD_BOT_TOKEN, "Discord"
+            )
             typer.echo(
                 "Your bot must be in your server first: "
                 f"https://discord.com/oauth2/authorize?client_id={own_app}&integration_type=0"
@@ -950,21 +1295,38 @@ def discord_install_command(
             )
             return
         if not channel and not anywhere:
-            raise ChannelsRefused("Say where it answers: --channel ID (one channel) or --anywhere (any channel).")
+            raise ChannelsRefused(
+                "Say where it answers: --channel ID (one channel) or --anywhere (any channel)."
+            )
         _ship_with_datalayer_app(
-            datalayer, DISCORD, agent=agent, label=label, channel=channel, anywhere=anywhere, home=server,
+            datalayer,
+            DISCORD,
+            agent=agent,
+            label=label,
+            channel=channel,
+            anywhere=anywhere,
+            home=server,
             install_url=f"{_discord_url()}/discord/install",
         )
     except ChannelsRefused as refused:
         _refused(refused)
 
 
-@discord.command(name="post", short_help="Say who answers a message there, and the exact message to send.")
+@discord.command(
+    name="post",
+    short_help="Say who answers a message there, and the exact message to send.",
+)
 def discord_post_command(
     text: str = typer.Argument(..., help="What to ask."),
-    channel: str = typer.Option("", "--channel", "-c", help="The channel to ask in (its id)."),
-    direct: bool = typer.Option(False, "--direct", help="Ask in your direct messages with the bot."),
-    server: str = typer.Option("", "--server", "-s", help="The installation, when you have several."),
+    channel: str = typer.Option(
+        "", "--channel", "-c", help="The channel to ask in (its id)."
+    ),
+    direct: bool = typer.Option(
+        False, "--direct", help="Ask in your direct messages with the bot."
+    ),
+    server: str = typer.Option(
+        "", "--server", "-s", help="The installation, when you have several."
+    ),
 ) -> None:
     """Prove where an agent answers in Discord, without posting as you.
 
@@ -983,7 +1345,11 @@ def discord_post_command(
         _refused(refused)
         return
     bot = "@Datalayer" if host.get("provider") != "custom" else "your bot"
-    where = f"channel {channel} of server {team_of(host, DISCORD) or host.get('name')}" if channel else f"a direct message with {bot}"
+    where = (
+        f"channel {channel} of server {team_of(host, DISCORD) or host.get('name')}"
+        if channel
+        else f"a direct message with {bot}"
+    )
     _say(
         [
             f"{uid} answers there. Discord lets no program post as you: nothing was posted.",
@@ -1003,16 +1369,44 @@ def _whatsapp_url() -> str:
     return _url(WHATSAPP_URL_ENV, WHATSAPP_URL)
 
 
-@whatsapp.command(name="install", short_help="Ship an agent to a WhatsApp number, through your own Meta app.")
+@whatsapp.command(
+    name="install",
+    short_help="Ship an agent to a WhatsApp number, through your own Meta app.",
+)
 def whatsapp_install_command(
-    agent: str = typer.Argument(..., help="The agent's deployment uid (Studio → the agent → Deploy)."),
-    app_id: str = typer.Option(..., "--app-id", help="Your Meta app's id (App settings → Basic)."),
-    support: str = typer.Option(..., "--support", help="How a person reaches a human of yours (an address, a number)."),
-    privacy: str = typer.Option(..., "--privacy", help="Your privacy policy's address (https://…)."),
-    group: str = typer.Option("", "--group", "-g", help="Answer in this group of the number alone (its id); else in any."),
-    phone_number_id: str = typer.Option("", "--phone-number-id", help="Which number, when the token reaches several."),
-    waba_id: str = typer.Option("", "--waba-id", help="The WhatsApp business account, when the token's grant names none."),
-    webhook_key: str = typer.Option("", "--webhook-key", help="The key of a webhook address printed before, already set in the app."),
+    agent: str = typer.Argument(
+        ..., help="The agent's deployment uid (Studio → the agent → Deploy)."
+    ),
+    app_id: str = typer.Option(
+        ..., "--app-id", help="Your Meta app's id (App settings → Basic)."
+    ),
+    support: str = typer.Option(
+        ...,
+        "--support",
+        help="How a person reaches a human of yours (an address, a number).",
+    ),
+    privacy: str = typer.Option(
+        ..., "--privacy", help="Your privacy policy's address (https://…)."
+    ),
+    group: str = typer.Option(
+        "",
+        "--group",
+        "-g",
+        help="Answer in this group of the number alone (its id); else in any.",
+    ),
+    phone_number_id: str = typer.Option(
+        "", "--phone-number-id", help="Which number, when the token reaches several."
+    ),
+    waba_id: str = typer.Option(
+        "",
+        "--waba-id",
+        help="The WhatsApp business account, when the token's grant names none.",
+    ),
+    webhook_key: str = typer.Option(
+        "",
+        "--webhook-key",
+        help="The key of a webhook address printed before, already set in the app.",
+    ),
 ) -> None:
     """Ship an agent to a WhatsApp number.
 
@@ -1028,17 +1422,31 @@ def whatsapp_install_command(
     """
     try:
         group = _place(WHATSAPP, group, "--group")
-        for option, value in (("--app-id", app_id), ("--phone-number-id", phone_number_id), ("--waba-id", waba_id)):
+        for option, value in (
+            ("--app-id", app_id),
+            ("--phone-number-id", phone_number_id),
+            ("--waba-id", waba_id),
+        ):
             if value and not META_ID.match(value.strip()):
                 raise ChannelsRefused(f"{option} is a Meta id (digits), not {value!r}.")
         if webhook_key and not WEBHOOK_KEY.match(webhook_key.strip()):
-            raise ChannelsRefused("--webhook-key is the 24-character key of an address printed before.")
+            raise ChannelsRefused(
+                "--webhook-key is the 24-character key of an address printed before."
+            )
         if not privacy.strip().startswith("https://"):
-            raise ChannelsRefused("--privacy is your privacy policy's https:// address.")
+            raise ChannelsRefused(
+                "--privacy is your privacy policy's https:// address."
+            )
         datalayer = _datalayer()
         _, label = _agent(datalayer, WHATSAPP, agent)
         if not webhook_key:
-            address = _service(WHATSAPP, _whatsapp_url(), "/whatsapp/install/webhook", {}, connected=False)
+            address = _service(
+                WHATSAPP,
+                _whatsapp_url(),
+                "/whatsapp/install/webhook",
+                {},
+                connected=False,
+            )
             _say(
                 [
                     "In your Meta app, WhatsApp → Configuration → Webhook, set:",
@@ -1050,7 +1458,9 @@ def whatsapp_install_command(
             if not sys.stdin.isatty():
                 _say([f"Then run again with --webhook-key {address.get('key')}."])
                 return
-            typer.prompt("Press Enter once Meta verified it", default="", show_default=False)
+            typer.prompt(
+                "Press Enter once Meta verified it", default="", show_default=False
+            )
             webhook_key = str(address.get("key") or "")
         secret = _secret(META_APP_SECRET_ENV, "app secret", META_APP_SECRET, "Meta")
         token = _secret(WHATSAPP_TOKEN_ENV, "system user token", WHATSAPP_TOKEN, "Meta")
@@ -1075,15 +1485,28 @@ def whatsapp_install_command(
         _refused(refused)
         return
     where = f"the group {group}" if group else WHATSAPP.anywhere_said
-    _say([f"Connected: {label} answers on {connected.get('name') or 'your number'}, in its 1:1 chats and in {where}."])
+    _say(
+        [
+            f"Connected: {label} answers on {connected.get('name') or 'your number'}, in its 1:1 chats and in {where}."
+        ]
+    )
 
 
-@whatsapp.command(name="post", short_help="Say who answers a message there, and the exact message to send.")
+@whatsapp.command(
+    name="post",
+    short_help="Say who answers a message there, and the exact message to send.",
+)
 def whatsapp_post_command(
     text: str = typer.Argument(..., help="What to ask."),
-    group: str = typer.Option("", "--group", "-g", help="The group to ask in (its id)."),
-    direct: bool = typer.Option(False, "--direct", help="Ask in your own 1:1 chat with the number."),
-    number: str = typer.Option("", "--number", "-n", help="The installation, when you have several."),
+    group: str = typer.Option(
+        "", "--group", "-g", help="The group to ask in (its id)."
+    ),
+    direct: bool = typer.Option(
+        False, "--direct", help="Ask in your own 1:1 chat with the number."
+    ),
+    number: str = typer.Option(
+        "", "--number", "-n", help="The installation, when you have several."
+    ),
 ) -> None:
     """Prove where an agent answers on WhatsApp, without posting as you.
 
@@ -1103,7 +1526,9 @@ def whatsapp_post_command(
     _say(
         [
             f"{uid} answers there. WhatsApp sends only as the business number, never as you: nothing was posted.",
-            f"In group {group}, send (naming it, or @-mentioning the number):" if group else f"In your 1:1 chat with {name}, send:",
+            f"In group {group}, send (naming it, or @-mentioning the number):"
+            if group
+            else f"In your 1:1 chat with {name}, send:",
             f"  {name} {text}" if group else f"  {text}",
             "Write `link` there first if your Datalayer account is not linked yet;"
             " `agent sessions ls --cloud` then lists the session your message opened.",

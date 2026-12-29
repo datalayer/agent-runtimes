@@ -62,7 +62,8 @@ def _opened(client: TestClient, name: str, person: str = "ada") -> str:
 def _paused_and_resumed(made: Runtime, client: TestClient) -> Dict[str, Any]:
     """The runtime's pause and resume, as the Operator drives them: the
     agent's conversations exported, the agent made again on a runtime that
-    holds nothing, the conversations given back. The import's answer."""
+    holds nothing, the conversations given back. The import's answer.
+    """
     exported = client.get(_conversations(), headers=_platform())
     assert exported.status_code == 200, exported.text
     sessions.forget_sessions()

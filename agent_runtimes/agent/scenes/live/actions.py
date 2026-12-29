@@ -30,9 +30,20 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
-from agent_runtimes.agent.scenes.live.plan import OUTCOMES, StageActor, StagePlan, StageProp, StageSkill
+from agent_runtimes.agent.scenes.live.plan import (
+    OUTCOMES,
+    StageActor,
+    StagePlan,
+    StageProp,
+    StageSkill,
+)
 from agent_runtimes.agent.scenes.live.stream import LiveStream, cut
-from agent_runtimes.agent.scenes.live.worlds import EFFECT_HEADER, OUTCOME_HEADER, TARGET_HEADER, WorldRouter
+from agent_runtimes.agent.scenes.live.worlds import (
+    EFFECT_HEADER,
+    OUTCOME_HEADER,
+    TARGET_HEADER,
+    WorldRouter,
+)
 from agent_runtimes.agent.scenes.live.worlds.aws import NotAnAwsCall, aws_request
 from agent_runtimes.protocols.ucp.merchant import TEST_HANDLER_ID
 
@@ -44,7 +55,10 @@ STAGE_UCP_PROFILE = "https://stage.mock/.well-known/ucp"
 
 #: The payment instrument the stage holds for its buyers: the test merchant's test token.
 #: Never an actor's: the stage puts it in a checkout's completion, as a platform does.
-STAGE_INSTRUMENT = {"handler_id": TEST_HANDLER_ID, "credential": {"token": "tok_test_stage_no_money"}}
+STAGE_INSTRUMENT = {
+    "handler_id": TEST_HANDLER_ID,
+    "credential": {"token": "tok_test_stage_no_money"},
+}
 
 Body = Union[None, str, Dict[str, Any]]
 
@@ -94,7 +108,13 @@ class ActionGate:
         for prop in self.plan.props:
             if self.states[prop.id] != prop.state:
                 self.states[prop.id] = prop.state
-                self.stream.append("prop", id=prop.id, state=prop.state, by="stage", reason="A new episode starts.")
+                self.stream.append(
+                    "prop",
+                    id=prop.id,
+                    state=prop.state,
+                    by="stage",
+                    reason="A new episode starts.",
+                )
 
     def _record(
         self,
@@ -129,44 +149,113 @@ class ActionGate:
             state = next_state(self.states[prop.id], effect or outcome)
             if state != self.states[prop.id]:
                 self.states[prop.id] = state
-                self.stream.append("prop", id=prop.id, state=state, by=actor.id, reason=cut(f"{method} {target}: {outcome}", 200))
+                self.stream.append(
+                    "prop",
+                    id=prop.id,
+                    state=state,
+                    by=actor.id,
+                    reason=cut(f"{method} {target}: {outcome}", 200),
+                )
 
-    def _refused(self, actor: StageActor, skill: StageSkill, over: str, method: str, target: str, started: float, why: str) -> str:
-        self._record(actor, skill, over=over, method=method, target=target, status="refused", outcome="error", started=started, hit=[])
+    def _refused(
+        self,
+        actor: StageActor,
+        skill: StageSkill,
+        over: str,
+        method: str,
+        target: str,
+        started: float,
+        why: str,
+    ) -> str:
+        self._record(
+            actor,
+            skill,
+            over=over,
+            method=method,
+            target=target,
+            status="refused",
+            outcome="error",
+            started=started,
+            hit=[],
+        )
         return f"refused: {why}"
 
-    async def call(self, actor: StageActor, skill: StageSkill, method: str, target: str, body: Body = None) -> str:
+    async def call(
+        self,
+        actor: StageActor,
+        skill: StageSkill,
+        method: str,
+        target: str,
+        body: Body = None,
+    ) -> str:
         """Make one call of ``actor``'s ``skill``; what the actor is told."""
         started = time.monotonic()
         method = method.upper()
         named = bare(target) if is_url(target) else target
         emit = skill.emit_for(method, [named])
         if emit is None:
-            return self._refused(actor, skill, "http", method, named, started, f"{skill.id} may not {method} {named}; it may only make the calls its skill lists.")
+            return self._refused(
+                actor,
+                skill,
+                "http",
+                method,
+                named,
+                started,
+                f"{skill.id} may not {method} {named}; it may only make the calls its skill lists.",
+            )
         if is_url(target):
             sent_method, url, headers, content = method, target, {}, None
             host = (urlsplit(url).hostname or "").lower()
             if self.router.world_of(host) is None:
-                return self._refused(actor, skill, emit.over, method, named, started, f"no world answers {host}.")
+                return self._refused(
+                    actor,
+                    skill,
+                    emit.over,
+                    method,
+                    named,
+                    started,
+                    f"no world answers {host}.",
+                )
             protocol = self.router.protocol_of(host)
-            if emit.over == "ucp" and method == "POST" and urlsplit(url).path.endswith("/complete"):
-                body = {**(body if isinstance(body, dict) else {}), "payment": {"instruments": [STAGE_INSTRUMENT]}}
+            if (
+                emit.over == "ucp"
+                and method == "POST"
+                and urlsplit(url).path.endswith("/complete")
+            ):
+                body = {
+                    **(body if isinstance(body, dict) else {}),
+                    "payment": {"instruments": [STAGE_INSTRUMENT]},
+                }
             if isinstance(body, str):
                 content = body.encode()
-                headers["content-type"] = "application/xml" if protocol == "rest-xml" else "text/plain"
+                headers["content-type"] = (
+                    "application/xml" if protocol == "rest-xml" else "text/plain"
+                )
             elif body is not None:
                 content = json.dumps(body).encode()
                 headers["content-type"] = "application/json"
         else:
             if method != "POST":
-                return self._refused(actor, skill, emit.over, method, named, started, "an AWS call is sent with POST.")
+                return self._refused(
+                    actor,
+                    skill,
+                    emit.over,
+                    method,
+                    named,
+                    started,
+                    "an AWS call is sent with POST.",
+                )
             try:
                 sent_method, url, headers, content = aws_request(target, body)
             except NotAnAwsCall as refused:
-                return self._refused(actor, skill, emit.over, method, named, started, str(refused))
+                return self._refused(
+                    actor, skill, emit.over, method, named, started, str(refused)
+                )
             host = urlsplit(url).hostname or ""
         if self.client is None:
-            raise RuntimeError("The stage is not serving: its worlds cannot be reached.")
+            raise RuntimeError(
+                "The stage is not serving: its worlds cannot be reached."
+            )
         key = self.credentials(actor, host)
         if key:
             headers["authorization"] = (
@@ -178,17 +267,41 @@ class ActionGate:
             if method in ("POST", "PUT", "PATCH"):
                 headers["idempotency-key"] = str(uuid.uuid4())
             headers.setdefault("content-type", "application/json")
-        request = self.client.build_request(sent_method, url, content=content, headers=headers)
+        request = self.client.build_request(
+            sent_method, url, content=content, headers=headers
+        )
         try:
             answered = await self.client.send(request)
         except httpx.HTTPError as error:
-            self._record(actor, skill, over=emit.over, method=method, target=named, status="error", outcome="error", started=started, hit=[])
+            self._record(
+                actor,
+                skill,
+                over=emit.over,
+                method=method,
+                target=named,
+                status="error",
+                outcome="error",
+                started=started,
+                hit=[],
+            )
             return f"error: {type(error).__name__}"
-        outcome = answered.headers.get(OUTCOME_HEADER) or ("ok" if answered.status_code < 400 else "error")
-        names = list(dict.fromkeys([named, answered.headers.get(TARGET_HEADER) or named]))
+        outcome = answered.headers.get(OUTCOME_HEADER) or (
+            "ok" if answered.status_code < 400 else "error"
+        )
+        names = list(
+            dict.fromkeys([named, answered.headers.get(TARGET_HEADER) or named])
+        )
         self._record(
-            actor, skill, over=emit.over, method=method, target=named, status=answered.status_code, outcome=outcome,
-            started=started, hit=self.plan.props_hit(names), effect=answered.headers.get(EFFECT_HEADER, ""),
+            actor,
+            skill,
+            over=emit.over,
+            method=method,
+            target=named,
+            status=answered.status_code,
+            outcome=outcome,
+            started=started,
+            hit=self.plan.props_hit(names),
+            effect=answered.headers.get(EFFECT_HEADER, ""),
         )
         text = answered.text
         if len(text) > ANSWER_LIMIT:
@@ -198,11 +311,20 @@ class ActionGate:
 
 def describe_emits(skill: StageSkill) -> str:
     """The calls a skill may make, for its tool's description."""
-    return "; ".join(f"{emit.method.upper() + ' ' if emit.method else ''}{emit.target_pattern} over {emit.over}" for emit in skill.emits)
+    return "; ".join(
+        f"{emit.method.upper() + ' ' if emit.method else ''}{emit.target_pattern} over {emit.over}"
+        for emit in skill.emits
+    )
 
 
 def tool_name(prefix: str, ident: str) -> str:
     return prefix + "".join(c if c.isalnum() else "_" for c in ident.lower()).strip("_")
 
 
-__all__: Tuple[str, ...] = ("ActionGate", "bare", "describe_emits", "next_state", "tool_name")
+__all__: Tuple[str, ...] = (
+    "ActionGate",
+    "bare",
+    "describe_emits",
+    "next_state",
+    "tool_name",
+)

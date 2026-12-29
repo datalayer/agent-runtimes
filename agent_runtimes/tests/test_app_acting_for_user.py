@@ -321,7 +321,13 @@ DEPLOYED = "agent-deployed"
 
 @pytest.fixture
 def deployed(monkeypatch: Any) -> Any:
-    """A deployment's agent that reaches Odoo in each user's name; what the gateway was sent."""
+    """A deployment's agent that reaches Odoo in each user's name.
+
+    Yields
+    ------
+    list
+        What the gateway was sent.
+    """
     from agent_runtimes.agents import principal
     from agent_runtimes.models.models import remember_agentspec_instance
 

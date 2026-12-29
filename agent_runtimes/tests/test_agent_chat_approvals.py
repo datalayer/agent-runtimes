@@ -1351,7 +1351,8 @@ def test_agent_approvals_lists_and_settles_an_owned_organizations_held_calls(
     ] == ["A-TOOL"]
     assert json.loads(run("ls", "--session", "another", "--json").output) == []
     assert [
-        r["uid"] for r in json.loads(run("ls", "--agent", "accountant", "--json").output)
+        r["uid"]
+        for r in json.loads(run("ls", "--agent", "accountant", "--json").output)
     ] == ["A-TOOL"]
     assert json.loads(run("ls", "--agent", "another", "--json").output) == []
 

@@ -43,7 +43,12 @@ class MemoryItem:
     updated_seq: int = 0
 
     def as_dict(self) -> Dict[str, Any]:
-        return {"id": self.id, "kind": self.kind, "title": self.title, "content": self.content}
+        return {
+            "id": self.id,
+            "kind": self.kind,
+            "title": self.title,
+            "content": self.content,
+        }
 
 
 def _spreadsheet(content: Any) -> Dict[str, Any]:
@@ -51,7 +56,11 @@ def _spreadsheet(content: Any) -> Dict[str, Any]:
         raise MemoryRefused("A spreadsheet is {columns, rows}.")
     columns = content.get("columns")
     rows = content.get("rows")
-    if not isinstance(columns, list) or not columns or not all(isinstance(c, str) for c in columns):
+    if (
+        not isinstance(columns, list)
+        or not columns
+        or not all(isinstance(c, str) for c in columns)
+    ):
         raise MemoryRefused("A spreadsheet's columns are a list of names.")
     if not isinstance(rows, list) or len(rows) > MAX_ROWS:
         raise MemoryRefused(f"A spreadsheet's rows are a list of at most {MAX_ROWS}.")
@@ -65,7 +74,9 @@ def _notebook(content: Any) -> Dict[str, Any]:
     import nbformat
 
     if not isinstance(content, Mapping) or not isinstance(content.get("cells"), list):
-        raise MemoryRefused("A notebook is {cells: [{cell_type: markdown|code, source}]}.")
+        raise MemoryRefused(
+            "A notebook is {cells: [{cell_type: markdown|code, source}]}."
+        )
     cells = content["cells"]
     if len(cells) > MAX_CELLS:
         raise MemoryRefused(f"A notebook has at most {MAX_CELLS} cells.")
@@ -79,7 +90,11 @@ def _notebook(content: Any) -> Dict[str, Any]:
             made = nbformat.v4.new_code_cell(source)
             outputs = cell.get("outputs") or []
             if outputs:
-                made.outputs = [nbformat.v4.new_output("stream", name="stdout", text=str(outputs[0]))]
+                made.outputs = [
+                    nbformat.v4.new_output(
+                        "stream", name="stdout", text=str(outputs[0])
+                    )
+                ]
             notebook.cells.append(made)
         else:
             raise MemoryRefused("A cell is markdown or code.")
@@ -90,12 +105,16 @@ def _notebook(content: Any) -> Dict[str, Any]:
 def _deck(content: Any) -> Dict[str, Any]:
     slides = content.get("slides") if isinstance(content, Mapping) else None
     if not isinstance(slides, list) or not slides or len(slides) > MAX_SLIDES:
-        raise MemoryRefused(f"A deck is {{slides: [{{title, body}}]}}, 1 to {MAX_SLIDES} slides.")
+        raise MemoryRefused(
+            f"A deck is {{slides: [{{title, body}}]}}, 1 to {MAX_SLIDES} slides."
+        )
     made = []
     for slide in slides:
         if not isinstance(slide, Mapping) or not str(slide.get("title") or "").strip():
             raise MemoryRefused("Each slide has a title and a body.")
-        made.append({"title": str(slide["title"]), "body": str(slide.get("body") or "")})
+        made.append(
+            {"title": str(slide["title"]), "body": str(slide.get("body") or "")}
+        )
     return {"slides": made}
 
 
@@ -130,7 +149,9 @@ class MemorySpace:
 
     def _shaped(self, kind: str, content: Any) -> Any:
         if kind not in self.kinds:
-            raise MemoryRefused(f"This memory space holds {', '.join(self.kinds)}, not {kind}.")
+            raise MemoryRefused(
+                f"This memory space holds {', '.join(self.kinds)}, not {kind}."
+            )
         shaped = SHAPES[kind](content)
         if len(json.dumps(shaped)) > MAX_BYTES:
             raise MemoryRefused(f"An item is at most {MAX_BYTES // 1024} KB.")
@@ -138,13 +159,22 @@ class MemorySpace:
 
     def create(self, kind: str, title: str, content: Any) -> MemoryItem:
         if len(self.items) >= MAX_ITEMS:
-            raise MemoryRefused(f"The memory space holds {MAX_ITEMS} items an episode; update one instead.")
+            raise MemoryRefused(
+                f"The memory space holds {MAX_ITEMS} items an episode; update one instead."
+            )
         title = cut(title, 120)
         if not title:
             raise MemoryRefused("An item has a title.")
-        item = MemoryItem(id=uuid.uuid4().hex[:12], kind=kind, title=title, content=self._shaped(kind, content))
+        item = MemoryItem(
+            id=uuid.uuid4().hex[:12],
+            kind=kind,
+            title=title,
+            content=self._shaped(kind, content),
+        )
         self.items[item.id] = item
-        item.updated_seq = self.stream.append("memory", id=item.id, kind=kind, title=title, op="create")
+        item.updated_seq = self.stream.append(
+            "memory", id=item.id, kind=kind, title=title, op="create"
+        )
         return item
 
     def update(self, item_id: str, content: Any, title: str = "") -> MemoryItem:
@@ -154,7 +184,9 @@ class MemorySpace:
         item.content = self._shaped(item.kind, content)
         if title.strip():
             item.title = cut(title, 120)
-        item.updated_seq = self.stream.append("memory", id=item.id, kind=item.kind, title=item.title, op="update")
+        item.updated_seq = self.stream.append(
+            "memory", id=item.id, kind=item.kind, title=item.title, op="update"
+        )
         return item
 
     def tools(self) -> List[Callable[..., Any]]:
@@ -182,6 +214,9 @@ class MemorySpace:
 
         def memory_list() -> List[Dict[str, str]]:
             """The items of the memory space: id, kind, title."""
-            return [{"id": i.id, "kind": i.kind, "title": i.title} for i in space.items.values()]
+            return [
+                {"id": i.id, "kind": i.kind, "title": i.title}
+                for i in space.items.values()
+            ]
 
         return [memory_create, memory_update, memory_list]

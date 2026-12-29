@@ -54,7 +54,16 @@ HEARTBEAT_S = 15.0
 #: The clients one stage streams to at once; the public proxy fans out beyond.
 MAX_CLIENTS = 256
 
-EVENT_TYPES = ("episode", "beat", "message", "action", "prop", "working", "memory", "waiting")
+EVENT_TYPES = (
+    "episode",
+    "beat",
+    "message",
+    "action",
+    "prop",
+    "working",
+    "memory",
+    "waiting",
+)
 
 
 class CursorGone(LookupError):
@@ -69,7 +78,8 @@ def cut(text: str, limit: int = MESSAGE_TEXT_LIMIT) -> str:
 
 def bounded(value: Any, depth: int = 0) -> Any:
     """A message's A2A payload, bounded as its text is: every string cut (`cut`),
-    every list to its first `A2A_ITEMS`, nothing deeper than `A2A_DEPTH`."""
+    every list to its first `A2A_ITEMS`, nothing deeper than `A2A_DEPTH`.
+    """
     if isinstance(value, str):
         return cut(value)
     if depth >= A2A_DEPTH:
@@ -126,7 +136,13 @@ class LiveStream:
                 fields["a2a"] = bounded(fields["a2a"])
         self.seq += 1
         # ``at``: when the stage made it, in epoch milliseconds, for the time beside each message.
-        event = {"type": event_type, "seq": self.seq, "episode": self.episode, "at": int(time.time() * 1000), **fields}
+        event = {
+            "type": event_type,
+            "seq": self.seq,
+            "episode": self.episode,
+            "at": int(time.time() * 1000),
+            **fields,
+        }
         self._ring[self.seq % self._size] = (
             f"id: {self.seq}\ndata: {json.dumps(event, separators=(',', ':'))}\n\n".encode()
         )
@@ -199,7 +215,9 @@ class LiveStream:
             raise CursorGone(seq)
         return [self._ring[at % self._size] for at in range(seq + 1, self.seq + 1)]  # type: ignore[misc]
 
-    async def frames(self, seq: int, *, heartbeat_s: float = HEARTBEAT_S) -> AsyncIterator[bytes]:
+    async def frames(
+        self, seq: int, *, heartbeat_s: float = HEARTBEAT_S
+    ) -> AsyncIterator[bytes]:
         """The frames after ``seq`` as they come, forever; a comment line when quiet."""
         cursor = seq
         while True:
@@ -223,24 +241,38 @@ def live_routes(stream: LiveStream, read_memory: Any) -> List[Route]:
     """
 
     async def snapshot(request: Request) -> Response:
-        return Response(stream.snapshot(), media_type="application/json", headers={"Cache-Control": "no-store"})
+        return Response(
+            stream.snapshot(),
+            media_type="application/json",
+            headers={"Cache-Control": "no-store"},
+        )
 
     async def events(request: Request) -> Response:
         said = request.headers.get("last-event-id") or request.query_params.get("after")
         if said is None:
-            return JSONResponse({"detail": "Say after=<seq>: the snapshot's seq."}, status_code=400)
+            return JSONResponse(
+                {"detail": "Say after=<seq>: the snapshot's seq."}, status_code=400
+            )
         try:
             cursor = int(said)
             stream.after(cursor)
         except ValueError:
-            return JSONResponse({"detail": "after is a seq, a whole number."}, status_code=400)
+            return JSONResponse(
+                {"detail": "after is a seq, a whole number."}, status_code=400
+            )
         except CursorGone:
             return JSONResponse(
-                {"detail": "That seq is not in the stream any more: read /live/snapshot again.", "seq": stream.seq},
+                {
+                    "detail": "That seq is not in the stream any more: read /live/snapshot again.",
+                    "seq": stream.seq,
+                },
                 status_code=410,
             )
         if stream.clients >= MAX_CLIENTS:
-            return JSONResponse({"detail": "The stage streams to as many clients as it can."}, status_code=503)
+            return JSONResponse(
+                {"detail": "The stage streams to as many clients as it can."},
+                status_code=503,
+            )
 
         async def body() -> AsyncIterator[bytes]:
             stream.join()
@@ -262,7 +294,9 @@ def live_routes(stream: LiveStream, read_memory: Any) -> List[Route]:
     async def memory(request: Request) -> Response:
         item = read_memory(request.path_params["memory_id"])
         if item is None:
-            return JSONResponse({"detail": "No such item in the memory space."}, status_code=404)
+            return JSONResponse(
+                {"detail": "No such item in the memory space."}, status_code=404
+            )
         return JSONResponse(item)
 
     return [

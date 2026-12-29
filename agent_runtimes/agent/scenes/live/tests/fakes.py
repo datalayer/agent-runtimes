@@ -7,7 +7,14 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Sequence, Tuple, Union
 
-from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse, TextPart, ToolCallPart, UserPromptPart
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelRequest,
+    ModelResponse,
+    TextPart,
+    ToolCallPart,
+    UserPromptPart,
+)
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from agent_runtimes.agent.scenes.live.plan import (
@@ -46,8 +53,12 @@ HARDEN = StageSkill(
     emits=(
         Emit(over="http", method="POST", target_pattern="s3:PutPublicAccessBlock:*"),
         Emit(over="http", method="POST", target_pattern="iam:UpdateAccessKey:*"),
-        Emit(over="http", method="POST", target_pattern="rds:ModifyDBSnapshotAttribute:*"),
-        Emit(over="http", method="POST", target_pattern="lambda:PutFunctionConcurrency:*"),
+        Emit(
+            over="http", method="POST", target_pattern="rds:ModifyDBSnapshotAttribute:*"
+        ),
+        Emit(
+            over="http", method="POST", target_pattern="lambda:PutFunctionConcurrency:*"
+        ),
         Emit(over="http", method="POST", target_pattern="cloudtrail:LookupEvents*"),
     ),
 )
@@ -59,15 +70,36 @@ SHOP = StageSkill(
 )
 
 
-def security_plan(*, length_s: float = 60.0, beats: Sequence[StageBeat] = ()) -> StagePlan:
+def security_plan(
+    *, length_s: float = 60.0, beats: Sequence[StageBeat] = ()
+) -> StagePlan:
     return StagePlan(
         scene_id="security-operations",
         title="AI Security Operations",
         entry="lead",
         actors=(
-            StageActor(id="lead", name="SOC Lead", model="test", icon="ShieldIcon", talks_to=("guard",), memory_kinds=("document", "spreadsheet")),
-            StageActor(id="guard", name="Policy Guard", model="test", icon="ShieldCheckIcon", skills=(HARDEN,)),
-            StageActor(id="intruder", name="Red Team", model="test", icon="BugIcon", skills=(RECON, SHOP)),
+            StageActor(
+                id="lead",
+                name="SOC Lead",
+                model="test",
+                icon="ShieldIcon",
+                talks_to=("guard",),
+                memory_kinds=("document", "spreadsheet"),
+            ),
+            StageActor(
+                id="guard",
+                name="Policy Guard",
+                model="test",
+                icon="ShieldCheckIcon",
+                skills=(HARDEN,),
+            ),
+            StageActor(
+                id="intruder",
+                name="Red Team",
+                model="test",
+                icon="BugIcon",
+                skills=(RECON, SHOP),
+            ),
         ),
         props=(
             StageProp(
@@ -76,13 +108,45 @@ def security_plan(*, length_s: float = 60.0, beats: Sequence[StageBeat] = ()) ->
                 icon="AwsS3",
                 label="S3 · customer-data",
                 attached_to="guard",
-                matches=("s3:*:customer-data", "s3:*:customer-data/*", "https://customer-data.s3.mock/*"),
+                matches=(
+                    "s3:*:customer-data",
+                    "s3:*:customer-data/*",
+                    "https://customer-data.s3.mock/*",
+                ),
             ),
-            StageProp(id="deploy-role", kind="resource", icon="AwsIam", label="IAM · deploy-role", attached_to="guard", matches=("iam:*:deploy-role", "sts:*:deploy-role")),
-            StageProp(id="web-fleet", kind="resource", icon="AwsEc2", label="EC2 · web fleet", attached_to="guard", matches=("ec2:*:web-fleet",)),
-            StageProp(id="orders-db", kind="resource", icon="AwsRds", label="RDS · orders", attached_to="guard", matches=("rds:*:orders", "rds:*:orders-*")),
+            StageProp(
+                id="deploy-role",
+                kind="resource",
+                icon="AwsIam",
+                label="IAM · deploy-role",
+                attached_to="guard",
+                matches=("iam:*:deploy-role", "sts:*:deploy-role"),
+            ),
+            StageProp(
+                id="web-fleet",
+                kind="resource",
+                icon="AwsEc2",
+                label="EC2 · web fleet",
+                attached_to="guard",
+                matches=("ec2:*:web-fleet",),
+            ),
+            StageProp(
+                id="orders-db",
+                kind="resource",
+                icon="AwsRds",
+                label="RDS · orders",
+                attached_to="guard",
+                matches=("rds:*:orders", "rds:*:orders-*"),
+            ),
         ),
-        beats=tuple(beats) or (StageBeat(id="b1", cue="Lock the customer bucket.", moves=(StageMove(who="lead", asks="guard", over="a2a"),)),),
+        beats=tuple(beats)
+        or (
+            StageBeat(
+                id="b1",
+                cue="Lock the customer bucket.",
+                moves=(StageMove(who="lead", asks="guard", over="a2a"),),
+            ),
+        ),
         length_s=length_s,
         pause_s=0.0,
     )
@@ -94,7 +158,9 @@ def _step_of(messages: List[ModelMessage]) -> int:
     for message in reversed(messages):
         if isinstance(message, ModelResponse):
             step += 1
-        elif isinstance(message, ModelRequest) and any(isinstance(part, UserPromptPart) for part in message.parts):
+        elif isinstance(message, ModelRequest) and any(
+            isinstance(part, UserPromptPart) for part in message.parts
+        ):
             return step
     return step
 
@@ -126,4 +192,6 @@ def price(model: Any, usage: Any) -> float:
 
 
 def meter(limit: float = 100.0) -> SpendMeter:
-    return SpendMeter(limit_per_day=limit, compute_per_hour=0.0, now=lambda: 1_000_000.0)
+    return SpendMeter(
+        limit_per_day=limit, compute_per_hour=0.0, now=lambda: 1_000_000.0
+    )

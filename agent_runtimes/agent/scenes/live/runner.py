@@ -64,13 +64,31 @@ from pydantic_ai.capabilities import AbstractCapability
 from starlette.applications import Starlette
 from starlette.routing import Mount
 
-from agent_runtimes.agent.scenes.live.actions import ActionGate, Body, describe_emits, tool_name
+from agent_runtimes.agent.scenes.live.actions import (
+    ActionGate,
+    Body,
+    describe_emits,
+    tool_name,
+)
 from agent_runtimes.agent.scenes.live.memory_space import MemorySpace
-from agent_runtimes.agent.scenes.live.plan import StageActor, StageBeat, StagePlan, StageSkill
+from agent_runtimes.agent.scenes.live.plan import (
+    StageActor,
+    StageBeat,
+    StagePlan,
+    StageSkill,
+)
 from agent_runtimes.agent.scenes.live.spend import SpendMeter, catalogue_credits
 from agent_runtimes.agent.scenes.live.stream import LiveStream
-from agent_runtimes.agent.scenes.live.worlds import LoopbackTransport, World, WorldRouter
-from agent_runtimes.agent.scenes.live.worlds.aws import ADMIN_KEY, DEPLOY_KEY, AwsAccount
+from agent_runtimes.agent.scenes.live.worlds import (
+    LoopbackTransport,
+    World,
+    WorldRouter,
+)
+from agent_runtimes.agent.scenes.live.worlds.aws import (
+    ADMIN_KEY,
+    DEPLOY_KEY,
+    AwsAccount,
+)
 from agent_runtimes.agent.scenes.stage import StageMember, a2a_request, ask_over_a2a
 
 logger = logging.getLogger(__name__)
@@ -106,13 +124,21 @@ class ShortTurns(AbstractCapability[Any]):
     max_requests: int = MAX_REQUESTS
     price: Callable[[Any, Any], float] = catalogue_credits
 
-    async def before_model_request(self, ctx: RunContext[Any], request_context: Any) -> Any:
+    async def before_model_request(
+        self, ctx: RunContext[Any], request_context: Any
+    ) -> Any:
         if ctx.usage.requests >= self.max_requests:
-            raise TurnTooLong(f"A stage turn makes at most {self.max_requests} model requests.")
+            raise TurnTooLong(
+                f"A stage turn makes at most {self.max_requests} model requests."
+            )
         return request_context
 
-    async def after_model_request(self, ctx: RunContext[Any], *, request_context: Any, response: Any) -> Any:
-        self.meter.add(self.price(getattr(ctx, "model", None), getattr(response, "usage", None)))
+    async def after_model_request(
+        self, ctx: RunContext[Any], *, request_context: Any, response: Any
+    ) -> Any:
+        self.meter.add(
+            self.price(getattr(ctx, "model", None), getattr(response, "usage", None))
+        )
         return response
 
 
@@ -124,14 +150,20 @@ def ai_inference_model(actor: StageActor) -> Any:
 
     spec = get_model(actor.model)
     if spec is None or spec.pricing is None:
-        raise ValueError(f"{actor.name}'s model {actor.model} has no price in the catalogue: its spend cannot be held.")
+        raise ValueError(
+            f"{actor.name}'s model {actor.model} has no price in the catalogue: its spend cannot be held."
+        )
     return resolve_model_for_inference_provider(actor.model, "datalayer")
 
 
 def worlds_of(plan: StagePlan) -> List[World]:
     """The worlds the actors' skills act on: each module the skills name, once, its ``worlds()``."""
     modules = sorted({skill.module for actor in plan.actors for skill in actor.skills})
-    return [world for module in modules for world in importlib.import_module(module).worlds()]
+    return [
+        world
+        for module in modules
+        for world in importlib.import_module(module).worlds()
+    ]
 
 
 def part_text(actor: StageActor, beat: StageBeat) -> str:
@@ -139,12 +171,20 @@ def part_text(actor: StageActor, beat: StageBeat) -> str:
     lines = []
     for move in beat.part_of(actor.id):
         if move.method:
-            how = f"{move.method} {move.target} with use_{move.skill.replace('-', '_')}" if move.skill else f"{move.method} {move.target}"
+            how = (
+                f"{move.method} {move.target} with use_{move.skill.replace('-', '_')}"
+                if move.skill
+                else f"{move.method} {move.target}"
+            )
             lines.append(f"- {how}: {move.what}".rstrip(": "))
         elif move.over == "a2a" and move.asks:
             lines.append(f"- ask {move.asks} over A2A: {move.what}".rstrip(": "))
         elif move.answers:
-            lines.append(f"- answer with a {move.answers} in your memory space: {move.what}".rstrip(": "))
+            lines.append(
+                f"- answer with a {move.answers} in your memory space: {move.what}".rstrip(
+                    ": "
+                )
+            )
     if not lines:
         return ""
     return f"Now: {beat.cue}. {beat.narration}\nYour part in it:\n" + "\n".join(lines)
@@ -205,7 +245,9 @@ class StageRunner:
                 }
                 for p in plan.props
             ],
-            positions={name: {"x": x, "y": y} for name, (x, y) in plan.positions.items()},
+            positions={
+                name: {"x": x, "y": y} for name, (x, y) in plan.positions.items()
+            },
         )
         keeper = plan.keeper
         self.keeper = keeper.id if keeper else ""
@@ -223,12 +265,21 @@ class StageRunner:
                 name=actor.name,
                 instructions=instructions_of(actor, plan),
                 model_settings={"max_tokens": max_tokens},
-                capabilities=[ShortTurns(meter=meter, max_requests=max_requests, price=price)],
+                capabilities=[
+                    ShortTurns(meter=meter, max_requests=max_requests, price=price)
+                ],
                 tools=self._tools_of(actor),
             )
             agent.instructions(self._part_of(actor))
             self.agents[actor.id] = agent
-        self.router = WorldRouter(self.worlds, Starlette(routes=[Mount(f"/a2a/{aid}", app) for aid, app in self._a2a_apps().items()]))
+        self.router = WorldRouter(
+            self.worlds,
+            Starlette(
+                routes=[
+                    Mount(f"/a2a/{aid}", app) for aid, app in self._a2a_apps().items()
+                ]
+            ),
+        )
         self.gate = ActionGate(plan, self.stream, self.router, self._credentials)
         self.episode_context = ""
 
@@ -277,15 +328,32 @@ class StageRunner:
         member = self._member(peer, asker)
         sent = a2a_request(member, request)
         # Told before it is sent, with the A2A request `ask_over_a2a` sends.
-        self.stream.append("message", id=asked, **{"from": asker}, to=peer, over="a2a", text=request, a2a=sent)
+        self.stream.append(
+            "message",
+            id=asked,
+            **{"from": asker},
+            to=peer,
+            over="a2a",
+            text=request,
+            a2a=sent,
+        )
         self.stream.append("working", member=peer, on=True)
         try:
             answer = await ask_over_a2a(member, request, sent=sent)
         finally:
             self.stream.append("working", member=peer, on=False)
-        text = answer.text if not answer.failed else f"(could not answer: {answer.failed})"
+        text = (
+            answer.text if not answer.failed else f"(could not answer: {answer.failed})"
+        )
         self.stream.append(
-            "message", id=uuid.uuid4().hex[:12], **{"from": peer}, to=asker, over="a2a", text=text, in_reply_to=asked, a2a=answer.response
+            "message",
+            id=uuid.uuid4().hex[:12],
+            **{"from": peer},
+            to=asker,
+            over="a2a",
+            text=text,
+            in_reply_to=asked,
+            a2a=answer.response,
         )
         return text
 
@@ -307,7 +375,9 @@ class StageRunner:
             return await self.ask(actor.id, peer_id, request)
 
         ask.__name__ = tool_name("ask_", peer_id)
-        ask.__doc__ = f"Ask {peer.name} over A2A, in a sentence: {peer.line or peer.name}."
+        ask.__doc__ = (
+            f"Ask {peer.name} over A2A, in a sentence: {peer.line or peer.name}."
+        )
         return ask
 
     def _skill_tool(self, actor: StageActor, skill: StageSkill) -> Callable[..., Any]:
@@ -329,7 +399,14 @@ class StageRunner:
         """The loopback server up and the actors' A2A workers running; its port."""
         import uvicorn
 
-        config = uvicorn.Config(self.router, host="127.0.0.1", port=0, log_level="warning", lifespan="off", access_log=False)
+        config = uvicorn.Config(
+            self.router,
+            host="127.0.0.1",
+            port=0,
+            log_level="warning",
+            lifespan="off",
+            access_log=False,
+        )
         server = uvicorn.Server(config)
         task = asyncio.create_task(server.serve())
         async with contextlib.AsyncExitStack() as stack:
@@ -342,7 +419,9 @@ class StageRunner:
                 for app in self.apps.values():
                     await stack.enter_async_context(app.router.lifespan_context(app))
                 self.gate.client = await stack.enter_async_context(
-                    httpx.AsyncClient(transport=LoopbackTransport(self.port), timeout=20.0)
+                    httpx.AsyncClient(
+                        transport=LoopbackTransport(self.port), timeout=20.0
+                    )
                 )
                 yield self.port
             finally:
@@ -390,7 +469,9 @@ class StageRunner:
                 if left <= 0:
                     break
                 if while_watched and played and not self.stream.watched.is_set():
-                    logger.info("Nobody watches: the episode ends after %d beats.", played)
+                    logger.info(
+                        "Nobody watches: the episode ends after %d beats.", played
+                    )
                     break
                 try:
                     await asyncio.wait_for(self.play_beat(beat), left)
@@ -399,21 +480,30 @@ class StageRunner:
                     break
                 played += 1
         finally:
-            self.stream.append("episode", phase="end", title=self.plan.title, beat_count=played)
+            self.stream.append(
+                "episode", phase="end", title=self.plan.title, beat_count=played
+            )
             self._forget_episode()
         return max(0.0, self.meter.model_credits - spent)
 
-    async def run(self, stop: asyncio.Event, *, sleep: Optional[Callable[[float], Any]] = None) -> None:
-        """Episodes back to back while watched, until ``stop``; ``waiting`` when idle or past the spend limit.
+    async def run(
+        self, stop: asyncio.Event, *, sleep: Optional[Callable[[float], Any]] = None
+    ) -> None:
+        """Play episodes back to back while watched, until ``stop``; ``waiting`` when idle or past the spend limit.
 
         ``sleep`` rests past the spend limit; until ``stop`` or the next day when unsaid.
         """
 
         async def until(event: asyncio.Event, seconds: Optional[float] = None) -> None:
             """Until ``event``, ``stop`` or ``seconds``, whichever comes first."""
-            waits = [asyncio.ensure_future(event.wait()), asyncio.ensure_future(stop.wait())]
+            waits = [
+                asyncio.ensure_future(event.wait()),
+                asyncio.ensure_future(stop.wait()),
+            ]
             try:
-                await asyncio.wait(waits, timeout=seconds, return_when=asyncio.FIRST_COMPLETED)
+                await asyncio.wait(
+                    waits, timeout=seconds, return_when=asyncio.FIRST_COMPLETED
+                )
             finally:
                 for wait in waits:
                     wait.cancel()

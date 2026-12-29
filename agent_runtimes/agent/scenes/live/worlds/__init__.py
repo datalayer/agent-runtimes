@@ -44,12 +44,17 @@ class World(Protocol):
     def reset(self) -> None: ...
 
 
-async def _answer(send: Any, status: int, body: bytes, content_type: str = "application/json") -> None:
+async def _answer(
+    send: Any, status: int, body: bytes, content_type: str = "application/json"
+) -> None:
     await send(
         {
             "type": "http.response.start",
             "status": status,
-            "headers": [(b"content-type", content_type.encode()), (b"content-length", str(len(body)).encode())],
+            "headers": [
+                (b"content-type", content_type.encode()),
+                (b"content-length", str(len(body)).encode()),
+            ],
         }
     )
     await send({"type": "http.response.body", "body": body})
@@ -66,9 +71,13 @@ class WorldRouter:
         for world in worlds:
             for pattern, protocol, app in world.hosts():
                 if protocol not in PROTOCOLS:
-                    raise ValueError(f"{pattern} is spoken to over {protocol}, not one of {', '.join(PROTOCOLS)}.")
+                    raise ValueError(
+                        f"{pattern} is spoken to over {protocol}, not one of {', '.join(PROTOCOLS)}."
+                    )
                 if not pattern.endswith(MOCK_SUFFIX):
-                    raise ValueError(f"A world's host is in {MOCK_SUFFIX}: {pattern} is not.")
+                    raise ValueError(
+                        f"A world's host is in {MOCK_SUFFIX}: {pattern} is not."
+                    )
                 if any(c in pattern for c in "*?["):
                     self._patterns.append((pattern, protocol, app))
                 else:
@@ -113,7 +122,9 @@ class WorldRouter:
         if host.split(":")[0].endswith(MOCK_SUFFIX):
             found = self.world_of(host)
             if found is None:
-                await _answer(send, 421, b'{"detail":"No mock world answers this host."}')
+                await _answer(
+                    send, 421, b'{"detail":"No mock world answers this host."}'
+                )
                 return
             await found[1](scope, receive, send)
             return
@@ -130,9 +141,14 @@ class LoopbackTransport(httpx.AsyncBaseTransport):
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         host = request.url.host
         if not host.endswith(MOCK_SUFFIX):
-            raise httpx.ConnectError(f"{host} is no mock world's host: the stage reaches nothing else.", request=request)
+            raise httpx.ConnectError(
+                f"{host} is no mock world's host: the stage reaches nothing else.",
+                request=request,
+            )
         request.headers["host"] = host
-        request.url = request.url.copy_with(scheme="http", host="127.0.0.1", port=self.port)
+        request.url = request.url.copy_with(
+            scheme="http", host="127.0.0.1", port=self.port
+        )
         return await self._http.handle_async_request(request)
 
     async def aclose(self) -> None:

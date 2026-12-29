@@ -29,7 +29,9 @@ def catalogue_credits(model: Any, usage: Any) -> float:
 
     usd = catalogue_usd(model, usage)
     if usd is None:
-        raise LookupError(f"{getattr(model, 'model_name', model)} has no price in the catalogue.")
+        raise LookupError(
+            f"{getattr(model, 'model_name', model)} has no price in the catalogue."
+        )
     return usd * CREDITS_PER_USD
 
 

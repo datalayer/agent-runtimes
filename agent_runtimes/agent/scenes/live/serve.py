@@ -31,7 +31,13 @@ def stage_app(runner: StageRunner) -> Starlette:
     """The public app of a stage: its live routes, read-only, and its health; the play runs in its lifespan."""
 
     async def health(request: Request) -> JSONResponse:
-        return JSONResponse({"stage": runner.plan.scene_id, "episode": runner.stream.episode, "seq": runner.stream.seq})
+        return JSONResponse(
+            {
+                "stage": runner.plan.scene_id,
+                "episode": runner.stream.episode,
+                "seq": runner.stream.seq,
+            }
+        )
 
     def read_memory(item_id: str) -> Any:
         return runner.memory.read(item_id) if runner.memory is not None else None
@@ -46,7 +52,10 @@ def stage_app(runner: StageRunner) -> Starlette:
             stop.set()
             await playing
 
-    return Starlette(routes=[*live_routes(runner.stream, read_memory), Route("/health", health)], lifespan=lifespan)
+    return Starlette(
+        routes=[*live_routes(runner.stream, read_memory), Route("/health", health)],
+        lifespan=lifespan,
+    )
 
 
 def main() -> None:
@@ -57,13 +66,22 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Serve a scene as a live stage.")
     parser.add_argument("scene", help="The scene, by id")
     parser.add_argument("--port", type=int, required=True)
-    parser.add_argument("--spend-limit", type=float, required=True, help="Credits a day")
+    parser.add_argument(
+        "--spend-limit", type=float, required=True, help="Credits a day"
+    )
     said = parser.parse_args()
     scene = get_scene_spec(said.scene)
     if scene is None:
         raise SystemExit(f"No scene {said.scene} in the catalogue.")
-    runner = StageRunner(stage_plan_of(scene), meter=SpendMeter(limit_per_day=said.spend_limit))
-    uvicorn.run(stage_app(runner), host="0.0.0.0", port=said.port, log_level="info")
+    runner = StageRunner(
+        stage_plan_of(scene), meter=SpendMeter(limit_per_day=said.spend_limit)
+    )
+    uvicorn.run(
+        stage_app(runner),
+        host="0.0.0.0",  # nosec B104 - the stage serves its pod's port
+        port=said.port,
+        log_level="info",
+    )
 
 
 if __name__ == "__main__":

@@ -113,7 +113,9 @@ def benchmarks_show(
     if as_json:
         print_json(benchmark)
         return
-    console.print(f"[bold]{benchmark.get('name', '')}[/bold] {benchmark.get('uid', '')}")
+    console.print(
+        f"[bold]{benchmark.get('name', '')}[/bold] {benchmark.get('uid', '')}"
+    )
     if benchmark.get("description"):
         console.print(str(benchmark["description"]))
     console.print(

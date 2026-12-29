@@ -1828,7 +1828,8 @@ def agent_name_of(spec: dict[str, Any], agent_id: str, label: Optional[str]) -> 
 
 def run_as_entity(client: Any, said: str) -> dict[str, Any]:
     """The billing entity ``--run-as`` names (`agent_runtimes.agents.hosted.run_as`),
-    the caller's memberships read from IAM once. `HostedRefused` in a sentence."""
+    the caller's memberships read from IAM once. `HostedRefused` in a sentence.
+    """
     import httpx
 
     from agent_runtimes.agents.hosted import read_people, run_as

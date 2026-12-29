@@ -9,11 +9,17 @@ import json
 
 import pytest
 
-from agent_runtimes.agent.scenes.live.memory_space import MAX_ITEMS, MemoryRefused, MemorySpace
+from agent_runtimes.agent.scenes.live.memory_space import (
+    MAX_ITEMS,
+    MemoryRefused,
+    MemorySpace,
+)
 from agent_runtimes.agent.scenes.live.stream import LiveStream
 
 
-def _space(kinds: tuple = ("document", "spreadsheet", "notebook", "deck")) -> MemorySpace:
+def _space(
+    kinds: tuple = ("document", "spreadsheet", "notebook", "deck"),
+) -> MemorySpace:
     return MemorySpace(LiveStream(cast=[], props=[]), kinds)
 
 
@@ -24,14 +30,34 @@ def _events(space: MemorySpace) -> list:
 def test_each_kind_is_created_and_read_by_id_and_told_without_its_content() -> None:
     space = _space()
     doc = space.create("document", "Incident report", "# What happened\nKeys rotated.")
-    sheet = space.create("spreadsheet", "Findings", {"columns": ["prop", "state"], "rows": [["customer-data", "protected"]]})
-    notebook = space.create("notebook", "Churn", {"cells": [{"cell_type": "markdown", "source": "# Churn"}, {"cell_type": "code", "source": "df.describe()"}]})
-    deck = space.create("deck", "Brief", {"slides": [{"title": "Summary", "body": "Contained."}]})
+    sheet = space.create(
+        "spreadsheet",
+        "Findings",
+        {"columns": ["prop", "state"], "rows": [["customer-data", "protected"]]},
+    )
+    notebook = space.create(
+        "notebook",
+        "Churn",
+        {
+            "cells": [
+                {"cell_type": "markdown", "source": "# Churn"},
+                {"cell_type": "code", "source": "df.describe()"},
+            ]
+        },
+    )
+    deck = space.create(
+        "deck", "Brief", {"slides": [{"title": "Summary", "body": "Contained."}]}
+    )
     assert space.read(doc.id)["content"].startswith("# What happened")
     assert space.read(sheet.id)["content"]["rows"] == [["customer-data", "protected"]]
     assert space.read(notebook.id)["content"]["nbformat"] == 4
-    assert [c["cell_type"] for c in space.read(notebook.id)["content"]["cells"]] == ["markdown", "code"]
-    assert space.read(deck.id)["content"] == {"slides": [{"title": "Summary", "body": "Contained."}]}
+    assert [c["cell_type"] for c in space.read(notebook.id)["content"]["cells"]] == [
+        "markdown",
+        "code",
+    ]
+    assert space.read(deck.id)["content"] == {
+        "slides": [{"title": "Summary", "body": "Contained."}]
+    }
     events = _events(space)
     assert [(e["type"], e["kind"], e["op"]) for e in events] == [
         ("memory", "document", "create"),
@@ -47,9 +73,16 @@ def test_an_update_is_one_event_and_the_snapshot_says_its_seq() -> None:
     space = _space()
     doc = space.create("document", "Report", "draft")
     space.update(doc.id, "final", title="Report v2")
-    assert space.read(doc.id) == {"id": doc.id, "kind": "document", "title": "Report v2", "content": "final"}
+    assert space.read(doc.id) == {
+        "id": doc.id,
+        "kind": "document",
+        "title": "Report v2",
+        "content": "final",
+    }
     assert _events(space)[-1]["op"] == "update"
-    assert json.loads(space.stream.snapshot())["memory"] == [{"id": doc.id, "kind": "document", "title": "Report v2", "updated_seq": 2}]
+    assert json.loads(space.stream.snapshot())["memory"] == [
+        {"id": doc.id, "kind": "document", "title": "Report v2", "updated_seq": 2}
+    ]
 
 
 @pytest.mark.parametrize(

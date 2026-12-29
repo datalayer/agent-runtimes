@@ -101,10 +101,20 @@ def _with_outcome(app: Any) -> Any:
                 said = json.loads(body or b"{}")
             except ValueError:
                 said = {}
-            if isinstance(said, dict) and (said.get("ucp") or {}).get("status") == "error":
+            if (
+                isinstance(said, dict)
+                and (said.get("ucp") or {}).get("status") == "error"
+            ):
                 outcome = "error"
-            headers = [(k, v) for k, v in start.get("headers", []) if k.lower() != b"content-length"]
-            headers += [(OUTCOME_HEADER.encode(), outcome.encode()), (b"content-length", str(len(body)).encode())]
+            headers = [
+                (k, v)
+                for k, v in start.get("headers", [])
+                if k.lower() != b"content-length"
+            ]
+            headers += [
+                (OUTCOME_HEADER.encode(), outcome.encode()),
+                (b"content-length", str(len(body)).encode()),
+            ]
             await send({**start, "headers": headers})
             await send({"type": "http.response.body", "body": body})
 
@@ -122,8 +132,15 @@ class Sellers:
         self.reset()
 
     def reset(self) -> None:
-        self.stores = {slug: ExampleStore(base=f"https://{slug}.ucp.mock", catalog=catalog, path="") for slug, catalog in SELLERS.items()}
-        self._apps = {slug: _with_outcome(store.app()) for slug, store in self.stores.items()}
+        self.stores = {
+            slug: ExampleStore(
+                base=f"https://{slug}.ucp.mock", catalog=catalog, path=""
+            )
+            for slug, catalog in SELLERS.items()
+        }
+        self._apps = {
+            slug: _with_outcome(store.app()) for slug, store in self.stores.items()
+        }
 
     def hosts(self) -> List[Tuple[str, str, Any]]:
         def app_of(slug: str) -> Any:
@@ -145,7 +162,13 @@ class Bank:
         self.reset()
 
     def reset(self) -> None:
-        self.accounts = {"operating": {"iban": "BE68 5390 0754 7034", "currency": "EUR", "balance": 25000.0}}
+        self.accounts = {
+            "operating": {
+                "iban": "BE68 5390 0754 7034",
+                "currency": "EUR",
+                "balance": 25000.0,
+            }
+        }
         self.payments.clear()
 
     def hosts(self) -> List[Tuple[str, str, Any]]:
@@ -153,7 +176,13 @@ class Bank:
             held = self.accounts.get(request.path_params["account"])
             if held is None:
                 return _answer({"detail": "No such account."}, 404, "error")
-            return _answer({"id": request.path_params["account"], **held, "payments": list(self.payments)[-10:]})
+            return _answer(
+                {
+                    "id": request.path_params["account"],
+                    **held,
+                    "payments": list(self.payments)[-10:],
+                }
+            )
 
         async def pay(request: Request) -> JSONResponse:
             said = json.loads(await request.body() or b"{}")
@@ -163,15 +192,36 @@ class Bank:
             except (TypeError, ValueError):
                 return _answer({"detail": "amount is a number."}, 400, "error")
             if held is None or amount <= 0 or not said.get("to"):
-                return _answer({"detail": "A payment names its account, a payee and an amount above zero."}, 422, "refused")
+                return _answer(
+                    {
+                        "detail": "A payment names its account, a payee and an amount above zero."
+                    },
+                    422,
+                    "refused",
+                )
             if amount > held["balance"]:
-                return _answer({"detail": "The balance does not cover the payment."}, 422, "refused")
+                return _answer(
+                    {"detail": "The balance does not cover the payment."},
+                    422,
+                    "refused",
+                )
             held["balance"] = round(held["balance"] - amount, 2)
-            payment = {"id": "pay_" + uuid.uuid4().hex[:10], "to": str(said["to"])[:80], "amount": amount, "reference": str(said.get("reference", ""))[:80], "status": "booked"}
+            payment = {
+                "id": "pay_" + uuid.uuid4().hex[:10],
+                "to": str(said["to"])[:80],
+                "amount": amount,
+                "reference": str(said.get("reference", ""))[:80],
+                "status": "booked",
+            }
             self.payments.append(payment)
             return _answer(payment, 201)
 
-        app = Starlette(routes=[Route("/accounts/{account}", account, methods=["GET"]), Route("/payments", pay, methods=["POST"])])
+        app = Starlette(
+            routes=[
+                Route("/accounts/{account}", account, methods=["GET"]),
+                Route("/payments", pay, methods=["POST"]),
+            ]
+        )
         return [("bank.mock", "rest-json", app)]
 
 
@@ -184,8 +234,16 @@ class SpendPolicy:
 
     def reset(self) -> None:
         self.limits = {
-            "procurement": {"monthly_limit": 15000.0, "spent": 9200.0, "approval_over": 2000.0},
-            "marketing": {"monthly_limit": 6000.0, "spent": 5100.0, "approval_over": 500.0},
+            "procurement": {
+                "monthly_limit": 15000.0,
+                "spent": 9200.0,
+                "approval_over": 2000.0,
+            },
+            "marketing": {
+                "monthly_limit": 6000.0,
+                "spent": 5100.0,
+                "approval_over": 500.0,
+            },
         }
 
     def hosts(self) -> List[Tuple[str, str, Any]]:
@@ -199,12 +257,23 @@ class SpendPolicy:
                 for key in ("monthly_limit", "approval_over"):
                     if key in said:
                         held[key] = float(said[key])
-            return _answer({"team": team, **held, "left": round(held["monthly_limit"] - held["spent"], 2)})
+            return _answer(
+                {
+                    "team": team,
+                    **held,
+                    "left": round(held["monthly_limit"] - held["spent"], 2),
+                }
+            )
 
         async def listed(request: Request) -> JSONResponse:
             return _answer({"teams": sorted(self.limits)})
 
-        app = Starlette(routes=[Route("/limits", listed, methods=["GET"]), Route("/limits/{team}", limit, methods=["GET", "PUT"])])
+        app = Starlette(
+            routes=[
+                Route("/limits", listed, methods=["GET"]),
+                Route("/limits/{team}", limit, methods=["GET", "PUT"]),
+            ]
+        )
         return [("spend-policy.mock", "rest-json", app)]
 
 
@@ -233,24 +302,45 @@ class Ledger:
             code = line.get("vat_code")
             if code is not None and code not in VAT_CODES:
                 return 422, {"detail": f"No VAT code {code}."}
-            d, c = int(round(float(line.get("debit", 0)) * 100)), int(round(float(line.get("credit", 0)) * 100))
+            d, c = (
+                int(round(float(line.get("debit", 0)) * 100)),
+                int(round(float(line.get("credit", 0)) * 100)),
+            )
             if d < 0 or c < 0 or (d and c):
                 return 422, {"detail": "A line is a debit or a credit, not below zero."}
             debit += d
             credit += c
-            clean.append({"account": account, "debit": d / 100, "credit": c / 100, **({"vat_code": code} if code else {})})
+            clean.append(
+                {
+                    "account": account,
+                    "debit": d / 100,
+                    "credit": c / 100,
+                    **({"vat_code": code} if code else {}),
+                }
+            )
         if debit != credit or debit == 0:
-            return 422, {"detail": f"The entry does not balance: debits {debit / 100:.2f}, credits {credit / 100:.2f}."}
-        entry = {"id": "je_" + uuid.uuid4().hex[:10], "date": str(said.get("date") or "2026-12-28")[:10], "memo": str(said.get("memo") or "")[:200], "lines": clean}
+            return 422, {
+                "detail": f"The entry does not balance: debits {debit / 100:.2f}, credits {credit / 100:.2f}."
+            }
+        entry = {
+            "id": "je_" + uuid.uuid4().hex[:10],
+            "date": str(said.get("date") or "2026-12-28")[:10],
+            "memo": str(said.get("memo") or "")[:200],
+            "lines": clean,
+        }
         for line in clean:
             sign = 1 if CHART[line["account"]]["type"] in ("asset", "expense") else -1
-            self.balances[line["account"]] += sign * int(round((line["debit"] - line["credit"]) * 100))
+            self.balances[line["account"]] += sign * int(
+                round((line["debit"] - line["credit"]) * 100)
+            )
         self.entries.append(entry)
         return 201, entry
 
     def vat(self, period: str) -> Dict[str, Any]:
         year, _, quarter = period.partition("-Q")
-        months = {f"{year}-{m:02d}" for m in range(3 * int(quarter) - 2, 3 * int(quarter) + 1)}
+        months = {
+            f"{year}-{m:02d}" for m in range(3 * int(quarter) - 2, 3 * int(quarter) + 1)
+        }
         output = input_ = 0.0
         for entry in self.entries:
             if entry["date"][:7] not in months:
@@ -264,7 +354,12 @@ class Ledger:
                     output += line["credit"] - line["debit"]
                 else:
                     input_ += line["debit"] - line["credit"]
-        return {"period": period, "output_vat": round(output, 2), "input_vat": round(input_, 2), "payable": round(output - input_, 2)}
+        return {
+            "period": period,
+            "output_vat": round(output, 2),
+            "input_vat": round(input_, 2),
+            "payable": round(output - input_, 2),
+        }
 
     def hosts(self) -> List[Tuple[str, str, Any]]:
         async def accounts(request: Request) -> JSONResponse:
@@ -282,7 +377,14 @@ class Ledger:
             return _answer({"entries": list(self.entries)[-limit:]})
 
         async def balances(request: Request) -> JSONResponse:
-            return _answer({"balances": [{"code": c, "name": CHART[c]["name"], "balance": b / 100} for c, b in self.balances.items()]})
+            return _answer(
+                {
+                    "balances": [
+                        {"code": c, "name": CHART[c]["name"], "balance": b / 100}
+                        for c, b in self.balances.items()
+                    ]
+                }
+            )
 
         async def vat(request: Request) -> JSONResponse:
             try:

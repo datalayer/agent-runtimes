@@ -92,7 +92,9 @@ class StageProp:
     details: Mapping[str, str] = field(default_factory=dict)
 
     def hit_by(self, targets: Sequence[str]) -> bool:
-        return any(_fits(pattern, target) for pattern in self.matches for target in targets)
+        return any(
+            _fits(pattern, target) for pattern in self.matches for target in targets
+        )
 
 
 @dataclass(frozen=True)
@@ -223,50 +225,76 @@ def plan_problems(plan: StagePlan) -> List[str]:
         problems.append(f"{plan.title} has no beat to play.")
     keepers = [actor.id for actor in plan.actors if actor.memory_kinds]
     if len(keepers) > 1:
-        problems.append(f"Only one actor keeps a memory space; {', '.join(keepers)} do.")
+        problems.append(
+            f"Only one actor keeps a memory space; {', '.join(keepers)} do."
+        )
     for actor in plan.actors:
         if not actor.model:
             problems.append(f"{actor.name} names no model.")
         if not actor.icon:
-            problems.append(f"{actor.name} has no icon (persona.icon, an icons-react name).")
+            problems.append(
+                f"{actor.name} has no icon (persona.icon, an icons-react name)."
+            )
         for peer in actor.talks_to:
             if peer not in ids:
-                problems.append(f"{actor.name} talks to {peer}, who is not in the cast.")
+                problems.append(
+                    f"{actor.name} talks to {peer}, who is not in the cast."
+                )
         for kind in actor.memory_kinds:
             if kind not in MEMORY_KINDS:
-                problems.append(f"{actor.name}'s memory holds {kind}, not one of {', '.join(MEMORY_KINDS)}.")
+                problems.append(
+                    f"{actor.name}'s memory holds {kind}, not one of {', '.join(MEMORY_KINDS)}."
+                )
         for skill in actor.skills:
             if not skill.emits:
-                problems.append(f"{actor.name}'s skill {skill.id} says no call it emits.")
+                problems.append(
+                    f"{actor.name}'s skill {skill.id} says no call it emits."
+                )
             if not skill.module:
-                problems.append(f"{actor.name}'s skill {skill.id} names no module of worlds.")
+                problems.append(
+                    f"{actor.name}'s skill {skill.id} names no module of worlds."
+                )
             for emit in skill.emits:
                 if emit.over not in EMIT_OVERS:
-                    problems.append(f"{skill.id} emits over {emit.over}, not one of {', '.join(EMIT_OVERS)}.")
+                    problems.append(
+                        f"{skill.id} emits over {emit.over}, not one of {', '.join(EMIT_OVERS)}."
+                    )
     prop_ids = [prop.id for prop in plan.props]
     if len(set(prop_ids)) != len(prop_ids):
         problems.append(f"{plan.title} names a prop twice.")
     for prop in plan.props:
         if prop.attached_to not in ids:
-            problems.append(f"The prop {prop.id} is attached to {prop.attached_to}, who is not in the cast.")
+            problems.append(
+                f"The prop {prop.id} is attached to {prop.attached_to}, who is not in the cast."
+            )
         if prop.state not in PROP_STATES:
-            problems.append(f"The prop {prop.id} starts {prop.state}, not one of {', '.join(PROP_STATES)}.")
+            problems.append(
+                f"The prop {prop.id} starts {prop.state}, not one of {', '.join(PROP_STATES)}."
+            )
         if prop.kind not in PROP_KINDS:
-            problems.append(f"The prop {prop.id} is a {prop.kind}, not one of {', '.join(PROP_KINDS)}.")
+            problems.append(
+                f"The prop {prop.id} is a {prop.kind}, not one of {', '.join(PROP_KINDS)}."
+            )
         if not prop.matches:
             problems.append(f"The prop {prop.id} matches no target.")
     if plan.positions:
         missing = [name for name in ids + prop_ids if name not in plan.positions]
         if missing:
-            problems.append(f"stage.positions places every actor and prop, or none: {', '.join(missing)} unplaced.")
+            problems.append(
+                f"stage.positions places every actor and prop, or none: {', '.join(missing)} unplaced."
+            )
     for beat in plan.beats:
         if not beat.cue.strip():
             problems.append(f"The beat {beat.id} has no cue.")
         for move in beat.moves:
             if move.who not in ids:
-                problems.append(f"The beat {beat.id} moves {move.who}, who is not in the cast.")
+                problems.append(
+                    f"The beat {beat.id} moves {move.who}, who is not in the cast."
+                )
             if move.expect_outcome and move.expect_outcome not in OUTCOMES:
-                problems.append(f"The beat {beat.id} expects {move.expect_outcome}, not an outcome.")
+                problems.append(
+                    f"The beat {beat.id} expects {move.expect_outcome}, not an outcome."
+                )
     return problems
 
 
@@ -297,7 +325,12 @@ def skill_of_spec(spec: Any) -> StageSkill:
         )
         for emit in (_value(spec, "emits") or [])
     )
-    return StageSkill(id=_text(spec, "id"), description=_text(spec, "description"), emits=emits, module=_text(spec, "module"))
+    return StageSkill(
+        id=_text(spec, "id"),
+        description=_text(spec, "description"),
+        emits=emits,
+        module=_text(spec, "module"),
+    )
 
 
 def stage_plan_of(
@@ -325,7 +358,9 @@ def stage_plan_of(
     problems: List[str] = []
     episode = _value(scene, "episode")
     if episode is None:
-        problems.append(f"{scene.name} has no episode (length_s, pause_s): it cannot play continuously.")
+        problems.append(
+            f"{scene.name} has no episode (length_s, pause_s): it cannot play continuously."
+        )
     setting = _value(scene, "setting")
     props: List[StageProp] = []
     for prop in (_value(setting, "props") or []) if setting is not None else []:
@@ -336,9 +371,13 @@ def stage_plan_of(
                 icon=_text(prop, "icon"),
                 label=_text(prop, "label"),
                 attached_to=_text(prop, "attached_to"),
-                matches=tuple(str(pattern) for pattern in (_value(prop, "matches") or [])),
+                matches=tuple(
+                    str(pattern) for pattern in (_value(prop, "matches") or [])
+                ),
                 state=_text(prop, "state") or "ok",
-                details={str(k): str(v) for k, v in (_value(prop, "details") or {}).items()},
+                details={
+                    str(k): str(v) for k, v in (_value(prop, "details") or {}).items()
+                },
             )
         )
     actors: List[StageActor] = []
@@ -348,14 +387,18 @@ def stage_plan_of(
         agent_id = (_text(cast, "agent") or "").split(":")[0]
         app = agent_of(agent_id) if agent_id else None
         if app is None:
-            problems.append(f"{cast.member} is no agent of the catalogue: it cannot be played live.")
+            problems.append(
+                f"{cast.member} is no agent of the catalogue: it cannot be played live."
+            )
             continue
         skills: List[StageSkill] = []
         for skill_ref in _value(app, "skills") or []:
             skill_id = str(skill_ref).split(":")[0]
             spec = skill_of(skill_id)
             if spec is None:
-                problems.append(f"{cast.member}'s skill {skill_id} is not in the catalogue.")
+                problems.append(
+                    f"{cast.member}'s skill {skill_id} is not in the catalogue."
+                )
                 continue
             skill = skill_of_spec(spec)
             if skill.emits:
@@ -379,7 +422,8 @@ def stage_plan_of(
                 color=colors.get(cast.member, ""),
                 group=_text(persona, "group"),
                 memory_kinds=tuple(
-                    str(getattr(kind, "value", kind)) for kind in (_value(memory, "kinds") or [])
+                    str(getattr(kind, "value", kind))
+                    for kind in (_value(memory, "kinds") or [])
                 )
                 if memory is not None
                 else (),
@@ -403,7 +447,14 @@ def stage_plan_of(
                     answers=_text(move, "answers"),
                 )
             )
-        beats.append(StageBeat(id=beat.id, cue=beat.cue.text, moves=tuple(moves), narration=_text(beat, "narration")))
+        beats.append(
+            StageBeat(
+                id=beat.id,
+                cue=beat.cue.text,
+                moves=tuple(moves),
+                narration=_text(beat, "narration"),
+            )
+        )
     if problems:
         raise StageNotPlayable(problems)
     return StagePlan(
