@@ -219,6 +219,15 @@ def _invoke(*args: str) -> Any:
     return CliRunner().invoke(app, list(args))
 
 
+def _cells(printed: str) -> list[list[str]]:
+    """The rows of `agent ls`'s table, header first, each as its cells."""
+    return [
+        [cell.strip() for cell in line.split("│")[1:-1]]
+        for line in printed.splitlines()
+        if line.startswith("│")
+    ]
+
+
 def test_agent_list_prints_uid_name_phase_engine_and_who_it_runs_for(
     lister: Any,
 ) -> None:
@@ -226,22 +235,26 @@ def test_agent_list_prints_uid_name_phase_engine_and_who_it_runs_for(
     result = _invoke("--phase", "draft")
     assert result.exit_code == 0, result.output
     assert fake.asked == ["draft"]
-    lines = result.stdout.splitlines()
-    assert lines[0].split("|")[1:-1] == [
-        " UID      ",
-        " Name    ",
-        " Phase ",
-        " Access ",
-        " Engine    ",
-        " Runs for    ",
-        " Address ",
-        " Shared with ",
+    header, row = _cells(result.stdout)
+    assert header == [
+        "UID",
+        "Name",
+        "Phase",
+        "Access",
+        "Engine",
+        "Runs for",
+        "Address",
+        "Shared with",
     ]
-    assert (
-        "| 01KAGENT | Crawler | draft | owner  | datalayer | eric (user) |"
-        in result.stdout
-    )
-    assert lines[2].rstrip(" |").endswith("private")
+    assert row[:6] == [
+        "01KAGENT",
+        "Crawler",
+        "draft",
+        "owner",
+        "datalayer",
+        "eric (user)",
+    ]
+    assert row[-1] == "private"
     as_json = _invoke("--json")
     assert '"billed_to": "eric (user)"' in as_json.stdout and fake.asked[-1] is None
 
@@ -278,14 +291,14 @@ def test_agent_ls_lists_your_own_and_those_shared_with_you_in_one_table(
     result = _invoke()
     assert result.exit_code == 0, result.output
     assert fake.asked == [None]
-    lines = result.stdout.splitlines()
-    assert [line.split("|")[1].strip() for line in lines[2:]] == [
+    rows = _cells(result.stdout)[1:]
+    assert [row[0] for row in rows] == [
         "01KAGENT",
         "01KSHARED",
         "01KVIEWS",
         "01KUPDATES",
     ]
-    access = [line.split("|")[4].strip() for line in lines[2:]]
+    access = [row[3] for row in rows]
     assert access == [
         "owner",
         "shared by @jo (execute)",
@@ -293,8 +306,8 @@ def test_agent_ls_lists_your_own_and_those_shared_with_you_in_one_table(
         "shared by @jo (update)",
     ]
     # Whom it is shared with to talk to sees no sharing lists: nothing said, not "private".
-    assert lines[3].split("|")[-2].strip() == ""
-    assert lines[5].split("|")[-2].strip() == "user 01KME (update)"
+    assert rows[1][-1] == ""
+    assert rows[3][-1] == "user 01KME (update)"
     assert "01KDEMO" not in result.stdout
     as_json = json.loads(_invoke("--json").stdout)
     assert [(r["uid"], r["access"], r["owner_handle"]) for r in as_json["agents"]][
@@ -307,9 +320,12 @@ def test_agent_ls_keeps_a_phase_for_those_shared_too(lister: Any) -> None:
     result = _invoke("--phase", "running")
     assert result.exit_code == 0, result.output
     assert fake.asked == ["running"]
-    assert "| 01KSHARED | Pharmacy books | running | shared by @jo (execute) |" in (
-        result.stdout
-    )
+    assert _cells(result.stdout)[1][:4] == [
+        "01KSHARED",
+        "Pharmacy books",
+        "running",
+        "shared by @jo (execute)",
+    ]
 
 
 def test_only_your_own_are_removed_and_a_demo_is_never_shared_with_you() -> None:

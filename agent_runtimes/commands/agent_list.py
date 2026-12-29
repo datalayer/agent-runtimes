@@ -184,40 +184,62 @@ def access_says(row: Mapping[str, Any]) -> str:
     return f"shared by @{handle} ({access})" if handle else f"shared ({access})"
 
 
+#: Each phase's colour in the table: on, waiting, stopped.
+PHASE_STYLES = {
+    "running": "green",
+    "starting": "cyan",
+    "pending": "cyan",
+    "resuming": "cyan",
+    "pausing": "yellow",
+    "paused": "yellow",
+    "failed": "red",
+}
+
+
 def print_rows(rows: list[Dict[str, Any]]) -> None:
     """The agents as a table; each UID opens the agent's page, where a terminal draws links.
 
     An agent the Operator gives a reason for (paused with no runtime, or
-    failed) has it on the line under its row.
+    failed) has it under its name. Piped, the table keeps its full width
+    and no colour, so a script reads whole cells.
     """
+    from rich import box
+    from rich.table import Table
     from rich.text import Text
 
-    names = (
-        "UID",
-        "Name",
-        "Phase",
-        "Access",
-        "Engine",
-        "Runs for",
-        "Address",
-        "Shared with",
-    )
-    keys = ("uid", "name", "phase", "engine", "billed_to", "address", "shared_with")
-    cells = [
-        (*(str(row[key]) for key in keys[:3]), access_says(row))
-        + tuple(str(row[key]) for key in keys[3:])
-        for row in rows
-    ]
-    header, rule, *lines = _markdown_table(names, cells)
-    console.print(header, markup=False, highlight=False)
-    console.print(rule, markup=False, highlight=False)
-    for line, row in zip(lines, rows):
-        text = Text(line)
-        start = line.index(row["uid"])
-        text.stylize(f"link {page_of(row['uid'])}", start, start + len(row["uid"]))
-        console.print(text, highlight=False)
+    table = Table(box=box.ROUNDED, header_style="bold", show_lines=False)
+    table.add_column("UID", style="cyan", no_wrap=True)
+    table.add_column("Name")
+    table.add_column("Phase", no_wrap=True)
+    table.add_column("Access")
+    table.add_column("Engine", no_wrap=True)
+    table.add_column("Runs for")
+    table.add_column("Address", no_wrap=True)
+    table.add_column("Shared with")
+    for row in rows:
+        uid = str(row["uid"])
+        name = Text(str(row["name"]))
         if row.get("reason"):
-            console.print(f"  {row['reason']}", markup=False, highlight=False)
+            name.append("\n" + str(row["reason"]), style="dim")
+        phase = str(row["phase"])
+        table.add_row(
+            Text(uid, style=f"link {page_of(uid)}"),
+            name,
+            Text(phase, style=PHASE_STYLES.get(phase, "dim")),
+            Text(access_says(row)),
+            Text(str(row["engine"])),
+            Text(str(row["billed_to"])),
+            Text(str(row["address"])),
+            Text(str(row["shared_with"])),
+        )
+    if console.is_terminal:
+        console.print(table)
+        return
+    # Piped: as wide as its widest cells, whatever the console's width.
+    from rich.console import Console
+
+    whole = console.measure(table, options=console.options.update_width(10_000))
+    Console(file=console.file, width=whole.maximum).print(table)
 
 
 def list_agents_command(

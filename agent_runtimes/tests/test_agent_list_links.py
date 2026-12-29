@@ -51,13 +51,21 @@ def test_a_terminal_links_the_uid_to_its_page(monkeypatch) -> None:
 def test_piped_the_table_is_plain_text(monkeypatch) -> None:
     printed = _printed(monkeypatch, terminal=False)
     assert "\x1b" not in printed
-    assert f"| {UID} | Assistant | paused" in printed
+    line = next(line for line in printed.splitlines() if UID in line)
+    assert [cell.strip() for cell in line.split("│")[1:4]] == [
+        UID,
+        "Assistant",
+        "paused",
+    ]
+    # A rich table, at its full width: no cell is cut.
+    assert printed.startswith("╭")
+    assert "…" not in printed
 
 
-def test_the_reason_is_under_its_row(monkeypatch) -> None:
+def test_the_reason_is_under_its_name(monkeypatch) -> None:
     why = "Its runtime ended (expired) without a pause: its conversation could not be kept."
     out = io.StringIO()
-    monkeypatch.setattr(agent_list, "console", Console(file=out, width=200))
+    monkeypatch.setattr(agent_list, "console", Console(file=out, width=80))
     agent_list.print_rows(
         [
             {**ROWS[0], "reason": why},
@@ -65,10 +73,10 @@ def test_the_reason_is_under_its_row(monkeypatch) -> None:
         ]
     )
     lines = out.getvalue().splitlines()
-    assert lines[2].startswith(f"| {UID} | Assistant | paused")
-    assert lines[3] == f"  {why}"
-    assert lines[4].startswith("| U2 ")
-    assert len(lines) == 5
+    first = next(at for at, line in enumerate(lines) if UID in line)
+    assert "Assistant" in lines[first]
+    assert why in lines[first + 1]
+    assert "U2" in lines[first + 2]
 
 
 def test_a_row_carries_the_operators_reason() -> None:

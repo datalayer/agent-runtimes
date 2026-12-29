@@ -627,9 +627,13 @@ def test_an_agent_shared_with_me_is_listed_and_got_but_not_shared_on(
     )
     listed = _cli("ls")
     assert listed.exit_code == 0, listed.output
-    assert f"| {uid} | Pharmacy books | running | shared by @jo (execute) |" in (
-        listed.stdout
-    )
+    line = next(line for line in listed.stdout.splitlines() if uid in line)
+    assert [cell.strip() for cell in line.split("│")[1:5]] == [
+        uid,
+        "Pharmacy books",
+        "running",
+        "shared by @jo (execute)",
+    ]
     got = _cli("get", uid)
     assert got.exit_code == 0, got.output
     assert "Access:      shared by @jo (execute)" in got.stdout
