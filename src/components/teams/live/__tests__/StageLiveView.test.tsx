@@ -5,9 +5,9 @@
 
 /**
  * A live stage drawn: its actors and props with their states, its
- * messages (a line clicked is shown on the stage), its details on hover
- * (kept by a click, closed by Escape), and its main actor's memory, opened
- * by id.
+ * messages with their times (a line clicked is shown on the stage and
+ * opened whole), its details on hover (kept by a click, closed by Escape),
+ * and the main actor's documents, a tab per kind, opened by id.
  */
 
 // @vitest-environment jsdom
@@ -24,6 +24,10 @@ import { StageLiveView } from '../StageLiveView';
 import { useStageLiveSource } from '../useStageLive';
 import { fixtureStageSource, type StageLiveSource } from '../stageLiveSource';
 import { SECURITY_STAGE_FIXTURE } from '../stageLiveFixtures';
+import { stageTime } from '../StageMessages';
+
+/** When the events are made, in epoch milliseconds. */
+const AT = 1_767_016_000_000;
 
 const source = fixtureStageSource(SECURITY_STAGE_FIXTURE, { speed: 1000 });
 
@@ -42,11 +46,21 @@ beforeEach(() => {
   vi.useFakeTimers();
   // jsdom lays nothing out: the stage is given a width.
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
+  // Primer's Dialog watches its size; jsdom has no ResizeObserver.
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
 });
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const settle = async () => {
@@ -99,16 +113,59 @@ describe('StageLiveView', () => {
     ).toBe('breached');
   });
 
-  it('shows a line of the messages on the stage, and lets it go', async () => {
+  it('shows a line on the stage and opens it whole, and lets it go when closed', async () => {
     const { container } = render(<Stage />);
     await playEpisode();
     const line = container.querySelector<HTMLButtonElement>(
       '[data-stage-message-type="action"]',
     )!;
+    const id = line.getAttribute('data-stage-message');
     fireEvent.click(line);
     expect(line.getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(line);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.querySelector(`[data-stage-entry="${id}"]`)).toBeTruthy();
+    for (const fact of ['Caller', 'Target', 'Status', 'Outcome', 'Duration']) {
+      expect(dialog.textContent).toContain(fact);
+    }
+    expect(dialog.querySelector('[data-stage-entry-call]')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(line.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('opens a message whole: its ends, its full text, its episode and beat', async () => {
+    const { container } = render(<Stage />);
+    await playEpisode();
+    const line = [
+      ...container.querySelectorAll<HTMLButtonElement>(
+        '[data-stage-message-type="message"]',
+      ),
+    ].find(one => !one.querySelector('[data-stage-audience]'))!;
+    fireEvent.click(line);
+    const dialog = screen.getByRole('dialog');
+    const text = dialog.querySelector('[data-stage-entry-text]')?.textContent;
+    expect(text?.length).toBeGreaterThan(0);
+    expect(line.textContent).toContain(text!.slice(0, 20));
+    expect(dialog.textContent).toContain('Episode');
+    expect(dialog.textContent).toContain('Beat');
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('says when each line was made, in the reader’s locale', async () => {
+    const { container } = render(<Stage />);
+    await playEpisode();
+    const times = [
+      ...container.querySelectorAll<HTMLTimeElement>(
+        '[data-stage-message-time]',
+      ),
+    ];
+    expect(times.length).toBeGreaterThan(0);
+    for (const time of times) {
+      const at = Date.parse(time.getAttribute('datetime')!);
+      expect(Number.isFinite(at)).toBe(true);
+      expect(time.textContent).toBe(stageTime(at));
+    }
   });
 
   it('keeps only one actor’s lines when filtered', async () => {
@@ -140,20 +197,78 @@ describe('StageLiveView', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
-  it('opens a memory item, fetched by its id', async () => {
+  it('says what each document tab will hold before anything is written', async () => {
+    const { container } = render(<Stage />);
+    await settle();
+    for (const kind of ['document', 'spreadsheet', 'deck', 'notebook']) {
+      const empty = container.querySelector(
+        `[data-stage-memory-empty="${kind}"]`,
+      );
+      expect(empty?.textContent).toContain(`No ${kind} yet`);
+      expect(empty?.textContent).toContain('The SOC Lead');
+    }
+    // The messages are the tab open first.
+    expect(
+      container
+        .querySelector('[data-stage-panel]')
+        ?.getAttribute('data-stage-panel'),
+    ).toBe('messages');
+  });
+
+  it('opens a tab’s newest item, fetched by its id, and fetches nothing for a hidden tab', async () => {
+    const memory = vi.spyOn(source, 'memory');
     const { container } = render(<Stage />);
     await playEpisode();
-    const findings = container.querySelector<HTMLButtonElement>(
-      '[data-stage-memory-item="findings"]',
-    )!;
+    expect(memory).not.toHaveBeenCalled();
     await act(async () => {
-      fireEvent.click(findings);
+      fireEvent.click(
+        container.querySelector('[data-stage-tab="spreadsheet"]')!,
+      );
       await Promise.resolve();
     });
+    expect(
+      container
+        .querySelector('[data-stage-panel]')
+        ?.getAttribute('data-stage-panel'),
+    ).toBe('spreadsheet');
+    expect(memory).toHaveBeenCalledTimes(1);
+    expect(memory.mock.calls[0][0]).toBe('findings');
     expect(
       container.querySelector('[data-stage-memory-open="findings"]')
         ?.textContent,
     ).toContain('T1530');
+    // The messages stay mounted, hidden, with their rows.
+    expect(container.querySelector('[data-stage-message]')).toBeTruthy();
+    // Back and forth: the item is read again from the cache.
+    await act(async () => {
+      fireEvent.click(container.querySelector('[data-stage-tab="messages"]')!);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      fireEvent.click(
+        container.querySelector('[data-stage-tab="spreadsheet"]')!,
+      );
+      await Promise.resolve();
+    });
+    expect(memory).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the deck tab on its newest deck, at its first slide', async () => {
+    const { container } = render(<Stage />);
+    await playEpisode();
+    await act(async () => {
+      fireEvent.click(container.querySelector('[data-stage-tab="deck"]')!);
+      await Promise.resolve();
+    });
+    const briefing = container.querySelector(
+      '[data-stage-memory-item="briefing"]',
+    );
+    expect(briefing?.getAttribute('aria-pressed')).toBe('true');
+    expect(
+      container.querySelector(
+        '[data-stage-memory-open="briefing"] [data-stage-memory-slide]',
+      ),
+    ).toBeTruthy();
   });
 
   it('says the audience cues from an Audience chip, with no edge on the stage', async () => {
@@ -193,6 +308,7 @@ describe('StageLiveView', () => {
             type: 'waiting',
             seq: after + 1,
             episode: 0,
+            at: AT,
             reason: 'spend limit',
           }),
         );

@@ -20,13 +20,13 @@ import type { StageFixture } from './stageLiveSource';
 import type {
   StageActionEvent,
   StageCastMember,
-  StageEvent,
   StageMemoryContent,
   StageMemoryKind,
   StageOutcome,
   StageProp,
   StagePropState,
   StageProtocol,
+  StageUnstampedEvent,
 } from './stageLiveTypes';
 import { STAGE_AUDIENCE } from './stageLiveTypes';
 
@@ -91,14 +91,14 @@ const episode = (
   phase: 'start' | 'end',
   title: string,
   beat_count: number,
-): StageEvent => ({
+): StageUnstampedEvent => ({
   type: 'episode',
   ...N,
   phase,
   title,
   beat_count,
 });
-const beat = (beat_id: string, cue: string): StageEvent => ({
+const beat = (beat_id: string, cue: string): StageUnstampedEvent => ({
   type: 'beat',
   ...N,
   beat_id,
@@ -109,7 +109,7 @@ const say = (
   to: string,
   over: StageProtocol,
   text: string,
-): StageEvent => ({
+): StageUnstampedEvent => ({
   type: 'message',
   ...N,
   id: nextId('m'),
@@ -128,7 +128,7 @@ const act = (
   outcome: StageOutcome,
   duration_ms: number,
   skill?: string,
-): StageEvent => ({
+): StageUnstampedEvent => ({
   type: 'action',
   ...N,
   id: nextId('a'),
@@ -147,7 +147,7 @@ const turn = (
   state: StagePropState,
   by: string,
   reason: string,
-): StageEvent => ({
+): StageUnstampedEvent => ({
   type: 'prop',
   ...N,
   id,
@@ -156,15 +156,15 @@ const turn = (
   reason,
 });
 /** The cue that starts a beat, said to its opener by the audience. */
-const cue = (to: string, text: string): StageEvent =>
+const cue = (to: string, text: string): StageUnstampedEvent =>
   say(STAGE_AUDIENCE, to, 'a2a', text);
 /** The stage warms up for its next episode, while someone watches. */
-const warmingUp = (): StageEvent => ({
+const warmingUp = (): StageUnstampedEvent => ({
   type: 'waiting',
   ...N,
   reason: 'warming up',
 });
-const work = (who: string, on: boolean): StageEvent => ({
+const work = (who: string, on: boolean): StageUnstampedEvent => ({
   type: 'working',
   ...N,
   member: who,
@@ -175,7 +175,7 @@ const wrote = (
   kind: StageMemoryKind,
   title: string,
   op: 'create' | 'update',
-): StageEvent => ({
+): StageUnstampedEvent => ({
   type: 'memory',
   ...N,
   id,

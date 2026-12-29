@@ -26,6 +26,7 @@ import type {
   StageSnapshot,
   StageWaitingReason,
 } from './stageLiveTypes';
+import { STAGE_AUDIENCE } from './stageLiveTypes';
 
 /** The reasons a stage waits, as its runtime says them. */
 const WAITING_REASONS: readonly StageWaitingReason[] = [
@@ -282,4 +283,25 @@ export function stageLiveReducer(
         waiting: { reason: 'unreachable', seq: state.seq },
       };
   }
+}
+
+/**
+ * The cue of the beat a line was said in: the audience's last cue before
+ * it, in its episode, while the feed still holds it.
+ */
+export function beatOf(
+  feed: readonly StageFeedEntry[],
+  entry: StageFeedEntry,
+): string | null {
+  const at = feed.findIndex(one => one.id === entry.id);
+  for (let index = at; index >= 0; index -= 1) {
+    const one = feed[index];
+    if (one.episode !== entry.episode) {
+      return null;
+    }
+    if (one.type === 'message' && one.from === STAGE_AUDIENCE) {
+      return one.text;
+    }
+  }
+  return null;
 }

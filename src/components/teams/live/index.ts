@@ -6,7 +6,7 @@
 /**
  * A live stage: one always-on runtime per scene, every visitor watching the
  * same run. The stream's shapes, the reducer, the hook that reads it, and
- * the stage, its messages and its main actor's memory, drawn.
+ * the stage, and its panel of messages and the main actor's documents, drawn.
  *
  * Import it from `components/teams/live`: it is not re-exported by
  * `components/teams`, so a page that draws a live stage loads neither React
@@ -26,6 +26,8 @@ export * from './StagePulses';
 export * from './StageLiveGraph';
 export * from './StageMessages';
 export * from './StageMemory';
+export * from './StagePanel';
+export * from './StageEntryDialog';
 export * from './StageLiveView';
 export * from './stageLiveFixtures';
 export * from './useCastTones';

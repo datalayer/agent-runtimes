@@ -4,9 +4,11 @@
  */
 
 /**
- * A live stage whole: the stage on the left (about 60%), its messages on
- * the right, the main actor's memory below. A line of the messages clicked
- * is shown on the stage. Above the stage, the episode and its beat, and
+ * A live stage whole: the stage on the left (about 60%), and on the right
+ * one panel of tabs: its messages, then the main actor's document,
+ * spreadsheet, deck and notebook. A line of the messages clicked is shown on
+ * the stage and opened whole over the page; closing it lets the line go.
+ * Above the stage, the episode and its beat, and
  * whether the stage is live. Starting (it was idle, or warms up for its next
  * episode), it says so in that line, the last episode shown. Waiting (its
  * day's budget used, or out of reach), it says so below the stage, the last
@@ -16,15 +18,20 @@
  */
 
 import type { JSX } from 'react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Box } from '@datalayer/primer-addons';
 import type { StageFeedEntry } from './stageLiveTypes';
 import { STAGE_WAITING_WORDS, type StageLive } from './useStageLive';
-import type { StageLiveStatus, StageLiveWait } from './stageLiveReducer';
+import {
+  beatOf,
+  type StageLiveStatus,
+  type StageLiveWait,
+} from './stageLiveReducer';
 import { mix } from './useCastTones';
 import { StageLiveGraph, type StageHighlight } from './StageLiveGraph';
-import { StageMessages } from './StageMessages';
-import { StageMemory } from './StageMemory';
+import { useStageNames } from './StageMessages';
+import { StagePanel } from './StagePanel';
+import { StageEntryDialog } from './StageEntryDialog';
 import { STAGE_GROUND } from './stageColors';
 
 export interface StageLiveViewProps {
@@ -33,7 +40,7 @@ export interface StageLiveViewProps {
   accent: string;
   /** What the stage is called, for a screen reader: `AI Security Operations, live`. */
   label: string;
-  /** The stage's height, in pixels; the messages take the same. */
+  /** The stage's height, in pixels; the panel beside it takes the same. */
   height?: number;
 }
 
@@ -134,7 +141,7 @@ function StatusLine({
   );
 }
 
-/** The stage, its messages and its main actor's memory. */
+/** The stage, and its panel of messages and documents. */
 export function StageLiveView({
   live,
   accent,
@@ -142,15 +149,25 @@ export function StageLiveView({
   height = 460,
 }: StageLiveViewProps): JSX.Element {
   const { state, source } = live;
-  const [selected, setSelected] = useState<StageFeedEntry | null>(null);
+  const [selected, setSelected] = useState<{
+    entry: StageFeedEntry;
+    beat: string | null;
+  } | null>(null);
+  // Read when a line is chosen, not on every event.
+  const feed = useRef(state.feed);
+  feed.current = state.feed;
   const onSelect = useCallback(
-    (entry: StageFeedEntry | null) => setSelected(entry),
+    (entry: StageFeedEntry) =>
+      setSelected({ entry, beat: beatOf(feed.current, entry) }),
     [],
   );
+  const onClose = useCallback(() => setSelected(null), []);
   const highlight = useMemo<StageHighlight>(
-    () => (selected ? { from: selected.from, to: selected.to } : null),
+    () =>
+      selected ? { from: selected.entry.from, to: selected.entry.to } : null,
     [selected],
   );
+  const names = useStageNames(state);
   const main = state.cast.find(member => member.main);
   const stageHeight = height - 36;
   return (
@@ -167,7 +184,7 @@ export function StageLiveView({
         <Box
           position="relative"
           sx={{
-            borderRadius: 2,
+            borderRadius: 'card',
             overflow: 'hidden',
             bg: STAGE_GROUND.bg,
             boxShadow: `0 24px 60px -28px ${mix(accent, 55)}, 0 0 0 1px ${STAGE_GROUND.line}`,
@@ -215,7 +232,7 @@ export function StageLiveView({
                 bottom: 3,
                 py: 2,
                 px: 3,
-                borderRadius: 2,
+                borderRadius: 'medium',
                 bg: 'rgba(5, 7, 13, 0.82)',
                 border: `1px solid ${STAGE_GROUND.line}`,
                 color: STAGE_GROUND.fg,
@@ -228,15 +245,22 @@ export function StageLiveView({
             </Box>
           ) : null}
         </Box>
-        <StageMessages
+        <StagePanel
           state={state}
-          selected={selected?.id ?? null}
+          source={source}
+          owner={main ? `the ${main.name}` : 'the main actor'}
+          selected={selected?.entry.id ?? null}
           onSelect={onSelect}
           height={height}
         />
       </Box>
-      {main ? (
-        <StageMemory state={state} source={source} owner={main.name} />
+      {selected ? (
+        <StageEntryDialog
+          entry={selected.entry}
+          beat={selected.beat}
+          names={names}
+          onClose={onClose}
+        />
       ) : null}
     </Box>
   );

@@ -30,6 +30,7 @@ def test_each_event_has_a_monotonic_seq_and_its_episode() -> None:
     stream.append("beat", beat_id="b1", cue="Go")
     events = _frames(stream.after(0))
     assert [(e["type"], e["seq"], e["episode"]) for e in events] == [("episode", 1, 1), ("beat", 2, 1)]
+    assert all(isinstance(e["at"], int) for e in events) and events[0]["at"] <= events[1]["at"]
     with pytest.raises(ValueError):
         stream.append("gossip", text="?")
 

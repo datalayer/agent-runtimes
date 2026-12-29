@@ -257,7 +257,7 @@ const PropNode = memo(function PropNode({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          borderRadius: 8,
+          borderRadius: 'var(--borderRadius-medium)',
           background: STAGE_GROUND.card,
           border: `1.5px solid ${tone}`,
           boxShadow: lit
@@ -292,7 +292,7 @@ const PropNode = memo(function PropNode({
             left: '50%',
             transform: 'translateX(-50%)',
             padding: '0 5px',
-            borderRadius: 6,
+            borderRadius: 'var(--borderRadius-small)',
             background: mix(tone, 15),
             color: tone,
             fontFamily: 'var(--fontStack-monospace, ui-monospace, monospace)',
@@ -541,7 +541,7 @@ export function StageLiveGraph({
       style={{
         background: `radial-gradient(ellipse at 50% 45%, ${mix(accent, 8)}, transparent 65%), ${STAGE_GROUND.bg}`,
         color: STAGE_GROUND.fg,
-        borderRadius: 12,
+        borderRadius: 'inherit',
       }}
     >
       <style>{CSS}</style>
@@ -734,7 +734,7 @@ function DetailsCard({
     width: CARD,
     zIndex: 5,
     padding: '10px 12px',
-    borderRadius: 10,
+    borderRadius: 'var(--theme-radius-overlay)',
     border: `1px solid ${mix(details.tone, 55)}`,
     background: `color-mix(in srgb, ${STAGE_GROUND.card} 94%, #ffffff)`,
     boxShadow: `0 0 22px ${mix(details.tone, 20)}`,

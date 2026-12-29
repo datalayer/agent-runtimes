@@ -6,10 +6,12 @@
 /**
  * What a live stage says, line by line, the newest on top: each message and
  * each action from one avatar to another, with how it travelled (A2A, UCP,
- * MCP, HTTP) and, for an action, its outcome. A line clicked is shown on the
- * graph (`onSelect`); a second click lets it go. A filter keeps the lines of
- * one actor. The list is virtualized: only the rows in view are drawn,
- * whatever the feed holds (at most 200).
+ * MCP, HTTP), when (the stage's `at`, in the reader's locale) and, for an
+ * action, its outcome. A line clicked is chosen (`onSelect`): the stage
+ * shows it on the graph and opens it whole. A filter keeps the lines of one
+ * actor. The list is virtualized: only the rows in view are drawn, whatever
+ * the feed holds (at most 200), and a row is drawn again only when it
+ * changes.
  *
  * @module components/teams/live/StageMessages
  */
@@ -32,12 +34,14 @@ import { OUTCOME_COLORS, PROTOCOL_WORDS } from './stageColors';
 export const STAGE_MESSAGE_ROW = 64;
 /** Rows drawn above and below the view. */
 const OVERSCAN = 4;
+/** The toolbar's height, above the list: the count and the actor filter. */
+const TOOLBAR = 40;
 
 export interface StageMessagesProps {
   state: StageLiveState;
-  /** The line shown on the graph, by its id. */
+  /** The line chosen, shown on the graph and opened whole, by its id. */
   selected: string | null;
-  onSelect: (entry: StageFeedEntry | null) => void;
+  onSelect: (entry: StageFeedEntry) => void;
   /** Its height, in pixels: the list scrolls within. */
   height: number;
 }
@@ -59,14 +63,32 @@ export function rowsInView(
   return { first, last };
 }
 
+const TIME = new Intl.DateTimeFormat(undefined, {
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+});
+
+/** When a line was made, as the reader's locale says a time: `14:03:27`. */
+export const stageTime = (at: number): string => TIME.format(at);
+
 /** What a line says: the message's words, or the action's call and outcome. */
 export const entryText = (entry: StageFeedEntry): string =>
   entry.type === 'message' ? entry.text : `${entry.method} ${entry.target}`;
 
 /** Who and what a line names: the cast, their colours and the props, which change seldom. */
-type StageNames = Pick<StageLiveState, 'castById' | 'props'> & {
+export type StageNames = Pick<StageLiveState, 'castById' | 'props'> & {
   tones: Readonly<Record<string, string>>;
 };
+
+/** The names a line draws, kept while the cast and the props stay. */
+export function useStageNames(state: StageLiveState): StageNames {
+  const tones = useCastTones(state.cast);
+  return useMemo<StageNames>(
+    () => ({ castById: state.castById, props: state.props, tones }),
+    [state.castById, state.props, tones],
+  );
+}
 
 /** What a line calls one of its ends: the audience, a member, a prop. */
 export function endName(
@@ -79,7 +101,15 @@ export function endName(
   return names.castById[id]?.name ?? names.props[id]?.label ?? id;
 }
 
-function Avatar({ id, state }: { id: string; state: StageNames }): JSX.Element {
+export function StageAvatar({
+  id,
+  state,
+  size = 22,
+}: {
+  id: string;
+  state: StageNames;
+  size?: number;
+}): JSX.Element {
   if (id === STAGE_AUDIENCE) {
     // The audience says the cues: a small chip, no face.
     return (
@@ -89,7 +119,7 @@ function Avatar({ id, state }: { id: string; state: StageNames }): JSX.Element {
         flexShrink={0}
         px={1}
         sx={{
-          borderRadius: 2,
+          borderRadius: 'small',
           border: '1px solid',
           borderColor: 'border.default',
           bg: 'canvas.subtle',
@@ -113,15 +143,15 @@ function Avatar({ id, state }: { id: string; state: StageNames }): JSX.Element {
       alignItems="center"
       justifyContent="center"
       flexShrink={0}
-      width={22}
-      height={22}
-      borderRadius={member ? '50%' : 1}
+      width={size}
+      height={size}
+      borderRadius={member ? '50%' : 'small'}
       style={{
         border: `1.5px solid ${member ? state.tones[member.id] : 'var(--borderColor-default)'}`,
         background: 'var(--bgColor-default)',
       }}
     >
-      {icon ? <StageIcon name={icon} size={14} /> : null}
+      {icon ? <StageIcon name={icon} size={Math.round(size * 0.64)} /> : null}
     </Box>
   );
 }
@@ -137,7 +167,7 @@ const Row = memo(function Row({
   state: StageNames;
   top: number;
   selected: boolean;
-  onSelect: (entry: StageFeedEntry | null) => void;
+  onSelect: (entry: StageFeedEntry) => void;
 }): JSX.Element {
   const from = endName(entry.from, state);
   // An action that hit no prop names its caller alone.
@@ -149,13 +179,14 @@ const Row = memo(function Row({
       data-stage-message={entry.id}
       data-stage-message-type={entry.type}
       aria-pressed={selected}
-      onClick={() => onSelect(selected ? null : entry)}
+      aria-haspopup="dialog"
+      onClick={() => onSelect(entry)}
       position="absolute"
       left={0}
       right={0}
       height={STAGE_MESSAGE_ROW}
       display="grid"
-      px={2}
+      px={3}
       py={1}
       textAlign="left"
       sx={{
@@ -167,6 +198,7 @@ const Row = memo(function Row({
         borderBottom: '1px solid',
         borderColor: 'border.muted',
         bg: selected ? 'accent.subtle' : 'transparent',
+        boxShadow: selected ? 'inset 2px 0 0 var(--fgColor-accent)' : 'none',
         cursor: 'pointer',
         font: 'inherit',
         color: 'fg.default',
@@ -184,13 +216,13 @@ const Row = memo(function Row({
         sx={{ gap: '2px' }}
         aria-hidden="true"
       >
-        <Avatar id={entry.from} state={state} />
+        <StageAvatar id={entry.from} state={state} />
         {entry.to ? (
           <>
             <Box as="span" sx={{ color: 'fg.muted', fontSize: 0 }}>
               →
             </Box>
-            <Avatar id={entry.to} state={state} />
+            <StageAvatar id={entry.to} state={state} />
           </>
         ) : null}
       </Box>
@@ -216,7 +248,7 @@ const Row = memo(function Row({
             data-stage-protocol={entry.over}
             sx={{
               px: 1,
-              borderRadius: 1,
+              borderRadius: 'small',
               fontFamily: 'mono',
               fontSize: '10px',
               bg: 'neutral.muted',
@@ -232,7 +264,7 @@ const Row = memo(function Row({
               data-stage-outcome={entry.outcome}
               sx={{
                 px: 1,
-                borderRadius: 1,
+                borderRadius: 'small',
                 fontFamily: 'mono',
                 fontSize: '10px',
                 flexShrink: 0,
@@ -245,6 +277,21 @@ const Row = memo(function Row({
               {entry.outcome}
             </Box>
           ) : null}
+          <Box
+            as="time"
+            dateTime={new Date(entry.at).toISOString()}
+            data-stage-message-time=""
+            sx={{
+              ml: 'auto',
+              pl: 1,
+              flexShrink: 0,
+              fontSize: '10px',
+              color: 'fg.subtle',
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {stageTime(entry.at)}
+          </Box>
         </Box>
         <Box
           style={{
@@ -284,51 +331,47 @@ export function StageMessages({
     return [...kept].reverse();
   }, [state.feed, actor]);
   // The rows are drawn again when a name or a prop changes, not on every event.
-  const tones = useCastTones(state.cast);
-  const names = useMemo<StageNames>(
-    () => ({ castById: state.castById, props: state.props, tones }),
-    [state.castById, state.props, tones],
-  );
-  const listHeight = height - 44;
+  const names = useStageNames(state);
+  const listHeight = height - TOOLBAR;
   const { first, last } = rowsInView(scrollTop, listHeight, entries.length);
   return (
     <Box
-      as="section"
-      aria-label="Messages"
       data-stage-messages=""
       display="flex"
       flexDirection="column"
       height={height}
       minWidth={0}
-      sx={{
-        border: '1px solid',
-        borderColor: 'border.default',
-        borderRadius: 2,
-        bg: 'canvas.default',
-        overflow: 'hidden',
-      }}
     >
       <Box
         display="flex"
         alignItems="center"
         justifyContent="space-between"
-        px={2}
-        height={44}
+        px={3}
+        height={TOOLBAR}
         sx={{
           gap: 2,
           borderBottom: '1px solid',
-          borderColor: 'border.default',
+          borderColor: 'border.muted',
           flexShrink: 0,
         }}
       >
-        <Box as="h3" sx={{ m: 0, fontSize: 1, fontWeight: 'semibold' }}>
-          Messages
+        <Box
+          as="span"
+          data-stage-messages-count={entries.length}
+          sx={{ fontSize: 0, color: 'fg.muted' }}
+        >
           <Box
             as="span"
-            sx={{ ml: 1, color: 'fg.muted', fontWeight: 'normal', fontSize: 0 }}
+            sx={{
+              color: 'fg.default',
+              fontWeight: 'semibold',
+              fontVariantNumeric: 'tabular-nums',
+            }}
           >
             {entries.length}
-          </Box>
+          </Box>{' '}
+          {entries.length === 1 ? 'line' : 'lines'}
+          {actor ? ` with ${endName(actor, names)}` : ''}
         </Box>
         <Box
           display="flex"
@@ -366,8 +409,8 @@ export function StageMessages({
         }
       >
         {entries.length === 0 ? (
-          <Box p={3} sx={{ color: 'fg.muted', fontSize: 1 }}>
-            No message yet.
+          <Box p={3} sx={{ color: 'fg.muted', fontSize: 0 }}>
+            No message yet: the next beat starts the talk.
           </Box>
         ) : (
           <Box position="relative" height={entries.length * STAGE_MESSAGE_ROW}>

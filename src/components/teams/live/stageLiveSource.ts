@@ -17,6 +17,7 @@ import type {
   StageEvent,
   StageMemoryContent,
   StageSnapshot,
+  StageUnstampedEvent,
 } from './stageLiveTypes';
 
 /** What the stream tells its reader. */
@@ -57,10 +58,11 @@ export function parseStageEvent(data: string): StageEvent {
     typeof event !== 'object' ||
     typeof event.type !== 'string' ||
     typeof event.seq !== 'number' ||
-    typeof event.episode !== 'number'
+    typeof event.episode !== 'number' ||
+    typeof event.at !== 'number'
   ) {
     throw new Error(
-      `A stage event has a type, a seq and an episode: ${data.slice(0, 120)}`,
+      `A stage event has a type, a seq, an episode and an at: ${data.slice(0, 120)}`,
     );
   }
   return event as StageEvent;
@@ -117,16 +119,24 @@ export interface StageFixture {
   snapshot: StageSnapshot;
   /**
    * One episode, played again and again: its `seq` and `episode` are
-   * renumbered as it plays, after the snapshot's.
+   * renumbered as it plays, after the snapshot's, and each event is stamped
+   * with the time it is played (`at`).
    */
-  episode: readonly StageEvent[];
+  episode: readonly StageUnstampedEvent[];
   /** Each event's wait before it, in milliseconds, by its type. */
   pace: Readonly<Record<StageEvent['type'], number>>;
   memory: Readonly<Record<string, StageMemoryContent>>;
 }
 
-/** The fixture's `k`-th event after its snapshot: its episode renumbered, its `seq` the next. */
-export function fixtureEventAt(fixture: StageFixture, k: number): StageEvent {
+/**
+ * The fixture's `k`-th event after its snapshot: its episode renumbered, its
+ * `seq` the next, stamped `at` (epoch milliseconds).
+ */
+export function fixtureEventAt(
+  fixture: StageFixture,
+  k: number,
+  at: number,
+): StageEvent {
   const length = fixture.episode.length;
   const event = fixture.episode[k % length];
   const episode = fixture.snapshot.episode + 1 + Math.floor(k / length);
@@ -134,6 +144,7 @@ export function fixtureEventAt(fixture: StageFixture, k: number): StageEvent {
     ...event,
     seq: fixture.snapshot.seq + 1 + k,
     episode,
+    at,
     // A message or an action is one of its episode: its id says which.
     ...(event.type === 'message' || event.type === 'action'
       ? { id: `${event.id}.${episode}` }
@@ -162,15 +173,17 @@ export function fixtureStageSource(
       let k = Math.max(0, after - fixture.snapshot.seq);
       let timer: ReturnType<typeof setTimeout> | undefined;
       const next = () => {
-        const event = fixtureEventAt(fixture, k);
-        timer = setTimeout(
-          () => {
-            k += 1;
-            onEvent(event);
-            next();
-          },
-          Math.round(fixture.pace[event.type] / speed),
+        const wait = Math.round(
+          fixture.pace[fixture.episode[k % fixture.episode.length].type] /
+            speed,
         );
+        timer = setTimeout(() => {
+          // Stamped as it is played, as the runtime stamps what it streams.
+          const event = fixtureEventAt(fixture, k, Date.now());
+          k += 1;
+          onEvent(event);
+          next();
+        }, wait);
       };
       next();
       return () => {

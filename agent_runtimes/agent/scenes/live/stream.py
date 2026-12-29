@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from collections import deque
 from typing import Any, AsyncIterator, Deque, Dict, List, Mapping, Optional, Sequence
 
@@ -102,7 +103,8 @@ class LiveStream:
         if event_type == "message":
             fields["text"] = cut(fields["text"])
         self.seq += 1
-        event = {"type": event_type, "seq": self.seq, "episode": self.episode, **fields}
+        # ``at``: when the stage made it, in epoch milliseconds, for the time beside each message.
+        event = {"type": event_type, "seq": self.seq, "episode": self.episode, "at": int(time.time() * 1000), **fields}
         self._ring[self.seq % self._size] = (
             f"id: {self.seq}\ndata: {json.dumps(event, separators=(',', ':'))}\n\n".encode()
         )

@@ -9,15 +9,21 @@
  * once, and the feed stays bounded.
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   INITIAL_STAGE_LIVE_STATE,
   STAGE_FEED_LIMIT,
+  beatOf,
   stageLiveReducer,
   traceKey,
   type StageLiveState,
 } from '../stageLiveReducer';
-import { fixtureEventAt } from '../stageLiveSource';
+import {
+  fixtureEventAt,
+  fixtureStageSource,
+  parseStageEvent,
+} from '../stageLiveSource';
+import { newestOf } from '../StageMemory';
 import {
   DATA_STAGE_FIXTURE,
   SECURITY_STAGE_FIXTURE,
@@ -25,6 +31,9 @@ import {
 } from '../stageLiveFixtures';
 import { STAGE_AUDIENCE, type StageEvent } from '../stageLiveTypes';
 import { layoutStage } from '../stageLayout';
+
+/** When the events are made, in epoch milliseconds. */
+const AT = 1_767_016_000_000;
 
 const fixture = SECURITY_STAGE_FIXTURE;
 const snapshot = (): StageLiveState =>
@@ -39,7 +48,7 @@ const apply = (state: StageLiveState, events: StageEvent[]): StageLiveState =>
   );
 /** The fixture's first `count` events, as the stream sends them. */
 const played = (count: number): StageEvent[] =>
-  Array.from({ length: count }, (_, k) => fixtureEventAt(fixture, k));
+  Array.from({ length: count }, (_, k) => fixtureEventAt(fixture, k, AT));
 
 describe('stageLiveReducer', () => {
   it('reads a snapshot: live, its cast, its props in their state', () => {
@@ -62,7 +71,9 @@ describe('stageLiveReducer', () => {
   });
 
   it('changes a prop on its prop events, and only on them', () => {
-    const events = fixture.episode.map((_, k) => fixtureEventAt(fixture, k));
+    const events = fixture.episode.map((_, k) =>
+      fixtureEventAt(fixture, k, AT),
+    );
     const breachAt = events.findIndex(
       event => event.type === 'action' && event.outcome === 'breached',
     );
@@ -86,7 +97,7 @@ describe('stageLiveReducer', () => {
     expect(first.props['customer-data'].state).toBe('protected');
     // Between two episodes the title is empty.
     expect(first.title).toBe('');
-    const second = apply(first, [fixtureEventAt(fixture, length)]);
+    const second = apply(first, [fixtureEventAt(fixture, length, AT)]);
     expect(second.episode).toBe(2);
     expect(second.title).toBe('Stolen keys and an open bucket');
     expect(second.props['customer-data'].state).toBe('ok');
@@ -135,6 +146,7 @@ describe('stageLiveReducer', () => {
         type: 'waiting',
         seq: played_.seq + 1,
         episode: played_.episode,
+        at: AT,
         reason: 'spend limit',
       },
     ]);
@@ -152,6 +164,7 @@ describe('stageLiveReducer', () => {
         type: 'beat',
         seq: played_.seq + 2,
         episode: played_.episode,
+        at: AT,
         beat_id: 'b',
         cue: 'Again',
       },
@@ -162,7 +175,7 @@ describe('stageLiveReducer', () => {
 
   it('starts when idle or warming up, and refuses a reason it does not read', () => {
     const length = fixture.episode.length;
-    expect(fixtureEventAt(fixture, length - 1)).toMatchObject({
+    expect(fixtureEventAt(fixture, length - 1, AT)).toMatchObject({
       type: 'waiting',
       reason: 'warming up',
     });
@@ -175,7 +188,7 @@ describe('stageLiveReducer', () => {
       'briefing',
     ]);
     const idle = apply(snapshot(), [
-      { type: 'waiting', seq: 101, episode: 0, reason: 'idle' },
+      { type: 'waiting', seq: 101, episode: 0, at: AT, reason: 'idle' },
     ]);
     expect(idle.status).toBe('starting');
     expect(idle.waiting?.reason).toBe('idle');
@@ -185,6 +198,7 @@ describe('stageLiveReducer', () => {
           type: 'waiting',
           seq: 101,
           episode: 1,
+          at: AT,
           reason: 'pacing' as 'idle',
         },
       ]),
@@ -197,20 +211,29 @@ describe('stageLiveReducer', () => {
         type: 'episode',
         seq: 101,
         episode: 1,
+        at: AT,
         phase: 'start',
         title: 'Short',
         beat_count: 4,
       },
-      { type: 'beat', seq: 102, episode: 1, beat_id: 'one', cue: 'One' },
+      {
+        type: 'beat',
+        seq: 102,
+        episode: 1,
+        at: AT,
+        beat_id: 'one',
+        cue: 'One',
+      },
       {
         type: 'episode',
         seq: 103,
         episode: 1,
+        at: AT,
         phase: 'end',
         title: 'Short',
         beat_count: 1,
       },
-      { type: 'waiting', seq: 104, episode: 1, reason: 'idle' },
+      { type: 'waiting', seq: 104, episode: 1, at: AT, reason: 'idle' },
     ]);
     expect(state.title).toBe('');
     expect(state.beat).toBeNull();
@@ -219,7 +242,7 @@ describe('stageLiveReducer', () => {
 
   it('feeds the audience cues and the actions on no prop, with no trace', () => {
     const events = DATA_STAGE_FIXTURE.episode.map((_, k) =>
-      fixtureEventAt(DATA_STAGE_FIXTURE, k),
+      fixtureEventAt(DATA_STAGE_FIXTURE, k, AT),
     );
     const state = apply(
       stageLiveReducer(INITIAL_STAGE_LIVE_STATE, {
@@ -250,6 +273,7 @@ describe('stageLiveReducer', () => {
           type: 'prop',
           seq: 101,
           episode: 1,
+          at: AT,
           id: 'nowhere',
           state: 'breached',
           by: 'x',
@@ -285,5 +309,83 @@ describe('stageLiveReducer', () => {
     expect(layout.members.recon.y).toBe(layout.props['orders-db'].y);
     const { recon: _dropped, ...partial } = positions;
     expect(() => layoutStage(cast, props, 800, 400, partial)).toThrow(/recon/);
+  });
+});
+
+describe('the time of a stage event', () => {
+  it('refuses an event with no at', () => {
+    expect(() =>
+      parseStageEvent(
+        JSON.stringify({
+          type: 'beat',
+          seq: 1,
+          episode: 1,
+          beat_id: 'b',
+          cue: 'c',
+        }),
+      ),
+    ).toThrow(/at/);
+    expect(
+      parseStageEvent(
+        JSON.stringify({
+          type: 'beat',
+          seq: 1,
+          episode: 1,
+          at: AT,
+          beat_id: 'b',
+          cue: 'c',
+        }),
+      ).at,
+    ).toBe(AT);
+  });
+
+  it('stamps a recorded event with the time it plays', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(AT);
+      const seen: StageEvent[] = [];
+      const close = fixtureStageSource(fixture, { speed: 1000 }).events(
+        fixture.snapshot.seq,
+        { onEvent: event => seen.push(event), onError: () => undefined },
+      );
+      vi.advanceTimersByTime(50);
+      close();
+      expect(seen.length).toBeGreaterThan(1);
+      expect(seen[0].at).toBeGreaterThan(AT);
+      for (let k = 1; k < seen.length; k += 1) {
+        expect(seen[k].at).toBeGreaterThanOrEqual(seen[k - 1].at);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says the beat a line was said in, from the cue before it', () => {
+    const events = fixture.episode.map((_, k) =>
+      fixtureEventAt(fixture, k, AT),
+    );
+    const state = apply(snapshot(), events);
+    const said = state.feed.filter(
+      entry => entry.type === 'message' && entry.from !== STAGE_AUDIENCE,
+    );
+    const last = said[said.length - 1];
+    const cue = [...state.feed]
+      .slice(0, state.feed.indexOf(last))
+      .reverse()
+      .find(entry => entry.type === 'message' && entry.from === STAGE_AUDIENCE);
+    expect(beatOf(state.feed, last)).toBe(
+      cue && cue.type === 'message' ? cue.text : null,
+    );
+    expect(beatOf(state.feed, last)).toBeTruthy();
+  });
+
+  it('opens the newest item of a kind: the one changed last', () => {
+    expect(
+      newestOf([
+        { id: 'a', kind: 'deck', title: 'A', updated_seq: 9 },
+        { id: 'b', kind: 'deck', title: 'B', updated_seq: 4 },
+      ])?.id,
+    ).toBe('a');
+    expect(newestOf([])).toBeUndefined();
   });
 });

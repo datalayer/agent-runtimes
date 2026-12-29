@@ -88,6 +88,8 @@ export interface StageMessageEvent {
   type: 'message';
   seq: number;
   episode: number;
+  /** When the stage made it, in epoch milliseconds. */
+  at: number;
   id: string;
   /** A member, or {@link STAGE_AUDIENCE}: the cue that starts a beat. */
   from: string;
@@ -103,6 +105,8 @@ export interface StageActionEvent {
   type: 'action';
   seq: number;
   episode: number;
+  /** When the stage made it, in epoch milliseconds. */
+  at: number;
   id: string;
   from: string;
   /** The prop it hit, or a member; empty when it hit no prop. */
@@ -120,6 +124,8 @@ export interface StageEpisodeEvent {
   type: 'episode';
   seq: number;
   episode: number;
+  /** When the stage made it, in epoch milliseconds. */
+  at: number;
   phase: 'start' | 'end';
   title: string;
   /**
@@ -133,6 +139,8 @@ export interface StageBeatEvent {
   type: 'beat';
   seq: number;
   episode: number;
+  /** When the stage made it, in epoch milliseconds. */
+  at: number;
   beat_id: string;
   cue: string;
 }
@@ -141,6 +149,8 @@ export interface StagePropEvent {
   type: 'prop';
   seq: number;
   episode: number;
+  /** When the stage made it, in epoch milliseconds. */
+  at: number;
   id: string;
   state: StagePropState;
   by: string;
@@ -151,6 +161,8 @@ export interface StageWorkingEvent {
   type: 'working';
   seq: number;
   episode: number;
+  /** When the stage made it, in epoch milliseconds. */
+  at: number;
   member: string;
   on: boolean;
 }
@@ -159,6 +171,8 @@ export interface StageMemoryEvent {
   type: 'memory';
   seq: number;
   episode: number;
+  /** When the stage made it, in epoch milliseconds. */
+  at: number;
   id: string;
   kind: StageMemoryKind;
   title: string;
@@ -176,10 +190,12 @@ export interface StageWaitingEvent {
   type: 'waiting';
   seq: number;
   episode: number;
+  /** When the stage made it, in epoch milliseconds. */
+  at: number;
   reason: StageWaitingReason;
 }
 
-/** One event of the stream: each carries a monotonic `seq` and its episode. */
+/** One event of the stream: each carries a monotonic `seq`, its episode and when it was made (`at`). */
 export type StageEvent =
   | StageEpisodeEvent
   | StageBeatEvent
@@ -189,6 +205,10 @@ export type StageEvent =
   | StageWorkingEvent
   | StageMemoryEvent
   | StageWaitingEvent;
+
+/** An event before it is stamped with its time: a recorded one, stamped as it plays. */
+export type StageUnstampedEvent<E extends StageEvent = StageEvent> =
+  E extends unknown ? Omit<E, 'at'> : never;
 
 /** What the feed lists: the messages and the actions. */
 export type StageFeedEntry = StageMessageEvent | StageActionEvent;
@@ -206,7 +226,7 @@ export interface StageSnapshot {
    * fractions of the box: all of them, or unsaid for a layout by group.
    */
   positions?: Record<string, { x: number; y: number }>;
-  /** The last 200 messages and actions, oldest first. */
+  /** The last 200 messages and actions, oldest first, each with its `at`. */
   messages: StageFeedEntry[];
   memory: StageMemoryEntry[];
 }
