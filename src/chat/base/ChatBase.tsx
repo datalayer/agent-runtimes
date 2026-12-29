@@ -268,6 +268,18 @@ import {
   type UploadToConversation,
 } from './uiFiles';
 import { usePromptAttachments } from '../prompt/PromptAttachments';
+import {
+  mentionableAgentsOf,
+  mentionablesUrlOf,
+  useMentionables,
+} from '../prompt/useMentionables';
+import {
+  agentsTakingPart,
+  withAgentWorking,
+  workingWithPresence,
+} from '../presence/agentWorking';
+import { AgentsWorking } from '../presence/AgentsWorking';
+import type { AgentWorking } from '../../portable/nexus';
 import { DEFAULT_UPLOADS } from '../../agents/agents/uploads';
 import { useChatWords } from '../ChatLanguage';
 
@@ -2271,29 +2283,6 @@ function ChatBaseInner({
     browserModel,
   ]);
 
-  /*
-   * Who `@` may address.
-   *
-   * The same people the footer offers, unless a host supplies its own list:
-   * the menu is also how a person *discovers* that agents can be addressed.
-   *
-   * The one being addressed is listed and disabled rather than dropped: a
-   * menu of one that hides its only row is a menu that looks broken, and
-   * "you are already talking to this one" is a useful thing to be told.
-   */
-  const mentionableAgents = useMemo(
-    () =>
-      mentionableAgentsProp ??
-      footerAgents.map(agent => ({
-        name: agent.name,
-        description: agent.description,
-        icon: agent.icon,
-        disabled: agent.id === (selectedAgentId ?? footerAgents[0]?.id),
-        disabledReason: `You are already talking to ${agent.name}`,
-      })),
-    [mentionableAgentsProp, footerAgents, selectedAgentId],
-  );
-
   const contextSnapshotQuery = useContextSnapshot(
     configQueriesEnabled && showTokenUsage,
     protocol?.configEndpoint,
@@ -2432,6 +2421,47 @@ function ChatBaseInner({
   // A thread is its session: named by a session uid, never a message id.
   const threadIdRef = useRef<string>(thread?.id || generateSessionUid());
   /*
+   * The agents a person may mention in the session (NEXUS): read once, the
+   * first time `@` is typed in it, and shared by every chat on the session;
+   * the menu filters them as the name is typed.
+   */
+  const mentionablesUrl = protocol?.agentSessions
+    ? mentionablesUrlOf(protocol.agentSessions, threadIdRef.current)
+    : null;
+  const { mentionables, request: requestMentionables } = useMentionables(
+    mentionablesUrl,
+    protocol?.authToken,
+  );
+  const typedMention = input.includes('@');
+  useEffect(() => {
+    if (typedMention) requestMentionables();
+  }, [typedMention, requestMentionables]);
+  /*
+   * Who `@` may address.
+   *
+   * The same people the footer offers, unless a host supplies its own list:
+   * the menu is also how a person *discovers* that agents can be addressed,
+   * then the agents they may mention in the session.
+   *
+   * The one being addressed is listed and disabled rather than dropped: a
+   * menu of one that hides its only row is a menu that looks broken, and
+   * "you are already talking to this one" is a useful thing to be told.
+   */
+  const mentionableAgents = useMemo(
+    () => [
+      ...(mentionableAgentsProp ??
+        footerAgents.map(agent => ({
+          name: agent.name,
+          description: agent.description,
+          icon: agent.icon,
+          disabled: agent.id === (selectedAgentId ?? footerAgents[0]?.id),
+          disabledReason: `You are already talking to ${agent.name}`,
+        }))),
+      ...mentionableAgentsOf(mentionables),
+    ],
+    [mentionableAgentsProp, footerAgents, selectedAgentId, mentionables],
+  );
+  /*
    * The thread a host gave, kept as it was given at mount, and
    * told when a message is first sent on a thread: the host keeps it.
    */
@@ -2462,8 +2492,25 @@ function ChatBaseInner({
    * (`portable/sessionPresence`); this page connected from `presenceChannel`.
    */
   const [presentPeople, setPresentPeople] = useState<PresentPerson[]>([]);
+  // The agents at work on a mention in the session now (`agent_working`).
+  const [agentsWorking, setAgentsWorking] = useState<AgentWorking[]>([]);
   // Who the session shown is for, as its host says it (`ChatSessionHeaderProvider`): drawn in the title bar.
   const sessionHeader = useChatSessionHeader(thread?.id);
+  // At work on a mention: as the ops told, and as the presence lists them.
+  const agentsAtWork = useMemo(
+    () => workingWithPresence(agentsWorking, presentPeople),
+    [agentsWorking, presentPeople],
+  );
+  const sessionAgents = useMemo(
+    () =>
+      sessionHeader
+        ? agentsTakingPart(
+            agentsAtWork,
+            displayItems as readonly { author?: MessageAuthor | null }[],
+          )
+        : [],
+    [sessionHeader, agentsAtWork, displayItems],
+  );
   const onPresenceChangeRef = useRef(onPresenceChange);
   onPresenceChangeRef.current = onPresenceChange;
   const parkedUiOpsRef = useRef<UiOp[]>([]);
@@ -2590,6 +2637,11 @@ function ChatBaseInner({
         onPresenceChangeRef.current?.(routed.people);
         return;
       }
+      if (routed.to === 'working') {
+        const change = routed.change;
+        setAgentsWorking(working => withAgentWorking(working, change));
+        return;
+      }
       if (routed.to === 'said') {
         /*
          * What another person in the session posted, and the agent's
@@ -2599,7 +2651,13 @@ function ChatBaseInner({
          * it) is not drawn twice.
          */
         const said = routed.said;
-        if (said.by === (viewerAuthorRef.current?.uid ?? '')) return;
+        // An agent's answer to a mention is nobody's own run: drawn for all.
+        if (
+          said.author?.kind !== 'agent' &&
+          said.by === (viewerAuthorRef.current?.uid ?? '')
+        ) {
+          return;
+        }
         if (conversationRef.current.items.some(item => item.id === said.id)) {
           return;
         }
@@ -2701,6 +2759,7 @@ function ChatBaseInner({
     // Another conversation: what the last one showed goes with it.
     open?.socket.close();
     setPresentPeople([]);
+    setAgentsWorking([]);
     uiStepsRef.current = emptyUiModel();
     uiElementsRef.current = new Set();
     parkedUiOpsRef.current = [];
@@ -5605,6 +5664,7 @@ function ChatBaseInner({
             <SessionCollaborators
               members={sessionHeader.members}
               present={presentPeople}
+              agents={sessionAgents}
               loading={sessionHeader.loading}
             />
           ),
@@ -5981,6 +6041,7 @@ function ChatBaseInner({
                 {messagesContent}
               </Box>
               {footerBand}
+              <AgentsWorking working={agentsAtWork} />
               {inputToolbar}
             </Card>
           )}
@@ -6023,7 +6084,8 @@ function ChatBaseInner({
           {/* Footer content */}
           {footerBand}
 
-          {/* Input */}
+          {/* Agents at work on a mention, then the input */}
+          <AgentsWorking working={agentsAtWork} />
           {inputToolbar}
         </>
       )}
