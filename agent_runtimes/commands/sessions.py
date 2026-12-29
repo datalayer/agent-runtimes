@@ -2041,6 +2041,45 @@ def pause(
         console.print(said, markup=False)
 
 
+async def _resumed_where_kept(
+    place: Any, session_uid: str, address: str, token: str, server: Optional[str]
+) -> Dict[str, Any]:
+    """Resume a session at ``place``; on Datalayer, one the runtime does not
+    keep (its runtime relaunched or redeployed, the agent running on
+    another) is imported there first from the conversation ai-agents keeps
+    of it, then resumed: one read and one write more, only then.
+    """
+    from agent_runtimes.agent.cloud_sessions import (
+        CloudSessionsRefused,
+        kept_conversation,
+    )
+    from agent_runtimes.sessions.capability import SessionsRefused as Refused
+    from agent_runtimes.sessions.places import RuntimePlace
+
+    try:
+        return dict(await place.resume(session_uid))
+    except Refused as refused:
+        if (
+            refused.status != 404
+            or not token
+            or _on_a_runtime(server)
+            or not isinstance(place, RuntimePlace)
+        ):
+            raise
+        try:
+            kept = await kept_conversation(token, address.upper())
+        except CloudSessionsRefused as unread:
+            raise Refused(502, str(unread)) from None
+        if kept is None:
+            raise
+        if kept.get("kind") == "ended":
+            raise Refused(
+                409, f"Session {address} has ended: it is read, never resumed."
+            ) from None
+    await place.import_(session_uid, kept)
+    return dict(await place.resume(session_uid))
+
+
 @app.command(name="resume")
 def resume(
     address: str = typer.Argument(..., help="The paused session's address."),
@@ -2058,8 +2097,13 @@ def resume(
     from agent_runtimes.sessions.addresses import parse_address
 
     try:
-        place = place_of_address(address, server=server, token=_token())
-        resumed = _run(place.resume(parse_address(address).session_uid))
+        token = _token()
+        place = place_of_address(address, server=server, token=token)
+        resumed = _run(
+            _resumed_where_kept(
+                place, parse_address(address).session_uid, address, token, server
+            )
+        )
     except SessionsRefused as refused:
         _exit(refused)
         return
