@@ -17,7 +17,11 @@ ADDRESS = "01JLEAD000000000000000000A:01JSESSION0000000000000000"
 
 
 def _nowhere(*args: Any, **kwargs: Any) -> Any:
-    raise sessions.SessionsRefused("No session of yours is on Datalayer.")
+    raise sessions.SessionNotLive("No session of yours is on Datalayer.")
+
+
+def _refused_there(*args: Any, **kwargs: Any) -> Any:
+    raise sessions.SessionsRefused("The runtime holding it refused you.")
 
 
 def test_an_ended_session_is_renamed_at_ai_agents(
@@ -48,3 +52,22 @@ def test_signed_out_the_refusal_stands(monkeypatch: pytest.MonkeyPatch) -> None:
     said = CliRunner().invoke(sessions.app, ["rename", ADDRESS, "Kept"])
     assert said.exit_code == 1
     assert "No session of yours" in said.output
+
+
+def test_a_live_session_refused_keeps_its_runtimes_refusal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: List[Any] = []
+
+    async def rename_ended_session(*args: Any) -> Dict[str, Any]:
+        asked.append(args)
+        return {}
+
+    monkeypatch.delenv("AGENT_RUNTIMES_URL", raising=False)
+    monkeypatch.setattr(sessions, "place_of_address", _refused_there)
+    monkeypatch.setattr(sessions, "_token", lambda: "tok")
+    monkeypatch.setattr(cloud_sessions, "rename_ended_session", rename_ended_session)
+    said = CliRunner().invoke(sessions.app, ["rename", ADDRESS, "Kept"])
+    assert said.exit_code == 1
+    assert "The runtime holding it refused you." in said.output
+    assert asked == []

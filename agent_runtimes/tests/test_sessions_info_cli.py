@@ -18,7 +18,7 @@ ADDRESS = "01JLEAD000000000000000000A:01JSESSION0000000000000000"
 
 INFO: Dict[str, Any] = {
     "address": ADDRESS,
-    "title": "Nexus drill",
+    "name": "Nexus drill",
     "agent": {"name": "Nexus Pydantic", "slug": "nexus-pydantic", "always_on": True},
     "runs_as": {"uid": "U1", "handle": "ann", "name": "Ann"},
     "person": {"uid": "U1", "handle": "ann", "name": "Ann"},

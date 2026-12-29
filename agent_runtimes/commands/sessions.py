@@ -75,6 +75,10 @@ class RuntimeNotRunning(SessionsRefused):
     """A runtime of yours that is not running: it has no address to reach."""
 
 
+class SessionNotLive(SessionsRefused):
+    """A session the Operator holds no more (ended, or never yours): no runtime answers for it."""
+
+
 def _server_option() -> Any:
     return typer.Option(
         None,
@@ -194,7 +198,7 @@ def _runtime_of_cloud_session(
     except CloudSessionsRefused as refused:
         raise SessionsRefused(str(refused)) from None
     if found is None:
-        raise SessionsRefused(
+        raise SessionNotLive(
             f"No session {session_uid} of yours is on Datalayer: `agent sessions ls --cloud` lists them."
         )
     runs_on = found.get("runs_on") or {}
@@ -2073,7 +2077,9 @@ def rename(
         token = _token()
         try:
             place = place_of_address(address, server=server, token=token)
-        except SessionsRefused:
+        except SessionNotLive:
+            # No runtime holds it (ended): renamed where Datalayer keeps it. A
+            # live one another runtime refuses keeps that runtime's sentence.
             if _on_a_runtime(server) or not token:
                 raise
             from agent_runtimes.agent.cloud_sessions import rename_ended_session

@@ -341,7 +341,7 @@ def _live(kind: str, **caller: Any) -> Any:
         deployment_uid="dep-1",
         _run_id="run-1",
         info=SimpleNamespace(usage={"requests": 1}),
-        title="Opening hours",
+        name="Opening hours",
     )
 
 

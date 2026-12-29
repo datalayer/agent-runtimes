@@ -84,14 +84,25 @@ class AiAgents:
 
 
 @pytest.fixture()
-def ai_agents() -> Iterator[AiAgents]:
+def ai_agents(monkeypatch: pytest.MonkeyPatch) -> Iterator[AiAgents]:
     """Answer who may be mentioned in place of ai-agents.
+
+    The agents other tests of the process left on this runtime are none of
+    these tests' (`test_nexus_here` reads them).
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Holds this runtime's undeployed agents to none.
 
     Yields
     ------
     AiAgents
         What ai-agents is asked.
     """
+    from agent_runtimes.nexus import here
+
+    monkeypatch.setattr(here, "_undeployed", lambda: {})
     said = AiAgents()
     module.use_lister(said)
     yield said

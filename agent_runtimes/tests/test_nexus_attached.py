@@ -209,7 +209,7 @@ def test_an_attached_agent_reaches_its_one_session_and_nothing_else(
         "describe": remote.get(at, headers=agent),
         "export": remote.get(f"{at}/conversation", headers=agent),
         "list": remote.get(S(), headers=agent),
-        "rename": remote.put(at, headers=agent, json={"title": "Mine"}),
+        "rename": remote.put(at, headers=agent, json={"name": "Mine"}),
         "fork": remote.post(f"{at}/fork", headers=agent, json={}),
         "delete": remote.delete(at, headers=agent),
         "stop": remote.post(f"{at}/stop", headers=agent),

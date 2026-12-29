@@ -1248,7 +1248,7 @@ class CloudDesk:
             answered = await self._place(person.id).say(
                 text,
                 session_uid=uid,
-                title=f"{self._case}: {person.name}",
+                name=f"{self._case}: {person.name}",
                 timeout=self.wait,
             )
         except SessionsRefused as refused:
@@ -1493,7 +1493,7 @@ class CloudDesk:
             answered = await self._place(person.id).say(
                 text,
                 session_uid=uid,
-                title=f"{self._case}: {label}",
+                name=f"{self._case}: {label}",
                 timeout=self.wait,
             )
         except SessionsRefused as refused:

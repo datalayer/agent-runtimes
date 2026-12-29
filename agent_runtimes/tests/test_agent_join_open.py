@@ -35,7 +35,7 @@ def _open(**fields: Any) -> Paused:
         "agent_uid": "01M78A0000000000000000000B",
         "kind": "agent",
         "agent": "clouder",
-        "title": "Cost check",
+        "name": "Cost check",
         "where": ON_DATALAYER,
         "started_at": "2026-11-12T15:30:13Z",
         "agentspec_uid": "01M785Z6PVBDHXQ53EZ8QPAJX6",

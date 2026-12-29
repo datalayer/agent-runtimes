@@ -227,7 +227,7 @@ async def _turn(
         StartSessionRequest(
             deployment_uid=str(instance.get("deployment_uid") or ""),
             opener=text,
-            title=f"Mentioned in {said.mentioned_in}",
+            name=f"Mentioned in {said.mentioned_in}",
             external_event_id=event_id,
         ),
         request,

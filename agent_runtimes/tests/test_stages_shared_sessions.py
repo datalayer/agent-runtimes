@@ -659,7 +659,7 @@ def test_on_datalayer_a_session_is_opened_on_the_deployment_in_the_persons_name(
     [opened] = runtime.opened
     assert opened == {
         "opener": "Leo here: I am preparing the December accrual.",
-        "title": "sarah-joins-leos-session: desk",
+        "name": "sarah-joins-leos-session: desk",
         "deployment_uid": "dep-1",
     }
     # Leo opened it, Sarah posted in it with her own key, each read it, Leo deleted it.

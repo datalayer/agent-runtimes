@@ -167,7 +167,7 @@ def test_a_chat_with_a_harness_is_a_session_listed_shown_said_paused_resumed_and
 
     # Listed and shown, under the agent's ULID and the chat's id.
     [listed] = client.get(S()).json()["sessions"]
-    assert (listed["address"], listed["turns"], listed["state"], listed["title"]) == (
+    assert (listed["address"], listed["turns"], listed["state"], listed["name"]) == (
         f"{agent_uid}:{thread}",
         1,
         "open",
