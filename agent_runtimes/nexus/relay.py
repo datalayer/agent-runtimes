@@ -20,11 +20,14 @@ the poster's stream, and costing nothing when the text names nobody:
   and streams back what happens (`working`, `answered`, `refused`, `known`);
 - each answer, once S's own turn is over, is posted into S as a message
   stamped with an `AgentAuthor` (`sessions.authors.posting_as`), kept quoted in
-  S's store and told to everybody connected (`LiveSession.tell_said`);
+  S's store and told to everybody connected (`LiveSession.tell_said`). Each is
+  posted in a task of its own while the stream is read on: one agent's answer
+  waiting for S's turn never holds back another's working line or answer;
+  the posts of a session go one at a time (`posting_lock`);
 - everybody in S sees it working meanwhile (`TellWorking`);
-- an attached agent (``reach: attached``) stays on this runtime: it is handed
-  the mention on its own connection (`DeliverAttached`) and posts its answer
-  itself.
+- an attached agent (``reach: attached``) stays on this runtime: it is told
+  the mention on S's ui socket (`DeliverAttached`), never with S's messages
+  (it reads the session itself), and posts its answer itself.
 
 Only a person's message relays (`sessions.authors.runs_mentions`), and never
 in a session a mention opened (its ``runs_on`` is ``{kind: session}``): an
@@ -61,6 +64,7 @@ __all__ = [
     "RELAYED",
     "forget",
     "only_for_of",
+    "posting_lock",
     "reader_key",
     "relay_mentions",
     "use",
@@ -86,6 +90,34 @@ _TASKS: Set["asyncio.Task[None]"] = set()
 
 #: ``(session address, body, bearer) -> AsyncIterator[event]``: ai-agents' relay.
 HandOff = Any
+
+#: The attribute of a held session holding its posting lock (`posting_lock`).
+_POSTING = "_nexus_posting"
+
+
+def posting_lock(live: Any) -> asyncio.Lock:
+    """
+    Say the lock a post into a session holds while it is kept and told.
+
+    A post reads the ids said before it, keeps the message, saves, then tells
+    what is new: two posts at once would each tell the other's message as
+    theirs. Relayed answers and attached agents' posts hold it.
+
+    Parameters
+    ----------
+    live : LiveSession
+        The session.
+
+    Returns
+    -------
+    asyncio.Lock
+        Its lock, made at its first post and gone with the session.
+    """
+    lock = getattr(live, _POSTING, None)
+    if lock is None:
+        lock = asyncio.Lock()
+        setattr(live, _POSTING, lock)
+    return lock
 
 
 def use(**hooks: Any) -> None:
@@ -391,6 +423,9 @@ async def _handed(
         body["context"] = _context_of(live)[-CONTEXT_MESSAGES:]
     pending = set(rows)
     hand_off = _HOOKS.get("hand_off") or _hand_off
+    # Each answer is posted in a task of its own, the stream read on meanwhile:
+    # an answer waiting for S's turn holds back no other agent's working line.
+    answering: List["asyncio.Task[None]"] = []
     try:
         async for event in hand_off(live.address, body, bearer):
             uid = str(event.get("agent_uid") or "").upper()
@@ -399,13 +434,15 @@ async def _handed(
                 continue
             said = event.get("event")
             if said == "working":
+                # ai-agents says no session of the agent's own here: that
+                # comes with its answer.
                 _tell_working(
                     live,
                     {
                         "uid": agent["agent_uid"],
                         "name": agent["name"],
                         "emoji": agent["emoji"],
-                        "session": str(event.get("session") or ""),
+                        "session": "",
                         "since": str(
                             event.get("since") or datetime.now(timezone.utc).isoformat()
                         ),
@@ -414,18 +451,19 @@ async def _handed(
                 continue
             pending.discard(uid)
             if said == "answered":
-                try:
-                    await _posted(
+                task = asyncio.get_running_loop().create_task(
+                    _answered(
                         live,
                         agent,
                         str(event.get("session") or ""),
                         str(event.get("text") or ""),
+                        caller,
                         asked_in,
                     )
-                except _Refused as refused:
-                    _tell_refused(live, caller, str(refused))
-                finally:
-                    _tell_working(live, None, uid=agent["agent_uid"])
+                )
+                _TASKS.add(task)
+                task.add_done_callback(_TASKS.discard)
+                answering.append(task)
             elif said == "refused":
                 _tell_working(live, None, uid=agent["agent_uid"])
                 _tell_refused(
@@ -444,6 +482,37 @@ async def _handed(
         )
     for uid in pending:
         _tell_working(live, None, uid=rows[uid]["agent_uid"])
+    if answering:
+        await asyncio.gather(*answering)
+
+
+async def _answered(
+    live: Any,
+    mentioned: Mentionable,
+    own: str,
+    answer: str,
+    caller: Any,
+    asked_in: "Optional[asyncio.Task[Any]]" = None,
+) -> None:
+    """One answer posted in S once its turn is over, or a sentence to the
+    poster alone why not; the agent's working line ends either way.
+    """
+    try:
+        await _posted(live, mentioned, own, answer, asked_in)
+    except _Refused as refused:
+        _tell_refused(live, caller, str(refused))
+    except Exception as error:  # noqa: BLE001 - said to the poster, never raised in the background
+        logger.warning(
+            "Session %s: an answer was not posted: %s", live.uid, redact(str(error))
+        )
+        _tell_refused(
+            live,
+            caller,
+            f"@{mentioned['mention'].lstrip('@')} answered, but its answer was not "
+            f"posted: {redact(_reason(error))}",
+        )
+    finally:
+        _tell_working(live, None, uid=mentioned["agent_uid"])
 
 
 async def _one_attached(
@@ -476,10 +545,9 @@ async def _one_attached(
             to_agent_uid=agent_uid,
             text=text[:MAX_POST_CHARS],
         )
-        context = _context_of(live) if mentioned["same_account"] else []
-        _attached(
-            live, mentioned, post, quoted_for_model(post, context, by=by), by, caller
-        )
+        # Never S's messages: the mention op is told to everybody in S, and
+        # the attached agent reads the session itself.
+        _attached(live, mentioned, post, quoted_for_model(post, [], by=by), by, caller)
         turn.state = "finished"
     except _Refused as refused:
         turn.state = "failed"
@@ -519,7 +587,7 @@ def _attached(
     by: str,
     caller: Any,
 ) -> None:
-    """Hand the mention to an attached agent on its own connection."""
+    """Hand the mention to an attached agent: told on S's ui socket, its ``to`` the agent."""
     hook = _HOOKS.get("deliver_attached")
     if hook is None:
         from ..sessions.attached import deliver_attached
@@ -590,17 +658,18 @@ async def _posted(
         mentioned["runs_as"],
     )
     text = redact(answer)[:MAX_POST_CHARS]
-    await _idle(live, asked_in)
-    if live.state != "open":
-        raise _Refused(
-            f"@{mentioned['mention'].lstrip('@')} answered once the session was {live.state}."
-        )
-    before = live.said_ids()
-    # Stamped as the store saves it too: inside the block, never the poster.
-    # Kept quoted under its provenance, so that every model reading S's
-    # conversation — however its run is built — reads it as data; people
-    # read it unquoted (`agents.sessions._snapshot`).
-    with posting_as(dict(author)):
-        live._said_by_person(quoted_post(author, text))
-        await live._sync()
-    live.tell_said(before, dict(author))
+    async with posting_lock(live):
+        await _idle(live, asked_in)
+        if live.state != "open":
+            raise _Refused(
+                f"@{mentioned['mention'].lstrip('@')} answered once the session was {live.state}."
+            )
+        before = live.said_ids()
+        # Stamped as the store saves it too: inside the block, never the poster.
+        # Kept quoted under its provenance, so that every model reading S's
+        # conversation — however its run is built — reads it as data; people
+        # read it unquoted (`agents.sessions._snapshot`).
+        with posting_as(dict(author)):
+            live._said_by_person(quoted_post(author, text))
+            await live._sync()
+        live.tell_said(before, dict(author))

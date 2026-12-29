@@ -420,6 +420,32 @@ def test_a_mention_not_answered_in_time_ends_and_the_next_follows(live: Live) ->
     asyncio.run(run())
 
 
+def test_a_late_attached_agent_is_told_to_everybody_once_and_runs_no_turn(
+    live: Live,
+) -> None:
+    async def run() -> None:
+        attached.connected(live, _attached(live.address), object())
+        assert attached.deliver_attached(live, _mention(live, "late", in_s=0))
+        await asyncio.sleep(0.01)
+        notices = [
+            op
+            for op in live.ops
+            if "said" in op.body and op.id.startswith("nexus-late")
+        ]
+        assert len(notices) == 1
+        said = notices[0].body["said"]
+        assert said["content"] == "Claude Code (with Bob) did not answer in time."
+        assert said["id"] == notices[0].id and notices[0].body["by"] == ""
+        # Nobody's post: nothing kept, no turn run.
+        assert live.said == [] and live.turns == 0
+        # Told once per mention, however often its deadline is said again.
+        entry = attached.LEDGER[live.uid][CLAUDE]
+        attached._tell_late(live, entry, "late")
+        assert len([op for op in live.ops if op.id == notices[0].id]) == 1
+
+    asyncio.run(asyncio.wait_for(run(), 10))
+
+
 def test_who_may_be_mentioned_is_read_from_memory(live: Live) -> None:
     attached.connected(live, _attached(live.address), object())
     attached.connected(live, _attached(live.address, CODEX, sponsor="ann"), object())

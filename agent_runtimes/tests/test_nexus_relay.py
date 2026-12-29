@@ -112,12 +112,8 @@ class AiAgents:
                 }
                 continue
             own = f"{agent_uid}:{new_ulid()}"
-            yield {
-                "event": "working",
-                "agent_uid": agent_uid,
-                "session": "",
-                "since": "now",
-            }
+            # As ai-agents says it: no session of its own until it answers.
+            yield {"event": "working", "agent_uid": agent_uid, "since": "now"}
             yield {
                 "event": "answered",
                 "agent_uid": agent_uid,
@@ -636,3 +632,85 @@ def test_an_attached_agent_is_handed_the_mention_on_its_own_connection(
         attached.forget(live.uid)
     # Its answer is its own to post: nothing was handed to ai-agents.
     assert relayed.handed == []
+
+
+class _Held:
+    """S as `relay._handed` meets it: its turn, its posts, what it tells."""
+
+    def __init__(self) -> None:
+        self.uid = new_ulid()
+        self.address = f"01MNOTESASSISTANT000000000:{self.uid}"
+        self.agent_name = "Notes Assistant"
+        self.state = "open"
+        self.messages: List[Any] = []
+        self.said: List[Dict[str, Any]] = []
+        self.ops: List[Any] = []
+        self._task = None
+        self._chat_runs: Dict[str, Any] = {}
+
+    def show_op(self, op: Any) -> None:
+        self.ops.append(op)
+
+    def said_ids(self) -> set:
+        return {m["id"] for m in self.said}
+
+    def _said_by_person(self, text: str) -> None:
+        from agent_runtimes.sessions.authors import posting
+
+        said = posting()
+        self.said.append(
+            {
+                "id": f"m{len(self.said) + 1}",
+                "content": text,
+                "author": said.author if said else None,
+            }
+        )
+
+    async def _sync(self) -> None:
+        await asyncio.sleep(0)
+
+    def tell_said(self, before: set, author: Any) -> None:
+        return None
+
+
+def test_a_second_agent_is_seen_working_before_the_first_answer_is_posted() -> None:
+    told = AiAgents()
+
+    async def run() -> None:
+        live = _Held()
+        turn_over = asyncio.Event()
+        # S's own turn is still running: no answer is posted before it ends.
+        turn = asyncio.get_running_loop().create_task(turn_over.wait())
+        handed = asyncio.get_running_loop().create_task(
+            relay._handed(
+                live,
+                [
+                    _row(RESEARCHER, "Researcher", "ada", False),
+                    _row(CRITIC, "Critic", "zoe", False),
+                ],
+                "@researcher @critic look",
+                type("Bob", (), {"uid": "bob", "kind": "person"})(),
+                "m0",
+                "bob",
+                turn,
+            )
+        )
+        while not any(w and w["uid"] == CRITIC for w in told.working):
+            await asyncio.sleep(0.01)
+        # The critic is told at work while the researcher's answer waits.
+        assert live.said == []
+        assert [w["uid"] for w in told.working if w] == [RESEARCHER, CRITIC]
+        # ai-agents' working event names no session: none is read.
+        assert all(w["session"] == "" for w in told.working if w)
+        turn_over.set()
+        await handed
+        # Posted after S's turn, in the order they came, each as its agent.
+        assert [m["author"]["uid"] for m in live.said] == [RESEARCHER, CRITIC]
+        assert sorted(told.ended) == sorted([RESEARCHER, CRITIC])
+        assert live.ops == []
+
+    relay.use(tell_working=told.tell_working, hand_off=told.hand_off)
+    try:
+        asyncio.run(asyncio.wait_for(run(), 10))
+    finally:
+        relay.forget()

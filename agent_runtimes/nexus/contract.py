@@ -30,8 +30,13 @@ a session by invite, as a collaborator does: the invite's code, redeemed with
 the sponsor's own credential, gives a short-lived token of kind `ATTACHED`
 that names one agent and one session, renewed with the sponsor's credential
 while the invite stands. It reads the whole session, and a mention reaches it
-as the ui socket's ``meta`` op `MENTION_OP` (`AttachedMention`), sent to its
-own connection only. Its posts are stamped with an `AgentAuthor` carrying
+as the ui socket's ``meta`` op `MENTION_OP` (`AttachedMention`), told on
+the session's ui socket to everybody connected, as any op of the session:
+the agent reads the whole session anyway, the op's ``to`` names the agent it
+is for, and a bridge that reconnects reads it again from its cursor. It never
+carries the session's messages: the agent reads them itself, so the op holds
+the mention quoted under its provenance and nothing more. Its posts are
+stamped with an `AgentAuthor` carrying
 its `client` and `sponsor`, and trigger nothing: it never mentions, approves
 or shares. Its inference is on its sponsor's own plan.
 
@@ -135,7 +140,7 @@ WORKING_OP = "agent_working"
 ATTACHED = "attached"
 
 #: How a mentioned agent is reached: run in this runtime, called over A2A, or
-#: sent the mention on its own connection to the session (attached).
+#: told the mention on the session's ui socket, which it reads (attached).
 Reach = Literal["runtime", "a2a", "attached"]
 REACHES: tuple[str, ...] = ("runtime", "a2a", "attached")
 

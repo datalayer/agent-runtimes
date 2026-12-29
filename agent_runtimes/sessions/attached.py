@@ -12,8 +12,8 @@ stands; `attached_caller` makes it a caller of kind `ATTACHED`.
 What such a caller does, and all it does (`reaches`):
 
 - **read the session**: its ui socket (every ``said`` delta and the
-  ``nexus_mention`` ops), and ``GET …/sessions/<uid>/messages?since=<id>``,
-  bounded at `READ_ROWS` messages and `CONTEXT_CHARS` (`read_since`);
+  ``nexus_mention`` ops, told to everybody in the session), and
+  ``GET …/sessions/<uid>/messages?since=<id>``, bounded at `READ_ROWS` messages and `CONTEXT_CHARS` (`read_since`);
 - **post in it** (``POST …/sessions/<uid>/messages``): the text is redacted,
   capped at `MAX_POST_CHARS` and stamped with its `AgentAuthor`, kept and
   told to everybody, and triggers nothing: no turn of the session's agent,
@@ -28,7 +28,9 @@ session's ui socket (numbered, so a bridge that reconnects reads it again),
 with `agent_working` shown meanwhile; up to `QUEUED_MENTIONS` wait behind it,
 more are refused. An answer posted with the mention's id as
 ``external_event_id`` ends it, once (a retry answers the same message), and
-the next is handed over; none before its deadline ends the working line.
+the next is handed over; none before its deadline ends the working line,
+and everybody in the session is told once, in a sentence that is nobody's
+post and runs no turn, that it did not answer in time (`_tell_late`).
 
 Everything is held in memory per session (`LEDGER`): listing the attached
 agents a person may mention reads nothing.
@@ -77,6 +79,7 @@ __all__ = [
     "forget",
     "is_attached",
     "kick",
+    "late_sentence",
     "left",
     "mentionables",
     "post",
@@ -278,6 +281,8 @@ class _Attached:
     answered: Dict[str, str] = field(default_factory=dict)
     posts: Deque[float] = field(default_factory=deque)
     deadline: Optional[asyncio.TimerHandle] = None
+    #: The mentions it was told late on: each told once.
+    late: Set[str] = field(default_factory=set)
 
     def reached(self) -> bool:
         return bool(self.sockets) or self.expires_at > time.time()
@@ -497,6 +502,62 @@ def _next(live: Any, entry: _Attached) -> None:
         _hand(live, entry, entry.queued.popleft())
 
 
+def late_sentence(author: Mapping[str, Any]) -> str:
+    """
+    Say an attached agent did not answer a mention in time.
+
+    Parameters
+    ----------
+    author : AgentAuthor
+        The attached agent.
+
+    Returns
+    -------
+    str
+        ``"Claude Code (with Ann) did not answer in time."``.
+    """
+    name = str(author.get("name") or "") or "The agent"
+    sponsor = author.get("sponsor")
+    with_ = str(sponsor.get("name") or "") if isinstance(sponsor, Mapping) else ""
+    who = f"{name} (with {with_})" if with_ else name
+    return f"{who} did not answer in time."
+
+
+def _tell_late(live: Any, entry: _Attached, uid: str) -> None:
+    """Tell everybody in the session, once per mention, that the attached
+    agent did not answer it in time.
+
+    A notice on the ui socket (a ``said`` op by nobody, under an id of its
+    own): never the agent's post, never kept in the conversation, so it runs
+    no turn and no model reads it.
+    """
+    from reactor.ui import MetaOp
+
+    from agent_runtimes.agents.sessions import SAID_KEY
+
+    if uid in entry.late:
+        return
+    entry.late.add(uid)
+    notice = f"nexus-late-{uid}-{entry.author['uid']}"
+    try:
+        live.show_op(
+            MetaOp(
+                scope=live.uid,
+                id=notice,
+                body={
+                    SAID_KEY: {
+                        "id": notice,
+                        "role": "assistant",
+                        "content": late_sentence(entry.author),
+                    },
+                    "by": "",
+                },
+            )
+        )
+    except Exception as error:  # noqa: BLE001 - telling never fails a mention
+        logger.warning("Session %s: a late mention was not told: %s", live.uid, error)
+
+
 def _expired(live: Any, entry: _Attached, uid: str) -> None:
     if entry.pending is not None and entry.pending["uid"] == uid:
         logger.info(
@@ -506,6 +567,7 @@ def _expired(live: Any, entry: _Attached, uid: str) -> None:
             uid,
         )
         entry.deadline = None
+        _tell_late(live, entry, uid)
         _next(live, entry)
 
 
@@ -587,6 +649,7 @@ async def post(live: Any, caller: Any, text: str, reply_to: str = "") -> Dict[st
         said, 429 over `ATTACHED_POSTS_PER_MINUTE`.
     """
     from agent_runtimes.nexus.envelope import quoted_post
+    from agent_runtimes.nexus.relay import posting_lock
     from agent_runtimes.sessions.authors import posting_as
 
     if not posts_in(caller, live.address):
@@ -611,21 +674,22 @@ async def post(live: Any, caller: Any, text: str, reply_to: str = "") -> Dict[st
             f"An attached agent posts {ATTACHED_POSTS_PER_MINUTE} messages a minute at most.",
         )
     entry.posts.append(now)
-    await _idle(live)
-    if live.state != "open":
-        raise AttachedRefused(
-            409, f"This session is {live.state}: nothing is posted in it."
-        )
-    before = live.said_ids()
-    author = dict(entry.author)
-    # Kept quoted under its provenance, as a relayed answer is: every model
-    # reading the session reads it as data; people read it unquoted
-    # (`agents.sessions._snapshot`).
-    with posting_as(author):
-        live._said_by_person(quoted_post(author, said))
-        await live._sync()
-    live.tell_said(before, author)
-    kept = next(iter(live.said_ids() - before), "")
+    async with posting_lock(live):
+        await _idle(live)
+        if live.state != "open":
+            raise AttachedRefused(
+                409, f"This session is {live.state}: nothing is posted in it."
+            )
+        before = live.said_ids()
+        author = dict(entry.author)
+        # Kept quoted under its provenance, as a relayed answer is: every model
+        # reading the session reads it as data; people read it unquoted
+        # (`agents.sessions._snapshot`).
+        with posting_as(author):
+            live._said_by_person(quoted_post(author, said))
+            await live._sync()
+        live.tell_said(before, author)
+        kept = next(iter(live.said_ids() - before), "")
     if reply:
         entry.answered[reply] = kept
         if entry.pending is not None and entry.pending["uid"] == reply:
