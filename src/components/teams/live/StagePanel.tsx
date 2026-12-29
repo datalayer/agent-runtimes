@@ -111,6 +111,8 @@ export interface StagePanelProps {
   onSelect: (entry: StageFeedEntry) => void;
   /** Its height, in pixels: the stage's. */
   height: number;
+  /** Take a reader with no account to sign in: offered under the main actor's work. Absent, not offered. */
+  onSignIn?: () => void;
 }
 
 const NO_ITEMS: readonly StageMemoryEntry[] = [];
@@ -123,6 +125,7 @@ export function StagePanel({
   selected,
   onSelect,
   height,
+  onSignIn,
 }: StagePanelProps): JSX.Element {
   const [tab, setTab] = useState<StagePanelTab>('messages');
   // Shared by the document tabs, for this episode of this stage.
@@ -203,6 +206,7 @@ export function StagePanel({
             cache={cache}
             active={tab === kind}
             height={bodyHeight}
+            onSignIn={onSignIn}
           />
         </Box>
       ))}

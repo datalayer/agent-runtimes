@@ -26,6 +26,24 @@ import { fixtureStageSource, type StageLiveSource } from '../stageLiveSource';
 import { SECURITY_STAGE_FIXTURE } from '../stageLiveFixtures';
 import { stageTime } from '../StageMessages';
 
+// The editors are the libraries' own, loaded when a tab opens: stood in for
+// by what they were given, so the panel is what is tested here.
+vi.mock('../StageSheetEditor', () => ({
+  default: ({ item }: { item: { content: unknown } }) => (
+    <div data-stage-sheet-editor="">{JSON.stringify(item.content)}</div>
+  ),
+}));
+vi.mock('../StageDeckEditor', () => ({
+  default: ({ item }: { item: { content: { slides: unknown[] } } }) => (
+    <div data-stage-deck-editor={item.content.slides.length} />
+  ),
+}));
+vi.mock('../StageDocumentEditor', () => ({
+  default: ({ markdown }: { markdown: string }) => (
+    <div data-stage-document-editor="">{markdown}</div>
+  ),
+}));
+
 /** When the events are made, in epoch milliseconds. */
 const AT = 1_767_016_000_000;
 
@@ -265,6 +283,7 @@ describe('StageLiveView', () => {
     ).toBe('spreadsheet');
     expect(memory).toHaveBeenCalledTimes(1);
     expect(memory.mock.calls[0][0]).toBe('findings');
+    await settle();
     expect(
       container.querySelector('[data-stage-memory-open="findings"]')
         ?.textContent,
@@ -285,7 +304,7 @@ describe('StageLiveView', () => {
     expect(memory).toHaveBeenCalledTimes(1);
   });
 
-  it('opens the deck tab on its newest deck, at its first slide', async () => {
+  it('opens the deck tab on its newest deck, in the deck editor', async () => {
     const { container } = render(<Stage />);
     await playEpisode();
     await act(async () => {
@@ -296,11 +315,16 @@ describe('StageLiveView', () => {
       '[data-stage-memory-item="briefing"]',
     );
     expect(briefing?.getAttribute('aria-pressed')).toBe('true');
+    await settle();
     expect(
-      container.querySelector(
-        '[data-stage-memory-open="briefing"] [data-stage-memory-slide]',
-      ),
-    ).toBeTruthy();
+      container
+        .querySelector(
+          '[data-stage-memory-open="briefing"] [data-stage-deck-editor]',
+        )
+        ?.getAttribute('data-stage-deck-editor'),
+    ).toBe('3');
+    // No sign-in offered by a host that gives none.
+    expect(container.querySelector('[data-stage-memory-sign-in]')).toBeNull();
   });
 
   it('says the audience cues from an Audience chip, with no edge on the stage', async () => {

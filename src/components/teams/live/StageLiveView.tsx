@@ -42,6 +42,12 @@ export interface StageLiveViewProps {
   label: string;
   /** The stage's height, in pixels; the panel beside it takes the same. */
   height?: number;
+  /**
+   * Take a reader with no account to sign in. The main actor's work opens in
+   * editors the reader may change, in this browser only; with this, a link
+   * under it offers to keep their own in a Space. Absent, no link.
+   */
+  onSignIn?: () => void;
 }
 
 /** Why the stage does not play now, in words. */
@@ -147,6 +153,7 @@ export function StageLiveView({
   accent,
   label,
   height = 460,
+  onSignIn,
 }: StageLiveViewProps): JSX.Element {
   const { state, source } = live;
   const [selected, setSelected] = useState<{
@@ -252,6 +259,7 @@ export function StageLiveView({
           selected={selected?.entry.id ?? null}
           onSelect={onSelect}
           height={height}
+          onSignIn={onSignIn}
         />
       </Box>
       {selected ? (

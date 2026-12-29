@@ -5,35 +5,52 @@
 
 /**
  * What the main actor of a live stage writes as it works, one kind per tab
- * of the stage's panel: its documents, spreadsheets, decks and notebooks,
- * read-only. A tab opens the newest of its kind; when there are several, a
- * row above lets the reader pick another. An item opened is fetched then,
- * by its id, and kept in a cache the tabs share until it changes (its
- * `updated_seq`); a tab not shown fetches nothing. A document is read as
- * markdown (`ChatMarkdown`), a notebook in the read-only notebook
- * (`NotebookPreview`), both loaded when one is first opened; a spreadsheet
- * is a table and a deck its slides, one at a time.
+ * of the stage's panel: its documents, spreadsheets, decks and notebooks. A
+ * tab opens the newest of its kind; when there are several, a row above lets
+ * the reader pick another. An item opened is fetched then, by its id, and
+ * kept in a cache the tabs share until it changes (its `updated_seq`); a tab
+ * never shown fetches nothing, and a tab hidden again keeps what it shows.
+ *
+ * A document, a spreadsheet and a deck open in the Datalayer editors (the
+ * docs editor, Cells, Decks), each loaded when its kind is first opened: the
+ * reader edits a copy in this browser, never written anywhere. A newer
+ * version from the agent replaces that copy, and the tab says so. A notebook
+ * is read in the read-only notebook (`NotebookPreview`).
  *
  * @module components/teams/live/StageMemory
  */
 
 import type { JSX } from 'react';
-import { Suspense, lazy, memo, useEffect, useMemo, useState } from 'react';
-import { IconButton } from '@primer/react';
-import { ChevronLeftIcon, ChevronRightIcon } from '@primer/octicons-react';
+import {
+  Suspense,
+  lazy,
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { Link } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import type { StageLiveSource } from './stageLiveSource';
 import type {
-  StageDeckContent,
   StageMemoryContent,
   StageMemoryEntry,
   StageMemoryKind,
-  StageSpreadsheetContent,
 } from './stageLiveTypes';
 import { StageIcon } from './stageIcons';
 
-const ChatMarkdown = lazy(() => import('../../../chat/messages/ChatMarkdown'));
+const StageDocumentEditor = lazy(() => import('./StageDocumentEditor'));
+const StageSheetEditor = lazy(() => import('./StageSheetEditor'));
+const StageDeckEditor = lazy(() => import('./StageDeckEditor'));
 const NotebookPreview = lazy(() => import('../NotebookPreview'));
+
+/** What the tabs say under an item. */
+export const STAGE_MEMORY_WORDS = {
+  opening: 'Opening…',
+  updated: 'The agent updated it: this is its new version.',
+  signIn: 'Sign in to keep your own in a Space',
+} as const;
 
 /** Each kind's icon, its word, and what the main actor does to make one. */
 export const MEMORY_KINDS: Readonly<
@@ -132,165 +149,37 @@ function useMemoryContent(
   return opened && opened.key === key ? opened : null;
 }
 
-function Spreadsheet({
-  content,
-}: {
-  content: StageSpreadsheetContent['content'];
-}): JSX.Element {
-  return (
-    <Box
-      as="table"
-      sx={{
-        borderCollapse: 'collapse',
-        fontSize: 0,
-        width: '100%',
-        fontFamily: 'mono',
-        fontVariantNumeric: 'tabular-nums',
-      }}
-    >
-      <thead>
-        <tr>
-          {content.columns.map(column => (
-            <Box
-              as="th"
-              key={column}
-              sx={{
-                textAlign: 'left',
-                px: 2,
-                py: 1,
-                fontWeight: 'semibold',
-                color: 'fg.muted',
-                borderBottom: '1px solid',
-                borderColor: 'border.default',
-                bg: 'canvas.subtle',
-                position: 'sticky',
-                top: 0,
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {column}
-            </Box>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {content.rows.map((row, at) => (
-          <Box as="tr" key={at} sx={{ '&:hover': { bg: 'canvas.subtle' } }}>
-            {row.map((cell, column) => (
-              <Box
-                as="td"
-                key={column}
-                sx={{
-                  px: 2,
-                  py: 1,
-                  borderBottom: '1px solid',
-                  borderColor: 'border.muted',
-                  textAlign: typeof cell === 'number' ? 'right' : 'left',
-                }}
-              >
-                {cell === null ? '' : String(cell)}
-              </Box>
-            ))}
-          </Box>
-        ))}
-      </tbody>
-    </Box>
-  );
-}
-
-function Deck({
-  content,
-}: {
-  content: StageDeckContent['content'];
-}): JSX.Element {
-  const [at, setAt] = useState(0);
-  const shown = Math.min(at, content.slides.length - 1);
-  const slide = content.slides[shown];
-  if (!slide) {
-    return <Box sx={{ color: 'fg.muted', fontSize: 1 }}>No slide yet.</Box>;
-  }
-  return (
-    <Box display="grid" sx={{ gap: 2 }}>
-      <Box
-        data-stage-memory-slide={shown}
-        p={4}
-        sx={{
-          borderRadius: 'medium',
-          border: '1px solid',
-          borderColor: 'border.default',
-          bg: 'canvas.subtle',
-          aspectRatio: '16 / 9',
-          display: 'grid',
-          alignContent: 'center',
-          gap: 2,
-          overflow: 'hidden',
-        }}
-      >
-        <Box
-          as="h4"
-          sx={{ m: 0, fontSize: 3, fontWeight: 'semibold', lineHeight: 1.25 }}
-        >
-          {slide.title}
-        </Box>
-        <Box
-          as="p"
-          sx={{ m: 0, fontSize: 1, color: 'fg.muted', whiteSpace: 'pre-wrap' }}
-        >
-          {slide.body}
-        </Box>
-      </Box>
-      <Box
-        display="flex"
-        alignItems="center"
-        justifyContent="center"
-        sx={{ gap: 2, fontSize: 0, color: 'fg.muted' }}
-      >
-        <IconButton
-          icon={ChevronLeftIcon}
-          aria-label="Previous slide"
-          size="small"
-          variant="invisible"
-          onClick={() => setAt(Math.max(0, shown - 1))}
-          disabled={shown === 0}
-        />
-        <Box as="span" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-          {shown + 1} / {content.slides.length}
-        </Box>
-        <IconButton
-          icon={ChevronRightIcon}
-          aria-label="Next slide"
-          size="small"
-          variant="invisible"
-          onClick={() => setAt(Math.min(content.slides.length - 1, shown + 1))}
-          disabled={shown >= content.slides.length - 1}
-        />
-      </Box>
-    </Box>
-  );
-}
-
+/** The content of an item, in its editor; keyed by its version, so a newer one is a fresh copy. */
 function Content({
-  content,
+  opened,
   height,
 }: {
-  content: StageMemoryContent;
+  opened: Extract<Opened, { status: 'ready' }>;
+  /** The height it has, in pixels. */
   height: number;
 }): JSX.Element {
+  const { content, key } = opened;
   switch (content.kind) {
     case 'document':
-      return <ChatMarkdown text={content.content} density="compact" />;
+      return (
+        <StageDocumentEditor
+          key={key}
+          markdown={content.content}
+          height={height}
+        />
+      );
     case 'spreadsheet':
-      return <Spreadsheet content={content.content} />;
+      return <StageSheetEditor key={key} item={content} height={height} />;
+    case 'deck':
+      return <StageDeckEditor key={key} item={content} />;
     case 'notebook':
       return (
         <NotebookPreview
           notebook={content.content}
           title={content.title}
-          maxHeight={height - 24}
+          maxHeight={height}
         />
       );
-    case 'deck':
-      return <Deck content={content.content} />;
   }
 }
 
@@ -306,11 +195,56 @@ export interface StageMemoryTabProps {
   /** Who writes them: `the SOC Lead`. */
   owner: string;
   cache: StageMemoryCache;
-  /** Whether the tab is shown: a hidden one fetches nothing. */
+  /** Whether the tab is shown: a hidden one fetches nothing, and keeps what it showed. */
   active: boolean;
   /** Its height, in pixels: the item scrolls within. */
   height: number;
+  /**
+   * Take the reader to sign in, for a reader who has none: under the item, a
+   * link to keep their own work in a Space. Absent, no link.
+   */
+  onSignIn?: () => void;
 }
+
+/**
+ * The item a tab opens: the one shown while the tab is; the last one it
+ * opened while it is hidden, so a hidden tab fetches nothing and keeps its
+ * editor, and the reader's copy with it.
+ */
+function useTarget(
+  shown: StageMemoryEntry | undefined,
+  active: boolean,
+): StageMemoryEntry | undefined {
+  const last = useRef<StageMemoryEntry | undefined>(undefined);
+  if (active) {
+    last.current = shown;
+  }
+  return active ? shown : last.current;
+}
+
+/** Whether the item opened is a newer version of the one opened before it: the reader's copy was replaced. */
+function useReplaced(opened: Opened | null): boolean {
+  const readyKey = opened?.status === 'ready' ? opened.key : null;
+  const before = useRef<string | null>(null);
+  const [replaced, setReplaced] = useState(false);
+  useEffect(() => {
+    if (!readyKey) {
+      return;
+    }
+    const previous = before.current;
+    before.current = readyKey;
+    const idOf = (key: string) => key.slice(0, key.lastIndexOf('@'));
+    setReplaced(
+      previous !== null &&
+        previous !== readyKey &&
+        idOf(previous) === idOf(readyKey),
+    );
+  }, [readyKey]);
+  return replaced;
+}
+
+/** Under the item: that the agent replaced the reader's copy, and where to keep one's own. */
+const FOOTER_HEIGHT = 32;
 
 /** One kind of the main actor's work: the newest open, the others a click away. */
 export const StageMemoryTab = memo(function StageMemoryTab({
@@ -321,11 +255,13 @@ export const StageMemoryTab = memo(function StageMemoryTab({
   cache,
   active,
   height,
+  onSignIn,
 }: StageMemoryTabProps): JSX.Element {
   const [chosen, setChosen] = useState<string | null>(null);
   // The reader's pick while it exists; otherwise the newest, as it changes.
   const shown = items.find(item => item.id === chosen) ?? newestOf(items);
-  const opened = useMemoryContent(active ? shown : undefined, source, cache);
+  const opened = useMemoryContent(useTarget(shown, active), source, cache);
+  const replaced = useReplaced(opened);
   const { icon, word, makes } = MEMORY_KINDS[kind];
   if (!shown) {
     return (
@@ -366,6 +302,10 @@ export const StageMemoryTab = memo(function StageMemoryTab({
     );
   }
   const pickerHeight = 44;
+  const footer = replaced || onSignIn !== undefined;
+  // The item's own height: the panel's, less the picker, the footer and the padding.
+  const contentHeight =
+    height - pickerHeight - (footer ? FOOTER_HEIGHT : 0) - 2 * 16;
   return (
     <Box display="flex" flexDirection="column" height={height}>
       <Box
@@ -434,16 +374,55 @@ export const StageMemoryTab = memo(function StageMemoryTab({
         minHeight={0}
         sx={{ overflow: 'auto' }}
       >
-        {!active ? null : !opened || opened.status === 'loading' ? (
-          <Muted>Opening…</Muted>
+        {!opened || opened.status === 'loading' ? (
+          active ? (
+            <Muted>{STAGE_MEMORY_WORDS.opening}</Muted>
+          ) : null
         ) : opened.status === 'failed' ? (
           <Box sx={{ color: 'danger.fg', fontSize: 0 }}>{opened.reason}</Box>
         ) : (
-          <Suspense fallback={<Muted>Opening…</Muted>}>
-            <Content content={opened.content} height={height - pickerHeight} />
+          <Suspense fallback={<Muted>{STAGE_MEMORY_WORDS.opening}</Muted>}>
+            <Content opened={opened} height={contentHeight} />
           </Suspense>
         )}
       </Box>
+      {footer ? (
+        <Box
+          data-stage-memory-footer=""
+          display="flex"
+          alignItems="center"
+          px={3}
+          height={FOOTER_HEIGHT}
+          sx={{
+            gap: 3,
+            flexShrink: 0,
+            fontSize: 0,
+            color: 'fg.muted',
+            borderTop: '1px solid',
+            borderColor: 'border.muted',
+            bg: 'canvas.subtle',
+          }}
+        >
+          {replaced ? (
+            <Box as="span" data-stage-memory-replaced="" sx={{ flex: 1 }}>
+              {STAGE_MEMORY_WORDS.updated}
+            </Box>
+          ) : (
+            <Box as="span" sx={{ flex: 1 }} />
+          )}
+          {onSignIn ? (
+            <Link
+              as="button"
+              type="button"
+              data-stage-memory-sign-in=""
+              onClick={onSignIn}
+              sx={{ fontSize: 0, whiteSpace: 'nowrap' }}
+            >
+              {STAGE_MEMORY_WORDS.signIn}
+            </Link>
+          ) : null}
+        </Box>
+      ) : null}
     </Box>
   );
 });
