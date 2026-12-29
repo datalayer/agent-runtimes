@@ -406,8 +406,8 @@
       "state",
       "deployments",
       "default_deployment",
+      "anywhere",
       "channels",
-      "direct_only",
       "paused"
     ],
     "deployment_keys": [
@@ -446,9 +446,7 @@
           "deployment": "dep-1"
         }
       ],
-      "direct_only": [
-        "dep-1"
-      ],
+      "anywhere": "dep-1",
       "paused": false
     }
   },

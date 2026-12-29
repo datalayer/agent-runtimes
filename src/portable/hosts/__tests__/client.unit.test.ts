@@ -149,17 +149,17 @@ describe('DatalayerHostClient.self', () => {
             { uid: 'dep-1', agentspec_name: 'Chat', always_on: true },
           ],
           channels: [],
-          direct_only: [],
+          anywhere: 'dep-1',
           paused: false,
         },
       });
     }) as typeof fetch);
     expect(await client.self('dlhk_key')).toEqual({
       accountUid: 'owner',
+      anywhere: 'dep-1',
       channels: [],
       defaultDeployment: 'dep-1',
       deployments: [{ alwaysOn: true, agentspecName: 'Chat', uid: 'dep-1' }],
-      directOnly: [],
       paused: false,
       uid: 'bd7e7160',
     });

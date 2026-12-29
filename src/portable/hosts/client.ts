@@ -39,6 +39,9 @@ export class HostRefusedError extends Error {
 
 export type HostSelf = Readonly<{
   accountUid: string;
+  /** The one deployment answering in any channel the host is invited to; `''` for none. */
+  anywhere: string;
+  /** Each channel turned off (`deny`), or bound to the one deployment answering there (`allow`). */
   channels: ReadonlyArray<{
     deployment: string;
     id: string;
@@ -50,7 +53,6 @@ export type HostSelf = Readonly<{
     agentspecName: string;
     uid: string;
   }>;
-  directOnly: readonly string[];
   paused: boolean;
   /**
    * The registered webhook, if any: where, the key its secret is derived
@@ -189,6 +191,7 @@ export class DatalayerHostClient {
     const host = answered.host;
     return {
       accountUid: host.account_uid ?? '',
+      anywhere: host.anywhere ?? '',
       channels: (host.channels ?? []).map(one => ({
         deployment: one.deployment ?? '',
         id: one.id,
@@ -200,7 +203,6 @@ export class DatalayerHostClient {
         agentspecName: one.agentspec_name ?? '',
         uid: one.uid,
       })),
-      directOnly: host.direct_only ?? [],
       paused: host.paused ?? false,
       ...(host.delivery?.url
         ? {

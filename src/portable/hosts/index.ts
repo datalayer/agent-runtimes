@@ -93,6 +93,7 @@ export {
 } from './turnState';
 export {
   resolveApplication,
+  scopeOf,
   usableAllowances,
   type AllowanceView,
   type ApplicationRefusal,
