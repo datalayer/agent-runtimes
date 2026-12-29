@@ -423,6 +423,10 @@ module = "agent_runtimes.tests.*"
 disallow_untyped_defs = false
 
 [[tool.mypy.overrides]]
+module = "agent_runtimes.agent.scenes.live.tests.*"
+disallow_untyped_defs = false
+
+[[tool.mypy.overrides]]
 module = "agent_runtimes.handlers.chat.*"
 disable_error_code = ["attr-defined"]
 

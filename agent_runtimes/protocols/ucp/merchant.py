@@ -399,7 +399,7 @@ class ExampleStore:
                     ],
                 }
                 for product_id, product in self.catalog.items()
-                if all(word in product["title"].lower() for word in query.split())
+                if all(word in str(product["title"]).lower() for word in query.split())
             ]
             reply = {
                 "ucp": {"version": UCP_VERSION, "status": "success"},

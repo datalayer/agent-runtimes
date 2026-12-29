@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+from typing import Any, Dict
 
 import pytest
 
@@ -25,6 +26,12 @@ def _space(
 
 def _events(space: MemorySpace) -> list:
     return [json.loads(f.decode().split("data: ", 1)[1]) for f in space.stream.after(0)]
+
+
+def _read(space: Any, uid: str) -> Dict[str, Any]:
+    read = space.read(uid)
+    assert read is not None
+    return read
 
 
 def test_each_kind_is_created_and_read_by_id_and_told_without_its_content() -> None:
@@ -48,14 +55,14 @@ def test_each_kind_is_created_and_read_by_id_and_told_without_its_content() -> N
     deck = space.create(
         "deck", "Brief", {"slides": [{"title": "Summary", "body": "Contained."}]}
     )
-    assert space.read(doc.id)["content"].startswith("# What happened")
-    assert space.read(sheet.id)["content"]["rows"] == [["customer-data", "protected"]]
-    assert space.read(notebook.id)["content"]["nbformat"] == 4
-    assert [c["cell_type"] for c in space.read(notebook.id)["content"]["cells"]] == [
+    assert _read(space, doc.id)["content"].startswith("# What happened")
+    assert _read(space, sheet.id)["content"]["rows"] == [["customer-data", "protected"]]
+    assert _read(space, notebook.id)["content"]["nbformat"] == 4
+    assert [c["cell_type"] for c in _read(space, notebook.id)["content"]["cells"]] == [
         "markdown",
         "code",
     ]
-    assert space.read(deck.id)["content"] == {
+    assert _read(space, deck.id)["content"] == {
         "slides": [{"title": "Summary", "body": "Contained."}]
     }
     events = _events(space)

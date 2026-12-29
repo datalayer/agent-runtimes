@@ -7,6 +7,14 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## Unreleased
+
+- `agent run-as <agent> <account>`: an agent's owner moves it to run as (and be billed to) themself, an organization or a team of theirs, from its next launch or resume; `agent --run-as` starts a new agent on Datalayer as one, and `specs create` / `specs deploy` take `--run-as`. "Runs for" is "runs as" everywhere: the JSON keys `runs_for` and `runsFor` are now `runs_as` and `runsAs`.
+- `agent ls` prints a rich table: your agents and those shared with you, with an Access column, each phase in its colour and the UID linked to the agent's page.
+- `agent --resume <agent>:<session>` joins another person's session shared with the account signed in.
+- The `agent` welcome draws a thin rule between what is resumed and the folder.
+- The chat's title bar shows who a session is for, its person and whoever it is shared with, as collaborators (bright while in the session), with its Share.
+
 ## 1.14.22
 
 - What 1.14.21 carried (`agent channels slack`, fasta2a 2.1.4 or later): 1.14.21 never published, its release tests finding the CLI's Slack variables (`SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET`, `SLACK_USER_TOKEN`) neither reserved nor listed as read only in the person's own terminal.

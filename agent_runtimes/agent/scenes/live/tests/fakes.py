@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Sequence, Tuple, Union
+from typing import Any, Dict, List, Mapping, Sequence, Tuple, Union
 
 from pydantic_ai.messages import (
     ModelMessage,
@@ -179,7 +179,7 @@ def scripted(steps: Sequence[Step]) -> FunctionModel:
     return FunctionModel(answer)
 
 
-def models(scripts: Dict[str, Sequence[Step]]) -> Any:
+def models(scripts: Mapping[str, Sequence[Any]]) -> Any:
     def model_for(actor: StageActor) -> FunctionModel:
         return scripted(scripts.get(actor.id, ["Nothing to add."]))
 

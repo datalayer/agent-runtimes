@@ -145,7 +145,9 @@ async def test_an_episode_plays_its_beat_through_actors_asking_each_other_over_a
     assert events[12]["to"] == "audience" and "locked" in events[12]["text"]
     assert (events[6]["outcome"], events[7]["state"]) == ("protected", "protected")
     assert events[13]["beat_count"] == 1 and all(e["episode"] == 1 for e in events)
-    assert runner.memory.read(events[10]["id"])["content"] == "# Bucket locked"
+    assert runner.memory is not None
+    read = runner.memory.read(events[10]["id"])
+    assert read is not None and read["content"] == "# Bucket locked"
     # Lead: 3 requests; guard: 2; half a credit each.
     assert cost == pytest.approx(2.5)
     # The episode's A2A tasks are forgotten: the next starts from nothing.
@@ -370,7 +372,8 @@ def test_a_scene_is_read_into_a_plan_with_props_skills_memory_and_episode() -> N
         plan.beats[0].openers == ("guard",)
         and plan.beats[0].narration == "The guard closes the bucket."
     )
-    assert plan.actor("lead").talks_to == ("guard",) and plan.keeper.id == "lead"
+    assert plan.actor("lead").talks_to == ("guard",)
+    assert plan.keeper is not None and plan.keeper.id == "lead"
     assert (
         plan.actor("guard").skills[0].emits[0].target_pattern
         == "s3:PutPublicAccessBlock:*"

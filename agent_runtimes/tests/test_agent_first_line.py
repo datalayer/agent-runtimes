@@ -182,7 +182,7 @@ def test_the_entry_point_tells_the_banner_it_is_on_the_screen(
     monkeypatch.setitem(
         sys.modules, "agent_runtimes.__main__", type(sys)("agent_runtimes.__main__")
     )
-    sys.modules["agent_runtimes.__main__"].app = lambda: None  # type: ignore[attr-defined]
+    sys.modules["agent_runtimes.__main__"].app = lambda: None
     monkeypatch.setattr(sys, "argv", ["/usr/bin/agent", "--resume", "01A:01S"])
     entry.main()
     monkeypatch.setattr(

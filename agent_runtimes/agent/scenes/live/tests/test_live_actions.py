@@ -55,6 +55,7 @@ def test_an_aws_call_is_made_the_aws_shaped_request() -> None:
         "iam:UpdateAccessKey:deploy-role", {"Status": "Inactive"}
     )
     assert (method, url) == ("POST", "https://iam.mock/")
+    assert body is not None
     assert (
         b"Action=UpdateAccessKey" in body
         and b"UserName=deploy-role" in body
@@ -143,6 +144,7 @@ async def test_the_security_story_attackers_probe_and_breach_guards_isolate_and_
         ("orders-db", "probed", "intruder"),
         ("orders-db", "protected", "guard"),
     ]
+    assert runner.aws is not None
     names = [e["EventName"] for e in runner.aws.account.trail]
     assert names == [
         "ListBucket",
@@ -190,6 +192,7 @@ async def test_a_call_outside_the_skills_emits_is_refused_and_recorded_as_an_err
 async def test_a_guard_blocks_the_bucket_and_the_outsider_is_refused_the_data() -> None:
     runner = _runner()
     intruder, guard = runner.plan.actor("intruder"), runner.plan.actor("guard")
+    assert runner.aws is not None
     runner.aws.account.buckets["customer-data"]["blocked"] = False
     async with runner.serving():
         read = await runner.gate.call(
@@ -260,6 +263,7 @@ async def test_the_worlds_and_props_start_afresh_at_each_episode() -> None:
         assert runner.gate.states["deploy-role"] == "isolated"
         runner.router.reset()
         runner.gate.reset_props()
+    assert runner.aws is not None
     assert runner.aws.account.keys[DEPLOY_KEY]["status"] == "Active"
     last = _events(runner)[-1]
     assert (last["type"], last["id"], last["state"], last["by"]) == (
