@@ -29,6 +29,7 @@ app = typer.Typer(
     name="attached",
     help="Your own coding agents (Claude Code, Codex, Copilot), attached to sessions by invite.",
     no_args_is_help=True,
+    pretty_exceptions_show_locals=False,
 )
 
 console = Console(soft_wrap=True)

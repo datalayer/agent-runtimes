@@ -39,10 +39,21 @@ def _every_typer(root: typer.Typer) -> Iterator[typer.Typer]:
 
 
 def test_every_typer_app_hides_locals() -> None:
-    """The root app, every command group, and the chat app hide locals."""
-    from agent_runtimes.chat.cli import app as chat_app
+    """The root app, every command group (loaded as it runs), and the chat app hide locals."""
+    from importlib import import_module
 
-    seen = list(_every_typer(app)) + [chat_app]
+    from agent_runtimes.chat.cli import app as chat_app
+    from agent_runtimes.cli_groups import LAZY
+
+    groups = [
+        import_module(module).app
+        for module, attribute, _ in LAZY.values()
+        if attribute == "app"
+    ]
+    seen = list(_every_typer(app)) + [
+        one for group in groups for one in _every_typer(group)
+    ]
+    seen.append(chat_app)
     assert len(seen) > 10, "the groups were not walked"
     on = [t.info.name for t in seen if t.pretty_exceptions_show_locals]
     assert on == []
