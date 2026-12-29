@@ -1968,11 +1968,24 @@ def rename(
     title: str = typer.Argument(..., help="Its title; '' takes it back."),
     server: Optional[str] = _server_option(),
 ) -> None:
-    """Rename a session: at most 200 characters."""
+    """Rename a session: at most 200 characters.
+
+    On the runtime that holds it; one no runtime holds (ended) where
+    Datalayer keeps it, as its person.
+    """
     _quiet()
     try:
-        place = place_of_address(address, server=server, token=_token())
-        renamed = _run(place.rename(address.rpartition(":")[2], title))
+        token = _token()
+        try:
+            place = place_of_address(address, server=server, token=token)
+        except SessionsRefused:
+            if _on_a_runtime(server) or not token:
+                raise
+            from agent_runtimes.agent.cloud_sessions import rename_ended_session
+
+            renamed = _cloud(rename_ended_session(token, address.upper(), title))
+        else:
+            renamed = _run(place.rename(address.rpartition(":")[2], title))
     except SessionsRefused as refused:
         _exit(refused)
         return
