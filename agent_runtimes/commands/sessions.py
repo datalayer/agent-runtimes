@@ -2275,6 +2275,11 @@ def join(
     denied tools too), and post nothing. Who
     comes and leaves is said in a quiet line.
 
+    Under the conversation, who is in the session (people and agents, ●
+    there now, ○ gone) and the agents `@` completes, read once. Another
+    agent's message prints as `🔬 Researcher (agent) › …`, and a quiet line
+    says it is at work while it answers.
+
     A deployed agent reaches some servers in the name of whoever talks to it
     (``as: user``), and only for a person who let it act in their name: your
     turn goes without them until you do, said on standard error after its

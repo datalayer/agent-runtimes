@@ -164,7 +164,7 @@ command exits 1.
 | `agent sessions channels <address> [--installations] [--json]`, `channels add <address> --slack <workspace> --channel <channel id> [--name <label>]`, `channels rm <address> <channel>` | The channels a session is part of: list them (and, with `--installations`, the Slack workspaces its agent is installed in), make a Slack channel part of it, remove one. What is asked of @Datalayer in that channel is then a turn of the session, said by `<name> in Slack channel <channel id>`. By the agent's owner alone. See [Session channels](./channels.mdx). |
 | `agent sessions ls --ended [--agent <ulid\|agentspec>] [--json]` | Your ended sessions on Datalayer, whose conversations are kept, most recently ended first: read with `agent sessions messages <address>`. |
 | `agent sessions messages <address> [--agent <uid\|name>] [--json]` | A session's conversation, each turn with who wrote it: `🐢 Bob Smith (bob): …` for a person (their profile's emoji when they chose one, then name and uid; `(author unsaid)` for a message kept before authors were stamped), `agent: …` for the agent. From the runtime that holds it — open or paused: your own session of an agent shared with you at the agent's address, another person's at your runtime — or as Datalayer keeps a paused or ended one no runtime holds. "No runtime" is said only when none runs it, and a runtime to resume is named only when it is yours. The agent's owner reads every person's session of it, said `joinable` or `read only`; `--agent` names the agent of yours it is of (looked for among your agents unsaid). |
-| `agent sessions join <address> [--say <text>]… [--in-my-name] [--agent <uid\|name>]` | Join a session of an agent you own, or one shared with you (at `view` its conversation is printed and nothing is posted: `--say` is refused in a sentence): its conversation so far is printed, then each `--say` is posted in turn as yourself (`POST …/sessions/{s}/messages`, stamped with your name) and the agent's answer printed. In a terminal with no `--say`, each message is asked for until an empty line, and what the others in the session say is printed as they say it — each person's message led by their emoji (else their `@handle`), e.g. `🐢 bob: …`, and the agent's answer to them as `agent: …`; your own turns are not printed again; who comes and leaves is said in a quiet line (`● 🦊 @ana joined from web`, `● 🦊 @ana left`), and `/who` and `/collaborators` at its prompt say who is connected now. A paused or ended session is read, not joined. What the agent remembers in your turns is kept in the opener's memories, not yours ([a joined session](./index.mdx#a-session-the-agents-owner-joined)). A deployed agent reaches its connections `as: user` only for a person who let it act in their name, whoever opened the session: until you do, your turns go without those servers, the agent says so, and a line on standard error names them. `--in-my-name` lets it act in your name for 90 days, once, before your first post (what `agent ask --in-my-name` and *Let it act in my name* on the agent's page do); end it in *Settings → In your name* ([acting in each person's name](./sharing.mdx#in-your-name)). |
+| `agent sessions join <address> [--say <text>]… [--in-my-name] [--agent <uid\|name>]` | Join a session of an agent you own, or one shared with you (at `view` its conversation is printed and nothing is posted: `--say` is refused in a sentence): its conversation so far is printed, then each `--say` is posted in turn as yourself (`POST …/sessions/{s}/messages`, stamped with your name) and the agent's answer printed. In a terminal with no `--say`, each message is asked for until an empty line, and what the others in the session say is printed as they say it — each person's message led by their emoji (else their `@handle`), e.g. `🐢 bob: …`, and the agent's answer to them as `agent: …`; your own turns are not printed again; who comes and leaves is said in a quiet line (`● 🦊 @ana joined from web`, `● 🦊 @ana left`), and `/who` and `/collaborators` at its prompt say who is connected now. Under the conversation, one line says who is in the session, people and agents, `●` for those there now and `○` for those who wrote and left, and the next names the agents `@` mentions; another agent's message prints as `🔬 Researcher (agent) › …`, and `… 🔬 Researcher (agent) is working` while it answers ([agents in a session](#agents-in-a-session)). A paused or ended session is read, not joined. What the agent remembers in your turns is kept in the opener's memories, not yours ([a joined session](./index.mdx#a-session-the-agents-owner-joined)). A deployed agent reaches its connections `as: user` only for a person who let it act in their name, whoever opened the session: until you do, your turns go without those servers, the agent says so, and a line on standard error names them. `--in-my-name` lets it act in your name for 90 days, once, before your first post (what `agent ask --in-my-name` and *Let it act in my name* on the agent's page do); end it in *Settings → In your name* ([acting in each person's name](./sharing.mdx#in-your-name)). |
 | `agent sessions who <address> [--agent <uid\|name>] [--json]` | Who is connected to a session now, and from where: each person once, the agent's owner first, their role (*Owner* or *Collaborator*), the channels they are connected from (`web`, `cli`, `vscode`, `slack`, `discord`, `whatsapp`, `api`…) and since when — `🦉 @eric · Owner · cli, web · 12m` (led by their profile's emoji, else 👤). Read on the runtime that runs it (`GET …/sessions/{s}/presence`) by whoever reads the session; a session no runtime runs has nobody connected. `--json`: `{address, held, connected, people}`, each person `{uid, name, handle, emoji, role, channels, places, since, last_seen, connections}`. |
 | `agent sessions show <address> [--cloud] [--json]` | What a session is: its address, locality, title, state, agent, scope, turns, usage, where it runs, when it opened and was last active; its harness row when it has one. `--cloud` says the address is Datalayer's, whatever this machine holds under the same agent ULID. A session paused on a runtime that runs is read there. One paused on Datalayer with no runtime running it is shown as Datalayer keeps it, with a `resume` line naming the command that resumes its runtime when that runtime is yours; reading it starts nothing. |
 | `agent sessions new <agent> [--title <t>]` | A new session of an agent — an agentspec id or an agent's ULID — in this machine's files (nothing runs until `agent --resume <address>`), or on the runtime `--server` names. |
@@ -206,6 +206,38 @@ $ agent sessions join 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ --sa
 🐢 Bob Smith (bob): I sell tea.
 agent: Noted.
 agent: Both, Ada: Bob sells green and black tea.
+```
+
+## Agents in a session
+
+In a session, `@researcher …` asks another agent: it answers in the same
+session, and everybody in it reads the answer. At the `agent` prompt on a
+session, and at `agent sessions join`'s, the terminal shows it this way:
+
+- **Who is in the session**, at the head of the chat, once it is connected:
+  the people and the agents, `●` and bright for those there now, `○` and
+  dim for those who wrote in it and left, `working` beside an agent at work.
+  The next line names the agents `@` mentions.
+- **`@` completes** the agents you may mention there: yours, and those
+  shared with you to use. They are read once, as the prompt opens on the
+  session, never while you type. Each is shown with its emoji and the
+  account it runs as; an agent of another account *gets the mention only*,
+  never the rest of the session. A session shared with you to read offers
+  none.
+- **An agent's answer** prints led by its emoji and name, `🔬 Researcher
+  (agent) › …`, and a quiet line `… 🔬 Researcher (agent) is working` says
+  it is at work meanwhile.
+- **With `--output json` or `yaml`**, each message another person or agent
+  posts is printed as a record, `{said, by}`, its author exactly as the
+  runtime stamped it (`kind: agent`, `name`, `emoji`, `session`, `runs_as`).
+  `--output plain` prints the same lines with no colour.
+
+```text
+  In this session  ● 🐻 @bob (you) · ● 🦊 @ada · ○ 🔬 Researcher (agent)
+  @ to mention  @researcher @writer
+❯ @researcher find three papers on tea
+… 🔬 Researcher (agent) is working
+🔬 Researcher (agent) › Here are three papers…
 ```
 
 ## From a script: a cloud agent's sessions across a pause
