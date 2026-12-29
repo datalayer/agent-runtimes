@@ -7,6 +7,11 @@
 Each version names the boxes it carries (their ids, as its commits
 say them) and links the page that documents them, at <https://agent-runtimes.datalayer.tech>.
 
+## 1.14.21
+
+- `agent channels slack`: your agents in Slack from the terminal. `ls` (the installations: workspace, app, where each agent answers, agents taken down or not running), `install` (through Datalayer's app, or your own app with its secrets from the environment or a prompt; one channel or any channel), `channel` (an agent for a channel, or the channel off), `pause`, `resume`, `uninstall`, and `post`, which sends a real message as you and reads the agent's answer back.
+- fasta2a 2.1.4 or later: `historyLength` honored on streamed tasks, a failed task's message kept out of the stored context.
+
 ## 1.14.20
 
 - What 1.14.18 and 1.14.19 carried: 1.14.19 never published either, its build refusing the A2A payload's toggle handler typed for `HTMLDetailsElement` (`StageEntryDialog.tsx`).
