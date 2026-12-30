@@ -185,7 +185,11 @@ Datalayer token.
 run on your machine: invite it with `--client datalayer`. The agent is made
 once when the command starts. It takes the agentspec's model and
 instructions and **has no tool**, for your mentions as for anybody's: it
-reads no file, runs no command, fetches nothing and answers in text. With
+reads no file, runs no command, fetches nothing and answers in text. It
+needs your Datalayer sign-in (`datalayer sign in`), not provider keys: its
+model is called through Datalayer's inference service as you, each turn
+billed in credits to your account, and no API key or AWS credential of
+your machine is used. Not signed in, it stops at start and says so. With
 `--target agentcore` (invited with `--client agentcore`) each answer goes
 through Amazon Bedrock AgentCore Runtime's contract, inside the command, with
 no port opened. See the

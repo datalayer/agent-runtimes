@@ -33,6 +33,9 @@ holds the session's address and nothing secret:
   in this process, built once (`local_agent`): the agentspec's model and
   instructions and no tool at all, one turn per mention; ``--target
   agentcore`` runs that turn through AgentCore's contract (`AgentCoreTurns`).
+  Its model is called through Datalayer's inference service on its sponsor's
+  own sign-in (`inference_sign_in`), billed in credits to their account: no
+  provider key and no cloud credential of the machine is read.
 - ``agent sessions wait`` hands the next mention to a hook, from the bridge
   running on this machine: ``--hook`` wakes Claude Code (``asyncRewake``,
   exit 2), ``--context`` adds the mentions held to Codex's next prompt.
@@ -48,6 +51,7 @@ import json
 import shutil
 import subprocess
 import sys
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -59,7 +63,9 @@ __all__ = [
     "AgentCoreTurns",
     "LOCAL_CLIENTS",
     "LocalTurns",
+    "SignIn",
     "ToolsRefused",
+    "inference_sign_in",
     "local_agent",
     "mention_said",
     "register",
@@ -126,6 +132,203 @@ LOCAL_HISTORY = 40
 
 #: How long the local AgentCore contract has to say it is healthy, in seconds.
 PING_TIMEOUT_S = 10.0
+
+
+#: How long the sign-in's account and the inference service's models may each
+#: take to be read when a driven local agent starts, in seconds.
+START_TIMEOUT_S = 10.0
+
+#: Said to a sponsor whose machine holds no sign-in.
+SIGN_IN_FIRST = (
+    "--drive agent calls its model through Datalayer's inference service as you, "
+    "billed in credits to your account: sign in with `datalayer sign in`, then "
+    "start this again."
+)
+
+
+@dataclass(frozen=True)
+class SignIn:
+    """
+    The sponsor's Datalayer sign-in, as a driven local agent's model calls use it.
+
+    It goes to Datalayer's inference service with each model call and
+    nowhere else: not to the session's runtime (the bridge joins with the
+    machine's key), not to the model, and it is in no sentence printed.
+
+    Attributes
+    ----------
+    account : str
+        The account the turns are billed to, as it is said: ``@handle``.
+    uid : str
+        That account's uid.
+    url : str
+        The inference service's v1 root.
+    """
+
+    account: str
+    uid: str
+    url: str
+    _token: str = field(repr=False, default="")
+
+    async def key(self) -> str:
+        """
+        The sign-in, read as each model call is made.
+
+        Returns
+        -------
+        str
+            The token.
+
+        Raises
+        ------
+        agent_runtimes.models.offered.InferenceTokenMissing
+            When it ended since the agent attached: the call is not made.
+        """
+        import time
+
+        from agent_runtimes.models.offered import InferenceTokenMissing, _expiry_of
+
+        ends = _expiry_of(self._token)
+        if not self._token or (ends is not None and ends <= time.time()):
+            raise InferenceTokenMissing(
+                "Your Datalayer sign-in ended: sign in with `datalayer sign in`, "
+                "then attach again."
+            )
+        return self._token
+
+
+def inference_sign_in(model: str) -> SignIn:
+    """
+    Read the sponsor's sign-in and check it can pay for ``model``'s calls, once.
+
+    Two requests, made together and each bounded by `START_TIMEOUT_S`:
+    Datalayer says whose sign-in it is (the account billed), and the
+    inference service says the models it serves. No provider key, cloud
+    credential or setting of the machine decides anything here.
+
+    Parameters
+    ----------
+    model : str
+        The model the agent runs, by the catalogue's id.
+
+    Returns
+    -------
+    SignIn
+        The sign-in, its account and the inference service's address.
+
+    Raises
+    ------
+    ValueError
+        Not signed in, a sign-in Datalayer refuses, an inference service
+        that does not answer or does not serve the model: in a sentence.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    from agent_runtimes.agent.launch import NotSignedIn, make_client
+    from agent_runtimes.models.local import is_local_model
+    from agent_runtimes.models.models import (
+        _normalize_ai_inference_base_url,
+        called_directly,
+    )
+
+    if is_local_model(model) or called_directly(model):
+        raise ValueError(
+            f"--drive agent calls its model through Datalayer's inference service, "
+            f"which does not serve {model}: choose an agentspec whose model it serves."
+        )
+    try:
+        client, token = make_client()
+    except NotSignedIn:
+        raise ValueError(SIGN_IN_FIRST) from None
+    from agent_runtimes.guardrails.credentials import hold
+
+    # Withheld from whatever the model reads and from every sentence said.
+    hold(token)
+    url = _normalize_ai_inference_base_url(
+        str(getattr(client.urls, "ai_inference_url", "") or "")
+    )
+
+    def account() -> Any:
+        return client.get_profile()
+
+    def served() -> list[str]:
+        import httpx
+
+        from agent_runtimes.models.offered import read_served
+
+        answered = httpx.get(
+            f"{url}/models",
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=START_TIMEOUT_S,
+        )
+        answered.raise_for_status()
+        said = answered.json()
+        if not isinstance(said, dict):
+            raise ValueError("its answer is not an object")
+        return read_served(said)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        whose, models = pool.submit(account), pool.submit(served)
+        try:
+            profile = whose.result(START_TIMEOUT_S + 5.0)
+        except Exception:  # noqa: BLE001 - said in a sentence, with no token in it
+            raise ValueError(
+                "Datalayer did not say whose sign-in this machine holds: sign in "
+                "with `datalayer sign in`, then start this again."
+            ) from None
+        try:
+            listed = models.result(START_TIMEOUT_S + 5.0)
+        except Exception as refused:  # noqa: BLE001 - said in a sentence
+            raise ValueError(
+                f"Datalayer's inference service at {url} did not list its models "
+                f"({type(refused).__name__}): the local agent was not started."
+            ) from None
+    from agent_runtimes.models.offered import catalogue_id
+
+    if (catalogue_id(model) or model) not in listed:
+        raise ValueError(
+            f"Datalayer's inference service does not serve {model}: choose an "
+            "agentspec whose model it serves."
+        )
+    handle = str(
+        getattr(profile, "handle_s", "") or getattr(profile, "handle", "") or ""
+    )
+    uid = str(getattr(profile, "uid", "") or "")
+    if not uid:
+        raise ValueError(
+            "Datalayer did not say whose sign-in this machine holds: sign in "
+            "with `datalayer sign in`, then start this again."
+        )
+    return SignIn(
+        account=f"@{handle}" if handle else uid, uid=uid, url=url, _token=token
+    )
+
+
+def sponsor_model(model: str) -> tuple[Any, SignIn]:
+    """
+    A driven local agent's model: through Datalayer's inference service, on
+    its sponsor's sign-in, and nowhere else.
+
+    Parameters
+    ----------
+    model : str
+        The model, by the catalogue's id.
+
+    Returns
+    -------
+    tuple
+        The model (`agent_runtimes.models.models.ai_inference_model`, its
+        client built once) and the sign-in its calls are billed to.
+
+    Raises
+    ------
+    ValueError
+        As `inference_sign_in` refuses.
+    """
+    from agent_runtimes.models.models import ai_inference_model
+
+    signed = inference_sign_in(model)
+    return ai_inference_model(model, base_url=signed.url, api_key=signed.key), signed
 
 
 class ToolsRefused(RuntimeError):
@@ -214,6 +417,7 @@ class LocalTurns:
     def __init__(self, agent: Any) -> None:
         self.agent = agent
         self.thread = ""
+        self.billed: Optional[SignIn] = None
         self._messages: list[Any] = []
 
     async def turn(self, prompt: str) -> str:
@@ -282,6 +486,7 @@ class AgentCoreTurns:
         app = FastAPI()
         app.include_router(contract.router)
         self.thread = ""
+        self.billed: Optional[SignIn] = None
         self._uid = new_ulid()
         self._headers = {
             contract.SESSION_HEADER: session_uid_to_agentcore(self._uid),
@@ -368,10 +573,11 @@ def local_agent(spec_id: str, target: str = "") -> tuple[Any, str]:
     The agentspec gives its model and its instructions, and nothing else:
     its MCP servers, skills and tools are left out, the agent has no tool,
     no sandbox and no folder, and its model refuses a request that offers
-    one (`tool_less`). The model is called as ``agent run local:`` calls it
-    (`resolve_model_for_inference_provider`): at its provider with this
-    machine's own credentials, or through ai-inference where this machine
-    is set to.
+    one (`tool_less`). The model is called through Datalayer's inference
+    service on the sponsor's own sign-in (`sponsor_model`), billed in
+    credits to their account: never at its provider with a key or a cloud
+    credential of this machine, whatever the agentspec or the machine's
+    settings say of inference.
 
     Parameters
     ----------
@@ -383,15 +589,18 @@ def local_agent(spec_id: str, target: str = "") -> tuple[Any, str]:
     Returns
     -------
     tuple
-        The agent as the driver runs it (`LocalTurns` or `AgentCoreTurns`),
-        and a sentence saying what it is and what of its spec it goes without.
+        The agent as the driver runs it (`LocalTurns` or `AgentCoreTurns`,
+        its ``billed`` the sign-in that pays), and what is said of it: what
+        it is, what of its spec it goes without, and who its turns are
+        billed to.
 
     Raises
     ------
     ValueError
         No such agentspec or target, a spec that runs another harness or
-        says no model, or an environment that names an AgentCore
-        deployment: in a sentence.
+        says no model, an environment that names an AgentCore deployment, a
+        sponsor not signed in or a model the inference service does not
+        serve: in a sentence.
     """
     import os
 
@@ -426,18 +635,15 @@ def local_agent(spec_id: str, target: str = "") -> tuple[Any, str]:
                     f"--target agentcore runs a local agent: {variable} names an "
                     "AgentCore deployment in this environment. Unset it."
                 )
+    # Before the agent's own imports: a sponsor not signed in waits for nothing.
+    called, signed = sponsor_model(model)
     from pydantic_ai import Agent
 
     from agent_runtimes.capabilities.content_filter import with_refusal
     from agent_runtimes.guardrails.credentials import credentials_withheld
-    from agent_runtimes.models.models import resolve_model_for_inference_provider
 
     agent: Any = Agent(
-        tool_less(
-            resolve_model_for_inference_provider(
-                model, getattr(spec, "inference_provider", None)
-            )
-        ),
+        tool_less(called),
         instructions=str(getattr(spec, "system_prompt", "") or "") or None,
         capabilities=credentials_withheld(with_refusal([])),
     )
@@ -456,9 +662,12 @@ def local_agent(spec_id: str, target: str = "") -> tuple[Any, str]:
         + (" behind AgentCore's contract, in this process" if target else "")
         + ": its model and its instructions, no tool, no folder"
         + (f"; its {', '.join(without)} are left out" if without else "")
-        + "."
+        + ". Its model is called through Datalayer's inference service as "
+        f"{signed.account}: each turn is billed in credits to that account."
     )
-    return (AgentCoreTurns(agent) if target else LocalTurns(agent)), said
+    turns: Any = AgentCoreTurns(agent) if target else LocalTurns(agent)
+    turns.billed = signed
+    return turns, said
 
 
 def approval_asked(asked: Dict[str, Any]) -> str:
@@ -1032,7 +1241,7 @@ def attach(
 
     Joins with the key made on this machine: ai-agents signs it a
     five-minute token bound to that key, renewed while this runs, and
-    nobody's sign-in is read. Then serves the session's tools: session_read,
+    nobody's sign-in is read (but with --drive agent, for its model). Then serves the session's tools: session_read,
     session_post, session_wait, session_info. Mentions of the agent are
     pushed to Claude Code as channel events when it loaded this server as a
     channel; any client gets them from session_wait, and hooks from
@@ -1056,8 +1265,10 @@ def attach(
     process, built once: the agentspec's model and instructions, and no tool
     (its MCP servers, skills and tools are left out; no file is read, no
     command run, nothing fetched), whoever wrote the mention. Its model is
-    called as `agent run local:` calls it, with this machine's own
-    credentials. It attaches as --client datalayer. --target agentcore runs
+    called through Datalayer's inference service as you, signed in
+    (`datalayer sign in`): each turn is billed in credits to your account,
+    and no provider key or cloud credential of this machine is used. It
+    attaches as --client datalayer. --target agentcore runs
     each turn through AgentCore Runtime's contract (/invocations), served in
     this process with no port opened, and attaches as --client agentcore.
     Its conversation lasts while this runs.
@@ -1160,6 +1371,18 @@ def attach(
             SessionsRefused(
                 f"Session {grant.address} runs on no runtime now: an agent attaches to an "
                 "open session. Open it, then start this again."
+            )
+        )
+        return
+    sponsor = grant.invite.get("sponsor") or {}
+    billed = getattr(local, "billed", None)
+    if billed is not None and str(sponsor.get("uid") or billed.uid) != billed.uid:
+        # Its turns are its sponsor's to pay: never another sign-in's.
+        _refused(
+            SessionsRefused(
+                f"This machine is signed in as {billed.account}, and the agent attached "
+                f"is {sponsor.get('name') or 'another person'}'s: its turns are billed "
+                "to its sponsor. Sign in as its sponsor, then start this again."
             )
         )
         return
