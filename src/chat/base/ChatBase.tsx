@@ -171,6 +171,13 @@ import {
   type PresentPerson,
 } from '../../portable/sessionPresence';
 import { standingOf, standsOf } from '../../portable/approvals';
+import {
+  approvedSkillsShown,
+  approvedToolsShown,
+  noStanding,
+  noteStanding,
+  type StandingNotes,
+} from './standingApprovals';
 import { InputPrompt } from '../prompt/InputPrompt';
 import {
   parseApprovedMcpToolsByServer,
@@ -1304,10 +1311,15 @@ function ChatBaseInner({
   }, [pendingApprovalsProp, storeApprovals, activeAgentId]);
   const pendingApprovals = storePendingApprovals;
 
+  // A thread is its session: named by a session uid, never a message id.
+  const threadIdRef = useRef<string>(thread?.id || generateSessionUid());
   // An approval that stands is kept by the runtime, where its call was
   // asked: for that tool of that server (or that skill), in this
   // conversation alone, as the approval says it (`_stands`). Nothing is sent
-  // from here; the menu's Approved toggle follows what was just approved.
+  // from here; the menu's Approved toggle follows what was just approved, in
+  // this conversation alone (`standingApprovals`).
+  const [standingNotes, setStandingNotes] =
+    useState<StandingNotes>(noStanding());
   const noteApprovalStands = useCallback((approvalId: string): void => {
     const approval = agentRuntimeStore
       .getState()
@@ -1316,15 +1328,8 @@ function ChatBaseInner({
     if (!standing) {
       return;
     }
-    if (standing.kind === 'skill') {
-      setLocalSkillApproval(prev => new Map(prev).set(standing.skill, true));
-      return;
-    }
-    setApprovedMcpTools(prev => {
-      const tools = new Set(prev.get(standing.server) ?? []);
-      tools.add(standing.tool);
-      return new Map(prev).set(standing.server, tools);
-    });
+    // Noted with its conversation: a new chat with the same agent asks again.
+    setStandingNotes(prev => noteStanding(prev, threadIdRef.current, standing));
   }, []);
 
   // Built-in approve/reject: send decisions to the runtime WS only.
@@ -1973,6 +1978,7 @@ function ChatBaseInner({
 
   useEffect(() => {
     setLocalSkillApproval(new Map());
+    setStandingNotes(noStanding());
   }, [activeAgentId]);
 
   // Derive enabledSkills from the WS-pushed skill statuses.
@@ -2034,15 +2040,14 @@ function ChatBaseInner({
         set.add(s.id);
       }
     }
-    localSkillApproval.forEach((approved, skillId) => {
-      if (approved) {
-        set.add(skillId);
-      } else {
-        set.delete(skillId);
-      }
-    });
-    return set;
-  }, [localSkillApproval, skillsQuery.data]);
+    // With what stands in this conversation, and the menu's own word.
+    return approvedSkillsShown(
+      set,
+      localSkillApproval,
+      standingNotes,
+      threadIdRef.current,
+    );
+  }, [localSkillApproval, standingNotes, skillsQuery.data]);
   /*
    * What the Tools menu lists.
    *
@@ -2348,8 +2353,6 @@ function ChatBaseInner({
   const suppressAssistantTextForToolOnlyRef = useRef(false);
   const hideMessagesAfterToolUIRef = useRef(hideMessagesAfterToolUI);
   hideMessagesAfterToolUIRef.current = hideMessagesAfterToolUI;
-  // A thread is its session: named by a session uid, never a message id.
-  const threadIdRef = useRef<string>(thread?.id || generateSessionUid());
   /*
    * The session the runtime holds now: a thread reopened has it, a new one
    * once its first run answers. Until then nothing is read of it (its routes
@@ -4797,6 +4800,8 @@ function ChatBaseInner({
     pendingToolExecutionsRef.current = 0;
     setInput('');
     threadIdRef.current = generateSessionUid();
+    // What stood in the conversation left stands in no other.
+    setStandingNotes(noStanding());
     if (useStoreMode) clearStoreMessages();
     if (historyScopeId)
       useConversationStore.getState().clearMessages(historyScopeId);
@@ -5198,8 +5203,16 @@ function ChatBaseInner({
     [effectiveMcpStatusData, hostMcpServers],
   );
   const footerApprovedMcpTools = useMemo(
-    () => withHostMcpApproved(approvedMcpTools, hostMcpServers),
-    [approvedMcpTools, hostMcpServers],
+    () =>
+      withHostMcpApproved(
+        approvedToolsShown(
+          approvedMcpTools,
+          standingNotes,
+          threadIdRef.current,
+        ),
+        hostMcpServers,
+      ),
+    [approvedMcpTools, standingNotes, hostMcpServers],
   );
 
   // ---- Not ready ----
