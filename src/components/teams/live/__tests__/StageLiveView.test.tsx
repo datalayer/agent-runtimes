@@ -117,12 +117,9 @@ describe('StageLiveView', () => {
     const groups = [...container.querySelectorAll('[data-stage-group]')].map(
       node => node.getAttribute('data-stage-group'),
     );
-    expect(groups).toEqual([
-      'Cloud Ops Lead',
-      'Defenders',
-      'Cost control',
-      'Attackers',
-    ]);
+    // The Cost Analyst stands in the defenders' column: its group's label
+    // would run into theirs, and is left out.
+    expect(groups).toEqual(['Cloud Ops Lead', 'Defenders', 'Attackers']);
     expect(container.querySelectorAll('[data-stage-member]')).toHaveLength(9);
     expect(
       container

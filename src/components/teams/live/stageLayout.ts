@@ -61,7 +61,7 @@ export type StagePositions = Readonly<Record<string, StagePoint>>;
 /**
  * The stage laid out where its scene says (`stage.positions`): every actor
  * and every prop at its place, the box's margins kept; a group's label over
- * its members' middle. A position missing for one of them is refused.
+ * its members' middle, where it runs into no other label. A position missing for one of them is refused.
  */
 function layoutAtPositions(
   cast: readonly StageCastMember[],
@@ -89,13 +89,45 @@ function layoutAtPositions(
     height,
     members: Object.fromEntries(cast.map(one => [one.id, at(one.id)])),
     props: Object.fromEntries(props.map(one => [one.id, at(one.id)])),
-    groups: groups.map(group => ({
-      name: group.name,
-      x:
-        group.members.reduce((total, one) => total + at(one.id).x, 0) /
-        group.members.length,
-    })),
+    groups: labelsThatFit(
+      groups.map(group => ({
+        name: group.name,
+        members: group.members.length,
+        x:
+          group.members.reduce((total, one) => total + at(one.id).x, 0) /
+          group.members.length,
+      })),
+    ),
   };
+}
+
+/** A label's width, as it is drawn: ten-pixel capitals, spaced. */
+const labelWidth = (name: string): number => name.length * 7.6;
+
+/**
+ * The labels that do not run into one another: the larger groups first, and
+ * a label that would overlap one already kept is left out. Its members still
+ * say who they are, each under its own picture.
+ */
+function labelsThatFit(
+  labels: readonly { name: string; members: number; x: number }[],
+): { name: string; x: number }[] {
+  const kept: { name: string; x: number }[] = [];
+  const GAP = 12;
+  for (const label of [...labels].sort((a, b) => b.members - a.members)) {
+    const clear = kept.every(
+      one =>
+        Math.abs(one.x - label.x) >=
+        (labelWidth(one.name) + labelWidth(label.name)) / 2 + GAP,
+    );
+    if (clear) {
+      kept.push({ name: label.name, x: label.x });
+    }
+  }
+  // In the cast's order, as they were given.
+  return labels
+    .filter(label => kept.some(one => one.name === label.name))
+    .map(({ name, x }) => ({ name, x }));
 }
 
 /**
