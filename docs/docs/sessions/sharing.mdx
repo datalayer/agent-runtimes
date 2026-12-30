@@ -314,7 +314,25 @@ When it is missing, nothing fails silently:
 
 - **The agent says so.** For that turn it is told which servers it goes
   without and why, and it answers with how to allow it instead of saying its
-  tools are missing.
+  tools are missing. It names the way that fits where your turn came from:
+  the button of the chat's notice in a chat (web, desktop, VS Code),
+  `agent sessions join <address> --in-my-name` from a terminal in a session,
+  else its page or `agent ask <address> --in-my-name`.
+- **The chat says so.** On that turn the chat shows a notice above the
+  conversation, to you alone — never to the other people in a shared session:
+
+  ```text
+  Books may not act in your name yet: this turn went without odoo, odoo-accounting.
+  These services are reached in your own name, so each sees who is asking and applies your rights. Books does so only once you let it, for 90 days; you end it in Settings → In your name.
+  [ Let it act in my name ]  [ Dismiss ]
+  ```
+
+  **Let it act in my name** gives your yes for 90 days and says so
+  (*Books may act in your name until 30 March 2027. Ask again.*); your next
+  turn reaches those servers as you. Given or dismissed, the notice is not
+  shown again in that conversation. It is shown for a deployed agent, to a
+  person signed in on Datalayer; a turn that has your yes shows nothing and
+  asks nothing more.
 - **The terminal says so.** After the agent's answer, `agent sessions join`
   prints on standard error, naming the servers:
 
@@ -336,8 +354,31 @@ or **Let it act in my name** on the agent's page, and the question
 your first post; it is for a session of a deployed agent, signed in on
 Datalayer. Then ask again: your next turn reaches those servers as you.
 
-To end it: **Settings → In your name** lists every agent you let act in your
-name; ended there, the agent goes without those servers in your turns again.
+To see it and end it: **Settings → In your name** lists every agent you let
+act in your name, and so does the terminal:
+
+```bash
+agent permissions in-my-name              # the agents, their state, until when, what each reaches
+agent permissions in-my-name end Books    # by the agent's name, its uid, or the uid the list shows
+```
+
+```text
+$ agent permissions in-my-name | cat
+In your name (2)
+| Agent | State             | Until      | Reaches | Uid |
+| ----- | ----------------- | ---------- | ------- | --- |
+| Books | Acts in your name | 2026-12-30 | odoo    | A1  |
+| Desk  | Ended             | 2026-11-30 | mail    | A2  |
+  Each is yours alone, for 90 days: `agent permissions in-my-name end AGENT` ends one, --in-my-name lets it again.
+
+$ agent permissions in-my-name end Books
+✓ Ended: Books does nothing in your name from now. --in-my-name lets it again.
+```
+
+Ended, the agent goes without those servers in your turns again. It is yours
+alone: nobody lists or ends it for somebody else. An agent that does not act
+in your name, or a name two of your agents bear, is refused in a sentence and
+nothing is ended; `--json` prints either as JSON.
 
 ## Who is connected now {#who-is-connected}
 

@@ -904,9 +904,13 @@ def guard(
 
 
 from agent_runtimes.commands.policy_grants import app as _grants_app  # noqa: E402
+from agent_runtimes.commands.policy_grants import (  # noqa: E402
+    in_my_name_app as _in_my_name_app,
+)
 from agent_runtimes.commands.policy_rules import app as _rules_app  # noqa: E402
 
 app.add_typer(_rules_app)
 app.add_typer(_grants_app)
+app.add_typer(_in_my_name_app)
 
 __all__ = ["app"]

@@ -188,6 +188,15 @@ export {
   type PendingApproval,
 } from './tools/ToolApprovalBanner';
 export {
+  ACTING_GRANT_REQUIRED,
+  ACTING_PATH,
+  ActingNoticePanel,
+  actingNoticeOf,
+  letActInMyName,
+  type ActingNotice,
+  type ActingNoticePanelProps,
+} from './tools/ActingNotice';
+export {
   IDENTITY_AUTHORIZATION_REQUIRED,
   IdentityAuthorizationPanel,
   declineIdentityAuthorization,

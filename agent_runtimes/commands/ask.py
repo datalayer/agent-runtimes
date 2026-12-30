@@ -46,7 +46,7 @@ _IN_MY_NAME = typer.Option(
     False,
     "--in-my-name",
     help="Let this agent act in your name for 90 days, in what it reaches for who uses it "
-    "(ended in Settings, In your name).",
+    "(ended in Settings, In your name, or with `agent permissions in-my-name end`).",
 )
 
 #: What ends a conversation in `agent connect`.

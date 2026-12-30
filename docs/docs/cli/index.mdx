@@ -909,6 +909,7 @@ sensitive-data-guard: required at the organization level 01HZX5V3E8ACME000000000
 | `agent permissions rules <agent>` · `rules set <action> allow\|if-asked\|ask\|deny <agent>` · `rules unset <action> <agent>` | The agent's own rules, [below](#rules-the-agents-own-and-one-sessions). |
 | `agent permissions rules --session <address>` · `rules set <class> allow\|ask\|deny --session <address>` · `rules unset <name or class> --session <address>` | The rules of one running session, below. |
 | `agent permissions grants <agent>` · `grants add <action> <agent> --until <day> --words … [--to …]` · `grants rm <uid>` | What you approved in advance, [below](#approved-in-advance). |
+| `agent permissions in-my-name` · `in-my-name end <agent>` | The agents you let act in your name (state, until when, what each reaches), and the end of one, by the agent's name, its uid or the uid the list shows: [acting in each person's name](../sessions/sharing.mdx#in-your-name). |
 | `agent permissions guard <guard> require\|disable\|inherit [--level …]` | Required, the guard runs on every agent of the level, whatever its spec says; disabled, it does not; `inherit` leaves it to each agent's spec. A guard the catalogue does not name, or one agent-runtimes does not run yet (required, no session would start), is refused before anything is written. |
 
 The other rules of a layer are written with `agent shield policies`, on your
@@ -1385,7 +1386,9 @@ agent connect https://books-finance.agent.datalayer.ai                # a conver
 An agent with a connection `as: user` — its owner's account among them, when
 the connection is [`lent`](/agents/session-api) — reaches it only for a person
 who let it act in their name. Until then it goes without, and `agent ask` says
-so. `--in-my-name` lets it; `agent connect` asks you. End it in
+so. `--in-my-name` lets it; `agent connect` asks you. See what acts in your
+name with `agent permissions in-my-name` and end one with
+`agent permissions in-my-name end <agent>`, or in
 *Settings → In your name*. It is asked of each person, not of the session:
 when you post in a session somebody else opened (`agent sessions join`), the
 agent goes without those servers in your turns until you let it, tells you

@@ -116,6 +116,11 @@ export type ChatWords = {
   connectAsks: (agent: string, scopes: string) => string;
   connect: string;
   decline: string;
+  // A turn that went without what its agent reaches in the person's name.
+  actingGoesWithout: (agent: string, servers: string) => string;
+  actingWhy: (agent: string) => string;
+  actingLet: string;
+  actingGiven: (agent: string, until: string) => string;
   // The assistant's balloon.
   /** An approval waits and cannot be answered in the balloon itself. */
   waitingOpen: string;
@@ -227,6 +232,13 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     connectAsks: (agent, scopes) => `${agent} asks for access to ${scopes}.`,
     connect: 'Connect',
     decline: 'Decline',
+    actingGoesWithout: (agent, servers) =>
+      `${agent} may not act in your name yet: this turn went without ${servers}.`,
+    actingWhy: agent =>
+      `These services are reached in your own name, so each sees who is asking and applies your rights. ${agent} does so only once you let it, for 90 days; you end it in Settings → In your name.`,
+    actingLet: 'Let it act in my name',
+    actingGiven: (agent, until) =>
+      `${agent} may act in your name until ${until}. Ask again.`,
     waitingOpen: 'Waiting for you — open the conversation to answer.',
     clickToOpen: 'Click me to open the conversation.',
     clickToWrite: 'Click me to write to me.',
@@ -323,6 +335,13 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     connectAsks: (agent, scopes) => `${agent} demande l’accès à ${scopes}.`,
     connect: 'Connecter',
     decline: 'Refuser',
+    actingGoesWithout: (agent, servers) =>
+      `${agent} ne peut pas encore agir en votre nom : ce tour s’est fait sans ${servers}.`,
+    actingWhy: agent =>
+      `Ces services sont joints en votre propre nom : chacun voit qui demande et applique vos droits. ${agent} ne le fait qu’une fois que vous l’y autorisez, pour 90 jours ; vous y mettez fin dans Paramètres → En votre nom.`,
+    actingLet: 'Le laisser agir en mon nom',
+    actingGiven: (agent, until) =>
+      `${agent} peut agir en votre nom jusqu’au ${until}. Redemandez.`,
     waitingOpen: 'Il vous attend — ouvrez la conversation pour répondre.',
     clickToOpen: 'Cliquez sur moi pour ouvrir la conversation.',
     clickToWrite: 'Cliquez sur moi pour m’écrire.',
@@ -420,6 +439,13 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     connectAsks: (agent, scopes) => `${agent} pide acceso a ${scopes}.`,
     connect: 'Conectar',
     decline: 'Rechazar',
+    actingGoesWithout: (agent, servers) =>
+      `${agent} aún no puede actuar en tu nombre: este turno se hizo sin ${servers}.`,
+    actingWhy: agent =>
+      `Estos servicios se alcanzan en tu propio nombre: cada uno ve quién pregunta y aplica tus derechos. ${agent} solo lo hace cuando se lo permites, durante 90 días; lo terminas en Ajustes → En tu nombre.`,
+    actingLet: 'Dejar que actúe en mi nombre',
+    actingGiven: (agent, until) =>
+      `${agent} puede actuar en tu nombre hasta el ${until}. Vuelve a preguntar.`,
     waitingOpen: 'Te está esperando: abre la conversación para responder.',
     clickToOpen: 'Haz clic en mí para abrir la conversación.',
     clickToWrite: 'Haz clic en mí para escribirme.',
@@ -517,6 +543,13 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     connectAsks: (agent, scopes) => `${agent} bittet um Zugriff auf ${scopes}.`,
     connect: 'Verbinden',
     decline: 'Ablehnen',
+    actingGoesWithout: (agent, servers) =>
+      `${agent} darf noch nicht in Ihrem Namen handeln: Dieser Zug lief ohne ${servers}.`,
+    actingWhy: agent =>
+      `Diese Dienste werden in Ihrem eigenen Namen erreicht: Jeder sieht, wer fragt, und wendet Ihre Rechte an. ${agent} tut das erst, wenn Sie es erlauben, für 90 Tage; Sie beenden es unter Einstellungen → In Ihrem Namen.`,
+    actingLet: 'In meinem Namen handeln lassen',
+    actingGiven: (agent, until) =>
+      `${agent} darf bis ${until} in Ihrem Namen handeln. Fragen Sie erneut.`,
     waitingOpen: 'Wartet auf dich – öffne das Gespräch, um zu antworten.',
     clickToOpen: 'Klick mich an, um das Gespräch zu öffnen.',
     clickToWrite: 'Klick mich an, um mir zu schreiben.',
@@ -615,6 +648,13 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     connectAsks: (agent, scopes) => `${agent} chiede l’accesso a ${scopes}.`,
     connect: 'Collega',
     decline: 'Rifiuta',
+    actingGoesWithout: (agent, servers) =>
+      `${agent} non può ancora agire a tuo nome: questo turno è andato senza ${servers}.`,
+    actingWhy: agent =>
+      `Questi servizi sono raggiunti a tuo nome: ciascuno vede chi chiede e applica i tuoi diritti. ${agent} lo fa solo dopo che glielo permetti, per 90 giorni; lo termini in Impostazioni → A tuo nome.`,
+    actingLet: 'Lascialo agire a mio nome',
+    actingGiven: (agent, until) =>
+      `${agent} può agire a tuo nome fino al ${until}. Chiedi di nuovo.`,
     waitingOpen: 'Ti sta aspettando: apri la conversazione per rispondere.',
     clickToOpen: 'Cliccami per aprire la conversazione.',
     clickToWrite: 'Cliccami per scrivermi.',
@@ -713,6 +753,13 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     connectAsks: (agent, scopes) => `${agent} pede acesso a ${scopes}.`,
     connect: 'Conectar',
     decline: 'Recusar',
+    actingGoesWithout: (agent, servers) =>
+      `${agent} ainda não pode agir em seu nome: este turno seguiu sem ${servers}.`,
+    actingWhy: agent =>
+      `Estes serviços são alcançados em seu próprio nome: cada um vê quem pergunta e aplica os seus direitos. ${agent} só o faz depois de você permitir, por 90 dias; termina em Definições → Em seu nome.`,
+    actingLet: 'Deixar agir em meu nome',
+    actingGiven: (agent, until) =>
+      `${agent} pode agir em seu nome até ${until}. Pergunte de novo.`,
     waitingOpen: 'Esperando por você — abra a conversa para responder.',
     clickToOpen: 'Clique em mim para abrir a conversa.',
     clickToWrite: 'Clique em mim para me escrever.',

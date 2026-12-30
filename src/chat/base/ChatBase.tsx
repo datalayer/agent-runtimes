@@ -204,6 +204,13 @@ import {
   type PendingApproval,
 } from '../tools';
 import {
+  ACTING_GRANT_REQUIRED,
+  ActingNoticePanel,
+  actingNoticeOf,
+  letActInMyName,
+  type ActingNotice,
+} from '../tools/ActingNotice';
+import {
   IDENTITY_AUTHORIZATION_REQUIRED,
   IdentityAuthorizationPanel,
   declineIdentityAuthorization,
@@ -932,6 +939,12 @@ function ChatBaseInner({
   }, [viewer]);
   const viewerAuthorRef = useRef(viewerAuthor);
   viewerAuthorRef.current = viewerAuthor;
+  // What gives the viewer's yes to an agent acting in their name: their own
+  // token, at IAM (`ActingNotice`).
+  const viewerToken = useIAMStore(state => state.token);
+  const viewerIamUrl = useIAMStore(state => state.iamUrl);
+  const viewerSignedInRef = useRef(false);
+  viewerSignedInRef.current = Boolean(viewerToken && viewerIamUrl);
   // The platform's approvals stream takes its own token when the protocol
   // names one (`aiAgentsToken`, `null` for none): a host's token for its own
   // server is not presented there.
@@ -1745,6 +1758,10 @@ function ChatBaseInner({
   );
   const conversationRef = useRef(conversation);
   // The grants the turn's tools wait for, until it ends.
+  // A turn of the viewer's that went without what the agent reaches in
+  // their name; the deployments given or dismissed in this conversation.
+  const [actingNotice, setActingNotice] = useState<ActingNotice | null>(null);
+  const actingSettledRef = useRef<Set<string>>(new Set());
   const [identityAuthorizations, setIdentityAuthorizations] = useState<
     IdentityAuthorization[]
   >([]);
@@ -3788,7 +3805,15 @@ function ChatBaseInner({
     // The chat takes the streaming tools' events, unless the host says where they go.
     const adapter = createProtocolAdapter({
       ...protocol,
-      options: { onToolEvent, ...(protocol.options ?? {}) },
+      options: {
+        onToolEvent,
+        // A session of a Datalayer runtime is told the channel
+        // its turns are posted from, as its socket is.
+        ...(protocol.agentSessions || protocol.uiSocket
+          ? { channel: presenceChannel }
+          : {}),
+        ...(protocol.options ?? {}),
+      },
     });
     if (!adapter) return;
 
@@ -4043,6 +4068,20 @@ function ChatBaseInner({
           // among them — are the conversation's.
           if (event.activity) {
             voiceSayRef.current?.(event.activity);
+          }
+          if (
+            event.activity?.type === ACTING_GRANT_REQUIRED &&
+            viewerSignedInRef.current
+          ) {
+            // The viewer's own turn alone, once per conversation.
+            const notice = actingNoticeOf(
+              event.activity.data,
+              viewerAuthorRef.current?.uid ?? '',
+              actingSettledRef.current,
+            );
+            if (notice) {
+              setActingNotice(notice);
+            }
           }
           if (event.activity?.type === IDENTITY_AUTHORIZATION_REQUIRED) {
             const authorization = identityAuthorizationOf(event.activity.data);
@@ -5799,6 +5838,17 @@ function ChatBaseInner({
             onReject={handleBannerReject}
           />
         )}
+
+      {/* A turn that went without what the agent reaches in the viewer's name */}
+      <ActingNoticePanel
+        notice={actingNotice}
+        agentName={title || activeAgentId}
+        give={notice =>
+          letActInMyName(viewerIamUrl ?? '', viewerToken ?? '', notice)
+        }
+        onSettled={notice => actingSettledRef.current.add(notice.deploymentUid)}
+        onClose={() => setActingNotice(null)}
+      />
 
       {/* A third party's grant a tool waits for */}
       <IdentityAuthorizationPanel

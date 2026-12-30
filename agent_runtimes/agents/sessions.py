@@ -798,6 +798,20 @@ def set_request_poster(caller: Optional[Caller]) -> None:
     _REQUEST_POSTER.set(caller)
 
 
+def request_came_from() -> Tuple[str, str]:
+    """Whose turn the current request posts and the channel it said.
+
+    Returns
+    -------
+    tuple of str
+        The person's uid (``""`` for a caller that is no person) and the
+        channel (`set_request_channel`, ``""`` for none said).
+    """
+    poster = _REQUEST_POSTER.get()
+    person = poster.uid if poster is not None and poster.kind == "person" else ""
+    return person, _REQUEST_CHANNEL.get()
+
+
 def request_poster(live: "LiveSession") -> Caller:
     """Who posts the turn the current request drives in ``live``: the caller
     its route said (`set_request_poster`), else who opened it.
@@ -5016,6 +5030,7 @@ __all__ = [
     "scope_for",
     "scope_of",
     "session_of",
+    "request_came_from",
     "set_request_channel",
     "spend_budget",
     "refused_by_budget",
