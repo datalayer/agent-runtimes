@@ -89,7 +89,11 @@ PLACES = {
     ],
 }
 
-ARGS = {"kind": "slack", "place": "C0GENERAL", "text": "The close is done."}
+ARGS: dict[str, Any] = {
+    "kind": "slack",
+    "place": "C0GENERAL",
+    "text": "The close is done.",
+}
 
 
 def spec(**changes: Any) -> AgentSpec:
@@ -600,7 +604,7 @@ async def test_a_whatsapp_chat_is_direct_and_the_same_call_posts_once(
     channels = AgentChannelsCapability(
         deployment_uid=DEPLOYMENT, session=lambda _ctx: SESSION
     )
-    args = {
+    args: dict[str, Any] = {
         "kind": "whatsapp",
         "place": "32470000000",
         "text": "Ready.",
@@ -622,9 +626,12 @@ async def test_a_runtime_launched_for_no_deployment_says_so(
 ) -> None:
     monkeypatch.setattr(principal, "_PROOF", {})
     sent: list[httpx.Request] = []
-    channel_posts.use_channels_transport(
-        httpx.MockTransport(lambda request: sent.append(request) or httpx.Response(200))
-    )
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(200)
+
+    channel_posts.use_channels_transport(httpx.MockTransport(answer))
     try:
         channels = AgentChannelsCapability(deployment_uid=DEPLOYMENT)
         assert await channels.channel_places() == NO_DEPLOYMENT
