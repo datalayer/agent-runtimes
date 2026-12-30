@@ -115,7 +115,7 @@ export function quotaWords(
     user: 'you',
   };
   const at = taken.resetsAt.toISOString().slice(11, 16);
-  return `@Datalayer has answered ${taken.limit} questions this hour for ${whose[taken.scope]}, its limit. Ask again after ${at} UTC.`;
+  return `This agent has answered ${taken.limit} questions this hour for ${whose[taken.scope]}, its limit. Ask again after ${at} UTC.`;
 }
 
 export type QuotaTake =

@@ -81,7 +81,7 @@ function rendered(
     ...extra,
     ...(unknown.length
       ? [
-          `@Datalayer does not know how to show ${unknown.join(', ')} of this action: review it in Datalayer.`,
+          `This agent does not know how to show ${unknown.join(', ')} of this action: review it in Datalayer.`,
         ]
       : []),
   ];
@@ -279,7 +279,7 @@ const datalayerOnly: Renderer = {
       financial: 'Moving money is decided in Datalayer.',
       publish: 'Publishing is decided in Datalayer.',
       unknown:
-        '@Datalayer does not know this action: it is decided in Datalayer.',
+        'This agent does not know this action: it is decided in Datalayer.',
     };
     return {
       complete: false,
@@ -311,7 +311,7 @@ export function renderApproval(
       complete: false,
       fields: presentation.fields.map(({ label, value }) => ({ label, value })),
       reasons: [
-        `@Datalayer has no way yet to show ${presentation.tool_name} whole: review it in Datalayer.`,
+        `This agent has no way yet to show ${presentation.tool_name} whole: review it in Datalayer.`,
       ],
       renderer: 'none',
     };
