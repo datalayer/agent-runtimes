@@ -185,7 +185,7 @@ describe('SessionNameEditor', () => {
 });
 
 describe('SessionInfoPanel', () => {
-  it('draws the facts, the tokens and the people, present ones lit', () => {
+  it('draws the facts, the tokens and the collaborators, present ones lit', () => {
     const info = sessionInfoOf({
       address: 'A:B',
       agent_uid: 'A',
@@ -238,6 +238,8 @@ describe('SessionInfoPanel', () => {
     expect(screen.getByText('12m 5s')).toBeTruthy();
     expect(screen.getByText('1.5k')).toBeTruthy();
     expect(screen.getByText('ai-agents-env')).toBeTruthy();
+    expect(screen.getByText('Collaborators')).toBeTruthy();
+    expect(screen.queryByText('People')).toBeNull();
     expect(
       document
         .querySelector('[data-session-info-person="user:bob"]')

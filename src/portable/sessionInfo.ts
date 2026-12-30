@@ -320,6 +320,8 @@ export type SessionPerson = {
   id: string;
   kind: 'user' | 'team' | 'organization' | 'agent';
   name: string;
+  /** Their handle, when one is known: what core's `Principal` reads an organization or a team by. */
+  handle: string;
   avatarUrl: string;
   /** What they are to the session, in a word. */
   role: string;
@@ -360,6 +362,7 @@ export function sessionPeopleOf(
       id: `user:${info.person.uid}`,
       kind: 'user',
       name: faceSaid(info.person),
+      handle: info.person.handle,
       avatarUrl: info.person.avatarUrl,
       role: 'Opened it',
       present: here.has(info.person.uid),
@@ -370,6 +373,7 @@ export function sessionPeopleOf(
       id: `${one.kind}:${one.uid}`,
       kind: one.kind,
       name: faceSaid(one),
+      handle: one.handle,
       avatarUrl: one.avatarUrl,
       role: info.sharing.with.includes(one)
         ? levelSaid(one.level)
@@ -383,6 +387,7 @@ export function sessionPeopleOf(
       id: `user:${person.uid}`,
       kind: 'user',
       name: person.name || `${person.uid.slice(0, 8)}…`,
+      handle: '',
       avatarUrl: '',
       role: 'Here now',
       present: true,
@@ -393,6 +398,7 @@ export function sessionPeopleOf(
       id: `agent:${agent.uid}`,
       kind: 'agent',
       name: agent.name,
+      handle: '',
       avatarUrl: '',
       role: agent.working ? 'Working' : 'Answered here',
       present: agent.working,
@@ -405,6 +411,7 @@ export function sessionPeopleOf(
       id: `agent:${one.uid}`,
       kind: 'agent',
       name: one.name || `${one.uid.slice(0, 8)}…`,
+      handle: '',
       avatarUrl: '',
       role: 'Here now',
       present: true,
@@ -425,6 +432,7 @@ export function sessionPeopleOf(
       id,
       kind: 'agent',
       name: one.name || `${one.uid.slice(0, 8)}…`,
+      handle: '',
       avatarUrl: '',
       role: 'Away',
       present: false,

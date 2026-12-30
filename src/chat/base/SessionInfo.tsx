@@ -7,9 +7,10 @@
  * A session's information, from the (i) in the chat's title bar: its name
  * and address, its agent and the account it runs as, its state and timing,
  * its turns and tokens (and credits when known), the runtime it runs on, and
- * its people — its person, whoever it is shared with and at what level, the
- * agent's collaborators for whoever may share it, and the agents taking part
- * — those in it now lit.
+ * its collaborators — its person, whoever it is shared with and at what
+ * level, the agent's collaborators for whoever may share it, and the agents
+ * taking part — those in it now lit. A person, a team or an organization is
+ * drawn by core's `Principal`: its picture, its name, its details on a click.
  *
  * One read for everything (`GET …/agents/sessions/{address}/info`, the
  * host's `load`), made each time the panel opens; what was read last for the
@@ -23,6 +24,7 @@
 
 import {
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useState,
@@ -42,12 +44,14 @@ import {
   CheckIcon,
   CopyIcon,
   CpuIcon,
-  DependabotIcon,
   InfoIcon,
   OrganizationIcon,
   PeopleIcon,
 } from '@primer/octicons-react';
+import { AiAgentIcon } from '@datalayer/icons-react';
+import { QueryClientContext } from '@tanstack/react-query';
 import { Box, Card, collaboratorColor } from '@datalayer/primer-addons';
+import { Principal } from '@datalayer/core/lib/components/principal';
 import { useIAMStore } from '@datalayer/core/lib/state';
 import { authKey } from '../../hooks/runtimeAuth';
 import {
@@ -90,7 +94,7 @@ export const SESSION_INFO_WORDS = {
   environment: 'Environment',
   image: 'Image',
   noRuntime: 'No runtime holds it.',
-  people: 'People',
+  collaborators: 'Collaborators',
   private: 'Shared with nobody: its person and the agent’s owner only.',
   sharedBy: (name: string): string => `Shared by ${name}`,
   hereNow: 'here now',
@@ -280,12 +284,47 @@ export function TokenMeter({ usage }: { usage: SessionUsage }): JSX.Element {
   );
 }
 
-/** One of the session's people: a ringed avatar, lit when in it now. */
+/** What core's `Principal` calls each kind of collaborator. */
+const PRINCIPAL_KIND = {
+  user: 'personal',
+  team: 'team',
+  organization: 'organization',
+} as const;
+
+/** The side of a collaborator's picture, in pixels. */
+const FACE = 28;
+
+/** In the session now: a green dot at the foot of the picture. */
+const Here = (): JSX.Element => (
+  <Box
+    position="absolute"
+    right={-2}
+    bottom={-2}
+    width={10}
+    height={10}
+    borderRadius="full"
+    bg="success.emphasis"
+    sx={{ border: '2px solid', borderColor: 'canvas.overlay' }}
+  />
+);
+
+/**
+ * One of the session's collaborators, lit when in it now. A person, a team
+ * or an organization is core's `Principal` (its picture and its name, read
+ * once by uid and kept in core's cache, its details on a click) where the
+ * page has core's queries and a signed-in reader; an agent, and anybody
+ * where it has not, is a ringed mark and the name as it was read.
+ */
 function Person({ person }: { person: SessionPerson }): JSX.Element {
-  const ring = collaboratorColor(person.id.slice(person.id.indexOf(':') + 1));
+  const queries = useContext(QueryClientContext);
+  const signedIn = useIAMStore((state: { user?: unknown }) =>
+    Boolean(state.user),
+  );
+  const uid = person.id.slice(person.id.indexOf(':') + 1);
+  const hydrates = person.kind !== 'agent' && Boolean(queries) && signedIn;
   const Icon =
     person.kind === 'agent'
-      ? DependabotIcon
+      ? AiAgentIcon
       : person.kind === 'team'
         ? PeopleIcon
         : person.kind === 'organization'
@@ -297,58 +336,81 @@ function Person({ person }: { person: SessionPerson }): JSX.Element {
       display="flex"
       alignItems="center"
       gap={2}
-      py={1}
+      py="6px"
       data-session-info-person={person.id}
       data-present={person.present || undefined}
-      sx={{ opacity: person.present ? 1 : 0.72 }}
+      sx={{ opacity: person.present ? 1 : 0.78 }}
     >
-      <Box
-        position="relative"
-        flexShrink={0}
-        width={22}
-        height={22}
-        borderRadius="full"
-        display="flex"
-        alignItems="center"
-        justifyContent="center"
-        bg="canvas.subtle"
-        style={{ boxShadow: `0 0 0 2px ${ring}` }}
-      >
-        {person.avatarUrl ? (
-          <Avatar src={person.avatarUrl} size={20} alt="" />
-        ) : Icon ? (
-          <Icon size={12} />
-        ) : (
-          <Text sx={{ fontSize: 0, fontWeight: 'semibold' }}>
-            {person.name.replace(/^@/, '').slice(0, 1).toUpperCase()}
-          </Text>
-        )}
-        {person.present ? (
-          <Box
-            position="absolute"
-            right={-2}
-            bottom={-2}
-            width={8}
-            height={8}
-            borderRadius="full"
-            bg="success.emphasis"
-            sx={{ border: '2px solid', borderColor: 'canvas.overlay' }}
+      {hydrates && person.kind !== 'agent' ? (
+        <Box
+          position="relative"
+          display="flex"
+          flex={1}
+          minWidth={0}
+          data-session-info-principal={uid}
+          sx={{
+            '& > :first-child': { minWidth: 0 },
+            fontWeight: person.present ? 'semibold' : 'normal',
+          }}
+        >
+          <Principal
+            principal={{
+              kind: PRINCIPAL_KIND[person.kind],
+              uid,
+              displayName: person.name,
+              ...(person.handle ? { handle: person.handle } : {}),
+              ...(person.avatarUrl ? { avatarUrl: person.avatarUrl } : {}),
+            }}
+            avatarSize={FACE}
+            nameMaxWidth={220}
           />
-        ) : null}
-      </Box>
-      <Text
-        sx={{
-          flex: 1,
-          minWidth: 0,
-          fontSize: 1,
-          fontWeight: person.present ? 'semibold' : 'normal',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-        }}
-      >
-        {person.name}
-      </Text>
+          {person.present ? (
+            <Box position="absolute" left={FACE - 8} top={FACE - 8}>
+              <Here />
+            </Box>
+          ) : null}
+        </Box>
+      ) : (
+        <>
+          <Box
+            position="relative"
+            flexShrink={0}
+            width={FACE}
+            height={FACE}
+            borderRadius="full"
+            display="flex"
+            alignItems="center"
+            justifyContent="center"
+            bg={person.kind === 'agent' ? 'accent.subtle' : 'canvas.subtle'}
+            color={person.kind === 'agent' ? 'accent.fg' : 'fg.default'}
+            style={{ boxShadow: `0 0 0 2px ${collaboratorColor(uid)}` }}
+          >
+            {person.avatarUrl ? (
+              <Avatar src={person.avatarUrl} size={FACE - 2} alt="" />
+            ) : Icon ? (
+              <Icon size={16} />
+            ) : (
+              <Text sx={{ fontSize: 0, fontWeight: 'semibold' }}>
+                {person.name.replace(/^@/, '').slice(0, 1).toUpperCase()}
+              </Text>
+            )}
+            {person.present ? <Here /> : null}
+          </Box>
+          <Text
+            sx={{
+              flex: 1,
+              minWidth: 0,
+              fontSize: 1,
+              fontWeight: person.present ? 'semibold' : 'normal',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {person.name}
+          </Text>
+        </>
+      )}
       <Text
         sx={{
           fontSize: 0,
@@ -383,7 +445,7 @@ function Address({ address }: { address: string }): JSX.Element {
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
             display: 'block',
-            maxWidth: 300,
+            maxWidth: 400,
           }}
         >
           {address}
@@ -435,10 +497,10 @@ export function SessionInfoPanel({
     <Box
       display="flex"
       flexDirection="column"
-      gap={3}
-      p={3}
+      gap={4}
+      p={4}
       data-session-info={info.address}
-      sx={{ maxHeight: '70vh', overflowY: 'auto' }}
+      sx={{ maxHeight: '80vh', overflowY: 'auto' }}
     >
       {/* Name, state and address: what the session is. */}
       <Box display="flex" flexDirection="column" gap={1}>
@@ -569,7 +631,7 @@ export function SessionInfoPanel({
       <Box display="flex" flexDirection="column" gap={1}>
         <Box display="flex" alignItems="center" gap={1}>
           <PeopleIcon size={12} />
-          <Heading>{SESSION_INFO_WORDS.people}</Heading>
+          <Heading>{SESSION_INFO_WORDS.collaborators}</Heading>
         </Box>
         <Box as="ul" m={0} p={0} sx={{ listStyle: 'none' }}>
           {people.map(person => (
@@ -654,7 +716,7 @@ export function SessionInfoButton({
       open={open}
       onOpen={() => setOpen(true)}
       onClose={() => setOpen(false)}
-      width="medium"
+      width="large"
       align="end"
       renderAnchor={anchorProps => (
         <IconButton
