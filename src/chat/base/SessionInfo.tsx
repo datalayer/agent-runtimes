@@ -349,7 +349,8 @@ function Person({ person }: { person: SessionPerson }): JSX.Element {
           minWidth={0}
           data-session-info-principal={uid}
           sx={{
-            '& > :first-child': { minWidth: 0 },
+            overflow: 'hidden',
+            '& > :first-child': { minWidth: 0, maxWidth: '100%' },
             fontWeight: person.present ? 'semibold' : 'normal',
           }}
         >
@@ -362,7 +363,6 @@ function Person({ person }: { person: SessionPerson }): JSX.Element {
               ...(person.avatarUrl ? { avatarUrl: person.avatarUrl } : {}),
             }}
             avatarSize={FACE}
-            nameMaxWidth={220}
           />
           {person.present ? (
             <Box position="absolute" left={FACE - 8} top={FACE - 8}>
