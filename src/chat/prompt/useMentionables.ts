@@ -24,7 +24,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { authKey } from '../../hooks/runtimeAuth';
 import { runsAsSaid } from '../../portable/authors';
-import { MENTIONABLE_ROWS, type Mentionable } from '../../portable/nexus';
+import {
+  MENTIONABLE_ROWS,
+  type Mentionable,
+} from '../../portable/teamMentions';
 import type { MentionableAgent } from './plugins/AgentMentionPlugin';
 
 /**

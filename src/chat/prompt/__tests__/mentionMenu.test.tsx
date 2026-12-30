@@ -30,7 +30,10 @@ import {
   KEY_ESCAPE_COMMAND,
   type LexicalEditor,
 } from 'lexical';
-import { mentionablePath, type Mentionable } from '../../../portable/nexus';
+import {
+  mentionablePath,
+  type Mentionable,
+} from '../../../portable/teamMentions';
 import { AgentMentionPlugin } from '../plugins/AgentMentionPlugin';
 import { MentionNode } from '../plugins/MentionNode';
 import {

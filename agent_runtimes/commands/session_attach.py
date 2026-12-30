@@ -12,12 +12,12 @@ session as an Agent of its sponsor, *Ann's Claude Code*, by invite:
   invites, and a revoked one is closed on the runtime at once.
 - ``agent sessions attach <code>`` is what the coding agent starts: the
   sponsor's own sign-in redeems the code, and the bridge serves the
-  session's tools over stdio MCP (`nexus.attach_tools`) while it holds the
-  session's socket (`nexus.attach`). Nothing but MCP is written on its
+  session's tools over stdio MCP (`agent_teams.mentions.attach_tools`) while it holds the
+  session's socket (`agent_teams.mentions.attach`). Nothing but MCP is written on its
   standard output.
   With ``--drive codex`` it serves no MCP: it runs ``codex exec`` for each
   mention in the sponsor's folder, resuming the session's Codex
-  conversation, and posts Codex's answer (`nexus.drive`).
+  conversation, and posts Codex's answer (`agent_teams.mentions.drive`).
 - ``agent sessions wait`` hands the next mention to a hook, from the bridge
   running on this machine: ``--hook`` wakes Claude Code (``asyncRewake``,
   exit 2), ``--context`` adds the mentions held to Codex's next prompt.
@@ -36,9 +36,8 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 import typer
+from agent_teams.mentions.contract import CLIENTS, INVITE_HOURS, INVITE_MAX_HOURS
 from rich.console import Console
-
-from agent_runtimes.nexus.contract import CLIENTS, INVITE_HOURS, INVITE_MAX_HOURS
 
 __all__ = ["mention_said", "register"]
 
@@ -167,8 +166,9 @@ def invite(
     *Ann's Claude Code*; it never mentions, approves, shares or renames.
     --list says the invites, --revoke <uid> ends one at once.
     """
+    from agent_teams.mentions import invites
+
     from agent_runtimes.commands.sessions import _quiet, _token, agent_program
-    from agent_runtimes.nexus import invites
 
     _quiet()
     token = _token()
@@ -291,16 +291,17 @@ def attach(
     --drive claude-code does the same with `claude -p` (`--resume` its
     session), asking nothing: read-only refuses what needs approval.
     """
+    from agent_teams.mentions import drive as driving
+    from agent_teams.mentions import invites
+    from agent_teams.mentions.attach import AttachRefused, Bridge
+    from agent_teams.mentions.attach_tools import serve_stdio
+
     from agent_runtimes.commands.sessions import (
         SessionsRefused,
         _quiet,
         _token,
         reached_session,
     )
-    from agent_runtimes.nexus import drive as driving
-    from agent_runtimes.nexus import invites
-    from agent_runtimes.nexus.attach import AttachRefused, Bridge
-    from agent_runtimes.nexus.attach_tools import serve_stdio
     from agent_runtimes.sessions.places import RuntimePlace
 
     _quiet()
@@ -420,7 +421,7 @@ def wait(
     Claude Code and exits 2, which wakes Claude; --context prints every
     mention held, at once, for Codex to read with the prompt.
     """
-    from agent_runtimes.nexus.attach import AttachRefused, ask_waits
+    from agent_teams.mentions.attach import AttachRefused, ask_waits
 
     try:
         said = asyncio.run(ask_waits(session, drain=context, wait=timeout))

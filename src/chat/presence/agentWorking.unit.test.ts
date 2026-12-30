@@ -11,7 +11,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { emptyUiModel, type UiOp } from '@datalayer/reactor/ui';
-import type { AgentWorking } from '../../portable/nexus';
+import type { AgentWorking } from '../../portable/teamMentions';
 import type { PresentPerson } from '../../portable/sessionPresence';
 import type { MessageAuthor } from '../../types/messages';
 import { sessionCollaboratorsOf } from '../base/SessionCollaborators';

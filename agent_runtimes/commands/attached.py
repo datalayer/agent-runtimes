@@ -19,9 +19,8 @@ import json
 from typing import Any
 
 import typer
+from agent_teams.mentions.contract import CLIENTS
 from rich.console import Console
-
-from agent_runtimes.nexus.contract import CLIENTS
 
 __all__ = ["app"]
 
@@ -37,8 +36,9 @@ errors = Console(stderr=True, soft_wrap=True)
 
 
 def _run(call: Any) -> Any:
+    from agent_teams.mentions.invites import InvitesRefused
+
     from agent_runtimes.commands.sessions import _token
-    from agent_runtimes.nexus.invites import InvitesRefused
 
     try:
         return asyncio.run(call(_token()))
@@ -52,7 +52,7 @@ def ls(
     as_json: bool = typer.Option(False, "--json", help="Print them as JSON."),
 ) -> None:
     """Your attached agents: one per coding agent, reused across sessions."""
-    from agent_runtimes.nexus import invites
+    from agent_teams.mentions import invites
 
     rows = _run(invites.attached_agents)
     if as_json:
@@ -78,7 +78,7 @@ def set_(
     emoji: str = typer.Option("", "--emoji", help="Its emoji."),
 ) -> None:
     """Make your attached agent of a client ahead of an invite, or rename it."""
-    from agent_runtimes.nexus import invites
+    from agent_teams.mentions import invites
 
     kept = _run(
         lambda token: invites.set_attached(token, client, name=name, emoji=emoji)
@@ -93,7 +93,7 @@ def set_(
 @app.command(name="rm")
 def rm(uid: str = typer.Argument(..., help="The attached agent's uid.")) -> None:
     """Remove an attached agent: every invite it joined with ends with it."""
-    from agent_runtimes.nexus import invites
+    from agent_teams.mentions import invites
 
     _run(lambda token: invites.remove_attached(token, uid))
     console.print(f"Removed attached agent {uid.upper()}.", markup=False)

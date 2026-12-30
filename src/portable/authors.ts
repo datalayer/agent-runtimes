@@ -16,7 +16,7 @@ import {
   type AttachedClient,
   type RunsAs,
   type Sponsor,
-} from './nexus';
+} from './teamMentions';
 
 /**
  * An author as the runtime says it (`{kind, uid, name, handle, emoji}`), or

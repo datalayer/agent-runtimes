@@ -19,13 +19,13 @@ from typing import Any, Dict, Iterator, List
 
 import httpx
 import pytest
+from agent_teams.mentions import attach as attach_module
+from agent_teams.mentions import invites
+from agent_teams.mentions.attach import AttachRefused, Bridge, ask_waits
+from agent_teams.mentions.attach_tools import AttachServer
+from agent_teams.mentions.invites import Grant
 from typer.testing import CliRunner
 
-from agent_runtimes.nexus import attach as attach_module
-from agent_runtimes.nexus import invites
-from agent_runtimes.nexus.attach import AttachRefused, Bridge, ask_waits
-from agent_runtimes.nexus.attach_tools import AttachServer
-from agent_runtimes.nexus.invites import Grant
 from agent_runtimes.tests.test_sessions_said_live import Socket, _op
 
 AGENT = "01JLEAD000000000000000000A"
@@ -105,7 +105,7 @@ def ai_agents(monkeypatch: pytest.MonkeyPatch) -> Iterator[List[httpx.Request]]:
         return httpx.Response(404, json={"detail": "No such invite."})
 
     monkeypatch.setattr(
-        "agent_runtimes.agent.cloud_sessions._ai_agents_url", lambda: "http://aa"
+        "agent_teams.mentions.service.ai_agents_url", lambda: "http://aa"
     )
     invites.use_transport(httpx.MockTransport(answer))
     yield calls
@@ -266,13 +266,13 @@ def test_the_tools_wait_read_and_answer_a_mention_once() -> None:
     socket = Held(
         1,
         [
-            _op(1, {"nexus_mention": _mention("old")}),
+            _op(1, {"team_mention": _mention("old")}),
             _op(
-                2, {"nexus_mention": _mention("other", to="01JSOMEBODYELSE00000000000")}
+                2, {"team_mention": _mention("other", to="01JSOMEBODYELSE00000000000")}
             ),
-            _op(3, {"nexus_mention": _mention("late", late=True)}),
-            _op(4, {"nexus_mention": _mention("m1")}),
-            _op(5, {"nexus_mention": _mention("m1")}),
+            _op(3, {"team_mention": _mention("late", late=True)}),
+            _op(4, {"team_mention": _mention("m1")}),
+            _op(5, {"team_mention": _mention("m1")}),
         ],
     )
 
@@ -405,7 +405,7 @@ def test_the_token_is_renewed_before_it_ends_and_the_socket_connected_again() ->
             await gate.wait()
             raise StopAsyncIteration
 
-    first, second = Held(0, []), Held(0, [_op(1, {"nexus_mention": _mention("m2")})])
+    first, second = Held(0, []), Held(0, [_op(1, {"team_mention": _mention("m2")})])
     renewed: List[str] = []
 
     async def renew(uid: str) -> Grant:
@@ -509,7 +509,7 @@ def test_wait_hook_wakes_claude_with_exit_2_and_context_prints_all(
 
 
 def test_the_configs_are_the_pages_word_for_word() -> None:
-    """The configs a page shows (`inviteConfigs` in src/portable/nexus.ts) are these, held by one fixture."""
+    """The configs a page shows (`inviteConfigs` in src/portable/teamMentions.ts) are these, held by one fixture."""
     import agent_runtimes
 
     fixture = json.loads(
@@ -517,7 +517,7 @@ def test_the_configs_are_the_pages_word_for_word() -> None:
             Path(agent_runtimes.__file__).parent.parent
             / "src"
             / "portable"
-            / "nexus-invite-configs.json"
+            / "team-invite-configs.json"
         ).read_text(encoding="utf-8")
     )
     for client, expected in fixture["configs"].items():
@@ -562,8 +562,9 @@ def _attach_cli(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, answered: Dict[str, Any]
 ) -> Dict[str, Any]:
     """`agent sessions attach` with ai-agents answering `answered` to the redeem; what the bridge got."""
+    from agent_teams.mentions import attach_tools
+
     from agent_runtimes.commands import sessions as sessions_module
-    from agent_runtimes.nexus import attach_tools
 
     got: Dict[str, Any] = {"looked_up": 0}
 

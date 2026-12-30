@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A mention sent to an agent over A2A with the NEXUS extension (`nexus.a2a`).
+"""A mention sent to an agent over A2A with the mentions extension (`agent_teams.mentions.a2a`).
 
 ai-agents sends Bob's mention of *Notes Assistant* (a deployment of Ada's)
 in another agent's session S as Bob: the agent's card declares the
@@ -18,12 +18,12 @@ import json
 from typing import Any, Dict, Iterator, List, Optional
 
 import pytest
+from agent_teams.mentions import relay
+from agent_teams.mentions.contract import EXTENSION_URI, EXTENSIONS_HEADER
 from fastapi.testclient import TestClient
 
 from agent_runtimes.agents import opening
 from agent_runtimes.agents import sessions as held_sessions
-from agent_runtimes.nexus import relay
-from agent_runtimes.nexus.contract import EXTENSION_URI, EXTENSIONS_HEADER
 from agent_runtimes.sessions import agent_uid_of
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     Runtime,
@@ -82,7 +82,7 @@ def _message(
 ) -> Dict[str, Any]:
     message: Dict[str, Any] = {
         "role": "user",
-        "messageId": f"nexus:{S}:{message_id}",
+        "messageId": f"team:{S}:{message_id}",
         "parts": [{"text": text}],
         "metadata": {
             EXTENSION_URI: metadata
@@ -153,7 +153,7 @@ def _refusal(response: Any, status: int = 200) -> str:
     return str(body["error"]["message"])
 
 
-def test_the_card_declares_the_nexus_extension(
+def test_the_card_declares_the_mention_extension(
     owned: Runtime,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:

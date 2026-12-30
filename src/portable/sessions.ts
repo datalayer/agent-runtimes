@@ -30,7 +30,11 @@ import { agUiRefusal, refusalBody } from './agUiRefusal';
 import { messagesOfExport, messagesOfThread } from './thread';
 import { sessionRowOf, type SessionRow } from './activity';
 import { checkedName, sessionInfoOf, type SessionInfo } from './sessionInfo';
-import { invitesPath, sessionInviteOf, type SessionInvite } from './nexus';
+import {
+  invitesPath,
+  sessionInviteOf,
+  type SessionInvite,
+} from './teamMentions';
 import {
   agentPresenceOf,
   sessionPresenceOf,

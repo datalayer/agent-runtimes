@@ -12,7 +12,7 @@ stands; `attached_caller` makes it a caller of kind `ATTACHED`.
 What such a caller does, and all it does (`reaches`):
 
 - **read the session**: its ui socket (every ``said`` delta, and the
-  ``nexus_mention`` ops told to it alone), and
+  ``team_mention`` ops told to it alone), and
   ``GET …/sessions/<uid>/messages?since=<id>``, bounded at `READ_ROWS`
   messages and `CONTEXT_CHARS`, a newest message longer than that cut
   (`read_since`);
@@ -55,12 +55,12 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Deque, Dict, List, Mapping, Optional, Set
 
-from agent_runtimes.guardrails.credentials import redact
-from agent_runtimes.nexus.contract import (
+from agent_teams.mentions.contract import (
     ATTACHED,
     ATTACHED_POSTS_PER_MINUTE,
     CLIENTS,
     CONTEXT_CHARS,
+    LATE_KEY,
     MAX_POST_CHARS,
     MENTION_DEADLINE_S,
     MENTION_OP,
@@ -73,6 +73,8 @@ from agent_runtimes.nexus.contract import (
     Mentionable,
     attached_author,
 )
+
+from agent_runtimes.guardrails.credentials import redact
 
 __all__ = [
     "ATTACHED",
@@ -560,9 +562,8 @@ def _hand(live: Any, entry: _Attached, mention: AttachedMention) -> None:
     """Hand one mention over: the op, told to the agent's own connections
     alone (``only_for``), the working line, the deadline.
     """
+    from agent_teams.mentions.contract import ONLY_FOR
     from reactor.ui import MetaOp
-
-    from agent_runtimes.nexus.relay import ONLY_FOR
 
     entry.pending = mention
     live.show_op(
@@ -633,7 +634,7 @@ def _tell_late(live: Any, entry: _Attached, uid: str) -> None:
     if uid in entry.late:
         return
     entry.late.add(uid)
-    notice = f"nexus-late-{uid}-{entry.author['uid']}"
+    notice = f"{LATE_KEY}-{uid}-{entry.author['uid']}"
     try:
         live.show_op(
             MetaOp(
@@ -668,7 +669,7 @@ def _expired(live: Any, entry: _Attached, uid: str) -> None:
 
 def deliver_attached(live: Any, mention: AttachedMention) -> bool:
     """
-    Hand a mention to an attached agent (`nexus.contract.DeliverAttached`).
+    Hand a mention to an attached agent (`agent_teams.mentions.contract.DeliverAttached`).
 
     Parameters
     ----------
@@ -733,9 +734,10 @@ async def post(live: Any, caller: Any, text: str, reply_to: str = "") -> Dict[st
         403 for another session, 409 for one not open, 422 for nothing
         said, 429 over `ATTACHED_POSTS_PER_MINUTE`.
     """
+    from agent_teams.mentions.envelope import quoted_post
+    from agent_teams.mentions.relay import posting_lock, turns_over
+
     from agent_runtimes.agents.sessions import _new_id
-    from agent_runtimes.nexus.envelope import quoted_post
-    from agent_runtimes.nexus.relay import posting_lock, turns_over
     from agent_runtimes.sessions.authors import posting_as
 
     if not posts_in(caller, live.address):

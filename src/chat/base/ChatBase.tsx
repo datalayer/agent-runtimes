@@ -277,7 +277,7 @@ import {
   workingWithPresence,
 } from '../presence/agentWorking';
 import { AgentsWorking } from '../presence/AgentsWorking';
-import type { AgentWorking } from '../../portable/nexus';
+import type { AgentWorking } from '../../portable/teamMentions';
 import { DEFAULT_UPLOADS } from '../../agents/agents/uploads';
 import { useChatWords } from '../ChatLanguage';
 
@@ -2435,7 +2435,7 @@ function ChatBaseInner({
     }
   }, []);
   /*
-   * The agents a person may mention in the session (NEXUS): read once per
+   * The agents a person may mention in the session: read once per
    * caller, the first time `@` is typed in it once the session is there, and
    * shared by every chat on the session; the menu filters them as the name
    * is typed.

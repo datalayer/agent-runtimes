@@ -23,7 +23,7 @@ import {
   AGENT_AUTHOR_KIND,
   WORKING_OP,
   type AgentWorking,
-} from '../../portable/nexus';
+} from '../../portable/teamMentions';
 import type { PresentPerson } from '../../portable/sessionPresence';
 import type { MessageAuthor } from '../../types/messages';
 import type { SessionAgent } from '../base/SessionCollaborators';

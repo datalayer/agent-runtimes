@@ -4,18 +4,19 @@
  */
 
 /**
- * NEXUS: agents taking part in each other's sessions, as the runtime says
- * them (the twin of `agent_runtimes.nexus.contract`). Portable: no module
+ * A team in one session: agents taking part in each other's sessions, as the runtime says
+ * them (the twin of `agent_teams.mentions.contract`). Portable: no module
  * outside this folder.
  *
- * @module portable/nexus
+ * @module portable/teamMentions
  */
 
 /** The kind of an author that is an agent in another's session. */
 export const AGENT_AUTHOR_KIND = 'agent';
 
 /** The A2A extension an agent speaks to post into a session elsewhere. */
-export const NEXUS_EXTENSION_URI = 'https://datalayer.ai/extensions/nexus/v1';
+export const TEAM_EXTENSION_URI =
+  'https://datalayer.ai/extensions/agent-teams/v1';
 
 /** The agents one message names at most. */
 export const MAX_MENTIONS = 3;
@@ -39,7 +40,7 @@ export function mentionablePath(agentUid: string, sessionUid: string): string {
 export const ATTACHED = 'attached';
 
 /** The ui socket's `meta` op that hands a mention to an attached agent. */
-export const MENTION_OP = 'nexus_mention';
+export const MENTION_OP = 'team_mention';
 
 /** Seconds a mentioned attached agent has to answer. */
 export const MENTION_DEADLINE_S = 600;
@@ -112,7 +113,7 @@ export interface Mentionable {
   reach?: Reach;
 }
 
-/** A mention handed to an attached agent (the `meta` op `nexus_mention`). */
+/** A mention handed to an attached agent (the `meta` op `team_mention`). */
 export interface AttachedMention {
   /** The id of the message that named it (`MESSAGE_ID`); the answer replies to it. */
   uid: string;
@@ -192,8 +193,8 @@ export interface InviteConfig {
  * The paste-ready configs that start the bridge in a coding agent, the
  * invited client's first: the Claude Code command and its channel start, the
  * Codex `config.toml` block, the VS Code `mcp.json` entry. The twin of
- * `agent_runtimes.nexus.invites.client_configs`, word for word
- * (`nexus-invite-configs.json` holds both to it).
+ * `agent_teams.mentions.invites.client_configs`, word for word
+ * (`team-invite-configs.json` holds both to it).
  */
 export function inviteConfigs(
   code: string,

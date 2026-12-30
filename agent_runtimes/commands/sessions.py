@@ -48,7 +48,7 @@ import typer
 from rich.console import Console
 
 if TYPE_CHECKING:
-    from agent_runtimes.nexus.contract import Mentionable
+    from agent_teams.mentions.contract import Mentionable
 
 app = typer.Typer(
     name="sessions",
@@ -1003,7 +1003,7 @@ def said_turns(messages: Sequence[Any], *, tools: bool = False) -> List[Dict[str
     tool answered (``None`` while it has not) and ``failed`` whether that
     was an error. Only an export says them: AG-UI messages are the words.
     """
-    from agent_runtimes.nexus.contract import agent_said_by
+    from agent_teams.mentions.contract import agent_said_by
 
     turns: List[Dict[str, Any]] = []
     calls: Dict[str, Dict[str, Any]] = {}
@@ -1039,7 +1039,7 @@ def said_turns(messages: Sequence[Any], *, tools: bool = False) -> List[Dict[str
             text = said_text(message.get("content"))
             author = message.get("author")
             # The agent's own words have no author; another agent's, posted
-            # into the session, have theirs (`nexus.contract.AgentAuthor`).
+            # into the session, have theirs (`agent_teams.mentions.contract.AgentAuthor`).
             if role != "user" and not agent_said_by(author):
                 author = None
         elif kind == "request":
@@ -1123,7 +1123,8 @@ def follow_said(
     threading.Thread
         The thread, a daemon, started.
     """
-    from agent_runtimes.nexus.contract import WORKING_OP
+    from agent_teams.mentions.contract import WORKING_OP
+
     from agent_runtimes.sessions.presence import PRESENCE_KEY, presence_changes
     from agent_runtimes.sessions.said import (
         SaidRefused,

@@ -22,7 +22,7 @@
  * @module portable/sessionPresence
  */
 
-import type { AttachedClient, Sponsor } from './nexus';
+import type { AttachedClient, Sponsor } from './teamMentions';
 
 /** The key of a `meta` op's body that carries a session's presence, and the op's id. */
 export const PRESENCE_KEY = 'presence';

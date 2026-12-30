@@ -6,8 +6,8 @@
 Claude Code, Codex and OpenCode run in a runtime as harness agents
 (`adapters.acp_agent.ACPAgent`, over ACP): made by the same create route,
 with sessions of their own. Named in another agent's session S, such an
-agent is run by ai-agents (`nexus.relay`) in a session of its own for the
-poster, sent the mention over A2A with the NEXUS extension (`nexus.a2a`,
+agent is run by ai-agents (`agent_teams.mentions.relay`) in a session of its own for the
+poster, sent the mention over A2A with the mentions extension (`agent_teams.mentions.a2a`,
 ``runs_on`` S): its turn's answer is the task's artifact ai-agents posts in
 S, and no
 mention is relayed from that session. Its tool approvals stay its own: the
@@ -23,12 +23,12 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List
 
 import pytest
+from agent_teams.mentions import relay
+from agent_teams.mentions.contract import EXTENSION_URI, EXTENSIONS_HEADER
 from fastapi.testclient import TestClient
 
 from agent_runtimes.adapters.acp_agent import WORKSPACE_VARIABLE, ACPAgent
 from agent_runtimes.agents import sessions as held_sessions
-from agent_runtimes.nexus import relay
-from agent_runtimes.nexus.contract import EXTENSION_URI, EXTENSIONS_HEADER
 from agent_runtimes.routes import agents as agents_route
 from agent_runtimes.sessions import agent_uid_of
 from agent_runtimes.tests.test_acp_agent import catalogued_fake
@@ -99,7 +99,7 @@ def test_a_mention_opens_a_session_of_a_hosted_coding_agent_that_relays_nothing(
 ) -> None:
     """Run the harness's turn in the session ai-agents opens for a mention,
     its answer in the stream ai-agents reads, and no mention relayed from it."""
-    live = _opened(hosted, "nexus-harness-in")
+    live = _opened(hosted, "team-harness-in")
     agent = agents_route._agents[CODER][0]
     assert isinstance(agent, ACPAgent)
     approvals = agent.approvals
@@ -127,7 +127,7 @@ def test_a_mention_opens_a_session_of_a_hosted_coding_agent_that_relays_nothing(
                 "params": {
                     "message": {
                         "role": "user",
-                        "messageId": "nexus-m-harness-1",
+                        "messageId": "team-m-harness-1",
                         "parts": [
                             {
                                 "text": f"From Ada in session {live.address}: @{CODER} hello"

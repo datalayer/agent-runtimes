@@ -25,7 +25,10 @@ import {
   SessionInvites,
   type SessionInviteWays,
 } from '../SessionInvites';
-import { INVITE_HOURS, type SessionInvite } from '../../../portable/nexus';
+import {
+  INVITE_HOURS,
+  type SessionInvite,
+} from '../../../portable/teamMentions';
 
 afterEach(cleanup);
 

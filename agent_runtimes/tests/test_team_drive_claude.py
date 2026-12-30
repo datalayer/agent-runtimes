@@ -18,10 +18,10 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
+from agent_teams.mentions import drive as driving
+from agent_teams.mentions.attach import AttachRefused
 
-from agent_runtimes.nexus import drive as driving
-from agent_runtimes.nexus.attach import AttachRefused
-from agent_runtimes.tests.test_nexus_drive_codex import (
+from agent_runtimes.tests.test_team_drive_codex import (
     LIMIT_S,
     Session,
     _bridge,

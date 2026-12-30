@@ -2,7 +2,7 @@
 # Distributed under the terms of the Modified BSD License.
 
 """A machine's own agents, not deployed, are mentioned and run on this runtime
-(`nexus.here`): offered to the machine and its person beside ai-agents' list,
+(`sessions.mentioned`): offered to the machine and its person beside ai-agents' list,
 never on a runtime serving a deployment, and a mention of one runs its turn
 here, beside S's turn, its answer posted once S's turn is over.
 """
@@ -13,13 +13,14 @@ import asyncio
 from typing import Any, Dict, Iterator, List, Tuple
 
 import pytest
+from agent_teams.mentions import mentionable as module
+from agent_teams.mentions import relay
+from agent_teams.mentions.contract import Mentionable
+from agent_teams.mentions.mentionable import mentionable_for
 
 from agent_runtimes.agents.callers import LOCAL, Caller
 from agent_runtimes.context.identities import set_request_user_jwt
-from agent_runtimes.nexus import here, relay
-from agent_runtimes.nexus import mentionable as module
-from agent_runtimes.nexus.contract import Mentionable
-from agent_runtimes.nexus.mentionable import mentionable_for
+from agent_runtimes.sessions import mentioned as here
 from agent_runtimes.utils.ulid import new_ulid
 
 OWN = "01JS0AGENT0000000000000000"

@@ -24,11 +24,11 @@ from typing import Any, Dict, List, Optional
 
 import httpx
 import pytest
+from agent_teams.mentions import drive as driving
+from agent_teams.mentions.attach import AttachRefused, Bridge
+from agent_teams.mentions.invites import Grant
 
-from agent_runtimes.nexus import drive as driving
-from agent_runtimes.nexus.attach import AttachRefused, Bridge
-from agent_runtimes.nexus.invites import Grant
-from agent_runtimes.tests.test_nexus_attach import ATTACHED, Runtime, _answer
+from agent_runtimes.tests.test_team_attach import ATTACHED, Runtime, _answer
 
 #: Every test ends within this, a hang failing instead of holding the run.
 LIMIT_S = 20.0

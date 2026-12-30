@@ -99,7 +99,7 @@ AGENT_ROUTES = {
     ("GET", "/api/v1/agents/memories/{app}"),
     ("GET", "/api/v1/agents/{agent_uid}/conversations"),
     ("GET", "/api/v1/agents/{agent_uid}/presence"),
-    # NEXUS: the agent over A2A, who may be mentioned in a session, and an
+    # Mentions: the agent over A2A, who may be mentioned in a session, and an
     # attached agent let go of.
     ("POST", "/api/v1/agents/{agent_uid}/a2a"),
     ("POST", "/api/v1/agents/{agent_uid}/a2a/"),

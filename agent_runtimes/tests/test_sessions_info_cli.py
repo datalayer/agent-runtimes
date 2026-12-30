@@ -18,8 +18,8 @@ ADDRESS = "01JLEAD000000000000000000A:01JSESSION0000000000000000"
 
 INFO: Dict[str, Any] = {
     "address": ADDRESS,
-    "name": "Nexus drill",
-    "agent": {"name": "Nexus Pydantic", "slug": "nexus-pydantic", "always_on": True},
+    "name": "Team drill",
+    "agent": {"name": "Team Pydantic", "slug": "team-pydantic", "always_on": True},
     "runs_as": {"uid": "U1", "handle": "ann", "name": "Ann"},
     "person": {"uid": "U1", "handle": "ann", "name": "Ann"},
     "you": {"standing": "person", "level": "execute"},
@@ -49,7 +49,7 @@ def test_info_draws_the_session_and_says_json(monkeypatch: pytest.MonkeyPatch) -
     runner = CliRunner()
     drawn = runner.invoke(sessions.app, ["info", ADDRESS])
     assert drawn.exit_code == 0, drawn.output
-    assert "Nexus drill" in drawn.output and "bob" in drawn.output
+    assert "Team drill" in drawn.output and "bob" in drawn.output
     said = runner.invoke(sessions.app, ["info", ADDRESS, "--json"])
     assert json.loads(said.output)["turns"] == 2
     assert asked == [("tok", ADDRESS), ("tok", ADDRESS)]

@@ -1380,11 +1380,11 @@ class StartSessionRequest(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _no_mention(cls, data: Any) -> Any:
-        """A mention is sent over A2A (`nexus.a2a`), never as a session opening."""
+        """A mention is sent over A2A (`agent_teams.mentions.a2a`), never as a session opening."""
         if isinstance(data, dict) and "mentioned_in" in data:
             raise ValueError(
                 "A session is not opened for a mention: a mention is sent over A2A "
-                "to /agents/{agent_uid}/a2a/ with the NEXUS extension."
+                "to /agents/{agent_uid}/a2a/ with the mentions extension."
             )
         if isinstance(data, dict) and "title" in data:
             raise ValueError("A session is named with `name`; `title` is refused.")
@@ -2726,7 +2726,7 @@ async def start_session(
     return await open_session(agent_uid, body, request)
 
 
-#: Said to a caller who is not the person a NEXUS mention names as its poster.
+#: Said to a caller who is not the person a mention names as its poster.
 NOT_THE_POSTER = (
     "A mention runs as the person who posted it, and this token is not theirs."
 )
@@ -2742,8 +2742,8 @@ async def open_session(
 ) -> Any:
     """Open a session as `start_session` does, its opening streamed.
 
-    ``runs_on`` says where it runs when it is not a person's own: a NEXUS
-    mention's (`nexus.a2a`) runs under the session it was named in.
+    ``runs_on`` says where it runs when it is not a person's own: a
+    mention's (`agent_teams.mentions.a2a`) runs under the session it was named in.
     ``poster``, when given, is the person it is opened for: any other caller
     is refused (403).
     """
@@ -3869,8 +3869,8 @@ async def message_turn(
 ) -> Any:
     """The next turn of a held session its caller drives, streamed; a host's
     retry (``external_event_id``) answered its original turn. What
-    `session_message` runs, and a NEXUS mention that continues the session
-    it opened (`nexus.a2a`).
+    `session_message` runs, and a mention that continues the session
+    it opened (`agent_teams.mentions.a2a`).
     """
     from agent_runtimes.agents.sessions import SessionRefused
 
@@ -4286,7 +4286,7 @@ class _JoinerSocket:
         self._until = 0.0
         #: The session and the connection its presence is said under (`present`).
         self._present: Tuple[str, str] = ("", "")
-        #: Who reads on it (`nexus.relay.reader_key`): a frame said only for
+        #: Who reads on it (`agent_teams.mentions.contract.reader_key`): a frame said only for
         #: somebody else is never delivered on it.
         self._reader = ""
         #: An attached agent's session and caller, let go of when it closes.
@@ -4322,15 +4322,15 @@ class _JoinerSocket:
 
     def reads_as(self, caller: Any) -> None:
         """Say who reads on the socket, as its hello authenticated them."""
-        from agent_runtimes.nexus.relay import reader_key
+        from agent_teams.mentions.contract import reader_key
 
         self._reader = reader_key(caller)
 
     async def send_text(self, data: str) -> None:
         """Deliver a frame, to a joiner only while they still join; a frame
-        said only for one reader (`nexus.relay.only_for_of`) to them alone.
+        said only for one reader (`agent_teams.mentions.contract.only_for_of`) to them alone.
         """
-        from agent_runtimes.nexus.relay import ONLY_FOR, only_for_of
+        from agent_teams.mentions.contract import ONLY_FOR, only_for_of
 
         if ONLY_FOR in data and only_for_of(data) not in ("", self._reader):
             return

@@ -33,7 +33,7 @@ presence``) and told on the session's ui socket as it changes: a ``meta`` op
 of id `PRESENCE_KEY`, its body ``{presence: [<person>, …]}``, the whole list
 each time (the last one told is the truth; one replayed is harmless).
 
-**Agents at work.** An agent named in a session (NEXUS) is present while it
+**Agents at work.** An agent named in a session is present while it
 works on the mention, in the same list as the people: ``kind: "agent"``, the
 channel `AGENT_CHANNEL`, its own session in ``session``. `tell_working` says
 it on the session's ui socket twice: the ``meta`` op of key
@@ -402,7 +402,7 @@ class SessionPresence:
         session_uid : str
             The session it was named in.
         working : Mapping
-            The agent at work (`nexus.contract.AgentWorking`).
+            The agent at work (`agent_teams.mentions.contract.AgentWorking`).
         """
         uid = str(working.get("uid") or "")
         if not uid:
@@ -580,7 +580,7 @@ def tell_working(
     live: Any, working: Optional[Mapping[str, Any]], *, uid: str = ""
 ) -> None:
     """Tell a session an agent named in it is at work on the mention, or done
-    (`nexus.contract.TellWorking`): present or gone from the runtime's
+    (`agent_teams.mentions.contract.TellWorking`): present or gone from the runtime's
     presence (told as it changes), and the ``meta`` op ``agent_working`` on
     the session's ui socket, its id ``agent_working:<agent uid>``.
 
@@ -598,10 +598,10 @@ def tell_working(
     ValueError
         When the agent is not named.
     """
+    from agent_teams.mentions.contract import WORKING_OP
     from reactor.ui import MetaOp
 
     from agent_runtimes.agents import sessions as held
-    from agent_runtimes.nexus.contract import WORKING_OP
 
     agent = str((working or {}).get("uid") or uid or "")
     if not agent:

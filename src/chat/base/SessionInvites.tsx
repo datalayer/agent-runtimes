@@ -59,7 +59,7 @@ import {
   inviteStateOf,
   type InviteState,
   type SessionInvite,
-} from '../../portable/nexus';
+} from '../../portable/teamMentions';
 
 /** How a host makes, lists and revokes a session's invites. */
 export type SessionInviteWays = {

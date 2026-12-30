@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
 
 if TYPE_CHECKING:
-    from agent_runtimes.nexus.contract import Mentionable
+    from agent_teams.mentions.contract import Mentionable
 
 #: Whether the panel was drawn in this process, here or by ``CliTux``.
 drawn = False
@@ -315,7 +315,8 @@ class SessionRoster:
         body : dict
             ``{presence}``, ``{agent_working, uid}``, or ``{said, by}``.
         """
-        from agent_runtimes.nexus.contract import WORKING_OP
+        from agent_teams.mentions.contract import WORKING_OP
+
         from agent_runtimes.sessions.said import PRESENCE_KEY, SAID_KEY
 
         if not isinstance(body, dict):
@@ -351,7 +352,8 @@ class SessionRoster:
             ``{uid, said, agent, present, working, you}``: those connected
             or at work are present; who wrote in it and has gone is not.
         """
-        from agent_runtimes.nexus.contract import AGENT
+        from agent_teams.mentions.contract import AGENT
+
         from agent_runtimes.sessions.presence import who_of
         from agent_runtimes.sessions.said import agent_lead, lead_of
 

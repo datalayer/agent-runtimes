@@ -1,13 +1,13 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""NEXUS end to end, in process: a person's ``@agent`` in a session, through
+"""A team in one session end to end, in process: a person's ``@agent`` in a session, through
 ai-agents, back into the session; and a coding agent attached to it.
 
 The runtime app holds Bob's session S of *Notes Assistant*; Ada, the agent's
 owner, follows S on its ui socket. ai-agents is a small ASGI app reached
 over the runtime's own HTTP calls (``DATALAYER_AI_AGENTS_URL``): its two
-NEXUS routes answer as services' ``endpoints/session_mentions.py`` does, the
+mention routes answer as services' ``endpoints/session_mentions.py`` does, the
 mentionable list as JSON and the mentions as ``application/x-ndjson``, one
 event a line, shaped as ``services/session_mentions._line`` writes them. No
 relay hook is set: the runtime's own lister, hand-off and presence run.
@@ -25,12 +25,12 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 import anyio
 import httpx
 import pytest
+from agent_teams.mentions import mentionable, relay
+from agent_teams.mentions.contract import MENTION_OP, WORKING_OP
 from fastapi import FastAPI, Request
 from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 
-from agent_runtimes.nexus import mentionable, relay
-from agent_runtimes.nexus.contract import MENTION_OP, WORKING_OP
 from agent_runtimes.sessions import attached
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     Runtime,
@@ -38,12 +38,15 @@ from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     remote,
     runtime,
 )
-from agent_runtimes.tests.test_nexus_attached import (  # noqa: F401 - fixtures
+from agent_runtimes.tests.test_session_owner_reads import (  # noqa: F401 - fixtures
+    owned,
+)
+from agent_runtimes.tests.test_team_attached import (  # noqa: F401 - fixtures
     CLAUDE,
     AttachedVerifier,
     invited,
 )
-from agent_runtimes.tests.test_nexus_relay import (
+from agent_runtimes.tests.test_team_relay import (
     CRITIC,
     RESEARCHER,
     _agents_said,
@@ -51,12 +54,9 @@ from agent_runtimes.tests.test_nexus_relay import (
     _messages,
     _row,
 )
-from agent_runtimes.tests.test_session_owner_reads import (  # noqa: F401 - fixtures
-    owned,
-)
 
 #: Where the fake ai-agents is reached.
-AI_AGENTS = "http://ai-agents.nexus.test"
+AI_AGENTS = "http://ai-agents.team.test"
 #: An agent Bob may not run: ai-agents refuses it.
 KEEPER = "01MKEEPER00000000000000000"
 #: The longest one wait of a test lasts, in seconds.
@@ -74,7 +74,7 @@ def _line(event: str, agent_uid: str, **said: Any) -> bytes:
 
 
 class FakeAiAgents:
-    """The NEXUS routes of ai-agents: who Bob may mention, and the mentions run."""
+    """The mention routes of ai-agents: who Bob may mention, and the mentions run."""
 
     def __init__(self) -> None:
         self.listed: List[Tuple[str, str]] = []

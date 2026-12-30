@@ -3640,14 +3640,14 @@ class LiveSession:
         turn: Optional["asyncio.Task[Any]"] = None,
     ) -> None:
         """The agents a person's new message names run beside the turn
-        (`nexus.relay.relay_mentions`): their answers are posted here once
+        (`agent_teams.mentions.relay.relay_mentions`): their answers are posted here once
         it is over. The one way a mention is relayed, called by each way a
         turn runs: an AG-UI run (`forward`, in the request's task: its
         ``turn``), a chat over a protocol's adapter (`ChatTurn.stream`), an
         agent written in Python (`_code_message`). Never fails, nor holds
         up, the turn.
         """
-        from agent_runtimes.nexus.relay import relay_mentions
+        from agent_teams.mentions.relay import relay_mentions
 
         try:
             relay_mentions(self, text, request_poster(self), message_id, turn=turn)
@@ -4324,9 +4324,9 @@ def _snapshot(messages: Sequence[Any]) -> List[Any]:
             author = author_said(message)
             words = _words_of(message)
             if (author or {}).get("kind") == "agent":
-                # Kept quoted, for every model that reads it (`nexus.relay`):
+                # Kept quoted, for every model that reads it (`agent_teams.mentions.relay`):
                 # people read what the agent said.
-                from agent_runtimes.nexus.envelope import unquoted_post
+                from agent_teams.mentions.envelope import unquoted_post
 
                 words = unquoted_post(words)
             shown.append(

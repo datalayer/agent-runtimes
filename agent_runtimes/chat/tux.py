@@ -757,9 +757,9 @@ class CliTux:
         With the ``json`` and ``yaml`` outputs, each message is printed as a
         record, its author as the runtime stamped it (`said_record`).
         """
+        from agent_teams.mentions.contract import WORKING_OP
         from prompt_toolkit.application import run_in_terminal
 
-        from agent_runtimes.nexus.contract import WORKING_OP
         from agent_runtimes.sessions.presence import PRESENCE_KEY, presence_changes
         from agent_runtimes.sessions.said import (
             SaidRefused,

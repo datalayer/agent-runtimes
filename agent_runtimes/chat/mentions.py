@@ -4,9 +4,9 @@
 """``@`` at the prompt: the agents a person may mention in a session.
 
 A person writes ``@researcher review this`` in a session, and that agent
-answers into it (`nexus.contract`). Which agents they may name, the runtime
+answers into it (`agent_teams.mentions.contract`). Which agents they may name, the runtime
 says in one read (``GET …/sessions/{uid}/mentionable``,
-`nexus.contract.MENTIONABLE_PATH`): read once when the prompt opens on the
+`agent_teams.mentions.contract.MENTIONABLE_PATH`): read once when the prompt opens on the
 session, never per keystroke, and filtered here as the person types.
 
 - `read_mentionable` makes that one call; a reader who may only read the
@@ -23,10 +23,9 @@ from __future__ import annotations
 import re
 from typing import Any, Callable, Iterable, List, Mapping, Optional, Sequence, cast
 
+from agent_teams.mentions.contract import MENTIONABLE_ROWS, Mentionable
 from prompt_toolkit.completion import CompleteEvent, Completer, Completion
 from prompt_toolkit.document import Document
-
-from agent_runtimes.nexus.contract import MENTIONABLE_ROWS, Mentionable
 
 __all__ = [
     "MentionCompleter",

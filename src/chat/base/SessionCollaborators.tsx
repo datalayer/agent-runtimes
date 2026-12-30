@@ -47,7 +47,7 @@ import {
   AGENT_AUTHOR_KIND,
   attachedClientAvatarUrl,
   attachedClientSaid,
-} from '../../portable/nexus';
+} from '../../portable/teamMentions';
 import { isWorkingAgent } from '../presence/agentWorking';
 import type { MessageAuthor } from '../../types/messages';
 import type { SessionInfo } from '../../portable/sessionInfo';

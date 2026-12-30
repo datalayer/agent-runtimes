@@ -4,7 +4,7 @@
  */
 
 /**
- * The NEXUS contract's TypeScript twin: a message id is the session's own.
+ * The TypeScript twin of the contract of mentions: a message id is the session's own.
  */
 
 import { readFileSync } from 'node:fs';
@@ -18,14 +18,14 @@ import {
   isMessageId,
   mentionablePath,
   sessionInviteOf,
-} from './nexus';
+} from './teamMentions';
 
-/** The configs `agent_runtimes.nexus.invites.client_configs` says, word for word. */
+/** The configs `agent_teams.mentions.invites.client_configs` says, word for word. */
 const FIXTURE = JSON.parse(
-  readFileSync(join(__dirname, 'nexus-invite-configs.json'), 'utf8'),
+  readFileSync(join(__dirname, 'team-invite-configs.json'), 'utf8'),
 ) as { code: string; program: string; configs: Record<string, string[][]> };
 
-describe('nexus contract', () => {
+describe('team mentions contract', () => {
   it('takes the session’s message ids, not ULIDs only', () => {
     expect(isMessageId('0123456789abcdef0123456789abcdef')).toBe(true);
     expect(isMessageId('01JMESSAGE0000000000000000')).toBe(true);
