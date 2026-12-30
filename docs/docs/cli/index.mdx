@@ -1477,7 +1477,7 @@ By hand, in a browser, for the Discord application Datalayer Exercise  (Discord 
     both are on its General Information page (neither is a secret).
 
  3  Make its bot token
-    on its Bot page choose Reset Token and turn Public Bot off, then give the token without echo with read -rs DISCORD_BOT_TOKEN && export DISCORD_BOT_TOKEN
+    on its Installation page set Install Link to None and save (Discord refuses a private bot with an install link), on its Bot page turn Public Bot off and save, choose Reset Token, then give the token without echo with read -rs DISCORD_BOT_TOKEN && export DISCORD_BOT_TOKEN
 
  4  Add its bot to your server
     open https://discord.com/oauth2/authorize?client_id=<app-id>&integration_type=0&permissions=309237763136&scope=bot%20applications.commands , choose the server and Authorize.

@@ -2076,7 +2076,8 @@ def discord_app_create_command(
         [
             f"Create the application: open {DISCORD_APPS} , choose New Application and name it {name}.",
             "Copy its Application ID and its Public Key: both are on its General Information page (neither is a secret).",
-            "Make its bot token: on its Bot page choose Reset Token and turn Public Bot off, then give"
+            "Make its bot token: on its Installation page set Install Link to None and save (Discord refuses a"
+            " private bot with an install link), on its Bot page turn Public Bot off and save, choose Reset Token, then give"
             f" the token without echo with `read -rs {DISCORD_BOT_TOKEN_ENV} && export {DISCORD_BOT_TOKEN_ENV}`",
             f"Add its bot to your server: open {_discord_add_url('<app-id>')} , choose the server and Authorize.",
             f"Ship an agent through it: `{DISCORD.command} install <deployment-uid> --own-app <app-id> {DISCORD.install_with}`",
