@@ -1184,6 +1184,12 @@ agent channels slack install 01KLIVE0000000000000000000 --anywhere --workspace A
 export SLACK_SIGNING_SECRET=… SLACK_BOT_TOKEN=xoxb-…
 agent channels slack install 01KLIVE0000000000000000000 --own-app A0123456789
 
+# Create that app of your own at Slack, from a manifest (see below)
+agent channels slack app create --name "Datalayer Exercise"
+agent channels slack app create --name "Datalayer Exercise" --manual
+agent channels slack app manifest --name "Datalayer Exercise" --app A0123456789
+agent channels slack app delete A0123456789
+
 # One channel's rule, pause and resume
 agent channels slack channel Acme C0123456789 --agent 01KLIVE0000000000000000000
 agent channels slack channel Acme C0123456789 --off
@@ -1205,6 +1211,66 @@ agent channels slack post "What can you do?" --direct
 agent channels slack uninstall Acme --agent 01KLIVE0000000000000000000
 agent channels slack uninstall Acme --yes
 ```
+
+#### A Slack app of your own, created by a command
+
+`agent channels slack app create --name "…"` makes the Slack app you bring for
+an agent, in place of the pages of api.slack.com. Slack creates an app for a
+program that holds a **configuration token** of yours: at
+[api.slack.com/apps](https://api.slack.com/apps), under *Your App Configuration
+Tokens*, choose *Generate Token* and your workspace, and copy the access token
+(`xoxe.xoxp-…`, good for 12 hours). Give it to your shell without echo; it is
+never a flag and never printed:
+
+```bash
+read -rs SLACK_CONFIG_TOKEN && export SLACK_CONFIG_TOKEN
+agent channels slack app create --name "Datalayer Exercise"
+```
+
+```text
+Created: the Slack app Datalayer Exercise (A0123456789).
+Its secrets are kept in /home/you/.datalayer/slack/A0123456789.json, which only you read; none is printed.
+What is left is yours, Slack lets no program do it:
+1. Install it in your workspace: open https://api.slack.com/apps/A0123456789/install-on-team and choose Allow.
+2. Copy its Bot User OAuth Token (xoxb-…) from https://api.slack.com/apps/A0123456789/oauth, without echo: read -rs SLACK_BOT_TOKEN && export SLACK_BOT_TOKEN
+3. Ship an agent through it: agent channels slack install <deployment-uid> --own-app A0123456789 --channel C…
+4. Verify its Request URL: open https://api.slack.com/apps/A0123456789/app-manifest and choose to verify the URL (Slack verifies a URL set by a manifest only when asked, and Datalayer answers once the agent is shipped, the step before).
+5. In Slack, invite it to the channel: /invite @Datalayer Exercise
+```
+
+The command makes three requests to Slack, one per step: the manifest is
+checked, the app is created, then it is given its events under its own Request
+URL at Datalayer (which holds the app's id, so it is set once Slack gave one).
+The app asks the five bot permissions Datalayer's Slack service needs
+(`app_mentions:read`, `assistant:write`, `chat:write`, `im:history`,
+`users:read`) and seven events. Slack answers the app's secrets once: they are
+written to `~/.datalayer/slack/<app id>.json`, a file only you read, and
+`install --own-app` reads the signing secret from it, so only the bot token is
+left to give.
+
+Three things stay with a person, because Slack offers no program a way to do
+them: making the configuration token, allowing the app in the workspace (which
+gives its bot token), and verifying a Request URL that a manifest set.
+
+- **No token.** With `SLACK_CONFIG_TOKEN` not set, nothing is created: the
+  command prints every step, starting with the token, and exits 1.
+- **`--manual`.** Nothing is asked of Slack: the command prints a link that
+  opens Slack's *Create an app* page with the manifest filled in, the steps in
+  a browser, and the manifest.
+- **`--manifest FILE`.** A JSON manifest of yours, in place of Datalayer's,
+  under the name you give. Write `{{APP_ID}}` where the app's id goes in its
+  `event_subscriptions` and `interactivity`.
+- **`app manifest --name "…" [--app A…]`** prints the manifest as JSON and asks
+  nothing of Slack; with `--app`, the whole manifest of that app, to paste on
+  its *App Manifest* page.
+- **`app delete A…`** deletes the app at Slack (asked first, `--yes` skips the
+  question) and the secrets kept of it. End its installation at Datalayer with
+  `agent channels slack uninstall`.
+
+A refusal is one sentence. A manifest Slack refuses is said with Slack's own
+reason and where in the manifest; a token Slack no longer takes says to make a
+new one; an app of the same name already created from this machine is not made
+twice.
 
 `post` reads the installation before posting anything: a channel turned off,
 no agent shipped there, an agent taken down or not running is said in the

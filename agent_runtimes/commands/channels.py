@@ -23,6 +23,12 @@ its direct messages):
   ``DISCORD_BOT_TOKEN``; WhatsApp: ``META_APP_SECRET``, ``WHATSAPP_TOKEN``,
   ``WHATSAPP_PIN``), else asked without echo: never a flag, so never in your
   shell's history;
+- ``app create --name NAME`` (Slack): make that app of your own at Slack from
+  a manifest, with a configuration token read from ``SLACK_CONFIG_TOKEN``;
+  its secrets go to a file only you read, and what Slack leaves to a person
+  is printed as numbered steps. With no token, or with ``--manual``, every
+  step is printed and nothing is created. ``app manifest`` prints the
+  manifest, ``app delete`` deletes the app;
 - ``channel INSTALLATION ID --agent AGENT | --off | --clear`` (``group`` on WhatsApp);
 - ``pause|resume INSTALLATION``;
 - ``uninstall INSTALLATION [--agent AGENT]``;
@@ -58,6 +64,7 @@ import time
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -69,7 +76,7 @@ from typing import (
     Sequence,
     Tuple,
 )
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 import typer
 
@@ -99,6 +106,37 @@ WHATSAPP_TOKEN_ENV = "WHATSAPP_TOKEN"
 WHATSAPP_PIN_ENV = "WHATSAPP_PIN"
 #: Your own Slack user token, for `post`: a message is posted as you.
 USER_TOKEN_ENV = "SLACK_USER_TOKEN"
+
+#: A Slack app configuration token, for `app create`: it makes and deletes apps.
+CONFIG_TOKEN_ENV = "SLACK_CONFIG_TOKEN"
+CONFIG_TOKEN = re.compile(r"^xoxe\.xoxp-[A-Za-z0-9-]{20,600}$")
+#: Where a person manages their Slack apps.
+SLACK_APPS = "https://api.slack.com/apps"
+#: What a manifest writes where the app's id goes: Slack gives the id on create.
+APP_ID_MARK = "{{APP_ID}}"
+#: The bot scopes and events Datalayer's Slack service asks of an app you bring.
+OWN_APP_SCOPES = (
+    "app_mentions:read",
+    "assistant:write",
+    "chat:write",
+    "im:history",
+    "users:read",
+)
+OWN_APP_EVENTS = (
+    "agent_session_stopped",
+    "app_home_opened",
+    "app_mention",
+    "app_uninstalled",
+    "assistant_thread_started",
+    "message.im",
+    "tokens_revoked",
+)
+#: Slack's longest app name.
+SLACK_APP_NAME = 35
+#: What Slack says of a configuration token it no longer takes.
+CONFIG_TOKEN_REFUSED = frozenset(
+    {"invalid_auth", "not_authed", "token_expired", "token_revoked"}
+)
 
 #: What Slack's ids look like.
 SLACK_CHANNEL_ID = re.compile(r"^[CG][A-Z0-9]{8,}$")
@@ -132,6 +170,14 @@ def use_transport(transport: Optional[Any]) -> None:
 
 class ChannelsRefused(RuntimeError):
     """What was refused, in a sentence."""
+
+
+class SlackRefused(ChannelsRefused):
+    """What Slack refused, with its own word for it."""
+
+    def __init__(self, said: str, error: str) -> None:
+        super().__init__(said)
+        self.error = error
 
 
 class ChannelsUnanswered(ChannelsRefused):
@@ -577,7 +623,7 @@ def connect_own_app(slack_url: str, body: Mapping[str, str]) -> Dict[str, Any]:
 
 
 class Slack:
-    """Slack's Web API, as you (a user token)."""
+    """Slack's Web API, as you (a user token, or a configuration token)."""
 
     def __init__(self, token: str) -> None:
         self.headers = {"Authorization": f"Bearer {token}"}
@@ -592,10 +638,20 @@ class Slack:
                 )
         except httpx.HTTPError as error:
             raise ChannelsRefused(f"Slack could not be reached: {error}") from None
-        answer = dict(response.json() or {})
+        try:
+            answer = dict(response.json() or {})
+        except ValueError:
+            answer = {}
         if not answer.get("ok"):
-            raise ChannelsRefused(
-                f"Slack refused {method}: {answer.get('error') or response.status_code}."
+            word = str(answer.get("error") or response.status_code)
+            # Why a manifest is refused: Slack's sentence and where in the manifest.
+            why = "; ".join(
+                f"{one.get('message')} at {one.get('pointer')}"
+                for one in (answer.get("errors") or [])[:5]
+                if isinstance(one, dict)
+            )
+            raise SlackRefused(
+                f"Slack refused {method}: {word}{f' ({why})' if why else ''}.", word
             )
         return answer
 
@@ -1305,6 +1361,394 @@ def _proven_here(
 
 # --- Slack ---------------------------------------------------------------------------------
 
+# --- Slack: an app of your own, made from a manifest ---------------------------------------
+
+
+def own_app_manifest(name: str, slack_url: str) -> Dict[str, Any]:
+    """The manifest of a Slack app you bring for an agent: the scopes and events
+    Datalayer's Slack service asks, its Request URL written with the mark where
+    the app's id goes. No redirect URL and no token rotation: its bot token is
+    the one *Install to Workspace* gives.
+    """
+    events = f"{slack_url}/slack/apps/{APP_ID_MARK}/events"
+    return {
+        "_metadata": {"major_version": 2},
+        "display_information": {
+            "name": name,
+            "description": "An agent of yours on Datalayer, answering in Slack.",
+            "background_color": "#24292f",
+        },
+        "features": {
+            "app_home": {
+                "home_tab_enabled": True,
+                "messages_tab_enabled": True,
+                "messages_tab_read_only_enabled": False,
+            },
+            # Slack takes `agent_view` alone from a new app (`assistant_view` is an older app's).
+            "agent_view": {
+                "agent_description": "Ask your agent on Datalayer. It answers in the thread."
+            },
+            "bot_user": {"display_name": name, "always_online": True},
+        },
+        "oauth_config": {"scopes": {"bot": list(OWN_APP_SCOPES)}},
+        "settings": {
+            "event_subscriptions": {
+                "request_url": events,
+                "bot_events": list(OWN_APP_EVENTS),
+            },
+            "interactivity": {"is_enabled": True, "request_url": events},
+            "org_deploy_enabled": False,
+            "socket_mode_enabled": False,
+            "token_rotation_enabled": False,
+        },
+    }
+
+
+def manifest_of(manifest: Mapping[str, Any], app_id: str = "") -> Dict[str, Any]:
+    """A manifest for the app of that id; with none yet, without the settings
+    that name it (its events and its interactivity), which Slack is given once
+    the app has an id.
+    """
+    if app_id:
+        return dict(json.loads(json.dumps(manifest).replace(APP_ID_MARK, app_id)))
+    staged = dict(json.loads(json.dumps(manifest)))
+    settings = dict(staged.get("settings") or {})
+    for part in ("event_subscriptions", "interactivity"):
+        if APP_ID_MARK in json.dumps(settings.get(part)):
+            del settings[part]
+    if settings or "settings" in staged:
+        staged["settings"] = settings
+    if APP_ID_MARK in json.dumps(staged):
+        raise ChannelsRefused(
+            f"{APP_ID_MARK} is read in a manifest's event_subscriptions and interactivity alone."
+        )
+    return staged
+
+
+def _manifest(name: str, file: str) -> Dict[str, Any]:
+    """The manifest an app is made from: Datalayer's, or the JSON file named, under that name."""
+    name = name.strip()
+    if not name or len(name) > SLACK_APP_NAME:
+        raise ChannelsRefused(
+            f"--name is the app's name in Slack, 1 to {SLACK_APP_NAME} characters."
+        )
+    if not file:
+        return own_app_manifest(name, _slack_url())
+    try:
+        manifest = json.loads(Path(file).read_text())
+    except (OSError, ValueError):
+        manifest = None
+    if not isinstance(manifest, dict):
+        raise ChannelsRefused(f"{file} is not a JSON manifest.")
+    manifest["display_information"] = {
+        **(manifest.get("display_information") or {}),
+        "name": name,
+    }
+    bot = (manifest.get("features") or {}).get("bot_user")
+    if isinstance(bot, dict):
+        bot["display_name"] = name
+    return manifest
+
+
+def _apps_home() -> Path:
+    return Path.home() / ".datalayer" / "slack"
+
+
+def _kept_app(app_id: str) -> Dict[str, Any]:
+    """What `app create` kept of an app: its name and its secrets; nothing when it kept none."""
+    try:
+        return dict(json.loads((_apps_home() / f"{app_id}.json").read_text()))
+    except (OSError, ValueError):
+        return {}
+
+
+def _keep_app(app_id: str, name: str, credentials: Mapping[str, Any]) -> Path:
+    """Keep an app's secrets in a file only its owner reads: Slack answers them once."""
+    home = _apps_home()
+    home.mkdir(mode=0o700, parents=True, exist_ok=True)
+    home.chmod(0o700)
+    path = home / f"{app_id}.json"
+    record = {
+        "app_id": app_id,
+        "name": name,
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        **{
+            key: str(credentials.get(key) or "")
+            for key in (
+                "client_id",
+                "client_secret",
+                "signing_secret",
+                "verification_token",
+            )
+        },
+    }
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w") as file:
+        json.dump(record, file, indent=2)
+    path.chmod(0o600)
+    return path
+
+
+def _own_signing(app_id: str) -> str:
+    """The signing secret of an app you bring: the environment's, else the one
+    `app create` kept, else asked without echo.
+    """
+    kept = str(_kept_app(app_id).get("signing_secret") or "")
+    if kept and not (os.environ.get(SIGNING_SECRET_ENV) or "").strip():
+        if not SIGNING_SECRET.match(kept):
+            raise ChannelsRefused(
+                f"{_apps_home() / f'{app_id}.json'} holds no Slack signing secret."
+            )
+        return kept
+    return _secret(SIGNING_SECRET_ENV, "signing secret", SIGNING_SECRET)
+
+
+def _configuring() -> Slack:
+    """Slack, with the configuration token of the environment: never a flag, never said."""
+    token = (os.environ.get(CONFIG_TOKEN_ENV) or "").strip()
+    if not token:
+        raise ChannelsRefused(
+            f"Set {CONFIG_TOKEN_ENV}, a configuration token made at {SLACK_APPS}"
+            " (Your App Configuration Tokens): it is never a flag."
+        )
+    if not CONFIG_TOKEN.match(token):
+        raise ChannelsRefused(
+            f"{CONFIG_TOKEN_ENV} is not a Slack configuration token (xoxe.xoxp-…)."
+        )
+    return Slack(token)
+
+
+def _configure(slack: Slack, method: str, **params: Any) -> Dict[str, Any]:
+    """One request of Slack's manifest API; a token Slack no longer takes is said as such."""
+    try:
+        return slack.call(method, **params)
+    except SlackRefused as refused:
+        if refused.error not in CONFIG_TOKEN_REFUSED:
+            raise
+        raise ChannelsRefused(
+            f"Slack did not take the configuration token ({refused.error}):"
+            f" create a new one at {SLACK_APPS} and set {CONFIG_TOKEN_ENV}."
+        ) from None
+
+
+def _numbered(steps: Sequence[str], start: int = 1) -> List[str]:
+    return [f"{start + index}. {step}" for index, step in enumerate(steps)]
+
+
+def _left_to_you(app_id: str, name: str, *, signing: bool = False) -> List[str]:
+    """What Slack leaves to a person once the app exists, each with its address or command."""
+    page = f"{SLACK_APPS}/{app_id}"
+    secrets = (
+        f"Copy its Signing Secret from {page}/general (App Credentials) and its Bot"
+        f" User OAuth Token (xoxb-…) from {page}/oauth, without echo:"
+        f" read -rs {SIGNING_SECRET_ENV} && export {SIGNING_SECRET_ENV};"
+        f" read -rs {BOT_TOKEN_ENV} && export {BOT_TOKEN_ENV}"
+        if signing
+        else f"Copy its Bot User OAuth Token (xoxb-…) from {page}/oauth, without echo:"
+        f" read -rs {BOT_TOKEN_ENV} && export {BOT_TOKEN_ENV}"
+    )
+    return [
+        f"Install it in your workspace: open {page}/install-on-team and choose Allow.",
+        secrets,
+        f"Ship an agent through it: agent channels slack install <deployment-uid> --own-app {app_id} --channel C…",
+        f"Verify its Request URL: open {page}/app-manifest and choose to verify the"
+        " URL (Slack verifies a URL set by a manifest only when asked, and Datalayer"
+        " answers once the agent is shipped, the step before).",
+        f"In Slack, invite it to the channel: /invite @{name}",
+    ]
+
+
+slack_app = typer.Typer(
+    name="app",
+    help="A Slack app of your own, for one agent: create it from a manifest, delete it.",
+    no_args_is_help=True,
+    pretty_exceptions_show_locals=False,
+)
+slack.add_typer(slack_app)
+
+_NAME = typer.Option(..., "--name", "-n", help="The app's name in Slack.")
+_MANIFEST = typer.Option(
+    "",
+    "--manifest",
+    help="A JSON manifest of yours, in place of Datalayer's; {{APP_ID}} is the app's id.",
+)
+
+
+@slack_app.command(
+    name="create", short_help="Create a Slack app of your own from a manifest."
+)
+def app_create_command(
+    name: str = _NAME,
+    manifest: str = _MANIFEST,
+    manual: bool = typer.Option(
+        False,
+        "--manual",
+        help="Create nothing: print the manifest and the steps in a browser.",
+    ),
+) -> None:
+    """Create a Slack app of your own, for an agent, from a manifest.
+
+    Slack creates the app with a configuration token of yours, read from
+    SLACK_CONFIG_TOKEN (made at api.slack.com/apps, Your App Configuration
+    Tokens; it lives 12 hours): never a flag, never printed. Three requests:
+    the manifest is checked, the app is created, then it is given its events
+    under its own Request URL at Datalayer. Its secrets are kept in a file only
+    you read (~/.datalayer/slack/<app id>.json), where `install --own-app`
+    reads its signing secret. What Slack leaves to a person is then printed as
+    numbered steps.
+
+    With no token, every step is printed and nothing is created. With
+    `--manual`, the manifest and the steps to create the app in a browser are
+    printed.
+    """
+    try:
+        whole = _manifest(name, manifest)
+        name = name.strip()
+        staged = manifest_of(whole)
+        said = f'--name "{name}"' + (f" --manifest {manifest}" if manifest else "")
+        if manual:
+            link = f"{SLACK_APPS}?{urlencode({'new_app': 1, 'manifest_json': json.dumps(staged, separators=(',', ':'))})}"
+            first = [f"Open {link} , choose your workspace and Create."]
+            if staged != whole:
+                first.append(
+                    "Copy its App ID (A…) from Basic Information, then paste what"
+                    f" `agent channels slack app manifest {said} --app <app-id>` prints at"
+                    f" {SLACK_APPS}/<app-id>/app-manifest and save."
+                )
+            _say(
+                [
+                    f"By hand, in a browser, for the Slack app {name}:",
+                    *_numbered([*first, *_left_to_you("<app-id>", name, signing=True)]),
+                    "The manifest, as the link of step 1 carries it:",
+                    json.dumps(staged, indent=2),
+                ]
+            )
+            return
+        if not (os.environ.get(CONFIG_TOKEN_ENV) or "").strip():
+            _say(
+                [
+                    f"Nothing was created. The Slack app {name}, step by step:",
+                    *_numbered(
+                        [
+                            f"Create a configuration token: open {SLACK_APPS}, and under"
+                            " Your App Configuration Tokens choose Generate Token and your"
+                            " workspace; copy the access token (xoxe.xoxp-…, good for 12 hours).",
+                            f"Give it to this shell without echo: read -rs {CONFIG_TOKEN_ENV} && export {CONFIG_TOKEN_ENV}",
+                            f"Run this again: agent channels slack app create {said}",
+                            *_left_to_you("<app-id>", name),
+                        ]
+                    ),
+                    f"Or create it by hand in a browser: agent channels slack app create {said} --manual",
+                ]
+            )
+            raise ChannelsRefused(f"{CONFIG_TOKEN_ENV} is not set: no app was created.")
+        slack_api = _configuring()
+        home = _apps_home()
+        for kept in sorted(home.glob("A*.json")) if home.is_dir() else []:
+            if _kept_app(kept.stem).get("name") == name:
+                raise ChannelsRefused(
+                    f"An app named {name} was created here already ({kept.stem}):"
+                    f" `agent channels slack app delete {kept.stem}` deletes it, or say another --name."
+                )
+        _configure(
+            slack_api,
+            "apps.manifest.validate",
+            manifest=json.dumps(manifest_of(whole, "A0000000000")),
+        )
+        made = _configure(
+            slack_api, "apps.manifest.create", manifest=json.dumps(staged)
+        )
+        app_id = str(made.get("app_id") or "")
+        credentials = made.get("credentials") or {}
+        if not SLACK_APP_ID.match(app_id) or not credentials.get("signing_secret"):
+            raise ChannelsRefused(
+                "Slack answered no app id or no signing secret: look for the app at"
+                f" {SLACK_APPS} before running this again."
+            )
+        path = _keep_app(app_id, name, credentials)
+        if staged != whole:
+            try:
+                _configure(
+                    slack_api,
+                    "apps.manifest.update",
+                    app_id=app_id,
+                    manifest=json.dumps(manifest_of(whole, app_id)),
+                )
+            except ChannelsRefused as refused:
+                raise ChannelsRefused(
+                    f"The app {app_id} was created and its secrets are kept in {path},"
+                    f" but its events were not set ({str(refused).rstrip('.')}):"
+                    f" paste what `agent channels slack app manifest {said} --app {app_id}`"
+                    f" prints at {SLACK_APPS}/{app_id}/app-manifest."
+                ) from None
+        _say(
+            [
+                f"Created: the Slack app {name} ({app_id}).",
+                f"Its secrets are kept in {path}, which only you read; none is printed.",
+                "What is left is yours, Slack lets no program do it:",
+                *_numbered(_left_to_you(app_id, name)),
+            ]
+        )
+    except ChannelsRefused as refused:
+        _refused(refused)
+
+
+@slack_app.command(
+    name="manifest",
+    short_help="Print the manifest a Slack app of your own is made from.",
+)
+def app_manifest_command(
+    name: str = _NAME,
+    manifest: str = _MANIFEST,
+    own_app: str = typer.Option(
+        "",
+        "--app",
+        help="The app's id (A…): its events and Request URL are in the manifest.",
+    ),
+) -> None:
+    """Print the manifest of a Slack app of your own, as JSON; nothing is asked of Slack.
+
+    With `--app A…`, the whole manifest of that app, its Request URL included:
+    paste it on the app's App Manifest page. Without, what the app is created
+    from, before it has an id.
+    """
+    try:
+        if own_app and not SLACK_APP_ID.match(own_app.strip()):
+            raise ChannelsRefused(f"--app is a Slack app's id (A…), not {own_app!r}.")
+        typer.echo(
+            json.dumps(
+                manifest_of(_manifest(name, manifest), own_app.strip()), indent=2
+            )
+        )
+    except ChannelsRefused as refused:
+        _refused(refused)
+
+
+@slack_app.command(name="delete", short_help="Delete a Slack app of your own at Slack.")
+def app_delete_command(
+    own_app: str = typer.Argument(..., help="The app's id (A…)."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Delete without asking."),
+) -> None:
+    """Delete a Slack app of your own at Slack, and the secrets kept of it here.
+
+    With the configuration token of SLACK_CONFIG_TOKEN. The app leaves every
+    workspace it is installed in; its installation at Datalayer is ended with
+    `agent channels slack uninstall`.
+    """
+    try:
+        app_id = own_app.strip()
+        if not SLACK_APP_ID.match(app_id):
+            raise ChannelsRefused(f"A Slack app's id is A…, not {own_app!r}.")
+        slack_api = _configuring()
+        label = str(_kept_app(app_id).get("name") or app_id)
+        if not yes and not typer.confirm(f"Delete the Slack app {label} at Slack?"):
+            raise typer.Exit(1)
+        _configure(slack_api, "apps.manifest.delete", app_id=app_id)
+        (_apps_home() / f"{app_id}.json").unlink(missing_ok=True)
+        _say([f"Deleted: the Slack app {app_id}, and the secrets kept of it here."])
+    except ChannelsRefused as refused:
+        _refused(refused)
+
 
 @slack.command(
     name="install",
@@ -1338,7 +1782,8 @@ def install_command(
     none installed yet, a one-use install link is printed (ten minutes).
 
     Through your own app (`--own-app A…`): its signing secret and bot token are
-    read from SLACK_SIGNING_SECRET and SLACK_BOT_TOKEN, else asked without echo,
+    read from SLACK_SIGNING_SECRET and SLACK_BOT_TOKEN, else asked without echo
+    (the signing secret of an app `app create` made is read from what it kept),
     and sent to Datalayer's Slack service, which keeps them encrypted. The
     Request URL to set in your app is printed.
     """
@@ -1352,7 +1797,7 @@ def install_command(
                 raise ChannelsRefused(
                     f"--own-app is your Slack app's id (A…), not {own_app!r}."
                 )
-            signing = _secret(SIGNING_SECRET_ENV, "signing secret", SIGNING_SECRET)
+            signing = _own_signing(own_app.strip())
             bot = _secret(BOT_TOKEN_ENV, "bot token", BOT_TOKEN)
             made = _register_own(
                 datalayer, SLACK, own_app.strip(), label, agent, channel
@@ -1813,6 +2258,8 @@ __all__ = [
     "app",
     "answer_in_thread",
     "installation_shown",
+    "manifest_of",
+    "own_app_manifest",
     "preflight",
     "scope_of",
     "shipped",
