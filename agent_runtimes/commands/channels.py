@@ -12,6 +12,18 @@ each platform has the same verbs, its places named its own way (a Slack or
 Discord channel; a WhatsApp group of the business number, whose 1:1 chats are
 its direct messages):
 
+- ``setup AGENT [--name NAME] [--channel ID] [--own-app ID]``: the easy way,
+  from nothing to an agent that answers, one numbered step at a time. Each
+  step does its part (Slack's app is created here; the agent is shipped as
+  ``install`` ships it), or says what to do in the provider's console and
+  waits for Enter, or asks one value: an id with echo, checked by its shape
+  before anything is called; a secret from its environment variable, else
+  without echo. What is known and is no secret is kept in
+  ``~/.datalayer/channels/<platform>-<agent>.json``, a file only you read: a
+  second run continues at the first step not done, ``--restart`` forgets it.
+  It ends on a check of the installation and on what to try. Not in a
+  terminal it asks nothing, prints its steps and exits 2. The verbs below are
+  its parts, for a script or for a change;
 - ``ls``: each installation — its workspace, server or number, its app, its
   state, its delivery, when it was connected, where each agent answers, and
   any agent it still names that was taken down;
@@ -25,8 +37,8 @@ its direct messages):
   person does in their console;
 - ``install AGENT --own-app ID [--channel ID | --anywhere]`` (``--group`` on
   WhatsApp): ship an agent (a deployment uid) through that app. Without
-  ``--own-app`` it is refused before anything is asked, with the two commands
-  to run. The app's secrets are read from the environment (Slack:
+  ``--own-app`` it is refused before anything is asked, with ``setup`` and
+  the two commands to run. The app's secrets are read from the environment (Slack:
   ``SLACK_SIGNING_SECRET``, ``SLACK_BOT_TOKEN``; Discord:
   ``DISCORD_BOT_TOKEN``; WhatsApp: ``META_APP_SECRET``, ``WHATSAPP_TOKEN``,
   ``WHATSAPP_PIN``, ``WHATSAPP_VERIFY_TOKEN``), else asked without echo: never a flag, so never in your
@@ -82,6 +94,7 @@ from typing import (
 from urllib.parse import urlencode
 
 import typer
+from typer.core import TyperGroup
 
 if TYPE_CHECKING:
     from rich.text import Text
@@ -220,10 +233,16 @@ class Kind:
     own_app: str
     where: str
     install_with: str
+    #: What became of an installation made through an app Datalayer shared.
+    before_said: str = ""
 
     @property
     def command(self) -> str:
         return f"agent channels {self.name}"
+
+    def setup_said(self, agent: str = "<deployment-uid>") -> str:
+        """The one command that puts an agent there, step by step."""
+        return f"`{self.command} setup {agent}`"
 
     def two_commands(self, agent: str = "AGENT") -> str:
         """The two commands that install an agent: the app a person brings, then its install."""
@@ -268,6 +287,10 @@ DISCORD = Kind(
     own_app="Discord application",
     where="in Discord",
     install_with="--public-key <public-key> --channel <channel-id>",
+    before_said=(
+        "An agent installed before, through an application Datalayer shared,"
+        " is installed again through yours."
+    ),
 )
 WHATSAPP = Kind(
     name="whatsapp",
@@ -282,8 +305,65 @@ WHATSAPP = Kind(
     own_app="Meta app",
     where="on WhatsApp",
     install_with="--support <how to reach you> --privacy https://…",
+    before_said=(
+        "A number connected before, through an app Datalayer shared,"
+        " is installed again through yours."
+    ),
 )
 KINDS: Dict[str, Kind] = {one.name: one for one in (SLACK, DISCORD, WHATSAPP)}
+
+
+# --- what each console teaches: said once, by `setup`, `app create` and `install` alike ---
+
+#: How a person links their Datalayer account in Slack.
+SLACK_FIRST_MENTION = (
+    "the first mention posts a link that connects your Datalayer account:"
+    " it works once, for ten minutes"
+)
+#: How a Discord channel's id is copied.
+DISCORD_CHANNEL_ID_SAID = (
+    "in Discord, turn on Developer Mode (User Settings, Advanced), then"
+    " right-click the channel and choose Copy Channel ID"
+)
+#: The number a Meta app answers on, and what Meta checks of it.
+WHATSAPP_NUMBER_SAID = (
+    "Add your business's number: in the app's WhatsApp setup, with its"
+    " display name and the code Meta sends to it, and add a payment method to"
+    " the WhatsApp account. Wait for Meta to verify the display name: the"
+    " install refuses a number whose name Meta has not verified."
+)
+#: The shape of a webhook verify token, as WHATSAPP_VERIFY_TOKEN checks it.
+VERIFY_TOKEN_SHAPE = "8 to 256 printable characters, with no space"
+
+
+def slack_request_url_said(app_id: str, url: str = "") -> str:
+    """The step that verifies a Slack app's Request URL, on Event Subscriptions."""
+    url = url or f"{_slack_url()}/slack/apps/{app_id}/events"
+    return (
+        f"Verify its Request URL: open {SLACK_APPS}/{app_id}/event-subscriptions ;"
+        f" the Request URL is {url} (paste it there if it is not) and Slack says"
+        " Verified. If Slack says the URL did not respond, press Retry. Then"
+        " Save Changes."
+    )
+
+
+def discord_create_said(name: str) -> str:
+    """The step that creates a Discord application, which a person does."""
+    return (
+        f"Create the Discord application: open {DISCORD_APPS} , choose New"
+        f' Application and name it {name} (Discord may ask "Are you human?").'
+    )
+
+
+def discord_private_said(app_id: str) -> str:
+    """The step that makes a Discord application private, in the order Discord takes."""
+    page = f"{DISCORD_APPS}/{app_id}"
+    return (
+        f"Make it private: open {page}/installation , set Install Link to"
+        f" None and save; then open {page}/bot , turn Public Bot off and save."
+        " In that order: Discord refuses the second before the first"
+        ' ("Private application cannot have a default authorization link").'
+    )
 
 
 # --- what an installation says (pure) -------------------------------------------------
@@ -760,9 +840,17 @@ app = typer.Typer(
 )
 
 
+class _SetupFirst(TyperGroup):
+    """A channel's commands as `--help` lists them: `setup`, the easy way, first."""
+
+    def list_commands(self, ctx: Any) -> List[str]:
+        return sorted(super().list_commands(ctx), key=lambda name: name != "setup")
+
+
 def _group(kind: Kind, help_text: str) -> typer.Typer:
     group = typer.Typer(
         name=kind.name,
+        cls=_SetupFirst,
         help=help_text,
         no_args_is_help=True,
         pretty_exceptions_show_locals=False,
@@ -850,28 +938,107 @@ def _named(
     )
 
 
+def _interactive() -> bool:
+    """Whether a person is at the keyboard: a question is asked of a terminal alone."""
+    return sys.stdin.isatty()
+
+
+def _hidden(prompt: str) -> str:
+    """One value asked without echo: every secret a person types comes through here."""
+    return str(typer.prompt(prompt, hide_input=True)).strip()
+
+
 def _secret(
-    env: str, label: str, pattern: "re.Pattern[str]", platform: str = "Slack"
+    env: str,
+    label: str,
+    pattern: "re.Pattern[str]",
+    platform: str = "Slack",
+    *,
+    again: bool = False,
+    prompt: str = "",
 ) -> str:
-    """A secret from the environment, else asked without echo; never a flag."""
+    """A secret from the environment, else asked without echo; never a flag.
+    With ``again``, one typed with the wrong shape is asked again.
+    """
     value = (os.environ.get(env) or "").strip()
-    if not value:
-        if not sys.stdin.isatty():
-            raise ChannelsRefused(
-                f"Set {env} in the environment: the {label} is never a flag."
-            )
-        value = typer.prompt(f"The app's {label}", hide_input=True).strip()
-    if not pattern.match(value):
-        raise ChannelsRefused(f"That is not a {platform} {label}.")
-    return value
+    typed = not value
+    while True:
+        if typed:
+            if not _interactive():
+                raise ChannelsRefused(
+                    f"Set {env} in the environment: the {label} is never a flag."
+                )
+            value = _hidden(prompt or f"The app's {label}")
+        if pattern.match(value):
+            return value
+        if not (typed and again):
+            raise ChannelsRefused(f"That is not a {platform} {label}.")
+        typer.echo(f"    That is not a {platform} {label}: asked again.")
 
 
 def _place(kind: Kind, value: str, option: str) -> str:
-    """A place's id as given, checked: a channel's, or a WhatsApp group's."""
+    """A place's id as given, checked: a channel's, or a WhatsApp group's.
+    With no option named, it is an answer somebody typed.
+    """
     value = value.strip()
     if value and not kind.place_id.match(value):
-        raise ChannelsRefused(f"{option} is {kind.place_hint}, not {value!r}.")
+        raise ChannelsRefused(
+            f"{option} is {kind.place_hint}, not {value!r}."
+            if option
+            else f"{value!r} is not {kind.place_hint}."
+        )
     return value
+
+
+#: What the id of an app a person brings looks like, and how it is said.
+_APP_IDS: Dict[str, Tuple["re.Pattern[str]", str]] = {
+    "slack": (SLACK_APP_ID, "your Slack app's id (A…)"),
+    "discord": (SNOWFLAKE, "your Discord application's id (digits)"),
+    "whatsapp": (META_ID, "a Meta id (digits)"),
+}
+
+
+def _app_id(kind: Kind, value: str, option: str = "--own-app") -> str:
+    """The id of the app a person brings, checked by its shape before any call."""
+    value = value.strip()
+    pattern, said = _APP_IDS[kind.name]
+    if not pattern.match(value):
+        raise ChannelsRefused(
+            f"{option} is {said}, not {value!r}."
+            if option
+            else f"{value!r} is not {said}."
+        )
+    return value
+
+
+def _public_key(value: str, option: str = "--public-key") -> str:
+    """A Discord application's Public Key, as Datalayer's Discord service takes it."""
+    value = value.strip().lower()
+    if not DISCORD_PUBLIC_KEY.match(value):
+        raise ChannelsRefused(
+            f"{option or 'That'} is{'' if option else ' not'} your application's"
+            " Public Key (64 hex characters, General Information)."
+        )
+    return value
+
+
+def _privacy(value: str, option: str = "--privacy") -> str:
+    """A privacy policy's address, which Meta requires of a WhatsApp number."""
+    value = value.strip()
+    if not value.startswith("https://"):
+        raise ChannelsRefused(
+            f"{option or 'That'} is{'' if option else ' not'} your privacy policy's"
+            " https:// address."
+        )
+    return value
+
+
+def _pin() -> str:
+    """A WhatsApp number's two-step PIN, from the environment when it has one."""
+    pin = (os.environ.get(WHATSAPP_PIN_ENV) or "").strip()
+    if pin and not WHATSAPP_PIN.match(pin):
+        raise ChannelsRefused(f"{WHATSAPP_PIN_ENV} is the number's six-digit PIN.")
+    return pin
 
 
 def _agent(
@@ -880,8 +1047,13 @@ def _agent(
     """Your deployments, and the name of the one shipped: refused when it is not yours."""
     names = datalayer.deployments()
     if agent not in names:
+        yours = ", ".join(
+            f"{uid} ({one.get('slug') or one.get('agentspec_name') or 'unnamed'})"
+            for uid, one in names.items()
+        )
         raise ChannelsRefused(
-            f"{agent} is not one of your deployments: `{kind.command} ls` names them."
+            f"{agent} is not one of your deployments, which are named by their uid: "
+            f"{yours or 'you have none (`agent specs deploy` makes one)'}."
         )
     return names, str(names[agent].get("agentspec_name") or agent)
 
@@ -918,7 +1090,9 @@ def _own_app(kind: Kind, own_app: str, agent: str) -> str:
     if not own_app:
         raise ChannelsRefused(
             f"Installing an agent {kind.where} takes a {kind.own_app} of your own:"
-            f" run {kind.two_commands(agent)}."
+            f" {kind.setup_said(agent)} does it step by step; or run"
+            f" {kind.two_commands(agent)}."
+            + (f" {kind.before_said}" if kind.before_said else "")
         )
     return own_app
 
@@ -989,7 +1163,10 @@ def _host_verbs(kind: Kind, group: typer.Typer) -> None:
             installation_shown(host, names, kind) for host in hosts if host not in live
         ]
         if not hosts:
-            drawn.append(f"No {kind.label} installation: run {kind.two_commands()}.")
+            drawn.append(
+                f"No {kind.label} installation: {kind.setup_said()} sets one up step"
+                f" by step; or run {kind.two_commands()}."
+            )
         if ended and not agent:
             drawn.append(
                 Text(
@@ -1430,17 +1607,27 @@ def _apps_home(kind: Kind = SLACK) -> Path:
     return Path.home() / ".datalayer" / kind.name
 
 
-def _keep_file(kind: Kind, app_id: str, record: Mapping[str, Any]) -> Path:
-    """Keep what is known of an app you bring in a file only its owner reads."""
-    home = _apps_home(kind)
+def _keep(path: Path, record: Mapping[str, Any]) -> Path:
+    """Write a record in a file only its owner reads, in a folder only they open."""
+    home = path.parent
     home.mkdir(mode=0o700, parents=True, exist_ok=True)
     home.chmod(0o700)
-    path = home / f"{app_id}.json"
-    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(descriptor, "w") as file:
-        json.dump(dict(record), file, indent=2)
+    written = json.dumps(dict(record), indent=2)
+    beside = path.with_name(f".{path.name}.{os.getpid()}")
+    descriptor = os.open(beside, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        with os.fdopen(descriptor, "w") as file:
+            file.write(written)
+        os.replace(beside, path)
+    finally:
+        beside.unlink(missing_ok=True)
     path.chmod(0o600)
     return path
+
+
+def _keep_file(kind: Kind, app_id: str, record: Mapping[str, Any]) -> Path:
+    """Keep what is known of an app you bring in a file only its owner reads."""
+    return _keep(_apps_home(kind) / f"{app_id}.json", record)
 
 
 def _kept_app(app_id: str) -> Dict[str, Any]:
@@ -1473,7 +1660,7 @@ def _keep_app(app_id: str, name: str, credentials: Mapping[str, Any]) -> Path:
     )
 
 
-def _own_signing(app_id: str) -> str:
+def _own_signing(app_id: str, *, again: bool = False, prompt: str = "") -> str:
     """The signing secret of an app you bring: the environment's, else the one
     `app create` kept, else asked without echo.
     """
@@ -1484,12 +1671,20 @@ def _own_signing(app_id: str) -> str:
                 f"{_apps_home() / f'{app_id}.json'} holds no Slack signing secret."
             )
         return kept
-    return _secret(SIGNING_SECRET_ENV, "signing secret", SIGNING_SECRET)
+    return _secret(
+        SIGNING_SECRET_ENV,
+        "signing secret",
+        SIGNING_SECRET,
+        again=again,
+        prompt=prompt,
+    )
 
 
-def _configuring() -> Slack:
-    """Slack, with the configuration token of the environment: never a flag, never said."""
-    token = (os.environ.get(CONFIG_TOKEN_ENV) or "").strip()
+def _configuring(token: str = "") -> Slack:  # nosec B107
+    """Slack, with a configuration token: the one given (asked without echo),
+    else the environment's; never a flag, never said.
+    """
+    token = token or (os.environ.get(CONFIG_TOKEN_ENV) or "").strip()
     if not token:
         raise ChannelsRefused(
             f"Set {CONFIG_TOKEN_ENV}, a configuration token made at {SLACK_APPS}"
@@ -1570,7 +1765,102 @@ def _by_hand(kind: Kind, name: str, why: str, steps: Sequence[str]) -> None:
             ),
             "",
             steps_shown(steps),
+            "",
+            _easy_way(kind),
         ]
+    )
+
+
+def _easy_way(kind: Kind, flags: str = "") -> "Text":
+    """The line that names `setup`: the same steps, asked and done one at a time."""
+    from rich.text import Text
+
+    return Text.assemble(
+        ("The easy way, step by step: ", "dim"),
+        (f"{kind.command} setup <deployment-uid>{flags}", "green"),
+    )
+
+
+class EventsNotSet(ChannelsRefused):
+    """A Slack app was created, but not given its events: its id is known."""
+
+    def __init__(self, said: str, app_id: str) -> None:
+        super().__init__(said)
+        self.app_id = app_id
+
+
+def _slack_app_created(
+    slack_api: Slack, name: str, whole: Mapping[str, Any], said: str
+) -> Tuple[str, Path]:
+    """Create a Slack app from its manifest, in three requests: the manifest is
+    checked, the app is created, then it is given its events under its own
+    Request URL. Its id, and the file its secrets are kept in. What
+    `app create` and `setup` both run.
+    """
+    staged = manifest_of(whole)
+    home = _apps_home()
+    for kept in sorted(home.glob("A*.json")) if home.is_dir() else []:
+        if _kept_app(kept.stem).get("name") == name:
+            raise ChannelsRefused(
+                f"An app named {name} was created here already ({kept.stem}):"
+                f" `agent channels slack app delete {kept.stem}` deletes it, or say another --name."
+            )
+    _configure(
+        slack_api,
+        "apps.manifest.validate",
+        manifest=json.dumps(manifest_of(whole, "A0000000000")),
+    )
+    made = _configure(slack_api, "apps.manifest.create", manifest=json.dumps(staged))
+    app_id = str(made.get("app_id") or "")
+    credentials = made.get("credentials") or {}
+    if not SLACK_APP_ID.match(app_id) or not credentials.get("signing_secret"):
+        raise ChannelsRefused(
+            "Slack answered no app id or no signing secret: look for the app at"
+            f" {SLACK_APPS} before running this again."
+        )
+    path = _keep_app(app_id, name, credentials)
+    if staged != whole:
+        try:
+            _configure(
+                slack_api,
+                "apps.manifest.update",
+                app_id=app_id,
+                manifest=json.dumps(manifest_of(whole, app_id)),
+            )
+        except ChannelsRefused as refused:
+            raise EventsNotSet(
+                f"The app {app_id} was created and its secrets are kept in {path},"
+                f" but its events were not set ({str(refused).rstrip('.')}):"
+                f" paste what `agent channels slack app manifest {said} --app {app_id}`"
+                f" prints at {SLACK_APPS}/{app_id}/app-manifest.",
+                app_id,
+            ) from None
+    return app_id, path
+
+
+def _slack_shipped(
+    datalayer: Datalayer,
+    *,
+    label: str,
+    agent: str,
+    own_app: str,
+    channel: str,
+    signing: str,
+    bot: str,
+) -> Dict[str, Any]:
+    """Ship an agent through a Slack app you bring: its pending installation at
+    ai-agents, then the app handed to Datalayer's Slack service. What `install`
+    and `setup` both run.
+    """
+    made = _register_own(datalayer, SLACK, own_app, label, agent, channel)
+    return connect_own_app(
+        _slack_url(),
+        {
+            "bind_code": made["bind_code"],
+            "app_id": own_app,
+            "signing_secret": signing,
+            "bot_token": bot,
+        },
     )
 
 
@@ -1627,9 +1917,8 @@ def _left_to_you(app_id: str, name: str, *, signing: bool = False) -> List[str]:
         f"Install it in your workspace: open {page}/install-on-team and choose Allow.",
         secrets,
         f"Ship an agent through it: `{SLACK.command} install <deployment-uid> --own-app {app_id} {SLACK.install_with}`",
-        f"Verify its Request URL: open {page}/app-manifest and choose to verify the"
-        " URL (Slack verifies a URL set by a manifest only when asked, and Datalayer"
-        " answers once the agent is shipped, the step before).",
+        f"{slack_request_url_said(app_id)} Datalayer answers Slack once the agent is"
+        " shipped, the step before.",
         f"Invite it to the channel, in Slack: `/invite @{name}`",
     ]
 
@@ -1745,48 +2034,11 @@ def app_create_command(
                     ),
                     "",
                     by_hand,
+                    _easy_way(SLACK),
                 ]
             )
             raise ChannelsRefused(f"{CONFIG_TOKEN_ENV} is not set: no app was created.")
-        slack_api = _configuring()
-        home = _apps_home()
-        for kept in sorted(home.glob("A*.json")) if home.is_dir() else []:
-            if _kept_app(kept.stem).get("name") == name:
-                raise ChannelsRefused(
-                    f"An app named {name} was created here already ({kept.stem}):"
-                    f" `agent channels slack app delete {kept.stem}` deletes it, or say another --name."
-                )
-        _configure(
-            slack_api,
-            "apps.manifest.validate",
-            manifest=json.dumps(manifest_of(whole, "A0000000000")),
-        )
-        made = _configure(
-            slack_api, "apps.manifest.create", manifest=json.dumps(staged)
-        )
-        app_id = str(made.get("app_id") or "")
-        credentials = made.get("credentials") or {}
-        if not SLACK_APP_ID.match(app_id) or not credentials.get("signing_secret"):
-            raise ChannelsRefused(
-                "Slack answered no app id or no signing secret: look for the app at"
-                f" {SLACK_APPS} before running this again."
-            )
-        path = _keep_app(app_id, name, credentials)
-        if staged != whole:
-            try:
-                _configure(
-                    slack_api,
-                    "apps.manifest.update",
-                    app_id=app_id,
-                    manifest=json.dumps(manifest_of(whole, app_id)),
-                )
-            except ChannelsRefused as refused:
-                raise ChannelsRefused(
-                    f"The app {app_id} was created and its secrets are kept in {path},"
-                    f" but its events were not set ({str(refused).rstrip('.')}):"
-                    f" paste what `agent channels slack app manifest {said} --app {app_id}`"
-                    f" prints at {SLACK_APPS}/{app_id}/app-manifest."
-                ) from None
+        app_id, path = _slack_app_created(_configuring(), name, whole, said)
         from rich.text import Text
 
         _show(
@@ -1810,6 +2062,8 @@ def app_create_command(
                 ),
                 "",
                 steps_shown(_left_to_you(app_id, name)),
+                "",
+                _easy_way(SLACK, f" --own-app {app_id}"),
             ]
         )
     except ChannelsRefused as refused:
@@ -1910,26 +2164,21 @@ def install_command(
     printed.
     """
     try:
-        own_app = _own_app(SLACK, own_app, agent)
-        if not SLACK_APP_ID.match(own_app):
-            raise ChannelsRefused(
-                f"--own-app is your Slack app's id (A…), not {own_app!r}."
-            )
+        own_app = _app_id(SLACK, _own_app(SLACK, own_app, agent))
         channel = _place(SLACK, channel, "--channel")
         _where(SLACK, channel, anywhere)
         datalayer = _datalayer()
         _, label = _agent(datalayer, SLACK, agent)
         signing = _own_signing(own_app)
         bot = _secret(BOT_TOKEN_ENV, "bot token", BOT_TOKEN)
-        made = _register_own(datalayer, SLACK, own_app, label, agent, channel)
-        connected = connect_own_app(
-            _slack_url(),
-            {
-                "bind_code": made["bind_code"],
-                "app_id": own_app,
-                "signing_secret": signing,
-                "bot_token": bot,
-            },
+        connected = _slack_shipped(
+            datalayer,
+            label=label,
+            agent=agent,
+            own_app=own_app,
+            channel=channel,
+            signing=signing,
+            bot=bot,
         )
     except ChannelsRefused as refused:
         _refused(refused)
@@ -1945,10 +2194,10 @@ def install_command(
             ("bot events", ", ".join(connected.get("bot_events") or []), ""),
         ],
         [
-            f"Verify its Request URL: open {SLACK_APPS}/{own_app}/app-manifest and choose to"
-            " verify the URL (the request URL above is the one in its Event Subscriptions and"
-            " Interactivity).",
+            slack_request_url_said(own_app, str(connected.get("request_url") or "")),
             f"Invite it to {'the channel' if channel else 'a channel'}, in Slack: `/invite @{name}`",
+            f"Link your Datalayer account, in Slack: mention `@{name}` in that channel"
+            f" ({SLACK_FIRST_MENTION}).",
             f"Ask it, in that channel: `@{name} what can you do?`",
         ],
     )
@@ -2074,15 +2323,47 @@ def discord_app_create_command(
         name,
         "Discord lets no program create an application",
         [
-            f"Create the application: open {DISCORD_APPS} , choose New Application and name it {name}.",
+            discord_create_said(name),
             "Copy its Application ID and its Public Key: both are on its General Information page (neither is a secret).",
-            "Make its bot token: on its Bot page choose Reset Token and turn Public Bot off, then give"
+            discord_private_said("<app-id>"),
+            f"Make its bot token: open {DISCORD_APPS}/<app-id>/bot , choose Reset Token, then give"
             f" the token without echo with `read -rs {DISCORD_BOT_TOKEN_ENV} && export {DISCORD_BOT_TOKEN_ENV}`",
             f"Add its bot to your server: open {_discord_add_url('<app-id>')} , choose the server and Authorize.",
+            f"Copy the channel's id: {DISCORD_CHANNEL_ID_SAID}.",
             f"Ship an agent through it: `{DISCORD.command} install <deployment-uid> --own-app <app-id> {DISCORD.install_with}`",
             "Set its Interactions Endpoint URL: paste the address the step before printed on the"
             " General Information page and save (Discord verifies it at once).",
         ],
+    )
+
+
+def _discord_shipped(
+    datalayer: Datalayer,
+    *,
+    label: str,
+    agent: str,
+    own_app: str,
+    public_key: str,
+    channel: str,
+    token: str,
+    server: str = "",
+) -> Dict[str, Any]:
+    """Ship an agent through a Discord application you bring: its pending
+    installation at ai-agents, then the application handed to Datalayer's
+    Discord service. What `install` and `setup` both run.
+    """
+    made = _register_own(datalayer, DISCORD, own_app, label, agent, channel)
+    return _service(
+        DISCORD,
+        _discord_url(),
+        "/discord/apps/install",
+        {
+            "bind_code": made["bind_code"],
+            "application_id": own_app,
+            "public_key": public_key,
+            "bot_token": token,
+            **({"guild_id": server} if server else {}),
+        },
     )
 
 
@@ -2126,7 +2407,8 @@ def discord_install_command(
     says each step). `--own-app ID --public-key KEY` name it; without
     `--own-app` nothing is asked and the two commands to run are said. The
     agent answers in the one channel `--channel ID` names, else in any channel
-    of the server.
+    of the server. An agent installed before, through an application Datalayer
+    shared, is installed again through yours.
 
     Add the application's bot to your server with the link printed. Its bot
     token is read from DISCORD_BOT_TOKEN, else asked without echo, and sent to
@@ -2134,15 +2416,8 @@ def discord_install_command(
     Endpoint URL of the application is printed.
     """
     try:
-        own_app = _own_app(DISCORD, own_app, agent)
-        if not SNOWFLAKE.match(own_app):
-            raise ChannelsRefused(
-                f"--own-app is your Discord application's id (digits), not {own_app!r}."
-            )
-        if not DISCORD_PUBLIC_KEY.match(public_key.strip()):
-            raise ChannelsRefused(
-                "--public-key is your application's Public Key (64 hex characters, General Information)."
-            )
+        own_app = _app_id(DISCORD, _own_app(DISCORD, own_app, agent))
+        public_key = _public_key(public_key)
         if server and not SNOWFLAKE.match(server.strip()):
             raise ChannelsRefused(
                 f"--server is the server's id (digits), not {server!r}."
@@ -2158,18 +2433,15 @@ def discord_install_command(
             f"Your bot must be in your server first: {_discord_add_url(own_app)}",
             err=True,
         )
-        made = _register_own(datalayer, DISCORD, own_app, label, agent, channel)
-        connected = _service(
-            DISCORD,
-            _discord_url(),
-            "/discord/apps/install",
-            {
-                "bind_code": made["bind_code"],
-                "application_id": own_app,
-                "public_key": public_key.strip().lower(),
-                "bot_token": token,
-                **({"guild_id": server.strip()} if server else {}),
-            },
+        connected = _discord_shipped(
+            datalayer,
+            label=label,
+            agent=agent,
+            own_app=own_app,
+            public_key=public_key,
+            channel=channel,
+            token=token,
+            server=server.strip(),
         )
     except ChannelsRefused as refused:
         _refused(refused)
@@ -2287,8 +2559,7 @@ def whatsapp_app_create_command(
         [
             f"Create the app: open {META_APPS}/creation/ , under your business portfolio,"
             f" name it {name}, and add the WhatsApp product to it.",
-            "Add your business's number: in the app's WhatsApp setup, with its display name and"
-            " the code Meta sends to it, and add a payment method to the WhatsApp account.",
+            WHATSAPP_NUMBER_SAID,
             f"Make a system user's token: open {META_BUSINESS} and, under System users, add a"
             " system user with full control of the app and of the WhatsApp account, then choose"
             " Generate new token with whatsapp_business_messaging, whatsapp_business_management"
@@ -2296,7 +2567,7 @@ def whatsapp_app_create_command(
             f" `read -rs {WHATSAPP_TOKEN_ENV} && export {WHATSAPP_TOKEN_ENV}`",
             "Give the app's secret: copy the App ID and the App secret from the app's basic settings,"
             f" then give the secret without echo with `read -rs {META_APP_SECRET_ENV} && export {META_APP_SECRET_ENV}`",
-            "Choose a webhook verify token, if you want your own: 8 to 256 characters with no space, given"
+            f"Choose a webhook verify token, if you want your own: {VERIFY_TOKEN_SHAPE}, given"
             f" without echo with `read -rs {WHATSAPP_VERIFY_TOKEN_ENV} && export {WHATSAPP_VERIFY_TOKEN_ENV}`"
             " (with none, the next step makes one and keeps it in a file only you read)",
             f"Ship an agent through it: `{WHATSAPP.command} install <deployment-uid> --own-app <app-id> {WHATSAPP.install_with}`",
@@ -2316,7 +2587,7 @@ def _verify_token(app_id: str) -> Tuple[str, Optional[Path]]:
     if given:
         if not WHATSAPP_VERIFY_TOKEN.match(given):
             raise ChannelsRefused(
-                f"{WHATSAPP_VERIFY_TOKEN_ENV} is 8 to 256 printable characters, with no space."
+                f"{WHATSAPP_VERIFY_TOKEN_ENV} is {VERIFY_TOKEN_SHAPE}."
             )
         return given, None
     path = _apps_home(WHATSAPP) / f"{app_id}.json"
@@ -2334,6 +2605,46 @@ def _verify_token(app_id: str) -> Tuple[str, Optional[Path]]:
             "app_id": app_id,
             "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "verify_token": made,
+        },
+    )
+
+
+def _whatsapp_shipped(
+    datalayer: Datalayer,
+    *,
+    label: str,
+    agent: str,
+    own_app: str,
+    group: str,
+    secret: str,
+    token: str,
+    pin: str,
+    verify: str,
+    support: str,
+    privacy: str,
+    phone_number_id: str = "",
+    waba_id: str = "",
+) -> Dict[str, Any]:
+    """Ship an agent through a Meta app you bring: its pending installation at
+    ai-agents, then the app handed to Datalayer's WhatsApp service. What
+    `install` and `setup` both run.
+    """
+    made = _register_own(datalayer, WHATSAPP, own_app, label, agent, group)
+    return _service(
+        WHATSAPP,
+        _whatsapp_url(),
+        "/whatsapp/install",
+        {
+            "bind_code": made["bind_code"],
+            "verify_token": verify,
+            "app_id": own_app,
+            "app_secret": secret,
+            "token": token,
+            **({"phone_number_id": phone_number_id} if phone_number_id else {}),
+            **({"waba_id": waba_id} if waba_id else {}),
+            **({"pin": pin} if pin else {}),
+            "support": support,
+            "privacy": privacy,
         },
     )
 
@@ -2387,7 +2698,8 @@ def whatsapp_install_command(
     WHATSAPP_VERIFY_TOKEN; with none, one is made and kept in a file only you
     read (~/.datalayer/whatsapp/<app id>.json), never printed. The agent
     answers in the number's 1:1 chats, and in any group of the number, or only
-    in the group `--group` names.
+    in the group `--group` names. A number connected before, through an app
+    Datalayer shared, is installed again through yours.
 
     Once connected, the callback URL and the webhook fields are printed: you
     save them, with the verify token, in the app's dashboard at Meta.
@@ -2406,41 +2718,33 @@ def whatsapp_install_command(
             raise ChannelsRefused(
                 "Say --support: how a person reaches a human of yours (an address, a number)."
             )
-        if not privacy.strip().startswith("https://"):
-            raise ChannelsRefused(
-                "--privacy is your privacy policy's https:// address."
-            )
+        privacy = _privacy(privacy)
         datalayer = _datalayer()
         _, label = _agent(datalayer, WHATSAPP, agent)
         secret = _secret(META_APP_SECRET_ENV, "app secret", META_APP_SECRET, "Meta")
         token = _secret(WHATSAPP_TOKEN_ENV, "system user token", WHATSAPP_TOKEN, "Meta")
-        pin = (os.environ.get(WHATSAPP_PIN_ENV) or "").strip()
-        if pin and not WHATSAPP_PIN.match(pin):
-            raise ChannelsRefused(f"{WHATSAPP_PIN_ENV} is the number's six-digit PIN.")
+        pin = _pin()
         verify, kept = _verify_token(app_id)
-        made = _register_own(datalayer, WHATSAPP, app_id, label, agent, group)
-        body = {
-            "bind_code": made["bind_code"],
-            "verify_token": verify,
-            "app_id": app_id,
-            "app_secret": secret,
-            "token": token,
-            **({"phone_number_id": phone_number_id.strip()} if phone_number_id else {}),
-            **({"waba_id": waba_id.strip()} if waba_id else {}),
-            **({"pin": pin} if pin else {}),
-            "support": support.strip(),
-            "privacy": privacy.strip(),
-        }
-        connected = _service(WHATSAPP, _whatsapp_url(), "/whatsapp/install", body)
+        connected = _whatsapp_shipped(
+            datalayer,
+            label=label,
+            agent=agent,
+            own_app=app_id,
+            group=group,
+            secret=secret,
+            token=token,
+            pin=pin,
+            verify=verify,
+            support=support.strip(),
+            privacy=privacy,
+            phone_number_id=phone_number_id.strip(),
+            waba_id=waba_id.strip(),
+        )
     except ChannelsRefused as refused:
         _refused(refused)
         return
     number = str(connected.get("name") or "your number")
-    token_said = (
-        f"kept in {kept} (only you read it; it is not printed)"
-        if kept
-        else f"the one you gave in {WHATSAPP_VERIFY_TOKEN_ENV}"
-    )
+    token_said = _verify_said(kept)
     _connected(
         label,
         app_id,
@@ -2511,6 +2815,1027 @@ def whatsapp_post_command(
             "Write `link` there first if your Datalayer account is not linked yet;"
             " `agent sessions ls --cloud` then lists the session your message opened.",
         ]
+    )
+
+
+# --- setup: one agent on one channel, step by step ------------------------------------------
+
+#: A deployment uid, as it names the file a setup is kept in.
+SETUP_AGENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
+#: What a setup keeps between two runs: what is known and is no secret.
+SETUP_KEPT = (
+    "channel",
+    "agent",
+    "agent_name",
+    "name",
+    "app_id",
+    "brought",
+    "public_key",
+    "place",
+    "support",
+    "privacy",
+    "phone_number_id",
+    "waba_id",
+    "home",
+    "url",
+    "fields",
+    "verify_at",
+    "done",
+)
+#: The secrets each platform's setup reads from the environment, else asks.
+SETUP_SECRETS: Dict[str, Tuple[Tuple[str, str, "re.Pattern[str]", str], ...]] = {
+    "slack": (
+        (CONFIG_TOKEN_ENV, "configuration token", CONFIG_TOKEN, "Slack"),
+        (SIGNING_SECRET_ENV, "signing secret", SIGNING_SECRET, "Slack"),
+        (BOT_TOKEN_ENV, "bot token", BOT_TOKEN, "Slack"),
+    ),
+    "discord": ((DISCORD_BOT_TOKEN_ENV, "bot token", DISCORD_BOT_TOKEN, "Discord"),),
+    "whatsapp": (
+        (WHATSAPP_TOKEN_ENV, "system user token", WHATSAPP_TOKEN, "Meta"),
+        (META_APP_SECRET_ENV, "app secret", META_APP_SECRET, "Meta"),
+        (WHATSAPP_PIN_ENV, "number's six-digit PIN", WHATSAPP_PIN, "WhatsApp"),
+        (
+            WHATSAPP_VERIFY_TOKEN_ENV,
+            f"webhook verify token ({VERIFY_TOKEN_SHAPE})",
+            WHATSAPP_VERIFY_TOKEN,
+            "Meta",
+        ),
+    ),
+}
+
+
+def _typed(prompt: str) -> str:
+    """One value asked with echo: an id, an address, never a secret."""
+    return str(typer.prompt(f"    {prompt}")).strip()
+
+
+def _entered() -> None:
+    """Wait for the person to do, in the provider's console, what the step says."""
+    typer.prompt("    Press Enter once it is done", default="", show_default=False)
+
+
+def _asked(prompt: str, check: Callable[[str], str]) -> str:
+    """An answer of the right shape: a wrong one is said in a sentence and asked again."""
+    while True:
+        try:
+            return check(_typed(prompt))
+        except ChannelsRefused as refused:
+            typer.echo(f"    {refused}")
+
+
+def _said(value: str, what: str) -> str:
+    """A typed answer that says something: an empty one is asked again."""
+    if not value.strip():
+        raise ChannelsRefused(f"{what} is needed: nothing was typed.")
+    return value.strip()
+
+
+def _given_by(env: str) -> str:
+    """How a secret came, said without it."""
+    return (
+        f"read from {env}"
+        if (os.environ.get(env) or "").strip()
+        else "typed: it is held for this run alone and kept nowhere"
+    )
+
+
+@dataclass
+class _Step:
+    """One step of a setup: what it says, and what it does."""
+
+    #: Its name in the file the setup is kept in.
+    key: str
+    #: What it says, as `steps_shown` draws it: its title, then what to do.
+    said: Callable[[], str]
+    #: What it does or asks, and the sentence of what it did; with none, it
+    #: waits for the person to do what it says.
+    run: Optional[Callable[[], str]] = None
+    #: Whether what it learns is kept: a secret is not, so its step is done
+    #: again by the run that installs.
+    kept: bool = True
+    #: The check: made by every run.
+    every_run: bool = False
+
+
+class _Setup:
+    """One run of `setup`: what is known of an agent's way to a channel. What
+    is no secret is kept in a file only its owner reads, so the next run
+    continues; a secret is held here, for this run alone.
+    """
+
+    def __init__(self, kind: Kind, agent: str) -> None:
+        self.kind, self.agent = kind, agent
+        self.path = (
+            Path.home() / ".datalayer" / "channels" / f"{kind.name}-{agent}.json"
+        )
+        self.state: Dict[str, Any] = {"channel": kind.name, "agent": agent, "done": []}
+        self.held: Dict[str, str] = {}
+        self.names: Dict[str, Dict[str, Any]] = {}
+        self.again = kind.setup_said(agent)
+        self._platform: Optional[Datalayer] = None
+
+    def load(self) -> None:
+        """What an earlier run kept, when one did."""
+        try:
+            kept = json.loads(self.path.read_text())
+        except OSError:
+            return
+        except ValueError:
+            kept = None
+        if not isinstance(kept, dict) or not isinstance(kept.get("done"), list):
+            raise ChannelsRefused(
+                f"{self.path} is not what a setup keeps: `{self.kind.command} setup"
+                f" {self.agent} --restart` starts over."
+            )
+        self.state.update({key: kept[key] for key in SETUP_KEPT if key in kept})
+
+    def take(self, given: Mapping[str, str], done: Mapping[str, str]) -> None:
+        """What the command line says: refused when it contradicts what the
+        setup was begun with; what it answers is a step done.
+        """
+        for key, value in given.items():
+            if not value:
+                continue
+            begun = self.state.get(key)
+            settled = (
+                key == "app_id"
+                or "install" in self.state["done"]
+                or (key == "name" and "app" in self.state["done"])
+            )
+            if begun and begun != value and settled:
+                raise ChannelsRefused(
+                    f"This setup was begun with {begun}, not {value}: run"
+                    f" {self.again} without it, or with `--restart` to start over."
+                )
+            self.state[key] = value
+            step = done.get(key)
+            if step and step not in self.state["done"]:
+                self.state["done"].append(step)
+                if key == "app_id":
+                    self.state["brought"] = True
+
+    def known(self, key: str, unknown: str = "") -> str:
+        return str(self.state.get(key) or unknown)
+
+    def keep(self, **known: Any) -> None:
+        self.state.update(known)
+        _keep(self.path, self.state)
+
+    def finish(self, key: str) -> None:
+        if key not in self.state["done"]:
+            self.state["done"].append(key)
+        self.keep()
+
+    def is_done(self, step: _Step) -> bool:
+        if step.every_run:
+            return False
+        if not step.kept:
+            return "install" in self.state["done"]
+        return step.key in self.state["done"]
+
+    def datalayer(self) -> Datalayer:
+        if self._platform is None:
+            self._platform = _datalayer()
+        return self._platform
+
+    def secret(self, index: int, prompt: str) -> str:
+        """One of the platform's secrets: the environment's, else asked without echo."""
+        env, label, pattern, platform = SETUP_SECRETS[self.kind.name][index]
+        return _secret(
+            env, label, pattern, platform, again=True, prompt=f"    {prompt}"
+        )
+
+
+def _verify_said(kept: Optional[Path]) -> str:
+    """Where a webhook's verify token is, said without it."""
+    return (
+        f"kept in {kept} (only you read it; it is not printed)"
+        if kept
+        else f"the one you gave in {WHATSAPP_VERIFY_TOKEN_ENV}"
+    )
+
+
+def _said_at_the_end(setup: _Setup, tries: Sequence[str]) -> str:
+    """The check a setup ends on: the installation, read once as `ls` reads it,
+    is active and answers as the agent; then what to try.
+    """
+    from rich.text import Text
+
+    kind, app_id = setup.kind, setup.known("app_id")
+    mine = [
+        one
+        for one in setup.datalayer().hosts(kind.name)
+        if str(one.get("custom_app_id") or "") == app_id
+        and setup.agent in (one.get("deployments") or [])
+        and one.get("state") != "revoked"
+    ]
+    active = [one for one in mine if one.get("state") == "active"]
+    if not active:
+        raise ChannelsRefused(
+            f"The installation of your app {app_id} is"
+            f" {mine[0].get('state') if mine else 'not listed'}, not active"
+            f" (`{kind.command} ls` lists it)"
+        )
+    host = active[0]
+    if host.get("paused"):
+        raise ChannelsRefused(
+            f"The installation is paused: `{kind.command} resume {host.get('uid')}`"
+            " resumes it"
+        )
+    if setup.agent in set(host.get("missing") or []):
+        raise ChannelsRefused(
+            f"The deployment {setup.agent} is no longer one the installation can run"
+            f" (`{kind.command} ls` says why)"
+        )
+    place = setup.known("place")
+    if kind is not WHATSAPP and place and agent_at(host, place) != setup.agent:
+        raise ChannelsRefused(
+            f"The agent no longer answers in {place}: the channel was given to"
+            f" another agent or turned off (`{kind.command} ls` shows it)"
+        )
+    _show(
+        [
+            "",
+            installation_shown(host, setup.names, kind),
+            "",
+            Text("Try it", style="bold"),
+            "",
+            steps_shown(tries),
+        ]
+    )
+    return ""
+
+
+def _set_up(
+    kind: Kind,
+    agent: str,
+    given: Mapping[str, str],
+    done: Mapping[str, str],
+    restart: bool,
+    steps_of: Callable[[_Setup], List[_Step]],
+) -> None:
+    """Run a setup: each step not done yet, in order, one at a time."""
+    from rich.text import Text
+
+    try:
+        agent = agent.strip()
+        if not SETUP_AGENT.match(agent):
+            raise ChannelsRefused(
+                f"{agent!r} is not a deployment uid (Studio → the agent → Deploy)."
+            )
+        setup = _Setup(kind, agent)
+        interactive = _interactive()
+        try:
+            setup.load()
+        except ChannelsRefused:
+            if not (restart and interactive):
+                raise
+        if restart and interactive:
+            created = setup.known("app_id")
+            if kind is SLACK and created and not setup.state.get("brought"):
+                raise ChannelsRefused(
+                    f"This setup created the Slack app {created} already: run"
+                    f" {setup.again} to continue with it, or delete it first with"
+                    f" `agent channels slack app delete {created}`."
+                )
+            setup.path.unlink(missing_ok=True)
+            setup = _Setup(kind, agent)
+        continuing = bool(setup.state["done"])
+        setup.take(given, done)
+        steps = steps_of(setup)
+        if not interactive:
+            typer.echo(
+                f"✗ `{kind.command} setup` asks its questions in a terminal:"
+                " run it in one. Its steps:",
+                err=True,
+            )
+            _show(["", steps_shown([step.said() for step in steps])])
+            raise typer.Exit(2)
+        for env, label, pattern, platform in SETUP_SECRETS[kind.name]:
+            value = (os.environ.get(env) or "").strip()
+            if value and not pattern.match(value):
+                raise ChannelsRefused(f"{env} is not a {platform} {label}.")
+        if not setup.known("agent_name"):
+            setup.names, label = _agent(setup.datalayer(), kind, agent)
+            setup.state["agent_name"] = label
+        if not setup.known("name"):
+            setup.state["name"] = str(
+                (kind is SLACK and _kept_app(setup.known("app_id")).get("name"))
+                or setup.known("agent_name")
+            )
+        setup.keep()
+    except ChannelsRefused as refused:
+        _refused(refused)
+        return
+
+    def first() -> int:
+        return next(
+            index for index, step in enumerate(steps, 1) if not setup.is_done(step)
+        )
+
+    drawn: List[Any] = [
+        Text.assemble(
+            ("Setting up", "bold"),
+            (f"  {setup.known('agent_name')} {kind.where}, through a", ""),
+            (f" {kind.own_app} of your own", ""),
+            (
+                f"  ({len(steps)} steps; Ctrl-C stops, the same command continues)",
+                "dim",
+            ),
+        )
+    ]
+    named = setup.names.get(agent)
+    if named is not None and not _running(named):
+        drawn.append(
+            Text(
+                f"○ {setup.known('agent_name')} is not running: it answers nobody"
+                " until it runs always-on.",
+                style="yellow",
+            )
+        )
+    if continuing:
+        drawn.append(Text(f"Continuing at step {first()}", style="bold"))
+    _show(drawn)
+    number = 0
+    try:
+        for number, step in enumerate(steps, 1):
+            if setup.is_done(step):
+                continue
+            _show(["", steps_shown([step.said()], start=number)])
+            did = ""
+            if step.run:
+                did = step.run()
+            else:
+                _entered()
+            if step.kept and not step.every_run:
+                setup.finish(step.key)
+            if did:
+                _show([Text(f"    ✓ {did}", style="green")])
+    except ChannelsRefused as refused:
+        typer.echo(
+            f"✗ {str(refused).rstrip('.')}: run {setup.again} again, it continues"
+            f" at step {first()}.",
+            err=True,
+        )
+        raise typer.Exit(1) from None
+    except (typer.Abort, KeyboardInterrupt):
+        typer.echo(
+            f"\nStopped at step {number}: {setup.again} continues at step {first()}.",
+            err=True,
+        )
+        raise typer.Exit(130) from None
+
+
+def _place_step(setup: _Setup, how: str) -> _Step:
+    """The step that asks where the agent answers: a channel's id."""
+    kind = setup.kind
+
+    def ask() -> str:
+        setup.keep(
+            place=_asked(
+                "Channel ID",
+                lambda value: _place(kind, _said(value, "The channel's id"), ""),
+            )
+        )
+        return ""
+
+    return _Step(
+        "place",
+        lambda: (
+            f"Name the {kind.place} it answers in: {setup.known('place')}"
+            if setup.known("place")
+            else f"Name the {kind.place} it answers in: its id, {how}"
+        ),
+        ask,
+    )
+
+
+def _slack_steps(setup: _Setup) -> List[_Step]:
+    """Slack: the app is created here; Slack leaves four things to a person."""
+    known, agent = setup.known, setup.agent
+
+    def page() -> str:
+        return f"{SLACK_APPS}/{known('app_id', '<app-id>')}"
+
+    def name() -> str:
+        return known("name", "<app name>")
+
+    def create() -> str:
+        whole = _manifest(name(), "")
+        slack_api = _configuring(setup.secret(0, "Configuration token (not shown)"))
+        try:
+            app_id, path = _slack_app_created(
+                slack_api, name(), whole, f'--name "{name()}"'
+            )
+        except EventsNotSet as half:
+            # The app exists: it is kept, never created twice.
+            setup.keep(app_id=half.app_id)
+            setup.finish("app")
+            raise
+        setup.keep(app_id=app_id)
+        return (
+            f"Created {name()} ({app_id}), its secrets kept in {path}, which only you"
+            f" read. The configuration token was {_given_by(CONFIG_TOKEN_ENV)}."
+        )
+
+    def tokens() -> str:
+        setup.held["signing"] = _own_signing(
+            known("app_id"), again=True, prompt="    Signing Secret (not shown)"
+        )
+        setup.held["bot"] = setup.secret(2, "Bot User OAuth Token (not shown)")
+        return f"The bot token was {_given_by(BOT_TOKEN_ENV)}."
+
+    def install() -> str:
+        connected = _slack_shipped(
+            setup.datalayer(),
+            label=known("agent_name"),
+            agent=agent,
+            own_app=known("app_id"),
+            channel=known("place"),
+            signing=setup.held["signing"],
+            bot=setup.held["bot"],
+        )
+        setup.keep(
+            home=str(connected.get("name") or "your workspace"),
+            url=str(connected.get("request_url") or ""),
+        )
+        return (
+            f"Connected: {known('agent_name')} answers in {known('place')}"
+            f" of {known('home')}."
+        )
+
+    def check() -> str:
+        return _said_at_the_end(
+            setup,
+            [
+                f"Mention it, in {known('place')}: `@{name()} what can you do?`"
+                f" ({SLACK_FIRST_MENTION})",
+                "Or post as the agent, by your hand:"
+                f' `{SLACK.command} say "Hello from {name()}" --channel {known("place")}'
+                f" --agent {agent}`",
+            ],
+        )
+
+    return [
+        _Step(
+            "app",
+            lambda: (
+                f"Your Slack app {known('app_id')}: named with --own-app, nothing is created."
+                if known("brought")
+                else f"Create the Slack app {name()}: it is created here, from Datalayer's"
+                f" manifest, with a configuration token of yours. Open {SLACK_APPS} and,"
+                " under Your App Configuration Tokens, choose Generate Token and your"
+                " workspace, then copy the access token (xoxe.xoxp-…, good for 12 hours)."
+                f" It is read from {CONFIG_TOKEN_ENV} when set, else asked without echo."
+            ),
+            create,
+        ),
+        _Step(
+            "workspace",
+            lambda: (
+                f"Install it in your workspace: open {page()}/install-on-team and choose Allow."
+            ),
+        ),
+        _Step(
+            "token",
+            lambda: (
+                f"Give its Bot User OAuth Token: open {page()}/oauth and copy the"
+                f" token (xoxb-…). It is read from {BOT_TOKEN_ENV} when set, else asked"
+                " without echo. The Signing Secret of an app that was not created here"
+                f" ( {page()}/general , App Credentials) is read from {SIGNING_SECRET_ENV},"
+                " else asked the same way."
+            ),
+            tokens,
+            kept=False,
+        ),
+        _place_step(
+            setup,
+            "C…: in Slack, open the channel's details; the Channel ID is at the bottom of About",
+        ),
+        _Step(
+            "install",
+            lambda: (
+                f"Ship the agent through the app: done here, as"
+                f" `{SLACK.command} install {agent} --own-app {known('app_id', '<app-id>')}"
+                f" --channel {known('place', '<channel-id>')}` does it."
+            ),
+            install,
+        ),
+        _Step(
+            "request-url",
+            lambda: slack_request_url_said(known("app_id", "<app-id>"), known("url")),
+        ),
+        _Step(
+            "invite",
+            lambda: f"Invite it to the channel, in Slack: `/invite @{name()}`",
+        ),
+        _Step(
+            "check",
+            lambda: (
+                "Check, and try it: the installation is read; then mention"
+                f" @{name()} in the channel ({SLACK_FIRST_MENTION})."
+            ),
+            check,
+            every_run=True,
+        ),
+    ]
+
+
+def _discord_steps(setup: _Setup) -> List[_Step]:
+    """Discord: no program creates an application; a person does, step by step."""
+    known, agent = setup.known, setup.agent
+
+    def page() -> str:
+        return f"{DISCORD_APPS}/{known('app_id', '<app-id>')}"
+
+    def name() -> str:
+        return known("name", "<app name>")
+
+    def app_id() -> str:
+        setup.keep(
+            app_id=_asked("Application ID", lambda value: _app_id(DISCORD, value, ""))
+        )
+        return ""
+
+    def public_key() -> str:
+        setup.keep(
+            public_key=_asked("Public Key", lambda value: _public_key(value, ""))
+        )
+        return ""
+
+    def token() -> str:
+        setup.held["token"] = setup.secret(0, "Bot token (not shown)")
+        return f"The bot token was {_given_by(DISCORD_BOT_TOKEN_ENV)}."
+
+    def install() -> str:
+        connected = _discord_shipped(
+            setup.datalayer(),
+            label=known("agent_name"),
+            agent=agent,
+            own_app=known("app_id"),
+            public_key=known("public_key"),
+            channel=known("place"),
+            token=setup.held["token"],
+            server="",
+        )
+        setup.keep(
+            home=str(connected.get("name") or "your server"),
+            url=str(connected.get("interactions_url") or ""),
+        )
+        return (
+            f"Connected: {known('agent_name')} answers in {known('place')}"
+            f" of {known('home')}."
+        )
+
+    def check() -> str:
+        return _said_at_the_end(
+            setup,
+            [
+                "Link your Datalayer account, in Discord: `/datalayer link`",
+                f"Mention it, in the channel {known('place')}: `@{name()} what can you do?`,"
+                " or `/ask question:What can you do?`",
+                "Or post as the agent, by your hand:"
+                f' `{DISCORD.command} say "Hello from {name()}" --channel {known("place")}'
+                f" --agent {agent}`",
+            ],
+        )
+
+    return [
+        _Step(
+            "app",
+            lambda: (
+                f"Your Discord application {known('app_id')}: named with --own-app,"
+                " its id is not asked."
+                if known("brought")
+                else f"{discord_create_said(name())}"
+                " Then copy its Application ID, on its General Information page."
+            ),
+            app_id,
+        ),
+        _Step(
+            "public-key",
+            lambda: (
+                f"Give its Public Key: it is on {page()}/information , under the"
+                " Application ID (it is not a secret)."
+            ),
+            public_key,
+        ),
+        _Step(
+            "private",
+            lambda: discord_private_said(known("app_id", "<app-id>")),
+        ),
+        _Step(
+            "token",
+            lambda: (
+                f"Give its bot token: on {page()}/bot , choose Reset Token and copy"
+                f" it. It is read from {DISCORD_BOT_TOKEN_ENV} when set, else asked"
+                " without echo."
+            ),
+            token,
+            kept=False,
+        ),
+        _Step(
+            "server",
+            lambda: (
+                "Add its bot to your server: open"
+                f" {_discord_add_url(known('app_id', '<app-id>'))} , choose the server"
+                " and Authorize."
+            ),
+        ),
+        _place_step(
+            setup,
+            f"digits: {DISCORD_CHANNEL_ID_SAID}",
+        ),
+        _Step(
+            "install",
+            lambda: (
+                f"Ship the agent through the application: done here, as"
+                f" `{DISCORD.command} install {agent} --own-app {known('app_id', '<app-id>')}"
+                f" --public-key {known('public_key', '<public-key>')}"
+                f" --channel {known('place', '<channel-id>')}` does it."
+            ),
+            install,
+        ),
+        _Step(
+            "endpoint",
+            lambda: (
+                f"Set its Interactions Endpoint URL: open {page()}/information ,"
+                f" paste {known('url', 'the address the step before says')} in Interactions"
+                " Endpoint URL and save (Discord verifies it at once)."
+            ),
+        ),
+        _Step(
+            "check",
+            lambda: (
+                "Check, and try it: the installation is read; then link your"
+                f" Datalayer account in Discord with `/datalayer link` and mention @{name()}"
+                " in the channel."
+            ),
+            check,
+            every_run=True,
+        ),
+    ]
+
+
+def _whatsapp_steps(setup: _Setup) -> List[_Step]:
+    """WhatsApp: no program creates a Meta app; the install comes before the
+    webhook is saved at Meta, which needs the address the install answers.
+    """
+    known, agent = setup.known, setup.agent
+
+    def name() -> str:
+        return known("name", "<app name>")
+
+    def group() -> str:
+        return known("place")
+
+    def app_id() -> str:
+        setup.keep(app_id=_asked("App ID", lambda value: _app_id(WHATSAPP, value, "")))
+        return ""
+
+    def token() -> str:
+        setup.held["token"] = setup.secret(0, "System user token (not shown)")
+        return f"The token was {_given_by(WHATSAPP_TOKEN_ENV)}."
+
+    def secret() -> str:
+        setup.held["secret"] = setup.secret(1, "App secret (not shown)")
+        return f"The app secret was {_given_by(META_APP_SECRET_ENV)}."
+
+    def support() -> str:
+        setup.keep(
+            support=_asked(
+                "How a person reaches a human of yours",
+                lambda value: _said(value, "A way to reach a human of yours"),
+            )
+        )
+        return ""
+
+    def privacy() -> str:
+        setup.keep(
+            privacy=_asked(
+                "Privacy policy (https://…)", lambda value: _privacy(value, "")
+            )
+        )
+        return ""
+
+    def install() -> str:
+        pin = _pin()
+        verify, kept = _verify_token(known("app_id"))
+        connected = _whatsapp_shipped(
+            setup.datalayer(),
+            label=known("agent_name"),
+            agent=agent,
+            own_app=known("app_id"),
+            group=group(),
+            secret=setup.held["secret"],
+            token=setup.held["token"],
+            pin=pin,
+            verify=verify,
+            support=known("support"),
+            privacy=known("privacy"),
+            phone_number_id=known("phone_number_id"),
+            waba_id=known("waba_id"),
+        )
+        setup.keep(
+            home=str(connected.get("name") or "your number"),
+            url=str(connected.get("callback_url") or ""),
+            fields=[str(one) for one in connected.get("fields") or []],
+            verify_at=_verify_said(kept),
+        )
+        return (
+            f"Connected: {known('agent_name')} answers on {known('home')}, in its 1:1"
+            f" chats and {f'the group {group()}' if group() else WHATSAPP.anywhere_said}."
+        )
+
+    def check() -> str:
+        number = known("home", "the number")
+        return _said_at_the_end(
+            setup,
+            [
+                f"Link your Datalayer account, from your phone: write `link` to {number}.",
+                f"Ask it: write to {number}, or name it in"
+                f" {'the group' if group() else 'a group'}.",
+                "Or post as the agent, by your hand:"
+                f' `{WHATSAPP.command} say "Hello from {name()}"'
+                f" {f'--group {group()}' if group() else '--to <your WhatsApp id>'}"
+                f" --agent {agent}`",
+            ],
+        )
+
+    return [
+        _Step(
+            "app",
+            lambda: (
+                f"Your Meta app {known('app_id')}: named with --own-app, its id is not asked."
+                if known("brought")
+                else f"Create the Meta app: open {META_APPS}/creation/ and, under your"
+                f" business portfolio, name it {name()} and add the WhatsApp product to"
+                " it. Then copy its App ID, in the app's basic settings."
+            ),
+            app_id,
+        ),
+        _Step(
+            "number",
+            lambda: WHATSAPP_NUMBER_SAID,
+        ),
+        _Step(
+            "token",
+            lambda: (
+                f"Give a system user's token: open {META_BUSINESS} and, under System"
+                " users, add a system user with full control of the app and of the WhatsApp"
+                " account, then choose Generate new token with whatsapp_business_messaging,"
+                " whatsapp_business_management and business_management and no expiry."
+                f" It is read from {WHATSAPP_TOKEN_ENV} when set, else asked without echo."
+            ),
+            token,
+            kept=False,
+        ),
+        _Step(
+            "secret",
+            lambda: (
+                "Give the app's secret: App secret, in the app's basic settings."
+                f" It is read from {META_APP_SECRET_ENV} when set, else asked without echo."
+            ),
+            secret,
+            kept=False,
+        ),
+        _Step(
+            "support",
+            lambda: (
+                f"Say how a person reaches a human of yours: {known('support')}"
+                if known("support")
+                else "Say how a person reaches a human of yours: an address or a"
+                " number, which Meta requires of a business number; `--support` says it too."
+            ),
+            support,
+        ),
+        _Step(
+            "privacy",
+            lambda: (
+                f"Give your privacy policy's address: {known('privacy')}"
+                if known("privacy")
+                else "Give your privacy policy's address: an https:// address, which"
+                " Meta requires too; `--privacy` says it too."
+            ),
+            privacy,
+        ),
+        _Step(
+            "install",
+            lambda: (
+                "Ship the agent through the app: done here, as"
+                f" `{WHATSAPP.command} install {agent} --own-app {known('app_id', '<app-id>')}"
+                f" --support … --privacy https://…` does it. A number with a two-step PIN"
+                f" has it read from {WHATSAPP_PIN_ENV}; the webhook's verify token is yours,"
+                f" read from {WHATSAPP_VERIFY_TOKEN_ENV}, else one is made and kept in a"
+                " file only you read."
+            ),
+            install,
+        ),
+        _Step(
+            "webhook",
+            lambda: (
+                "Save its webhook, at Meta: in the app's dashboard, under WhatsApp,"
+                " Configuration (Use cases, Customize, Configuration for an app made from a"
+                " use case), enter the Callback URL"
+                f" {known('url', 'the step before says')} and the Verify token,"
+                f" {known('verify_at', 'which the step before says where to read')};"
+                " Meta calls the address at once and saves. Then subscribe the webhook"
+                f" fields {', '.join(setup.state.get('fields') or []) or 'the step before names'}."
+            ),
+        ),
+        _Step(
+            "check",
+            lambda: (
+                "Check, and try it: the installation is read; then write `link`"
+                " to the number from your phone, and ask it."
+            ),
+            check,
+            every_run=True,
+        ),
+    ]
+
+
+_SETUP_HELP = """Put one agent {where}, from nothing to an agent that answers.
+
+One numbered step at a time: each step does its part and says what it did,
+or says what to do in {console} (with the address of your own app) and
+waits for Enter, or asks one value. {creates}
+
+An id is asked with echo and checked by its shape before anything is called.
+A secret is read from its environment variable ({secrets}) when set, else
+asked without echo: never a flag, never printed, never kept.
+
+What is known and is no secret is kept in
+~/.datalayer/channels/{name}-<deployment-uid>.json, a file only you read:
+run the command again and it continues at the first step not done.
+`--restart` forgets it. Ctrl-C stops; nothing is lost.
+
+It ends on a check (the installation is active, read as `ls` reads it) and
+on what to try. Not in a terminal, it asks nothing: it prints its steps and
+exits 2.
+"""
+
+
+def _setup_help(kind: Kind, console: str, creates: str) -> str:
+    return _SETUP_HELP.format(
+        where=kind.where,
+        console=console,
+        creates=creates,
+        name=kind.name,
+        secrets=", ".join(env for env, _, _, _ in SETUP_SECRETS[kind.name]),
+    )
+
+
+_AGENT = typer.Argument(
+    ..., help="The agent's deployment uid (Studio → the agent → Deploy)."
+)
+_RESTART = typer.Option(
+    False, "--restart", help="Forget what an earlier run kept, and start at step 1."
+)
+
+
+def _setup_verb(
+    kind: Kind,
+    group: typer.Typer,
+    steps_of: Callable[[_Setup], List[_Step]],
+    console: str,
+    creates: str,
+    own_app_said: str,
+) -> None:
+    @group.command(
+        name="setup",
+        short_help=f"Put an agent {kind.where}, step by step: the easy way.",
+        help=_setup_help(kind, console, creates),
+    )
+    def setup_command(
+        agent: str = _AGENT,
+        name: str = typer.Option(
+            "",
+            "--name",
+            "-n",
+            help=f"The app's name {kind.where}; the agent's name when not said.",
+        ),
+        channel: str = typer.Option(
+            "",
+            "--channel",
+            "-c",
+            help="The channel the agent answers in (its id): not asked then.",
+        ),
+        own_app: str = typer.Option(
+            "",
+            "--own-app",
+            help=f"A {kind.own_app} that exists already (its id): {own_app_said}.",
+        ),
+        restart: bool = _RESTART,
+    ) -> None:
+        try:
+            given = {
+                "name": _app_name(name, kind.label) if name else "",
+                "app_id": _app_id(kind, own_app) if own_app else "",
+                "place": _place(kind, channel, "--channel"),
+            }
+        except ChannelsRefused as refused:
+            _refused(refused)
+            return
+        _set_up(
+            kind, agent, given, {"app_id": "app", "place": "place"}, restart, steps_of
+        )
+
+
+_setup_verb(
+    SLACK,
+    slack,
+    _slack_steps,
+    "Slack's pages",
+    "The Slack app is created here, from Datalayer's manifest, with a"
+    " configuration token of yours.",
+    "none is created",
+)
+_setup_verb(
+    DISCORD,
+    discord,
+    _discord_steps,
+    "Discord's developer portal",
+    "Discord lets no program create an application: the first steps say how"
+    " you create it.",
+    "its id is not asked",
+)
+
+
+@whatsapp.command(
+    name="setup",
+    short_help="Put an agent on a WhatsApp number, step by step: the easy way.",
+    help=_setup_help(
+        WHATSAPP,
+        "Meta's dashboard",
+        "Meta lets no program create an app: the first steps say how you create"
+        " it. The agent answers in the number's 1:1 chats and in any group of the"
+        " number, or only in the group `--group` names: no group is asked. The"
+        " install comes before the webhook is saved at Meta.",
+    ),
+)
+def whatsapp_setup_command(
+    agent: str = _AGENT,
+    name: str = typer.Option(
+        "",
+        "--name",
+        "-n",
+        help="The app's name at Meta; the agent's name when not said.",
+    ),
+    group: str = typer.Option(
+        "",
+        "--group",
+        "-g",
+        help="Answer in this group of the number alone (its id); else in any.",
+    ),
+    own_app: str = typer.Option(
+        "",
+        "--own-app",
+        help="A Meta app that exists already (its id): its id is not asked.",
+    ),
+    support: str = typer.Option(
+        "",
+        "--support",
+        help="How a person reaches a human of yours: not asked then.",
+    ),
+    privacy: str = typer.Option(
+        "", "--privacy", help="Your privacy policy's address: not asked then."
+    ),
+    phone_number_id: str = typer.Option(
+        "", "--phone-number-id", help="Which number, when the token reaches several."
+    ),
+    waba_id: str = typer.Option(
+        "",
+        "--waba-id",
+        help="The WhatsApp business account, when the token's grant names none.",
+    ),
+    restart: bool = _RESTART,
+) -> None:
+    try:
+        given = {
+            "name": _app_name(name, "Meta") if name else "",
+            "app_id": _app_id(WHATSAPP, own_app) if own_app else "",
+            "place": _place(WHATSAPP, group, "--group"),
+            "support": support.strip(),
+            "privacy": _privacy(privacy) if privacy else "",
+        }
+        for option, value in (
+            ("--phone-number-id", phone_number_id),
+            ("--waba-id", waba_id),
+        ):
+            if value and not META_ID.match(value.strip()):
+                raise ChannelsRefused(f"{option} is a Meta id (digits), not {value!r}.")
+            given[option[2:].replace("-", "_")] = value.strip()
+    except ChannelsRefused as refused:
+        _refused(refused)
+        return
+    _set_up(
+        WHATSAPP,
+        agent,
+        given,
+        {"app_id": "app", "support": "support", "privacy": "privacy"},
+        restart,
+        _whatsapp_steps,
     )
 
 

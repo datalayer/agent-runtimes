@@ -202,18 +202,24 @@ def test_install_without_an_app_of_your_own_is_refused_before_any_call(world):
     said = _run("discord", "install", LIVE, "--channel", CHANNEL)
     assert said.exit_code == 1
     assert said.output.strip() == (
-        "✗ Installing an agent in Discord takes a Discord application of your own: run"
+        "✗ Installing an agent in Discord takes a Discord application of your own:"
+        f" `agent channels discord setup {LIVE}` does it step by step; or run"
         ' `agent channels discord app create --name "My agent"`, then'
         f" `agent channels discord install {LIVE} --own-app <app-id>"
         " --public-key <public-key> --channel <channel-id>`."
+        " An agent installed before, through an application Datalayer shared,"
+        " is installed again through yours."
     )
     said = _run("whatsapp", "install", LIVE, "--group", GROUP)
     assert said.exit_code == 1
     assert said.output.strip() == (
-        "✗ Installing an agent on WhatsApp takes a Meta app of your own: run"
+        "✗ Installing an agent on WhatsApp takes a Meta app of your own:"
+        f" `agent channels whatsapp setup {LIVE}` does it step by step; or run"
         ' `agent channels whatsapp app create --name "My agent"`, then'
         f" `agent channels whatsapp install {LIVE} --own-app <app-id>"
         " --support <how to reach you> --privacy https://…`."
+        " A number connected before, through an app Datalayer shared,"
+        " is installed again through yours."
     )
     assert world["asked"] == []
 
@@ -258,7 +264,29 @@ def test_app_create_says_each_step_and_asks_nothing(world):
         "  (Discord lets no program create an application)"
     )
     steps = [line for line in lines if line[:2].strip().isdigit()]
-    assert len(steps) == 6 and steps[0] == " 1  Create the application"
+    assert steps == [
+        " 1  Create the Discord application",
+        " 2  Copy its Application ID and its Public Key",
+        " 3  Make it private",
+        " 4  Make its bot token",
+        " 5  Add its bot to your server",
+        " 6  Copy the channel's id",
+        " 7  Ship an agent through it",
+        " 8  Set its Interactions Endpoint URL",
+    ]
+    # What `setup` says of Discord's console, in the same words.
+    assert 'name it Desk (Discord may ask "Are you human?").' in said.output
+    assert (
+        "https://discord.com/developers/applications/<app-id>/installation , set"
+        " Install Link to None and save; then open"
+        " https://discord.com/developers/applications/<app-id>/bot , turn Public Bot"
+        " off and save. In that order: Discord refuses the second before the first"
+        ' ("Private application cannot have a default authorization link").'
+    ) in said.output
+    assert (
+        "in Discord, turn on Developer Mode (User Settings, Advanced), then"
+        " right-click the channel and choose Copy Channel ID."
+    ) in said.output
     assert "https://discord.com/developers/applications" in said.output
     assert "read -rs DISCORD_BOT_TOKEN && export DISCORD_BOT_TOKEN" in said.output
     assert "client_id=<app-id>" in said.output
@@ -278,6 +306,11 @@ def test_app_create_says_each_step_and_asks_nothing(world):
     assert "read -rs WHATSAPP_VERIFY_TOKEN && export WHATSAPP_VERIFY_TOKEN" in (
         said.output
     )
+    assert (
+        "Wait for Meta to verify the display name: the install refuses a number"
+        " whose name Meta has not verified."
+    ) in said.output
+    assert "8 to 256 printable characters, with no space, given" in said.output
     assert "https://developers.facebook.com/apps/creation/" in said.output
     assert "read -rs WHATSAPP_TOKEN && export WHATSAPP_TOKEN" in said.output
     assert "read -rs META_APP_SECRET && export META_APP_SECRET" in said.output

@@ -247,7 +247,8 @@ def test_install_without_an_app_of_your_own_is_refused_before_any_call(world):
     said = _run("install", LIVE, "--channel", "C0GENERAL1")
     assert said.exit_code == 1
     assert said.output.strip() == (
-        "✗ Installing an agent in Slack takes a Slack app of your own: run"
+        "✗ Installing an agent in Slack takes a Slack app of your own:"
+        f" `agent channels slack setup {LIVE}` does it step by step; or run"
         ' `agent channels slack app create --name "My agent"`, then'
         f" `agent channels slack install {LIVE} --own-app <app-id> --channel C…`."
     )
@@ -302,9 +303,19 @@ def test_your_own_app_s_secrets_come_from_the_environment_and_are_never_said(
     assert [step.splitlines()[0] for step in steps] == [
         " 1  Verify its Request URL",
         " 2  Invite it to a channel, in Slack",
-        " 3  Ask it, in that channel",
+        " 3  Link your Datalayer account, in Slack",
+        " 4  Ask it, in that channel",
     ]
-    assert f"https://api.slack.com/apps/{APP}/app-manifest" in steps[0]
+    assert steps[0].splitlines()[1].strip() == (
+        f"open https://api.slack.com/apps/{APP}/event-subscriptions ; the Request URL"
+        f" is https://slack.datalayer.run/slack/apps/{APP}/events (paste it there if it"
+        " is not) and Slack says Verified. If Slack says the URL did not respond,"
+        " press Retry. Then Save Changes."
+    )
+    assert steps[2].splitlines()[1].strip() == (
+        "mention @<your app's name> in that channel (the first mention posts a link"
+        " that connects your Datalayer account: it works once, for ten minutes)."
+    )
     assert "\x1b[" not in said.output
     assert SIGNING not in said.output and BOT_TOKEN not in said.output
     posted = [
@@ -459,7 +470,10 @@ def test_app_create_makes_the_app_keeps_its_secrets_and_says_what_is_left(
         f"agent channels slack install <deployment-uid> --own-app {NEW_APP} --channel C…"
         in steps[2]
     )
-    assert f"https://api.slack.com/apps/{NEW_APP}/app-manifest" in steps[3]
+    assert f"https://api.slack.com/apps/{NEW_APP}/event-subscriptions" in steps[3]
+    assert f"https://slack.datalayer.run/slack/apps/{NEW_APP}/events" in steps[3]
+    assert "If Slack says the URL did not respond, press Retry." in steps[3]
+    assert "once the agent is shipped, the step before." in steps[3]
     assert f"/invite @{NAME}" in steps[4]
 
 

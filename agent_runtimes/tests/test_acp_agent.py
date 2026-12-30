@@ -728,7 +728,7 @@ class TestPermissionsAreRules:
             # writing — each once its command is known.
             ("read freely: a command that only reads", "allow", ["execute"]),
             ("never change my files", "deny", ["write"]),
-            ("read freely", "allow", ["read"]),
+            ("read freely", "allow", ["read", "publish"]),
             ("only if I asked", "ask", ["send"]),
             ("never change my files: any other command", "deny", ["execute"]),
         ]
