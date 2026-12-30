@@ -1597,9 +1597,18 @@ def app_create_command(
     reads its signing secret. What Slack leaves to a person is then printed as
     numbered steps.
 
-    With no token, every step is printed and nothing is created. With
-    `--manual`, the manifest and the steps to create the app in a browser are
-    printed.
+    Before you run it, give this shell a configuration token:
+
+    \b
+    1. Open https://api.slack.com/apps and, under Your App Configuration
+       Tokens, choose Generate Token and your workspace.
+    2. Copy the access token (xoxe.xoxp-…) and give it without echo:
+       read -rs SLACK_CONFIG_TOKEN && export SLACK_CONFIG_TOKEN
+    3. Run: agent channels slack app create --name "My App"
+
+    With no token, these steps and the ones after the creation are printed
+    and nothing is created. With `--manual`, the manifest and the steps to
+    create the app in a browser are printed.
     """
     try:
         whole = _manifest(name, manifest)
