@@ -45,13 +45,17 @@ def _cased() -> list[dict]:
 
 
 def _constant(name: str) -> str:
-    """A module-level string constant of the package, by its name."""
+    """A module-level string constant, by its name: the package's own, or the team library's contract's."""
+    import agent_teams.mentions.contract as team_contract
+
     pattern = re.compile(rf'^{name}\s*=\s*"([^"]+)"', re.M)
-    for path in PACKAGE.rglob("*.py"):
+    for path in [*PACKAGE.rglob("*.py"), Path(str(team_contract.__file__))]:
         found = pattern.search(path.read_text(encoding="utf-8"))
         if found:
             return found.group(1)
-    raise AssertionError(f"No string constant {name} in agent_runtimes.")
+    raise AssertionError(
+        f"No string constant {name} in agent_runtimes or the team contract."
+    )
 
 
 def _emitted_custom_names() -> set[str]:
