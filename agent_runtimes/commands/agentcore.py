@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""`agent agentcore deploy|status|invoke|sessions|destroy <agentspec>`.
+"""`agent agentcore deploy|status|invoke|sessions|destroy <agentspec>`, and `seat|seats|unseat`.
 
 An agentspec on your own Amazon Bedrock AgentCore, with your own AWS
 credentials (as boto3 finds them: the environment, a profile, a role), no
@@ -13,6 +13,13 @@ What was deployed, and the sessions invoked on it, are kept in
 ``~/.datalayer/agentcore.json`` (``AGENTCORE_STATE`` to move it): one
 deployment per agentspec, until it is destroyed. AgentCore lists no runtime
 sessions of its own; ``sessions`` lists those this file kept, and stops one.
+
+`agent agentcore seat <agentspec> --run-as <organization>` is the other way:
+signed in to Datalayer, it asks Datalayer to launch the agentspec on AgentCore
+in the AWS account an organization of yours connected, as a seat that answers
+A2A. Datalayer knows that agent: it is mentioned in your sessions by its name
+(``@name``), its answer posted there. ``seats`` lists them, ``unseat`` takes
+one down. No AWS credential is read on this machine for these three.
 """
 
 from __future__ import annotations
@@ -291,3 +298,148 @@ def destroy(agentspec: str = typer.Argument(..., help="The agentspec's id.")) ->
 
 
 __all__ = ["app", "state_path"]
+
+
+# --- a seat launched through Datalayer ---------------------------------------------
+
+#: Where Datalayer launches, lists and takes down an agent on AgentCore.
+SEATS_PATH = "/api/ai-agents/v1/agents/agentcore/agents"
+#: How long a launch may take: AgentCore creates the agent runtime meanwhile.
+SEAT_SECONDS = 600.0
+
+
+def _platform() -> "tuple[Any, str, str]":
+    """An HTTP client signed in to Datalayer, and where ai-agents and IAM are."""
+    import httpx
+
+    from agent_runtimes.agent.launch import NotSignedIn, make_client
+
+    try:
+        client, token = make_client()
+    except NotSignedIn as error:
+        _fail(f"{error} Sign in to Datalayer to launch a seat through it.")
+    http = httpx.Client(
+        headers={"Authorization": f"Bearer {token}"}, timeout=SEAT_SECONDS
+    )
+    return http, str(client.urls.ai_agents_url).rstrip("/"), str(client.urls.iam_url)
+
+
+def _said(answer: Any, failure: str) -> Dict[str, Any]:
+    """The JSON object Datalayer answered, or its refusal said in a sentence."""
+    try:
+        body = answer.json()
+    except ValueError:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    if answer.status_code >= 300 or body.get("success") is False:
+        _fail(f"{failure}: {body.get('detail') or answer.status_code}")
+    return body
+
+
+def _seat_line(agent: Dict[str, Any]) -> str:
+    """One seat, as a line: its name, how it is reached, its uid and its state."""
+    reached = (
+        "answers A2A, mentioned in your sessions"
+        if agent.get("as_seat")
+        else "answers its own sessions only"
+    )
+    return f"{agent.get('name') or agent.get('agent_spec_id')}  {reached}  {agent.get('uid')}  {agent.get('state')}"
+
+
+@app.command("seat")
+def seat(
+    agentspec: str = typer.Argument(..., help="The catalogue agentspec's id."),
+    run_as: str = typer.Option(
+        ...,
+        "--run-as",
+        help="The organization whose AWS account runs it: the handle of one of yours, connected to AWS.",
+    ),
+    name: str = typer.Option(
+        "",
+        "--name",
+        help="Its name, which it is mentioned by. The agentspec's when unsaid.",
+    ),
+    as_json: bool = typer.Option(
+        False, "--json", help="Print what was launched as JSON."
+    ),
+) -> None:
+    """Launch an agentspec on AWS AgentCore through Datalayer, as a seat that answers A2A.
+
+    It runs in the AWS account of the organization named, billed by AWS to
+    that account. Mention it in a session of yours by its name: it answers
+    there. `agent agentcore unseat <uid>` takes it down.
+    """
+    from agent_runtimes.agents import hosted
+
+    http, ai_agents, iam = _platform()
+    with http:
+        try:
+            entity = hosted.run_as(run_as, hosted.read_people(http, iam))
+        except hosted.HostedRefused as refused:
+            _fail(str(refused))
+        if entity.get("type") != "organization":
+            _fail(
+                "A seat on AWS AgentCore runs in the AWS account of an organization: "
+                "name one of yours with --run-as."
+            )
+        body = _said(
+            http.post(
+                f"{ai_agents}{SEATS_PATH}",
+                json={
+                    "agent_spec_id": agentspec,
+                    "organization_uid": entity["uid"],
+                    "name": name.strip(),
+                    "as_seat": True,
+                },
+            ),
+            f"{agentspec} was not launched on AWS AgentCore",
+        )
+    agent = body.get("agent") or {}
+    if as_json:
+        console.print_json(json.dumps(agent))
+        return
+    console.print(_seat_line(agent), markup=False)
+    console.print(
+        "Mention it in a session of yours by its name: its answer is posted there.",
+        markup=False,
+    )
+
+
+@app.command("seats")
+def seats(
+    as_json: bool = typer.Option(False, "--json", help="Print them as JSON."),
+) -> None:
+    """List your agents on AWS AgentCore that Datalayer launched."""
+    http, ai_agents, _ = _platform()
+    with http:
+        body = _said(
+            http.get(f"{ai_agents}{SEATS_PATH}"),
+            "Your agents on AWS AgentCore could not be read",
+        )
+    agents = [agent for agent in body.get("agents") or [] if isinstance(agent, dict)]
+    if as_json:
+        console.print_json(json.dumps(agents))
+        return
+    if not agents:
+        console.print("No agent of yours runs on AWS AgentCore.", markup=False)
+    for agent in agents:
+        console.print(_seat_line(agent), markup=False)
+
+
+@app.command("unseat")
+def unseat(
+    uid: str = typer.Argument(
+        ..., help="The agent's uid, as `agent agentcore seats` lists it."
+    ),
+) -> None:
+    """Take down an agent on AWS AgentCore that Datalayer launched."""
+    from urllib.parse import quote
+
+    http, ai_agents, _ = _platform()
+    with http:
+        _said(
+            http.delete(f"{ai_agents}{SEATS_PATH}/{quote(uid, safe='')}"),
+            f"{uid} was not taken down",
+        )
+    console.print(f"{uid} is taken down.", markup=False)

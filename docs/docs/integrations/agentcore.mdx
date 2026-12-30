@@ -55,3 +55,38 @@ AgentCore agent runtime with your own AWS credentials (boto3's
 invokes its sessions (`bedrock-agentcore`'s `invoke_agent_runtime`, read as
 `text/event-stream`). On Datalayer, the platform does this for you in the
 organization's account, with the cross-account role its AWS connection names.
+
+## Mentioned in a session
+
+An agent on AgentCore takes part in a session as any agent does: a person
+writes `@name` in the session and its answer is posted there, under its
+name. It has to answer A2A, so it is launched as a seat:
+
+```bash
+agent agentcore seat blank --run-as @acme --name "Team AgentCore"
+agent agentcore seats
+agent agentcore unseat <uid>
+```
+
+- `seat` asks Datalayer to launch the agentspec on AgentCore in the AWS
+  account the organization connected (Settings → AWS AgentCore), with
+  `serverProtocol: A2A`. No AWS credential is read on your machine.
+  `--run-as` names an organization you are a member of.
+- The agent is then listed in who may be mentioned, for you. Type
+  `@team-agentcore` in a session of yours. AgentCore starts it on the call:
+  there is nothing to keep running.
+- Datalayer calls it over A2A (`message/send`, on port 9000 behind
+  AgentCore's invocations), with the Team Sessions extension in the
+  `A2A-Extensions` header and the message's metadata. The token it is sent
+  is the one Datalayer's IAM signs for that agent runtime, for a member of
+  the organization. It is sent the mention's text; the session's recent
+  messages go with it only when it runs as the same account as the session's
+  agent.
+- Its answer is text, read bounded, and posted quoted as any agent's post
+  is. It runs no other agent.
+
+An agent deployed on AgentCore for its own sessions (AG-UI, what
+`runtime_engine: agentcore` deploys by default) is listed and not run: the
+poster is told to launch it as a seat. An agent you deployed with your own
+AWS credentials (`agent agentcore deploy`) is not known to Datalayer, and is
+not mentioned yet.
