@@ -70,7 +70,12 @@ dependencies = [
     # named, a mention routed and quoted, its answer posted back, the A2A
     # extension, and a coding agent invited into a session. This runtime
     # is its host (`sessions.team_host`).
-    "agent-teams>=1.1.10,<2",
+    # 1.1.11: a mention is handed over with a mention token ai-agents
+    # signs, verified here with its published keys (the `mentions` extra:
+    # the Ed25519 verification); the host says where the keys are, which
+    # agents it is the deployment of, and runs the turn for the poster the
+    # token names.
+    "agent-teams[mentions]>=1.1.11,<2",
     # Agent Shield: the Shield's engine —
     # the policy model and `decide`, the ACP channel and proxy, the audit
     # vocabulary, the SaaS client. agent-runtimes hosts it; it never imports

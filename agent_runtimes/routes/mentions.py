@@ -12,7 +12,16 @@ mention nobody (403); anybody else is not told the session exists (404).
 
 ``GET {api_prefix}/agents/{agent_uid}/a2a/.well-known/agent-card.json`` and
 ``POST {api_prefix}/agents/{agent_uid}/a2a/``: the agent's A2A card, and a
-mention ai-agents sends it as its poster, with the mentions extension.
+mention ai-agents sends it with the mentions extension and a mention token.
+
+The mention token is that route's one credential. Nothing in front of it
+authorizes its caller (`agents.own_routes`: an agent route verifies its
+caller itself), and the route asks who nobody is: agent-teams verifies the
+token with ai-agents' published keys (`agent_teams.mentions.a2a.answer`),
+then asks this runtime to run the turn for the poster the token names
+(`sessions.team_host.RuntimeHost.mention_turn`). A person's sign-in, the
+runtime's own token and the pod's secret are refused there as any other
+text that is no mention token (401).
 """
 
 from __future__ import annotations
@@ -57,7 +66,9 @@ async def agent_card(agent_uid: str, request: Request) -> Dict[str, Any]:
 @router.post(A2A_PATH.removeprefix("/agents"))
 @router.post(A2A_PATH.removeprefix("/agents").rstrip("/"), include_in_schema=False)
 async def agent_mentioned(agent_uid: str, request: Request) -> Any:
-    """A mention of the agent, sent over A2A as its poster (`agent_teams.mentions.a2a.answer`)."""
+    """A mention of the agent, sent over A2A with a mention token and no
+    other credential (`agent_teams.mentions.a2a.answer`).
+    """
     from agent_teams.mentions.a2a import answer
 
     return await answer(agent_uid, request)

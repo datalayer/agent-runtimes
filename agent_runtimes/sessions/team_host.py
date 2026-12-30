@@ -8,8 +8,9 @@ agent it names, quotes it, and posts its answer back; it holds no session.
 This runtime does, and says here what agent-teams asks of it: who a caller
 is and what they may run, the session's messages, its ui socket, its turns
 run once, the runtime's own agents never deployed (`sessions.mentioned`),
-the coding agents attached to a session (`sessions.attached`), and a
-mention's turn opened by the session API's own path.
+the agents attached to a session (`sessions.attached`), where ai-agents
+publishes the keys a mention token is verified with, which agents it is
+the deployment of, and a mention's turn run for the poster that token names.
 
 agent-teams finds it through the entry point
 ``agent_teams.mentions.host`` this distribution declares (`host`), the first
@@ -31,6 +32,23 @@ from typing import (
 )
 
 __all__ = ["RuntimeHost", "host"]
+
+
+def _keys_read_safely(url: str) -> bool:
+    """Whether keys read at this address are the ones its host published:
+    over HTTPS, or over HTTP on the machine itself.
+    """
+    from urllib.parse import urlsplit
+
+    from ..agents.callers import is_loopback
+
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    if parts.scheme == "https":
+        return bool(parts.hostname)
+    return parts.scheme == "http" and is_loopback(parts.hostname)
 
 
 class RuntimeHost:
@@ -201,30 +219,95 @@ class RuntimeHost:
             raise _refused(refused) from None
         return app
 
+    def session_keys_url(self) -> str:
+        """
+        Say where ai-agents publishes its session public keys.
+
+        The ai-agents this runtime was told of (``DATALAYER_AI_AGENTS_URL``,
+        which the Operator sets on every runtime it launches), followed by
+        the keys' path. Never a default: a runtime not told of one reads no
+        mention token. Nor over plain HTTP, where anybody on the way could
+        publish keys of their own, except on the machine itself. A runtime
+        launched for a deployment answers the one ai-agents it was given
+        its proof with: told of another since, it answers none.
+
+        Returns
+        -------
+        str
+            The JWKS document's URL, ``""`` when this runtime was not told.
+        """
+        from agent_teams.mentions.tokens import KEYS_PATH
+
+        from ..agents.callers import _platform_url
+        from ..agents.principal import launched_ai_agents_url, launched_for
+
+        told = _platform_url("DATALAYER_AI_AGENTS_URL")
+        if not told or not _keys_read_safely(told):
+            return ""
+        if launched_for() and launched_ai_agents_url() != told:
+            return ""
+        return told + KEYS_PATH
+
+    def runs_agent(self, agent_uid: str) -> bool:
+        """
+        Whether this runtime is the deployment of an agent.
+
+        Parameters
+        ----------
+        agent_uid : str
+            The agent a mention token is for.
+
+        Returns
+        -------
+        bool
+            True for an agent made here, with sessions, that serves a
+            deployment: an agent never deployed takes no mention over A2A.
+        """
+        from ..agents.principal import deployment_of
+        from ..agents.sessions import SessionRefused, session_app
+        from .agents import agent_id_of, sessions_of
+
+        agent_id = agent_id_of(agent_uid)
+        if not agent_id or sessions_of(agent_id) is None:
+            return False
+        try:
+            # What a session of it would be a session of, as the session API reads it.
+            _, instance = session_app(agent_id)
+        except SessionRefused:
+            return False
+        return bool(deployment_of(instance))
+
     async def mention_turn(
         self,
         agent_uid: str,
         request: Any,
+        mention: Any,
         said: Any,
         text: str,
         context_id: str,
         event_id: str,
     ) -> Any:
         """
-        Run a mention's turn as its poster, by the session API's own path.
+        Run a mention's turn for the poster its verified token names.
 
-        The session ``context_id`` names is continued
-        (`routes.agentspecs.message_turn`), else a new one is opened under
-        the session the agent was named in (`routes.agentspecs.open_session`,
-        ``runs_on: {kind: session, address: S}``): the agent's level lets the
-        poster in or refuses, and nothing is relayed from that session.
+        The session ``context_id`` names is continued when an earlier
+        mention in the same session opened it for the same poster
+        (`routes.agentspecs.continue_mentioned`), else a new one is opened
+        under the session the agent was named in
+        (`routes.agentspecs.open_mentioned`, ``runs_on: {kind: session,
+        address: S}``). The poster is who the token says, by uid, name and
+        handle: no token of theirs is asked for, read or held, and nothing
+        is relayed from that session.
 
         Parameters
         ----------
         agent_uid : str
             The agent named.
         request : Request
-            The A2A request, carrying the poster's own token.
+            The A2A request. Its one credential is the mention token.
+        mention : MentionToken
+            The mention token, verified by agent-teams with ai-agents'
+            published keys.
         said : MentionMetadata
             The mention: where it was said, by whom, in which message.
         text : str
@@ -242,67 +325,72 @@ class RuntimeHost:
         Raises
         ------
         HTTPException
-            When the session API refuses it.
+            When what is asked is not what the token says, or the session
+            API refuses it.
         """
         from agent_teams.mentions.contract import RELAYED
+        from agent_teams.mentions.tokens import MentionToken
         from fastapi import HTTPException
 
+        from ..agents.callers import Caller
         from ..agents.sessions import SessionRefused, session_app
         from ..routes.agentspecs import (
-            NOT_THE_POSTER,
             SessionMessageRequest,
             StartSessionRequest,
             _agent_of,
-            _held_by,
             _refused,
-            message_turn,
-            open_session,
+            continue_mentioned,
+            open_mentioned,
         )
 
-        runs_on = {"kind": RELAYED, "address": said.mentioned_in}
+        # Checked again here, where the session is opened: what runs is what
+        # the token says, whoever called.
+        if (
+            not isinstance(mention, MentionToken)
+            or mention.agent_uid != str(agent_uid).upper()
+            or not self.runs_agent(agent_uid)
+            or said.poster != mention.poster.uid
+            or said.mentioned_in != mention.session
+            or event_id != mention.jti
+            or not mention.says(text)
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="A mention runs as its mention token says, and this one says otherwise.",
+            )
+        poster = Caller(
+            kind="person",
+            uid=mention.poster.uid,
+            name=mention.poster.name,
+            handle=mention.poster.handle,
+        )
+        runs_on = {"kind": RELAYED, "address": mention.session}
         if context_id:
-            try:
-                live, bearer, caller = await _held_by(
-                    agent_uid, context_id, request, joins=False
-                )
-            except HTTPException as gone:
-                # Not held here any longer, or not theirs: a new one.
-                if gone.status_code not in (404, 409):
-                    raise
-            else:
-                if caller.kind != "person" or caller.uid != said.poster:
-                    raise HTTPException(status_code=403, detail=NOT_THE_POSTER)
-                if dict(live.runs_on or {}) != runs_on:
-                    raise HTTPException(
-                        status_code=409,
-                        detail=(
-                            f"Session {context_id} was not opened by a mention in "
-                            f"{said.mentioned_in}: send no contextId to open one."
-                        ),
-                    )
-                return await message_turn(
-                    live,
-                    bearer,
-                    caller,
-                    SessionMessageRequest(text=text, external_event_id=event_id),
-                    request,
-                )
+            continued = await continue_mentioned(
+                agent_uid,
+                context_id,
+                SessionMessageRequest(text=text, external_event_id=event_id),
+                poster=poster,
+                runs_on=runs_on,
+            )
+            if continued is not None:
+                return continued
         agent_id, _ = _agent_of(agent_uid)
         try:
             _, instance = session_app(agent_id)
         except SessionRefused as refused:
             raise _refused(refused) from None
-        return await open_session(
+        return await open_mentioned(
             agent_uid,
             StartSessionRequest(
                 deployment_uid=str(instance.get("deployment_uid") or ""),
                 opener=text,
-                name=f"Mentioned in {said.mentioned_in}",
+                name=f"Mentioned in {mention.session}",
                 external_event_id=event_id,
             ),
             request,
+            poster=poster,
             runs_on=runs_on,
-            poster=said.poster,
         )
 
 

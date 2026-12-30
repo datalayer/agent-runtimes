@@ -2726,28 +2726,13 @@ async def start_session(
     return await open_session(agent_uid, body, request)
 
 
-#: Said to a caller who is not the person a mention names as its poster.
-NOT_THE_POSTER = (
-    "A mention runs as the person who posted it, and this token is not theirs."
-)
-
-
 async def open_session(
-    agent_uid: str,
-    body: StartSessionRequest,
-    request: Request,
-    *,
-    runs_on: Optional[Dict[str, Any]] = None,
-    poster: str = "",
+    agent_uid: str, body: StartSessionRequest, request: Request
 ) -> Any:
-    """Open a session as `start_session` does, its opening streamed.
-
-    ``runs_on`` says where it runs when it is not a person's own: a
-    mention's (`agent_teams.mentions.a2a`) runs under the session it was named in.
-    ``poster``, when given, is the person it is opened for: any other caller
-    is refused (403).
+    """Open a session for the caller the request is authorized as, its
+    opening streamed: what `start_session` answers.
     """
-    from agent_runtimes.agents.sessions import SessionRefused, new_session, session_app
+    from agent_runtimes.agents.sessions import SessionRefused, session_app
     from agent_runtimes.context.identities import set_request_user_jwt
 
     agent_id, _ = _agent_of(agent_uid)
@@ -2759,24 +2744,53 @@ async def open_session(
     authorized = await _authorize(
         request, False, app, str(instance.get("agentspec_uid") or "")
     )
-    if poster and (
-        authorized.caller.kind != "person" or authorized.caller.uid != poster
-    ):
-        raise HTTPException(status_code=403, detail=NOT_THE_POSTER)
     _reaches(authorized.caller, agent_id)
     _check_instance(body, agent_id, app, instance)
     bearer = bearer_of(request.headers.get("authorization"))
     set_request_user_jwt(bearer or None)
     acts_as = await _acts_as(instance, authorized.caller, bearer, app)
+    return await _opened(
+        agent_id,
+        app,
+        instance,
+        body,
+        request,
+        authorized,
+        bearer or "",
+        acts_as,
+        _turn_key(authorized.caller, request, body.external_event_id),
+    )
+
+
+async def _opened(
+    agent_id: str,
+    app: AgentSpec,
+    instance: Dict[str, Any],
+    body: StartSessionRequest,
+    request: Request,
+    authorized: Authorized,
+    bearer: str,
+    acts_as: Dict[str, str],
+    turn_key: Optional[str],
+    runs_on: Optional[Dict[str, Any]] = None,
+) -> Any:
+    """A new session of a caller already let in, its opening streamed.
+
+    ``bearer`` is the caller's own token, ``""`` for a caller who presented
+    none (a mention's poster, `open_mentioned`). ``turn_key`` names the
+    opening turn for a host's retry, answered the original session and turn.
+    ``runs_on`` says where it runs when it is not a person's own: a
+    mention's runs under the session it was named in.
+    """
+    from agent_runtimes.agents.sessions import SessionRefused, new_session
+
     # What woke it, from who may say so: everything below reads this.
-    woken_by = await _woken_by(body, authorized, instance, bearer or "")
+    woken_by = await _woken_by(body, authorized, instance, bearer)
     # Woken for one person's own source, it is given their token naming the
     # agent, held where its runs find it.
-    _given_in_their_name(request, woken_by, instance, bearer or "")
+    _given_in_their_name(request, woken_by, instance, bearer)
     # Who its user is, embedded, when it takes only one its host signed.
     user = _signed_user(app, instance, body.user_token, woken=bool(woken_by))
-    # A host's retry is answered the original session and turn.
-    turn_key = _turn_key(authorized.caller, request, body.external_event_id)
     asked = body.model_dump(exclude={"user_token"})
     if turn_key:
         known = await _peek_turn(turn_key, asked)
@@ -2798,7 +2812,7 @@ async def open_session(
             runs_on=runs_on,
         )
         # Its opener's token, kept for its memory (`LiveSession.memory_token`).
-        live.keep_opener_token(authorized.caller, bearer or "")
+        live.keep_opener_token(authorized.caller, bearer)
         if turn_key:
             return await _external_turn(
                 turn_key,
@@ -2822,6 +2836,185 @@ async def open_session(
         )
     except SessionRefused as refused:
         raise _refused(refused) from None
+
+
+# --- a mention, handed over with a mention token --------------------------------------
+#
+# The one way into a session without a credential of the caller's: ai-agents
+# signs a mention token for one agent, one message and one text, and
+# agent-teams verifies it (`agent_teams.mentions.a2a.answer`) before it asks
+# the host (`sessions.team_host.RuntimeHost.mention_turn`), which calls the
+# two functions below with the poster that token names. Nothing here reads
+# the request's ``Authorization`` header, asks who a token is, or holds a
+# token for the turn: the session holds no sign-in of the poster.
+
+
+async def _mentioned_acts_as(
+    instance: Mapping[str, Any], poster: Caller
+) -> Dict[str, str]:
+    """In whose name a mention's session runs: the deployment's principal.
+
+    ai-agents checked that the poster may open the agent before it signed
+    the mention, so nothing is asked again here. The principal's token is
+    the one this runtime holds; nothing of the poster's stands in for it.
+    """
+    from agent_runtimes.agents.principal import (
+        PrincipalTokenMissing,
+        deployment_of,
+        ensure_principal_token,
+    )
+    from agent_runtimes.agents.sessions import SessionRefused
+
+    deployment = deployment_of(instance)
+    if not deployment or poster.kind != "person" or not poster.uid:
+        raise HTTPException(
+            status_code=403,
+            detail="A mention runs an agent as it is deployed, for the person who posted it.",
+        )
+    try:
+        await ensure_principal_token(deployment, None)
+    except PrincipalTokenMissing as missing:
+        raise _refused(SessionRefused(403, str(missing))) from None
+    return _in_the_name_of(instance, poster)
+
+
+def _mention_in_hand(poster: Caller) -> None:
+    """Say the request under way is a mention's: no token is the request's
+    person's, and its turns are posted by the poster the mention names.
+    """
+    from agent_runtimes.agents.sessions import set_request_channel, set_request_poster
+    from agent_runtimes.context.identities import set_request_user_jwt
+
+    set_request_user_jwt(None)
+    set_request_poster(poster)
+    set_request_channel("")
+
+
+def _mention_key(poster: Caller, external_event_id: str) -> str:
+    """What names a mention's turn: its event alone, never a header."""
+    from agent_runtimes.agents.external_turns import TurnConflict, key_of
+
+    try:
+        key = key_of(poster, "", external_event_id)
+    except TurnConflict as conflict:
+        raise HTTPException(status_code=422, detail=conflict.reason) from None
+    if not key:
+        raise HTTPException(status_code=422, detail="A mention's turn has an id.")
+    return key
+
+
+async def open_mentioned(
+    agent_uid: str,
+    body: StartSessionRequest,
+    request: Request,
+    *,
+    poster: Caller,
+    runs_on: Dict[str, Any],
+) -> Any:
+    """
+    Open a session for the poster a verified mention token names.
+
+    Parameters
+    ----------
+    agent_uid : str
+        The agent mentioned, a deployment this runtime serves.
+    body : StartSessionRequest
+        The opening: the mention as its opener, its turn's id.
+    request : Request
+        The A2A request. Its credential is the mention token, already
+        verified: it is not read here.
+    poster : Caller
+        The person the token names, built from its claims alone.
+    runs_on : dict
+        ``{kind: session, address: S}``, the session the agent was named in.
+
+    Returns
+    -------
+    StreamingResponse
+        The opening's AG-UI stream.
+
+    Raises
+    ------
+    HTTPException
+        When the agent is not here, is not deployed, or holds no token of
+        its principal.
+    """
+    from agent_runtimes.agents.sessions import SessionRefused, session_app
+
+    agent_id, _ = _agent_of(agent_uid)
+    try:
+        app, instance = session_app(agent_id)
+    except SessionRefused as refused:
+        raise _refused(refused) from None
+    _check_instance(body, agent_id, app, instance)
+    _mention_in_hand(poster)
+    acts_as = await _mentioned_acts_as(instance, poster)
+    return await _opened(
+        agent_id,
+        app,
+        instance,
+        body,
+        request,
+        Authorized(poster, app),
+        "",
+        acts_as,
+        _mention_key(poster, body.external_event_id),
+        runs_on,
+    )
+
+
+async def continue_mentioned(
+    agent_uid: str,
+    session_uid: str,
+    body: SessionMessageRequest,
+    *,
+    poster: Caller,
+    runs_on: Dict[str, Any],
+) -> Any:
+    """
+    Run the next turn of the session an earlier mention opened for the same poster.
+
+    Parameters
+    ----------
+    agent_uid : str
+        The agent mentioned.
+    session_uid : str
+        The session to continue.
+    body : SessionMessageRequest
+        The mention as the turn's text, its turn's id.
+    poster : Caller
+        The person the verified mention token names.
+    runs_on : dict
+        ``{kind: session, address: S}``, the session the agent was named in.
+
+    Returns
+    -------
+    StreamingResponse or None
+        The turn's AG-UI stream; ``None`` when this runtime holds no such
+        session of this agent opened by this poster: a new one is opened.
+
+    Raises
+    ------
+    HTTPException
+        409 when the session is the poster's but no mention in ``S`` opened it.
+    """
+    from agent_runtimes.agents.sessions import session_of
+
+    agent_id, _ = _agent_of(agent_uid)
+    live = session_of(session_uid)
+    if live is None or live.agent_id != agent_id or not live.answers_to(poster):
+        return None
+    if dict(live.runs_on or {}) != runs_on:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Session {session_uid} was not opened by a mention in "
+                f"{runs_on.get('address')}: send no contextId to open one."
+            ),
+        )
+    _mention_in_hand(poster)
+    live.acts_as = await _mentioned_acts_as(live.instance, poster)
+    return await _turn_of(live, "", body, _mention_key(poster, body.external_event_id))
 
 
 @router.get("/{agent_uid}/sessions")
@@ -3869,12 +4062,19 @@ async def message_turn(
 ) -> Any:
     """The next turn of a held session its caller drives, streamed; a host's
     retry (``external_event_id``) answered its original turn. What
-    `session_message` runs, and a mention that continues the session
-    it opened (`agent_teams.mentions.a2a`).
+    `session_message` runs.
     """
+    return await _turn_of(
+        live, bearer, body, _turn_key(caller, request, body.external_event_id)
+    )
+
+
+async def _turn_of(
+    live: Any, bearer: str, body: SessionMessageRequest, turn_key: Optional[str]
+) -> Any:
+    """The next turn of a held session, streamed, once under ``turn_key``."""
     from agent_runtimes.agents.sessions import SessionRefused
 
-    turn_key = _turn_key(caller, request, body.external_event_id)
     try:
         if turn_key:
             asked = {"session": live.uid, **body.model_dump()}
