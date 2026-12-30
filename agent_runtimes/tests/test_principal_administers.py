@@ -30,7 +30,14 @@ def _administers() -> bool:
 
 @pytest.fixture
 def held():
-    """The memberships IAM answers for the caller's token, set by the test."""
+    """
+    The memberships IAM answers for the caller's token, set by the test.
+
+    Yields
+    ------
+    dict
+        Where the test sets the memberships.
+    """
     said: Dict[str, List[Dict[str, Any]]] = {"memberships": []}
 
     async def ask(bearer: str) -> List[Dict[str, Any]]:
