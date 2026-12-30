@@ -15,6 +15,8 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 - `agent channels discord|whatsapp install` without `--own-app` adds, to its refusal and in its help, that an agent (a number) installed before through an app Datalayer shared is installed again through yours.
 - `agent channels discord|whatsapp setup --own-app`: the help and the first step say *its id is not asked*, where they said *none is created*: `setup` never creates a Discord application or a Meta app.
 - `agent channels slack|discord|whatsapp --help` lists `setup` first.
+- `setup` asks again for a channel's id or a support contact typed as spaces (a blank channel id would have put the agent in every channel); writes what it keeps to a file beside and replaces the kept one whole, so a stop during the write loses nothing; says, on a run after it is done, an agent the installation can no longer run or a channel given to another agent; refuses `--restart` once it created the Slack app, keeping what it knows; and `--restart` passes over a kept file that cannot be read.
+- A name that is not a deployment of yours is refused with your deployments, each by its uid and address.
 
 ## 1.14.26
 

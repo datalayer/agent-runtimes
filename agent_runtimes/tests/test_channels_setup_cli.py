@@ -702,6 +702,82 @@ def test_an_installation_that_is_not_active_is_said(world):
     assert "it continues at step 9" in said.output
 
 
+def test_a_blank_answer_is_asked_again_and_never_kept(world, tmp_path):
+    # A channel's id of spaces would put the agent in every channel.
+    answers = DISCORD_ANSWERS[:5] + ["   ", CHANNEL, ENTER]
+    said = _run("discord", "setup", LIVE, answers=answers)
+    assert said.exit_code == 0, said.output
+    assert "The channel's id is needed: nothing was typed." in said.output
+    assert world["rules"] == [{"id": CHANNEL, "state": "allow", "deployment": LIVE}]
+    # A way to reach a human of spaces is no way.
+    answers = WHATSAPP_ANSWERS[:4] + ["  ", SUPPORT] + WHATSAPP_ANSWERS[5:]
+    said = _run("whatsapp", "setup", LIVE, answers=answers)
+    assert said.exit_code == 0, said.output
+    assert "A way to reach a human of yours is needed" in said.output
+    assert json.loads(_state(tmp_path, "whatsapp").read_text())["support"] == SUPPORT
+
+
+def test_what_is_kept_is_replaced_whole_never_cut(world, tmp_path, monkeypatch):
+    said = _run("discord", "setup", LIVE, answers=DISCORD_ANSWERS[:3])
+    assert said.exit_code == 130
+    path = _state(tmp_path, "discord")
+    before = path.read_text()
+
+    def stopped(*_: Any, **__: Any) -> str:
+        raise KeyboardInterrupt
+
+    # Stopped while the record is written: the file is what it was, with no leftover.
+    monkeypatch.setattr(command.json, "dumps", stopped)
+    with pytest.raises(KeyboardInterrupt):
+        command._keep(path, {"done": []})
+    monkeypatch.undo()
+    assert path.read_text() == before
+    assert [one.name for one in path.parent.iterdir()] == [path.name]
+
+
+def test_a_setup_done_whose_agent_no_longer_answers_is_said(world):
+    said = _run("discord", "setup", LIVE, answers=DISCORD_ANSWERS)
+    assert said.exit_code == 0, said.output
+    host = world["hosts"][0]
+    # The channel was given to another agent since.
+    host["channels"] = [{"id": CHANNEL, "state": "allow", "deployment": OTHER}]
+    said = _run("discord", "setup", LIVE)
+    assert said.exit_code == 1
+    assert f"The agent no longer answers in {CHANNEL}" in said.output
+    # The deployment is one the installation can no longer run.
+    host["channels"] = [{"id": CHANNEL, "state": "allow", "deployment": LIVE}]
+    host["missing"] = [LIVE]
+    said = _run("discord", "setup", LIVE)
+    assert said.exit_code == 1
+    assert f"The deployment {LIVE} is no longer one the installation can run" in (
+        said.output
+    )
+
+
+def test_restart_after_setup_created_the_slack_app_keeps_what_is_known(world, tmp_path):
+    said = _run("slack", "setup", LIVE, answers=SLACK_ANSWERS[:2])
+    assert said.exit_code == 130
+    before = _state(tmp_path, "slack").read_text()
+    said = _run("slack", "setup", LIVE, "--restart")
+    assert said.exit_code == 1
+    assert f"This setup created the Slack app {SLACK_APP} already" in said.output
+    assert f"agent channels slack app delete {SLACK_APP}" in said.output
+    assert _state(tmp_path, "slack").read_text() == before
+    # The same command without it continues.
+    said = _run("slack", "setup", LIVE, answers=SLACK_ANSWERS[2:])
+    assert said.exit_code == 0, said.output
+
+
+def test_restart_passes_over_a_file_that_cannot_be_read(world, tmp_path):
+    path = _state(tmp_path, "discord")
+    path.parent.mkdir(parents=True)
+    path.write_text("{")
+    said = _run("discord", "setup", LIVE)
+    assert said.exit_code == 1 and "--restart` starts over" in said.output
+    said = _run("discord", "setup", LIVE, "--restart", answers=[])
+    assert said.exit_code == 130 and "New Application" in said.output
+
+
 # --- the very install -------------------------------------------------------------------------
 
 

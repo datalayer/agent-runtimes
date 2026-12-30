@@ -1612,9 +1612,15 @@ def _keep(path: Path, record: Mapping[str, Any]) -> Path:
     home = path.parent
     home.mkdir(mode=0o700, parents=True, exist_ok=True)
     home.chmod(0o700)
-    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(descriptor, "w") as file:
-        json.dump(dict(record), file, indent=2)
+    written = json.dumps(dict(record), indent=2)
+    beside = path.with_name(f".{path.name}.{os.getpid()}")
+    descriptor = os.open(beside, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        with os.fdopen(descriptor, "w") as file:
+            file.write(written)
+        os.replace(beside, path)
+    finally:
+        beside.unlink(missing_ok=True)
     path.chmod(0o600)
     return path
 
@@ -2877,6 +2883,13 @@ def _asked(prompt: str, check: Callable[[str], str]) -> str:
             typer.echo(f"    {refused}")
 
 
+def _said(value: str, what: str) -> str:
+    """A typed answer that says something: an empty one is asked again."""
+    if not value.strip():
+        raise ChannelsRefused(f"{what} is needed: nothing was typed.")
+    return value.strip()
+
+
 def _given_by(env: str) -> str:
     """How a secret came, said without it."""
     return (
@@ -3029,6 +3042,17 @@ def _said_at_the_end(setup: _Setup, tries: Sequence[str]) -> str:
             f"The installation is paused: `{kind.command} resume {host.get('uid')}`"
             " resumes it"
         )
+    if setup.agent in set(host.get("missing") or []):
+        raise ChannelsRefused(
+            f"The deployment {setup.agent} is no longer one the installation can run"
+            f" (`{kind.command} ls` says why)"
+        )
+    place = setup.known("place")
+    if kind is not WHATSAPP and place and agent_at(host, place) != setup.agent:
+        raise ChannelsRefused(
+            f"The agent no longer answers in {place}: the channel was given to"
+            f" another agent or turned off (`{kind.command} ls` shows it)"
+        )
     _show(
         [
             "",
@@ -3061,9 +3085,21 @@ def _set_up(
             )
         setup = _Setup(kind, agent)
         interactive = _interactive()
+        try:
+            setup.load()
+        except ChannelsRefused:
+            if not (restart and interactive):
+                raise
         if restart and interactive:
+            created = setup.known("app_id")
+            if kind is SLACK and created and not setup.state.get("brought"):
+                raise ChannelsRefused(
+                    f"This setup created the Slack app {created} already: run"
+                    f" {setup.again} to continue with it, or delete it first with"
+                    f" `agent channels slack app delete {created}`."
+                )
             setup.path.unlink(missing_ok=True)
-        setup.load()
+            setup = _Setup(kind, agent)
         continuing = bool(setup.state["done"])
         setup.take(given, done)
         steps = steps_of(setup)
@@ -3151,7 +3187,12 @@ def _place_step(setup: _Setup, how: str) -> _Step:
     kind = setup.kind
 
     def ask() -> str:
-        setup.keep(place=_asked("Channel ID", lambda value: _place(kind, value, "")))
+        setup.keep(
+            place=_asked(
+                "Channel ID",
+                lambda value: _place(kind, _said(value, "The channel's id"), ""),
+            )
+        )
         return ""
 
     return _Step(
@@ -3457,7 +3498,12 @@ def _whatsapp_steps(setup: _Setup) -> List[_Step]:
         return f"The app secret was {_given_by(META_APP_SECRET_ENV)}."
 
     def support() -> str:
-        setup.keep(support=_typed("How a person reaches a human of yours"))
+        setup.keep(
+            support=_asked(
+                "How a person reaches a human of yours",
+                lambda value: _said(value, "A way to reach a human of yours"),
+            )
+        )
         return ""
 
     def privacy() -> str:
