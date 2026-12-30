@@ -38,7 +38,7 @@ import {
 } from '@datalayer/core/lib/hooks/usePrincipalCacheStore';
 import { useIAMStore } from '@datalayer/core/lib/state';
 import { agentSaidBy, channelSaidBy, runsAsSaid } from '../../portable/authors';
-import { AGENT_AUTHOR_KIND } from '../../portable/nexus';
+import { AGENT_AUTHOR_KIND } from '../../portable/teamMentions';
 import { useAgentSessionOpener } from '../base/SessionCollaborators';
 import type { MessageAuthor } from '../../types/messages';
 

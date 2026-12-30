@@ -66,7 +66,18 @@ dependencies = [
     # Unconditional, not under the `a2a` extra below: delegation
     # metadata is read on the ACP path too. A self-hosted run says which
     # process holds it (`held_by`), which the local sessions rule reads.
-    "agent-teams>=1.1.7,<2",
+    # 1.1.10: a team in one session (`agent_teams.mentions`): who may be
+    # named, a mention routed and quoted, its answer posted back, the A2A
+    # extension, and a coding agent invited into a session. This runtime
+    # is its host (`sessions.team_host`).
+    # 1.1.11: a mention is handed over with a mention token ai-agents
+    # signs, verified here with its published keys (the `mentions` extra:
+    # the Ed25519 verification); the host says where the keys are, which
+    # agents it is the deployment of, and runs the turn for the poster the
+    # token names.
+    # 1.1.12: the setup of a native agent (Claude Code, Codex, VS Code
+    # Copilot) written from an invite's code (`mentions.client_setup`).
+    "agent-teams[mentions]>=1.1.12,<2",
     # Agent Shield: the Shield's engine —
     # the policy model and `decide`, the ACP channel and proxy, the audit
     # vocabulary, the SaaS client. agent-runtimes hosts it; it never imports
@@ -366,6 +377,12 @@ agent-runtimes = "agent_runtimes.reactor_extension:plugin"
 # `agent-protocols` Reactor Extension: a host that
 # discovers extensions gets MCP, A2A, Web Bot Auth, PACT, UCP and Agentic
 # Commerce, each with its points (PAP's plugins are the PAP SDK's own).
+# agent-teams routes the mentions of a team in one session and holds no
+# session: it finds the runtime that does through this group, the first time
+# a mention needs it.
+[project.entry-points."agent_teams.mentions.host"]
+agent-runtimes = "agent_runtimes.sessions.team_host:host"
+
 [project.entry-points."datalayer.reactor.extensions"]
 agent-protocols = "agent_runtimes.protocols.extension:extension"
 # The session's points (harness, session.store, session.format,

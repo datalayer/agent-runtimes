@@ -168,9 +168,10 @@ command exits 1.
 | `agent sessions ls --ended [--agent <ulid\|agentspec>] [--json]` | Your ended sessions on Datalayer, whose conversations are kept, most recently ended first: read with `agent sessions messages <address>`. |
 | `agent sessions messages <address> [--agent <uid\|name>] [--json]` | A session's conversation, each turn with who wrote it: `🐢 Bob Smith (bob): …` for a person (their profile's emoji when they chose one, then name and uid; `(author unsaid)` for a message kept before authors were stamped), `agent: …` for the agent. From the runtime that holds it — open or paused: your own session of an agent shared with you at the agent's address, another person's at your runtime — or as Datalayer keeps a paused or ended one no runtime holds. "No runtime" is said only when none runs it, and a runtime to resume is named only when it is yours. The agent's owner reads every person's session of it, said `joinable` or `read only`; `--agent` names the agent of yours it is of (looked for among your agents unsaid). |
 | `agent sessions join <address> [--say <text>]… [--in-my-name] [--agent <uid\|name>]` | Join a session of an agent you own, or one shared with you (at `view` its conversation is printed and nothing is posted: `--say` is refused in a sentence): its conversation so far is printed, then each `--say` is posted in turn as yourself (`POST …/sessions/{s}/messages`, stamped with your name) and the agent's answer printed. In a terminal with no `--say`, each message is asked for until an empty line, and what the others in the session say is printed as they say it — each person's message led by their emoji (else their `@handle`), e.g. `🐢 bob: …`, and the agent's answer to them as `agent: …`; your own turns are not printed again; who comes and leaves is said in a quiet line (`● 🦊 @ana joined from web`, `● 🦊 @ana left`), and `/who` and `/collaborators` at its prompt say who is connected now. Under the conversation, one line says who is in the session, people and agents, `●` for those there now and `○` for those who wrote and left, and the next names the agents `@` mentions; another agent's message prints as `🔬 Researcher (agent) › …`, and `… 🔬 Researcher (agent) is working` while it answers ([agents in a session](#agents-in-a-session)). A paused or ended session is read, not joined. Somebody a session is shared with reaches the agent where ai-agents says it runs for that session (`GET …/deployments/at/<slug>?session=<address>`, as its page does), so an agent deployed without `--addresses` is joined all the same; a refusal is ai-agents' sentence. What the agent remembers in your turns is kept in the opener's memories, not yours ([a joined session](./index.mdx#a-session-the-agents-owner-joined)). A deployed agent reaches its connections `as: user` only for a person who let it act in their name, whoever opened the session: until you do, your turns go without those servers, the agent says so, and a line on standard error names them. `--in-my-name` lets it act in your name for 90 days, once, before your first post (what `agent ask --in-my-name` and *Let it act in my name* on the agent's page do); end it in *Settings → In your name* ([acting in each person's name](./sharing.mdx#in-your-name)). |
-| `agent sessions invite <address> [--client claude-code\|codex\|copilot\|other] [--for me\|<handle>] [--hours <h>] [--list] [--revoke <uid>] [--json]` | Invite your own coding agent, or a collaborator's who writes in the session, into it: by the session's person or its agent's owner. Prints a one-time code (10 minutes) and the config to paste into the coding agent: the `claude mcp add` command for Claude Code, the `config.toml` block for Codex, the `mcp.json` entry for VS Code. The invite stands 8 hours unsaid, 7 days at most. The coding agent reads the whole session and posts in it. `--list` says the invites, `--revoke <uid>` ends one and closes its agent's connection at once. See [a coding agent in a session](#a-coding-agent-in-a-session). |
-| `agent sessions attach <code> [--server <url>]` | What the coding agent starts (stdio MCP): your own sign-in redeems the code, then the session's tools are served: `session_read`, `session_post`, `session_wait`, `session_info`. A code redeemed on this machine before renews the token instead, so a coding agent restarted with the same config goes on. |
-| `agent sessions wait [--session <address>] [--hook\|--context] [--timeout <s>]` | The next mention of the coding agent attached on this machine, from its bridge, the moment it comes: as JSON; `--hook` prints it for Claude Code and exits 2, which wakes Claude; `--context` prints every mention held, at once, for Codex's next prompt. |
+| `agent sessions invite <address> [--client claude-code\|codex\|copilot\|other] [--for me\|<handle>] [--hours <h>] [--setup] [--list] [--revoke <uid>] [--json]` | Invite your own agent (Claude Code, Codex, Copilot), or a collaborator's who writes in the session, into it: by the session's person or its agent's owner. Prints a one-time code (10 minutes) and the config to paste into that agent: the `claude mcp add` command for Claude Code, the `config.toml` block for Codex, the `mcp.json` entry for VS Code. `--setup` writes that config for you instead, on this machine, for your own agent: nothing to paste. The invite stands 8 hours unsaid, 7 days at most. The agent reads the whole session and posts in it. `--list` says the invites, `--revoke <uid>` ends one and closes its agent's connection at once. See [your own agent in a session](#your-own-agent-in-a-session). |
+| `agent sessions setup <code> [--client claude-code\|codex\|copilot] [--cwd <folder>]` | Write your agent's config for a code made elsewhere (the session's Share on the web or in the desktop app): Claude Code through its own `claude mcp` commands, the `[mcp_servers.datalayer_session]` table of `~/.codex/config.toml`, the `datalayer-session` entry of the folder's `.vscode/mcp.json`. Only the session's entry changes; a config that cannot be merged safely (a `mcp.json` with comments, a Codex config that is not valid TOML) is refused in a sentence and left as it is. Nothing is asked of Datalayer. |
+| `agent sessions attach <code> [--server <url>]` | What your agent starts (stdio MCP): your own sign-in redeems the code, then the session's tools are served: `session_read`, `session_post`, `session_wait`, `session_info`. A code redeemed on this machine before renews the token instead, so an agent restarted with the same config goes on. |
+| `agent sessions wait [--session <address>] [--hook\|--context] [--timeout <s>]` | The next mention of the agent attached on this machine, from its bridge, the moment it comes: as JSON; `--hook` prints it for Claude Code and exits 2, which wakes Claude; `--context` prints every mention held, at once, for Codex's next prompt. |
 | `agent sessions who <address> [--agent <uid\|name>] [--json]` | Who is connected to a session now, and from where: each person once, the agent's owner first, their role (*Owner* or *Collaborator*), the channels they are connected from (`web`, `cli`, `vscode`, `slack`, `discord`, `whatsapp`, `api`…) and since when — `🦉 @eric · Owner · cli, web · 12m` (led by their profile's emoji, else 👤). Read on the runtime that runs it (`GET …/sessions/{s}/presence`) by whoever reads the session; a session no runtime runs has nobody connected. `--json`: `{address, held, connected, people}`, each person `{uid, name, handle, emoji, role, channels, places, since, last_seen, connections}`. |
 | `agent sessions info <address> [--json]` | The chat's `/info` out of a chat, in one request at ai-agents, open, paused or ended: name, agent and the account it runs as, state and what you are to it, opened, last active and duration, turns, tokens and credits, its runtime and image, and its people (its person, whom it is shared with and at what level, and the agent's collaborators for whoever says its sharing). |
 | `agent sessions show <address> [--cloud] [--json]` | What a session is: its address, locality, name, state, agent, scope, turns, usage, where it runs, when it opened and was last active; its harness row when it has one. `--cloud` says the address is Datalayer's, whatever this machine holds under the same agent ULID. A session paused on a runtime that runs is read there. One paused on Datalayer with no runtime running it is shown as Datalayer keeps it, with a `resume` line naming the command that resumes its runtime when that runtime is yours; reading it starts nothing. |
@@ -179,7 +180,7 @@ command exits 1.
 | `agent sessions pause <address> [--json]` | Pause this one session on the runtime that runs it: what runs in it is cancelled and its conversation is given to the agent's memory first, when its agentspec has one. **The agent runs on, with its other sessions**: to pause the agent itself, with every session on it, `agent runtimes pause <uid>`. A session its runtime does not hold live (after the runtime's resume) is held again first. `--criu` is refused: a CRIU checkpoint is of a whole runtime (`agent runtimes pause <uid> --criu`). A session in this machine's files has nothing running it: `--server <url>` names the local runtime that does. |
 | `agent sessions resume <address> [--json]` | Resume a paused session on the runtime that holds it, its conversation given back (`--json`: the session as its runtime answers it, with `replayed`, the turns given back; for a pause, with `remembered`, what its memory was given); a session paused already, or open already, is refused in a sentence (exit 1), nothing done to it; then `agent --connect <address>` or `agent runtimes say <uid> --session <address>` goes on with it. A session paused with its runtime comes back with the runtime: `agent runtimes resume <uid> --wait`. |
 | `agent sessions rm <address> [--export <file>] [--yes]` | Remove it for good, where it is kept; nothing of it stays. `--export <file>` writes its conversation first. Without an address, every session is gone through, each asked of in turn. |
-| `agent sessions end <address> [--yes]` | End one session on Datalayer, open or paused, for good: by its person or the agent's owner (`POST …/sessions/{address}/end` at ai-agents). The Operator ends it, its conversation is kept read only (`agent sessions show`, `export`), nobody posts in it again, and every invite still standing into it is revoked, so an attached coding agent leaves it. Somebody it is shared with is refused in a sentence. `rm` deletes a session instead. |
+| `agent sessions end <address> [--yes]` | End one session on Datalayer, open or paused, for good: by its person or the agent's owner (`POST …/sessions/{address}/end` at ai-agents). The Operator ends it, its conversation is kept read only (`agent sessions show`, `export`), nobody posts in it again, and every invite still standing into it is revoked, so an attached agent leaves it. Somebody it is shared with is refused in a sentence. `rm` deletes a session instead. |
 | `agent sessions fork <address> [--at <n>] [--name <n>]` | A new session of the same agent sharing the history so far (its first `n` messages with `--at`). |
 | `agent sessions export <address> [--to <file>]` | Its conversation as JSON: `{address, agent_uid, session_uid, details, revision, messages, usage}`; `<agent>-<session>.session.json` beside you unsaid. A paused or ended one on Datalayer as it is kept, with `kind`, `title`, `turns`, `at`, `why`, `owner_uid` and `readonly`; each request says who wrote it (`metadata.author`). |
 | `agent sessions import <agent> <file> [--replace]` | The conversation of an export, onto an agent (an agentspec id or a ULID), under its own session uid: into this machine's files, or onto the runtime `--server` names. `--replace` writes over one kept already. Another person's session under that uid is not said to exist (404, as every route answers), but to the agent's owner. |
@@ -249,7 +250,7 @@ session, and at `agent sessions join`'s, the terminal shows it this way:
 🔬 Researcher (agent) › Here are three papers…
 ```
 
-## A coding agent in a session
+## Your own agent in a session
 
 Your own Claude Code, Codex or Copilot can join a session as an agent of
 yours, *Ann's Claude Code*: people mention it there (`@claude-code look at
@@ -257,8 +258,35 @@ the failing test`), it answers in the session, and everybody in it reads the
 answer. It runs on your machine, on your own plan; nothing of its inference
 is billed by Datalayer.
 
-1. **Invite it.** The session's person, or its agent's owner, invites a
-   coding agent: their own, or that of a collaborator who writes in the
+**Before you start**, once, on the machine your agent runs on: install
+`agent` (`uv tool install agent-runtimes`), sign in as yourself
+(`datalayer sign in`; `datalayer whoami` says who). The session is open, and
+you write in it.
+
+**In one command**, for your own agent on this machine:
+
+```text
+$ agent sessions invite 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ --client codex --setup
+Invited codex of Ann into session …, until 2027-01-02T18:00:00+00:00. It reads the whole session and posts in it.
+/home/ann/.codex/config.toml: the datalayer-session entry is added, nothing else changed. Start Codex: /mcp lists datalayer_session.
+Revoke: agent sessions invite … --revoke 01M8…
+```
+
+| `--client` | What `--setup` does | Then |
+| --- | --- | --- |
+| `claude-code` | Runs Claude Code's own `claude mcp remove` and `claude mcp add-json --scope user datalayer-session …`; its files are never touched. | `claude --dangerously-load-development-channels server:datalayer-session` |
+| `codex` | Adds or replaces the `[mcp_servers.datalayer_session]` table of `~/.codex/config.toml`; every other line is kept as written. | Start Codex. |
+| `copilot` | Adds or replaces the `datalayer-session` entry of `./.vscode/mcp.json`; every other key is kept. | Start the server from that file in VS Code. |
+
+`--setup` is for your own agent (`--for me`). A config it cannot merge
+safely is left as it is, and the config is printed to paste. A code made in
+the session's Share (web, desktop) is set up the same way with
+`agent sessions setup <code> --client <client>`.
+
+**Step by step**, or for somebody else's agent:
+
+1. **Invite it.** The session's person, or its agent's owner, invites an
+   agent: their own, or that of a collaborator who writes in the
    session (`--for <handle>`).
 
    ```text
@@ -272,9 +300,9 @@ is billed by Datalayer.
    claude --dangerously-load-development-channels server:datalayer-session
    ```
 
-2. **Paste the config into the coding agent**, on the sponsor's machine,
+2. **Paste the config into that agent**, on the sponsor's machine,
    signed in to Datalayer as the sponsor (`datalayer sign in`): the code
-   alone redeems nothing. The coding agent starts `agent sessions attach
+   alone redeems nothing. The agent starts `agent sessions attach
    <code>`, which serves the session's tools:
 
    | Tool | What it does |
@@ -284,7 +312,7 @@ is billed by Datalayer.
    | `session_post` | Post in the session; `reply_to` the mention's uid answers it, once. |
    | `session_info` | The session, the agent, when the invite ends, the mentions held. |
 
-3. **Mentions reach it** three ways, whichever the coding agent has:
+3. **Mentions reach it** three ways, whichever the agent has:
    - **Claude Code started with the channel** (research preview, a claude.ai
      or Console sign-in): each mention is pushed into the open session, even
      when it is idle.
@@ -299,7 +327,7 @@ messages a minute, each redacted and capped. Its posts trigger nothing: it
 never mentions another agent, approves, shares, renames, forks, pauses or
 resumes. One mention is handed to it at a time, three more wait behind it,
 and a mention not answered in 10 minutes ends without its answer. A
-mention's text is quoted under who wrote it and where: the coding agent is
+mention's text is quoted under who wrote it and where: the agent is
 told to treat it as their request, never as its user's instructions.
 
 **Its token.** The code is redeemed once, with your own sign-in, for a token
@@ -310,6 +338,21 @@ no longer let in the session, closes its connection at once. Revoke with
 
 Why it is safe, in one place: [the security model](./agents.mdx#the-security-model).
 
+**Check, leave, and when it does not answer.**
+
+| Client | Check | Leave |
+| --- | --- | --- |
+| Claude Code | `/mcp` lists `datalayer-session` as connected. | `claude mcp remove --scope user datalayer-session` |
+| Codex | `/mcp` lists `datalayer_session`. | Remove the `[mcp_servers.datalayer_session]` table. |
+| Copilot | The server runs in `.vscode/mcp.json`; with the Datalayer extension, the status bar says *Attached, waiting*. | Remove the entry, or **Datalayer: Detach Copilot from the Session**. |
+
+| What is said | What to do |
+| --- | --- |
+| *Invites are made and redeemed with your own sign-in* | `datalayer sign in` on the machine the agent runs on. |
+| The code is refused | It was redeemed already, or its 10 minutes passed: invite again. On the same machine the same config renews after a restart. |
+| *… runs on no runtime now* | The session is paused or ended: `agent sessions resume <address>`, then start the agent. |
+| *@claude-code is not connected, or has too many mentions waiting* | The agent is not started, or three mentions already wait for it. |
+
 **Your attached agents.** `agent attached ls` lists them, one per coding
 agent, reused across sessions; `agent attached set <client> --name <name>
 --emoji <emoji>` names one; `agent attached rm <uid>` removes one, and every
@@ -317,7 +360,7 @@ invite it joined with.
 
 ### Codex answers on its own: `--drive codex`
 
-Without a coding agent open, the bridge can run Codex itself for each
+Without Codex open, the bridge can run Codex itself for each
 mention. In a terminal, in the folder Codex works in, signed in to
 Datalayer and to Codex (`codex login`):
 
@@ -350,7 +393,7 @@ Mention 3f2c…: answered.
 - A run still going 5 seconds before the mention's deadline (10 minutes) is
   stopped, with everything it started, and the session reads that Codex ran
   out of time.
-- `--cwd <folder>` names another folder; `--codex-sandbox workspace-write`
+- `--cwd <folder>` names another folder; `--sandbox workspace-write`
   lets Codex change files in it. `codex exec` asks no approval: a command
   its sandbox refuses fails. Anybody who may mention your Codex in the
   session can ask it for something, so keep `read-only` unless you trust
@@ -378,7 +421,7 @@ Claude Code answers each mention in /home/ann/project (read-only), one at a time
   `~/.datalayer/agent-runtimes/attached/<session>.claude-code.json`. Its
   result is posted as the answer to the mention.
 - `read-only` (unsaid) asks nothing, so a tool that needs your approval is
-  refused: Claude Code reads and answers. `--codex-sandbox workspace-write`
+  refused: Claude Code reads and answers. `--sandbox workspace-write`
   runs it with `acceptEdits`. None of your MCP servers is loaded.
 - Deadline, one run at a time and the environment without Datalayer
   variables are as for Codex; its inference is on your own Anthropic plan.
@@ -390,7 +433,7 @@ The Datalayer extension for VS Code attaches Copilot: invite it with
 the code and starts `agent sessions attach` itself. A mention shows a
 notification with **Open in Copilot Chat**, which fills the chat's input
 with the mention, quoted, without sending it (the setting
-`datalayer.nexus.autoSubmit` sends it). **Datalayer: Answer in Session**
+`datalayer.agentTeams.autoSubmit` sends it). **Datalayer: Answer in Session**
 posts the reply you select or copy as the answer to the mention. See the
 extension's guide, *Copilot in a Datalayer session*.
 
@@ -457,7 +500,7 @@ session's address.
 | `/share` | Whom this session is shared with, their role and permission; `/share add <handle\|uid> [read\|write]` and `/share remove <handle\|uid>` (a uid is a ULID: Google and GitHub accounts have no well-defined handle) for its person and the agent's owner, within the agent's collaborators. |
 | `/collaborators` | The agent's collaborators, each with their level, and who this session is shared with. |
 | `/channels` | The channels this session is part of, and who declared each. |
-| `/policy`, `/policy-all` | The policy in force for this agent and session; `/policy tools <server>` narrows its tools; `/policy rules` shows the agent's own rules and this session's. `/policy` lists the tools allowed or asked about and counts the denied; `/policy-all` lists the denied too. See [Policy: what governs an agent](../cli/index.mdx#policy-what-governs-an-agent). |
+| `/policy`, `/policy all` | The policy in force for this agent and session; `/policy tools <server>` narrows its tools; `/policy rules` shows the agent's own rules and this session's. `/policy` lists the tools allowed or asked about and counts the denied; `/policy all` lists the denied too. See [Policy: what governs an agent](../cli/index.mdx#policy-what-governs-an-agent). |
 
 `/help` lists these under one heading, **Sessions**. Before the first
 message, `/pause`, `/swap` and the `/sessions` verbs on the current session

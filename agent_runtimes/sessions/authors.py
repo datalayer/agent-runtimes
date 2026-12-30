@@ -15,8 +15,8 @@ as their token says it), ``""`` when they chose none: the chat and the CLI
 lead each of their messages with it.
 
 An agent that answers a mention in another agent's session is an author
-too, of kind ``agent`` (`nexus.contract.AgentAuthor`): the relay posts its
-answer inside `posting_as` with it (`nexus.relay`). Only a person's message
+too, of kind ``agent`` (`agent_teams.mentions.contract.AgentAuthor`): the relay posts its
+answer inside `posting_as` with it (`agent_teams.mentions.relay`). Only a person's message
 runs a mentioned agent (`runs_mentions`): an agent's never does.
 
 It is stamped here, on the server, from the authorized caller of the

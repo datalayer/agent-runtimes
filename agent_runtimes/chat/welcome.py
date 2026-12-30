@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
 
 if TYPE_CHECKING:
-    from agent_runtimes.nexus.contract import Mentionable
+    from agent_teams.mentions.contract import Mentionable
 
 #: Whether the panel was drawn in this process, here or by ``CliTux``.
 drawn = False
@@ -213,20 +213,31 @@ def resuming_of(arguments: list[str]) -> str:
     return ""
 
 
+def resumes(arguments: list[str]) -> bool:
+    """Whether `agent` was asked to resume a paused session (``--resume``)
+    and not to connect to one that runs (``--connect``).
+    """
+    return any(word == "--resume" or word.startswith("--resume=") for word in arguments)
+
+
 def _tail(uid: str, keep: int = 6) -> str:
     """The end of a ULID, enough to tell it from its neighbours."""
     return uid if len(uid) <= keep else f"…{uid[-keep:]}"
 
 
-def resuming_words(resuming: str) -> tuple[str, str]:
+def resuming_words(resuming: str, paused: bool = False) -> tuple[str, str]:
     """What going on with ``resuming`` is called, and which: a session of an
-    agent for an address (``<agent>:<session>``), a new session on an agent for
+    agent for an address (``<agent>:<session>``), connected to when it runs
+    and resumed when it is ``paused``; a new session on an agent for
     an agent's ULID alone. The ULIDs are shortened to their ends: the whole
     address is on the line above, in the command.
     """
     agent, _, session = resuming.partition(":")
     if session:
-        return "Resuming", f"session {_tail(session)} of agent {_tail(agent)}"
+        return (
+            "Resuming" if paused else "Connecting",
+            f"session {_tail(session)} of agent {_tail(agent)}",
+        )
     return "Opening", f"a new session on agent {_tail(agent)}"
 
 
@@ -315,7 +326,8 @@ class SessionRoster:
         body : dict
             ``{presence}``, ``{agent_working, uid}``, or ``{said, by}``.
         """
-        from agent_runtimes.nexus.contract import WORKING_OP
+        from agent_teams.mentions.contract import WORKING_OP
+
         from agent_runtimes.sessions.said import PRESENCE_KEY, SAID_KEY
 
         if not isinstance(body, dict):
@@ -351,7 +363,8 @@ class SessionRoster:
             ``{uid, said, agent, present, working, you}``: those connected
             or at work are present; who wrote in it and has gone is not.
         """
-        from agent_runtimes.nexus.contract import AGENT
+        from agent_teams.mentions.contract import AGENT
+
         from agent_runtimes.sessions.presence import who_of
         from agent_runtimes.sessions.said import agent_lead, lead_of
 
@@ -480,7 +493,7 @@ class SessionRoster:
             console.print(Padding(hint, (0, 0, 0, 2)))
 
 
-def resuming_line(resuming: str) -> Any:
+def resuming_line(resuming: str, paused: bool = False) -> Any:
     """The line that says what is gone on with (`resuming_words`): the verb in
     the accent, which session of which agent muted.
     """
@@ -488,7 +501,7 @@ def resuming_line(resuming: str) -> Any:
     from rich.text import Text
 
     primary = Style(color="rgb(26,188,156)")
-    verb, which = resuming_words(resuming)
+    verb, which = resuming_words(resuming, paused)
     line = Text(no_wrap=True, overflow="ellipsis")
     line.append("↻ ", style=primary)
     line.append(verb, style=primary + Style(bold=True))
@@ -496,7 +509,7 @@ def resuming_line(resuming: str) -> Any:
     return line
 
 
-def draw_gone_on(console: Any, resuming: str = "") -> None:
+def draw_gone_on(console: Any, resuming: str = "", paused: bool = False) -> None:
     """Say what is new under a welcome already on the screen, once in this process.
 
     `agent` drew its welcome, asked its question, and goes on with the pick as
@@ -514,7 +527,7 @@ def draw_gone_on(console: Any, resuming: str = "") -> None:
         return
     from rich.padding import Padding
 
-    console.print(Padding(resuming_line(resuming), (0, 0, 0, 2)))
+    console.print(Padding(resuming_line(resuming, paused), (0, 0, 0, 2)))
     console.print()
 
 
@@ -523,7 +536,12 @@ _MARK = (("▄▄", "▄▄▄▄"), ("▄▄▄", "▄▄▄"), ("▄▄▄▄"
 
 
 def draw(
-    console: Any, lines: list[str], cwd: str, note: str = "", resuming: str = ""
+    console: Any,
+    lines: list[str],
+    cwd: str,
+    note: str = "",
+    resuming: str = "",
+    paused: bool = False,
 ) -> None:
     """Draw the welcome, with no box around it: the mark with, beside it, the
     greeting on its second row and the title on its last; under the mark what Datalayer is
@@ -614,7 +632,7 @@ def draw(
     console.print(grid)
     console.print()
     if resuming:
-        about = resuming_line(resuming)
+        about = resuming_line(resuming, paused)
     console.print(Padding(about, (0, 0, 0, indent)))
     # A thin rule between what it is (or what is resumed) and the folder.
     console.print(Padding(Text("─" * room, style=muted), (0, 0, 0, indent)))
@@ -665,7 +683,7 @@ def draw_first(welcomed: bool = False) -> bool:
         from rich.console import Console
 
         console = Console()
-        draw_gone_on(console, resuming_of(sys.argv[1:]))
+        draw_gone_on(console, resuming_of(sys.argv[1:]), resumes(sys.argv[1:]))
         wait_under(console)
         return True
     token = key()
@@ -686,6 +704,7 @@ def draw_first(welcomed: bool = False) -> bool:
         short_cwd(),
         "" if token else SIGN_IN_NOTE,
         resuming_of(sys.argv[1:]),
+        resumes(sys.argv[1:]),
     )
     drawn = True
     wait_under(console)

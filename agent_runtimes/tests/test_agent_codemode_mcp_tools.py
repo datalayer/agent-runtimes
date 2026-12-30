@@ -109,15 +109,25 @@ def test_detailed_listing_groups_by_server(
 
 def test_approval_persists_for_codemode_tool(
     _register_codemode_agent: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agent_runtimes.streams.pubsub import (
-        get_agent_approved_mcp_tool_names,
-        mark_agent_mcp_tool_approved,
-    )
+    import asyncio
 
+    from agent_runtimes.streams import pubsub
+    from agent_runtimes.streams.pubsub import get_agent_approved_mcp_tool_names
+
+    async def _no_snapshot(*args: object) -> None:
+        return None
+
+    monkeypatch.setattr(pubsub, "_push_fresh_snapshot", _no_snapshot)
     agent_id = _register_codemode_agent
     assert get_agent_approved_mcp_tool_names(agent_id) == set()
 
-    assert mark_agent_mcp_tool_approved(agent_id, "tavily_extract") is True
+    # Approved in the agent's tool menu, by its server and its name.
+    asyncio.run(
+        pubsub._handle_mcp_server_tool_approve(
+            "tavily", "tavily_extract", True, agent_id, None, None
+        )
+    )
     approved = get_agent_approved_mcp_tool_names(agent_id)
     assert "tavily_extract" in approved

@@ -42,10 +42,13 @@ logger = logging.getLogger(__name__)
 # the same chat scope even if capability instances are recreated per request.
 _APPROVED_TOOL_GRANTS_BY_SCOPE: dict[str, set[str]] = {}
 
-#: Who asked each approval the manager filed, by its local id: the digest of the
-#: token their request carried (``""`` for none). An approval is reused only for
-#: the person who asked it: another's same call on the same agent is asked again.
-_ASKED_BY: dict[str, str] = {}
+#: Who asked each approval the manager filed, and in which conversation, by its
+#: local id: the digest of the token their request carried (``""`` for none)
+#: and the conversation's key (``""`` for none, `switches.conversation_in_force`).
+#: An approval is reused only for the person who asked it, in the conversation
+#: they asked it in: another's same call on the same agent, and the same
+#: person's in another conversation, are asked again.
+_ASKED_BY: dict[str, tuple[str, str]] = {}
 _ASKED_BY_REMEMBERED = 1024
 
 
@@ -577,14 +580,21 @@ class ToolApprovalManager:
         except Exception:
             request_jwt = None
         effective_user_jwt = request_jwt or self.config.user_jwt_token
-        asker = _asker_of(effective_user_jwt)
+        from agent_runtimes.agents.switches import conversation_in_force
+
+        asker = (
+            _asker_of(effective_user_jwt),
+            conversation_in_force(self.config.agent_id),
+        )
         async with _APPROVALS_LOCK:
             for approval in _APPROVALS.values():
                 if approval.status != "approved":
                     continue
-                # Another person's approval is theirs: on an agent two people
-                # talk to, the same call of the other is asked again.
-                if _ASKED_BY.get(approval.uid, "") != asker:
+                # Another person's approval is theirs, and one given in
+                # another conversation is that conversation's: on an agent
+                # two people talk to, or one person in two conversations,
+                # the same call is asked again.
+                if _ASKED_BY.get(approval.uid, ("", "")) != asker:
                     continue
                 if not _approval_envelope_matches(
                     approval,

@@ -136,6 +136,7 @@ import type {
   ThemeOverrides,
 } from '../types';
 import { useChatWords } from './ChatLanguage';
+import { standsOf } from '../portable/approvals';
 
 /**
  * A conversation the host draws in the floating window, in place of the
@@ -754,6 +755,7 @@ export function ChatFloating({
       ? {
           id: firstPending.id,
           asks: firstPending.toolDescription || firstPending.toolName,
+          stands: standsOf({ tool_args: firstPending.args }),
           others: (pendingApprovals?.length ?? 1) - 1,
           deciding,
           onApprove: () => {

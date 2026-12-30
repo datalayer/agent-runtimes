@@ -15,7 +15,7 @@ the conversation the terminal printed already — and `said_line` writes each
 one that is not the reader's own turn as a line: the person's message led by
 their emoji (else their handle, else their name), the agent's answer to them
 as ``agent:``, and what another agent mentioned in the session posted as
-``🔬 Researcher (agent) › …`` (`nexus.contract.agent_said_by`). While a
+``🔬 Researcher (agent) › …`` (`agent_teams.mentions.contract.agent_said_by`). While a
 mentioned agent works, the socket says so (``{agent_working}``, then
 ``{agent_working: null, uid}``): `listen` yields those too, and
 `working_line` says the first. Used by ``agent sessions join`` and by the
@@ -28,8 +28,13 @@ import json
 import logging
 from typing import Any, AsyncIterator, Callable, Dict, Mapping, Optional
 
-from agent_runtimes.nexus.contract import AGENT, MENTION_OP, WORKING_OP, agent_said_by
-from agent_runtimes.nexus.relay import ONLY_FOR
+from agent_teams.mentions.contract import (
+    AGENT,
+    MENTION_OP,
+    ONLY_FOR,
+    WORKING_OP,
+    agent_said_by,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -163,7 +168,7 @@ def agent_lead(author: Mapping[str, Any]) -> str:
     Parameters
     ----------
     author : Mapping
-        An author of kind ``agent`` (`nexus.contract.AgentAuthor`).
+        An author of kind ``agent`` (`agent_teams.mentions.contract.AgentAuthor`).
 
     Returns
     -------
@@ -196,7 +201,7 @@ def said_line(body: Any, me: str) -> Optional[str]:
     """
     if not isinstance(body, dict):
         return None
-    # A refusal told to the reader alone (`nexus.relay.ONLY_FOR`) is said
+    # A refusal told to the reader alone (`agent_teams.mentions.contract.ONLY_FOR`) is said
     # ``by`` them, yet is no turn of theirs: why their mention failed.
     if not body.get(ONLY_FOR) and str(body.get("by") or "") == me:
         return None
@@ -274,8 +279,8 @@ async def listen(
     everybody connected to it; who is in it (`sessions.presence`), as
     ``{presence: [...], replayed: bool}``; and an agent at work on a
     mention, as ``{agent_working: AgentWorking | None, uid, replayed}``;
-    and a mention handed to an attached agent (`nexus.contract.MENTION_OP`),
-    as ``{nexus_mention: AttachedMention, replayed}``: whom it is for is
+    and a mention handed to an attached agent (`agent_teams.mentions.contract.MENTION_OP`),
+    as ``{team_mention: AttachedMention, replayed}``: whom it is for is
     the reader's to check.
 
     The socket's hello replays what it keeps: those, numbered up to its
@@ -302,7 +307,7 @@ async def listen(
     ------
     dict
         ``{said, by}``, ``{presence, replayed}``,
-        ``{agent_working, uid, replayed}``, or ``{nexus_mention, replayed}``.
+        ``{agent_working, uid, replayed}``, or ``{team_mention, replayed}``.
 
     Raises
     ------

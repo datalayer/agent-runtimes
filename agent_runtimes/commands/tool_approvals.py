@@ -322,10 +322,32 @@ def relative(instant: str, *, now: Optional[datetime] = None) -> str:
     return f"in {said}" if seconds >= 0 else f"{said} ago"
 
 
+#: The private argument of a call whose approval stands (`agents.switches.STANDS`).
+STANDS = "_stands"
+
+
+def stands_of(args: Any) -> str:
+    """What an approval of a call stands for in its conversation, as the call says it: a tool's full name, its server first, or ``skill:<id>``; ``""`` when it covers that call alone."""
+    said = args.get(STANDS) if isinstance(args, dict) else None
+    return said.strip() if isinstance(said, str) else ""
+
+
+def stands_line(args: Any) -> str:
+    """What approving a call does beyond it, in a sentence; ``""`` when nothing."""
+    stands = stands_of(args)
+    if not stands:
+        return ""
+    return (
+        f"Approving approves {stands} for this conversation: "
+        "it runs without asking again there."
+    )
+
+
 def argument_lines(args: Any, *, width: int = 160, most: int = 12) -> List[str]:
-    """A call's arguments to read: one a line, whole when short, cut with how much is left out when not."""
+    """A call's arguments to read: one a line, whole when short, cut with how much is left out when not; what its approval stands for is said apart (`stands_line`)."""
     if not isinstance(args, dict) or not args:
         return []
+    args = {name: value for name, value in args.items() if name != STANDS}
     lines: List[str] = []
     for name, value in list(args.items())[:most]:
         text = (
@@ -348,6 +370,9 @@ def card_lines(entry: Waiting, *, me: str = "", here: str = "") -> List[str]:
     ``here`` is the session the reader is connected to: a call of it says so.
     """
     lines = argument_lines(entry.args)
+    standing = stands_line(entry.args)
+    if standing:
+        lines.append(standing)
     asked = []
     if entry.agent:
         asked.append(f"the agent {entry.agent}")

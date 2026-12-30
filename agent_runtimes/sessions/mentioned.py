@@ -13,7 +13,7 @@ of one runs its turn here (`one_here`):
 - in a session of the agent's own for the poster, ``runs_on`` the session it
   was named in (so it relays nothing), reused while it is idle;
 - started at once, beside S's turn: only the post waits for S's turn to end
-  (`relay._answered`), never the agent's own work.
+  (`agent_teams.mentions.relay.answered`), never the agent's own work.
 
 Everything listed is read in this process: no request.
 """
@@ -26,11 +26,28 @@ import os
 import time
 from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
 
-from ..guardrails.credentials import redact
-from .contract import CONTEXT_MESSAGES, MAX_POST_CHARS, AgentPost, Mentionable
-from .envelope import quoted_for_model
+from agent_teams.mentions import relay
+from agent_teams.mentions.contract import (
+    CONTEXT_MESSAGES,
+    MAX_POST_CHARS,
+    RELAYED,
+    TURN_KEY,
+    AgentPost,
+    Mentionable,
+    turn_key,
+)
+from agent_teams.mentions.envelope import quoted_for_model
 
-__all__ = ["agents_here", "forget", "is_served_here", "one_here", "owns_runtime"]
+from ..guardrails.credentials import redact
+
+__all__ = [
+    "agents_here",
+    "context_of",
+    "forget",
+    "is_served_here",
+    "one_here",
+    "owns_runtime",
+]
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +68,41 @@ def forget() -> None:
     """Forget the sessions held for reuse (a test)."""
     _OWN.clear()
     _LOCKS.clear()
+
+
+def context_of(live: Any) -> List[Dict[str, Any]]:
+    """
+    Say S's latest messages: what an agent of the same account reads.
+
+    Parameters
+    ----------
+    live : LiveSession
+        The session S.
+
+    Returns
+    -------
+    list of dict
+        ``{role, content, author}``, oldest first, of its last
+        ``4 * CONTEXT_MESSAGES`` messages that say something.
+    """
+    from ..agents.sessions import _words_of
+    from .authors import asks, author_said
+
+    context: List[Dict[str, Any]] = []
+    for message in list(live.messages)[-(4 * CONTEXT_MESSAGES) :]:
+        words = _words_of(message)
+        if not words:
+            continue
+        if asks(message):
+            author = author_said(message) or {}
+            context.append(
+                {"role": "user", "content": words, "author": author.get("name") or ""}
+            )
+        else:
+            context.append(
+                {"role": "assistant", "content": words, "author": live.agent_name}
+            )
+    return context
 
 
 def _hosted() -> bool:
@@ -88,7 +140,7 @@ def _undeployed() -> Dict[str, Tuple[str, Mapping[str, Any]]]:
     """The agents held here never deployed: ``{agent uid: (agent id, stored)}``."""
     from ..agents.principal import deployment_of
     from ..routes.agents import get_stored_agent_spec
-    from ..sessions.agents import every_sessions
+    from .agents import every_sessions
 
     found: Dict[str, Tuple[str, Mapping[str, Any]]] = {}
     for agent_id, sessions in every_sessions().items():
@@ -217,16 +269,15 @@ async def one_here(
         A turn of S it does not hold as its own (`relay.relay_mentions`).
     """
     from ..agents.external_turns import claim, keep, key_of, recall, release
-    from . import relay
 
     agent_uid = mentioned["agent_uid"]
-    key = key_of(caller, "", f"nexus:{live.address}:{message_uid}:{agent_uid}")
+    key = key_of(caller, "", turn_key(live.address, message_uid, agent_uid))
     assert key is not None  # nosec B101 - an event id is always given
     try:
         await recall(key)
         turn, known = claim(
             key,
-            request={"nexus": key},
+            request={TURN_KEY: key},
             session_uid=live.uid,
             external_event_id=message_uid,
         )
@@ -244,31 +295,29 @@ async def one_here(
             text=text[:MAX_POST_CHARS],
         )
         context = (
-            relay._context_of(live)[-CONTEXT_MESSAGES:]
-            if mentioned["same_account"]
-            else []
+            context_of(live)[-CONTEXT_MESSAGES:] if mentioned["same_account"] else []
         )
         quoted = quoted_for_model(post, context, by=by)
         try:
             answer, own = await _run_turn(mentioned, caller, quoted, bearer, live)
-        except relay._Refused as refused:
-            relay._tell_working(live, None, uid=agent_uid)
-            relay._tell_refused(live, caller, str(refused))
+        except relay.Refused as refused:
+            relay.tell_working(live, None, uid=agent_uid)
+            relay.tell_refused(live, caller, str(refused))
             turn.state = "failed"
             return
-        await relay._answered(live, mentioned, own, answer, caller, asked_in)
+        await relay.answered(live, mentioned, own, answer, caller, asked_in)
         turn.state = "finished"
     except Exception as error:  # noqa: BLE001 - said to the poster, never raised in the background
         turn.state = "failed"
-        relay._tell_working(live, None, uid=agent_uid)
+        relay.tell_working(live, None, uid=agent_uid)
         logger.warning(
             "Session %s: @%s failed: %s", live.uid, agent_uid, redact(str(error))
         )
-        relay._tell_refused(
+        relay.tell_refused(
             live,
             caller,
             f"@{mentioned['mention'].lstrip('@')} did not answer: "
-            f"{redact(relay._reason(error))}",
+            f"{redact(relay.reason_of(error))}",
         )
     finally:
         try:
@@ -286,7 +335,6 @@ async def _run_turn(
 
     from ..agents.sessions import set_request_poster
     from ..context.identities import set_request_user_jwt
-    from . import relay
 
     agent_uid = mentioned["agent_uid"]
     keyed = (str(getattr(caller, "uid", "") or ""), agent_uid, str(live.address))
@@ -295,7 +343,7 @@ async def _run_turn(
         set_request_poster(caller)
         set_request_user_jwt(bearer or None)
         own = await _own_session(mentioned, caller, bearer, live, keyed)
-        relay._tell_working(
+        relay.tell_working(
             live,
             {
                 "uid": agent_uid,
@@ -317,7 +365,7 @@ async def _run_turn(
         _OWN[keyed] = (own.uid, time.monotonic())
         answer = _last_answer(own)
         if not answer:
-            raise relay._Refused(
+            raise relay.Refused(
                 f"@{mentioned['mention'].lstrip('@')} answered nothing"
                 + (": its turn failed." if failed else ".")
             )
@@ -336,8 +384,7 @@ async def _own_session(
 
     from ..agents.sessions import SessionRefused, new_session, session_app, session_of
     from ..routes.agentspecs import _acts_as
-    from ..sessions.agents import agent_id_of
-    from . import relay
+    from .agents import agent_id_of
 
     held = _OWN.get(keyed)
     if held is not None and time.monotonic() - held[1] < _REUSE_SECONDS:
@@ -347,7 +394,7 @@ async def _own_session(
     named = f"@{mentioned['mention'].lstrip('@')}"
     agent_id = agent_id_of(mentioned["agent_uid"])
     if agent_id is None:
-        raise relay._Refused(f"{named} is not on this runtime.")
+        raise relay.Refused(f"{named} is not on this runtime.")
     try:
         app, instance = session_app(agent_id)
         acts_as = await _acts_as(instance, caller, bearer, app)
@@ -358,12 +405,12 @@ async def _own_session(
             opened_by=caller,
             acts_as=acts_as,
             name=f"Mentioned in {live.name or live.address}"[:120],
-            runs_on={"kind": relay.RELAYED, "address": live.address},
+            runs_on={"kind": RELAYED, "address": live.address},
         )
     except HTTPException as refused:
-        raise relay._Refused(f"{named} was not run: {refused.detail}") from None
+        raise relay.Refused(f"{named} was not run: {refused.detail}") from None
     except SessionRefused as refused:
-        raise relay._Refused(f"{named} was not run: {refused.reason}") from None
+        raise relay.Refused(f"{named} was not run: {refused.reason}") from None
     own.keep_opener_token(caller, bearer)
     if len(_OWN) >= _HELD:
         _OWN.pop(next(iter(_OWN)))

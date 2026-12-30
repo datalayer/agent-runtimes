@@ -653,7 +653,7 @@ def test_it_is_shared_with_the_team_listed_and_shared_no_more(
     got = json.loads(_cli("get", "https://books.agent.datalayer.ai", "--json").stdout)
     assert (got["uid"], got["runs_as"]["uid"]) == (uid, TEAM)
     assert got["addresses"]["api"] == "https://books.api.datalayer.ai"
-    assert "Runs as:     @finance (team of @acme)" in _cli("get", uid).stdout
+    assert "Run as:      @finance (team of @acme)" in _cli("get", uid).stdout
 
     # At one level: named at another, it moves; a person beside it.
     _cli("share", uid, "--team", "finance", "--user", "@ben", "--level", "view")

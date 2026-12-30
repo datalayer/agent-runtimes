@@ -291,7 +291,7 @@ def test_a_policy_is_drawn_plain_when_piped() -> None:
     said = plain(draw_policy, policy_of(AGENT, session=SESSION, read=stubs()))
     lines = said.splitlines()
     assert lines[0] == f"Policy of Accountant ({AGENT})"
-    assert "Runs as: @acme (organization)" in lines
+    assert "Run as: @acme (organization)" in lines
     assert "You: its owner" in lines
     assert f"Session: {SESSION}" in lines
     assert "Layers (4), outermost first; each only narrows" in lines
@@ -326,7 +326,7 @@ def test_the_denied_tools_are_counted_and_listed_only_when_asked_for() -> None:
     # Not listed: the allowed and the asked about are.
     assert "odoo_delete_records" not in said
     assert "odoo_search_records" in said and "search_gmail" in said
-    assert "  1 denied tool not shown: /policy-all lists it." in lines
+    assert "  1 denied tool not shown: /policy all lists it." in lines
     # On the command line, its option is named.
     assert "  1 denied tool not shown: --all lists it." in plain(
         draw_policy, view, more=policy_view.MORE_ON_THE_COMMAND_LINE
@@ -355,7 +355,7 @@ def test_a_server_all_denied_keeps_its_heading_and_nothing_denied_adds_no_line()
     lines = plain(policy_view.draw_tools, tools).splitlines()
     heading = lines.index("odoo: 2 tools (0 allow, 0 ask, 2 deny)")
     # Its heading alone: no table under it, the line about the denied next.
-    assert lines[heading + 1] == "  2 denied tools not shown: /policy-all lists them."
+    assert lines[heading + 1] == "  2 denied tools not shown: /policy all lists them."
     assert not any(line.startswith("| odoo_") for line in lines)
     listed = plain(policy_view.draw_tools, tools, denied=True)
     assert "| odoo_search_records" in listed and "| odoo_delete_records" in listed
@@ -381,8 +381,13 @@ def test_one_part_and_one_server() -> None:
         policy_words("everything")
     with pytest.raises(PolicyRefused, match="takes nothing else"):
         policy_words("skills github")
-    with pytest.raises(PolicyRefused, match="`/policy-all tools <server>` narrows"):
-        policy_words("everything", "/policy-all")
+    # `all` first lists the denied tools too, with the same parts and narrowing.
+    assert policy_view.policy_asked("") == (False, "", "")
+    assert policy_view.policy_asked("all") == (True, "", "")
+    assert policy_view.policy_asked("all tools odoo") == (True, "tools", "odoo")
+    assert policy_view.policy_asked("tools odoo") == (False, "tools", "odoo")
+    with pytest.raises(PolicyRefused, match="`/policy all tools <server>` narrows"):
+        policy_view.policy_asked("all everything")
 
 
 # --- the verbs -----------------------------------------------------------------------
@@ -836,14 +841,16 @@ def test_policy_rules_at_a_joined_session_adds_the_sessions_rules(
     assert "This session's rules: not read (This session is not running.)" in (
         out.file.getvalue()
     )
-    # The denied tools: counted by /policy, listed by /policy-all.
+    # The denied tools: counted by /policy, listed by /policy all; /policy ends by saying so.
+    assert out.file.getvalue().rstrip().endswith("/policy all to show more details")
     assert "odoo_delete_records" not in out.file.getvalue()
-    assert "1 denied tool not shown: /policy-all lists it." in out.file.getvalue()
+    assert "1 denied tool not shown: /policy all lists it." in out.file.getvalue()
     everything = Console(file=io.StringIO(), force_terminal=False, width=200)
-    assert session_command(everything, "/policy-all", SESSION, "token") is True
+    assert session_command(everything, "/policy all", SESSION, "token") is True
     assert "odoo_delete_records" in everything.file.getvalue()
     assert "not shown" not in everything.file.getvalue()
-    assert "/policy-all" in policy_view.SESSION_LINES
+    assert "to show more details" not in everything.file.getvalue()
+    assert "/policy-all" not in policy_view.SESSION_LINES
 
 
 def test_the_tools_say_where_they_were_decided_and_a_rule_on_one_class_reads() -> None:

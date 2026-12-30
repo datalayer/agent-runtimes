@@ -14,18 +14,19 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Iterator, List, Set
 
 import pytest
-from fastapi.testclient import TestClient
-
-from agent_runtimes.agents.callers import Caller, CallerRefused, CallerVerifier
-from agent_runtimes.nexus.contract import (
+from agent_teams.mentions.contract import (
     ATTACHED_POSTS_PER_MINUTE,
+    LATE_KEY,
     MENTION_OP,
+    ONLY_FOR,
     QUEUED_MENTIONS,
     WORKING_OP,
     AttachedMention,
     agent_said_by,
 )
-from agent_runtimes.nexus.relay import ONLY_FOR
+from fastapi.testclient import TestClient
+
+from agent_runtimes.agents.callers import Caller, CallerRefused, CallerVerifier
 from agent_runtimes.routes import agentspecs
 from agent_runtimes.sessions import agent_uid_of, attached
 from agent_runtimes.tests.test_app_host_sessions import (  # noqa: F401 - helpers
@@ -261,7 +262,7 @@ def test_a_revoked_attached_agent_is_refused_at_once_whatever_is_remembered(
 ) -> None:
     from starlette.websockets import WebSocketDisconnect
 
-    from agent_runtimes.tests.test_nexus_e2e import _hello
+    from agent_runtimes.tests.test_team_e2e import _hello
 
     at = _session(remote, invited, "own-revoked")
     agent = as_("attached")
@@ -489,9 +490,7 @@ def test_a_late_attached_agent_is_told_to_everybody_once_and_runs_no_turn(
         assert attached.deliver_attached(live, _mention(live, "late", in_s=0))
         await asyncio.sleep(0.01)
         notices = [
-            op
-            for op in live.ops
-            if "said" in op.body and op.id.startswith("nexus-late")
+            op for op in live.ops if "said" in op.body and op.id.startswith(LATE_KEY)
         ]
         assert len(notices) == 1
         said = notices[0].body["said"]
@@ -575,7 +574,7 @@ def test_an_attached_agent_posts_within_its_rate(live: Live) -> None:
 
 
 def test_reading_is_bounded(live: Live) -> None:
-    from agent_runtimes.nexus.contract import CONTEXT_CHARS, READ_ROWS
+    from agent_teams.mentions.contract import CONTEXT_CHARS, READ_ROWS
 
     live.said = [{"id": f"m{n}", "content": "x" * 1000} for n in range(READ_ROWS + 10)]
     read = attached.read_since(live)

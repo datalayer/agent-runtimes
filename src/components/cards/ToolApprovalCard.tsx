@@ -15,6 +15,7 @@ import {
   XCircleIcon,
 } from '@primer/octicons-react';
 import { formatRelativeTime } from '@datalayer/core/lib/utils';
+import { approveHint, approveLabel, standsOf } from '../../portable/approvals';
 
 export type ApprovalStatus =
   | 'pending'
@@ -106,9 +107,13 @@ export function ToolApprovalCard({
   const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
   const statusConfig = TOOL_APPROVAL_STATUS_CONFIG[approval.status];
   const riskConfig = RISK_CONFIG[approval.riskLevel];
-  const parameterCount = approval.parameters
-    ? Object.keys(approval.parameters).length
-    : 0;
+  // What approving stands for in its conversation, as the call asked says
+  // it (`_stands`): said on the button, never among the parameters.
+  const stands = standsOf({ tool_args: approval.parameters });
+  const parameters = Object.entries(approval.parameters || {}).filter(
+    ([key]) => !key.startsWith('_'),
+  );
+  const parameterCount = approval.parameters ? parameters.length : 0;
   const detailLineSx = { fontSize: 0, overflowWrap: 'anywhere' as const };
   const detailLabelSx = { color: 'fg.muted' };
   const detailValueSx = { color: 'fg.default' };
@@ -259,20 +264,18 @@ export function ToolApprovalCard({
               </Box>
               {parameterCount > 0 && (
                 <Box mt={2} display="grid" gap={1}>
-                  {Object.entries(approval.parameters || {}).map(
-                    ([key, value]) => (
-                      <Text key={key} sx={detailLineSx}>
-                        <Text as="span" sx={detailLabelSx}>
-                          {key}:{' '}
-                        </Text>
-                        <Text as="span" sx={detailValueSx}>
-                          {typeof value === 'object' && value !== null
-                            ? JSON.stringify(value)
-                            : String(value)}
-                        </Text>
+                  {parameters.map(([key, value]) => (
+                    <Text key={key} sx={detailLineSx}>
+                      <Text as="span" sx={detailLabelSx}>
+                        {key}:{' '}
                       </Text>
-                    ),
-                  )}
+                      <Text as="span" sx={detailValueSx}>
+                        {typeof value === 'object' && value !== null
+                          ? JSON.stringify(value)
+                          : String(value)}
+                      </Text>
+                    </Text>
+                  ))}
                 </Box>
               )}
             </details>
@@ -285,8 +288,9 @@ export function ToolApprovalCard({
               variant="primary"
               leadingVisual={CheckCircleIcon}
               onClick={() => onApprove?.(approval.id)}
+              title={approveHint(stands) || undefined}
             >
-              Approve
+              {approveLabel(stands)}
             </Button>
             <Button
               size="small"

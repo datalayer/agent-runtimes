@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Who may be mentioned in a session (`nexus.mentionable`, `routes.nexus`).
+"""Who may be mentioned in a session (`agent_teams.mentions.mentionable`, `routes.mentions`).
 
 Anybody who may post in a session gets, in one bounded read, the agents
 ai-agents says they may open a session of (asked with their own token, held
@@ -15,14 +15,13 @@ import asyncio
 from typing import Any, Dict, Iterator, List, Tuple, cast
 
 import pytest
+from agent_teams.mentions import mentionable as module
+from agent_teams.mentions.contract import MENTIONABLE_PATH, Mentionable
+from agent_teams.mentions.mentionable import NotListed, mention_of, mentionable_for
 from fastapi.testclient import TestClient
 
 from agent_runtimes.agents.callers import LOCAL, Caller
-from agent_runtimes.agents.opening import NotLetIn
 from agent_runtimes.context.identities import set_request_user_jwt
-from agent_runtimes.nexus import mentionable as module
-from agent_runtimes.nexus.contract import MENTIONABLE_PATH, Mentionable
-from agent_runtimes.nexus.mentionable import mention_of, mentionable_for
 from agent_runtimes.sessions import agent_uid_of
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     ASSISTANT,
@@ -79,7 +78,7 @@ class AiAgents:
         """Answer the list, and count it."""
         self.asked.append((address, bearer))
         if self.down:
-            raise NotLetIn(503, "ai-agents could not be asked who may be mentioned.")
+            raise NotListed(503, "ai-agents could not be asked who may be mentioned.")
         return [cast(Mentionable, dict(row)) for row in self.rows]
 
 
@@ -88,7 +87,7 @@ def ai_agents(monkeypatch: pytest.MonkeyPatch) -> Iterator[AiAgents]:
     """Answer who may be mentioned in place of ai-agents.
 
     The agents other tests of the process left on this runtime are none of
-    these tests' (`test_nexus_here` reads them).
+    these tests' (`test_team_here` reads them).
 
     Parameters
     ----------
@@ -100,7 +99,7 @@ def ai_agents(monkeypatch: pytest.MonkeyPatch) -> Iterator[AiAgents]:
     AiAgents
         What ai-agents is asked.
     """
-    from agent_runtimes.nexus import here
+    from agent_runtimes.sessions import mentioned as here
 
     monkeypatch.setattr(here, "_undeployed", lambda: {})
     said = AiAgents()
@@ -173,18 +172,19 @@ def test_an_invited_coding_agent_is_never_offered_and_is_said_invited_from_the_s
     left out once the session's ledger holds it reached."""
     import time as clock
 
-    from agent_runtimes.nexus.mentionable import invited_for
+    from agent_teams.mentions.mentionable import invited_for
+
     from agent_runtimes.sessions import attached
 
-    renamed = "01JNEXUSC1AUDE000000000000"
+    renamed = "01JTEAMC1AUDE0000000000000"
     ai_agents.rows.append(
         {
-            **_row(renamed, "Nexus Claude", "ada", False),
-            "mention": "@nexus-claude",
-            "reach": "invited",  # type: ignore[typeddict-item]
+            **_row(renamed, "Team Claude", "ada", False),
+            "mention": "@team-claude",
+            "reach": "invited",
         }
     )
-    assert "@nexus-claude" not in [row["mention"] for row in _for(_person("ada"))]
+    assert "@team-claude" not in [row["mention"] for row in _for(_person("ada"))]
 
     def invited() -> List[str]:
         async def asked() -> List[str]:
@@ -193,14 +193,14 @@ def test_an_invited_coding_agent_is_never_offered_and_is_said_invited_from_the_s
 
         return asyncio.run(asked())
 
-    assert invited() == ["@nexus-claude"]
+    assert invited() == ["@team-claude"]
     assert len(ai_agents.asked) == 1
     attached.LEDGER[Live.uid] = {
         renamed: attached._Attached(
             author={
                 "kind": "agent",
                 "uid": renamed,
-                "name": "Nexus Claude",
+                "name": "Team Claude",
                 "handle": None,
                 "emoji": "",
                 "session": Live.uid,
@@ -226,7 +226,7 @@ def test_ai_agents_unanswered_answers_no_list_rather_than_a_wrong_one(
 ) -> None:
     """Refuse a list ai-agents did not answer."""
     ai_agents.down = True
-    with pytest.raises(NotLetIn) as refused:
+    with pytest.raises(NotListed) as refused:
         _for(_person("carol"))
     assert refused.value.status == 503
 
@@ -276,22 +276,22 @@ def test_the_route_answers_who_may_post_and_refuses_a_reader(
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
     """Answer who may post, refuse a reader, hide the session from others."""
-    _open(remote, "nexus-bob", "bob")
+    _open(remote, "team-bob", "bob")
     # Its person.
-    answer = _mentionable(remote, "nexus-bob", "bob")
+    answer = _mentionable(remote, "team-bob", "bob")
     assert answer.status_code == 200, answer.text
     mentions = [row["mention"] for row in answer.json()["agents"]]
     assert mentions == ["@critic", "@planner", "@researcher", "@writer"]
     # Somebody it is not shared with is not told it exists.
-    assert _mentionable(remote, "nexus-bob", "carol").status_code == 404
+    assert _mentionable(remote, "team-bob", "carol").status_code == 404
     # Shared to write in: they may post, so they mention.
-    platform.share("nexus-bob", "bob", "carol")
-    shared = _mentionable(remote, "nexus-bob", "carol")
+    platform.share("team-bob", "bob", "carol")
+    shared = _mentionable(remote, "team-bob", "carol")
     assert shared.status_code == 200, shared.text
     assert len(shared.json()["agents"]) == 4
     # Shared to read: told why, mentions nobody.
-    platform.share("nexus-bob", "bob", "carol", level="view")
-    read = _mentionable(remote, "nexus-bob", "carol")
+    platform.share("team-bob", "bob", "carol", level="view")
+    read = _mentionable(remote, "team-bob", "carol")
     assert read.status_code == 403
     assert "read" in read.json()["detail"]
 

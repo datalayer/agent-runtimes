@@ -14,9 +14,9 @@ from __future__ import annotations
 from typing import Any, Dict, Iterator, List, Tuple
 
 import pytest
+from agent_teams.mentions.contract import WORKING_OP, AgentWorking
 
 from agent_runtimes.agents import sessions as held_sessions
-from agent_runtimes.nexus.contract import WORKING_OP, AgentWorking
 from agent_runtimes.sessions.presence import (
     AGENT_CHANNEL,
     COLLABORATOR,

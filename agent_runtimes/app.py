@@ -93,7 +93,7 @@ from .routes import (
 )
 from .routes.agents import set_api_prefix
 from .routes.computer import router as computer_router
-from .routes.nexus import router as nexus_router
+from .routes.mentions import router as mentions_router
 from .specs.agents import get_agent_spec
 from .tools.decisions import decisions_info, decisions_spec
 
@@ -1854,8 +1854,8 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     # Which of an agent's plugins this runtime holds, followed by the
     # page's plugin of the same name.
     app.include_router(agentspec_plugins_router, prefix=config.api_prefix)
-    # Who may be mentioned in a session (NEXUS), before its catch-alls.
-    app.include_router(nexus_router, prefix=config.api_prefix)
+    # Who may be mentioned in a session, before its catch-alls.
+    app.include_router(mentions_router, prefix=config.api_prefix)
     app.include_router(agentspecs_router, prefix=config.api_prefix)
     # The harness catalogue, as `agent harness` prints it.
     app.include_router(harnesses_router, prefix=config.api_prefix)

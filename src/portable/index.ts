@@ -13,10 +13,15 @@
  */
 
 export {
+  APPROVE_WORDS,
+  approveHint,
+  approveLabel,
   messageOfApproval,
   normalizeApproval,
   seatOfApproval,
   seatSaid,
+  standingOf,
+  standsOf,
   whyAsked,
   type ApprovalArgs,
   type ApprovalKind,
@@ -24,6 +29,7 @@ export {
   type MessageAsked,
   type SeatAsked,
   type SeatSource,
+  type Standing,
 } from './approvals';
 
 // Approvals over the websocket: read, answered and told.

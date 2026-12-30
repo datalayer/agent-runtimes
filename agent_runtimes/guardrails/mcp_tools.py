@@ -168,11 +168,26 @@ class MCPToolsGuardrailCapability(AbstractCapability[Any]):
             through_meta_tool and self._spec_requires_approval(raw_tool_name)
         ):
             return
-        manager = self._get_approval_manager()
-        await manager.request_and_wait(
-            tool_name=raw_tool_name,
-            tool_args={k: str(v)[:500] for k, v in args.items()},
+        from agent_runtimes.agents.switches import (
+            STANDS,
+            stand_in_conversation,
+            standing_of,
         )
+
+        # What the approval stands for, said on the call asked: this tool of
+        # this server, in this conversation. A tool the spec makes ask stands
+        # for nothing: it asks on each call.
+        stands = (
+            ""
+            if self._spec_requires_approval(raw_tool_name)
+            else standing_of(self.agent_id, raw_tool_name)
+        )
+        tool_args = {k: str(v)[:500] for k, v in args.items()}
+        if stands:
+            tool_args[STANDS] = stands
+        manager = self._get_approval_manager()
+        await manager.request_and_wait(tool_name=raw_tool_name, tool_args=tool_args)
+        stand_in_conversation(self.agent_id, stands)
 
     @staticmethod
     def _extract_mcp_references_from_code(code: str) -> set[tuple[str, str | None]]:

@@ -17,12 +17,12 @@ import json
 from typing import Any, Dict, List, cast
 
 import yaml
+from agent_teams.mentions.contract import Mentionable, agent_author
 from rich.console import Console
 
 from agent_runtimes.chat.output import dump_turn
 from agent_runtimes.chat.welcome import SessionRoster
 from agent_runtimes.commands.sessions import said_turns, turn_lines
-from agent_runtimes.nexus.contract import Mentionable, agent_author
 from agent_runtimes.sessions.said import (
     lead_of,
     listen,
@@ -85,7 +85,8 @@ def test_a_persons_message_and_the_sessions_agent_are_said_as_before() -> None:
 
 def test_a_refusal_told_to_the_reader_alone_is_said_though_by_them() -> None:
     """A refusal told to the reader alone is said, though it is ``by`` them."""
-    from agent_runtimes.nexus.relay import ONLY_FOR
+    from agent_teams.mentions.relay import ONLY_FOR
+
     from agent_runtimes.sessions.said import said_record
 
     refused = {

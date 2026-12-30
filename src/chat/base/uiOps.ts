@@ -198,7 +198,7 @@ export const SAID_KEY = 'said';
 
 /**
  * The key of a `meta` op's body that names the one reader it is told to
- * (`<kind>:<uid>`, the runtime's `nexus.relay.ONLY_FOR`): a mention refused,
+ * (`<kind>:<uid>`, `agent_teams.mentions.contract.ONLY_FOR`): a mention refused,
  * told to its poster alone.
  */
 export const ONLY_FOR_KEY = 'only_for';

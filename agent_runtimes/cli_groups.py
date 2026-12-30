@@ -61,7 +61,7 @@ LAZY: Dict[str, Tuple[str, str, str]] = {
     "attached": (
         "agent_runtimes.commands.attached",
         "app",
-        "Your own coding agents (Claude Code, Codex, Copilot), attached to sessions by invite.",
+        "Your own agents (Claude Code, Codex, Copilot), attached to sessions by invite.",
     ),
     "benchmarks": (
         "agent_runtimes.commands.benchmarks",

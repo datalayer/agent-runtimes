@@ -4,7 +4,7 @@
  */
 
 /**
- * A session's *Invite a coding agent*: the invites read once, an invite made
+ * A session's *Add an agent*: the invites read once, an invite made
  * shows its code once with the client's setup first, a revoke closes the
  * agent's connection on the runtime.
  */
@@ -23,9 +23,14 @@ import { ThemeProvider } from '@primer/react';
 import {
   SESSION_INVITE_WORDS,
   SessionInvites,
+  inviteIsHere,
   type SessionInviteWays,
 } from '../SessionInvites';
-import { INVITE_HOURS, type SessionInvite } from '../../../portable/nexus';
+import type { PresentPerson } from '../../../portable/sessionPresence';
+import {
+  INVITE_HOURS,
+  type SessionInvite,
+} from '../../../portable/teamMentions';
 
 afterEach(cleanup);
 
@@ -174,5 +179,46 @@ describe('SessionInvites', () => {
     expect(
       document.querySelector('[data-session-invites-note]')?.textContent,
     ).toContain('The runtime did not answer.');
+  });
+
+  it('says an invite’s agent is in the session from the presence, and asks nothing for it', async () => {
+    const agent = (over: Partial<PresentPerson> = {}): PresentPerson => ({
+      uid: 'AG1',
+      name: 'Claude Code',
+      handle: null,
+      emoji: '',
+      role: 'collaborator',
+      channels: [],
+      places: [],
+      since: '',
+      lastSeen: '',
+      connections: 1,
+      kind: 'agent',
+      client: 'claude-code',
+      sponsor: { uid: 'ann', name: 'Ann' },
+      ...over,
+    });
+    expect(inviteIsHere(invite(), [agent()])).toBe(true);
+    expect(inviteIsHere(invite({ agent_uid: 'AG1' }), [agent()])).toBe(true);
+    expect(inviteIsHere(invite(), [agent({ client: 'codex' })])).toBe(false);
+    expect(
+      inviteIsHere(invite(), [agent({ sponsor: { uid: 'bob', name: 'Bob' } })]),
+    ).toBe(false);
+    expect(inviteIsHere(invite(), [agent({ kind: undefined })])).toBe(false);
+
+    const ways = waysOf([invite(), invite({ uid: 'I2', client: 'codex' })]);
+    themed(<SessionInvites ways={ways} present={[agent()]} />);
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-session-invite="I1"]'),
+      ).not.toBeNull(),
+    );
+    const here = document.querySelector('[data-session-invite="I1"]');
+    expect(here?.hasAttribute('data-session-invite-here')).toBe(true);
+    expect(here?.textContent).toContain(SESSION_INVITE_WORDS.hereLabel);
+    const waiting = document.querySelector('[data-session-invite="I2"]');
+    expect(waiting?.hasAttribute('data-session-invite-here')).toBe(false);
+    expect(waiting?.textContent).toContain(SESSION_INVITE_WORDS.states.waiting);
+    expect(ways.list).toHaveBeenCalledTimes(1);
   });
 });

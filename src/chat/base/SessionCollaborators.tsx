@@ -47,7 +47,7 @@ import {
   AGENT_AUTHOR_KIND,
   attachedClientAvatarUrl,
   attachedClientSaid,
-} from '../../portable/nexus';
+} from '../../portable/teamMentions';
 import { isWorkingAgent } from '../presence/agentWorking';
 import type { MessageAuthor } from '../../types/messages';
 import type { SessionInfo } from '../../portable/sessionInfo';
@@ -196,7 +196,7 @@ export function sessionCollaboratorsOf(
       focused: true,
       detail: ['here', whereSaid(person)].filter(Boolean).join(' · '),
     }));
-  // Attached agents (a person's own coding agent) in the session now, by uid.
+  // Attached agents (a person's own agent) in the session now, by uid.
   const attachedHere = new Map(
     present
       .filter(person => person.kind === 'agent' && person.client)

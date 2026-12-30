@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""``agent attached``: your own coding agents, attached to sessions by invite.
+"""``agent attached``: your own agents (Claude Code, Codex, Copilot), attached to sessions by invite.
 
 Each is an Agent of yours, one per client (*Ann's Claude Code*), made the
 first time an invite of that client is redeemed and reused in every session
@@ -19,15 +19,14 @@ import json
 from typing import Any
 
 import typer
+from agent_teams.mentions.contract import CLIENTS
 from rich.console import Console
-
-from agent_runtimes.nexus.contract import CLIENTS
 
 __all__ = ["app"]
 
 app = typer.Typer(
     name="attached",
-    help="Your own coding agents (Claude Code, Codex, Copilot), attached to sessions by invite.",
+    help="Your own agents (Claude Code, Codex, Copilot), attached to sessions by invite.",
     no_args_is_help=True,
     pretty_exceptions_show_locals=False,
 )
@@ -37,8 +36,9 @@ errors = Console(stderr=True, soft_wrap=True)
 
 
 def _run(call: Any) -> Any:
+    from agent_teams.mentions.invites import InvitesRefused
+
     from agent_runtimes.commands.sessions import _token
-    from agent_runtimes.nexus.invites import InvitesRefused
 
     try:
         return asyncio.run(call(_token()))
@@ -51,8 +51,8 @@ def _run(call: Any) -> Any:
 def ls(
     as_json: bool = typer.Option(False, "--json", help="Print them as JSON."),
 ) -> None:
-    """Your attached agents: one per coding agent, reused across sessions."""
-    from agent_runtimes.nexus import invites
+    """Your attached agents: one per client (Claude Code, Codex, Copilot), reused in sessions."""
+    from agent_teams.mentions import invites
 
     rows = _run(invites.attached_agents)
     if as_json:
@@ -73,12 +73,12 @@ def ls(
 
 @app.command(name="set")
 def set_(
-    client: str = typer.Argument(..., help=f"The coding agent: {', '.join(CLIENTS)}."),
+    client: str = typer.Argument(..., help=f"The client: {', '.join(CLIENTS)}."),
     name: str = typer.Option("", "--name", help="Its name, as sessions show it."),
     emoji: str = typer.Option("", "--emoji", help="Its emoji."),
 ) -> None:
     """Make your attached agent of a client ahead of an invite, or rename it."""
-    from agent_runtimes.nexus import invites
+    from agent_teams.mentions import invites
 
     kept = _run(
         lambda token: invites.set_attached(token, client, name=name, emoji=emoji)
@@ -93,7 +93,7 @@ def set_(
 @app.command(name="rm")
 def rm(uid: str = typer.Argument(..., help="The attached agent's uid.")) -> None:
     """Remove an attached agent: every invite it joined with ends with it."""
-    from agent_runtimes.nexus import invites
+    from agent_teams.mentions import invites
 
     _run(lambda token: invites.remove_attached(token, uid))
     console.print(f"Removed attached agent {uid.upper()}.", markup=False)

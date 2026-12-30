@@ -68,6 +68,12 @@ export interface ToolCallDisplayProps {
   approvalState?: 'pending' | 'approved' | 'denied';
   /** Where the approval decision originated */
   approvalDecisionSource?: 'inline' | 'external';
+  /**
+   * What approving stands for in this conversation, as its approval says
+   * it: the tool's full name, its server first, or `skill:<id>`. Unsaid,
+   * the approval covers this call alone.
+   */
+  approvalStands?: string;
   /** Called when user approves this tool call */
   onApprove?: () => void;
   /** Called when user denies this tool call */
@@ -256,6 +262,7 @@ export function ToolCallDisplay({
   approvalRequired = false,
   approvalState,
   approvalDecisionSource,
+  approvalStands,
   onApprove,
   onDeny,
   approvalLoading = false,
@@ -547,13 +554,27 @@ export function ToolCallDisplay({
                   <Text sx={{ fontSize: 1, color: 'fg.default' }}>
                     {chatText.approvalNeeded}
                   </Text>
+                  {approvalStands && (
+                    <Text
+                      sx={{ color: 'fg.muted', fontSize: 0, display: 'block' }}
+                    >
+                      {chatText.approvalStands(approvalStands)}
+                    </Text>
+                  )}
                   <Box mt={2} display="flex" gap={2}>
                     <Button
                       size="small"
                       onClick={onApprove}
                       disabled={approvalLoading || !onApprove}
+                      title={
+                        approvalStands
+                          ? chatText.approvalStands(approvalStands)
+                          : undefined
+                      }
                     >
-                      {chatText.approve}
+                      {approvalStands
+                        ? chatText.approveForConversation
+                        : chatText.approve}
                     </Button>
                     <Button
                       size="small"

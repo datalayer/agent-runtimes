@@ -195,7 +195,8 @@ def test_an_agent_at_work_whose_end_is_never_told_is_told_done() -> None:
 
 
 def test_the_end_of_an_agent_at_work_is_told_on_its_session() -> None:
-    from agent_runtimes.nexus.contract import WORKING_OP
+    from agent_teams.mentions.contract import WORKING_OP
+
     from agent_runtimes.sessions.presence import working_ended
 
     class Live:

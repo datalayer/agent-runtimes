@@ -19,6 +19,7 @@ import pytest
 
 from agent_runtimes.addresses.access import AddressPolicy
 from agent_runtimes.addresses.operations import OperationError
+from agent_runtimes.agents.switches import ConversationSwitches
 from agent_runtimes.sessions import events, traffic
 from agent_runtimes.sessions.traffic import (
     CREDITS,
@@ -728,7 +729,7 @@ async def test_a_spoken_turn_cancelled_does_not_make_the_next_turn_spoken(
         turns=0,
         uid="S",
         agent_id="A",
-        switches={},
+        switches=ConversationSwitches(),
         _run_id="run-1",
         _turn_via="",
         _task=None,

@@ -13,10 +13,68 @@
 import { describe, expect, it } from 'vitest';
 import {
   APPROVAL_CARD_WORDS,
+  APPROVE_WORDS,
   approvalCardOf,
+  approveHint,
+  approveLabel,
+  standingOf,
+  standsOf,
   normalizeApproval,
   seatOfApproval,
 } from '..';
+
+describe('an approval that stands for its tool, in its conversation', () => {
+  const standing = {
+    tool_name: 'create_issue',
+    tool_args: { title: 'Bug', _stands: 'github__create_issue' },
+  };
+
+  it('says so on its button, with the tool by its full name', () => {
+    const card = approvalCardOf(standing);
+    expect(card.stands).toBe('github__create_issue');
+    expect(card.approve).toBe('Approve for this conversation');
+    expect(card.approveHint).toBe(
+      'github__create_issue runs without asking again in this conversation.',
+    );
+    // No argument of the call: never among them.
+    expect(JSON.parse(card.raw)).toEqual({ title: 'Bug' });
+  });
+
+  it('says Approve, and nothing more, of an approval that covers its call alone', () => {
+    const card = approvalCardOf({
+      tool_name: 'create_issue',
+      tool_args: { title: 'Bug' },
+    });
+    expect(card).toMatchObject({
+      stands: '',
+      approve: 'Approve',
+      approveHint: '',
+    });
+    expect(approveLabel('')).toBe(APPROVE_WORDS.approve);
+    expect(approveHint('')).toBe('');
+    expect(standsOf({ toolArgs: { _stands: 7 } })).toBe('');
+  });
+
+  it('is kept by a tool of a server, or by a skill: never by a bare name', () => {
+    expect(standingOf('github__create_issue')).toEqual({
+      kind: 'tool',
+      server: 'github',
+      tool: 'create_issue',
+    });
+    // The server is what comes first: the rest is the tool, whole.
+    expect(standingOf('my-server__send__now')).toEqual({
+      kind: 'tool',
+      server: 'my-server',
+      tool: 'send__now',
+    });
+    expect(standingOf('skill:pdf')).toEqual({ kind: 'skill', skill: 'pdf' });
+    expect(standingOf('create_issue')).toBeNull();
+    expect(standingOf('__create_issue')).toBeNull();
+    expect(standingOf('github__')).toBeNull();
+    expect(standingOf('skill:')).toBeNull();
+    expect(standingOf('')).toBeNull();
+  });
+});
 
 describe('an approval card', () => {
   it('shows a message whole, its row by recipients and subject, never its body', () => {

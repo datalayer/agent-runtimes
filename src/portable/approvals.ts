@@ -272,6 +272,57 @@ export function messageOfApproval(approval: ApprovalArgs): MessageAsked | null {
   };
 }
 
+/**
+ * What an approval stands for in its conversation, as the call asked says
+ * it (`_stands`): the tool's full name, its server first
+ * (`github__create_issue`), or `skill:<id>`. `''` for an approval that
+ * covers that call alone.
+ */
+export const standsOf = (approval: ApprovalArgs): string =>
+  said(approval, '_stands').trim();
+
+/** What a standing approval is kept by, in its conversation: a skill, or a tool of a server. */
+export type Standing =
+  | { kind: 'skill'; skill: string }
+  | { kind: 'tool'; server: string; tool: string };
+
+/**
+ * What a standing approval names (`standsOf`): `skill:<id>` a skill,
+ * `<server>__<tool>` that tool of that server. `null` for nothing, and for
+ * a name that says no server: a bare tool name stands for nothing.
+ */
+export function standingOf(stands: string): Standing | null {
+  if (stands.startsWith('skill:')) {
+    const skill = stands.slice('skill:'.length);
+    return skill ? { kind: 'skill', skill } : null;
+  }
+  const at = stands.indexOf('__');
+  if (at <= 0 || at + 2 >= stands.length) {
+    return null;
+  }
+  return {
+    kind: 'tool',
+    server: stands.slice(0, at),
+    tool: stands.slice(at + 2),
+  };
+}
+
+/** What the answer that approves says, and what it does beyond the call. */
+export const APPROVE_WORDS = {
+  approve: 'Approve',
+  forConversation: 'Approve for this conversation',
+  hint: (tool: string) =>
+    `${tool} runs without asking again in this conversation.`,
+} as const;
+
+/** The label of *Approve*: it says so when the approval stands. */
+export const approveLabel = (stands: string): string =>
+  stands ? APPROVE_WORDS.forConversation : APPROVE_WORDS.approve;
+
+/** What approving does beyond the call, in a sentence naming the tool; `''` when nothing. */
+export const approveHint = (stands: string): string =>
+  stands ? APPROVE_WORDS.hint(stands) : '';
+
 /** Why it was asked: the rule (`_rule`) or the check (`_check`). */
 export const whyAsked = (approval: ApprovalArgs): string =>
   said(approval, '_rule') || said(approval, '_check');

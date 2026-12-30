@@ -170,6 +170,14 @@ import {
   WEB_CHANNEL,
   type PresentPerson,
 } from '../../portable/sessionPresence';
+import { standingOf, standsOf } from '../../portable/approvals';
+import {
+  approvedSkillsShown,
+  approvedToolsShown,
+  noStanding,
+  noteStanding,
+  type StandingNotes,
+} from './standingApprovals';
 import { InputPrompt } from '../prompt/InputPrompt';
 import {
   parseApprovedMcpToolsByServer,
@@ -277,7 +285,7 @@ import {
   workingWithPresence,
 } from '../presence/agentWorking';
 import { AgentsWorking } from '../presence/AgentsWorking';
-import type { AgentWorking } from '../../portable/nexus';
+import type { AgentWorking } from '../../portable/teamMentions';
 import { DEFAULT_UPLOADS } from '../../agents/agents/uploads';
 import { useChatWords } from '../ChatLanguage';
 
@@ -473,12 +481,6 @@ const normalizeAgentId = (value?: string): string =>
   (value ?? '').trim().toLowerCase();
 const normalizeToolName = (value: string): string =>
   value.replace(/[-_]/g, '').toLowerCase();
-const normalizeSkillApprovalId = (value: string): string => {
-  const idx = value.indexOf(':');
-  if (idx <= 0) return value;
-  return value.slice(0, idx);
-};
-
 const stableStringify = (value: unknown): string => {
   if (value === null || typeof value !== 'object') {
     return JSON.stringify(value);
@@ -1309,89 +1311,26 @@ function ChatBaseInner({
   }, [pendingApprovalsProp, storeApprovals, activeAgentId]);
   const pendingApprovals = storePendingApprovals;
 
-  // Persist a one-off approval decision into the tools/skills dropdown state
-  // on the agent-runtime so the "Approved" toggle moves Off→On across
-  // sessions and reloads.  For MCP tool approvals (``<server>__<tool>``) this
-  // sends ``mcp_server_tool_approve``.  For skill approvals
-  // (``skill:<skill_id>``) this sends ``skill_approve`` /
-  // ``skill_unapprove``.
-  const persistApprovalDecision = useCallback(
-    (approvalId: string, approved: boolean): void => {
-      const approval = agentRuntimeStore
-        .getState()
-        .approvals.find(a => a.uid === approvalId);
-      const toolName = approval?.tool_name;
-      if (!toolName) return;
-
-      // Derive the skill id either from a synthetic ``skill:<id>`` tool_name
-      // OR from a skill-tool call (``run_skill_script`` / ``load_skill`` /
-      // ``read_skill_resource``) carrying ``skill`` / ``skill_name`` / ``name``
-      // in its args.  This belt-and-suspenders approach makes sure the
-      // Approved toggle flips even if the server emits a bare approval
-      // request without the ``skill:`` prefix.
-      const deriveSkillId = (): string | null => {
-        if (toolName.startsWith('skill:')) {
-          const skillRef = toolName.slice('skill:'.length);
-          if (!skillRef) return null;
-          return normalizeSkillApprovalId(skillRef);
-        }
-        const SKILL_TOOLS = new Set([
-          'run_skill_script',
-          'load_skill',
-          'read_skill_resource',
-        ]);
-        if (!SKILL_TOOLS.has(toolName)) return null;
-        const a = (approval?.tool_args ?? {}) as Record<string, unknown>;
-        const raw = a.skill_name ?? a.skill ?? a.name;
-        if (typeof raw !== 'string' || !raw) return null;
-        return normalizeSkillApprovalId(raw);
-      };
-
-      const skillId = deriveSkillId();
-      if (skillId) {
-        setLocalSkillApproval(prev => {
-          const next = new Map(prev);
-          next.set(skillId, approved);
-          return next;
-        });
-        const ok = agentRuntimeStore.getState().sendRawMessage(
-          {
-            type: approved ? 'skill_approve' : 'skill_unapprove',
-            skillId,
-          },
-          activeAgentId,
-        );
-        if (!ok) {
-          console.warn(
-            '[ChatBase] skill_approve persistence dropped: websocket not ready',
-          );
-        }
-        return;
-      }
-
-      // MCP tool approvals: tool_name is ``<serverId>__<toolName>``.
-      const sep = toolName.indexOf('__');
-      if (sep !== -1) {
-        const serverId = toolName.slice(0, sep);
-        const toolOnly = toolName.slice(sep + 2);
-        const ok = agentRuntimeStore.getState().sendRawMessage(
-          {
-            type: 'mcp_server_tool_approve',
-            serverId,
-            toolName: toolOnly,
-            approved,
-          },
-          activeAgentId,
-        );
-        if (!ok) {
-          console.warn(
-            '[ChatBase] mcp_server_tool_approve persistence dropped: websocket not ready',
-          );
-        }
-      }
-    },
-    [activeAgentId],
-  );
+  // A thread is its session: named by a session uid, never a message id.
+  const threadIdRef = useRef<string>(thread?.id || generateSessionUid());
+  // An approval that stands is kept by the runtime, where its call was
+  // asked: for that tool of that server (or that skill), in this
+  // conversation alone, as the approval says it (`_stands`). Nothing is sent
+  // from here; the menu's Approved toggle follows what was just approved, in
+  // this conversation alone (`standingApprovals`).
+  const [standingNotes, setStandingNotes] =
+    useState<StandingNotes>(noStanding());
+  const noteApprovalStands = useCallback((approvalId: string): void => {
+    const approval = agentRuntimeStore
+      .getState()
+      .approvals.find(a => a.uid === approvalId);
+    const standing = approval ? standingOf(standsOf(approval)) : null;
+    if (!standing) {
+      return;
+    }
+    // Noted with its conversation: a new chat with the same agent asks again.
+    setStandingNotes(prev => noteStanding(prev, threadIdRef.current, standing));
+  }, []);
 
   // Built-in approve/reject: send decisions to the runtime WS only.
   // Approval state updates are sourced from the ai-agents WS listener.
@@ -1433,9 +1372,7 @@ function ChatBaseInner({
           activeAgentId,
         );
       if (runtimeOk) {
-        // Persist non-approval decisions locally; tool approvals are reconciled
-        // from ai-agents WS events/history to keep a single source of truth.
-        persistApprovalDecision(approvalId, true);
+        noteApprovalStands(approvalId);
       } else {
         console.warn(
           '[ChatBase] tool_approval_decision dropped: websocket not ready',
@@ -1455,7 +1392,7 @@ function ChatBaseInner({
       rememberDecidedCall,
       onApproveApprovalProp,
       pendingApprovalsProp,
-      persistApprovalDecision,
+      noteApprovalStands,
       queueApprovalDecisionRetry,
       requestAiAgentsApprovalHistory,
       sendAiAgentsApprovalDecision,
@@ -2041,6 +1978,7 @@ function ChatBaseInner({
 
   useEffect(() => {
     setLocalSkillApproval(new Map());
+    setStandingNotes(noStanding());
   }, [activeAgentId]);
 
   // Derive enabledSkills from the WS-pushed skill statuses.
@@ -2102,15 +2040,14 @@ function ChatBaseInner({
         set.add(s.id);
       }
     }
-    localSkillApproval.forEach((approved, skillId) => {
-      if (approved) {
-        set.add(skillId);
-      } else {
-        set.delete(skillId);
-      }
-    });
-    return set;
-  }, [localSkillApproval, skillsQuery.data]);
+    // With what stands in this conversation, and the menu's own word.
+    return approvedSkillsShown(
+      set,
+      localSkillApproval,
+      standingNotes,
+      threadIdRef.current,
+    );
+  }, [localSkillApproval, standingNotes, skillsQuery.data]);
   /*
    * What the Tools menu lists.
    *
@@ -2416,8 +2353,6 @@ function ChatBaseInner({
   const suppressAssistantTextForToolOnlyRef = useRef(false);
   const hideMessagesAfterToolUIRef = useRef(hideMessagesAfterToolUI);
   hideMessagesAfterToolUIRef.current = hideMessagesAfterToolUI;
-  // A thread is its session: named by a session uid, never a message id.
-  const threadIdRef = useRef<string>(thread?.id || generateSessionUid());
   /*
    * The session the runtime holds now: a thread reopened has it, a new one
    * once its first run answers. Until then nothing is read of it (its routes
@@ -2435,7 +2370,7 @@ function ChatBaseInner({
     }
   }, []);
   /*
-   * The agents a person may mention in the session (NEXUS): read once per
+   * The agents a person may mention in the session: read once per
    * caller, the first time `@` is typed in it once the session is there, and
    * shared by every chat on the session; the menu filters them as the name
    * is typed.
@@ -4865,6 +4800,8 @@ function ChatBaseInner({
     pendingToolExecutionsRef.current = 0;
     setInput('');
     threadIdRef.current = generateSessionUid();
+    // What stood in the conversation left stands in no other.
+    setStandingNotes(noStanding());
     if (useStoreMode) clearStoreMessages();
     if (historyScopeId)
       useConversationStore.getState().clearMessages(historyScopeId);
@@ -4999,25 +4936,6 @@ function ChatBaseInner({
               ? (resultRecord.toolName as string)
               : existingToolCall.toolName;
           const isMcpApprovalTool = rawToolName.includes('__');
-
-          // When the user approves a tool call inline, immediately reflect that
-          // approval in the tools dropdown so the toggle switches to "On".
-          // Tool names follow the convention "serverId__toolName" (MCP) or are
-          // bare skill names. We extract the server prefix for MCP tools.
-          if (approved) {
-            const sep = rawToolName.indexOf('__');
-            if (sep !== -1) {
-              const serverId = rawToolName.slice(0, sep);
-              const toolName = rawToolName.slice(sep + 2);
-              setApprovedMcpTools(prev => {
-                const newMap = new Map(prev);
-                const tools = new Set(prev.get(serverId) ?? []);
-                tools.add(toolName);
-                newMap.set(serverId, tools);
-                return newMap;
-              });
-            }
-          }
 
           try {
             const approvalId =
@@ -5285,8 +5203,16 @@ function ChatBaseInner({
     [effectiveMcpStatusData, hostMcpServers],
   );
   const footerApprovedMcpTools = useMemo(
-    () => withHostMcpApproved(approvedMcpTools, hostMcpServers),
-    [approvedMcpTools, hostMcpServers],
+    () =>
+      withHostMcpApproved(
+        approvedToolsShown(
+          approvedMcpTools,
+          standingNotes,
+          threadIdRef.current,
+        ),
+        hostMcpServers,
+      ),
+    [approvedMcpTools, standingNotes, hostMcpServers],
   );
 
   // ---- Not ready ----

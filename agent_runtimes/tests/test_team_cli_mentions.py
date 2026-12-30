@@ -14,6 +14,11 @@ from typing import Any, List, cast
 
 import httpx
 import pytest
+from agent_teams.mentions.contract import (
+    MENTIONABLE_PATH,
+    MENTIONABLE_ROWS,
+    Mentionable,
+)
 from prompt_toolkit.completion import CompleteEvent
 from prompt_toolkit.document import Document
 
@@ -23,11 +28,6 @@ from agent_runtimes.chat.mentions import (
     mention_of,
     mentionable_url,
     read_mentionable,
-)
-from agent_runtimes.nexus.contract import (
-    MENTIONABLE_PATH,
-    MENTIONABLE_ROWS,
-    Mentionable,
 )
 
 SESSIONS = "http://rt/api/v1/agents/01JLEAD/sessions"

@@ -18,14 +18,14 @@ import time
 from typing import Any, AsyncIterator, Dict, Iterator, List, Optional, Tuple, cast
 
 import pytest
+from agent_teams.mentions import relay
+from agent_teams.mentions.contract import AgentAuthor, AgentWorking, Mentionable
 from fastapi.testclient import TestClient
 from pydantic_ai.messages import UserPromptPart
 from reactor.ui import MetaOp
 
 from agent_runtimes.agents import sessions as held_sessions
 from agent_runtimes.context.identities import set_request_user_jwt
-from agent_runtimes.nexus import relay
-from agent_runtimes.nexus.contract import AgentAuthor, AgentWorking, Mentionable
 from agent_runtimes.sessions import agent_uid_of
 from agent_runtimes.sessions.authors import author_said
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
@@ -391,9 +391,9 @@ def test_only_an_attached_agents_name_is_told_not_run(
 
     told: List[str] = []
     monkeypatch.setattr(
-        relay, "_tell_refused", lambda live, caller, said: told.append(said)
+        relay, "tell_refused", lambda live, caller, said: told.append(said)
     )
-    live = _Live("Nexus Pydantic")
+    live = _Live("Team Pydantic")
     known: List[Mentionable] = [
         {
             "agent_uid": "01A",
@@ -406,7 +406,7 @@ def test_only_an_attached_agents_name_is_told_not_run(
         }
     ]
     relay._refuse_unknown(
-        live, "@nexus-pydantic @pydantic @team @ana @researcher look", known, None
+        live, "@team-pydantic @pydantic @team @ana @researcher look", known, None
     )
     assert told == []
     gone = attached._Attached(
@@ -415,7 +415,7 @@ def test_only_an_attached_agents_name_is_told_not_run(
             AgentAuthor,
             {
                 "uid": "01B",
-                "name": "Nexus Claude",
+                "name": "Team Claude",
                 "emoji": "",
                 "runs_as": {"kind": "user", "handle": "eric"},
             },
@@ -424,11 +424,11 @@ def test_only_an_attached_agents_name_is_told_not_run(
     )
     attached.LEDGER[live.uid] = {"01B": gone}
     try:
-        relay._refuse_unknown(live, "@nexus-claude @ana @copilot hi", known, None)
+        relay._refuse_unknown(live, "@team-claude @ana @copilot hi", known, None)
     finally:
         attached.forget(live.uid)
     assert told == [
-        relay.NOT_CONNECTED.format(name="nexus-claude"),
+        relay.NOT_CONNECTED.format(name="team-claude"),
         relay.NOT_CONNECTED.format(name="copilot"),
     ]
     # Renamed by its sponsor and never connected (its bridge refused): ai-agents
@@ -442,7 +442,7 @@ def test_only_an_attached_agents_name_is_told_not_run(
             "emoji": "",
             "runs_as": {"kind": "user", "handle": "eric"},
             "same_account": False,
-            "reach": "invited",  # type: ignore[typeddict-item]
+            "reach": "invited",
         }
     ]
     relay._refuse_unknown(live, "@review-codex @ana hi", known, None, invited)
@@ -458,7 +458,7 @@ def test_ai_agents_refusing_the_whole_message_is_told_to_the_poster(
     async def refuses(
         address: str, body: Dict[str, Any], bearer: str
     ) -> AsyncIterator[Dict[str, Any]]:
-        raise relay._Refused("The agents you mention were not run: IAM is down.")
+        raise relay.Refused("The agents you mention were not run: IAM is down.")
         yield {}  # pragma: no cover - an async generator
 
     relay.use(hand_off=refuses)
@@ -480,7 +480,7 @@ def test_a_session_is_not_opened_for_a_mention_outside_a2a(
     relayed: AiAgents,
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
-    # A mention is sent over A2A (`test_nexus_a2a`): the session API refuses it.
+    # A mention is sent over A2A (`test_team_a2a`): the session API refuses it.
     refused = remote.post(
         S(),
         headers=as_("bob"),
@@ -682,7 +682,7 @@ def test_an_attached_agent_is_handed_the_mention_on_its_own_connection(
         "runs_as": {"kind": "user", "handle": "bob"},
     }
     attached.LEDGER[live.uid] = {
-        CLAUDE: attached._Attached(author=author, expires_at=time.time() + 600)  # type: ignore[arg-type]
+        CLAUDE: attached._Attached(author=author, expires_at=time.time() + 600)
     }
     try:
         with remote.websocket_connect("/api/v1/agents/ui?channel=web") as bob:

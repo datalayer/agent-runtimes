@@ -72,7 +72,7 @@ export const SESSION_INFO_WORDS = {
   copy: 'Copy the address',
   copied: 'Copied',
   agent: 'Agent',
-  runsAs: 'Runs as',
+  runsAs: 'Run as',
   openedBy: 'Opened by',
   opened: 'Opened',
   lastActive: 'Last active',

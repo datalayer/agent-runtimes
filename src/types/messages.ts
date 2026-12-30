@@ -12,7 +12,7 @@
 
 import type { Display } from '@datalayer/reactor/ui';
 
-import type { AttachedClient, RunsAs, Sponsor } from '../portable/nexus';
+import type { AttachedClient, RunsAs, Sponsor } from '../portable/teamMentions';
 
 /**
  * Message role enumeration

@@ -49,6 +49,8 @@ from agent_runtimes.commands.tool_approvals import (
     Became,
     argument_lines,
     relative,
+    stands_line,
+    stands_of,
 )
 
 RUNTIME = "01m6y41j6zyr1bp48q2p2w6ewa"
@@ -426,7 +428,8 @@ def _above(tux: CliTux, monkeypatch: pytest.MonkeyPatch) -> List[str]:
 def _answers(tux: CliTux, monkeypatch: pytest.MonkeyPatch, answer: bool) -> List[bool]:
     asked: List[bool] = []
 
-    async def ask() -> bool:
+    async def ask(*, for_conversation: bool = False) -> bool:
+        del for_conversation
         asked.append(answer)
         return answer
 
@@ -1483,6 +1486,22 @@ def test_arguments_read_whole_when_short_and_say_what_is_left_out() -> None:
         argument_lines({f"a{i}": i for i in range(14)})[-1] == "… and 2 more arguments"
     )
     assert argument_lines({}) == [] and argument_lines(None) == []
+
+
+def test_an_approval_that_stands_says_so_apart_from_the_arguments() -> None:
+    args = {"to": "ada@example.com", "_stands": "google-workspace__send_gmail_message"}
+
+    assert stands_of(args) == "google-workspace__send_gmail_message"
+    assert stands_line(args) == (
+        "Approving approves google-workspace__send_gmail_message for this "
+        "conversation: it runs without asking again there."
+    )
+    # Never among the arguments: it is no argument of the call.
+    assert argument_lines(args) == ["to: ada@example.com"]
+    assert CliTux._approval_preview(args) == "to=ada@example.com"
+    # A call whose approval covers it alone says nothing more.
+    assert stands_of({"to": "ada@example.com"}) == "" and stands_of(None) == ""
+    assert stands_line({"to": "ada@example.com"}) == ""
 
 
 def test_a_deadline_is_said_as_a_time_from_now() -> None:

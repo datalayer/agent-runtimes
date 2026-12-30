@@ -24,11 +24,11 @@ from typing import Any, Dict, List, Optional
 
 import httpx
 import pytest
+from agent_teams.mentions import drive as driving
+from agent_teams.mentions.attach import AttachRefused, Bridge
+from agent_teams.mentions.invites import Grant
 
-from agent_runtimes.nexus import drive as driving
-from agent_runtimes.nexus.attach import AttachRefused, Bridge
-from agent_runtimes.nexus.invites import Grant
-from agent_runtimes.tests.test_nexus_attach import ATTACHED, Runtime, _answer
+from agent_runtimes.tests.test_team_attach import ATTACHED, Runtime, _answer
 
 #: Every test ends within this, a hang failing instead of holding the run.
 LIMIT_S = 20.0
@@ -556,12 +556,17 @@ def test_the_cli_refuses_a_drive_before_the_code_is_spent(
     for args, said in (
         (["--drive", "claude"], "--drive runs codex"),
         (
-            ["--drive", "codex", "--codex-sandbox", "danger-full-access"],
-            "--codex-sandbox",
+            ["--drive", "codex", "--sandbox", "danger-full-access"],
+            "--sandbox is read-only or workspace-write",
         ),
         (["--drive", "codex"], "Codex is not installed"),
     ):
         refused = runner.invoke(app, ["attach", "dlai_x", *args])
         assert refused.exit_code == 1
         assert said in refused.stderr
+    former = runner.invoke(
+        app, ["attach", "dlai_x", "--drive", "codex", "--codex-sandbox", "read-only"]
+    )
+    assert former.exit_code == 2
+    assert "No such option" in former.stderr
     assert spent == []

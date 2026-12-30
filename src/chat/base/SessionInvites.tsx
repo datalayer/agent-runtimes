@@ -4,15 +4,17 @@
  */
 
 /**
- * *Invite a coding agent*, in a session's Share: a person's own Claude Code,
- * Codex or Copilot joins the session by a one-time code, reads the whole
- * session and posts in it as "Ann's Claude Code". The page twin of
+ * *Add an agent*, in a session's Share: a person's own Claude Code, Codex
+ * or Copilot joins the session by a one-time code, reads the whole session
+ * and posts in it as "Ann's Claude Code". The page twin of
  * `agent sessions invite`.
  *
- * Whoever may share the session picks the coding agent, for whom (themselves
- * or one of the session's writers) and for how long, and is shown the code
- * once, with the setup to paste into that coding agent (`inviteConfigs`, the
- * CLI's own texts). Below, the session's open invites, each revoked at once:
+ * Whoever may share the session picks the agent, for whom (themselves or one
+ * of the session's writers) and for how long, and is shown the setup to copy
+ * into that agent first (`inviteConfigs`, the CLI's own texts, which hold the
+ * code), then the code alone. Below, the session's open invites, each said
+ * *In the session* while its agent is there (`present`, the presence the
+ * chat already holds: nothing is asked for it), and revoked at once:
  * ai-agents refuses its code and tokens from then on, and the runtime holding
  * the session closes its agent's connection (`ways.detach`), as the CLI does.
  *
@@ -48,6 +50,7 @@ import {
   CopyToClipboardButton,
   Notice,
 } from '@datalayer/primer-addons';
+import type { PresentPerson } from '../../portable/sessionPresence';
 import {
   INVITE_CLIENTS,
   INVITE_CODE_S,
@@ -59,13 +62,13 @@ import {
   inviteStateOf,
   type InviteState,
   type SessionInvite,
-} from '../../portable/nexus';
+} from '../../portable/teamMentions';
 
 /** How a host makes, lists and revokes a session's invites. */
 export type SessionInviteWays = {
   /** The session's invites (`GET …/invites`), one request. */
   list: () => Promise<SessionInvite[]>;
-  /** Invite a sponsor's coding agent (`POST …/invites`): the code is said this once. */
+  /** Invite a sponsor's own agent (`POST …/invites`): the code is said this once. */
   invite: (made: {
     client: string;
     sponsorUid: string;
@@ -81,14 +84,14 @@ export type SessionInviteWays = {
   detach?: (agentUid: string) => Promise<void>;
 };
 
-/** Somebody who writes in the session, whose coding agent may be invited. */
+/** Somebody who writes in the session, whose own agent may be invited. */
 export type SessionWriter = { uid: string; name: string };
 
 /** What the section says. */
 export const SESSION_INVITE_WORDS = {
-  title: 'Invite a coding agent',
-  lead: 'Claude Code, Codex or Copilot, on your machine or a writer’s, joins this session by a one-time code. It reads the whole session and posts in it under its own name, with its person’s; it never mentions agents, approves, shares or renames.',
-  client: 'Coding agent',
+  title: 'Add an agent',
+  lead: 'Your own Claude Code, Codex or Copilot, on your machine or a writer’s, joins this session. It reads the whole session and posts in it under its own name, with its person’s; it never mentions agents, approves, shares or renames.',
+  client: 'Agent',
   forWhom: 'For',
   me: 'Me',
   hours: 'Stands for',
@@ -96,13 +99,23 @@ export const SESSION_INVITE_WORDS = {
   make: 'Create the invite',
   making: 'Creating…',
   code: 'One-time code',
-  codeOnce: `Shown this once: it works once, within ${Math.round(INVITE_CODE_S / 60)} minutes. Copy it now.`,
+  codeOnce: `Shown this once: it works once, within ${Math.round(INVITE_CODE_S / 60)} minutes. The setup above holds it.`,
   readsAll:
     'The agent reads the whole session, from its first message, and every message written while it is attached.',
-  setup: 'Paste into the coding agent',
+  setup: 'Copy this setup',
+  setupWhere: {
+    'Claude Code': 'Paste it in a terminal.',
+    'Codex (config.toml)':
+      'Paste it at the end of ~/.codex/config.toml, in place of an earlier datalayer_session block.',
+    'VS Code (.vscode/mcp.json)':
+      'Paste it in .vscode/mcp.json of your folder, then start the server from that file.',
+  } as Record<string, string>,
   setupHint:
-    'It starts `agent sessions attach` with the code, signed in with the Datalayer CLI as the person it is for.',
+    'It starts `agent sessions attach` with the code, on a machine where `agent` is installed and signed in as the person it is for (`datalayer sign in`).',
   vscode: `Or, in VS Code with the Datalayer extension: run “${VSCODE_ATTACH_COMMAND}” and paste the code.`,
+  here: (who: string): string =>
+    `${who} is in the session. Mention it with @ in the prompt.`,
+  hereLabel: 'In the session',
   done: 'Done',
   open: 'Open invites',
   none: 'No open invite into this session.',
@@ -120,7 +133,7 @@ export const SESSION_INVITE_WORDS = {
   } satisfies Record<InviteState, string>,
 } as const;
 
-/** A coding agent's mark. */
+/** A person's own agent's mark. */
 function ClientMark({
   client,
   size = 20,
@@ -134,7 +147,7 @@ function ClientMark({
   return <PlugIcon size={size} />;
 }
 
-/** Where each coding agent takes the bridge, in a word. */
+/** Where each agent takes the bridge, in a word. */
 const CLIENT_WHERE: Record<string, string> = {
   'claude-code': 'claude mcp add',
   codex: '~/.codex/config.toml',
@@ -159,7 +172,24 @@ const said = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
 /**
- * The session's *Invite a coding agent*: the form, the code shown once with
+ * Whether an invite's agent is in the session now: an attached agent of the
+ * presence that is the invite's own, or its sponsor's of the same client.
+ */
+export function inviteIsHere(
+  invite: SessionInvite,
+  present: readonly PresentPerson[],
+): boolean {
+  return present.some(
+    one =>
+      one.kind === 'agent' &&
+      ((invite.agent_uid !== '' && one.uid === invite.agent_uid) ||
+        (one.client === invite.client &&
+          one.sponsor?.uid === invite.sponsor.uid)),
+  );
+}
+
+/**
+ * The session's *Add an agent*: the form, the code shown once with
  * its setup, and the open invites with Revoke. Drawn for whoever may share
  * the session.
  */
@@ -167,13 +197,20 @@ export function SessionInvites({
   ways,
   writers = [],
   listed,
+  present = [],
   program = 'agent',
 }: {
   ways: SessionInviteWays;
-  /** The session's other writers, whose coding agent may be invited too. */
+  /** The session's other writers, whose own agent may be invited too. */
   writers?: readonly SessionWriter[];
   /** The invites' read, when the host started it already (as Share opened). */
   listed?: Promise<SessionInvite[]>;
+  /**
+   * Who is in the session now, as the chat holds it from its socket: an
+   * invite whose agent is there is said *In the session*. Nothing is read
+   * for it.
+   */
+  present?: readonly PresentPerson[];
   /** The `agent` program, as the setup names it. */
   program?: string;
 }): JSX.Element {
@@ -344,43 +381,13 @@ export function SessionInvites({
               {attachedClientSaid(made.invite.client)} · {nameOf(made.invite)}
             </Box>
           </Box>
-          <Box display="flex" alignItems="center" gap={2}>
-            <Text
-              as="code"
-              data-session-invite-code-value=""
-              sx={{
-                flex: 1,
-                minWidth: 0,
-                fontFamily: MONO,
-                fontSize: 3,
-                fontWeight: 'bold',
-                letterSpacing: '0.06em',
-                color: 'fg.default',
-                bg: 'canvas.default',
-                border: '1px solid',
-                borderColor: 'border.default',
-                borderRadius: 2,
-                px: 3,
-                py: 2,
-                overflowWrap: 'anywhere',
-                userSelect: 'all',
-              }}
-            >
-              {made.code}
-            </Text>
-            <CopyToClipboardButton
-              value={made.code}
-              ariaLabel="Copy the code"
-            />
-          </Box>
-          <Box display="flex" flexDirection="column" gap={1}>
-            <Text sx={{ fontSize: 1, fontWeight: 'bold' }}>
-              {SESSION_INVITE_WORDS.codeOnce}
-            </Text>
-            <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
-              {SESSION_INVITE_WORDS.readsAll}
-            </Text>
-          </Box>
+          {inviteIsHere(made.invite, present) ? (
+            <Notice tone="success" data-session-invite-here="">
+              {SESSION_INVITE_WORDS.here(
+                attachedClientSaid(made.invite.client),
+              )}
+            </Notice>
+          ) : null}
           <Box display="flex" flexDirection="column" gap={2}>
             <Box display="flex" alignItems="center" gap={2} flexWrap="wrap">
               <Text sx={{ fontSize: 1, fontWeight: 'bold' }}>
@@ -436,10 +443,48 @@ export function SessionInvites({
               </Box>
             ) : null}
             <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
+              {shown ? `${SESSION_INVITE_WORDS.setupWhere[shown.title]} ` : ''}
               {SESSION_INVITE_WORDS.setupHint}
               {made.invite.client === 'copilot'
                 ? ` ${SESSION_INVITE_WORDS.vscode}`
                 : ''}
+            </Text>
+          </Box>
+          <Box display="flex" alignItems="center" gap={2}>
+            <Text
+              as="code"
+              data-session-invite-code-value=""
+              sx={{
+                flex: 1,
+                minWidth: 0,
+                fontFamily: MONO,
+                fontSize: 3,
+                fontWeight: 'bold',
+                letterSpacing: '0.06em',
+                color: 'fg.default',
+                bg: 'canvas.default',
+                border: '1px solid',
+                borderColor: 'border.default',
+                borderRadius: 2,
+                px: 3,
+                py: 2,
+                overflowWrap: 'anywhere',
+                userSelect: 'all',
+              }}
+            >
+              {made.code}
+            </Text>
+            <CopyToClipboardButton
+              value={made.code}
+              ariaLabel="Copy the code"
+            />
+          </Box>
+          <Box display="flex" flexDirection="column" gap={1}>
+            <Text sx={{ fontSize: 1, fontWeight: 'bold' }}>
+              {SESSION_INVITE_WORDS.codeOnce}
+            </Text>
+            <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
+              {SESSION_INVITE_WORDS.readsAll}
             </Text>
           </Box>
           <Box display="flex" justifyContent="flex-end">
@@ -618,6 +663,7 @@ export function SessionInvites({
           >
             {open.map((invite, index) => {
               const state = inviteStateOf(invite, now);
+              const here = inviteIsHere(invite, present);
               return (
                 <Box
                   as="li"
@@ -631,6 +677,7 @@ export function SessionInvites({
                   borderColor="border.muted"
                   data-session-invite={invite.uid}
                   data-session-invite-state={state}
+                  data-session-invite-here={here ? '' : undefined}
                 >
                   <Box sx={{ display: 'flex', color: 'fg.default' }}>
                     <ClientMark client={invite.client} size={16} />
@@ -656,8 +703,10 @@ export function SessionInvites({
                       Until <RelativeTime date={new Date(invite.expires)} />
                     </Text>
                   </Box>
-                  <Label variant={LABEL_VARIANT[state]}>
-                    {SESSION_INVITE_WORDS.states[state]}
+                  <Label variant={here ? 'success' : LABEL_VARIANT[state]}>
+                    {here
+                      ? SESSION_INVITE_WORDS.hereLabel
+                      : SESSION_INVITE_WORDS.states[state]}
                   </Label>
                   <Button
                     size="small"

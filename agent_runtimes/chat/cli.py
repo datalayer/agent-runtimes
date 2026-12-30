@@ -2196,10 +2196,12 @@ def main_callback(
             # from: only what is new is said, once.
             from rich.console import Console as _Welcomed
 
-            from .welcome import draw_gone_on, resuming_of
+            from .welcome import draw_gone_on, resumes, resuming_of
 
             draw_gone_on(
-                _Welcomed(file=_preamble_file(output)), resuming_of(sys.argv[1:])
+                _Welcomed(file=_preamble_file(output)),
+                resuming_of(sys.argv[1:]),
+                resumes(sys.argv[1:]),
             )
         preview_tux = CliTux(
             agent_url="http://127.0.0.1:0/api/v1/ag-ui/chat/",

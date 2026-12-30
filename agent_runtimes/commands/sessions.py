@@ -48,7 +48,7 @@ import typer
 from rich.console import Console
 
 if TYPE_CHECKING:
-    from agent_runtimes.nexus.contract import Mentionable
+    from agent_teams.mentions.contract import Mentionable
 
 app = typer.Typer(
     name="sessions",
@@ -1003,7 +1003,7 @@ def said_turns(messages: Sequence[Any], *, tools: bool = False) -> List[Dict[str
     tool answered (``None`` while it has not) and ``failed`` whether that
     was an error. Only an export says them: AG-UI messages are the words.
     """
-    from agent_runtimes.nexus.contract import agent_said_by
+    from agent_teams.mentions.contract import agent_said_by
 
     turns: List[Dict[str, Any]] = []
     calls: Dict[str, Dict[str, Any]] = {}
@@ -1039,7 +1039,7 @@ def said_turns(messages: Sequence[Any], *, tools: bool = False) -> List[Dict[str
             text = said_text(message.get("content"))
             author = message.get("author")
             # The agent's own words have no author; another agent's, posted
-            # into the session, have theirs (`nexus.contract.AgentAuthor`).
+            # into the session, have theirs (`agent_teams.mentions.contract.AgentAuthor`).
             if role != "user" and not agent_said_by(author):
                 author = None
         elif kind == "request":
@@ -1123,7 +1123,8 @@ def follow_said(
     threading.Thread
         The thread, a daemon, started.
     """
-    from agent_runtimes.nexus.contract import WORKING_OP
+    from agent_teams.mentions.contract import WORKING_OP
+
     from agent_runtimes.sessions.presence import PRESENCE_KEY, presence_changes
     from agent_runtimes.sessions.said import (
         SaidRefused,
@@ -2599,7 +2600,7 @@ def join(
     messages <address>`. At that prompt, `/collaborators`, `/who`,
     `/channels` and `/policy` show the agent's owner and collaborators and
     who the session is shared with, who is connected to it now and from
-    where, its channels and the policy in force (`/policy-all` lists the
+    where, its channels and the policy in force (`/policy all` lists the
     denied tools too), and post nothing. Who
     comes and leaves is said in a quiet line.
 
@@ -2708,7 +2709,7 @@ def join(
             text = ask("you: ")
             if not text.strip():
                 break
-            # A line of the session's own (/collaborators, /channels, /policy, /policy-all)
+            # A line of the session's own (/collaborators, /channels, /policy)
             # is answered here, never posted.
             if session_command(
                 console, text, address, token, present=lambda: seen.get("people")
@@ -3053,7 +3054,7 @@ from agent_runtimes.commands.session_channels import (  # noqa: E402
 
 app.add_typer(_channels_app)
 
-# A coding agent in a session: `agent sessions invite | attach | wait`.
+# Your own agent in a session: `agent sessions invite | attach | wait`.
 from agent_runtimes.commands.session_attach import register as _attach  # noqa: E402
 
 _attach(app)

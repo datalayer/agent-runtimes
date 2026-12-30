@@ -16,7 +16,7 @@ import type { JSX } from 'react';
 import { Text } from '@primer/react';
 import { AiAgentIcon } from '@datalayer/icons-react';
 import { Box } from '@datalayer/primer-addons';
-import type { AgentWorking } from '../../portable/nexus';
+import type { AgentWorking } from '../../portable/teamMentions';
 import { PresenceFace } from './Presence';
 
 const FACE = 14;

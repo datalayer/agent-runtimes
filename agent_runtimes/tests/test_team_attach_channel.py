@@ -16,12 +16,13 @@ import json
 import re
 from typing import Any, Dict, List
 
-from agent_runtimes.nexus.attach_tools import (
+from agent_teams.mentions.attach_tools import (
     CHANNEL,
     PROTOCOL_VERSIONS,
     AttachServer,
 )
-from agent_runtimes.tests.test_nexus_attach import Runtime, _bridge, _mention
+
+from agent_runtimes.tests.test_team_attach import Runtime, _bridge, _mention
 
 
 def _served() -> Any:

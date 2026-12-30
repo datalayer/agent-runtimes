@@ -77,6 +77,7 @@ import time
 import traceback
 import uuid
 from collections import deque
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
@@ -3640,14 +3641,14 @@ class LiveSession:
         turn: Optional["asyncio.Task[Any]"] = None,
     ) -> None:
         """The agents a person's new message names run beside the turn
-        (`nexus.relay.relay_mentions`): their answers are posted here once
+        (`agent_teams.mentions.relay.relay_mentions`): their answers are posted here once
         it is over. The one way a mention is relayed, called by each way a
         turn runs: an AG-UI run (`forward`, in the request's task: its
         ``turn``), a chat over a protocol's adapter (`ChatTurn.stream`), an
         agent written in Python (`_code_message`). Never fails, nor holds
         up, the turn.
         """
-        from agent_runtimes.nexus.relay import relay_mentions
+        from agent_teams.mentions.relay import relay_mentions
 
         try:
             relay_mentions(self, text, request_poster(self), message_id, turn=turn)
@@ -4324,9 +4325,9 @@ def _snapshot(messages: Sequence[Any]) -> List[Any]:
             author = author_said(message)
             words = _words_of(message)
             if (author or {}).get("kind") == "agent":
-                # Kept quoted, for every model that reads it (`nexus.relay`):
+                # Kept quoted, for every model that reads it (`agent_teams.mentions.relay`):
                 # people read what the agent said.
-                from agent_runtimes.nexus.envelope import unquoted_post
+                from agent_teams.mentions.envelope import unquoted_post
 
                 words = unquoted_post(words)
             shown.append(
@@ -4525,6 +4526,7 @@ def forget_sessions() -> None:
     PRESENCE = SessionPresence(tell=_tell_presence)
     UI_FILES = UiFiles(secrets.token_bytes(32), max_file=MAX_FILE_BYTES)
     _SESSIONS.clear()
+    _RESUMING.clear()
     _SERVED.clear()
     _AGENT_CODE.clear()
     from agent_runtimes.guardrails.session_rules import session_rules
@@ -4771,11 +4773,17 @@ async def held_from_store(
     uid: str,
     user: Optional[HostUser] = None,
     runs_on: Optional[Mapping[str, Any]] = None,
+    before_held: Optional[Callable[[LiveSession], Awaitable[None]]] = None,
 ) -> LiveSession:
     """A session the store keeps and this runtime does not hold — paused
     here earlier, imported on a resume, transferred — held again, paused,
     until its ``resume`` runs: its conversation loaded, its settings, files,
     rules, name and what else the store kept of it given back.
+
+    ``before_held`` is awaited with the session made and not yet held (the
+    platform told of it, say): no request finds the session before it
+    returns, and one it raises from is never held — paused in the store
+    still, held again by its next resume.
 
     Raises
     ------
@@ -4839,8 +4847,60 @@ async def held_from_store(
     _with_code(live, agent_id, app, recorder)
     live.state = "paused"
     apply_rules(live, list(kept.get("rules") or []))
+    if before_held is not None:
+        await before_held(live)
+        if uid in _SESSIONS:
+            raise SessionRefused(409, f"Session {uid} is already open.")
     _SESSIONS[uid] = live
     return live
+
+
+#: How long a resume waits for another resume of the same session, from the
+#: store, before it is refused: longer than the platform is waited for.
+RESUME_WAIT_SECONDS = 30.0
+
+#: The sessions being held again from the store, each with its lock and how
+#: many resumes hold or wait for it: an entry lives as long as one does.
+_RESUMING: Dict[str, List[Any]] = {}
+
+
+@asynccontextmanager
+async def resuming(uid: str) -> AsyncIterator[None]:
+    """
+    One resume of a session from the store at a time, per session.
+
+    A second resume of the same session waits here for the first, then finds
+    the session held, or held by nobody when the first was refused. Sessions
+    do not wait for one another, and a session this runtime holds never
+    comes here.
+
+    Parameters
+    ----------
+    uid : str
+        The session resumed from the store.
+
+    Raises
+    ------
+    SessionRefused
+        409 when the resume before it did not end within `RESUME_WAIT_SECONDS`.
+    """
+    entry = _RESUMING.setdefault(uid, [asyncio.Lock(), 0])
+    entry[1] += 1
+    try:
+        try:
+            await asyncio.wait_for(entry[0].acquire(), RESUME_WAIT_SECONDS)
+        except asyncio.TimeoutError:
+            raise SessionRefused(
+                409, f"Session {uid} is being resumed by another request. Try again."
+            ) from None
+        try:
+            yield
+        finally:
+            entry[0].release()
+    finally:
+        entry[1] -= 1
+        if not entry[1] and _RESUMING.get(uid) is entry:
+            del _RESUMING[uid]
 
 
 def _with_code(
@@ -4944,6 +5004,7 @@ __all__ = [
     "set_request_channel",
     "spend_budget",
     "refused_by_budget",
+    "resuming",
     "SESSION_BUDGETS",
     "BUDGET_HOUR",
     "text_in_words",
