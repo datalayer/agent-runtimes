@@ -1269,6 +1269,52 @@ def await_mentions(
         )
 
 
+#: How long `agent sessions join --say` waits, after the agent's answer, for
+#: why a name on no list was not run: the runtime tells it at once.
+UNLISTED_QUIET_S = 1.5
+
+
+def unlisted_names(text: str, agents: Sequence[Mapping[str, Any]]) -> List[str]:
+    """The names a text says with an ``@`` that are on no list of who may be
+    mentioned: an attached agent that is away is one, and its poster is told
+    at once, on the session's socket, that it was not run.
+    """
+    from agent_teams.mentions.names import mention_key, named_in
+
+    listed = {mention_key(str(agent.get("mention") or "")) for agent in agents}
+    return [name for name in named_in(text) if name not in listed]
+
+
+def told_refusals(heard: Any, me: str, *, quiet_s: float = UNLISTED_QUIET_S) -> None:
+    """Print why a name on no list was not run (`unlisted_names`): the
+    sentences told to the poster alone on the session's socket, heard since
+    the post. Waits ``quiet_s`` for one at most, and says nothing else of
+    what the socket yields.
+    """
+    import queue
+    import time
+
+    from agent_teams.mentions.contract import ONLY_FOR
+
+    from agent_runtimes.sessions.said import said_line
+
+    last = time.monotonic()
+    while time.monotonic() - last <= quiet_s:
+        try:
+            body = heard.get(timeout=0.1)
+        except queue.Empty:
+            continue
+        if isinstance(body, Exception):
+            errors.print(str(body), markup=False, highlight=False)
+            return
+        if not (isinstance(body, Mapping) and body.get(ONLY_FOR)):
+            continue
+        line = said_line(dict(body), me)
+        if line:
+            last = time.monotonic()
+            console.print(line, markup=False, highlight=False)
+
+
 def turn_lines(turns: Sequence[Dict[str, Any]]) -> List[str]:
     """Each turn as its writer and its words, the lines after its first
     indented; another agent's as ``🔬 Researcher (agent) › …``.
@@ -2774,16 +2820,22 @@ def join(
     # the post so nothing of it is missed.
     session_uid = address.rpartition(":")[2]
     named: List[List[Any]] = [[] for _ in say]
+    # A name on no list (an attached agent that is away): why it was not run
+    # is told on the same socket, at once.
+    unlisted: List[List[str]] = [[] for _ in say]
     if say and mentionable is not None:
         agents = _mentionable_of(mentionable)
         own = address.partition(":")[0]
         named = [mentions_of(text, agents, own=own) for text in say]
+        unlisted = [unlisted_names(text, agents) for text in say]
     heard = None
-    if any(named):
+    if any(named) or any(unlisted):
         heard, ready = hear_said(place.base, token, session_uid)
         ready.wait(5)
 
-    def post(text: str, mentioned: Sequence[Any] = ()) -> None:
+    def post(
+        text: str, mentioned: Sequence[Any] = (), away: Sequence[str] = ()
+    ) -> None:
         answered = _run(place.say(text, session_uid=session_uid))
         if answered["status"] == "failed":
             raise SessionsRefused(
@@ -2796,6 +2848,10 @@ def join(
             await_mentions(
                 heard, MentionsFollowed(mentioned, uid_of_token(token)), address
             )
+        elif away and heard is not None:
+            from agent_runtimes.sessions.said import uid_of_token
+
+            told_refusals(heard, uid_of_token(token))
         if answered.get("goes_without"):
             # The turn's stream said it: the runtime left them out of this turn.
             from agent_runtimes.commands.ask import _without
@@ -2814,7 +2870,7 @@ def join(
         if in_my_name:
             let_act_in_session(place, address.rpartition(":")[2], token)
         for at, text in enumerate(say):
-            post(text, named[at])
+            post(text, named[at], unlisted[at])
         # Who is in the session now, as its socket last told it (`/who`).
         seen: Dict[str, Any] = {}
         ask = None
