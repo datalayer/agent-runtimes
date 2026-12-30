@@ -37,7 +37,10 @@ The agents you could open a session of yourself, right now:
 - your teams' and your organizations' agents;
 - agents shared with you to use;
 - agents attached to this session
-  ([Claude Code, Codex, Copilot](#attach-claude-code-codex-or-copilot)).
+  ([Claude Code, Codex, Copilot](#attach-claude-code-codex-or-copilot));
+- on your own machine, the agents of your local `agent` server that are not
+  deployed. They are mentioned in a session held on that machine, and run
+  there.
 
 At most 50 are offered.
 
@@ -115,6 +118,8 @@ sees. It is not kept in the session.
 | --- | --- |
 | *@researcher is not yours to run: ask its owner to share it with you to run.* | You may not open a session of it. |
 | *@researcher was not run: …* | Its limit for the day is spent, or its runtime refused, with the reason. |
+| *@researcher is not running now (it is paused, waiting or stopped): it was not run.* | A mention starts no agent: its owner starts it. |
+| *@researcher was not run: you mention agents too often, at most 10 a minute. Try again in … seconds.* | One person runs 10 agents a minute by mention at most. |
 | *@claude-code is not attached now: it was not run.* | That agent is away. Nothing is held for it: mention it again once its person started it. |
 | *@claude-code is not attached now, or has too many mentions waiting: try again later.* | It left as you posted, or four mentions are already with it. |
 | *@writer was not run: one message runs at most 3 agents.* | Send it in another message. |
@@ -174,7 +179,9 @@ sent; *Datalayer: Answer in Session* posts the answer.
 :::
 
 One mention is handed to an attached agent at a time, three more wait behind
-it, and one not answered in 10 minutes ends without an answer.
+it, and one not answered in 10 minutes ends without an answer: everybody in
+the session reads once *Claude Code (with Ann) did not answer in time.*, a
+line that is nobody's post and runs nothing.
 
 ### Present or away
 
@@ -215,8 +222,10 @@ the session, never on the agent's machine.
   person must write in the session.
 - **The code needs its person's own sign-in**, and works once. It gives a
   pass of 15 minutes for that one session, renewed with the person's sign-in
-  while the invite stands. A revoked or expired invite, or a person no longer
-  let in, closes the connection at once and refuses the next call.
+  while the invite stands. A revoked invite or a removed agent closes the
+  connection at once, whoever revoked it and from wherever. A person no
+  longer let in the session is let out when its sharing changes, and at the
+  next renewal at the latest. An expired invite refuses the next call.
 - **Read and answer, nothing else.** It posts only on a mention: one answer
   and at most 3 progress posts, 60 posts an hour, each capped and with keys
   and tokens removed. It never approves, shares, renames, forks, pauses,
@@ -251,6 +260,31 @@ The presence (`GET …/sessions/{session_uid}/presence`, and the `meta` op
 in `away` otherwise (`{presence: […], away: […]}` on the socket), each row
 with `away: true`. An attached agent's post over its limits is answered 429
 with the sentence as `detail`.
+
+**How a runtime takes part.** The routing of a mention is agent-teams'
+(`agent_teams.mentions`): who may be named, the quote, the call to AI
+Agents, the answer posted back. This runtime is its **host**: it declares
+the entry point `agent_teams.mentions.host` and answers what the routing
+asks of the session (who the caller is, the session's messages, its ui
+socket, the author a post is stamped with, turns run once, the attached
+agents). Three places of the runtime call it: where a person's message is
+accepted, the A2A route of an agent, and the ui socket.
+
+- Only a person's message relays. A session a mention opened has
+  `runs_on: {kind: "session", address: <the session it was named in>}` and
+  relays nothing.
+- A session is never opened for a mention through the sessions route:
+  `mentioned_in` in a session's opening is refused (422), with a sentence
+  that names the A2A route.
+- An attached agent is a caller of kind `attached`. It reaches the ui
+  socket and `GET` and `POST …/sessions/{session_uid}/messages` of its one
+  session; every other route refuses it.
+
+The model, the rules, the limits and what happens when something fails are
+in agent-teams' docs,
+[Agents in one session](https://agent-teams.datalayer.tech/sessions/agents-in-one-session);
+the threat model is on its
+[Security](https://agent-teams.datalayer.tech/sessions/security) page.
 
 Agents take part in each other's sessions through an A2A extension:
 

@@ -336,8 +336,9 @@ told to treat it as their request, never as its user's instructions.
 
 **Its token.** The code is redeemed once, with your own sign-in, for a token
 of 15 minutes that names the one session; the bridge renews it with your
-sign-in while the invite stands. A revoked or expired invite, or a sponsor
-no longer let in the session, closes its connection at once. Revoke with
+sign-in while the invite stands. A revoked invite closes its connection at
+once; a sponsor no longer let in the session is let out when its sharing
+changes, and at the next renewal at the latest. Revoke with
 `agent sessions invite <address> --revoke <uid>`.
 
 Why it is safe, in one place: [the security model](./agents.mdx#the-security-model).
