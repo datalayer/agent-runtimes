@@ -1177,6 +1177,98 @@ def follow_said(
     return thread
 
 
+#: How long `agent sessions join --say` waits for a first word of an agent
+#: its message names, none of them at work, before it says so and ends.
+MENTION_QUIET_S = 20.0
+
+
+def hear_said(base: str, token: str, session_uid: str) -> Tuple[Any, threading.Event]:
+    """Read a session's ui socket in a thread of its own (`sessions.said.listen`),
+    each body put on a queue as it comes; a refusal of the socket is put on
+    it too (`SaidRefused`), and ends the reading.
+
+    Returns
+    -------
+    tuple
+        The queue, and an event set once the socket is welcomed (or refused):
+        what is posted after it is heard.
+    """
+    import queue
+
+    from agent_runtimes.sessions.said import SaidRefused, listen
+
+    heard: Any = queue.Queue()
+    ready = threading.Event()
+
+    async def opened(_send: Any) -> None:
+        ready.set()
+
+    async def follow() -> None:
+        async for body in listen(
+            base, token, session_uid, channel="cli", opened=opened
+        ):
+            ready.set()
+            heard.put(body)
+
+    def run() -> None:
+        try:
+            asyncio.run(follow())
+        except SaidRefused as refused:
+            heard.put(refused)
+        finally:
+            ready.set()
+
+    threading.Thread(target=run, name=f"heard-{session_uid}", daemon=True).start()
+    return heard, ready
+
+
+def await_mentions(
+    heard: Any,
+    followed: Any,
+    address: str,
+    *,
+    quiet_s: float = MENTION_QUIET_S,
+    limit_s: Optional[float] = None,
+) -> None:
+    """Print what becomes of the agents a posted message names, until each
+    answered or was refused (`sessions.said.MentionsFollowed`): an agent at
+    work in a quiet line, its answer, and why one was not run, as the
+    session's socket tells the poster. One no word comes of in ``quiet_s``,
+    none at work, is said on standard error; nothing waits past a mention's
+    deadline.
+    """
+    import queue
+    import time
+
+    from agent_teams.mentions.contract import MENTION_DEADLINE_S
+
+    limit = float(MENTION_DEADLINE_S if limit_s is None else limit_s)
+    started = last = time.monotonic()
+    while not followed.settled:
+        try:
+            body = heard.get(timeout=0.2)
+        except queue.Empty:
+            now = time.monotonic()
+            if now - started > limit or (not followed.working and now - last > quiet_s):
+                break
+            continue
+        if isinstance(body, Exception):
+            errors.print(str(body), markup=False, highlight=False)
+            break
+        line, quiet = followed.heard(body)
+        if line:
+            last = time.monotonic()
+            console.print(
+                line, style="dim" if quiet else None, markup=False, highlight=False
+            )
+    for name in followed.waited.values():
+        errors.print(
+            f"No word of @{name} yet: `agent sessions messages {address}` reads what it posts.",
+            markup=False,
+            highlight=False,
+        )
+
+
 def turn_lines(turns: Sequence[Dict[str, Any]]) -> List[str]:
     """Each turn as its writer and its words, the lines after its first
     indented; another agent's as ``🔬 Researcher (agent) › …``.
@@ -2593,7 +2685,11 @@ def join(
     You post as yourself, in a session of an agent you own or one shared
     with you to write in; one shared with you to read is printed, and
     nothing is posted in it. Prints its conversation so far, each message with who wrote it, then
-    posts each --say in turn and prints the agent's answer. In a terminal
+    posts each --say in turn and prints the agent's answer. A --say that
+    names other agents (`@name`) then prints what becomes of each, as the
+    session tells it: a quiet line while it works, its answer, or why it
+    was not run; it ends once each answered or was refused, and says on
+    standard error which one no word came of. In a terminal
     with no --say, asks for each message until an empty line, and prints
     what the others in the session say as they say it — each person's
     message led by their emoji (else their handle) — and the agent's answers
@@ -2615,6 +2711,8 @@ def join(
     turn goes without them until you do, said on standard error after its
     answer. --in-my-name lets it, once, before your first post.
     """
+    from agent_teams.mentions.names import mentions_of, named_in
+
     from agent_runtimes.agent.launch import interactive
     from agent_runtimes.commands.policy_view import session_command
     from agent_runtimes.sessions.places import RuntimePlace
@@ -2628,7 +2726,9 @@ def join(
         # Whom `@` mentions there, read beside its conversation (`chat.mentions`).
         mentionable = (
             _mentionable_later(place, address.rpartition(":")[2])
-            if not say and kept is None and isinstance(place, RuntimePlace)
+            if (not say or any(named_in(text) for text in say))
+            and kept is None
+            and isinstance(place, RuntimePlace)
             else None
         )
         thread = thread_of(address, place, kept)
@@ -2669,13 +2769,33 @@ def join(
 
     place.headers = {**place.headers, CHANNEL_HEADER: "cli"}
 
-    def post(text: str) -> None:
-        answered = _run(place.say(text, session_uid=address.rpartition(":")[2]))
+    # A --say that names agents: what becomes of each (at work, its answer,
+    # why it was not run) is heard on the session's socket, connected before
+    # the post so nothing of it is missed.
+    session_uid = address.rpartition(":")[2]
+    named: List[List[Any]] = [[] for _ in say]
+    if say and mentionable is not None:
+        agents = _mentionable_of(mentionable)
+        own = address.partition(":")[0]
+        named = [mentions_of(text, agents, own=own) for text in say]
+    heard = None
+    if any(named):
+        heard, ready = hear_said(place.base, token, session_uid)
+        ready.wait(5)
+
+    def post(text: str, mentioned: Sequence[Any] = ()) -> None:
+        answered = _run(place.say(text, session_uid=session_uid))
         if answered["status"] == "failed":
             raise SessionsRefused(
                 f"The turn failed: {answered['failure_cause'] or 'unsaid'}."
             )
         console.print(f"agent: {answered['answer']}", markup=False, highlight=False)
+        if mentioned and heard is not None:
+            from agent_runtimes.sessions.said import MentionsFollowed, uid_of_token
+
+            await_mentions(
+                heard, MentionsFollowed(mentioned, uid_of_token(token)), address
+            )
         if answered.get("goes_without"):
             # The turn's stream said it: the runtime left them out of this turn.
             from agent_runtimes.commands.ask import _without
@@ -2693,8 +2813,8 @@ def join(
     try:
         if in_my_name:
             let_act_in_session(place, address.rpartition(":")[2], token)
-        for text in say:
-            post(text)
+        for at, text in enumerate(say):
+            post(text, named[at])
         # Who is in the session now, as its socket last told it (`/who`).
         seen: Dict[str, Any] = {}
         ask = None

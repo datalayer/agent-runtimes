@@ -121,8 +121,14 @@ def test_what_prompt_cannot_go_on_with_is_refused_in_a_sentence(
 
     app = runner.invoke(cli.app, ["--resume", f"{CLOUD_AGENT}:{APP}", "--prompt", "Hi"])
     assert app.exit_code == 2
-    assert "an agent's session" in app.output
-    assert f"`agent --resume {CLOUD_AGENT}:{APP}` without --prompt" in app.output
+    said = " ".join(app.output.split())
+    assert "a deployed agent's session" in said
+    assert (
+        f"resume it with `agent --resume {CLOUD_AGENT}:{APP}` without --prompt" in said
+    )
+    # How a person does post in it is named.
+    assert f"`agent sessions join {CLOUD_AGENT}:{APP} --say" in said
+    assert "an agent's session only" not in said
 
     nowhere = f"{CLOUD_AGENT}:{uid('no-such')}"
     missing = runner.invoke(cli.app, ["--resume", nowhere, "--prompt", "Hi"])
