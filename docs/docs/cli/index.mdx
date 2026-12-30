@@ -1158,12 +1158,176 @@ agent that runs on this machine alone, Datalayer keeps no policy of its own:
 say what applies to your agents. See [Sharing a session](../sessions/sharing.mdx)
 and [Session channels](../sessions/channels.mdx).
 
+### Set an agent up in a channel, step by step: `agent channels <kind> setup`
+
+The easy way to put one agent in Slack, in Discord or on a WhatsApp number,
+from nothing to an agent that answers. Run it and follow what it says:
+
+```bash
+agent channels slack setup 01KLIVE0000000000000000000
+agent channels discord setup 01KLIVE0000000000000000000
+agent channels whatsapp setup 01KLIVE0000000000000000000
+```
+
+An agent answers in a channel through **an app you bring for it** (a Slack
+app, a Discord application, a Meta app with your business's number): Datalayer
+has no app of its own to install or to mention, and each agent has one app,
+under the name you gave it. `setup` goes one numbered step at a time. Each
+step does its part and says what it did, or says what to do in the provider's
+pages (with the address of your own app) and waits for Enter, or asks one
+value. The Slack app is created by the command, from Datalayer's manifest;
+Discord and Meta let no program create an application, so the first steps say
+how you create it.
+
+- **Ids** are asked with echo and checked by their shape before anything is
+  called.
+- **Secrets** are read from their environment variable when set, else asked
+  without echo: never a flag, never printed, never kept. To give one before
+  you start: `read -rs SLACK_BOT_TOKEN && export SLACK_BOT_TOKEN`.
+- **It resumes.** What is known and is no secret is kept in
+  `~/.datalayer/channels/<kind>-<deployment-uid>.json`, a file only you read.
+  Run the command again and it continues at the first step not done; a secret
+  is asked again, and the last step, the check, runs on every run. `--restart`
+  forgets what was kept. Ctrl-C stops; nothing is lost.
+- **It ends on a check**: the installation is read once, as `ls` reads it,
+  then what to try is said.
+
+| | Slack | Discord | WhatsApp |
+| --- | --- | --- | --- |
+| Steps | 8 | 9 | 9 |
+| Done by the command | Create the app, ship the agent, check | Ship the agent, check | Ship the agent, check |
+| Secrets | `SLACK_CONFIG_TOKEN`, `SLACK_BOT_TOKEN` (`SLACK_SIGNING_SECRET` for an app not created here) | `DISCORD_BOT_TOKEN` | `WHATSAPP_TOKEN`, `META_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` (yours, or made and kept in `~/.datalayer/whatsapp/<app id>.json`), `WHATSAPP_PIN` when the number has one |
+| `--own-app` | The app's id (`A…`) | The Application ID | The Meta App ID |
+| Options | `--channel`, `--name`, `--own-app`, `--restart` | `--channel`, `--name`, `--own-app`, `--restart` | `--group`, `--support`, `--privacy`, `--phone-number-id`, `--waba-id`, `--name`, `--own-app`, `--restart` |
+
+`--name` is the app's name (the agent's name when not said). `--own-app` names
+an app that exists already: none is created; on Slack its name is then the one
+`app create` kept for it. `--channel` names the channel the agent answers in,
+so it is not asked. On WhatsApp no group is asked: the agent answers in the
+number's 1:1 chats and in any group of the number, or only in the group
+`--group` names (a group's id is known after the install, from `ls`);
+`--support` and `--privacy` answer steps 5 and 6. On Slack, `--restart` after
+the app was created is refused: delete the app, or give another `--name`.
+
+When a step fails, the cause is said with where the command continues; Ctrl-C
+says where it stopped:
+
+```text
+✗ <cause>: run `agent channels slack setup 01KLIVE0000000000000000000` again, it continues at step N.
+```
+
+Before step 1, with nothing asked, the command refuses a flag or a secret's
+environment variable of the wrong shape, an agent that is not yours, and a
+flag that contradicts what an earlier run kept (`--restart` forgets it).
+
+| Exit code | When |
+| --- | --- |
+| 0 | The agent is set up |
+| 1 | A failure, or a refusal before step 1 |
+| 2 | Not run in a terminal |
+| 130 | Ctrl-C |
+
+Not in a terminal (a pipe, a script, CI), `setup` asks nothing and calls
+nothing: it prints its steps and exits 2. In a script, use `app create` and
+`install`, below. The steps of each channel, as printed:
+
+```text
+✗ `agent channels slack setup` asks its questions in a terminal: run it in one. Its steps:
+
+1  Create the Slack app <app name>
+    it is created here, from Datalayer's manifest, with a configuration token of yours. Open https://api.slack.com/apps and, under Your App Configuration Tokens, choose Generate Token and your workspace, then copy the access token (xoxe.xoxp-…, good for 12 hours). It is read from SLACK_CONFIG_TOKEN when set, else asked without echo.
+
+ 2  Install it in your workspace
+    open https://api.slack.com/apps/<app-id>/install-on-team and choose Allow.
+
+ 3  Give its Bot User OAuth Token
+    open https://api.slack.com/apps/<app-id>/oauth and copy the token (xoxb-…). It is read from SLACK_BOT_TOKEN when set, else asked without echo. The Signing Secret of an app that was not created here ( https://api.slack.com/apps/<app-id>/general , App Credentials) is read from SLACK_SIGNING_SECRET, else asked the same way.
+
+ 4  Name the channel it answers in
+    its id, C…: in Slack, open the channel's details; the Channel ID is at the bottom of About
+
+ 5  Ship the agent through the app
+    done here, as agent channels slack install 01KLIVE0000000000000000000 --own-app <app-id> --channel <channel-id> does it.
+
+ 6  Verify its Request URL
+    open https://api.slack.com/apps/<app-id>/event-subscriptions ; the Request URL is https://slack.datalayer.run/slack/apps/<app-id>/events (paste it there if it is not) and Slack says Verified. If Slack says the URL did not respond, press Retry. Then Save Changes.
+
+ 7  Invite it to the channel, in Slack
+    /invite @<app name>
+
+ 8  Check, and try it
+    the installation is read; then mention @<app name> in the channel (the first mention posts a link that connects your Datalayer account: it works once, for ten minutes).
+```
+
+```text
+✗ `agent channels discord setup` asks its questions in a terminal: run it in one. Its steps:
+
+1  Create the Discord application
+    open https://discord.com/developers/applications , choose New Application and name it <app name> (Discord may ask "Are you human?"). Then copy its Application ID, on its General Information page.
+
+ 2  Give its Public Key
+    it is on https://discord.com/developers/applications/<app-id>/information , under the Application ID (it is not a secret).
+
+ 3  Make it private
+    open https://discord.com/developers/applications/<app-id>/installation , set Install Link to None and save; then open https://discord.com/developers/applications/<app-id>/bot , turn Public Bot off and save. In that order: Discord refuses the second before the first ("Private application cannot have a default authorization link").
+
+ 4  Give its bot token
+    on https://discord.com/developers/applications/<app-id>/bot , choose Reset Token and copy it. It is read from DISCORD_BOT_TOKEN when set, else asked without echo.
+
+ 5  Add its bot to your server
+    open https://discord.com/oauth2/authorize?client_id=<app-id>&integration_type=0&permissions=309237763136&scope=bot%20applications.commands , choose the server and Authorize.
+
+ 6  Name the channel it answers in
+    its id, digits: in Discord, turn on Developer Mode (User Settings, Advanced), then right-click the channel and choose Copy Channel ID
+
+ 7  Ship the agent through the application
+    done here, as agent channels discord install 01KLIVE0000000000000000000 --own-app <app-id> --public-key <public-key> --channel <channel-id> does it.
+
+ 8  Set its Interactions Endpoint URL
+    open https://discord.com/developers/applications/<app-id>/information , paste the address the step before says in Interactions Endpoint URL and save (Discord verifies it at once).
+
+ 9  Check, and try it
+    the installation is read; then link your Datalayer account in Discord with /datalayer link and mention @<app name> in the channel.
+```
+
+```text
+✗ `agent channels whatsapp setup` asks its questions in a terminal: run it in one. Its steps:
+
+1  Create the Meta app
+    open https://developers.facebook.com/apps/creation/ and, under your business portfolio, name it <app name> and add the WhatsApp product to it. Then copy its App ID, in the app's basic settings.
+
+ 2  Add your business's number
+    in the app's WhatsApp setup, with its display name and the code Meta sends to it, and add a payment method to the WhatsApp account. Wait for Meta to verify the display name: the install refuses a number whose name Meta has not verified.
+
+ 3  Give a system user's token
+    open https://business.facebook.com/settings and, under System users, add a system user with full control of the app and of the WhatsApp account, then choose Generate new token with whatsapp_business_messaging, whatsapp_business_management and business_management and no expiry. It is read from WHATSAPP_TOKEN when set, else asked without echo.
+
+ 4  Give the app's secret
+    App secret, in the app's basic settings. It is read from META_APP_SECRET when set, else asked without echo.
+
+ 5  Say how a person reaches a human of yours
+    an address or a number, which Meta requires of a business number; --support says it too.
+
+ 6  Give your privacy policy's address
+    an https:// address, which Meta requires too; --privacy says it too.
+
+ 7  Ship the agent through the app
+    done here, as agent channels whatsapp install 01KLIVE0000000000000000000 --own-app <app-id> --support … --privacy https://… does it. A number with a two-step PIN has it read from WHATSAPP_PIN; the webhook's verify token is yours, read from WHATSAPP_VERIFY_TOKEN, else one is made and kept in a file only you read.
+
+ 8  Save its webhook, at Meta
+    in the app's dashboard, under WhatsApp, Configuration (Use cases, Customize, Configuration for an app made from a use case), enter the Callback URL the step before says and the Verify token, which the step before says where to read; Meta calls the address at once and saves. Then subscribe the webhook fields the step before names.
+
+ 9  Check, and try it
+    the installation is read; then write link to the number from your phone, and ask it.
+```
+
 ### Your agents in Slack: `agent channels slack`
 
 An agent answers in Slack through **a Slack app of your own**, one you bring
-for that agent: Datalayer has no Slack app to install. Two commands do it,
-signed in with `datalayer sign in`: `app create` makes the app, `install`
-ships the agent through it. An agent is named by its deployment uid (in the
+for that agent: Datalayer has no Slack app to install. `setup`, above, does
+it step by step. By hand, for a script, two commands do it, signed in with
+`datalayer sign in`: `app create` makes the app, `install` ships the agent
+through it. An agent is named by its deployment uid (in the
 Studio, on the agent's Deploy tab).
 
 ```bash
@@ -1195,10 +1359,10 @@ Left to you
 ```
 
 `install` without `--own-app` is refused at once, before anything is asked of
-Datalayer or of Slack, and says the two commands:
+Datalayer or of Slack, and says what to run, `setup` first:
 
 ```text
-✗ Installing an agent in Slack takes a Slack app of your own: run `agent channels slack app create --name "My agent"`, then `agent channels slack install 01KLIVE0000000000000000000 --own-app <app-id> --channel C…`.
+✗ Installing an agent in Slack takes a Slack app of your own: `agent channels slack setup 01KLIVE0000000000000000000` does it step by step; or run `agent channels slack app create --name "My agent"`, then `agent channels slack install 01KLIVE0000000000000000000 --own-app <app-id> --channel C…`.
 ```
 
 ```bash
@@ -1210,7 +1374,10 @@ Datalayer or of Slack, and says the two commands:
 agent channels slack ls
 agent channels slack ls --agent 01KLIVE0000000000000000000 --json
 
-# Create the Slack app you bring for the agent, from a manifest (see below)
+# The easy way: the app, its secrets, the install and the check, step by step
+agent channels slack setup 01KLIVE0000000000000000000 --channel C0123456789
+
+# By hand: create the Slack app you bring for the agent, from a manifest (see below)
 agent channels slack app create --name "Datalayer Exercise"
 agent channels slack app create --name "Datalayer Exercise" --manual
 agent channels slack app manifest --name "Datalayer Exercise" --app A0123456789
@@ -1221,7 +1388,7 @@ agent channels slack app delete A0123456789
 # required. The bot token is read from the environment (or asked without echo),
 # never a flag; the signing secret is the one `app create` kept (else
 # SLACK_SIGNING_SECRET, or asked). The app's Request URL is printed
-export SLACK_BOT_TOKEN=xoxb-…
+read -rs SLACK_BOT_TOKEN && export SLACK_BOT_TOKEN
 agent channels slack install 01KLIVE0000000000000000000 --own-app A0123456789 --channel C0123456789
 agent channels slack install 01KLIVE0000000000000000000 --own-app A0123456789 --anywhere
 
@@ -1238,7 +1405,7 @@ agent channels slack say "<!here> the close is done." --channel C0123456789 --no
 
 # Prove it: post as you (your Slack user token, xoxp-…) the very message a person
 # types, and print the agent's answer from its thread
-export SLACK_USER_TOKEN=xoxp-…
+read -rs SLACK_USER_TOKEN && export SLACK_USER_TOKEN
 agent channels slack post "What can you do?" --channel C0123456789
 agent channels slack post "What can you do?" --direct
 
@@ -1283,7 +1450,14 @@ Left to you  (Slack lets no program do it)
 
  5  Invite it to the channel, in Slack
     /invite @Datalayer Exercise
+
+The easy way, step by step: agent channels slack setup <deployment-uid> --own-app A0123456789
 ```
+
+The Request URL is verified on the app's *Event Subscriptions* page too
+(`https://api.slack.com/apps/<app id>/event-subscriptions`), where Slack says
+*Verified*. If Slack says the URL did not respond, it asked before the agent
+was shipped: press *Retry* once `install` has finished, then *Save Changes*.
 
 On a terminal the headline is green, each address underlined and each command
 green; in a pipe the same words are plain.
@@ -1412,8 +1586,10 @@ The same commands as Slack: `app create`, `install`, `ls`, `say`, `channel`
 (on WhatsApp `group`), `pause`, `resume`, `uninstall` and `post`. As on Slack,
 an agent answers through an app you bring for it (a Discord application, a
 Meta app with your business's WhatsApp number): Datalayer has no app of its
-own to install, and `install` without `--own-app` is refused at once with the
-two commands to run. A Discord channel is named by its id (Copy Channel ID, with
+own to install, and `install` without `--own-app` is refused at once with
+what to run, `setup` first. `agent channels discord setup <deployment-uid>` and
+`agent channels whatsapp setup <deployment-uid>` do all of it step by step
+([above](#set-an-agent-up-in-a-channel-step-by-step-agent-channels-kind-setup)). A Discord channel is named by its id (Copy Channel ID, with
 Developer Mode on); on WhatsApp a *channel* is a group of the business
 number (its id, from `ls` or the card's Groups), and the number's 1:1 chats
 are its direct messages. A channel or group bound to an agent wins over the
@@ -1428,7 +1604,7 @@ agent channels discord app create --name "Datalayer Exercise"
 # --own-app is required. Its bot token is read from the environment (or asked
 # without echo), never a flag; the link adding its bot to your server and the
 # Interactions Endpoint URL to set in the application are printed
-export DISCORD_BOT_TOKEN=…
+read -rs DISCORD_BOT_TOKEN && export DISCORD_BOT_TOKEN
 agent channels discord install 01KLIVE0000000000000000000 --own-app 123456789012345678 \
   --public-key <64 hex, General Information> --channel 323456789012345678
 agent channels discord install 01KLIVE0000000000000000000 --own-app 123456789012345678 \
@@ -1449,7 +1625,8 @@ agent channels whatsapp app create --name "Datalayer Exercise"
 # 256 characters, no space); with none, one is made and kept in
 # ~/.datalayer/whatsapp/<app id>.json, a file only you read. Once connected, the
 # callback URL and the webhook fields to save in the app at Meta are printed
-export META_APP_SECRET=… WHATSAPP_TOKEN=…   # WHATSAPP_PIN=123456 when the number has one
+read -rs META_APP_SECRET && export META_APP_SECRET
+read -rs WHATSAPP_TOKEN && export WHATSAPP_TOKEN   # WHATSAPP_PIN the same way, when the number has one
 agent channels whatsapp install 01KLIVE0000000000000000000 --own-app 1234567890 \
   --support support@example.com --privacy https://example.com/privacy [--group <group id>]
 
@@ -1487,7 +1664,19 @@ By hand, in a browser, for the Discord application Datalayer Exercise  (Discord 
 
  6  Set its Interactions Endpoint URL
     paste the address the step before printed on the General Information page and save (Discord verifies it at once).
+
+The easy way, step by step: agent channels discord setup <deployment-uid>
 ```
+
+In step 3 the order matters: Discord refuses to turn *Public Bot* off while
+the application has an install link (*Private application cannot have a
+default authorization link*). Discord may ask *Are you human?* when the
+application is created: that check is the person's. *Copy Channel ID* shows
+only with *Developer Mode* on (User Settings, Advanced). An application of the
+kind Datalayer once shared does not exist any more: an agent installed through
+it is installed again, through an application of its owner. On WhatsApp, a
+number connected before is installed again the same way, and a number whose
+display name Meta has not verified is refused at install.
 
 On WhatsApp the install comes first and the webhook after: the address
 answers Meta only once the app is connected.

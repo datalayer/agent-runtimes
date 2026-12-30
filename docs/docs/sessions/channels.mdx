@@ -42,6 +42,15 @@ A channel is chosen in a Slack workspace where the agent is installed. An
 agent is installed through a Slack app of your own, one you bring for it:
 Datalayer has no Slack app to install.
 
+Run one command and follow what it says:
+
+```bash
+agent channels slack setup <deployment-uid> --channel C0123ABCD
+```
+
+It creates the app, says each step Slack leaves to you, ships the agent
+through the app and checks the installation. By hand, for a script:
+
 1. Create the app: `agent channels slack app create --name "Datalayer Exercise"`.
    The command prints what Slack leaves to you, as numbered steps.
 2. Ship the agent through it:
@@ -97,7 +106,8 @@ It is refused, in a sentence, when:
 ## Link a Discord channel to a session
 
 The agent must be installed in the Discord server first, through a Discord
-application of your own: `agent channels discord app create --name "…"` says
+application of your own: `agent channels discord setup <deployment-uid>` does
+it step by step. By hand, `agent channels discord app create --name "…"` says
 each step, then `agent channels discord install <deployment-uid> --own-app
 <application id> --public-key <public key> --channel <channel id>` ships the
 agent through it. The agent's
